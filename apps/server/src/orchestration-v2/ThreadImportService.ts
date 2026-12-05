@@ -1,7 +1,13 @@
+import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
 import {
+  type ChatAttachment,
   CommandId,
   EventId,
+  type OrchestrationMessageContext,
+  THREAD_MOVE_MESSAGE_NOT_SENT_CODE,
   threadMoveMessageId,
+  threadMoveUserMessageId,
+  TurnItemId,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2LinkOrigin,
@@ -18,16 +24,25 @@ import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
+import * as ServerConfig from "../config.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
+import * as AttachmentClaims from "./AttachmentClaims.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ImportedHistory from "./importedHistory.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 
 const IMPORT_EVENT_PREFIX = "thread-import:v1";
+
+/** What the move's divider says to the agent, when the user's own message follows it. */
+const MOVED_HERE =
+  "This thread was just moved here from another machine, with its conversation and its uncommitted work.";
 
 /** The imported thread's events could not be written. */
 export class ThreadImportWriteError extends Schema.TaggedError<ThreadImportWriteError>()(
@@ -96,6 +111,11 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const crypto = yield* Digest.Digest;
   const imports = yield* KeyedLock.make<ThreadId>();
+  const attachmentServices = Effect.provide(
+    yield* Effect.context<
+      ServerConfig.ServerConfig | FileSystem.FileSystem | DocumentText.DocumentText
+    >(),
+  );
 
   /** The thread an import of `source` creates here, the same on every retry. */
   const importedThreadId = (source: OrchestratorMcpThreadImportInput["source"]) =>
@@ -184,6 +204,21 @@ const make = Effect.gen(function* () {
                   payload: thread,
                 },
                 ...historyEvents(threadId, input.messages),
+                // The user's own message follows; the divider says where the thread came from.
+                ...(input.message === undefined
+                  ? []
+                  : ImportedHistory.importedMessageEvents({
+                      prefix: IMPORT_EVENT_PREFIX,
+                      threadId,
+                      index: input.messages.length,
+                      message: {
+                        role: "user",
+                        text: MOVED_HERE,
+                        createdAt: DateTime.formatIso(now),
+                      },
+                      messageId: threadMoveMessageId(threadId),
+                      linkedSender: movedFrom(input),
+                    })),
               ],
             })
             .pipe(
@@ -228,8 +263,97 @@ const make = Effect.gen(function* () {
         return landed === null;
       }),
     );
-    const runId = yield* startContinuation(threadId, input);
+    const runId =
+      input.message === undefined
+        ? yield* startContinuation(threadId, input)
+        : yield* deliverMessage(threadId, input, input.message);
     return { threadId, projectId: input.projectId, created, runId };
+  });
+
+  const movedFrom = (input: OrchestratorMcpThreadImportInput) => ({
+    environmentId: input.source.environmentId,
+    threadId: input.source.threadId,
+    title: input.title,
+  });
+
+  /**
+   * Sends the user's message the move carried, as theirs, once: a retried import finds it here.
+   * One that cannot start stays in the thread as not sent, with why, so its user can send it again.
+   */
+  const deliverMessage = Effect.fn("ThreadImportService.deliverMessage")(function* (
+    threadId: ThreadId,
+    input: Parameters<ThreadImportService["Service"]["importThread"]>[0],
+    message: NonNullable<OrchestratorMcpThreadImportInput["message"]>,
+  ) {
+    const messageId = threadMoveUserMessageId(threadId);
+    const existing = yield* threads.getMessagesById(threadId, [messageId]).pipe(
+      Effect.map((found) => found.get(messageId)),
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (existing !== undefined) return existing.runId;
+    const claimed = yield* AttachmentClaims.claimPendingAttachments({
+      threadId,
+      attachments: message.attachments,
+    }).pipe(attachmentServices, Effect.result);
+    const attachments: ReadonlyArray<ChatAttachment> =
+      claimed._tag === "Success" ? claimed.success.attachments : [];
+    const context = remapComposerContextAttachments(
+      message.context,
+      message.attachments,
+      attachments,
+    );
+    const dispatch = threads
+      .dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`command:thread-import:${threadId}:message`),
+        threadId,
+        messageId,
+        text: message.text,
+        attachments,
+        ...(context === undefined ? {} : { context }),
+        modelSelection: input.modelSelection,
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "mcp",
+      })
+      .pipe(
+        Effect.provideService(DispatchModeLimit, {
+          runtimeMode: input.runtimeMode,
+          interactionMode: input.interactionMode,
+        }),
+        Effect.mapError((error): { readonly message: string } => error),
+      );
+    const sent: Result.Result<unknown, { readonly message: string }> =
+      claimed._tag === "Failure" ? Result.fail(claimed.failure) : yield* Effect.result(dispatch);
+    if (sent._tag === "Success") {
+      return yield* threads.getThreadRecords(threadId, ["runs"]).pipe(
+        Effect.map(
+          (records) => records.runs.find((run) => run.userMessageId === messageId)?.id ?? null,
+        ),
+        Effect.orElseSucceed(() => null),
+      );
+    }
+    yield* Effect.logWarning("thread-import.message-not-sent", { threadId, cause: sent.failure });
+    // The thread already exists. Confirm the import even if the message could not be recorded.
+    yield* sink
+      .write({
+        events: notSentEvents({
+          threadId,
+          messageId,
+          ordinal: input.messages.length + 2,
+          text: message.text,
+          attachments,
+          context,
+          // A dispatch refusal names its reason as its cause; its message only names the command.
+          reason:
+            "cause" in sent.failure && typeof sent.failure.cause === "string"
+              ? sent.failure.cause
+              : sent.failure.message,
+          at: yield* DateTime.now,
+        }),
+      })
+      .pipe(Effect.ignoreCause({ log: true }));
+    return null;
   });
 
   /** Sends the continuation prompt once; a retry replays the same command. */
@@ -280,5 +404,96 @@ const make = Effect.gen(function* () {
 
   return ThreadImportService.of({ importThread });
 });
+
+/** The user's message, kept in the thread where it landed, and why it did not start. */
+function notSentEvents(input: {
+  readonly threadId: ThreadId;
+  readonly messageId: ReturnType<typeof threadMoveUserMessageId>;
+  readonly ordinal: number;
+  readonly text: string;
+  readonly attachments: ReadonlyArray<ChatAttachment>;
+  readonly context: OrchestrationMessageContext | undefined;
+  readonly reason: string;
+  readonly at: DateTime.Utc;
+}): ReadonlyArray<OrchestrationV2DomainEvent> {
+  const { threadId, at } = input;
+  const base = {
+    threadId,
+    runId: null,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    title: null,
+    startedAt: at,
+    completedAt: at,
+    updatedAt: at,
+  };
+  const userItemId = TurnItemId.make(`${IMPORT_EVENT_PREFIX}:turn-item:${threadId}:message`);
+  const errorItemId = TurnItemId.make(`${IMPORT_EVENT_PREFIX}:turn-item:${threadId}:not-sent`);
+  const reason = input.reason.trim().slice(0, 3_000) || "It could not start here.";
+  return [
+    {
+      id: EventId.make(`${IMPORT_EVENT_PREFIX}:message:${threadId}:message`),
+      type: "message.updated",
+      threadId,
+      occurredAt: at,
+      payload: {
+        createdBy: "user",
+        creationSource: "mcp",
+        id: input.messageId,
+        threadId,
+        runId: null,
+        nodeId: null,
+        role: "user",
+        text: input.text,
+        attachments: input.attachments,
+        ...(input.context === undefined ? {} : { context: input.context }),
+        streaming: false,
+        createdAt: at,
+        updatedAt: at,
+      },
+    },
+    {
+      id: EventId.make(userItemId),
+      type: "turn-item.updated",
+      threadId,
+      occurredAt: at,
+      payload: {
+        ...base,
+        id: userItemId,
+        ordinal: input.ordinal,
+        status: "failed",
+        createdBy: "user",
+        creationSource: "mcp",
+        type: "user_message",
+        messageId: input.messageId,
+        inputIntent: "turn_start",
+        text: input.text,
+        attachments: input.attachments,
+      },
+    },
+    {
+      id: EventId.make(errorItemId),
+      type: "turn-item.updated",
+      threadId,
+      occurredAt: at,
+      payload: {
+        ...base,
+        id: errorItemId,
+        ordinal: input.ordinal + 1,
+        status: "failed",
+        type: "error",
+        failure: {
+          class: "validation_error",
+          message: `Not sent: ${reason}`,
+          code: THREAD_MOVE_MESSAGE_NOT_SENT_CODE,
+          retryable: true,
+        },
+      },
+    },
+  ];
+}
 
 export const layer = Layer.effect(ThreadImportService, make);

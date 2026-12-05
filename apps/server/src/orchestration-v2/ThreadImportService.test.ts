@@ -1,19 +1,25 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
-  type CommandId,
+  CommandId,
   EnvironmentId,
   ProjectId,
   ProviderInstanceId,
   RunId,
   ThreadId,
+  THREAD_MOVE_MESSAGE_NOT_SENT_CODE,
+  isThreadMoveMessage,
   threadMoveMessageId,
+  threadMoveUserMessageId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 
+import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
 import { OrchestratorDispatchError } from "./Orchestrator.ts";
@@ -85,9 +91,34 @@ const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuat
               Effect.succeed({
                 runs: [
                   { id: RunId.make("run:continued"), userMessageId: threadMoveMessageId(threadId) },
+                  {
+                    id: RunId.make("run:message"),
+                    userMessageId: threadMoveUserMessageId(threadId),
+                  },
                   { id: RunId.make("run:later"), userMessageId: "message:later" },
                 ],
               } as never),
+            // A sent message is the orchestrator's to write; a mock dispatch writes none.
+            getMessagesById: (threadId, ids) =>
+              Ref.get(dispatched).pipe(
+                Effect.flatMap((seen) =>
+                  seen.some((id) => id.endsWith(":message")) && !rejectContinuation
+                    ? Effect.succeed(
+                        new Map(ids.map((id) => [id, { id, runId: RunId.make("run:message") }])),
+                      )
+                    : projections.getThreadProjection(threadId).pipe(
+                        Effect.map(
+                          (projection) =>
+                            new Map(
+                              projection.messages
+                                .filter((message) => ids.includes(message.id))
+                                .map((message) => [message.id, message]),
+                            ),
+                        ),
+                        Effect.orElseSucceed(() => new Map()),
+                      ),
+                ),
+              ) as never,
           });
         }),
       ),
@@ -95,6 +126,9 @@ const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuat
     Layer.provide(EventSink.layer),
     Layer.provideMerge(stores),
     Layer.provide(NodeCrypto.layer),
+    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-thread-import-" })),
+    Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+    Layer.provide(NodeServices.layer),
   );
 
 it.effect("an import writes the conversation as imported history, once", () =>
@@ -162,6 +196,79 @@ it.effect("a continuation failure still confirms the imported thread", () =>
       assert.isNull(first.runId);
       const retried = yield* imports.importThread(request);
       assert.deepEqual(retried, { ...first, created: false });
+    }).pipe(Effect.provide(layerFor(dispatched, true)));
+  }),
+);
+
+const { continuationPrompt: _prompt, ...withoutPrompt } = request;
+const carrying = {
+  ...withoutPrompt,
+  source: { ...source, handoffId: "handoff-with-message" },
+  message: { text: "MOVED_MESSAGE: run the e2e suite here.", attachments: [] },
+};
+
+it.effect("a carried message runs as the user's own after the move's divider, once", () =>
+  Effect.gen(function* () {
+    const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
+    yield* Effect.gen(function* () {
+      const imports = yield* ThreadImportService.ThreadImportService;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+
+      const first = yield* imports.importThread(carrying);
+      assert.equal(first.runId, RunId.make("run:message"));
+      const projection = yield* projections.getThreadProjection(first.threadId);
+      const divider = projection.messages.at(-1);
+      // The divider follows the history and names where the thread came from.
+      assert.equal(divider?.id, threadMoveMessageId(first.threadId));
+      assert.isTrue(divider !== undefined && isThreadMoveMessage(divider));
+      assert.deepEqual(divider?.linkedSender, {
+        environmentId: source.environmentId,
+        threadId: source.threadId,
+        title: request.title,
+      });
+      // The message, not the canned prompt, starts the thread there.
+      assert.deepEqual(yield* Ref.get(dispatched), [
+        CommandId.make(`command:thread-import:${first.threadId}:message`),
+      ]);
+
+      // A retried import finds the message and sends nothing more.
+      const retried = yield* imports.importThread(carrying);
+      assert.deepEqual(retried, { ...first, created: false });
+      assert.equal((yield* Ref.get(dispatched)).length, 1);
+    }).pipe(Effect.provide(layerFor(dispatched)));
+  }),
+);
+
+it.effect("a carried message that cannot start stays in the thread as not sent", () =>
+  Effect.gen(function* () {
+    const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
+    yield* Effect.gen(function* () {
+      const imports = yield* ThreadImportService.ThreadImportService;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+
+      const first = yield* imports.importThread(carrying);
+      assert.isNull(first.runId);
+      const projection = yield* projections.getThreadProjection(first.threadId);
+      const kept = projection.messages.find(
+        (message) => message.id === threadMoveUserMessageId(first.threadId),
+      );
+      assert.equal(kept?.text, carrying.message.text);
+      assert.equal(kept?.createdBy, "user");
+      const items = projection.turnItems.filter((item) => item.runId === null);
+      const userItem = items.find(
+        (item) => item.type === "user_message" && item.messageId === kept?.id,
+      );
+      assert.equal(userItem?.status, "failed");
+      const error = items.find((item) => item.type === "error");
+      assert.isTrue(
+        error?.type === "error" &&
+          error.failure.code === THREAD_MOVE_MESSAGE_NOT_SENT_CODE &&
+          error.failure.message === "Not sent: The model is unavailable.",
+      );
+
+      // A retry neither sends it again nor records it twice.
+      yield* imports.importThread(carrying);
+      assert.equal((yield* Ref.get(dispatched)).length, 1);
     }).pipe(Effect.provide(layerFor(dispatched, true)));
   }),
 );

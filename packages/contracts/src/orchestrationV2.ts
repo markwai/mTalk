@@ -178,8 +178,23 @@ export const OrchestrationV2WorkflowOrigin = Schema.Struct({
 export type OrchestrationV2WorkflowOrigin = typeof OrchestrationV2WorkflowOrigin.Type;
 
 /**
+ * The user's message a move carries: it runs as their own message where the thread lands,
+ * and comes back to the composer when the move fails before it got there.
+ */
+export const OrchestrationV2ThreadHandoffMessage = Schema.Struct({
+  messageId: MessageId,
+  text: Schema.String,
+  attachments: Schema.Array(ChatAttachment),
+  context: Schema.optionalKey(OrchestrationMessageContext),
+  modelSelection: Schema.optionalKey(ModelSelection),
+});
+export type OrchestrationV2ThreadHandoffMessage = typeof OrchestrationV2ThreadHandoffMessage.Type;
+
+/**
  * A thread moving to a linked environment. `pending` waits for the thread's turn to end;
  * `departing` takes no new runs; `departed` continues there as `threadId` and only reads here.
+ * A move with a `message` waits behind everything already queued, and the thread takes no
+ * other message until it leaves; `held` is a Stop holding it with the queue.
  */
 export const OrchestrationV2ThreadHandoff = Schema.Union([
   Schema.Struct({
@@ -191,6 +206,8 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     continuationPrompt: Schema.optional(Schema.String),
     /** When the user accepted, as ISO text; a message after it keeps the thread here. */
     acceptedAt: Schema.optional(Schema.String),
+    message: Schema.optionalKey(OrchestrationV2ThreadHandoffMessage),
+    held: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.Struct({
     state: Schema.Literal("departing"),
@@ -200,6 +217,7 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     projectId: Schema.optional(ProjectId),
     continuationPrompt: Schema.optional(Schema.String),
     confirmingImport: Schema.optionalKey(Schema.Literal(true)),
+    message: Schema.optionalKey(OrchestrationV2ThreadHandoffMessage),
   }),
   Schema.Struct({
     state: Schema.Literal("departed"),
@@ -214,6 +232,9 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     environmentId: EnvironmentId,
     label: Schema.String,
     lastError: Schema.String,
+    /** The message the move carried, returned because it never reached the other machine. */
+    message: Schema.optionalKey(OrchestrationV2ThreadHandoffMessage),
+    projectId: Schema.optionalKey(ProjectId),
   }),
 ]);
 export type OrchestrationV2ThreadHandoff = typeof OrchestrationV2ThreadHandoff.Type;

@@ -1,8 +1,16 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as Struct from "effect/Struct";
 
 import { AuthMcpClientAccess } from "./auth.ts";
+import {
+  ChatFileAttachment,
+  ChatImageAttachment,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "./chatAttachment.ts";
+import { OrchestrationMessageContext } from "./composerContext.ts";
 import {
   ContextTransferId,
   EnvironmentId,
@@ -695,6 +703,16 @@ export const OrchestratorMcpImportedMessage = Schema.Struct({
 });
 export type OrchestratorMcpImportedMessage = typeof OrchestratorMcpImportedMessage.Type;
 
+export const OrchestratorMcpThreadImportMessage = Schema.Struct({
+  text: Schema.String.check(Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_INPUT_CHARS)),
+  // A screenshot's provenance stays behind: its recursive tree breaks tool schemas.
+  attachments: Schema.Array(
+    Schema.Union([ChatImageAttachment.mapFields(Struct.omit(["source"])), ChatFileAttachment]),
+  ).check(Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_ATTACHMENTS)),
+  context: Schema.optional(OrchestrationMessageContext),
+});
+export type OrchestratorMcpThreadImportMessage = typeof OrchestratorMcpThreadImportMessage.Type;
+
 export const OrchestratorMcpThreadImportInput = Schema.Struct({
   /** Where the conversation comes from; with `handoffId`, this names the import. */
   source: Schema.Struct({
@@ -726,11 +744,24 @@ export const OrchestratorMcpThreadImportInput = Schema.Struct({
   messages: Schema.Array(OrchestratorMcpImportedMessage).check(Schema.isMaxLength(2_000)),
   /** Sent as the thread's first message here, so its agent picks up where it left off. */
   continuationPrompt: Schema.optional(OrchestratorMcpPrompt),
+  /**
+   * The user's own next message, which moved the thread: it runs here as theirs, after the
+   * move's divider, in place of `continuationPrompt`. Its attachments are pending uploads from
+   * t3_attachment_prepare_upload. Only for environments that advertise `threadMoveWithMessage`.
+   */
+  message: Schema.optional(OrchestratorMcpThreadImportMessage),
 });
 export type OrchestratorMcpThreadImportInput = typeof OrchestratorMcpThreadImportInput.Type;
 
 /** The message that starts a moved thread's first turn where it landed. */
 export const threadMoveMessageId = (threadId: ThreadId) => MessageId.make(`${threadId}:continue`);
+
+/** The user's own message a move carried, sent where the thread landed. */
+export const threadMoveUserMessageId = (threadId: ThreadId) =>
+  MessageId.make(`${threadId}:message`);
+
+/** The failure a moved thread records when the user's message it carried could not start. */
+export const THREAD_MOVE_MESSAGE_NOT_SENT_CODE = "thread_move_message_not_sent";
 
 /**
  * Whether a user message is the one a move started the thread with. It names the thread it

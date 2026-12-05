@@ -334,6 +334,7 @@ import {
   OrchestrationV2RpcSchemas,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadHandoff,
+  OrchestrationV2ThreadHandoffMessage,
   OrchestrationV2ThreadLaunchError,
 } from "./orchestrationV2.ts";
 import {
@@ -1049,6 +1050,8 @@ const ThreadHandoffOption = Schema.Struct({
   reason: Schema.NullOr(Schema.String),
   projectSelectionRequired: Schema.optionalKey(Schema.Boolean),
   projectChoices: Schema.optionalKey(Schema.Array(ThreadHandoffProjectChoice)),
+  /** It runs the message a move carries there. Absent from older servers and toward older peers. */
+  moveWithMessage: Schema.optionalKey(Schema.Boolean),
 });
 export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
 
@@ -1065,6 +1068,12 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     projectId: Schema.optional(ProjectId),
     /** The agent's request this accepts, when the move answers one. */
     turnItemId: Schema.optional(TurnItemId),
+    /**
+     * The user's next message, which moves the thread and runs there as theirs. It waits behind
+     * the running turn and everything queued, and the thread takes no other message until then.
+     * Only for servers that advertise `threadMoveWithMessage`.
+     */
+    message: Schema.optional(OrchestrationV2ThreadHandoffMessage),
   }),
   success: OrchestrationV2ThreadHandoff,
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
