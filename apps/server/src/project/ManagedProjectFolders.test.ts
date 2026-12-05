@@ -237,6 +237,7 @@ it.effect("falls back to the per-user data folder when the mTalk home is a repos
             path,
           )[1],
         );
+        assert.equal((yield* fs.stat(root)).mode & 0o777, 0o700);
         const service = yield* ManagedProjectFolders.ManagedProjectFolders;
         const { projectId } = yield* service.ensureScratchProject;
         assert.isTrue(yield* service.isScratchProject(projectId));
@@ -244,6 +245,38 @@ it.effect("falls back to the per-user data folder when the mTalk home is a repos
     }),
   ),
 );
+
+it.effect("asks again, instead of picking a root, when the project list cannot be read", () => {
+  let failSnapshot = true;
+  return withScratch(
+    ({ baseDir }) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const failure = yield* Effect.flip(scratch.ensureScratchProject);
+        assert.equal(failure._tag, "ScratchUnavailableError");
+        failSnapshot = false;
+        yield* scratch.ensureScratchProject;
+        assert.equal(yield* requireRoot, path.resolve(baseDir, "scratch"));
+      }),
+    {
+      projects: (real) =>
+        ProjectService.ProjectService.of({
+          ...real,
+          snapshot: Effect.suspend(() =>
+            failSnapshot
+              ? Effect.fail(
+                  new ProjectService.ProjectOperationError({
+                    operation: "list-projects",
+                    cause: "store unavailable",
+                  }),
+                )
+              : real.snapshot,
+          ),
+        }),
+    },
+  );
+});
 
 it.effect("offers nothing with every candidate's reason, logs once, and retries on demand", () => {
   const warnings: string[] = [];
@@ -299,8 +332,8 @@ it.effect("uses a private per-user system folder when the entire macOS home is a
   ),
 );
 
-it.effect.each(["empty", "failed"] as const)(
-  "resolves getconf lazily once and omits its candidate on %s output",
+it.effect.each(["empty", "failed", "nonzero"] as const)(
+  "resolves getconf lazily, omits its candidate on %s output, and asks again next time",
   (result) =>
     withScratch(({ baseDir }) =>
       Effect.gen(function* () {
@@ -321,9 +354,9 @@ it.effect.each(["empty", "failed"] as const)(
                     }),
                   )
                 : Effect.succeed({
-                    stdout: " \n",
+                    stdout: result === "nonzero" ? "/var/folders/xx/yy/0/\n" : " \n",
                     stderr: "",
-                    code: ChildProcessSpawner.ExitCode(0),
+                    code: ChildProcessSpawner.ExitCode(result === "nonzero" ? 1 : 0),
                     timedOut: false,
                     stdoutTruncated: false,
                     stderrTruncated: false,
@@ -340,10 +373,59 @@ it.effect.each(["empty", "failed"] as const)(
             assert.equal(failure._tag, "ScratchUnavailableError");
             if (failure._tag === "ScratchUnavailableError") assert.lengthOf(failure.tried, 2);
           }
-          assert.equal(calls, 1);
+          assert.equal(calls, 2);
         }).pipe(Effect.provide(Layer.fresh(layer(baseDir, { platform: "darwin", processRunner }))));
       }),
     ),
+);
+
+it.effect("uses the per-user system folder once a failed getconf answers", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = path.join(baseDir, "home");
+      const systemDir = path.join(baseDir, "ab", "cd", "0");
+      yield* fs.makeDirectory(home);
+      yield* git(home, ["init", "--quiet"]);
+      const state = path.join(home, "state");
+      yield* fs.makeDirectory(state);
+      yield* fs.makeDirectory(systemDir, { recursive: true, mode: 0o700 });
+      let calls = 0;
+      const processRunner: ProcessRunner.ProcessRunner["Service"] = {
+        run: (input) =>
+          Effect.suspend(() =>
+            ++calls === 1
+              ? Effect.fail(
+                  new ProcessRunner.ProcessSpawnError({
+                    command: input.command,
+                    argumentCount: input.args.length,
+                    cause: "getconf failed",
+                  }),
+                )
+              : Effect.succeed({
+                  stdout: `${systemDir}/\n`,
+                  stderr: "",
+                  code: ChildProcessSpawner.ExitCode(0),
+                  timedOut: false,
+                  stdoutTruncated: false,
+                  stderrTruncated: false,
+                  stdoutInvalidUtf8: false,
+                  stderrInvalidUtf8: false,
+                }),
+          ),
+      };
+      yield* Effect.gen(function* () {
+        const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+        yield* Effect.flip(scratch.ensureScratchProject);
+        yield* scratch.ensureScratchProject;
+        assert.isTrue((yield* requireRoot).startsWith(`${systemDir}/mTalk/scratch-`));
+        assert.equal(calls, 2);
+      }).pipe(
+        Effect.provide(Layer.fresh(layer(state, { home, platform: "darwin", processRunner }))),
+      );
+    }),
+  ),
 );
 
 it.effect("rejects a per-user system folder that is a symbolic link", () =>

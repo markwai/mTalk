@@ -19,6 +19,20 @@ import { useProjects } from "../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { useClientSettings } from "./useSettings";
 
+/** A No project draft can move to any connected machine; the server says why if it can't host one. */
+export function offersScratchDraftEnvironment(
+  environment: {
+    readonly environmentId: EnvironmentId;
+    readonly connection: { readonly phase: Parameters<typeof canCreateProjectInEnvironment>[0] };
+  },
+  activeEnvironmentId: EnvironmentId,
+): boolean {
+  return (
+    canCreateProjectInEnvironment(environment.connection.phase) ||
+    environment.environmentId === activeEnvironmentId
+  );
+}
+
 export function useLogicalProjectEnvironments(
   activeProject: EnvironmentProject | null,
   scratchDraft: boolean,
@@ -49,11 +63,7 @@ export function useLogicalProjectEnvironments(
         environment.connection.phase,
         environment.serverConfig,
       );
-      if (
-        !canCreateProjectInEnvironment(environment.connection.phase) &&
-        environment.environmentId !== activeProject.environmentId
-      )
-        continue;
+      if (!offersScratchDraftEnvironment(environment, activeProject.environmentId)) continue;
       const scratchProject =
         environment.environmentId === activeProject.environmentId
           ? activeProject

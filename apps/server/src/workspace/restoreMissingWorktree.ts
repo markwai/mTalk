@@ -19,7 +19,7 @@ import * as Schema from "effect/Schema";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { scratchRootName } from "../project/ManagedProjectFolders.ts";
+import { scratchFolderRoot, scratchRootName } from "../project/ManagedProjectFolders.ts";
 import { parseGitfileTarget } from "../project/worktreeContainer.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { makeIsManagedWorktreePath } from "../worktreesDirectory.ts";
@@ -87,7 +87,7 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
       if (project === undefined || path.dirname(folder) !== path.resolve(project.workspaceRoot))
         return;
       const parent = path.dirname(folder);
-      const defaultRoot = path.resolve(serverConfig.baseDir, "scratch");
+      const defaultRoot = scratchFolderRoot(serverConfig.baseDir, path);
       const realDefaultRoot = yield* fileSystem
         .realPath(defaultRoot)
         .pipe(Effect.orElseSucceed(() => defaultRoot));

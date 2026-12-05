@@ -84,7 +84,8 @@ export class ScratchProjectError extends Schema.TaggedError<ScratchProjectError>
 }
 
 /** The default root, preserved for existing mTalk homes. */
-const scratchFolderRoot = (baseDir: string, path: Path.Path) => path.resolve(baseDir, "scratch");
+export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
+  path.resolve(baseDir, "scratch");
 
 // Only tells mTalk homes apart; it is not a security boundary.
 const fnv1a = (text: string) => {
@@ -309,38 +310,39 @@ const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const env = yield* HostProcess.Environment;
   const uid = yield* HostProcess.UserId;
-  const candidatesWithSystemRoot = yield* Effect.cached(
-    Effect.gen(function* () {
-      const darwinUserDir =
-        platform === "darwin"
-          ? yield* processRunner
-              .run({ command: "getconf", args: ["DARWIN_USER_DIR"], timeout: "2 seconds" })
-              .pipe(
-                Effect.map((result) =>
-                  result.code === 0 && !result.timedOut
-                    ? result.stdout.trim().replace(/\/+$/, "") || undefined
-                    : undefined,
-                ),
-                Effect.orElseSucceed(() => undefined),
-              )
-          : undefined;
-      return {
-        candidates: scratchRootCandidates(
-          {
-            baseDir: config.baseDir,
-            home,
-            platform,
-            env,
-            ...(darwinUserDir ? { darwinUserDir } : {}),
-          },
-          path,
-        ),
-        systemScratchRoot: darwinUserDir
-          ? path.resolve(darwinUserDir, "mTalk", scratchRootName(config.baseDir, path))
-          : undefined,
-      };
-    }),
-  );
+  // Only an answer is kept; a failed or timed-out lookup is asked again on the next probe.
+  let knownDarwinUserDir: string | undefined;
+  const candidatesWithSystemRoot = Effect.gen(function* () {
+    const darwinUserDir =
+      platform === "darwin" && knownDarwinUserDir === undefined
+        ? yield* processRunner
+            .run({ command: "getconf", args: ["DARWIN_USER_DIR"], timeout: "2 seconds" })
+            .pipe(
+              Effect.map((result) =>
+                result.code === 0 && !result.timedOut
+                  ? result.stdout.trim() || undefined
+                  : undefined,
+              ),
+              Effect.orElseSucceed(() => undefined),
+            )
+        : knownDarwinUserDir;
+    knownDarwinUserDir = darwinUserDir;
+    return {
+      candidates: scratchRootCandidates(
+        {
+          baseDir: config.baseDir,
+          home,
+          platform,
+          env,
+          ...(darwinUserDir ? { darwinUserDir } : {}),
+        },
+        path,
+      ),
+      systemScratchRoot: darwinUserDir
+        ? path.resolve(darwinUserDir, "mTalk", scratchRootName(config.baseDir, path))
+        : undefined,
+    };
+  });
   const rootChanges = yield* PubSub.unbounded<string>();
   const subscribeScratchRootChanges = PubSub.subscribe(rootChanges).pipe(
     Effect.map((subscription) => Stream.fromSubscription(subscription)),
@@ -399,9 +401,10 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const { candidates, systemScratchRoot } = yield* candidatesWithSystemRoot;
       const preferred: Array<{ candidate: string; createdAt: string }> = [];
-      const activeProjects = (yield* projects.snapshot.pipe(
-        Effect.orElseSucceed(() => ({ projects: [] })),
-      )).projects.filter((project) => project.deletedAt === null);
+      // An unreadable project list is not an empty one: fail so the next probe asks again.
+      const activeProjects = (yield* projects.snapshot).projects.filter(
+        (project) => project.deletedAt === null,
+      );
       for (const candidate of candidates) {
         const realRoot = yield* fileSystem
           .realPath(candidate)
