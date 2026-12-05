@@ -109,12 +109,7 @@ export function createScratchProjectActions(input: {
     }
   };
 
-  return {
-    scratchWorkspaceRootFor,
-    scratchEnvironmentId,
-    openScratchProject,
-    startScratchThread,
-  };
+  return { scratchWorkspaceRootFor, scratchEnvironmentId, openScratchProject, startScratchThread };
 }
 
 export function useScratchProject() {
