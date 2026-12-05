@@ -226,6 +226,13 @@ it.effect("a carried message runs as the user's own after the move's divider, on
         threadId: source.threadId,
         title: request.title,
       });
+      // Clients draw the timeline from turn items, so the item names the sender too.
+      const dividerItem = projection.turnItems.find(
+        (item) => item.type === "user_message" && item.messageId === divider?.id,
+      );
+      assert.isTrue(
+        dividerItem !== undefined && isThreadMoveMessage({ ...dividerItem, id: divider!.id }),
+      );
       // The message, not the canned prompt, starts the thread there.
       assert.deepEqual(yield* Ref.get(dispatched), [
         CommandId.make(`command:thread-import:${first.threadId}:message`),

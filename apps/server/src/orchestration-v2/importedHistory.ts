@@ -88,6 +88,7 @@ export function importedMessageEvents(input: {
           inputIntent: "turn_start",
           text: input.message.text,
           attachments: [],
+          ...(input.linkedSender === undefined ? {} : { linkedSender: input.linkedSender }),
         }
       : {
           ...common,

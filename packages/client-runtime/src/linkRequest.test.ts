@@ -480,6 +480,10 @@ describe("linkRequestFailureMessage", () => {
     expect(
       linkRequestFailureMessage({ _tag: "PeerLinkRequestError", message: "Already answered." }),
     ).toBe("Already answered.");
+    // Why a link could not be made is written for the user: an address that is plain http, say.
+    expect(
+      linkRequestFailureMessage({ _tag: "PeerLinkError", message: "Could not reach Box." }),
+    ).toBe("Could not reach Box.");
     expect(linkRequestFailureMessage({ _tag: "SchemaError", message: "code=abc" })).toBe(
       "Could not answer the request. Try again.",
     );
