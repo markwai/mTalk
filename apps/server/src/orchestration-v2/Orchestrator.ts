@@ -242,14 +242,6 @@ const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
 );
 
-/** Events that carry the whole thread row, which the projection takes as the thread. */
-const writesThread = (
-  event: OrchestrationV2DomainEvent,
-): event is Extract<OrchestrationV2DomainEvent, { readonly payload: OrchestrationV2AppThread }> =>
-  event.type.startsWith("thread.") &&
-  event.type !== "thread.pull-request-link-updated" &&
-  event.type !== "thread.visit-recorded";
-
 const HANDOFF_HELD_BY_STOP = "Stop is holding this move.";
 const HANDOFF_MOVE_CHANGED = "This thread's move changed. Try again.";
 
@@ -7709,7 +7701,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   /**
    * Deleted after the change commits: the thread's copies of files a move's message carried,
-   * once the move drops that message without delivering it.
+   * once the move no longer holds that message.
    */
   const releaseDroppedMoveMessage = (
     command: { readonly commandId: CommandId; readonly threadId: ThreadId },
@@ -7735,40 +7727,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           } satisfies PendingOrchestrationEffectV2,
         ]);
   };
-
-  /**
-   * A failed move keeps the message it carried only until the thread takes its user's next
-   * one: every device that opens the thread reads it there, and would return it again.
-   */
-  const forgetFailedMoveMessage = Effect.fnUntraced(function* (
-    command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
-    thread: OrchestrationV2ThreadProjection["thread"],
-    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
-    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
-  ) {
-    const failed = thread.handoff;
-    if (command.createdBy !== "user" || failed?.state !== "failed") return;
-    if (failed.message === undefined && failed.projectId === undefined) return;
-    // The send may have updated the thread already (model, provider, snooze, settle); build
-    // on what it wrote last, whichever event wrote it.
-    let latest = thread;
-    for (const event of yield* Ref.get(events)) {
-      if (writesThread(event) && event.payload.id === command.threadId) latest = event.payload;
-    }
-    if (latest.handoff?.state !== "failed" || latest.handoff.handoffId !== failed.handoffId) return;
-    const { message: _message, projectId: _projectId, ...kept } = latest.handoff;
-    const now = yield* DateTime.now;
-    yield* emit(
-      events,
-      command,
-    )({
-      type: "thread.metadata-updated",
-      threadId: command.threadId,
-      occurredAt: now,
-      payload: { ...latest, handoff: kept, updatedAt: now },
-    });
-    yield* releaseDroppedMoveMessage(command, latest.handoff, kept, effects);
-  });
 
   const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
@@ -17249,7 +17207,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               };
         cancelUnsettledEffects = yield* dispatchMessage(dispatched, events, effects);
         yield* recordSubagentFollowup(dispatched, events).pipe(mapDispatchError(command));
-        yield* forgetFailedMoveMessage(command, thread, events, effects);
         break;
       }
       case "notification.delivery.accept":

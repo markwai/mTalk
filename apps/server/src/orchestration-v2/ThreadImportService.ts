@@ -34,6 +34,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as AttachmentClaims from "./AttachmentClaims.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
 import * as EventSink from "./EventSink.ts";
+import { withoutGuestAttribution } from "./GuestShareDecider.ts";
 import * as ImportedHistory from "./importedHistory.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 
@@ -388,9 +389,11 @@ const make = Effect.gen(function* () {
   const sendMessage = Effect.fnUntraced(function* (
     threadId: ThreadId,
     input: Parameters<ThreadImportService["Service"]["importThread"]>[0],
-    message: NonNullable<OrchestratorMcpThreadImportInput["message"]>,
+    sent: NonNullable<OrchestratorMcpThreadImportInput["message"]>,
     claimed: AttachmentClaims.ClaimedAttachments,
   ) {
+    // Only this server marks a message as a guest's; a peer's mark would show under a guest name.
+    const message = withoutGuestAttribution(sent);
     const messageId = threadMoveUserMessageId(threadId);
     const attachments: ReadonlyArray<ChatAttachment> = claimed.attachments;
     const context = remapComposerContextAttachments(
@@ -419,18 +422,21 @@ const make = Effect.gen(function* () {
         }),
         Effect.mapError((error): { readonly message: string } => error),
       );
-    const sent = yield* Effect.result(dispatch);
-    if (sent._tag === "Success") {
-      return {
-        runId: yield* threads.getThreadRecords(threadId, ["runs"]).pipe(
-          Effect.map(
-            (records) => records.runs.find((run) => run.userMessageId === messageId)?.id ?? null,
-          ),
-          Effect.orElseSucceed(() => null),
-        ),
-      };
-    }
-    yield* Effect.logWarning("thread-import.message-not-sent", { threadId, cause: sent.failure });
+    const runOf = threads.getThreadRecords(threadId, ["runs"]).pipe(
+      Effect.map(
+        (records) => records.runs.find((run) => run.userMessageId === messageId)?.id ?? null,
+      ),
+      Effect.orElseSucceed(() => null),
+    );
+    const dispatched = yield* Effect.result(dispatch);
+    if (dispatched._tag === "Success") return { runId: yield* runOf };
+    // A failure can come after the message was recorded; it runs, and is not "not sent".
+    const recorded = yield* threads
+      .getMessagesById(threadId, [messageId])
+      .pipe(Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })));
+    if (recorded.has(messageId)) return { runId: yield* runOf };
+    const failure = dispatched.failure;
+    yield* Effect.logWarning("thread-import.message-not-sent", { threadId, cause: failure });
     yield* sink
       .write({
         events: notSentEvents({
@@ -442,9 +448,9 @@ const make = Effect.gen(function* () {
           context,
           // A dispatch refusal names its reason as its cause; its message only names the command.
           reason:
-            "cause" in sent.failure && typeof sent.failure.cause === "string"
-              ? sent.failure.cause
-              : sent.failure.message,
+            "cause" in failure && typeof failure.cause === "string"
+              ? failure.cause
+              : failure.message,
           at: yield* DateTime.now,
         }),
       })

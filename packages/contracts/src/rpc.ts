@@ -50,6 +50,7 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import {
   EnvironmentId,
   IsoDateTime,
+  MessageId,
   NonNegativeInt,
   ProjectId,
   ThreadId,
@@ -1082,12 +1083,15 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
 const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
   /**
    * With `turnItemId` it declines that request; without, it cancels a move waiting on its turn,
-   * and with `handoffId` only while that move is still the one waiting.
+   * and with `handoffId` only while that move is still the one waiting. With `handoffId` and
+   * `messageId` of a move that failed, the caller has taken that message back, so the thread
+   * stops holding it.
    */
   payload: Schema.Struct({
     threadId: ThreadId,
     turnItemId: Schema.optional(TurnItemId),
     handoffId: Schema.optional(TrimmedNonEmptyString),
+    messageId: Schema.optional(MessageId),
   }),
   success: Schema.Struct({}),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),

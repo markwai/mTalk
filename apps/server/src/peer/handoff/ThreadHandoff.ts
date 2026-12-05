@@ -8,6 +8,7 @@ import {
   type EnvironmentId,
   isMovedThreadId,
   linkOriginIsFenced,
+  type MessageId,
   type OrchestratorMcpFailure,
   ThreadHandoffError,
   type OrchestrationV2AppThread,
@@ -103,12 +104,17 @@ export class ThreadHandoff extends Context.Service<
       readonly turnItemId?: TurnItemId | undefined;
       readonly message?: OrchestrationV2ThreadHandoffMessage | undefined;
     }) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
-    /** Declines the request `turnItemId`, or cancels a move still waiting for its turn to end. */
+    /**
+     * Declines the request `turnItemId`, or cancels a move still waiting for its turn to end.
+     * For a move that failed, `messageId` says the caller took its message back: the thread
+     * stops holding it and its files.
+     */
     readonly cancel: (input: {
       readonly threadId: ThreadId;
       readonly turnItemId?: TurnItemId | undefined;
       /** Only while this is still the move waiting; a newer one is left alone. */
       readonly handoffId?: string | undefined;
+      readonly messageId?: MessageId | undefined;
     }) => Effect.Effect<void, ThreadHandoffError>;
     /**
      * Makes a thread that was moved here an ordinary thread of this environment, for a user
@@ -694,17 +700,19 @@ const make = Effect.gen(function* () {
                       : "This link is read-only, so nothing can be moved over it.",
               };
             }
-            // Whether it can run a message a move carries, as it answers now. The project check
-            // resolves the link again inside each call; sharing one resolve would need the
-            // forwarding layer to take a resolved link.
-            const withMessage = links.resolve(link.environmentId).pipe(
-              Effect.map((resolved) =>
-                resolved.capabilities.threadMoveWithMessage === true
-                  ? { moveWithMessage: true }
-                  : {},
-              ),
-              Effect.orElseSucceed(() => ({})),
-            );
+            // Whether it can run a message a move carries, as it answers now; when it cannot be
+            // asked, the row says why rather than that it is too old. The project check resolves
+            // the link again inside each call; sharing one resolve would need the forwarding
+            // layer to take a resolved link.
+            const withMessage = links
+              .resolve(link.environmentId)
+              .pipe(
+                Effect.map((resolved) =>
+                  resolved.capabilities.threadMoveWithMessage === true
+                    ? { moveWithMessage: true }
+                    : {},
+                ),
+              );
             return yield* Effect.all(
               [
                 inspectRemoteProject(
@@ -944,6 +952,17 @@ const make = Effect.gen(function* () {
             message: "Send /logout on the machine whose provider it signs out.",
           });
         }
+        // A file already stored is some thread's; the move deletes what it carried when it ends.
+        if (
+          input.message.attachments.some(
+            (attachment) => !AttachmentClaims.attachmentIsPendingUpload(attachment),
+          )
+        ) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: "A moved message accepts only pending attachment uploads.",
+          });
+        }
       }
       const request =
         input.turnItemId === undefined
@@ -1098,6 +1117,24 @@ const make = Effect.gen(function* () {
         .getThreadRecords(input.threadId, [])
         .pipe(Effect.mapError(notFound));
       const handoff = thread.handoff;
+      if (handoff?.state === "failed" && input.messageId !== undefined) {
+        if (handoff.handoffId !== input.handoffId) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: "This thread's move changed.",
+          });
+        }
+        // Taken back already, by this caller or another.
+        if (handoff.message === undefined) return;
+        if (handoff.message.messageId !== input.messageId) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: "That message is not the one this move carried.",
+          });
+        }
+        const { message: _message, projectId: _projectId, ...kept } = handoff;
+        return yield* setHandoff(input.threadId, handoff, kept, "message-returned");
+      }
       if (handoff?.state !== "pending") {
         return yield* new ThreadHandoffError({
           reason: "refused",

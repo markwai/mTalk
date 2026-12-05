@@ -7331,6 +7331,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           WHERE thread.thread_id = ${threadId}
             AND json_extract(message.value, '$.status') = 'pending'
         `;
+        // Nor the files of a message a waiting or failed move still holds.
+        const moveFiles = yield* sql<{ id: string }>`
+          SELECT DISTINCT json_extract(attachment.value, '$.id') AS id
+          FROM orchestration_v2_projection_threads AS thread,
+            json_each(thread.payload_json, '$.handoff.message.attachments') AS attachment
+          WHERE thread.thread_id = ${threadId}
+        `;
         return [
           ...new Set([
             ...(yield* unshownRunAttachmentIds(
@@ -7339,6 +7346,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               Number.MAX_SAFE_INTEGER,
             )),
             ...guestFiles.map((row) => row.id),
+            ...moveFiles.map((row) => row.id),
             ...released.flat(),
           ]),
         ];

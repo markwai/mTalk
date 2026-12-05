@@ -5,6 +5,7 @@ import {
   type ChatAttachment,
   CommandId,
   EnvironmentId,
+  GuestMessageId,
   ProjectId,
   ProviderInstanceId,
   RunId,
@@ -76,6 +77,8 @@ const stores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
 interface Fakes {
   /** Fails a dispatch instead of sending it. */
   readonly rejectDispatch?: boolean;
+  /** Fails a dispatch after it recorded the message, as a reply lost after the commit. */
+  readonly failAfterRecord?: boolean;
   /** Runs before the first dispatch, to hold it mid-flight. */
   readonly holdFirstDispatch?: Effect.Effect<void>;
   /** Fails the write of a message recorded as not sent. */
@@ -144,6 +147,13 @@ const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, fakes: Fakes = 
                       ),
                     })
                     .pipe(Effect.orDie);
+                }
+                if (fakes.failAfterRecord === true) {
+                  return yield* new OrchestratorDispatchError({
+                    commandId: command.commandId,
+                    commandType: command.type,
+                    cause: "The reply was lost.",
+                  });
                 }
                 return {} as never;
               }),
@@ -329,7 +339,22 @@ it.effect("a carried message that cannot start stays in the thread as not sent",
       const imports = yield* ThreadImportService.ThreadImportService;
       const projections = yield* ProjectionStore.ProjectionStoreV2;
 
-      const first = yield* imports.importThread(carrying);
+      // A peer's guest mark is not this server's: the kept message is the text it carries.
+      const first = yield* imports.importThread({
+        ...carrying,
+        message: {
+          ...carrying.message,
+          context: {
+            version: 1,
+            records: [],
+            guest: {
+              guestMessageId: GuestMessageId.make("guest-message-1"),
+              name: "Guest",
+              text: "Just say hi.",
+            },
+          },
+        },
+      });
       assert.isNull(first.runId);
       const projection = yield* projections.getThreadProjection(first.threadId);
       const kept = projection.messages.find(
@@ -337,6 +362,7 @@ it.effect("a carried message that cannot start stays in the thread as not sent",
       );
       assert.equal(kept?.text, carrying.message.text);
       assert.equal(kept?.createdBy, "user");
+      assert.isUndefined(kept?.context?.guest);
       const items = projection.turnItems.filter((item) => item.runId === null);
       const userItem = items.find(
         (item) => item.type === "user_message" && item.messageId === kept?.id,
@@ -353,6 +379,30 @@ it.effect("a carried message that cannot start stays in the thread as not sent",
       yield* imports.importThread(carrying);
       assert.equal((yield* Ref.get(dispatched)).length, 1);
     }).pipe(Effect.provide(layerFor(dispatched, { rejectDispatch: true })));
+  }),
+);
+
+it.effect("a carried message recorded before its dispatch failed is not marked not sent", () =>
+  Effect.gen(function* () {
+    const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
+    yield* Effect.gen(function* () {
+      const imports = yield* ThreadImportService.ThreadImportService;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+
+      const landed = yield* imports.importThread(carrying);
+      const projection = yield* projections.getThreadProjection(landed.threadId);
+      assert.isTrue(
+        projection.messages.some(
+          (message) => message.id === threadMoveUserMessageId(landed.threadId),
+        ),
+      );
+      assert.isFalse(projection.turnItems.some((item) => item.type === "error"));
+      assert.isFalse(
+        projection.turnItems.some(
+          (item) => item.type === "user_message" && item.status === "failed",
+        ),
+      );
+    }).pipe(Effect.provide(layerFor(dispatched, { failAfterRecord: true })));
   }),
 );
 

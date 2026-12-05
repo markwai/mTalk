@@ -53,6 +53,7 @@ import {
   RunId,
   ScheduledTaskId,
   ThreadId,
+  threadMoveResendIds,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
@@ -5959,6 +5960,54 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
+  it.effect("a moved message sent again from two devices on one model starts one turn", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("runtime-moved-message-resend");
+      const projectId = ProjectId.make("moved-message-resend-project");
+      yield* seedProject({
+        projectId,
+        title: "Resend",
+        workspaceRoot: "/workspace/resend",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("moved-message-resend-create"),
+        threadId,
+        projectId,
+        title: "Resend",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      const sendAgain = Effect.suspend(() => {
+        const { messageId, commandId } = threadMoveResendIds(threadId, modelSelection);
+        return orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId,
+          threadId,
+          messageId,
+          text: "Run the e2e suite here.",
+          attachments: [],
+          modelSelection,
+          dispatchMode: { type: "start_immediately" },
+        });
+      });
+      yield* sendAgain;
+      // A new command id would queue a second run for the same message id; this one replays.
+      assert.isTrue((yield* sendAgain).replayed);
+      assert.lengthOf((yield* orchestrator.getThreadProjection(threadId)).runs, 1);
+    }),
+  );
+
   it.effect("deletes the files a move's message carried when the move ends, however it ends", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -6014,7 +6063,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       });
       const update = (
         commandId: string,
-        expected: "pending" | "departing" | null,
+        expected: "pending" | "departing" | "failed" | null,
         handoff: OrchestrationV2ThreadHandoff | null,
         id = threadId,
       ) =>
@@ -6040,15 +6089,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         },
       ]);
 
-      // Returned by a failed move, then left behind by the user's next message here.
+      // Returned by a failed move: kept through the user's next message here, and released once
+      // a client says it took the message back.
       const returned = carrying("returned", "runtime-handoff-returned-file");
       yield* update("message-files-departing", null, { state: "departing", ...returned });
       assert.deepEqual(yield* cleanups("message-files-departing"), []);
-      yield* update("message-files-failed", "departing", {
-        state: "failed",
-        ...returned,
-        lastError: "The box went away.",
-      });
+      const failed = { state: "failed" as const, ...returned, lastError: "The box went away." };
+      yield* update("message-files-failed", "departing", failed);
       assert.deepEqual(yield* cleanups("message-files-failed"), []);
       yield* orchestrator.dispatch({
         type: "message.dispatch",
@@ -6061,7 +6108,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         attachments: [],
         dispatchMode: { type: "start_immediately" },
       });
-      assert.deepEqual(yield* cleanups("message-files-send-here"), [
+      assert.deepEqual(yield* cleanups("message-files-send-here"), []);
+      const { message: _message, ...taken } = failed;
+      yield* update("message-files-taken-back", "failed", taken);
+      assert.deepEqual(yield* cleanups("message-files-taken-back"), [
         {
           type: "attachment.cleanup",
           attachmentIds: [ChatAttachmentId.make("runtime-handoff-returned-file")],
@@ -6098,6 +6148,25 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           skipReferenced: true,
         },
       ]);
+
+      // Deleted while the move still waits: no message row holds its files, so the move's do.
+      const deletedThreadId = ThreadId.make("runtime-handoff-message-files-deleted");
+      yield* create(deletedThreadId);
+      yield* update(
+        "message-files-deleted-pending",
+        null,
+        { state: "pending", ...carrying("deleted", "runtime-handoff-deleted-file") },
+        deletedThreadId,
+      );
+      yield* orchestrator.dispatch({
+        type: "thread.delete",
+        commandId: CommandId.make("message-files-delete"),
+        threadId: deletedThreadId,
+      });
+      assert.deepInclude(
+        (yield* cleanups("message-files-delete")).flatMap((cleanup) => cleanup.attachmentIds),
+        ChatAttachmentId.make("runtime-handoff-deleted-file"),
+      );
     }),
   );
 

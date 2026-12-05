@@ -11,6 +11,7 @@ import {
   MessageId,
   OrchestratorMcpFailure,
   type OrchestrationV2ThreadProjection,
+  PeerLinkError,
   type Project,
   ProjectId,
   ProviderInstanceId,
@@ -35,7 +36,7 @@ import * as Tracer from "effect/Tracer";
 import { FetchHttpClient } from "effect/http";
 
 import * as AssetSigner from "../../assets/AssetSigner.ts";
-import { createPendingAttachmentId } from "../../attachmentStore.ts";
+import { createAttachmentId, createPendingAttachmentId } from "../../attachmentStore.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
@@ -310,6 +311,8 @@ const makeLaptop = (
   pauseFirstPack?: Effect.Effect<void>,
   /** Runs before each read of a thread's shell by the move. */
   beforeShellRead?: Effect.Effect<void>,
+  /** Fails the move's own resolves of a link, as an address that stops answering does. */
+  failResolve?: PeerLinkError,
 ) =>
   Effect.gen(function* () {
     const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
@@ -376,6 +379,20 @@ const makeLaptop = (
             }),
           ).pipe(Layer.provide(HandoffGit.layer));
     const layerHere = ThreadHandoff.layer.pipe(
+      Layer.provide(
+        failResolve === undefined
+          ? Layer.empty
+          : Layer.effect(
+              PeerLinks.PeerLinks,
+              Effect.gen(function* () {
+                const links = yield* PeerLinks.PeerLinks;
+                return PeerLinks.PeerLinks.of({
+                  ...links,
+                  resolve: () => Effect.fail(failResolve),
+                });
+              }),
+            ),
+      ),
       Layer.provide(DocumentText.layer),
       Layer.provideMerge(forwarding),
       Layer.provide(handoffGit),
@@ -1499,19 +1516,7 @@ it.live("a move that fails cleanly returns its message to the user", () =>
       });
       expect((yield* Ref.get(turns)).map((turn) => turn.text).join()).not.toContain("RETURNED");
 
-      // Once the user sends here, the returned message stops riding the thread to every client,
-      // and nothing else that send changed is undone: its model, and the cleared settle and snooze.
-      yield* a.orchestrator.dispatch({
-        type: "thread.settle",
-        commandId: CommandId.make("command:settle:after-failed-move"),
-        threadId,
-      });
-      yield* a.orchestrator.dispatch({
-        type: "thread.snooze",
-        commandId: CommandId.make("command:snooze:after-failed-move"),
-        threadId,
-        snoozedUntil: "2099-01-01T00:00:00.000Z",
-      });
+      // A message sent here meanwhile, from a client that never showed the move, keeps it.
       yield* a.orchestrator.dispatch({
         type: "message.dispatch",
         createdBy: "user",
@@ -1521,16 +1526,34 @@ it.live("a move that fails cleanly returns its message to the user", () =>
         messageId: MessageId.make("message:after-failed-move"),
         text: "LAPTOP_AGAIN: fine, do it here.",
         attachments: [],
-        modelSelection: { ...modelSelection, model: "gpt-5.5" },
         dispatchMode: { type: "start_immediately" },
       });
-      const { thread: here } = yield* a.orchestrator.getThreadProjection(threadId);
-      expect(here.handoff).toMatchObject({ state: "failed", environmentId: box.environmentId });
-      expect(here.handoff).not.toHaveProperty("message");
-      expect(here.handoff).not.toHaveProperty("projectId");
-      expect(here.modelSelection.model).toBe("gpt-5.5");
-      expect(here.snoozedUntil ?? null).toBeNull();
-      expect(here.settledAt ?? null).toBeNull();
+      const failed = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+      if (failed?.state !== "failed" || failed.message === undefined) {
+        return expect.fail("the failed move no longer holds its message");
+      }
+      expect(failed.projectId).toBe("project:box");
+
+      // Only the client that took this move's message back lets it go.
+      const taken = { threadId, handoffId: failed.handoffId, messageId: failed.message.messageId };
+      const refusals = yield* Effect.forEach(
+        [
+          { ...taken, handoffId: "older-move" },
+          { ...taken, messageId: MessageId.make("other") },
+        ],
+        (ack) => Effect.flip(a.handoff.cancel(ack)),
+      );
+      expect(refusals.map((error) => error.message)).toEqual([
+        "This thread's move changed.",
+        "That message is not the one this move carried.",
+      ]);
+      expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toEqual(failed);
+      yield* a.handoff.cancel(taken);
+      const { message: _message, projectId: _projectId, ...kept } = failed;
+      expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toEqual(kept);
+      // Another device that took it back too changes nothing.
+      yield* a.handoff.cancel(taken);
+      expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toEqual(kept);
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
@@ -1563,6 +1586,36 @@ it.live("a machine too old to run a moved message is refused before anything mov
       );
       expect(refused.message).toBe("Update mTalk on Box to move a thread with a message.");
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toBeUndefined();
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a machine the move cannot reach now says so, not that it is too old", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+      const unreachable = new PeerLinkError({
+        reason: "unreachable",
+        message: "Box did not answer.",
+      });
+      const a = yield* makeLaptop(
+        laptopRepo,
+        turns,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        unreachable,
+      );
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, laptopRepo);
+
+      const [option] = yield* a.handoff.options(threadId);
+      expect(option).toMatchObject({ reason: "Box did not answer." });
+      expect(option?.moveWithMessage).toBeUndefined();
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
@@ -1648,6 +1701,25 @@ it.live("a move refuses a message it cannot carry, before anything moves", () =>
       expect(yield* refusal({ threadId, ...to, message: movingMessage(" /logout ") })).toBe(
         "Send /logout on the machine whose provider it signs out.",
       );
+      // A file already stored for a thread is that thread's, and the move would delete it.
+      expect(
+        yield* refusal({
+          threadId,
+          ...to,
+          message: {
+            ...movingMessage("STORED: read this there."),
+            attachments: [
+              {
+                type: "file",
+                id: ChatAttachmentId.make(createAttachmentId(threadId, ".txt") ?? ""),
+                name: "log.txt",
+                mimeType: "text/plain",
+                sizeBytes: 15,
+              },
+            ],
+          },
+        }),
+      ).toBe("A moved message accepts only pending attachment uploads.");
       const sideChat = ThreadId.make("thread:laptop-login:side");
       yield* a.orchestrator.dispatch({
         type: "thread.fork",
@@ -1699,7 +1771,7 @@ it.live("a move refuses a message it cannot carry, before anything moves", () =>
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toBeUndefined();
       expect((yield* a.orchestrator.getThreadProjection(subagent)).thread.handoff).toBeUndefined();
       expect((yield* Ref.get(turns)).map((turn) => turn.text).join()).not.toMatch(
-        /ANSWERS|SIDE|SUBAGENT|logout/,
+        /ANSWERS|SIDE|SUBAGENT|STORED|logout/,
       );
     }),
   ).pipe(Effect.provide(layerTestHost)),

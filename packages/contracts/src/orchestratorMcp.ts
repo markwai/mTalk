@@ -12,6 +12,7 @@ import {
 } from "./chatAttachment.ts";
 import { OrchestrationMessageContext } from "./composerContext.ts";
 import {
+  CommandId,
   ContextTransferId,
   EnvironmentId,
   GitRefName,
@@ -759,6 +760,19 @@ export const threadMoveMessageId = (threadId: ThreadId) => MessageId.make(`${thr
 /** The user's own message a move carried, sent where the thread landed. */
 export const threadMoveUserMessageId = (threadId: ThreadId) =>
   MessageId.make(`${threadId}:message`);
+
+/**
+ * Sending a moved message again on a model: every device derives the same ids, so a second
+ * device's try replays the first instead of starting a second turn. Another model is another
+ * try, so one the thread refused can go again once a working model is picked.
+ */
+export const threadMoveResendIds = (
+  threadId: ThreadId,
+  modelSelection: { readonly instanceId: string; readonly model: string },
+) => {
+  const key = `${threadMoveUserMessageId(threadId)}:again:${modelSelection.instanceId}:${modelSelection.model}`;
+  return { messageId: MessageId.make(key), commandId: CommandId.make(`command:${key}`) };
+};
 
 /** The failure a moved thread records when the user's message it carried could not start. */
 export const THREAD_MOVE_MESSAGE_NOT_SENT_CODE = "thread_move_message_not_sent";
