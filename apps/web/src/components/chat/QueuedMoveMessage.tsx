@@ -25,7 +25,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { restoreMoveMessageToDraft, warnFilesNotReturned } from "./restoreMoveMessage";
+import { restoreMoveMessageToDraft, warnReturnedMessage } from "./restoreMoveMessage";
 
 type MessageMove = Extract<OrchestrationV2ThreadHandoff, { state: "pending" }> & {
   readonly message: NonNullable<
@@ -88,16 +88,24 @@ export function QueuedMoveMessage(props: {
       gt`Could not remove the queued message`,
     );
   // Editing takes it out of the queue into the composer, beside anything typed meanwhile, and
-  // picks its machine here, so the next send still goes there.
+  // picks its machine and model here, as editing a queued run does, so the next send still goes
+  // there.
   const edit = async () => {
     const { message } = handoff;
     if (!(await remove())) return;
-    useComposerDraftStore.getState().setMachinePick(threadRef, {
+    const store = useComposerDraftStore.getState();
+    store.setMachinePick(threadRef, {
       environmentId: handoff.environmentId,
       label: handoff.label,
       ...(handoff.projectId === undefined ? {} : { projectId: handoff.projectId }),
     });
-    warnFilesNotReturned(restoreMoveMessageToDraft(threadRef, message));
+    if (message.modelSelection !== undefined) {
+      store.setModelSelection(threadRef, message.modelSelection, {
+        explicit: true,
+        replaceOptions: true,
+      });
+    }
+    warnReturnedMessage(restoreMoveMessageToDraft(threadRef, message));
   };
 
   return (

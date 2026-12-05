@@ -29,6 +29,7 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type OrchestrationV2ThreadHandoff,
+  type OrchestrationV2ThreadShellHandoff,
   type PreviewAnnotationPayload,
   type ResponseContextRecord,
   type ScopedThreadRef,
@@ -110,7 +111,6 @@ import { environmentServerConfigsAtom, serverEnvironment } from "../../state/ser
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
 import { threadHandoffEnvironment } from "../../state/threadHandoff";
-import { readThreadShell } from "../../state/entities";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import type { HeldMachinePick } from "@t3tools/client-runtime/machine-pick";
@@ -1187,47 +1187,51 @@ export function useComposerSend(input: ComposerSendInput) {
         acknowledgeActiveThreadWoke();
         return;
       }
-      // A failed or cut-off start may still have reached the server. If the server holds the
-      // message, restoring it here could send it twice; else it goes back with the pick. Asked of
-      // the server, not the lagging shell, while still in flight so the follower stays out.
-      const handoffNow =
-        startedMove ??
-        (await readThreadFamily({
-          environmentId,
-          input: { threadId: threadIdForSend },
-        }).then((family) =>
-          family._tag === "Success"
-            ? (family.value.threads.find((thread) => thread.id === threadIdForSend)?.handoff ??
-              null)
-            : readThreadShell({ environmentId, threadId: threadIdForSend })?.handoff,
-        ));
+      // A failed or cut-off start may still have reached the server. Asked of the server, not the
+      // lagging shell, while still in flight so the pick's follower stays out.
+      const read: { readonly handoff: OrchestrationV2ThreadShellHandoff | null } | null =
+        startedMove !== null
+          ? { handoff: startedMove }
+          : await readThreadFamily({
+              environmentId,
+              input: { threadId: threadIdForSend },
+            }).then((family) =>
+              family._tag === "Success"
+                ? {
+                    handoff:
+                      family.value.threads.find((thread) => thread.id === threadIdForSend)
+                        ?.handoff ?? null,
+                  }
+                : null,
+            );
       sendInFlightRef.current = false;
+      const handoffNow = read?.handoff ?? null;
+      // The server holds this message and delivers it once; giving it back could send it twice.
       if (
-        handoffNow?.state === "departed" ||
-        ((handoffNow?.state === "pending" || handoffNow?.state === "departing") &&
-          handoffNow.message?.messageId === movingMessageId)
+        (handoffNow?.state === "pending" || handoffNow?.state === "departing") &&
+        handoffNow.message?.messageId === movingMessageId
       ) {
+        releaseDraftAttachments(composerAttachmentsSnapshot);
+        acknowledgeActiveThreadWoke();
         return;
       }
-      const failedHere =
-        handoffNow?.state === "failed" && handoffNow.message?.messageId === movingMessageId
-          ? {
-              handoffId: handoffNow.handoffId,
-              pick: {
-                environmentId: handoffNow.environmentId,
-                label: handoffNow.label,
-                ...(handoffNow.projectId === undefined ? {} : { projectId: handoffNow.projectId }),
-              },
-            }
-          : null;
-      restoreSendDraft();
-      if (failedHere !== null) {
-        // The failure banner says why; the follower must not bring the message back again.
-        useComposerDraftStore
-          .getState()
-          .setMachinePick({ environmentId, threadId: threadIdForSend }, failedHere.pick, {
-            returnedMoveId: failedHere.handoffId,
-          });
+      // Everything else gives the whole draft back, recorded as this message's return so the
+      // follower never adds a second copy. That is the safe side even when the server could not
+      // be asked, or the thread moved since: a message that did go ahead is refused a second time
+      // while its move waits (D6), and a moved thread's copy here only reads.
+      const sendThreadRef = { environmentId, threadId: threadIdForSend };
+      if (
+        useComposerDraftStore.getState().claimReturnedMoveMessage(sendThreadRef, movingMessageId)
+      ) {
+        restoreSendDraft();
+      }
+      if (handoffNow?.state === "failed" && handoffNow.message?.messageId === movingMessageId) {
+        // The failure banner says why; the pick stays, so sending again retries.
+        useComposerDraftStore.getState().setMachinePick(sendThreadRef, {
+          environmentId: handoffNow.environmentId,
+          label: handoffNow.label,
+          ...(handoffNow.projectId === undefined ? {} : { projectId: handoffNow.projectId }),
+        });
         return;
       }
       setThreadError(

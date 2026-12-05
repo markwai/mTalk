@@ -22168,5 +22168,9 @@
   "72c26bdca02da5c8": "Stopped. Resume to move it.",
   "9e6a8bbcdda1e063": ["A move to ", ["machine"], " is already waiting."],
   "d319d23e67468719": "Could not link these machines. Try again.",
-  "26da66da93d4efce": [["machine"], " links to ", ["source"], " with limited access. Give it full access in Settings → Connections on ", ["machine"], "."]
+  "26da66da93d4efce": [["machine"], " links to ", ["source"], " with limited access. Give it full access in Settings → Connections on ", ["machine"], "."],
+  "65b6f949099a9c6e": "It replied to a message; the composer keeps the reply it already had.",
+  "cd1eb92d29c07d63": "Your message is back in the composer",
+  "ba68d5bb65565e8d": ["Could not read the links on ", ["machine"], ". Try again."],
+  "1ba1efcf8735fb92": ["A link from ", ["source"], " to ", ["machine"], " was left. Remove it in Settings → Connections on ", ["source"], "."]
 }

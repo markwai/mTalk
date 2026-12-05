@@ -362,7 +362,7 @@ const PersistedComposerThreadDraftState = Schema.Struct({
   runtimeMode: Schema.optionalKey(RuntimeMode),
   interactionMode: Schema.optionalKey(ProviderInteractionMode),
   machinePick: Schema.optionalKey(PersistedMachinePick),
-  returnedMoveId: Schema.optionalKey(Schema.String),
+  returnedMoveMessageIds: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 type PersistedComposerThreadDraftState = typeof PersistedComposerThreadDraftState.Type;
 
@@ -496,9 +496,15 @@ export interface ComposerThreadDraftState {
   interactionMode: ProviderInteractionMode | null;
   /** The machine the next message moves this started thread to; kept when the content clears. */
   machinePick?: ComposerMachinePick;
-  /** The failed move whose message already came back to this composer, so it comes back once. */
-  returnedMoveId?: string;
+  /**
+   * Messages of this thread's moves that already came back to this composer, so each comes back
+   * once. Only added to; they go with the draft, or when the thread moves away.
+   */
+  returnedMoveMessageIds?: ReadonlyArray<string>;
 }
+
+/** Enough to cover every move a thread could still hand back; older ones cannot return. */
+const RETURNED_MOVE_MESSAGES_KEPT = 16;
 
 export function composerDraftHasUserContent(
   draft: ComposerThreadDraftState | null | undefined,
@@ -692,12 +698,14 @@ interface ComposerDraftStoreState {
     threadRef: ComposerThreadTarget,
     runtimeMode: RuntimeMode | null | undefined,
   ) => void;
-  setMachinePick: (
-    threadRef: ComposerThreadTarget,
-    pick: ComposerMachinePick | null,
-    /** `returnedMoveId: null` forgets the returned move, once the thread no longer holds it. */
-    options?: { readonly returnedMoveId?: string | null },
-  ) => void;
+  setMachinePick: (threadRef: ComposerThreadTarget, pick: ComposerMachinePick | null) => void;
+  /**
+   * Records that a move's message comes back to this composer; false when it already did, so
+   * whoever restores it checks and records in one step and it comes back once.
+   */
+  claimReturnedMoveMessage: (threadRef: ComposerThreadTarget, messageId: string) => boolean;
+  /** Drops the pick and the returned messages of a thread that moved away. */
+  forgetThreadMove: (threadRef: ComposerThreadTarget) => void;
   setInteractionMode: (
     threadRef: ComposerThreadTarget,
     interactionMode: ProviderInteractionMode | null | undefined,
@@ -968,7 +976,7 @@ function composerDraftContent({
   runtimeMode: _runtimeMode,
   interactionMode: _interactionMode,
   machinePick: _machinePick,
-  returnedMoveId: _returnedMoveId,
+  returnedMoveMessageIds: _returnedMoveMessageIds,
   ...content
 }: ComposerThreadDraftState) {
   return content;
@@ -1074,7 +1082,7 @@ function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
     draft.runtimeMode === null &&
     draft.interactionMode === null &&
     draft.machinePick === undefined &&
-    draft.returnedMoveId === undefined
+    draft.returnedMoveMessageIds === undefined
   );
 }
 
@@ -2249,8 +2257,14 @@ function normalizePersistedDraftsByThreadId(
     const machinePick = isMachinePick(draftCandidate.machinePick)
       ? draftCandidate.machinePick
       : null;
-    const returnedMoveId =
-      typeof draftCandidate.returnedMoveId === "string" ? draftCandidate.returnedMoveId : null;
+    const returnedMoveMessageIds =
+      Array.isArray(draftCandidate.returnedMoveMessageIds) &&
+      draftCandidate.returnedMoveMessageIds.length > 0 &&
+      draftCandidate.returnedMoveMessageIds.every((id: unknown) => typeof id === "string")
+        ? (draftCandidate.returnedMoveMessageIds as ReadonlyArray<string>).slice(
+            -RETURNED_MOVE_MESSAGES_KEPT,
+          )
+        : null;
     const contextIds = new Map<string, string>();
     for (const [kind, entries] of [
       ["image", attachments],
@@ -2344,7 +2358,7 @@ function normalizePersistedDraftsByThreadId(
       !runtimeMode &&
       !interactionMode &&
       machinePick === null &&
-      returnedMoveId === null
+      returnedMoveMessageIds === null
     ) {
       continue;
     }
@@ -2380,7 +2394,7 @@ function normalizePersistedDraftsByThreadId(
       ...(runtimeMode ? { runtimeMode } : {}),
       ...(interactionMode ? { interactionMode } : {}),
       ...(machinePick ? { machinePick: { ...machinePick } } : {}),
-      ...(returnedMoveId ? { returnedMoveId } : {}),
+      ...(returnedMoveMessageIds ? { returnedMoveMessageIds: [...returnedMoveMessageIds] } : {}),
     };
   }
 
@@ -2424,7 +2438,7 @@ function stripLegacyModelSeedsFromEmptyDraftSessions(
       return retained.runtimeMode ||
         retained.interactionMode ||
         retained.machinePick ||
-        retained.returnedMoveId
+        retained.returnedMoveMessageIds
         ? [[threadKey, retained]]
         : [];
     }),
@@ -2487,7 +2501,7 @@ export function partializeComposerDraftStoreState(
       draft.runtimeMode === null &&
       draft.interactionMode === null &&
       draft.machinePick === undefined &&
-      draft.returnedMoveId === undefined
+      draft.returnedMoveMessageIds === undefined
     ) {
       continue;
     }
@@ -2558,7 +2572,9 @@ export function partializeComposerDraftStoreState(
       ...(draft.runtimeMode ? { runtimeMode: draft.runtimeMode } : {}),
       ...(draft.interactionMode ? { interactionMode: draft.interactionMode } : {}),
       ...(draft.machinePick ? { machinePick: { ...draft.machinePick } } : {}),
-      ...(draft.returnedMoveId ? { returnedMoveId: draft.returnedMoveId } : {}),
+      ...(draft.returnedMoveMessageIds
+        ? { returnedMoveMessageIds: [...draft.returnedMoveMessageIds] }
+        : {}),
     };
     persistedDraftsByThreadKey[threadKey] = persistedDraft;
   }
@@ -2838,7 +2854,9 @@ function toHydratedThreadDraft(
     runtimeMode: persistedDraft.runtimeMode ?? null,
     interactionMode: persistedDraft.interactionMode ?? null,
     ...(persistedDraft.machinePick ? { machinePick: { ...persistedDraft.machinePick } } : {}),
-    ...(persistedDraft.returnedMoveId ? { returnedMoveId: persistedDraft.returnedMoveId } : {}),
+    ...(persistedDraft.returnedMoveMessageIds
+      ? { returnedMoveMessageIds: [...persistedDraft.returnedMoveMessageIds] }
+      : {}),
   };
 }
 
@@ -2893,6 +2911,26 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
   persist(
     (setBase, get) => {
       const set = setBase;
+      /** Applies `update` to the thread's draft, dropping a draft it leaves with nothing in it. */
+      const updateMoveState = (
+        threadRef: ComposerThreadTarget,
+        update: (draft: ComposerThreadDraftState) => ComposerThreadDraftState,
+      ) => {
+        const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
+        if (threadKey.length === 0) return;
+        set((state) => {
+          const base = state.draftsByThreadKey[threadKey] ?? createEmptyThreadDraft();
+          const nextDraft = update(base);
+          if (nextDraft === base) return state;
+          const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
+          if (shouldRemoveDraft(nextDraft)) {
+            delete nextDraftsByThreadKey[threadKey];
+          } else {
+            nextDraftsByThreadKey[threadKey] = nextDraft;
+          }
+          return { draftsByThreadKey: nextDraftsByThreadKey };
+        });
+      };
 
       return {
         draftsByThreadKey: {},
@@ -3647,40 +3685,33 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             return { draftsByThreadKey: nextDraftsByThreadKey };
           });
         },
-        setMachinePick: (threadRef, pick, options) => {
-          const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
-          if (threadKey.length === 0) {
-            return;
-          }
-          set((state) => {
-            const existing = state.draftsByThreadKey[threadKey];
-            if (!existing && pick === null && options?.returnedMoveId == null) {
-              return state;
-            }
-            const base = existing ?? createEmptyThreadDraft();
-            const returnedMoveId =
-              options?.returnedMoveId === null
-                ? undefined
-                : (options?.returnedMoveId ?? base.returnedMoveId);
-            if (
-              Equal.equals(base.machinePick ?? null, pick) &&
-              base.returnedMoveId === returnedMoveId
-            ) {
-              return state;
-            }
-            const { machinePick: _previous, returnedMoveId: _returned, ...rest } = base;
-            const nextDraft: ComposerThreadDraftState = {
-              ...rest,
-              ...(pick === null ? {} : { machinePick: pick }),
-              ...(returnedMoveId === undefined ? {} : { returnedMoveId }),
+        setMachinePick: (threadRef, pick) => {
+          updateMoveState(threadRef, (draft) => {
+            if (Equal.equals(draft.machinePick ?? null, pick)) return draft;
+            const { machinePick: _previous, ...rest } = draft;
+            return pick === null ? rest : { ...rest, machinePick: pick };
+          });
+        },
+        claimReturnedMoveMessage: (threadRef, messageId) => {
+          let claimed = false;
+          updateMoveState(threadRef, (draft) => {
+            const returned = draft.returnedMoveMessageIds ?? [];
+            if (returned.includes(messageId)) return draft;
+            claimed = true;
+            return {
+              ...draft,
+              returnedMoveMessageIds: [...returned, messageId].slice(-RETURNED_MOVE_MESSAGES_KEPT),
             };
-            const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
-            if (shouldRemoveDraft(nextDraft)) {
-              delete nextDraftsByThreadKey[threadKey];
-            } else {
-              nextDraftsByThreadKey[threadKey] = nextDraft;
+          });
+          return claimed;
+        },
+        forgetThreadMove: (threadRef) => {
+          updateMoveState(threadRef, (draft) => {
+            if (draft.machinePick === undefined && draft.returnedMoveMessageIds === undefined) {
+              return draft;
             }
-            return { draftsByThreadKey: nextDraftsByThreadKey };
+            const { machinePick: _pick, returnedMoveMessageIds: _returned, ...rest } = draft;
+            return rest;
           });
         },
         setInteractionMode: (threadRef, interactionMode) => {

@@ -31,16 +31,25 @@ import { elementContextToPreviewAnnotation } from "~/lib/elementContext";
 import { randomUUID } from "~/lib/utils";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
+/** What of a returned message could not come back to the composer. */
+export interface ReturnedMoveMessage {
+  /** Files stay with the thread on its machine. */
+  readonly filesLeft: number;
+  /** The draft already replies to something, so the message's own reply was left out. */
+  readonly replyLeft: boolean;
+}
+
 /**
  * Puts the message a move carried back in its thread's draft as written, after anything the
- * draft holds now: its text below a blank line, its chips and excerpts beside the draft's. Its
- * files stay with the thread on its machine; returns how many could not come back with it.
+ * draft holds now: its text below a blank line, its chips and excerpts beside the draft's. A
+ * message comes back once per device: null when it already did.
  */
 export function restoreMoveMessageToDraft(
   target: ScopedThreadRef,
   message: OrchestrationV2ThreadHandoffMessage,
-): number {
+): ReturnedMoveMessage | null {
   const store = useComposerDraftStore.getState();
+  if (!store.claimReturnedMoveMessage(target, message.messageId)) return null;
   const draft = store.getComposerDraft(target);
   const sentText = stripAttachmentOnlyBootstrapPrompt(stripClaudePromptEffortPrefix(message.text));
   const referenced = new Set(collectInlineContextIds(sentText));
@@ -135,21 +144,32 @@ export function restoreMoveMessageToDraft(
     store.addEnvironmentContexts(target, machines, { appendReference: false });
   }
   if (keepsReply) store.setReplyTo(target, reply);
-  return message.attachments.length;
+  return { filesLeft: message.attachments.length, replyLeft: reply !== undefined && !keepsReply };
 }
 
-/** Tells the user which files of a returned message must be attached again. */
-export function warnFilesNotReturned(count: number) {
-  if (count === 0) return;
+/** Tells the user what of a returned message they must add again. */
+export function warnReturnedMessage(returned: ReturnedMoveMessage | null) {
+  if (returned === null || (returned.filesLeft === 0 && !returned.replyLeft)) return;
+  const replyLeft = m(msg("It replied to a message; the composer keeps the reply it already had."));
   toastManager.add(
     stackedThreadToast({
       type: "warning",
-      title: m(msg("Attach the files again")),
-      description: m(
-        msg(
-          "The thread did not move, so your message is back in the composer without its attachments.",
-        ),
-      ),
+      title:
+        returned.filesLeft > 0
+          ? m(msg("Attach the files again"))
+          : m(msg("Your message is back in the composer")),
+      description: [
+        returned.filesLeft > 0
+          ? m(
+              msg(
+                "The thread did not move, so your message is back in the composer without its attachments.",
+              ),
+            )
+          : null,
+        returned.replyLeft ? replyLeft : null,
+      ]
+        .filter((sentence) => sentence !== null)
+        .join(" "),
     }),
   );
 }

@@ -22535,5 +22535,9 @@
   "72c26bdca02da5c8": "Angehalten. Fortsetzen, um ihn zu verschieben.",
   "9e6a8bbcdda1e063": ["Ein Umzug nach ", ["machine"], " wartet bereits."],
   "d319d23e67468719": "Diese Maschinen konnten nicht verknüpft werden. Versuche es erneut.",
-  "26da66da93d4efce": [["machine"], " ist mit ", ["source"], " nur mit eingeschränktem Zugriff verknüpft. Gib unter Einstellungen → Verbindungen auf ", ["machine"], " vollen Zugriff."]
+  "26da66da93d4efce": [["machine"], " ist mit ", ["source"], " nur mit eingeschränktem Zugriff verknüpft. Gib unter Einstellungen → Verbindungen auf ", ["machine"], " vollen Zugriff."],
+  "65b6f949099a9c6e": "Sie war eine Antwort auf eine Nachricht; der Editor behält die Antwort, die er schon hatte.",
+  "cd1eb92d29c07d63": "Deine Nachricht ist wieder im Editor",
+  "ba68d5bb65565e8d": ["Die Verknüpfungen auf ", ["machine"], " konnten nicht gelesen werden. Versuche es erneut."],
+  "1ba1efcf8735fb92": ["Eine Verknüpfung von ", ["source"], " zu ", ["machine"], " ist geblieben. Entferne sie unter Einstellungen → Verbindungen auf ", ["source"], "."]
 }

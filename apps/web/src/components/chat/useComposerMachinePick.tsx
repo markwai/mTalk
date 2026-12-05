@@ -32,7 +32,7 @@ import {
 } from "@t3tools/contracts";
 import * as Result from "effect/Result";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useThreadShell } from "~/state/entities";
@@ -58,6 +58,7 @@ import {
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -69,7 +70,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { draftSendState } from "./chatViewSend";
-import { restoreMoveMessageToDraft, warnFilesNotReturned } from "./restoreMoveMessage";
+import { restoreMoveMessageToDraft, warnReturnedMessage } from "./restoreMoveMessage";
 import { useHandoffProject } from "./useHandoffProject";
 
 /** What the composer's machine control shows and does on a started thread. */
@@ -85,10 +86,12 @@ export interface MachinePickControl {
   readonly onPick: (environmentId: EnvironmentId) => void;
   /** Clears the pick, whether or not the machines have answered. */
   readonly onKeepHere: () => void;
+  /** Steps the pick to the next machine; before the machines answer, once they do. */
+  readonly cycle: () => void;
 }
 
 /** Linking on send makes full-access links both ways, so this device needs these on each. */
-const LINK_ON_SEND_SCOPES = [AuthAccessWriteScope, ...mcpClientScopes("full-access")];
+export const LINK_ON_SEND_SCOPES = [AuthAccessWriteScope, ...mcpClientScopes("full-access")];
 
 /**
  * A started thread's machine, picked in the composer like its model: held in the thread's draft
@@ -126,51 +129,40 @@ export function useComposerMachinePick(input: {
   const storedPick = useComposerDraftStore((store) =>
     threadRef === null ? null : (store.getComposerDraft(threadRef)?.machinePick ?? null),
   );
-  const returnedMoveId = useComposerDraftStore((store) =>
-    threadRef === null ? null : (store.getComposerDraft(threadRef)?.returnedMoveId ?? null),
-  );
   const detailHandoff = input.handoff;
-  const returned = returnedMoveMessage(detailHandoff, returnedMoveId);
+  const returned = returnedMoveMessage(detailHandoff);
   const handoffState = shell?.handoff?.state ?? null;
-  const returnedHandoffId = returned?.handoffId ?? null;
-  // The returned message this draft already took back stops mattering once the thread's
-  // failed move no longer holds it.
-  const staleReturnedMoveId =
-    returnedMoveId !== null &&
-    detailHandoff !== undefined &&
-    !(
-      detailHandoff?.state === "failed" &&
-      detailHandoff.handoffId === returnedMoveId &&
-      detailHandoff.message !== undefined
-    );
+  const returnedMessageId = returned?.message.messageId ?? null;
   const followMove = useEffectEvent((departed: boolean) => {
     if (threadRef === null) return;
     const drafts = useComposerDraftStore.getState();
     if (departed) {
-      drafts.setMachinePick(threadRef, null, { returnedMoveId: null });
+      drafts.forgetThreadMove(threadRef);
       return;
     }
-    if (returned === null) {
-      if (staleReturnedMoveId) {
-        drafts.setMachinePick(threadRef, storedPick, { returnedMoveId: null });
-      }
-      return;
-    }
-    // This device's own send restores its whole draft and marks the move returned itself.
+    if (returned === null) return;
+    // This device's own send restores its whole draft and records the message itself.
     if (draftSendState(scopedThreadKey(threadRef)).sendInFlight.current) return;
-    // Beside whatever the draft holds now, then marked, so it comes back once.
-    warnFilesNotReturned(restoreMoveMessageToDraft(threadRef, returned.message));
-    drafts.setMachinePick(threadRef, returned.pick, { returnedMoveId: returned.handoffId });
+    // Checked against what already came back when this runs, so it comes back once.
+    const restored = restoreMoveMessageToDraft(threadRef, returned.message);
+    if (restored === null) return;
+    // A pick this device holds is its own; a failed move only fills an empty one.
+    if (drafts.getComposerDraft(threadRef)?.machinePick === undefined) {
+      drafts.setMachinePick(threadRef, returned.pick);
+    }
+    warnReturnedMessage(restored);
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the server settles the move; this device's draft follows it: a moved thread drops its pick, a failed one gets its message back once
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the server settles the move; this device's draft follows it: a moved thread drops its pick, a failed one gives its message back once
   useEffect(() => {
     if (threadKey === null) return;
-    if (handoffState === "departed" || returnedHandoffId !== null || staleReturnedMoveId) {
+    if (handoffState === "departed" || returnedMessageId !== null) {
       followMove(handoffState === "departed");
     }
-  }, [threadKey, handoffState, returnedHandoffId, staleReturnedMoveId]);
+  }, [threadKey, handoffState, returnedMessageId]);
   const [open, setOpen] = useState(false);
   const [projectFor, setProjectFor] = useState<MachinePickRow | null>(null);
+  // A step asked for before the machines answered; the picker that asks them is open meanwhile.
+  const cycleRequested = useRef(false);
 
   const source = environments.find((environment) => environment.environmentId === sourceId);
   const available =
@@ -194,9 +186,9 @@ export function useComposerMachinePick(input: {
     handoff?.state === "departing" ||
     (handoff?.state === "pending" && handoff.message !== undefined);
   // A stored pick holds the next send even when the control cannot show, so it never runs here.
-  const held = input.started && threadRef !== null && !messageMoving ? storedPick : null;
+  const pick = input.started && threadRef !== null && !messageMoving ? storedPick : null;
   // The other machines are asked only once someone looks: asking reaches every linked one.
-  const asking = available && (open || held !== null || projectFor !== null);
+  const asking = available && (open || pick !== null || projectFor !== null);
   const linkedNames = useLinkedEnvironments(available ? sourceId : null);
   const linkedQuery = useEnvironmentQuery(
     asking && threadRef !== null
@@ -241,11 +233,11 @@ export function useComposerMachinePick(input: {
         candidate.environmentId === sourceId && candidate.status !== "expired",
     );
   };
-  // A pick that links on send acts only on the target's whole list of links.
-  const linkTarget = held?.linksOnSend === true ? held.environmentId : null;
-  const targetLinks = useEnvironmentQuery(
-    linkTarget === null ? null : peerLinkEnvironment.list({ environmentId: linkTarget, input: {} }),
-  );
+  // Linking on send decides on both machines' links as they are at send.
+  const readLinks = useAtomQueryRunner(peerLinkEnvironment.list, {
+    reportFailure: false,
+    refresh: true,
+  });
   const link = useAtomCommand(peerLinkEnvironment.link, {
     // The failure cause holds the request, and with it the code; keep it out of the console.
     reportFailure: false,
@@ -309,6 +301,12 @@ export function useComposerMachinePick(input: {
           provider: input.provider,
           resolve: m,
         });
+  // A pick made to link on send whose machine has been linked since moves as a linked one does.
+  const heldRow = rows?.find((row) => row.environmentId === pick?.environmentId);
+  const held: HeldMachinePick | null =
+    pick?.linksOnSend === true && heldRow !== undefined && !heldRow.linksOnSend
+      ? (({ linksOnSend: _linksOnSend, ...linked }) => linked)(pick)
+      : pick;
   const optionsError = linkedQuery.data === null ? linkedQuery.error : null;
   const sourceLabel = source?.entry.target.label ?? null;
   // Why a stored pick cannot go now, when what is blocking it is known here.
@@ -326,18 +324,6 @@ export function useComposerMachinePick(input: {
               ? m(msg`This app may not move threads on ${{ machine: sourceLabel }}.`)
               : m(msg`Linked environments is off on ${{ via: sourceLabel }}`)
             : m(msg`${{ machine }} can no longer take this thread.`);
-  // Linking back is decided on the target's own list of links, never on a guess.
-  const targetBackLink = targetLinks.data?.links.find(
-    (candidate) => candidate.environmentId === sourceId && candidate.status !== "expired",
-  );
-  const linkBackReason =
-    held === null || linkTarget === null
-      ? null
-      : targetLinks.data === null
-        ? (targetLinks.error ?? m(msg`Checking ${{ machine: held.label }}…`))
-        : targetBackLink !== undefined && targetBackLink.access !== "full-access"
-          ? restrictedLinkBackReason({ source: sourceLabel ?? "", machine: held.label }, m)
-          : null;
   const blockReason =
     held === null
       ? null
@@ -345,10 +331,10 @@ export function useComposerMachinePick(input: {
         ? unavailableReason(held.label)
         : asking && optionsError !== null
           ? optionsError
-          : (heldMachinePickBlockReason(held, rows, m) ?? linkBackReason);
+          : heldMachinePickBlockReason(held, rows, m);
 
-  const setPick = (pick: HeldMachinePick | null) => {
-    if (threadRef !== null) useComposerDraftStore.getState().setMachinePick(threadRef, pick);
+  const setPick = (next: HeldMachinePick | null) => {
+    if (threadRef !== null) useComposerDraftStore.getState().setMachinePick(threadRef, next);
   };
   const keepHere = () => setPick(null);
   const pickRow = (row: MachinePickRow, projectId: ProjectId | null) =>
@@ -370,13 +356,11 @@ export function useComposerMachinePick(input: {
   /** Links both machines with full access when the pick needs it; resolves to why not, or null. */
   const linkBeforeSend = async (): Promise<string | null> => {
     if (held === null || held.linksOnSend !== true || sourceId === null) return null;
-    const there = linkable.find((machine) => machine.environmentId === held.environmentId);
-    const linkedThere =
-      linkedQuery.data?.options.some((option) => option.environmentId === held.environmentId) ??
-      null;
-    if (linkedThere === false && there === undefined) {
-      return gt`${{ machine: held.label }} can no longer take this thread.`;
-    }
+    // Linking reads and writes on both machines, so it needs this app connected to each.
+    const there = linkable.find(
+      (machine) => machine.environmentId === held.environmentId && machine.connected,
+    );
+    if (there === undefined) return gt`${{ machine: held.label }} can no longer take this thread.`;
     const couldNotLink = gt`Could not link these machines. Try again.`;
     const failureMessage = (failure: unknown) =>
       typeof failure === "object" &&
@@ -411,30 +395,72 @@ export function useComposerMachinePick(input: {
         ? gt`Linking was interrupted.`
         : failureMessage(squashAtomCommandFailure(linked));
     };
+    /** One machine's links as they are now; why not, when they cannot be read. */
+    const linksOn = async (environmentId: EnvironmentId, machine: string) => {
+      const read = await readLinks({ environmentId, input: {} });
+      if (read._tag === "Success") return read.value.links;
+      const error = isAtomCommandInterrupted(read) ? null : squashAtomCommandFailure(read);
+      return error instanceof Error && error.message !== ""
+        ? error.message
+        : gt`Could not read the links on ${{ machine }}. Try again.`;
+    };
+    const source = sourceLabel ?? "";
     // Both ways before anything moves, so the thread can come home the same way.
     const failure = await linkBothWays({
-      linkedThere,
-      linkBack: targetLinks.data === null ? undefined : (targetBackLink ?? null),
-      readError: targetLinks.data === null ? targetLinks.error : null,
-      checking: gt`Checking ${{ machine: held.label }}…`,
-      restrictedBack: restrictedLinkBackReason(
-        { source: sourceLabel ?? "", machine: held.label },
-        m,
-      ),
-      linkThere: () =>
-        there === undefined ? Promise.resolve(couldNotLink) : linkOnce(sourceId, there),
+      readLinks: async () => {
+        const [here, back] = await Promise.all([
+          linksOn(sourceId, source),
+          linksOn(held.environmentId, held.label),
+        ]);
+        if (typeof here === "string") return here;
+        if (typeof back === "string") return back;
+        const live = (link: PeerLinkSummary, to: EnvironmentId) =>
+          link.environmentId === to && link.status !== "expired";
+        return {
+          linkedThere: here.some((link) => live(link, held.environmentId)),
+          linkBack: back.find((link) => live(link, sourceId)) ?? null,
+        };
+      },
+      restrictedBack: restrictedLinkBackReason({ source, machine: held.label }, m),
+      linkThere: () => linkOnce(sourceId, there),
       linkBackNow: () =>
         linkOnce(held.environmentId, {
           environmentId: sourceId,
-          label: sourceLabel ?? "",
+          label: source,
           urls: sourceUrls,
         }),
       unlinkThere: () =>
-        unlink({ environmentId: sourceId, input: { environmentId: held.environmentId } }),
+        unlink({ environmentId: sourceId, input: { environmentId: held.environmentId } }).then(
+          (result) => result._tag !== "Failure",
+        ),
+      leftThere: (linkBackFailure) =>
+        `${linkBackFailure} ${gt`A link from ${{ source }} to ${{ machine: held.label }} was left. Remove it in Settings → Connections on ${{ source }}.`}`,
     });
     linkedQuery.refresh();
-    targetLinks.refresh();
     return failure;
+  };
+
+  const stepPick = (answered: ReadonlyArray<MachinePickRow>) => {
+    const pickable = answered.filter((row) => row.current || row.reason === null);
+    const index = pickable.findIndex(
+      (row) => row.environmentId === (held?.environmentId ?? sourceId),
+    );
+    const next = pickable[(index + 1) % pickable.length];
+    if (next) onPick(next.environmentId);
+  };
+  const answered = rows !== null;
+  const stepWhenAnswered = useEffectEvent(() => {
+    if (!cycleRequested.current || rows === null) return;
+    cycleRequested.current = false;
+    stepPick(rows);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a step asked for before the other machines answered applies once their answer arrives
+  useEffect(() => {
+    if (answered) stepWhenAnswered();
+  }, [answered]);
+  const cycle = () => {
+    if (rows === null) cycleRequested.current = true;
+    else stepPick(rows);
   };
 
   const offersOtherMachines =
@@ -454,9 +480,14 @@ export function useComposerMachinePick(input: {
           retry: linkedQuery.refresh,
           picked: held?.environmentId ?? null,
           pickedLabel: held?.label ?? null,
-          onOpenChange: setOpen,
+          onOpenChange: (next) => {
+            // Closing the picker before the machines answer drops a step asked for meanwhile.
+            if (!next) cycleRequested.current = false;
+            setOpen(next);
+          },
           onPick,
           onKeepHere: keepHere,
+          cycle,
         }
       : null;
 

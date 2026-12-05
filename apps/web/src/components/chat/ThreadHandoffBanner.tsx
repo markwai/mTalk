@@ -31,7 +31,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { restoreMoveMessageToDraft, warnFilesNotReturned } from "./restoreMoveMessage";
+import { restoreMoveMessageToDraft, warnReturnedMessage } from "./restoreMoveMessage";
 
 type HandoffShell = Pick<EnvironmentThreadShell, "environmentId" | "id" | "handoff"> & {
   readonly linkOrigin?: EnvironmentThreadShell["linkOrigin"];
@@ -146,7 +146,13 @@ export function useThreadHandoffBannerItem(
   const icon = <MonitorUpIcon />;
   const machine = handoff.label;
   switch (handoff.state) {
-    case "pending":
+    case "pending": {
+      // The message comes back from the thread's own read of this same move; a read that shows
+      // another move cannot give it back, so the button waits for one that matches.
+      const carried =
+        detailHandoff?.state === "pending" && detailHandoff.handoffId === handoff.handoffId
+          ? detailHandoff.message
+          : undefined;
       return {
         id,
         variant: "info",
@@ -166,20 +172,12 @@ export function useThreadHandoffBannerItem(
           <Button
             size="xs"
             variant="ghost"
-            // A carried message comes back to the composer, so its text must be at hand.
             disabled={
-              cancelling ||
-              !canMove ||
-              (handoff.message !== undefined &&
-                (detailHandoff?.state !== "pending" || detailHandoff.message === undefined))
+              cancelling || !canMove || (handoff.message !== undefined && carried === undefined)
             }
             onClick={() => {
               setCancelling(true);
               const threadRef = scopeThreadRef(shell.environmentId, shell.id);
-              const carried =
-                detailHandoff?.state === "pending" && detailHandoff.handoffId === handoff.handoffId
-                  ? detailHandoff.message
-                  : undefined;
               void cancel({
                 environmentId: shell.environmentId,
                 input: { threadId: shell.id, handoffId: handoff.handoffId },
@@ -189,7 +187,7 @@ export function useThreadHandoffBannerItem(
                 // the thread stays here.
                 if (result._tag !== "Failure" && carried !== undefined) {
                   useComposerDraftStore.getState().setMachinePick(threadRef, null);
-                  warnFilesNotReturned(restoreMoveMessageToDraft(threadRef, carried));
+                  warnReturnedMessage(restoreMoveMessageToDraft(threadRef, carried));
                   return;
                 }
                 if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
@@ -208,6 +206,7 @@ export function useThreadHandoffBannerItem(
           </Button>
         ),
       };
+    }
     case "departing":
       return { id, variant: "info", icon, title: gt`Moving to ${{ machine }}…` };
     case "departed": {

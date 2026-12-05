@@ -3168,17 +3168,9 @@ export default function ChatView(props: ChatViewProps) {
         if (!canChangeEnvironment && envLocked && pickControl !== null) {
           event.preventDefault();
           if (event.repeat) return true;
-          // Before the machines answer there is nothing to cycle: open the picker, which asks.
-          if (pickControl.rows === null) {
-            composerRef.current?.openControl("composer.host");
-            return true;
-          }
-          const pickable = pickControl.rows.filter((row) => row.current || row.reason === null);
-          const index = pickable.findIndex(
-            (row) => row.environmentId === (pickControl.picked ?? activeThread?.environmentId),
-          );
-          const next = pickable[(index + 1) % pickable.length];
-          if (next) pickControl.onPick(next.environmentId);
+          // Before the machines answer, the picker shows them being asked; the step follows.
+          if (pickControl.rows === null) composerRef.current?.openControl("composer.host");
+          pickControl.cycle();
           return true;
         }
         if (!canChangeEnvironment) return false;

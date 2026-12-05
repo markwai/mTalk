@@ -12,6 +12,7 @@ import {
   linkBothWays,
   machinePickAvailable,
   machinePickRows,
+  type LinksAtSend,
   returnedMoveMessage,
 } from "./machinePick.ts";
 
@@ -284,7 +285,7 @@ describe("a failed move's message", () => {
     attachments: [],
   };
 
-  it("comes back once, with the pick it was sent with", () => {
+  it("comes back with the pick it was sent with", () => {
     const failed = {
       state: "failed" as const,
       handoffId: "h1",
@@ -294,24 +295,26 @@ describe("a failed move's message", () => {
       message,
       projectId: ProjectId.make("project-studio"),
     };
-    expect(returnedMoveMessage(failed, undefined)).toEqual({
+    expect(returnedMoveMessage(failed)).toEqual({
       handoffId: "h1",
       message,
       pick: { environmentId: studio, label: "Studio", projectId: "project-studio" },
     });
-    expect(returnedMoveMessage(failed, "h1")).toBeNull();
     // An uncertain move keeps its message.
     expect(
-      returnedMoveMessage(
-        { state: "departing", handoffId: "h1", environmentId: studio, label: "Studio", message },
-        undefined,
-      ),
+      returnedMoveMessage({
+        state: "departing",
+        handoffId: "h1",
+        environmentId: studio,
+        label: "Studio",
+        message,
+      }),
     ).toBeNull();
   });
 });
 
 describe("linking on send", () => {
-  const steps = () => {
+  const steps = (unlinked = true) => {
     const calls: string[] = [];
     return {
       calls,
@@ -329,13 +332,18 @@ describe("linking on send", () => {
         },
       unlinkThere: async () => {
         calls.push("unlink there");
+        return unlinked;
       },
     };
   };
   const base = {
-    readError: null,
-    checking: "Checking Box…",
     restrictedBack: "Box links to Laptop with limited access.",
+    leftThere: (failure: string) => `${failure} A link to Box was left.`,
+  };
+  /** Links as read at send, counting reads. */
+  const readsAtSend = (links: LinksAtSend | string) => {
+    const reads = { count: 0 };
+    return { reads, readLinks: async () => (reads.count++, links) };
   };
 
   it("links there, then back, in that order", async () => {
@@ -343,8 +351,7 @@ describe("linking on send", () => {
     await expect(
       linkBothWays({
         ...base,
-        linkedThere: false,
-        linkBack: null,
+        ...readsAtSend({ linkedThere: false, linkBack: null }),
         linkThere: run.linkThere(),
         linkBackNow: run.linkBackNow(),
         unlinkThere: run.unlinkThere,
@@ -358,8 +365,7 @@ describe("linking on send", () => {
     await expect(
       linkBothWays({
         ...base,
-        linkedThere: false,
-        linkBack: null,
+        ...readsAtSend({ linkedThere: false, linkBack: null }),
         linkThere: run.linkThere(),
         linkBackNow: run.linkBackNow("Box refused the code."),
         unlinkThere: run.unlinkThere,
@@ -368,42 +374,47 @@ describe("linking on send", () => {
     expect(run.calls).toEqual(["link there", "link back", "unlink there"]);
   });
 
-  it("keeps a link there it did not make when the link back fails", async () => {
+  it("says a link was left when undoing it fails", async () => {
+    const run = steps(false);
+    await expect(
+      linkBothWays({
+        ...base,
+        ...readsAtSend({ linkedThere: false, linkBack: null }),
+        linkThere: run.linkThere(),
+        linkBackNow: run.linkBackNow("Box refused the code."),
+        unlinkThere: run.unlinkThere,
+      }),
+    ).resolves.toBe("Box refused the code. A link to Box was left.");
+  });
+
+  it("never undoes a link there that the links read at send already show", async () => {
     const run = steps();
-    await linkBothWays({
-      ...base,
-      linkedThere: true,
-      linkBack: null,
-      linkThere: run.linkThere(),
-      linkBackNow: run.linkBackNow("Box refused the code."),
-      unlinkThere: run.unlinkThere,
-    });
+    const read = readsAtSend({ linkedThere: true, linkBack: null });
+    await expect(
+      linkBothWays({
+        ...base,
+        ...read,
+        linkThere: run.linkThere(),
+        linkBackNow: run.linkBackNow("Box refused the code."),
+        unlinkThere: run.unlinkThere,
+      }),
+    ).resolves.toBe("Box refused the code.");
+    expect(read.reads.count).toBe(1);
     expect(run.calls).toEqual(["link back"]);
   });
 
-  it("links nothing while either machine's links are unknown or unreadable", async () => {
-    for (const unknown of [
-      { linkedThere: null, linkBack: null, readError: null, says: "Checking Box…" },
-      { linkedThere: false, linkBack: undefined, readError: null, says: "Checking Box…" },
-      {
-        linkedThere: false,
-        linkBack: undefined,
-        readError: "Box did not answer.",
-        says: "Box did not answer.",
-      },
-    ] as const) {
-      const run = steps();
-      await expect(
-        linkBothWays({
-          ...base,
-          ...unknown,
-          linkThere: run.linkThere(),
-          linkBackNow: run.linkBackNow(),
-          unlinkThere: run.unlinkThere,
-        }),
-      ).resolves.toBe(unknown.says);
-      expect(run.calls).toEqual([]);
-    }
+  it("links nothing when the links cannot be read at send", async () => {
+    const run = steps();
+    await expect(
+      linkBothWays({
+        ...base,
+        ...readsAtSend("Box did not answer."),
+        linkThere: run.linkThere(),
+        linkBackNow: run.linkBackNow(),
+        unlinkThere: run.unlinkThere,
+      }),
+    ).resolves.toBe("Box did not answer.");
+    expect(run.calls).toEqual([]);
   });
 
   it("never raises an existing link back, and needs none when it is full access", async () => {
@@ -412,8 +423,7 @@ describe("linking on send", () => {
       await expect(
         linkBothWays({
           ...base,
-          linkedThere: false,
-          linkBack: { access },
+          ...readsAtSend({ linkedThere: false, linkBack: { access } }),
           linkThere: run.linkThere(),
           linkBackNow: run.linkBackNow(),
           unlinkThere: run.unlinkThere,
@@ -425,8 +435,7 @@ describe("linking on send", () => {
     await expect(
       linkBothWays({
         ...base,
-        linkedThere: false,
-        linkBack: { access: "full-access" },
+        ...readsAtSend({ linkedThere: false, linkBack: { access: "full-access" } }),
         linkThere: run.linkThere(),
         linkBackNow: run.linkBackNow(),
         unlinkThere: run.unlinkThere,

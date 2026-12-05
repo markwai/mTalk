@@ -830,7 +830,8 @@ describe("composerDraftStore machine pick", () => {
   // The pick waits with the thread's draft for its next message, as a model pick does.
   it("outlives a sent message's content and a reload, and goes when cleared", () => {
     const store = useComposerDraftStore.getState();
-    store.setMachinePick(threadRef, pick, { returnedMoveId: "handoff-1" });
+    store.setMachinePick(threadRef, pick);
+    expect(store.claimReturnedMoveMessage(threadRef, "message-1")).toBe(true);
     store.setPrompt(threadRef, "Run it on the box");
     store.clearComposerContent(threadRef);
     const merge = useComposerDraftStore.persist.getOptions().merge!;
@@ -843,17 +844,28 @@ describe("composerDraftStore machine pick", () => {
     expect(reloaded.draftsByThreadKey[scopedThreadKey(threadRef)]).toMatchObject({
       prompt: "",
       machinePick: pick,
-      returnedMoveId: "handoff-1",
+      returnedMoveMessageIds: ["message-1"],
     });
 
     store.setMachinePick(threadRef, null);
-    // The marker that its message already came back stays, so it never comes back twice.
-    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toMatchObject({
-      returnedMoveId: "handoff-1",
-    });
     expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.machinePick).toBe(
       undefined,
     );
+  });
+
+  // Whoever gives a move's message back checks and records it in one step.
+  it("gives each move's message back once, until the thread moves away", () => {
+    const store = useComposerDraftStore.getState();
+    expect(store.claimReturnedMoveMessage(threadRef, "message-1")).toBe(true);
+    expect(store.claimReturnedMoveMessage(threadRef, "message-2")).toBe(true);
+    // A newer move, or a cleared pick, takes no earlier record away.
+    store.setMachinePick(threadRef, pick);
+    store.setMachinePick(threadRef, null);
+    expect(store.claimReturnedMoveMessage(threadRef, "message-1")).toBe(false);
+    expect(store.claimReturnedMoveMessage(threadRef, "message-2")).toBe(false);
+    store.setMachinePick(threadRef, pick);
+    store.forgetThreadMove(threadRef);
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toBeNull();
   });
 });
 

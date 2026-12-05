@@ -948,7 +948,7 @@ export const BranchToolbar = memo(function BranchToolbar({
 });
 
 /** The run-context menu's machines on a started thread: the pick moves it with the next message. */
-function MachinePickMenuGroup(props: {
+export function MachinePickMenuGroup(props: {
   readonly control: MachinePickControl;
   readonly current: EnvironmentOption | null;
 }) {

@@ -250,15 +250,11 @@ export function machinePickAvailable(input: {
 }
 
 /**
- * The message a failed move hands back, once per move: it goes back into the composer with
- * the pick set again, so sending retries.
+ * The message a failed move hands back: it goes back into the composer with the pick set again,
+ * so sending retries. Each device takes it back once.
  */
-export function returnedMoveMessage(
-  handoff: OrchestrationV2ThreadHandoff | null | undefined,
-  alreadyReturned: string | null | undefined,
-) {
+export function returnedMoveMessage(handoff: OrchestrationV2ThreadHandoff | null | undefined) {
   if (handoff?.state !== "failed" || handoff.message === undefined) return null;
-  if (handoff.handoffId === alreadyReturned) return null;
   return {
     handoffId: handoff.handoffId,
     message: handoff.message,
@@ -270,39 +266,43 @@ export function returnedMoveMessage(
   };
 }
 
+/** Both machines' links as read at send: one there from the thread's machine, and one back. */
+export interface LinksAtSend {
+  readonly linkedThere: boolean;
+  readonly linkBack: { readonly access: string } | null;
+}
+
 /**
  * Links the thread's machine and a pick that links on send both ways, with full access, before
- * the message moves the thread; resolves to why it could not, or null. It acts only on what is
- * known of both machines' links, and a link it made there goes again when the one back fails,
- * so a failed send leaves nothing behind.
+ * the message moves the thread; resolves to why it could not, or null. It decides on both
+ * machines' links as read now, never on a list kept from earlier, and a link it made there goes
+ * again when the one back fails, so a failed send leaves nothing behind.
  */
 export async function linkBothWays(input: {
-  /** The thread's machine already links there; null while its links are still being read. */
-  readonly linkedThere: boolean | null;
-  /** The picked machine's link back; null when it has none, undefined while unknown. */
-  readonly linkBack: { readonly access: string } | null | undefined;
-  /** Why the links could not be read, when reading them failed. */
-  readonly readError: string | null;
-  /** What to say while they are still being read. */
-  readonly checking: string;
+  /** Reads both machines' links now; why not, when either cannot be read. */
+  readonly readLinks: () => Promise<LinksAtSend | string>;
   readonly restrictedBack: string;
   readonly linkThere: () => Promise<string | null>;
   readonly linkBackNow: () => Promise<string | null>;
-  readonly unlinkThere: () => Promise<unknown>;
+  /** Removes the link made there; false when it could not. */
+  readonly unlinkThere: () => Promise<boolean>;
+  /** What to say when the link back failed and the one made there could not be removed. */
+  readonly leftThere: (linkBackFailure: string) => string;
 }): Promise<string | null> {
-  if (input.readError !== null) return input.readError;
-  if (input.linkedThere === null || input.linkBack === undefined) return input.checking;
+  const links = await input.readLinks();
+  if (typeof links === "string") return links;
   // A link back with less than full access is its owner's to raise, never this send's.
-  if (input.linkBack !== null && input.linkBack.access !== "full-access") {
+  if (links.linkBack !== null && links.linkBack.access !== "full-access") {
     return input.restrictedBack;
   }
-  const madeThere = !input.linkedThere;
+  // Only a link this send made is this send's to undo.
+  const madeThere = !links.linkedThere;
   if (madeThere) {
     const there = await input.linkThere();
     if (there !== null) return there;
   }
-  if (input.linkBack !== null) return null;
+  if (links.linkBack !== null) return null;
   const back = await input.linkBackNow();
-  if (back !== null && madeThere) await input.unlinkThere().catch(() => undefined);
-  return back;
+  if (back === null || !madeThere) return back;
+  return (await input.unlinkThere().catch(() => false)) ? back : input.leftThere(back);
 }

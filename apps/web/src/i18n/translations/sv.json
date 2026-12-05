@@ -22299,5 +22299,9 @@
   "72c26bdca02da5c8": "Stoppad. Återuppta för att flytta den.",
   "9e6a8bbcdda1e063": ["En flytt till ", ["machine"], " väntar redan."],
   "d319d23e67468719": "Det gick inte att länka de här maskinerna. Försök igen.",
-  "26da66da93d4efce": [["machine"], " är länkad till ", ["source"], " med begränsad åtkomst. Ge full åtkomst under Inställningar → Anslutningar på ", ["machine"], "."]
+  "26da66da93d4efce": [["machine"], " är länkad till ", ["source"], " med begränsad åtkomst. Ge full åtkomst under Inställningar → Anslutningar på ", ["machine"], "."],
+  "65b6f949099a9c6e": "Det svarade på ett meddelande; skrivfältet behåller svaret det redan hade.",
+  "cd1eb92d29c07d63": "Ditt meddelande är tillbaka i skrivfältet",
+  "ba68d5bb65565e8d": ["Det gick inte att läsa länkarna på ", ["machine"], ". Försök igen."],
+  "1ba1efcf8735fb92": ["En länk från ", ["source"], " till ", ["machine"], " blev kvar. Ta bort den under Inställningar → Anslutningar på ", ["source"], "."]
 }
