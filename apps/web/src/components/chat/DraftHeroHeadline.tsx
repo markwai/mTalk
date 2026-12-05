@@ -75,8 +75,7 @@ export function DraftHeroHeadline({
     draftId ? isTriagePrompt(store.getComposerDraft(draftId)?.prompt ?? "") : false,
   );
   const openAddProject = () => openCommandPalette({ open: "add-project", draftId });
-  const { canStartScratch, scratchEnvironmentId, scratchWorkspaceRootFor, openScratchProject } =
-    useScratchProject();
+  const { scratchEnvironmentId, scratchWorkspaceRootFor, openScratchProject } = useScratchProject();
   const openProjectDraft = useNewThreadHandler();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -131,7 +130,7 @@ export function DraftHeroHeadline({
             project.id === activeProjectRef.projectId,
         ) ?? null);
   const scratchTargetEnvironmentId = scratchEnvironmentId(activeProjectRef?.environmentId ?? null);
-  const scratchAvailable = canStartScratch(scratchTargetEnvironmentId);
+  const scratchAvailable = scratchTargetEnvironmentId !== null;
   const isScratchDraft =
     activeProject !== null &&
     isScratchProject(activeProject, scratchWorkspaceRootFor(activeProject.environmentId));

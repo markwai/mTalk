@@ -20,7 +20,7 @@ import * as Schema from "effect/Schema";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { scratchRootCandidates, ScratchSharedDirectory } from "../project/ManagedProjectFolders.ts";
+import { scratchRootCandidates } from "../project/ManagedProjectFolders.ts";
 import { parseGitfileTarget } from "../project/worktreeContainer.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { makeIsManagedWorktreePath } from "../worktreesDirectory.ts";
@@ -84,8 +84,6 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
       home: yield* HostProcess.HomeDirectory,
       platform: yield* HostProcess.Platform,
       env: yield* HostProcess.Environment,
-      uid: yield* HostProcess.UserId,
-      sharedRoot: yield* ScratchSharedDirectory,
     },
     path,
   );
@@ -109,7 +107,7 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
         threadId: thread.id,
         folder,
       });
-      yield* fileSystem.makeDirectory(folder, { recursive: true });
+      yield* fileSystem.makeDirectory(folder, { recursive: true, mode: 0o700 });
     },
     // Turn start reports a folder that is still missing.
     Effect.orElseSucceed(() => undefined),

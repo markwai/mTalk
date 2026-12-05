@@ -1306,7 +1306,7 @@ it.effect.each([
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
-          scratchRootChanges: Stream.empty,
+          subscribeScratchRootChanges: Effect.succeed(Stream.empty),
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -1654,6 +1654,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     };
     let scansCwd = true;
     let registryProviders: ReadonlyArray<ServerProvider> = [provider];
+    const scratchRoots = yield* Queue.unbounded<string>();
     const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
     const pulled = yield* Queue.unbounded<void>();
     const responses = yield* Queue.unbounded<unknown>();
@@ -1704,7 +1705,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
-        scratchRootChanges: Stream.empty,
+        subscribeScratchRootChanges: Effect.succeed(Stream.fromQueue(scratchRoots)),
         namedProjectsRoot: process.cwd(),
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -1772,6 +1773,13 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     assert.deepEqual(snapshot.config.providers[0]?.skills, [
       { name: "machine-skill", path: "/skills/machine-skill", enabled: true },
     ]);
+    yield* server.write(0, { _tag: "Ack", requestId: configRequest });
+
+    yield* Queue.offer(scratchRoots, "/relocated/scratch");
+    const relocated = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    assert.equal(relocated.type, "snapshot");
+    if (relocated.type === "snapshot")
+      assert.equal(relocated.config.scratchWorkspaceRoot, "/relocated/scratch");
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
 
     // A rescan that only touches a snapshot sends nothing; the next real change does.
@@ -2096,7 +2104,7 @@ it.effect("a missing thread worktree gets its project's skills in the cwd snapsh
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
-        scratchRootChanges: Stream.empty,
+        subscribeScratchRootChanges: Effect.succeed(Stream.empty),
         namedProjectsRoot: process.cwd(),
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),

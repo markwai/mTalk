@@ -66,14 +66,14 @@ failed" reason rather than adding another.
 outside every Git work tree:
 
 1. `<mTalk home>/scratch` — unchanged, so every machine that works today keeps its root.
-2. A per-user data folder: `$XDG_DATA_HOME/mtalk` when set, else
-   `~/Library/Application Support/mTalk Scratch` (macOS), `~/.local/share/mtalk` (Linux) or
-   `%LOCALAPPDATA%\mTalk` (Windows). Covers a repository at the mTalk home itself, or an mTalk home
-   pointed into a project.
-3. macOS only: `/Users/Shared/mTalk-<uid>`, created `0700` directly in the sticky `/Users/Shared`
-   (so no other user can rename or replace it) and used only when it is a real directory owned by
-   this user. This is the one durable, per-user place outside a home directory
-   that is itself a repository.
+2. A per-user data folder: on Linux, an absolute `$XDG_DATA_HOME/mtalk` when set, else
+   `~/.local/share/mtalk`; on macOS, `~/Library/Application Support/mTalk Scratch`; on Windows,
+   `%LOCALAPPDATA%\mTalk`. macOS ignores XDG so the desktop app and shell use the same roots.
+3. macOS only: the per-user system folder `/var/folders/…/0/mTalk`, derived from `TMPDIR` when it
+   ends in `/T`. The `0` folder must be a real directory owned by this user and not writable by
+   group or other users. `mTalk` must also be a real directory owned by this user, with mode `0700`.
+   `/Users/Shared` was rejected: its world-writable parent lets other local accounts plant
+   `CLAUDE.md`, `node_modules`, or `.git` that tools discover by walking parent folders.
 
 Roots 2 and 3 end in `scratch-<hash of the mTalk home>` so two servers on one machine (the app and
 a dev server) never share a root; storage cleanup treats unknown folders in its root as its own.
@@ -84,15 +84,18 @@ repository. **Linux with a whole-home repository and no `XDG_DATA_HOME` outside 
 candidate** — there is no durable, user-writable folder outside home without root — so No project
 stays off there and the message says what was tried.
 
-- **Stability.** A root that already hosts the No project is tried first, so the root does not move
-  back to `~/.mtalk/scratch` when a home repository is later removed (which would turn the old No
+- **Stability.** Roots that already host a No project are tried newest-first by project creation
+  time, so the root does not move back to `~/.mtalk/scratch` when a home repository is later removed (which would turn the old No
   project into an ordinary project). The outside-a-work-tree rule still wins: if a repository
   appears around the current root, the search moves on.
-- **Git errors.** A failed Git check is not an answer: the search stops (it does not fall through
+- **Git errors.** The strict Git driver detects repositories directly; inconclusive errors such as
+  dubious ownership are never treated as outside a repository. A failed Git check is not an answer:
+  the search stops (it does not fall through
   to the next root, so a timeout cannot move the root), the result is not cached, and the user is
   told to try again.
 - **Re-probe on demand.** "Every root failed" is cached briefly; starting a No project asks again,
-  so fixing a machine never needs a restart.
+  so fixing a machine never needs a restart. Every explicit open also re-checks a cached successful
+  root and relocates if a repository appeared; a failed re-check keeps the cached root.
 - **Clients learn the root.** When a probe finds a root the config did not carry, the server sends a
   fresh config snapshot, and `openScratch` waits (within its existing budget) for the project to be
   marked No project before returning.
@@ -105,8 +108,14 @@ stays off there and the message says what was tried.
 
 Mobile (No project row on the project picker, machine list on a No project draft) and web
 (`useScratchProject` and its users, Run on for No project drafts, triage) offer every connected
-machine. Picking one calls `openScratch`; on failure the server's reason is shown. The default
-machine is the selected one, then one known to have a root, then any connected one.
+machine. Picking one calls `openScratch`; on failure the server's reason is shown. Mobile defaults
+to the selected machine if it has a root, then any ready machine with a root,
+then the selected ready machine, then the first ready machine. Prompt links prefer connected
+machines with roots, falling back to any connected machine so the server can explain failures.
+Web keeps upstream's local-first default: local with a root, then the preferred machine with a
+root, then the sole offering machine. The shortcut stays hidden when several remote machines have
+roots and none is preferred. With no published roots, a connected local or preferred machine (or
+the sole connected machine) can still ask the server.
 
 ### Divergence from upstream
 

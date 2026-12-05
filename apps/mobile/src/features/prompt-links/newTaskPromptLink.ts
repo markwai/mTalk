@@ -6,7 +6,10 @@ import {
   type PartialState,
   type StackActionType,
 } from "@react-navigation/native";
-import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
+import {
+  availableScratchWorkspaceRoot,
+  canCreateProjectInEnvironment,
+} from "@t3tools/client-runtime/operations/projects";
 import {
   findPromptLinkProjects,
   findPromptLinkPullRequestThread,
@@ -307,18 +310,19 @@ async function openProjectDraft(project: EnvironmentProject, request: LinkedDraf
 
 async function openScratchDraft(request: LinkedDraftRequest) {
   const serverConfigs = appAtomRegistry.get(environmentServerConfigsAtom);
+  const connected = appAtomRegistry
+    .get(workspaceConnections.environmentsAtom)
+    .filter((environment) => canCreateProjectInEnvironment(environment.connectionState));
+  const offering = connected.filter(
+    (environment) =>
+      availableScratchWorkspaceRoot(
+        environment.connectionState,
+        serverConfigs.get(environment.environmentId),
+      ) !== null,
+  );
   const environmentId = promptLinkScratchEnvironmentId(
     latestThreadEnvironmentIds(appAtomRegistry.get(environmentThreadShells.threadShellsAtom)),
-    appAtomRegistry
-      .get(workspaceConnections.environmentsAtom)
-      .filter(
-        (environment) =>
-          availableScratchWorkspaceRoot(
-            environment.connectionState,
-            serverConfigs.get(environment.environmentId),
-          ) !== null,
-      )
-      .map((environment) => environment.environmentId),
+    (offering.length > 0 ? offering : connected).map((environment) => environment.environmentId),
   );
   if (environmentId === null) {
     Dialog.alert(

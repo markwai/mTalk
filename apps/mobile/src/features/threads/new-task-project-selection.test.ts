@@ -483,7 +483,7 @@ describe("resolveNewTaskScratchOption", () => {
     ).toBeNull();
   });
 
-  it("prefers the selected machine before a published root, then a root before any machine", () => {
+  it("prefers a working machine over a selected machine without a root", () => {
     const environments = [
       { environmentId: otherId, connectionState: "connected" as const },
       { environmentId, connectionState: "connected" as const },
@@ -494,7 +494,7 @@ describe("resolveNewTaskScratchOption", () => {
         serverConfigs: configs,
         selectedEnvironmentId: otherId,
       }),
-    ).toEqual({ environmentId: otherId, ready: true });
+    ).toEqual({ environmentId, ready: true });
     expect(
       resolveNewTaskScratchOption({
         environments,

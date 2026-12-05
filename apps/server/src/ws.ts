@@ -3847,13 +3847,7 @@ export const layerWsRpc = (
               const keybindingsChanges =
                 input.omitKeybindings === true ? Stream.empty : yield* keybindings.subscribeChanges;
               const settingsChanges = yield* serverSettings.subscribeChanges;
-              const scratchRoots = yield* Queue.unbounded<string>();
-              yield* Effect.forkScoped(
-                managedFolders.scratchRootChanges.pipe(
-                  Stream.runForEach((root) => Queue.offer(scratchRoots, root)),
-                ),
-                { startImmediately: true },
-              );
+              const scratchRoots = yield* managedFolders.subscribeScratchRootChanges;
               const remoteTargets = yield* Effect.forkScoped(remoteOpenTargets.resolveTargets(), {
                 startImmediately: true,
               });
@@ -4006,7 +4000,7 @@ export const layerWsRpc = (
                   resolveTargets: () => Fiber.join(remoteTargets),
                 },
                 { resolve: () => Fiber.join(directResult) },
-                Stream.fromQueue(scratchRoots),
+                scratchRoots,
               );
               return Stream.concat(
                 rpcInitialItems([

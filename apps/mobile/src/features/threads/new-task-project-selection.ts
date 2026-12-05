@@ -93,10 +93,15 @@ export function resolveNewTaskScratchOption(input: {
   );
   const candidates = ready.length > 0 ? ready : input.environments;
   const environment =
-    candidates.find((candidate) => candidate.environmentId === input.selectedEnvironmentId) ??
+    candidates.find(
+      (candidate) =>
+        candidate.environmentId === input.selectedEnvironmentId &&
+        input.serverConfigs.get(candidate.environmentId)?.scratchWorkspaceRoot != null,
+    ) ??
     candidates.find(
       (candidate) => input.serverConfigs.get(candidate.environmentId)?.scratchWorkspaceRoot != null,
     ) ??
+    candidates.find((candidate) => candidate.environmentId === input.selectedEnvironmentId) ??
     candidates[0];
   return environment ? { environmentId: environment.environmentId, ready: ready.length > 0 } : null;
 }

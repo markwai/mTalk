@@ -444,13 +444,12 @@ async function renderTriageDraft(screen: ReturnType<typeof setup>) {
   act(() => screen.current.setPrompt(`${playbookPrompt("one")}It is slow.`));
 }
 
-it("offers a connected machine without a root and keeps the switched draft scratch after late config", async () => {
+it("offers a connected machine without a root and keeps the switched draft scratch before config arrives", async () => {
   using screen = setup();
   const one = EnvironmentId.make("one");
   const two = EnvironmentId.make("two");
-  let targetRoot: string | undefined;
   mocks.serverConfig.mockImplementation((environmentId: EnvironmentId) => ({
-    scratchWorkspaceRoot: environmentId === one ? "/a" : targetRoot,
+    scratchWorkspaceRoot: environmentId === one ? "/a" : undefined,
     providers: [],
     settings: DEFAULT_SERVER_SETTINGS,
   }));
@@ -465,7 +464,7 @@ it("offers a connected machine without a root and keeps the switched draft scrat
     two,
   ]);
   mocks.openScratch.mockImplementation(async () => {
-    targetRoot = "/b";
+    screen.projects[2] = { ...screen.projects[2]!, isScratch: true };
     return { _tag: "Success", value: screen.projects[2] };
   });
   await act(async () => {

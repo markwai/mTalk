@@ -59,8 +59,6 @@ describe("scratchEnvironmentId", () => {
         registry: AtomRegistry.make(),
         handleNewThread: async () => null,
       });
-    expect(scratch(local).canStartScratch(local)).toBe(true);
-    expect(scratch(local).canStartScratch(remote)).toBe(false);
     expect(scratch(local).scratchEnvironmentId(other)).toBe(local);
     expect(scratch(null).scratchEnvironmentId(other)).toBe(other);
     expect(scratch(remote).scratchEnvironmentId(remote)).toBeNull();

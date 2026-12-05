@@ -14,7 +14,8 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 
 - Deleting a scratch thread leaves its folder on disk.
 - Git branch, worktree, and diff controls are hidden.
-- If the mTalk home is inside a Git repository, mTalk chooses a separate data folder outside it. On macOS it can use a private folder in `/Users/Shared` when the entire home directory is a repository. On Linux, set an absolute `XDG_DATA_HOME` outside that repository if the entire home is tracked; temporary folders are not used because their files can be purged.
+- If the mTalk home is inside a Git repository, mTalk chooses a separate data folder outside it. On macOS it can use your private system folder (`/var/folders/…/0/mTalk`) when the entire home directory is a repository. Only on Linux, set an absolute `XDG_DATA_HOME` outside that repository if the entire home is tracked; temporary folders are not used because their files can be purged.
+- mTalk keeps the most recently created No project location when it can, and checks again when you open it. On mobile, the selected machine with a working folder wins, then another working machine, then any ready machine. Web prefers your local machine; its shortcut is hidden when several remote machines qualify and none is selected.
 - Every connected machine stays in the picker. If none of its scratch folders can be used, choosing it explains why and how to fix it.
 - Choose **Turn into project** from the thread menu to promote the folder into a real project in place, then **Initialize Git** if needed.
 

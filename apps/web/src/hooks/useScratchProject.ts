@@ -110,7 +110,6 @@ export function createScratchProjectActions(input: {
   };
 
   return {
-    canStartScratch,
     scratchWorkspaceRootFor,
     scratchEnvironmentId,
     openScratchProject,
