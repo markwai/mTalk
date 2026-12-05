@@ -27,7 +27,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
@@ -42,7 +41,7 @@ const IMPORT_EVENT_PREFIX = "thread-import:v1";
 
 /** What the move's divider says to the agent, when the user's own message follows it. */
 const MOVED_HERE =
-  "This thread was just moved here from another machine, with its conversation and its uncommitted work.";
+  "This thread was just moved here from another machine, with its conversation and with any code changes it had.";
 
 /** The imported thread's events could not be written. */
 export class ThreadImportWriteError extends Schema.TaggedError<ThreadImportWriteError>()(
@@ -74,8 +73,19 @@ export class ThreadImportOtherLinkError extends Schema.TaggedError<ThreadImportO
   }
 }
 
+/** The message's attachments could not become the new thread's, so nothing was imported. */
+export class ThreadImportAttachmentError extends Schema.TaggedError<ThreadImportAttachmentError>()(
+  "ThreadImportAttachmentError",
+  { threadId: ThreadId, reason: Schema.String },
+) {
+  override get message(): string {
+    return this.reason;
+  }
+}
+
 export type ThreadImportError =
   | ThreadImportWriteError
+  | ThreadImportAttachmentError
   | ThreadImportOtherLinkError
   | ThreadImportProjectMismatchError;
 
@@ -148,15 +158,38 @@ const make = Effect.gen(function* () {
     "ThreadImportService.importThread",
   )(function* (input) {
     const threadId = yield* importedThreadId(input.source);
-    const created = yield* imports.withLock(
+    // One import at a time per thread, through delivering its message: a retry that overlaps a
+    // slow first attempt must find that message, not send or overwrite it.
+    const imported = yield* imports.withLock(
       threadId,
       Effect.gen(function* () {
         const existing = yield* threads
           .getThreadShell(threadId)
           .pipe(Effect.orElseSucceed(() => null));
         let landed = existing;
+        // The message's attachments become the thread's before it exists, so one that cannot
+        // be kept fails the move cleanly instead of landing a stripped message.
+        let claimed: AttachmentClaims.ClaimedAttachments | undefined;
         if (existing === null) {
-          const workspace = input.workspace === undefined ? undefined : yield* input.workspace;
+          claimed =
+            input.message === undefined
+              ? undefined
+              : yield* AttachmentClaims.claimPendingAttachments({
+                  threadId,
+                  attachments: input.message.attachments,
+                }).pipe(
+                  attachmentServices,
+                  Effect.mapError(
+                    (error) => new ThreadImportAttachmentError({ threadId, reason: error.message }),
+                  ),
+                );
+          const releaseClaims = AttachmentClaims.releaseClaimedAttachments(
+            claimed?.claimedPaths ?? [],
+          ).pipe(attachmentServices, Effect.ignore);
+          const workspace =
+            input.workspace === undefined
+              ? undefined
+              : yield* input.workspace.pipe(Effect.tapError(() => releaseClaims));
           const now = yield* DateTime.now;
           const thread: OrchestrationV2AppThread = {
             createdBy: "agent",
@@ -233,8 +266,8 @@ const make = Effect.gen(function* () {
                   ),
                 ),
               ),
-              // The checkout was made for a thread that now does not exist.
-              Effect.tapError(() => workspace?.undo ?? Effect.void),
+              // The checkout and the claimed files were for a thread that now does not exist.
+              Effect.tapError(() => Effect.andThen(workspace?.undo ?? Effect.void, releaseClaims)),
               // An interrupt can land after the write committed; the thread then owns the checkout.
               Effect.onInterrupt(() =>
                 threads.getThreadShell(threadId).pipe(
@@ -260,14 +293,17 @@ const make = Effect.gen(function* () {
             return yield* new ThreadImportOtherLinkError({ threadId });
           }
         }
-        return landed === null;
+        const created = landed === null;
+        return input.message === undefined
+          ? { created, delivered: undefined }
+          : { created, delivered: yield* deliverMessage(threadId, input, input.message, claimed) };
       }),
     );
     const runId =
-      input.message === undefined
+      imported.delivered === undefined
         ? yield* startContinuation(threadId, input)
-        : yield* deliverMessage(threadId, input, input.message);
-    return { threadId, projectId: input.projectId, created, runId };
+        : imported.delivered.runId;
+    return { threadId, projectId: input.projectId, created: imported.created, runId };
   });
 
   const movedFrom = (input: OrchestratorMcpThreadImportInput) => ({
@@ -279,24 +315,32 @@ const make = Effect.gen(function* () {
   /**
    * Sends the user's message the move carried, as theirs, once: a retried import finds it here.
    * One that cannot start stays in the thread as not sent, with why, so its user can send it again.
+   * Runs under the import's lock. Anything short of recording the message fails the import, so
+   * the source keeps the move uncertain and retries.
    */
   const deliverMessage = Effect.fn("ThreadImportService.deliverMessage")(function* (
     threadId: ThreadId,
     input: Parameters<ThreadImportService["Service"]["importThread"]>[0],
     message: NonNullable<OrchestratorMcpThreadImportInput["message"]>,
+    /** Claimed when this import created the thread; a retry claims the pending uploads again. */
+    claimedOnCreate: AttachmentClaims.ClaimedAttachments | undefined,
   ) {
     const messageId = threadMoveUserMessageId(threadId);
-    const existing = yield* threads.getMessagesById(threadId, [messageId]).pipe(
-      Effect.map((found) => found.get(messageId)),
-      Effect.orElseSucceed(() => undefined),
-    );
-    if (existing !== undefined) return existing.runId;
-    const claimed = yield* AttachmentClaims.claimPendingAttachments({
-      threadId,
-      attachments: message.attachments,
-    }).pipe(attachmentServices, Effect.result);
-    const attachments: ReadonlyArray<ChatAttachment> =
-      claimed._tag === "Success" ? claimed.success.attachments : [];
+    const existing = yield* threads
+      .getMessagesById(threadId, [messageId])
+      .pipe(Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })));
+    const delivered = existing.get(messageId);
+    if (delivered !== undefined) return { runId: delivered.runId };
+    const claimed =
+      claimedOnCreate ??
+      (yield* AttachmentClaims.claimPendingAttachments({
+        threadId,
+        attachments: message.attachments,
+      }).pipe(
+        attachmentServices,
+        Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })),
+      ));
+    const attachments: ReadonlyArray<ChatAttachment> = claimed.attachments;
     const context = remapComposerContextAttachments(
       message.context,
       message.attachments,
@@ -323,18 +367,18 @@ const make = Effect.gen(function* () {
         }),
         Effect.mapError((error): { readonly message: string } => error),
       );
-    const sent: Result.Result<unknown, { readonly message: string }> =
-      claimed._tag === "Failure" ? Result.fail(claimed.failure) : yield* Effect.result(dispatch);
+    const sent = yield* Effect.result(dispatch);
     if (sent._tag === "Success") {
-      return yield* threads.getThreadRecords(threadId, ["runs"]).pipe(
-        Effect.map(
-          (records) => records.runs.find((run) => run.userMessageId === messageId)?.id ?? null,
+      return {
+        runId: yield* threads.getThreadRecords(threadId, ["runs"]).pipe(
+          Effect.map(
+            (records) => records.runs.find((run) => run.userMessageId === messageId)?.id ?? null,
+          ),
+          Effect.orElseSucceed(() => null),
         ),
-        Effect.orElseSucceed(() => null),
-      );
+      };
     }
     yield* Effect.logWarning("thread-import.message-not-sent", { threadId, cause: sent.failure });
-    // The thread already exists. Confirm the import even if the message could not be recorded.
     yield* sink
       .write({
         events: notSentEvents({
@@ -352,8 +396,8 @@ const make = Effect.gen(function* () {
           at: yield* DateTime.now,
         }),
       })
-      .pipe(Effect.ignoreCause({ log: true }));
-    return null;
+      .pipe(Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })));
+    return { runId: null };
   });
 
   /** Sends the continuation prompt once; a retry replays the same command. */

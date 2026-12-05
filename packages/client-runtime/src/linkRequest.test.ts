@@ -482,8 +482,20 @@ describe("linkRequestFailureMessage", () => {
     ).toBe("Already answered.");
     // Why a link could not be made is written for the user: an address that is plain http, say.
     expect(
-      linkRequestFailureMessage({ _tag: "PeerLinkError", message: "Could not reach Box." }),
+      linkRequestFailureMessage({
+        _tag: "PeerLinkError",
+        reason: "unreachable",
+        message: "Could not reach Box.",
+      }),
     ).toBe("Could not reach Box.");
+    // A refusal quotes the other machine, which was just sent the pairing code.
+    expect(
+      linkRequestFailureMessage({
+        _tag: "PeerLinkError",
+        reason: "pairing_rejected",
+        message: "The peer refused the sign-in: code ABCD-1234 is wrong",
+      }),
+    ).toBe("Could not answer the request. Try again.");
     expect(linkRequestFailureMessage({ _tag: "SchemaError", message: "code=abc" })).toBe(
       "Could not answer the request. Try again.",
     );

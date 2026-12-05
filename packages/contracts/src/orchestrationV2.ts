@@ -48,7 +48,11 @@ import {
   TurnItemId,
 } from "./baseSchemas.ts";
 import { AuthMcpClientAccess } from "./auth.ts";
-import { ChatAttachment } from "./chatAttachment.ts";
+import {
+  ChatAttachment,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "./chatAttachment.ts";
 import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
@@ -183,8 +187,11 @@ export type OrchestrationV2WorkflowOrigin = typeof OrchestrationV2WorkflowOrigin
  */
 export const OrchestrationV2ThreadHandoffMessage = Schema.Struct({
   messageId: MessageId,
-  text: Schema.String,
-  attachments: Schema.Array(ChatAttachment),
+  // Capped as a sent turn is: the move rides the thread's shell to every client.
+  text: Schema.String.check(Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_INPUT_CHARS)),
+  attachments: Schema.Array(ChatAttachment).check(
+    Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_ATTACHMENTS),
+  ),
   context: Schema.optionalKey(OrchestrationMessageContext),
   modelSelection: Schema.optionalKey(ModelSelection),
 });

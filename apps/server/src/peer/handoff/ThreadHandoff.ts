@@ -1,6 +1,9 @@
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
 import {
+  type AttachmentCreateUploadUrlInput,
   type ChatAttachment,
+  ChatFileAttachment,
+  ChatImageAttachment,
   CommandId,
   type EnvironmentId,
   isMovedThreadId,
@@ -13,6 +16,7 @@ import {
   type OrchestratorMcpImportedMessage,
   type OrchestratorMcpThreadImportMessage,
   type ProjectId,
+  PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
   type RuntimeMode,
   type ThreadHandoffOption,
   type ThreadHandoffProjectChoice,
@@ -27,6 +31,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as HttpBody from "effect/http/HttpBody";
@@ -122,6 +127,42 @@ const STILL_FENCED =
 
 const SUBAGENTS_STILL_WORK =
   "Background subagents are still working in this thread. Move it once they finish, or stop them.";
+
+/** An upload as `t3_attachment_prepare_upload` takes it, before its size is known. */
+type UploadWithoutSize = AttachmentCreateUploadUrlInput extends infer Upload
+  ? Upload extends unknown
+    ? Omit<Upload, "sizeBytes">
+    : never
+  : never;
+
+type ImportedAttachment = OrchestratorMcpThreadImportMessage["attachments"][number];
+const isFileAttachment = Schema.is(ChatFileAttachment);
+const isImageAttachment = Schema.is(ChatImageAttachment);
+
+/**
+ * How a sent attachment is uploaded there, and what the import then names it. A screenshot's
+ * provenance stays here, as the import's schema leaves it out.
+ */
+const carriedAttachment = (
+  attachment: ChatAttachment,
+):
+  | { readonly upload: UploadWithoutSize; readonly withId: (id: string) => ImportedAttachment }
+  | undefined => {
+  if (isFileAttachment(attachment)) {
+    const { type, name, mimeType } = attachment;
+    return { upload: { type, name, mimeType }, withId: (id) => ({ ...attachment, id }) };
+  }
+  if (!isImageAttachment(attachment)) return undefined;
+  const { name, sizeBytes } = attachment;
+  const mimeType = PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES.find(
+    (supported) => supported === attachment.mimeType.toLowerCase(),
+  );
+  if (mimeType === undefined) return undefined;
+  return {
+    upload: { type: "image", name, mimeType },
+    withId: (id) => ({ type: "image", id, name, mimeType, sizeBytes }),
+  };
+};
 
 const updateThere = (label: string) => `Update mTalk on ${label} to move a thread with a message.`;
 
@@ -339,9 +380,8 @@ const make = Effect.gen(function* () {
     environmentId: EnvironmentId,
     file: {
       readonly path: string;
-      readonly type: "image" | "file";
-      readonly name: string;
-      readonly mimeType: string;
+      /** The upload as the tool takes it; its size is the file's. */
+      readonly upload: UploadWithoutSize;
       readonly unreadable: string;
     },
   ) {
@@ -354,12 +394,7 @@ const make = Effect.gen(function* () {
       );
     const prepared = yield* forwarding
       .call(scope, AttachmentToolkit.tools.t3_attachment_prepare_upload, environmentId, {
-        upload: {
-          type: file.type,
-          name: file.name,
-          mimeType: file.mimeType,
-          sizeBytes: bytes.byteLength,
-        } as never,
+        upload: { ...file.upload, sizeBytes: bytes.byteLength },
       })
       .pipe(Effect.mapError(fromRemote));
     const resolved = yield* links
@@ -372,7 +407,7 @@ const make = Effect.gen(function* () {
     const response = yield* httpClient
       .execute(
         HttpClientRequest.post(`${resolved.url}${prepared.relativeUrl}`).pipe(
-          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, file.mimeType)),
+          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, file.upload.mimeType)),
         ),
       )
       .pipe(
@@ -410,19 +445,16 @@ const make = Effect.gen(function* () {
           attachment,
         });
         const unreadable = `The attachment ${attachment.name} could not be read. Attach it again.`;
-        if (path === null || (attachment.type !== "image" && attachment.type !== "file")) {
+        const carried = carriedAttachment(attachment);
+        if (path === null || carried === undefined) {
           return yield* new ThreadHandoffError({ reason: "failed", message: unreadable });
         }
         const id = yield* upload(scope, environmentId, {
           path,
-          type: attachment.type,
-          name: attachment.name,
-          mimeType: attachment.mimeType,
+          upload: carried.upload,
           unreadable,
         });
-        // A screenshot's provenance stays here, as the import's schema leaves it out.
-        const { source: _source, ...rest } = attachment as ChatAttachment & { source?: unknown };
-        return { ...rest, id } as OrchestratorMcpThreadImportMessage["attachments"][number];
+        return carried.withId(id);
       }),
     );
     const context = remapComposerContextAttachments(
@@ -503,9 +535,11 @@ const make = Effect.gen(function* () {
           ? undefined
           : yield* upload(scope, handoff.environmentId, {
               path: packed.bundlePath,
-              type: "file",
-              name: `${packed.snapshot.slice(0, 12)}.bundle`,
-              mimeType: "application/x-git-bundle",
+              upload: {
+                type: "file",
+                name: `${packed.snapshot.slice(0, 12)}.bundle`,
+                mimeType: "application/x-git-bundle",
+              },
               unreadable: "The bundle could not be read.",
             });
       const carried =

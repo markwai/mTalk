@@ -384,10 +384,20 @@ export function linkRequestAnswerInput(
 /** Failures whose message is written for the user and never echoes the request payload. */
 const USER_FACING_FAILURE_TAGS = new Set([
   "PeerLinkRequestError",
-  "PeerLinkError",
   "EnvironmentAuthorizationError",
   "PeerPairingCodeError",
 ]);
+
+/**
+ * A refused link quotes the other machine's sign-in error, which a hostile one could fill
+ * with the pairing code it was sent; every other reason's message is written by this server.
+ */
+const isUserFacingFailure = (failure: { readonly _tag: string }) =>
+  USER_FACING_FAILURE_TAGS.has(failure._tag) ||
+  (failure._tag === "PeerLinkError" &&
+    "reason" in failure &&
+    typeof failure.reason === "string" &&
+    failure.reason !== "pairing_rejected");
 
 /**
  * Inline error copy for a failed answer. Only known errors pass their message
@@ -400,7 +410,7 @@ export function linkRequestFailureMessage(failure: unknown, resolve: M = mFallba
     failure !== null &&
     "_tag" in failure &&
     typeof failure._tag === "string" &&
-    USER_FACING_FAILURE_TAGS.has(failure._tag) &&
+    isUserFacingFailure({ ...failure, _tag: failure._tag }) &&
     "message" in failure &&
     typeof failure.message === "string" &&
     failure.message.trim().length > 0

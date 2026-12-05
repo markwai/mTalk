@@ -13,15 +13,22 @@ import {
   threadMoveMessageId,
   threadMoveUserMessageId,
 } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+
+import { createPendingAttachmentId } from "../attachmentStore.ts";
 
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
+import * as ImportedHistory from "./importedHistory.ts";
 import { OrchestratorDispatchError } from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ThreadImportService from "./ThreadImportService.ts";
@@ -65,70 +72,120 @@ const stores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
   Layer.provideMerge(SqlitePersistence.layerMemory),
 );
 
-const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuation = false) =>
+interface Fakes {
+  /** Fails a dispatch instead of sending it. */
+  readonly rejectDispatch?: boolean;
+  /** Runs before the first dispatch, to hold it mid-flight. */
+  readonly holdFirstDispatch?: Effect.Effect<void>;
+  /** Fails the write of a message recorded as not sent. */
+  readonly failNotSentWrite?: Ref.Ref<boolean>;
+}
+
+const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, fakes: Fakes = {}) =>
   ThreadImportService.layer.pipe(
     Layer.provide(
       Layer.unwrap(
         Effect.gen(function* () {
           const projections = yield* ProjectionStore.ProjectionStoreV2;
+          const sink = yield* EventSink.EventSinkV2;
           return Layer.mock(ThreadManagement.ThreadManagementService)({
             getThreadShell: (threadId) => projections.getThreadShell(threadId).pipe(Effect.orDie),
             dispatch: (command) =>
-              Ref.update(dispatched, (seen) => [...seen, command.commandId]).pipe(
-                Effect.andThen(
-                  rejectContinuation
-                    ? Effect.fail(
-                        new OrchestratorDispatchError({
-                          commandId: command.commandId,
-                          commandType: command.type,
-                          cause: "The model is unavailable.",
-                        }),
-                      )
-                    : Effect.succeed({} as never),
-                ),
-              ),
+              Effect.gen(function* () {
+                const seen = yield* Ref.getAndUpdate(dispatched, (before) => [
+                  ...before,
+                  command.commandId,
+                ]);
+                if (seen.length === 0 && fakes.holdFirstDispatch !== undefined) {
+                  yield* fakes.holdFirstDispatch;
+                }
+                if (fakes.rejectDispatch === true) {
+                  return yield* new OrchestratorDispatchError({
+                    commandId: command.commandId,
+                    commandType: command.type,
+                    cause: "The model is unavailable.",
+                  });
+                }
+                // A sent message lands in the thread once, as the orchestrator records it.
+                const recorded =
+                  command.type === "message.dispatch" &&
+                  (yield* projections.getThreadProjection(command.threadId).pipe(
+                    Effect.map((projection) =>
+                      projection.messages.some((message) => message.id === command.messageId),
+                    ),
+                    Effect.orDie,
+                  ));
+                if (command.type === "message.dispatch" && !recorded) {
+                  yield* sink
+                    .write({
+                      events: ImportedHistory.importedMessageEvents({
+                        prefix: "test-dispatch",
+                        threadId: command.threadId,
+                        index: 1_000,
+                        message: {
+                          role: "user",
+                          text: command.text,
+                          createdAt: "2026-10-06T10:02:00.000Z",
+                        },
+                        messageId: command.messageId,
+                      }),
+                    })
+                    .pipe(Effect.orDie);
+                }
+                return {} as never;
+              }),
             getThreadRecords: (threadId) =>
               Effect.succeed({
                 runs: [
                   { id: RunId.make("run:continued"), userMessageId: threadMoveMessageId(threadId) },
-                  {
-                    id: RunId.make("run:message"),
-                    userMessageId: threadMoveUserMessageId(threadId),
-                  },
                   { id: RunId.make("run:later"), userMessageId: "message:later" },
                 ],
               } as never),
-            // A sent message is the orchestrator's to write; a mock dispatch writes none.
             getMessagesById: (threadId, ids) =>
-              Ref.get(dispatched).pipe(
-                Effect.flatMap((seen) =>
-                  seen.some((id) => id.endsWith(":message")) && !rejectContinuation
-                    ? Effect.succeed(
-                        new Map(ids.map((id) => [id, { id, runId: RunId.make("run:message") }])),
-                      )
-                    : projections.getThreadProjection(threadId).pipe(
-                        Effect.map(
-                          (projection) =>
-                            new Map(
-                              projection.messages
-                                .filter((message) => ids.includes(message.id))
-                                .map((message) => [message.id, message]),
-                            ),
-                        ),
-                        Effect.orElseSucceed(() => new Map()),
-                      ),
+              projections.getThreadProjection(threadId).pipe(
+                Effect.map(
+                  (projection) =>
+                    new Map(
+                      projection.messages
+                        .filter((message) => ids.includes(message.id))
+                        .map((message) => [message.id, message]),
+                    ),
                 ),
-              ) as never,
+                Effect.orElseSucceed(() => new Map()),
+              ),
           });
         }),
       ),
     ),
-    Layer.provide(EventSink.layer),
+    Layer.provide(
+      Layer.effect(
+        EventSink.EventSinkV2,
+        Effect.gen(function* () {
+          const sink = yield* EventSink.EventSinkV2;
+          return EventSink.EventSinkV2.of({
+            ...sink,
+            write: (input) =>
+              Effect.gen(function* () {
+                const failing =
+                  fakes.failNotSentWrite !== undefined &&
+                  (yield* Ref.get(fakes.failNotSentWrite)) &&
+                  input.events.some((event) => event.id.endsWith(":not-sent"));
+                if (failing) {
+                  return yield* new EventSink.EventSinkWriteError({
+                    eventCount: input.events.length,
+                  });
+                }
+                return yield* sink.write(input);
+              }),
+          });
+        }),
+      ).pipe(Layer.provide(EventSink.layer)),
+    ),
     Layer.provideMerge(stores),
     Layer.provide(NodeCrypto.layer),
-    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-thread-import-" })),
+    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-thread-import-" })),
     Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
-    Layer.provide(NodeServices.layer),
+    Layer.provideMerge(NodeServices.layer),
   );
 
 it.effect("an import writes the conversation as imported history, once", () =>
@@ -144,16 +201,21 @@ it.effect("an import writes the conversation as imported history, once", () =>
       const projection = yield* projections.getThreadProjection(first.threadId);
       assert.equal(projection.thread.historyOrigin, "v1_import");
       assert.deepEqual(projection.thread.linkOrigin, request.linkOrigin);
+      // The history, then the continuation prompt the import sent.
       assert.deepEqual(
         projection.messages.map((message) => [message.role, message.text, message.runId]),
-        history.map((message) => [message.role, message.text, null]),
+        [...history, { role: "user", text: request.continuationPrompt }].map((message) => [
+          message.role,
+          message.text,
+          null,
+        ]),
       );
 
       // A retry returns the same thread, writes nothing, and replays the same command.
       const retried = yield* imports.importThread(request);
       assert.deepEqual(retried, { ...first, created: false });
       const after = yield* projections.getThreadProjection(first.threadId);
-      assert.equal(after.messages.length, history.length);
+      assert.equal(after.messages.length, history.length + 1);
       const commands = yield* Ref.get(dispatched);
       assert.equal(commands.length, 2);
       assert.equal(commands[0], commands[1]);
@@ -196,7 +258,7 @@ it.effect("a continuation failure still confirms the imported thread", () =>
       assert.isNull(first.runId);
       const retried = yield* imports.importThread(request);
       assert.deepEqual(retried, { ...first, created: false });
-    }).pipe(Effect.provide(layerFor(dispatched, true)));
+    }).pipe(Effect.provide(layerFor(dispatched, { rejectDispatch: true })));
   }),
 );
 
@@ -215,10 +277,9 @@ it.effect("a carried message runs as the user's own after the move's divider, on
       const projections = yield* ProjectionStore.ProjectionStoreV2;
 
       const first = yield* imports.importThread(carrying);
-      assert.equal(first.runId, RunId.make("run:message"));
       const projection = yield* projections.getThreadProjection(first.threadId);
-      const divider = projection.messages.at(-1);
       // The divider follows the history and names where the thread came from.
+      const divider = projection.messages.at(history.length);
       assert.equal(divider?.id, threadMoveMessageId(first.threadId));
       assert.isTrue(divider !== undefined && isThreadMoveMessage(divider));
       assert.deepEqual(divider?.linkedSender, {
@@ -238,9 +299,11 @@ it.effect("a carried message runs as the user's own after the move's divider, on
         CommandId.make(`command:thread-import:${first.threadId}:message`),
       ]);
 
-      // A retried import finds the message and sends nothing more.
+      // A retried import finds the message and sends nothing more. The run it reports is the
+      // orchestrator's; ThreadHandoff.test.ts covers it end to end after lost replies.
       const retried = yield* imports.importThread(carrying);
-      assert.deepEqual(retried, { ...first, created: false });
+      assert.equal(retried.threadId, first.threadId);
+      assert.isFalse(retried.created);
       assert.equal((yield* Ref.get(dispatched)).length, 1);
     }).pipe(Effect.provide(layerFor(dispatched)));
   }),
@@ -276,6 +339,114 @@ it.effect("a carried message that cannot start stays in the thread as not sent",
       // A retry neither sends it again nor records it twice.
       yield* imports.importThread(carrying);
       assert.equal((yield* Ref.get(dispatched)).length, 1);
-    }).pipe(Effect.provide(layerFor(dispatched, true)));
+    }).pipe(Effect.provide(layerFor(dispatched, { rejectDispatch: true })));
+  }),
+);
+
+it.effect("a retry that overlaps a slow first import waits for it and sends nothing", () =>
+  Effect.gen(function* () {
+    const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
+    const sending = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    const hold = Deferred.succeed(sending, undefined).pipe(Effect.andThen(Deferred.await(release)));
+    yield* Effect.gen(function* () {
+      const imports = yield* ThreadImportService.ThreadImportService;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+
+      // The source lost the first reply and retried while the first was still sending.
+      const first = yield* Effect.forkChild(imports.importThread(carrying));
+      yield* Deferred.await(sending);
+      const retry = yield* Effect.forkChild(imports.importThread(carrying), {
+        startImmediately: true,
+      });
+      yield* Deferred.succeed(release, undefined);
+      const landed = yield* Fiber.join(first);
+      const retried = yield* Fiber.join(retry);
+      assert.equal(retried.threadId, landed.threadId);
+      assert.equal((yield* Ref.get(dispatched)).length, 1);
+      const projection = yield* projections.getThreadProjection(landed.threadId);
+      assert.isFalse(projection.turnItems.some((item) => item.type === "error"));
+    }).pipe(Effect.provide(layerFor(dispatched, { holdFirstDispatch: hold })));
+  }),
+);
+
+it.effect("a message whose attachments cannot be kept fails the import before the thread", () =>
+  Effect.gen(function* () {
+    const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
+    yield* Effect.gen(function* () {
+      const imports = yield* ThreadImportService.ThreadImportService;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const missing = {
+        type: "file" as const,
+        id: createPendingAttachmentId(".txt"),
+        name: "notes.txt",
+        mimeType: "text/plain",
+        sizeBytes: 5,
+      };
+      const failed = yield* imports
+        .importThread({ ...carrying, message: { ...carrying.message, attachments: [missing] } })
+        .pipe(Effect.flip);
+      assert.equal(failed._tag, "ThreadImportAttachmentError");
+      const shells = yield* projections.getShellSnapshot();
+      assert.deepEqual(shells.threads, []);
+      assert.deepEqual(yield* Ref.get(dispatched), []);
+    }).pipe(Effect.provide(layerFor(dispatched)));
+  }),
+);
+
+it.effect("a carried attachment becomes the moved thread's own before the message runs", () =>
+  Effect.gen(function* () {
+    const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
+    yield* Effect.gen(function* () {
+      const imports = yield* ThreadImportService.ThreadImportService;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const config = yield* ServerConfig.ServerConfig;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const id = createPendingAttachmentId(".txt");
+      yield* fileSystem.makeDirectory(config.attachmentsDir, { recursive: true });
+      yield* fileSystem.writeFileString(path.join(config.attachmentsDir, `${id}.txt`), "hello");
+      const landed = yield* imports.importThread({
+        ...carrying,
+        message: {
+          ...carrying.message,
+          attachments: [
+            { type: "file", id, name: "notes.txt", mimeType: "text/plain", sizeBytes: 5 },
+          ],
+        },
+      });
+      assert.equal((yield* Ref.get(dispatched)).length, 1);
+      const projection = yield* projections.getThreadProjection(landed.threadId);
+      const sent = projection.messages.find(
+        (message) => message.id === threadMoveUserMessageId(landed.threadId),
+      );
+      assert.equal(sent?.text, carrying.message.text);
+      assert.isDefined(sent);
+    }).pipe(Effect.provide(layerFor(dispatched)));
+  }),
+);
+
+it.effect("a message that could not be recorded as not sent fails the import for a retry", () =>
+  Effect.gen(function* () {
+    const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
+    const failNotSentWrite = yield* Ref.make(true);
+    yield* Effect.gen(function* () {
+      const imports = yield* ThreadImportService.ThreadImportService;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+
+      const failed = yield* imports.importThread(carrying).pipe(Effect.flip);
+      assert.equal(failed._tag, "ThreadImportWriteError");
+
+      // The retry the source makes records it.
+      yield* Ref.set(failNotSentWrite, false);
+      const retried = yield* imports.importThread(carrying);
+      const projection = yield* projections.getThreadProjection(retried.threadId);
+      assert.equal(
+        projection.messages.find(
+          (message) => message.id === threadMoveUserMessageId(retried.threadId),
+        )?.text,
+        carrying.message.text,
+      );
+    }).pipe(Effect.provide(layerFor(dispatched, { rejectDispatch: true, failNotSentWrite })));
   }),
 );
