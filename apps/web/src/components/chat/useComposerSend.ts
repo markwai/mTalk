@@ -1131,11 +1131,27 @@ export function useComposerSend(input: ComposerSendInput) {
       // The move starts from the handed-off history there, so nothing compacts here first.
       if (machinePick.blockReason !== null) {
         // In flight while the machines are asked again, so a second press waits for this one.
+        const draftBeforeRecheck = useComposerDraftStore
+          .getState()
+          .getComposerDraft(composerDraftTarget);
         sendInFlightRef.current = true;
         const reason = await machinePick.blockReasonNow();
         sendInFlightRef.current = false;
         if (reason !== null) {
           setThreadError(threadIdForSend, reason);
+          return;
+        }
+        // The message was captured before the wait: one edited meanwhile, or a pick changed
+        // or cleared, is not what this send holds, so it stays in the composer.
+        const draftAfterRecheck = useComposerDraftStore
+          .getState()
+          .getComposerDraft(composerDraftTarget);
+        if (draftAfterRecheck?.machinePick?.environmentId !== moveTarget.environmentId) return;
+        if (composerDraftContentChanged(draftBeforeRecheck, draftAfterRecheck)) {
+          setThreadError(
+            threadIdForSend,
+            m(msg("Draft changed while preparing this message. Review it and send again.")),
+          );
           return;
         }
       }

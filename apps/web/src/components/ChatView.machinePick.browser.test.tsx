@@ -690,6 +690,70 @@ it("a pick blocked by a machine that was off goes with one send once the machine
   );
 });
 
+/** Box is off; once `comeBack` is called, each ask waits until the test releases its answer. */
+const boxOffThenWaiting = () => {
+  let back: { asked: number; answer: Promise<void>; release: () => void } | null = null;
+  const names = answerRpc(WS_METHODS.peerLinksNames, () =>
+    Effect.succeed({ links: [{ environmentId: BOX, label: "Box" }] }),
+  );
+  const options = answerRpc(WS_METHODS.threadHandoffOptions, () => {
+    const waiting = back;
+    if (waiting === null) {
+      return Effect.succeed({ options: [{ ...box, reason: "Not answering right now." }] });
+    }
+    waiting.asked += 1;
+    return Effect.promise(() => waiting.answer).pipe(Effect.as({ options: [box] }));
+  });
+  return {
+    comeBack: () => {
+      let release = () => {};
+      const answer = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      back = { asked: 0, answer, release };
+      return back;
+    },
+    [Symbol.dispose]: () => {
+      names[Symbol.dispose]();
+      options[Symbol.dispose]();
+    },
+  };
+};
+
+it.each([
+  { name: "a message edited", clearsPick: false },
+  { name: "a pick cleared", clearsPick: true },
+])("$name while the machines are asked again is not sent", async ({ clearsPick }) => {
+  const thread = threadWithHistory(`thread-machine-wait-${clearsPick ? "pick" : "edit"}`, 1);
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using machines = boxOffThenWaiting();
+  using moves = recordStarts();
+  await using _app = await openThread(thread.id, `Answer 0 for ${thread.id}.`);
+  useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
+
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Try it there{Enter}");
+  await expect.element(page.getByText("Not answering right now.")).toBeVisible();
+  await sendSettled(thread.id);
+
+  // The send took its message before it asked the machines again; what changes while it
+  // waits is not what it holds.
+  const back = machines.comeBack();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(back.asked).toBeGreaterThan(0));
+  if (clearsPick) useComposerDraftStore.getState().setMachinePick(threadRef, null);
+  else await userEvent.keyboard(" plus a correction");
+  back.release();
+  await sendSettled(thread.id);
+
+  expect(moves.starts).toEqual([]);
+  expect(dispatchedCommands().filter((command) => command.type === "message.dispatch")).toEqual([]);
+  await expect
+    .element(page.getByTestId("composer-editor"))
+    .toHaveTextContent(clearsPick ? "Try it there" : "Try it there plus a correction");
+});
+
 it("reopening the picker asks the machines again", async () => {
   const thread = threadWithHistory("thread-machine-reopen", 1);
   using _environment = installFakeEnvironment([thread], MOVES);
