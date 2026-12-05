@@ -69,8 +69,8 @@ outside every Git work tree:
 2. A per-user data folder: on Linux, an absolute `$XDG_DATA_HOME/mtalk` when set, else
    `~/.local/share/mtalk`; on macOS, `~/Library/Application Support/mTalk Scratch`; on Windows,
    `%LOCALAPPDATA%\mTalk`. macOS ignores XDG so the desktop app and shell use the same roots.
-3. macOS only: the per-user system folder `/var/folders/…/0/mTalk`, derived from `TMPDIR` when it
-   ends in `/T`. The `0` folder must be a real directory owned by this user and not writable by
+3. macOS only: `mTalk` inside the per-user system folder returned by `getconf DARWIN_USER_DIR`
+   (normally `/var/folders/…/0`). That system folder must be a real directory owned by this user and not writable by
    group or other users. `mTalk` must also be a real directory owned by this user, with mode `0700`.
    `/Users/Shared` was rejected: its world-writable parent lets other local accounts plant
    `CLAUDE.md`, `node_modules`, or `.git` that tools discover by walking parent folders.
@@ -87,21 +87,21 @@ stays off there and the message says what was tried.
 - **Stability.** Roots that already host a No project are tried newest-first by project creation
   time, so the root does not move back to `~/.mtalk/scratch` when a home repository is later removed (which would turn the old No
   project into an ordinary project). The outside-a-work-tree rule still wins: if a repository
-  appears around the current root, the search moves on.
+  appears around the current root, the search moves on at the next restart.
 - **Git errors.** The strict Git driver detects repositories directly; inconclusive errors such as
   dubious ownership are never treated as outside a repository. A failed Git check is not an answer:
   the search stops (it does not fall through
   to the next root, so a timeout cannot move the root), the result is not cached, and the user is
-  told to try again.
+  told to try again for a timeout, or shown Git's diagnostic for other errors.
 - **Re-probe on demand.** "Every root failed" is cached briefly; starting a No project asks again,
-  so fixing a machine never needs a restart. Every explicit open also re-checks a cached successful
-  root and relocates if a repository appeared; a failed re-check keeps the cached root.
+  so fixing an unavailable machine never needs a restart. Successful roots stay cached for the
+  process lifetime.
 - **Clients learn the root.** When a probe finds a root the config did not carry, the server sends a
   fresh config snapshot, and `openScratch` waits (within its existing budget) for the project to be
   marked No project before returning.
 - **One source.** Server config, `ThreadWorkspaceService` and storage cleanup read the chosen root
-  from `ManagedProjectFolders`. Recreating a missing scratch folder before a turn accepts any of the
-  candidate roots, all of which are mTalk-owned.
+  from `ManagedProjectFolders`. Recreating a missing scratch folder before a turn accepts the
+  default root (including its real path) or a root with this mTalk home's hashed scratch name.
 - mTalk logs once where scratch landed when it is not the default.
 
 ### Clients: list every connected machine
@@ -110,17 +110,29 @@ Mobile (No project row on the project picker, machine list on a No project draft
 (`useScratchProject` and its users, Run on for No project drafts, triage) offer every connected
 machine. Picking one calls `openScratch`; on failure the server's reason is shown. Mobile defaults
 to the selected machine if it has a root, then any ready machine with a root,
-then the selected ready machine, then the first ready machine. Prompt links prefer connected
+then the selected ready machine, then other ready machines. The No project row tries each connected
+machine in that order and shows the first failure only if all fail. Prompt links prefer connected
 machines with roots, falling back to any connected machine so the server can explain failures.
 Web keeps upstream's local-first default: local with a root, then the preferred machine with a
-root, then the sole offering machine. The shortcut stays hidden when several remote machines have
-roots and none is preferred. With no published roots, a connected local or preferred machine (or
-the sole connected machine) can still ask the server.
+root, then the sole offering machine. With no published roots, a connected local or preferred
+machine (or the sole connected machine) can still ask the server.
 
 ### Divergence from upstream
 
 Upstream turns No project off when the T3 home is inside a work tree. mTalk instead searches for
 another root outside any work tree. The invariant (never inside a work tree) is the same.
+
+## Follow-ups / not doing
+
+- A repository that appears around a running server's root takes effect at the next restart, as
+  upstream. An explicit-open re-check was tried and dropped because it moved roots mid-session and
+  left clients with stale roots.
+- Pre-change servers can return a draft that looks like an ordinary project after a transient Git
+  error. This is a rollout limitation until those servers update.
+- Web keeps upstream's rule hiding No project when several remote machines qualify and none is
+  preferred.
+- Time Machine coverage of `/var/folders` is unverified. Scratch folders are disposable, and
+  storage cleanup already prunes idle ones.
 
 ## Implementation
 

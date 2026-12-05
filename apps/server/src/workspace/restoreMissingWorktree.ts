@@ -5,7 +5,6 @@ import {
   type ProjectId,
   type TerminalCwdNotFoundError,
 } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Hex from "effect/encoding/Hex";
@@ -20,7 +19,7 @@ import * as Schema from "effect/Schema";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { scratchRootCandidates } from "../project/ManagedProjectFolders.ts";
+import { scratchRootName } from "../project/ManagedProjectFolders.ts";
 import { parseGitfileTarget } from "../project/worktreeContainer.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { makeIsManagedWorktreePath } from "../worktreesDirectory.ts";
@@ -78,15 +77,6 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const isManagedWorktreePath = yield* makeIsManagedWorktreePath;
   const serverConfig = yield* ServerConfig.ServerConfig;
-  const scratchRoots = scratchRootCandidates(
-    {
-      baseDir: serverConfig.baseDir,
-      home: yield* HostProcess.HomeDirectory,
-      platform: yield* HostProcess.Platform,
-      env: yield* HostProcess.Environment,
-    },
-    path,
-  );
 
   // Storage cleanup prunes idle No project folders, which have no branch to restore from.
   // An empty folder, only directly inside the No project's own root, lets the thread run again.
@@ -96,13 +86,17 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
       const project = Option.getOrUndefined(yield* projects.getById(thread.projectId));
       if (project === undefined || path.dirname(folder) !== path.resolve(project.workspaceRoot))
         return;
-      const roots = yield* Effect.forEach(scratchRoots, (root) =>
-        fileSystem.realPath(root).pipe(
-          Effect.orElseSucceed(() => root),
-          Effect.map((realRoot) => [root, realRoot]),
-        ),
-      );
-      if (!roots.flat().includes(path.dirname(folder))) return;
+      const parent = path.dirname(folder);
+      const defaultRoot = path.resolve(serverConfig.baseDir, "scratch");
+      const realDefaultRoot = yield* fileSystem
+        .realPath(defaultRoot)
+        .pipe(Effect.orElseSucceed(() => defaultRoot));
+      if (
+        parent !== defaultRoot &&
+        parent !== realDefaultRoot &&
+        path.basename(parent) !== scratchRootName(serverConfig.baseDir, path)
+      )
+        return;
       yield* Effect.logWarning("recreating missing scratch folder", {
         threadId: thread.id,
         folder,

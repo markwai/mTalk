@@ -1,4 +1,4 @@
-import { scratchRootCandidates } from "../project/ManagedProjectFolders.ts";
+import { scratchRootName } from "../project/ManagedProjectFolders.ts";
 import {
   serializeAssistantCitation,
   expandAssistantCitationsForProvider,
@@ -661,15 +661,10 @@ effectIt.effect.each([
 ])("recreates a pruned No project folder only $label", (input) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const relocatedScratchRoot = scratchRootCandidates(
-      {
-        baseDir: "/tmp/t3-home",
-        home: "/tmp/home",
-        platform: "linux",
-        env: { XDG_DATA_HOME: "/tmp/scratch-data" },
-      },
-      path,
-    )[1]!;
+    const relocatedScratchRoot = path.join(
+      "/tmp/arbitrary-location",
+      scratchRootName("/tmp/t3-home", path),
+    );
     const workspaceRoot = input.relocated
       ? relocatedScratchRoot
       : (input.workspaceRoot ?? "/tmp/t3-home/scratch");
@@ -688,9 +683,6 @@ effectIt.effect.each([
         layerThreadWorktreeRestore.pipe(
           Layer.provide(
             Layer.mergeAll(
-              Layer.succeed(HostProcess.Environment, { XDG_DATA_HOME: "/tmp/scratch-data" }),
-              Layer.succeed(HostProcess.HomeDirectory, "/tmp/home"),
-              Layer.succeed(HostProcess.Platform, "linux"),
               layerNoTaskFolders,
               Layer.succeed(FileSystem.FileSystem, {
                 exists: () => Effect.succeed(false),

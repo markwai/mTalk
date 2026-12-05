@@ -26,6 +26,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import * as ServerConfig from "../config.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProjectService from "./ProjectService.ts";
 
@@ -35,12 +36,15 @@ export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailab
     baseDir: Schema.String,
     tried: Schema.Array(Schema.Struct({ path: Schema.String, reason: Schema.String })),
     transientPath: Schema.optional(Schema.String),
+    detail: Schema.optional(Schema.String),
     repositoryRoot: Schema.optional(Schema.String),
   },
 ) {
   override get message(): string {
     if (this.transientPath !== undefined) {
-      return `mTalk couldn't check whether ${this.transientPath} is inside a Git repository. Try again.`;
+      return this.detail === undefined
+        ? `mTalk couldn't check whether ${this.transientPath} is inside a Git repository. Try again.`
+        : `Git couldn't check whether ${this.transientPath} is inside a repository: ${this.detail}`;
     }
     const reasons = this.tried.map((candidate) => `• ${candidate.path}: ${candidate.reason}`);
     const advice =
@@ -89,20 +93,8 @@ const fnv1a = (text: string) => {
   return hash.toString(16).padStart(8, "0");
 };
 
-// DARWIN_USER_DIR, the sibling of TMPDIR's "T": per user, durable, with no world-writable parent.
-const darwinUserScratchRoot = (
-  input: {
-    readonly baseDir: string;
-    readonly platform: NodeJS.Platform;
-    readonly env: NodeJS.ProcessEnv;
-  },
-  path: Path.Path,
-) => {
-  const tmp = input.env.TMPDIR;
-  return input.platform === "darwin" && tmp && path.basename(path.resolve(tmp)) === "T"
-    ? path.resolve(tmp, "..", "0", "mTalk", `scratch-${fnv1a(path.resolve(input.baseDir))}`)
-    : undefined;
-};
+export const scratchRootName = (baseDir: string, path: Path.Path) =>
+  `scratch-${fnv1a(path.resolve(baseDir))}`;
 
 export const scratchRootCandidates = (
   input: {
@@ -110,11 +102,12 @@ export const scratchRootCandidates = (
     readonly home: string;
     readonly platform: NodeJS.Platform;
     readonly env: NodeJS.ProcessEnv;
+    readonly darwinUserDir?: string;
   },
   path: Path.Path,
 ): ReadonlyArray<string> => {
   const roots = [scratchFolderRoot(input.baseDir, path)];
-  const suffix = `scratch-${fnv1a(path.resolve(input.baseDir))}`;
+  const suffix = scratchRootName(input.baseDir, path);
   const xdg = input.env.XDG_DATA_HOME;
   const dataDir =
     input.platform === "linux" && xdg && path.isAbsolute(xdg)
@@ -127,8 +120,9 @@ export const scratchRootCandidates = (
             ? path.join(input.env.LOCALAPPDATA, "mTalk")
             : undefined;
   if (dataDir !== undefined) roots.push(path.resolve(dataDir, suffix));
-  const systemRoot = darwinUserScratchRoot(input, path);
-  if (systemRoot !== undefined) roots.push(systemRoot);
+  if (input.platform === "darwin" && input.darwinUserDir) {
+    roots.push(path.resolve(input.darwinUserDir, "mTalk", suffix));
+  }
   return [...new Set(roots)];
 };
 
@@ -285,8 +279,9 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const git = yield* GitVcsDriver.makeVcsDriver;
-  const gitCommands = yield* GitVcsDriver.GitVcsDriver;
+  const vcs = yield* GitVcsDriver.makeVcsDriver;
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const processRunner = yield* ProcessRunner.ProcessRunner;
   const projects = yield* ProjectService.ProjectService;
   const random = yield* SecureRandom.SecureRandom;
 
@@ -314,8 +309,38 @@ const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const env = yield* HostProcess.Environment;
   const uid = yield* HostProcess.UserId;
-  const candidates = scratchRootCandidates({ baseDir: config.baseDir, home, platform, env }, path);
-  const systemScratchRoot = darwinUserScratchRoot({ baseDir: config.baseDir, platform, env }, path);
+  const candidatesWithSystemRoot = yield* Effect.cached(
+    Effect.gen(function* () {
+      const darwinUserDir =
+        platform === "darwin"
+          ? yield* processRunner
+              .run({ command: "getconf", args: ["DARWIN_USER_DIR"], timeout: "2 seconds" })
+              .pipe(
+                Effect.map((result) =>
+                  result.code === 0 && !result.timedOut
+                    ? result.stdout.trim().replace(/\/+$/, "") || undefined
+                    : undefined,
+                ),
+                Effect.orElseSucceed(() => undefined),
+              )
+          : undefined;
+      return {
+        candidates: scratchRootCandidates(
+          {
+            baseDir: config.baseDir,
+            home,
+            platform,
+            env,
+            ...(darwinUserDir ? { darwinUserDir } : {}),
+          },
+          path,
+        ),
+        systemScratchRoot: darwinUserDir
+          ? path.resolve(darwinUserDir, "mTalk", scratchRootName(config.baseDir, path))
+          : undefined,
+      };
+    }),
+  );
   const rootChanges = yield* PubSub.unbounded<string>();
   const subscribeScratchRootChanges = PubSub.subscribe(rootChanges).pipe(
     Effect.map((subscription) => Stream.fromSubscription(subscription)),
@@ -337,7 +362,10 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => root),
     );
 
-  const prepareCandidate = Effect.fnUntraced(function* (candidate: string) {
+  const prepareCandidate = Effect.fn("ManagedProjectFolders.prepareCandidate")(function* (
+    candidate: string,
+    systemScratchRoot: string | undefined,
+  ) {
     if (candidate === systemScratchRoot) {
       const privateDir = path.dirname(candidate);
       const systemDir = path.dirname(privateDir);
@@ -369,14 +397,20 @@ const make = Effect.gen(function* () {
   // A timeout is not evidence about a location: stop rather than moving the root.
   const [probe, invalidate] = yield* Effect.cachedInvalidateWithTTL(
     Effect.gen(function* () {
+      const { candidates, systemScratchRoot } = yield* candidatesWithSystemRoot;
       const preferred: Array<{ candidate: string; createdAt: string }> = [];
+      const activeProjects = (yield* projects.snapshot.pipe(
+        Effect.orElseSucceed(() => ({ projects: [] })),
+      )).projects.filter((project) => project.deletedAt === null);
       for (const candidate of candidates) {
-        const root = yield* scratchProjectRoot(candidate);
-        const project = yield* projects
-          .getByWorkspaceRoot(root)
-          .pipe(Effect.orElseSucceed(Option.none));
-        if (Option.isSome(project))
-          preferred.push({ candidate, createdAt: project.value.createdAt });
+        const realRoot = yield* fileSystem
+          .realPath(candidate)
+          .pipe(Effect.orElseSucceed(() => candidate));
+        for (const project of activeProjects) {
+          const root = path.resolve(project.workspaceRoot);
+          if (root === candidate || root === realRoot)
+            preferred.push({ candidate, createdAt: project.createdAt });
+        }
       }
       preferred.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       let repositoryRoot: string | undefined;
@@ -385,14 +419,14 @@ const make = Effect.gen(function* () {
         ...preferred.map((entry) => entry.candidate),
         ...candidates,
       ])) {
-        const preparation = yield* prepareCandidate(candidate).pipe(
+        const preparation = yield* prepareCandidate(candidate, systemScratchRoot).pipe(
           Effect.catch((error) => Effect.succeed(`could not be created (${error.reason._tag})`)),
         );
         if (preparation !== undefined) {
           tried.push({ path: candidate, reason: preparation });
           continue;
         }
-        const checked = yield* git.detectRepository(candidate).pipe(Effect.result);
+        const checked = yield* vcs.detectRepository(candidate).pipe(Effect.result);
         if (Result.isFailure(checked)) {
           return Result.fail(
             new ScratchUnavailableError({
@@ -402,6 +436,16 @@ const make = Effect.gen(function* () {
                 { path: candidate, reason: "could not check for a Git repository" },
               ],
               transientPath: candidate,
+              ...(checked.failure._tag === "VcsProcessTimeoutError"
+                ? {}
+                : {
+                    detail: ("detail" in checked.failure
+                      ? checked.failure.detail
+                      : checked.failure.message
+                    )
+                      .trim()
+                      .split("\n")[0],
+                  }),
               ...(repositoryRoot === undefined ? {} : { repositoryRoot }),
             }),
           );
@@ -460,7 +504,7 @@ const make = Effect.gen(function* () {
               new ScratchUnavailableError({
                 baseDir: config.baseDir,
                 tried: [],
-                transientPath: candidates[0],
+                transientPath: scratchFolderRoot(config.baseDir, path),
               }),
             ),
           ),
@@ -483,11 +527,6 @@ const make = Effect.gen(function* () {
   const ensureScratchProject: ManagedProjectFolders["Service"]["ensureScratchProject"] = Effect.gen(
     function* () {
       if (probeFailed) yield* invalidate;
-      const cached = yield* scratchProbe;
-      if (Result.isSuccess(cached)) {
-        const checked = yield* git.detectRepository(cached.success).pipe(Effect.result);
-        if (Result.isSuccess(checked) && checked.success !== null) yield* invalidate;
-      }
       const probedRoot = yield* scratchProbe.pipe(Effect.flatMap(Effect.fromResult));
       yield* makeScratchFolder(probedRoot);
       const workspaceRoot = yield* scratchProjectRoot(probedRoot);
@@ -611,10 +650,10 @@ const make = Effect.gen(function* () {
     name: string,
   ) {
     const branch =
-      (yield* gitCommands
+      (yield* git
         .readConfigValue(cwd, "init.defaultBranch")
         .pipe(Effect.orElseSucceed(() => null))) ?? "main";
-    yield* gitCommands.execute({
+    yield* git.execute({
       operation: "ManagedProjectFolders.init",
       cwd,
       args: ["init", `--initial-branch=${branch}`],
@@ -628,13 +667,13 @@ const make = Effect.gen(function* () {
     );
     // Force explicit filenames so global ignore rules cannot drop them, and keep
     // core.safecrlf=true from refusing the LF files under CRLF conversion.
-    yield* gitCommands.execute({
+    yield* git.execute({
       operation: "ManagedProjectFolders.add",
       cwd,
       args: ["-c", "core.safecrlf=false", "add", "--force", "--", "README.md", "assets/icon.svg"],
       timeoutMs: 10_000,
     });
-    return yield* gitCommands
+    return yield* git
       .execute({
         operation: "ManagedProjectFolders.commit",
         cwd,

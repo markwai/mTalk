@@ -314,25 +314,32 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
 
   async function startScratch(): Promise<void> {
     if (!canStartScratch || !scratchOption || pendingScratchRef.current) return;
-    const environmentId = scratchOption.environmentId;
     const request = new AbortController();
     pendingScratchRef.current = request;
-    const result = await openScratch({ environmentId, input: {} });
-    if (request.signal.aborted) return;
-    if (result._tag === "Failure") {
-      pendingScratchRef.current = null;
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        Dialog.alert(
-          gt`Could not start without a project`,
-          errorDisplayMessage(error, m) ??
-            gt`The folder for threads without a project could not be created.`,
-        );
+    let firstError: unknown;
+    for (const environmentId of scratchOption.readyEnvironmentIds) {
+      const result = await openScratch({ environmentId, input: {} });
+      if (request.signal.aborted) return;
+      if (result._tag === "Failure") {
+        if (isAtomCommandInterrupted(result)) {
+          pendingScratchRef.current = null;
+          return;
+        }
+        if (environmentId === scratchOption.readyEnvironmentIds[0]) {
+          firstError = squashAtomCommandFailure(result);
+        }
+        continue;
       }
+      await selectProject(result.value, request.signal);
+      if (pendingScratchRef.current === request) pendingScratchRef.current = null;
       return;
     }
-    await selectProject(result.value, request.signal);
-    if (pendingScratchRef.current === request) pendingScratchRef.current = null;
+    pendingScratchRef.current = null;
+    Dialog.alert(
+      gt`Could not start without a project`,
+      errorDisplayMessage(firstError, m) ??
+        gt`The folder for threads without a project could not be created.`,
+    );
   }
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- navigates to the incoming share's reserved destination draft once its project loads and the screen is focused

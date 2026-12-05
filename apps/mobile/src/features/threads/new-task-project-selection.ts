@@ -92,18 +92,19 @@ export function resolveNewTaskScratchOption(input: {
     canCreateProjectInEnvironment(environment.connectionState),
   );
   const candidates = ready.length > 0 ? ready : input.environments;
-  const environment =
-    candidates.find(
-      (candidate) =>
-        candidate.environmentId === input.selectedEnvironmentId &&
-        input.serverConfigs.get(candidate.environmentId)?.scratchWorkspaceRoot != null,
-    ) ??
-    candidates.find(
-      (candidate) => input.serverConfigs.get(candidate.environmentId)?.scratchWorkspaceRoot != null,
-    ) ??
-    candidates.find((candidate) => candidate.environmentId === input.selectedEnvironmentId) ??
-    candidates[0];
-  return environment ? { environmentId: environment.environmentId, ready: ready.length > 0 } : null;
+  const rank = (candidate: (typeof candidates)[number]) =>
+    (input.serverConfigs.get(candidate.environmentId)?.scratchWorkspaceRoot != null ? 0 : 2) +
+    (candidate.environmentId === input.selectedEnvironmentId ? 0 : 1);
+  const ordered = [...candidates].sort((left, right) => rank(left) - rank(right));
+  const environment = ordered[0];
+  return environment
+    ? {
+        environmentId: environment.environmentId,
+        ready: ready.length > 0,
+        readyEnvironmentIds:
+          ready.length > 0 ? ordered.map((candidate) => candidate.environmentId) : [],
+      }
+    : null;
 }
 
 /** A workspace root's folder name on any host OS. Empty placeholder roots and drive roots have none. */

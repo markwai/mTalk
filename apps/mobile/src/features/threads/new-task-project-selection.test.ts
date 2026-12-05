@@ -436,7 +436,7 @@ describe("resolveNewTaskScratchOption", () => {
         serverConfigs: configs,
         selectedEnvironmentId: null,
       }),
-    ).toEqual({ environmentId, ready: false });
+    ).toEqual({ environmentId, ready: false, readyEnvironmentIds: [] });
   });
 
   it("becomes ready without changing environment once connected", () => {
@@ -446,7 +446,7 @@ describe("resolveNewTaskScratchOption", () => {
         serverConfigs: configs,
         selectedEnvironmentId: null,
       }),
-    ).toEqual({ environmentId, ready: true });
+    ).toEqual({ environmentId, ready: true, readyEnvironmentIds: [environmentId] });
   });
 
   it("offers connected environments before any scratch root is reported", () => {
@@ -456,14 +456,14 @@ describe("resolveNewTaskScratchOption", () => {
         serverConfigs: new Map([[environmentId, {}]]),
         selectedEnvironmentId: null,
       }),
-    ).toEqual({ environmentId, ready: true });
+    ).toEqual({ environmentId, ready: true, readyEnvironmentIds: [environmentId] });
     expect(
       resolveNewTaskScratchOption({
         environments: [{ environmentId, connectionState: "connected" }],
         serverConfigs: new Map(),
         selectedEnvironmentId: null,
       }),
-    ).toEqual({ environmentId, ready: true });
+    ).toEqual({ environmentId, ready: true, readyEnvironmentIds: [environmentId] });
   });
 
   it("keeps the row visible without cached config while connecting", () => {
@@ -473,7 +473,7 @@ describe("resolveNewTaskScratchOption", () => {
         serverConfigs: new Map(),
         selectedEnvironmentId: null,
       }),
-    ).toEqual({ environmentId, ready: false });
+    ).toEqual({ environmentId, ready: false, readyEnvironmentIds: [] });
     expect(
       resolveNewTaskScratchOption({
         environments: [],
@@ -494,14 +494,14 @@ describe("resolveNewTaskScratchOption", () => {
         serverConfigs: configs,
         selectedEnvironmentId: otherId,
       }),
-    ).toEqual({ environmentId, ready: true });
+    ).toEqual({ environmentId, ready: true, readyEnvironmentIds: [environmentId, otherId] });
     expect(
       resolveNewTaskScratchOption({
         environments,
         serverConfigs: configs,
         selectedEnvironmentId: null,
       }),
-    ).toEqual({ environmentId, ready: true });
+    ).toEqual({ environmentId, ready: true, readyEnvironmentIds: [environmentId, otherId] });
   });
 
   it("prefers a connected environment over the selected one that is still reconnecting", () => {
@@ -517,7 +517,7 @@ describe("resolveNewTaskScratchOption", () => {
         ]),
         selectedEnvironmentId: environmentId,
       }),
-    ).toEqual({ environmentId: otherId, ready: true });
+    ).toEqual({ environmentId: otherId, ready: true, readyEnvironmentIds: [otherId] });
   });
 
   it("keeps the selected environment when every offering environment is connected", () => {
@@ -533,6 +533,18 @@ describe("resolveNewTaskScratchOption", () => {
         ]),
         selectedEnvironmentId: environmentId,
       }),
-    ).toEqual({ environmentId, ready: true });
+    ).toEqual({ environmentId, ready: true, readyEnvironmentIds: [environmentId, otherId] });
   });
+});
+
+it("orders scratch attempts by roots first, then selection, preserving machine order", () => {
+  const ids = ["other", "selected", "root-b", "root-a"].map((id) => EnvironmentId.make(id));
+  const resolve = (selectedEnvironmentId: EnvironmentId) =>
+    resolveNewTaskScratchOption({
+      environments: ids.map((environmentId) => ({ environmentId, connectionState: "connected" })),
+      serverConfigs: new Map(ids.slice(2).map((id) => [id, { scratchWorkspaceRoot: "/scratch" }])),
+      selectedEnvironmentId,
+    })?.readyEnvironmentIds;
+  expect(resolve(ids[1]!)).toEqual([ids[2], ids[3], ids[1], ids[0]]);
+  expect(resolve(ids[3]!)).toEqual([ids[3], ids[2], ids[0], ids[1]]);
 });
