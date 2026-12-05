@@ -757,7 +757,8 @@ describe("withMessageSenderNote", () => {
 });
 
 describe("OrchestrationV2ThreadHandoffMessage", () => {
-  // It rides the thread's shell to every client, so it holds no more than a sent turn does.
+  // It is stored with the thread and returned to the composer, so it holds no more than a sent
+  // turn does.
   it("refuses a message larger than a turn can send", () => {
     const decode = Schema.decodeUnknownExit(OrchestrationV2ThreadHandoffMessage);
     const message = { messageId: "message:moving", text: "Run it there.", attachments: [] };

@@ -25,6 +25,7 @@ import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts"
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
+import { withoutGuestAttribution } from "../../../orchestration-v2/GuestShareDecider.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import { mutateProjectWithClone } from "../../../project/ProjectMutation.ts";
@@ -643,6 +644,10 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         return yield* imports
           .importThread({
             ...input,
+            // Only this server marks a message as a guest's; a peer cannot.
+            ...(input.message === undefined
+              ? {}
+              : { message: withoutGuestAttribution(input.message) }),
             ...(worktreePath === undefined ? {} : { worktreePath }),
             runtimeMode: offeredMode,
             interactionMode,

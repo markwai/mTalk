@@ -7721,7 +7721,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       handoff != null && "message" in handoff && handoff.message !== undefined
         ? handoff.message.attachments.map((attachment) => attachment.id)
         : [];
-    if (after?.state === "departed") return Effect.void;
     const kept = new Set(carried(after));
     const dropped = carried(before).filter((id) => !kept.has(id));
     return dropped.length === 0
@@ -7739,7 +7738,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
   /**
    * A failed move keeps the message it carried only until the thread takes its user's next
-   * one: it rides the thread's shell to every client, and would come back on another device.
+   * one: every device that opens the thread reads it there, and would return it again.
    */
   const forgetFailedMoveMessage = Effect.fnUntraced(function* (
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
@@ -17689,12 +17688,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ) {
             return yield* cause;
           }
-          // A departure refused by a Stop or a newer move is retried under the same command id.
-          if (
-            command.type === "thread.handoff.update" &&
-            cause._tag === "OrchestratorDispatchError" &&
-            (cause.cause === HANDOFF_HELD_BY_STOP || cause.cause === HANDOFF_MOVE_CHANGED)
-          ) {
+          // A move retries its departure under one command id until the thread can leave; the
+          // expected state and move id make the retry safe.
+          if (command.type === "thread.handoff.update" && command.handoff?.state === "departing") {
             return yield* cause;
           }
           // Resolving a turn's policy refuses the same way, from inside the decision.

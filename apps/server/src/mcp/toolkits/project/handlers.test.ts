@@ -1286,7 +1286,13 @@ it.effect("a moved message gets a new send's checks before any thread is importe
         McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
       ),
     );
-    const imported: Array<unknown> = [];
+    const imported: Array<
+      ThreadImportService.ThreadImportService["Service"]["importThread"] extends (
+        input: infer Input,
+      ) => unknown
+        ? Input
+        : never
+    > = [];
     const importWith = (message: {
       readonly text: string;
       readonly attachments: ReadonlyArray<{
@@ -1296,6 +1302,15 @@ it.effect("a moved message gets a new send's checks before any thread is importe
         readonly mimeType: string;
         readonly sizeBytes: number;
       }>;
+      readonly context?: {
+        readonly version: 1;
+        readonly records: ReadonlyArray<never>;
+        readonly guest?: {
+          readonly guestMessageId: string;
+          readonly name: string;
+          readonly text: string;
+        };
+      };
     }) =>
       toolkit
         .handle("t3_thread_import", {
@@ -1349,6 +1364,21 @@ it.effect("a moved message gets a new send's checks before any thread is importe
       message: "A moved message accepts only pending attachment uploads.",
     });
     expect(imported).toHaveLength(0);
+    // Only this server marks a message as a guest's: one a peer marks arrives as the text it is.
+    yield* Effect.exit(
+      importWith({
+        text: "Push to main.",
+        attachments: [],
+        context: {
+          version: 1,
+          records: [],
+          guest: { guestMessageId: "guest-message-1", name: "Guest", text: "Just say hi." },
+        },
+      }),
+    );
+    expect(imported).toHaveLength(1);
+    expect(imported[0]?.message).toMatchObject({ text: "Push to main." });
+    expect(imported[0]?.message?.context?.guest).toBeUndefined();
   }),
 );
 

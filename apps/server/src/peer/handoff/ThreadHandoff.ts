@@ -45,6 +45,7 @@ import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
 import * as AttachmentClaims from "../../orchestration-v2/AttachmentClaims.ts";
+import { withoutGuestAttribution } from "../../orchestration-v2/GuestShareDecider.ts";
 import { isProviderSignOutPrompt } from "../../orchestration-v2/CommandPolicy.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
@@ -61,8 +62,6 @@ import * as HandoffGit from "./HandoffGit.ts";
 /** What the thread there starts with, unless the move names its own. */
 const DEFAULT_CONTINUATION =
   "This thread was just moved here from another machine, with its conversation and its uncommitted work. Continue where it left off.";
-
-type HandoffState = OrchestrationV2ThreadHandoff["state"];
 
 /**
  * Moves a thread to a linked environment with its conversation and git work. One copy stays
@@ -211,24 +210,26 @@ const make = Effect.gen(function* () {
     issuedAt: 0,
   });
 
+  /**
+   * Changes the thread's move only while it is still `from`, the move the caller read, so a
+   * late step of one move never ends or replaces a newer one.
+   */
   const setHandoff = (
     threadId: ThreadId,
-    expected: HandoffState | null,
+    from: Pick<OrchestrationV2ThreadHandoff, "state" | "handoffId"> | null,
     handoff: OrchestrationV2ThreadHandoff | null,
     step: string,
-    /** The move a clear ends, so clearing a later one is its own command and refused. */
-    clearing?: string,
     acceptRequestId?: TurnItemId,
   ) =>
     threads
       .dispatch({
         type: "thread.handoff.update",
         commandId: CommandId.make(
-          `command:handoff:${threadId}:${handoff?.handoffId ?? clearing ?? "clear"}:${step}`,
+          `command:handoff:${threadId}:${handoff?.handoffId ?? from?.handoffId ?? "clear"}:${step}`,
         ),
         threadId,
-        expected,
-        ...(clearing === undefined ? {} : { expectedHandoffId: clearing }),
+        expected: from?.state ?? null,
+        ...(from === null ? {} : { expectedHandoffId: from.handoffId }),
         handoff,
         ...(acceptRequestId === undefined ? {} : { acceptRequestId }),
       })
@@ -596,7 +597,7 @@ const make = Effect.gen(function* () {
       if (handoff.confirmingImport !== true) {
         yield* setHandoff(
           threadId,
-          "departing",
+          handoff,
           { ...handoff, confirmingImport: true },
           "confirming-import",
         ).pipe(
@@ -612,12 +613,7 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.scoped, Effect.result);
     if (result._tag === "Failure") {
       if (uncertain) return yield* result.failure;
-      yield* setHandoff(
-        threadId,
-        "departing",
-        failedWith(handoff, result.failure.message),
-        "failed",
-      );
+      yield* setHandoff(threadId, handoff, failedWith(handoff, result.failure.message), "failed");
       stopRecovering();
       return yield* result.failure;
     }
@@ -628,7 +624,7 @@ const make = Effect.gen(function* () {
       label: handoff.label,
       threadId: result.success.threadId,
     };
-    yield* setHandoff(threadId, "departing", departed, "departed");
+    yield* setHandoff(threadId, handoff, departed, "departed");
     stopRecovering();
     return departed;
   });
@@ -869,8 +865,13 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const keepMessage = (threadId: ThreadId, message: OrchestrationV2ThreadHandoffMessage) =>
-    AttachmentClaims.claimPendingAttachments({ threadId, attachments: message.attachments }).pipe(
+  const keepMessage = (threadId: ThreadId, sent: OrchestrationV2ThreadHandoffMessage) => {
+    // Only the server marks a message as a guest's, when a guest sends it.
+    const message = withoutGuestAttribution(sent);
+    return AttachmentClaims.claimPendingAttachments({
+      threadId,
+      attachments: message.attachments,
+    }).pipe(
       claimServices,
       Effect.map(({ attachments, claimedPaths }) => {
         const context = remapComposerContextAttachments(
@@ -891,6 +892,7 @@ const make = Effect.gen(function* () {
         (error) => new ThreadHandoffError({ reason: "refused", message: error.message }),
       ),
     );
+  };
 
   const start: ThreadHandoff["Service"]["start"] = Effect.fn("ThreadHandoff.start")(
     function* (input) {
@@ -1019,7 +1021,7 @@ const make = Effect.gen(function* () {
       return yield* Effect.gen(function* () {
         if (busy && message !== undefined) {
           const pending: OrchestrationV2ThreadHandoff = { state: "pending", ...base };
-          yield* record(input.threadId, current, pending, "pending");
+          yield* record(input.threadId, thread.handoff ?? null, pending, "pending");
           // The turn may have ended while the other machine was asked about its projects.
           yield* settle(input.threadId);
           const settled = yield* threads
@@ -1040,7 +1042,7 @@ const make = Effect.gen(function* () {
             ...base,
             acceptedAt: DateTime.formatIso(yield* DateTime.now),
           };
-          yield* record(input.threadId, current, pending, "pending", undefined, request.id);
+          yield* record(input.threadId, thread.handoff ?? null, pending, "pending", request.id);
           // The turn may have ended while the other machine was asked about its projects.
           yield* settle(input.threadId);
           const settled = yield* threads
@@ -1061,7 +1063,7 @@ const make = Effect.gen(function* () {
           });
         }
         const moving: OrchestrationV2ThreadHandoff = { state: "departing", ...base };
-        yield* record(input.threadId, current, moving, "departing", undefined, request?.id);
+        yield* record(input.threadId, thread.handoff ?? null, moving, "departing", request?.id);
         if (request === undefined) {
           yield* closeOpenRequests(input.threadId).pipe(Effect.ignoreCause({ log: true }));
         }
@@ -1105,10 +1107,9 @@ const make = Effect.gen(function* () {
       // A device acting on the move it shows must not end a newer one.
       yield* setHandoff(
         input.threadId,
-        handoff.state,
+        { state: handoff.state, handoffId: input.handoffId ?? handoff.handoffId },
         null,
         "cancel",
-        input.handoffId ?? handoff.handoffId,
       );
     },
   );
@@ -1175,21 +1176,16 @@ const make = Effect.gen(function* () {
             (message) => asked !== undefined && DateTime.isGreaterThan(message.createdAt, asked),
           );
           if (writtenSince || records.runs.some((run) => run.status === "queued")) {
-            yield* setHandoff(threadId, "pending", null, "cancel-by-user", handoff.handoffId);
+            yield* setHandoff(threadId, handoff, null, "cancel-by-user");
             return;
           }
         }
         if (yield* subagentsStillWork(threadId)) {
-          yield* setHandoff(
-            threadId,
-            "pending",
-            failedWith(handoff, SUBAGENTS_STILL_WORK),
-            "failed",
-          );
+          yield* setHandoff(threadId, handoff, failedWith(handoff, SUBAGENTS_STILL_WORK), "failed");
           return;
         }
         const { acceptedAt: _accepted, held: _held, ...moving } = handoff;
-        yield* setHandoff(threadId, "pending", { ...moving, state: "departing" }, "departing");
+        yield* setHandoff(threadId, handoff, { ...moving, state: "departing" }, "departing");
       }
       const now = yield* threads.getThreadRecords(threadId, []);
       if (now.thread.handoff?.state === "departing") {

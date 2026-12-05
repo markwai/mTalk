@@ -160,6 +160,9 @@ const make = Effect.gen(function* () {
     const threadId = yield* importedThreadId(input.source);
     // One import at a time per thread, through delivering its message: a retry that overlaps a
     // slow first attempt must find that message, not send or overwrite it.
+    // The message's attachments become the thread's before it exists, so one that cannot be
+    // kept fails the move cleanly instead of landing a stripped message.
+    let claimed: AttachmentClaims.ClaimedAttachments | undefined;
     const imported = yield* imports.withLock(
       threadId,
       Effect.gen(function* () {
@@ -167,9 +170,6 @@ const make = Effect.gen(function* () {
           .getThreadShell(threadId)
           .pipe(Effect.orElseSucceed(() => null));
         let landed = existing;
-        // The message's attachments become the thread's before it exists, so one that cannot
-        // be kept fails the move cleanly instead of landing a stripped message.
-        let claimed: AttachmentClaims.ClaimedAttachments | undefined;
         if (existing === null) {
           claimed =
             input.message === undefined
@@ -294,10 +294,18 @@ const make = Effect.gen(function* () {
           }
         }
         const created = landed === null;
-        return input.message === undefined
-          ? { created, delivered: undefined }
-          : { created, delivered: yield* deliverMessage(threadId, input, input.message, claimed) };
-      }),
+        if (input.message === undefined) return { created, delivered: undefined };
+        // A peer's message runs as the user's only as the one the thread was made with, on the
+        // call that made it or a retry of that call; a later call cannot add one.
+        if (!created && !(yield* madeWithMessage(threadId))) {
+          yield* Effect.logWarning("thread-import.message-not-carried-at-creation", { threadId });
+          return { created, delivered: { runId: null } };
+        }
+        return {
+          created,
+          delivered: yield* deliverMessage(threadId, input, input.message, claimed),
+        };
+      }).pipe(Effect.onError(() => releaseUndelivered(threadId, claimed))),
     );
     const runId =
       imported.delivered === undefined
@@ -311,6 +319,37 @@ const make = Effect.gen(function* () {
     threadId: input.source.threadId,
     title: input.title,
   });
+
+  /** A thread made carrying a message holds the move's run-less divider, written with it. */
+  const madeWithMessage = (threadId: ThreadId) =>
+    threads.getMessagesById(threadId, [threadMoveMessageId(threadId)]).pipe(
+      Effect.map((found) => {
+        const divider = found.get(threadMoveMessageId(threadId));
+        return divider?.runId === null && divider.creationSource === "server";
+      }),
+      Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })),
+    );
+
+  /**
+   * Copies claimed for the user's message go once the thread is known not to hold it, so a
+   * retry's own claim leaves none behind. A lookup that fails proves nothing: keep them.
+   */
+  const releaseUndelivered = (
+    threadId: ThreadId,
+    claimed: AttachmentClaims.ClaimedAttachments | undefined,
+  ) =>
+    claimed === undefined || claimed.claimedPaths.length === 0
+      ? Effect.void
+      : threads.getMessagesById(threadId, [threadMoveUserMessageId(threadId)]).pipe(
+          Effect.flatMap((found) =>
+            found.size > 0
+              ? Effect.void
+              : AttachmentClaims.releaseClaimedAttachments(claimed.claimedPaths).pipe(
+                  attachmentServices,
+                ),
+          ),
+          Effect.ignore,
+        );
 
   /**
    * Sends the user's message the move carried, as theirs, once: a retried import finds it here.
@@ -331,15 +370,28 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })));
     const delivered = existing.get(messageId);
     if (delivered !== undefined) return { runId: delivered.runId };
-    const claimed =
-      claimedOnCreate ??
-      (yield* AttachmentClaims.claimPendingAttachments({
+    if (claimedOnCreate === undefined) {
+      const claimed = yield* AttachmentClaims.claimPendingAttachments({
         threadId,
         attachments: message.attachments,
       }).pipe(
         attachmentServices,
         Effect.mapError((cause) => new ThreadImportWriteError({ threadId, cause })),
-      ));
+      );
+      return yield* sendMessage(threadId, input, message, claimed).pipe(
+        Effect.onError(() => releaseUndelivered(threadId, claimed)),
+      );
+    }
+    return yield* sendMessage(threadId, input, message, claimedOnCreate);
+  });
+
+  const sendMessage = Effect.fnUntraced(function* (
+    threadId: ThreadId,
+    input: Parameters<ThreadImportService["Service"]["importThread"]>[0],
+    message: NonNullable<OrchestratorMcpThreadImportInput["message"]>,
+    claimed: AttachmentClaims.ClaimedAttachments,
+  ) {
+    const messageId = threadMoveUserMessageId(threadId);
     const attachments: ReadonlyArray<ChatAttachment> = claimed.attachments;
     const context = remapComposerContextAttachments(
       message.context,

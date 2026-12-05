@@ -228,8 +228,9 @@ export type ProjectionLimitRecoveryCandidate = Pick<
 
 export type ProjectionThreadPullRequests = Pick<
   OrchestrationV2AppThread,
-  "id" | "projectId" | "lineage" | "settledOverride" | "settledAt" | "pullRequests" | "handoff"
->;
+  "id" | "projectId" | "lineage" | "settledOverride" | "settledAt" | "pullRequests"
+> &
+  Pick<OrchestrationV2ThreadShell, "handoff">;
 
 export type ProjectionSettlementCandidate = Pick<
   OrchestrationV2ThreadShell,
@@ -9720,7 +9721,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   lineage: thread.lineage,
                   settledOverride: thread.settledOverride,
                   settledAt: thread.settledAt,
-                  ...(thread.handoff === undefined ? {} : { handoff: thread.handoff }),
+                  ...(thread.handoff === undefined
+                    ? {}
+                    : { handoff: toThreadShellHandoff(thread.handoff) }),
                   pullRequests: thread.pullRequests ?? [],
                 })),
                 Effect.tap((thread) =>

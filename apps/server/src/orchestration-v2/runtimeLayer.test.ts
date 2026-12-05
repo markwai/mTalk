@@ -5959,7 +5959,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
-  it.effect("deletes the files a move's message carried when the move drops it undelivered", () =>
+  it.effect("deletes the files a move's message carried when the move ends, however it ends", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const outbox = yield* EffectOutbox.EffectOutboxV2;
@@ -5978,20 +5978,22 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         defaultModelSelection: null,
         createdAt: "2026-10-01T00:00:00.000Z",
       });
-      yield* orchestrator.dispatch({
-        type: "thread.create",
-        createdBy: "user",
-        creationSource: "web",
-        commandId: CommandId.make("message-files-create"),
-        threadId,
-        projectId,
-        title: "Message files",
-        modelSelection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        branch: null,
-        worktreePath: null,
-      });
+      const create = (id: ThreadId) =>
+        orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make(`message-files-create:${id}`),
+          threadId: id,
+          projectId,
+          title: "Message files",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+      yield* create(threadId);
       const carrying = (handoffId: string, attachmentId: string) => ({
         handoffId,
         environmentId: EnvironmentId.make("box"),
@@ -6014,11 +6016,12 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         commandId: string,
         expected: "pending" | "departing" | null,
         handoff: OrchestrationV2ThreadHandoff | null,
+        id = threadId,
       ) =>
         orchestrator.dispatch({
           type: "thread.handoff.update",
           commandId: CommandId.make(commandId),
-          threadId,
+          threadId: id,
           expected,
           handoff,
         });
@@ -6062,6 +6065,36 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         {
           type: "attachment.cleanup",
           attachmentIds: [ChatAttachmentId.make("runtime-handoff-returned-file")],
+          skipReferenced: true,
+        },
+      ]);
+
+      // Delivered: the other machine holds its own copies, so these go too.
+      const deliveredThreadId = ThreadId.make("runtime-handoff-message-files-delivered");
+      yield* create(deliveredThreadId);
+      const delivered = carrying("delivered", "runtime-handoff-delivered-file");
+      yield* update(
+        "message-files-delivered-departing",
+        null,
+        { state: "departing", ...delivered },
+        deliveredThreadId,
+      );
+      yield* update(
+        "message-files-departed",
+        "departing",
+        {
+          state: "departed",
+          handoffId: delivered.handoffId,
+          environmentId: delivered.environmentId,
+          label: delivered.label,
+          threadId: ThreadId.make("thread:on-box"),
+        },
+        deliveredThreadId,
+      );
+      assert.deepEqual(yield* cleanups("message-files-departed"), [
+        {
+          type: "attachment.cleanup",
+          attachmentIds: [ChatAttachmentId.make("runtime-handoff-delivered-file")],
           skipReferenced: true,
         },
       ]);
