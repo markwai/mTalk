@@ -215,6 +215,37 @@ const settingsUpdated = (settings: object): ServerConfigStreamEvent => ({
   payload: { settings: settings as ServerConfig["settings"] },
 });
 
+it.effect("resends a late scratch root without rolling back live config updates", () =>
+  Effect.gen(function* () {
+    const settingsSent = yield* Deferred.make<void>();
+    const events = yield* withLateConfigDiscovery(
+      snapshotConfig({}),
+      Stream.make(settingsUpdated({ enableProviderUpdateChecks: false })),
+      {
+        resolveAvailableEditors: () => Effect.succeed([]),
+        resolveFileManagerRevealKind: () => Effect.undefined,
+      },
+      { resolveTargets: () => Effect.succeed([]) },
+      { resolve: () => Effect.succeed([]) },
+      Stream.fromEffect(Deferred.await(settingsSent)).pipe(
+        Stream.flatMap(() => Stream.make("/relocated/scratch", "/relocated/scratch")),
+      ),
+    ).pipe(
+      Stream.tap((event) =>
+        event.type === "settingsUpdated" ? Deferred.succeed(settingsSent, undefined) : Effect.void,
+      ),
+      Stream.runCollect,
+    );
+    assert.equal(events.length, 2);
+    const snapshot = events[1];
+    assert.equal(snapshot?.type, "snapshot");
+    if (snapshot?.type === "snapshot") {
+      assert.equal(snapshot.config.scratchWorkspaceRoot, "/relocated/scratch");
+      assert.deepEqual(snapshot.config.settings, { enableProviderUpdateChecks: false } as never);
+    }
+  }),
+);
+
 it.effect("resends late editors without rolling back updates already sent", () =>
   Effect.gen(function* () {
     const settingsSent = yield* Deferred.make<void>();
@@ -1275,6 +1306,7 @@ it.effect.each([
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          scratchRootChanges: Stream.empty,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -1672,6 +1704,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
+        scratchRootChanges: Stream.empty,
         namedProjectsRoot: process.cwd(),
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -2063,6 +2096,7 @@ it.effect("a missing thread worktree gets its project's skills in the cwd snapsh
       Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
+        scratchRootChanges: Stream.empty,
         namedProjectsRoot: process.cwd(),
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),

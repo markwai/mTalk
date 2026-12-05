@@ -20,6 +20,7 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import { ChildProcessSpawner } from "effect/process";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
 import * as GitManager from "../git/GitManager.ts";
@@ -63,6 +64,11 @@ const layerRealGit = GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer));
 interface HarnessOptions {
   readonly vcsProcess?: Layer.Layer<VcsProcess.VcsProcess>;
   readonly git?: typeof layerRealGit;
+  readonly home?: string;
+  readonly platform?: NodeJS.Platform;
+  readonly env?: NodeJS.ProcessEnv;
+  readonly sharedRoot?: string;
+  readonly uid?: number;
   readonly projects?: (
     real: ProjectService.ProjectService["Service"],
   ) => ProjectService.ProjectService["Service"];
@@ -77,6 +83,22 @@ const layer = (baseDir: string, options?: HarnessOptions) =>
             ProjectService.ProjectService,
             ProjectService.ProjectService.pipe(Effect.map(options.projects)),
           ),
+    ),
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.succeed(HostProcess.HomeDirectory, options?.home ?? baseDir),
+        Layer.succeed(HostProcess.Platform, options?.platform ?? "linux"),
+        Layer.succeed(HostProcess.Environment, options?.env ?? {}),
+      ),
+    ),
+    Layer.provide(
+      Layer.succeed(
+        ManagedProjectFolders.ScratchSharedDirectory,
+        options?.sharedRoot ?? `${baseDir}/shared`,
+      ),
+    ),
+    Layer.provide(
+      options?.uid === undefined ? Layer.empty : Layer.succeed(HostProcess.UserId, options.uid),
     ),
     Layer.provideMerge(RuntimeLayer.layerProjectService),
     Layer.provideMerge(layerEnrichment),
@@ -104,7 +126,9 @@ const withScratch = <A, E>(
 ) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    const baseDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-managed-folders-" });
+    const baseDir = yield* fileSystem.realPath(
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-managed-folders-" }),
+    );
     return yield* body({ baseDir }).pipe(Effect.provide(layer(baseDir, options)));
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
@@ -119,38 +143,212 @@ const requireRoot = Effect.gen(function* () {
   return Option.getOrThrow(yield* scratch.scratchRoot);
 });
 
-it.effect("offers nothing, and says why once, when the data dir sits inside a Git checkout", () => {
+it.effect("uses only absolute XDG data paths and partitions fallback roots by mTalk home", () =>
+  Effect.gen(function* () {
+    const path = yield* Path.Path;
+    const input = {
+      baseDir: "/home/user/state",
+      home: "/home/user",
+      platform: "linux" as const,
+      env: {},
+      uid: undefined,
+    };
+    const candidates = ManagedProjectFolders.scratchRootCandidates(input, path);
+    assert.equal(candidates[0], "/home/user/state/scratch");
+    assert.isTrue(candidates[1]!.startsWith("/home/user/.local/share/mtalk/scratch-"));
+    assert.deepEqual(
+      ManagedProjectFolders.scratchRootCandidates(
+        { ...input, env: { XDG_DATA_HOME: "relative" } },
+        path,
+      ),
+      candidates,
+    );
+    const xdg = ManagedProjectFolders.scratchRootCandidates(
+      { ...input, env: { XDG_DATA_HOME: "/data" } },
+      path,
+    );
+    assert.match(xdg[1]!, /^\/data\/mtalk\/scratch-[a-f0-9]{8}$/);
+    const another = ManagedProjectFolders.scratchRootCandidates(
+      { ...input, baseDir: "/home/user/dev", env: { XDG_DATA_HOME: "/data" } },
+      path,
+    );
+    assert.notEqual(another[1], xdg[1]);
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("falls back to the per-user data folder when the mTalk home is a repository", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const state = path.join(baseDir, "state");
+      yield* fs.makeDirectory(state);
+      yield* git(state, ["init", "--quiet"]);
+      yield* Effect.gen(function* () {
+        const root = yield* requireRoot;
+        assert.equal(
+          root,
+          ManagedProjectFolders.scratchRootCandidates(
+            { baseDir: state, home: baseDir, platform: "linux", env: {}, uid: undefined },
+            path,
+          )[1],
+        );
+        const service = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const { projectId } = yield* service.ensureScratchProject;
+        assert.isTrue(yield* service.isScratchProject(projectId));
+      }).pipe(Effect.provide(Layer.fresh(layer(state, { home: baseDir }))));
+    }),
+  ),
+);
+
+it.effect("offers nothing with every candidate's reason, logs once, and retries on demand", () => {
   const warnings: string[] = [];
   const logger = Logger.make(({ logLevel, message }) => {
     if (logLevel === "Warn") warnings.push(String(message));
   });
-  return Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const checkout = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-scratch-repo-" });
-    yield* git(checkout, ["init", "--quiet"]);
-    const baseDir = path.join(checkout, ".t3");
-    yield* fileSystem.makeDirectory(baseDir);
-    const repositoryRoot = (yield* git(baseDir, ["rev-parse", "--show-toplevel"])).stdout.trim();
-    yield* Effect.gen(function* () {
+  return withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      yield* git(baseDir, ["init", "--quiet"]);
       const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
       assert.isTrue(Option.isNone(yield* scratch.scratchRoot));
-      assert.isFalse(yield* scratch.isScratchProject(ProjectId.make("project:any")));
       const failure = yield* Effect.flip(scratch.ensureScratchProject);
       assert.equal(failure._tag, "ScratchUnavailableError");
-      assert.include(failure.message, baseDir);
-      // The root prefixes the data dir, so it must appear on its own.
-      assert.include(failure.message.replaceAll(baseDir, ""), repositoryRoot);
+      assert.include(failure.message, `${baseDir}/scratch`);
+      assert.include(failure.message, `${baseDir}/.local/share/mtalk/scratch-`);
+      assert.include(failure.message, "inside the Git repository");
+      assert.include(failure.message, "MTALK_HOME");
       yield* Effect.flip(scratch.ensureScratchProject);
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(layer(baseDir), Logger.layer([logger], { mergeWithExisting: false })),
-      ),
-    );
-    assert.equal(warnings.length, 1);
-    assert.include(warnings[0], baseDir);
-  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+      assert.equal(warnings.length, 1);
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.remove(`${baseDir}/.git`, { recursive: true });
+      // The config read still sees the short-lived cached failure.
+      assert.isTrue(Option.isNone(yield* scratch.scratchRoot));
+      yield* scratch.ensureScratchProject;
+      assert.equal(yield* requireRoot, `${baseDir}/scratch`);
+    }),
+  ).pipe(Effect.provide(Logger.layer([logger], { mergeWithExisting: false })));
 });
+
+it.effect("uses a private shared folder when the entire macOS home is a repository", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const uid = yield* HostProcess.UserId;
+      assert.isDefined(uid);
+      const home = path.join(baseDir, "home");
+      const sharedRoot = path.join(baseDir, "shared");
+      yield* fs.makeDirectory(home);
+      yield* git(home, ["init", "--quiet"]);
+      const state = path.join(home, "state");
+      yield* fs.makeDirectory(state);
+      yield* fs.makeDirectory(`${sharedRoot}/mTalk-${uid}`, { recursive: true, mode: 0o755 });
+      const testLayer = layer(state, { home, platform: "darwin", sharedRoot });
+      yield* Effect.gen(function* () {
+        const root = yield* requireRoot;
+        assert.isTrue(root.startsWith(`${sharedRoot}/mTalk-${uid}/scratch-`));
+        const info = yield* fs.lstat(`${sharedRoot}/mTalk-${uid}`);
+        assert.equal(info.mode & 0o7777, 0o700);
+      }).pipe(Effect.provide(Layer.fresh(testLayer)));
+    }),
+  ),
+);
+
+it.effect("rejects a shared private folder that is a symbolic link", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const uid = yield* HostProcess.UserId;
+      const home = `${baseDir}/home`;
+      const sharedRoot = `${baseDir}/shared`;
+      yield* fs.makeDirectory(home);
+      yield* fs.makeDirectory(sharedRoot);
+      yield* fs.symlink(home, `${sharedRoot}/mTalk-${uid}`);
+      yield* git(home, ["init", "--quiet"]);
+      yield* Effect.gen(function* () {
+        const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const failure = yield* Effect.flip(scratch.ensureScratchProject);
+        assert.include(failure.message, "symbolic links are not allowed");
+        assert.isTrue(Option.isNone(yield* scratch.scratchRoot));
+      }).pipe(Effect.provide(Layer.fresh(layer(home, { home, platform: "darwin", sharedRoot }))));
+    }),
+  ),
+);
+
+it.effect("rejects a shared private folder owned by a different user", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const uid = (yield* HostProcess.UserId)! + 1;
+      const home = `${baseDir}/home`;
+      const sharedRoot = `${baseDir}/shared`;
+      yield* fs.makeDirectory(home);
+      yield* fs.makeDirectory(sharedRoot);
+      yield* git(home, ["init", "--quiet"]);
+      yield* Effect.gen(function* () {
+        const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const failure = yield* Effect.flip(scratch.ensureScratchProject);
+        assert.include(failure.message, "owned by this user");
+        assert.isTrue(Option.isNone(yield* scratch.scratchRoot));
+      }).pipe(
+        Effect.provide(Layer.fresh(layer(home, { home, platform: "darwin", sharedRoot, uid }))),
+      );
+    }),
+  ),
+);
+
+it.effect("skips a candidate that cannot be created", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.writeFileString(`${baseDir}/scratch`, "blocked");
+      const root = yield* requireRoot;
+      assert.isTrue(root.startsWith(`${baseDir}/.local/share/mtalk/scratch-`));
+    }),
+  ),
+);
+
+it.effect(
+  "keeps the existing scratch project at a fallback after the home repository is removed",
+  () =>
+    withScratch(({ baseDir }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const projects = yield* ProjectService.ProjectService;
+        const state = `${baseDir}/state`;
+        yield* fs.makeDirectory(state);
+        yield* git(state, ["init", "--quiet"]);
+        const serviceLayer = () =>
+          Layer.fresh(layer(state, { home: baseDir, projects: () => projects }));
+        const first = yield* Effect.gen(function* () {
+          const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+          yield* scratch.ensureScratchProject;
+          return yield* requireRoot;
+        }).pipe(Effect.provide(serviceLayer()));
+        yield* fs.remove(`${state}/.git`, { recursive: true });
+        const next = yield* requireRoot.pipe(Effect.provide(serviceLayer()));
+        assert.equal(next, first);
+        assert.notEqual(next, `${state}/scratch`);
+        yield* git(first, ["init", "--quiet"]);
+        assert.equal(yield* requireRoot.pipe(Effect.provide(serviceLayer())), `${state}/scratch`);
+      }),
+    ),
+);
+
+it.effect("publishes the resolved root before bootstrapping a scratch project", () =>
+  withScratch(() =>
+    Effect.gen(function* () {
+      const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const received = yield* scratch.scratchRootChanges.pipe(
+        Stream.take(1),
+        Stream.runHead,
+        Effect.forkScoped({ startImmediately: true }),
+      );
+      yield* scratch.ensureScratchProject;
+      assert.deepEqual(yield* Fiber.join(received), Option.some(yield* requireRoot));
+    }),
+  ),
+);
 
 it.effect("offers a Scratch folder when Git is not installed", () =>
   withScratch(
@@ -370,6 +568,7 @@ it.effect("still knows No project when its folder is the target of a symlinked S
       const root = yield* requireRoot;
       const target = path.join(baseDir, "visible-chats");
       yield* fileSystem.makeDirectory(target);
+      yield* fileSystem.remove(root, { recursive: true });
       yield* fileSystem.symlink(target, root);
       const { projectId } = yield* scratch.ensureScratchProject;
       yield* projects.update({

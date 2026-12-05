@@ -642,7 +642,15 @@ effectIt.effect("hands a checkout left by a failed recreate to the next restore 
   );
 });
 
+const relocatedScratchRoot = "/tmp/scratch-data/mtalk/scratch-950110b3";
+
 it.each([
+  {
+    label: "directly in a relocated scratch root",
+    folder: `${relocatedScratchRoot}/notes`,
+    workspaceRoot: relocatedScratchRoot,
+    recreated: true,
+  },
   { label: "directly in the scratch root", folder: "/tmp/t3-home/scratch/notes", recreated: true },
   { label: "below another folder", folder: "/tmp/t3-home/scratch/notes/deep", recreated: false },
   {
@@ -666,6 +674,9 @@ it.each([
       layerThreadWorktreeRestore.pipe(
         Layer.provide(
           Layer.mergeAll(
+            Layer.succeed(HostProcess.Environment, { XDG_DATA_HOME: "/tmp/scratch-data" }),
+            Layer.succeed(HostProcess.HomeDirectory, "/tmp/home"),
+            Layer.succeed(HostProcess.Platform, "linux"),
             layerNoTaskFolders,
             Layer.succeed(FileSystem.FileSystem, {
               exists: () => Effect.succeed(false),

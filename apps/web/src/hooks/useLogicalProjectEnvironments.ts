@@ -1,4 +1,7 @@
-import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
+import {
+  availableScratchWorkspaceRoot,
+  canCreateProjectInEnvironment,
+} from "@t3tools/client-runtime/operations/projects";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
@@ -46,7 +49,10 @@ export function useLogicalProjectEnvironments(
         environment.connection.phase,
         environment.serverConfig,
       );
-      if (scratchRoot === null && environment.environmentId !== activeProject.environmentId)
+      if (
+        !canCreateProjectInEnvironment(environment.connection.phase) &&
+        environment.environmentId !== activeProject.environmentId
+      )
         continue;
       const scratchProject =
         environment.environmentId === activeProject.environmentId

@@ -7,6 +7,7 @@ import {
   type ThreadId,
   VcsProcessSpawnError,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { foldLatinDiacritics, newProjectFolderName } from "@t3tools/shared/path";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -21,6 +22,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
+import * as PubSub from "effect/PubSub";
+import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
@@ -32,14 +35,18 @@ export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailab
   "ScratchUnavailableError",
   {
     baseDir: Schema.String,
-    repositoryRoot: Schema.optional(Schema.String),
+    tried: Schema.Array(Schema.Struct({ path: Schema.String, reason: Schema.String })),
+    transientPath: Schema.optional(Schema.String),
   },
 ) {
   override get message(): string {
-    if (this.repositoryRoot === undefined) {
-      return "Threads without a project are not available on this environment.";
+    if (this.transientPath !== undefined) {
+      return `mTalk couldn't check whether ${this.transientPath} is inside a Git repository. Try again.`;
     }
-    return `Threads without a project are off because the T3 home ${this.baseDir} is inside the Git repository ${this.repositoryRoot}. If that repository was created by mistake, move ${this.repositoryRoot}/.git out of the way; otherwise point T3CODE_HOME (or --base-dir) at a folder outside it. Then restart mTalk.`;
+    const reasons = this.tried
+      .map((candidate) => `${candidate.path} (${candidate.reason})`)
+      .join("; ");
+    return `Threads without a project are off on this machine because mTalk couldn't use any scratch folder: ${reasons}. If a repository was created by mistake, move its .git out of the way, or set MTALK_HOME (or --base-dir) to a folder outside it.`;
   }
 }
 
@@ -67,9 +74,52 @@ export class ScratchProjectError extends Schema.TaggedError<ScratchProjectError>
   }
 }
 
-/** Where No project threads keep their folders, whether or not this T3 home allows them. */
-export const scratchFolderRoot = (baseDir: string, path: Path.Path) =>
-  path.resolve(baseDir, "scratch");
+/** The default root, preserved for existing mTalk homes. */
+const scratchFolderRoot = (baseDir: string, path: Path.Path) => path.resolve(baseDir, "scratch");
+
+export const ScratchSharedDirectory = Context.Reference<string>(
+  "t3/project/ManagedProjectFolders/ScratchSharedDirectory",
+  { defaultValue: () => "/Users/Shared" },
+);
+
+// Only tells mTalk homes apart; it is not a security boundary.
+const fnv1a = (text: string) => {
+  let hash = 0x811c9dc5;
+  for (const char of text) hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01000193) >>> 0;
+  return hash.toString(16).padStart(8, "0");
+};
+
+export const scratchRootCandidates = (
+  input: {
+    readonly baseDir: string;
+    readonly home: string;
+    readonly platform: NodeJS.Platform;
+    readonly env: NodeJS.ProcessEnv;
+    readonly uid: number | undefined;
+    readonly sharedRoot?: string;
+  },
+  path: Path.Path,
+): ReadonlyArray<string> => {
+  const roots = [scratchFolderRoot(input.baseDir, path)];
+  const suffix = `scratch-${fnv1a(path.resolve(input.baseDir))}`;
+  const xdg = input.env.XDG_DATA_HOME;
+  const dataDir =
+    xdg && path.isAbsolute(xdg)
+      ? path.join(xdg, "mtalk")
+      : input.platform === "darwin"
+        ? path.join(input.home, "Library", "Application Support", "mTalk Scratch")
+        : input.platform === "linux"
+          ? path.join(input.home, ".local", "share", "mtalk")
+          : input.platform === "win32" && input.env.LOCALAPPDATA
+            ? path.join(input.env.LOCALAPPDATA, "mTalk")
+            : undefined;
+  if (dataDir !== undefined) roots.push(path.resolve(dataDir, suffix));
+  if (input.platform === "darwin" && input.uid !== undefined) {
+    // Directly under the sticky /Users/Shared, so no other user can rename or replace it.
+    roots.push(path.resolve(input.sharedRoot ?? "/Users/Shared", `mTalk-${input.uid}`, suffix));
+  }
+  return [...new Set(roots)];
+};
 
 export type ScratchError = ScratchUnavailableError | ScratchFolderError | ScratchProjectError;
 
@@ -113,6 +163,7 @@ export class ManagedProjectFolders extends Context.Service<
   ManagedProjectFolders,
   {
     readonly scratchRoot: Effect.Effect<Option.Option<string>>;
+    readonly scratchRootChanges: Stream.Stream<string>;
     readonly ensureScratchProject: Effect.Effect<{ readonly projectId: ProjectId }, ScratchError>;
     readonly isScratchProject: (projectId: ProjectId) => Effect.Effect<boolean>;
     readonly folderForThread: (input: {
@@ -256,34 +307,21 @@ const make = Effect.gen(function* () {
     }
   });
 
-  // Scratch inside a checkout would inherit its git status and checkpoints; require a data dir outside work trees.
-  const [probe, invalidate] = yield* Effect.cachedInvalidateWithTTL(
-    gitWorkflow.repositoryRoot(config.baseDir).pipe(
-      Effect.catchIf(isGitMissing, () => Effect.succeed(null)),
-      Effect.flatMap(
-        (repositoryRoot): Effect.Effect<Result.Result<string, ScratchUnavailableError>> => {
-          if (repositoryRoot === null) {
-            return Effect.succeed(Result.succeed(scratchFolderRoot(config.baseDir, path)));
-          }
-          const unavailable = new ScratchUnavailableError({
-            baseDir: config.baseDir,
-            repositoryRoot,
-          });
-          return Effect.logWarning(unavailable.message).pipe(Effect.as(Result.fail(unavailable)));
-        },
-      ),
-    ),
-    // A failed git check (say, a timeout on a busy machine) is not an answer; ask again next time.
-    Exit.match({ onSuccess: () => Duration.infinity, onFailure: () => Duration.zero }),
+  const home = yield* HostProcess.HomeDirectory;
+  const platform = yield* HostProcess.Platform;
+  const env = yield* HostProcess.Environment;
+  const uid = yield* HostProcess.UserId;
+  const sharedRoot = yield* ScratchSharedDirectory;
+  const candidates = scratchRootCandidates(
+    { baseDir: config.baseDir, home, platform, env, uid, sharedRoot },
+    path,
   );
-  const scratchProbe = probe.pipe(
-    Effect.catchCause((cause) =>
-      Cause.hasInterrupts(cause)
-        ? Effect.interrupt
-        : Effect.succeed(Result.fail(new ScratchUnavailableError({ baseDir: config.baseDir }))),
-    ),
-    Effect.onInterrupt(() => invalidate),
-  );
+  const rootChanges = yield* PubSub.unbounded<string>();
+  const scratchRootChanges = Stream.fromPubSub(rootChanges);
+  let lastWarning: string | undefined;
+  let loggedRoot = false;
+  let probeFailed = false;
+
   // A symlinked scratch folder lets the No project live at either the link or its target.
   const scratchProjectRoot = (root: string) =>
     fileSystem.realPath(root).pipe(
@@ -296,6 +334,119 @@ const make = Effect.gen(function* () {
       ),
       Effect.orElseSucceed(() => root),
     );
+
+  const prepareCandidate = Effect.fnUntraced(function* (candidate: string) {
+    if (
+      platform === "darwin" &&
+      uid !== undefined &&
+      path.dirname(candidate) === path.resolve(sharedRoot, `mTalk-${uid}`)
+    ) {
+      const privateDir = path.dirname(candidate);
+      yield* fileSystem.makeDirectory(privateDir, { mode: 0o700 }).pipe(
+        Effect.catchIf(
+          (error) => error.reason._tag === "AlreadyExists",
+          () => Effect.void,
+        ),
+      );
+      const info = yield* fileSystem.lstat(privateDir);
+      if (info.type !== "Directory" || Option.getOrUndefined(info.uid) !== uid) {
+        return "the private folder is not a directory owned by this user (symbolic links are not allowed)";
+      }
+      if ((info.mode & 0o7777) !== 0o700) yield* fileSystem.chmod(privateDir, 0o700);
+    }
+    yield* fileSystem.makeDirectory(candidate, { recursive: true });
+    return undefined;
+  });
+
+  // A timeout is not evidence about a location: stop rather than moving the root.
+  const [probe, invalidate] = yield* Effect.cachedInvalidateWithTTL(
+    Effect.gen(function* () {
+      const preferred: string[] = [];
+      for (const candidate of candidates) {
+        const root = yield* scratchProjectRoot(candidate);
+        const project = yield* projects
+          .getByWorkspaceRoot(root)
+          .pipe(Effect.orElseSucceed(Option.none));
+        if (Option.isSome(project)) preferred.push(candidate);
+      }
+      const tried: Array<{ path: string; reason: string }> = [];
+      for (const candidate of new Set([...preferred, ...candidates])) {
+        const preparation = yield* prepareCandidate(candidate).pipe(
+          Effect.catch((error) => Effect.succeed(`could not be created: ${error.message}`)),
+        );
+        if (preparation !== undefined) {
+          tried.push({ path: candidate, reason: preparation });
+          continue;
+        }
+        const checked = yield* gitWorkflow.repositoryRoot(candidate).pipe(
+          Effect.catchIf(isGitMissing, () => Effect.succeed(null)),
+          Effect.result,
+        );
+        if (Result.isFailure(checked)) {
+          return Result.fail(
+            new ScratchUnavailableError({
+              baseDir: config.baseDir,
+              tried: [
+                ...tried,
+                { path: candidate, reason: "could not check for a Git repository" },
+              ],
+              transientPath: candidate,
+            }),
+          );
+        }
+        if (checked.success !== null) {
+          tried.push({ path: candidate, reason: `inside the Git repository ${checked.success}` });
+          continue;
+        }
+        const root = yield* scratchProjectRoot(candidate);
+        if (candidate !== candidates[0] && !loggedRoot) {
+          yield* Effect.logInfo("Threads without a project use a folder outside the mTalk home", {
+            scratchRoot: root,
+          });
+          loggedRoot = true;
+        }
+        yield* PubSub.publish(rootChanges, root);
+        return Result.succeed(candidate);
+      }
+      const unavailable = new ScratchUnavailableError({ baseDir: config.baseDir, tried });
+      if (lastWarning !== unavailable.message) {
+        yield* Effect.logWarning(unavailable.message);
+        lastWarning = unavailable.message;
+      }
+      return Result.fail(unavailable);
+    }).pipe(
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          probeFailed = Result.isFailure(result);
+        }),
+      ),
+    ),
+    Exit.match({
+      onSuccess: (result) =>
+        Result.isSuccess(result)
+          ? Duration.infinity
+          : result.failure.transientPath !== undefined
+            ? Duration.zero
+            : Duration.seconds(30),
+      onFailure: () => Duration.zero,
+    }),
+  );
+  const scratchProbe = probe.pipe(
+    Effect.catchCause((cause) =>
+      Cause.hasInterrupts(cause)
+        ? Effect.interrupt
+        : Effect.succeed(
+            Result.fail(
+              new ScratchUnavailableError({
+                baseDir: config.baseDir,
+                tried: [],
+                transientPath: candidates[0],
+              }),
+            ),
+          ),
+    ),
+    Effect.onInterrupt(() => invalidate),
+  );
   const scratchRoot = scratchProbe.pipe(
     Effect.flatMap((probed) =>
       Result.isSuccess(probed)
@@ -311,9 +462,11 @@ const make = Effect.gen(function* () {
 
   const ensureScratchProject: ManagedProjectFolders["Service"]["ensureScratchProject"] = Effect.gen(
     function* () {
+      if (probeFailed) yield* invalidate;
       const probedRoot = yield* scratchProbe.pipe(Effect.flatMap(Effect.fromResult));
       yield* makeScratchFolder(probedRoot);
       const workspaceRoot = yield* scratchProjectRoot(probedRoot);
+      yield* PubSub.publish(rootChanges, workspaceRoot);
       const id = yield* random
         .uuidV4()
         .pipe(Effect.mapError((cause) => new ScratchProjectError({ workspaceRoot, cause })));
@@ -515,6 +668,7 @@ const make = Effect.gen(function* () {
 
   return ManagedProjectFolders.of({
     scratchRoot,
+    scratchRootChanges,
     ensureScratchProject,
     isScratchProject,
     folderForThread,

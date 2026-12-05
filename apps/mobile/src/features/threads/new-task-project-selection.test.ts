@@ -449,21 +449,59 @@ describe("resolveNewTaskScratchOption", () => {
     ).toEqual({ environmentId, ready: true });
   });
 
-  it("hides the option when no environment reports a scratch root", () => {
+  it("offers connected environments before any scratch root is reported", () => {
     expect(
       resolveNewTaskScratchOption({
         environments: [{ environmentId, connectionState: "connected" }],
         serverConfigs: new Map([[environmentId, {}]]),
         selectedEnvironmentId: null,
       }),
-    ).toBeNull();
+    ).toEqual({ environmentId, ready: true });
     expect(
       resolveNewTaskScratchOption({
         environments: [{ environmentId, connectionState: "connected" }],
         serverConfigs: new Map(),
         selectedEnvironmentId: null,
       }),
+    ).toEqual({ environmentId, ready: true });
+  });
+
+  it("keeps the row visible without cached config while connecting", () => {
+    expect(
+      resolveNewTaskScratchOption({
+        environments: [{ environmentId, connectionState: "connecting" }],
+        serverConfigs: new Map(),
+        selectedEnvironmentId: null,
+      }),
+    ).toEqual({ environmentId, ready: false });
+    expect(
+      resolveNewTaskScratchOption({
+        environments: [],
+        serverConfigs: configs,
+        selectedEnvironmentId: null,
+      }),
     ).toBeNull();
+  });
+
+  it("prefers the selected machine before a published root, then a root before any machine", () => {
+    const environments = [
+      { environmentId: otherId, connectionState: "connected" as const },
+      { environmentId, connectionState: "connected" as const },
+    ];
+    expect(
+      resolveNewTaskScratchOption({
+        environments,
+        serverConfigs: configs,
+        selectedEnvironmentId: otherId,
+      }),
+    ).toEqual({ environmentId: otherId, ready: true });
+    expect(
+      resolveNewTaskScratchOption({
+        environments,
+        serverConfigs: configs,
+        selectedEnvironmentId: null,
+      }),
+    ).toEqual({ environmentId, ready: true });
   });
 
   it("prefers a connected environment over the selected one that is still reconnecting", () => {
