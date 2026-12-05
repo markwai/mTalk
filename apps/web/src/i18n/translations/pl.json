@@ -24061,11 +24061,9 @@
   "6d67eab33f77bd0e": ["Wiadomość w kolejce, która przeniesie ten wątek na ", ["machine"]],
   "9d8661ea115638b2": ["Uruchomi się na ", ["machine"]],
   "1200991b25505a2a": "Nie udało się wysłać wiadomości z kolejki",
-  "f6443a6c2ee5ba18": "Najpierw wyczyść szkic",
   "5fbd933792864a50": "Usuń z kolejki i zostaw wątek tutaj",
   "a13639131a8975e6": "Wyślij ponownie",
   "ed512fa2d9b5afd8": ["Przeniesie się na ", ["machine"], " po tej turze"],
-  "006ae78b243cbc07": "Zatrzymano. Wyślij wiadomość z kolejki, aby go przenieść.",
   "a81c59f6e1864009": "Twoja wiadomość uruchomi się tam, gdy skończy się wszystko z kolejki tutaj.",
   "5585bb00ac93ceac": "Wątek nie został przeniesiony, więc wiadomość wróciła do edytora bez załączników.",
   "903dd0af9be69c75": ["Żaden adres nie prowadzi do ", ["machine"], "."],
@@ -24088,5 +24086,9 @@
   ],
   "c61b2a37cfab50ee": "Najpierw odpowiedz na prośbę agenta o przeniesienie tego wątku.",
   "78349fbf7367875f": "Najpierw odrzuć powiadomienie o nieudanym przeniesieniu.",
-  "fef001af6be403b4": ["Ta aplikacja nie może przenosić wątków na ", ["machine"], "."]
+  "fef001af6be403b4": ["Ta aplikacja nie może przenosić wątków na ", ["machine"], "."],
+  "72c26bdca02da5c8": "Zatrzymano. Wznów, aby go przenieść.",
+  "9e6a8bbcdda1e063": ["Przeniesienie na ", ["machine"], " już czeka."],
+  "d319d23e67468719": "Nie udało się połączyć tych maszyn. Spróbuj ponownie.",
+  "26da66da93d4efce": [["machine"], " jest połączony z ", ["source"], " z ograniczonym dostępem. Nadaj pełny dostęp w Ustawienia → Połączenia na ", ["machine"], "."]
 }

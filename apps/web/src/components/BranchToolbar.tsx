@@ -48,6 +48,7 @@ import {
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 import type { MachinePickControl } from "./chat/useComposerMachinePick";
 import {
+  machinePickCanRetry,
   MachinePickCurrentBody,
   MachinePickRowBody,
   MachinePickStatus,
@@ -981,6 +982,12 @@ function MachinePickMenuGroup(props: {
             </MenuRadioItem>
           ))}
       </MenuRadioGroup>
+      {/* Outside the radio group, so it is an action the keyboard reaches, not a choice. */}
+      {machinePickCanRetry(control) ? (
+        <MenuItem closeOnClick={false} onClick={control.retry}>
+          <T>Retry</T>
+        </MenuItem>
+      ) : null}
     </MenuGroup>
   );
 }

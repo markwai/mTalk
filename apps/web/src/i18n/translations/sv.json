@@ -22279,11 +22279,9 @@
   "6d67eab33f77bd0e": ["Meddelande i kön som flyttar tråden till ", ["machine"]],
   "9d8661ea115638b2": ["Körs på ", ["machine"]],
   "1200991b25505a2a": "Det gick inte att skicka meddelandet i kön",
-  "f6443a6c2ee5ba18": "Töm ditt utkast först",
   "5fbd933792864a50": "Ta bort från kön och behåll tråden här",
   "a13639131a8975e6": "Skicka igen",
   "ed512fa2d9b5afd8": ["Flyttas till ", ["machine"], " efter den här omgången"],
-  "006ae78b243cbc07": "Stoppad. Skicka meddelandet i kön för att flytta den.",
   "a81c59f6e1864009": "Ditt meddelande körs där när allt i kön här är klart.",
   "5585bb00ac93ceac": "Tråden flyttades inte, så ditt meddelande är tillbaka i skrivfältet utan sina bilagor.",
   "903dd0af9be69c75": ["Ingen adress når ", ["machine"], "."],
@@ -22297,5 +22295,9 @@
   ],
   "c61b2a37cfab50ee": "Svara först på agentens begäran att flytta den här tråden.",
   "78349fbf7367875f": "Stäng först meddelandet om flytten som misslyckades.",
-  "fef001af6be403b4": ["Den här appen får inte flytta trådar på ", ["machine"], "."]
+  "fef001af6be403b4": ["Den här appen får inte flytta trådar på ", ["machine"], "."],
+  "72c26bdca02da5c8": "Stoppad. Återuppta för att flytta den.",
+  "9e6a8bbcdda1e063": ["En flytt till ", ["machine"], " väntar redan."],
+  "d319d23e67468719": "Det gick inte att länka de här maskinerna. Försök igen.",
+  "26da66da93d4efce": [["machine"], " är länkad till ", ["source"], " med begränsad åtkomst. Ge full åtkomst under Inställningar → Anslutningar på ", ["machine"], "."]
 }

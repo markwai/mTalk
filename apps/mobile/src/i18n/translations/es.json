@@ -12831,7 +12831,8 @@
   "5a2706142f66dcab": [["machine"], " ya no puede recibir este hilo."],
   "8dfead3c3cd6c294": ["Elige un proyecto en ", ["machine"], "."],
   "ed512fa2d9b5afd8": ["Se moverá a ", ["machine"], " después de este turno"],
-  "006ae78b243cbc07": "Detenido. Envía el mensaje en cola para moverlo.",
   "a81c59f6e1864009": "Tu mensaje se ejecutará allí cuando termine todo lo que está en cola aquí.",
-  "5fbd933792864a50": "Quitar de la cola y mantener el hilo aquí"
+  "5fbd933792864a50": "Quitar de la cola y mantener el hilo aquí",
+  "72c26bdca02da5c8": "Detenido. Reanuda para moverlo.",
+  "26da66da93d4efce": [["machine"], " está vinculado a ", ["source"], " con acceso limitado. Dale acceso completo en Ajustes → Conexiones en ", ["machine"], "."]
 }

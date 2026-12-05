@@ -695,7 +695,8 @@ interface ComposerDraftStoreState {
   setMachinePick: (
     threadRef: ComposerThreadTarget,
     pick: ComposerMachinePick | null,
-    options?: { readonly returnedMoveId?: string },
+    /** `returnedMoveId: null` forgets the returned move, once the thread no longer holds it. */
+    options?: { readonly returnedMoveId?: string | null },
   ) => void;
   setInteractionMode: (
     threadRef: ComposerThreadTarget,
@@ -3653,11 +3654,14 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           }
           set((state) => {
             const existing = state.draftsByThreadKey[threadKey];
-            if (!existing && pick === null && options?.returnedMoveId === undefined) {
+            if (!existing && pick === null && options?.returnedMoveId == null) {
               return state;
             }
             const base = existing ?? createEmptyThreadDraft();
-            const returnedMoveId = options?.returnedMoveId ?? base.returnedMoveId;
+            const returnedMoveId =
+              options?.returnedMoveId === null
+                ? undefined
+                : (options?.returnedMoveId ?? base.returnedMoveId);
             if (
               Equal.equals(base.machinePick ?? null, pick) &&
               base.returnedMoveId === returnedMoveId

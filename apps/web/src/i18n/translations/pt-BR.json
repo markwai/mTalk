@@ -22462,11 +22462,9 @@
   "6d67eab33f77bd0e": ["Mensagem na fila que move esta conversa para ", ["machine"]],
   "9d8661ea115638b2": ["Roda em ", ["machine"]],
   "1200991b25505a2a": "Não foi possível enviar a mensagem da fila",
-  "f6443a6c2ee5ba18": "Limpe seu rascunho primeiro",
   "5fbd933792864a50": "Remover da fila e manter a conversa aqui",
   "a13639131a8975e6": "Enviar novamente",
   "ed512fa2d9b5afd8": ["Vai para ", ["machine"], " depois deste turno"],
-  "006ae78b243cbc07": "Parado. Envie a mensagem da fila para movê-la.",
   "a81c59f6e1864009": "Sua mensagem roda lá quando tudo o que está na fila aqui terminar.",
   "5585bb00ac93ceac": "A conversa não foi movida, então sua mensagem voltou ao editor sem os anexos.",
   "903dd0af9be69c75": ["Nenhum endereço alcança ", ["machine"], "."],
@@ -22480,5 +22478,9 @@
   ],
   "c61b2a37cfab50ee": "Primeiro responda ao pedido do agente para mover esta conversa.",
   "78349fbf7367875f": "Primeiro dispense o aviso da mudança que falhou.",
-  "fef001af6be403b4": ["Este app não tem permissão para mover conversas em ", ["machine"], "."]
+  "fef001af6be403b4": ["Este app não tem permissão para mover conversas em ", ["machine"], "."],
+  "72c26bdca02da5c8": "Parado. Retome para movê-lo.",
+  "9e6a8bbcdda1e063": ["Uma mudança para ", ["machine"], " já está aguardando."],
+  "d319d23e67468719": "Não foi possível vincular estas máquinas. Tente novamente.",
+  "26da66da93d4efce": [["machine"], " está vinculado a ", ["source"], " com acesso limitado. Dê acesso total em Configurações → Conexões em ", ["machine"], "."]
 }

@@ -1608,6 +1608,7 @@ export default function ChatView(props: ChatViewProps) {
     openMoveRequest: (serverProjection?.turnItems ?? EMPTY_TURN_ITEMS).some(
       (item) => item.type === "handoff_request" && item.handoffStatus === "pending",
     ),
+    handoff: serverProjection === null ? undefined : (serverProjection.thread.handoff ?? null),
   });
   const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
   const activeUsageModel =
@@ -2101,7 +2102,7 @@ export default function ChatView(props: ChatViewProps) {
     !embedded &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
-      offersOtherMachines: machinePick.offersOtherMachines,
+      offersOtherMachines: machinePick.control !== null,
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       isGitRepo,
@@ -2961,7 +2962,10 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
-  const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
+  const threadHandoffBannerItem = useThreadHandoffBannerItem(
+    activeThreadShell,
+    serverProjection?.thread.handoff,
+  );
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
@@ -3589,9 +3593,11 @@ export default function ChatView(props: ChatViewProps) {
         />
       </div>
     );
+  // Its text is read from the thread's own projection; the shell only says it carries one.
+  const detailHandoff = serverProjection?.thread.handoff;
   const queuedMove =
-    activeThreadRef !== null && isMessageMove(activeThreadShell?.handoff) ? (
-      <QueuedMoveMessage threadRef={activeThreadRef} handoff={activeThreadShell.handoff} />
+    activeThreadRef !== null && isMessageMove(detailHandoff) ? (
+      <QueuedMoveMessage threadRef={activeThreadRef} handoff={detailHandoff} />
     ) : null;
   const timelineFooter =
     queuedMove === null &&

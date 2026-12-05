@@ -4,6 +4,7 @@ import type {
   EnvironmentId,
   EnvironmentMachineKind,
   OrchestrationV2ThreadHandoff,
+  OrchestrationV2ThreadShellHandoff,
   ProjectId,
   ProviderInstanceId,
   ThreadHandoffOption,
@@ -56,9 +57,19 @@ export interface ConnectedMachineFacts {
 
 /**
  * Why this client cannot link a connected machine and the thread's both ways at send: it may
- * not link on one of them, or one has no address the other can reach.
+ * not link on one of them, one has no address the other can reach, or the machine already
+ * links back with less than full access, which only its owner may raise.
  */
-export type LinkBlock = "permission" | "no-address" | "no-address-back";
+export type LinkBlock = "permission" | "no-address" | "no-address-back" | "restricted-back";
+
+/** Why the machine's existing link back to the thread's machine keeps it from linking on send. */
+export const restrictedLinkBackReason = (
+  names: { readonly source: string; readonly machine: string },
+  resolve: M = mFallback,
+) =>
+  resolve(
+    msg`${{ machine: names.machine }} links to ${{ source: names.source }} with limited access. Give it full access in Settings → Connections on ${{ machine: names.machine }}.`,
+  );
 
 /**
  * The picker's rows: the thread's machine, the machines it is linked to (as its server says),
@@ -163,7 +174,12 @@ export function machinePickRows(input: {
               ? resolve(
                   msg`${{ source: machine.label }} has no address for ${{ machine: input.source.label }}.`,
                 )
-              : null),
+              : machine.blocked === "restricted-back"
+                ? restrictedLinkBackReason(
+                    { source: input.source.label, machine: machine.label },
+                    resolve,
+                  )
+                : null),
       projectId: null,
       projectSelectionRequired: true,
     }));
@@ -209,7 +225,7 @@ export function machinePickAvailable(input: {
   readonly awaitingAdoption: boolean;
   readonly sideChat: boolean;
   readonly subagent: boolean;
-  readonly handoff: OrchestrationV2ThreadHandoff | null | undefined;
+  readonly handoff: OrchestrationV2ThreadShellHandoff | null | undefined;
   /** Dismissed failures no longer hold the control. */
   readonly failureDismissed: boolean;
   /** An agent's move card is waiting for an answer. */
@@ -252,4 +268,41 @@ export function returnedMoveMessage(
       ...(handoff.projectId === undefined ? {} : { projectId: handoff.projectId }),
     } satisfies HeldMachinePick,
   };
+}
+
+/**
+ * Links the thread's machine and a pick that links on send both ways, with full access, before
+ * the message moves the thread; resolves to why it could not, or null. It acts only on what is
+ * known of both machines' links, and a link it made there goes again when the one back fails,
+ * so a failed send leaves nothing behind.
+ */
+export async function linkBothWays(input: {
+  /** The thread's machine already links there; null while its links are still being read. */
+  readonly linkedThere: boolean | null;
+  /** The picked machine's link back; null when it has none, undefined while unknown. */
+  readonly linkBack: { readonly access: string } | null | undefined;
+  /** Why the links could not be read, when reading them failed. */
+  readonly readError: string | null;
+  /** What to say while they are still being read. */
+  readonly checking: string;
+  readonly restrictedBack: string;
+  readonly linkThere: () => Promise<string | null>;
+  readonly linkBackNow: () => Promise<string | null>;
+  readonly unlinkThere: () => Promise<unknown>;
+}): Promise<string | null> {
+  if (input.readError !== null) return input.readError;
+  if (input.linkedThere === null || input.linkBack === undefined) return input.checking;
+  // A link back with less than full access is its owner's to raise, never this send's.
+  if (input.linkBack !== null && input.linkBack.access !== "full-access") {
+    return input.restrictedBack;
+  }
+  const madeThere = !input.linkedThere;
+  if (madeThere) {
+    const there = await input.linkThere();
+    if (there !== null) return there;
+  }
+  if (input.linkBack !== null) return null;
+  const back = await input.linkBackNow();
+  if (back !== null && madeThere) await input.unlinkThere().catch(() => undefined);
+  return back;
 }

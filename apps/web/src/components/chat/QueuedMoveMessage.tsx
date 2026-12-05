@@ -3,23 +3,29 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { OrchestrationV2ThreadHandoff, ScopedThreadRef } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type OrchestrationV2ThreadHandoff,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
+import { useAtomValue } from "@effect/atom-react";
 import { part, plural, T, useGT } from "gt-react";
 import { MonitorUpIcon, PencilIcon, PlayIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
-import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
-import { threadHandoffEnvironment } from "~/state/threadHandoff";
+import { useComposerDraftStore } from "~/composerDraftStore";
+import { useEnvironmentScope } from "~/state/session";
+import { canMoveThreadsAtom, threadHandoffEnvironment } from "~/state/threadHandoff";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { restoreMoveMessageToDraft, warnFilesNotReturned } from "./useComposerMachinePick";
+import { restoreMoveMessageToDraft, warnFilesNotReturned } from "./restoreMoveMessage";
 
 type MessageMove = Extract<OrchestrationV2ThreadHandoff, { state: "pending" }> & {
   readonly message: NonNullable<
@@ -44,13 +50,12 @@ export function QueuedMoveMessage(props: {
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue, { reportFailure: false });
   const [busy, setBusy] = useState(false);
   const { threadRef, handoff } = props;
+  const mayMove = useAtomValue(canMoveThreadsAtom(threadRef.environmentId));
+  const mayResume = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const machine = handoff.label;
   const text = isAttachmentOnlyBootstrapPrompt(handoff.message.text)
     ? ""
     : replaceComposerContextReferences(handoff.message.text, (reference) => reference.label).trim();
-  const draftHasContent = composerDraftHasUserContent(
-    useComposerDraftStore((store) => store.getComposerDraft(threadRef)),
-  );
 
   const run = async (
     action: () => Promise<AtomCommandResult<unknown, unknown>>,
@@ -72,16 +77,27 @@ export function QueuedMoveMessage(props: {
     }
     return false;
   };
+  // Only this move: one another device queued since is not this device's to remove.
   const remove = () =>
     run(
       () =>
-        cancel({ environmentId: threadRef.environmentId, input: { threadId: threadRef.threadId } }),
+        cancel({
+          environmentId: threadRef.environmentId,
+          input: { threadId: threadRef.threadId, handoffId: handoff.handoffId },
+        }),
       gt`Could not remove the queued message`,
     );
-  // Editing takes it out of the queue into the composer; the machine pick stays for the next send.
+  // Editing takes it out of the queue into the composer, beside anything typed meanwhile, and
+  // picks its machine here, so the next send still goes there.
   const edit = async () => {
+    const { message } = handoff;
     if (!(await remove())) return;
-    warnFilesNotReturned(restoreMoveMessageToDraft(threadRef, handoff.message));
+    useComposerDraftStore.getState().setMachinePick(threadRef, {
+      environmentId: handoff.environmentId,
+      label: handoff.label,
+      ...(handoff.projectId === undefined ? {} : { projectId: handoff.projectId }),
+    });
+    warnFilesNotReturned(restoreMoveMessageToDraft(threadRef, message));
   };
 
   return (
@@ -109,7 +125,7 @@ export function QueuedMoveMessage(props: {
         ) : null}
       </div>
       <div className="flex items-center gap-0.5 pe-1 text-muted-foreground text-xs">
-        {handoff.held === true ? (
+        {handoff.held === true && mayResume ? (
           <Button
             size="xs"
             variant="ghost-muted"
@@ -129,34 +145,38 @@ export function QueuedMoveMessage(props: {
             <T>Resume</T>
           </Button>
         ) : null}
-        <SharedTooltipTrigger
-          render={<span className="flex shrink-0" />}
-          label={draftHasContent ? gt`Clear your draft first` : gt`Edit in the composer`}
-        >
-          <Button
-            size="icon-xs"
-            variant="ghost-muted"
-            aria-label={gt`Edit queued message`}
-            disabled={busy || draftHasContent}
-            onClick={() => void edit()}
-          >
-            <PencilIcon aria-hidden="true" />
-          </Button>
-        </SharedTooltipTrigger>
-        <SharedTooltipTrigger
-          render={
-            <Button
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label={gt`Remove queued message`}
-              disabled={busy}
-              onClick={() => void remove()}
-            />
-          }
-          label={gt`Remove from queue and keep the thread here`}
-        >
-          <XIcon aria-hidden="true" />
-        </SharedTooltipTrigger>
+        {mayMove ? (
+          <>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Edit queued message`}
+                  disabled={busy}
+                  onClick={() => void edit()}
+                />
+              }
+              label={gt`Edit in the composer`}
+            >
+              <PencilIcon aria-hidden="true" />
+            </SharedTooltipTrigger>
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Remove queued message`}
+                  disabled={busy}
+                  onClick={() => void remove()}
+                />
+              }
+              label={gt`Remove from queue and keep the thread here`}
+            >
+              <XIcon aria-hidden="true" />
+            </SharedTooltipTrigger>
+          </>
+        ) : null}
       </div>
     </section>
   );

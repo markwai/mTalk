@@ -12623,7 +12623,8 @@
   "5a2706142f66dcab": [["machine"], " can no longer take this thread."],
   "8dfead3c3cd6c294": ["Choose a project on ", ["machine"], "."],
   "ed512fa2d9b5afd8": ["Moving to ", ["machine"], " after this turn"],
-  "006ae78b243cbc07": "Stopped. Send the queued message to move it.",
   "a81c59f6e1864009": "Your message runs there once everything queued here is done.",
-  "5fbd933792864a50": "Remove from queue and keep the thread here"
+  "5fbd933792864a50": "Remove from queue and keep the thread here",
+  "72c26bdca02da5c8": "Stopped. Resume to move it.",
+  "26da66da93d4efce": [["machine"], " links to ", ["source"], " with limited access. Give it full access in Settings → Connections on ", ["machine"], "."]
 }

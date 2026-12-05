@@ -404,7 +404,12 @@ const isUserFacingFailure = (failure: { readonly _tag: string }) =>
  * through: anything else (transport or encoding failures) gets the generic
  * copy, so the pairing code can never surface in the UI.
  */
-export function linkRequestFailureMessage(failure: unknown, resolve: M = mFallback): string {
+export function linkRequestFailureMessage(
+  failure: unknown,
+  resolve: M = mFallback,
+  /** What to say for a failure whose own message is not shown. */
+  fallback?: string,
+): string {
   if (
     typeof failure === "object" &&
     failure !== null &&
@@ -417,5 +422,5 @@ export function linkRequestFailureMessage(failure: unknown, resolve: M = mFallba
   ) {
     return errorDisplayMessage(failure, resolve) ?? failure.message;
   }
-  return resolve(msg("Could not answer the request. Try again."));
+  return fallback ?? resolve(msg("Could not answer the request. Try again."));
 }

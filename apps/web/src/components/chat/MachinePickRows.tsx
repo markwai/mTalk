@@ -49,9 +49,11 @@ export function MachinePickCurrentBody(props: {
   );
 }
 
-/** While the other machines are asked, or when asking failed, with a way to ask again. */
+/**
+ * While the other machines are asked, or why asking failed. Each picker offers asking again as
+ * an item of its own, so the keyboard reaches it.
+ */
 export function MachinePickStatus(props: { readonly control: MachinePickControl }) {
-  const gt = useGT();
   const { control } = props;
   if (control.rows !== null) return null;
   if (control.error === null) {
@@ -62,19 +64,12 @@ export function MachinePickStatus(props: { readonly control: MachinePickControl 
     );
   }
   return (
-    <div role="alert" className="flex items-start gap-2 px-2 py-1.5 text-xs">
-      <span className="min-w-0 flex-1 text-destructive">{control.error}</span>
-      <button
-        type="button"
-        className="shrink-0 underline underline-offset-2"
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          control.retry();
-        }}
-      >
-        {gt`Retry`}
-      </button>
-    </div>
+    <p role="alert" className="px-2 py-1.5 text-destructive text-xs">
+      {control.error}
+    </p>
   );
 }
+
+/** Whether the picker offers asking the machines again. */
+export const machinePickCanRetry = (control: MachinePickControl) =>
+  control.rows === null && control.error !== null;

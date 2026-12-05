@@ -177,7 +177,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
       ? !carriesMessage
         ? gt`Sending a message keeps it here instead.`
         : handoff.held === true
-          ? gt`Stopped. Send the queued message to move it.`
+          ? gt`Stopped. Resume to move it.`
           : gt`Your message runs there once everything queued here is done.`
       : handoff.state === "departed"
         ? gt`This copy is read-only.`

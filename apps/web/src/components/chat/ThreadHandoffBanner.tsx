@@ -14,7 +14,8 @@ import { msg, useGT } from "gt-react";
 import { ArrowUpRightIcon, MonitorUpIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
-import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
+import type { OrchestrationV2ThreadHandoff } from "@t3tools/contracts";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useConnectedEnvironmentIds } from "~/state/environments";
@@ -30,7 +31,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { restoreMoveMessageToDraft, warnFilesNotReturned } from "./useComposerMachinePick";
+import { restoreMoveMessageToDraft, warnFilesNotReturned } from "./restoreMoveMessage";
 
 type HandoffShell = Pick<EnvironmentThreadShell, "environmentId" | "id" | "handoff"> & {
   readonly linkOrigin?: EnvironmentThreadShell["linkOrigin"];
@@ -80,6 +81,8 @@ export function ThreadHandoffFollower({
  */
 export function useThreadHandoffBannerItem(
   shell: HandoffShell | null | undefined,
+  /** The move as the open thread's projection has it, with the message it carries. */
+  detailHandoff: OrchestrationV2ThreadHandoff | null | undefined,
 ): ComposerBannerStackItem | null {
   const gt = useGT();
   const navigate = useNavigate();
@@ -97,14 +100,6 @@ export function useThreadHandoffBannerItem(
     threadHandoffEnvironment.adopt.permissionAtom(shell?.environmentId ?? null),
   );
   const handoff = shell?.handoff ?? null;
-  // Keeping a move that carries a message here puts the message back, so it needs an empty draft.
-  const draftHasContent = useComposerDraftStore((store) =>
-    shell == null
-      ? false
-      : composerDraftHasUserContent(
-          store.getComposerDraft(scopeThreadRef(shell.environmentId, shell.id)),
-        ),
-  );
   if (shell != null && handoff === null && threadAwaitsAdoption(shell)) {
     const origin = shell.linkOrigin?.label ?? "";
     return {
@@ -165,26 +160,33 @@ export function useThreadHandoffBannerItem(
           handoff.message === undefined
             ? gt`Sending a message keeps it here instead.`
             : handoff.held === true
-              ? gt`Stopped. Send the queued message to move it.`
+              ? gt`Stopped. Resume to move it.`
               : gt`Your message runs there once everything queued here is done.`,
         actions: (
           <Button
             size="xs"
             variant="ghost"
-            disabled={cancelling || !canMove || (handoff.message !== undefined && draftHasContent)}
-            {...(handoff.message !== undefined && draftHasContent
-              ? { title: gt`Clear your draft first` }
-              : {})}
+            // A carried message comes back to the composer, so its text must be at hand.
+            disabled={
+              cancelling ||
+              !canMove ||
+              (handoff.message !== undefined &&
+                (detailHandoff?.state !== "pending" || detailHandoff.message === undefined))
+            }
             onClick={() => {
               setCancelling(true);
               const threadRef = scopeThreadRef(shell.environmentId, shell.id);
-              const carried = handoff.message;
+              const carried =
+                detailHandoff?.state === "pending" && detailHandoff.handoffId === handoff.handoffId
+                  ? detailHandoff.message
+                  : undefined;
               void cancel({
                 environmentId: shell.environmentId,
-                input: { threadId: shell.id },
+                input: { threadId: shell.id, handoffId: handoff.handoffId },
               }).then((result) => {
                 setCancelling(false);
-                // The message comes back to the composer, and the thread stays here.
+                // The message comes back to the composer beside anything typed meanwhile, and
+                // the thread stays here.
                 if (result._tag !== "Failure" && carried !== undefined) {
                   useComposerDraftStore.getState().setMachinePick(threadRef, null);
                   warnFilesNotReturned(restoreMoveMessageToDraft(threadRef, carried));

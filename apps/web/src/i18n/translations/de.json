@@ -22515,11 +22515,9 @@
   ],
   "9d8661ea115638b2": ["Läuft auf ", ["machine"]],
   "1200991b25505a2a": "Die Nachricht in der Warteschlange konnte nicht gesendet werden",
-  "f6443a6c2ee5ba18": "Leere zuerst deinen Entwurf",
   "5fbd933792864a50": "Aus der Warteschlange entfernen und den Thread hier behalten",
   "a13639131a8975e6": "Erneut senden",
   "ed512fa2d9b5afd8": ["Wechselt nach diesem Durchlauf zu ", ["machine"]],
-  "006ae78b243cbc07": "Angehalten. Sende die Nachricht in der Warteschlange, um ihn zu verschieben.",
   "a81c59f6e1864009": "Deine Nachricht läuft dort, sobald alles hier in der Warteschlange erledigt ist.",
   "5585bb00ac93ceac": "Der Thread wurde nicht verschoben, deshalb ist deine Nachricht ohne Anhänge wieder im Eingabefeld.",
   "903dd0af9be69c75": ["Keine Adresse erreicht ", ["machine"], "."],
@@ -22533,5 +22531,9 @@
   ],
   "c61b2a37cfab50ee": "Beantworte zuerst die Anfrage des Agenten, diesen Thread zu verschieben.",
   "78349fbf7367875f": "Verwirf zuerst den Hinweis zur fehlgeschlagenen Verschiebung.",
-  "fef001af6be403b4": ["Diese App darf auf ", ["machine"], " keine Threads verschieben."]
+  "fef001af6be403b4": ["Diese App darf auf ", ["machine"], " keine Threads verschieben."],
+  "72c26bdca02da5c8": "Angehalten. Fortsetzen, um ihn zu verschieben.",
+  "9e6a8bbcdda1e063": ["Ein Umzug nach ", ["machine"], " wartet bereits."],
+  "d319d23e67468719": "Diese Maschinen konnten nicht verknüpft werden. Versuche es erneut.",
+  "26da66da93d4efce": [["machine"], " ist mit ", ["source"], " nur mit eingeschränktem Zugriff verknüpft. Gib unter Einstellungen → Verbindungen auf ", ["machine"], " vollen Zugriff."]
 }

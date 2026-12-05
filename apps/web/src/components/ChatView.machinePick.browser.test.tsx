@@ -2,13 +2,15 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
+  ChatAttachmentId,
   EnvironmentId,
+  MessageId,
   ProjectId,
   ProviderInstanceId,
   THREAD_MOVE_MESSAGE_NOT_SENT_CODE,
   ThreadHandoffError,
   type ThreadHandoffOption,
-  type ThreadId,
+  ThreadId,
   threadMoveUserMessageId,
   TurnItemId,
   WS_METHODS,
@@ -29,6 +31,7 @@ import { readThreadShell } from "~/state/entities";
 import { environmentSession } from "~/state/session";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { environmentContextRecord } from "~/lib/composerContextRecords";
+import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
@@ -36,9 +39,9 @@ import {
   dispatchedCommands,
   emitThreadEvent,
   installFakeEnvironment,
+  setThreadHandoff,
   threadWithHistory,
   threadWithQuestion,
-  updateShellThread,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { render } from "../../test/render";
@@ -166,11 +169,8 @@ it("a held machine pick moves the thread with the next message and keeps it when
   await expect.element(page.getByText("Asking linked machines…")).toBeVisible();
   endFirstAsk();
   await expect.element(page.getByText("Box stopped answering.")).toBeVisible();
-  const retry = page.getByText("Retry", { exact: true });
-  await expect.element(retry).toBeVisible();
   answering = true;
-  // Playwright's locator does not reach into the select's popup list; the element does.
-  (retry.element() as HTMLElement).click();
+  await page.getByRole("option", { name: "Retry" }).click();
   await expect
     .element(page.getByRole("option", { name: /VPS/ }))
     .toHaveAttribute("aria-disabled", "true");
@@ -214,13 +214,15 @@ it("a move whose outcome is uncertain keeps its message with the move, not in th
     WS_METHODS.threadHandoffStart,
     (input: { readonly message: { readonly messageId: string; readonly text: string } }) =>
       Effect.promise(async () => {
-        await updateShellThread(thread.id, {
-          handoff: {
-            state: "departing",
-            handoffId: "handoff-uncertain",
-            environmentId: BOX,
-            label: "Box",
-            message: { ...input.message, attachments: [] } as never,
+        await setThreadHandoff(thread.id, {
+          state: "departing",
+          handoffId: "handoff-uncertain",
+          environmentId: BOX,
+          label: "Box",
+          message: {
+            ...input.message,
+            messageId: MessageId.make(input.message.messageId),
+            attachments: [],
           },
         });
         await vi.waitFor(() =>
@@ -261,25 +263,24 @@ it("a move that fails while it is sent gives the message back once, from this se
     WS_METHODS.threadHandoffStart,
     (input: { readonly message: { readonly messageId: string; readonly text: string } }) =>
       Effect.promise(async () => {
-        await updateShellThread(thread.id, {
-          handoff: {
-            state: "failed",
-            handoffId: "handoff-mid-send",
-            environmentId: BOX,
-            label: "Box",
-            lastError: "Box refused the bundle.",
-            message: {
-              ...input.message,
-              attachments: [
-                {
-                  type: "file",
-                  id: "held-there",
-                  name: "notes.txt",
-                  mimeType: "text/plain",
-                  sizeBytes: 5,
-                },
-              ],
-            } as never,
+        await setThreadHandoff(thread.id, {
+          state: "failed",
+          handoffId: "handoff-mid-send",
+          environmentId: BOX,
+          label: "Box",
+          lastError: "Box refused the bundle.",
+          message: {
+            ...input.message,
+            messageId: MessageId.make(input.message.messageId),
+            attachments: [
+              {
+                type: "file",
+                id: ChatAttachmentId.make("held-there"),
+                name: "notes.txt",
+                mimeType: "text/plain",
+                sizeBytes: 5,
+              },
+            ],
           },
         });
         await vi.waitFor(() => expect(readThreadShell(threadRef)?.handoff?.state).toBe("failed"));
@@ -314,23 +315,26 @@ it("a queued move held by Stop resumes from the composer, and editing it brings 
   using _environment = installFakeEnvironment([thread], MOVES);
   using _machines = linkedMachines();
   const cancels: Array<unknown> = [];
+  let answerCancel = () => {};
+  const cancelAnswered = new Promise<void>((resolve) => (answerCancel = resolve));
   using _cancel = answerRpc(WS_METHODS.threadHandoffCancel, (input: never) => {
     cancels.push(input);
-    return Effect.promise(() => updateShellThread(thread.id, { handoff: undefined }));
+    return Effect.promise(() => cancelAnswered.then(() => setThreadHandoff(thread.id, undefined)));
   });
   await using _app = await openThread(thread.id, "Answer 0 for thread-machine-queued.");
-  await updateShellThread(thread.id, {
-    handoff: {
-      state: "pending",
-      handoffId: "handoff-queued",
-      environmentId: BOX,
-      label: "Box",
-      held: true,
-      message: {
-        messageId: "message-queued" as never,
-        text: "Ultrathink:\nCarry on there",
-        attachments: [],
-      },
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  // Another device queued it; this one holds no pick.
+  await setThreadHandoff(thread.id, {
+    state: "pending",
+    handoffId: "handoff-queued",
+    environmentId: BOX,
+    label: "Box",
+    projectId: box.projectId!,
+    held: true,
+    message: {
+      messageId: MessageId.make("message-queued"),
+      text: "Ultrathink:\nCarry on there",
+      attachments: [],
     },
   });
   const row = page.getByRole("region", { name: "Queued message that moves this thread to Box" });
@@ -346,10 +350,22 @@ it("a queued move held by Stop resumes from the composer, and editing it brings 
     ),
   );
 
-  // Editing takes it out of the queue and puts what the user wrote back in the composer.
+  // Editing takes it out of the queue and puts what the user wrote back in the composer, after
+  // a draft already there and one typed while the removal was on its way, and picks its machine.
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Also the docs");
   await row.getByRole("button", { name: "Edit queued message" }).click();
-  await vi.waitFor(() => expect(cancels).toHaveLength(1));
-  await expect.element(page.getByTestId("composer-editor")).toHaveTextContent("Carry on there");
+  await vi.waitFor(() =>
+    expect(cancels).toEqual([{ threadId: thread.id, handoffId: "handoff-queued" }]),
+  );
+  await userEvent.keyboard(" and tests");
+  answerCancel();
+  await vi.waitFor(() =>
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toMatchObject({
+      prompt: "Also the docs and tests\n\nCarry on there",
+      machinePick: { environmentId: BOX, label: "Box", projectId: box.projectId },
+    }),
+  );
   await expect.element(page.getByTestId("composer-editor")).not.toHaveTextContent("Ultrathink");
 });
 
@@ -427,21 +443,19 @@ it("with a held pick, saving a queued message's edit keeps it queued here", asyn
   expect(pickedMachine(thread.id)).toMatchObject({ environmentId: BOX });
 });
 
-it("a pick that links on send keeps the whole message and the pick when linking fails", async () => {
-  const thread = threadWithHistory("thread-machine-link-fails", 1);
+it("a pick that links on send waits for the machine's links and links nothing until it has them", async () => {
+  const thread = threadWithHistory("thread-machine-link-unknown", 1);
   using _environment = installFakeEnvironment([thread], MOVES);
   using _machines = linkedMachines();
   using moves = recordStarts();
-  // Linking back starts with a pairing code minted here, which this machine refuses.
-  const fakeFetch = globalThis.fetch;
-  globalThis.fetch = (input, init) =>
-    new URL(input instanceof Request ? input.url : String(input), window.location.href).pathname ===
-    "/api/auth/pairing-token"
-      ? Promise.resolve(new Response("{}", { status: 403 }))
-      : fakeFetch(input, init);
-  using _pairing = { [Symbol.dispose]: () => (globalThis.fetch = fakeFetch) };
-  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-link-fails.");
+  const links: Array<unknown> = [];
+  using _link = answerRpc(WS_METHODS.peerLinksLink, (input: never) => {
+    links.push(input);
+    return Effect.never;
+  });
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-link-unknown.");
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  // Box's own links are never read here, so whether it already links back is unknown.
   useComposerDraftStore
     .getState()
     .setMachinePick(threadRef, { environmentId: BOX, label: "Box", linksOnSend: true });
@@ -451,16 +465,14 @@ it("a pick that links on send keeps the whole message and the pick when linking 
 
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("Deploy from there{Enter}");
-  await expect.element(page.getByText(/pairing code/)).toBeVisible();
-  await vi.waitFor(() =>
-    expect(page.getByTestId("composer-editor").element().textContent).toBe("Box Deploy from there"),
-  );
+  await expect.element(page.getByText("Checking Box…")).toBeVisible();
   expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toMatchObject({
     prompt: expect.stringContaining("Deploy from there"),
     environmentContexts: [machine],
+    machinePick: { environmentId: BOX, linksOnSend: true },
   });
+  expect(links).toEqual([]);
   expect(moves.starts).toEqual([]);
-  expect(pickedMachine(thread.id)).toMatchObject({ environmentId: BOX, linksOnSend: true });
 });
 
 it("removing a queued move keeps the pick and leaves the composer empty", async () => {
@@ -477,19 +489,23 @@ it("removing a queued move keeps the pick and leaves the composer empty", async 
   await using _app = await openThread(thread.id, "Answer 0 for thread-machine-remove.");
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
-  await updateShellThread(thread.id, {
-    handoff: {
-      state: "pending",
-      handoffId: "handoff-remove",
-      environmentId: BOX,
-      label: "Box",
-      message: { messageId: "message-remove" as never, text: "Carry on there", attachments: [] },
+  await setThreadHandoff(thread.id, {
+    state: "pending",
+    handoffId: "handoff-remove",
+    environmentId: BOX,
+    label: "Box",
+    message: {
+      messageId: MessageId.make("message-remove"),
+      text: "Carry on there",
+      attachments: [],
     },
   });
   const row = page.getByRole("region", { name: "Queued message that moves this thread to Box" });
   const remove = row.getByRole("button", { name: "Remove queued message" });
   await remove.click();
-  await vi.waitFor(() => expect(cancels).toEqual([{ threadId: thread.id }]));
+  await vi.waitFor(() =>
+    expect(cancels).toEqual([{ threadId: thread.id, handoffId: "handoff-remove" }]),
+  );
   await expect.element(remove).toBeDisabled();
   answerCancel();
   // Settled once it takes clicks again: the message went with the move, not into the composer.
@@ -498,7 +514,7 @@ it("removing a queued move keeps the pick and leaves the composer empty", async 
   expect(draft?.prompt ?? "").toBe("");
   expect(draft?.machinePick).toMatchObject({ environmentId: BOX });
 
-  await updateShellThread(thread.id, { handoff: undefined });
+  await setThreadHandoff(thread.id, undefined);
   await expect.element(row).not.toBeInTheDocument();
   await expect.element(page.getByText("Moves to another machine on next send")).toBeVisible();
   await expect.element(page.getByTestId("composer-editor")).not.toHaveTextContent("Carry on");
@@ -515,14 +531,12 @@ it("a held pick that can no longer go says why and sends nothing", async () => {
     label: "Box",
   });
   // Another move failed, and its notice is still open.
-  await updateShellThread(thread.id, {
-    handoff: {
-      state: "failed",
-      handoffId: "handoff-other",
-      environmentId: BOX,
-      label: "Box",
-      lastError: "Box refused the bundle.",
-    },
+  await setThreadHandoff(thread.id, {
+    state: "failed",
+    handoffId: "handoff-other",
+    environmentId: BOX,
+    label: "Box",
+    lastError: "Box refused the bundle.",
   });
 
   await userEvent.click(page.getByTestId("composer-editor"));
@@ -530,9 +544,308 @@ it("a held pick that can no longer go says why and sends nothing", async () => {
   await expect
     .element(page.getByText("Dismiss the notice of the move that failed first."))
     .toBeVisible();
+
+  // Another move waits, such as one an agent asked for and the user accepted.
+  await setThreadHandoff(thread.id, {
+    state: "pending",
+    handoffId: "handoff-agent",
+    environmentId: BOX,
+    label: "Box",
+    acceptedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("A move to Box is already waiting.")).toBeVisible();
   expect(moves.starts).toEqual([]);
   expect(dispatchedCommands().filter((command) => command.type === "message.dispatch")).toEqual([]);
   await expect.element(page.getByTestId("composer-editor")).toHaveTextContent("Try it there");
+});
+
+it("a start that answers with a failed move gives the whole draft back and marks the move returned", async () => {
+  const thread = threadWithHistory("thread-machine-start-failed", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  // The move failed before the start answered, so the start answers with the failed move.
+  using _start = answerRpc(
+    WS_METHODS.threadHandoffStart,
+    (input: { readonly message: { readonly messageId: string; readonly text: string } }) =>
+      Effect.promise(async () => {
+        const failed = {
+          state: "failed" as const,
+          handoffId: "handoff-start-failed",
+          environmentId: BOX,
+          label: "Box",
+          lastError: "Background subagents are still working in this thread.",
+          message: {
+            ...input.message,
+            messageId: MessageId.make(input.message.messageId),
+            attachments: [],
+          },
+        };
+        await setThreadHandoff(thread.id, failed);
+        return failed;
+      }),
+  );
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-start-failed.");
+  useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
+  await expect.element(page.getByText("Moves to another machine on next send")).toBeVisible();
+
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Wrap it up there{Enter}");
+  await vi.waitFor(() =>
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toMatchObject({
+      prompt: "Wrap it up there",
+      returnedMoveId: "handoff-start-failed",
+      machinePick: { environmentId: BOX },
+    }),
+  );
+});
+
+it("a start that fails while the server holds its message leaves the message with the move", async () => {
+  const thread = threadWithHistory("thread-machine-error-first", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  // The server queued the move with the message, and its reply is lost before the shell says so.
+  using _start = answerRpc(
+    WS_METHODS.threadHandoffStart,
+    (input: { readonly message: { readonly messageId: string; readonly text: string } }) =>
+      Effect.promise(() =>
+        setThreadHandoff(
+          thread.id,
+          {
+            state: "pending",
+            handoffId: "handoff-error-first",
+            environmentId: BOX,
+            label: "Box",
+            message: {
+              ...input.message,
+              messageId: MessageId.make(input.message.messageId),
+              attachments: [],
+            },
+          },
+          { deliver: false },
+        ),
+      ).pipe(
+        Effect.andThen(
+          Effect.fail(
+            new ThreadHandoffError({
+              reason: "failed",
+              message: "The connection dropped.",
+            }),
+          ),
+        ),
+      ),
+  );
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-error-first.");
+  useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
+  await expect.element(page.getByText("Moves to another machine on next send")).toBeVisible();
+
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Just once{Enter}");
+  await vi.waitFor(() =>
+    expect(
+      dispatchedCommands().length >= 0 && readThreadShell(threadRef)?.handoff?.state,
+    ).toBeUndefined(),
+  );
+  // The shell has not caught up, yet the message stays with the move: sending it again here
+  // would send it twice.
+  await expect.element(page.getByText("The connection dropped.")).not.toBeInTheDocument();
+  await expect.element(page.getByTestId("composer-editor")).not.toHaveTextContent("Just once");
+  expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt ?? "").toBe("");
+});
+
+it("a failed move's message comes back on a device that did not send it, beside its draft", async () => {
+  const thread = threadWithHistory("thread-machine-follow", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-follow.");
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("My own draft");
+  await setThreadHandoff(thread.id, {
+    state: "failed",
+    handoffId: "handoff-follow",
+    environmentId: BOX,
+    label: "Box",
+    lastError: "Box refused the bundle.",
+    projectId: box.projectId!,
+    message: {
+      messageId: MessageId.make("message-follow"),
+      text: "Run it there",
+      attachments: [
+        {
+          type: "file",
+          id: ChatAttachmentId.make("held-there"),
+          name: "notes.txt",
+          mimeType: "text/plain",
+          sizeBytes: 5,
+        },
+      ],
+    },
+  });
+  await vi.waitFor(() =>
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toMatchObject({
+      prompt: "My own draft\n\nRun it there",
+      returnedMoveId: "handoff-follow",
+      machinePick: { environmentId: BOX, label: "Box", projectId: box.projectId },
+    }),
+  );
+  await expect.element(page.getByText("Attach the files again")).toBeVisible();
+
+  // Once the thread no longer holds the message, the draft forgets which move it came from.
+  await setThreadHandoff(thread.id, {
+    state: "failed",
+    handoffId: "handoff-follow",
+    environmentId: BOX,
+    label: "Box",
+    lastError: "Box refused the bundle.",
+  });
+  await vi.waitFor(() =>
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.returnedMoveId).toBe(
+      undefined,
+    ),
+  );
+  expect(pickedMachine(thread.id)).toMatchObject({ environmentId: BOX });
+
+  // The thread moved from elsewhere: this device's pick goes.
+  await setThreadHandoff(thread.id, {
+    state: "departed",
+    handoffId: "handoff-follow-2",
+    environmentId: BOX,
+    label: "Box",
+    threadId: thread.id,
+  });
+  await vi.waitFor(() => expect(pickedMachine(thread.id)).toBeUndefined());
+});
+
+it("Keep it here and picking this machine both clear the pick", async () => {
+  const thread = threadWithHistory("thread-machine-keep", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-keep.");
+  useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
+  await page.getByRole("button", { name: "Keep it here" }).click();
+  await vi.waitFor(() => expect(pickedMachine(thread.id)).toBeUndefined());
+  await expect
+    .element(page.getByText("Moves to another machine on next send"))
+    .not.toBeInTheDocument();
+
+  useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
+  await page.getByRole("combobox", { name: "Run on" }).click();
+  await page.getByRole("option", { name: "Render scenarios" }).click();
+  await vi.waitFor(() => expect(pickedMachine(thread.id)).toBeUndefined());
+});
+
+it("with a held pick, a chip of a thread here goes only to a machine that links back", async () => {
+  const thread = threadWithHistory("thread-machine-chips", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  using moves = recordStarts();
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-chips.");
+  useComposerDraftStore
+    .getState()
+    .addThreadContexts(threadRef, [
+      threadContextRecord(
+        scopeThreadRef(ENVIRONMENT_ID, ThreadId.make("thread-other")),
+        "Other work",
+      ),
+    ]);
+  // Box reads only the machines it links to, and it does not link to this one.
+  useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Compare with it{Enter}");
+  await expect.element(page.getByText("Attached thread is on another machine")).toBeVisible();
+  await expect.element(page.getByText("Checking Box…")).not.toBeInTheDocument();
+
+  // Linking on send links Box back to this machine, so it can read the thread.
+  useComposerDraftStore
+    .getState()
+    .setMachinePick(threadRef, { environmentId: BOX, label: "Box", linksOnSend: true });
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("Checking Box…")).toBeVisible();
+  expect(moves.starts).toEqual([]);
+});
+
+it("the queued move offers Edit and Remove only to who may move the thread, and Resume only to who may run it", async () => {
+  const thread = threadWithHistory("thread-machine-queued-viewer", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  const fakeFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const response = await fakeFetch(input, init);
+    if (
+      new URL(input instanceof Request ? input.url : String(input), window.location.href)
+        .pathname !== "/api/auth/session"
+    ) {
+      return response;
+    }
+    const session = await response.json();
+    return Response.json({
+      ...session,
+      scopes: session.scopes.filter((scope: string) => scope !== AuthOrchestrationOperateScope),
+    });
+  };
+  using _session = { [Symbol.dispose]: () => (globalThis.fetch = fakeFetch) };
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-queued-viewer.");
+  refreshSession();
+  await setThreadHandoff(thread.id, {
+    state: "pending",
+    handoffId: "handoff-viewer",
+    environmentId: BOX,
+    label: "Box",
+    held: true,
+    message: {
+      messageId: MessageId.make("message-viewer"),
+      text: "Carry on there",
+      attachments: [],
+    },
+  });
+  const row = page.getByRole("region", { name: "Queued message that moves this thread to Box" });
+  await expect.element(row).toBeVisible();
+  await expect.element(row.getByText("Carry on there")).toBeVisible();
+  for (const name of ["Resume", "Edit queued message", "Remove queued message"]) {
+    await expect.element(row.getByRole("button", { name })).not.toBeInTheDocument();
+  }
+});
+
+it("the draft's permission mode is set on the thread before its message moves it", async () => {
+  const thread = threadWithHistory("thread-machine-mode", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  const commandsAtStart: Array<ReadonlyArray<string>> = [];
+  using _start = answerRpc(WS_METHODS.threadHandoffStart, () => {
+    commandsAtStart.push(dispatchedCommands().map((command) => command.type));
+    return Effect.void;
+  });
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-mode.");
+  refreshSession();
+  const drafts = useComposerDraftStore.getState();
+  drafts.setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
+  await expect.element(page.getByText("Moves to another machine on next send")).toBeVisible();
+  drafts.setRuntimeMode(threadRef, "approval-required");
+  await vi.waitFor(() =>
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.runtimeMode).toBe(
+      "approval-required",
+    ),
+  );
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Ask before editing there{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "thread.runtime-mode.set",
+        threadId: thread.id,
+        runtimeMode: "approval-required",
+      }),
+    ),
+  );
+  // The mode is the thread's before the move starts, so it moves with it.
+  await vi.waitFor(() => expect(commandsAtStart).toHaveLength(1));
+  expect(commandsAtStart[0]).toContain("thread.runtime-mode.set");
 });
 
 /** A thread the move reached whose message could not start there, as the import records it. */
@@ -572,12 +885,28 @@ const notSentThread = (name: string) => {
         updatedAt: at,
       },
     });
+    // The message's own row, failed, as the import writes it before the error.
+    await emitThreadEvent(thread.id, {
+      type: "turn-item.updated",
+      payload: {
+        ...item,
+        id: TurnItemId.make(`${name}:message`),
+        ordinal: 10,
+        createdBy: "user",
+        creationSource: "mcp",
+        type: "user_message",
+        messageId,
+        inputIntent: "turn_start",
+        text: "Run the e2e suite there",
+        attachments: [],
+      },
+    });
     await emitThreadEvent(thread.id, {
       type: "turn-item.updated",
       payload: {
         ...item,
         id: TurnItemId.make(`${name}:not-sent`),
-        ordinal: 10,
+        ordinal: 11,
         type: "error",
         failure: {
           class: "validation_error",

@@ -28,6 +28,7 @@ import {
   DEFAULT_MODEL,
   type EnvironmentId,
   type ModelSelection,
+  type OrchestrationV2ThreadHandoff,
   type PreviewAnnotationPayload,
   type ResponseContextRecord,
   type ScopedThreadRef,
@@ -110,7 +111,9 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
 import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { readThreadShell } from "../../state/entities";
-import { type HeldMachinePick, returnedMoveMessage } from "@t3tools/client-runtime/machine-pick";
+import { orchestrationEnvironment } from "../../state/orchestration";
+import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import type { HeldMachinePick } from "@t3tools/client-runtime/machine-pick";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
@@ -416,6 +419,11 @@ export function useComposerSend(input: ComposerSendInput) {
       ? new Map([...moveTargetLinks, [environmentId, ""]])
       : moveTargetLinks;
   const startMove = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
+  // Read fresh from the server: the shell this client holds can lag a failed start.
+  const readThreadFamily = useAtomQueryRunner(orchestrationEnvironment.threadFamily, {
+    reportFailure: false,
+    refresh: true,
+  });
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
@@ -865,9 +873,13 @@ export function useComposerSend(input: ComposerSendInput) {
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
     const promptForSend = withReplyReference(draftPrompt, replyTo);
     // A held machine pick turns the next message turn into the move; answers, approval
-    // feedback and queued edits stay here.
+    // feedback, queued edits and `/clear` (even one this thread cannot run as a fresh session
+    // now) stay here.
     const moveTarget =
-      isServerThread && !queuedRunEdit.isEditing && approvalFeedbackTarget === undefined
+      isServerThread &&
+      !queuedRunEdit.isEditing &&
+      approvalFeedbackTarget === undefined &&
+      !isClearComposerCommand(promptAtSend.trim())
         ? machinePick.held
         : null;
     if (
@@ -1060,22 +1072,55 @@ export function useComposerSend(input: ComposerSendInput) {
       environmentContexts: composerEnvironmentContextsSnapshot,
       messageText: messageTextForSend,
     } = sendSnapshot;
-    if (moveTarget !== null && multipleModelSelections === null) {
+    /** Puts the whole draft this send took back in the composer. */
+    const restoreSendDraft = () => {
+      const retryImages = restoreComposerDraft(composerDraftTarget, sendSnapshot);
+      if (!isCurrentRouteThread()) return;
+      promptRef.current = sendSnapshot.draftText;
+      composerImagesRef.current = retryImages;
+      composerFilesRef.current = composerFilesSnapshot;
+      composerTerminalContextsRef.current = composerTerminalContextsSnapshot;
+      composerRef.current?.resetCursorState({
+        cursor: collapseExpandedComposerCursor(
+          sendSnapshot.draftText,
+          sendSnapshot.draftText.length,
+        ),
+        prompt: sendSnapshot.draftText,
+        detectTrigger: true,
+      });
+    };
+    // Records bind attachments by the id each side knows: the local id for the optimistic
+    // row, the upload id (or local id on the data-URL path) on the wire; the server
+    // rebinds them to the persisted id.
+    const buildOutgoingMessageContext = (attachmentIds: ReadonlyArray<string>) =>
+      buildMessageContext({
+        terminalContexts: composerTerminalContextsSnapshot,
+        reviewComments: composerReviewCommentsSnapshot,
+        previewAnnotations: composerPreviewAnnotationsSnapshot,
+        threadContexts: composerThreadContextsSnapshot,
+        environmentContexts: composerEnvironmentContextsSnapshot,
+        replyTo,
+        attachments: composerAttachmentsSnapshot.map((attachment, index) => ({
+          attachment,
+          attachmentId: attachmentIds[index] ?? attachment.id,
+        })),
+      });
+    const outgoingMessageText = formatOutgoingPrompt({
+      provider: ctxSelectedProvider,
+      model: ctxSelectedModel,
+      models: ctxSelectedProviderModels,
+      effort: ctxSelectedPromptEffort,
+      text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+    });
+    if (moveTarget !== null) {
       // The move starts from the handed-off history there, so nothing compacts here first.
       if (machinePick.blockReason !== null) {
         setThreadError(threadIdForSend, machinePick.blockReason);
         return;
       }
-      const movingText = formatOutgoingPrompt({
-        provider: ctxSelectedProvider,
-        model: ctxSelectedModel,
-        models: ctxSelectedProviderModels,
-        effort: ctxSelectedPromptEffort,
-        text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
-      });
       if (
         isCurrentRouteThread() &&
-        composerRef.current?.validateProviderInput(movingText) === false
+        composerRef.current?.validateProviderInput(outgoingMessageText) === false
       ) {
         return;
       }
@@ -1095,6 +1140,7 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       setThreadError(threadIdForSend, null);
       const movingMessageId = newMessageId();
+      const start: { answer?: OrchestrationV2ThreadHandoff } = {};
       const moved = await settlePromise(async () => {
         const linkFailure = await machinePick.linkBeforeSend();
         if (linkFailure !== null) throw new Error(linkFailure);
@@ -1112,19 +1158,9 @@ export function useComposerSend(input: ComposerSendInput) {
           usesAttachmentUploads: true,
           draftTarget: composerDraftTarget,
         });
-        const attachmentIds = boundAttachmentIds(attachments, composerAttachmentsSnapshot);
-        const context = buildMessageContext({
-          terminalContexts: composerTerminalContextsSnapshot,
-          reviewComments: composerReviewCommentsSnapshot,
-          previewAnnotations: composerPreviewAnnotationsSnapshot,
-          threadContexts: composerThreadContextsSnapshot,
-          environmentContexts: composerEnvironmentContextsSnapshot,
-          replyTo,
-          attachments: composerAttachmentsSnapshot.map((attachment, index) => ({
-            attachment,
-            attachmentId: attachmentIds[index] ?? attachment.id,
-          })),
-        });
+        const context = buildOutgoingMessageContext(
+          boundAttachmentIds(attachments, composerAttachmentsSnapshot),
+        );
         const result = await startMove({
           environmentId,
           input: {
@@ -1133,7 +1169,7 @@ export function useComposerSend(input: ComposerSendInput) {
             ...(moveTarget.projectId === undefined ? {} : { projectId: moveTarget.projectId }),
             message: {
               messageId: movingMessageId,
-              text: movingText,
+              text: outgoingMessageText,
               attachments,
               ...(context === undefined ? {} : { context }),
               modelSelection: ctxSelectedModelSelection,
@@ -1141,17 +1177,31 @@ export function useComposerSend(input: ComposerSendInput) {
           },
         });
         if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+        start.answer = result.value;
       });
-      sendInFlightRef.current = false;
-      if (moved._tag === "Success") {
+      // A start can answer with a move that already failed: its message came back, as below.
+      const startedMove = start.answer ?? null;
+      if (moved._tag === "Success" && startedMove?.state !== "failed") {
+        sendInFlightRef.current = false;
         releaseDraftAttachments(composerAttachmentsSnapshot);
         acknowledgeActiveThreadWoke();
         return;
       }
-      // A failed or cut-off start may still have reached the server. If it holds the message,
-      // the move goes on (or retries) with it and its notice shows where: restoring the draft
-      // could send it twice. Otherwise the message goes back in the composer and the pick stays.
-      const handoffNow = readThreadShell({ environmentId, threadId: threadIdForSend })?.handoff;
+      // A failed or cut-off start may still have reached the server. If the server holds the
+      // message, restoring it here could send it twice; else it goes back with the pick. Asked of
+      // the server, not the lagging shell, while still in flight so the follower stays out.
+      const handoffNow =
+        startedMove ??
+        (await readThreadFamily({
+          environmentId,
+          input: { threadId: threadIdForSend },
+        }).then((family) =>
+          family._tag === "Success"
+            ? (family.value.threads.find((thread) => thread.id === threadIdForSend)?.handoff ??
+              null)
+            : readThreadShell({ environmentId, threadId: threadIdForSend })?.handoff,
+        ));
+      sendInFlightRef.current = false;
       if (
         handoffNow?.state === "departed" ||
         ((handoffNow?.state === "pending" || handoffNow?.state === "departing") &&
@@ -1161,23 +1211,16 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       const failedHere =
         handoffNow?.state === "failed" && handoffNow.message?.messageId === movingMessageId
-          ? returnedMoveMessage(handoffNow, null)
+          ? {
+              handoffId: handoffNow.handoffId,
+              pick: {
+                environmentId: handoffNow.environmentId,
+                label: handoffNow.label,
+                ...(handoffNow.projectId === undefined ? {} : { projectId: handoffNow.projectId }),
+              },
+            }
           : null;
-      const retryImages = restoreComposerDraft(composerDraftTarget, sendSnapshot);
-      if (isCurrentRouteThread()) {
-        promptRef.current = sendSnapshot.draftText;
-        composerImagesRef.current = retryImages;
-        composerFilesRef.current = composerFilesSnapshot;
-        composerTerminalContextsRef.current = composerTerminalContextsSnapshot;
-        composerRef.current?.resetCursorState({
-          cursor: collapseExpandedComposerCursor(
-            sendSnapshot.draftText,
-            sendSnapshot.draftText.length,
-          ),
-          prompt: sendSnapshot.draftText,
-          detectTrigger: true,
-        });
-      }
+      restoreSendDraft();
       if (failedHere !== null) {
         // The failure banner says why; the follower must not bring the message back again.
         useComposerDraftStore
@@ -1189,8 +1232,9 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       setThreadError(
         threadIdForSend,
-        thrownErrorMessage(squashAtomCommandFailure(moved), m) ??
-          m(msg("The thread could not be moved.")),
+        (moved._tag === "Failure"
+          ? thrownErrorMessage(squashAtomCommandFailure(moved), m)
+          : null) ?? m(msg("The thread could not be moved.")),
       );
       return;
     }
@@ -1303,34 +1347,11 @@ export function useComposerSend(input: ComposerSendInput) {
         return;
       }
     }
-    // Records bind attachments by the id each side knows: the local id for the optimistic
-    // row, the upload id (or local id on the data-URL path) on the wire; the server
-    // rebinds them to the persisted id.
-    const buildOutgoingMessageContext = (attachmentIds: ReadonlyArray<string>) =>
-      buildMessageContext({
-        terminalContexts: composerTerminalContextsSnapshot,
-        reviewComments: composerReviewCommentsSnapshot,
-        previewAnnotations: composerPreviewAnnotationsSnapshot,
-        threadContexts: composerThreadContextsSnapshot,
-        environmentContexts: composerEnvironmentContextsSnapshot,
-        replyTo,
-        attachments: composerAttachmentsSnapshot.map((attachment, index) => ({
-          attachment,
-          attachmentId: attachmentIds[index] ?? attachment.id,
-        })),
-      });
     const outgoingMessageContext = buildOutgoingMessageContext(
       composerAttachmentsSnapshot.map((attachment) => attachment.id),
     );
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
-    const outgoingMessageText = formatOutgoingPrompt({
-      provider: ctxSelectedProvider,
-      model: ctxSelectedModel,
-      models: ctxSelectedProviderModels,
-      effort: ctxSelectedPromptEffort,
-      text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
-    });
     if (
       isCurrentRouteThread() &&
       composerRef.current?.validateProviderInput(outgoingMessageText) === false
@@ -2038,21 +2059,7 @@ export function useComposerSend(input: ComposerSendInput) {
           }),
         );
       } else {
-        const retryComposerImages = restoreComposerDraft(composerDraftTarget, sendSnapshot);
-        if (currentRouteThreadKeyRef.current === routeThreadKey) {
-          promptRef.current = sendSnapshot.draftText;
-          composerImagesRef.current = retryComposerImages;
-          composerFilesRef.current = composerFilesSnapshot;
-          composerTerminalContextsRef.current = composerTerminalContextsSnapshot;
-          composerRef.current?.resetCursorState({
-            cursor: collapseExpandedComposerCursor(
-              sendSnapshot.draftText,
-              sendSnapshot.draftText.length,
-            ),
-            prompt: sendSnapshot.draftText,
-            detectTrigger: true,
-          });
-        }
+        restoreSendDraft();
       }
       if (!isAtomCommandInterrupted(failure)) {
         const error = squashAtomCommandFailure(failure);

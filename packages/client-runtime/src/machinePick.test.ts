@@ -9,6 +9,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   heldMachinePickBlockReason,
+  linkBothWays,
   machinePickAvailable,
   machinePickRows,
   returnedMoveMessage,
@@ -120,6 +121,18 @@ describe("machine pick rows", () => {
       connected: new Map([[box, { movesWithMessage: true, providers: null }]]),
     });
     expect(rows[2]?.reason).toBe("Box has no address for Laptop.");
+  });
+
+  it("greys out a machine that already links back with limited access, pointing to Settings", () => {
+    const rows = rowsFor({
+      unlinked: [
+        { environmentId: box, label: "Box", machine: "server", blocked: "restricted-back" },
+      ],
+      connected: new Map([[box, { movesWithMessage: true, providers: null }]]),
+    });
+    expect(rows.at(-1)?.reason).toBe(
+      "Box links to Laptop with limited access. Give it full access in Settings → Connections on Box.",
+    );
   });
 
   it("greys out a machine whose provider lists models without the thread's", () => {
@@ -251,7 +264,7 @@ describe("whether a started thread offers other machines", () => {
         ...base,
         handoff: {
           ...failed,
-          message: { messageId: MessageId.make("m"), text: "Run it there.", attachments: [] },
+          message: { messageId: MessageId.make("m") },
         },
       }),
     ).toBe(true);
@@ -294,5 +307,131 @@ describe("a failed move's message", () => {
         undefined,
       ),
     ).toBeNull();
+  });
+});
+
+describe("linking on send", () => {
+  const steps = () => {
+    const calls: string[] = [];
+    return {
+      calls,
+      linkThere:
+        (answer: string | null = null) =>
+        async () => {
+          calls.push("link there");
+          return answer;
+        },
+      linkBackNow:
+        (answer: string | null = null) =>
+        async () => {
+          calls.push("link back");
+          return answer;
+        },
+      unlinkThere: async () => {
+        calls.push("unlink there");
+      },
+    };
+  };
+  const base = {
+    readError: null,
+    checking: "Checking Box…",
+    restrictedBack: "Box links to Laptop with limited access.",
+  };
+
+  it("links there, then back, in that order", async () => {
+    const run = steps();
+    await expect(
+      linkBothWays({
+        ...base,
+        linkedThere: false,
+        linkBack: null,
+        linkThere: run.linkThere(),
+        linkBackNow: run.linkBackNow(),
+        unlinkThere: run.unlinkThere,
+      }),
+    ).resolves.toBeNull();
+    expect(run.calls).toEqual(["link there", "link back"]);
+  });
+
+  it("undoes the link it made there when the link back fails", async () => {
+    const run = steps();
+    await expect(
+      linkBothWays({
+        ...base,
+        linkedThere: false,
+        linkBack: null,
+        linkThere: run.linkThere(),
+        linkBackNow: run.linkBackNow("Box refused the code."),
+        unlinkThere: run.unlinkThere,
+      }),
+    ).resolves.toBe("Box refused the code.");
+    expect(run.calls).toEqual(["link there", "link back", "unlink there"]);
+  });
+
+  it("keeps a link there it did not make when the link back fails", async () => {
+    const run = steps();
+    await linkBothWays({
+      ...base,
+      linkedThere: true,
+      linkBack: null,
+      linkThere: run.linkThere(),
+      linkBackNow: run.linkBackNow("Box refused the code."),
+      unlinkThere: run.unlinkThere,
+    });
+    expect(run.calls).toEqual(["link back"]);
+  });
+
+  it("links nothing while either machine's links are unknown or unreadable", async () => {
+    for (const unknown of [
+      { linkedThere: null, linkBack: null, readError: null, says: "Checking Box…" },
+      { linkedThere: false, linkBack: undefined, readError: null, says: "Checking Box…" },
+      {
+        linkedThere: false,
+        linkBack: undefined,
+        readError: "Box did not answer.",
+        says: "Box did not answer.",
+      },
+    ] as const) {
+      const run = steps();
+      await expect(
+        linkBothWays({
+          ...base,
+          ...unknown,
+          linkThere: run.linkThere(),
+          linkBackNow: run.linkBackNow(),
+          unlinkThere: run.unlinkThere,
+        }),
+      ).resolves.toBe(unknown.says);
+      expect(run.calls).toEqual([]);
+    }
+  });
+
+  it("never raises an existing link back, and needs none when it is full access", async () => {
+    for (const access of ["read-only", "approval-required"]) {
+      const run = steps();
+      await expect(
+        linkBothWays({
+          ...base,
+          linkedThere: false,
+          linkBack: { access },
+          linkThere: run.linkThere(),
+          linkBackNow: run.linkBackNow(),
+          unlinkThere: run.unlinkThere,
+        }),
+      ).resolves.toBe("Box links to Laptop with limited access.");
+      expect(run.calls).toEqual([]);
+    }
+    const run = steps();
+    await expect(
+      linkBothWays({
+        ...base,
+        linkedThere: false,
+        linkBack: { access: "full-access" },
+        linkThere: run.linkThere(),
+        linkBackNow: run.linkBackNow(),
+        unlinkThere: run.unlinkThere,
+      }),
+    ).resolves.toBeNull();
+    expect(run.calls).toEqual(["link there"]);
   });
 });

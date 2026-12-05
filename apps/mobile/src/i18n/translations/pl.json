@@ -13867,7 +13867,8 @@
   "5a2706142f66dcab": [["machine"], " nie może już przejąć tego wątku."],
   "8dfead3c3cd6c294": ["Wybierz projekt na ", ["machine"], "."],
   "ed512fa2d9b5afd8": ["Przeniesie się na ", ["machine"], " po tej turze"],
-  "006ae78b243cbc07": "Zatrzymano. Wyślij wiadomość z kolejki, aby go przenieść.",
   "a81c59f6e1864009": "Twoja wiadomość uruchomi się tam, gdy skończy się wszystko z kolejki tutaj.",
-  "5fbd933792864a50": "Usuń z kolejki i zostaw wątek tutaj"
+  "5fbd933792864a50": "Usuń z kolejki i zostaw wątek tutaj",
+  "72c26bdca02da5c8": "Zatrzymano. Wznów, aby go przenieść.",
+  "26da66da93d4efce": [["machine"], " jest połączony z ", ["source"], " z ograniczonym dostępem. Nadaj pełny dostęp w Ustawienia → Połączenia na ", ["machine"], "."]
 }

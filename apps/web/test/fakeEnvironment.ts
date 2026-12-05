@@ -18,6 +18,7 @@ import {
   RuntimeRequestId,
   ServerConfig,
   ThreadId,
+  toThreadShellHandoff,
   TurnItemId,
   WS_METHODS,
   WsRpcGroup,
@@ -29,6 +30,7 @@ import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2Run,
   type OrchestrationV2ShellStreamItem,
+  type OrchestrationV2ThreadHandoff,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadStreamItem,
@@ -368,6 +370,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     lastVisitedAt: AT,
     deletedAt: null,
     ...(thread.woke ? { snoozedAt: AT, snoozedUntil: WOKE_AT } : {}),
+    ...(handoffs.has(thread.id) ? { handoff: toThreadShellHandoff(handoffs.get(thread.id)!) } : {}),
   };
 }
 
@@ -405,6 +408,7 @@ function projectionOf(thread: FakeThread): OrchestrationV2ThreadProjection {
       settledAt: shell.settledAt,
       lastVisitedAt: AT,
       deletedAt: null,
+      ...(handoffs.has(thread.id) ? { handoff: handoffs.get(thread.id)! } : {}),
     },
     runs: [...thread.runs],
     attempts: [],
@@ -434,6 +438,8 @@ const threadSubscribers = new Map<string, Queue.Queue<OrchestrationV2ThreadStrea
 let terminalMetadataSubscriber: Queue.Queue<TerminalMetadataStreamEvent> | null = null;
 let shellSubscriber: Queue.Queue<OrchestrationV2ShellStreamItem> | null = null;
 let threads: ReadonlyArray<FakeThread> = [];
+// Each thread's move as the server holds it, message and all.
+const handoffs = new Map<ThreadId, OrchestrationV2ThreadHandoff>();
 let dispatched: OrchestrationV2Command[] = [];
 let acceptCommands = false;
 let projects: ReadonlyArray<OrchestrationProjectShell> = [project];
@@ -653,6 +659,7 @@ export function installFakeEnvironment(
   },
 ): Disposable {
   threads = fixtures;
+  handoffs.clear();
   configGate = options?.holdConfig === true ? Deferred.makeUnsafe<void>() : null;
   baseServerConfig = {
     ...makeServerConfig(
@@ -782,6 +789,30 @@ export async function updateShellThread(
       thread: { ...shellOf(thread), ...patch },
     }),
   );
+}
+
+/**
+ * Sets the thread's move on the server, the way the server sends it: its shell says only that
+ * the move carries a message; the thread's own subscription gets the whole move. With
+ * `deliver: false` only later reads see it, as when an answer beats the shell's update.
+ */
+export async function setThreadHandoff(
+  threadId: ThreadId,
+  handoff: OrchestrationV2ThreadHandoff | undefined,
+  options?: { readonly deliver?: boolean },
+): Promise<void> {
+  const thread = threads.find((candidate) => candidate.id === threadId);
+  if (!thread) throw new Error(`No thread ${threadId}`);
+  if (handoff === undefined) handoffs.delete(threadId);
+  else handoffs.set(threadId, handoff);
+  if (options?.deliver === false) return;
+  await updateShellThread(threadId, {});
+  if (threadSubscribers.has(threadId)) {
+    await emitThreadEvent(threadId, {
+      type: "thread.metadata-updated",
+      payload: projectionOf(thread).thread,
+    } as Pick<ThreadEvent, "type" | "payload">);
+  }
 }
 
 /** Delivers one domain event, such as a run or turn-item update, to the thread's subscription. */

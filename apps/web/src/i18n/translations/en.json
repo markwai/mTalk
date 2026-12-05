@@ -22148,11 +22148,9 @@
   "6d67eab33f77bd0e": ["Queued message that moves this thread to ", ["machine"]],
   "9d8661ea115638b2": ["Runs on ", ["machine"]],
   "1200991b25505a2a": "Could not send the queued message",
-  "f6443a6c2ee5ba18": "Clear your draft first",
   "5fbd933792864a50": "Remove from queue and keep the thread here",
   "a13639131a8975e6": "Send again",
   "ed512fa2d9b5afd8": ["Moving to ", ["machine"], " after this turn"],
-  "006ae78b243cbc07": "Stopped. Send the queued message to move it.",
   "a81c59f6e1864009": "Your message runs there once everything queued here is done.",
   "5585bb00ac93ceac": "The thread did not move, so your message is back in the composer without its attachments.",
   "903dd0af9be69c75": ["No address reaches ", ["machine"], "."],
@@ -22166,5 +22164,9 @@
   ],
   "c61b2a37cfab50ee": "Answer the agent's request to move this thread first.",
   "78349fbf7367875f": "Dismiss the notice of the move that failed first.",
-  "fef001af6be403b4": ["This app may not move threads on ", ["machine"], "."]
+  "fef001af6be403b4": ["This app may not move threads on ", ["machine"], "."],
+  "72c26bdca02da5c8": "Stopped. Resume to move it.",
+  "9e6a8bbcdda1e063": ["A move to ", ["machine"], " is already waiting."],
+  "d319d23e67468719": "Could not link these machines. Try again.",
+  "26da66da93d4efce": [["machine"], " links to ", ["source"], " with limited access. Give it full access in Settings → Connections on ", ["machine"], "."]
 }

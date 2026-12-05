@@ -22561,11 +22561,9 @@
   "6d67eab33f77bd0e": ["Message en file d’attente qui déplace ce fil sur ", ["machine"]],
   "9d8661ea115638b2": ["S’exécute sur ", ["machine"]],
   "1200991b25505a2a": "Impossible d’envoyer le message en file d’attente",
-  "f6443a6c2ee5ba18": "Videz d’abord votre brouillon",
   "5fbd933792864a50": "Retirer de la file et garder le fil ici",
   "a13639131a8975e6": "Renvoyer",
   "ed512fa2d9b5afd8": ["Passera sur ", ["machine"], " après ce tour"],
-  "006ae78b243cbc07": "Arrêté. Envoyez le message en file d’attente pour le déplacer.",
   "a81c59f6e1864009": "Votre message s’exécutera là-bas une fois tout ce qui est en file ici terminé.",
   "5585bb00ac93ceac": "Le fil n’a pas été déplacé : votre message est revenu dans la zone de saisie sans ses pièces jointes.",
   "903dd0af9be69c75": ["Aucune adresse n’atteint ", ["machine"], "."],
@@ -22579,5 +22577,9 @@
   ],
   "c61b2a37cfab50ee": "Répondez d’abord à la demande de l’agent de déplacer ce fil.",
   "78349fbf7367875f": "Ignorez d’abord l’avis du déplacement qui a échoué.",
-  "fef001af6be403b4": ["Cette app n’est pas autorisée à déplacer des fils sur ", ["machine"], "."]
+  "fef001af6be403b4": ["Cette app n’est pas autorisée à déplacer des fils sur ", ["machine"], "."],
+  "72c26bdca02da5c8": "Arrêté. Reprenez pour le déplacer.",
+  "9e6a8bbcdda1e063": ["Un déplacement vers ", ["machine"], " est déjà en attente."],
+  "d319d23e67468719": "Impossible de lier ces machines. Réessayez.",
+  "26da66da93d4efce": [["machine"], " est lié à ", ["source"], " avec un accès limité. Accordez-lui un accès complet dans Réglages → Connexions sur ", ["machine"], "."]
 }

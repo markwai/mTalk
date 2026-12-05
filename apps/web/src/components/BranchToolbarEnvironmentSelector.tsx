@@ -5,7 +5,7 @@ import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { PlusIcon, ScaleIcon } from "lucide-react";
-import { memo } from "react";
+import { memo, useRef, useState } from "react";
 import { T, useGT } from "gt-react";
 
 import { ADD_TO_MACHINE_LABEL_CLASS, type EnvironmentOption } from "./BranchToolbar.logic";
@@ -22,6 +22,7 @@ import {
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import type { MachinePickControl } from "./chat/useComposerMachinePick";
 import {
+  machinePickCanRetry,
   MachinePickCurrentBody,
   MachinePickRowBody,
   MachinePickStatus,
@@ -193,6 +194,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
 });
 
 const CURRENT_VALUE = "machine:current";
+const RETRY_VALUE = "machine:retry";
 
 /** A started thread's machine: the pick moves it with the next message, as a model pick does. */
 function MachinePickSelect(props: {
@@ -211,13 +213,27 @@ function MachinePickSelect(props: {
       .filter((row) => !row.current)
       .map((row) => ({ value: environmentValue(row.environmentId), label: row.label })),
   ];
+  // Asking again keeps the list open: the machines answer into it.
+  const [open, setOpen] = useState(false);
+  const retried = useRef(false);
   return (
     <Select
       modal={false}
+      open={open}
       value={control.picked === null ? CURRENT_VALUE : environmentValue(control.picked)}
-      onOpenChange={control.onOpenChange}
+      onOpenChange={(next) => {
+        if (!next && retried.current) {
+          retried.current = false;
+          return;
+        }
+        setOpen(next);
+        control.onOpenChange(next);
+      }}
       onValueChange={(value) => {
-        if (value === CURRENT_VALUE) {
+        if (value === RETRY_VALUE) {
+          retried.current = true;
+          control.retry();
+        } else if (value === CURRENT_VALUE) {
           control.onKeepHere();
         } else if (value?.startsWith("env:")) {
           control.onPick(value.slice(4) as EnvironmentId);
@@ -245,6 +261,7 @@ function MachinePickSelect(props: {
         }
       >
         <EnvironmentMachineIcon
+          aria-hidden
           kind={pickedRow?.machine ?? current?.machine ?? "server"}
           className="size-3 shrink-0"
         />
@@ -263,6 +280,11 @@ function MachinePickSelect(props: {
             <MachinePickCurrentBody control={control} current={current} />
           </SelectItem>
           <MachinePickStatus control={control} />
+          {machinePickCanRetry(control) ? (
+            <SelectItem value={RETRY_VALUE} hideIndicator>
+              <T>Retry</T>
+            </SelectItem>
+          ) : null}
           {(control.rows ?? [])
             .filter((row) => !row.current)
             .map((row) => (
