@@ -312,8 +312,10 @@ const make = Effect.gen(function* () {
   const uid = yield* HostProcess.UserId;
   // Only an answer is kept; a failed or timed-out lookup is asked again on the next probe.
   let knownDarwinUserDir: string | undefined;
-  const candidatesWithSystemRoot = Effect.gen(function* () {
-    const darwinUserDir =
+  const candidatesWithSystemRoot = Effect.fn("ManagedProjectFolders.candidates")(function* (
+    persistedRoots: ReadonlyArray<string>,
+  ) {
+    const lookedUp =
       platform === "darwin" && knownDarwinUserDir === undefined
         ? yield* processRunner
             .run({ command: "getconf", args: ["DARWIN_USER_DIR"], timeout: "2 seconds" })
@@ -326,7 +328,17 @@ const make = Effect.gen(function* () {
               Effect.orElseSucceed(() => undefined),
             )
         : knownDarwinUserDir;
-    knownDarwinUserDir = darwinUserDir;
+    knownDarwinUserDir = lookedUp;
+    // Without an answer, a No project already in the system folder still counts, so it can't move.
+    const name = scratchRootName(config.baseDir, path);
+    const persisted = persistedRoots.find(
+      (root) => path.basename(root) === name && path.basename(path.dirname(root)) === "mTalk",
+    );
+    const darwinUserDir =
+      lookedUp ??
+      (platform === "darwin" && persisted !== undefined
+        ? path.dirname(path.dirname(persisted))
+        : undefined);
     return {
       candidates: scratchRootCandidates(
         {
@@ -338,9 +350,7 @@ const make = Effect.gen(function* () {
         },
         path,
       ),
-      systemScratchRoot: darwinUserDir
-        ? path.resolve(darwinUserDir, "mTalk", scratchRootName(config.baseDir, path))
-        : undefined,
+      systemScratchRoot: darwinUserDir ? path.resolve(darwinUserDir, "mTalk", name) : undefined,
     };
   });
   const rootChanges = yield* PubSub.unbounded<string>();
@@ -399,12 +409,14 @@ const make = Effect.gen(function* () {
   // A timeout is not evidence about a location: stop rather than moving the root.
   const [probe, invalidate] = yield* Effect.cachedInvalidateWithTTL(
     Effect.gen(function* () {
-      const { candidates, systemScratchRoot } = yield* candidatesWithSystemRoot;
-      const preferred: Array<{ candidate: string; createdAt: string }> = [];
       // An unreadable project list is not an empty one: fail so the next probe asks again.
       const activeProjects = (yield* projects.snapshot).projects.filter(
         (project) => project.deletedAt === null,
       );
+      const { candidates, systemScratchRoot } = yield* candidatesWithSystemRoot(
+        activeProjects.map((project) => path.resolve(project.workspaceRoot)),
+      );
+      const preferred: Array<{ candidate: string; createdAt: string }> = [];
       for (const candidate of candidates) {
         const realRoot = yield* fileSystem
           .realPath(candidate)

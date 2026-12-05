@@ -525,6 +525,65 @@ it.effect(
     ),
 );
 
+it.effect("keeps a No project in the macOS system folder when getconf fails after a restart", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const projects = yield* ProjectService.ProjectService;
+      const home = `${baseDir}/home`;
+      const state = `${home}/state`;
+      const systemDir = `${baseDir}/ab/cd/0`;
+      yield* fs.makeDirectory(state, { recursive: true });
+      yield* fs.makeDirectory(systemDir, { recursive: true, mode: 0o700 });
+      yield* git(home, ["init", "--quiet"]);
+      const failingGetconf: ProcessRunner.ProcessRunner["Service"] = {
+        run: (input) =>
+          Effect.fail(
+            new ProcessRunner.ProcessSpawnError({
+              command: input.command,
+              argumentCount: input.args.length,
+              cause: "getconf failed",
+            }),
+          ),
+      };
+      const { projectId, root } = yield* Effect.gen(function* () {
+        const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const opened = yield* scratch.ensureScratchProject;
+        return { projectId: opened.projectId, root: yield* requireRoot };
+      }).pipe(
+        Effect.provide(
+          Layer.fresh(
+            layer(state, {
+              home,
+              platform: "darwin",
+              darwinUserDir: systemDir,
+              projects: () => projects,
+            }),
+          ),
+        ),
+      );
+      assert.isTrue(root.startsWith(`${systemDir}/mTalk/scratch-`));
+      yield* fs.remove(`${home}/.git`, { recursive: true });
+      yield* Effect.gen(function* () {
+        const scratch = yield* ManagedProjectFolders.ManagedProjectFolders;
+        assert.equal(yield* requireRoot, root);
+        assert.isTrue(yield* scratch.isScratchProject(projectId));
+      }).pipe(
+        Effect.provide(
+          Layer.fresh(
+            layer(state, {
+              home,
+              platform: "darwin",
+              processRunner: failingGetconf,
+              projects: () => projects,
+            }),
+          ),
+        ),
+      );
+    }),
+  ),
+);
+
 it.effect(
   "subscribes immediately before a scratch project opens, even if the stream is read later",
   () =>
