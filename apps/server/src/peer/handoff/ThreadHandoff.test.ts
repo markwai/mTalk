@@ -1632,10 +1632,40 @@ it.live("a move refuses a message it cannot carry, before anything moves", () =>
           message: movingMessage("SIDE: run it there."),
         }),
       ).toBe("Subagent threads and side chats stay with their parent thread.");
+      const subagent = ThreadId.make("thread:laptop-login:subagent");
+      const parent = (yield* a.orchestrator.getThreadProjection(threadId)).thread;
+      yield* a.sink.write({
+        events: [
+          {
+            id: EventId.make(`${subagent}:created`),
+            type: "thread.created",
+            threadId: subagent,
+            occurredAt: yield* DateTime.now,
+            payload: {
+              ...parent,
+              id: subagent,
+              creationSource: "provider",
+              lineage: {
+                parentThreadId: threadId,
+                rootThreadId: threadId,
+                relationshipToParent: "subagent",
+              },
+            },
+          },
+        ],
+      });
+      expect(
+        yield* refusal({
+          threadId: subagent,
+          ...to,
+          message: movingMessage("SUBAGENT: run it there."),
+        }),
+      ).toBe("Subagent threads and side chats stay with their parent thread.");
 
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toBeUndefined();
+      expect((yield* a.orchestrator.getThreadProjection(subagent)).thread.handoff).toBeUndefined();
       expect((yield* Ref.get(turns)).map((turn) => turn.text).join()).not.toMatch(
-        /ANSWERS|SIDE|logout/,
+        /ANSWERS|SIDE|SUBAGENT|logout/,
       );
     }),
   ).pipe(Effect.provide(layerTestHost)),

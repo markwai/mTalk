@@ -647,6 +647,8 @@ export function installFakeEnvironment(
     readonly settings?: Record<string, unknown>;
     /** More of what the server says it can do, such as linking machines. */
     readonly capabilities?: Record<string, unknown>;
+    /** Addresses other machines could reach this one by. */
+    readonly directEndpoints?: ServerConfig["directEndpoints"];
     readonly holdConfig?: boolean;
   },
 ): Disposable {
@@ -660,6 +662,7 @@ export function installFakeEnvironment(
       options?.capabilities,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
+    ...(options?.directEndpoints === undefined ? {} : { directEndpoints: options.directEndpoints }),
   };
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;

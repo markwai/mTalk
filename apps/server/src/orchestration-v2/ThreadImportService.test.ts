@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  type ChatAttachment,
   CommandId,
   EnvironmentId,
   ProjectId,
@@ -21,7 +22,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 
-import { createPendingAttachmentId } from "../attachmentStore.ts";
+import { createPendingAttachmentId, resolveAttachmentPath } from "../attachmentStore.ts";
 
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -79,6 +80,8 @@ interface Fakes {
   readonly holdFirstDispatch?: Effect.Effect<void>;
   /** Fails the write of a message recorded as not sent. */
   readonly failNotSentWrite?: Ref.Ref<boolean>;
+  /** Each message a dispatch recorded, with the attachments it carried. */
+  readonly recorded?: Ref.Ref<ReadonlyArray<ReadonlyArray<ChatAttachment>>>;
 }
 
 const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, fakes: Fakes = {}) =>
@@ -116,6 +119,9 @@ const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, fakes: Fakes = 
                     Effect.orDie,
                   ));
                 if (command.type === "message.dispatch" && !recorded) {
+                  if (fakes.recorded !== undefined) {
+                    yield* Ref.update(fakes.recorded, (before) => [...before, command.attachments]);
+                  }
                   yield* sink
                     .write({
                       events: ImportedHistory.importedMessageEvents({
@@ -449,4 +455,69 @@ it.effect("a message that could not be recorded as not sent fails the import for
       );
     }).pipe(Effect.provide(layerFor(dispatched, { rejectDispatch: true, failNotSentWrite })));
   }),
+);
+
+it.effect(
+  "a retry after an import cut off before its message delivers it once, with its file",
+  () =>
+    Effect.gen(function* () {
+      const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
+      const recorded = yield* Ref.make<ReadonlyArray<ReadonlyArray<ChatAttachment>>>([]);
+      const sending = yield* Deferred.make<void>();
+      // The first attempt creates the thread and claims the file, then its caller goes away.
+      const cutOff = Deferred.succeed(sending, undefined).pipe(Effect.andThen(Effect.never));
+      yield* Effect.gen(function* () {
+        const imports = yield* ThreadImportService.ThreadImportService;
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const config = yield* ServerConfig.ServerConfig;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const id = createPendingAttachmentId(".txt");
+        yield* fileSystem.makeDirectory(config.attachmentsDir, { recursive: true });
+        yield* fileSystem.writeFileString(path.join(config.attachmentsDir, `${id}.txt`), "hello");
+        const moving = {
+          ...carrying,
+          message: {
+            ...carrying.message,
+            attachments: [
+              {
+                type: "file" as const,
+                id,
+                name: "notes.txt",
+                mimeType: "text/plain",
+                sizeBytes: 5,
+              },
+            ],
+          },
+        };
+
+        const first = yield* Effect.forkChild(imports.importThread(moving));
+        yield* Deferred.await(sending);
+        const retry = yield* Effect.forkChild(imports.importThread(moving), {
+          startImmediately: true,
+        });
+        yield* Fiber.interrupt(first);
+        const landed = yield* Fiber.join(retry);
+
+        assert.isFalse(landed.created);
+        // Claims copy the pending upload, so the retry claims the same upload again.
+        const [carried, ...again] = yield* Ref.get(recorded);
+        assert.deepEqual(again, []);
+        assert.equal(carried?.length, 1);
+        const file = carried![0]!;
+        assert.notEqual(file.id, id);
+        assert.isTrue(
+          yield* fileSystem.exists(
+            resolveAttachmentPath({ attachmentsDir: config.attachmentsDir, attachment: file })!,
+          ),
+        );
+        const projection = yield* projections.getThreadProjection(landed.threadId);
+        assert.equal(
+          projection.messages.filter(
+            (message) => message.id === threadMoveUserMessageId(landed.threadId),
+          ).length,
+          1,
+        );
+      }).pipe(Effect.provide(layerFor(dispatched, { holdFirstDispatch: cutOff, recorded })));
+    }),
 );
