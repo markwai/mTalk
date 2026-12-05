@@ -24093,5 +24093,6 @@
   "26da66da93d4efce": [["machine"], " jest połączony z ", ["source"], " z ograniczonym dostępem. Nadaj pełny dostęp w Ustawienia → Połączenia na ", ["machine"], "."],
   "65b6f949099a9c6e": "Była odpowiedzią na wiadomość; edytor zachowuje odpowiedź, którą już miał.",
   "cd1eb92d29c07d63": "Twoja wiadomość wróciła do edytora",
-  "1ba1efcf8735fb92": ["Pozostało połączenie z ", ["source"], " do ", ["machine"], ". Usuń je w Ustawienia → Połączenia na ", ["source"], "."]
+  "1ba1efcf8735fb92": ["Pozostało połączenie z ", ["source"], " do ", ["machine"], ". Usuń je w Ustawienia → Połączenia na ", ["source"], "."],
+  "a585da1d1169a9cc": "Twoja wiadomość wróciła do edytora. Przeniesienie może nadal czekać w kolejce; jeśli tak, usuń je z kolejki."
 }

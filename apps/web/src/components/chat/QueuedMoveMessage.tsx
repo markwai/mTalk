@@ -39,10 +39,21 @@ export const isMessageMove = (
   handoff: OrchestrationV2ThreadHandoff | null | undefined,
 ): handoff is MessageMove => handoff?.state === "pending" && handoff.message !== undefined;
 
+type CancelFailure = Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>;
+
+/** What became of a cancel of a queued move. */
+type QueuedMoveCancel =
+  /** The thread no longer holds the move, so its message is the caller's. */
+  | { readonly status: "cancelled" }
+  /** The thread still holds it. */
+  | { readonly status: "kept"; readonly failure: CancelFailure }
+  /** Neither the cancel's answer nor a read of the thread says which. */
+  | { readonly status: "unknown"; readonly failure: CancelFailure };
+
 /**
- * Cancels the move `handoffId` waiting on a thread; resolves to null once the thread no longer
- * holds it, or to the failure. When the cancel's answer is lost, the thread as the server has it
- * now decides, since the cancel may have gone through: a move no longer there let its message go.
+ * Cancels the move `handoffId` waiting on a thread. When the cancel's answer is lost, the thread
+ * as the server has it now decides, since the cancel may have gone through: a move no longer
+ * there let its message go.
  */
 export function useCancelQueuedMove() {
   const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
@@ -50,17 +61,17 @@ export function useCancelQueuedMove() {
     reportFailure: false,
     refresh: true,
   });
-  return async (threadRef: ScopedThreadRef, handoffId: string) => {
+  return async (threadRef: ScopedThreadRef, handoffId: string): Promise<QueuedMoveCancel> => {
     const { environmentId, threadId } = threadRef;
     // Only this move: one another device queued since is not this device's to remove.
     const result = await cancel({ environmentId, input: { threadId, handoffId } });
-    if (result._tag !== "Failure") return null;
+    if (result._tag !== "Failure") return { status: "cancelled" };
     const family = await readThreadFamily({ environmentId, input: { threadId } });
-    const now =
-      family._tag === "Success"
-        ? family.value.threads.find((thread) => thread.id === threadId)
-        : undefined;
-    return now !== undefined && now.handoff?.handoffId !== handoffId ? null : result;
+    if (family._tag !== "Success") return { status: "unknown", failure: result };
+    const now = family.value.threads.find((thread) => thread.id === threadId);
+    return now !== undefined && now.handoff?.handoffId !== handoffId
+      ? { status: "cancelled" }
+      : { status: "kept", failure: result };
   };
 }
 
@@ -73,7 +84,6 @@ export function QueuedMoveMessage(props: {
   readonly handoff: MessageMove;
 }) {
   const gt = useGT();
-  const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
   const cancelQueued = useCancelQueuedMove();
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue, { reportFailure: false });
   const [busy, setBusy] = useState(false);
@@ -85,48 +95,55 @@ export function QueuedMoveMessage(props: {
     ? ""
     : replaceComposerContextReferences(handoff.message.text, (reference) => reference.label).trim();
 
+  const failed = (result: AtomCommandResult<unknown, unknown>, title: string, detail?: string) => {
+    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    const error = squashAtomCommandFailure(result);
+    const description = detail ?? (error instanceof Error ? error.message : undefined);
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title,
+        ...(description === undefined ? {} : { description }),
+      }),
+    );
+  };
   const run = async (
-    action: () => Promise<AtomCommandResult<unknown, unknown> | null>,
+    action: () => Promise<AtomCommandResult<unknown, unknown>>,
     failureTitle: string,
-  ): Promise<boolean> => {
+  ) => {
     setBusy(true);
     const result = await action();
     setBusy(false);
-    if (result === null || result._tag !== "Failure") return true;
-    if (!isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: failureTitle,
-          ...(error instanceof Error ? { description: error.message } : {}),
-        }),
-      );
-    }
-    return false;
+    failed(result, failureTitle);
   };
-  // Only this move: one another device queued since is not this device's to remove.
-  const remove = () =>
-    run(
-      () =>
-        cancel({
-          environmentId: threadRef.environmentId,
-          input: { threadId: threadRef.threadId, handoffId: handoff.handoffId },
-        }),
-      gt`Could not remove the queued message`,
-    );
+  const remove = async () => {
+    setBusy(true);
+    const outcome = await cancelQueued(threadRef, handoff.handoffId);
+    setBusy(false);
+    if (outcome.status !== "cancelled") {
+      failed(outcome.failure, gt`Could not remove the queued message`);
+    }
+  };
   // Editing takes it out of the queue into the composer, beside anything typed meanwhile, and
   // picks its machine and model here, as editing a queued run does, so the next send still goes
   // there.
   const edit = async () => {
     const { message } = handoff;
-    if (
-      !(await run(
-        () => cancelQueued(threadRef, handoff.handoffId),
-        gt`Could not remove the queued message`,
-      ))
-    ) {
+    setBusy(true);
+    const outcome = await cancelQueued(threadRef, handoff.handoffId);
+    setBusy(false);
+    if (outcome.status === "kept") {
+      failed(outcome.failure, gt`Could not remove the queued message`);
       return;
+    }
+    // A cancel that went through deleted the server's copy, so when no one can say, the message
+    // comes back: once per message, and a second send while the move still waits is refused.
+    if (outcome.status === "unknown") {
+      failed(
+        outcome.failure,
+        gt`Could not remove the queued message`,
+        gt`Your message is back in the composer. The move may still be queued; if it is, remove it from the queue.`,
+      );
     }
     const store = useComposerDraftStore.getState();
     store.setMachinePick(threadRef, {

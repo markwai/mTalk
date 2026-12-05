@@ -764,7 +764,8 @@ export const threadMoveUserMessageId = (threadId: ThreadId) =>
 /**
  * Sending a moved message again on a model: every device derives the same ids, so a second
  * device's try replays the first instead of starting a second turn. Another model is another
- * try, so one the thread refused can go again once a working model is picked.
+ * try, so one the thread refused can go again once a working model is picked. The cost: a try
+ * refused and recorded under one model cannot be sent again on that same model.
  */
 export const threadMoveResendIds = (
   threadId: ThreadId,

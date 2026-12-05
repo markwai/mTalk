@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { failedMoveRetriedBySending } from "@t3tools/client-runtime/machine-pick";
 import {
   threadAwaitsAdoption,
   threadHandoffClosesComposer,
@@ -179,22 +180,31 @@ export function useThreadHandoffBannerItem(
             onClick={() => {
               setCancelling(true);
               const threadRef = scopeThreadRef(shell.environmentId, shell.id);
-              void cancelQueued(threadRef, handoff.handoffId).then((result) => {
+              void cancelQueued(threadRef, handoff.handoffId).then((outcome) => {
                 setCancelling(false);
                 // The message comes back to the composer beside anything typed meanwhile, and
-                // the thread stays here.
-                if (result === null && carried !== undefined) {
+                // the thread stays here. When no one can say whether the cancel went through,
+                // it comes back too: once per message, and a second send while the move still
+                // waits is refused.
+                const restore = outcome.status !== "kept" && carried !== undefined;
+                if (restore) {
                   useComposerDraftStore.getState().setMachinePick(threadRef, null);
                   warnReturnedMessage(restoreMoveMessageToDraft(threadRef, carried));
+                }
+                if (outcome.status === "cancelled" || isAtomCommandInterrupted(outcome.failure)) {
                   return;
                 }
-                if (result === null || isAtomCommandInterrupted(result)) return;
-                const error = squashAtomCommandFailure(result);
+                const error = squashAtomCommandFailure(outcome.failure);
+                const description = restore
+                  ? gt`Your message is back in the composer. The move may still be queued; if it is, remove it from the queue.`
+                  : error instanceof Error
+                    ? error.message
+                    : undefined;
                 toastManager.add(
                   stackedThreadToast({
                     type: "error",
                     title: gt`Could not cancel the move`,
-                    ...(error instanceof Error ? { description: error.message } : {}),
+                    ...(description === undefined ? {} : { description }),
                   }),
                 );
               });
@@ -250,7 +260,7 @@ export function useThreadHandoffBannerItem(
         title: gt`Could not move to ${{ machine }}`,
         description: handoff.lastError,
         // A move that carried a message is retried by sending it again from the composer.
-        ...(canMove && handoff.message === undefined
+        ...(canMove && !failedMoveRetriedBySending(handoff)
           ? {
               actions: (
                 <Button

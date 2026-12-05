@@ -247,7 +247,8 @@ export function machinePickAvailable(input: {
   // control until its notice is dismissed.
   const moveUnresolved =
     handoff != null &&
-    (handoff.state !== "failed" || (!input.failureDismissed && handoff.message === undefined));
+    (handoff.state !== "failed" ||
+      (!input.failureDismissed && !failedMoveRetriedBySending(handoff)));
   return (
     input.canMove &&
     input.sourceConnected &&
@@ -257,6 +258,16 @@ export function machinePickAvailable(input: {
     !input.subagent &&
     !input.openMoveRequest &&
     !moveUnresolved
+  );
+}
+
+/** A failed move that carried a message, held or already taken back: sending it again retries. */
+export function failedMoveRetriedBySending(
+  handoff: OrchestrationV2ThreadShellHandoff | null | undefined,
+): boolean {
+  return (
+    handoff?.state === "failed" &&
+    (handoff.message !== undefined || handoff.messageReturned === true)
   );
 }
 
@@ -278,7 +289,7 @@ export function returnedMoveMessage(handoff: OrchestrationV2ThreadHandoff | null
 }
 
 /** A machine's answer to linking unless linked: the link it made, or the one it already had. */
-export interface LinkAnswer {
+interface LinkAnswer {
   readonly alreadyLinked: boolean;
   readonly access: string;
 }

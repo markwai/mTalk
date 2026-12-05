@@ -360,7 +360,7 @@ const PersistedMachinePick = Schema.Struct({
   projectId: Schema.optionalKey(ProjectId),
   linksOnSend: Schema.optionalKey(Schema.Literal(true)),
 });
-export type ComposerMachinePick = typeof PersistedMachinePick.Type;
+type ComposerMachinePick = typeof PersistedMachinePick.Type;
 const isMachinePick = Schema.is(PersistedMachinePick);
 
 const PersistedComposerThreadDraftState = Schema.Struct({

@@ -816,6 +816,28 @@ export async function setThreadHandoff(
   }
 }
 
+/**
+ * What the server does when a client says it took a failed move's message back: the move drops
+ * the message and keeps a mark that it carried one.
+ */
+export async function takeBackMoveMessage(input: {
+  readonly threadId: ThreadId;
+  readonly handoffId?: string | undefined;
+  readonly messageId?: string | undefined;
+}): Promise<void> {
+  const handoff = handoffs.get(input.threadId);
+  if (
+    handoff?.state !== "failed" ||
+    handoff.handoffId !== input.handoffId ||
+    handoff.message === undefined ||
+    handoff.message.messageId !== input.messageId
+  ) {
+    return;
+  }
+  const { message: _message, projectId: _projectId, ...kept } = handoff;
+  await setThreadHandoff(input.threadId, { ...kept, messageReturned: true });
+}
+
 /** Delivers one domain event, such as a run or turn-item update, to the thread's subscription. */
 export async function emitThreadEvent(
   threadId: ThreadId,

@@ -22467,5 +22467,6 @@
   "26da66da93d4efce": [["machine"], " está vinculado a ", ["source"], " con acceso limitado. Dale acceso completo en Ajustes → Conexiones en ", ["machine"], "."],
   "65b6f949099a9c6e": "Respondía a un mensaje; el compositor conserva la respuesta que ya tenía.",
   "cd1eb92d29c07d63": "Tu mensaje volvió al compositor",
-  "1ba1efcf8735fb92": ["Quedó un vínculo de ", ["source"], " a ", ["machine"], ". Quítalo en Ajustes → Conexiones en ", ["source"], "."]
+  "1ba1efcf8735fb92": ["Quedó un vínculo de ", ["source"], " a ", ["machine"], ". Quítalo en Ajustes → Conexiones en ", ["source"], "."],
+  "a585da1d1169a9cc": "Tu mensaje ha vuelto al editor. Es posible que el traslado siga en la cola; si es así, quítalo de la cola."
 }

@@ -118,6 +118,7 @@ import {
 import {
   getUserQueuedThreadRuns,
   threadCanSteer,
+  threadQueueHeld,
   threadSupportsProviderHandoff,
 } from "@t3tools/client-runtime/state/thread-workflows";
 import { resolvePendingHandoff } from "@t3tools/client-runtime/handoff";
@@ -997,13 +998,9 @@ export default function ChatView(props: ChatViewProps) {
   const activeLatestRun = isServerThread ? serverLatestRun : (activeThread?.latestRun ?? null);
   const activeActivityRun = isServerThread ? serverActivityRun : (activeThread?.latestRun ?? null);
   const activeRuntime = isServerThread ? serverRuntime : (activeThread?.runtime ?? null);
-  // Stop holds a queued move with a message like a queued run; Resume releases both.
-  const heldMove = serverThread?.handoff;
   const hasHeldQueuedRuns =
     isServerThread &&
-    (serverProjection?.runs.some((run) => run.status === "queued" && run.queueHeld === true) ===
-      true ||
-      (heldMove?.state === "pending" && heldMove.held === true));
+    threadQueueHeld({ runs: serverProjection?.runs ?? [], handoff: serverThread?.handoff });
   const resumableRunId =
     !isServerThread || serverProjection === null
       ? null

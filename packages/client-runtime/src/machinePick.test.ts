@@ -278,6 +278,9 @@ describe("whether a started thread offers other machines", () => {
         },
       }),
     ).toBe(true);
+    expect(machinePickAvailable({ ...base, handoff: { ...failed, messageReturned: true } })).toBe(
+      true,
+    );
     expect(
       machinePickAvailable({
         ...base,

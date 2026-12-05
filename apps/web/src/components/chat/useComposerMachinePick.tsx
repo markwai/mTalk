@@ -5,6 +5,7 @@ import {
   offersLinkedEnvironments,
 } from "@t3tools/client-runtime/link-request";
 import {
+  failedMoveRetriedBySending,
   type HeldMachinePick,
   heldMachinePickBlockReason,
   type LinkBlock,
@@ -234,6 +235,10 @@ export function useComposerMachinePick(input: {
   );
   // Where the target links back to; each machine sees the thread's by the same addresses.
   const sourceUrls = useMachineUrls(sourceId, asking);
+  const offersLinks = (environmentId: EnvironmentId) =>
+    offersLinkedEnvironments(
+      environments.find((environment) => environment.environmentId === environmentId)?.serverConfig,
+    );
   // Each machine's own links: one that already links back with less than full access is not
   // raised behind its owner's back.
   const listed = candidates
@@ -242,10 +247,7 @@ export function useComposerMachinePick(input: {
         sourceId !== null &&
         writable.has(sourceId) &&
         writable.has(machine.environmentId) &&
-        offersLinkedEnvironments(
-          environments.find((environment) => environment.environmentId === machine.environmentId)
-            ?.serverConfig,
-        ),
+        offersLinks(machine.environmentId),
     )
     .map((machine) => machine.environmentId);
   const lists = useAtomValue(peerLinkListsAtom(environmentIdsKey(listed)));
@@ -279,10 +281,6 @@ export function useComposerMachinePick(input: {
         },
       ]),
   );
-  const offersLinks = (environmentId: EnvironmentId) =>
-    offersLinkedEnvironments(
-      environments.find((environment) => environment.environmentId === environmentId)?.serverConfig,
-    );
   // Each machine decides whether it is already linked; one from before that cannot link on send.
   const linksUnlessLinked = (environmentId: EnvironmentId) =>
     environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
@@ -344,7 +342,7 @@ export function useComposerMachinePick(input: {
       : handoff?.state === "pending" || handoff?.state === "departing"
         ? m(msg`A move to ${{ machine: handoff.label }} is already waiting.`)
         : handoff?.state === "failed" &&
-            handoff.message === undefined &&
+            !failedMoveRetriedBySending(handoff) &&
             !dismissed.has(handoff.handoffId)
           ? m(msg`Dismiss the notice of the move that failed first.`)
           : !canMove && sourceLabel !== null && sourceId !== null

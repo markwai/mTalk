@@ -22171,5 +22171,6 @@
   "26da66da93d4efce": [["machine"], " links to ", ["source"], " with limited access. Give it full access in Settings → Connections on ", ["machine"], "."],
   "65b6f949099a9c6e": "It replied to a message; the composer keeps the reply it already had.",
   "cd1eb92d29c07d63": "Your message is back in the composer",
-  "1ba1efcf8735fb92": ["A link from ", ["source"], " to ", ["machine"], " was left. Remove it in Settings → Connections on ", ["source"], "."]
+  "1ba1efcf8735fb92": ["A link from ", ["source"], " to ", ["machine"], " was left. Remove it in Settings → Connections on ", ["source"], "."],
+  "a585da1d1169a9cc": "Your message is back in the composer. The move may still be queued; if it is, remove it from the queue."
 }
