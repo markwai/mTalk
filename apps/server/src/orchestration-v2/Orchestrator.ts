@@ -242,6 +242,17 @@ const isMessageQuestionAnswer = Schema.is(
   Schema.Union([TrimmedNonEmptyString, Schema.NonEmptyArray(TrimmedNonEmptyString)]),
 );
 
+/** Events that carry the whole thread row, which the projection takes as the thread. */
+const writesThread = (
+  event: OrchestrationV2DomainEvent,
+): event is Extract<OrchestrationV2DomainEvent, { readonly payload: OrchestrationV2AppThread }> =>
+  event.type.startsWith("thread.") &&
+  event.type !== "thread.pull-request-link-updated" &&
+  event.type !== "thread.visit-recorded";
+
+const HANDOFF_HELD_BY_STOP = "Stop is holding this move.";
+const HANDOFF_MOVE_CHANGED = "This thread's move changed. Try again.";
+
 export class OrchestratorDispatchError extends Schema.TaggedError<OrchestratorDispatchError>()(
   "OrchestratorDispatchError",
   {
@@ -7697,6 +7708,36 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   });
 
   /**
+   * Deleted after the change commits: the thread's copies of files a move's message carried,
+   * once the move drops that message without delivering it.
+   */
+  const releaseDroppedMoveMessage = (
+    command: { readonly commandId: CommandId; readonly threadId: ThreadId },
+    before: OrchestrationV2AppThread["handoff"] | null,
+    after: OrchestrationV2AppThread["handoff"] | null,
+    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+  ) => {
+    const carried = (handoff: OrchestrationV2AppThread["handoff"] | null) =>
+      handoff != null && "message" in handoff && handoff.message !== undefined
+        ? handoff.message.attachments.map((attachment) => attachment.id)
+        : [];
+    if (after?.state === "departed") return Effect.void;
+    const kept = new Set(carried(after));
+    const dropped = carried(before).filter((id) => !kept.has(id));
+    return dropped.length === 0
+      ? Effect.void
+      : Ref.update(effects, (existing) => [
+          ...existing,
+          {
+            id: `effect:${command.commandId}:move-attachment.cleanup`,
+            commandId: command.commandId,
+            threadId: command.threadId,
+            request: { type: "attachment.cleanup", attachmentIds: dropped, skipReferenced: true },
+          } satisfies PendingOrchestrationEffectV2,
+        ]);
+  };
+
+  /**
    * A failed move keeps the message it carried only until the thread takes its user's next
    * one: it rides the thread's shell to every client, and would come back on another device.
    */
@@ -7704,15 +7745,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     thread: OrchestrationV2ThreadProjection["thread"],
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     const failed = thread.handoff;
     if (command.createdBy !== "user" || failed?.state !== "failed") return;
     if (failed.message === undefined && failed.projectId === undefined) return;
-    // The send may have updated the thread already; build on what it wrote last.
-    const written = (yield* Ref.get(events)).findLast(
-      (event) => event.type === "thread.metadata-updated" && event.threadId === command.threadId,
-    );
-    const latest = written?.type === "thread.metadata-updated" ? written.payload : thread;
+    // The send may have updated the thread already (model, provider, snooze, settle); build
+    // on what it wrote last, whichever event wrote it.
+    let latest = thread;
+    for (const event of yield* Ref.get(events)) {
+      if (writesThread(event) && event.payload.id === command.threadId) latest = event.payload;
+    }
     if (latest.handoff?.state !== "failed" || latest.handoff.handoffId !== failed.handoffId) return;
     const { message: _message, projectId: _projectId, ...kept } = latest.handoff;
     const now = yield* DateTime.now;
@@ -7725,6 +7768,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: { ...latest, handoff: kept, updatedAt: now },
     });
+    yield* releaseDroppedMoveMessage(command, latest.handoff, kept, effects);
   });
 
   const dispatchMessage = Effect.fn("Orchestrator.dispatchMessage")(function* (
@@ -11126,6 +11170,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     function* (
       command: Extract<OrchestrationV2InternalCommand, { readonly type: "thread.handoff.update" }>,
       events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+      effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
     ) {
       const projection = yield* projectionStore
         .getThreadRecords(command.threadId, ["runs"])
@@ -11150,6 +11195,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             : `This thread's move is ${current}, not ${command.expected ?? "absent"}.`,
         );
       }
+      if (
+        command.expectedHandoffId !== undefined &&
+        thread.handoff?.handoffId !== command.expectedHandoffId
+      ) {
+        return yield* reject(HANDOFF_MOVE_CHANGED);
+      }
       const next = command.handoff?.state ?? null;
       if (
         next === "departing" &&
@@ -11165,9 +11216,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         (thread.handoff.held === true || thread.handoff.handoffId !== command.handoff?.handoffId)
       ) {
         return yield* reject(
-          thread.handoff.held === true
-            ? "Stop is holding this move."
-            : "This thread's move changed. Try again.",
+          thread.handoff.held === true ? HANDOFF_HELD_BY_STOP : HANDOFF_MOVE_CHANGED,
         );
       }
       const now = yield* DateTime.now;
@@ -11224,6 +11273,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           updatedAt: now,
         },
       });
+      yield* releaseDroppedMoveMessage(command, thread.handoff ?? null, command.handoff, effects);
     },
   );
 
@@ -17200,7 +17250,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               };
         cancelUnsettledEffects = yield* dispatchMessage(dispatched, events, effects);
         yield* recordSubagentFollowup(dispatched, events).pipe(mapDispatchError(command));
-        yield* forgetFailedMoveMessage(command, thread, events);
+        yield* forgetFailedMoveMessage(command, thread, events, effects);
         break;
       }
       case "notification.delivery.accept":
@@ -17445,7 +17495,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchRemoteDelegatedTaskRequest(command, events);
         break;
       case "thread.handoff.update":
-        yield* dispatchThreadHandoffUpdate(command, events);
+        yield* dispatchThreadHandoffUpdate(command, events, effects);
         break;
       case "thread.link-origin.adopt":
         yield* dispatchThreadLinkOriginAdopt(command, events);
@@ -17636,6 +17686,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           if (
             cause._tag === "OrchestratorThreadAboveModeLimitError" ||
             cause._tag === "OrchestratorRuntimeModeAboveCeilingError"
+          ) {
+            return yield* cause;
+          }
+          // A departure refused by a Stop or a newer move is retried under the same command id.
+          if (
+            command.type === "thread.handoff.update" &&
+            cause._tag === "OrchestratorDispatchError" &&
+            (cause.cause === HANDOFF_HELD_BY_STOP || cause.cause === HANDOFF_MOVE_CHANGED)
           ) {
             return yield* cause;
           }

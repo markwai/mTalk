@@ -400,38 +400,6 @@ it.effect("a message whose attachments cannot be kept fails the import before th
   }),
 );
 
-it.effect("a carried attachment becomes the moved thread's own before the message runs", () =>
-  Effect.gen(function* () {
-    const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);
-    yield* Effect.gen(function* () {
-      const imports = yield* ThreadImportService.ThreadImportService;
-      const projections = yield* ProjectionStore.ProjectionStoreV2;
-      const config = yield* ServerConfig.ServerConfig;
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const id = createPendingAttachmentId(".txt");
-      yield* fileSystem.makeDirectory(config.attachmentsDir, { recursive: true });
-      yield* fileSystem.writeFileString(path.join(config.attachmentsDir, `${id}.txt`), "hello");
-      const landed = yield* imports.importThread({
-        ...carrying,
-        message: {
-          ...carrying.message,
-          attachments: [
-            { type: "file", id, name: "notes.txt", mimeType: "text/plain", sizeBytes: 5 },
-          ],
-        },
-      });
-      assert.equal((yield* Ref.get(dispatched)).length, 1);
-      const projection = yield* projections.getThreadProjection(landed.threadId);
-      const sent = projection.messages.find(
-        (message) => message.id === threadMoveUserMessageId(landed.threadId),
-      );
-      assert.equal(sent?.text, carrying.message.text);
-      assert.isDefined(sent);
-    }).pipe(Effect.provide(layerFor(dispatched)));
-  }),
-);
-
 it.effect("a message that could not be recorded as not sent fails the import for a retry", () =>
   Effect.gen(function* () {
     const dispatched = yield* Ref.make<ReadonlyArray<CommandId>>([]);

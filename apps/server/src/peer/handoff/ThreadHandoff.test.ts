@@ -1387,10 +1387,14 @@ it.live("Stop holds a move with a message, Resume sends it, and removing it keep
         .getThreadProjection(threadId)
         .pipe(Effect.map((projection) => projection.thread.handoff));
 
-      // Removed while it waits: the thread stays and takes messages again.
+      // Removed while it waits: the thread stays and takes messages again. A device still
+      // showing an older move cannot remove this one.
       yield* runTurn("turn-1");
-      yield* moveWith("REMOVED: never sent.");
-      yield* a.handoff.cancel({ threadId });
+      const removed = yield* moveWith("REMOVED: never sent.");
+      const stale = yield* Effect.flip(a.handoff.cancel({ threadId, handoffId: "older-move" }));
+      expect(stale.message).toContain("This thread's move changed. Try again.");
+      expect(yield* handoff).toMatchObject({ state: "pending", handoffId: removed.handoffId });
+      yield* a.handoff.cancel({ threadId, handoffId: removed.handoffId });
       expect(yield* handoff).toBeUndefined();
       yield* Queue.offer(releases, undefined);
       yield* idle(a.orchestrator, threadId);
@@ -1410,21 +1414,19 @@ it.live("Stop holds a move with a message, Resume sends it, and removing it keep
       const held = yield* handoff;
       expect(held).toMatchObject({ state: "pending", held: true });
       if (held?.state !== "pending") return expect.fail("not pending");
-      // A departure read before the Stop landed is refused, as is one for another move.
+      // A departure read before the Stop landed is refused, under the id the move's own
+      // departure uses, so Resume must still be able to depart it.
       const { held: _held, ...unheld } = held;
-      const departOver = (handoffId: string) =>
-        a.orchestrator
-          .dispatch({
-            type: "thread.handoff.update",
-            commandId: CommandId.make(`command:depart-over-stop:${handoffId}`),
-            threadId,
-            expected: "pending",
-            handoff: { ...unheld, handoffId, state: "departing" },
-          })
-          .pipe(Effect.flip);
-      expect(yield* departOver(held.handoffId)).toMatchObject({
-        cause: "Stop is holding this move.",
-      });
+      const refusedDeparture = yield* a.orchestrator
+        .dispatch({
+          type: "thread.handoff.update",
+          commandId: CommandId.make(`command:handoff:${threadId}:${held.handoffId}:departing`),
+          threadId,
+          expected: "pending",
+          handoff: { ...unheld, state: "departing" },
+        })
+        .pipe(Effect.flip);
+      expect(refusedDeparture).toMatchObject({ cause: "Stop is holding this move." });
       expect(yield* handoff).toMatchObject({ state: "pending", held: true });
       yield* a.orchestrator.dispatch({
         type: "queue.resume",
@@ -1481,7 +1483,19 @@ it.live("a move that fails cleanly returns its message to the user", () =>
       });
       expect((yield* Ref.get(turns)).map((turn) => turn.text).join()).not.toContain("RETURNED");
 
-      // Once the user sends here, the returned message stops riding the thread to every client.
+      // Once the user sends here, the returned message stops riding the thread to every client,
+      // and nothing else that send changed is undone: its model, and the cleared settle and snooze.
+      yield* a.orchestrator.dispatch({
+        type: "thread.settle",
+        commandId: CommandId.make("command:settle:after-failed-move"),
+        threadId,
+      });
+      yield* a.orchestrator.dispatch({
+        type: "thread.snooze",
+        commandId: CommandId.make("command:snooze:after-failed-move"),
+        threadId,
+        snoozedUntil: "2099-01-01T00:00:00.000Z",
+      });
       yield* a.orchestrator.dispatch({
         type: "message.dispatch",
         createdBy: "user",
@@ -1491,12 +1505,16 @@ it.live("a move that fails cleanly returns its message to the user", () =>
         messageId: MessageId.make("message:after-failed-move"),
         text: "LAPTOP_AGAIN: fine, do it here.",
         attachments: [],
+        modelSelection: { ...modelSelection, model: "gpt-5.5" },
         dispatchMode: { type: "start_immediately" },
       });
-      const after = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
-      expect(after).toMatchObject({ state: "failed", environmentId: box.environmentId });
-      expect(after).not.toHaveProperty("message");
-      expect(after).not.toHaveProperty("projectId");
+      const { thread: here } = yield* a.orchestrator.getThreadProjection(threadId);
+      expect(here.handoff).toMatchObject({ state: "failed", environmentId: box.environmentId });
+      expect(here.handoff).not.toHaveProperty("message");
+      expect(here.handoff).not.toHaveProperty("projectId");
+      expect(here.modelSelection.model).toBe("gpt-5.5");
+      expect(here.snoozedUntil ?? null).toBeNull();
+      expect(here.settledAt ?? null).toBeNull();
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
@@ -1718,6 +1736,80 @@ it.live("a queued move re-checks the other machine when it departs", () =>
         message: { text: "DOWNGRADED: run it there." },
       });
       expect((yield* Ref.get(turns)).map((turn) => turn.text).join()).not.toContain("DOWNGRADED");
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a refused move deletes the thread's copies of the files its message carried", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, laptopRepo, boxRepo } = yield* makeRepos;
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+      const a = yield* makeLaptop(laptopRepo, turns);
+      yield* linkTo(a.links, b, "full-access");
+      yield* createThread(a, laptopRepo);
+      yield* a.orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("command:send:turn-1"),
+        threadId,
+        messageId: MessageId.make("message:turn-1"),
+        text: "LAPTOP_FIRST: start a subagent.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+      const ended = yield* idle(a.orchestrator, threadId);
+      const providerThread = ended.providerThreads[0];
+      if (providerThread === undefined) return expect.fail("no provider thread");
+      // A background subagent still works, so the move is refused after the files are claimed.
+      yield* a.sink.write({
+        events: [
+          {
+            id: EventId.make(`${threadId}:background-subagent`),
+            type: "provider-thread.updated",
+            threadId,
+            occurredAt: yield* DateTime.now,
+            payload: {
+              ...providerThread,
+              pendingBackgroundTasks: [{ taskId: "background-subagent", kind: "subagent" }],
+            },
+          },
+        ],
+      });
+      const upload = createPendingAttachmentId(".txt");
+      yield* fileSystem.makeDirectory(a.config.attachmentsDir, { recursive: true });
+      yield* fileSystem.writeFileString(
+        path.join(a.config.attachmentsDir, `${upload}.txt`),
+        "the failing log",
+      );
+      const refused = yield* Effect.flip(
+        a.handoff.start({
+          threadId,
+          environmentId: box.environmentId,
+          projectId: ProjectId.make("project:box"),
+          message: {
+            ...movingMessage("REFUSED: read the log there."),
+            attachments: [
+              {
+                type: "file",
+                id: ChatAttachmentId.make(upload),
+                name: "log.txt",
+                mimeType: "text/plain",
+                sizeBytes: 15,
+              },
+            ],
+          },
+        }),
+      );
+      expect(refused.message).toBe(
+        "Background subagents are still working in this thread. Move it once they finish, or stop them.",
+      );
+      // Only the upload is left, for the user to send again.
+      expect(yield* fileSystem.readDirectory(a.config.attachmentsDir)).toEqual([`${upload}.txt`]);
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );

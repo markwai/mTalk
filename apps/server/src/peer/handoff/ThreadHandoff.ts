@@ -48,6 +48,7 @@ import * as AttachmentClaims from "../../orchestration-v2/AttachmentClaims.ts";
 import { isProviderSignOutPrompt } from "../../orchestration-v2/CommandPolicy.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
+import { userFacingDispatchErrorMessage } from "../../orchestration-v2/UserFacingErrors.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
@@ -107,6 +108,8 @@ export class ThreadHandoff extends Context.Service<
     readonly cancel: (input: {
       readonly threadId: ThreadId;
       readonly turnItemId?: TurnItemId | undefined;
+      /** Only while this is still the move waiting; a newer one is left alone. */
+      readonly handoffId?: string | undefined;
     }) => Effect.Effect<void, ThreadHandoffError>;
     /**
      * Makes a thread that was moved here an ordinary thread of this environment, for a user
@@ -213,7 +216,7 @@ const make = Effect.gen(function* () {
     expected: HandoffState | null,
     handoff: OrchestrationV2ThreadHandoff | null,
     step: string,
-    /** The move a clear ends, so clearing a later one is its own command. */
+    /** The move a clear ends, so clearing a later one is its own command and refused. */
     clearing?: string,
     acceptRequestId?: TurnItemId,
   ) =>
@@ -225,13 +228,18 @@ const make = Effect.gen(function* () {
         ),
         threadId,
         expected,
+        ...(clearing === undefined ? {} : { expectedHandoffId: clearing }),
         handoff,
         ...(acceptRequestId === undefined ? {} : { acceptRequestId }),
       })
       .pipe(
         Effect.asVoid,
         Effect.mapError(
-          (error) => new ThreadHandoffError({ reason: "refused", message: error.message }),
+          (error) =>
+            new ThreadHandoffError({
+              reason: "refused",
+              message: userFacingDispatchErrorMessage(error) ?? error.message,
+            }),
         ),
       );
 
@@ -690,7 +698,9 @@ const make = Effect.gen(function* () {
                       : "This link is read-only, so nothing can be moved over it.",
               };
             }
-            // Whether it can run a message a move carries, as it said when last reached.
+            // Whether it can run a message a move carries, as it answers now. The project check
+            // resolves the link again inside each call; sharing one resolve would need the
+            // forwarding layer to take a resolved link.
             const withMessage = links.resolve(link.environmentId).pipe(
               Effect.map((resolved) =>
                 resolved.capabilities.threadMoveWithMessage === true
@@ -862,17 +872,20 @@ const make = Effect.gen(function* () {
   const keepMessage = (threadId: ThreadId, message: OrchestrationV2ThreadHandoffMessage) =>
     AttachmentClaims.claimPendingAttachments({ threadId, attachments: message.attachments }).pipe(
       claimServices,
-      Effect.map(({ attachments }) => {
+      Effect.map(({ attachments, claimedPaths }) => {
         const context = remapComposerContextAttachments(
           message.context,
           message.attachments,
           attachments,
         );
         return {
-          ...message,
-          attachments,
-          ...(context === undefined ? {} : { context }),
-        } satisfies OrchestrationV2ThreadHandoffMessage;
+          kept: {
+            ...message,
+            attachments,
+            ...(context === undefined ? {} : { context }),
+          } satisfies OrchestrationV2ThreadHandoffMessage,
+          claimedPaths,
+        };
       }),
       Effect.mapError(
         (error) => new ThreadHandoffError({ reason: "refused", message: error.message }),
@@ -985,8 +998,13 @@ const make = Effect.gen(function* () {
           run.status === "preparing",
       );
       // Its attachments belong to the thread from now on, so they outlast the upload sweep.
-      const message =
+      const claimed =
         input.message === undefined ? undefined : yield* keepMessage(input.threadId, input.message);
+      const message = claimed?.kept;
+      // Until the move is recorded, nothing else knows these copies; a refusal deletes them.
+      let recorded = false;
+      const record = (...args: Parameters<typeof setHandoff>) =>
+        setHandoff(...args).pipe(Effect.tap(() => Effect.sync(() => (recorded = true))));
       const base = {
         handoffId,
         environmentId: input.environmentId,
@@ -1001,7 +1019,7 @@ const make = Effect.gen(function* () {
       return yield* Effect.gen(function* () {
         if (busy && message !== undefined) {
           const pending: OrchestrationV2ThreadHandoff = { state: "pending", ...base };
-          yield* setHandoff(input.threadId, current, pending, "pending");
+          yield* record(input.threadId, current, pending, "pending");
           // The turn may have ended while the other machine was asked about its projects.
           yield* settle(input.threadId);
           const settled = yield* threads
@@ -1022,7 +1040,7 @@ const make = Effect.gen(function* () {
             ...base,
             acceptedAt: DateTime.formatIso(yield* DateTime.now),
           };
-          yield* setHandoff(input.threadId, current, pending, "pending", undefined, request.id);
+          yield* record(input.threadId, current, pending, "pending", undefined, request.id);
           // The turn may have ended while the other machine was asked about its projects.
           yield* settle(input.threadId);
           const settled = yield* threads
@@ -1043,12 +1061,20 @@ const make = Effect.gen(function* () {
           });
         }
         const moving: OrchestrationV2ThreadHandoff = { state: "departing", ...base };
-        yield* setHandoff(input.threadId, current, moving, "departing", undefined, request?.id);
+        yield* record(input.threadId, current, moving, "departing", undefined, request?.id);
         if (request === undefined) {
           yield* closeOpenRequests(input.threadId).pipe(Effect.ignoreCause({ log: true }));
         }
         return (yield* depart(input.threadId)) ?? moving;
-      }).pipe(Effect.forkIn(handoffs), Effect.flatMap(Fiber.join));
+      }).pipe(
+        Effect.onError(() =>
+          recorded || claimed === undefined
+            ? Effect.void
+            : AttachmentClaims.releaseClaimedAttachments(claimed.claimedPaths).pipe(claimServices),
+        ),
+        Effect.forkIn(handoffs),
+        Effect.flatMap(Fiber.join),
+      );
     },
   );
 
@@ -1076,7 +1102,14 @@ const make = Effect.gen(function* () {
           message: "This thread has no move to cancel.",
         });
       }
-      yield* setHandoff(input.threadId, handoff.state, null, "cancel", handoff.handoffId);
+      // A device acting on the move it shows must not end a newer one.
+      yield* setHandoff(
+        input.threadId,
+        handoff.state,
+        null,
+        "cancel",
+        input.handoffId ?? handoff.handoffId,
+      );
     },
   );
 

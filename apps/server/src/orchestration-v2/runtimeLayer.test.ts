@@ -20,6 +20,7 @@ import { vi } from "vite-plus/test";
 import {
   type ApplicationStoredEvent,
   CheckpointId,
+  ChatAttachmentId,
   CheckpointRef,
   CommandId,
   ContextTransferId,
@@ -31,9 +32,11 @@ import {
   RuntimeRequestId,
   TurnItemId,
   type ModelSelection,
+  type OrchestrationV2Command,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ThreadHandoff,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
   type PullRequestCheck,
@@ -5797,6 +5800,271 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.lengthOf(messages, 0);
       // The watch still records that it ended.
       assert.isUndefined((yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch);
+    }),
+  );
+
+  it.effect(
+    "takes a subagent's result and the provider's own follow-up while a message waits to move the thread",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const threadId = ThreadId.make("runtime-handoff-exempt-sends");
+        const projectId = ProjectId.make("handoff-exempt-sends-project");
+        yield* seedProject({
+          projectId,
+          title: "Exempt sends",
+          workspaceRoot: "/workspace/exempt-sends",
+          defaultModelSelection: null,
+          createdAt: "2026-10-01T00:00:00.000Z",
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("exempt-sends-create"),
+          threadId,
+          projectId,
+          title: "Exempt sends",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.handoff.update",
+          commandId: CommandId.make("exempt-sends-pending"),
+          threadId,
+          expected: null,
+          handoff: {
+            state: "pending",
+            handoffId: "move-with-message",
+            environmentId: EnvironmentId.make("box"),
+            label: "Box",
+            message: {
+              messageId: MessageId.make("message:exempt-sends-move"),
+              text: "Carry on on the box.",
+              attachments: [],
+            },
+          },
+        });
+        const send = (
+          id: string,
+          extra: Partial<Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>>,
+        ) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(`exempt-sends-${id}`),
+            threadId,
+            messageId: MessageId.make(`message:exempt-sends-${id}`),
+            text: `From ${id}.`,
+            attachments: [],
+            dispatchMode: { type: "queue_after_active" },
+            createdBy: "agent",
+            creationSource: "server",
+            ...extra,
+          });
+        // A subagent's result finishes work already in the thread.
+        yield* send("subagent", {
+          notification: {
+            source: { kind: "delegated_task", taskIds: [NodeId.make("exempt-sends-task")] },
+            outcome: "completed",
+            summary: "The subagent finished.",
+          },
+        });
+        // So does the provider's own follow-up to its turn.
+        yield* send("provider", { creationSource: "provider" });
+        // Another agent's new message is refused.
+        const refused = yield* Effect.flip(send("other-agent", { creationSource: "mcp" }));
+        assert.include(refused.message, "Moving to Box after this turn.");
+        const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"]);
+        assert.sameMembers(
+          messages.map((message) => message.id),
+          [
+            MessageId.make("message:exempt-sends-subagent"),
+            MessageId.make("message:exempt-sends-provider"),
+          ],
+        );
+      }),
+  );
+
+  it.effect("refuses a departure for a move that changed, and records no refusal", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("runtime-handoff-move-changed");
+      const projectId = ProjectId.make("handoff-move-changed-project");
+      yield* seedProject({
+        projectId,
+        title: "Move changed",
+        workspaceRoot: "/workspace/move-changed",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("move-changed-create"),
+        threadId,
+        projectId,
+        title: "Move changed",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      const pending = {
+        state: "pending" as const,
+        handoffId: "move-now",
+        environmentId: EnvironmentId.make("box"),
+        label: "Box",
+        message: {
+          messageId: MessageId.make("message:move-changed"),
+          text: "Carry on on the box.",
+          attachments: [],
+        },
+      };
+      yield* orchestrator.dispatch({
+        type: "thread.handoff.update",
+        commandId: CommandId.make("move-changed-pending"),
+        threadId,
+        expected: null,
+        handoff: pending,
+      });
+      const departure = (handoffId: string) =>
+        orchestrator.dispatch({
+          type: "thread.handoff.update",
+          commandId: CommandId.make(`command:handoff:${threadId}:${handoffId}:departing`),
+          threadId,
+          expected: "pending",
+          handoff: { ...pending, handoffId, state: "departing" },
+        });
+      const refused = yield* Effect.flip(departure("move-before"));
+      assert.include(String(refused.cause), "This thread's move changed. Try again.");
+      assert.strictEqual((yield* orchestrator.getThreadShell(threadId))?.handoff?.state, "pending");
+      // The refusal is not kept as the command's answer.
+      yield* orchestrator.dispatch({
+        type: "thread.handoff.update",
+        commandId: CommandId.make("move-changed-to-before"),
+        threadId,
+        expected: "pending",
+        handoff: { ...pending, handoffId: "move-before" },
+      });
+      yield* departure("move-before");
+      assert.strictEqual(
+        (yield* orchestrator.getThreadShell(threadId))?.handoff?.state,
+        "departing",
+      );
+    }),
+  );
+
+  it.effect("deletes the files a move's message carried when the move drops it undelivered", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const cleanups = (commandId: string) =>
+        Effect.map(outbox.listByCommandId(CommandId.make(commandId)), (effects) =>
+          effects.flatMap((effect) =>
+            effect.request.type === "attachment.cleanup" ? [effect.request] : [],
+          ),
+        );
+      const threadId = ThreadId.make("runtime-handoff-message-files");
+      const projectId = ProjectId.make("handoff-message-files-project");
+      yield* seedProject({
+        projectId,
+        title: "Message files",
+        workspaceRoot: "/workspace/message-files",
+        defaultModelSelection: null,
+        createdAt: "2026-10-01T00:00:00.000Z",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("message-files-create"),
+        threadId,
+        projectId,
+        title: "Message files",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      const carrying = (handoffId: string, attachmentId: string) => ({
+        handoffId,
+        environmentId: EnvironmentId.make("box"),
+        label: "Box",
+        message: {
+          messageId: MessageId.make(`message:${handoffId}`),
+          text: "Read this there.",
+          attachments: [
+            {
+              type: "image" as const,
+              id: ChatAttachmentId.make(attachmentId),
+              name: "shot.png",
+              mimeType: "image/png",
+              sizeBytes: 128,
+            },
+          ],
+        },
+      });
+      const update = (
+        commandId: string,
+        expected: "pending" | "departing" | null,
+        handoff: OrchestrationV2ThreadHandoff | null,
+      ) =>
+        orchestrator.dispatch({
+          type: "thread.handoff.update",
+          commandId: CommandId.make(commandId),
+          threadId,
+          expected,
+          handoff,
+        });
+
+      // Removed from the queue: the move and its message end here.
+      yield* update("message-files-pending", null, {
+        state: "pending",
+        ...carrying("removed", "runtime-handoff-removed-file"),
+      });
+      yield* update("message-files-cancel", "pending", null);
+      assert.deepEqual(yield* cleanups("message-files-cancel"), [
+        {
+          type: "attachment.cleanup",
+          attachmentIds: [ChatAttachmentId.make("runtime-handoff-removed-file")],
+          skipReferenced: true,
+        },
+      ]);
+
+      // Returned by a failed move, then left behind by the user's next message here.
+      const returned = carrying("returned", "runtime-handoff-returned-file");
+      yield* update("message-files-departing", null, { state: "departing", ...returned });
+      assert.deepEqual(yield* cleanups("message-files-departing"), []);
+      yield* update("message-files-failed", "departing", {
+        state: "failed",
+        ...returned,
+        lastError: "The box went away.",
+      });
+      assert.deepEqual(yield* cleanups("message-files-failed"), []);
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("message-files-send-here"),
+        threadId,
+        messageId: MessageId.make("message:message-files-here"),
+        text: "Do it here instead.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+      });
+      assert.deepEqual(yield* cleanups("message-files-send-here"), [
+        {
+          type: "attachment.cleanup",
+          attachmentIds: [ChatAttachmentId.make("runtime-handoff-returned-file")],
+          skipReferenced: true,
+        },
+      ]);
     }),
   );
 
