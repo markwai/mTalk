@@ -12829,5 +12829,9 @@
   "bb7a0958be9b43a3": [["source"], " no tiene una dirección para ", ["machine"], "."],
   "4bf9a0873b2618c8": ["Comprobando ", ["machine"], "…"],
   "5a2706142f66dcab": [["machine"], " ya no puede recibir este hilo."],
-  "8dfead3c3cd6c294": ["Elige un proyecto en ", ["machine"], "."]
+  "8dfead3c3cd6c294": ["Elige un proyecto en ", ["machine"], "."],
+  "ed512fa2d9b5afd8": ["Se moverá a ", ["machine"], " después de este turno"],
+  "006ae78b243cbc07": "Detenido. Envía el mensaje en cola para moverlo.",
+  "a81c59f6e1864009": "Tu mensaje se ejecutará allí cuando termine todo lo que está en cola aquí.",
+  "5fbd933792864a50": "Quitar de la cola y mantener el hilo aquí"
 }

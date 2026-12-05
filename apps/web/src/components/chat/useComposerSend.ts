@@ -109,7 +109,9 @@ import { environmentServerConfigsAtom, serverEnvironment } from "../../state/ser
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
 import { threadHandoffEnvironment } from "../../state/threadHandoff";
-import type { HeldMachinePick } from "@t3tools/client-runtime/machine-pick";
+import { readThreadShell } from "../../state/entities";
+import { type HeldMachinePick, returnedMoveMessage } from "@t3tools/client-runtime/machine-pick";
+import { movesSendingFromHere } from "./useComposerMachinePick";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
@@ -408,9 +410,12 @@ export function useComposerSend(input: ComposerSendInput) {
     machinePick,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
-  const moveTargetLinkedEnvironments = useLinkedEnvironments(
-    machinePick.held?.environmentId ?? null,
-  );
+  const moveTargetLinks = useLinkedEnvironments(machinePick.held?.environmentId ?? null);
+  // A pick that links on send links back to this thread's machine before the message goes.
+  const moveTargetLinkedEnvironments =
+    machinePick.held?.linksOnSend === true
+      ? new Map([...moveTargetLinks, [environmentId, ""]])
+      : moveTargetLinks;
   const startMove = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
@@ -1089,7 +1094,9 @@ export function useComposerSend(input: ComposerSendInput) {
         composerRef.current?.resetCursorState();
       }
       setThreadError(threadIdForSend, null);
-      let interrupted = false;
+      const movingMessageId = newMessageId();
+      // This send restores its own draft; the pick's follower leaves a returned message to it.
+      movesSendingFromHere.add(movingMessageId);
       const moved = await settlePromise(async () => {
         const linkFailure = await machinePick.linkBeforeSend();
         if (linkFailure !== null) throw new Error(linkFailure);
@@ -1127,7 +1134,7 @@ export function useComposerSend(input: ComposerSendInput) {
             environmentId: moveTarget.environmentId,
             ...(moveTarget.projectId === undefined ? {} : { projectId: moveTarget.projectId }),
             message: {
-              messageId: newMessageId(),
+              messageId: movingMessageId,
               text: movingText,
               attachments,
               ...(context === undefined ? {} : { context }),
@@ -1135,26 +1142,30 @@ export function useComposerSend(input: ComposerSendInput) {
             },
           },
         });
-        if (result._tag === "Failure") {
-          interrupted = isAtomCommandInterrupted(result);
-          throw squashAtomCommandFailure(result);
-        }
+        if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       });
       sendInFlightRef.current = false;
+      movesSendingFromHere.delete(movingMessageId);
       if (moved._tag === "Success") {
         releaseDraftAttachments(composerAttachmentsSnapshot);
         acknowledgeActiveThreadWoke();
         return;
       }
-      // A move that may have started keeps its message: sending it again could send it twice.
-      if (interrupted) {
-        setThreadError(
-          threadIdForSend,
-          m(msg("The move may have started. Check this thread before sending again.")),
-        );
+      // A failed or cut-off start may still have reached the server. If it holds the message,
+      // the move goes on (or retries) with it and its notice shows where: restoring the draft
+      // could send it twice. Otherwise the message goes back in the composer and the pick stays.
+      const handoffNow = readThreadShell({ environmentId, threadId: threadIdForSend })?.handoff;
+      if (
+        handoffNow?.state === "departed" ||
+        ((handoffNow?.state === "pending" || handoffNow?.state === "departing") &&
+          handoffNow.message?.messageId === movingMessageId)
+      ) {
         return;
       }
-      // Nothing moved: the message goes back in the composer, and the pick stays.
+      const failedHere =
+        handoffNow?.state === "failed" && handoffNow.message?.messageId === movingMessageId
+          ? returnedMoveMessage(handoffNow, null)
+          : null;
       const retryImages = restoreComposerDraft(composerDraftTarget, sendSnapshot);
       if (isCurrentRouteThread()) {
         promptRef.current = sendSnapshot.draftText;
@@ -1169,6 +1180,15 @@ export function useComposerSend(input: ComposerSendInput) {
           prompt: sendSnapshot.draftText,
           detectTrigger: true,
         });
+      }
+      if (failedHere !== null) {
+        // The failure banner says why; the follower must not bring the message back again.
+        useComposerDraftStore
+          .getState()
+          .setMachinePick({ environmentId, threadId: threadIdForSend }, failedHere.pick, {
+            returnedMoveId: failedHere.handoffId,
+          });
+        return;
       }
       setThreadError(
         threadIdForSend,

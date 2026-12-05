@@ -14,6 +14,7 @@ import { msg, useGT } from "gt-react";
 import { ArrowUpRightIcon, MonitorUpIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
+import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useConnectedEnvironmentIds } from "~/state/environments";
@@ -29,6 +30,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
+import { restoreMoveMessageToDraft, warnFilesNotReturned } from "./useComposerMachinePick";
 
 type HandoffShell = Pick<EnvironmentThreadShell, "environmentId" | "id" | "handoff"> & {
   readonly linkOrigin?: EnvironmentThreadShell["linkOrigin"];
@@ -95,6 +97,14 @@ export function useThreadHandoffBannerItem(
     threadHandoffEnvironment.adopt.permissionAtom(shell?.environmentId ?? null),
   );
   const handoff = shell?.handoff ?? null;
+  // Keeping a move that carries a message here puts the message back, so it needs an empty draft.
+  const draftHasContent = useComposerDraftStore((store) =>
+    shell == null
+      ? false
+      : composerDraftHasUserContent(
+          store.getComposerDraft(scopeThreadRef(shell.environmentId, shell.id)),
+        ),
+  );
   if (shell != null && handoff === null && threadAwaitsAdoption(shell)) {
     const origin = shell.linkOrigin?.label ?? "";
     return {
@@ -161,14 +171,25 @@ export function useThreadHandoffBannerItem(
           <Button
             size="xs"
             variant="ghost"
-            disabled={cancelling || !canMove}
+            disabled={cancelling || !canMove || (handoff.message !== undefined && draftHasContent)}
+            {...(handoff.message !== undefined && draftHasContent
+              ? { title: gt`Clear your draft first` }
+              : {})}
             onClick={() => {
               setCancelling(true);
+              const threadRef = scopeThreadRef(shell.environmentId, shell.id);
+              const carried = handoff.message;
               void cancel({
                 environmentId: shell.environmentId,
                 input: { threadId: shell.id },
               }).then((result) => {
                 setCancelling(false);
+                // The message comes back to the composer, and the thread stays here.
+                if (result._tag !== "Failure" && carried !== undefined) {
+                  useComposerDraftStore.getState().setMachinePick(threadRef, null);
+                  warnFilesNotReturned(restoreMoveMessageToDraft(threadRef, carried));
+                  return;
+                }
                 if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
                 const error = squashAtomCommandFailure(result);
                 toastManager.add(
@@ -229,7 +250,8 @@ export function useThreadHandoffBannerItem(
         icon: <TriangleAlertIcon />,
         title: gt`Could not move to ${{ machine }}`,
         description: handoff.lastError,
-        ...(canMove
+        // A move that carried a message is retried by sending it again from the composer.
+        ...(canMove && handoff.message === undefined
           ? {
               actions: (
                 <Button

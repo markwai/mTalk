@@ -5,11 +5,15 @@ import type {
   ChatImageAttachment,
   ComposerContextId,
   ComposerContextRecord,
+  EnvironmentContextRecord,
   EnvironmentId,
   ModelSelection,
   OrchestrationMessageContext,
   ResponseContextRecord,
+  ThreadContextRecord,
 } from "@t3tools/contracts";
+import { stripAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
+import { restoreTrailingTokenSpace } from "@t3tools/shared/composerInlineTokens";
 import * as Equal from "effect/Equal";
 import {
   composerDraftHasUserContent,
@@ -21,11 +25,16 @@ import {
 import { msg } from "gt-react";
 import { m } from "../../i18n/messages";
 import { releaseDraftAttachments } from "../../lib/attachmentUploadQueue";
+import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import {
   attachmentContextRecord,
+  isResponseContextRecord,
   isSameComposerContextPayload,
 } from "../../lib/composerContextRecords";
-import { removeInlineContextReference } from "../../lib/composerContextReferences";
+import {
+  collectInlineContextIds,
+  removeInlineContextReference,
+} from "../../lib/composerContextReferences";
 
 export function isQueuedImageAttachment(
   attachment: ChatAttachment,
@@ -82,6 +91,39 @@ export function matchRestorableQueuedAttachment(input: {
     match.contextIds.find((candidate) => candidate === input.record.contextId) ??
     match.contextIds[0]!;
   return { attachment: match.attachment, contextId };
+}
+
+/**
+ * Puts a sent message back into a draft as its user wrote it: the attachment-only prompt goes,
+ * a reply returns above the composer, and thread and machine chips come back as chips.
+ */
+export function restoreSentMessageToDraft(
+  target: ComposerThreadTarget,
+  message: { readonly text: string; readonly context?: OrchestrationMessageContext | undefined },
+) {
+  const sentText = stripAttachmentOnlyBootstrapPrompt(message.text);
+  const referenced = new Set(collectInlineContextIds(sentText));
+  const records = (message.context?.records ?? []).filter((record) =>
+    referenced.has(record.contextId),
+  );
+  // Only the reply the text still points at: a removed or replaced one stays behind as a record.
+  const reply = records.find(isResponseContextRecord);
+  const text = restoreTrailingTokenSpace(
+    reply ? removeInlineContextReference(sentText, reply.contextId).prompt : sentText,
+    collectComposerPromptInlineTokens,
+  );
+  const store = useComposerDraftStore.getState();
+  store.setPrompt(target, text);
+  store.setThreadContexts(
+    target,
+    records.filter((record): record is ThreadContextRecord => record.kind === "thread"),
+  );
+  store.setEnvironmentContexts(
+    target,
+    records.filter((record): record is EnvironmentContextRecord => record.kind === "environment"),
+  );
+  if (reply) store.setReplyTo(target, reply);
+  return { text, reply };
 }
 
 /** Staged attachments upload as soon as they are added, so a dropped edit must release them. */

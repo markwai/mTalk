@@ -22145,10 +22145,8 @@
   "bcf1025a64468ca6": "Moves to another machine on next send",
   "8e4f4a8e430c7ff1": "Could not remove the queued message",
   "d7e7855f6e0e9506": "Attach the files again",
-  "83a2066e1f38461c": "The message is back in the composer without its attachments.",
   "6d67eab33f77bd0e": ["Queued message that moves this thread to ", ["machine"]],
   "9d8661ea115638b2": ["Runs on ", ["machine"]],
-  "6fad8e44a97f2efb": [["count"], " attached"],
   "1200991b25505a2a": "Could not send the queued message",
   "f6443a6c2ee5ba18": "Clear your draft first",
   "5fbd933792864a50": "Remove from queue and keep the thread here",
@@ -22163,5 +22161,7 @@
   "9033baaf8b679754": ["No project on ", ["machine"], " has this repository."],
   "3bb403727623f546": ["Use ", ["machine"]],
   "dc0b07e3e259d614": "Choose the project the thread continues in there.",
-  "decea68c197d0c56": "The move may have started. Check this thread before sending again."
+  "b0f38030dd99aa29": [
+    ["count", "plural", { "one": "1 file attached", "other": [["count"], " files attached"] }]
+  ]
 }

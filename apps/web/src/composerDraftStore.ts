@@ -336,6 +336,16 @@ const PersistedTerminalContextDraft = Schema.Struct({
 });
 type PersistedTerminalContextDraft = typeof PersistedTerminalContextDraft.Type;
 
+/** A machine a started thread's next message moves it to, held like a model pick. */
+const PersistedMachinePick = Schema.Struct({
+  environmentId: EnvironmentId,
+  label: Schema.String,
+  projectId: Schema.optionalKey(ProjectId),
+  linksOnSend: Schema.optionalKey(Schema.Literal(true)),
+});
+export type ComposerMachinePick = typeof PersistedMachinePick.Type;
+const isMachinePick = Schema.is(PersistedMachinePick);
+
 const PersistedComposerThreadDraftState = Schema.Struct({
   prompt: Schema.String,
   attachments: Schema.Array(PersistedComposerImageAttachment),
@@ -351,6 +361,8 @@ const PersistedComposerThreadDraftState = Schema.Struct({
   modelSelectionExplicit: Schema.optionalKey(Schema.Boolean),
   runtimeMode: Schema.optionalKey(RuntimeMode),
   interactionMode: Schema.optionalKey(ProviderInteractionMode),
+  machinePick: Schema.optionalKey(PersistedMachinePick),
+  returnedMoveId: Schema.optionalKey(Schema.String),
 });
 type PersistedComposerThreadDraftState = typeof PersistedComposerThreadDraftState.Type;
 
@@ -482,6 +494,10 @@ export interface ComposerThreadDraftState {
   modelSelectionExplicit?: boolean;
   runtimeMode: RuntimeMode | null;
   interactionMode: ProviderInteractionMode | null;
+  /** The machine the next message moves this started thread to; kept when the content clears. */
+  machinePick?: ComposerMachinePick;
+  /** The failed move whose message already came back to this composer, so it comes back once. */
+  returnedMoveId?: string;
 }
 
 export function composerDraftHasUserContent(
@@ -675,6 +691,11 @@ interface ComposerDraftStoreState {
   setRuntimeMode: (
     threadRef: ComposerThreadTarget,
     runtimeMode: RuntimeMode | null | undefined,
+  ) => void;
+  setMachinePick: (
+    threadRef: ComposerThreadTarget,
+    pick: ComposerMachinePick | null,
+    options?: { readonly returnedMoveId?: string },
   ) => void;
   setInteractionMode: (
     threadRef: ComposerThreadTarget,
@@ -945,6 +966,8 @@ function composerDraftContent({
   modelSelectionExplicit: _modelSelectionExplicit,
   runtimeMode: _runtimeMode,
   interactionMode: _interactionMode,
+  machinePick: _machinePick,
+  returnedMoveId: _returnedMoveId,
   ...content
 }: ComposerThreadDraftState) {
   return content;
@@ -1048,7 +1071,9 @@ function shouldRemoveDraft(draft: ComposerThreadDraftState): boolean {
     Object.keys(draft.modelSelectionByProvider).length === 0 &&
     draft.activeProvider === null &&
     draft.runtimeMode === null &&
-    draft.interactionMode === null
+    draft.interactionMode === null &&
+    draft.machinePick === undefined &&
+    draft.returnedMoveId === undefined
   );
 }
 
@@ -2220,6 +2245,11 @@ function normalizePersistedDraftsByThreadId(
       draftCandidate.interactionMode === "plan" || draftCandidate.interactionMode === "default"
         ? draftCandidate.interactionMode
         : null;
+    const machinePick = isMachinePick(draftCandidate.machinePick)
+      ? draftCandidate.machinePick
+      : null;
+    const returnedMoveId =
+      typeof draftCandidate.returnedMoveId === "string" ? draftCandidate.returnedMoveId : null;
     const contextIds = new Map<string, string>();
     for (const [kind, entries] of [
       ["image", attachments],
@@ -2311,7 +2341,9 @@ function normalizePersistedDraftsByThreadId(
       replyTo === null &&
       !hasModelData &&
       !runtimeMode &&
-      !interactionMode
+      !interactionMode &&
+      machinePick === null &&
+      returnedMoveId === null
     ) {
       continue;
     }
@@ -2346,6 +2378,8 @@ function normalizePersistedDraftsByThreadId(
         : {}),
       ...(runtimeMode ? { runtimeMode } : {}),
       ...(interactionMode ? { interactionMode } : {}),
+      ...(machinePick ? { machinePick: { ...machinePick } } : {}),
+      ...(returnedMoveId ? { returnedMoveId } : {}),
     };
   }
 
@@ -2386,7 +2420,12 @@ function stripLegacyModelSeedsFromEmptyDraftSessions(
         modelSelectionExplicit: _modelSelectionExplicit,
         ...retained
       } = draft;
-      return retained.runtimeMode || retained.interactionMode ? [[threadKey, retained]] : [];
+      return retained.runtimeMode ||
+        retained.interactionMode ||
+        retained.machinePick ||
+        retained.returnedMoveId
+        ? [[threadKey, retained]]
+        : [];
     }),
   );
 }
@@ -2445,7 +2484,9 @@ export function partializeComposerDraftStoreState(
       draft.replyTo === null &&
       !hasModelData &&
       draft.runtimeMode === null &&
-      draft.interactionMode === null
+      draft.interactionMode === null &&
+      draft.machinePick === undefined &&
+      draft.returnedMoveId === undefined
     ) {
       continue;
     }
@@ -2515,6 +2556,8 @@ export function partializeComposerDraftStoreState(
         : {}),
       ...(draft.runtimeMode ? { runtimeMode: draft.runtimeMode } : {}),
       ...(draft.interactionMode ? { interactionMode: draft.interactionMode } : {}),
+      ...(draft.machinePick ? { machinePick: { ...draft.machinePick } } : {}),
+      ...(draft.returnedMoveId ? { returnedMoveId: draft.returnedMoveId } : {}),
     };
     persistedDraftsByThreadKey[threadKey] = persistedDraft;
   }
@@ -2793,6 +2836,8 @@ function toHydratedThreadDraft(
     ...(persistedDraft.modelSelectionExplicit ? { modelSelectionExplicit: true } : {}),
     runtimeMode: persistedDraft.runtimeMode ?? null,
     interactionMode: persistedDraft.interactionMode ?? null,
+    ...(persistedDraft.machinePick ? { machinePick: { ...persistedDraft.machinePick } } : {}),
+    ...(persistedDraft.returnedMoveId ? { returnedMoveId: persistedDraft.returnedMoveId } : {}),
   };
 }
 
@@ -3591,6 +3636,39 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
             const nextDraft: ComposerThreadDraftState = {
               ...base,
               runtimeMode: nextRuntimeMode,
+            };
+            const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
+            if (shouldRemoveDraft(nextDraft)) {
+              delete nextDraftsByThreadKey[threadKey];
+            } else {
+              nextDraftsByThreadKey[threadKey] = nextDraft;
+            }
+            return { draftsByThreadKey: nextDraftsByThreadKey };
+          });
+        },
+        setMachinePick: (threadRef, pick, options) => {
+          const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";
+          if (threadKey.length === 0) {
+            return;
+          }
+          set((state) => {
+            const existing = state.draftsByThreadKey[threadKey];
+            if (!existing && pick === null && options?.returnedMoveId === undefined) {
+              return state;
+            }
+            const base = existing ?? createEmptyThreadDraft();
+            const returnedMoveId = options?.returnedMoveId ?? base.returnedMoveId;
+            if (
+              Equal.equals(base.machinePick ?? null, pick) &&
+              base.returnedMoveId === returnedMoveId
+            ) {
+              return state;
+            }
+            const { machinePick: _previous, returnedMoveId: _returned, ...rest } = base;
+            const nextDraft: ComposerThreadDraftState = {
+              ...rest,
+              ...(pick === null ? {} : { machinePick: pick }),
+              ...(returnedMoveId === undefined ? {} : { returnedMoveId }),
             };
             const nextDraftsByThreadKey = { ...state.draftsByThreadKey };
             if (shouldRemoveDraft(nextDraft)) {

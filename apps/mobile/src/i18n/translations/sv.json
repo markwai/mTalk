@@ -12694,5 +12694,9 @@
   "bb7a0958be9b43a3": [["source"], " har ingen adress till ", ["machine"], "."],
   "4bf9a0873b2618c8": ["Kontrollerar ", ["machine"], "…"],
   "5a2706142f66dcab": [["machine"], " kan inte längre ta emot den här tråden."],
-  "8dfead3c3cd6c294": ["Välj ett projekt på ", ["machine"], "."]
+  "8dfead3c3cd6c294": ["Välj ett projekt på ", ["machine"], "."],
+  "ed512fa2d9b5afd8": ["Flyttas till ", ["machine"], " efter den här omgången"],
+  "006ae78b243cbc07": "Stoppad. Skicka meddelandet i kön för att flytta den.",
+  "a81c59f6e1864009": "Ditt meddelande körs där när allt i kön här är klart.",
+  "5fbd933792864a50": "Ta bort från kön och behåll tråden här"
 }

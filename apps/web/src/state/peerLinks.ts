@@ -113,6 +113,24 @@ export function useLinkableMachines(environmentId: EnvironmentId, enabled: boole
   });
 }
 
+/** Where another machine linking to `environmentId` could reach it; empty while not `enabled`. */
+export function useMachineUrls(
+  environmentId: EnvironmentId | null,
+  enabled: boolean,
+): ReadonlyArray<string> {
+  const { environments } = useEnvironments();
+  const discovery = useAtomValue(relayEnvironmentDiscovery.stateValueAtom);
+  if (!enabled || environmentId === null) return [];
+  return (
+    linkableMachines({
+      environments,
+      threadEnvironmentId: null,
+      links: [],
+      connect: discovery.environments,
+    }).find((machine) => machine.environmentId === environmentId)?.urls ?? []
+  );
+}
+
 /**
  * The machines `sourceId` can link to through another environment's full-access link, by
  * environment id. Reads those environments' links only while `enabled`: listing them asks every

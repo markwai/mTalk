@@ -34,6 +34,8 @@ export interface HeldMachinePick {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly projectId?: ProjectId;
+  /** Picked before the machines were linked: the send links them both ways first. */
+  readonly linksOnSend?: true;
 }
 
 export interface MachinePickMachine {
@@ -48,11 +50,15 @@ export interface ConnectedMachineFacts {
   readonly providers: ReadonlyArray<{
     readonly instanceId: ProviderInstanceId;
     readonly enabled: boolean;
+    readonly models?: ReadonlyArray<{ readonly slug: string }>;
   }> | null;
 }
 
-/** Why this client cannot link a connected machine to the thread's at send. */
-export type LinkBlock = "permission" | "no-address";
+/**
+ * Why this client cannot link a connected machine and the thread's both ways at send: it may
+ * not link on one of them, or one has no address the other can reach.
+ */
+export type LinkBlock = "permission" | "no-address" | "no-address-back";
 
 /**
  * The picker's rows: the thread's machine, the machines it is linked to (as its server says),
@@ -65,8 +71,12 @@ export function machinePickRows(input: {
   readonly unlinked: ReadonlyArray<MachinePickMachine & { readonly blocked: LinkBlock | null }>;
   readonly machines: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
   readonly connected: ReadonlyMap<EnvironmentId, ConnectedMachineFacts>;
-  /** The provider the thread's next message runs on, and what to call it. */
-  readonly provider: { readonly instanceId: ProviderInstanceId; readonly label: string };
+  /** The provider and model the thread's next message runs on, and what to call the provider. */
+  readonly provider: {
+    readonly instanceId: ProviderInstanceId;
+    readonly label: string;
+    readonly model?: string;
+  };
   readonly resolve?: M;
 }): ReadonlyArray<MachinePickRow> {
   const resolve = input.resolve ?? mFallback;
@@ -82,14 +92,23 @@ export function machinePickRows(input: {
       return resolve(msg`Update mTalk on ${{ machine: target.label }}`);
     const providers = input.connected.get(target.environmentId)?.providers;
     // A machine reached only by link cannot be checked; the moved thread says if it fails there.
-    if (
-      providers != null &&
-      !providers.some(
-        (provider) => provider.instanceId === input.provider.instanceId && provider.enabled,
-      )
-    ) {
+    if (providers == null) return null;
+    const there = providers.find(
+      (provider) => provider.instanceId === input.provider.instanceId && provider.enabled,
+    );
+    const model = input.provider.model;
+    // A provider that lists its models there must list this one; one that lists none takes any.
+    const missing =
+      there === undefined
+        ? input.provider.label.trim() || input.provider.instanceId
+        : model !== undefined &&
+            (there.models?.length ?? 0) > 0 &&
+            !there.models!.some((candidate) => candidate.slug === model)
+          ? model
+          : null;
+    if (missing !== null) {
       return resolve(
-        msg`No ${{ provider: input.provider.label }} on ${{ machine: target.label }}. Switch model first.`,
+        msg`No ${{ provider: missing }} on ${{ machine: target.label }}. Switch model first.`,
       );
     }
     return null;
@@ -140,7 +159,11 @@ export function machinePickRows(input: {
             ? resolve(
                 msg`${{ source: input.source.label }} has no address for ${{ machine: machine.label }}.`,
               )
-            : null),
+            : machine.blocked === "no-address-back"
+              ? resolve(
+                  msg`${{ source: machine.label }} has no address for ${{ machine: input.source.label }}.`,
+                )
+              : null),
       projectId: null,
       projectSelectionRequired: true,
     }));
@@ -216,7 +239,7 @@ export function machinePickAvailable(input: {
  */
 export function returnedMoveMessage(
   handoff: OrchestrationV2ThreadHandoff | null | undefined,
-  alreadyReturned: string | undefined,
+  alreadyReturned: string | null | undefined,
 ) {
   if (handoff?.state !== "failed" || handoff.message === undefined) return null;
   if (handoff.handoffId === alreadyReturned) return null;

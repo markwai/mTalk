@@ -12866,5 +12866,9 @@
   "bb7a0958be9b43a3": [["source"], " hat keine Adresse für ", ["machine"], "."],
   "4bf9a0873b2618c8": [["machine"], " wird geprüft…"],
   "5a2706142f66dcab": [["machine"], " kann diesen Thread nicht mehr übernehmen."],
-  "8dfead3c3cd6c294": ["Wähle ein Projekt auf ", ["machine"], "."]
+  "8dfead3c3cd6c294": ["Wähle ein Projekt auf ", ["machine"], "."],
+  "ed512fa2d9b5afd8": ["Wechselt nach diesem Durchlauf zu ", ["machine"]],
+  "006ae78b243cbc07": "Angehalten. Sende die Nachricht in der Warteschlange, um ihn zu verschieben.",
+  "a81c59f6e1864009": "Deine Nachricht läuft dort, sobald alles hier in der Warteschlange erledigt ist.",
+  "5fbd933792864a50": "Aus der Warteschlange entfernen und den Thread hier behalten"
 }

@@ -22558,10 +22558,8 @@
   "bcf1025a64468ca6": "Passe sur une autre machine au prochain envoi",
   "8e4f4a8e430c7ff1": "Impossible de retirer le message en file d’attente",
   "d7e7855f6e0e9506": "Joignez à nouveau les fichiers",
-  "83a2066e1f38461c": "Le message est revenu dans la zone de saisie sans ses pièces jointes.",
   "6d67eab33f77bd0e": ["Message en file d’attente qui déplace ce fil sur ", ["machine"]],
   "9d8661ea115638b2": ["S’exécute sur ", ["machine"]],
-  "6fad8e44a97f2efb": [["count"], " en pièce jointe"],
   "1200991b25505a2a": "Impossible d’envoyer le message en file d’attente",
   "f6443a6c2ee5ba18": "Videz d’abord votre brouillon",
   "5fbd933792864a50": "Retirer de la file et garder le fil ici",
@@ -22576,5 +22574,7 @@
   "9033baaf8b679754": ["Aucun projet sur ", ["machine"], " n’a ce dépôt."],
   "3bb403727623f546": ["Utiliser ", ["machine"]],
   "dc0b07e3e259d614": "Choisissez le projet dans lequel le fil continue là-bas.",
-  "decea68c197d0c56": "Le déplacement a peut-être commencé. Vérifiez ce fil avant de renvoyer."
+  "b0f38030dd99aa29": [
+    ["count", "plural", { "one": "1 fichier joint", "other": [["count"], " fichiers joints"] }]
+  ]
 }

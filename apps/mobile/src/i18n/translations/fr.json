@@ -12880,5 +12880,9 @@
   "bb7a0958be9b43a3": [["source"], " n’a pas d’adresse pour ", ["machine"], "."],
   "4bf9a0873b2618c8": ["Vérification de ", ["machine"], "…"],
   "5a2706142f66dcab": [["machine"], " ne peut plus accueillir ce fil."],
-  "8dfead3c3cd6c294": ["Choisissez un projet sur ", ["machine"], "."]
+  "8dfead3c3cd6c294": ["Choisissez un projet sur ", ["machine"], "."],
+  "ed512fa2d9b5afd8": ["Passera sur ", ["machine"], " après ce tour"],
+  "006ae78b243cbc07": "Arrêté. Envoyez le message en file d’attente pour le déplacer.",
+  "a81c59f6e1864009": "Votre message s’exécutera là-bas une fois tout ce qui est en file ici terminé.",
+  "5fbd933792864a50": "Retirer de la file et garder le fil ici"
 }

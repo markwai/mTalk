@@ -21,6 +21,11 @@ import {
 } from "./ui/select";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import type { MachinePickControl } from "./chat/useComposerMachinePick";
+import {
+  MachinePickCurrentBody,
+  MachinePickRowBody,
+  MachinePickStatus,
+} from "./chat/MachinePickRows";
 
 interface BranchToolbarEnvironmentSelectorProps {
   autoEnvironmentLabel?: string | undefined;
@@ -213,8 +218,7 @@ function MachinePickSelect(props: {
       onOpenChange={control.onOpenChange}
       onValueChange={(value) => {
         if (value === CURRENT_VALUE) {
-          const here = control.rows?.find((row) => row.current);
-          if (here) control.onPick(here.environmentId);
+          control.onKeepHere();
         } else if (value?.startsWith("env:")) {
           control.onPick(value.slice(4) as EnvironmentId);
         }
@@ -246,44 +250,30 @@ function MachinePickSelect(props: {
         />
         <ComposerContextLabel>{shownLabel}</ComposerContextLabel>
       </SharedTooltipTrigger>
-      <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
+      <SelectPopup
+        alignItemWithTrigger={false}
+        className="max-w-80"
+        {...composerFloatingLayerProps}
+      >
         <SelectGroup>
           <SelectGroupLabel>
             <T>Run on</T>
           </SelectGroupLabel>
           <SelectItem value={CURRENT_VALUE}>
-            <span className="inline-flex items-center gap-1.5">
-              <EnvironmentMachineIcon kind={current?.machine ?? "server"} className="size-3" />
-              {current?.label ?? gt`This machine`}
-            </span>
+            <MachinePickCurrentBody control={control} current={current} />
           </SelectItem>
-          {control.rows === null ? (
-            <p className="px-2 py-1.5 text-muted-foreground text-xs">
-              <T>Asking linked machines…</T>
-            </p>
-          ) : (
-            control.rows
-              .filter((row) => !row.current)
-              .map((row) => (
-                <SelectItem
-                  key={row.environmentId}
-                  value={environmentValue(row.environmentId)}
-                  disabled={row.reason !== null}
-                >
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="inline-flex items-center gap-1.5">
-                      <EnvironmentMachineIcon kind={row.machine} className="size-3" />
-                      {row.label}
-                    </span>
-                    {row.reason !== null || row.linksOnSend ? (
-                      <span className="ps-4.5 text-muted-foreground text-xs">
-                        {row.reason ?? gt`Links on send`}
-                      </span>
-                    ) : null}
-                  </span>
-                </SelectItem>
-              ))
-          )}
+          <MachinePickStatus control={control} />
+          {(control.rows ?? [])
+            .filter((row) => !row.current)
+            .map((row) => (
+              <SelectItem
+                key={row.environmentId}
+                value={environmentValue(row.environmentId)}
+                disabled={row.reason !== null}
+              >
+                <MachinePickRowBody row={row} />
+              </SelectItem>
+            ))}
         </SelectGroup>
       </SelectPopup>
     </Select>

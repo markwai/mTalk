@@ -22441,10 +22441,8 @@
   "bcf1025a64468ca6": "Se mueve a otra máquina en el próximo envío",
   "8e4f4a8e430c7ff1": "No se pudo quitar el mensaje en cola",
   "d7e7855f6e0e9506": "Vuelve a adjuntar los archivos",
-  "83a2066e1f38461c": "El mensaje vuelve al editor sin sus adjuntos.",
   "6d67eab33f77bd0e": ["Mensaje en cola que mueve este hilo a ", ["machine"]],
   "9d8661ea115638b2": ["Se ejecuta en ", ["machine"]],
-  "6fad8e44a97f2efb": [["count"], " adjuntos"],
   "1200991b25505a2a": "No se pudo enviar el mensaje en cola",
   "f6443a6c2ee5ba18": "Vacía primero tu borrador",
   "5fbd933792864a50": "Quitar de la cola y mantener el hilo aquí",
@@ -22459,5 +22457,7 @@
   "9033baaf8b679754": ["Ningún proyecto en ", ["machine"], " tiene este repositorio."],
   "3bb403727623f546": ["Usar ", ["machine"]],
   "dc0b07e3e259d614": "Elige el proyecto en el que continúa el hilo allí.",
-  "decea68c197d0c56": "Puede que el traslado haya empezado. Revisa este hilo antes de volver a enviar."
+  "b0f38030dd99aa29": [
+    ["count", "plural", { "one": "1 archivo adjunto", "other": [["count"], " archivos adjuntos"] }]
+  ]
 }

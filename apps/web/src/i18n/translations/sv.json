@@ -22276,10 +22276,8 @@
   "bcf1025a64468ca6": "Flyttas till en annan maskin när du skickar nästa gång",
   "8e4f4a8e430c7ff1": "Det gick inte att ta bort meddelandet i kön",
   "d7e7855f6e0e9506": "Bifoga filerna igen",
-  "83a2066e1f38461c": "Meddelandet är tillbaka i skrivfältet utan sina bilagor.",
   "6d67eab33f77bd0e": ["Meddelande i kön som flyttar tråden till ", ["machine"]],
   "9d8661ea115638b2": ["Körs på ", ["machine"]],
-  "6fad8e44a97f2efb": [["count"], " bifogade"],
   "1200991b25505a2a": "Det gick inte att skicka meddelandet i kön",
   "f6443a6c2ee5ba18": "Töm ditt utkast först",
   "5fbd933792864a50": "Ta bort från kön och behåll tråden här",
@@ -22294,5 +22292,7 @@
   "9033baaf8b679754": ["Inget projekt på ", ["machine"], " har det här repot."],
   "3bb403727623f546": ["Använd ", ["machine"]],
   "dc0b07e3e259d614": "Välj projektet där tråden fortsätter.",
-  "decea68c197d0c56": "Flytten kan ha börjat. Kontrollera tråden innan du skickar igen."
+  "b0f38030dd99aa29": [
+    ["count", "plural", { "one": "1 fil bifogad", "other": [["count"], " filer bifogade"] }]
+  ]
 }

@@ -112,6 +112,45 @@ describe("machine pick rows", () => {
     expect(switched[1]?.reason).toBeNull();
   });
 
+  it("greys out a machine that cannot link back to the thread's", () => {
+    const rows = rowsFor({
+      unlinked: [
+        { environmentId: box, label: "Box", machine: "server", blocked: "no-address-back" },
+      ],
+      connected: new Map([[box, { movesWithMessage: true, providers: null }]]),
+    });
+    expect(rows[2]?.reason).toBe("Box has no address for Laptop.");
+  });
+
+  it("greys out a machine whose provider lists models without the thread's", () => {
+    const listed = (slugs: ReadonlyArray<string>) =>
+      new Map([
+        [
+          studio,
+          {
+            movesWithMessage: true,
+            providers: [
+              { instanceId: codex, enabled: true, models: slugs.map((slug) => ({ slug })) },
+            ],
+          },
+        ],
+      ]);
+    const provider = { instanceId: codex, label: "Codex", model: "gpt-5.5" };
+    expect(rowsFor({ connected: listed(["gpt-5.4"]), provider })[1]?.reason).toBe(
+      "No gpt-5.5 on Studio. Switch model first.",
+    );
+    expect(rowsFor({ connected: listed(["gpt-5.4", "gpt-5.5"]), provider })[1]?.reason).toBeNull();
+    // One that lists no models takes any.
+    expect(rowsFor({ connected: listed([]), provider })[1]?.reason).toBeNull();
+    // A provider without a display name is named by its instance, never left blank.
+    expect(
+      rowsFor({
+        connected: new Map([[studio, { movesWithMessage: true, providers: [] }]]),
+        provider: { instanceId: codex, label: "" },
+      })[1]?.reason,
+    ).toBe("No codex on Studio. Switch model first.");
+  });
+
   it("names this thread's machine when it is too old to move with a message", () => {
     const rows = rowsFor({
       source: {

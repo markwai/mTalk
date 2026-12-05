@@ -2,21 +2,30 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { threadMoveUserMessageId, type ThreadId, type EnvironmentId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  threadMoveUserMessageId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 
+import { useComposerDraftStore } from "~/composerDraftStore";
+import { useComposerHandleContext } from "~/composerHandleContext";
 import { newMessageId } from "~/lib/utils";
 import { useQuietThreadProjection } from "~/state/entities";
+import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
 /**
- * Sends again the message a move carried, when it landed here but could not start: once the
- * thread's model or provider is fixed, the same message, attachments and context go as a new turn.
+ * Sends again the message a move carried, when it landed here but could not start: once a
+ * working model is picked in the composer, the same message, attachments and context go as a
+ * new turn on it.
  */
 export function ResendMovedMessage(props: {
   readonly environmentId: EnvironmentId;
@@ -30,13 +39,23 @@ export function ResendMovedMessage(props: {
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
     reportFailure: false,
   });
+  const mayStart = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
+  const composer = useComposerHandleContext();
+  const threadRef = { environmentId: props.environmentId, threadId: props.threadId };
+  // The model that failed is the thread's; a fix waits in the composer as its pick.
+  const draftRuntimeMode = useComposerDraftStore(
+    (store) => store.getComposerDraft(threadRef)?.runtimeMode ?? null,
+  );
+  const draftInteractionMode = useComposerDraftStore(
+    (store) => store.getComposerDraft(threadRef)?.interactionMode ?? null,
+  );
   const [sending, setSending] = useState(false);
   const messageId = threadMoveUserMessageId(props.threadId);
   const message = projection?.messages.find((candidate) => candidate.id === messageId);
   const thread = projection?.thread;
   // Sent once already: a later turn ran, so there is nothing left to send.
   const sent = projection?.runs.some((run) => run.status !== "queued") ?? false;
-  if (message === undefined || thread === undefined || sent) return null;
+  if (message === undefined || thread === undefined || sent || !mayStart) return null;
   return (
     <div className="ms-7 pb-1">
       <Button
@@ -57,9 +76,10 @@ export function ResendMovedMessage(props: {
                 attachments: message.attachments,
                 ...(message.context === undefined ? {} : { context: message.context }),
               },
-              modelSelection: thread.modelSelection,
-              runtimeMode: thread.runtimeMode,
-              interactionMode: thread.interactionMode,
+              modelSelection:
+                composer?.current?.getSendContext().selectedModelSelection ?? thread.modelSelection,
+              runtimeMode: draftRuntimeMode ?? thread.runtimeMode,
+              interactionMode: draftInteractionMode ?? thread.interactionMode,
             },
           }).then((result) => {
             setSending(false);

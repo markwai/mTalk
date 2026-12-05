@@ -47,6 +47,11 @@ import {
 } from "./BranchToolbarBranchSelector";
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 import type { MachinePickControl } from "./chat/useComposerMachinePick";
+import {
+  MachinePickCurrentBody,
+  MachinePickRowBody,
+  MachinePickStatus,
+} from "./chat/MachinePickRows";
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
@@ -946,52 +951,35 @@ function MachinePickMenuGroup(props: {
   readonly control: MachinePickControl;
   readonly current: EnvironmentOption | null;
 }) {
-  const gt = useGT();
   const { control, current } = props;
-  const here = control.rows?.find((row) => row.current);
+  const currentValue = "machine:current";
   return (
     <MenuGroup>
       <MenuGroupLabel>
         <T>Run on</T>
       </MenuGroupLabel>
       <MenuRadioGroup
-        value={control.picked ?? current?.environmentId ?? ""}
-        onValueChange={(value) => control.onPick(value as EnvironmentId)}
+        value={control.picked ?? currentValue}
+        onValueChange={(value) =>
+          value === currentValue ? control.onKeepHere() : control.onPick(value as EnvironmentId)
+        }
       >
-        <MenuRadioItem value={here?.environmentId ?? current?.environmentId ?? ""} closeOnClick>
-          <span className="flex min-w-0 items-center gap-1.5">
-            <EnvironmentMachineIcon kind={current?.machine ?? "server"} className="size-3" />
-            <span className="min-w-0 truncate">{current?.label ?? gt`This machine`}</span>
-          </span>
+        <MenuRadioItem value={currentValue} closeOnClick>
+          <MachinePickCurrentBody control={control} current={current} />
         </MenuRadioItem>
-        {control.rows === null ? (
-          <p className="px-2 py-1.5 text-muted-foreground text-xs">
-            <T>Asking linked machines…</T>
-          </p>
-        ) : (
-          control.rows
-            .filter((row) => !row.current)
-            .map((row) => (
-              <MenuRadioItem
-                key={row.environmentId}
-                value={row.environmentId}
-                disabled={row.reason !== null}
-                closeOnClick
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <EnvironmentMachineIcon kind={row.machine} className="size-3" />
-                    <span className="min-w-0 truncate">{row.label}</span>
-                  </span>
-                  {row.reason !== null || row.linksOnSend ? (
-                    <span className="ps-4.5 text-muted-foreground text-xs">
-                      {row.reason ?? gt`Links on send`}
-                    </span>
-                  ) : null}
-                </span>
-              </MenuRadioItem>
-            ))
-        )}
+        <MachinePickStatus control={control} />
+        {(control.rows ?? [])
+          .filter((row) => !row.current)
+          .map((row) => (
+            <MenuRadioItem
+              key={row.environmentId}
+              value={row.environmentId}
+              disabled={row.reason !== null}
+              closeOnClick
+            >
+              <MachinePickRowBody row={row} />
+            </MenuRadioItem>
+          ))}
       </MenuRadioGroup>
     </MenuGroup>
   );

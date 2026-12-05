@@ -158,9 +158,13 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
     );
   };
 
+  // A move that carries the user's message waits behind the queue, and removing it drops the message.
+  const carriesMessage = handoff.state === "pending" && handoff.message !== undefined;
   const title =
     handoff.state === "pending"
-      ? gt`Moving to ${{ machine }} when this turn ends`
+      ? carriesMessage
+        ? gt`Moving to ${{ machine }} after this turn`
+        : gt`Moving to ${{ machine }} when this turn ends`
       : handoff.state === "departing"
         ? gt`Moving to ${{ machine }}…`
         : handoff.state === "departed"
@@ -170,7 +174,11 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
           : gt`Could not move to ${{ machine }}`;
   const detail =
     handoff.state === "pending"
-      ? gt`Sending a message keeps it here instead.`
+      ? !carriesMessage
+        ? gt`Sending a message keeps it here instead.`
+        : handoff.held === true
+          ? gt`Stopped. Send the queued message to move it.`
+          : gt`Your message runs there once everything queued here is done.`
       : handoff.state === "departed"
         ? gt`This copy is read-only.`
         : handoff.state === "failed"
@@ -190,7 +198,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
       {detail === null ? null : <Text className="text-sm text-foreground-secondary">{detail}</Text>}
       {handoff.state === "pending" ? (
         <Button
-          label={gt`Keep it here`}
+          label={carriesMessage ? gt`Remove from queue and keep the thread here` : gt`Keep it here`}
           size="compact"
           loading={cancelling}
           disabled={!canMove}

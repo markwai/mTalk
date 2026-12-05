@@ -22508,14 +22508,12 @@
   "bcf1025a64468ca6": "Wechselt beim nächsten Senden auf eine andere Maschine",
   "8e4f4a8e430c7ff1": "Die Nachricht in der Warteschlange konnte nicht entfernt werden",
   "d7e7855f6e0e9506": "Hänge die Dateien erneut an",
-  "83a2066e1f38461c": "Die Nachricht ist ohne ihre Anhänge wieder im Eingabefeld.",
   "6d67eab33f77bd0e": [
     "Nachricht in der Warteschlange, die diesen Thread auf ",
     ["machine"],
     " verschiebt"
   ],
   "9d8661ea115638b2": ["Läuft auf ", ["machine"]],
-  "6fad8e44a97f2efb": [["count"], " angehängt"],
   "1200991b25505a2a": "Die Nachricht in der Warteschlange konnte nicht gesendet werden",
   "f6443a6c2ee5ba18": "Leere zuerst deinen Entwurf",
   "5fbd933792864a50": "Aus der Warteschlange entfernen und den Thread hier behalten",
@@ -22530,5 +22528,7 @@
   "9033baaf8b679754": ["Kein Projekt auf ", ["machine"], " hat dieses Repository."],
   "3bb403727623f546": [["machine"], " verwenden"],
   "dc0b07e3e259d614": "Wähle das Projekt, in dem der Thread dort weiterläuft.",
-  "decea68c197d0c56": "Die Verschiebung hat vielleicht begonnen. Prüfe diesen Thread, bevor du erneut sendest."
+  "b0f38030dd99aa29": [
+    ["count", "plural", { "one": "1 Datei angehängt", "other": [["count"], " Dateien angehängt"] }]
+  ]
 }

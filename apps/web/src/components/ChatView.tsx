@@ -997,10 +997,13 @@ export default function ChatView(props: ChatViewProps) {
   const activeLatestRun = isServerThread ? serverLatestRun : (activeThread?.latestRun ?? null);
   const activeActivityRun = isServerThread ? serverActivityRun : (activeThread?.latestRun ?? null);
   const activeRuntime = isServerThread ? serverRuntime : (activeThread?.runtime ?? null);
+  // Stop holds a queued move with a message like a queued run; Resume releases both.
+  const heldMove = serverThread?.handoff;
   const hasHeldQueuedRuns =
     isServerThread &&
-    serverProjection?.runs.some((run) => run.status === "queued" && run.queueHeld === true) ===
-      true;
+    (serverProjection?.runs.some((run) => run.status === "queued" && run.queueHeld === true) ===
+      true ||
+      (heldMove?.state === "pending" && heldMove.held === true));
   const resumableRunId =
     !isServerThread || serverProjection === null
       ? null
@@ -1583,15 +1586,24 @@ export default function ChatView(props: ChatViewProps) {
   });
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
+  const machinePickInstanceId =
+    activeProviderInstanceId ??
+    activeThread?.modelSelection.instanceId ??
+    ("" as ProviderInstanceId);
+  const machinePickModel =
+    composerModelSelectionApplies &&
+    composerSelectedModelSelection?.instanceId === machinePickInstanceId
+      ? composerSelectedModelSelection.model
+      : activeThread?.modelSelection.instanceId === machinePickInstanceId
+        ? activeThread.modelSelection.model
+        : undefined;
   const machinePick = useComposerMachinePick({
     threadRef: isServerThread ? (activeThreadRef ?? null) : null,
     started: envLocked,
     provider: {
-      instanceId:
-        activeProviderInstanceId ??
-        activeThread?.modelSelection.instanceId ??
-        ("" as ProviderInstanceId),
+      instanceId: machinePickInstanceId,
       label: selectedProviderEntry?.displayName ?? "",
+      ...(machinePickModel === undefined ? {} : { model: machinePickModel }),
     },
     openMoveRequest: (serverProjection?.turnItems ?? EMPTY_TURN_ITEMS).some(
       (item) => item.type === "handoff_request" && item.handoffStatus === "pending",
@@ -3151,9 +3163,10 @@ export default function ChatView(props: ChatViewProps) {
         const pickControl = machinePick.control;
         if (!canChangeEnvironment && envLocked && pickControl !== null) {
           event.preventDefault();
-          // The machines are asked on first use; the next press moves the pick on.
+          if (event.repeat) return true;
+          // Before the machines answer there is nothing to cycle: open the picker, which asks.
           if (pickControl.rows === null) {
-            pickControl.onOpenChange(true);
+            composerRef.current?.openControl("composer.host");
             return true;
           }
           const pickable = pickControl.rows.filter((row) => row.current || row.reason === null);
@@ -3570,13 +3583,9 @@ export default function ChatView(props: ChatViewProps) {
           label={gt`Moves to another machine on next send`}
           icon={ArrowRightLeftIcon}
           showDetailSeparator
-          detail={
-            <span>
-              {machinePick.sourceLabel ?? gt`This machine`} → {machinePick.held.label}
-            </span>
-          }
-          actionLabel={gt`Keep it here`}
-          onAction={machinePick.keepHere}
+          wrapDetail
+          detail={`${machinePick.sourceLabel ?? gt`This machine`} → ${machinePick.held.label}`}
+          trailingAction={{ label: gt`Keep it here`, onClick: machinePick.keepHere }}
         />
       </div>
     );

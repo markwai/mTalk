@@ -12827,5 +12827,9 @@
   "bb7a0958be9b43a3": [["source"], " não tem um endereço para ", ["machine"], "."],
   "4bf9a0873b2618c8": ["Verificando ", ["machine"], "…"],
   "5a2706142f66dcab": [["machine"], " não pode mais receber esta conversa."],
-  "8dfead3c3cd6c294": ["Escolha um projeto em ", ["machine"], "."]
+  "8dfead3c3cd6c294": ["Escolha um projeto em ", ["machine"], "."],
+  "ed512fa2d9b5afd8": ["Vai para ", ["machine"], " depois deste turno"],
+  "006ae78b243cbc07": "Parado. Envie a mensagem da fila para movê-la.",
+  "a81c59f6e1864009": "Sua mensagem roda lá quando tudo o que está na fila aqui terminar.",
+  "5fbd933792864a50": "Remover da fila e manter a conversa aqui"
 }

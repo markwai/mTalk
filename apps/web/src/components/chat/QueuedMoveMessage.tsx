@@ -8,8 +8,8 @@ import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
-import { T, useGT } from "gt-react";
-import { ArrowUpIcon, MonitorUpIcon, PencilIcon, XIcon } from "lucide-react";
+import { part, plural, T, useGT } from "gt-react";
+import { MonitorUpIcon, PencilIcon, PlayIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
@@ -19,6 +19,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { restoreMoveMessageToDraft, warnFilesNotReturned } from "./useComposerMachinePick";
 
 type MessageMove = Extract<OrchestrationV2ThreadHandoff, { state: "pending" }> & {
   readonly message: NonNullable<
@@ -80,16 +81,7 @@ export function QueuedMoveMessage(props: {
   // Editing takes it out of the queue into the composer; the machine pick stays for the next send.
   const edit = async () => {
     if (!(await remove())) return;
-    useComposerDraftStore.getState().setPrompt(threadRef, handoff.message.text);
-    if (handoff.message.attachments.length > 0) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "warning",
-          title: gt`Attach the files again`,
-          description: gt`The message is back in the composer without its attachments.`,
-        }),
-      );
-    }
+    warnFilesNotReturned(restoreMoveMessageToDraft(threadRef, handoff.message));
   };
 
   return (
@@ -98,14 +90,22 @@ export function QueuedMoveMessage(props: {
       className="relative mx-auto flex w-full max-w-(--chat-content-max-width) flex-col items-end gap-1 pb-4"
     >
       <p className="me-1 flex items-center gap-1 text-2xs text-muted-foreground/70">
-        <MonitorUpIcon aria-hidden className="size-3" />
+        <MonitorUpIcon aria-hidden="true" className="size-3" />
         {gt`Runs on ${{ machine }}`}
       </p>
       {/* Dashed and unfilled: a turn that has not been sent yet. */}
       <div className="flex min-w-0 max-w-[80%] flex-col rounded-2xl border border-muted-foreground/40 border-dashed px-3 py-2 text-muted-foreground text-sm">
         {text ? <p className="whitespace-pre-wrap wrap-anywhere">{text}</p> : null}
         {handoff.message.attachments.length > 0 ? (
-          <p className="text-xs">{gt`${{ count: handoff.message.attachments.length }} attached`}</p>
+          <p className="text-xs">
+            {gt`${plural(
+              { count: handoff.message.attachments.length },
+              {
+                one: "1 file attached",
+                other: part`${{ count: handoff.message.attachments.length }} files attached`,
+              },
+            )}`}
+          </p>
         ) : null}
       </div>
       <div className="flex items-center gap-0.5 pe-1 text-muted-foreground text-xs">
@@ -125,8 +125,8 @@ export function QueuedMoveMessage(props: {
               )
             }
           >
-            <ArrowUpIcon />
-            <T>Send now</T>
+            <PlayIcon aria-hidden="true" />
+            <T>Resume</T>
           </Button>
         ) : null}
         <SharedTooltipTrigger
@@ -140,7 +140,7 @@ export function QueuedMoveMessage(props: {
             disabled={busy || draftHasContent}
             onClick={() => void edit()}
           >
-            <PencilIcon />
+            <PencilIcon aria-hidden="true" />
           </Button>
         </SharedTooltipTrigger>
         <SharedTooltipTrigger
@@ -155,7 +155,7 @@ export function QueuedMoveMessage(props: {
           }
           label={gt`Remove from queue and keep the thread here`}
         >
-          <XIcon />
+          <XIcon aria-hidden="true" />
         </SharedTooltipTrigger>
       </div>
     </section>

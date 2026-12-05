@@ -22459,10 +22459,8 @@
   "bcf1025a64468ca6": "Vai para outra máquina no próximo envio",
   "8e4f4a8e430c7ff1": "Não foi possível remover a mensagem da fila",
   "d7e7855f6e0e9506": "Anexe os arquivos novamente",
-  "83a2066e1f38461c": "A mensagem voltou ao editor sem os anexos.",
   "6d67eab33f77bd0e": ["Mensagem na fila que move esta conversa para ", ["machine"]],
   "9d8661ea115638b2": ["Roda em ", ["machine"]],
-  "6fad8e44a97f2efb": [["count"], " anexados"],
   "1200991b25505a2a": "Não foi possível enviar a mensagem da fila",
   "f6443a6c2ee5ba18": "Limpe seu rascunho primeiro",
   "5fbd933792864a50": "Remover da fila e manter a conversa aqui",
@@ -22477,5 +22475,7 @@
   "9033baaf8b679754": ["Nenhum projeto em ", ["machine"], " tem este repositório."],
   "3bb403727623f546": ["Usar ", ["machine"]],
   "dc0b07e3e259d614": "Escolha o projeto em que a conversa continua lá.",
-  "decea68c197d0c56": "A mudança pode ter começado. Confira esta conversa antes de enviar de novo."
+  "b0f38030dd99aa29": [
+    ["count", "plural", { "one": "1 arquivo anexado", "other": [["count"], " arquivos anexados"] }]
+  ]
 }

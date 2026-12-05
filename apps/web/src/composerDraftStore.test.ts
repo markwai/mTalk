@@ -817,6 +817,46 @@ describe("composerDraftStore context persistence", () => {
   });
 });
 
+describe("composerDraftStore machine pick", () => {
+  const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, ThreadId.make("machine-pick"));
+  const pick = {
+    environmentId: EnvironmentId.make("environment-box"),
+    label: "Box",
+    linksOnSend: true as const,
+  };
+
+  beforeEach(resetComposerDraftStore);
+
+  // The pick waits with the thread's draft for its next message, as a model pick does.
+  it("outlives a sent message's content and a reload, and goes when cleared", () => {
+    const store = useComposerDraftStore.getState();
+    store.setMachinePick(threadRef, pick, { returnedMoveId: "handoff-1" });
+    store.setPrompt(threadRef, "Run it on the box");
+    store.clearComposerContent(threadRef);
+    const merge = useComposerDraftStore.persist.getOptions().merge!;
+    const reloaded = merge(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(reloaded.draftsByThreadKey[scopedThreadKey(threadRef)]).toMatchObject({
+      prompt: "",
+      machinePick: pick,
+      returnedMoveId: "handoff-1",
+    });
+
+    store.setMachinePick(threadRef, null);
+    // The marker that its message already came back stays, so it never comes back twice.
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toMatchObject({
+      returnedMoveId: "handoff-1",
+    });
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.machinePick).toBe(
+      undefined,
+    );
+  });
+});
+
 describe("composerDraftStore thread contexts", () => {
   const threadId = ThreadId.make("thread-with-context");
   const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, threadId);
