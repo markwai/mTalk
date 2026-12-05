@@ -57,6 +57,8 @@ export const probeTimeout = (origin: string) =>
   isLocalLoopbackHost(new URL(origin).hostname) ? Duration.seconds(3) : Duration.seconds(10);
 /** How long a listing waits on a link's addresses; a real call still gives a waking peer `probeTimeout`. */
 const LIST_PROBE_TIMEOUT = Duration.seconds(3);
+/** How long a peer may take to register, approve and sign this one in; linking to it waits meanwhile. */
+const SIGN_IN_TIMEOUT = Duration.seconds(30);
 
 /** Node's TLS verification code in a failed request's cause chain, if any. */
 export const certificateErrorCode = (error: unknown) => {
@@ -576,7 +578,22 @@ const make = Effect.gen(function* () {
             message: `${peer.label} runs a mTalk version that cannot keep a linked agent's limits. Update it, then link again.`,
           });
         }
-        const issued = yield* signIn(primary, input, `${LINK_CLIENT_NAME_PREFIX}${self.label}`);
+        const issued = yield* signIn(
+          primary,
+          input,
+          `${LINK_CLIENT_NAME_PREFIX}${self.label}`,
+        ).pipe(
+          Effect.timeoutOrElse({
+            duration: SIGN_IN_TIMEOUT,
+            orElse: () =>
+              Effect.fail(
+                new PeerLinkError({
+                  reason: "unreachable",
+                  message: `${primary} did not finish linking within ${Duration.toSeconds(SIGN_IN_TIMEOUT)} seconds.`,
+                }),
+              ),
+          }),
+        );
         const now = yield* DateTime.now;
         const linked: PeerLink = {
           environmentId: peer.environmentId,

@@ -94,6 +94,8 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
     const probes = yield* Ref.make(0);
     const asleep = yield* Ref.make(false);
     const unanswered = yield* Queue.unbounded<void>();
+    const signInStalls = yield* Ref.make(false);
+    const stalledSignIns = yield* Queue.unbounded<void>();
     const wake = yield* Deferred.make<void>();
     const layerEnvironment = Layer.succeed(ServerEnvironment.ServerEnvironment, {
       getEnvironmentId: Ref.get(descriptor).pipe(Effect.map((current) => current.environmentId)),
@@ -111,6 +113,11 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
               yield* Deferred.await(wake);
               return yield* Effect.die("the peer was closed while asleep");
             }
+          }
+          if (request.url.startsWith("/oauth/mcp/register") && (yield* Ref.get(signInStalls))) {
+            yield* Queue.offer(stalledSignIns, undefined);
+            yield* Deferred.await(wake);
+            return yield* Effect.die("the peer was closed while signing in");
           }
           const authorization = request.headers.authorization;
           if (authorization !== undefined) {
@@ -183,6 +190,10 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
       asleep,
       /** One entry per descriptor request it left unanswered while asleep. */
       unanswered,
+      /** While set, it answers its descriptor but never registers the machine signing in. */
+      signInStalls,
+      /** One entry per sign-in it left unanswered. */
+      stalledSignIns,
       /** The sessions linking created there, which its Connections lists. */
       linkedSessions: auth
         .listSessions()

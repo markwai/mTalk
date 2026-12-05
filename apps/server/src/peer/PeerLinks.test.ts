@@ -395,6 +395,37 @@ it.effect(
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
+it.effect("a peer that stalls signing in fails the link after a while and frees the next one", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveB(box);
+      const a = yield* makeA(laptop);
+      const [first, second] = yield* Effect.all([
+        b.auth.issuePairingCredential(),
+        b.auth.issuePairingCredential(),
+      ]);
+      yield* Ref.set(b.signInStalls, true);
+      const stalled = yield* a.links
+        .link({ url: b.url, pairingCode: first.credential, access: "full-access" })
+        .pipe(Effect.flip, Effect.forkScoped);
+      yield* Queue.take(b.stalledSignIns);
+      yield* TestClock.adjust(Duration.seconds(30));
+      expect(yield* Fiber.join(stalled)).toMatchObject({
+        reason: "unreachable",
+        message: `${b.url} did not finish linking within 30 seconds.`,
+      });
+
+      yield* Ref.set(b.signInStalls, false);
+      const linked = yield* a.links.link({
+        url: b.url,
+        pairingCode: second.credential,
+        access: "full-access",
+      });
+      expect(linked.environmentId).toBe(box.environmentId);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
 it.effect("unlinking a link made then leaves a link made since alone", () =>
   Effect.scoped(
     Effect.gen(function* () {
