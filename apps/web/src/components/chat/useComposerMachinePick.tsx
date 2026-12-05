@@ -16,6 +16,7 @@ import {
   type MachinePickRow,
   machinePickAvailable,
   machinePickRows,
+  moveMessageTakenBack,
   restrictedLinkBackReason,
   returnedMoveMessage,
 } from "@t3tools/client-runtime/machine-pick";
@@ -158,14 +159,12 @@ export function useComposerMachinePick(input: {
     // Checked against what already came back when this runs, so it comes back once.
     const restored = restoreMoveMessageToDraft(threadRef, returned.message);
     // This device holds the message now, restored here or earlier, so the thread can let it go.
-    void cancelMove({
-      environmentId: threadRef.environmentId,
-      input: {
-        threadId: threadRef.threadId,
+    void cancelMove(
+      moveMessageTakenBack(threadRef, {
         handoffId: returned.handoffId,
         messageId: returned.message.messageId,
-      },
-    });
+      }),
+    );
     if (restored === null) return;
     // A pick this device holds is its own; a failed move only fills an empty one.
     if (drafts.getComposerDraft(threadRef)?.machinePick === undefined) {

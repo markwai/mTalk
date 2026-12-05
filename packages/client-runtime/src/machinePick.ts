@@ -4,6 +4,7 @@ import { carriesLinkCredentials } from "@t3tools/shared/hostClassification";
 import type {
   EnvironmentId,
   EnvironmentMachineKind,
+  MessageId,
   OrchestrationV2ThreadHandoff,
   OrchestrationV2ThreadShellHandoff,
   PeerLinkCreateInput,
@@ -11,6 +12,7 @@ import type {
   PeerLinkRemoveInput,
   ProjectId,
   ProviderInstanceId,
+  ScopedThreadRef,
   ThreadHandoffOption,
   ThreadHandoffProjectChoice,
 } from "@t3tools/contracts";
@@ -371,13 +373,29 @@ export function returnedMoveMessage(handoff: OrchestrationV2ThreadHandoff | null
   return {
     handoffId: handoff.handoffId,
     message: handoff.message,
-    pick: {
-      environmentId: handoff.environmentId,
-      label: handoff.label,
-      ...(handoff.projectId === undefined ? {} : { projectId: handoff.projectId }),
-    } satisfies HeldMachinePick,
+    pick: pickOfMove(handoff),
   };
 }
+
+/** The pick a move went with, held again so that sending its message retries it. */
+export const pickOfMove = (move: {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly projectId?: ProjectId | undefined;
+}): HeldMachinePick => ({
+  environmentId: move.environmentId,
+  label: move.label,
+  ...(move.projectId === undefined ? {} : { projectId: move.projectId }),
+});
+
+/** The cancel that tells the thread this device has a failed move's message back. */
+export const moveMessageTakenBack = (
+  threadRef: ScopedThreadRef,
+  move: { readonly handoffId: string; readonly messageId: MessageId },
+) => ({
+  environmentId: threadRef.environmentId,
+  input: { threadId: threadRef.threadId, handoffId: move.handoffId, messageId: move.messageId },
+});
 
 /** A machine's answer to linking unless linked: the link it made, or the one it already had. */
 interface LinkAnswer {

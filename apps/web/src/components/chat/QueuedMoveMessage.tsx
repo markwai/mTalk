@@ -1,3 +1,4 @@
+import { pickOfMove } from "@t3tools/client-runtime/machine-pick";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -146,11 +147,7 @@ export function QueuedMoveMessage(props: {
       );
     }
     const store = useComposerDraftStore.getState();
-    store.setMachinePick(threadRef, {
-      environmentId: handoff.environmentId,
-      label: handoff.label,
-      ...(handoff.projectId === undefined ? {} : { projectId: handoff.projectId }),
-    });
+    store.setMachinePick(threadRef, pickOfMove(handoff));
     if (message.modelSelection !== undefined) {
       store.setModelSelection(threadRef, message.modelSelection, {
         explicit: true,

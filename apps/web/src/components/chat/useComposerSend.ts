@@ -114,7 +114,11 @@ import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { readThreadHandoff } from "../../state/entities";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
-import type { HeldMachinePick } from "@t3tools/client-runtime/machine-pick";
+import {
+  type HeldMachinePick,
+  moveMessageTakenBack,
+  pickOfMove,
+} from "@t3tools/client-runtime/machine-pick";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
@@ -1217,9 +1221,10 @@ export function useComposerSend(input: ComposerSendInput) {
         start.answer = result.value;
       });
       const sendThreadRef = { environmentId, threadId: threadIdForSend };
-      // A start can answer with a move that already failed: its message came back, as below. So
-      // can a move the thread reports failed while this send was in flight: the pick's follower
-      // left that one to this send.
+      // How the move stands is read, in order, from the start's answer, this client's projection
+      // of the thread, then a fresh read from the server. A start can answer with a move that
+      // already failed, and the thread can report one failed while this send was in flight (the
+      // pick's follower left that one to this send): either way its message came back, as below.
       const failedSince = readThreadHandoff(sendThreadRef);
       const startedMove =
         moved._tag === "Success" &&
@@ -1273,20 +1278,14 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       if (handoffNow?.state === "failed" && handoffNow.message?.messageId === movingMessageId) {
         // This device has the message back, so the thread can let it go.
-        void cancelMove({
-          environmentId,
-          input: {
-            threadId: threadIdForSend,
+        void cancelMove(
+          moveMessageTakenBack(sendThreadRef, {
             handoffId: handoffNow.handoffId,
             messageId: movingMessageId,
-          },
-        });
+          }),
+        );
         // The failure banner says why; the pick stays, so sending again retries.
-        useComposerDraftStore.getState().setMachinePick(sendThreadRef, {
-          environmentId: handoffNow.environmentId,
-          label: handoffNow.label,
-          ...(handoffNow.projectId === undefined ? {} : { projectId: handoffNow.projectId }),
-        });
+        useComposerDraftStore.getState().setMachinePick(sendThreadRef, pickOfMove(handoffNow));
         return;
       }
       setThreadError(
