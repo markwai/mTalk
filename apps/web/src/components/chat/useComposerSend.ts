@@ -2217,11 +2217,7 @@ export function useComposerSend(input: ComposerSendInput) {
   };
   const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
     args[0]?.preventDefault();
-    try {
-      return await routeSend(...args);
-    } finally {
-      machinePick.sendSettled();
-    }
+    return routeSend(...args).finally(machinePick.sendSettled);
   };
   // No load-balancing refresh: it bails once the draft is no longer displayed, which is the
   // only time a detached send runs, so the draft keeps the environment it was dictated for.
