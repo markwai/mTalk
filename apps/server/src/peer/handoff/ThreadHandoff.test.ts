@@ -1426,6 +1426,15 @@ it.live("Stop holds a move with a message, Resume sends it, and removing it keep
       const removed = yield* moveWith("REMOVED: never sent.");
       const stale = yield* Effect.flip(a.handoff.cancel({ threadId, handoffId: "older-move" }));
       expect(stale.message).toContain("This thread's move changed. Try again.");
+      // Saying a failed move's message was taken back never ends the move waiting now.
+      const messageId = removed.state === "pending" ? removed.message?.messageId : undefined;
+      const acks = yield* Effect.forEach([{ handoffId: removed.handoffId }, {}], (ack) =>
+        Effect.flip(a.handoff.cancel({ threadId, messageId, ...ack })),
+      );
+      expect(acks.map((error) => error.message)).toEqual([
+        "This thread's move changed.",
+        "This thread's move changed.",
+      ]);
       expect(yield* handoff).toMatchObject({ state: "pending", handoffId: removed.handoffId });
       yield* a.handoff.cancel({ threadId, handoffId: removed.handoffId });
       expect(yield* handoff).toBeUndefined();
@@ -1534,6 +1543,15 @@ it.live("a move that fails cleanly returns its message to the user", () =>
       }
       expect(failed.projectId).toBe("project:box");
 
+      // A move without a message would delete the one nobody has taken back yet.
+      const plainMove = yield* Effect.flip(
+        a.handoff.start({ threadId, environmentId: box.environmentId }),
+      );
+      expect(plainMove.message).toBe(
+        "This thread has a message that was not sent. Open it on desktop or web to get it back, then move it.",
+      );
+      expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toEqual(failed);
+
       // Only the client that took this move's message back lets it go.
       const taken = { threadId, handoffId: failed.handoffId, messageId: failed.message.messageId };
       const refusals = yield* Effect.forEach(
@@ -1549,7 +1567,9 @@ it.live("a move that fails cleanly returns its message to the user", () =>
       ]);
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toEqual(failed);
       yield* a.handoff.cancel(taken);
-      const { message: _message, projectId: _projectId, ...kept } = failed;
+      // It still says it carried a message, so every client retries it by sending.
+      const { message: _message, projectId: _projectId, ...rest } = failed;
+      const kept = { ...rest, messageReturned: true };
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toEqual(kept);
       // Another device that took it back too changes nothing.
       yield* a.handoff.cancel(taken);

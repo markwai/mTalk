@@ -199,7 +199,7 @@ export const OrchestrationV2ThreadHandoffMessage = Schema.Struct({
 export type OrchestrationV2ThreadHandoffMessage = typeof OrchestrationV2ThreadHandoffMessage.Type;
 
 /** What a thread's shell, sent to every client, says of the message a move carries. */
-export const OrchestrationV2ThreadShellHandoffMessage = Schema.Struct({ messageId: MessageId });
+const OrchestrationV2ThreadShellHandoffMessage = Schema.Struct({ messageId: MessageId });
 
 /**
  * A thread moving to a linked environment. `pending` waits for the thread's turn to end;
@@ -246,6 +246,8 @@ const threadHandoff = <Message extends Schema.Top>(message: Message) =>
       lastError: Schema.String,
       /** The message the move carried, returned because it never reached the other machine. */
       message: Schema.optionalKey(message),
+      /** A client took that message back; sending it again retries the move. */
+      messageReturned: Schema.optionalKey(Schema.Literal(true)),
       projectId: Schema.optionalKey(ProjectId),
     }),
   ]);

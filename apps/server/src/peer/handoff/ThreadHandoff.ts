@@ -199,6 +199,19 @@ const make = Effect.gen(function* () {
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
 
+  /** A machine too old to run a moved message would drop it, so the move is refused. */
+  const requireMoveWithMessage = (environmentId: EnvironmentId, label: string) =>
+    links.resolve(environmentId).pipe(
+      Effect.mapError(
+        (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
+      ),
+      Effect.flatMap((there) =>
+        there.capabilities.threadMoveWithMessage === true
+          ? Effect.void
+          : Effect.fail(new ThreadHandoffError({ reason: "refused", message: updateThere(label) })),
+      ),
+    );
+
   /** The thread's agent, acting on its own behalf there through the link. */
   const scopeFor = (thread: {
     readonly id: ThreadId;
@@ -531,19 +544,7 @@ const make = Effect.gen(function* () {
               ),
             );
       if (handoff.message !== undefined) {
-        const there = yield* links
-          .resolve(handoff.environmentId)
-          .pipe(
-            Effect.mapError(
-              (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
-            ),
-          );
-        if (there.capabilities.threadMoveWithMessage !== true) {
-          return yield* new ThreadHandoffError({
-            reason: "refused",
-            message: updateThere(handoff.label),
-          });
-        }
+        yield* requireMoveWithMessage(handoff.environmentId, handoff.label);
       }
       const attachmentId =
         packed === undefined
@@ -925,6 +926,18 @@ const make = Effect.gen(function* () {
           message: `This thread's move is already ${current}.`,
         });
       }
+      // Replacing that move would delete the message no client has taken back yet.
+      if (
+        thread.handoff?.state === "failed" &&
+        thread.handoff.message !== undefined &&
+        input.message === undefined
+      ) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message:
+            "This thread has a message that was not sent. Open it on desktop or web to get it back, then move it.",
+        });
+      }
       if (input.message !== undefined) {
         if (input.turnItemId !== undefined) {
           return yield* new ThreadHandoffError({
@@ -988,19 +1001,7 @@ const make = Effect.gen(function* () {
         input.projectId ??
         (request?.environmentId === input.environmentId ? request.projectId : undefined);
       if (input.message !== undefined) {
-        const there = yield* links
-          .resolve(input.environmentId)
-          .pipe(
-            Effect.mapError(
-              (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
-            ),
-          );
-        if (there.capabilities.threadMoveWithMessage !== true) {
-          return yield* new ThreadHandoffError({
-            reason: "refused",
-            message: updateThere(link.label),
-          });
-        }
+        yield* requireMoveWithMessage(input.environmentId, link.label);
       }
       // Resolved once and kept, so a restart mid-move lands in the same project.
       const projectId = yield* remoteProject(
@@ -1018,26 +1019,29 @@ const make = Effect.gen(function* () {
           run.status === "queued" ||
           run.status === "preparing",
       );
-      // Its attachments belong to the thread from now on, so they outlast the upload sweep.
-      const claimed =
-        input.message === undefined ? undefined : yield* keepMessage(input.threadId, input.message);
-      const message = claimed?.kept;
       // Until the move is recorded, nothing else knows these copies; a refusal deletes them.
+      let claimed: Effect.Success<ReturnType<typeof keepMessage>> | undefined;
       let recorded = false;
       const record = (...args: Parameters<typeof setHandoff>) =>
         setHandoff(...args).pipe(Effect.tap(() => Effect.sync(() => (recorded = true))));
-      const base = {
-        handoffId,
-        environmentId: input.environmentId,
-        label: link.label,
-        projectId,
-        ...(request?.continuationPrompt === undefined
-          ? {}
-          : { continuationPrompt: request.continuationPrompt }),
-        ...(message === undefined ? {} : { message }),
-      };
       // Once the move starts, the server owns it even if the client stops waiting.
       return yield* Effect.gen(function* () {
+        // Its attachments belong to the thread from now on, so they outlast the upload sweep.
+        claimed =
+          input.message === undefined
+            ? undefined
+            : yield* keepMessage(input.threadId, input.message);
+        const message = claimed?.kept;
+        const base = {
+          handoffId,
+          environmentId: input.environmentId,
+          label: link.label,
+          projectId,
+          ...(request?.continuationPrompt === undefined
+            ? {}
+            : { continuationPrompt: request.continuationPrompt }),
+          ...(message === undefined ? {} : { message }),
+        };
         if (busy && message !== undefined) {
           const pending: OrchestrationV2ThreadHandoff = { state: "pending", ...base };
           yield* record(input.threadId, thread.handoff ?? null, pending, "pending");
@@ -1117,8 +1121,9 @@ const make = Effect.gen(function* () {
         .getThreadRecords(input.threadId, [])
         .pipe(Effect.mapError(notFound));
       const handoff = thread.handoff;
-      if (handoff?.state === "failed" && input.messageId !== undefined) {
-        if (handoff.handoffId !== input.handoffId) {
+      if (input.messageId !== undefined) {
+        // Taking a failed move's message back never ends the move that replaced it.
+        if (handoff?.state !== "failed" || handoff.handoffId !== input.handoffId) {
           return yield* new ThreadHandoffError({
             reason: "refused",
             message: "This thread's move changed.",
@@ -1133,7 +1138,12 @@ const make = Effect.gen(function* () {
           });
         }
         const { message: _message, projectId: _projectId, ...kept } = handoff;
-        return yield* setHandoff(input.threadId, handoff, kept, "message-returned");
+        return yield* setHandoff(
+          input.threadId,
+          handoff,
+          { ...kept, messageReturned: true },
+          "message-returned",
+        );
       }
       if (handoff?.state !== "pending") {
         return yield* new ThreadHandoffError({
