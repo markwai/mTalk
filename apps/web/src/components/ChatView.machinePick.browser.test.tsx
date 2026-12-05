@@ -654,6 +654,42 @@ it("a held pick that can no longer go says why and sends nothing", async () => {
   await expect.element(page.getByTestId("composer-editor")).toHaveTextContent("Try it there");
 });
 
+it("a pick blocked by a machine that was off goes once the machine answers again", async () => {
+  const thread = threadWithHistory("thread-machine-back", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _names = answerRpc(WS_METHODS.peerLinksNames, () =>
+    Effect.succeed({ links: [{ environmentId: BOX, label: "Box" }] }),
+  );
+  let answering = false;
+  let answeredSinceBack = 0;
+  using _options = answerRpc(WS_METHODS.threadHandoffOptions, () => {
+    if (answering) answeredSinceBack += 1;
+    return Effect.succeed({
+      options: [answering ? box : { ...box, reason: "Not answering right now." }],
+    });
+  });
+  using moves = recordStarts();
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-back.");
+  useComposerDraftStore.getState().setMachinePick(scopeThreadRef(ENVIRONMENT_ID, thread.id), {
+    environmentId: BOX,
+    label: "Box",
+  });
+
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Try it there{Enter}");
+  await expect.element(page.getByText("Not answering right now.")).toBeVisible();
+  expect(moves.starts).toEqual([]);
+
+  // Box is back. A refused send asks the machines again, so the send after it goes.
+  answering = true;
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(answeredSinceBack).toBeGreaterThan(0));
+  await vi.waitFor(async () => {
+    await userEvent.keyboard("{Enter}");
+    expect(moves.starts).toHaveLength(1);
+  });
+});
+
 it("a start that answers with a failed move gives the whole draft back and sending again retries", async () => {
   const thread = threadWithHistory("thread-machine-start-failed", 1);
   using _environment = installFakeEnvironment([thread], MOVES);

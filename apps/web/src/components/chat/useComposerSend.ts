@@ -324,6 +324,7 @@ interface ComposerSendInput {
   readonly machinePick: {
     readonly held: HeldMachinePick | null;
     readonly blockReason: string | null;
+    readonly recheck: () => void;
     readonly linkBeforeSend: () => Promise<string | null>;
   };
 }
@@ -1118,6 +1119,8 @@ export function useComposerSend(input: ComposerSendInput) {
       // The move starts from the handed-off history there, so nothing compacts here first.
       if (machinePick.blockReason !== null) {
         setThreadError(threadIdForSend, machinePick.blockReason);
+        // The reason may be stale (the machine is back): the next send sees a fresh answer.
+        machinePick.recheck();
         return;
       }
       if (

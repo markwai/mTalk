@@ -493,6 +493,8 @@ export function useComposerMachinePick(input: {
           onOpenChange: (next) => {
             // Closing the picker before the machines answer drops a step asked for meanwhile.
             if (!next) requestCycle(null);
+            // A machine that was off may answer again: each opening asks afresh.
+            else linkedQuery.refresh();
             setOpen(next);
           },
           onPick,
@@ -506,6 +508,8 @@ export function useComposerMachinePick(input: {
     control,
     held,
     blockReason,
+    /** Asks the machines again, so a pick blocked by a machine that was off recovers. */
+    recheck: linkedQuery.refresh,
     sourceLabel,
     /** Clears the pick; the notice needs it also while the control is hidden. */
     keepHere,
