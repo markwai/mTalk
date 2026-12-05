@@ -56,13 +56,20 @@ interface ConnectedMachineFacts {
 }
 
 /**
- * Why this client cannot link a connected machine and the thread's both ways at send: it may
- * not link on one of them, one has no address the other can reach, or the machine already
- * links back with less than full access, which only its owner may raise.
+ * Why this client cannot link a connected machine and the thread's both ways at send: one of
+ * them runs a version that cannot link on send, it may not link on one of them, one has no
+ * address the other can reach, or the machine already links back with less than full access,
+ * which only its owner may raise.
  */
-export type LinkBlock = "permission" | "no-address" | "no-address-back" | "restricted-back";
+export type LinkBlock =
+  | "update-source"
+  | "update"
+  | "permission"
+  | "no-address"
+  | "no-address-back"
+  | "restricted-back";
 
-/** Why the machine's existing link back to the thread's machine keeps it from linking on send. */
+/** Why an existing link between the two machines keeps them from linking on send. */
 export const restrictedLinkBackReason = (
   names: { readonly source: string; readonly machine: string },
   resolve: M = mFallback,
@@ -164,22 +171,26 @@ export function machinePickRows(input: {
       linksOnSend: true,
       reason:
         targetReason(machine, input.connected.get(machine.environmentId)?.movesWithMessage) ??
-        (machine.blocked === "permission"
-          ? resolve(msg("This device cannot link these machines."))
-          : machine.blocked === "no-address"
-            ? resolve(
-                msg`${{ source: input.source.label }} has no address for ${{ machine: machine.label }}.`,
-              )
-            : machine.blocked === "no-address-back"
-              ? resolve(
-                  msg`${{ source: machine.label }} has no address for ${{ machine: input.source.label }}.`,
-                )
-              : machine.blocked === "restricted-back"
-                ? restrictedLinkBackReason(
-                    { source: input.source.label, machine: machine.label },
-                    resolve,
+        (machine.blocked === "update-source"
+          ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
+          : machine.blocked === "update"
+            ? resolve(msg`Update mTalk on ${{ machine: machine.label }}`)
+            : machine.blocked === "permission"
+              ? resolve(msg("This device cannot link these machines."))
+              : machine.blocked === "no-address"
+                ? resolve(
+                    msg`${{ source: input.source.label }} has no address for ${{ machine: machine.label }}.`,
                   )
-                : null),
+                : machine.blocked === "no-address-back"
+                  ? resolve(
+                      msg`${{ source: machine.label }} has no address for ${{ machine: input.source.label }}.`,
+                    )
+                  : machine.blocked === "restricted-back"
+                    ? restrictedLinkBackReason(
+                        { source: input.source.label, machine: machine.label },
+                        resolve,
+                      )
+                    : null),
       projectId: null,
       projectSelectionRequired: true,
     }));
@@ -266,43 +277,40 @@ export function returnedMoveMessage(handoff: OrchestrationV2ThreadHandoff | null
   };
 }
 
-/** Both machines' links as read at send: one there from the thread's machine, and one back. */
-export interface LinksAtSend {
-  readonly linkedThere: boolean;
-  readonly linkBack: { readonly access: string } | null;
+/** A machine's answer to linking unless linked: the link it made, or the one it already had. */
+export interface LinkAnswer {
+  readonly alreadyLinked: boolean;
+  readonly access: string;
 }
 
 /**
  * Links the thread's machine and a pick that links on send both ways, with full access, before
- * the message moves the thread; resolves to why it could not, or null. It decides on both
- * machines' links as read now, never on a list kept from earlier, and a link it made there goes
- * again when the one back fails, so a failed send leaves nothing behind.
+ * the message moves the thread; resolves to why it could not, or null. Each machine decides
+ * whether it is already linked, so racing sends never replace a link; a link this send made there
+ * goes again when the one back fails, and only while it is still that link.
  */
-export async function linkBothWays(input: {
-  /** Reads both machines' links now; why not, when either cannot be read. */
-  readonly readLinks: () => Promise<LinksAtSend | string>;
+export async function linkBothWays<There extends LinkAnswer>(input: {
+  readonly linkThere: () => Promise<There | string>;
+  readonly linkBack: () => Promise<LinkAnswer | string>;
+  readonly restrictedThere: string;
   readonly restrictedBack: string;
-  readonly linkThere: () => Promise<string | null>;
-  readonly linkBackNow: () => Promise<string | null>;
-  /** Removes the link made there; false when it could not. */
-  readonly unlinkThere: () => Promise<boolean>;
+  /** Removes the link this send made there; false when it could not or that link was replaced. */
+  readonly unlinkThere: (made: There) => Promise<boolean>;
   /** What to say when the link back failed and the one made there could not be removed. */
   readonly leftThere: (linkBackFailure: string) => string;
 }): Promise<string | null> {
-  const links = await input.readLinks();
-  if (typeof links === "string") return links;
-  // A link back with less than full access is its owner's to raise, never this send's.
-  if (links.linkBack !== null && links.linkBack.access !== "full-access") {
-    return input.restrictedBack;
-  }
+  // A link with less than full access is its owner's to raise, never this send's.
+  const refusal = (answer: LinkAnswer | string, restricted: string) =>
+    typeof answer === "string"
+      ? answer
+      : answer.alreadyLinked && answer.access !== "full-access"
+        ? restricted
+        : null;
+  const there = await input.linkThere();
+  const thereRefused = refusal(there, input.restrictedThere);
+  if (thereRefused !== null || typeof there === "string") return thereRefused;
+  const back = refusal(await input.linkBack(), input.restrictedBack);
   // Only a link this send made is this send's to undo.
-  const madeThere = !links.linkedThere;
-  if (madeThere) {
-    const there = await input.linkThere();
-    if (there !== null) return there;
-  }
-  if (links.linkBack !== null) return null;
-  const back = await input.linkBackNow();
-  if (back === null || !madeThere) return back;
-  return (await input.unlinkThere().catch(() => false)) ? back : input.leftThere(back);
+  if (back === null || there.alreadyLinked) return back;
+  return (await input.unlinkThere(there).catch(() => false)) ? back : input.leftThere(back);
 }

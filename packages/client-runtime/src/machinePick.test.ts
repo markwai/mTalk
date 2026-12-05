@@ -12,7 +12,6 @@ import {
   linkBothWays,
   machinePickAvailable,
   machinePickRows,
-  type LinksAtSend,
   returnedMoveMessage,
 } from "./machinePick.ts";
 
@@ -122,6 +121,16 @@ describe("machine pick rows", () => {
       connected: new Map([[box, { movesWithMessage: true, providers: null }]]),
     });
     expect(rows[2]?.reason).toBe("Box has no address for Laptop.");
+  });
+
+  it("greys out a machine to link on send when either machine is too old to", () => {
+    const reasonFor = (blocked: "update" | "update-source") =>
+      rowsFor({
+        unlinked: [{ environmentId: box, label: "Box", machine: "server", blocked }],
+        connected: new Map([[box, { movesWithMessage: true, providers: null }]]),
+      }).at(-1)?.reason;
+    expect(reasonFor("update")).toBe("Update mTalk on Box");
+    expect(reasonFor("update-source")).toBe("Update mTalk on Laptop");
   });
 
   it("greys out a machine that already links back with limited access, pointing to Settings", () => {
@@ -314,133 +323,170 @@ describe("a failed move's message", () => {
 });
 
 describe("linking on send", () => {
-  const steps = (unlinked = true) => {
+  interface Stored {
+    readonly access: string;
+    readonly linkedAt: number;
+  }
+  /**
+   * Both machines' links as their servers keep them: a link is made unless one is there, and an
+   * undo removes a link only while it is the one named.
+   */
+  const servers = (initial: Record<string, Stored> = {}) => {
+    const links = new Map(Object.entries(initial));
     const calls: string[] = [];
+    let clock = 100;
+    const linkUnlessLinked = (key: string) => {
+      calls.push(`link ${key}`);
+      const existing = links.get(key);
+      if (existing !== undefined) return { ...existing, alreadyLinked: true };
+      const made = { access: "full-access", linkedAt: clock++ };
+      links.set(key, made);
+      return { ...made, alreadyLinked: false };
+    };
     return {
+      links,
       calls,
-      linkThere:
-        (answer: string | null = null) =>
-        async () => {
-          calls.push("link there");
-          return answer;
-        },
-      linkBackNow:
-        (answer: string | null = null) =>
-        async () => {
-          calls.push("link back");
-          return answer;
-        },
-      unlinkThere: async () => {
-        calls.push("unlink there");
-        return unlinked;
+      linkThere: async () => linkUnlessLinked("laptop→box"),
+      linkBack: async () => linkUnlessLinked("box→laptop"),
+      unlinkThere: async (made: Stored) => {
+        calls.push(`unlink laptop→box@${made.linkedAt}`);
+        if (links.get("laptop→box")?.linkedAt !== made.linkedAt) return false;
+        return links.delete("laptop→box");
       },
+      /** Someone links again in Settings, replacing the stored link. */
+      relink: (key: string, access: string) => links.set(key, { access, linkedAt: clock++ }),
     };
   };
-  const base = {
+  const reasons = {
+    restrictedThere: "Laptop links to Box with limited access.",
     restrictedBack: "Box links to Laptop with limited access.",
     leftThere: (failure: string) => `${failure} A link to Box was left.`,
   };
-  /** Links as read at send, counting reads. */
-  const readsAtSend = (links: LinksAtSend | string) => {
-    const reads = { count: 0 };
-    return { reads, readLinks: async () => (reads.count++, links) };
-  };
+  const send = (machines: ReturnType<typeof servers>, overrides: object = {}) =>
+    linkBothWays({
+      ...reasons,
+      linkThere: machines.linkThere,
+      linkBack: machines.linkBack,
+      unlinkThere: machines.unlinkThere,
+      ...overrides,
+    });
 
   it("links there, then back, in that order", async () => {
-    const run = steps();
-    await expect(
-      linkBothWays({
-        ...base,
-        ...readsAtSend({ linkedThere: false, linkBack: null }),
-        linkThere: run.linkThere(),
-        linkBackNow: run.linkBackNow(),
-        unlinkThere: run.unlinkThere,
-      }),
-    ).resolves.toBeNull();
-    expect(run.calls).toEqual(["link there", "link back"]);
+    const machines = servers();
+    await expect(send(machines)).resolves.toBeNull();
+    expect(machines.calls).toEqual(["link laptop→box", "link box→laptop"]);
+    expect([...machines.links.values()].map((link) => link.access)).toEqual([
+      "full-access",
+      "full-access",
+    ]);
   });
 
-  it("undoes the link it made there when the link back fails", async () => {
-    const run = steps();
-    await expect(
-      linkBothWays({
-        ...base,
-        ...readsAtSend({ linkedThere: false, linkBack: null }),
-        linkThere: run.linkThere(),
-        linkBackNow: run.linkBackNow("Box refused the code."),
-        unlinkThere: run.unlinkThere,
-      }),
-    ).resolves.toBe("Box refused the code.");
-    expect(run.calls).toEqual(["link there", "link back", "unlink there"]);
+  it("keeps a full-access link there as it is and links back", async () => {
+    const machines = servers({ "laptop→box": { access: "full-access", linkedAt: 1 } });
+    await expect(send(machines)).resolves.toBeNull();
+    expect(machines.links.get("laptop→box")).toEqual({ access: "full-access", linkedAt: 1 });
+    expect(machines.links.get("box→laptop")?.access).toBe("full-access");
+  });
+
+  it("stops at a limited link there, linking and undoing nothing", async () => {
+    const machines = servers({ "laptop→box": { access: "read-only", linkedAt: 1 } });
+    await expect(send(machines)).resolves.toBe(reasons.restrictedThere);
+    expect(machines.calls).toEqual(["link laptop→box"]);
+    expect([...machines.links]).toEqual([["laptop→box", { access: "read-only", linkedAt: 1 }]]);
+  });
+
+  it("undoes the link it made there when the machine links back with limited access", async () => {
+    const machines = servers({ "box→laptop": { access: "approval-required", linkedAt: 1 } });
+    await expect(send(machines)).resolves.toBe(reasons.restrictedBack);
+    expect(machines.calls).toEqual(["link laptop→box", "link box→laptop", "unlink laptop→box@100"]);
+    expect([...machines.links]).toEqual([
+      ["box→laptop", { access: "approval-required", linkedAt: 1 }],
+    ]);
+  });
+
+  it("never undoes a link there it did not make when the link back fails", async () => {
+    const machines = servers({ "laptop→box": { access: "full-access", linkedAt: 1 } });
+    await expect(send(machines, { linkBack: async () => "Box did not answer." })).resolves.toBe(
+      "Box did not answer.",
+    );
+    expect(machines.calls).toEqual(["link laptop→box"]);
+    expect(machines.links.get("laptop→box")).toEqual({ access: "full-access", linkedAt: 1 });
+  });
+
+  it("says a link was left when the one it made there was replaced before the undo", async () => {
+    const machines = servers();
+    const linkBack = async () => {
+      machines.relink("laptop→box", "read-only");
+      return "Box refused the code.";
+    };
+    await expect(send(machines, { linkBack })).resolves.toBe(
+      "Box refused the code. A link to Box was left.",
+    );
+    expect(machines.links.get("laptop→box")).toEqual({ access: "read-only", linkedAt: 101 });
   });
 
   it("says a link was left when undoing it fails", async () => {
-    const run = steps(false);
+    const machines = servers();
     await expect(
-      linkBothWays({
-        ...base,
-        ...readsAtSend({ linkedThere: false, linkBack: null }),
-        linkThere: run.linkThere(),
-        linkBackNow: run.linkBackNow("Box refused the code."),
-        unlinkThere: run.unlinkThere,
+      send(machines, {
+        linkBack: async () => "Box refused the code.",
+        unlinkThere: async () => Promise.reject(new Error("dropped")),
       }),
     ).resolves.toBe("Box refused the code. A link to Box was left.");
   });
 
-  it("never undoes a link there that the links read at send already show", async () => {
-    const run = steps();
-    const read = readsAtSend({ linkedThere: true, linkBack: null });
-    await expect(
-      linkBothWays({
-        ...base,
-        ...read,
-        linkThere: run.linkThere(),
-        linkBackNow: run.linkBackNow("Box refused the code."),
-        unlinkThere: run.unlinkThere,
-      }),
-    ).resolves.toBe("Box refused the code.");
-    expect(read.reads.count).toBe(1);
-    expect(run.calls).toEqual(["link back"]);
-  });
+  /** Runs each named step when its turn in `order` comes, whatever order they are called in. */
+  const turns = (order: string[]) => {
+    const waiting = new Map<string, () => void>();
+    const wake = () => {
+      const go = order[0] === undefined ? undefined : waiting.get(order[0]);
+      if (go !== undefined) {
+        waiting.delete(order[0]!);
+        go();
+      }
+    };
+    return async <T>(name: string, run: () => Promise<T>) => {
+      await new Promise<void>((resolve) => {
+        waiting.set(name, resolve);
+        wake();
+      });
+      const result = await run();
+      order.shift();
+      wake();
+      return result;
+    };
+  };
 
-  it("links nothing when the links cannot be read at send", async () => {
-    const run = steps();
-    await expect(
-      linkBothWays({
-        ...base,
-        ...readsAtSend("Box did not answer."),
-        linkThere: run.linkThere(),
-        linkBackNow: run.linkBackNow(),
-        unlinkThere: run.unlinkThere,
-      }),
-    ).resolves.toBe("Box did not answer.");
-    expect(run.calls).toEqual([]);
-  });
+  it("two sends racing to link the same machines never undo each other's links", async () => {
+    // A links there first; B finds it, links back; A finds B's link back.
+    const machines = servers();
+    const step = turns(["A there", "B there", "B back", "A back"]);
+    const sendAs = (name: string) =>
+      send(machines, {
+        linkThere: () => step(`${name} there`, machines.linkThere),
+        linkBack: () => step(`${name} back`, machines.linkBack),
+      });
+    await expect(Promise.all([sendAs("A"), sendAs("B")])).resolves.toEqual([null, null]);
+    expect([...machines.links]).toEqual([
+      ["laptop→box", { access: "full-access", linkedAt: 100 }],
+      ["box→laptop", { access: "full-access", linkedAt: 101 }],
+    ]);
 
-  it("never raises an existing link back, and needs none when it is full access", async () => {
-    for (const access of ["read-only", "approval-required"]) {
-      const run = steps();
-      await expect(
-        linkBothWays({
-          ...base,
-          ...readsAtSend({ linkedThere: false, linkBack: { access } }),
-          linkThere: run.linkThere(),
-          linkBackNow: run.linkBackNow(),
-          unlinkThere: run.unlinkThere,
-        }),
-      ).resolves.toBe("Box links to Laptop with limited access.");
-      expect(run.calls).toEqual([]);
-    }
-    const run = steps();
-    await expect(
-      linkBothWays({
-        ...base,
-        ...readsAtSend({ linkedThere: false, linkBack: { access: "full-access" } }),
-        linkThere: run.linkThere(),
-        linkBackNow: run.linkBackNow(),
-        unlinkThere: run.unlinkThere,
+    // B links there first; A finds it, then fails to link back: B's link stays.
+    const again = servers();
+    const next = turns(["B there", "A there", "B back", "A back"]);
+    const [a, b] = await Promise.all([
+      send(again, {
+        linkThere: () => next("A there", again.linkThere),
+        linkBack: () => next("A back", async () => "Box did not answer."),
       }),
-    ).resolves.toBeNull();
-    expect(run.calls).toEqual(["link there"]);
+      send(again, {
+        linkThere: () => next("B there", again.linkThere),
+        linkBack: () => next("B back", again.linkBack),
+      }),
+    ]);
+    expect([a, b]).toEqual(["Box did not answer.", null]);
+    expect(again.calls.filter((call) => call.startsWith("unlink"))).toEqual([]);
+    expect(again.links.get("laptop→box")).toEqual({ access: "full-access", linkedAt: 100 });
   });
 });

@@ -22485,6 +22485,5 @@
   "26da66da93d4efce": [["machine"], " está vinculado a ", ["source"], " com acesso limitado. Dê acesso total em Configurações → Conexões em ", ["machine"], "."],
   "65b6f949099a9c6e": "Ela respondia a uma mensagem; o editor mantém a resposta que já tinha.",
   "cd1eb92d29c07d63": "Sua mensagem voltou ao editor",
-  "ba68d5bb65565e8d": ["Não foi possível ler os vínculos em ", ["machine"], ". Tente novamente."],
   "1ba1efcf8735fb92": ["Ficou um vínculo de ", ["source"], " para ", ["machine"], ". Remova-o em Configurações → Conexões em ", ["source"], "."]
 }

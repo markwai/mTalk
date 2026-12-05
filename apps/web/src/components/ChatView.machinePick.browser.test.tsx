@@ -106,7 +106,7 @@ const MOVES = {
     ...compileResolvedKeybindingsConfig([{ key: "ctrl+alt+j", command: "composer.cycleHost" }]),
   ],
   settings: { linkedEnvironmentsEnabled: true },
-  capabilities: { peerLinks: true, threadMoveWithMessage: true },
+  capabilities: { peerLinks: true, threadMoveWithMessage: true, peerLinkUnlessLinked: true },
   // Where a linked machine reaches this one, to link back on send.
   directEndpoints: [{ kind: "tailnet" as const, httpBaseUrl: "https://render.example.ts.net" }],
 };

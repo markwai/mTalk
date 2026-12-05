@@ -24093,6 +24093,5 @@
   "26da66da93d4efce": [["machine"], " jest połączony z ", ["source"], " z ograniczonym dostępem. Nadaj pełny dostęp w Ustawienia → Połączenia na ", ["machine"], "."],
   "65b6f949099a9c6e": "Była odpowiedzią na wiadomość; edytor zachowuje odpowiedź, którą już miał.",
   "cd1eb92d29c07d63": "Twoja wiadomość wróciła do edytora",
-  "ba68d5bb65565e8d": ["Nie udało się odczytać połączeń na ", ["machine"], ". Spróbuj ponownie."],
   "1ba1efcf8735fb92": ["Pozostało połączenie z ", ["source"], " do ", ["machine"], ". Usuń je w Ustawienia → Połączenia na ", ["source"], "."]
 }

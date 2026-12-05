@@ -25,6 +25,7 @@ import {
   type EnvironmentId,
   mcpClientScopes,
   type OrchestrationV2ThreadHandoff,
+  type PeerLinkCreateResult,
   type PeerLinkSummary,
   type ProjectId,
   type ProviderInstanceId,
@@ -58,7 +59,6 @@ import {
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -257,11 +257,6 @@ export function useComposerMachinePick(input: {
         candidate.environmentId === sourceId && candidate.status !== "expired",
     );
   };
-  // Linking on send decides on both machines' links as they are at send.
-  const readLinks = useAtomQueryRunner(peerLinkEnvironment.list, {
-    reportFailure: false,
-    refresh: true,
-  });
   const link = useAtomCommand(peerLinkEnvironment.link, {
     // The failure cause holds the request, and with it the code; keep it out of the console.
     reportFailure: false,
@@ -288,6 +283,10 @@ export function useComposerMachinePick(input: {
     offersLinkedEnvironments(
       environments.find((environment) => environment.environmentId === environmentId)?.serverConfig,
     );
+  // Each machine decides whether it is already linked; one from before that cannot link on send.
+  const linksUnlessLinked = (environmentId: EnvironmentId) =>
+    environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
+      ?.environment.capabilities.peerLinkUnlessLinked === true;
   const rows =
     !asking || source === undefined || linkedQuery.data === null
       ? null
@@ -306,19 +305,24 @@ export function useComposerMachinePick(input: {
             label: machine.label,
             machine: machine.machine,
             blocked: ((): LinkBlock | null =>
-              sourceId === null ||
-              !writable.has(sourceId) ||
-              !writable.has(machine.environmentId) ||
-              !offersLinks(sourceId) ||
-              !offersLinks(machine.environmentId)
-                ? "permission"
-                : machine.urls.length === 0
-                  ? "no-address"
-                  : sourceUrls.length === 0
-                    ? "no-address-back"
-                    : (linkBack(machine.environmentId)?.access ?? "full-access") !== "full-access"
-                      ? "restricted-back"
-                      : null)(),
+              sourceId !== null && !linksUnlessLinked(sourceId)
+                ? "update-source"
+                : !linksUnlessLinked(machine.environmentId)
+                  ? "update"
+                  : sourceId === null ||
+                      !writable.has(sourceId) ||
+                      !writable.has(machine.environmentId) ||
+                      !offersLinks(sourceId) ||
+                      !offersLinks(machine.environmentId)
+                    ? "permission"
+                    : machine.urls.length === 0
+                      ? "no-address"
+                      : sourceUrls.length === 0
+                        ? "no-address-back"
+                        : (linkBack(machine.environmentId)?.access ?? "full-access") !==
+                            "full-access"
+                          ? "restricted-back"
+                          : null)(),
           })),
           machines,
           connected,
@@ -395,10 +399,11 @@ export function useComposerMachinePick(input: {
           ? gt`This device cannot link these machines.`
           : couldNotLink
         : linkRequestFailureMessage(failure, m, couldNotLink);
+    /** Links `from` to `to` unless `from` already links there; the link, or why not. */
     const linkOnce = async (
       from: EnvironmentId,
       to: { environmentId: EnvironmentId; label: string; urls: ReadonlyArray<string> },
-    ) => {
+    ): Promise<(PeerLinkCreateResult & { readonly alreadyLinked: boolean }) | string> => {
       const [url, ...alternateUrls] = to.urls;
       if (url === undefined) return gt`No address reaches ${{ machine: to.label }}.`;
       const code = await mintPairingCodeOn(to.environmentId, "full-access");
@@ -412,51 +417,33 @@ export function useComposerMachinePick(input: {
           access: "full-access",
           expectedEnvironmentId: to.environmentId,
           expectedLabel: to.label,
+          unlessLinked: true,
         },
       });
-      if (linked._tag !== "Failure") return null;
+      if (linked._tag === "Success") {
+        return { ...linked.value, alreadyLinked: linked.value.alreadyLinked === true };
+      }
       return isAtomCommandInterrupted(linked)
         ? gt`Linking was interrupted.`
         : failureMessage(squashAtomCommandFailure(linked));
     };
-    /** One machine's links as they are now; why not, when they cannot be read. */
-    const linksOn = async (environmentId: EnvironmentId, machine: string) => {
-      const read = await readLinks({ environmentId, input: {} });
-      if (read._tag === "Success") return read.value.links;
-      const error = isAtomCommandInterrupted(read) ? null : squashAtomCommandFailure(read);
-      return error instanceof Error && error.message !== ""
-        ? error.message
-        : gt`Could not read the links on ${{ machine }}. Try again.`;
-    };
     const source = sourceLabel ?? "";
     // Both ways before anything moves, so the thread can come home the same way.
     const failure = await linkBothWays({
-      readLinks: async () => {
-        const [here, back] = await Promise.all([
-          linksOn(sourceId, source),
-          linksOn(held.environmentId, held.label),
-        ]);
-        if (typeof here === "string") return here;
-        if (typeof back === "string") return back;
-        const live = (link: PeerLinkSummary, to: EnvironmentId) =>
-          link.environmentId === to && link.status !== "expired";
-        return {
-          linkedThere: here.some((link) => live(link, held.environmentId)),
-          linkBack: back.find((link) => live(link, sourceId)) ?? null,
-        };
-      },
-      restrictedBack: restrictedLinkBackReason({ source, machine: held.label }, m),
       linkThere: () => linkOnce(sourceId, there),
-      linkBackNow: () =>
+      linkBack: () =>
         linkOnce(held.environmentId, {
           environmentId: sourceId,
           label: source,
           urls: sourceUrls,
         }),
-      unlinkThere: () =>
-        unlink({ environmentId: sourceId, input: { environmentId: held.environmentId } }).then(
-          (result) => result._tag !== "Failure",
-        ),
+      restrictedThere: restrictedLinkBackReason({ source: held.label, machine: source }, m),
+      restrictedBack: restrictedLinkBackReason({ source, machine: held.label }, m),
+      unlinkThere: (made) =>
+        unlink({
+          environmentId: sourceId,
+          input: { environmentId: held.environmentId, linkedAt: made.linkedAt },
+        }).then((result) => result._tag === "Success" && result.value.removed),
       leftThere: (linkBackFailure) =>
         `${linkBackFailure} ${gt`A link from ${{ source }} to ${{ machine: held.label }} was left. Remove it in Settings → Connections on ${{ source }}.`}`,
     });

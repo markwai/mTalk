@@ -22302,6 +22302,5 @@
   "26da66da93d4efce": [["machine"], " är länkad till ", ["source"], " med begränsad åtkomst. Ge full åtkomst under Inställningar → Anslutningar på ", ["machine"], "."],
   "65b6f949099a9c6e": "Det svarade på ett meddelande; skrivfältet behåller svaret det redan hade.",
   "cd1eb92d29c07d63": "Ditt meddelande är tillbaka i skrivfältet",
-  "ba68d5bb65565e8d": ["Det gick inte att läsa länkarna på ", ["machine"], ". Försök igen."],
   "1ba1efcf8735fb92": ["En länk från ", ["source"], " till ", ["machine"], " blev kvar. Ta bort den under Inställningar → Anslutningar på ", ["source"], "."]
 }
