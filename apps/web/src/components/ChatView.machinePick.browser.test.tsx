@@ -33,7 +33,11 @@ import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
-import { useComposerDraftStore } from "~/composerDraftStore";
+import { composerTargetKey, useComposerDraftStore } from "~/composerDraftStore";
+import {
+  addPreparingComposerImages,
+  cancelPreparingComposerImages,
+} from "~/components/chat/preparingComposerImages";
 import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
 import { readThreadHandoff, readThreadShell } from "~/state/entities";
 import { environmentSession, useEnvironmentsWithScopes } from "~/state/session";
@@ -721,14 +725,17 @@ const boxOffThenWaiting = () => {
 };
 
 it.each([
-  { name: "a message edited", clearsPick: false },
-  { name: "a pick cleared", clearsPick: true },
-])("$name while the machines are asked again is not sent", async ({ clearsPick }) => {
-  const thread = threadWithHistory(`thread-machine-wait-${clearsPick ? "pick" : "edit"}`, 1);
+  { name: "a message edited", change: "text" as const },
+  { name: "a message given an image still being prepared", change: "image" as const },
+  { name: "a pick cleared", change: "pick" as const },
+])("$name while the machines are asked again is not sent", async ({ change }) => {
+  const thread = threadWithHistory(`thread-machine-wait-${change}`, 1);
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const imagesKey = composerTargetKey(threadRef);
   using _environment = installFakeEnvironment([thread], MOVES);
   using machines = boxOffThenWaiting();
   using moves = recordStarts();
+  using _images = { [Symbol.dispose]: () => cancelPreparingComposerImages(imagesKey) };
   await using _app = await openThread(thread.id, `Answer 0 for ${thread.id}.`);
   useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
 
@@ -742,8 +749,14 @@ it.each([
   const back = machines.comeBack();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(back.asked).toBeGreaterThan(0));
-  if (clearsPick) useComposerDraftStore.getState().setMachinePick(threadRef, null);
-  else await userEvent.keyboard(" plus a correction");
+  if (change === "pick") useComposerDraftStore.getState().setMachinePick(threadRef, null);
+  else if (change === "text") await userEvent.keyboard(" plus a correction");
+  else {
+    // A pasted image is compressed before it joins the draft; the draft itself has not changed.
+    addPreparingComposerImages(imagesKey, [
+      { id: "pasted", name: "pasted.png", file: new File(["png"], "pasted.png"), hidden: false },
+    ]);
+  }
   back.release();
   await sendSettled(thread.id);
 
@@ -751,7 +764,15 @@ it.each([
   expect(dispatchedCommands().filter((command) => command.type === "message.dispatch")).toEqual([]);
   await expect
     .element(page.getByTestId("composer-editor"))
-    .toHaveTextContent(clearsPick ? "Try it there" : "Try it there plus a correction");
+    .toHaveTextContent(change === "text" ? "Try it there plus a correction" : "Try it there");
+  const changed = page.getByText(
+    "Draft changed while preparing this message. Review it and send again.",
+  );
+  // An edit is told why nothing went; a cleared pick has nothing left to say.
+  if (change === "pick") {
+    await expect.element(changed).not.toBeInTheDocument();
+    await expect.element(page.getByText("Not answering right now.")).not.toBeInTheDocument();
+  } else await expect.element(changed).toBeVisible();
 });
 
 it("reopening the picker asks the machines again", async () => {
