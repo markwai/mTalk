@@ -3577,7 +3577,11 @@ export default function ChatView(props: ChatViewProps) {
           icon={ArrowRightLeftIcon}
           showDetailSeparator
           wrapDetail
-          detail={`${machinePick.sourceLabel ?? gt`This machine`} → ${machinePick.held.label}`}
+          detail={`${machinePick.sourceLabel ?? gt`This machine`} → ${machinePick.held.label}${
+            machinePick.held.linksOnSend === true
+              ? ` · ${gt`links both machines with full access`}`
+              : ""
+          }`}
           trailingAction={{ label: gt`Keep it here`, onClick: machinePick.keepHere }}
         />
       </div>

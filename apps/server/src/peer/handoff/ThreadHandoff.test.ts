@@ -1571,6 +1571,12 @@ it.live("a move that fails cleanly returns its message to the user", () =>
       const { message: _message, projectId: _projectId, ...rest } = failed;
       const kept = { ...rest, messageReturned: true };
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toEqual(kept);
+      // Every client reads the marker from the shell, not the thread's own projection.
+      const shell = (yield* a.orchestrator.getShellSnapshot()).threads.find(
+        (candidate) => candidate.id === threadId,
+      );
+      expect(shell?.handoff).toMatchObject({ state: "failed", messageReturned: true });
+      expect(shell?.handoff).not.toHaveProperty("message");
       // Another device that took it back too changes nothing.
       yield* a.handoff.cancel(taken);
       expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toEqual(kept);

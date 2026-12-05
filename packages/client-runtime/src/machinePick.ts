@@ -1,10 +1,14 @@
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { carriesLinkCredentials } from "@t3tools/shared/hostClassification";
 import type {
   EnvironmentId,
   EnvironmentMachineKind,
   OrchestrationV2ThreadHandoff,
   OrchestrationV2ThreadShellHandoff,
+  PeerLinkCreateInput,
+  PeerLinkCreateResult,
+  PeerLinkRemoveInput,
   ProjectId,
   ProviderInstanceId,
   ThreadHandoffOption,
@@ -68,6 +72,68 @@ export type LinkBlock =
   | "no-address"
   | "no-address-back"
   | "restricted-back";
+
+/** The addresses a link may be made at: the server refuses to send its credentials elsewhere. */
+export const linkableUrls = (urls: ReadonlyArray<string>) => urls.filter(carriesLinkCredentials);
+
+/** What linking on send needs to know of each machine, as this client sees it. */
+interface LinkOnSendMachine {
+  /** It decides itself whether it already links there, so racing sends never replace a link. */
+  readonly linksUnlessLinked: boolean;
+  /** Where the other machine reaches it. */
+  readonly urls: ReadonlyArray<string>;
+}
+
+/** Why this client cannot link the thread's machine and a connected one both ways at send. */
+export function linkOnSendBlock(input: {
+  readonly source: LinkOnSendMachine;
+  readonly target: LinkOnSendMachine;
+  /** This device may mint full-access codes and link on both, and both offer links. */
+  readonly mayLink: boolean;
+  /** The access the target already links back to the thread's machine with, if it does. */
+  readonly linkBackAccess: string | undefined;
+}): LinkBlock | null {
+  if (!input.source.linksUnlessLinked) return "update-source";
+  if (!input.target.linksUnlessLinked) return "update";
+  if (!input.mayLink) return "permission";
+  if (linkableUrls(input.target.urls).length === 0) return "no-address";
+  if (linkableUrls(input.source.urls).length === 0) return "no-address-back";
+  if ((input.linkBackAccess ?? "full-access") !== "full-access") return "restricted-back";
+  return null;
+}
+
+/**
+ * The request that links the machine it is sent to with `to`, with full access, unless that
+ * machine already links there. Null when no address of `to` can carry the code.
+ */
+export function linkOnSendRequest(
+  to: {
+    readonly environmentId: EnvironmentId;
+    readonly label: string;
+    readonly urls: ReadonlyArray<string>;
+  },
+  pairingCode: string,
+): PeerLinkCreateInput | null {
+  const [url, ...alternateUrls] = linkableUrls(to.urls);
+  if (url === undefined) return null;
+  const label = to.label.trim();
+  return {
+    url,
+    ...(alternateUrls.length === 0 ? {} : { alternateUrls }),
+    pairingCode,
+    access: "full-access",
+    // Addresses that answer as another machine are skipped.
+    expectedEnvironmentId: to.environmentId,
+    ...(label === "" ? {} : { expectedLabel: label }),
+    unlessLinked: true,
+  };
+}
+
+/** Removes the link a send made, and only while it is still that link. */
+export const linkOnSendUndo = (
+  environmentId: EnvironmentId,
+  made: Pick<PeerLinkCreateResult, "linkedAt">,
+): PeerLinkRemoveInput => ({ environmentId, linkedAt: made.linkedAt });
 
 /** Why an existing link between the two machines keeps them from linking on send. */
 export const restrictedLinkBackReason = (

@@ -22486,5 +22486,7 @@
   "65b6f949099a9c6e": "Ela respondia a uma mensagem; o editor mantém a resposta que já tinha.",
   "cd1eb92d29c07d63": "Sua mensagem voltou ao editor",
   "1ba1efcf8735fb92": ["Ficou um vínculo de ", ["source"], " para ", ["machine"], ". Remova-o em Configurações → Conexões em ", ["source"], "."],
-  "a585da1d1169a9cc": "Sua mensagem voltou para o editor. A transferência ainda pode estar na fila; se estiver, remova-a da fila."
+  "a585da1d1169a9cc": "Sua mensagem voltou para o editor. A transferência ainda pode estar na fila; se estiver, remova-a da fila.",
+  "0b96bf612968d405": "vincula as duas máquinas com acesso total",
+  "18daec31dd02f689": ["Este app não consegue verificar se ", ["machine"], " pode ler \"", ["title"], "\". Remova-o para enviar."]
 }

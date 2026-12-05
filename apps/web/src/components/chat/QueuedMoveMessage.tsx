@@ -107,14 +107,14 @@ export function QueuedMoveMessage(props: {
       }),
     );
   };
-  const run = async (
-    action: () => Promise<AtomCommandResult<unknown, unknown>>,
-    failureTitle: string,
-  ) => {
+  const resumeQueued = async () => {
     setBusy(true);
-    const result = await action();
+    const result = await resume({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId },
+    });
     setBusy(false);
-    failed(result, failureTitle);
+    failed(result, gt`Could not send the queued message`);
   };
   const remove = async () => {
     setBusy(true);
@@ -190,16 +190,7 @@ export function QueuedMoveMessage(props: {
             size="xs"
             variant="ghost-muted"
             disabled={busy}
-            onClick={() =>
-              void run(
-                () =>
-                  resume({
-                    environmentId: threadRef.environmentId,
-                    input: { threadId: threadRef.threadId },
-                  }),
-                gt`Could not send the queued message`,
-              )
-            }
+            onClick={() => void resumeQueued()}
           >
             <PlayIcon aria-hidden="true" />
             <T>Resume</T>

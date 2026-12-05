@@ -60,6 +60,7 @@ import {
   dispatchedCommands,
   emitThreadEvent,
   installFakeEnvironment,
+  rejectPendingCommand,
   setThreadHandoff,
   takeBackMoveMessage,
   threadWithHistory,
@@ -555,6 +556,10 @@ it("a pick that links on send to a machine this app cannot reach links nothing a
   const machine = environmentContextRecord(BOX, "Box");
   useComposerDraftStore.getState().addEnvironmentContexts(threadRef, [machine]);
   await expect.element(page.getByText("Moves to another machine on next send")).toBeVisible();
+  // The next send makes full-access links both ways, so the notice says so.
+  await expect
+    .element(page.getByText("· links both machines with full access", { exact: false }))
+    .toBeVisible();
 
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("Deploy from there{Enter}");
@@ -654,20 +659,16 @@ it("a held pick that can no longer go says why and sends nothing", async () => {
   await expect.element(page.getByTestId("composer-editor")).toHaveTextContent("Try it there");
 });
 
-it("a pick blocked by a machine that was off goes once the machine answers again", async () => {
+it("a pick blocked by a machine that was off goes with one send once the machine answers again", async () => {
   const thread = threadWithHistory("thread-machine-back", 1);
   using _environment = installFakeEnvironment([thread], MOVES);
   using _names = answerRpc(WS_METHODS.peerLinksNames, () =>
     Effect.succeed({ links: [{ environmentId: BOX, label: "Box" }] }),
   );
   let answering = false;
-  let answeredSinceBack = 0;
-  using _options = answerRpc(WS_METHODS.threadHandoffOptions, () => {
-    if (answering) answeredSinceBack += 1;
-    return Effect.succeed({
-      options: [answering ? box : { ...box, reason: "Not answering right now." }],
-    });
-  });
+  using _options = answerRpc(WS_METHODS.threadHandoffOptions, () =>
+    Effect.succeed({ options: [answering ? box : { ...box, reason: "Not answering right now." }] }),
+  );
   using moves = recordStarts();
   await using _app = await openThread(thread.id, "Answer 0 for thread-machine-back.");
   useComposerDraftStore.getState().setMachinePick(scopeThreadRef(ENVIRONMENT_ID, thread.id), {
@@ -678,16 +679,76 @@ it("a pick blocked by a machine that was off goes once the machine answers again
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("Try it there{Enter}");
   await expect.element(page.getByText("Not answering right now.")).toBeVisible();
+  await sendSettled(thread.id);
   expect(moves.starts).toEqual([]);
 
-  // Box is back. A refused send asks the machines again, so the send after it goes.
+  // Box is back. The answer this app holds still says it is off, so the send asks again first.
   answering = true;
   await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() => expect(answeredSinceBack).toBeGreaterThan(0));
-  await vi.waitFor(async () => {
-    await userEvent.keyboard("{Enter}");
-    expect(moves.starts).toHaveLength(1);
+  await vi.waitFor(() =>
+    expect(moves.starts).toEqual([expect.objectContaining({ environmentId: BOX })]),
+  );
+});
+
+it("reopening the picker asks the machines again", async () => {
+  const thread = threadWithHistory("thread-machine-reopen", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _names = answerRpc(WS_METHODS.peerLinksNames, () =>
+    Effect.succeed({ links: [{ environmentId: BOX, label: "Box" }] }),
+  );
+  let answering = false;
+  using _options = answerRpc(WS_METHODS.threadHandoffOptions, () =>
+    Effect.succeed({ options: [answering ? box : { ...box, reason: "Not answering right now." }] }),
+  );
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-reopen.");
+  const picker = page.getByRole("combobox", { name: "Run on" });
+  const boxRow = page.getByRole("option", { name: /Box/ });
+
+  await picker.click();
+  await expect.element(boxRow).toHaveAttribute("aria-disabled", "true");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(boxRow).not.toBeInTheDocument();
+
+  answering = true;
+  await picker.click();
+  await expect.element(page.getByText("Not answering right now.")).not.toBeInTheDocument();
+  await expect.element(boxRow).not.toHaveAttribute("aria-disabled", "true");
+});
+
+it("a move's message that comes back during another send is taken back once that send settles", async () => {
+  const thread = threadWithHistory("thread-machine-back-during-send", 1);
+  using _environment = installFakeEnvironment([thread], {
+    ...MOVES,
+    holdCommand: (command) => command.type === "message.dispatch",
   });
+  using _machines = linkedMachines();
+  using acks = recordCancels();
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-back-during-send.");
+
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Plain message{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({ type: "message.dispatch" }),
+    ),
+  );
+  // Another device's move failed and handed its message back while this send waits.
+  await setThreadHandoff(
+    thread.id,
+    failedMove("handoff-elsewhere", {
+      message: { messageId: "message-elsewhere", text: "From the other device" },
+    }),
+  );
+  await expect.element(page.getByText("Box refused handoff-elsewhere.")).toBeVisible();
+  expect(acks.cancels).toEqual([]);
+
+  await rejectPendingCommand("The server said no.");
+  await vi.waitFor(() =>
+    expect(draftOf(thread.id)?.prompt ?? "").toContain("From the other device"),
+  );
+  expect(acks.cancels).toEqual([
+    { threadId: thread.id, handoffId: "handoff-elsewhere", messageId: "message-elsewhere" },
+  ]);
 });
 
 it("a start that answers with a failed move gives the whole draft back and sending again retries", async () => {
@@ -902,7 +963,7 @@ it("Keep it here and picking this machine both clear the pick", async () => {
   await vi.waitFor(() => expect(pickedMachine(thread.id)).toBeUndefined());
 });
 
-it("with a held pick, a chip of a thread here goes only to a machine that links back", async () => {
+it("with a held pick, chips are checked against what the machine can read, as far as this app can tell", async () => {
   const thread = threadWithHistory("thread-machine-chips", 1);
   using _environment = installFakeEnvironment([thread], MOVES);
   using _machines = boxNotOffered();
@@ -917,22 +978,34 @@ it("with a held pick, a chip of a thread here goes only to a machine that links 
         "Other work",
       ),
     ]);
-  // Box reads only the machines it links to, and it does not link to this one.
+  // This app is connected only to the thread's machine, so it cannot read Box's links. A thread
+  // on the thread's own machine is let through: the send gets past the chip to the pick itself,
+  // which Box cannot take.
   useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("Compare with it{Enter}");
-  await expect.element(page.getByText("Attached thread is on another machine")).toBeVisible();
+  await expect.element(page.getByText("Box can no longer take this thread.")).toBeVisible();
   await expect
-    .element(page.getByText("Box can no longer take this thread."))
+    .element(page.getByText("Attached thread is on another machine"))
     .not.toBeInTheDocument();
+  await sendSettled(thread.id);
 
-  // Linking on send links Box back to this machine, so it can read the thread: the send gets
-  // past the chip, to the pick itself, which Box cannot take.
+  // A thread on a third machine cannot be checked from here, so it is refused before anything.
   useComposerDraftStore
     .getState()
-    .setMachinePick(threadRef, { environmentId: BOX, label: "Box", linksOnSend: true });
+    .addThreadContexts(threadRef, [
+      threadContextRecord(
+        scopeThreadRef(EnvironmentId.make("environment-vps"), ThreadId.make("thread-vps")),
+        "VPS work",
+      ),
+    ]);
   await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByText("Box can no longer take this thread.")).toBeVisible();
+  await expect.element(page.getByText("Attached thread is on another machine")).toBeVisible();
+  await expect
+    .element(
+      page.getByText('This app can\'t check whether Box can read "VPS work". Remove it to send.'),
+    )
+    .toBeVisible();
   expect(moves.starts).toEqual([]);
 });
 
@@ -1805,6 +1878,10 @@ it("a pick made to link on send moves as a linked one once its machine is linked
     linksOnSend: true,
   });
   await expect.element(page.getByText("Moves to another machine on next send")).toBeVisible();
+  // Linked already, so the send links nothing and the notice no longer says it will.
+  await expect
+    .element(page.getByText("links both machines with full access", { exact: false }))
+    .not.toBeInTheDocument();
   await userEvent.click(page.getByTestId("composer-editor"));
   await userEvent.keyboard("Carry on there{Enter}");
   await vi.waitFor(() =>

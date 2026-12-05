@@ -22468,5 +22468,7 @@
   "65b6f949099a9c6e": "Respondía a un mensaje; el compositor conserva la respuesta que ya tenía.",
   "cd1eb92d29c07d63": "Tu mensaje volvió al compositor",
   "1ba1efcf8735fb92": ["Quedó un vínculo de ", ["source"], " a ", ["machine"], ". Quítalo en Ajustes → Conexiones en ", ["source"], "."],
-  "a585da1d1169a9cc": "Tu mensaje ha vuelto al editor. Es posible que el traslado siga en la cola; si es así, quítalo de la cola."
+  "a585da1d1169a9cc": "Tu mensaje ha vuelto al editor. Es posible que el traslado siga en la cola; si es así, quítalo de la cola.",
+  "0b96bf612968d405": "vincula ambas máquinas con acceso completo",
+  "18daec31dd02f689": ["Esta app no puede comprobar si ", ["machine"], " puede leer \"", ["title"], "\". Quítalo para enviar."]
 }

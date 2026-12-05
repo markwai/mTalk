@@ -22539,5 +22539,7 @@
   "65b6f949099a9c6e": "Sie war eine Antwort auf eine Nachricht; der Editor behält die Antwort, die er schon hatte.",
   "cd1eb92d29c07d63": "Deine Nachricht ist wieder im Editor",
   "1ba1efcf8735fb92": ["Eine Verknüpfung von ", ["source"], " zu ", ["machine"], " ist geblieben. Entferne sie unter Einstellungen → Verbindungen auf ", ["source"], "."],
-  "a585da1d1169a9cc": "Deine Nachricht ist wieder im Editor. Der Umzug ist vielleicht noch in der Warteschlange; falls ja, entferne ihn dort."
+  "a585da1d1169a9cc": "Deine Nachricht ist wieder im Editor. Der Umzug ist vielleicht noch in der Warteschlange; falls ja, entferne ihn dort.",
+  "0b96bf612968d405": "verknüpft beide Rechner mit vollem Zugriff",
+  "18daec31dd02f689": ["Diese App kann nicht prüfen, ob ", ["machine"], " „", ["title"], "“ lesen kann. Entferne es, um zu senden."]
 }

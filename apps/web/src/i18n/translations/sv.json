@@ -22303,5 +22303,7 @@
   "65b6f949099a9c6e": "Det svarade på ett meddelande; skrivfältet behåller svaret det redan hade.",
   "cd1eb92d29c07d63": "Ditt meddelande är tillbaka i skrivfältet",
   "1ba1efcf8735fb92": ["En länk från ", ["source"], " till ", ["machine"], " blev kvar. Ta bort den under Inställningar → Anslutningar på ", ["source"], "."],
-  "a585da1d1169a9cc": "Ditt meddelande är tillbaka i redigeraren. Flytten kan fortfarande ligga i kön; ta i så fall bort den från kön."
+  "a585da1d1169a9cc": "Ditt meddelande är tillbaka i redigeraren. Flytten kan fortfarande ligga i kön; ta i så fall bort den från kön.",
+  "0b96bf612968d405": "länkar båda datorerna med full åtkomst",
+  "18daec31dd02f689": ["Den här appen kan inte kontrollera om ", ["machine"], " kan läsa ”", ["title"], "”. Ta bort den för att skicka."]
 }

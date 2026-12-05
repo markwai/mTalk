@@ -22585,5 +22585,7 @@
   "65b6f949099a9c6e": "Il répondait à un message ; le compositeur garde la réponse qu'il avait déjà.",
   "cd1eb92d29c07d63": "Votre message est de retour dans le compositeur",
   "1ba1efcf8735fb92": ["Un lien de ", ["source"], " vers ", ["machine"], " est resté. Supprimez-le dans Réglages → Connexions sur ", ["source"], "."],
-  "a585da1d1169a9cc": "Votre message est de retour dans l'éditeur. Le déplacement est peut-être encore en file d'attente ; si c'est le cas, retirez-le de la file."
+  "a585da1d1169a9cc": "Votre message est de retour dans l'éditeur. Le déplacement est peut-être encore en file d'attente ; si c'est le cas, retirez-le de la file.",
+  "0b96bf612968d405": "relie les deux machines avec un accès complet",
+  "18daec31dd02f689": ["Cette app ne peut pas vérifier si ", ["machine"], " peut lire « ", ["title"], " ». Retirez-le pour envoyer."]
 }

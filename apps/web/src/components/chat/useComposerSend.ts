@@ -145,7 +145,7 @@ import {
   watchComposerSendEdits,
 } from "./preparingComposerImages";
 import { fileAttachmentCapabilityBlockReason } from "./composerAttachmentFiles";
-import { useLinkedEnvironments } from "../../state/peerLinks";
+import { useLinkedEnvironments, useLinkedEnvironmentsRead } from "../../state/peerLinks";
 import { readEnvironmentScope } from "../../state/session";
 import { ensureWorktreeLayoutApproved } from "../../worktreeLayoutApproval";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -324,8 +324,10 @@ interface ComposerSendInput {
   readonly machinePick: {
     readonly held: HeldMachinePick | null;
     readonly blockReason: string | null;
-    readonly recheck: () => void;
+    /** The reason asked afresh when the machines' answer is what blocks the pick. */
+    readonly blockReasonNow: () => Promise<string | null>;
     readonly linkBeforeSend: () => Promise<string | null>;
+    readonly sendSettled: () => void;
   };
 }
 
@@ -414,12 +416,14 @@ export function useComposerSend(input: ComposerSendInput) {
     machinePick,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
-  const moveTargetLinks = useLinkedEnvironments(machinePick.held?.environmentId ?? null);
-  // A pick that links on send links back to this thread's machine before the message goes.
+  const moveTargetLinks = useLinkedEnvironmentsRead(machinePick.held?.environmentId ?? null);
+  // A pick that links on send links back to this thread's machine before the message goes. When
+  // this app cannot read the target's links, the thread's own machine is given the benefit of the
+  // doubt; any other machine's thread is refused, since nothing here can check it.
   const moveTargetLinkedEnvironments =
-    machinePick.held?.linksOnSend === true
-      ? new Map([...moveTargetLinks, [environmentId, ""]])
-      : moveTargetLinks;
+    machinePick.held?.linksOnSend === true || !moveTargetLinks.known
+      ? new Map([...moveTargetLinks.names, [environmentId, ""]])
+      : moveTargetLinks.names;
   const startMove = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const cancelMove = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
   // Read fresh from the server: the shell this client holds can lag a failed start.
@@ -656,18 +660,26 @@ export function useComposerSend(input: ComposerSendInput) {
       if (!strandedThread) return false;
       const owner =
         readEnvironmentPresentation(strandedThread.environmentId)?.entry.target.label ?? null;
+      const unchecked =
+        readBy !== environmentId && !moveTargetLinks.known
+          ? (machinePick.held?.label ?? null)
+          : null;
       toastManager.add(
         stackedThreadToast({
           type: "warning",
           title: m(msg("Attached thread is on another machine")),
           description:
-            owner === null
+            unchecked !== null
               ? m(
-                  msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to its machine to send.`,
+                  msg`This app can't check whether ${{ machine: unchecked }} can read "${{ title: strandedThread.title }}". Remove it to send.`,
                 )
-              : m(
-                  msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to ${{ owner }} to send.`,
-                ),
+              : owner === null
+                ? m(
+                    msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to its machine to send.`,
+                  )
+                : m(
+                    msg`This machine's agent can't read "${{ title: strandedThread.title }}". Remove it, or switch back to ${{ owner }} to send.`,
+                  ),
         }),
       );
       return true;
@@ -1118,10 +1130,14 @@ export function useComposerSend(input: ComposerSendInput) {
     if (moveTarget !== null) {
       // The move starts from the handed-off history there, so nothing compacts here first.
       if (machinePick.blockReason !== null) {
-        setThreadError(threadIdForSend, machinePick.blockReason);
-        // The reason may be stale (the machine is back): the next send sees a fresh answer.
-        machinePick.recheck();
-        return;
+        // In flight while the machines are asked again, so a second press waits for this one.
+        sendInFlightRef.current = true;
+        const reason = await machinePick.blockReasonNow();
+        sendInFlightRef.current = false;
+        if (reason !== null) {
+          setThreadError(threadIdForSend, reason);
+          return;
+        }
       }
       if (
         isCurrentRouteThread() &&
@@ -2168,8 +2184,7 @@ export function useComposerSend(input: ComposerSendInput) {
     if (ready && draftReady) return onSendLatest(...args);
   };
   const sendWithEnvironmentRefreshLatest = useStableCallback(sendWithEnvironmentRefresh);
-  const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
-    args[0]?.preventDefault();
+  const routeSend = async (...args: Parameters<typeof onSend>) => {
     const workspaceDefault =
       draftId && !sendInFlightRef.current ? readPendingWorkspaceDefault(draftId) : null;
     if (workspaceDefault === null) return sendWithEnvironmentRefresh(...args);
@@ -2177,6 +2192,14 @@ export function useComposerSend(input: ComposerSendInput) {
     if (result === "moved") reportDraftChangedBeforeSend();
     if (result === false || result === "moved" || !draftReady || !sameRoute) return;
     return sendWithEnvironmentRefreshLatest(...args);
+  };
+  const onSendWithRouting = async (...args: Parameters<typeof onSend>) => {
+    args[0]?.preventDefault();
+    try {
+      return await routeSend(...args);
+    } finally {
+      machinePick.sendSettled();
+    }
   };
   // No load-balancing refresh: it bails once the draft is no longer displayed, which is the
   // only time a detached send runs, so the draft keeps the environment it was dictated for.

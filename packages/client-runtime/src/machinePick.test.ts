@@ -5,11 +5,16 @@ import {
   ProviderInstanceId,
   type ThreadHandoffOption,
 } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   heldMachinePickBlockReason,
+  linkableUrls,
   linkBothWays,
+  linkOnSendBlock,
+  linkOnSendRequest,
+  linkOnSendUndo,
   machinePickAvailable,
   machinePickRows,
   returnedMoveMessage,
@@ -491,5 +496,110 @@ describe("linking on send", () => {
     expect([a, b]).toEqual(["Box did not answer.", null]);
     expect(again.calls.filter((call) => call.startsWith("unlink"))).toEqual([]);
     expect(again.links.get("laptop→box")).toEqual({ access: "full-access", linkedAt: 100 });
+  });
+});
+
+describe("the requests linking on send makes", () => {
+  const studioUrls = [
+    "http://192.168.1.20:4773/",
+    "https://studio.example.com/",
+    "http://studio.tail1234.ts.net:4773/",
+  ];
+
+  it("links with full access, unless already linked, only at the machine it means", () => {
+    expect(
+      linkOnSendRequest({ environmentId: studio, label: "Studio", urls: studioUrls }, "CODE-1"),
+    ).toEqual({
+      // A LAN address over plain http would carry the code unencrypted, so the server refuses it.
+      url: "https://studio.example.com/",
+      alternateUrls: ["http://studio.tail1234.ts.net:4773/"],
+      pairingCode: "CODE-1",
+      access: "full-access",
+      expectedEnvironmentId: studio,
+      expectedLabel: "Studio",
+      unlessLinked: true,
+    });
+    expect(
+      linkOnSendRequest(
+        { environmentId: studio, label: " ", urls: ["https://studio.example.com/"] },
+        "CODE-1",
+      ),
+    ).toEqual({
+      url: "https://studio.example.com/",
+      pairingCode: "CODE-1",
+      access: "full-access",
+      expectedEnvironmentId: studio,
+      unlessLinked: true,
+    });
+  });
+
+  it("has nothing to send to a machine reached only over plain http on the LAN", () => {
+    expect(
+      linkOnSendRequest(
+        { environmentId: studio, label: "Studio", urls: ["http://192.168.1.20:4773/"] },
+        "CODE-1",
+      ),
+    ).toBeNull();
+  });
+
+  it("undoes only the link it made, by when it was made", () => {
+    const linkedAt = DateTime.makeUnsafe("2026-12-05T10:00:00.000Z");
+    expect(linkOnSendUndo(studio, { linkedAt })).toEqual({ environmentId: studio, linkedAt });
+  });
+
+  it("keeps the addresses the server would send credentials to", () => {
+    expect(
+      linkableUrls([
+        ...studioUrls,
+        "http://100.101.102.103:4773/",
+        "http://[fd7a:115c:a1e0::1]:4773/",
+        "ftp://studio.example.com/",
+        "not a url",
+      ]),
+    ).toEqual([
+      "https://studio.example.com/",
+      "http://studio.tail1234.ts.net:4773/",
+      "http://[fd7a:115c:a1e0::1]:4773/",
+    ]);
+  });
+});
+
+describe("why a machine cannot link on send", () => {
+  const reachable = { linksUnlessLinked: true, urls: ["https://box.example.com/"] };
+  const block = (overrides: Partial<Parameters<typeof linkOnSendBlock>[0]> = {}) =>
+    linkOnSendBlock({
+      source: reachable,
+      target: reachable,
+      mayLink: true,
+      linkBackAccess: undefined,
+      ...overrides,
+    });
+
+  it("offers a machine both can reach that does not link back with less", () => {
+    expect(block()).toBeNull();
+    expect(block({ linkBackAccess: "full-access" })).toBeNull();
+    expect(
+      block({ target: { linksUnlessLinked: true, urls: ["http://box.tail1234.ts.net:4773/"] } }),
+    ).toBeNull();
+  });
+
+  it("greys out a machine reached only over plain http on the LAN, either way", () => {
+    const lanOnly = { linksUnlessLinked: true, urls: ["http://192.168.1.30:4773/"] };
+    expect(block({ target: lanOnly })).toBe("no-address");
+    expect(block({ source: lanOnly })).toBe("no-address-back");
+    expect(block({ target: { linksUnlessLinked: true, urls: [] } })).toBe("no-address");
+  });
+
+  it("says why in order: versions, permission, addresses, then the link back", () => {
+    expect(block({ source: { ...reachable, linksUnlessLinked: false }, mayLink: false })).toBe(
+      "update-source",
+    );
+    expect(block({ target: { ...reachable, linksUnlessLinked: false }, mayLink: false })).toBe(
+      "update",
+    );
+    expect(block({ mayLink: false, target: { linksUnlessLinked: true, urls: [] } })).toBe(
+      "permission",
+    );
+    expect(block({ linkBackAccess: "read-only" })).toBe("restricted-back");
   });
 });
