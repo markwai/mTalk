@@ -1092,7 +1092,12 @@ it("the queued move offers Edit and Remove only to who may move the thread, and 
       scopes: session.scopes.filter((scope: string) => scope !== AuthOrchestrationOperateScope),
     });
   };
-  using _session = { [Symbol.dispose]: () => (globalThis.fetch = fakeFetch) };
+  using _session = {
+    [Symbol.dispose]: () => {
+      globalThis.fetch = fakeFetch;
+      refreshSession();
+    },
+  };
   await using _app = await openThread(thread.id, "Answer 0 for thread-machine-queued-viewer.");
   refreshSession();
   await setThreadHandoff(thread.id, {
@@ -1113,6 +1118,64 @@ it("the queued move offers Edit and Remove only to who may move the thread, and 
   for (const name of ["Resume", "Edit queued message", "Remove queued message"]) {
     await expect.element(row.getByRole("button", { name })).not.toBeInTheDocument();
   }
+});
+
+it("a viewer who may not move the thread gets no failed move's message back and lets nothing go", async () => {
+  const thread = threadWithHistory("thread-machine-follow-viewer", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  using acks = recordCancels();
+  const fakeFetch = globalThis.fetch;
+  let dropped: string | null = AuthOrchestrationOperateScope;
+  globalThis.fetch = async (input, init) => {
+    const response = await fakeFetch(input, init);
+    if (
+      new URL(input instanceof Request ? input.url : String(input), window.location.href)
+        .pathname !== "/api/auth/session"
+    ) {
+      return response;
+    }
+    const session = await response.json();
+    return Response.json({
+      ...session,
+      scopes: session.scopes.filter((scope: string) => scope !== dropped),
+    });
+  };
+  using _session = {
+    [Symbol.dispose]: () => {
+      globalThis.fetch = fakeFetch;
+      refreshSession();
+    },
+  };
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-follow-viewer.");
+  refreshSession();
+  // The machine control goes once the session says this viewer may not move the thread.
+  await expect.element(page.getByRole("combobox", { name: "Run on" })).not.toBeInTheDocument();
+  await setThreadHandoff(
+    thread.id,
+    failedMove("handoff-viewer-a", { message: { messageId: "message-viewer-a", text: "First" } }),
+  );
+  await expect.element(page.getByText("Box refused handoff-viewer-a.")).toBeVisible();
+  // A later move rendered means the follower has run for the first.
+  await setThreadHandoff(
+    thread.id,
+    failedMove("handoff-viewer-b", { message: { messageId: "message-viewer-b", text: "Second" } }),
+  );
+  await expect.element(page.getByText("Box refused handoff-viewer-b.")).toBeVisible();
+  expect(draftOf(thread.id)?.prompt ?? "").toBe("");
+  expect(draftOf(thread.id)?.returnedMoveMessageIds).toBeUndefined();
+  expect(pickedMachine(thread.id)).toBeUndefined();
+  expect(acks.cancels).toEqual([]);
+
+  // Given the right to move it, the same viewer takes the message back.
+  dropped = null;
+  refreshSession();
+  await vi.waitFor(() => expect(draftOf(thread.id)?.prompt).toBe("Second"));
+  await vi.waitFor(() =>
+    expect(acks.cancels).toEqual([
+      { threadId: thread.id, handoffId: "handoff-viewer-b", messageId: "message-viewer-b" },
+    ]),
+  );
 });
 
 it("the draft's permission mode is set on the thread before its message moves it", async () => {
@@ -1251,7 +1314,12 @@ it("Send again sends the moved message with the composer's model, given the righ
         scopes: session.scopes.filter((scope: string) => scope !== AuthOrchestrationOperateScope),
       });
     };
-    using _session = { [Symbol.dispose]: () => (globalThis.fetch = fakeFetch) };
+    using _session = {
+      [Symbol.dispose]: () => {
+        globalThis.fetch = fakeFetch;
+        refreshSession();
+      },
+    };
     await using _app = await openThread(thread.id, "Answer 0 for thread-machine-resend-denied.");
     refreshSession();
     await deliver();
