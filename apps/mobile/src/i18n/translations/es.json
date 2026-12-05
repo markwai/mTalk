@@ -12822,5 +12822,12 @@
   "0ee67c40e79362f8": "Falta la carpeta de trabajo",
   "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
-  "6837963e9a802a65": "Carpeta actual"
+  "6837963e9a802a65": "Carpeta actual",
+  "27a7a3673418f3a2": ["Actualiza mTalk en ", ["machine"]],
+  "fd3efa53e1612a1a": ["No hay ", ["provider"], " en ", ["machine"], ". Cambia de modelo primero."],
+  "f922ff76358c424b": "Este dispositivo no puede vincular estas máquinas.",
+  "bb7a0958be9b43a3": [["source"], " no tiene una dirección para ", ["machine"], "."],
+  "4bf9a0873b2618c8": ["Comprobando ", ["machine"], "…"],
+  "5a2706142f66dcab": [["machine"], " ya no puede recibir este hilo."],
+  "8dfead3c3cd6c294": ["Elige un proyecto en ", ["machine"], "."]
 }

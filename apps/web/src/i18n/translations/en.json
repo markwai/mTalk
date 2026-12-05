@@ -22132,5 +22132,36 @@
         "other": [["count"], " more wait outside this filter."]
       }
     ]
-  ]
+  ],
+  "27a7a3673418f3a2": ["Update mTalk on ", ["machine"]],
+  "fd3efa53e1612a1a": ["No ", ["provider"], " on ", ["machine"], ". Switch model first."],
+  "f922ff76358c424b": "This device cannot link these machines.",
+  "bb7a0958be9b43a3": [["source"], " has no address for ", ["machine"], "."],
+  "4bf9a0873b2618c8": ["Checking ", ["machine"], "…"],
+  "5a2706142f66dcab": [["machine"], " can no longer take this thread."],
+  "8dfead3c3cd6c294": ["Choose a project on ", ["machine"], "."],
+  "72e9442d66796a9a": "Links on send",
+  "dbf30432626b9014": ["Moves to ", ["machine"], " on next send"],
+  "bcf1025a64468ca6": "Moves to another machine on next send",
+  "8e4f4a8e430c7ff1": "Could not remove the queued message",
+  "d7e7855f6e0e9506": "Attach the files again",
+  "83a2066e1f38461c": "The message is back in the composer without its attachments.",
+  "6d67eab33f77bd0e": ["Queued message that moves this thread to ", ["machine"]],
+  "9d8661ea115638b2": ["Runs on ", ["machine"]],
+  "6fad8e44a97f2efb": [["count"], " attached"],
+  "1200991b25505a2a": "Could not send the queued message",
+  "f6443a6c2ee5ba18": "Clear your draft first",
+  "5fbd933792864a50": "Remove from queue and keep the thread here",
+  "a13639131a8975e6": "Send again",
+  "ed512fa2d9b5afd8": ["Moving to ", ["machine"], " after this turn"],
+  "006ae78b243cbc07": "Stopped. Send the queued message to move it.",
+  "a81c59f6e1864009": "Your message runs there once everything queued here is done.",
+  "5585bb00ac93ceac": "The thread did not move, so your message is back in the composer without its attachments.",
+  "903dd0af9be69c75": ["No address reaches ", ["machine"], "."],
+  "380320b1296dc6f1": "Linking was interrupted.",
+  "e9f37ac3272f33db": ["Move to ", ["machine"], " on next send"],
+  "9033baaf8b679754": ["No project on ", ["machine"], " has this repository."],
+  "3bb403727623f546": ["Use ", ["machine"]],
+  "dc0b07e3e259d614": "Choose the project the thread continues in there.",
+  "decea68c197d0c56": "The move may have started. Check this thread before sending again."
 }

@@ -22263,5 +22263,36 @@
         "other": [["count"], " till väntar utanför det här filtret."]
       }
     ]
-  ]
+  ],
+  "27a7a3673418f3a2": ["Uppdatera mTalk på ", ["machine"]],
+  "fd3efa53e1612a1a": ["Ingen ", ["provider"], " på ", ["machine"], ". Byt modell först."],
+  "f922ff76358c424b": "Den här enheten kan inte länka de här maskinerna.",
+  "bb7a0958be9b43a3": [["source"], " har ingen adress till ", ["machine"], "."],
+  "4bf9a0873b2618c8": ["Kontrollerar ", ["machine"], "…"],
+  "5a2706142f66dcab": [["machine"], " kan inte längre ta emot den här tråden."],
+  "8dfead3c3cd6c294": ["Välj ett projekt på ", ["machine"], "."],
+  "72e9442d66796a9a": "Länkas när du skickar",
+  "dbf30432626b9014": ["Flyttas till ", ["machine"], " när du skickar nästa gång"],
+  "bcf1025a64468ca6": "Flyttas till en annan maskin när du skickar nästa gång",
+  "8e4f4a8e430c7ff1": "Det gick inte att ta bort meddelandet i kön",
+  "d7e7855f6e0e9506": "Bifoga filerna igen",
+  "83a2066e1f38461c": "Meddelandet är tillbaka i skrivfältet utan sina bilagor.",
+  "6d67eab33f77bd0e": ["Meddelande i kön som flyttar tråden till ", ["machine"]],
+  "9d8661ea115638b2": ["Körs på ", ["machine"]],
+  "6fad8e44a97f2efb": [["count"], " bifogade"],
+  "1200991b25505a2a": "Det gick inte att skicka meddelandet i kön",
+  "f6443a6c2ee5ba18": "Töm ditt utkast först",
+  "5fbd933792864a50": "Ta bort från kön och behåll tråden här",
+  "a13639131a8975e6": "Skicka igen",
+  "ed512fa2d9b5afd8": ["Flyttas till ", ["machine"], " efter den här omgången"],
+  "006ae78b243cbc07": "Stoppad. Skicka meddelandet i kön för att flytta den.",
+  "a81c59f6e1864009": "Ditt meddelande körs där när allt i kön här är klart.",
+  "5585bb00ac93ceac": "Tråden flyttades inte, så ditt meddelande är tillbaka i skrivfältet utan sina bilagor.",
+  "903dd0af9be69c75": ["Ingen adress når ", ["machine"], "."],
+  "380320b1296dc6f1": "Länkningen avbröts.",
+  "e9f37ac3272f33db": ["Flytta till ", ["machine"], " när du skickar nästa gång"],
+  "9033baaf8b679754": ["Inget projekt på ", ["machine"], " har det här repot."],
+  "3bb403727623f546": ["Använd ", ["machine"]],
+  "dc0b07e3e259d614": "Välj projektet där tråden fortsätter.",
+  "decea68c197d0c56": "Flytten kan ha börjat. Kontrollera tråden innan du skickar igen."
 }

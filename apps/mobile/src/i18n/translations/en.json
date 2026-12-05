@@ -12614,5 +12614,12 @@
   "0ee67c40e79362f8": "Workspace folder missing",
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
-  "6837963e9a802a65": "Current folder"
+  "6837963e9a802a65": "Current folder",
+  "27a7a3673418f3a2": ["Update mTalk on ", ["machine"]],
+  "fd3efa53e1612a1a": ["No ", ["provider"], " on ", ["machine"], ". Switch model first."],
+  "f922ff76358c424b": "This device cannot link these machines.",
+  "bb7a0958be9b43a3": [["source"], " has no address for ", ["machine"], "."],
+  "4bf9a0873b2618c8": ["Checking ", ["machine"], "…"],
+  "5a2706142f66dcab": [["machine"], " can no longer take this thread."],
+  "8dfead3c3cd6c294": ["Choose a project on ", ["machine"], "."]
 }

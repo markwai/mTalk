@@ -122,6 +122,10 @@ import {
 } from "@t3tools/client-runtime/state/thread-workflows";
 import { resolvePendingHandoff } from "@t3tools/client-runtime/handoff";
 import { HandoffRow } from "./chat/V2LifecycleRow";
+import { TimelineSystemDivider } from "./chat/TimelineSystemDivider";
+import { isMessageMove, QueuedMoveMessage } from "./chat/QueuedMoveMessage";
+import { ArrowRightLeftIcon } from "lucide-react";
+import { useComposerMachinePick } from "./chat/useComposerMachinePick";
 import {
   codexFeedbackMessage,
   deriveWorkspaceMutationId,
@@ -1579,6 +1583,20 @@ export default function ChatView(props: ChatViewProps) {
   });
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
+  const machinePick = useComposerMachinePick({
+    threadRef: isServerThread ? (activeThreadRef ?? null) : null,
+    started: envLocked,
+    provider: {
+      instanceId:
+        activeProviderInstanceId ??
+        activeThread?.modelSelection.instanceId ??
+        ("" as ProviderInstanceId),
+      label: selectedProviderEntry?.displayName ?? "",
+    },
+    openMoveRequest: (serverProjection?.turnItems ?? EMPTY_TURN_ITEMS).some(
+      (item) => item.type === "handoff_request" && item.handoffStatus === "pending",
+    ),
+  });
   const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
   const activeUsageModel =
     [
@@ -2071,6 +2089,7 @@ export default function ChatView(props: ChatViewProps) {
     !embedded &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
+      offersOtherMachines: machinePick.offersOtherMachines,
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       isGitRepo,
@@ -3129,6 +3148,22 @@ export default function ChatView(props: ChatViewProps) {
         openThreadFind(activeThreadKey);
       },
       "composer.cycleHost": ({ event }) => {
+        const pickControl = machinePick.control;
+        if (!canChangeEnvironment && envLocked && pickControl !== null) {
+          event.preventDefault();
+          // The machines are asked on first use; the next press moves the pick on.
+          if (pickControl.rows === null) {
+            pickControl.onOpenChange(true);
+            return true;
+          }
+          const pickable = pickControl.rows.filter((row) => row.current || row.reason === null);
+          const index = pickable.findIndex(
+            (row) => row.environmentId === (pickControl.picked ?? activeThread?.environmentId),
+          );
+          const next = pickable[(index + 1) % pickable.length];
+          if (next) pickControl.onPick(next.environmentId);
+          return true;
+        }
         if (!canChangeEnvironment) return false;
         if (event.repeat) return;
         const currentId = readPendingEnvironmentChange()?.environmentId ?? environmentId;
@@ -3374,6 +3409,7 @@ export default function ChatView(props: ChatViewProps) {
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
     linkCheckoutPullRequest,
+    machinePick,
   });
 
   const onWorktreeSetupWorkLocally = () => {
@@ -3527,7 +3563,30 @@ export default function ChatView(props: ChatViewProps) {
       .join(" · ") || null;
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
+  const machinePickNotice =
+    machinePick.held === null ? null : (
+      <div className="chat-content-lane">
+        <TimelineSystemDivider
+          label={gt`Moves to another machine on next send`}
+          icon={ArrowRightLeftIcon}
+          showDetailSeparator
+          detail={
+            <span>
+              {machinePick.sourceLabel ?? gt`This machine`} → {machinePick.held.label}
+            </span>
+          }
+          actionLabel={gt`Keep it here`}
+          onAction={machinePick.keepHere}
+        />
+      </div>
+    );
+  const queuedMove =
+    activeThreadRef !== null && isMessageMove(activeThreadShell?.handoff) ? (
+      <QueuedMoveMessage threadRef={activeThreadRef} handoff={activeThreadShell.handoff} />
+    ) : null;
   const timelineFooter =
+    queuedMove === null &&
+    machinePickNotice === null &&
     pendingHandoff === null &&
     !hasThreadNow &&
     threadStatusLine === null &&
@@ -3535,6 +3594,7 @@ export default function ChatView(props: ChatViewProps) {
     !hasQueuedTurns &&
     missingWorkspace === null ? null : (
       <>
+        {machinePickNotice}
         {pendingHandoff === null ? null : (
           <div className="chat-content-lane">
             <HandoffRow
@@ -3555,6 +3615,7 @@ export default function ChatView(props: ChatViewProps) {
           />
         ) : null}
         {hasQueuedTurns ? queuedRunsControl : null}
+        {queuedMove}
         {missingWorkspace !== null && activeThreadRef !== null ? (
           <MissingWorkspaceWarning
             thread={activeThreadRef}
@@ -4271,6 +4332,7 @@ export default function ChatView(props: ChatViewProps) {
                                       : undefined
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
+                                  machinePick={machinePick.control}
                                   {...(isServerThread
                                     ? {}
                                     : {
@@ -4367,6 +4429,7 @@ export default function ChatView(props: ChatViewProps) {
                   offersWorkspaceModes={workspaceModesOffered}
                   envLocked={envLocked}
                   availableEnvironments={logicalProjectEnvironments}
+                  machinePick={machinePick.control}
                   autoEnvironmentLabel={autoEnvironmentLabel}
                   onAutoEnvironment={
                     draftId &&
@@ -4519,6 +4582,7 @@ export default function ChatView(props: ChatViewProps) {
       />
       {embedded ? null : <LinkPullRequestDialogHost />}
       {embedded || backgroundThread ? null : <ThreadHandoffFollower shell={activeThreadShell} />}
+      {machinePick.projectDialog}
       <ThreadVisitWatermark threadRef={routeThreadRef} />
       <ExpandedImageDialogHost threadKey={routeThreadKey} />
     </div>

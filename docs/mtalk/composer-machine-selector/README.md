@@ -1,6 +1,6 @@
 # Composer Machine Selector
 
-> **Status:** Planned. Signed off 2026-12-04; not built.
+> **Status:** In progress. Signed off 2026-12-04. PR 1 (contracts, server, web/desktop) built; PR 2 (mobile) to do.
 
 ## 1. Problem & Goal
 
@@ -101,7 +101,7 @@ Columns: # | Action / case | What happens | When | Who chose | Type | Why
 
 ## 5. Implementation
 
-Not built. Plan:
+Plan:
 
 1. **PR 1: contracts + server + web/desktop.** All A and B rows except A3, B15, B16.
 2. **PR 2: mobile.** A3, B15, B16 and the mobile side of the rest.

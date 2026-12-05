@@ -14,7 +14,7 @@ Each initiative gets its own folder (`docs/mtalk/<workstream>/`) capturing the p
 | [ios-multi-window](ios-multi-window/README.md)           | In progress | Multiple windows on iPad and the unfolded iPhone Duo: adopt upstream t3code#35363 as the base, plus "Open in New Window" for a thread and per-window restore in v1.                                                         |
 | [fleet-usage](fleet-usage/README.md)                     | In progress | One Limits view of every Claude, Codex and Gemini account on every device: full hub account rows, hub detection, sources on mobile, then a usage host chosen from a fleet panel. First step of the graphical fleet manager. |
 | [no-project-everywhere](no-project-everywhere/README.md) | In review   | No project threads on every connected machine: the server searches for a scratch folder outside any Git work tree instead of turning No project off, and mobile and web list every connected machine.                       |
-| [composer-machine-selector](composer-machine-selector/README.md) | Planned     | Change a started thread's machine from the composer like its model: the pick is held until the next message, then the thread moves and the message runs there.                                                              |
+| [composer-machine-selector](composer-machine-selector/README.md) | In progress | Change a started thread's machine from the composer like its model: the pick is held until the next message, then the thread moves and the message runs there.                                                              |
 
 ### Recommended Workstream Layout
 

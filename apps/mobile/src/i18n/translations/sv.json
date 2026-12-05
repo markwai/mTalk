@@ -12687,5 +12687,12 @@
   "0ee67c40e79362f8": "Arbetsmappen saknas",
   "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
   "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
-  "6837963e9a802a65": "Nuvarande mapp"
+  "6837963e9a802a65": "Nuvarande mapp",
+  "27a7a3673418f3a2": ["Uppdatera mTalk på ", ["machine"]],
+  "fd3efa53e1612a1a": ["Ingen ", ["provider"], " på ", ["machine"], ". Byt modell först."],
+  "f922ff76358c424b": "Den här enheten kan inte länka de här maskinerna.",
+  "bb7a0958be9b43a3": [["source"], " har ingen adress till ", ["machine"], "."],
+  "4bf9a0873b2618c8": ["Kontrollerar ", ["machine"], "…"],
+  "5a2706142f66dcab": [["machine"], " kan inte längre ta emot den här tråden."],
+  "8dfead3c3cd6c294": ["Välj ett projekt på ", ["machine"], "."]
 }

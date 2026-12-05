@@ -108,6 +108,8 @@ import {
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
+import { threadHandoffEnvironment } from "../../state/threadHandoff";
+import type { HeldMachinePick } from "@t3tools/client-runtime/machine-pick";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
@@ -313,6 +315,12 @@ interface ComposerSendInput {
   }) => Promise<AtomCommandResult<void, unknown>>;
   /** Links a checked-out pull request to its thread; best effort, failures only logged. */
   readonly linkCheckoutPullRequest: (threadRef: ScopedThreadRef, url: string) => void;
+  /** A machine held in this thread's draft: its next message moves the thread there. */
+  readonly machinePick: {
+    readonly held: HeldMachinePick | null;
+    readonly blockReason: string | null;
+    readonly linkBeforeSend: () => Promise<string | null>;
+  };
 }
 
 /**
@@ -397,8 +405,13 @@ export function useComposerSend(input: ComposerSendInput) {
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
     linkCheckoutPullRequest,
+    machinePick,
   } = input;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
+  const moveTargetLinkedEnvironments = useLinkedEnvironments(
+    machinePick.held?.environmentId ?? null,
+  );
+  const startMove = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
@@ -615,12 +628,15 @@ export function useComposerSend(input: ComposerSendInput) {
     const warnStrandedThreadContext = (
       text: string,
       records: ReadonlyArray<ThreadContextRecord>,
+      // A message that moves the thread is read there, so its chips are checked there.
+      readBy: EnvironmentId = environmentId,
     ) => {
       const strandedThread = threadContextsOutsideEnvironment({
         text,
         records,
-        environmentId,
-        linkedEnvironments,
+        environmentId: readBy,
+        linkedEnvironments:
+          readBy === environmentId ? linkedEnvironments : moveTargetLinkedEnvironments,
       })[0];
       if (!strandedThread) return false;
       const owner =
@@ -844,7 +860,20 @@ export function useComposerSend(input: ComposerSendInput) {
     const replyTo =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
     const promptForSend = withReplyReference(draftPrompt, replyTo);
-    if (warnStrandedThreadContext(promptForSend, composerThreadContexts)) return;
+    // A held machine pick turns the next message turn into the move; answers, approval
+    // feedback and queued edits stay here.
+    const moveTarget =
+      isServerThread && !queuedRunEdit.isEditing && approvalFeedbackTarget === undefined
+        ? machinePick.held
+        : null;
+    if (
+      warnStrandedThreadContext(
+        promptForSend,
+        composerThreadContexts,
+        moveTarget?.environmentId ?? environmentId,
+      )
+    )
+      return;
     if (queuedRunEdit.isEditing) {
       // A queued message stays in its thread, so saving `/side` would send it to main.
       if (!directAnnotation && parseSideChatCommand(promptAtSend)) {
@@ -1027,6 +1056,127 @@ export function useComposerSend(input: ComposerSendInput) {
       environmentContexts: composerEnvironmentContextsSnapshot,
       messageText: messageTextForSend,
     } = sendSnapshot;
+    if (moveTarget !== null && multipleModelSelections === null) {
+      // The move starts from the handed-off history there, so nothing compacts here first.
+      if (machinePick.blockReason !== null) {
+        setThreadError(threadIdForSend, machinePick.blockReason);
+        return;
+      }
+      const movingText = formatOutgoingPrompt({
+        provider: ctxSelectedProvider,
+        model: ctxSelectedModel,
+        models: ctxSelectedProviderModels,
+        effort: ctxSelectedPromptEffort,
+        text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      });
+      if (
+        isCurrentRouteThread() &&
+        composerRef.current?.validateProviderInput(movingText) === false
+      ) {
+        return;
+      }
+      const movingCapabilities = liveAttachmentCapabilities(environmentId, composerFilesSnapshot);
+      if (movingCapabilities.fileBlockReason !== null) {
+        setThreadError(threadIdForSend, movingCapabilities.fileBlockReason);
+        return;
+      }
+      sendInFlightRef.current = true;
+      // Uploaded here first; the move carries them on to the other machine with the message.
+      startDraftAttachmentUploads(composerAttachmentsSnapshot);
+      clearComposerDraftContent(composerDraftTarget);
+      if (isCurrentRouteThread()) {
+        promptRef.current = "";
+        composerRef.current?.resetCursorState();
+      }
+      setThreadError(threadIdForSend, null);
+      let interrupted = false;
+      const moved = await settlePromise(async () => {
+        const linkFailure = await machinePick.linkBeforeSend();
+        if (linkFailure !== null) throw new Error(linkFailure);
+        // The draft's permission and plan modes ride the move, like its model.
+        const settings = await persistThreadSettingsForNextTurn({
+          threadId: threadIdForSend,
+          createdAt: new Date().toISOString(),
+          runtimeMode,
+          interactionMode: DEFAULT_INTERACTION_MODE,
+        });
+        if (settings._tag === "Failure") throw squashAtomCommandFailure(settings);
+        const attachments = await prepareTurnAttachments({
+          environmentId,
+          attachments: composerAttachmentsSnapshot,
+          usesAttachmentUploads: true,
+          draftTarget: composerDraftTarget,
+        });
+        const attachmentIds = boundAttachmentIds(attachments, composerAttachmentsSnapshot);
+        const context = buildMessageContext({
+          terminalContexts: composerTerminalContextsSnapshot,
+          reviewComments: composerReviewCommentsSnapshot,
+          previewAnnotations: composerPreviewAnnotationsSnapshot,
+          threadContexts: composerThreadContextsSnapshot,
+          environmentContexts: composerEnvironmentContextsSnapshot,
+          replyTo,
+          attachments: composerAttachmentsSnapshot.map((attachment, index) => ({
+            attachment,
+            attachmentId: attachmentIds[index] ?? attachment.id,
+          })),
+        });
+        const result = await startMove({
+          environmentId,
+          input: {
+            threadId: threadIdForSend,
+            environmentId: moveTarget.environmentId,
+            ...(moveTarget.projectId === undefined ? {} : { projectId: moveTarget.projectId }),
+            message: {
+              messageId: newMessageId(),
+              text: movingText,
+              attachments,
+              ...(context === undefined ? {} : { context }),
+              modelSelection: ctxSelectedModelSelection,
+            },
+          },
+        });
+        if (result._tag === "Failure") {
+          interrupted = isAtomCommandInterrupted(result);
+          throw squashAtomCommandFailure(result);
+        }
+      });
+      sendInFlightRef.current = false;
+      if (moved._tag === "Success") {
+        releaseDraftAttachments(composerAttachmentsSnapshot);
+        acknowledgeActiveThreadWoke();
+        return;
+      }
+      // A move that may have started keeps its message: sending it again could send it twice.
+      if (interrupted) {
+        setThreadError(
+          threadIdForSend,
+          m(msg("The move may have started. Check this thread before sending again.")),
+        );
+        return;
+      }
+      // Nothing moved: the message goes back in the composer, and the pick stays.
+      const retryImages = restoreComposerDraft(composerDraftTarget, sendSnapshot);
+      if (isCurrentRouteThread()) {
+        promptRef.current = sendSnapshot.draftText;
+        composerImagesRef.current = retryImages;
+        composerFilesRef.current = composerFilesSnapshot;
+        composerTerminalContextsRef.current = composerTerminalContextsSnapshot;
+        composerRef.current?.resetCursorState({
+          cursor: collapseExpandedComposerCursor(
+            sendSnapshot.draftText,
+            sendSnapshot.draftText.length,
+          ),
+          prompt: sendSnapshot.draftText,
+          detectTrigger: true,
+        });
+      }
+      setThreadError(
+        threadIdForSend,
+        thrownErrorMessage(squashAtomCommandFailure(moved), m) ??
+          m(msg("The thread could not be moved.")),
+      );
+      return;
+    }
     // Until Git status loads the folder counts as a repository, which would refuse a plain
     // folder's worktree send for want of a base branch, so ask once before deciding.
     let projectIsGitRepo = knownIsGitRepo ?? true;

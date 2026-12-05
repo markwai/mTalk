@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "./ui/select";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import type { MachinePickControl } from "./chat/useComposerMachinePick";
 
 interface BranchToolbarEnvironmentSelectorProps {
   autoEnvironmentLabel?: string | undefined;
@@ -29,6 +30,8 @@ interface BranchToolbarEnvironmentSelectorProps {
   availableEnvironments: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onAddToMachine?: (() => void) | undefined;
+  /** On a started thread: the machine its next message moves it to. */
+  machinePick?: MachinePickControl | null | undefined;
 }
 
 // Action values cannot collide with server-minted environment IDs.
@@ -44,6 +47,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   availableEnvironments,
   onEnvironmentChange,
   onAddToMachine,
+  machinePick,
 }: BranchToolbarEnvironmentSelectorProps) {
   const gt = useGT();
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -64,6 +68,16 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     })),
     ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt`Add to another machine` }] : []),
   ];
+
+  if (envLocked && machinePick) {
+    return (
+      <MachinePickSelect
+        control={machinePick}
+        current={activeEnvironment}
+        shortcutLabel={shortcutLabel}
+      />
+    );
+  }
 
   // Match the xs control's height and padding: the composer strip has no min-height,
   // and its glass seam assumes that height even when this label is the only control.
@@ -172,3 +186,106 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     </Select>
   );
 });
+
+const CURRENT_VALUE = "machine:current";
+
+/** A started thread's machine: the pick moves it with the next message, as a model pick does. */
+function MachinePickSelect(props: {
+  readonly control: MachinePickControl;
+  readonly current: EnvironmentOption | null;
+  readonly shortcutLabel: string | null;
+}) {
+  const gt = useGT();
+  const composerFloatingLayerProps = useComposerMenuProps();
+  const { control, current } = props;
+  const pickedRow = control.rows?.find((row) => row.environmentId === control.picked);
+  const shownLabel = control.pickedLabel ?? current?.label ?? gt`Run on`;
+  const items = [
+    { value: CURRENT_VALUE, label: current?.label ?? gt`This machine` },
+    ...(control.rows ?? [])
+      .filter((row) => !row.current)
+      .map((row) => ({ value: environmentValue(row.environmentId), label: row.label })),
+  ];
+  return (
+    <Select
+      modal={false}
+      value={control.picked === null ? CURRENT_VALUE : environmentValue(control.picked)}
+      onOpenChange={control.onOpenChange}
+      onValueChange={(value) => {
+        if (value === CURRENT_VALUE) {
+          const here = control.rows?.find((row) => row.current);
+          if (here) control.onPick(here.environmentId);
+        } else if (value?.startsWith("env:")) {
+          control.onPick(value.slice(4) as EnvironmentId);
+        }
+      }}
+      items={items}
+    >
+      <SharedTooltipTrigger
+        render={
+          <ComposerSelectControl
+            size="xs"
+            className="min-w-0 max-w-full"
+            aria-label={gt`Run on`}
+            data-composer-shortcut="composer.host"
+            data-composer-context-control
+          />
+        }
+        label={
+          <>
+            {control.pickedLabel === null
+              ? shownLabel
+              : gt`Moves to ${{ machine: control.pickedLabel }} on next send`}
+            {props.shortcutLabel ? ` · ${props.shortcutLabel}` : null}
+          </>
+        }
+      >
+        <EnvironmentMachineIcon
+          kind={pickedRow?.machine ?? current?.machine ?? "server"}
+          className="size-3 shrink-0"
+        />
+        <ComposerContextLabel>{shownLabel}</ComposerContextLabel>
+      </SharedTooltipTrigger>
+      <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
+        <SelectGroup>
+          <SelectGroupLabel>
+            <T>Run on</T>
+          </SelectGroupLabel>
+          <SelectItem value={CURRENT_VALUE}>
+            <span className="inline-flex items-center gap-1.5">
+              <EnvironmentMachineIcon kind={current?.machine ?? "server"} className="size-3" />
+              {current?.label ?? gt`This machine`}
+            </span>
+          </SelectItem>
+          {control.rows === null ? (
+            <p className="px-2 py-1.5 text-muted-foreground text-xs">
+              <T>Asking linked machines…</T>
+            </p>
+          ) : (
+            control.rows
+              .filter((row) => !row.current)
+              .map((row) => (
+                <SelectItem
+                  key={row.environmentId}
+                  value={environmentValue(row.environmentId)}
+                  disabled={row.reason !== null}
+                >
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="inline-flex items-center gap-1.5">
+                      <EnvironmentMachineIcon kind={row.machine} className="size-3" />
+                      {row.label}
+                    </span>
+                    {row.reason !== null || row.linksOnSend ? (
+                      <span className="ps-4.5 text-muted-foreground text-xs">
+                        {row.reason ?? gt`Links on send`}
+                      </span>
+                    ) : null}
+                  </span>
+                </SelectItem>
+              ))
+          )}
+        </SelectGroup>
+      </SelectPopup>
+    </Select>
+  );
+}

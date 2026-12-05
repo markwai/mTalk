@@ -22440,5 +22440,42 @@
         "other": [["count"], " outras aguardam fora deste filtro."]
       }
     ]
-  ]
+  ],
+  "27a7a3673418f3a2": ["Atualize o mTalk em ", ["machine"]],
+  "fd3efa53e1612a1a": [
+    "Não há ",
+    ["provider"],
+    " em ",
+    ["machine"],
+    ". Troque de modelo primeiro."
+  ],
+  "f922ff76358c424b": "Este dispositivo não pode vincular estas máquinas.",
+  "bb7a0958be9b43a3": [["source"], " não tem um endereço para ", ["machine"], "."],
+  "4bf9a0873b2618c8": ["Verificando ", ["machine"], "…"],
+  "5a2706142f66dcab": [["machine"], " não pode mais receber esta conversa."],
+  "8dfead3c3cd6c294": ["Escolha um projeto em ", ["machine"], "."],
+  "72e9442d66796a9a": "Vincula ao enviar",
+  "dbf30432626b9014": ["Vai para ", ["machine"], " no próximo envio"],
+  "bcf1025a64468ca6": "Vai para outra máquina no próximo envio",
+  "8e4f4a8e430c7ff1": "Não foi possível remover a mensagem da fila",
+  "d7e7855f6e0e9506": "Anexe os arquivos novamente",
+  "83a2066e1f38461c": "A mensagem voltou ao editor sem os anexos.",
+  "6d67eab33f77bd0e": ["Mensagem na fila que move esta conversa para ", ["machine"]],
+  "9d8661ea115638b2": ["Roda em ", ["machine"]],
+  "6fad8e44a97f2efb": [["count"], " anexados"],
+  "1200991b25505a2a": "Não foi possível enviar a mensagem da fila",
+  "f6443a6c2ee5ba18": "Limpe seu rascunho primeiro",
+  "5fbd933792864a50": "Remover da fila e manter a conversa aqui",
+  "a13639131a8975e6": "Enviar novamente",
+  "ed512fa2d9b5afd8": ["Vai para ", ["machine"], " depois deste turno"],
+  "006ae78b243cbc07": "Parado. Envie a mensagem da fila para movê-la.",
+  "a81c59f6e1864009": "Sua mensagem roda lá quando tudo o que está na fila aqui terminar.",
+  "5585bb00ac93ceac": "A conversa não foi movida, então sua mensagem voltou ao editor sem os anexos.",
+  "903dd0af9be69c75": ["Nenhum endereço alcança ", ["machine"], "."],
+  "380320b1296dc6f1": "A vinculação foi interrompida.",
+  "e9f37ac3272f33db": ["Ir para ", ["machine"], " no próximo envio"],
+  "9033baaf8b679754": ["Nenhum projeto em ", ["machine"], " tem este repositório."],
+  "3bb403727623f546": ["Usar ", ["machine"]],
+  "dc0b07e3e259d614": "Escolha o projeto em que a conversa continua lá.",
+  "decea68c197d0c56": "A mudança pode ter começado. Confira esta conversa antes de enviar de novo."
 }

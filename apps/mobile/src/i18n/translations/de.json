@@ -12859,5 +12859,12 @@
   "0ee67c40e79362f8": "Arbeitsordner fehlt",
   "2df76011417604dd": "Dieser Thread wird in einem leeren Ordner fortgesetzt. Der Gesprächsverlauf bleibt erhalten.",
   "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
-  "6837963e9a802a65": "Aktueller Ordner"
+  "6837963e9a802a65": "Aktueller Ordner",
+  "27a7a3673418f3a2": ["mTalk auf ", ["machine"], " aktualisieren"],
+  "fd3efa53e1612a1a": ["Kein ", ["provider"], " auf ", ["machine"], ". Wechsle zuerst das Modell."],
+  "f922ff76358c424b": "Dieses Gerät kann diese Maschinen nicht verknüpfen.",
+  "bb7a0958be9b43a3": [["source"], " hat keine Adresse für ", ["machine"], "."],
+  "4bf9a0873b2618c8": [["machine"], " wird geprüft…"],
+  "5a2706142f66dcab": [["machine"], " kann diesen Thread nicht mehr übernehmen."],
+  "8dfead3c3cd6c294": ["Wähle ein Projekt auf ", ["machine"], "."]
 }

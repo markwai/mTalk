@@ -146,8 +146,17 @@ export function useThreadHandoffBannerItem(
         id,
         variant: "info",
         icon,
-        title: gt`Moving to ${{ machine }} when this turn ends`,
-        description: gt`Sending a message keeps it here instead.`,
+        title:
+          handoff.message === undefined
+            ? gt`Moving to ${{ machine }} when this turn ends`
+            : gt`Moving to ${{ machine }} after this turn`,
+        // A move carrying a message takes no other; removing the message keeps the thread here.
+        description:
+          handoff.message === undefined
+            ? gt`Sending a message keeps it here instead.`
+            : handoff.held === true
+              ? gt`Stopped. Send the queued message to move it.`
+              : gt`Your message runs there once everything queued here is done.`,
         actions: (
           <Button
             size="xs"
