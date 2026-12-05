@@ -31,6 +31,7 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
+import { useCancelQueuedMove } from "./QueuedMoveMessage";
 import { restoreMoveMessageToDraft, warnReturnedMessage } from "./restoreMoveMessage";
 
 type HandoffShell = Pick<EnvironmentThreadShell, "environmentId" | "id" | "handoff"> & {
@@ -86,7 +87,7 @@ export function useThreadHandoffBannerItem(
 ): ComposerBannerStackItem | null {
   const gt = useGT();
   const navigate = useNavigate();
-  const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
+  const cancelQueued = useCancelQueuedMove();
   const adopt = useAtomCommand(threadHandoffEnvironment.adopt, { reportFailure: false });
   const [adopting, setAdopting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -178,19 +179,16 @@ export function useThreadHandoffBannerItem(
             onClick={() => {
               setCancelling(true);
               const threadRef = scopeThreadRef(shell.environmentId, shell.id);
-              void cancel({
-                environmentId: shell.environmentId,
-                input: { threadId: shell.id, handoffId: handoff.handoffId },
-              }).then((result) => {
+              void cancelQueued(threadRef, handoff.handoffId).then((result) => {
                 setCancelling(false);
                 // The message comes back to the composer beside anything typed meanwhile, and
                 // the thread stays here.
-                if (result._tag !== "Failure" && carried !== undefined) {
+                if (result === null && carried !== undefined) {
                   useComposerDraftStore.getState().setMachinePick(threadRef, null);
                   warnReturnedMessage(restoreMoveMessageToDraft(threadRef, carried));
                   return;
                 }
-                if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+                if (result === null || isAtomCommandInterrupted(result)) return;
                 const error = squashAtomCommandFailure(result);
                 toastManager.add(
                   stackedThreadToast({

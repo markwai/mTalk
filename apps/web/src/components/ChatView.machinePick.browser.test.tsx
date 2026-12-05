@@ -6,8 +6,11 @@ import {
   ChatAttachmentId,
   EnvironmentId,
   MessageId,
+  NodeId,
   ProjectId,
   ProviderInstanceId,
+  ProviderSessionId,
+  RuntimeRequestId,
   THREAD_MOVE_MESSAGE_NOT_SENT_CODE,
   ThreadHandoffError,
   type ThreadHandoffOption,
@@ -18,6 +21,7 @@ import {
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
@@ -28,7 +32,7 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
-import { readThreadShell } from "~/state/entities";
+import { readThreadHandoff, readThreadShell } from "~/state/entities";
 import { environmentSession, useEnvironmentsWithScopes } from "~/state/session";
 import { MachinePickMenuGroup } from "~/components/BranchToolbar";
 import {
@@ -452,6 +456,16 @@ const recordStarts = () => {
   return { starts, [Symbol.dispose]: () => answer[Symbol.dispose]() };
 };
 
+/** Records each cancel, including a client saying it took a failed move's message back. */
+const recordCancels = () => {
+  const cancels: Array<unknown> = [];
+  const answer = answerRpc(WS_METHODS.threadHandoffCancel, (input: never) => {
+    cancels.push(input);
+    return Effect.succeed({});
+  });
+  return { cancels, [Symbol.dispose]: () => answer[Symbol.dispose]() };
+};
+
 const pickedMachine = (threadId: ThreadId) =>
   useComposerDraftStore.getState().getComposerDraft(scopeThreadRef(ENVIRONMENT_ID, threadId))
     ?.machinePick;
@@ -742,6 +756,7 @@ it("a failed move's message comes back on a device that did not send it, beside 
   const thread = threadWithHistory("thread-machine-follow", 1);
   using _environment = installFakeEnvironment([thread], MOVES);
   using _machines = linkedMachines();
+  using acks = recordCancels();
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   await using _app = await openThread(thread.id, "Answer 0 for thread-machine-follow.");
   await userEvent.click(page.getByTestId("composer-editor"));
@@ -776,6 +791,14 @@ it("a failed move's message comes back on a device that did not send it, beside 
     }),
   );
   await expect.element(page.getByText("Attach the files again")).toBeVisible();
+  // Taken back here, so the thread can let it go.
+  await vi.waitFor(() =>
+    expect(acks.cancels).toContainEqual({
+      threadId: thread.id,
+      handoffId: "handoff-follow",
+      messageId: "message-follow",
+    }),
+  );
 
   // A view that no longer shows the message, then one that shows it again, brings back nothing.
   const { message: _message, ...withoutMessage } = followed;
@@ -1259,12 +1282,32 @@ it("with a held pick, /clear starts a fresh session here and moves nothing", asy
   expect(pickedMachine(thread.id)).toMatchObject({ environmentId: BOX });
 });
 
-it("with a held pick, /clear while a question waits answers it here and moves nothing", async () => {
-  const thread = questionTakingAnyAnswer("thread-machine-clear-question");
+// A waiting approval leaves `/clear` no fresh session to arm, so it reaches the send as a message.
+it("with a held pick, /clear while an approval waits stays here and moves nothing", async () => {
+  const asking = threadWithHistory("thread-machine-clear-approval", 1);
+  const thread = {
+    ...asking,
+    runtimeRequests: [
+      {
+        id: RuntimeRequestId.make("thread-machine-clear-approval-request"),
+        nodeId: NodeId.make("thread-machine-clear-approval-node"),
+        providerTurnId: null,
+        nativeRequestRef: null,
+        kind: "command" as const,
+        status: "pending" as const,
+        responseCapability: {
+          type: "live" as const,
+          providerSessionId: ProviderSessionId.make("thread-machine-clear-approval-session"),
+        },
+        createdAt: DateTime.makeUnsafe("2026-03-17T19:12:28.000Z"),
+        resolvedAt: null,
+      },
+    ],
+  };
   using _environment = installFakeEnvironment([thread], MOVES);
   using _machines = linkedMachines();
   using moves = recordStarts();
-  await using _app = await openThread(thread.id, "Which file should change?");
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-clear-approval.");
   refreshSession();
   useComposerDraftStore.getState().setMachinePick(scopeThreadRef(ENVIRONMENT_ID, thread.id), {
     environmentId: BOX,
@@ -1276,12 +1319,162 @@ it("with a held pick, /clear while a question waits answers it here and moves no
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() =>
     expect(dispatchedCommands()).toContainEqual(
-      expect.objectContaining({ type: "runtime-request.respond", threadId: thread.id }),
+      expect.objectContaining({ type: "message.dispatch", threadId: thread.id }),
     ),
   );
   await sendSettled(thread.id);
   expect(moves.starts).toEqual([]);
   expect(pickedMachine(thread.id)).toMatchObject({ environmentId: BOX });
+});
+
+it("an Edit whose cancel went through with its answer lost brings the message back once", async () => {
+  const thread = threadWithHistory("thread-machine-edit-lost", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  // The server cancels the move; its answer never arrives.
+  using _cancel = answerRpc(WS_METHODS.threadHandoffCancel, () =>
+    Effect.promise(() => setThreadHandoff(thread.id, undefined, { deliver: false })).pipe(
+      Effect.andThen(
+        Effect.fail(new ThreadHandoffError({ reason: "failed", message: "The answer was lost." })),
+      ),
+    ),
+  );
+  await using _app = await openThread(thread.id, "Answer 0 for thread-machine-edit-lost.");
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  await setThreadHandoff(thread.id, {
+    state: "pending",
+    handoffId: "handoff-edit-lost",
+    environmentId: BOX,
+    label: "Box",
+    message: {
+      messageId: MessageId.make("message-edit-lost"),
+      text: "Carry on there",
+      attachments: [],
+    },
+  });
+  const row = page.getByRole("region", { name: "Queued message that moves this thread to Box" });
+  await row.getByRole("button", { name: "Edit queued message" }).click();
+  await vi.waitFor(() =>
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toMatchObject({
+      prompt: "Carry on there",
+      returnedMoveMessageIds: ["message-edit-lost"],
+      machinePick: { environmentId: BOX, label: "Box" },
+    }),
+  );
+  // The thread hears of the cancel late; nothing more comes back.
+  await setThreadHandoff(thread.id, undefined);
+  await expect.element(row).not.toBeInTheDocument();
+  expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt).toBe(
+    "Carry on there",
+  );
+  expect(document.body.textContent).not.toContain("Could not remove the queued message");
+});
+
+it("a move the thread reports failed before its start answers gives this send's whole draft back", async () => {
+  const thread = threadWithHistory("thread-machine-failed-before-answer", 1);
+  using _environment = installFakeEnvironment([thread], MOVES);
+  using _machines = linkedMachines();
+  using acks = recordCancels();
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  // The move is queued, then fails, and the thread hears of the failure before the start's answer.
+  using _start = answerRpc(
+    WS_METHODS.threadHandoffStart,
+    (input: Parameters<typeof queuedMove>[0]) =>
+      Effect.promise(async () => {
+        const queued = queuedMove(input);
+        await setThreadHandoff(thread.id, {
+          state: "failed",
+          handoffId: queued.handoffId,
+          environmentId: BOX,
+          label: "Box",
+          lastError: "Box refused the bundle.",
+          message: {
+            ...queued.message,
+            attachments: [
+              {
+                type: "file",
+                id: ChatAttachmentId.make("held-there"),
+                name: "notes.txt",
+                mimeType: "text/plain",
+                sizeBytes: 5,
+              },
+            ],
+          },
+        });
+        await vi.waitFor(() => expect(readThreadHandoff(threadRef)?.state).toBe("failed"));
+        return queued;
+      }),
+  );
+  await using _app = await openThread(
+    thread.id,
+    "Answer 0 for thread-machine-failed-before-answer.",
+  );
+  useComposerDraftStore.getState().setMachinePick(threadRef, { environmentId: BOX, label: "Box" });
+  await expect.element(page.getByText("Moves to another machine on next send")).toBeVisible();
+
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("Ship it there{Enter}");
+  await sendSettled(thread.id);
+  await vi.waitFor(() =>
+    expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toMatchObject({
+      prompt: "Ship it there",
+      returnedMoveMessageIds: [expect.any(String)],
+      machinePick: { environmentId: BOX },
+    }),
+  );
+  const [messageId] =
+    useComposerDraftStore.getState().getComposerDraft(threadRef)?.returnedMoveMessageIds ?? [];
+  expect(acks.cancels).toContainEqual({
+    threadId: thread.id,
+    handoffId: `handoff-${messageId}`,
+    messageId,
+  });
+  // The draft came back from this send, not as the move's copy whose file stayed there.
+  expect(document.body.textContent).not.toContain("Attach the files again");
+});
+
+it("a project asked for on one thread is not asked for on the next thread shown", async () => {
+  const thread = threadWithHistory("thread-machine-project-a", 1);
+  const other = threadWithHistory("thread-machine-project-b", 1);
+  using _environment = installFakeEnvironment([thread, other], MOVES);
+  using _names = answerRpc(WS_METHODS.peerLinksNames, () =>
+    Effect.succeed({ links: [{ environmentId: BOX, label: "Box" }] }),
+  );
+  using _options = answerRpc(WS_METHODS.threadHandoffOptions, () =>
+    Effect.succeed({
+      options: [{ ...box, projectId: null, projectSelectionRequired: true, projectChoices: [] }],
+    }),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText("Answer 0 for thread-machine-project-a.")).toBeVisible();
+  await page.getByRole("combobox", { name: "Run on" }).click();
+  await page.getByRole("option", { name: /Box/ }).click();
+  await expect.element(page.getByText("Move to Box on next send")).toBeVisible();
+
+  const show = (threadId: ThreadId) =>
+    router.navigate({
+      to: "/$environmentId/$threadId",
+      params: { environmentId: ENVIRONMENT_ID, threadId },
+    });
+  await show(other.id);
+  await expect.element(page.getByText("Answer 0 for thread-machine-project-b.")).toBeVisible();
+  await expect.element(page.getByText("Move to Box on next send")).not.toBeInTheDocument();
+  await show(thread.id);
+  await expect.element(page.getByText("Answer 0 for thread-machine-project-a.")).toBeVisible();
+  await expect.element(page.getByText("Move to Box on next send")).not.toBeInTheDocument();
+  expect(pickedMachine(thread.id)).toBeUndefined();
+  expect(pickedMachine(other.id)).toBeUndefined();
 });
 
 it("the cycle-host shortcut on a freshly opened thread steps the pick once the machines answer", async () => {
@@ -1386,8 +1579,6 @@ it("a message with a file attached carries the file and its context record into 
 });
 
 it("the compact run-context menu lists the machines a started thread can move to, and retries", async () => {
-  const thread = threadWithHistory("thread-machine-menu", 1);
-  using _environment = installFakeEnvironment([thread], MOVES);
   const retried = vi.fn();
   const picked = vi.fn();
   const asking: MachinePickControl = {

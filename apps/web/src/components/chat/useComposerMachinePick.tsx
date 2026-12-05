@@ -133,6 +133,7 @@ export function useComposerMachinePick(input: {
   const returned = returnedMoveMessage(detailHandoff);
   const handoffState = shell?.handoff?.state ?? null;
   const returnedMessageId = returned?.message.messageId ?? null;
+  const cancelMove = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
   const followMove = useEffectEvent((departed: boolean) => {
     if (threadRef === null) return;
     const drafts = useComposerDraftStore.getState();
@@ -145,6 +146,15 @@ export function useComposerMachinePick(input: {
     if (draftSendState(scopedThreadKey(threadRef)).sendInFlight.current) return;
     // Checked against what already came back when this runs, so it comes back once.
     const restored = restoreMoveMessageToDraft(threadRef, returned.message);
+    // This device holds the message now, restored here or earlier, so the thread can let it go.
+    void cancelMove({
+      environmentId: threadRef.environmentId,
+      input: {
+        threadId: threadRef.threadId,
+        handoffId: returned.handoffId,
+        messageId: returned.message.messageId,
+      },
+    });
     if (restored === null) return;
     // A pick this device holds is its own; a failed move only fills an empty one.
     if (drafts.getComposerDraft(threadRef)?.machinePick === undefined) {
@@ -160,9 +170,23 @@ export function useComposerMachinePick(input: {
     }
   }, [threadKey, handoffState, returnedMessageId]);
   const [open, setOpen] = useState(false);
-  const [projectFor, setProjectFor] = useState<MachinePickRow | null>(null);
-  // A step asked for before the machines answered; the picker that asks them is open meanwhile.
-  const cycleRequested = useRef(false);
+  // A project to choose, and a step asked for before the machines answered (the picker that asks
+  // them is open meanwhile). ChatView stays mounted across threads, so both belong to the thread
+  // they were asked on and go when another one shows.
+  const [requests, setRequests] = useState<{
+    readonly threadKey: string | null;
+    readonly projectFor: MachinePickRow | null;
+    /** A new object per request, so the answer applies it once. */
+    readonly cycle: object | null;
+  }>({ threadKey, projectFor: null, cycle: null });
+  if (requests.threadKey !== threadKey) {
+    setRequests({ threadKey, projectFor: null, cycle: null });
+  }
+  const projectFor = requests.threadKey === threadKey ? requests.projectFor : null;
+  const setProjectFor = (row: MachinePickRow | null) =>
+    setRequests((current) => ({ ...current, projectFor: row }));
+  const requestCycle = (cycle: object | null) => setRequests((current) => ({ ...current, cycle }));
+  const cycleApplied = useRef<object | null>(null);
 
   const source = environments.find((environment) => environment.environmentId === sourceId);
   const available =
@@ -450,8 +474,9 @@ export function useComposerMachinePick(input: {
   };
   const answered = rows !== null;
   const stepWhenAnswered = useEffectEvent(() => {
-    if (!cycleRequested.current || rows === null) return;
-    cycleRequested.current = false;
+    const requested = requests.threadKey === threadKey ? requests.cycle : null;
+    if (requested === null || cycleApplied.current === requested || rows === null) return;
+    cycleApplied.current = requested;
     stepPick(rows);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a step asked for before the other machines answered applies once their answer arrives
@@ -459,7 +484,7 @@ export function useComposerMachinePick(input: {
     if (answered) stepWhenAnswered();
   }, [answered]);
   const cycle = () => {
-    if (rows === null) cycleRequested.current = true;
+    if (rows === null) requestCycle({});
     else stepPick(rows);
   };
 
@@ -482,7 +507,7 @@ export function useComposerMachinePick(input: {
           pickedLabel: held?.label ?? null,
           onOpenChange: (next) => {
             // Closing the picker before the machines answer drops a step asked for meanwhile.
-            if (!next) cycleRequested.current = false;
+            if (!next) requestCycle(null);
             setOpen(next);
           },
           onPick,

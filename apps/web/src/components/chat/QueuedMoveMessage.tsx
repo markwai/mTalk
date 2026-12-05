@@ -18,10 +18,12 @@ import { MonitorUpIcon, PencilIcon, PlayIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentScope } from "~/state/session";
 import { canMoveThreadsAtom, threadHandoffEnvironment } from "~/state/threadHandoff";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -38,6 +40,31 @@ export const isMessageMove = (
 ): handoff is MessageMove => handoff?.state === "pending" && handoff.message !== undefined;
 
 /**
+ * Cancels the move `handoffId` waiting on a thread; resolves to null once the thread no longer
+ * holds it, or to the failure. When the cancel's answer is lost, the thread as the server has it
+ * now decides, since the cancel may have gone through: a move no longer there let its message go.
+ */
+export function useCancelQueuedMove() {
+  const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
+  const readThreadFamily = useAtomQueryRunner(orchestrationEnvironment.threadFamily, {
+    reportFailure: false,
+    refresh: true,
+  });
+  return async (threadRef: ScopedThreadRef, handoffId: string) => {
+    const { environmentId, threadId } = threadRef;
+    // Only this move: one another device queued since is not this device's to remove.
+    const result = await cancel({ environmentId, input: { threadId, handoffId } });
+    if (result._tag !== "Failure") return null;
+    const family = await readThreadFamily({ environmentId, input: { threadId } });
+    const now =
+      family._tag === "Success"
+        ? family.value.threads.find((thread) => thread.id === threadId)
+        : undefined;
+    return now !== undefined && now.handoff?.handoffId !== handoffId ? null : result;
+  };
+}
+
+/**
  * The message that moves the thread, waiting last in its queue: nothing can go after it. It can
  * be edited or removed, which keeps the thread here; Stop holds it like any queued message.
  */
@@ -47,6 +74,7 @@ export function QueuedMoveMessage(props: {
 }) {
   const gt = useGT();
   const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
+  const cancelQueued = useCancelQueuedMove();
   const resume = useAtomCommand(threadEnvironment.resumeThreadQueue, { reportFailure: false });
   const [busy, setBusy] = useState(false);
   const { threadRef, handoff } = props;
@@ -58,13 +86,13 @@ export function QueuedMoveMessage(props: {
     : replaceComposerContextReferences(handoff.message.text, (reference) => reference.label).trim();
 
   const run = async (
-    action: () => Promise<AtomCommandResult<unknown, unknown>>,
+    action: () => Promise<AtomCommandResult<unknown, unknown> | null>,
     failureTitle: string,
   ): Promise<boolean> => {
     setBusy(true);
     const result = await action();
     setBusy(false);
-    if (result._tag !== "Failure") return true;
+    if (result === null || result._tag !== "Failure") return true;
     if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       toastManager.add(
@@ -92,7 +120,14 @@ export function QueuedMoveMessage(props: {
   // there.
   const edit = async () => {
     const { message } = handoff;
-    if (!(await remove())) return;
+    if (
+      !(await run(
+        () => cancelQueued(threadRef, handoff.handoffId),
+        gt`Could not remove the queued message`,
+      ))
+    ) {
+      return;
+    }
     const store = useComposerDraftStore.getState();
     store.setMachinePick(threadRef, {
       environmentId: handoff.environmentId,

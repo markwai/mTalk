@@ -5,6 +5,7 @@ import {
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
+  threadMoveResendIds,
   threadMoveUserMessageId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -14,7 +15,6 @@ import { useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useComposerHandleContext } from "~/composerHandleContext";
-import { newMessageId } from "~/lib/utils";
 import { useQuietThreadProjection } from "~/state/entities";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
@@ -65,19 +65,22 @@ export function ResendMovedMessage(props: {
         disabled={sending}
         onClick={() => {
           setSending(true);
+          const modelSelection =
+            composer?.current?.getSendContext().selectedModelSelection ?? thread.modelSelection;
+          const resend = threadMoveResendIds(props.threadId, modelSelection);
           void startTurn({
             environmentId: props.environmentId,
             input: {
               threadId: props.threadId,
+              commandId: resend.commandId,
               message: {
-                messageId: newMessageId(),
+                messageId: resend.messageId,
                 role: "user",
                 text: message.text,
                 attachments: message.attachments,
                 ...(message.context === undefined ? {} : { context: message.context }),
               },
-              modelSelection:
-                composer?.current?.getSendContext().selectedModelSelection ?? thread.modelSelection,
+              modelSelection,
               runtimeMode: draftRuntimeMode ?? thread.runtimeMode,
               interactionMode: draftInteractionMode ?? thread.interactionMode,
             },

@@ -32,7 +32,7 @@ import { randomUUID } from "~/lib/utils";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 
 /** What of a returned message could not come back to the composer. */
-export interface ReturnedMoveMessage {
+interface ReturnedMoveMessage {
   /** Files stay with the thread on its machine. */
   readonly filesLeft: number;
   /** The draft already replies to something, so the message's own reply was left out. */

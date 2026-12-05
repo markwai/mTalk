@@ -159,15 +159,31 @@ function mergeDraftRecord<V>(
   stored: Readonly<Record<string, V>> | undefined,
   local: Readonly<Record<string, V>>,
   baseline: Readonly<Record<string, V>>,
+  /** Combines this tab's changed entry with what another tab saved under its key. */
+  combine?: (local: V, stored: V) => V,
 ): Record<string, V> {
   const merged = { ...stored };
   for (const key of new Set([...Object.keys(local), ...Object.keys(baseline)])) {
     if (Equal.equals(local[key], baseline[key])) continue;
     const value = local[key];
+    const saved = stored?.[key];
     if (value === undefined) delete merged[key];
-    else merged[key] = value;
+    else merged[key] = combine === undefined || saved === undefined ? value : combine(value, saved);
   }
   return merged;
+}
+
+/** A message another tab took back stays taken back: a stale tab's draft only adds to the ids. */
+function keepReturnedMoveMessages(
+  local: PersistedComposerThreadDraftState,
+  stored: PersistedComposerThreadDraftState,
+): PersistedComposerThreadDraftState {
+  const ids = [
+    ...new Set([...(stored.returnedMoveMessageIds ?? []), ...(local.returnedMoveMessageIds ?? [])]),
+  ];
+  return ids.length === 0
+    ? local
+    : { ...local, returnedMoveMessageIds: ids.slice(-RETURNED_MOVE_MESSAGES_KEPT) };
 }
 
 /** Writes only what this tab changed since its last write over what other tabs saved since. */
@@ -185,6 +201,7 @@ function mergeComposerDraftStates(
       stored.draftsByThreadKey,
       local.draftsByThreadKey,
       baseline.draftsByThreadKey,
+      keepReturnedMoveMessages,
     ),
     draftThreadsByThreadKey: mergeDraftRecord(
       stored.draftThreadsByThreadKey,

@@ -39,14 +39,14 @@ export interface HeldMachinePick {
   readonly linksOnSend?: true;
 }
 
-export interface MachinePickMachine {
+interface MachinePickMachine {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly machine: EnvironmentMachineKind;
 }
 
 /** What this client sees of a machine it is connected to; unknown for one it only reaches by link. */
-export interface ConnectedMachineFacts {
+interface ConnectedMachineFacts {
   readonly movesWithMessage: boolean;
   readonly providers: ReadonlyArray<{
     readonly instanceId: ProviderInstanceId;

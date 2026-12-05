@@ -112,6 +112,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
 import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { orchestrationEnvironment } from "../../state/orchestration";
+import { readThreadHandoff } from "../../state/entities";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import type { HeldMachinePick } from "@t3tools/client-runtime/machine-pick";
 import { vcsEnvironment } from "../../state/vcs";
@@ -419,6 +420,7 @@ export function useComposerSend(input: ComposerSendInput) {
       ? new Map([...moveTargetLinks, [environmentId, ""]])
       : moveTargetLinks;
   const startMove = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
+  const cancelMove = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
   // Read fresh from the server: the shell this client holds can lag a failed start.
   const readThreadFamily = useAtomQueryRunner(orchestrationEnvironment.threadFamily, {
     reportFailure: false,
@@ -1179,8 +1181,18 @@ export function useComposerSend(input: ComposerSendInput) {
         if (result._tag === "Failure") throw squashAtomCommandFailure(result);
         start.answer = result.value;
       });
-      // A start can answer with a move that already failed: its message came back, as below.
-      const startedMove = start.answer ?? null;
+      const sendThreadRef = { environmentId, threadId: threadIdForSend };
+      // A start can answer with a move that already failed: its message came back, as below. So
+      // can a move the thread reports failed while this send was in flight: the pick's follower
+      // left that one to this send.
+      const failedSince = readThreadHandoff(sendThreadRef);
+      const startedMove =
+        moved._tag === "Success" &&
+        start.answer?.state !== "failed" &&
+        failedSince?.state === "failed" &&
+        failedSince.message?.messageId === movingMessageId
+          ? failedSince
+          : (start.answer ?? null);
       if (moved._tag === "Success" && startedMove?.state !== "failed") {
         sendInFlightRef.current = false;
         releaseDraftAttachments(composerAttachmentsSnapshot);
@@ -1219,13 +1231,21 @@ export function useComposerSend(input: ComposerSendInput) {
       // follower never adds a second copy. That is the safe side even when the server could not
       // be asked, or the thread moved since: a message that did go ahead is refused a second time
       // while its move waits (D6), and a moved thread's copy here only reads.
-      const sendThreadRef = { environmentId, threadId: threadIdForSend };
       if (
         useComposerDraftStore.getState().claimReturnedMoveMessage(sendThreadRef, movingMessageId)
       ) {
         restoreSendDraft();
       }
       if (handoffNow?.state === "failed" && handoffNow.message?.messageId === movingMessageId) {
+        // This device has the message back, so the thread can let it go.
+        void cancelMove({
+          environmentId,
+          input: {
+            threadId: threadIdForSend,
+            handoffId: handoffNow.handoffId,
+            messageId: movingMessageId,
+          },
+        });
         // The failure banner says why; the pick stays, so sending again retries.
         useComposerDraftStore.getState().setMachinePick(sendThreadRef, {
           environmentId: handoffNow.environmentId,
