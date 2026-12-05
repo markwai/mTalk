@@ -42,14 +42,14 @@ export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailab
 ) {
   override get message(): string {
     if (this.transientPath !== undefined) {
-      return this.detail === undefined
+      return !this.detail
         ? `mTalk couldn't check whether ${this.transientPath} is inside a Git repository. Try again.`
         : `Git couldn't check whether ${this.transientPath} is inside a repository: ${this.detail}`;
     }
     const reasons = this.tried.map((candidate) => `• ${candidate.path}: ${candidate.reason}`);
     const advice =
       this.repositoryRoot !== undefined
-        ? "Move that repository's .git out of the way, or set MTALK_HOME to a folder outside it."
+        ? "Move that repository's .git out of the way, or point MTALK_HOME (on Linux, XDG_DATA_HOME) outside it and restart mTalk."
         : "Check that mTalk can create these folders.";
     return [
       "Threads without a project are off on this machine. mTalk tried:",

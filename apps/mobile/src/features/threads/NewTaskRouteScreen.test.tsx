@@ -104,9 +104,15 @@ vi.mock("../../state/use-composer-drafts", () => ({ retargetSavedNewTaskDraft: v
 vi.mock("../../state/use-remote-environment-registry", () => ({
   useRemoteConnectionStatus: () => ({
     connectedEnvironments: [
-      { environmentId, connectionState: "connected" },
+      { environmentId, environmentLabel: "Mac A", connectionState: "connected" },
       ...(harness.otherEnvironmentReady
-        ? [{ environmentId: EnvironmentId.make("env-2"), connectionState: "connected" }]
+        ? [
+            {
+              environmentId: EnvironmentId.make("env-2"),
+              environmentLabel: "Mac B",
+              connectionState: "connected",
+            },
+          ]
         : []),
     ],
   }),
@@ -286,8 +292,35 @@ it("shows the first machine's reason only after every machine fails", async () =
   );
   expect(Dialog.alert).toHaveBeenCalledExactlyOnceWith(
     "Could not start without a project",
-    "first machine failed",
+    "Mac A\nfirst machine failed",
   );
+});
+
+it("stops trying machines, and stays quiet, once another project is picked", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  harness.otherEnvironmentReady = true;
+  const first = Promise.withResolvers<unknown>();
+  harness.setProject.mockClear();
+  harness.openScratch.mockReset().mockReturnValueOnce(first.promise);
+  vi.mocked(Dialog.alert).mockClear();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  using _root = {
+    [Symbol.dispose]: () => {
+      act(() => root.unmount());
+      harness.otherEnvironmentReady = false;
+    },
+  };
+  act(() => root.render(<NewTaskRouteScreen route={{ params: undefined } as never} />));
+  const row = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+  act(() => row("No project").click());
+  await act(async () => row("app").click());
+  await act(async () =>
+    first.resolve({ _tag: "Failure", cause: Cause.fail(new Error("first machine failed")) }),
+  );
+  expect(harness.openScratch).toHaveBeenCalledTimes(1);
+  expect(harness.setProject.mock.calls).toEqual([[regular]]);
+  expect(Dialog.alert).not.toHaveBeenCalled();
 });
 
 it("stops trying machines when opening No project is interrupted", async () => {

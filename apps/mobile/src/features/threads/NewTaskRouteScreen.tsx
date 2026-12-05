@@ -335,10 +335,19 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
       return;
     }
     pendingScratchRef.current = null;
+    const reason =
+      errorDisplayMessage(firstError, m) ??
+      gt`The folder for threads without a project could not be created.`;
+    // The row names no machine, so say whose reason this is when several were tried.
+    const firstLabel =
+      scratchOption.readyEnvironmentIds.length > 1
+        ? connectedEnvironments.find(
+            (environment) => environment.environmentId === scratchOption.readyEnvironmentIds[0],
+          )?.environmentLabel
+        : undefined;
     Dialog.alert(
       gt`Could not start without a project`,
-      errorDisplayMessage(firstError, m) ??
-        gt`The folder for threads without a project could not be created.`,
+      firstLabel ? `${firstLabel}\n${reason}` : reason,
     );
   }
 
