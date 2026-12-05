@@ -12699,5 +12699,13 @@
   "a81c59f6e1864009": "Ditt meddelande körs där när allt i kön här är klart.",
   "5fbd933792864a50": "Ta bort från kön och behåll tråden här",
   "72c26bdca02da5c8": "Stoppad. Återuppta för att flytta den.",
-  "26da66da93d4efce": [["machine"], " är länkad till ", ["source"], " med begränsad åtkomst. Ge full åtkomst under Inställningar → Anslutningar på ", ["machine"], "."]
+  "26da66da93d4efce": [
+    ["machine"],
+    " är länkad till ",
+    ["source"],
+    " med begränsad åtkomst. Ge full åtkomst under Inställningar → Anslutningar på ",
+    ["machine"],
+    "."
+  ],
+  "409edf4c41cb0f96": "Ditt meddelande skickades inte. Det kommer tillbaka i skrivfältet på datorn eller webben."
 }

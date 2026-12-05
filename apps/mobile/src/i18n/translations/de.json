@@ -12871,5 +12871,13 @@
   "a81c59f6e1864009": "Deine Nachricht läuft dort, sobald alles hier in der Warteschlange erledigt ist.",
   "5fbd933792864a50": "Aus der Warteschlange entfernen und den Thread hier behalten",
   "72c26bdca02da5c8": "Angehalten. Fortsetzen, um ihn zu verschieben.",
-  "26da66da93d4efce": [["machine"], " ist mit ", ["source"], " nur mit eingeschränktem Zugriff verknüpft. Gib unter Einstellungen → Verbindungen auf ", ["machine"], " vollen Zugriff."]
+  "26da66da93d4efce": [
+    ["machine"],
+    " ist mit ",
+    ["source"],
+    " nur mit eingeschränktem Zugriff verknüpft. Gib unter Einstellungen → Verbindungen auf ",
+    ["machine"],
+    " vollen Zugriff."
+  ],
+  "409edf4c41cb0f96": "Deine Nachricht wurde nicht gesendet. Sie kommt auf dem Desktop oder im Web zurück in den Editor."
 }

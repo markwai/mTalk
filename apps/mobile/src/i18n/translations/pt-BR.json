@@ -12832,5 +12832,13 @@
   "a81c59f6e1864009": "Sua mensagem roda lá quando tudo o que está na fila aqui terminar.",
   "5fbd933792864a50": "Remover da fila e manter a conversa aqui",
   "72c26bdca02da5c8": "Parado. Retome para movê-lo.",
-  "26da66da93d4efce": [["machine"], " está vinculado a ", ["source"], " com acesso limitado. Dê acesso total em Configurações → Conexões em ", ["machine"], "."]
+  "26da66da93d4efce": [
+    ["machine"],
+    " está vinculado a ",
+    ["source"],
+    " com acesso limitado. Dê acesso total em Configurações → Conexões em ",
+    ["machine"],
+    "."
+  ],
+  "409edf4c41cb0f96": "Sua mensagem não foi enviada. Ela volta ao editor no computador ou na web."
 }

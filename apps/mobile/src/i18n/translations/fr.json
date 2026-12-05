@@ -12885,5 +12885,13 @@
   "a81c59f6e1864009": "Votre message s’exécutera là-bas une fois tout ce qui est en file ici terminé.",
   "5fbd933792864a50": "Retirer de la file et garder le fil ici",
   "72c26bdca02da5c8": "Arrêté. Reprenez pour le déplacer.",
-  "26da66da93d4efce": [["machine"], " est lié à ", ["source"], " avec un accès limité. Accordez-lui un accès complet dans Réglages → Connexions sur ", ["machine"], "."]
+  "26da66da93d4efce": [
+    ["machine"],
+    " est lié à ",
+    ["source"],
+    " avec un accès limité. Accordez-lui un accès complet dans Réglages → Connexions sur ",
+    ["machine"],
+    "."
+  ],
+  "409edf4c41cb0f96": "Votre message n'a pas été envoyé. Il revient dans le compositeur sur ordinateur ou sur le web."
 }

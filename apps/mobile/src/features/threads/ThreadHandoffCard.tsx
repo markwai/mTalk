@@ -161,6 +161,9 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
 
   // A move that carries the user's message waits behind the queue, and removing it drops the message.
   const carriesMessage = handoff.state === "pending" && handoff.message !== undefined;
+  // Trying a failed move again from here would move it without the message it carried; this app
+  // does not take that message back yet.
+  const returnsMessage = handoff.state === "failed" && handoff.message !== undefined;
   const title =
     handoff.state === "pending"
       ? carriesMessage
@@ -197,6 +200,11 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
         {title}
       </Text>
       {detail === null ? null : <Text className="text-sm text-foreground-secondary">{detail}</Text>}
+      {returnsMessage ? (
+        <Text className="text-sm text-foreground-secondary">
+          {gt`Your message was not sent. It comes back in the composer on desktop or web.`}
+        </Text>
+      ) : null}
       {handoff.state === "pending" ? (
         <Button
           label={carriesMessage ? gt`Remove from queue and keep the thread here` : gt`Keep it here`}
@@ -214,7 +222,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
         />
       ) : handoff.state === "failed" ? (
         <View className="flex-row gap-2">
-          {canMove ? (
+          {canMove && !returnsMessage ? (
             <Button
               label={gt`Try again`}
               size="compact"

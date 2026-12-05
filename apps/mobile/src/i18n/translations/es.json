@@ -12834,5 +12834,13 @@
   "a81c59f6e1864009": "Tu mensaje se ejecutará allí cuando termine todo lo que está en cola aquí.",
   "5fbd933792864a50": "Quitar de la cola y mantener el hilo aquí",
   "72c26bdca02da5c8": "Detenido. Reanuda para moverlo.",
-  "26da66da93d4efce": [["machine"], " está vinculado a ", ["source"], " con acceso limitado. Dale acceso completo en Ajustes → Conexiones en ", ["machine"], "."]
+  "26da66da93d4efce": [
+    ["machine"],
+    " está vinculado a ",
+    ["source"],
+    " con acceso limitado. Dale acceso completo en Ajustes → Conexiones en ",
+    ["machine"],
+    "."
+  ],
+  "409edf4c41cb0f96": "Tu mensaje no se envió. Vuelve al compositor en el escritorio o en la web."
 }

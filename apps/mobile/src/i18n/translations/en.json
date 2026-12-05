@@ -12626,5 +12626,13 @@
   "a81c59f6e1864009": "Your message runs there once everything queued here is done.",
   "5fbd933792864a50": "Remove from queue and keep the thread here",
   "72c26bdca02da5c8": "Stopped. Resume to move it.",
-  "26da66da93d4efce": [["machine"], " links to ", ["source"], " with limited access. Give it full access in Settings → Connections on ", ["machine"], "."]
+  "26da66da93d4efce": [
+    ["machine"],
+    " links to ",
+    ["source"],
+    " with limited access. Give it full access in Settings → Connections on ",
+    ["machine"],
+    "."
+  ],
+  "409edf4c41cb0f96": "Your message was not sent. It comes back in the composer on desktop or web."
 }
