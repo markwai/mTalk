@@ -12842,5 +12842,6 @@
     ["machine"],
     "."
   ],
-  "409edf4c41cb0f96": "Tu mensaje no se envió. Vuelve al compositor en el escritorio o en la web."
+  "409edf4c41cb0f96": "Tu mensaje no se envió. Vuelve al compositor en el escritorio o en la web.",
+  "b3266b70fd76bdac": [["machine"], " no tiene un nombre https o de Tailscale al que ", ["source"], " pueda vincularse."]
 }

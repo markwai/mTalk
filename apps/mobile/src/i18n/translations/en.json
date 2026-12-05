@@ -12634,5 +12634,6 @@
     ["machine"],
     "."
   ],
-  "409edf4c41cb0f96": "Your message was not sent. It comes back in the composer on desktop or web."
+  "409edf4c41cb0f96": "Your message was not sent. It comes back in the composer on desktop or web.",
+  "b3266b70fd76bdac": [["machine"], " has no https or Tailscale name that ", ["source"], " can link to."]
 }

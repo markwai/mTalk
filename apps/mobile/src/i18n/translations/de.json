@@ -12879,5 +12879,6 @@
     ["machine"],
     " vollen Zugriff."
   ],
-  "409edf4c41cb0f96": "Deine Nachricht wurde nicht gesendet. Sie kommt auf dem Desktop oder im Web zurück in den Editor."
+  "409edf4c41cb0f96": "Deine Nachricht wurde nicht gesendet. Sie kommt auf dem Desktop oder im Web zurück in den Editor.",
+  "b3266b70fd76bdac": [["machine"], " hat keinen HTTPS- oder Tailscale-Namen, mit dem sich ", ["source"], " verknüpfen kann."]
 }

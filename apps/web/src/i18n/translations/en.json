@@ -22174,5 +22174,6 @@
   "1ba1efcf8735fb92": ["A link from ", ["source"], " to ", ["machine"], " was left. Remove it in Settings → Connections on ", ["source"], "."],
   "a585da1d1169a9cc": "Your message is back in the composer. The move may still be queued; if it is, remove it from the queue.",
   "0b96bf612968d405": "links both machines with full access",
-  "18daec31dd02f689": ["This app can't check whether ", ["machine"], " can read \"", ["title"], "\". Remove it to send."]
+  "18daec31dd02f689": ["This app can't check whether ", ["machine"], " can read \"", ["title"], "\". Remove it to send."],
+  "b3266b70fd76bdac": [["machine"], " has no https or Tailscale name that ", ["source"], " can link to."]
 }

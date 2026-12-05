@@ -22541,5 +22541,6 @@
   "1ba1efcf8735fb92": ["Eine Verknüpfung von ", ["source"], " zu ", ["machine"], " ist geblieben. Entferne sie unter Einstellungen → Verbindungen auf ", ["source"], "."],
   "a585da1d1169a9cc": "Deine Nachricht ist wieder im Editor. Der Umzug ist vielleicht noch in der Warteschlange; falls ja, entferne ihn dort.",
   "0b96bf612968d405": "verknüpft beide Rechner mit vollem Zugriff",
-  "18daec31dd02f689": ["Diese App kann nicht prüfen, ob ", ["machine"], " „", ["title"], "“ lesen kann. Entferne es, um zu senden."]
+  "18daec31dd02f689": ["Diese App kann nicht prüfen, ob ", ["machine"], " „", ["title"], "“ lesen kann. Entferne es, um zu senden."],
+  "b3266b70fd76bdac": [["machine"], " hat keinen HTTPS- oder Tailscale-Namen, mit dem sich ", ["source"], " verknüpfen kann."]
 }

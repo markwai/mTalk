@@ -22587,5 +22587,6 @@
   "1ba1efcf8735fb92": ["Un lien de ", ["source"], " vers ", ["machine"], " est resté. Supprimez-le dans Réglages → Connexions sur ", ["source"], "."],
   "a585da1d1169a9cc": "Votre message est de retour dans l'éditeur. Le déplacement est peut-être encore en file d'attente ; si c'est le cas, retirez-le de la file.",
   "0b96bf612968d405": "relie les deux machines avec un accès complet",
-  "18daec31dd02f689": ["Cette app ne peut pas vérifier si ", ["machine"], " peut lire « ", ["title"], " ». Retirez-le pour envoyer."]
+  "18daec31dd02f689": ["Cette app ne peut pas vérifier si ", ["machine"], " peut lire « ", ["title"], " ». Retirez-le pour envoyer."],
+  "b3266b70fd76bdac": [["machine"], " n’a pas de nom https ou Tailscale auquel ", ["source"], " puisse se lier."]
 }

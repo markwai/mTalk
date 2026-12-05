@@ -12840,5 +12840,6 @@
     ["machine"],
     "."
   ],
-  "409edf4c41cb0f96": "Sua mensagem não foi enviada. Ela volta ao editor no computador ou na web."
+  "409edf4c41cb0f96": "Sua mensagem não foi enviada. Ela volta ao editor no computador ou na web.",
+  "b3266b70fd76bdac": [["machine"], " não tem um nome https ou Tailscale ao qual ", ["source"], " possa se vincular."]
 }

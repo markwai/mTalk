@@ -128,6 +128,20 @@ describe("machine pick rows", () => {
     expect(rows[2]?.reason).toBe("Box has no address for Laptop.");
   });
 
+  it("says a machine reached only over plain http has no name to link to, either way", () => {
+    const reasonFor = (blocked: "no-safe-address" | "no-safe-address-back") =>
+      rowsFor({
+        unlinked: [{ environmentId: box, label: "Box", machine: "server", blocked }],
+        connected: new Map([[box, { movesWithMessage: true, providers: null }]]),
+      })[2]?.reason;
+    expect(reasonFor("no-safe-address")).toBe(
+      "Box has no https or Tailscale name that Laptop can link to.",
+    );
+    expect(reasonFor("no-safe-address-back")).toBe(
+      "Laptop has no https or Tailscale name that Box can link to.",
+    );
+  });
+
   it("greys out a machine to link on send when either machine is too old to", () => {
     const reasonFor = (blocked: "update" | "update-source") =>
       rowsFor({
@@ -585,9 +599,13 @@ describe("why a machine cannot link on send", () => {
 
   it("greys out a machine reached only over plain http on the LAN, either way", () => {
     const lanOnly = { linksUnlessLinked: true, urls: ["http://192.168.1.30:4773/"] };
-    expect(block({ target: lanOnly })).toBe("no-address");
-    expect(block({ source: lanOnly })).toBe("no-address-back");
+    expect(block({ target: lanOnly })).toBe("no-safe-address");
+    expect(block({ source: lanOnly })).toBe("no-safe-address-back");
+    // A Tailscale IPv4 address without Serve is plain http too.
+    const tailnetIp = { linksUnlessLinked: true, urls: ["http://100.101.102.103:4773/"] };
+    expect(block({ target: tailnetIp })).toBe("no-safe-address");
     expect(block({ target: { linksUnlessLinked: true, urls: [] } })).toBe("no-address");
+    expect(block({ source: { linksUnlessLinked: true, urls: [] } })).toBe("no-address-back");
   });
 
   it("says why in order: versions, permission, addresses, then the link back", () => {

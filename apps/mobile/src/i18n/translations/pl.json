@@ -13878,5 +13878,6 @@
     ["machine"],
     "."
   ],
-  "409edf4c41cb0f96": "Twoja wiadomość nie została wysłana. Wraca do edytora na komputerze lub w przeglądarce."
+  "409edf4c41cb0f96": "Twoja wiadomość nie została wysłana. Wraca do edytora na komputerze lub w przeglądarce.",
+  "b3266b70fd76bdac": [["machine"], " nie ma nazwy https ani Tailscale, z którą ", ["source"], " może się połączyć."]
 }

@@ -12893,5 +12893,6 @@
     ["machine"],
     "."
   ],
-  "409edf4c41cb0f96": "Votre message n'a pas été envoyé. Il revient dans le compositeur sur ordinateur ou sur le web."
+  "409edf4c41cb0f96": "Votre message n'a pas été envoyé. Il revient dans le compositeur sur ordinateur ou sur le web.",
+  "b3266b70fd76bdac": [["machine"], " n’a pas de nom https ou Tailscale auquel ", ["source"], " puisse se lier."]
 }

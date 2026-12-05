@@ -12707,5 +12707,6 @@
     ["machine"],
     "."
   ],
-  "409edf4c41cb0f96": "Ditt meddelande skickades inte. Det kommer tillbaka i skrivfältet på datorn eller webben."
+  "409edf4c41cb0f96": "Ditt meddelande skickades inte. Det kommer tillbaka i skrivfältet på datorn eller webben.",
+  "b3266b70fd76bdac": [["machine"], " har inget https- eller Tailscale-namn som ", ["source"], " kan länka till."]
 }

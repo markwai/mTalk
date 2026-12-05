@@ -62,8 +62,8 @@ interface ConnectedMachineFacts {
 /**
  * Why this client cannot link a connected machine and the thread's both ways at send: one of
  * them runs a version that cannot link on send, it may not link on one of them, one has no
- * address the other can reach, or the machine already links back with less than full access,
- * which only its owner may raise.
+ * address the other can reach, or only addresses a link may not be made at, or the machine
+ * already links back with less than full access, which only its owner may raise.
  */
 export type LinkBlock =
   | "update-source"
@@ -71,6 +71,8 @@ export type LinkBlock =
   | "permission"
   | "no-address"
   | "no-address-back"
+  | "no-safe-address"
+  | "no-safe-address-back"
   | "restricted-back";
 
 /** The addresses a link may be made at: the server refuses to send its credentials elsewhere. */
@@ -96,8 +98,10 @@ export function linkOnSendBlock(input: {
   if (!input.source.linksUnlessLinked) return "update-source";
   if (!input.target.linksUnlessLinked) return "update";
   if (!input.mayLink) return "permission";
-  if (linkableUrls(input.target.urls).length === 0) return "no-address";
-  if (linkableUrls(input.source.urls).length === 0) return "no-address-back";
+  if (input.target.urls.length === 0) return "no-address";
+  if (linkableUrls(input.target.urls).length === 0) return "no-safe-address";
+  if (input.source.urls.length === 0) return "no-address-back";
+  if (linkableUrls(input.source.urls).length === 0) return "no-safe-address-back";
   if ((input.linkBackAccess ?? "full-access") !== "full-access") return "restricted-back";
   return null;
 }
@@ -143,6 +147,40 @@ export const restrictedLinkBackReason = (
   resolve(
     msg`${{ machine: names.machine }} links to ${{ source: names.source }} with limited access. Give it full access in Settings → Connections on ${{ machine: names.machine }}.`,
   );
+
+/** Why a machine cannot be linked on send, between the thread's machine and the target. */
+function linkBlockReason(
+  block: LinkBlock,
+  names: { readonly source: string; readonly machine: string },
+  resolve: M,
+): string {
+  switch (block) {
+    case "update-source":
+      return resolve(msg`Update mTalk on ${{ machine: names.source }}`);
+    case "update":
+      return resolve(msg`Update mTalk on ${{ machine: names.machine }}`);
+    case "permission":
+      return resolve(msg("This device cannot link these machines."));
+    case "no-address":
+      return resolve(
+        msg`${{ source: names.source }} has no address for ${{ machine: names.machine }}.`,
+      );
+    case "no-address-back":
+      return resolve(
+        msg`${{ source: names.machine }} has no address for ${{ machine: names.source }}.`,
+      );
+    case "no-safe-address":
+      return resolve(
+        msg`${{ machine: names.machine }} has no https or Tailscale name that ${{ source: names.source }} can link to.`,
+      );
+    case "no-safe-address-back":
+      return resolve(
+        msg`${{ machine: names.source }} has no https or Tailscale name that ${{ source: names.machine }} can link to.`,
+      );
+    case "restricted-back":
+      return restrictedLinkBackReason(names, resolve);
+  }
+}
 
 /**
  * The picker's rows: the thread's machine, the machines it is linked to (as its server says),
@@ -237,26 +275,13 @@ export function machinePickRows(input: {
       linksOnSend: true,
       reason:
         targetReason(machine, input.connected.get(machine.environmentId)?.movesWithMessage) ??
-        (machine.blocked === "update-source"
-          ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
-          : machine.blocked === "update"
-            ? resolve(msg`Update mTalk on ${{ machine: machine.label }}`)
-            : machine.blocked === "permission"
-              ? resolve(msg("This device cannot link these machines."))
-              : machine.blocked === "no-address"
-                ? resolve(
-                    msg`${{ source: input.source.label }} has no address for ${{ machine: machine.label }}.`,
-                  )
-                : machine.blocked === "no-address-back"
-                  ? resolve(
-                      msg`${{ source: machine.label }} has no address for ${{ machine: input.source.label }}.`,
-                    )
-                  : machine.blocked === "restricted-back"
-                    ? restrictedLinkBackReason(
-                        { source: input.source.label, machine: machine.label },
-                        resolve,
-                      )
-                    : null),
+        (machine.blocked === null
+          ? null
+          : linkBlockReason(
+              machine.blocked,
+              { source: input.source.label, machine: machine.label },
+              resolve,
+            )),
       projectId: null,
       projectSelectionRequired: true,
     }));
