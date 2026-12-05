@@ -111,7 +111,6 @@ import { threadEnvironment } from "../../state/threads";
 import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { readThreadShell } from "../../state/entities";
 import { type HeldMachinePick, returnedMoveMessage } from "@t3tools/client-runtime/machine-pick";
-import { movesSendingFromHere } from "./useComposerMachinePick";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
@@ -1085,6 +1084,7 @@ export function useComposerSend(input: ComposerSendInput) {
         setThreadError(threadIdForSend, movingCapabilities.fileBlockReason);
         return;
       }
+      // While it is set, the pick's follower leaves a returned message to this send's restore.
       sendInFlightRef.current = true;
       // Uploaded here first; the move carries them on to the other machine with the message.
       startDraftAttachmentUploads(composerAttachmentsSnapshot);
@@ -1095,8 +1095,6 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       setThreadError(threadIdForSend, null);
       const movingMessageId = newMessageId();
-      // This send restores its own draft; the pick's follower leaves a returned message to it.
-      movesSendingFromHere.add(movingMessageId);
       const moved = await settlePromise(async () => {
         const linkFailure = await machinePick.linkBeforeSend();
         if (linkFailure !== null) throw new Error(linkFailure);
@@ -1145,7 +1143,6 @@ export function useComposerSend(input: ComposerSendInput) {
         if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       });
       sendInFlightRef.current = false;
-      movesSendingFromHere.delete(movingMessageId);
       if (moved._tag === "Success") {
         releaseDraftAttachments(composerAttachmentsSnapshot);
         acknowledgeActiveThreadWoke();

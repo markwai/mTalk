@@ -22294,5 +22294,8 @@
   "dc0b07e3e259d614": "Välj projektet där tråden fortsätter.",
   "b0f38030dd99aa29": [
     ["count", "plural", { "one": "1 fil bifogad", "other": [["count"], " filer bifogade"] }]
-  ]
+  ],
+  "c61b2a37cfab50ee": "Svara först på agentens begäran att flytta den här tråden.",
+  "78349fbf7367875f": "Stäng först meddelandet om flytten som misslyckades.",
+  "fef001af6be403b4": ["Den här appen får inte flytta trådar på ", ["machine"], "."]
 }

@@ -65,6 +65,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { draftSendState } from "./chatViewSend";
 import { restoreSentMessageToDraft } from "./queuedMessageEdit";
 import { useHandoffProject } from "./useHandoffProject";
 
@@ -82,9 +83,6 @@ export interface MachinePickControl {
   /** Clears the pick, whether or not the machines have answered. */
   readonly onKeepHere: () => void;
 }
-
-/** Message ids of moves this device is sending now: their send restores the draft, not the follower. */
-export const movesSendingFromHere = new Set<string>();
 
 /**
  * Puts the message a move carried back in its thread's draft as written. Its files stay with the
@@ -164,7 +162,7 @@ export function useComposerMachinePick(input: {
     if (returned === null) return;
     drafts.setMachinePick(threadRef, returned.pick, { returnedMoveId: returned.handoffId });
     // This device's own send restores its full draft; a draft typed meanwhile stays as it is.
-    if (movesSendingFromHere.has(returned.message.messageId)) return;
+    if (draftSendState(scopedThreadKey(threadRef)).sendInFlight.current) return;
     if (composerDraftHasUserContent(drafts.getComposerDraft(threadRef))) return;
     warnFilesNotReturned(restoreMoveMessageToDraft(threadRef, returned.message));
   });
@@ -289,11 +287,25 @@ export function useComposerMachinePick(input: {
           resolve: m,
         });
   const optionsError = linkedQuery.data === null ? linkedQuery.error : null;
+  const sourceLabel = source?.entry.target.label ?? null;
+  // Why a stored pick cannot go now, when what is blocking it is known here.
+  const unavailableReason = (machine: string) =>
+    input.openMoveRequest
+      ? m(msg`Answer the agent's request to move this thread first.`)
+      : handoff?.state === "failed" &&
+          handoff.message === undefined &&
+          !dismissed.has(handoff.handoffId)
+        ? m(msg`Dismiss the notice of the move that failed first.`)
+        : !canMove && sourceLabel !== null && sourceId !== null
+          ? offersLinks(sourceId)
+            ? m(msg`This app may not move threads on ${{ machine: sourceLabel }}.`)
+            : m(msg`Linked environments is off on ${{ via: sourceLabel }}`)
+          : m(msg`${{ machine }} can no longer take this thread.`);
   const blockReason =
     held === null
       ? null
       : !available
-        ? m(msg`${{ machine: held.label }} can no longer take this thread.`)
+        ? unavailableReason(held.label)
         : asking && optionsError !== null
           ? optionsError
           : heldMachinePickBlockReason(held, rows, m);
@@ -392,7 +404,7 @@ export function useComposerMachinePick(input: {
     offersOtherMachines,
     held,
     blockReason,
-    sourceLabel: source?.entry.target.label ?? null,
+    sourceLabel,
     keepHere: () => setPick(null),
     linkBeforeSend,
     projectDialog:

@@ -22477,5 +22477,8 @@
   "dc0b07e3e259d614": "Escolha o projeto em que a conversa continua lá.",
   "b0f38030dd99aa29": [
     ["count", "plural", { "one": "1 arquivo anexado", "other": [["count"], " arquivos anexados"] }]
-  ]
+  ],
+  "c61b2a37cfab50ee": "Primeiro responda ao pedido do agente para mover esta conversa.",
+  "78349fbf7367875f": "Primeiro dispense o aviso da mudança que falhou.",
+  "fef001af6be403b4": ["Este app não tem permissão para mover conversas em ", ["machine"], "."]
 }

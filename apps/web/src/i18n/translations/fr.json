@@ -22576,5 +22576,8 @@
   "dc0b07e3e259d614": "Choisissez le projet dans lequel le fil continue là-bas.",
   "b0f38030dd99aa29": [
     ["count", "plural", { "one": "1 fichier joint", "other": [["count"], " fichiers joints"] }]
-  ]
+  ],
+  "c61b2a37cfab50ee": "Répondez d’abord à la demande de l’agent de déplacer ce fil.",
+  "78349fbf7367875f": "Ignorez d’abord l’avis du déplacement qui a échoué.",
+  "fef001af6be403b4": ["Cette app n’est pas autorisée à déplacer des fils sur ", ["machine"], "."]
 }

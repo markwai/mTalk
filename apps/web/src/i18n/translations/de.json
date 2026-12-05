@@ -22530,5 +22530,8 @@
   "dc0b07e3e259d614": "Wähle das Projekt, in dem der Thread dort weiterläuft.",
   "b0f38030dd99aa29": [
     ["count", "plural", { "one": "1 Datei angehängt", "other": [["count"], " Dateien angehängt"] }]
-  ]
+  ],
+  "c61b2a37cfab50ee": "Beantworte zuerst die Anfrage des Agenten, diesen Thread zu verschieben.",
+  "78349fbf7367875f": "Verwirf zuerst den Hinweis zur fehlgeschlagenen Verschiebung.",
+  "fef001af6be403b4": ["Diese App darf auf ", ["machine"], " keine Threads verschieben."]
 }

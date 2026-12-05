@@ -22163,5 +22163,8 @@
   "dc0b07e3e259d614": "Choose the project the thread continues in there.",
   "b0f38030dd99aa29": [
     ["count", "plural", { "one": "1 file attached", "other": [["count"], " files attached"] }]
-  ]
+  ],
+  "c61b2a37cfab50ee": "Answer the agent's request to move this thread first.",
+  "78349fbf7367875f": "Dismiss the notice of the move that failed first.",
+  "fef001af6be403b4": ["This app may not move threads on ", ["machine"], "."]
 }

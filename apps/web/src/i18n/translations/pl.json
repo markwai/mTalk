@@ -24085,5 +24085,8 @@
         "other": [["count"], " załączonego pliku"]
       }
     ]
-  ]
+  ],
+  "c61b2a37cfab50ee": "Najpierw odpowiedz na prośbę agenta o przeniesienie tego wątku.",
+  "78349fbf7367875f": "Najpierw odrzuć powiadomienie o nieudanym przeniesieniu.",
+  "fef001af6be403b4": ["Ta aplikacja nie może przenosić wątków na ", ["machine"], "."]
 }

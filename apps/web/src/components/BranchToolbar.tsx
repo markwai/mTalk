@@ -954,7 +954,7 @@ function MachinePickMenuGroup(props: {
   const { control, current } = props;
   const currentValue = "machine:current";
   return (
-    <MenuGroup>
+    <MenuGroup className="max-w-80">
       <MenuGroupLabel>
         <T>Run on</T>
       </MenuGroupLabel>
