@@ -18,11 +18,11 @@ import {
   McpAppUpdateModelContextInput,
 } from "./mcpApps.ts";
 import {
-  PeerLink,
   PeerLinkClientPairingInput,
   PeerLinkLinkPairingInput,
   PeerLinkClientPairingResult,
   PeerLinkCreateInput,
+  PeerLinkCreateResult,
   PeerLinkError,
   PeerLinkName,
   PeerLinkRemoveInput,
@@ -1124,7 +1124,7 @@ const WsPeerLinksNamesRpc = Rpc.make(WS_METHODS.peerLinksNames, {
 
 const WsPeerLinksLinkRpc = Rpc.make(WS_METHODS.peerLinksLink, {
   payload: PeerLinkCreateInput,
-  success: PeerLink,
+  success: PeerLinkCreateResult,
   error: Schema.Union([PeerLinkError, EnvironmentAuthorizationError]),
 });
 

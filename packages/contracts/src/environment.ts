@@ -209,6 +209,11 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
    * imported here runs it as the user's own. Both machines need it.
    */
   threadMoveWithMessage: Schema.optionalKey(Schema.Boolean),
+  /**
+   * `peerLinks.link` takes `unlessLinked` and settles racing links to one machine, and
+   * `peerLinks.unlink` takes `linkedAt`, so a client links on send and undoes only its own link.
+   */
+  peerLinkUnlessLinked: Schema.optionalKey(Schema.Boolean),
   /** Mints pairing codes that approve one agent sign-in at a set level (`AUTO-…`). */
   mcpApprovalCodes: Schema.optionalKey(Schema.Boolean),
   peerLinkPairingCodes: Schema.optionalKey(Schema.Boolean),
