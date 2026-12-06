@@ -34,6 +34,7 @@ vp i                      # Install dependencies
 vp run dev                # Run local server + web UI
 vp run update:mac         # Build & install /Applications/mTalk.app
 vp run update:ios         # Build, sign & install on paired iPhone
+vp run update:ios --ota   # Same build, installed from a temporary link on any network
 vp run migrate:t3         # Read-only sync of live unsettled threads from ~/.t3
 vp run check:mtalk        # Verify all fork invariants
 vp run sync:upstream      # Merge upstream/main + run strip & invariant checks

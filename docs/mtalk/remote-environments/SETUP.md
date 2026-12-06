@@ -124,4 +124,6 @@ Open **Settings → Environments → GitHub Fleet Profile** and click **Connect 
 
 1. **Primary Mac:** `vp run update:mac && scripts/mtalk/publish-mac-release.sh --skip-build`
 2. **Other Macs:** `curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh`
-3. **iPhone:** `vp run update:ios`
+3. **iPhone:** `vp run update:ios`, or `vp run update:ios --ota` when the phone is away from home:
+   it prints a link to open in Safari on the phone. The link closes two minutes after the phone downloads the app
+   or after 30 minutes (`MTALK_OTA_TIMEOUT_MINUTES`). It needs `cloudflared` (`brew install cloudflared`).

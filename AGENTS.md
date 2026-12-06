@@ -10,7 +10,7 @@
 >   - Zero telemetry/analytics (`ingest.t3.codes`, PostHog, Axiom/OTLP relay traces, `expo-observe`, Vite+ remote cache).
 >   - No Clerk (`@clerk/*`), no T3 Connect cloud relay (`infra/relay`). Remote access uses direct **LAN**, **Tailscale HTTPS**, or **SSH**.
 >   - Isolated identity: `mTalk`, bundle ID `com.markwai.mtalk`, URL scheme `mtalk://`, CLI `mtalk`, default port `4773`, state dir `~/.mtalk` (`~/.t3` belongs to the separate T3 Code install — never write to `~/.t3`).
->   - Useful local scripts: `vp run update:mac` (rebuild/install `/Applications/mTalk.app`), `vp run update:ios` (build/sign/install on paired iPhone), `vp run migrate:t3` (read-only live-thread sync from `~/.t3`).
+>   - Useful local scripts: `vp run update:mac` (rebuild/install `/Applications/mTalk.app`), `vp run update:ios` (build/sign/install on paired iPhone; `--ota` prints a temporary install link that works away from home), `vp run migrate:t3` (read-only live-thread sync from `~/.t3`).
 
 ---
 

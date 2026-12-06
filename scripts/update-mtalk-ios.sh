@@ -24,12 +24,20 @@ if [ -d "/opt/homebrew/bin" ]; then
   export PATH="/opt/homebrew/bin:$PATH"
 fi
 
+# CocoaPods fails on non-UTF-8 locales, which agent shells often have.
+case "${LC_ALL:-${LANG:-}}" in
+  *UTF-8*|*utf8*) ;;
+  *) export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 ;;
+esac
+
 CLEAN_PREBUILD="${MTALK_IOS_PREBUILD:-0}"
 DEVICE_QUERY="${MTALK_IOS_DEVICE:-}"
+OTA=0
 
 for arg in "$@"; do
   case "$arg" in
     --clean|--prebuild) CLEAN_PREBUILD=1 ;;
+    --ota) OTA=1 ;;
     *) DEVICE_QUERY="$arg" ;;
   esac
 done
@@ -52,6 +60,17 @@ if [ -z "$TEAM_ID" ]; then
   exit 1
 fi
 
+if [ "$OTA" = "1" ] && ! command -v cloudflared >/dev/null 2>&1; then
+  echo "cloudflared not found on PATH. Install with: brew install cloudflared" >&2
+  exit 1
+fi
+
+if [ "$OTA" = "1" ]; then
+  echo "==> Over-the-air install, Team: $TEAM_ID"
+  if [ -n "$DEVICE_QUERY" ]; then
+    echo "==> --ota installs on whichever registered phone opens the link; ignoring device '$DEVICE_QUERY'."
+  fi
+else
 # Resolve target physical iOS device via devicectl JSON output.
 DEVICE_JSON="$(mktemp)"
 trap 'rm -f "$DEVICE_JSON"' EXIT
@@ -121,6 +140,7 @@ PY
 
 IFS=$'\t' read -r DEVICE_UDID DEVICE_NAME DEVICE_TRANSPORT <<<"$DEVICE_INFO"
 echo "==> Target iOS device: $DEVICE_NAME ($DEVICE_UDID via $DEVICE_TRANSPORT), Team: $TEAM_ID"
+fi
 
 # EXConstants regenerates app.config during every Xcode build, including incremental builds.
 export MTALK_MOBILE_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
@@ -185,6 +205,10 @@ if [ ! -d "$BUILT_APP" ]; then
 fi
 
 node "$REPO_ROOT/scripts/mtalk/mobile-build-info.ts" --verify "$BUILT_APP/EXConstants.bundle/app.config"
+
+if [ "$OTA" = "1" ]; then
+  exec node "$REPO_ROOT/scripts/mtalk/ios-ota.ts" "$BUILT_APP"
+fi
 
 echo "==> Installing mTalk onto $DEVICE_NAME..."
 xcrun devicectl device install app --device "$DEVICE_UDID" "$BUILT_APP"

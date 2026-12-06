@@ -163,6 +163,8 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 ## Tooling (fork-only, no upstream conflicts expected)
 
 - `vp run update:mac`, `vp run update:ios`, `vp run release:mac`: build, sign, install and publish.
+- `vp run update:ios --ota` (`scripts/mtalk/ios-ota.ts`): serves the development-signed build from a
+  temporary Cloudflare quick tunnel and prints a Safari install link, so the phone updates on any network.
 - `vp run migrate:t3`: read-only import of live threads from `~/.t3`.
 - `vp run check:mtalk`, `vp run sync:upstream`: invariant guard and merge runner.
 - `.github/workflows/mtalk-ci.yml`: the fork's own CI, kept when upstream workflows are stripped.
