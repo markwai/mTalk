@@ -1862,7 +1862,16 @@ it.live("a refused move deletes the thread's copies of the files its message car
       const { root, laptopRepo, boxRepo } = yield* makeRepos;
       const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
       const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
-      const a = yield* makeLaptop(laptopRepo, turns);
+      // Armed once: after the files are claimed, another device records its own move first.
+      const otherDevice = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+      const a = yield* makeLaptop(
+        laptopRepo,
+        turns,
+        undefined,
+        undefined,
+        undefined,
+        Effect.flatten(Ref.getAndSet(otherDevice, Effect.void)),
+      );
       yield* linkTo(a.links, b, "full-access");
       yield* createThread(a, laptopRepo);
       yield* a.orchestrator.dispatch({
@@ -1872,35 +1881,38 @@ it.live("a refused move deletes the thread's copies of the files its message car
         commandId: CommandId.make("command:send:turn-1"),
         threadId,
         messageId: MessageId.make("message:turn-1"),
-        text: "LAPTOP_FIRST: start a subagent.",
+        text: "LAPTOP_FIRST: start here.",
         attachments: [],
         dispatchMode: { type: "start_immediately" },
       });
-      const ended = yield* idle(a.orchestrator, threadId);
-      const providerThread = ended.providerThreads[0];
-      if (providerThread === undefined) return expect.fail("no provider thread");
-      // A background subagent still works, so the move is refused after the files are claimed.
-      yield* a.sink.write({
-        events: [
-          {
-            id: EventId.make(`${threadId}:background-subagent`),
-            type: "provider-thread.updated",
-            threadId,
-            occurredAt: yield* DateTime.now,
-            payload: {
-              ...providerThread,
-              pendingBackgroundTasks: [{ taskId: "background-subagent", kind: "subagent" }],
-            },
-          },
-        ],
-      });
+      yield* idle(a.orchestrator, threadId);
       const upload = createPendingAttachmentId(".txt");
       yield* fileSystem.makeDirectory(a.config.attachmentsDir, { recursive: true });
       yield* fileSystem.writeFileString(
         path.join(a.config.attachmentsDir, `${upload}.txt`),
         "the failing log",
       );
-      const refused = yield* Effect.flip(
+      yield* Ref.set(
+        otherDevice,
+        a.orchestrator
+          .dispatch({
+            type: "thread.handoff.update",
+            commandId: CommandId.make("command:other-device-move"),
+            threadId,
+            expected: null,
+            handoff: {
+              state: "pending",
+              handoffId: "other-device",
+              environmentId: box.environmentId,
+              label: "Box",
+              projectId: ProjectId.make("project:box"),
+              held: true,
+              message: movingMessage("OTHER_DEVICE: run it there."),
+            },
+          })
+          .pipe(Effect.asVoid, Effect.orDie),
+      );
+      yield* Effect.flip(
         a.handoff.start({
           threadId,
           environmentId: box.environmentId,
@@ -1919,24 +1931,122 @@ it.live("a refused move deletes the thread's copies of the files its message car
           },
         }),
       );
-      expect(refused.message).toBe(
-        "Background subagents are still working in this thread. Move it once they finish, or stop them.",
-      );
+      expect((yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff).toMatchObject({
+        handoffId: "other-device",
+      });
       // Only the upload is left, for the user to send again.
       expect(yield* fileSystem.readDirectory(a.config.attachmentsDir)).toEqual([`${upload}.txt`]);
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );
 
-it.live("a move with a message fails and hands it back while subagents still work", () =>
+it.live.each([
+  { during: "after the turn", task: { taskId: "background-subagent", kind: "subagent" as const } },
+  {
+    during: "on an idle thread",
+    task: { taskId: "sleep-25", kind: "command" as const, awaited: true as const },
+  },
+])(
+  "a move with a message waits for the work the thread waits on $during, then departs",
+  ({ during, task }) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root, laptopRepo, boxRepo } = yield* makeRepos;
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+        const releases = yield* Queue.unbounded<void>();
+        const a = yield* makeLaptop(laptopRepo, turns, Queue.take(releases));
+        yield* linkTo(a.links, b, "full-access");
+        // The test provider clears background work as its turn ends, so the follower runs
+        // only where the work starts after the turn; elsewhere the test settles as it would.
+        const following = during === "on an idle thread";
+        if (following) yield* a.handoff.start_();
+        yield* createThread(a, laptopRepo);
+        yield* a.orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("command:send:turn-1"),
+          threadId,
+          messageId: MessageId.make("message:turn-1"),
+          text: "LAPTOP_FIRST: start the work.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+        const running = yield* until(a.orchestrator, threadId, (projection) =>
+          projection.runs.some((run) => run.status === "running"),
+        );
+        const providerThread = running.providerThreads[0];
+        if (providerThread === undefined) return expect.fail("no provider thread");
+        const backgroundWork = (tasks: ReadonlyArray<typeof task>, id: string) =>
+          DateTime.now.pipe(
+            Effect.flatMap((occurredAt) =>
+              a.sink.write({
+                events: [
+                  {
+                    id: EventId.make(`${threadId}:${id}`),
+                    type: "provider-thread.updated",
+                    threadId,
+                    occurredAt,
+                    payload: { ...providerThread, pendingBackgroundTasks: tasks },
+                  },
+                ],
+              }),
+            ),
+          );
+        const move = () =>
+          a.handoff.start({
+            threadId,
+            environmentId: box.environmentId,
+            projectId: ProjectId.make("project:box"),
+            message: movingMessage("AFTER_WORK: run it there."),
+          });
+        const handoff = a.orchestrator
+          .getThreadProjection(threadId)
+          .pipe(Effect.map((projection) => projection.thread.handoff));
+        if (during === "after the turn") {
+          expect((yield* move()).state).toBe("pending");
+          yield* Queue.offer(releases, undefined);
+          yield* idle(a.orchestrator, threadId);
+          // The turn ended and left the work running.
+          yield* backgroundWork([task], "work-started");
+        } else {
+          yield* Queue.offer(releases, undefined);
+          yield* idle(a.orchestrator, threadId);
+          yield* backgroundWork([task], "work-started");
+          expect((yield* move()).state).toBe("pending");
+        }
+        yield* a.handoff.settle(threadId);
+        expect(yield* handoff).toMatchObject({
+          state: "pending",
+          message: { text: "AFTER_WORK: run it there." },
+        });
+        expect((yield* Ref.get(turns)).map((turn) => turn.text).join()).not.toContain("AFTER_WORK");
+        // The work ends without a turn of its own: the move leaves then.
+        yield* backgroundWork([], "work-ended");
+        if (!following) yield* a.handoff.settle(threadId);
+        const moved = (yield* until(
+          a.orchestrator,
+          threadId,
+          ({ thread }) => thread.handoff?.state === "departed",
+        )).thread.handoff;
+        if (moved?.state !== "departed") return expect.fail("not departed");
+        yield* Queue.offer(releases, undefined);
+        yield* idle(b.orchestrator, moved.threadId);
+        expect((yield* Ref.get(turns)).map((turn) => turn.text).join()).toContain("AFTER_WORK");
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a move with a message does not wait for a command the agent left running", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const { root, laptopRepo, boxRepo } = yield* makeRepos;
       const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
       const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
-      const releases = yield* Queue.unbounded<void>();
-      const a = yield* makeLaptop(laptopRepo, turns, Queue.take(releases));
+      const a = yield* makeLaptop(laptopRepo, turns);
       yield* linkTo(a.links, b, "full-access");
       yield* createThread(a, laptopRepo);
       yield* a.orchestrator.dispatch({
@@ -1946,46 +2056,35 @@ it.live("a move with a message fails and hands it back while subagents still wor
         commandId: CommandId.make("command:send:turn-1"),
         threadId,
         messageId: MessageId.make("message:turn-1"),
-        text: "LAPTOP_FIRST: start a subagent.",
+        text: "LAPTOP_FIRST: start the dev server.",
         attachments: [],
         dispatchMode: { type: "start_immediately" },
       });
-      const running = yield* until(a.orchestrator, threadId, (projection) =>
-        projection.runs.some((run) => run.status === "running"),
-      );
-      yield* a.handoff.start({
-        threadId,
-        environmentId: box.environmentId,
-        projectId: ProjectId.make("project:box"),
-        message: movingMessage("SUBAGENT_WAIT: run it there."),
-      });
-      yield* Queue.offer(releases, undefined);
       const ended = yield* idle(a.orchestrator, threadId);
-      // The turn left a background subagent still changing the checkout.
-      const providerThread = ended.providerThreads[0] ?? running.providerThreads[0];
+      const providerThread = ended.providerThreads[0];
       if (providerThread === undefined) return expect.fail("no provider thread");
+      // A dev server the agent does not resume from: the thread is not Waiting on it.
       yield* a.sink.write({
         events: [
           {
-            id: EventId.make(`${threadId}:background-subagent`),
+            id: EventId.make(`${threadId}:dev-server`),
             type: "provider-thread.updated",
             threadId,
             occurredAt: yield* DateTime.now,
             payload: {
               ...providerThread,
-              pendingBackgroundTasks: [{ taskId: "background-subagent", kind: "subagent" }],
+              pendingBackgroundTasks: [{ taskId: "dev-server", kind: "command" }],
             },
           },
         ],
       });
-      yield* a.handoff.settle(threadId);
-      const failed = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
-      expect(failed).toMatchObject({
-        state: "failed",
-        lastError:
-          "Background subagents are still working in this thread. Move it once they finish, or stop them.",
-        message: { text: "SUBAGENT_WAIT: run it there." },
+      const moved = yield* a.handoff.start({
+        threadId,
+        environmentId: box.environmentId,
+        projectId: ProjectId.make("project:box"),
+        message: movingMessage("NOW: run it there."),
       });
+      expect(moved.state).toBe("departed");
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );

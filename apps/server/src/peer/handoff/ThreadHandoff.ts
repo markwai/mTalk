@@ -1,5 +1,9 @@
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
 import {
+  backgroundWorkHoldsCompletion,
+  turnItemUpdateCanEndBackgroundWork,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import {
   type AttachmentCreateUploadUrlInput,
   type ChatAttachment,
   ChatFileAttachment,
@@ -7,8 +11,10 @@ import {
   CommandId,
   type EnvironmentId,
   isMovedThreadId,
+  isOrchestrationV2WorkActive,
   linkOriginIsFenced,
   type MessageId,
+  type OrchestrationV2DomainEvent,
   type OrchestratorMcpFailure,
   ThreadHandoffError,
   type OrchestrationV2AppThread,
@@ -669,6 +675,13 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => false),
     );
 
+  /** Work the thread shows as Waiting on: the agent resumes when it ends, as after a turn. */
+  const backgroundWorkHolds = (threadId: ThreadId) =>
+    threads.getThreadShell(threadId).pipe(
+      Effect.map((shell) => backgroundWorkHoldsCompletion(shell?.pendingBackgroundTasks ?? [])),
+      Effect.orElseSucceed(() => false),
+    );
+
   const options: ThreadHandoff["Service"]["options"] = Effect.fn("ThreadHandoff.options")(
     function* (threadId) {
       const records = yield* threads
@@ -1042,7 +1055,7 @@ const make = Effect.gen(function* () {
             : { continuationPrompt: request.continuationPrompt }),
           ...(message === undefined ? {} : { message }),
         };
-        if (busy && message !== undefined) {
+        if (message !== undefined && (busy || (yield* backgroundWorkHolds(input.threadId)))) {
           const pending: OrchestrationV2ThreadHandoff = { state: "pending", ...base };
           yield* record(input.threadId, thread.handoff ?? null, pending, "pending");
           // The turn may have ended while the other machine was asked about its projects.
@@ -1208,8 +1221,10 @@ const make = Effect.gen(function* () {
         );
         if (live) return;
         if (handoff.message !== undefined) {
-          // A move with a message goes last: after what is queued, and not while Stop holds it.
+          // A move with a message goes last: after what is queued and the work the thread
+          // waits on, and not while Stop holds it.
           if (handoff.held === true || records.runs.some((run) => run.status === "queued")) return;
+          if (yield* backgroundWorkHolds(threadId)) return;
         } else {
           // Someone wrote after the user accepted, steered into the turn or queued
           // after it: new instructions win. That is the user, or an agent the
@@ -1242,6 +1257,23 @@ const make = Effect.gen(function* () {
     Effect.ignoreCause({ log: true }),
   );
 
+  /** Background work a move with a message waits on can end without a turn of its own. */
+  const workCanEnd = (event: OrchestrationV2DomainEvent) =>
+    (event.type === "provider-thread.updated" &&
+      !backgroundWorkHoldsCompletion(event.payload.pendingBackgroundTasks ?? [])) ||
+    (event.type === "subagent.updated" && !isOrchestrationV2WorkActive(event.payload.status)) ||
+    (event.type === "turn-item.updated" && turnItemUpdateCanEndBackgroundWork(event.payload)) ||
+    event.type === "run.background-work-cancelled";
+
+  /** Only a thread whose move waits with a message is worth settling when such work ends. */
+  const waitsWithMessage = (threadId: ThreadId) =>
+    threads.getThreadShell(threadId).pipe(
+      Effect.map(
+        (shell) => shell?.handoff?.state === "pending" && shell.handoff.message !== undefined,
+      ),
+      Effect.orElseSucceed(() => false),
+    );
+
   const start_: ThreadHandoff["Service"]["start_"] = () =>
     forkParked(
       Effect.gen(function* () {
@@ -1258,17 +1290,20 @@ const make = Effect.gen(function* () {
           { discard: true },
         );
         yield* threads.streamDomainEvents.pipe(
-          Stream.filter(
-            (event) =>
-              (event.type === "run.updated" &&
-                ["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(
-                  event.payload.status,
-                )) ||
-              // A move with a message that Resume released, or that a run ended under.
-              (event.type === "thread.metadata-updated" &&
-                event.payload.handoff?.state === "pending" &&
-                event.payload.handoff.message !== undefined &&
-                event.payload.handoff.held !== true),
+          Stream.filterEffect((event) =>
+            workCanEnd(event)
+              ? waitsWithMessage(event.threadId)
+              : Effect.succeed(
+                  (event.type === "run.updated" &&
+                    ["completed", "failed", "cancelled", "interrupted", "rolled_back"].includes(
+                      event.payload.status,
+                    )) ||
+                    // A move with a message that Resume released, or that a run ended under.
+                    (event.type === "thread.metadata-updated" &&
+                      event.payload.handoff?.state === "pending" &&
+                      event.payload.handoff.message !== undefined &&
+                      event.payload.handoff.held !== true),
+                ),
           ),
           Stream.map((event) => event.threadId),
           Stream.merge(
