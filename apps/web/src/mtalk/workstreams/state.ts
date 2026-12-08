@@ -23,7 +23,6 @@ export const useWorkstreamState = create<{
   goals: Record<string, string | null>;
   briefs: Record<string, WorkstreamBrief | null>;
   briefErrors: Record<string, boolean>;
-  drafts: Record<string, string>;
   pendingTags: Record<
     string,
     { environmentId: EnvironmentId; threadId: import("@t3tools/contracts").ThreadId; name: string }
@@ -46,7 +45,6 @@ export const useWorkstreamState = create<{
   goals: Object.create(null),
   briefs: Object.create(null),
   briefErrors: Object.create(null),
-  drafts: Object.create(null),
   pendingTags: Object.create(null),
   digestMissing: new Set(),
   digestMachines: new Map(),

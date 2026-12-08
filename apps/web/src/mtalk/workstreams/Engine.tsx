@@ -1,5 +1,4 @@
 import { launchedWorkstream } from "@t3tools/shared/mtalk/workstreamChat";
-import { WorkstreamForwardDelivery } from "./ForwardDelivery";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { RegistryContext } from "@effect/atom-react";
@@ -400,5 +399,5 @@ export function WorkstreamEngine() {
       running.current = false;
     });
   }, [data, ids, permitted, place, move, status, writeBrief]);
-  return <WorkstreamForwardDelivery />;
+  return null;
 }

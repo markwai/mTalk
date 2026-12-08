@@ -1,3 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
+import { liveShellEnvironmentIdsAtom } from "../../state/shell";
+import { useComposerDraftStore } from "../../composerDraftStore";
+import { pruneWorkstreamTabs, recoverFirstLaunch } from "./chatState.logic";
+import { dictionary } from "./dictionary";
 import { WorkstreamUpdates } from "./Updates";
 import { hideLeadSetup } from "./chatTimeline";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
@@ -58,18 +63,36 @@ export function WorkstreamChat({
   const access = useWorkstreamAvailability(machine);
   const linked = useLinkedEnvironments(machine);
   const view = useWorkstreamDrafts();
-  const tabs = view.tabs[w.name] ?? [];
+  const loaded = useAtomValue(liveShellEnvironmentIdsAtom);
+  const savedTabs = view.tabs[w.name] ?? [];
+  const tabs = data.environments.isReady
+    ? pruneWorkstreamTabs(savedTabs, data.environments.presentationById, loaded, w.threads)
+    : savedTabs;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retire saved references once authoritative machine state proves they no longer belong here
+  useEffect(() => {
+    if (tabs.length === savedTabs.length) return;
+    useWorkstreamDrafts.setState((s) => ({
+      tabs: dictionary<readonly ScopedThreadRef[]>(s.tabs, { [w.name]: tabs }),
+      panel: dictionary(s.panel, {
+        [w.name]: tabs.some((t) => threadKey(t) === s.panel[w.name])
+          ? s.panel[w.name]!
+          : "overview",
+      }),
+    }));
+  }, [tabs, savedTabs, w.name]);
   const setTabs = (
     next:
       | readonly ScopedThreadRef[]
       | ((current: readonly ScopedThreadRef[]) => readonly ScopedThreadRef[]),
   ) =>
     useWorkstreamDrafts.setState((s) => ({
-      tabs: { ...s.tabs, [w.name]: typeof next === "function" ? next(s.tabs[w.name] ?? []) : next },
+      tabs: dictionary(s.tabs, {
+        [w.name]: typeof next === "function" ? next(s.tabs[w.name] ?? []) : next,
+      }),
     }));
   const selected = view.panel[w.name] ?? "overview";
   const select = (key: string) =>
-    useWorkstreamDrafts.setState((s) => ({ panel: { ...s.panel, [w.name]: key } }));
+    useWorkstreamDrafts.setState((s) => ({ panel: dictionary(s.panel, { [w.name]: key }) }));
   const open = (ref: ScopedThreadRef) => {
     setTabs((current) =>
       current.some((t) => threadKey(t) === threadKey(ref)) ? current : [...current, ref],
@@ -88,7 +111,7 @@ export function WorkstreamChat({
   const drafts = useWorkstreamDrafts();
   const text = drafts.chat[w.name] ?? "";
   const setText = (text: string) =>
-    useWorkstreamDrafts.setState((s) => ({ chat: { ...s.chat, [w.name]: text } }));
+    useWorkstreamDrafts.setState((s) => ({ chat: dictionary(s.chat, { [w.name]: text }) }));
   const refresh = useStableCallback(async (requestedThreadId?: ThreadId) => {
     const threadId = requestedThreadId ?? lead?.threadId;
     if (!machine || !threadId) return false;
@@ -135,6 +158,16 @@ export function WorkstreamChat({
   useEffect(() => {
     if (lead) void refresh(lead.threadId);
   }, [lead, refresh]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a partially successful launch can expose the lead before its first user send succeeds
+  useEffect(() => {
+    if (busy || !lead || !text) return;
+    recoverFirstLaunch(text, lead, {
+      draft: (ref) => useComposerDraftStore.getState().getComposerDraft(ref)?.prompt ?? "",
+      restore: (ref, prompt) => useComposerDraftStore.getState().setPrompt(ref, prompt),
+      clear: () =>
+        useWorkstreamDrafts.setState((s) => ({ chat: dictionary(s.chat, { [w.name]: "" }) })),
+    });
+  }, [busy, lead, text, w.name]);
   const start = async () => {
     if (!machine || !access.canOperate || !text.trim() || busy) return;
     setBusy(true);

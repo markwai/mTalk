@@ -1,3 +1,4 @@
+import { dictionary } from "./dictionary";
 import { useState } from "react";
 import { T, useGT } from "gt-react";
 import type { WorkstreamThread, WorkstreamDigest } from "@t3tools/contracts";
@@ -39,22 +40,23 @@ export function WorkstreamUpdates({
           <WorkstreamReturnLine
             thread={t}
             lastAssistant={digests.find((d) => threadKey(d) === threadKey(t))?.lastAssistant ?? ""}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={gt`Dismiss update`}
-            onClick={() =>
-              useWorkstreamDrafts.setState((s) => ({
-                dismissedUpdates: {
-                  ...s.dismissedUpdates,
-                  [name]: [...dismissed, key(t)].slice(-300),
-                },
-              }))
+            actions={
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={gt`Dismiss update`}
+                onClick={() =>
+                  useWorkstreamDrafts.setState((s) => ({
+                    dismissedUpdates: dictionary<readonly string[]>(s.dismissedUpdates, {
+                      [name]: [...dismissed, key(t)].slice(-300),
+                    }),
+                  }))
+                }
+              >
+                <T>Dismiss</T>
+              </Button>
             }
-          >
-            <T>Dismiss</T>
-          </Button>
+          />
         </div>
       ))}
       {!all && returns.length > 3 ? (

@@ -284,6 +284,9 @@ describe("Workstream sent cards", () => {
       environmentId: "other",
       text: "  Mark's exact words\n",
       forwardId: "receipt",
+      status: "refused",
+      reason: "That thread is settled.",
+      started: true,
     };
     const compact = compactDynamicToolOutput({
       content: [{ type: "text", text: JSON.stringify({ workstreamSend: sent }) }],

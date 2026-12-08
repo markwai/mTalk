@@ -1,4 +1,3 @@
-import { WorkstreamForwardDelivery } from "./ForwardDelivery";
 import { WorkstreamGatherDialog } from "./SelectBar";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isThreadRoutePathname } from "../../threadRoutes";
@@ -82,7 +81,7 @@ export function WorkstreamAvailability() {
 export function WorkstreamSwitch() {
   const { enabled, needsYou } = useWorkstreams();
   const view = useUiStateStore((s) => s.sidebarView);
-  if (!enabled) return <WorkstreamForwardDelivery />;
+  if (!enabled) return null;
   return (
     <>
       <WorkstreamEngine />

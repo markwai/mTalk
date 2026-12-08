@@ -1,5 +1,5 @@
 import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import type { WorkstreamThread } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -13,9 +13,11 @@ import { useWorkstreamThreadOpen } from "./chatContext";
 export function WorkstreamReturnLine({
   thread,
   lastAssistant,
+  actions,
 }: {
   thread: WorkstreamThread;
   lastAssistant: string;
+  actions?: ReactNode;
 }) {
   const gt = useGT();
   const open = useWorkstreamThreadOpen();
@@ -56,6 +58,7 @@ export function WorkstreamReturnLine({
           <T>Reply</T>
         </Button>
         <ThreadControls thread={thread} />
+        {actions}
       </div>
     </div>
   );

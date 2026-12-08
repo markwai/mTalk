@@ -3454,6 +3454,7 @@ export const OrchestrationV2Command = Schema.Union([
     projectId: ProjectId,
     title: TrimmedNonEmptyString,
     titleRenamed: Schema.optional(Schema.Boolean),
+    tags: Schema.optional(StoredThreadTags),
     modelSelection: ModelSelection,
     runtimeMode: RuntimeMode,
     interactionMode: ProviderInteractionMode,

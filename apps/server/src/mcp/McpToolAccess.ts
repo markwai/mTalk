@@ -490,14 +490,19 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
         const scope = yield* McpInvocationContext.McpInvocationContext;
         if (
           name === "t3_thread_send" ||
-          (name === "t3_pending_request" && "action" in params && params.action === "respond")
+          (name === "t3_pending_request" && "action" in params && params.action === "respond") ||
+          name === "t3_thread_interrupt" ||
+          (name === "t3_queue" &&
+            "action" in params &&
+            !["list", "read"].includes(String(params.action)))
         ) {
           const caller = yield* readCaller();
           if (caller.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
-            if (name === "t3_pending_request")
+            if (name !== "t3_thread_send")
               return yield* new OrchestratorMcpFailure({
                 code: "capability_denied",
-                message: "Only Mark may answer or decline member requests.",
+                message:
+                  "Only Mark may change queued messages, interrupt threads, or answer member requests.",
               });
             params = { ...params, mode: "queue" };
           }

@@ -24,10 +24,10 @@ export const useWorkstreamDrafts = create(
         const s = saved as Partial<typeof current> | undefined;
         return {
           ...current,
-          tabs: Object.assign(Object.create(null), s?.tabs),
-          panel: Object.assign(Object.create(null), s?.panel),
-          chat: Object.assign(Object.create(null), s?.chat),
-          dismissedUpdates: Object.assign(Object.create(null), s?.dismissedUpdates),
+          tabs: dictionary(s?.tabs ?? {}),
+          panel: dictionary(s?.panel ?? {}),
+          chat: dictionary(s?.chat ?? {}),
+          dismissedUpdates: dictionary(s?.dismissedUpdates ?? {}),
           assignments: Object.create(null),
         };
       },

@@ -109,8 +109,6 @@ export const RPC_REQUIRED_SCOPES = {
   // mTalk Fleet index reads & repo catalog listing.
   [WS_METHODS.mtalkWorkstreamsSnapshot]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkWorkstreamsLaunch]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsForwards]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkWorkstreamsForwardAck]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkWorkstreamsEvidence]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsDigest]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsStatus]: AuthOrchestrationReadScope,

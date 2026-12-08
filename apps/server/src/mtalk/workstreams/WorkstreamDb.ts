@@ -7,7 +7,6 @@ import * as Schema from "effect/Schema";
 import {
   ThreadId,
   WorkstreamSnapshot,
-  WorkstreamForward,
   WorkstreamBrief,
   WorkstreamPlacement,
   type WorkstreamActivity,
@@ -16,7 +15,6 @@ import {
 const decodePlacement = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamPlacement));
 const decodeBrief = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamBrief));
 const decodeSnapshot = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamSnapshot));
-const decodeForward = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamForward));
 export class WorkstreamDb {
   readonly #db: NodeSqlite.DatabaseSync;
   constructor(path: string) {
@@ -25,26 +23,12 @@ export class WorkstreamDb {
     this.#db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS chat_leads (name TEXT PRIMARY KEY, thread_id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS chat_snapshots (name TEXT PRIMARY KEY, value TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS chat_forwards (sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, value TEXT NOT NULL, delivered INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS placements (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS goals (name TEXT PRIMARY KEY, goal TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS briefs (name TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, attempted_at REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS placement_failures (id INTEGER PRIMARY KEY CHECK(id=1), failures INTEGER NOT NULL, retry_at REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS leases (key TEXT PRIMARY KEY, token TEXT NOT NULL, expires REAL NOT NULL);`);
-    if (
-      !this.#db
-        .prepare("PRAGMA table_info(chat_forwards)")
-        .all()
-        .some((r) => r.name === "sequence")
-    ) {
-      this.#db.exec(`BEGIN IMMEDIATE;
-        ALTER TABLE chat_forwards RENAME TO chat_forwards_legacy;
-        CREATE TABLE chat_forwards (sequence INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, value TEXT NOT NULL, delivered INTEGER NOT NULL DEFAULT 0);
-        INSERT INTO chat_forwards(id,value,delivered) SELECT id,value,delivered FROM chat_forwards_legacy ORDER BY rowid;
-        DROP TABLE chat_forwards_legacy;
-        COMMIT;`);
-    }
     this.#db.exec(`
       INSERT OR IGNORE INTO goals SELECT name,json_extract(value,'$.goal') FROM briefs WHERE json_extract(value,'$.writtenAt')=0;
       DELETE FROM briefs WHERE json_extract(value,'$.writtenAt')=0;
@@ -88,66 +72,6 @@ export class WorkstreamDb {
         "INSERT INTO chat_snapshots VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
       )
       .run(value.name, JSON.stringify(value));
-  }
-  enqueue(value: WorkstreamForward, now = 0) {
-    this.#db
-      .prepare("INSERT OR IGNORE INTO chat_forwards(id,value) VALUES (?,?)")
-      .run(
-        value.id,
-        JSON.stringify({ ...value, status: "pending", createdAt: value.createdAt ?? now }),
-      );
-  }
-  forwards(id?: string, after = 0, now = 0) {
-    const rows = id
-      ? this.#db.prepare("SELECT sequence,value,delivered FROM chat_forwards WHERE id=?").all(id)
-      : this.#db
-          .prepare(
-            "SELECT sequence,value,delivered FROM chat_forwards WHERE delivered=0 AND sequence>? ORDER BY sequence LIMIT 100",
-          )
-          .all(after);
-    return rows.map((r) => {
-      const value = decodeForward(r.value);
-      const status = value.status ?? (r.delivered ? "delivered" : "pending");
-      const result = {
-        ...value,
-        status,
-        sequence: Number(r.sequence),
-        createdAt: value.createdAt ?? 0,
-        delivered: status === "delivered",
-      };
-      if (status === "pending" && now - result.createdAt >= 600_000) {
-        this.acknowledge(value.id, "Connection unavailable for 10 minutes");
-        return {
-          ...result,
-          status: "failed" as const,
-          reason: "Connection unavailable for 10 minutes",
-        };
-      }
-      return result;
-    });
-  }
-  failures(lead: ThreadId) {
-    return this.#db
-      .prepare("SELECT value FROM chat_forwards WHERE delivered=1 ORDER BY sequence DESC LIMIT 100")
-      .all()
-      .map((r) => decodeForward(r.value))
-      .filter((r) => r.leadThreadId === lead && r.status === "failed")
-      .slice(0, 10);
-  }
-  acknowledge(id: string, reason?: string) {
-    const row = this.#db
-      .prepare("SELECT value FROM chat_forwards WHERE id=? AND delivered=0")
-      .get(id);
-    if (!row) return;
-    const value = JSON.parse(String(row.value));
-    this.#db.prepare("UPDATE chat_forwards SET delivered=1,value=? WHERE id=? AND delivered=0").run(
-      JSON.stringify({
-        ...value,
-        status: reason ? "failed" : "delivered",
-        ...(reason ? { reason } : {}),
-      }),
-      id,
-    );
   }
   close() {
     this.#db.close();
@@ -196,11 +120,6 @@ export class WorkstreamDb {
     if (from === to) return;
     this.#db.exec("BEGIN IMMEDIATE");
     try {
-      this.#db
-        .prepare(
-          "UPDATE chat_forwards SET value=json_set(value,'$.name',?) WHERE json_extract(value,'$.name')=?",
-        )
-        .run(to, from);
       const lead = this.#db.prepare("SELECT thread_id FROM chat_leads WHERE name=?").get(from);
       if (lead) {
         if (!merge) {

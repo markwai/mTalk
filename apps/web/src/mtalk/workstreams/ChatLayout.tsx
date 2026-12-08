@@ -77,7 +77,7 @@ export function WorkstreamChatLayout({
             aria-label={gt`Beside chat`}
           >
             <div
-              className="flex shrink-0 items-center gap-1 overflow-x-auto border-b p-2"
+              className={`${tabs.length ? "flex" : "hidden @min-[1080px]:flex"} shrink-0 items-center gap-1 overflow-x-auto border-b p-2`}
               role="tablist"
               aria-label={gt`Workstream panels`}
               onKeyDown={(event) => {

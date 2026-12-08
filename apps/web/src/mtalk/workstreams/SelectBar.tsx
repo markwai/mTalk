@@ -43,7 +43,7 @@ export function WorkstreamSelect({ control = false }: { control?: boolean }) {
   const [moving, setMoving] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Escape ends the explicit Select keyboard mode, including an empty selection
   useEffect(() => {
-    if (!data.enabled || !selecting) return;
+    if (control || !data.enabled || !selecting) return;
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !moving) {
         e.preventDefault();
@@ -52,7 +52,7 @@ export function WorkstreamSelect({ control = false }: { control?: boolean }) {
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [data.enabled, selecting, moving]);
+  }, [control, data.enabled, selecting, moving]);
   if (!data.enabled) return null;
   const threads = data.threads.filter((t) =>
     keys.has(scopedThreadKey(scopeThreadRef(t.environmentId, t.threadId))),

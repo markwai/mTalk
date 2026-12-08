@@ -1,7 +1,4 @@
-import { useAtomCommand } from "../../state/use-atom-command";
-import { commands } from "./state";
-import { useStableCallback } from "../../hooks/useStableCallback";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef } from "react";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { WorkstreamSend } from "@t3tools/shared/mtalk/workstreamChat";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -22,51 +19,29 @@ export function WorkstreamSentCard({ sent }: { sent: WorkstreamSend }) {
   const projection = useQuietThreadProjection(ref);
   const open = useWorkstreamThreadOpen();
   const gt = useGT();
-  const [receipt, setReceipt] = useState<import("@t3tools/contracts").WorkstreamForward | null>(
-    null,
-  );
-  const read = useStableCallback(useAtomCommand(commands.forwards, { reportFailure: false }));
-  const origin = ctx.threadRef?.environmentId;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the durable outbox receipt, rather than an unrelated member run, proves delivery across reloads
+  const opened = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a completed start result opens its new member in the host's beside-chat pane
   useEffect(() => {
-    const id = sent.forwardId;
-    if (!id || !origin || (receipt?.id === id && receipt.status !== "pending")) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let delay = 2000;
-    const refresh = async () => {
-      const result = await read({ environmentId: origin, input: { id } });
-      if (cancelled) return;
-      const item = result._tag === "Success" ? result.value[0] : undefined;
-      if (item) setReceipt(item);
-      if (!item || item.status === "pending") {
-        delay = Math.min(delay * 2, 30_000);
-        timer = setTimeout(() => void refresh(), delay);
-      }
-    };
-    void refresh();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [sent.forwardId, origin, read, receipt?.id, receipt?.status]);
-  const delivered =
-    !sent.forwardId || (receipt?.id === sent.forwardId && receipt.status === "delivered");
+    if (!sent.started || sent.status !== "delivered" || !open || !ref || opened.current) return;
+    opened.current = true;
+    open(ref);
+  }, [sent.started, sent.status, open, ref]);
   const messageId = sent.forwardId ? `ws:forward:${sent.forwardId}` : sent.messageId;
-  const run = projection?.projection.runs.find((r) => r.userMessageId === messageId);
+  const run =
+    projection?.projection.runs.find((r) => r.userMessageId === messageId) ?? shell?.latestRun;
   const state =
-    receipt?.status === "failed"
-      ? gt`Couldn't deliver: ${{ reason: receipt.reason ?? "Unknown reason" }}`
-      : !delivered
-        ? gt`Queued`
-        : run?.status === "failed"
-          ? gt`Failed`
-          : run?.status === "completed"
-            ? gt`Finished`
-            : run?.status === "running"
-              ? gt`Working`
-              : run?.status === "queued"
-                ? gt`Queued`
+    sent.status === "refused"
+      ? gt`Couldn't send: ${{ reason: sent.reason ?? "Unknown reason" }}`
+      : run?.status === "failed" || run?.status === "cancelled" || run?.status === "interrupted"
+        ? gt`Failed`
+        : run?.status === "completed"
+          ? gt`Finished`
+          : run?.status === "running" || run?.status === "starting" || run?.status === "preparing"
+            ? gt`Working`
+            : run?.status === "queued"
+              ? gt`Queued`
+              : shell?.runtime?.status === "running"
+                ? gt`Working`
                 : gt`Sent`;
   return (
     <section className="my-2 space-y-2 rounded-lg border bg-card p-3 text-sm">

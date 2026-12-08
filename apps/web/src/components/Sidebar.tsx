@@ -3605,16 +3605,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           const key = scopedThreadKey(
                             scopeThreadRef(thread.environmentId, thread.id),
                           );
+                          const openThreadKey =
+                            routeRowThreadKey !== null &&
+                            threadSearchResultKeys.includes(routeRowThreadKey)
+                              ? routeRowThreadKey
+                              : null;
+                          const mod = isMacPlatform(navigator.platform)
+                            ? event.metaKey
+                            : event.ctrlKey;
                           if (
-                            workstreamsEnabled &&
-                            (event.metaKey ||
-                              event.ctrlKey ||
-                              event.shiftKey ||
-                              useThreadSelectionStore.getState().selecting)
+                            mod ||
+                            event.shiftKey ||
+                            (workstreamsEnabled && useThreadSelectionStore.getState().selecting)
                           ) {
                             event.preventDefault();
-                            if (event.shiftKey) rangeSelectTo(key, threadSearchResultKeys);
-                            else toggleThreadSelection(key);
+                            if (event.shiftKey && !mod)
+                              rangeSelectTo(key, threadSearchResultKeys, openThreadKey);
+                            else toggleThreadSelection(key, openThreadKey);
                           } else selectThreadSearchResult(thread);
                         }}
                         onContextMenu={handleSearchResultContextMenu}

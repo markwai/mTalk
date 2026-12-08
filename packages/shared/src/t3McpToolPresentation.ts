@@ -239,7 +239,7 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   t3_thread_read: tool(["Read", "Reading", "Read", "a T3 thread"], "thread-read"),
   mtalk_workstream_read: tool(["Read", "Reading", "Read", "workstream state"], "thread-read"),
   mtalk_workstream_start: tool(
-    ["Started", "Starting", "Start", "workstream thread"],
+    ["Start", "Starting", "Started", "workstream thread"],
     "thread-send",
   ),
   mtalk_workstream_forward: tool(

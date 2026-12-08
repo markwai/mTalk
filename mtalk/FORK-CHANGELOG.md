@@ -360,9 +360,9 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 
 ### Workstream chat (v3)
 
-- **What it does:** each workstream page is a chat with a lead thread (tagged `ws-lead:<name>`) that forwards Mark's exact messages into member threads or starts new ones as Mark through a durable ordered outbox, shows Sent-to cards, member questions, approvals and dismissible updates, and opens members beside the chat. The Threads view gains a workstream row-layout item, a Select bar and a Cmd+K gather row.
+- **What it does:** each workstream page is a chat with a lead thread (tagged `ws-lead:<name>`) that forwards Mark's exact messages into member threads or starts new ones as Mark synchronously on the lead’s own Mac, shows Sent-to cards, member questions, approvals and dismissible updates, and opens members beside the chat. The Threads view gains a workstream row-layout item, a Select bar and a Cmd+K gather row.
 - **Upstream files touched:**
-  - `apps/server/src/auth/RpcAuthorization.ts` (+7/−0): Read-scope outbox reads, operate-scope acknowledgements and launch sign-out authorization.
+  - `apps/server/src/auth/RpcAuthorization.ts` (+7/−0): Snapshot and launch authorization; forward/ack outbox RPC entries are retired.
   - `apps/server/src/mcp/McpHttpServer.ts` (+6/−0): Register the fork-owned caller-only Workstream toolkit.
   - `apps/server/src/mcp/OrchestratorMcpService.ts` (+3/−1): Force agent sends from lead threads to queue.
   - `apps/server/src/observability/RpcInstrumentation.ts` (+4/−0): Classify the new RPCs for existing local instrumentation.
@@ -390,7 +390,7 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   - `packages/shared/src/toolOutput.ts` (+49/−1): Preserve forward metadata and extract Sent-to references.
   - `apps/server/src/auth/RpcAuthorization.test.ts` (+47/−0): Cover launch sign-out authorization.
   - `apps/server/src/mcp/McpInvocationContext.ts` (+4/−0): Hide Workstream tools from outside clients and subagents.
-  - `apps/server/src/mcp/McpToolAccess.ts` (+15/−0): Force lead sends to queue and refuse request responses before linked forwarding.
+  - `apps/server/src/mcp/McpToolAccess.ts` (+15/−0): Force lead sends to queue and refuse queue writes, interrupts and request responses before linked forwarding.
   - `apps/server/src/mcp/McpToolAccess.test.ts` (+63/−0): Prove caller-side queue forcing without changing ordinary callers.
   - `apps/server/src/mcp/toolkits/thread/handlers.ts` (+6/−0): Refuse lead answers or declines of member requests.
   - `apps/web/src/components/ChatView.beforeSend.browser.test.tsx` (+109/−0): Real embedded-composer click and double-Enter proof.
@@ -399,7 +399,9 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   - `apps/web/src/hooks/useIncrementalTimelineEntries.ts` (+1/−0): Invalidate card projections when Workstreams toggles.
   - `apps/web/src/session-logic.test.ts` (+55/−0): Keep ordinary sends grouped when Workstreams is off.
   - `apps/web/src/i18n/translations/*.json`: generated web copy.
-- **Fork-only implementation:** `apps/server/src/mtalk/workstreams/` (WorkstreamMcpToolkit, chatRules), `apps/web/src/mtalk/workstreams/` (Chat, ChatLayout, SentCard, ReturnLine, Updates, chatTimeline, ForwardDelivery, SelectBar, RowLabel, gather, gatherPalette), `packages/shared/src/mtalk/workstreamChat.ts`.
-- **Delivery:** forwarding and starting verify owner-typed sources, approved full-access links at enqueue and delivery, and this device’s own operating connection. New members start with the original message and no setup turn. Outbox failures are durable and readable by the lead; blocked retries check stable message proof before recording failure, and off-page drains retry lost acknowledgements.
+- **Fork-only implementation:** `apps/server/src/mtalk/workstreams/` (WorkstreamMcpToolkit, chatRules), `apps/web/src/mtalk/workstreams/` (Chat, ChatLayout, SentCard, ReturnLine, Updates, chatTimeline, SelectBar, RowLabel, gather, gatherPalette), `packages/shared/src/mtalk/workstreamChat.ts`.
+- **Delivery:** forwarding and starting verify original user messages from the active lead run and deliver exact text and local attachments synchronously on the server with `queue_after_active` and stable command receipts. A fork-only guard checks live membership, settlement, archive/deletion and pending requests under the orchestrator's dispatch lock. Starts validate local projects, tag at creation, and send the user message first. Other Macs are named with an Open link for direct messaging. No outbox, client delivery loop, expiry, acknowledgements or polling remains; legacy outbox tables stay unused. Sent cards read tool results and the live target. Lead queue writes, interrupts and responses are refused before peer forwarding.
+- **Additional upstream hooks:** `apps/server/src/orchestration-v2/Orchestrator.ts` invokes the fork guard under the command lock and carries initial tags from `packages/contracts/src/orchestrationV2.ts`. Keep both hooks together. Mobile catalogs include the Workstream layout label; title remains the first fallback item.
+- **Ship-pass recovery:** rename checks the complete member list before moving chat records, offline members remain failures, and no-lead/no-organizer renames only change tags. Partial first-launch text moves into the lead composer. Authoritative stale tabs are pruned; name-keyed drafts keep null prototypes.
 - **On conflict:** keep forwards as verified copies of the user's own message (never free text as the user), lead exclusion from grouping and Threads, and the composerTop/beforeSend hooks optional so upstream ChatView callers are unchanged.
 - **Still works when:** the workstream unit and browser tests, package typechecks and `vp run check:mtalk` pass.

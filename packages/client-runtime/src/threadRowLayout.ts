@@ -5,8 +5,8 @@ export type SidebarRowLine = (typeof SIDEBAR_ROW_LINES)[number];
 
 // Ids are stored in client settings, so never rename one.
 export const SIDEBAR_ROW_ITEMS = [
-  { id: "workstream", label: msg("Workstream") },
   { id: "title", label: msg("Thread title") },
+  { id: "workstream", label: msg("Workstream") },
   { id: "projectIcon", label: msg("Project icon") },
   { id: "projectName", label: msg("Project name") },
   { id: "environment", label: msg("Environment") },

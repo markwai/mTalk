@@ -16,6 +16,9 @@ export function launchedWorkstream(
 
 export type WorkstreamSend = {
   bestGuess?: boolean;
+  status?: "delivered" | "refused";
+  reason?: string;
+  started?: boolean;
   environmentId?: string;
   threadId: string;
   text: string;
@@ -35,6 +38,11 @@ export function readWorkstreamSend(value: unknown): WorkstreamSend | undefined {
     return undefined;
   return {
     ...("bestGuess" in value && value.bestGuess === true ? { bestGuess: true } : {}),
+    ...("status" in value && (value.status === "delivered" || value.status === "refused")
+      ? { status: value.status }
+      : {}),
+    ...("reason" in value && typeof value.reason === "string" ? { reason: value.reason } : {}),
+    ...("started" in value && value.started === true ? { started: true } : {}),
     threadId: value.threadId,
     text: value.text,
     ...("environmentId" in value && typeof value.environmentId === "string"

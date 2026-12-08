@@ -34,14 +34,17 @@ describe("workstream forwarding", () => {
   it("refuses agent and guest authorship; a missing message in this lead cannot name another thread's message", () => {
     const source = {
       threadId: leadThreadId,
+      runId: "active",
       role: "user",
       createdBy: "user",
       creationSource: "web",
       text: "  Exact words\nwith whitespace  ",
     };
-    expect(forwardSourceMessage(source, leadThreadId)).toBe(source);
+    expect(forwardSourceMessage(source, leadThreadId, "active")).toBe(source);
     for (const message of [
       undefined,
+      { ...source, runId: "old" },
+      { ...source, runId: null },
       ...[
         "scheduledTaskId",
         "notification",
@@ -61,7 +64,7 @@ describe("workstream forwarding", () => {
       { ...source, linkedSender: {} },
       { ...source, context: { guest: {} } },
     ])
-      expect(() => forwardSourceMessage(message, leadThreadId)).toThrow();
+      expect(() => forwardSourceMessage(message, leadThreadId, "active")).toThrow();
   });
   it("elects one canonical lead when two first-send requests race and stale snapshots arrive", () => {
     const db = new WorkstreamDb(":memory:");
@@ -72,71 +75,6 @@ describe("workstream forwarding", () => {
       db.saveSnapshot({ name: "Goal", leadThreadId: other, goal: "", members: [] });
       expect(db.claimLead("Goal", other)).toBe(leadThreadId);
       expect(db.snapshot("Goal")?.leadThreadId).toBe(leadThreadId);
-    } finally {
-      db.close();
-    }
-  });
-  it("persists snapshots and replay-safe outbox receipts separately from the main database", () => {
-    const db = new WorkstreamDb(":memory:");
-    try {
-      db.saveSnapshot({ name: "Goal", leadThreadId, goal: "Ship", members: [] });
-      const forward = {
-        id: "stable",
-        environmentId,
-        threadId,
-        leadThreadId,
-        sourceMessageId,
-        text: "exact",
-        attachments: [],
-      };
-      db.enqueue(forward);
-      db.enqueue(forward);
-      expect(db.forwards()).toHaveLength(1);
-      db.acknowledge(forward.id);
-      expect(db.forwards()).toEqual([]);
-      expect(db.forwards(forward.id)[0]).toMatchObject({ ...forward, delivered: true });
-      for (let n = 0; n < 101; n++)
-        db.enqueue({ ...forward, id: `blocked:${String(n).padStart(3, "0")}` });
-      const page = db.forwards();
-      expect(page).toHaveLength(100);
-      expect(db.forwards(undefined, page.at(-1)?.sequence)).toHaveLength(1);
-      db.rename("Goal", "Renamed");
-      expect(db.snapshot("Goal")).toBeNull();
-      expect(db.snapshot("Renamed")?.leadThreadId).toBe(leadThreadId);
-      expect(() => db.replaceLead("Goal", leadThreadId, ThreadId.make("stale"))).toThrow();
-      expect(db.lead("Goal")).toBeNull();
-    } finally {
-      db.close();
-    }
-  });
-  it("orders by insertion rather than dedupe id and preserves terminal failures and expiry", () => {
-    const db = new WorkstreamDb(":memory:");
-    try {
-      const item = {
-        leadThreadId,
-        environmentId,
-        threadId,
-        sourceMessageId,
-        text: "exact",
-        attachments: [],
-      };
-      db.enqueue({ ...item, id: "z" }, 100);
-      db.enqueue({ ...item, id: "a" }, 200);
-      expect(db.forwards().map((f) => f.id)).toEqual(["z", "a"]);
-      expect(db.forwards(undefined, db.forwards()[0]!.sequence).map((f) => f.id)).toEqual(["a"]);
-      db.acknowledge("z", "Thread is settled");
-      db.acknowledge("z");
-      expect(db.forwards("z")[0]).toMatchObject({
-        status: "failed",
-        reason: "Thread is settled",
-        createdAt: 100,
-      });
-      expect(db.forwards("a", 0, 600200)[0]).toMatchObject({
-        status: "failed",
-        reason: "Connection unavailable for 10 minutes",
-      });
-      expect(db.forwards()).toEqual([]);
-      expect(db.failures(leadThreadId)).toHaveLength(2);
     } finally {
       db.close();
     }

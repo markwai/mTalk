@@ -11,8 +11,6 @@ import * as Option from "effect/Option";
 import * as Organizer from "./WorkstreamOrganizer.ts";
 
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
-import { assertWorkstreamLink } from "./linkAccess.ts";
-import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import { newCommandId } from "../../mcp/threadAccess.ts";
 import { WORKSTREAM_CHAT_RULES } from "./chatRules.ts";
 
@@ -26,30 +24,6 @@ export const handlers = Effect.gen(function* () {
       : Effect.fail(new WorkstreamError({ stage: "unsupported" }));
   return {
     [W.mtalkWorkstreamsSnapshot]: (input: WorkstreamSnapshot) => call((s) => s.snapshot(input)),
-    [W.mtalkWorkstreamsForwards]: Effect.fnUntraced(function* (input: {
-      id?: string;
-      after?: number;
-    }) {
-      const rows = yield* call((s) => s.forwards(input.id, input.after));
-      const identity = yield* Effect.serviceOption(ServerEnvironment.ServerEnvironment);
-      const local = Option.isSome(identity) ? yield* identity.value.getEnvironmentId : null;
-      const checked = [];
-      for (const row of rows) {
-        if (row.status === "failed" || row.status === "delivered" || row.environmentId === local) {
-          checked.push(row);
-          continue;
-        }
-        const valid = yield* assertWorkstreamLink(row.environmentId).pipe(Effect.result);
-        if (valid._tag === "Failure") {
-          const reason = "The machine link was revoked, expired, or no longer permits full access";
-          yield* call((s) => s.forwardAck(row.id, reason));
-          checked.push({ ...row, status: "failed" as const, reason });
-        } else checked.push(row);
-      }
-      return checked;
-    }),
-    [W.mtalkWorkstreamsForwardAck]: (input: { id: string; reason?: string }) =>
-      call((s) => s.forwardAck(input.id, input.reason)),
     [W.mtalkWorkstreamsLaunch]: Effect.fn("Workstreams.launch")(
       function* (input: WorkstreamLaunch) {
         const available = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);

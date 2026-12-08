@@ -102,7 +102,11 @@ export function OrganizeDialog({
       return;
     }
     setBusy(true);
-    const moving = retry && Object.is(target, retryName) && failed?.length ? failed : eligible;
+    const moving = rename
+      ? threads
+      : retry && Object.is(target, retryName) && failed?.length
+        ? failed
+        : eligible;
     let missing: readonly Pick<WorkstreamThread, "environmentId" | "threadId" | "tags">[];
     let recordsMoved = true;
     if (rename && typeof target === "string" && target !== rename) {
@@ -114,9 +118,11 @@ export function OrganizeDialog({
           available: async (id) =>
             (await readAuthority({ environmentId: id, input: { name: rename } }))._tag ===
             "Success",
-          machines: [
-            ...new Set([...data.machineStatuses.keys(), ...(lead ? [lead.environmentId] : [])]),
-          ].filter((id) => ids.includes(id) && operable.has(id)),
+          machines: ids.filter(
+            (id) =>
+              operable.has(id) &&
+              !moving.some((t) => t.environmentId === id && t.automaticEligible === false),
+          ),
           move,
           rename: async (id, input) => {
             return renameRecords({ environmentId: id, input: { ...input, operationId } });
@@ -152,7 +158,7 @@ export function OrganizeDialog({
       if (rename && typeof target === "string" && target !== rename) {
         useWorkstreamDrafts.setState((s) => {
           const relocate = <A,>(values: Record<string, A>) => {
-            const next = { ...values };
+            const next = dictionary(values);
             if (!merging || next[target] === undefined) {
               const value = next[rename];
               if (value !== undefined) next[target] = value;
@@ -232,15 +238,6 @@ export function OrganizeDialog({
                   </label>
                 );
               })}
-            </div>
-          ) : null}
-          {!rename ? (
-            <div className="flex flex-wrap gap-2">
-              {data.workstreams.map((w) => (
-                <Button key={w.name} size="sm" variant="outline" onClick={() => setName(w.name)}>
-                  {w.name}
-                </Button>
-              ))}
             </div>
           ) : null}
           {eligible.some(

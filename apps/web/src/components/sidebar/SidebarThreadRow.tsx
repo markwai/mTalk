@@ -1812,12 +1812,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             )}
             {selecting ? (
-              <span
-                role="checkbox"
-                aria-checked={isSelected}
-                aria-label={gt`Select thread`}
-                className="shrink-0"
-              >
+              <span aria-hidden="true" className="shrink-0">
                 {isSelected ? "☑" : "☐"}
               </span>
             ) : null}
@@ -2070,12 +2065,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               )}
             >
               {selecting ? (
-                <span
-                  role="checkbox"
-                  aria-checked={isSelected}
-                  aria-label={gt`Select thread`}
-                  className="shrink-0"
-                >
+                <span aria-hidden="true" className="shrink-0">
                   {isSelected ? "☑" : "☐"}
                 </span>
               ) : null}

@@ -2,7 +2,7 @@ import {
   EnvironmentId,
   MessageId,
   ProjectId,
-  WorkstreamForward,
+  CommandId,
   ThreadId,
   ExistingWorkstreamName,
   OrchestratorMcpFailure,
@@ -18,10 +18,13 @@ import { readCaller, assertFullAccess } from "../../mcp/threadAccess.ts";
 import { WorkstreamOrganizer } from "./WorkstreamOrganizer.ts";
 import { chatReadText, forwardSourceMessage } from "./chatRules.ts";
 
-import { assertWorkstreamLink } from "./linkAccess.ts";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Stable local command identities, with no raw source data in IDs.
+import * as NodeCrypto from "node:crypto";
+import * as Project from "../../project/ProjectService.ts";
+import { WorkstreamDispatchGuard } from "./dispatchGuard.ts";
+import { workstreamTargetRefusal } from "./delivery.ts";
 
 const encodeIdentity = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
-const encodeData = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const dependencies = [
   McpInvocationContext.McpInvocationContext,
   ThreadManagement.ThreadManagementService,
@@ -45,31 +48,34 @@ const ReadTool = Tool.make("mtalk_workstream_read", {
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWorkstreamTools);
 const ForwardTool = Tool.make("mtalk_workstream_forward", {
   description:
-    "Forward an original USER message from this Workstream lead to an active member, unchanged and as the user. Takes only its sourceMessageId and target identity, NEVER free text. Queues through the user's connected page; never steers or answers approvals. Agent-written messages must use t3_thread_send with mode queue.",
+    "Forward an original USER message from this Workstream lead to an active member, unchanged and as the user. Takes only its sourceMessageId and target identity, NEVER free text. Delivers synchronously on this Mac; refuses other Macs. Never steers or answers approvals.",
   parameters: ForwardParameters,
   success: Schema.Struct({
-    id: Schema.String,
-    environmentId: EnvironmentId,
-    threadId: ThreadId,
-    status: Schema.String,
-    workstreamSend: Schema.Struct({
-      environmentId: EnvironmentId,
-      threadId: ThreadId,
-      text: Schema.String,
-      forwardId: Schema.String,
-      bestGuess: Schema.optionalKey(Schema.Boolean),
-    }),
+    status: Schema.Literals(["delivered", "refused"]),
+    reason: Schema.optionalKey(Schema.String),
+    environmentId: Schema.optionalKey(EnvironmentId),
+    threadId: Schema.optionalKey(ThreadId),
+    workstreamSend: Schema.optionalKey(
+      Schema.Struct({
+        environmentId: EnvironmentId,
+        threadId: ThreadId,
+        text: Schema.String,
+        forwardId: Schema.String,
+        status: Schema.Literals(["delivered", "refused"]),
+        reason: Schema.optionalKey(Schema.String),
+        bestGuess: Schema.optionalKey(Schema.Boolean),
+        started: Schema.optionalKey(Schema.Boolean),
+      }),
+    ),
   }),
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies,
 })
   .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWorkstreamTools);
 export const StartParameters = Schema.Struct({
   sourceMessageId: MessageId,
@@ -81,12 +87,12 @@ export const StartParameters = Schema.Struct({
 }).annotate({ parseOptions: { onExcessProperty: "error" } });
 const StartTool = Tool.make("mtalk_workstream_start", {
   description:
-    "Start a member with the user's verified original sourceMessageId as its first message. Defaults to the most common member project on this machine. The user's connected page creates and opens it; no setup turn. Remote starts require a full-access link and the device's own operating connection.",
+    "Start a member with the user's verified original sourceMessageId as its first message. Defaults to the most common member project on this machine. The server creates and sends on this Mac, with no setup turn. Refuses other Macs.",
   parameters: StartParameters,
   success: ForwardTool.successSchema,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
-  dependencies,
+  dependencies: [...dependencies, Project.ProjectService],
 })
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWorkstreamTools);
@@ -111,20 +117,13 @@ const lead = Effect.gen(function* () {
 export const handlersLayer = McpToolAccess.toLayer(WorkstreamToolkit, {
   mtalk_workstream_read: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
-      const { snapshot, service } = yield* lead;
-      const failures = yield* service
-        .failures(snapshot.leadThreadId)
-        .pipe(Effect.mapError(() => fail("Could not read delivery failures.")));
-      const failureText = yield* encodeData(
-        failures.map(({ threadId, reason }) => ({ threadId, reason })),
-      ).pipe(Effect.mapError(() => fail("Could not encode failures.")));
+      const { snapshot } = yield* lead;
       return {
         text:
           (input.name === snapshot.name
             ? ""
             : `This chat is now named ${snapshot.name}. Use that name from now on.\n`) +
-          chatReadText(snapshot) +
-          (failures.length ? `\nRecent delivery failures: ${failureText}` : ""),
+          chatReadText(snapshot),
       };
     }),
   ),
@@ -132,135 +131,226 @@ export const handlersLayer = McpToolAccess.toLayer(WorkstreamToolkit, {
     Effect.gen(function* () {
       const { caller, service, snapshot } = yield* lead;
       yield* assertFullAccess(caller, "Forwarding as Mark requires full access in default mode.");
-      const member = snapshot.members.find(
-        (m) => m.environmentId === input.targetEnvironmentId && m.threadId === input.threadId,
-      );
-      if (member && !member.reachable)
-        return yield* fail(`Can't reach ${member.machine} from this device`);
-      if (!member || /approval|question|settled|archived|deleted/.test(member.state))
-        return yield* fail("Target is not an active reachable member, or is awaiting Mark.");
-      if (input.targetEnvironmentId !== caller.scope.environmentId)
-        yield* assertWorkstreamLink(input.targetEnvironmentId);
-      else {
-        const target = yield* caller.threads
-          .getThreadShell(input.threadId)
-          .pipe(Effect.orElseSucceed(() => null));
-        if (
-          !target ||
-          target.archivedAt ||
-          target.deletedAt ||
-          target.settledAt ||
-          target.pendingRuntimeRequest
-        )
-          return yield* fail("Target is unavailable, settled, or awaiting Mark.");
-      }
       const messages = yield* caller.threads
         .getMessagesById(snapshot.leadThreadId, [input.sourceMessageId])
         .pipe(Effect.mapError(() => fail("Could not read the original message.")));
+      const liveLead = yield* caller.threads
+        .getThreadShell(snapshot.leadThreadId)
+        .pipe(Effect.mapError(() => fail("Could not read the active turn.")));
       const source = yield* Effect.try({
-        try: () => forwardSourceMessage(messages.get(input.sourceMessageId), snapshot.leadThreadId),
-        catch: (e) => fail(String(e)),
+        try: () =>
+          forwardSourceMessage(
+            messages.get(input.sourceMessageId),
+            snapshot.leadThreadId,
+            liveLead?.activeRunId ?? null,
+          ),
+        catch: () => fail("Only an original user message from the active turn can be forwarded."),
       });
-      if (source.attachments.length && input.targetEnvironmentId !== caller.scope.environmentId)
-        return yield* fail(
-          "Attachments cannot yet be copied to this machine. Open the target and send them there.",
-        );
-      const id = yield* encodeIdentity([
+      const id = yield* stableId([
         snapshot.leadThreadId,
         input.sourceMessageId,
         input.targetEnvironmentId,
         input.threadId,
-      ]).pipe(Effect.mapError(() => fail("Could not encode the forwarding identity.")));
-      yield* service
-        .enqueue({
-          id,
-          leadThreadId: snapshot.leadThreadId,
-          environmentId: input.targetEnvironmentId,
-          threadId: input.threadId,
-          sourceMessageId: input.sourceMessageId,
-          text: source.text,
-          attachments: source.attachments,
-        })
-        .pipe(Effect.mapError(() => fail("Could not queue the forward.")));
-      return {
-        id,
+      ]);
+      const send = {
         environmentId: input.targetEnvironmentId,
         threadId: input.threadId,
-        status: "pending delivery through the user's page",
-        workstreamSend: {
-          environmentId: input.targetEnvironmentId,
-          threadId: input.threadId,
-          text: source.text,
-          forwardId: id,
-          ...(input.bestGuess ? { bestGuess: true } : {}),
-        },
+        text: source.text,
+        forwardId: id,
+        ...(input.bestGuess ? { bestGuess: true } : {}),
       };
-    }),
+      const delivery = yield* Effect.gen(function* () {
+        if (input.targetEnvironmentId !== caller.scope.environmentId) {
+          const machine =
+            snapshot.members.find((m) => m.environmentId === input.targetEnvironmentId)?.machine ||
+            input.targetEnvironmentId;
+          return yield* fail(
+            `That thread is on ${machine}; open it beside the chat to message it there`,
+          );
+        }
+        const evidence = yield* service
+          .evidence([input.threadId])
+          .pipe(Effect.mapError(() => fail("Could not verify membership.")));
+        const launched = evidence.some(
+          (m) =>
+            m.threadId === input.threadId &&
+            m.launchedBy?.environmentId === caller.scope.environmentId &&
+            m.launchedBy.threadId === snapshot.leadThreadId,
+        );
+        const check = (shell: Parameters<typeof workstreamTargetRefusal>[0]) =>
+          workstreamTargetRefusal(shell, snapshot.name, launched);
+        const target = yield* caller.threads
+          .getThreadShell(input.threadId)
+          .pipe(Effect.mapError(() => fail("Target is unavailable.")));
+        const reason = check(target);
+        if (reason) return yield* fail(reason);
+        const commandId = CommandId.make(`ws:forward:${id}`);
+        yield* caller.threads
+          .dispatch({
+            type: "message.dispatch",
+            commandId,
+            threadId: input.threadId,
+            messageId: MessageId.make(`ws:forward:${id}`),
+            text: source.text,
+            attachments: source.attachments,
+            dispatchMode: { type: "queue_after_active" },
+            explicitQueue: true,
+            createdBy: "user",
+            creationSource: source.creationSource === "mobile" ? "mobile" : "web",
+          })
+          .pipe(
+            Effect.provideService(WorkstreamDispatchGuard, { commandId, check }),
+            Effect.mapError((error) =>
+              fail(
+                error._tag === "OrchestratorCommandRejectedError" && typeof error.cause === "string"
+                  ? error.cause
+                  : "Could not send to this thread.",
+              ),
+            ),
+          );
+      }).pipe(Effect.result);
+      const state =
+        delivery._tag === "Success"
+          ? { status: "delivered" as const }
+          : { status: "refused" as const, reason: delivery.failure.message };
+      return {
+        ...state,
+        environmentId: input.targetEnvironmentId,
+        threadId: input.threadId,
+        workstreamSend: { ...send, ...state },
+      };
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.succeed({ status: "refused" as const, reason: error.message }),
+      ),
+    ),
   ),
   mtalk_workstream_start: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
-      const { caller, service, snapshot } = yield* lead;
+      const { caller, snapshot } = yield* lead;
       yield* assertFullAccess(caller, "Starting as Mark requires full access in default mode.");
       const environmentId =
         input.environmentId ?? input.projectRef?.environmentId ?? caller.scope.environmentId;
-      if (input.projectRef && input.projectRef.environmentId !== environmentId)
-        return yield* fail("Project and machine must agree.");
-      if (environmentId !== caller.scope.environmentId) yield* assertWorkstreamLink(environmentId);
-      const projects = snapshot.members.filter(
-        (m) => m.environmentId === environmentId && m.projectId,
-      );
-      const counts = new Map<string, number>();
-      for (const m of projects) counts.set(m.projectId!, (counts.get(m.projectId!) ?? 0) + 1);
-      const common = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
-      const projectId =
-        input.projectRef?.projectId ??
-        (common
-          ? ProjectId.make(common)
-          : environmentId === caller.scope.environmentId
-            ? caller.caller!.projectId
-            : undefined);
-      if (!projectId) return yield* fail("Choose a project on the target machine.");
+      if (
+        environmentId !== caller.scope.environmentId ||
+        (input.projectRef && input.projectRef.environmentId !== caller.scope.environmentId)
+      ) {
+        const remote =
+          environmentId !== caller.scope.environmentId
+            ? environmentId
+            : input.projectRef!.environmentId;
+        const machine = snapshot.members.find((m) => m.environmentId === remote)?.machine || remote;
+        return yield* fail(
+          `That project is on ${machine}; open a thread beside the chat to message it there`,
+        );
+      }
+      const projects = yield* Project.ProjectService;
+      const counts = new Map<ProjectId, number>();
+      for (const m of snapshot.members)
+        if (m.environmentId === environmentId && m.projectId)
+          counts.set(m.projectId, (counts.get(m.projectId) ?? 0) + 1);
+      const candidates = [
+        ...new Set([
+          ...(input.projectRef ? [input.projectRef.projectId] : []),
+          ...[...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id]) => id),
+          caller.caller!.projectId,
+        ]),
+      ];
+      let projectId: ProjectId | undefined;
+      for (const id of candidates) {
+        const project = yield* projects
+          .getById(id)
+          .pipe(Effect.mapError(() => fail("Could not validate the project.")));
+        if (Option.isSome(project)) {
+          projectId = id;
+          break;
+        }
+      }
+      if (!projectId) return yield* fail("Choose a project that exists on this Mac.");
       const messages = yield* caller.threads
         .getMessagesById(snapshot.leadThreadId, [input.sourceMessageId])
         .pipe(Effect.mapError(() => fail("Could not read the original message.")));
+      const liveLead = yield* caller.threads
+        .getThreadShell(snapshot.leadThreadId)
+        .pipe(Effect.mapError(() => fail("Could not read the active turn.")));
       const source = yield* Effect.try({
-        try: () => forwardSourceMessage(messages.get(input.sourceMessageId), snapshot.leadThreadId),
-        catch: (e) => fail(String(e)),
+        try: () =>
+          forwardSourceMessage(
+            messages.get(input.sourceMessageId),
+            snapshot.leadThreadId,
+            liveLead?.activeRunId ?? null,
+          ),
+        catch: () => fail("Only an original user message from the active turn can start a member."),
       });
-      if (source.attachments.length && environmentId !== caller.scope.environmentId)
-        return yield* fail("Attachments cannot yet be copied to this machine.");
-      const id = yield* encodeIdentity([
+      const id = yield* stableId([
         snapshot.leadThreadId,
         input.sourceMessageId,
         "start",
         environmentId,
         projectId,
-      ]).pipe(Effect.mapError(() => fail("Could not encode start identity.")));
+      ]);
       const threadId = ThreadId.make(`ws:start:${id}`);
-      const item: WorkstreamForward = {
-        id,
-        kind: "start",
-        name: snapshot.name,
-        leadThreadId: snapshot.leadThreadId,
-        environmentId,
-        threadId,
-        projectId,
-        title: input.title ?? source.text.slice(0, 80),
-        modelSelection: caller.caller!.modelSelection,
-        sourceMessageId: input.sourceMessageId,
-        text: source.text,
-        attachments: source.attachments,
-      };
-      yield* service
-        .enqueue(item)
-        .pipe(Effect.mapError(() => fail("Could not queue the new thread.")));
-      return {
-        id,
-        environmentId,
-        threadId,
-        status: "pending",
-        workstreamSend: { environmentId, threadId, text: source.text, forwardId: id },
-      };
-    }),
+      yield* caller.threads
+        .dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`ws:create:${id}`),
+          threadId,
+          projectId,
+          title: (input.title?.trim() || source.text.trim() || snapshot.name.trim() || "Workstream")
+            .slice(0, 80)
+            .trim(),
+          titleRenamed: true,
+          tags: [`ws:${snapshot.name}`],
+          modelSelection: caller.caller!.modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: source.creationSource === "mobile" ? "mobile" : "web",
+        })
+        .pipe(Effect.mapError(() => fail("Could not create the thread.")));
+      const send = { environmentId, threadId, text: source.text, forwardId: id, started: true };
+      const commandId = CommandId.make(`ws:forward:${id}`);
+      const delivered = yield* caller.threads
+        .dispatch({
+          type: "message.dispatch",
+          commandId,
+          threadId,
+          messageId: MessageId.make(`ws:forward:${id}`),
+          text: source.text,
+          attachments: source.attachments,
+          dispatchMode: { type: "queue_after_active" },
+          explicitQueue: true,
+          createdBy: "user",
+          creationSource: source.creationSource === "mobile" ? "mobile" : "web",
+        })
+        .pipe(
+          Effect.provideService(WorkstreamDispatchGuard, {
+            commandId,
+            check: (shell) => workstreamTargetRefusal(shell, snapshot.name, false),
+          }),
+          Effect.result,
+        );
+      const state =
+        delivered._tag === "Success"
+          ? { status: "delivered" as const }
+          : {
+              status: "refused" as const,
+              reason: "Could not send the first message. Retry to send it.",
+            };
+      return { ...state, environmentId, threadId, workstreamSend: { ...send, ...state } };
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.succeed({ status: "refused" as const, reason: error.message }),
+      ),
+    ),
   ),
+});
+
+const stableId = Effect.fn("Workstreams.deliveryIdentity")(function* (parts: readonly string[]) {
+  const key = yield* encodeIdentity(parts).pipe(
+    Effect.mapError(() => fail("Could not encode delivery identity.")),
+  );
+  return NodeCrypto.createHash("sha256").update(key).digest("hex").slice(0, 24);
 });

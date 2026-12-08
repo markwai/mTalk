@@ -1,3 +1,9 @@
+import * as Option from "effect/Option";
+import * as Project from "../../project/ProjectService.ts";
+import { WorkstreamDispatchGuard } from "./dispatchGuard.ts";
+import { OrchestratorToolkit } from "../../mcp/toolkits/orchestrator/tools.ts";
+import * as orchestratorHandlers from "../../mcp/toolkits/orchestrator/handlers.ts";
+import * as OrchestratorMcpService from "../../mcp/OrchestratorMcpService.ts";
 import { expect, it } from "@effect/vitest";
 import {
   CommandId,
@@ -10,10 +16,12 @@ import {
   OrchestrationV2ConversationMessage,
   WorkstreamError,
   type OrchestrationV2ThreadShell,
-  type PeerLink,
-  PeerLinkError,
+  RunId,
 } from "@t3tools/contracts";
-import { OrchestratorDispatchError } from "../../orchestration-v2/Orchestrator.ts";
+import {
+  OrchestratorDispatchError,
+  OrchestratorCommandRejectedError,
+} from "../../orchestration-v2/Orchestrator.ts";
 import { ThreadToolkit } from "../../mcp/toolkits/thread/tools.ts";
 import * as threadHandlers from "../../mcp/toolkits/thread/handlers.ts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -30,7 +38,6 @@ import { handlers } from "./rpc.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
-import * as PeerLinks from "../../peer/PeerLinks.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 
@@ -44,13 +51,13 @@ const decodeMessage = Schema.decodeSync(OrchestrationV2ConversationMessage);
 function fixture() {
   const db = new WorkstreamDb(":memory:");
   const shells = new Map<ThreadId, OrchestrationV2ThreadShell>([
-    [lead, { ...liveThreadShell(lead), tags: ["ws-lead:Goal"] }],
-    [member, liveThreadShell(member)],
+    [lead, { ...liveThreadShell(lead), tags: ["ws-lead:Goal"], activeRunId: RunId.make("active") }],
+    [member, { ...liveThreadShell(member), tags: ["ws:Goal"] }],
   ]);
   let source = decodeMessage({
     id: messageId,
     threadId: lead,
-    runId: null,
+    runId: RunId.make("active"),
     nodeId: null,
     role: "user",
     text: "  Keep exactly\nthese words  ",
@@ -85,18 +92,28 @@ function fixture() {
   const sent: Parameters<ThreadManagement.ThreadManagementService["Service"]["sendToThread"]>[0][] =
     [];
   let rejectCreate = false;
-  let access: PeerLink["access"] = "full-access";
-  let revoked = false;
+  let rejectFirst = false;
+  let launchedMember = false;
+  let atDispatch: (() => void) | undefined;
   const store = Layer.mock(WorkstreamOrganizer)({
     lead: (name) => Effect.sync(() => db.lead(name)),
     claimLead: (name, id) => Effect.sync(() => db.claimLead(name, id)),
     replaceLead: (name, dead, id) => Effect.sync(() => db.replaceLead(name, dead, id)),
     chatRead: (name) => Effect.sync(() => db.snapshot(name)),
     snapshot: (s) => Effect.sync(() => db.saveSnapshot(s)),
-    enqueue: (item) => Effect.sync(() => db.enqueue(item)),
-    forwards: (id, after) => Effect.sync(() => db.forwards(id, after)),
-    forwardAck: (id, reason) => Effect.sync(() => db.acknowledge(id, reason)),
-    failures: (id) => Effect.sync(() => db.failures(id)),
+    evidence: () =>
+      Effect.succeed(
+        launchedMember
+          ? [
+              {
+                environmentId: env,
+                threadId: member,
+                scheduled: false,
+                launchedBy: { environmentId: env, threadId: lead },
+              },
+            ]
+          : [],
+      ),
     rename: (from, to, merge) => Effect.sync(() => db.rename(from, to, merge)),
   });
   const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
@@ -105,6 +122,17 @@ function fixture() {
     hasReceipt: (id) => Effect.sync(() => receipts.has(id)),
     dispatch: (cmd) =>
       Effect.gen(function* () {
+        const guard = yield* WorkstreamDispatchGuard;
+        if (cmd.type === "message.dispatch") {
+          atDispatch?.();
+          const reason = guard?.check(shells.get(cmd.threadId) ?? null);
+          if (reason)
+            return yield* new OrchestratorCommandRejectedError({
+              commandId: cmd.commandId,
+              commandType: cmd.type,
+              cause: reason,
+            });
+        }
         if (cmd.type === "thread.create" && rejectCreate)
           return yield* new OrchestratorDispatchError({
             commandId: cmd.commandId,
@@ -118,7 +146,7 @@ function fixture() {
             shells.set(cmd.threadId, {
               ...liveThreadShell(cmd.threadId),
               projectId: cmd.projectId,
-              tags: [],
+              tags: cmd.tags ?? [],
             });
           if (cmd.type === "thread.tag.set") {
             const shell = shells.get(cmd.threadId)!;
@@ -133,31 +161,16 @@ function fixture() {
         return { sequence: commands.length, storedEvents: [] };
       }),
     sendToThread: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
+        if (rejectFirst && input.createdBy === "user")
+          return yield* new OrchestratorDispatchError({
+            commandId: input.commandId,
+            commandType: "message.dispatch",
+            cause: "first send failed",
+          });
         if (!sent.some((s) => s.commandId === input.commandId)) sent.push(input);
         return undefined as never;
       }),
-  });
-  const links = Layer.mock(PeerLinks.PeerLinks)({
-    enabled: Effect.succeed(true),
-    resolve: () =>
-      revoked
-        ? Effect.fail(new PeerLinkError({ reason: "expired", message: "Revoked" }))
-        : Effect.succeed({
-            link: {
-              environmentId: remote,
-              label: "Remote",
-              urls: [],
-              access,
-              linkedAt: epoch,
-              expiresAt: DateTime.makeUnsafe("2099-01-01"),
-              lastReachedAt: null,
-              lastError: null,
-            },
-            url: "https://remote.example",
-            token: "test",
-            capabilities: {} as never,
-          }),
   });
   const context: McpInvocationContext.McpInvocationScope = {
     environmentId: env,
@@ -173,9 +186,15 @@ function fixture() {
   };
   const services = Layer.mergeAll(
     SecureRandom.layerWebCrypto,
+    Layer.mock(OrchestratorMcpService.OrchestratorMcpService)({
+      interruptThread: () => Effect.die("A Workstream lead must never reach interrupt dispatch"),
+    }),
     store,
     threads,
-    links,
+    Layer.mock(Project.ProjectService)({
+      getById: (id) =>
+        Effect.succeed(id === "missing" ? Option.none() : Option.some({ id } as never)),
+    }),
     Layer.succeed(ServerEnvironment.ServerEnvironment, {
       getEnvironmentId: Effect.succeed(env),
       getDescriptor: Effect.die("unused"),
@@ -206,11 +225,14 @@ function fixture() {
     setSource: (overrides: Record<string, unknown>) => {
       source = { ...source, ...overrides };
     },
-    access: (value: PeerLink["access"]) => {
-      access = value;
+    launchedMember: () => {
+      launchedMember = true;
     },
-    revoke: () => {
-      revoked = true;
+    failFirst: (fail: boolean) => {
+      rejectFirst = fail;
+    },
+    atDispatch: (run: () => void) => {
+      atDispatch = run;
     },
     rejectCreate: () => {
       rejectCreate = true;
@@ -239,8 +261,8 @@ it.effect(
                 tool,
                 tool === "mtalk_workstream_forward" ? forwardInput : { sourceMessageId: messageId },
               ),
-            ).toHaveProperty("code");
-            expect(f.db.forwards()).toEqual([]);
+            ).toHaveProperty("status", "refused");
+            expect(f.commands.filter((c) => c.type === "message.dispatch")).toEqual([]);
           } finally {
             f.db.close();
           }
@@ -253,8 +275,8 @@ it.effect(
             ...forwardInput,
             threadId: ThreadId.make("not-member"),
           }),
-        ).toHaveProperty("code");
-        expect(f.db.forwards()).toEqual([]);
+        ).toHaveProperty("status", "refused");
+        expect(f.commands.filter((c) => c.type === "message.dispatch")).toEqual([]);
       } finally {
         f.db.close();
       }
@@ -268,6 +290,8 @@ it.effect(
         const input =
           tool === "mtalk_workstream_forward" ? forwardInput : { sourceMessageId: messageId };
         for (const overrides of [
+          { runId: RunId.make("old") },
+          { runId: null },
           { createdBy: "agent" },
           { role: "assistant" },
           { threadId: member },
@@ -281,14 +305,16 @@ it.effect(
             "idleCompaction",
             "workflowScript",
           ].map((key) => ({ [key]: true })),
-          ...[undefined, "server", "mcp", "provider"].map((creationSource) => ({ creationSource })),
+          ...[undefined, "server", "mcp", "provider", "unknown"].map((creationSource) => ({
+            creationSource,
+          })),
           { id: MessageId.make("async-answer:request") },
         ]) {
           const f = fixture();
           try {
             f.setSource(overrides);
-            expect(yield* f.call(tool, input)).toHaveProperty("code");
-            expect(f.db.forwards()).toEqual([]);
+            expect(yield* f.call(tool, input)).toHaveProperty("status", "refused");
+            expect(f.commands.filter((c) => c.type === "message.dispatch")).toEqual([]);
           } finally {
             f.db.close();
           }
@@ -297,18 +323,20 @@ it.effect(
         try {
           yield* f.call(tool, input);
           yield* f.call(tool, input);
-          expect(f.db.forwards()).toHaveLength(1);
-          expect(f.db.forwards()[0]?.text).toBe("  Keep exactly\nthese words  ");
-          expect(f.db.forwards()[0]?.kind).toBe(
-            tool === "mtalk_workstream_start" ? "start" : undefined,
-          );
+          const sends = f.commands.filter((c) => c.type === "message.dispatch");
+          expect(sends).toHaveLength(1);
+          expect(sends[0]).toMatchObject({
+            text: "  Keep exactly\nthese words  ",
+            createdBy: "user",
+            dispatchMode: { type: "queue_after_active" },
+          });
         } finally {
           f.db.close();
         }
       }
     }),
 );
-it.effect("checks link ceiling before enqueueing and revocation at the delivery-read handler", () =>
+it.effect("both tools refuse other Macs even with a full access peer link", () =>
   Effect.gen(function* () {
     for (const tool of ["mtalk_workstream_forward", "mtalk_workstream_start"] as const) {
       const f = fixture();
@@ -316,28 +344,16 @@ it.effect("checks link ceiling before enqueueing and revocation at the delivery-
         const snapshot = f.db.snapshot("Goal")!;
         f.db.saveSnapshot({
           ...snapshot,
-          members: snapshot.members.map((m) => ({ ...m, environmentId: remote })),
+          members: snapshot.members.map((m) => ({ ...m, environmentId: remote, machine: "m1" })),
         });
-        const input =
+        const result = yield* f.call(
+          tool,
           tool === "mtalk_workstream_forward"
             ? { ...forwardInput, targetEnvironmentId: remote }
-            : { sourceMessageId: messageId, environmentId: remote };
-        f.access("approval-required");
-        expect(yield* f.call(tool, input)).toHaveProperty("code");
-        expect(f.db.forwards()).toEqual([]);
-        f.access("full-access");
-        expect(yield* f.call(tool, input)).not.toHaveProperty("code");
-        expect(f.db.forwards()).toHaveLength(1);
-        f.revoke();
-        const rpc = yield* f.rpc();
-        const rows = yield* rpc[WS_METHODS.mtalkWorkstreamsForwards]({}).pipe(
-          Effect.provide(f.services),
+            : { sourceMessageId: messageId, environmentId: remote },
         );
-        expect(rows[0]).toMatchObject({
-          status: "failed",
-          reason: expect.stringContaining("revoked"),
-        });
-        expect(f.db.forwards()).toEqual([]);
+        expect(result).toMatchObject({ status: "refused", reason: expect.stringContaining("m1") });
+        expect(f.commands).toEqual([]);
       } finally {
         f.db.close();
       }
@@ -511,7 +527,7 @@ it.effect("replaces deleted or rejected-create claims through a compare-and-swap
   }),
 );
 it.effect(
-  "start defaults to the most common local member project and leaves creation to the user's client",
+  "start validates the most common local member project, tags at creation, and sends the user message first",
   () =>
     Effect.gen(function* () {
       const f = fixture();
@@ -534,15 +550,21 @@ it.effect(
           ],
         });
         yield* f.call("mtalk_workstream_start", { sourceMessageId: messageId, title: "New task" });
-        expect(f.db.forwards()[0]).toMatchObject({
-          kind: "start",
-          environmentId: env,
+        const create = f.commands.find((c) => c.type === "thread.create");
+        expect(create).toMatchObject({
           projectId: "majority",
           title: "New task",
-          name: "Goal",
-          text: "  Keep exactly\nthese words  ",
+          tags: ["ws:Goal"],
         });
-        expect(f.commands).toEqual([]);
+        expect(create?.threadId).toMatch(/^ws:start:[a-f0-9]{24}$/);
+        expect(f.commands.filter((c) => c.type === "message.dispatch")).toEqual([
+          expect.objectContaining({
+            threadId: create?.threadId,
+            createdBy: "user",
+            text: "  Keep exactly\nthese words  ",
+            dispatchMode: { type: "queue_after_active" },
+          }),
+        ]);
         expect(f.sent).toEqual([]);
       } finally {
         f.db.close();
@@ -572,5 +594,262 @@ it.effect("rename cycles use fresh operation receipts and retries preserve their
     } finally {
       f.db.close();
     }
+  }),
+);
+
+it.effect("forward checks every live refusal, including state changing at dispatch", () =>
+  Effect.gen(function* () {
+    for (const racing of [false, true])
+      for (const state of [
+        "settled",
+        "archived",
+        "deleted",
+        "missing",
+        "approval",
+        "question",
+        "non-member",
+      ]) {
+        const f = fixture();
+        try {
+          const refuse = () => {
+            const shell = f.shells.get(member)!;
+            if (state === "missing") f.shells.delete(member);
+            else
+              f.shells.set(member, {
+                ...shell,
+                ...(state === "settled" ? { settledAt: epoch } : {}),
+                ...(state === "archived" ? { archivedAt: epoch } : {}),
+                ...(state === "deleted" ? { deletedAt: epoch } : {}),
+                ...(["approval", "question"].includes(state)
+                  ? {
+                      pendingRuntimeRequest: {
+                        kind: state === "approval" ? "approval" : "user_input",
+                      } as never,
+                    }
+                  : {}),
+                ...(state === "non-member" ? { tags: [] } : {}),
+              });
+          };
+          if (racing) f.atDispatch(refuse);
+          else refuse();
+          expect(yield* f.call("mtalk_workstream_forward", forwardInput)).toMatchObject({
+            status: "refused",
+            reason: expect.any(String),
+          });
+          expect(f.commands).toEqual([]);
+        } finally {
+          f.db.close();
+        }
+      }
+  }),
+);
+
+it.effect(
+  "forwards exact attachments and ignores stale snapshot state in favor of live membership",
+  () =>
+    Effect.gen(function* () {
+      const f = fixture();
+      try {
+        const attachments = [
+          { type: "image", id: "image", name: "photo.png", mimeType: "image/png", sizeBytes: 10 },
+        ];
+        f.setSource({ attachments });
+        const snapshot = f.db.snapshot("Goal")!;
+        f.db.saveSnapshot({
+          ...snapshot,
+          members: snapshot.members.map((m) => ({ ...m, state: "settled", reachable: false })),
+        });
+        expect(yield* f.call("mtalk_workstream_forward", forwardInput)).toMatchObject({
+          status: "delivered",
+        });
+        expect(f.commands[0]).toMatchObject({
+          attachments,
+          createdBy: "user",
+          text: "  Keep exactly\nthese words  ",
+          explicitQueue: true,
+        });
+      } finally {
+        f.db.close();
+      }
+    }),
+);
+
+it.effect("start falls back from a missing project and blank title, without a setup message", () =>
+  Effect.gen(function* () {
+    const f = fixture();
+    try {
+      f.setSource({ text: "" });
+      expect(
+        yield* f.call("mtalk_workstream_start", {
+          sourceMessageId: messageId,
+          title: "   ",
+          projectRef: { environmentId: env, projectId: ProjectId.make("missing") },
+        }),
+      ).toMatchObject({ status: "delivered" });
+      expect(f.commands[0]).toMatchObject({
+        type: "thread.create",
+        title: "Goal",
+        tags: ["ws:Goal"],
+        projectId: f.shells.get(member)!.projectId,
+      });
+      expect(f.commands[1]).toMatchObject({
+        type: "message.dispatch",
+        createdBy: "user",
+        text: "",
+      });
+    } finally {
+      f.db.close();
+    }
+  }),
+);
+
+it.effect("partial first launch keeps a replay-safe first message for Retry", () =>
+  Effect.gen(function* () {
+    const f = fixture();
+    try {
+      f.shells.delete(lead);
+      const input = {
+        name: "Goal",
+        threadId: lead,
+        messageId,
+        text: "  Keep my draft\n",
+        projectId: ProjectId.make("project"),
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+      };
+      const rpc = yield* f.rpc();
+      f.failFirst(true);
+      expect(
+        yield* rpc[WS_METHODS.mtalkWorkstreamsLaunch](input).pipe(
+          Effect.provide(f.services),
+          Effect.flip,
+        ),
+      ).toMatchObject({ stage: "launch" });
+      expect(f.db.lead("Goal")).toBe(lead);
+      f.failFirst(false);
+      yield* rpc[WS_METHODS.mtalkWorkstreamsLaunch](input).pipe(Effect.provide(f.services));
+      expect(f.sent.filter((s) => s.createdBy === "user")).toEqual([
+        expect.objectContaining({ text: input.text, messageId }),
+      ]);
+    } finally {
+      f.db.close();
+    }
+  }),
+);
+
+it.effect(
+  "lead queue writes, interrupts, and responses are refused before local or peer forwarding",
+  () =>
+    Effect.gen(function* () {
+      for (const environmentId of [env, remote])
+        for (const action of [
+          "edit",
+          "cancel",
+          "reorder",
+          "promote_to_steer",
+          "interrupt",
+          "respond",
+        ]) {
+          const f = fixture();
+          try {
+            const context: McpInvocationContext.McpInvocationScope = {
+              environmentId: env,
+              requestNamespace: "guard-test",
+              thread: {
+                threadId: lead,
+                providerInstanceId: ProviderInstanceId.make("codex"),
+                providerSessionId: "provider",
+              },
+              client: undefined,
+              capabilities: new Set(["orchestration"]),
+              issuedAt: 0,
+            };
+            const input = {
+              environmentId,
+              threadId: member,
+              action,
+              queuedRunId: RunId.make("queued"),
+              targetRunId: RunId.make("target"),
+              beforeRunId: null,
+              text: "replacement",
+              requestId: "request",
+              answers: {},
+            };
+            const result =
+              action === "interrupt"
+                ? yield* Effect.gen(function* () {
+                    const built = yield* OrchestratorToolkit;
+                    const { result } = yield* built
+                      .handle("t3_thread_interrupt", input as never)
+                      .pipe(
+                        Stream.unwrap,
+                        Stream.run(Sink.last()),
+                        Effect.flatMap(Effect.fromOption),
+                      );
+                    return result;
+                  }).pipe(
+                    Effect.provide(McpToolAccess.HandlersLayer.layer(orchestratorHandlers.layer)),
+                    Effect.provideService(McpInvocationContext.McpInvocationContext, context),
+                    Effect.provide(f.services),
+                  )
+                : yield* Effect.gen(function* () {
+                    const built = yield* ThreadToolkit;
+                    const { result } = yield* built
+                      .handle(
+                        action === "respond" ? "t3_pending_request" : "t3_queue",
+                        input as never,
+                      )
+                      .pipe(
+                        Stream.unwrap,
+                        Stream.run(Sink.last()),
+                        Effect.flatMap(Effect.fromOption),
+                      );
+                    return result;
+                  }).pipe(
+                    Effect.provide(McpToolAccess.HandlersLayer.layer(threadHandlers.layer)),
+                    Effect.provideService(McpInvocationContext.McpInvocationContext, context),
+                    Effect.provide(f.services),
+                  );
+            expect(result).toMatchObject({
+              code: "capability_denied",
+              message: expect.stringContaining("Only Mark"),
+            });
+            expect(f.commands).toEqual([]);
+          } finally {
+            f.db.close();
+          }
+        }
+    }),
+);
+
+it.effect("live canonical membership wins over stale tags and launch inheritance", () =>
+  Effect.gen(function* () {
+    for (const racing of [false, true])
+      for (const launched of [false, true])
+        for (const tags of [
+          ["ws~:Goal", "ws:Other"],
+          ["ws:Goal", "ws:-"],
+          ["ws:Goal", "ws:Other"],
+          ["ws:Other"],
+          ["ws:-"],
+          ["ws~:Goal", "ws~:Other"],
+          [],
+        ]) {
+          const f = fixture();
+          try {
+            if (launched) f.launchedMember();
+            const retag = () => f.shells.set(member, { ...f.shells.get(member)!, tags });
+            if (racing) f.atDispatch(retag);
+            else retag();
+            const inherited = launched && tags.length === 0;
+            expect(yield* f.call("mtalk_workstream_forward", forwardInput)).toMatchObject({
+              status: inherited ? "delivered" : "refused",
+            });
+            expect(f.commands.filter((c) => c.type === "message.dispatch")).toHaveLength(
+              inherited ? 1 : 0,
+            );
+          } finally {
+            f.db.close();
+          }
+        }
   }),
 );

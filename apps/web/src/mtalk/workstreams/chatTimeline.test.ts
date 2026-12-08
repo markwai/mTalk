@@ -7,7 +7,10 @@ it("hides the whole setup run even when its Ready reply follows the queued first
   const owner = { item: { type: "user_message", messageId: "original", runId: "task" } };
   const ready = { item: { type: "assistant_message", messageId: "ready", runId: "setup" } };
   const answer = { item: { type: "assistant_message", messageId: "answer", runId: "task" } };
-  expect(hideLeadSetup([setup, owner, ready, answer])).toEqual([owner, answer]);
+  const timeline = [setup, owner, ready, answer];
+  const visible = hideLeadSetup(timeline);
+  expect(visible).toEqual([owner, answer]);
+  expect(hideLeadSetup(timeline)).toBe(visible);
   const ordinary = [owner, answer];
   expect(hideLeadSetup(ordinary)).toBe(ordinary);
 });

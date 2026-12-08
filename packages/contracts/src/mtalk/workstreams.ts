@@ -1,7 +1,6 @@
 import * as Schema from "effect/Schema";
 import { EnvironmentId, ThreadId, NonNegativeInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
 import { MessageId, ProjectId } from "../baseSchemas.ts";
-import { ChatAttachment } from "../chatAttachment.ts";
 import { ModelSelection } from "../modelSelection.ts";
 import { ThreadPullRequestLink } from "../threadPullRequest.ts";
 
@@ -14,8 +13,6 @@ export const WORKSTREAM_MODELS = [
 export const MTALK_WORKSTREAM_WS_METHODS = {
   mtalkWorkstreamsSnapshot: "mtalk.workstreams.snapshot",
   mtalkWorkstreamsLaunch: "mtalk.workstreams.launch",
-  mtalkWorkstreamsForwards: "mtalk.workstreams.forwards",
-  mtalkWorkstreamsForwardAck: "mtalk.workstreams.forward.ack",
   mtalkWorkstreamsEvidence: "mtalk.workstreams.evidence",
   mtalkWorkstreamsDigest: "mtalk.workstreams.digest",
   mtalkWorkstreamsStatus: "mtalk.workstreams.status",
@@ -213,22 +210,3 @@ export const WorkstreamLaunch = Schema.Struct({
   text: Schema.String,
 });
 export type WorkstreamLaunch = typeof WorkstreamLaunch.Type;
-export const WorkstreamForward = Schema.Struct({
-  id: Schema.String,
-  leadThreadId: ThreadId,
-  ...WorkstreamRef.fields,
-  delivered: Schema.optionalKey(Schema.Boolean),
-  sequence: Schema.optionalKey(Schema.Number),
-  status: Schema.optionalKey(Schema.Literals(["pending", "delivered", "failed"])),
-  reason: Schema.optionalKey(Schema.String),
-  createdAt: Schema.optionalKey(Schema.Number),
-  kind: Schema.optionalKey(Schema.Literals(["forward", "start"])),
-  name: Schema.optionalKey(ExistingWorkstreamName),
-  projectId: Schema.optionalKey(ProjectId),
-  title: Schema.optionalKey(Schema.String),
-  modelSelection: Schema.optionalKey(ModelSelection),
-  sourceMessageId: MessageId,
-  text: Schema.String,
-  attachments: Schema.Array(ChatAttachment),
-});
-export type WorkstreamForward = typeof WorkstreamForward.Type;
