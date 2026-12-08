@@ -123,6 +123,10 @@
       "types": "./src/feedbackRequest.ts",
       "default": "./src/feedbackRequest.ts"
     },
+    "./machine-pick": {
+      "types": "./src/machinePick.ts",
+      "default": "./src/machinePick.ts"
+    },
     "./handoff-request": {
       "types": "./src/handoffRequest.ts",
       "default": "./src/handoffRequest.ts"
@@ -430,6 +434,14 @@
     "./state/source-control": {
       "types": "./src/state/sourceControl.ts",
       "default": "./src/state/sourceControl.ts"
+    },
+    "./mtalk/workstreams": {
+      "types": "./src/mtalk/workstreams.ts",
+      "default": "./src/mtalk/workstreams.ts"
+    },
+    "./mtalk/workstreamRpc": {
+      "types": "./src/mtalk/workstreamRpc.ts",
+      "default": "./src/mtalk/workstreamRpc.ts"
     },
     "./mtalk/fleet": {
       "types": "./src/mtalk/fleet.ts",
