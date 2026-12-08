@@ -35,11 +35,16 @@ const OAuthResponse = Schema.Struct({
   cancelled: Schema.optional(Schema.Boolean),
 });
 const decodeOAuth = Schema.decodeUnknownEffect(OAuthResponse);
+const KNOWN_ADOPTION_ERRORS = new Set([
+  "Credential saved to storage, but runtime did not adopt the new credential version",
+  "Credential saved to storage, but was not registered in active runtime",
+]);
 
 type Files = Effect.Success<ReturnType<Effect.Success<typeof makeCliproxyApi>["accountFiles"]>>;
 type Credential = Files["files"][number];
 interface Pending {
   readonly signIn: HubSignIn;
+  readonly label: string;
   readonly state: string;
   readonly hubRevision: string;
   readonly v8: boolean;
@@ -168,7 +173,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         ].includes(account.provider),
       revision: credentialRevision(account),
       state: state ? { ...state, statusMessage: undefined, errorText: undefined } : undefined,
-      ...(account.status === "error" || account.unavailable === true
+      ...(account.status === "error" || (account.unavailable === true && !account.disabled)
         ? { error: "The hub reports an account error." }
         : {}),
     };
@@ -185,7 +190,9 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
       hubRevision: hub.revision,
       label: hub.config.label ?? new URL(hub.config.url).host,
       targetedRecovery: files.v8,
-      notice: [...finished.values()].filter((entry) => entry.sourceId === sourceId).at(-1)?.message,
+      notice: [...finished.values()]
+        .filter((entry) => entry.sourceId === sourceId && entry.at > at - 60_000)
+        .at(-1)?.message,
       waitingElsewhere: [...pending.values()]
         .filter((entry) => entry.signIn.sourceId !== sourceId)
         .map((entry) => ({
@@ -193,6 +200,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
           sourceId: entry.signIn.sourceId,
           hubRevision: entry.hubRevision,
           provider: entry.signIn.provider,
+          label: entry.label,
         })),
       accounts: files.files.map((account) => accountView(account, at)),
       pending: [...pending.values()]
@@ -261,7 +269,9 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
       if (entry.target?.disabled) message += ". It stays off.";
     }
     if (response.saved && response.adopted === false)
-      message = `Saved, but the hub could not load it: ${safeHubAccountError({ error: response.adoption_error }, 200)}`;
+      message = KNOWN_ADOPTION_ERRORS.has(response.adoption_error ?? "")
+        ? `Saved, but the hub could not load it: ${safeHubAccountError({ error: response.adoption_error }, 200)}`
+        : "Saved, but the hub could not load it.";
     else if (response.status === "error" && !cancelled)
       message = safeHubAccountError(response, 200);
     pending.delete(entry.signIn.provider);
@@ -312,8 +322,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         const active = pending.get(input.provider);
         if (active)
           return yield* new HubAccountsError({
-            reason: "busy",
-            message: `A ${input.provider === "claude" ? "Claude" : "Codex"} sign-in is already waiting on this Mac. Open its hub's Accounts screen to cancel it.`,
+            message: `A ${input.provider === "claude" ? "Claude" : "Codex"} sign-in is already waiting on this Mac. Finish or cancel it first.`,
           });
         const target = input.target;
         const actual =
@@ -361,6 +370,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
             url: url.toString(),
             ...(target ? { targetId: target.id } : {}),
           },
+          label: hub.config.label ?? new URL(hub.config.url).host,
           state: started.state,
           hubRevision: hub.revision,
           v8: files.v8,
@@ -398,8 +408,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
             )
               return yield* new HubAccountsError({ message: changedMessage });
             const invalid = validateHubCallback(input.redirectUrl, entry.state);
-            if (invalid)
-              return yield* new HubAccountsError({ message: invalid, reason: "callback" });
+            if (invalid) return yield* new HubAccountsError({ message: invalid });
             if (!entry.cancelling) {
               yield* assertHub(input.sourceId, input.hubRevision);
               yield* api
@@ -437,28 +446,33 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
     Effect.uninterruptible,
     options.lock.withPermits(1),
   );
+  const sweep = Effect.gen(function* () {
+    for (const entry of pending.values()) {
+      const expired = Date.parse(entry.signIn.expiresAt) <= (yield* now);
+      yield* poll(entry, expired).pipe(
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            // A hub that is briefly unreachable may still hold the session; keep waiting until expiry.
+            if (!expired) return;
+            pending.delete(entry.signIn.provider);
+            finished.set(entry.signIn.id, {
+              sourceId: entry.signIn.sourceId,
+              message: error.message,
+              at: yield* now,
+            });
+          }),
+        ),
+      );
+    }
+    const at = yield* now;
+    for (const [id, result] of finished) if (result.at < at - 600_000) finished.delete(id);
+  });
   yield* Effect.forever(
     Effect.sleep("2 seconds").pipe(
       Effect.andThen(
-        Effect.gen(function* () {
-          for (const entry of pending.values()) {
-            yield* poll(entry, Date.parse(entry.signIn.expiresAt) <= (yield* now)).pipe(
-              Effect.catch((error) =>
-                Effect.gen(function* () {
-                  const at = yield* now;
-                  pending.delete(entry.signIn.provider);
-                  finished.set(entry.signIn.id, {
-                    sourceId: entry.signIn.sourceId,
-                    message: error.message,
-                    at,
-                  });
-                }),
-              ),
-            );
-          }
-          const at = yield* now;
-          for (const [id, result] of finished) if (result.at < at - 600_000) finished.delete(id);
-        }).pipe(options.lock.withPermits(1)),
+        Effect.suspend(() =>
+          pending.size || finished.size ? sweep.pipe(options.lock.withPermits(1)) : Effect.void,
+        ),
       ),
     ),
   ).pipe(Effect.forkScoped);

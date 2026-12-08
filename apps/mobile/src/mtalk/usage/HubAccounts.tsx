@@ -1,5 +1,4 @@
 import { useNowMinuteMs } from "../../lib/clock";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type {
@@ -12,8 +11,10 @@ import type {
 } from "@t3tools/contracts";
 import {
   hubAccountConfirmation,
+  hubAccountDetails,
   hubAccountName,
   hubCooldownLabel,
+  hubProviderLabel,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { T, useGT, useMessages } from "gt-react-native";
@@ -57,10 +58,12 @@ export function HubAccountsButton({
 
 function PendingSignIn({
   session,
+  target,
   busy,
   run,
 }: {
   readonly session: HubSignIn;
+  readonly target: HubAccount | undefined;
   readonly busy: boolean;
   readonly run: (
     command:
@@ -73,16 +76,10 @@ function PendingSignIn({
   const [linkError, setLinkError] = useState(false);
   return (
     <View className="gap-3 rounded-xl bg-grouped-card p-4">
-      <View className="items-end">
-        <Button
-          label={gt`Close`}
-          tone="text"
-          disabled={busy}
-          onPress={() => void run({ action: "cancel", sessionId: session.id })}
-        />
-      </View>
       <Text className="text-sm text-foreground">
-        {session.targetId ? (
+        {target ? (
+          gt`Sign in as ${{ account: hubAccountName(target) }}.`
+        ) : session.targetId ? (
           <T>Sign in with the account you selected on this hub.</T>
         ) : (
           <T>
@@ -94,7 +91,7 @@ function PendingSignIn({
       <Text className="text-xs text-foreground-muted">{gt`Waiting for ${{ provider: session.provider === "claude" ? "Claude" : "Codex" }} sign-in. Expires at ${{ time: new Date(session.expiresAt).toLocaleTimeString() }}.`}</Text>
       {session.url ? (
         <>
-          <Text selectable className="text-xs text-foreground-muted">
+          <Text selectable numberOfLines={2} className="text-xs text-foreground-muted">
             {session.url}
           </Text>
           <View className="flex-row gap-2">
@@ -159,6 +156,7 @@ export function HubAccountsScreen({
   const [snapshot, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [pollError, setPollError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const now = useNowMinuteMs();
@@ -176,36 +174,23 @@ export function HubAccountsScreen({
     void load();
   }, [load]);
   const run = useStableCallback(async (input: HubAccountsCommand) => {
-    setBusy(true);
+    const polling = input.action === "status";
+    if (!polling) {
+      setBusy(true);
+      setNotice(null);
+    }
     const result = await command({ environmentId, input });
-    setBusy(false);
-    if (input.action !== "status" || result._tag !== "Success" || result.value.message)
-      setError(usageCommandError(result, m));
+    if (!polling) setBusy(false);
+    if (input.action === "status") setPollError(usageCommandError(result, m));
+    else setError(usageCommandError(result, m));
     if (result._tag === "Success") {
-      setBlocked(false);
       if (result.value.snapshot.sourceId === sourceId) setSnapshot(result.value.snapshot);
       else await load();
-      setNotice(result.value.message ?? result.value.snapshot.notice ?? null);
-    } else {
-      const failure = squashAtomCommandFailure(result);
-      setBlocked(
-        !(
-          failure &&
-          typeof failure === "object" &&
-          "reason" in failure &&
-          (failure.reason === "callback" || failure.reason === "busy")
-        ),
-      );
-    }
-    if (
-      result._tag !== "Success" &&
-      usageCommandError(result, m)?.includes("That account changed")
-    ) {
+      if (input.action !== "status" || result.value.message)
+        setNotice(result.value.message ?? null);
+    } else if (usageCommandError(result, m)?.includes("That account changed")) {
       const refreshed = await read({ environmentId, input: { sourceId } });
-      if (refreshed._tag === "Success") {
-        setSnapshot(refreshed.value);
-        setBlocked(false);
-      }
+      if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
   const poll = useStableCallback(async () => {
@@ -219,12 +204,17 @@ export function HubAccountsScreen({
       });
   });
   const pendingKey = snapshot?.pending.map((entry) => entry.id).join(",") ?? "";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while the native route is mounted; failures stop automatic calls to avoid refused-key retries
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while the native route is mounted; the Mac never re-sends a refused key, so polling through errors is safe
   useEffect(() => {
     if (!pendingKey || !canManage || blocked) return;
     const timer = setInterval(() => void poll(), 2000);
     return () => clearInterval(timer);
   }, [pendingKey, canManage, blocked, poll]);
+  const waiting = new Set(
+    [...(snapshot?.pending ?? []), ...(snapshot?.waitingElsewhere ?? [])].map(
+      (session) => session.provider,
+    ),
+  );
   const act = (input: Omit<HubAccountsCommand, "sourceId" | "hubRevision">) =>
     snapshot
       ? run({ ...input, sourceId, hubRevision: snapshot.hubRevision } as HubAccountsCommand)
@@ -265,9 +255,9 @@ export function HubAccountsScreen({
         {snapshot ? (
           <Text className="text-base font-t3-medium text-foreground">{gt`Accounts in ${{ hub: snapshot.label }}`}</Text>
         ) : null}
-        {error ? (
+        {error || pollError ? (
           <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
-            {error}
+            {error ?? pollError}
           </Text>
         ) : null}
         {notice ? (
@@ -292,12 +282,12 @@ export function HubAccountsScreen({
         {snapshot ? (
           <>
             {canManage && !blocked ? (
-              <View className="gap-2">
+              <View className="flex-row flex-wrap gap-2">
                 {(["claude", "codex"] as const).map((provider) => (
                   <Button
                     key={provider}
                     label={provider === "claude" ? gt`Add Claude account` : gt`Add Codex account`}
-                    disabled={busy}
+                    disabled={busy || waiting.has(provider)}
                     onPress={() =>
                       void act({ action: "start", provider } as Omit<
                         HubAccountsCommand,
@@ -313,6 +303,7 @@ export function HubAccountsScreen({
                   <PendingSignIn
                     key={session.id}
                     session={session}
+                    target={snapshot.accounts.find((account) => account.id === session.targetId)}
                     busy={busy}
                     run={(input) =>
                       act(input as Omit<HubAccountsCommand, "sourceId" | "hubRevision">)
@@ -324,7 +315,7 @@ export function HubAccountsScreen({
               ? snapshot.waitingElsewhere.map((session) => (
                   <View key={session.id} className="gap-2">
                     <Text className="text-sm text-foreground">
-                      {session.provider} · {session.sourceId}
+                      {gt`A ${{ provider: hubProviderLabel(session.provider) }} sign-in is waiting in ${{ hub: session.label }}.`}
                     </Text>
                     <Button
                       label={gt`Cancel sign-in`}
@@ -352,7 +343,7 @@ export function HubAccountsScreen({
                   {hubAccountName(account)}
                 </Text>
                 <Text className="text-xs text-foreground-muted">
-                  {account.provider} · {account.plan} · {account.disabled ? <T>Off</T> : <T>On</T>}
+                  {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
                 </Text>
                 {account.state?.cooldownUntil ? (
                   <Text className="text-xs text-foreground-muted">{gt`Cooling down until ${{ time: new Date(account.state.cooldownUntil).toLocaleString() }}`}</Text>
@@ -365,7 +356,7 @@ export function HubAccountsScreen({
                     <T>Set in hub config</T>
                   </Text>
                 ) : canManage && !blocked ? (
-                  <View className="gap-2">
+                  <View className="flex-row flex-wrap items-center gap-2">
                     {snapshot.targetedRecovery &&
                     (account.provider === "claude" || account.provider === "codex") ? (
                       <Button
@@ -391,7 +382,11 @@ export function HubAccountsScreen({
                     />
                     {account.state?.cooldownUntil ? (
                       <Button
-                        label={hubCooldownLabel(account, m)}
+                        label={hubCooldownLabel(
+                          account,
+                          (iso) => new Date(iso).toLocaleString(),
+                          m,
+                        )}
                         disabled={busy}
                         onPress={() => void accountAction(account, "clearCooldown")}
                       />

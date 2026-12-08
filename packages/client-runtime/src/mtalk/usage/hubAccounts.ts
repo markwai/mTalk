@@ -7,6 +7,14 @@ export function hubAccountName(account: HubAccount) {
     .join(" · ");
 }
 
+export function hubProviderLabel(provider: string) {
+  return provider === "claude" ? "Claude" : provider === "codex" ? "Codex" : provider;
+}
+
+export function hubAccountDetails(account: HubAccount) {
+  return [hubProviderLabel(account.provider), account.plan].filter(Boolean).join(" · ");
+}
+
 export function hubAccountConfirmation(
   snapshot: HubAccountsSnapshot,
   account: HubAccount,
@@ -16,12 +24,7 @@ export function hubAccountConfirmation(
 ) {
   const name = hubAccountName(account);
   const hub = snapshot.label;
-  const provider =
-    account.provider === "claude"
-      ? "Claude"
-      : account.provider === "codex"
-        ? "Codex"
-        : account.provider;
+  const provider = hubProviderLabel(account.provider);
   const last = !snapshot.accounts.some(
     (other) =>
       other.id !== account.id &&
@@ -38,7 +41,11 @@ export function hubAccountConfirmation(
     : question;
 }
 
-export function hubCooldownLabel(account: HubAccount, resolve: M = mFallback) {
+export function hubCooldownLabel(
+  account: HubAccount,
+  formatTime: (iso: string) => string,
+  resolve: M = mFallback,
+) {
   const reset = account.state?.windows
     .filter((window) => window.usedPercent >= 100)
     .map((window) => window.resetsAt)
@@ -46,6 +53,6 @@ export function hubCooldownLabel(account: HubAccount, resolve: M = mFallback) {
     .sort()
     .at(-1);
   return reset
-    ? resolve(msg`Clear anyway: it will cool down again until ${{ reset }}`)
+    ? resolve(msg`Clear anyway: it will cool down again until ${{ reset: formatTime(reset) }}`)
     : resolve(msg("Clear cooldown"));
 }

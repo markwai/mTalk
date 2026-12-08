@@ -1,6 +1,4 @@
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { XIcon } from "lucide-react";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentId,
@@ -12,8 +10,10 @@ import type {
 } from "@t3tools/contracts";
 import {
   hubAccountConfirmation,
+  hubAccountDetails,
   hubAccountName,
   hubCooldownLabel,
+  hubProviderLabel,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { T, useGT, useMessages } from "gt-react";
@@ -72,10 +72,12 @@ export function HubAccountsButton({
 
 function PendingSignIn({
   session,
+  target,
   busy,
   run,
 }: {
   readonly session: HubSignIn;
+  readonly target: HubAccount | undefined;
   readonly busy: boolean;
   readonly run: (
     command:
@@ -88,19 +90,10 @@ function PendingSignIn({
   const [copyError, setCopyError] = useState(false);
   return (
     <section className="space-y-3 rounded-xl border p-4">
-      <div className="flex justify-end">
-        <Button
-          size="xs"
-          variant="ghost"
-          aria-label={gt`Close`}
-          disabled={busy}
-          onClick={() => void run({ action: "cancel", sessionId: session.id })}
-        >
-          <XIcon aria-hidden className="size-4" />
-        </Button>
-      </div>
       <p className="text-sm">
-        {session.targetId ? (
+        {target ? (
+          gt`Sign in as ${{ account: hubAccountName(target) }}.`
+        ) : session.targetId ? (
           <T>Sign in with the account you selected on this hub.</T>
         ) : (
           <T>
@@ -186,6 +179,7 @@ function HubAccounts({
   const [snapshot, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [pollError, setPollError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ account: HubAccount; removing: boolean } | null>(null);
@@ -205,36 +199,23 @@ function HubAccounts({
     void load();
   }, [load]);
   const run = useStableCallback(async (input: HubAccountsCommand) => {
-    setBusy(true);
+    const polling = input.action === "status";
+    if (!polling) {
+      setBusy(true);
+      setNotice(null);
+    }
     const result = await command({ environmentId, input });
-    setBusy(false);
-    if (input.action !== "status" || result._tag !== "Success" || result.value.message)
-      setError(usageCommandError(result, m));
+    if (!polling) setBusy(false);
+    if (input.action === "status") setPollError(usageCommandError(result, m));
+    else setError(usageCommandError(result, m));
     if (result._tag === "Success") {
-      setBlocked(false);
       if (result.value.snapshot.sourceId === sourceId) setSnapshot(result.value.snapshot);
       else await load();
-      setNotice(result.value.message ?? result.value.snapshot.notice ?? null);
-    } else {
-      const failure = squashAtomCommandFailure(result);
-      setBlocked(
-        !(
-          failure &&
-          typeof failure === "object" &&
-          "reason" in failure &&
-          (failure.reason === "callback" || failure.reason === "busy")
-        ),
-      );
-    }
-    if (
-      result._tag !== "Success" &&
-      usageCommandError(result, m)?.includes("That account changed")
-    ) {
+      if (input.action !== "status" || result.value.message)
+        setNotice(result.value.message ?? null);
+    } else if (usageCommandError(result, m)?.includes("That account changed")) {
       const refreshed = await read({ environmentId, input: { sourceId } });
-      if (refreshed._tag === "Success") {
-        setSnapshot(refreshed.value);
-        setBlocked(false);
-      }
+      if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
   const poll = useStableCallback(async () => {
@@ -248,12 +229,17 @@ function HubAccounts({
       });
   });
   const pendingKey = snapshot?.pending.map((entry) => entry.id).join(",") ?? "";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while this screen is visible; failures stop automatic calls to avoid refused-key retries
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while this screen is visible; the Mac never re-sends a refused key, so polling through errors is safe
   useEffect(() => {
     if (!pendingKey || !canManage || blocked) return;
     const timer = setInterval(() => void poll(), 2000);
     return () => clearInterval(timer);
   }, [pendingKey, canManage, blocked, poll]);
+  const waiting = new Set(
+    [...(snapshot?.pending ?? []), ...(snapshot?.waitingElsewhere ?? [])].map(
+      (session) => session.provider,
+    ),
+  );
   const act = (input: Omit<HubAccountsCommand, "sourceId" | "hubRevision">) => {
     if (!snapshot) return Promise.resolve();
     return run({ ...input, sourceId, hubRevision: snapshot.hubRevision } as HubAccountsCommand);
@@ -281,9 +267,9 @@ function HubAccounts({
       </DialogHeader>
       <DialogPanel>
         <div className="space-y-4">
-          {error ? (
+          {error || pollError ? (
             <p role="alert" className="text-sm text-destructive">
-              {error}
+              {error ?? pollError}
             </p>
           ) : null}
           {notice ? (
@@ -315,7 +301,7 @@ function HubAccounts({
                     <Button
                       key={provider}
                       size="sm"
-                      disabled={busy}
+                      disabled={busy || waiting.has(provider)}
                       onClick={() =>
                         void act({ action: "start", provider } as Omit<
                           HubAccountsCommand,
@@ -333,6 +319,7 @@ function HubAccounts({
                     <PendingSignIn
                       key={session.id}
                       session={session}
+                      target={snapshot.accounts.find((account) => account.id === session.targetId)}
                       busy={busy}
                       run={(input) =>
                         act(input as Omit<HubAccountsCommand, "sourceId" | "hubRevision">)
@@ -344,7 +331,7 @@ function HubAccounts({
                 ? snapshot.waitingElsewhere.map((session) => (
                     <div key={session.id} className="flex items-center gap-2">
                       <span className="text-sm">
-                        {session.provider} · {session.sourceId}
+                        {gt`A ${{ provider: hubProviderLabel(session.provider) }} sign-in is waiting in ${{ hub: session.label }}.`}
                       </span>
                       <Button
                         size="xs"
@@ -373,8 +360,7 @@ function HubAccounts({
                 <article key={account.id} className="space-y-2 rounded-xl border p-4">
                   <p className="break-words text-sm font-medium">{hubAccountName(account)}</p>
                   <p className="text-xs text-muted-foreground">
-                    {account.provider} · {account.plan} ·{" "}
-                    {account.disabled ? <T>Off</T> : <T>On</T>}
+                    {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
                   </p>
                   {account.state?.cooldownUntil ? (
                     <p className="text-xs">{gt`Cooling down until ${{ time: new Date(account.state.cooldownUntil).toLocaleString() }}`}</p>
@@ -424,7 +410,7 @@ function HubAccounts({
                           disabled={busy}
                           onClick={() => void accountAction(account, "clearCooldown")}
                         >
-                          {hubCooldownLabel(account, m)}
+                          {hubCooldownLabel(account, (iso) => new Date(iso).toLocaleString(), m)}
                         </Button>
                       ) : null}
                       <Button

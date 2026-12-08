@@ -22663,6 +22663,7 @@
   "bba2028df2049381": "No hay fuentes de uso configuradas",
   "52157f25f5f28f68": "Usar como host de uso",
   "9bd5e4d1f397b4c6": "Sin host de uso",
+  "c7030296f01d2d14": ["Inicia sesión como ", ["account"], "."],
   "433f2748fe544122": [
     "Esperando el inicio de sesión de ",
     ["provider"],
@@ -22674,6 +22675,7 @@
   "6935c2db23e386b8": "Pega la dirección final del navegador",
   "f10249027e25d81c": ["Cuentas en ", ["hub"]],
   "90fb644851d46fb2": "Cuentas del hub",
+  "e07f9354e39abd91": ["Hay un inicio de sesión de ", ["provider"], " esperando en ", ["hub"], "."],
   "01fc9f76f59fca54": "Cuentas",
   "c1b00df2e8be727a": "Inicia sesión con la cuenta que seleccionaste en este hub.",
   "f7d2b442af8877ab": "Inicia sesión con la cuenta nueva. Si el navegador ya usa una cuenta de este hub, utiliza una ventana privada.",

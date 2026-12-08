@@ -24,11 +24,13 @@ const credential = {
 };
 function fixture(options: { cancelSaving?: boolean; adopted?: boolean } = {}) {
   let accounts = [credential];
+  let hubDown = false;
   let status: Record<string, unknown> = { status: "wait" };
   const calls: { method: string; path: string; body: unknown }[] = [];
   let changes = 0;
   const http = HttpClient.make((request) =>
     Effect.sync(() => {
+      if (hubDown) return HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }));
       const path = new URL(request.url).pathname;
       const body: unknown =
         request.body._tag === "Uint8Array"
@@ -104,6 +106,9 @@ function fixture(options: { cancelSaving?: boolean; adopted?: boolean } = {}) {
     },
     setAccounts: (value: typeof accounts) => {
       accounts = value;
+    },
+    setHubDown: (value: boolean) => {
+      hubDown = value;
     },
   };
 }
@@ -200,7 +205,7 @@ it.effect("reports a save that won a cancel race and never exposes adoption erro
       adoption_error: "secret-token",
     });
     const done = yield* hub.command({ ...source, action: "status", sessionId });
-    expect(done.message).toBe("Saved, but the hub could not load it: The hub refused (HTTP 200)");
+    expect(done.message).toBe("Saved, but the hub could not load it.");
     expect(JSON.stringify(done)).not.toContain("secret-token");
     expect(done.snapshot.pending).toHaveLength(0);
   }).pipe(Effect.provide(f.layers));
@@ -224,6 +229,26 @@ it.effect("expires waiting sessions on the Mac even with no client connected", (
     expect(done.message).toBe("Sign-in cancelled.");
     expect(done.snapshot.pending).toHaveLength(0);
     expect(f.calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
+  }).pipe(Effect.provide(f.layers));
+});
+
+it.effect("keeps a sign-in waiting while its hub restarts, then says to start again", () => {
+  const f = fixture();
+  return Effect.gen(function* () {
+    const { hub, changed } = yield* f.service;
+    const view = yield* hub.list({ sourceId });
+    const source = { sourceId, hubRevision: view.hubRevision };
+    yield* hub.command({ ...source, action: "start", provider: "claude" });
+    f.setHubDown(true);
+    yield* TestClock.adjust("2 seconds");
+    f.setHubDown(false);
+    expect((yield* hub.list({ sourceId })).pending).toHaveLength(1);
+    f.setStatus({ status: "error", error: "unknown or expired state" });
+    yield* TestClock.adjust("2 seconds");
+    yield* Deferred.await(changed);
+    const after = yield* hub.list({ sourceId });
+    expect(after.pending).toHaveLength(0);
+    expect(after.notice).toBe("The hub restarted; start again.");
   }).pipe(Effect.provide(f.layers));
 });
 
@@ -253,6 +278,30 @@ it.effect("refuses stale credentials and a source moved after opening", () => {
       },
     });
     expect((yield* hub.command(input).pipe(Effect.flip)).message).toContain("That account changed");
+    expect(f.calls.every((call) => call.method === "GET")).toBe(true);
+  }).pipe(Effect.provide(f.layers));
+});
+
+it.effect("shows entries set in hub config without letting the app change them", () => {
+  const f = fixture();
+  return Effect.gen(function* () {
+    f.setAccounts([
+      { ...credential, id: "claude-config-key", name: "claude-config-key", source: "config" },
+    ]);
+    const { hub } = yield* f.service;
+    const view = yield* hub.list({ sourceId });
+    expect(view.accounts[0]?.configurable).toBe(false);
+    const refused = yield* hub
+      .command({
+        sourceId,
+        hubRevision: view.hubRevision,
+        action: "setDisabled",
+        disabled: false,
+        accountId: view.accounts[0]!.id,
+        revision: view.accounts[0]!.revision,
+      })
+      .pipe(Effect.flip);
+    expect(refused.message).toContain("That account changed");
     expect(f.calls.every((call) => call.method === "GET")).toBe(true);
   }).pipe(Effect.provide(f.layers));
 });

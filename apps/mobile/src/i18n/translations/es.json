@@ -12625,6 +12625,7 @@
   "01fc9b053ea83a67": "Host de uso",
   "bba2028df2049381": "No hay fuentes de uso configuradas",
   "99dc2bc33b72657d": "Cuentas",
+  "c7030296f01d2d14": ["Inicia sesión como ", ["account"], "."],
   "433f2748fe544122": [
     "Esperando el inicio de sesión de ",
     ["provider"],
@@ -12640,6 +12641,7 @@
   "f10249027e25d81c": ["Cuentas en ", ["hub"]],
   "564c1e888336c98c": "Añadir cuenta de Claude",
   "335b7b0a7fd097e5": "Añadir cuenta de Codex",
+  "e07f9354e39abd91": ["Hay un inicio de sesión de ", ["provider"], " esperando en ", ["hub"], "."],
   "efe494823426a7f9": "Volver a iniciar sesión",
   "e0ba31a8b02bd1a8": "Activar",
   "688280f8a1e75025": "Desactivar",
