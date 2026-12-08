@@ -24132,7 +24132,12 @@
   "bba2028df2049381": "Brak skonfigurowanych źródeł użycia",
   "52157f25f5f28f68": "Ustaw jako host użycia",
   "9bd5e4d1f397b4c6": "Bez hosta użycia",
+  "dc51cb3e36e48473": [["peaks"], "% wykorzystane"],
   "146520b52fc8d0d7": "Brak odczytu",
+  "8761d9f2838d3f1e": "teraz",
+  "7b00a33b128fa34d": [["label"], ": ", ["used"], "% wykorzystane, ", ["left"], "% pozostało"],
+  "c90be5c866ee78bc": [["summary"], ", reset za ", ["resetsIn"]],
+  "3c4fa35ac9e55639": ["Reset za ", ["resetsIn"]],
   "cf9990d66f9f32b4": [
     "Host użycia ",
     {

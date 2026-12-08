@@ -238,7 +238,7 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   );
 }
 
-export function LimitRow({
+function LimitRow({
   window,
   now,
   accountLabel,

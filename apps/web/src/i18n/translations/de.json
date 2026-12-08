@@ -22591,7 +22591,12 @@
   "bba2028df2049381": "Keine Nutzungsquellen eingerichtet",
   "52157f25f5f28f68": "Als Nutzungshost festlegen",
   "9bd5e4d1f397b4c6": "Kein Nutzungshost",
+  "dc51cb3e36e48473": [["peaks"], " % genutzt"],
   "146520b52fc8d0d7": "Keine Messung",
+  "8761d9f2838d3f1e": "jetzt",
+  "7b00a33b128fa34d": [["label"], ": ", ["used"], " % genutzt, ", ["left"], " % übrig"],
+  "c90be5c866ee78bc": [["summary"], ", setzt zurück in ", ["resetsIn"]],
+  "3c4fa35ac9e55639": ["Setzt zurück in ", ["resetsIn"]],
   "cf9990d66f9f32b4": [
     "Nutzungshost ",
     {
