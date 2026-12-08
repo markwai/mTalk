@@ -44,8 +44,9 @@ Report the plan to the user in this shape, in plain language, leading with the c
   change its files), _auto-merges_ (same file, no conflict), or _conflicts_.
 - **Conflicts:** each conflicting file, which fork feature it belongs to, what upstream changed
   there, and how you will resolve it under the changelog's rule.
-- **Overwritten or dropped:** any fork behaviour that will not survive, or that you recommend
-  dropping because upstream now does it. Say "none" when there is none.
+- **Overwritten or dropped:** any fork behaviour that will not survive. When upstream now covers a
+  fork feature, say so and plan to build on upstream's version, then verify the fork's intent and
+  patch gaps; don't propose a bare take. Say "none" when there is none.
 - **Not adopted:** upstream changes the fork will reject (relay, Clerk, telemetry, updater), and
   anything in `mtalk/upstream-skips.txt`.
 - **Needs your call:** genuine product choices only, each with a recommendation.
@@ -59,7 +60,12 @@ it; never discard it.
 
 1. `vp run sync:upstream` (creates `sync/upstream-<date>`; never use `--in-place`). It resolves the
    stripped paths and writes `mtalk/SYNC-REPORT.md`. Exit code 2 means content conflicts remain.
-2. Resolve what remains by the changelog's rule for the owning feature. Defaults:
+2. Resolve what remains by the changelog's rule for the owning feature. Every resolution serves
+   the fork feature's **intent**, not just its old diff. Upstream's code is the base, never the
+   finish line: after taking it, check that the feature still does what its changelog entry says
+   (tests, or reading the code path end to end), and patch what upstream's version misses. This
+   holds even when upstream "now does the same thing". A plain "take upstream" is a resolution only
+   once that check passes. Report, per feature, how its intent is met on the new code. Defaults:
    - `pnpm-lock.yaml`: take upstream's, then `vp i`.
    - Translation catalogs: take upstream's, then re-apply the rename (`T3 Code` → `mTalk`).
    - Identity surfaces (`app.config.ts`, `package.json`, `pnpm-workspace.yaml`, server config):

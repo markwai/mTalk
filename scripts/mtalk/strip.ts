@@ -13,6 +13,7 @@ const STRIP_PATHS = [
   "infra/relay",
   "infra/task-cache",
   "apps/marketing",
+  "apps/mobile-nitro",
   ".task-cache.json",
   "apps/desktop/src/app/DesktopClerk.test.ts",
   "apps/web/src/cloud/managedAuth.test.ts",
@@ -63,14 +64,14 @@ export function runStrip(rootDir: string = REPO_ROOT): ReadonlyArray<string> {
     }
   }
 
-  // Strip forbidden deps from pnpm-workspace.yaml (and remove apps/marketing or infra/* workspace globs).
+  // Strip forbidden deps from pnpm-workspace.yaml (and remove apps/marketing, apps/mobile-nitro or infra/* workspace globs).
   const workspacePath = path.join(rootDir, "pnpm-workspace.yaml");
   if (fs.existsSync(workspacePath)) {
     const original = fs.readFileSync(workspacePath, "utf8");
     const filtered = original
       .split("\n")
       .filter((line) => {
-        if (/^\s*-\s*["']?(?:infra\/|apps\/marketing)/.test(line)) return false;
+        if (/^\s*-\s*["']?(?:infra\/|apps\/marketing|apps\/mobile-nitro)/.test(line)) return false;
         const m = /^\s*["']?([@a-zA-Z0-9._/-]+)["']?\s*:/.exec(line);
         if (m?.[1] && isForbiddenDep(m[1])) return false;
         return true;

@@ -23,6 +23,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 
 const MECHANICAL_DELETE_PREFIXES = [
   "apps/marketing/",
+  "apps/mobile-nitro/",
   "infra/relay/",
   "infra/task-cache/",
   ".github/workflows/",

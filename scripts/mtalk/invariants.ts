@@ -20,6 +20,7 @@ const FORBIDDEN_PATHS = [
   "infra/relay",
   "infra/task-cache",
   "apps/marketing",
+  "apps/mobile-nitro",
   ".task-cache.json",
   "apps/desktop/src/app/DesktopClerk.test.ts",
   "apps/web/src/cloud/managedAuth.test.ts",

@@ -24,7 +24,8 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 ### Strip: telemetry, Clerk, T3 Connect relay, marketing site
 
 - **What it does:** removes analytics, Clerk sign-in, the cloud relay, the marketing site, the task
-  cache and upstream's CI workflows.
+  cache and upstream's CI workflows, and upstream's `apps/mobile-nitro` trial port (it ships a
+  `T3Clerk` module; mTalk's mobile app is `apps/mobile`).
 - **Upstream files touched:** about 390 files deleted (`infra/relay`, `infra/task-cache`,
   `apps/marketing`, `.github/workflows`, Clerk components in `apps/web` and `apps/desktop`), plus
   the dependency lists in `package.json` files and `pnpm-workspace.yaml`.
@@ -64,10 +65,27 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 
 ### Global Antigravity CLI
 
-- **What it does:** uses the `agy`/`antigravity` CLI on PATH instead of a bundled one.
-- **Upstream files touched:** Antigravity provider discovery in `apps/server`.
-- **On conflict:** keep the PATH preference on top of upstream's change.
-- **Still works when:** the Antigravity provider shows as available in Settings → Providers.
+- **What it does:** uses the owner's `agy`/`antigravity` CLI on PATH (the same sign-in the rest of
+  the Mac uses) instead of a bundled copy, and never overwrites that global install.
+- **Upstream files touched:** `apps/server/src/provider/AntigravityInstallation.ts`,
+  `providerInstallation.ts`, `providerMaintenanceRunner.ts`.
+- **On conflict:** upstream t3code#47244 now prefers PATH `agy` with a managed fallback. Build on
+  upstream's implementation, then check the intent end to end: PATH wins whenever it exists, the
+  managed fallback installs only under `~/.mtalk`, and updates never touch the global CLI. Patch
+  whatever upstream's version misses rather than restoring the old fork code.
+- **Still works when:** the Antigravity provider shows as available in Settings → Providers using
+  the PATH binary, and the installation tests pass.
+
+### Linked environments on by default
+
+- **What it does:** the Linked environments beta starts on, so fleet Macs can link both ways
+  without a settings trip.
+- **Upstream files touched:** `packages/contracts/src/settings.ts` (decoding default), and the
+  tests that assumed off: `apps/server/src/mcp/McpHttpServer.test.ts`,
+  `apps/server/src/orchestration-v2/ProviderSessionManager.test.ts`.
+- **On conflict:** take upstream's schema and keep the default `true`; keep the two tests asserting
+  the toggle in the direction they now exercise.
+- **Still works when:** a fresh settings decode has `linkedEnvironmentsEnabled: true`.
 
 ## Fleet and remote access
 
@@ -159,6 +177,75 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **Upstream files touched:** provider settings components under `apps/web/src/components`.
 - **On conflict:** take upstream; re-point to `InlineTerminal` only where it is a drop-in.
 - **Still works when:** a provider's sign-in terminal opens in Settings → Providers.
+
+### Per-thread chat width
+
+- **What it does:** a chat-width slider in Settings → Appearance plus a per-thread override in the
+  thread details panel.
+- **Upstream files touched:** `packages/contracts/src/settings.ts` and `settings.test.ts`,
+  `apps/web/src/appInit.tsx`, `components/chat/ChatCanvas.tsx`, `ThreadDetailsPanel.tsx`,
+  `threadDetailsItems.ts` and its test, `components/settings/AppearanceSettingsPanel.tsx`,
+  `SettingsPanels.tsx`, `settingsSearch.ts`, `apps/web/src/index.css`, web translation catalogs.
+- **On conflict:** take upstream and re-add the setting, the slider, the details item and the CSS
+  variable. If upstream adds its own width control, build on it and keep the per-thread override.
+- **Still works when:** `threadDetailsItems.test.ts` and `settings.test.ts` pass and changing the
+  slider widens the chat column.
+
+### Mobile model picker: options first
+
+- **What it does:** reasoning and other model options lead the mobile model sheet and collapse like
+  provider sections; they step aside during search.
+- **Upstream files touched:** `apps/mobile/src/features/threads/ThreadSettingsSheet.tsx`.
+- **On conflict:** take upstream and re-apply the ordering and collapse.
+- **Still works when:** the model sheet opens with options above the catalog.
+
+### On-device Parakeet dictation (iOS) and an always-present mic
+
+- **What it does:** Settings → Voice offers Apple Speech or an on-device Parakeet v3 model
+  (download, cancel, resume, remove). The mic stays visible in the composer, issue comments,
+  scheduled-task prompts and the floating control, and explains why it can't start before the
+  microphone prompt. See `docs/mtalk/ios-parakeet-dictation/`.
+- **Upstream files touched:** `apps/mobile/app.config.ts`, `apps/mobile/package.json`,
+  `apps/mobile/modules/t3-voice-transcription/**`, `apps/mobile/scripts/parakeet-harness.mts`,
+  `apps/mobile/src/features/voice-input/**`, `features/settings/DeviceVoiceMethodSection.tsx`,
+  `SettingsVoiceRouteScreen.tsx`, `components/ScheduledTaskPromptField.tsx`,
+  `features/issues/IssueCommentComposer.tsx`, `features/threads/ThreadComposer.tsx`,
+  `src/native/parakeet*.ts`, `voiceTranscription.ios.ts`, `persistence/mobile-preferences.ts`,
+  `packages/client-runtime/src/voice-input/controller.ts` and its test, mobile catalogs.
+- **On conflict:** take upstream's voice-input changes and re-apply the engine choice, the
+  always-present mic and the pre-prompt explanations. If upstream deletes a test the fork extended,
+  keep the fork's assertions in a surviving test file.
+- **Still works when:** `parakeet.ios.test.ts`, `voiceTranscriberResolution.test.ts` and the
+  client-runtime voice controller tests pass.
+
+### "No project" works on every connected machine
+
+- **What it does:** the server picks a scratch root outside every Git work tree (mTalk home, a
+  per-user data folder, then a private per-user system folder on macOS) instead of turning No
+  project off; clients offer No project on every connected machine.
+- **Upstream files touched:** `apps/server/src/project/ManagedProjectFolders.ts`,
+  `storageCleanup.ts`, `workspace/restoreMissingWorktree.ts`, `orchestration-v2/runtimeLayer.ts`,
+  `ws.ts`; `apps/web/src/hooks/useScratchProject.ts`, `useLogicalProjectEnvironments.ts`,
+  `useStartTriage.ts`, `components/chat/DraftHeroHeadline.tsx`;
+  `apps/mobile/src/features/prompt-links/*`, `features/threads/NewTaskRouteScreen.tsx`,
+  `new-task-flow-provider.tsx`, `new-task-project-selection.ts`;
+  `packages/client-runtime/src/state/projectCommands.ts`; tests beside each; web catalogs.
+- **On conflict:** take upstream and re-apply root selection and the every-machine listing.
+- **Still works when:** `ManagedProjectFolders.test.ts`, `useScratchProject.test.ts`,
+  `projectCommands.test.ts` and the prompt-link tests pass.
+
+### Limited threads auto-resume while a hub pool cools down
+
+- **What it does:** a CLIProxyAPI hub's 503 `auth_unavailable` counts as a usage limit, and a reset
+  time is filled from spent windows, the hub's per-account cooldowns, then (only with Auto-resume
+  on) a growing 5/15/30/60-minute backoff, so Auto-resume and Snooze arm.
+- **Upstream files touched:** `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`,
+  `ProviderEventIngestor.ts`, `apps/server/src/usage/UsageLimitSources.ts`, `cliproxyApi.ts`,
+  `packages/shared/src/usageLimits.ts`, and their tests including
+  `testkit/ClaudeReplayFixtures.integration.test.ts`.
+- **On conflict:** take upstream's adapter and ingestor, then re-apply the 503 classification and
+  reset-time fill.
+- **Still works when:** the ingestor, cliproxyApi and UsageLimitSources tests pass.
 
 ## Tooling (fork-only, no upstream conflicts expected)
 
