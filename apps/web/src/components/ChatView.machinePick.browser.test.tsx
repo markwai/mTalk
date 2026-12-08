@@ -175,15 +175,10 @@ const boxNotOffered = () => {
   };
 };
 
-const openThread = async (
-  threadId: string,
-  waitFor: string,
-  settings: Partial<typeof DEFAULT_CLIENT_SETTINGS> = {},
-) => {
+const openThread = async (threadId: string, waitFor: string) => {
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-    ...settings,
   });
   const router = getRouter(
     createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${threadId}`] }),
@@ -1043,9 +1038,9 @@ it("the machine chip is the composer's one machine control, just before the mode
   await using _app = await openThread(thread.id, "Answer 0 for thread-machine-footer.");
   const chip = page.getByRole("combobox", { name: "Run on: Render scenarios" });
   await expect.element(chip).toBeVisible();
-  await expect
-    .element(page.elementLocator(document.querySelector('[data-slot="composer-context-strip"]')!))
-    .toBeVisible();
+  const strip = document.querySelector('[data-slot="composer-context-strip"]');
+  expect(strip).not.toBeNull();
+  await expect.element(page.elementLocator(strip!)).toBeVisible();
   const footer = document.querySelector('[data-chat-composer-footer-controls="true"]');
   const model = footer?.querySelector('[data-composer-shortcut~="composer.effort"]');
   expect(footer?.contains(chip.element())).toBe(true);
