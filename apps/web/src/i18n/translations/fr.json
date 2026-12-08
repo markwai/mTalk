@@ -22644,10 +22644,8 @@
   "9bd5e4d1f397b4c6": "Aucun hôte d’utilisation",
   "dc51cb3e36e48473": [["peaks"], " % utilisé"],
   "146520b52fc8d0d7": "Aucune mesure",
-  "8761d9f2838d3f1e": "maintenant",
+  "ce5c14971ba74aae": [["label"], " : ", ["used"], " % utilisé"],
   "7b00a33b128fa34d": [["label"], " : ", ["used"], " % utilisé, ", ["left"], " % restant"],
-  "c90be5c866ee78bc": [["summary"], ", réinitialisé dans ", ["resetsIn"]],
-  "3c4fa35ac9e55639": ["Réinitialisé dans ", ["resetsIn"]],
   "cf9990d66f9f32b4": [
     "L’hôte d’utilisation ",
     {

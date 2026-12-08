@@ -3,11 +3,13 @@ import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
   collectUsageAccountRows,
   usageRowLimits,
+  usageRowMessage,
   usageRowStatus,
   type UsageAccountRow,
 } from "@t3tools/client-runtime/mtalk/usage/rows";
 import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
-import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
+import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
+import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
@@ -19,6 +21,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
 import { environmentPresentations } from "../../state/presentation";
 import { PROVIDER_NAMES } from "./AccountRows";
+import { compactCountdown, isSpendWindow, labelWindows } from "./threadDetailsAccountUsage.logic";
 
 const DRIVERS = ["claudeAgent", "codex", "antigravity"] as const;
 const COLLAPSED_KEY = "mtalk:thread-details-usage-collapsed";
@@ -26,7 +29,9 @@ const Collapsed = Schema.Array(Schema.String);
 
 interface Account {
   readonly row: UsageAccountRow;
-  readonly windows: readonly ServerProviderUsageWindow[];
+  readonly email: string | undefined;
+  readonly quotas: readonly ServerProviderUsageWindow[];
+  readonly spend: readonly ServerProviderUsageWindow[];
   readonly problem: boolean;
 }
 
@@ -52,7 +57,17 @@ export function ThreadDetailsAccountUsage() {
       .filter((row) => row.driver === driver)
       .map((row): Account => {
         const windows = usageRowLimits(row, now).windows;
-        return { row, windows, problem: usageRowStatus(row) !== null || windows.length === 0 };
+        const quotas = windows.filter((window) => !isSpendWindow(window));
+        return {
+          row,
+          email: driver === "antigravity" ? undefined : (row.state?.email ?? row.account?.email),
+          quotas,
+          spend: windows.filter(isSpendWindow),
+          problem:
+            usageRowStatus(row) !== null ||
+            quotas.length === 0 ||
+            quotas.some((window) => window.usedPercent >= 100),
+        };
       })
       // Like the sidebar: the soonest reset first, accounts that cannot serve last.
       .toSorted(
@@ -89,7 +104,7 @@ export function ThreadDetailsAccountUsage() {
 }
 
 function nextReset(account: Account, now: number) {
-  const resets = account.windows.flatMap((window) => {
+  const resets = account.quotas.flatMap((window) => {
     const at = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
     return at > now ? [at] : [];
   });
@@ -110,59 +125,83 @@ function ProviderSection({
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const gt = useGT();
-  const peaks = accounts.flatMap(({ windows }) =>
-    windows.length > 0
-      ? [Math.round(Math.max(...windows.map((window) => window.usedPercent)))]
-      : [],
+  // One figure per row, in row order, so each can be matched to its account (0 without a reading,
+  // as in the sidebar).
+  const peaks = accounts.map(({ quotas }) =>
+    String(Math.floor(Math.max(0, ...quotas.map((w) => w.usedPercent)))),
   );
+  const localParts = accounts.map(({ email, row }) => (email ? email.split("@")[0] : row.name));
   const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
-      <CollapsibleTrigger
-        render={
-          <button
-            type="button"
-            className="mt-2 mb-1 flex w-full cursor-pointer items-baseline gap-1.5 rounded-sm text-2xs font-semibold tracking-wider text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          />
-        }
-      >
-        <Chevron className="size-3 shrink-0 self-center" aria-hidden />
-        <span className="flex-1 text-start">{name}</span>
-        {peaks.length > 0 ? (
+      <h3 className="mt-2 mb-1">
+        <CollapsibleTrigger
+          render={
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-baseline gap-1.5 rounded-sm text-2xs font-semibold tracking-wider text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            />
+          }
+        >
+          <Chevron className="size-3 shrink-0 self-center" aria-hidden />
+          <span className="flex-1 text-start">{name}</span>
           <span className="font-normal tracking-normal normal-case tabular-nums">
             {gt`${{ peaks: peaks.join(" · ") }}% used`}
           </span>
-        ) : null}
-      </CollapsibleTrigger>
+        </CollapsibleTrigger>
+      </h3>
       <CollapsiblePanel animate={false}>
-        {accounts.map((account) => (
-          <AccountRow key={account.row.key} account={account} now={now} />
+        {accounts.map((account, index) => (
+          <AccountRow
+            key={account.row.key}
+            account={account}
+            now={now}
+            // Two accounts with the same local part (mark@a, mark@b) show their whole address.
+            fullEmail={localParts.filter((part) => part === localParts[index]).length > 1}
+          />
         ))}
       </CollapsiblePanel>
     </Collapsible>
   );
 }
 
-function AccountRow({ account, now }: { readonly account: Account; readonly now: number }) {
+function AccountRow({
+  account,
+  now,
+  fullEmail,
+}: {
+  readonly account: Account;
+  readonly now: number;
+  readonly fullEmail: boolean;
+}) {
   const gt = useGT();
-  const { row, windows, problem } = account;
-  const email = row.driver === "antigravity" ? undefined : (row.state?.email ?? row.account?.email);
-  const shortName = email ? email.split("@")[0] : row.name;
+  const { row, email, quotas, spend } = account;
   const status = usageRowStatus(row);
-  const message =
-    row.state?.statusMessage ||
-    row.state?.errorText ||
-    (status === "unavailable"
+  const shown = [email ? (fullEmail ? email : email.split("@")[0]) : row.name, row.secondaryLabel]
+    .filter(Boolean)
+    .join(" · ");
+  const fullName = [email ?? row.name, row.secondaryLabel].filter(Boolean).join(" · ");
+  const statusLabel =
+    status === "unavailable"
       ? gt`Unavailable`
       : status === "attention"
         ? gt`Needs attention`
-        : status === "error"
-          ? gt`Error`
-          : windows.length === 0
-            ? gt`No reading`
-            : null);
+        : gt`Error`;
+  // Hub messages are often JSON; show their human part, and only while something is wrong.
+  const message =
+    status !== null
+      ? usageRowMessage(row.state, true).message || statusLabel
+      : quotas.length === 0
+        ? gt`No reading`
+        : null;
   const plan = row.account?.plan ?? row.state?.plan;
-  const labels = shortLabels(windows);
+  const details = [
+    plan,
+    ...spend.map(
+      (window) => gt`${{ label: window.label }}: ${{ used: Math.round(window.usedPercent) }}% used`,
+    ),
+    row.sourceLabel,
+  ].filter((detail): detail is string => Boolean(detail));
   return (
     <div className="border-t border-border/65 py-0.75 text-2xs">
       <div className="@min-[240px]:grid @min-[240px]:grid-cols-[6.9em_minmax(0,1fr)] @min-[240px]:items-start @min-[240px]:gap-x-1.5">
@@ -171,34 +210,46 @@ function AccountRow({ account, now }: { readonly account: Account; readonly now:
             render={
               <span
                 tabIndex={0}
+                aria-label={[fullName, ...details].join(", ")}
                 className={cn(
                   "block truncate text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  problem && status !== null ? "text-destructive" : "text-foreground",
+                  status !== null ? "text-destructive" : "text-foreground",
                 )}
               />
             }
           >
-            {shortName}
+            {shown}
           </TooltipTrigger>
           <TooltipPopup side="left" sideOffset={16}>
             <div className="flex flex-col gap-0.5">
-              <span className="text-foreground">
-                {[email ?? row.name, row.secondaryLabel].filter(Boolean).join(" · ")}
-              </span>
-              {plan ? <span className="text-muted-foreground">{plan}</span> : null}
-              <span className="text-muted-foreground">{row.sourceLabel}</span>
+              <span className="text-foreground">{fullName}</span>
+              {details.map((detail) => (
+                <span key={detail} className="text-muted-foreground">
+                  {detail}
+                </span>
+              ))}
             </div>
           </TooltipPopup>
         </Tooltip>
         <div>
-          {windows.map((window, index) => (
-            <LimitBar key={window.id} window={window} label={labels[index]!} now={now} />
+          {labelWindows(quotas).map(({ heading, windows }) => (
+            <div key={heading ?? ""}>
+              {heading ? (
+                <div className="truncate text-3xs text-muted-foreground">{heading}</div>
+              ) : null}
+              {windows.map(({ window, label }) => (
+                <LimitBar key={window.id} window={window} label={label} now={now} />
+              ))}
+            </div>
           ))}
         </div>
       </div>
       {message ? (
         <span
-          className={cn("block text-3xs", status ? "text-destructive" : "text-muted-foreground")}
+          className={cn(
+            "line-clamp-2 text-3xs break-words",
+            status !== null ? "text-destructive" : "text-muted-foreground",
+          )}
         >
           {message}
         </span>
@@ -220,21 +271,16 @@ function LimitBar({
   const m = useMessages();
   const used = Math.round(window.usedPercent);
   const fill = Math.max(0, Math.min(100, window.usedPercent));
-  const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
-  const resetsIn = Number.isNaN(resetsAt)
-    ? null
-    : resetsAt > now
-      ? formatDuration(resetsAt - now, m)
-      : gt({ context: "a usage limit resets now" })`now`;
+  const resets = formatResetsIn(window, now, m);
   const summary = gt`${{ label: window.label }}: ${{ used }}% used, ${{ left: 100 - used }}% left`;
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <div
-            tabIndex={0}
-            aria-label={resetsIn ? gt`${{ summary }}, resets in ${{ resetsIn }}` : summary}
-            className="grid min-h-[1.4em] grid-cols-[3.2em_minmax(2em,1fr)_2.7em_3.6em] items-center gap-x-1.25 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          <Link
+            to="/usage"
+            aria-label={[summary, resets].filter(Boolean).join(", ")}
+            className="grid min-h-[1.4em] grid-cols-[3.2em_minmax(2em,1fr)_2.7em_3.3em] items-center gap-x-1.25 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
       >
@@ -248,51 +294,18 @@ function LimitBar({
             style={{ width: `${fill}%` }}
           />
         </span>
-        <span className="text-end tabular-nums">{used}%</span>
-        <span className="truncate text-end text-3xs whitespace-nowrap text-muted-foreground tabular-nums">
-          {resetsIn ?? ""}
+        <span className="text-end text-foreground tabular-nums">{used}%</span>
+        <span className="text-end text-3xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {compactCountdown(window, now) ?? ""}
         </span>
       </TooltipTrigger>
       <TooltipPopup side="left" sideOffset={16}>
         <div className="flex flex-col gap-0.5">
           <span className="text-foreground">{summary}</span>
-          {resetsIn ? (
-            <span className="text-muted-foreground">{gt`Resets in ${{ resetsIn }}`}</span>
-          ) : null}
+          {resets ? <span className="text-muted-foreground">{resets}</span> : null}
+          <span className="text-muted-foreground">{gt`Open usage`}</span>
         </div>
       </TooltipPopup>
     </Tooltip>
   );
-}
-
-const WINDOW_WORD = /^(session|weekly|monthly|daily|\d+-hour)$/i;
-
-/**
- * The sidebar's short labels: 5h, wk, or mo by window length. A window that would share its
- * label with another on the same account is named by its qualifier instead ("Weekly · Fable"
- * becomes "Fable").
- */
-function shortLabels(windows: readonly ServerProviderUsageWindow[]) {
-  const base = windows.map(baseLabel);
-  return windows.map((window, index) => {
-    if (base.filter((label) => label === base[index]).length < 2) return base[index]!;
-    const qualifier = window.label
-      .split(" · ")
-      .find((part) => !WINDOW_WORD.test(part.trim()))
-      ?.trim()
-      .split(/\s+/)[0];
-    return qualifier ?? base[index]!;
-  });
-}
-
-function baseLabel(window: ServerProviderUsageWindow) {
-  const minutes = window.windowDurationMins;
-  if (minutes !== undefined && minutes > 0) {
-    const hours = Math.round(minutes / 60);
-    return hours === 168 ? "wk" : hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-  }
-  if (window.kind === "session") return "5h";
-  if (window.kind === "weekly") return "wk";
-  if (window.kind === "monthly") return "mo";
-  return window.label;
 }

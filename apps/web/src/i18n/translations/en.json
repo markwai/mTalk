@@ -22231,10 +22231,8 @@
   "9bd5e4d1f397b4c6": "No usage host",
   "dc51cb3e36e48473": [["peaks"], "% used"],
   "146520b52fc8d0d7": "No reading",
-  "8761d9f2838d3f1e": "now",
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
   "7b00a33b128fa34d": [["label"], ": ", ["used"], "% used, ", ["left"], "% left"],
-  "c90be5c866ee78bc": [["summary"], ", resets in ", ["resetsIn"]],
-  "3c4fa35ac9e55639": ["Resets in ", ["resetsIn"]],
   "cf9990d66f9f32b4": [
     "Usage host ",
     {

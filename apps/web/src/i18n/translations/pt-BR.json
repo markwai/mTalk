@@ -22545,10 +22545,8 @@
   "9bd5e4d1f397b4c6": "Sem host de uso",
   "dc51cb3e36e48473": [["peaks"], "% usado"],
   "146520b52fc8d0d7": "Sem leitura",
-  "8761d9f2838d3f1e": "agora",
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "7b00a33b128fa34d": [["label"], ": ", ["used"], "% usado, ", ["left"], "% restante"],
-  "c90be5c866ee78bc": [["summary"], ", redefine em ", ["resetsIn"]],
-  "3c4fa35ac9e55639": ["Redefine em ", ["resetsIn"]],
   "cf9990d66f9f32b4": [
     "O host de uso ",
     {
