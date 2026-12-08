@@ -243,10 +243,19 @@ export class FleetIndexDb {
       try {
         // Old shared cursors may have skipped remote rows; keep the local cursor to avoid a full replay.
         this.#db.exec("UPDATE fleet_peers SET cursor_updated_at = NULL WHERE is_local = 0");
-        // Drop old presence and auto-discovered repo rows (which keyed forks to upstream); the next
-        // local scan and peer pulls rebuild them with origin-first host/owner/repo keys.
+        // Drop old auto-discovered repo rows (which had presence rows and no manual fields, and
+        // may have keyed forks to upstream) while preserving manual overrides and presence-free
+        // name-only catalog saves. The next local scan and peer pulls rebuild discovered rows.
+        this.#db.exec(`
+          DELETE FROM fleet_repos
+          WHERE dir IS NULL
+            AND path IS NULL
+            AND skip = 0
+            AND EXISTS (
+              SELECT 1 FROM fleet_repo_presence p WHERE p.repository = fleet_repos.repository
+            )
+        `);
         this.#db.exec("DELETE FROM fleet_repo_presence");
-        this.#db.exec("DELETE FROM fleet_repos WHERE dir IS NULL AND path IS NULL AND skip = 0");
         const manualRepos = this.#db.prepare("SELECT * FROM fleet_repos").all() as Array<{
           repository: string;
           remote_url: string | null;

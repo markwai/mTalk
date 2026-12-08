@@ -228,6 +228,12 @@ describe("fleet search sources and merging", () => {
         .hostOffline,
     ).toBe(true);
     expect(summarizeFleetSearch(offline, viaLaptop, [null]).hostOffline).toBe(true);
+    // When filtered strictly to the connected local Mac, an offline host is not queried.
+    expect(
+      summarizeFleetSearch(offline, fleetSearchRequests(offline, laptop, laptop), [
+        result([], { searchHost: { reachable: false } }),
+      ]).hostOffline,
+    ).toBe(false);
   });
 
   it("reports the latest mirror reach and keeps showing it with no hits", () => {

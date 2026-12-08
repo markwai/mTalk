@@ -45,7 +45,7 @@ export function useFleetPaletteGroups(input: {
   const messages = useMessages();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const fleet = useFleetSearch({ query, enabled, limit: 16 });
-  const { route, matches } = fleet;
+  const { matches } = fleet;
   const trimmed = fleet.query;
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const navigate = useNavigate();

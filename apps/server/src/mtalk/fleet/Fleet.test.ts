@@ -1174,7 +1174,8 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
           ('peer', 'Other Mac', 1, 0, '2026-12-07T00:00:00.000Z', NULL, '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_repos VALUES
           ('pingdotgg/t3code', 'https://github.com/pingdotgg/t3code.git', 'mTalk', 'main', NULL, NULL, 0, '2026-12-07T00:00:00.000Z'),
-          ('acme/manual', 'https://github.com/acme/manual.git', 'Manual', 'main', 'custom-dir', NULL, 0, '2026-12-07T00:00:00.000Z');
+          ('acme/manual', 'https://github.com/acme/manual.git', 'Manual', 'main', 'custom-dir', NULL, 0, '2026-12-07T00:00:00.000Z'),
+          ('github.com/example/name-only-saved', NULL, 'Name Only', NULL, NULL, NULL, 0, '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_repo_presence VALUES
           ('pingdotgg/t3code', 'local', 'proj-mtalk', '/Users/dev/mTalk', '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_threads VALUES
@@ -1195,9 +1196,12 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
         // Local cursor stays intact (no 17s full replay); remote peer cursor resets for lossless re-pull.
         expect(db.getPeerCursor(localEnv)).toBe("2026-12-07T00:00:00.000Z");
         expect(db.getPeerCursor(peerEnv)).toBeNull();
-        // Auto-discovered upstream fork key is cleared; manual override is preserved & normalized.
+        // Auto-discovered upstream fork key is cleared; manual override and name-only save are preserved.
         const reposAfterMig = db.listRepos();
-        expect(reposAfterMig.map((r) => r.repository)).toEqual(["github.com/acme/manual"]);
+        expect(reposAfterMig.map((r) => r.repository)).toEqual([
+          "github.com/acme/manual",
+          "github.com/example/name-only-saved",
+        ]);
         expect(reposAfterMig[0]?.dir).toBe("custom-dir");
 
         // Next local scan repopulates origin-first repo & reconciles existing local thread repository.
@@ -1226,6 +1230,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
         const repos = db.listRepos();
         expect(repos.map((r) => r.repository)).toEqual([
           "github.com/acme/manual",
+          "github.com/example/name-only-saved",
           "github.com/markwai/mtalk",
         ]);
         expect(
