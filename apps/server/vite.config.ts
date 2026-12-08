@@ -1,3 +1,4 @@
+import { bundledDocsPlugin } from "./src/mtalk/app/bundledDocsPlugin.ts";
 import "vite-plus/test/config";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- tsdown needs the asset path when it reads this config.
 import * as NodePath from "node:path";
@@ -99,6 +100,7 @@ export default mergeConfig(
     },
     pack: {
       plugins: [
+        bundledDocsPlugin(),
         {
           // Every server module reads its version from this manifest import.
           name: "t3code:build-version",

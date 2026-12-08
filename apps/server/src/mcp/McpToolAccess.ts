@@ -201,6 +201,20 @@ export const writes = <P, A, E, R>(
     () => orchestratingCaller,
   );
 
+/** Read/list and write actions sharing one tool retain the normal write checks on each mutation. */
+export const readsOrWrites = <P, A, E, R>(
+  isWrite: (params: P) => boolean,
+  handle: (params: P) => Effect.Effect<A, E, R>,
+) => {
+  const write = writes(handle);
+  const checked = checkedHandler(write);
+  const remote = remoteCheckOf(write)!;
+  return declare(
+    (params: P) => (isWrite(params) ? checked(params) : handle(params)),
+    (params: P) => (isWrite(params) ? remote(params as never) : Effect.void),
+  );
+};
+
 /**
  * Drives work that runs for this environment's owner in modes its definition picks, such as a
  * workflow run. `what` names it in a refusal, after "can" or "cannot".
