@@ -1,0 +1,51 @@
+import type { HubAccount, HubAccountsSnapshot } from "@t3tools/contracts";
+import { mFallback, msg, type M } from "gt-i18n";
+
+export function hubAccountName(account: HubAccount) {
+  return [account.email ?? account.name, account.workspaceId?.slice(0, 8)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function hubAccountConfirmation(
+  snapshot: HubAccountsSnapshot,
+  account: HubAccount,
+  removing: boolean,
+  now: number,
+  resolve: M = mFallback,
+) {
+  const name = hubAccountName(account);
+  const hub = snapshot.label;
+  const provider =
+    account.provider === "claude"
+      ? "Claude"
+      : account.provider === "codex"
+        ? "Codex"
+        : account.provider;
+  const last = !snapshot.accounts.some(
+    (other) =>
+      other.id !== account.id &&
+      other.provider === account.provider &&
+      !other.disabled &&
+      !other.error &&
+      (!other.state?.cooldownUntil || Date.parse(other.state.cooldownUntil) <= now),
+  );
+  const question = removing
+    ? resolve(msg`Remove ${{ name }} from ${{ hub }}?`)
+    : resolve(msg`Turn off ${{ name }} in ${{ hub }}?`);
+  return last
+    ? `${question}\n\n${resolve(msg`New ${{ provider }} requests through this hub will fail until another account is added.`)}`
+    : question;
+}
+
+export function hubCooldownLabel(account: HubAccount, resolve: M = mFallback) {
+  const reset = account.state?.windows
+    .filter((window) => window.usedPercent >= 100)
+    .map((window) => window.resetsAt)
+    .filter((value): value is string => value !== undefined)
+    .sort()
+    .at(-1);
+  return reset
+    ? resolve(msg`Clear anyway: it will cool down again until ${{ reset }}`)
+    : resolve(msg("Clear cooldown"));
+}

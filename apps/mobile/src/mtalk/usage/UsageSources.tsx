@@ -1,3 +1,4 @@
+import { HubAccountsButton } from "./HubAccounts";
 import { useStableCallback } from "../../lib/useStableCallback";
 import {
   mergeUsageDetection,
@@ -104,9 +105,15 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
           <T>Changing usage sources requires permission to manage providers and write settings.</T>
         </Text>
         {Object.entries(settings.usageLimitSources).map(([id, source]) => (
-          <Text key={id} className="text-sm text-foreground-muted">
-            {source.label ?? source.url}
-          </Text>
+          <View key={id} className="flex-row items-center justify-between gap-2">
+            <Text className="text-sm text-foreground-muted">{source.label ?? source.url}</Text>
+            {source.kind === "cliproxy" ? (
+              <HubAccountsButton
+                environmentId={environmentId}
+                sourceId={id as UsageLimitSourceId}
+              />
+            ) : null}
+          </View>
         ))}
       </View>
     );
@@ -307,6 +314,9 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
               <Text className="text-xs text-foreground-muted">{source.url}</Text>
             ) : null}
           </View>
+          {source.kind === "cliproxy" ? (
+            <HubAccountsButton environmentId={environmentId} sourceId={id as UsageLimitSourceId} />
+          ) : null}
           <Button
             label={gt`Remove`}
             tone="text"

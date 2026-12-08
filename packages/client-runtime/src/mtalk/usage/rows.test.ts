@@ -673,3 +673,30 @@ it("keeps a hidden status message out of Full error", () => {
   expect(usageRowMessage(state, false).fullError).toBeUndefined();
   expect(usageRowMessage(state, true).fullError).toBe(raw);
 });
+
+it("offers management only when an account row comes from one hub", () => {
+  const one = presentations(source);
+  expect(collectUsageAccountRows(one)[0]?.hub).toMatchObject({
+    environmentId: "mac",
+    sourceId: "hub",
+  });
+  const two: LimitPresentations = new Map([
+    [
+      EnvironmentId.make("mac"),
+      {
+        entry: { target: { label: "Mac" } },
+        serverConfig: {
+          providers: [],
+          usageLimitSources: [
+            source,
+            { ...source, id: UsageLimitSourceId.make("another"), endpoint: "http://another.test" },
+          ],
+        },
+      },
+    ],
+  ]);
+  expect(collectUsageAccountRows(two)[0]?.hub).toBeUndefined();
+  expect(
+    collectUsageAccountRows(presentations({ ...source, kind: "http" }))[0]?.hub,
+  ).toBeUndefined();
+});

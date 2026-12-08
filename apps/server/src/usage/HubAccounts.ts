@@ -1,0 +1,466 @@
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import {
+  HubAccountsError,
+  UsageLimitSourceConfig,
+  settingsSecretLiteral,
+  type HubAccount,
+  type HubAccountsCommand,
+  type HubAccountsInput,
+  type HubAccountsResult,
+  type HubAccountsSnapshot,
+  type HubSignIn,
+  type UsageLimitSourceId,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import * as Settings from "../serverSettings.ts";
+import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
+import { hubAccountState } from "../mtalk/usage/hubAccountState.ts";
+import { makeCliproxyApi, safeHubAccountError } from "./cliproxyApi.ts";
+
+const credentialKey = (value: unknown) => JSON.stringify(value);
+const changedMessage = "That account changed on the hub; the list is refreshed.";
+const OAuthResponse = Schema.Struct({
+  status: Schema.String,
+  state: Schema.optional(Schema.String),
+  url: Schema.optional(Schema.String),
+  error: Schema.optional(Schema.String),
+  auth_id: Schema.optional(Schema.String),
+  saved: Schema.optional(Schema.Boolean),
+  adopted: Schema.optional(Schema.Boolean),
+  adoption_error: Schema.optional(Schema.String),
+  cancelled: Schema.optional(Schema.Boolean),
+});
+const decodeOAuth = Schema.decodeUnknownEffect(OAuthResponse);
+
+type Files = Effect.Success<ReturnType<Effect.Success<typeof makeCliproxyApi>["accountFiles"]>>;
+type Credential = Files["files"][number];
+interface Pending {
+  readonly signIn: HubSignIn;
+  readonly state: string;
+  readonly hubRevision: string;
+  readonly v8: boolean;
+  readonly before: ReadonlyArray<Credential>;
+  readonly target?: HubAccount | undefined;
+  cancelling: boolean;
+}
+
+export function validateHubCallback(raw: string, state: string): string | null {
+  const url = URL.parse(raw.trim());
+  if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password || url.hash) {
+    return "Paste the full address the browser ended on.";
+  }
+  if (url.searchParams.getAll("state").length !== 1 || url.searchParams.get("state") !== state) {
+    return "That address belongs to another sign-in attempt.";
+  }
+  if (url.searchParams.has("error"))
+    return "The provider declined sign-in. Try the sign-in link again.";
+  if (url.searchParams.getAll("code").length !== 1 || !url.searchParams.get("code")?.trim()) {
+    return "That address has no sign-in code. Finish signing in first.";
+  }
+  return null;
+}
+
+function changedCredential(
+  before: ReadonlyArray<Credential>,
+  after: ReadonlyArray<Credential>,
+  id?: string,
+) {
+  return (
+    after.find((account) => account.id === id) ??
+    after.find(
+      (account) => !before.some((old) => old.id === account.id && old.name === account.name),
+    ) ??
+    after.find((account) => {
+      const old = before.find((old) => old.id === account.id && old.name === account.name);
+      return old && (old.updated_at !== account.updated_at || old.modtime !== account.modtime);
+    })
+  );
+}
+
+/** Shares usage refresh serialization so an older reading cannot overwrite a completed mutation. */
+export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options: {
+  readonly lock: Semaphore.Semaphore;
+  readonly changed: (id: UsageLimitSourceId, config: UsageLimitSourceConfig) => Effect.Effect<void>;
+}) {
+  const api = yield* makeCliproxyApi;
+  const random = yield* SecureRandom.SecureRandom;
+  const hubRevisions = new Map<string, { url: string; key: string; revision: string }>();
+  const settings = yield* Settings.ServerSettingsService;
+  const secrets = yield* SecretResolver.SecretResolver;
+  const pending = new Map<HubSignIn["provider"], Pending>();
+  const finished = new Map<string, { sourceId: UsageLimitSourceId; message: string; at: number }>();
+  const now = Effect.map(DateTime.now, DateTime.toEpochMillis);
+  const getHub = Effect.fn("HubAccounts.getHub")(function* (sourceId: UsageLimitSourceId) {
+    const current = yield* settings.getSettings.pipe(
+      Effect.mapError(() => new HubAccountsError({ message: "Could not read hub settings." })),
+    );
+    const config = current.usageLimitSources[sourceId];
+    if (!config || config.kind !== "cliproxy" || !config.enabled)
+      return yield* new HubAccountsError({ message: "The hub source is missing or disabled." });
+    const resolved = yield* resolveSettingsSecrets(secrets, UsageLimitSourceConfig, config).pipe(
+      Effect.mapError(
+        () => new HubAccountsError({ message: "Could not read the hub's management key." }),
+      ),
+    );
+    const managementKey = settingsSecretLiteral(resolved.managementKey);
+    if (!managementKey)
+      return yield* new HubAccountsError({ message: "No management key configured." });
+    let version = hubRevisions.get(sourceId);
+    if (!version || version.url !== config.url || version.key !== managementKey) {
+      version = {
+        url: config.url,
+        key: managementKey,
+        revision: yield* random.uuidV4().pipe(Effect.orDie),
+      };
+      hubRevisions.set(sourceId, version);
+    }
+    return { config, hub: { url: config.url, managementKey }, revision: version.revision };
+  });
+  const readFiles = Effect.fn("HubAccounts.readFiles")(function* (
+    hub: Effect.Success<ReturnType<typeof getHub>>["hub"],
+  ) {
+    return yield* api
+      .accountFiles(hub)
+      .pipe(Effect.mapError((error) => new HubAccountsError({ message: error.detail })));
+  });
+  const credentialRevision = (account: Credential) =>
+    credentialKey([
+      account.id,
+      account.name,
+      account.auth_index,
+      account.provider,
+      account.email,
+      account.id_token?.chatgpt_account_id,
+      account.disabled ?? false,
+      account.updated_at,
+      account.modtime,
+      account.unavailable === true,
+      hubAccountState(account)?.cooldownUntil,
+    ]);
+  const accountView = (account: Credential, at: number): HubAccount => {
+    const state = hubAccountState(account, at);
+    return {
+      id: account.id,
+      name: account.name ?? account.id,
+      provider: account.provider,
+      email: account.email,
+      workspaceId: account.id_token?.chatgpt_account_id,
+      plan: state?.plan,
+      disabled: account.disabled ?? false,
+      configurable:
+        !account.runtime_only &&
+        account.source === "file" &&
+        !account.oauth_provider &&
+        [
+          "claude",
+          "codex",
+          "xai",
+          "antigravity",
+          "kimi",
+          "kimi-ai",
+          "devin",
+          "meta",
+          "copilot",
+        ].includes(account.provider),
+      revision: credentialRevision(account),
+      state: state ? { ...state, statusMessage: undefined, errorText: undefined } : undefined,
+      ...(account.status === "error" || account.unavailable === true
+        ? { error: "The hub reports an account error." }
+        : {}),
+    };
+  };
+  const snapshot = Effect.fn("HubAccounts.snapshot")(function* (
+    sourceId: UsageLimitSourceId,
+    hub: Effect.Success<ReturnType<typeof getHub>>,
+    files: Files,
+    showLinks = false,
+  ): Effect.fn.Return<HubAccountsSnapshot> {
+    const at = yield* now;
+    return {
+      sourceId,
+      hubRevision: hub.revision,
+      label: hub.config.label ?? new URL(hub.config.url).host,
+      targetedRecovery: files.v8,
+      notice: [...finished.values()].filter((entry) => entry.sourceId === sourceId).at(-1)?.message,
+      waitingElsewhere: [...pending.values()]
+        .filter((entry) => entry.signIn.sourceId !== sourceId)
+        .map((entry) => ({
+          id: entry.signIn.id,
+          sourceId: entry.signIn.sourceId,
+          hubRevision: entry.hubRevision,
+          provider: entry.signIn.provider,
+        })),
+      accounts: files.files.map((account) => accountView(account, at)),
+      pending: [...pending.values()]
+        .filter((entry) => entry.signIn.sourceId === sourceId)
+        .map((entry) => ({
+          ...entry.signIn,
+          ...(!showLinks || entry.cancelling ? { url: undefined } : {}),
+        })),
+    };
+  });
+  const assertHub = Effect.fn("HubAccounts.assertHub")(function* (
+    sourceId: UsageLimitSourceId,
+    revision: string,
+  ) {
+    const current = yield* getHub(sourceId);
+    if (current.revision !== revision)
+      return yield* new HubAccountsError({ message: changedMessage });
+    return current;
+  });
+  const finish = Effect.fn("HubAccounts.finish")(function* (
+    entry: Pending,
+    response: typeof OAuthResponse.Type,
+    cancelled: boolean,
+  ) {
+    const hub = yield* assertHub(entry.signIn.sourceId, entry.hubRevision);
+    let files = yield* readFiles(hub.hub);
+    const account = changedCredential(
+      entry.before,
+      files.files,
+      response.auth_id ?? entry.target?.id,
+    );
+    const changed =
+      account &&
+      ((response.status === "ok" && !cancelled) ||
+        response.saved ||
+        !entry.before.some(
+          (old) =>
+            old.id === account.id &&
+            old.name === account.name &&
+            old.updated_at === account.updated_at &&
+            old.modtime === account.modtime,
+        ));
+    let message = cancelled
+      ? "Sign-in cancelled."
+      : "Sign-in completed. The hub's account list is refreshed.";
+    if (changed && account) {
+      if (entry.target?.disabled && account.disabled !== true) {
+        if (
+          account.provider !== entry.target.provider ||
+          account.email !== entry.target.email ||
+          account.id_token?.chatgpt_account_id !== entry.target.workspaceId
+        )
+          return yield* new HubAccountsError({ message: changedMessage });
+        yield* api
+          .setDisabled(hub.hub, account.name ?? account.id, true, files.v8)
+          .pipe(Effect.mapError((error) => new HubAccountsError({ message: error.detail })));
+        files = yield* readFiles(hub.hub);
+      }
+      const name = account.email ?? account.name ?? account.id;
+      const existed = entry.before.some(
+        (old) => old.id === account.id && old.name === account.name,
+      );
+      message = existed
+        ? `${name} was already on this hub; its sign-in was refreshed`
+        : `Added ${name}`;
+      if (entry.target?.disabled) message += ". It stays off.";
+    }
+    if (response.saved && response.adopted === false)
+      message = `Saved, but the hub could not load it: ${safeHubAccountError({ error: response.adoption_error }, 200)}`;
+    else if (response.status === "error" && !cancelled)
+      message = safeHubAccountError(response, 200);
+    pending.delete(entry.signIn.provider);
+    finished.set(entry.signIn.id, { sourceId: entry.signIn.sourceId, message, at: yield* now });
+    yield* options.changed(entry.signIn.sourceId, hub.config);
+    return message;
+  });
+  const poll = Effect.fn("HubAccounts.signInStatus")(function* (entry: Pending, cancel = false) {
+    const hub = yield* assertHub(entry.signIn.sourceId, entry.hubRevision);
+    if (cancel && !entry.cancelling) {
+      // Cancel can lose to a save already in progress; keep observing that save to its outcome.
+      const response = yield* api.cancelSignIn(hub.hub, entry.state, entry.v8).pipe(
+        Effect.flatMap(decodeOAuth),
+        Effect.mapError(
+          () => new HubAccountsError({ message: "The hub could not cancel the sign-in." }),
+        ),
+      );
+      entry.cancelling = true;
+      if (response.cancelled) return yield* finish(entry, response, true);
+    }
+    const response = yield* api.signInStatus(hub.hub, entry.state, entry.v8).pipe(
+      Effect.flatMap(decodeOAuth),
+      Effect.mapError(
+        (error) =>
+          new HubAccountsError({
+            message:
+              "detail" in error ? error.detail : "The hub returned an unexpected sign-in response.",
+          }),
+      ),
+    );
+    if (response.status === "wait") return undefined;
+    return yield* finish(
+      entry,
+      response,
+      entry.cancelling && response.error === "unknown or expired state",
+    );
+  });
+  const list = Effect.fn("HubAccounts.list")(function* ({ sourceId }: HubAccountsInput) {
+    const hub = yield* getHub(sourceId);
+    return yield* snapshot(sourceId, hub, yield* readFiles(hub.hub));
+  }, options.lock.withPermits(1));
+  const command = Effect.fn("HubAccounts.command")(
+    function* (input: HubAccountsCommand): Effect.fn.Return<HubAccountsResult, HubAccountsError> {
+      const hub = yield* assertHub(input.sourceId, input.hubRevision);
+      const files = yield* readFiles(hub.hub);
+      let message: string | undefined;
+      if (input.action === "start") {
+        const active = pending.get(input.provider);
+        if (active)
+          return yield* new HubAccountsError({
+            reason: "busy",
+            message: `A ${input.provider === "claude" ? "Claude" : "Codex"} sign-in is already waiting on this Mac. Open its hub's Accounts screen to cancel it.`,
+          });
+        const target = input.target;
+        const actual =
+          target &&
+          files.files.find(
+            (account) =>
+              account.id === target.id && credentialRevision(account) === target.revision,
+          );
+        if (
+          target &&
+          (!actual ||
+            !files.v8 ||
+            !accountView(actual, yield* now).configurable ||
+            actual.provider !== input.provider)
+        )
+          return yield* new HubAccountsError({ message: changedMessage });
+        yield* assertHub(input.sourceId, input.hubRevision);
+        const webui = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(hub.hub.url).hostname);
+        const started = yield* api
+          .startSignIn(hub.hub, input.provider, files.v8, webui, actual?.name ?? actual?.id)
+          .pipe(
+            Effect.flatMap(decodeOAuth),
+            Effect.mapError(
+              (error) =>
+                new HubAccountsError({
+                  message:
+                    "detail" in error &&
+                    error.detail === "Another sign-in is using the callback port."
+                      ? `Another sign-in is using port ${input.provider === "claude" ? 54545 : 1455} on this Mac. Finish or cancel it, then try again.`
+                      : "detail" in error
+                        ? error.detail
+                        : "The hub returned an unexpected sign-in response.",
+                }),
+            ),
+          );
+        const url = URL.parse(started.url ?? "");
+        if (!started.state || !url || url.protocol !== "https:" || url.username || url.password)
+          return yield* new HubAccountsError({ message: safeHubAccountError(started, 200) });
+        pending.set(input.provider, {
+          signIn: {
+            id: yield* random.uuidV4().pipe(Effect.orDie),
+            provider: input.provider,
+            sourceId: input.sourceId,
+            expiresAt: DateTime.formatIso(DateTime.makeUnsafe((yield* now) + 300_000)),
+            url: url.toString(),
+            ...(target ? { targetId: target.id } : {}),
+          },
+          state: started.state,
+          hubRevision: hub.revision,
+          v8: files.v8,
+          before: files.files,
+          target: actual ? accountView(actual, yield* now) : undefined,
+          cancelling: false,
+        });
+      } else if ("sessionId" in input) {
+        const entry = [...pending.values()].find(
+          (entry) =>
+            entry.signIn.id === input.sessionId && entry.signIn.sourceId === input.sourceId,
+        );
+        if (!entry) {
+          const completed = finished.get(input.sessionId);
+          if (!completed || completed.sourceId !== input.sourceId)
+            return yield* new HubAccountsError({
+              message: "The sign-in is no longer waiting; start again.",
+            });
+          message = completed.message;
+        } else {
+          if (input.action === "callback") {
+            message = yield* poll(entry);
+            if (!pending.has(entry.signIn.provider))
+              return {
+                snapshot: yield* snapshot(input.sourceId, hub, yield* readFiles(hub.hub), true),
+                ...(message ? { message } : {}),
+              };
+            if (
+              entry.target &&
+              !files.files.some(
+                (account) =>
+                  account.id === entry.target!.id &&
+                  credentialRevision(account) === entry.target!.revision,
+              )
+            )
+              return yield* new HubAccountsError({ message: changedMessage });
+            const invalid = validateHubCallback(input.redirectUrl, entry.state);
+            if (invalid)
+              return yield* new HubAccountsError({ message: invalid, reason: "callback" });
+            if (!entry.cancelling) {
+              yield* assertHub(input.sourceId, input.hubRevision);
+              yield* api
+                .submitCallback(hub.hub, entry.signIn.provider, input.redirectUrl.trim(), entry.v8)
+                .pipe(Effect.mapError((error) => new HubAccountsError({ message: error.detail })));
+            }
+          }
+          message = yield* poll(
+            entry,
+            input.action === "cancel" || Date.parse(entry.signIn.expiresAt) <= (yield* now),
+          );
+        }
+      } else {
+        const account = files.files.find(
+          (account) =>
+            account.id === input.accountId && credentialRevision(account) === input.revision,
+        );
+        if (!account || !accountView(account, yield* now).configurable)
+          return yield* new HubAccountsError({ message: changedMessage });
+        yield* assertHub(input.sourceId, input.hubRevision);
+        yield* (
+          input.action === "setDisabled"
+            ? api.setDisabled(hub.hub, account.name ?? account.id, input.disabled, files.v8)
+            : input.action === "remove"
+              ? api.remove(hub.hub, account.name ?? account.id, files.v8)
+              : api.clearCooldown(hub.hub, account.auth_index, files.v8)
+        ).pipe(Effect.mapError((error) => new HubAccountsError({ message: error.detail })));
+        yield* options.changed(input.sourceId, hub.config);
+      }
+      return {
+        snapshot: yield* snapshot(input.sourceId, hub, yield* readFiles(hub.hub), true),
+        ...(message ? { message } : {}),
+      };
+    },
+    Effect.uninterruptible,
+    options.lock.withPermits(1),
+  );
+  yield* Effect.forever(
+    Effect.sleep("2 seconds").pipe(
+      Effect.andThen(
+        Effect.gen(function* () {
+          for (const entry of pending.values()) {
+            yield* poll(entry, Date.parse(entry.signIn.expiresAt) <= (yield* now)).pipe(
+              Effect.catch((error) =>
+                Effect.gen(function* () {
+                  const at = yield* now;
+                  pending.delete(entry.signIn.provider);
+                  finished.set(entry.signIn.id, {
+                    sourceId: entry.signIn.sourceId,
+                    message: error.message,
+                    at,
+                  });
+                }),
+              ),
+            );
+          }
+          const at = yield* now;
+          for (const [id, result] of finished) if (result.at < at - 600_000) finished.delete(id);
+        }).pipe(options.lock.withPermits(1)),
+      ),
+    ),
+  ).pipe(Effect.forkScoped);
+  return { list, command };
+});

@@ -19,7 +19,13 @@ import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientError,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 
 import { codexPlanLabel } from "../provider/CodexProvider.ts";
 import { codexRateLimitsToLimits } from "../provider/codexUsageLimits.ts";
@@ -40,6 +46,12 @@ const AuthFile = Schema.Struct({
   ...hubAuthFileFields,
   id: Schema.String,
   auth_index: Schema.String,
+  name: Schema.optional(Schema.String),
+  source: Schema.optional(Schema.String),
+  runtime_only: Schema.optional(Schema.Boolean),
+  oauth_provider: Schema.optional(Schema.String),
+  updated_at: Schema.optional(Schema.String),
+  modtime: Schema.optional(Schema.String),
   provider: Schema.String,
   email: Schema.optional(Schema.String),
   disabled: Schema.optional(Schema.Boolean),
@@ -447,35 +459,92 @@ const HUB_PROVIDERS = new Map<string, HubProvider>([
   ],
 ]);
 
+export function safeHubAccountError(payload: unknown, status: number): string {
+  const text =
+    payload && typeof payload === "object" && "error" in payload ? payload.error : undefined;
+  switch (text) {
+    case "failed to start callback server":
+      return "Another sign-in is using the callback port.";
+    case "unknown or expired state":
+      return "The hub restarted; start again.";
+    case "Authenticated account does not match target credential":
+      return "Sign in with the account you selected on this hub.";
+    case "auth file not found":
+      return "That account changed on the hub; the list is refreshed.";
+    case "Authentication failed":
+      return "Sign-in failed; try again.";
+    case "Failed to save authentication tokens":
+      return "The hub could not save the sign-in.";
+    case "Credential saved to storage, but runtime did not adopt the new credential version":
+      return "The running hub did not load the saved credential.";
+    case "Credential saved to storage, but was not registered in active runtime":
+      return "The saved credential is missing from the running hub.";
+    default:
+      return `The hub refused (HTTP ${status})`;
+  }
+}
+
 export const makeCliproxyApi = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
   const digest = yield* Digest.Digest;
+  const refused = new Map<string, { key: string; message: string }>();
 
   const management = Effect.fn("CliproxyApi.management")(function* (
     hub: CliproxyHub,
     path: string,
     body?: unknown,
+    options?: {
+      readonly method?: "GET" | "POST" | "PATCH" | "DELETE";
+      readonly v8?: boolean;
+      readonly accounts?: boolean;
+      readonly probe?: boolean;
+    },
   ) {
+    const blocked = refused.get(hub.url);
+    if (blocked?.key === hub.managementKey)
+      return yield* new UsageLimitSourceError({ detail: blocked.message });
     const url = yield* Effect.try({
       try: () => {
         const base = new URL(hub.url);
         // Users often paste the hub's web panel URL, which ends in management.html.
         base.pathname = base.pathname.replace(/(\/management\.html)?\/?$/i, "/");
-        return new URL(`v0/management/${path}`, base).toString();
+        if (!/^https?:$/.test(base.protocol) || base.username || base.password)
+          throw new Error("Invalid hub URL");
+        return new URL(`${options?.v8 ? "v8" : "v0"}/management/${path}`, base).toString();
       },
       catch: () => new UsageLimitSourceError({ detail: "The hub URL is not valid." }),
     });
-    const request = (
-      body === undefined ? HttpClientRequest.get(url) : HttpClientRequest.post(url)
-    ).pipe(HttpClientRequest.setHeader("Authorization", `Bearer ${hub.managementKey}`));
+    const request = HttpClientRequest.make(
+      options?.method ?? (body === undefined ? "GET" : "POST"),
+    )(url).pipe(HttpClientRequest.setHeader("Authorization", `Bearer ${hub.managementKey}`));
     const response = yield* client
       .execute(body === undefined ? request : request.pipe(HttpClientRequest.bodyJsonUnsafe(body)))
       .pipe(
-        Effect.flatMap(HttpClientResponse.filterStatusOk),
-        Effect.flatMap((response) => response.json),
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+        Effect.flatMap(
+          Effect.fnUntraced(function* (response) {
+            if (response.status === 401 || response.status === 403) {
+              const message = `The hub refused (HTTP ${response.status})`;
+              refused.set(hub.url, { key: hub.managementKey, message });
+              return yield* new UsageLimitSourceError({ detail: message });
+            }
+            if (options?.probe && response.status === 404) return undefined;
+            if (response.status >= 200 && response.status < 300) return yield* response.json;
+            if (!options?.accounts)
+              return yield* HttpClientResponse.filterStatusOk(response).pipe(
+                Effect.flatMap((value) => value.json),
+              );
+            const payload = yield* response.json.pipe(Effect.orElseSucceed(() => undefined));
+            return yield* new UsageLimitSourceError({
+              detail: safeHubAccountError(payload, response.status),
+            });
+          }),
+        ),
         Effect.timeout("15 seconds"),
-        Effect.mapError(
-          (error) => new UsageLimitSourceError({ detail: describeManagementFailure(error) }),
+        Effect.mapError((error) =>
+          isUsageLimitSourceError(error)
+            ? error
+            : new UsageLimitSourceError({ detail: describeManagementFailure(error) }),
         ),
       );
     return response;
@@ -684,5 +753,89 @@ export const makeCliproxyApi = Effect.gen(function* () {
       ),
     );
   });
-  return { readAccounts, consume, cooldowns };
+  const accountFiles = Effect.fn("CliproxyApi.accountFiles")(function* (hub: CliproxyHub) {
+    const v8 = yield* management(hub, "credentials", undefined, {
+      v8: true,
+      accounts: true,
+      probe: true,
+    });
+    const files = yield* decodeAuthFiles(
+      v8 === undefined ? yield* management(hub, "auth-files", undefined, { accounts: true }) : v8,
+    ).pipe(
+      Effect.mapError(
+        () => new UsageLimitSourceError({ detail: "The hub could not list accounts." }),
+      ),
+    );
+    return { files: files.files, v8: v8 !== undefined };
+  });
+  const setDisabled = (hub: CliproxyHub, name: string, disabled: boolean, v8: boolean) =>
+    management(
+      hub,
+      v8 ? "credentials/status" : "auth-files/status",
+      { name, disabled },
+      { method: "PATCH", v8, accounts: true },
+    );
+  const remove = (hub: CliproxyHub, name: string, v8: boolean) =>
+    management(
+      hub,
+      `${v8 ? "credentials" : "auth-files"}?name=${encodeURIComponent(name)}`,
+      undefined,
+      { method: "DELETE", v8, accounts: true },
+    );
+  const clearCooldown = (hub: CliproxyHub, authIndex: string, v8: boolean) =>
+    management(
+      hub,
+      v8 ? "routing/cooldown/reset" : "reset-quota",
+      { auth_index: authIndex },
+      { v8, accounts: true },
+    );
+  const startSignIn = (
+    hub: CliproxyHub,
+    provider: "claude" | "codex",
+    v8: boolean,
+    webui: boolean,
+    name?: string,
+  ) =>
+    management(
+      hub,
+      v8
+        ? "oauth/auth-url"
+        : `${provider === "claude" ? "anthropic" : "codex"}-auth-url?is_webui=${webui}`,
+      v8 ? { provider, is_webui: webui, ...(name ? { name } : {}) } : undefined,
+      { v8, accounts: true },
+    );
+  const signInStatus = (hub: CliproxyHub, state: string, v8: boolean) =>
+    management(
+      hub,
+      `${v8 ? "oauth/status" : "get-auth-status"}?state=${encodeURIComponent(state)}`,
+      undefined,
+      { v8, accounts: true },
+    );
+  const cancelSignIn = (hub: CliproxyHub, state: string, v8: boolean) =>
+    management(
+      hub,
+      `${v8 ? "oauth/session" : "oauth-session"}?state=${encodeURIComponent(state)}`,
+      undefined,
+      { method: "DELETE", v8, accounts: true },
+    );
+  const submitCallback = (hub: CliproxyHub, provider: string, redirectUrl: string, v8: boolean) =>
+    management(
+      hub,
+      v8 ? "oauth/callback" : "oauth-callback",
+      { provider, redirect_url: redirectUrl },
+      { v8, accounts: true },
+    );
+  return {
+    readAccounts,
+    consume,
+    cooldowns,
+    accountFiles,
+    setDisabled,
+    remove,
+    clearCooldown,
+    startSignIn,
+    signInStatus,
+    cancelSignIn,
+    submitCallback,
+  };
 });

@@ -1,4 +1,11 @@
 import {
+  HubAccountsInput,
+  HubAccountsSnapshot,
+  HubAccountsCommand,
+  HubAccountsResult,
+  HubAccountsError,
+} from "./mtalk/usage/hubAccounts.ts";
+import {
   MTALK_APP_WS_METHODS,
   MtalkConfigError,
   MtalkDocsSearchInput,
@@ -2707,6 +2714,16 @@ const WsMtalkSearchHostClearRpc = Rpc.make(WS_METHODS.mtalkSearchHostClear, {
   success: FleetSearchHostChoice,
   error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
 });
+const WsMtalkHubAccountsListRpc = Rpc.make(WS_METHODS.mtalkHubAccountsList, {
+  payload: HubAccountsInput,
+  success: HubAccountsSnapshot,
+  error: Schema.Union([HubAccountsError, EnvironmentAuthorizationError]),
+});
+const WsMtalkHubAccountsCommandRpc = Rpc.make(WS_METHODS.mtalkHubAccountsCommand, {
+  payload: HubAccountsCommand,
+  success: HubAccountsResult,
+  error: Schema.Union([HubAccountsError, EnvironmentAuthorizationError]),
+});
 const WsMtalkUsageDetectRpc = Rpc.make(WS_METHODS.mtalkUsageDetect, {
   payload: UsageHubDetectInput,
   success: UsageHubDetection,
@@ -3156,6 +3173,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsMtalkUsageHostClearRpc,
   WsMtalkSearchHostSetRpc,
   WsMtalkSearchHostClearRpc,
+  WsMtalkHubAccountsListRpc,
+  WsMtalkHubAccountsCommandRpc,
   WsMtalkUsageDetectRpc,
   WsMtalkUsageAddDetectedRpc,
   WsMtalkAppReadRpc,

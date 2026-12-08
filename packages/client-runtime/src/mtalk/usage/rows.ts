@@ -3,6 +3,8 @@ import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
 import {
   ProviderDriverKind,
+  type EnvironmentId,
+  type UsageLimitSourceId,
   type UsageHubAccountState,
   type ServerProviderUsageLimits,
 } from "@t3tools/contracts";
@@ -19,6 +21,14 @@ import {
 
 type Presentations = Parameters<typeof collectLimitAccounts>[0];
 export interface UsageAccountRow {
+  readonly hub?:
+    | {
+        readonly environmentId: EnvironmentId;
+        readonly sourceId: UsageLimitSourceId;
+        readonly label: string;
+        readonly mac: string;
+      }
+    | undefined;
   readonly key: string;
   readonly account: LimitAccount | undefined;
   readonly state: UsageHubAccountState | undefined;
@@ -34,6 +44,7 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
   const presentations = selectUsageHost(input).presentations;
   const readings = collectLimitAccounts(presentations);
   const rows = new Map<string, UsageAccountRow>();
+  const hubs = new Map<string, Map<string, NonNullable<UsageAccountRow["hub"]>>>();
   const resolveKey = limitAccountKeyResolver(presentations);
   const readingKey = (account: LimitAccount) =>
     account.driver === "antigravity"
@@ -41,6 +52,25 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
       : (resolveKey({ ...account, usageLimits: account.limits }) ?? account.key);
   for (const [environmentId, presentation] of presentations) {
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+      if (source.kind === "cliproxy") {
+        for (const identity of [
+          ...source.accounts,
+          ...(source.hubAccountStates ?? []).map((state) => ({
+            ...state,
+            driver: ProviderDriverKind.make(state.driver),
+          })),
+        ]) {
+          const key = resolveKey(identity) ?? hubAccountReadingKey(environmentId, source, identity);
+          const origins = hubs.get(key) ?? new Map();
+          origins.set(`${environmentId}:${source.id}`, {
+            environmentId,
+            sourceId: source.id,
+            label: source.label,
+            mac: presentation.entry.target.label,
+          });
+          hubs.set(key, origins);
+        }
+      }
       for (const state of source.hubAccountStates ?? []) {
         const listed = source.accounts.find((account) => account.id === state.id) ?? state;
         const identity = {
@@ -118,7 +148,9 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
                 .replace(/^[-_.\s]+|[-_.\s]+$/g, "")
                 .replace(/[-_.\s]{2,}/g, "-") || undefined
             : undefined;
-      return { ...row, secondaryLabel };
+      const origins = hubs.get(row.key);
+      const hub = origins?.size === 1 ? [...origins.values()][0] : undefined;
+      return { ...row, secondaryLabel, hub };
     })
     .sort(
       (a, b) =>

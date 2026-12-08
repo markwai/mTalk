@@ -704,3 +704,94 @@ describe("CLIProxyAPI built-in management API", () => {
     }),
   );
 });
+
+it.effect("probes v8, uses PATCH and encodes exactly one credential in DELETE", () => {
+  const requests: { method: string; url: string; body: unknown }[] = [];
+  let v8 = true;
+  const http = HttpClient.make((request) =>
+    Effect.sync(() => {
+      requests.push({
+        method: request.method,
+        url: request.url,
+        body:
+          request.body._tag === "Uint8Array"
+            ? JSON.parse(new TextDecoder().decode(request.body.body))
+            : undefined,
+      });
+      const url = new URL(request.url);
+      return HttpClientResponse.fromWeb(
+        request,
+        url.pathname === "/v8/management/credentials" && request.method === "GET" && !v8
+          ? Response.json({}, { status: 404 })
+          : Response.json(request.method === "GET" ? { files: [] } : { status: "ok" }),
+      );
+    }),
+  );
+  return Effect.gen(function* () {
+    const api = yield* makeCliproxyApi;
+    expect(yield* api.accountFiles(config)).toEqual({ files: [], v8: true });
+    yield* api.setDisabled(config, "one.json", true, true);
+    yield* api.remove(config, "odd &all=true?#.json", true);
+    const deletion = new URL(requests[2]!.url);
+    expect(requests[1]).toMatchObject({
+      method: "PATCH",
+      body: { name: "one.json", disabled: true },
+    });
+    expect(deletion.pathname).toBe("/v8/management/credentials");
+    expect(deletion.searchParams.get("name")).toBe("odd &all=true?#.json");
+    expect(deletion.searchParams.has("all")).toBe(false);
+    expect([...deletion.searchParams.keys()]).toEqual(["name"]);
+    v8 = false;
+    expect(yield* api.accountFiles(config)).toEqual({ files: [], v8: false });
+    yield* api.remove(config, "one.json", false);
+    expect(new URL(requests.at(-1)!.url).pathname).toBe("/v0/management/auth-files");
+  }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+});
+
+it.effect(
+  "never falls back or retries a refused management key and allows only known error text",
+  () => {
+    let count = 0;
+    const http = HttpClient.make((request) =>
+      Effect.sync(() => {
+        count += 1;
+        return HttpClientResponse.fromWeb(
+          request,
+          Response.json({ error: "secret-management-token" }, { status: 401 }),
+        );
+      }),
+    );
+    return Effect.gen(function* () {
+      const api = yield* makeCliproxyApi;
+      expect((yield* api.accountFiles(config).pipe(Effect.flip)).detail).toBe(
+        "The hub refused (HTTP 401)",
+      );
+      expect((yield* api.accountFiles(config).pipe(Effect.flip)).detail).toBe(
+        "The hub refused (HTTP 401)",
+      );
+      expect(count).toBe(1);
+      yield* api.accountFiles({ ...config, managementKey: "changed" }).pipe(Effect.flip);
+      expect(count).toBe(2);
+    }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+  },
+);
+
+it.effect.each([
+  ["failed to start callback server", 500, "Another sign-in is using the callback port."],
+  [
+    "Authenticated account does not match target credential",
+    400,
+    "Sign in with the account you selected on this hub.",
+  ],
+  ["token=private; arbitrary hub text", 502, "The hub refused (HTTP 502)"],
+] as const)("allows only known management error text: %s", ([error, status, expected]) => {
+  const http = HttpClient.make((request) =>
+    Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ error }, { status }))),
+  );
+  return Effect.gen(function* () {
+    const api = yield* makeCliproxyApi;
+    expect((yield* api.startSignIn(config, "claude", true, true).pipe(Effect.flip)).detail).toBe(
+      expected,
+    );
+  }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+});
