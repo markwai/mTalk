@@ -994,13 +994,13 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
   ),
   Layer.provide(PreviewBrowser.layer),
-  Layer.provide(MtalkAppConfig.layer.pipe(Layer.provide(MtalkAppBackend.layer))),
-  // mTalk Fleet cross-machine search index, peer feed sync, repo catalog, remote tunnel/profile sync, and updater.
+  // mTalk Fleet cross-machine search index, peer feed sync, repo catalog, remote tunnel/profile sync, updater, and guarded app config.
   Layer.provide(
     Layer.mergeAll(
       FleetService.layer,
       FleetProfileService.layer.pipe(Layer.provideMerge(CloudflareTunnelService.layer)),
       MtalkUpdateService.layer,
+      MtalkAppConfig.layer.pipe(Layer.provide(MtalkAppBackend.layer)),
     ),
   ),
   // Links to other environments, shared by clients (WebSocket) and agents (/mcp).

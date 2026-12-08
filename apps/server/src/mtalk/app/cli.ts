@@ -101,14 +101,16 @@ const get = Command.make("get", { baseDir: baseDirFlag, path: optionalPath }).pi
 );
 const schema = Command.make("schema", {
   baseDir: baseDirFlag,
-  path: Argument.String("scope").pipe(Argument.optional),
+  path: Argument.String("scope.path").pipe(Argument.optional),
 }).pipe(
   Command.withHandler((f) =>
-    Option.isSome(f.path)
-      ? Effect.try({ try: () => scopePath(f.path.value), catch: commandError }).pipe(
+    Option.match(f.path, {
+      onNone: () => call(f.baseDir, "schema", {}),
+      onSome: (raw) =>
+        Effect.try({ try: () => scopePath(raw), catch: commandError }).pipe(
           Effect.flatMap((p) => call(f.baseDir, "schema", p)),
-        )
-      : call(f.baseDir, "schema", {}),
+        ),
+    }),
   ),
 );
 const set = Command.make("set", {

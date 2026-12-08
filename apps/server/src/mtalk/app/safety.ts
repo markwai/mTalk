@@ -133,7 +133,7 @@ export function record(value: unknown): Record<string, unknown> {
     : {};
 }
 const nonSecretTokenKey =
-  /(?:per[-_]?million[-_]?tokens|max[-_]?tokens|token[-_]?(?:count|limit|budget|rate|cost|price)|(?:^|[-_])tokens$)/i;
+  /(?:per[-_]?million[-_]?tokens|max[-_]?tokens|token[-_]?(?:count|limit|budget|rate|cost|price))/i;
 const secretKey =
   /(?:secret|token|password|credential|api[-_]?key|authorization|private[-_]?key|passphrase|bearer)/i;
 const isSecretKey = (name: string) => secretKey.test(name) && !nonSecretTokenKey.test(name);

@@ -8,6 +8,9 @@ import {
   AuthOrchestrationOperateScope,
   EnvironmentId,
   MtalkConfigUpdateResult,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -23,6 +26,7 @@ import * as AppMcp from "./AppMcpToolkit.ts";
 import { appTestLayer } from "./App.testkit.ts";
 
 const decodeUpdate = Schema.decodeUnknownSync(MtalkConfigUpdateResult);
+const decodeUpdateJson = Schema.decodeUnknownSync(Schema.fromJsonString(MtalkConfigUpdateResult));
 const scopes = [
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
@@ -191,4 +195,91 @@ it.effect("linked read-only MCP clients can list the journal but cannot undo or 
     Effect.provideService(Invocation.McpInvocationContext, readonlyLinked),
     Effect.provideService(McpSchema.McpServerClient, mcpClient),
   ),
+);
+
+const liveFullAccessThreadId = ThreadId.make("thread-live-app-test");
+const liveFullAccessProvider = ProviderInstanceId.make("claudeAgent");
+const liveMcpLayer = McpHttp.toolkitRegistration(AppMcp.AppToolkit, AppMcp.handlersLayer).pipe(
+  Layer.provideMerge(McpHttp.layerInProcessMcpServer),
+  Layer.provide(appTestLayer),
+  Layer.provide(
+    Layer.mock(Threads.ThreadManagementService)({
+      getThreadShell: () =>
+        Effect.succeed({
+          id: liveFullAccessThreadId,
+          archivedAt: null,
+          deletedAt: null,
+          activeRunId: RunId.make("run-live-1"),
+          providerInstanceId: liveFullAccessProvider,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          pendingBackgroundTasks: [],
+        } as unknown as Awaited<
+          Effect.Success<ReturnType<Threads.ThreadManagementService["Service"]["getThreadShell"]>>
+        >),
+    }),
+  ),
+);
+const liveFullAccessScope: Invocation.McpInvocationScope = {
+  environmentId: EnvironmentId.make("test-env"),
+  requestNamespace: "test",
+  issuedAt: 0,
+  capabilities: new Set(["orchestration"]),
+  thread: {
+    threadId: liveFullAccessThreadId,
+    providerInstanceId: liveFullAccessProvider,
+  },
+  client: undefined,
+};
+it.effect(
+  "MCP tier-2 confirm requires owner approval and leaves pending change intact when approval is unavailable",
+  () =>
+    Effect.gen(function* () {
+      const server = yield* McpServer.McpServer;
+      const staged = yield* server.callTool({
+        name: "mtalk_config_update",
+        arguments: {
+          action: "update",
+          scope: "serverSettings",
+          path: "workflowsEnabled",
+          value: true,
+        },
+      });
+      expect(staged.isError).not.toBe(true);
+      const parsedStage = decodeUpdateJson(
+        staged.content[0]?.type === "text" ? staged.content[0].text : "",
+      );
+      expect(parsedStage.status).toBe("pending");
+      if (parsedStage.status !== "pending") throw new Error("Expected pending");
+      expect(parsedStage.pending.confirmationToken).toBeUndefined();
+
+      // Client has no elicitation capability, so ClientInput.askApproval returns "unavailable".
+      const confirm = yield* server.callTool({
+        name: "mtalk_config_update",
+        arguments: { action: "confirm", pendingId: parsedStage.pending.pendingId },
+      });
+      expect(confirm.isError).toBe(true);
+      const confirmText = confirm.content[0]?.type === "text" ? confirm.content[0].text : "";
+      expect(confirmText).toContain("No owner approval");
+
+      // Pending change must remain unconsumed and setting unchanged.
+      const readAfter = yield* server.callTool({
+        name: "mtalk_config_read",
+        arguments: { scope: "serverSettings", path: "workflowsEnabled" },
+      });
+      expect(readAfter.content[0]?.type === "text" ? readAfter.content[0].text : "").toContain(
+        '"value":false',
+      );
+      const changesAfter = yield* server.callTool({
+        name: "mtalk_config_changes",
+        arguments: { action: "list" },
+      });
+      expect(
+        changesAfter.content[0]?.type === "text" ? changesAfter.content[0].text : "",
+      ).toContain(parsedStage.pending.pendingId);
+    }).pipe(
+      Effect.provide(liveMcpLayer),
+      Effect.provideService(Invocation.McpInvocationContext, liveFullAccessScope),
+      Effect.provideService(McpSchema.McpServerClient, mcpClient),
+    ),
 );
