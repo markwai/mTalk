@@ -1,3 +1,7 @@
+import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
+import * as MtalkAppBackend from "./mtalk/app/ConfigBackend.ts";
+import * as MtalkAppProject from "./mtalk/app/reservedProject.ts";
+import * as MtalkAppHttp from "./mtalk/app/AppHttp.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
@@ -940,6 +944,8 @@ const layerMakeRoutes = Layer.mergeAll(
     GuestHttp.layer,
     LinkThreadHttp.layer,
     FleetFeedHttp.layer,
+    MtalkAppHttp.layer,
+    MtalkAppProject.layer,
     FleetAuthHttp.layer,
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
@@ -987,7 +993,12 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
     ),
   ),
-  Layer.provide(PreviewBrowser.layer),
+  Layer.provide(
+    Layer.merge(
+      PreviewBrowser.layer,
+      MtalkAppConfig.layer.pipe(Layer.provide(MtalkAppBackend.layer)),
+    ),
+  ),
   // mTalk Fleet cross-machine search index, peer feed sync, repo catalog, remote tunnel/profile sync, and updater.
   Layer.provide(
     Layer.mergeAll(

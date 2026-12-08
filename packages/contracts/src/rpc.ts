@@ -1,3 +1,19 @@
+import {
+  MTALK_APP_WS_METHODS,
+  MtalkConfigError,
+  MtalkDocsSearchInput,
+  MtalkDocsSearchResult,
+  MtalkAppProjectInfo,
+  MtalkConfigReadInput,
+  MtalkConfigSchemaInput,
+  MtalkConfigUpdateInput,
+  MtalkConfigConfirmInput,
+  MtalkConfigRevertInput,
+  MtalkConfigReadResult,
+  MtalkConfigSchemaResult,
+  MtalkConfigUpdateResult,
+  MtalkConfigChangesResult,
+} from "./mtalk/appConfig.ts";
 import { UsageHostChoice, UsageHostSetInput } from "./mtalk/usage/host.ts";
 import {
   MTALK_USAGE_WS_METHODS,
@@ -811,6 +827,7 @@ export const WS_METHODS = {
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
 
   ...MTALK_FLEET_WS_METHODS,
+  ...MTALK_APP_WS_METHODS,
   ...MTALK_USAGE_WS_METHODS,
   ...MTALK_REMOTE_WS_METHODS,
 } as const;
@@ -2665,6 +2682,46 @@ const WsMtalkUsageAddDetectedRpc = Rpc.make(WS_METHODS.mtalkUsageAddDetected, {
   error: Schema.Union([UsageHubDetectionError, EnvironmentAuthorizationError]),
 });
 
+const WsMtalkAppReadRpc = Rpc.make(WS_METHODS.mtalkConfigRead, {
+  payload: MtalkConfigReadInput,
+  success: MtalkConfigReadResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppSchemaRpc = Rpc.make(WS_METHODS.mtalkConfigSchema, {
+  payload: MtalkConfigSchemaInput,
+  success: MtalkConfigSchemaResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppUpdateRpc = Rpc.make(WS_METHODS.mtalkConfigUpdate, {
+  payload: MtalkConfigUpdateInput,
+  success: MtalkConfigUpdateResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppConfirmRpc = Rpc.make(WS_METHODS.mtalkConfigConfirm, {
+  payload: MtalkConfigConfirmInput,
+  success: MtalkConfigUpdateResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppChangesRpc = Rpc.make(WS_METHODS.mtalkConfigChanges, {
+  payload: Schema.Struct({}),
+  success: MtalkConfigChangesResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppRevertRpc = Rpc.make(WS_METHODS.mtalkConfigRevert, {
+  payload: MtalkConfigRevertInput,
+  success: MtalkConfigUpdateResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppDocsSearchRpc = Rpc.make(WS_METHODS.mtalkDocsSearch, {
+  payload: MtalkDocsSearchInput,
+  success: MtalkDocsSearchResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppAppProjectRpc = Rpc.make(WS_METHODS.mtalkAppProject, {
+  payload: Schema.Struct({}),
+  success: MtalkAppProjectInfo,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
 const WsMtalkFleetSearchRpc = Rpc.make(WS_METHODS.mtalkFleetSearch, {
   payload: FleetSearchInput,
   success: FleetSearchResult,
@@ -3063,6 +3120,14 @@ export const WsRpcGroup = RpcGroup.make(
   WsMtalkUsageHostClearRpc,
   WsMtalkUsageDetectRpc,
   WsMtalkUsageAddDetectedRpc,
+  WsMtalkAppReadRpc,
+  WsMtalkAppSchemaRpc,
+  WsMtalkAppUpdateRpc,
+  WsMtalkAppConfirmRpc,
+  WsMtalkAppChangesRpc,
+  WsMtalkAppRevertRpc,
+  WsMtalkAppDocsSearchRpc,
+  WsMtalkAppAppProjectRpc,
   WsMtalkFleetSearchRpc,
   WsMtalkFleetStatusRpc,
   WsMtalkFleetUpdateConfigRpc,

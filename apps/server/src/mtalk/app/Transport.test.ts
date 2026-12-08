@@ -1,0 +1,171 @@
+import { expect, it } from "@effect/vitest";
+import {
+  AuthSessionId,
+  AuthAccessWriteScope,
+  AuthSettingsWriteScope,
+  AuthProvidersManageScope,
+  AuthOrchestrationReadScope,
+  AuthOrchestrationOperateScope,
+  EnvironmentId,
+  MtalkConfigUpdateResult,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import { HttpRouter } from "effect/http";
+import { McpSchema, McpServer } from "effect/ai";
+import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
+import * as McpHttp from "../../mcp/McpHttpServer.ts";
+import * as Invocation from "../../mcp/McpInvocationContext.ts";
+import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import * as AppHttp from "./AppHttp.ts";
+import * as AppMcp from "./AppMcpToolkit.ts";
+import { appTestLayer } from "./App.testkit.ts";
+
+const decodeUpdate = Schema.decodeUnknownSync(MtalkConfigUpdateResult);
+const scopes = [
+  AuthSettingsWriteScope,
+  AuthProvidersManageScope,
+  AuthOrchestrationReadScope,
+  AuthOrchestrationOperateScope,
+  AuthAccessWriteScope,
+];
+const httpLayer = AppHttp.layer.pipe(
+  Layer.provide(appTestLayer),
+  Layer.provide(
+    Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+      authenticateHttpRequest: (request) =>
+        request.headers.authorization === undefined
+          ? Effect.fail(new EnvironmentAuth.ServerAuthMissingCredentialError({}))
+          : Effect.succeed({
+              sessionId: AuthSessionId.make("app-cli-test"),
+              subject: request.headers.authorization === "Bearer mcp" ? "mcp-client" : "cli",
+              method: "bearer-access-token",
+              scopes:
+                request.headers.authorization === "Bearer narrow"
+                  ? [AuthOrchestrationReadScope]
+                  : scopes,
+            }),
+    }),
+  ),
+);
+it("owner CLI HTTP route checks credentials, audience, scope and origin before mutating", async () => {
+  const { handler, dispose } = HttpRouter.toWebHandler(httpLayer, { disableLogger: true });
+  try {
+    const request = (authorization?: string, origin?: string) =>
+      new Request("http://app.test/api/mtalk/app/command", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(authorization ? { authorization } : {}),
+          ...(origin ? { origin } : {}),
+        },
+        body: JSON.stringify({
+          operation: "update",
+          payload: { scope: "serverSettings", path: "keepAwakeWhileAgentsWork", value: false },
+        }),
+      });
+    expect((await handler(request())).status).toBe(401);
+    expect((await handler(request("Bearer mcp"))).status).toBe(403);
+    expect((await handler(request("Bearer narrow"))).status).toBe(403);
+    expect((await handler(request("Bearer owner", "https://foreign.test"))).status).toBe(403);
+    expect((await handler(request("Bearer owner"))).status).toBe(200);
+  } finally {
+    await dispose();
+  }
+});
+it("owner CLI transport previews, confirms, lists, undoes, validates and searches through the service", async () => {
+  const { handler, dispose } = HttpRouter.toWebHandler(httpLayer, { disableLogger: true });
+  try {
+    const call = async (operation: string, payload: unknown) => {
+      const response = await handler(
+        new Request("http://app.test/api/mtalk/app/command", {
+          method: "POST",
+          headers: { authorization: "Bearer owner", "content-type": "application/json" },
+          body: JSON.stringify({ operation, payload }),
+        }),
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as unknown;
+    };
+    const staged = decodeUpdate(
+      await call("update", { scope: "serverSettings", path: "workflowsEnabled", value: true }),
+    );
+    expect(staged.status).toBe("pending");
+    if (staged.status !== "pending") throw new Error("Expected preview");
+    const applied = decodeUpdate(await call("confirm", staged.pending));
+    expect(applied.status).toBe("applied");
+    if (applied.status !== "applied") throw new Error("Expected applied");
+    expect(await call("read", { scope: "serverSettings", path: "workflowsEnabled" })).toMatchObject(
+      { value: true },
+    );
+    expect(await call("changes", {})).toMatchObject({
+      changes: [expect.objectContaining({ changeId: applied.change.changeId })],
+      pending: [],
+    });
+    await call("revert", { changeId: applied.change.changeId });
+    expect(await call("read", { scope: "serverSettings", path: "workflowsEnabled" })).toMatchObject(
+      { value: false },
+    );
+    expect(await call("validate", {})).toEqual({ valid: true });
+    expect(await call("schema", { scope: "keybindings" })).toHaveProperty("schemas.keybindings");
+    expect(await call("docsSearch", { query: "BigQuery" })).toHaveProperty("matches");
+  } finally {
+    await dispose();
+  }
+});
+
+const mcpLayer = McpHttp.toolkitRegistration(AppMcp.AppToolkit, AppMcp.handlersLayer).pipe(
+  Layer.provideMerge(McpHttp.layerInProcessMcpServer),
+  Layer.provide(appTestLayer),
+  Layer.provide(Layer.mock(Threads.ThreadManagementService)({})),
+);
+const readonlyLinked: Invocation.McpInvocationScope = {
+  environmentId: EnvironmentId.make("test-env"),
+  requestNamespace: "test",
+  issuedAt: 0,
+  capabilities: new Set(["orchestration"]),
+  thread: undefined,
+  client: { sessionId: "linked-test", label: "Peer", access: "read-only", linked: true },
+};
+const mcpClient = McpSchema.McpServerClient.of({
+  clientId: 1,
+  protocolVersion: "2025-06-18",
+  clientCapabilities: {},
+  clientInfo: { name: "test", version: "1" },
+  initializePayload: {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "test", version: "1" },
+  },
+  getClient: Effect.die("unused"),
+});
+it.effect("linked read-only MCP clients can list the journal but cannot undo or write", () =>
+  Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const list = yield* server.callTool({
+      name: "mtalk_config_changes",
+      arguments: { action: "list" },
+    });
+    expect(list.isError).not.toBe(true);
+    const read = yield* server.callTool({
+      name: "mtalk_config_read",
+      arguments: { scope: "keybindings" },
+    });
+    expect(read.isError).not.toBe(true);
+    const undo = yield* server.callTool({
+      name: "mtalk_config_changes",
+      arguments: { action: "revert", changeId: "any" },
+    });
+    expect(undo.isError).toBe(true);
+    const write = yield* server.callTool({
+      name: "mtalk_config_update",
+      arguments: { action: "update", scope: "keybindings", value: [] },
+    });
+    expect(write.isError).toBe(true);
+  }).pipe(
+    Effect.provide(mcpLayer),
+    Effect.provideService(Invocation.McpInvocationContext, readonlyLinked),
+    Effect.provideService(McpSchema.McpServerClient, mcpClient),
+  ),
+);

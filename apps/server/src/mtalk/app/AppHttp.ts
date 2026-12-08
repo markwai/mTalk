@@ -1,0 +1,126 @@
+import {
+  AuthAccessWriteScope,
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+  MtalkConfigReadInput,
+  MtalkConfigSchemaInput,
+  MtalkConfigUpdateInput,
+  MtalkConfigConfirmInput,
+  MtalkConfigRevertInput,
+  MtalkDocsSearchInput,
+  MtalkConfigError,
+} from "@t3tools/contracts";
+import * as Layer from "effect/Layer";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
+import { MtalkConfigService } from "./MtalkConfigService.ts";
+
+const Request = Schema.Struct({
+  operation: Schema.Literals([
+    "read",
+    "schema",
+    "update",
+    "confirm",
+    "changes",
+    "revert",
+    "docsSearch",
+    "validate",
+  ]),
+  payload: Schema.Unknown,
+});
+const decode = <S extends Schema.Top & { readonly DecodingServices: never }>(
+  schema: S,
+  input: unknown,
+) =>
+  Schema.decodeUnknownEffect(schema)(input).pipe(
+    Effect.mapError(
+      (cause) =>
+        new MtalkConfigError({
+          code: "invalid",
+          message: "Invalid config command. See mtalk settings --help.",
+          cause,
+        }),
+    ),
+  );
+const makeRoute = (
+  service: MtalkConfigService["Service"],
+  auth: EnvironmentAuth.EnvironmentAuth["Service"],
+) =>
+  HttpRouter.add(
+    "POST",
+    "/api/mtalk/app/command",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const response = (value: unknown, status = 200) =>
+        HttpServerResponse.jsonUnsafe(value, { status, headers: { "cache-control": "no-store" } });
+      if (request.headers.origin !== undefined)
+        return response({ error: "origin_not_allowed" }, 403);
+      const session = yield* auth.authenticateHttpRequest(request).pipe(Effect.option);
+      if (session._tag === "None") return response({ error: "unauthorized" }, 401);
+      // This owner CLI route accepts environment sessions only; MCP and peer clients use the tools.
+      if (session.value.subject !== "cli") return response({ error: "owner_cli_required" }, 403);
+      const body = yield* request.json.pipe(
+        Effect.flatMap((input) => decode(Request, input)),
+        Effect.option,
+      );
+      if (body._tag === "None") return response({ error: "invalid_command" }, 400);
+      const { operation, payload } = body.value;
+      const writes = ["update", "confirm", "revert", "validate"].includes(operation);
+      const required = writes
+        ? [
+            AuthSettingsWriteScope,
+            AuthProvidersManageScope,
+            AuthOrchestrationOperateScope,
+            AuthAccessWriteScope,
+          ]
+        : [AuthOrchestrationReadScope];
+      if (required.some((scope) => !session.value.scopes.includes(scope)))
+        return response({ error: "scope_required" }, 403);
+      const caller = { actor: `cli:${session.value.sessionId}`, human: true };
+      return yield* Effect.gen(function* () {
+        switch (operation) {
+          case "read":
+            return yield* service.read(yield* decode(MtalkConfigReadInput, payload));
+          case "schema":
+            return yield* service.schema((yield* decode(MtalkConfigSchemaInput, payload)).scope);
+          case "update":
+            return yield* service.update(yield* decode(MtalkConfigUpdateInput, payload), caller);
+          case "confirm":
+            return yield* service.confirm(yield* decode(MtalkConfigConfirmInput, payload), caller);
+          case "changes":
+            return yield* service.changes();
+          case "revert":
+            return yield* service.revert(
+              (yield* decode(MtalkConfigRevertInput, payload)).changeId,
+              caller,
+            );
+          case "docsSearch":
+            return yield* service.docsSearch((yield* decode(MtalkDocsSearchInput, payload)).query);
+          case "validate": {
+            yield* service.validate();
+            return { valid: true };
+          }
+        }
+      }).pipe(
+        Effect.map((value) => response(value)),
+        Effect.catch((error) =>
+          Effect.succeed(
+            response(
+              { error: error.code, message: error.message },
+              error.code === "forbidden" ? 403 : 400,
+            ),
+          ),
+        ),
+      );
+    }),
+  );
+
+export const layer = Layer.unwrap(
+  Effect.gen(function* () {
+    return makeRoute(yield* MtalkConfigService, yield* EnvironmentAuth.EnvironmentAuth);
+  }),
+);

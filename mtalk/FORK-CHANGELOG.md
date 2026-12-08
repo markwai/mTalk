@@ -301,3 +301,30 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   version/connection-time tests and the real WebSocket version-forwarding fixture pass; About and
   incremental Expo config tests pass; other providers still open segment popovers; check:mtalk
   reports no violations.
+
+### Your mTalk App — config service and generated workspace (Phase 1, server)
+
+- **What it does:** creates the reserved Your mTalk App project under the configured mTalk home (inside the state directory for isolated dev instances),
+  generates machine instructions, bundled guides and contract-derived JSON Schemas, and preserves
+  NOTES.md. A fork-only config service handles reversible preferences, owner-approved code-running
+  changes, forbidden lock-out/destructive actions, redacted reads, a 30-day SQLite journal and undo.
+  RPC, five searchable MCP tools and `mtalk settings` / `mtalk docs` share it. CLI commands require
+  the running server; confirmations expire after 15 minutes and stale edits/undo are refused.
+- **Upstream registration hooks:** `packages/contracts/src/{index,rpc,clientRpcPermissions}.ts`
+  expose the fork's contracts and scope checks; `apps/server/src/{server,ws,binCli}.ts` mount the
+  service, startup workspace/project, RPCs and CLI; `auth/RpcAuthorization.ts` declares readable RPCs;
+  `observability/RpcInstrumentation.ts` categorizes the methods without exporting telemetry.
+  `project/ProjectService.ts` protects the stable reserved id. `mcp/McpHttpServer.ts` registers the
+  five tools; `mcp/McpToolAccess.ts` applies the existing write checks only to a mixed tool's write
+  action, so read-only linked callers can still list changes. `provider/agentContextBudget.json`
+  records the measured tool cost. `apps/server/vite.config.ts` bundles the current curated guides;
+  `evals/mcp-tool-use/run.ts` imports the fork toolkit for the three fork behavior cases.
+- **On conflict:** keep implementation in `src/mtalk/app/` and `contracts/src/mtalk/appConfig.ts`.
+  Keep `mtalk-app.sqlite` separate from `statev2.sqlite`; no upstream database migration is added.
+  Preserve environment scope checks, live-thread/mode/link restrictions, exact-diff owner approval,
+  and secret handling when remounting the hooks. Config tools use the existing deferred discovery
+  in ordinary threads; no always-load annotation is added.
+- **Still works when:** isolated config/transport tests exercise all tiers, confirmation and undo,
+  retention, secret refusal/redaction, caller restrictions, schemas, docs, NOTES preservation and
+  reserved-project mutations; `check:changed` and `check:mtalk` pass. Client entry points and Recent
+  changes UI are Phase 1's following PR.

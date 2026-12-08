@@ -1,3 +1,10 @@
+import { appWorkspaceRoot } from "./mtalk/app/workspace.ts";
+import {
+  MtalkConfigError,
+  MTALK_APP_PROJECT_ID,
+  MTALK_APP_PROJECT_TITLE,
+} from "@t3tools/contracts";
+import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
 import { readAboutBuildInfo } from "./mtalk/remote/MtalkUpdateService.ts";
 import { usageHostConfigUpdates } from "./mtalk/usage/hostConfigStream.ts";
 import { makeUsageDetection } from "./mtalk/usage/usageDetection.ts";
@@ -1644,6 +1651,23 @@ export const layerWsRpc = (
       const hostEnvironment = yield* HostProcess.Environment;
       const secretResolver = yield* SecretResolver.SecretResolver;
       const peerLinks = yield* PeerLinks.PeerLinks;
+      const appConfigOption = yield* Effect.serviceOption(MtalkAppConfig.MtalkConfigService);
+      const appWorkspace = appWorkspaceRoot(config.stateDir, yield* Path.Path);
+      const withAppConfig = <A>(
+        fn: (
+          service: MtalkAppConfig.MtalkConfigService["Service"],
+        ) => Effect.Effect<A, MtalkConfigError>,
+      ): Effect.Effect<A, MtalkConfigError> =>
+        Option.match(appConfigOption, {
+          onNone: () =>
+            Effect.fail(
+              new MtalkConfigError({
+                code: "unavailable",
+                message: "mTalk config service is unavailable.",
+              }),
+            ),
+          onSome: fn,
+        });
       const fleetServiceOption = yield* Effect.serviceOption(FleetService.FleetService);
       const withFleet = <A>(
         fn: (fleet: FleetService.FleetServiceShape) => Effect.Effect<A, FleetError>,
@@ -3009,6 +3033,28 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.mtalkUsageDetect]: (input) => usageDetection.detect(input),
         [WS_METHODS.mtalkUsageAddDetected]: (input) => usageDetection.addDetected(input),
+        [WS_METHODS.mtalkConfigRead]: (input) => withAppConfig((s) => s.read(input)),
+        [WS_METHODS.mtalkConfigSchema]: (input) => withAppConfig((s) => s.schema(input.scope)),
+        [WS_METHODS.mtalkConfigUpdate]: (input) =>
+          withAppConfig((s) =>
+            s.update(input, { actor: `client:${currentSession.sessionId}`, human: true }),
+          ),
+        [WS_METHODS.mtalkConfigConfirm]: (input) =>
+          withAppConfig((s) =>
+            s.confirm(input, { actor: `client:${currentSession.sessionId}`, human: true }),
+          ),
+        [WS_METHODS.mtalkConfigChanges]: () => withAppConfig((s) => s.changes()),
+        [WS_METHODS.mtalkConfigRevert]: (input) =>
+          withAppConfig((s) =>
+            s.revert(input.changeId, { actor: `client:${currentSession.sessionId}`, human: true }),
+          ),
+        [WS_METHODS.mtalkDocsSearch]: (input) => withAppConfig((s) => s.docsSearch(input.query)),
+        [WS_METHODS.mtalkAppProject]: () =>
+          Effect.succeed({
+            projectId: MTALK_APP_PROJECT_ID,
+            title: MTALK_APP_PROJECT_TITLE,
+            workspaceRoot: appWorkspace,
+          }),
         [WS_METHODS.mtalkFleetSearch]: (input) => withFleet((fleet) => fleet.search(input)),
         [WS_METHODS.mtalkFleetStatus]: () => withFleet((fleet) => fleet.status()),
         [WS_METHODS.mtalkFleetUpdateConfig]: (input) =>
@@ -4158,6 +4204,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const appConfigOption = yield* Effect.serviceOption(MtalkAppConfig.MtalkConfigService);
     const fleetServiceOption = yield* Effect.serviceOption(FleetService.FleetService);
     const tunnelServiceOption = yield* Effect.serviceOption(
       CloudflareTunnelService.CloudflareTunnelService,
@@ -4167,6 +4214,9 @@ export const layer = Layer.unwrap(
     );
     const updateServiceOption = yield* Effect.serviceOption(MtalkUpdateService.MtalkUpdateService);
     const mtalkServicesLayer = Layer.mergeAll(
+      Option.isSome(appConfigOption)
+        ? Layer.succeed(MtalkAppConfig.MtalkConfigService, appConfigOption.value)
+        : Layer.empty,
       Option.isSome(fleetServiceOption)
         ? Layer.succeed(FleetService.FleetService, fleetServiceOption.value)
         : Layer.empty,
