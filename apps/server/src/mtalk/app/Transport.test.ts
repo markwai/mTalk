@@ -227,6 +227,7 @@ const liveFullAccessScope: Invocation.McpInvocationScope = {
   capabilities: new Set(["orchestration"]),
   thread: {
     threadId: liveFullAccessThreadId,
+    providerSessionId: "session-live-1",
     providerInstanceId: liveFullAccessProvider,
   },
   client: undefined,

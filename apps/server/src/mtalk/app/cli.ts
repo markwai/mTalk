@@ -87,8 +87,12 @@ const call = Effect.fn("cli.mtalk.settings")(function* (
     yield* Console.log(yield* configJson(json));
   }).pipe(
     Effect.scoped,
-    Effect.provide(EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config)))),
-    Effect.provide(FetchHttpClient.layer),
+    Effect.provide(
+      Layer.mergeAll(
+        EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config))),
+        FetchHttpClient.layer,
+      ),
+    ),
   );
 });
 const optionalPath = Argument.String("path").pipe(Argument.optional);
