@@ -1829,7 +1829,7 @@ describe("dropping a Mac", () => {
     }
   });
 
-  it("marks catalog entries an older index kept with a dir, path or skip as saved by hand", () => {
+  it("preserves ambiguous legacy catalog entries (including name-only saves) across upgrade", () => {
     const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-manual-"));
     const dbPath = NodePath.join(dir, "index.sqlite");
     try {
@@ -1839,16 +1839,39 @@ describe("dropping a Mac", () => {
         ALTER TABLE fleet_repos DROP COLUMN manual;
         INSERT INTO fleet_repos (repository, title, dir, skip, updated_at) VALUES
           ('github.com/example/pinned', 'pinned', 'pinned', 0, '${timestamp(1)}'),
-          ('github.com/example/found', 'found', NULL, 0, '${timestamp(1)}');
+          ('github.com/example/name-only-saved', 'name-only-saved', NULL, 0, '${timestamp(1)}');
         INSERT INTO fleet_repo_presence VALUES
           ('github.com/example/pinned', 'peer', 'p1', '/peer/pinned', '${timestamp(1)}'),
-          ('github.com/example/found', 'peer', 'p2', '/peer/found', '${timestamp(1)}');
+          ('github.com/example/name-only-saved', 'peer', 'p2', '/peer/name-only', '${timestamp(1)}');
       `);
       raw.close();
       const db = new FleetIndexDb(dbPath);
       try {
+        db.ingestFeed({
+          environmentId: peerEnv,
+          label: "Peer",
+          isLocal: false,
+          syncedAt: timestamp(2),
+          nextCursor: timestamp(2),
+          threads: [],
+          items: [],
+          repos: [
+            {
+              repository: "github.com/example/post-upgrade-discovered",
+              remoteUrl: null,
+              title: "discovered",
+              defaultBranch: null,
+              dir: null,
+              path: null,
+              skip: false,
+              projectId: ProjectId.make("p3"),
+              workspaceRoot: "/peer/discovered",
+            },
+          ],
+        });
         db.dropPeer(peerEnv);
         expect(db.listRepos().map((entry) => entry.repository)).toEqual([
+          "github.com/example/name-only-saved",
           "github.com/example/pinned",
         ]);
       } finally {

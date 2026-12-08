@@ -207,7 +207,8 @@ export function summarizeFleetSearch(
     route.hostStatus === "connected"
       ? askedHost !== -1 && results[askedHost] === null
       : route.hostStatus === "offline"
-        ? relayed === null || !relayed.reachable
+        ? requests.some((request) => request.scope !== request.environmentId) &&
+          (relayed === null || !relayed.reachable)
         : false;
   let mirrorReachAt: string | null = null;
   for (const result of answered) {

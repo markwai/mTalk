@@ -223,12 +223,19 @@ export class FleetIndexDb {
       name: string;
     }>;
     if (!repoColumns.some((column) => column.name === "manual")) {
-      // Repos saved before provenance was tracked count as saved by hand when they carry
-      // anything a person set, so dropping a Mac never deletes them.
-      this.#db.exec(`
-        ALTER TABLE fleet_repos ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
-        UPDATE fleet_repos SET manual = 1 WHERE dir IS NOT NULL OR path IS NOT NULL OR skip = 1;
-      `);
+      // Legacy rows didn't record provenance; conservatively keep all existing entries as manual
+      // so name-only hand-saved repos survive dropping a peer after upgrade.
+      this.#db.exec("BEGIN IMMEDIATE");
+      try {
+        this.#db.exec(`
+          ALTER TABLE fleet_repos ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
+          UPDATE fleet_repos SET manual = 1;
+        `);
+        this.#db.exec("COMMIT");
+      } catch (error) {
+        this.#db.exec("ROLLBACK");
+        throw error;
+      }
     }
     const migrated = this.#db.prepare("SELECT 1 FROM fleet_config WHERE key = 'paging_v2'").get();
     if (!migrated) {

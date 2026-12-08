@@ -857,19 +857,34 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     mintRemotePairing,
     verifyOwnerToken,
     issueFeedToken: Effect.fn("FleetProfileService.issueFeedToken")(function* (fence) {
-      if (!(yield* fenceHolds(fence))) {
+      const nowMs = yield* Clock.currentTimeMillis;
+      yield* observeRevocations;
+      // Check the owner/generation fence and insert the token in one synchronous step so no
+      // concurrent revocation can interleave between validation and insertion.
+      const issued = yield* SubscriptionRef.get(stateRef).pipe(
+        Effect.map((state) =>
+          state.ownerGithubId === fence.ownerGithubId && authGeneration === fence.authGeneration
+            ? feedTokens.issue(nowMs, authGeneration)
+            : null,
+        ),
+      );
+      if (issued === null) {
         return yield* new OwnerAuthChanged({ message: OWNER_AUTH_CHANGED_MESSAGE });
       }
-      const issued = feedTokens.issue(yield* Clock.currentTimeMillis);
       return {
         token: issued.token,
         expiresAt: DateTime.formatIso(DateTime.makeUnsafe(issued.expiresAtMs)),
       };
     }),
     verifyFeedToken: Effect.fn("FleetProfileService.verifyFeedToken")(function* (token: string) {
-      if ((yield* SubscriptionRef.get(stateRef)).ownerGithubId === null) return false;
+      const nowMs = yield* Clock.currentTimeMillis;
       yield* observeRevocations;
-      return feedTokens.verify(token, yield* Clock.currentTimeMillis);
+      return yield* SubscriptionRef.get(stateRef).pipe(
+        Effect.map(
+          (state) =>
+            state.ownerGithubId !== null && feedTokens.verify(token, nowMs, authGeneration),
+        ),
+      );
     }),
     setUsageHost: Effect.fn("FleetProfileService.setUsageHost")(function* (environmentId) {
       return yield* setHost("usage", environmentId);

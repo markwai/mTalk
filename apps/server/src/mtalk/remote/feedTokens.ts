@@ -12,10 +12,13 @@ const hash = (token: string) => NodeCrypto.createHash("sha256").update(token).di
  * a restart the search host gets a 401 and asks for a new one through the GitHub exchange.
  */
 export class FeedTokenStore {
-  readonly #tokens = new Map<string, number>();
+  readonly #tokens = new Map<
+    string,
+    { readonly expiresAtMs: number; readonly generation: number }
+  >();
   #revocationEpoch: number | null = null;
 
-  issue(nowMs: number): { readonly token: string; readonly expiresAtMs: number } {
+  issue(nowMs: number, generation = 0): { readonly token: string; readonly expiresAtMs: number } {
     this.#prune(nowMs);
     while (this.#tokens.size >= MAX_LIVE_TOKENS) {
       const oldest = this.#tokens.keys().next().value;
@@ -24,15 +27,19 @@ export class FeedTokenStore {
     }
     const token = `mtalk-feed-${NodeCrypto.randomBytes(32).toString("base64url")}`;
     const expiresAtMs = nowMs + FEED_TOKEN_TTL_MS;
-    this.#tokens.set(hash(token), expiresAtMs);
+    this.#tokens.set(hash(token), { expiresAtMs, generation });
     return { token, expiresAtMs };
   }
 
-  verify(token: string, nowMs: number): boolean {
-    const expiresAtMs = this.#tokens.get(hash(token));
-    if (expiresAtMs === undefined) return false;
-    if (expiresAtMs <= nowMs) {
-      this.#tokens.delete(hash(token));
+  verify(token: string, nowMs: number, generation?: number): boolean {
+    const key = hash(token);
+    const entry = this.#tokens.get(key);
+    if (entry === undefined) return false;
+    if (
+      entry.expiresAtMs <= nowMs ||
+      (generation !== undefined && entry.generation !== generation)
+    ) {
+      this.#tokens.delete(key);
       return false;
     }
     return true;
@@ -51,8 +58,8 @@ export class FeedTokenStore {
   }
 
   #prune(nowMs: number) {
-    for (const [key, expiresAtMs] of this.#tokens) {
-      if (expiresAtMs <= nowMs) this.#tokens.delete(key);
+    for (const [key, entry] of this.#tokens) {
+      if (entry.expiresAtMs <= nowMs) this.#tokens.delete(key);
     }
   }
 }

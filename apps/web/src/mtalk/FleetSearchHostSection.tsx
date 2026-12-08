@@ -93,7 +93,7 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
             ? gt`Clear the search host? ${{ host: hostLabel }} stops mirroring the other Macs and drops what it mirrored. Fleet search then shows only what each Mac has indexed itself.`
             : gt`Change the search host? ${{ host: hostLabel }} stops mirroring the other Macs and drops what it mirrored. ${{ target: targetLabel }} starts mirroring them from the beginning.`,
           { variant: environmentId === null ? "destructive" : "default" },
-        )) ?? true;
+        )) ?? false;
       if (!confirmed) return;
     }
     setBusy(true);

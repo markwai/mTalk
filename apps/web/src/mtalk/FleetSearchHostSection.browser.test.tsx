@@ -221,7 +221,9 @@ it("clears a search host even when the fleet list is empty", async () => {
     </RegistryContext.Provider>,
   );
 
+  using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
   await page.getByRole("button", { name: "Clear search host" }).click();
+  expect(await answerConfirm(true)).toMatchObject({ variant: "destructive" });
   await vi.waitFor(() => expect(fixture.calls.some((call) => call.command === "clear")).toBe(true));
 });
 

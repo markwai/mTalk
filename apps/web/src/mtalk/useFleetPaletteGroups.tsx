@@ -47,7 +47,6 @@ export function useFleetPaletteGroups(input: {
   const fleet = useFleetSearch({ query, enabled, limit: 16 });
   const { route, matches } = fleet;
   const trimmed = fleet.query;
-  const searchEnvironmentId = route.environmentId;
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const navigate = useNavigate();
   const listRepos = useAtomCommand(mtalkFleetEnvironment.listReposCommand, {
@@ -58,9 +57,9 @@ export function useFleetPaletteGroups(input: {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads Fleet Repo Catalog over RPC when the palette opens
   useEffect(() => {
-    if (!enabled || !searchEnvironmentId) return;
+    if (!enabled || !primaryEnvironmentId) return;
     let cancelled = false;
-    void listRepos({ environmentId: searchEnvironmentId, input: {} })
+    void listRepos({ environmentId: primaryEnvironmentId, input: {} })
       .then((res) => {
         if (!cancelled && res._tag === "Success") setRepos(res.value.repos);
       })
@@ -68,7 +67,7 @@ export function useFleetPaletteGroups(input: {
     return () => {
       cancelled = true;
     };
-  }, [enabled, searchEnvironmentId, listRepos]);
+  }, [enabled, primaryEnvironmentId, listRepos]);
 
   if (!fleet.shouldSearch) {
     return [];
