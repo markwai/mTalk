@@ -41,6 +41,7 @@ const state = vi.hoisted(() => ({
   canOperate: true,
   canWrite: true,
   connected: true,
+  waiting: false,
   acted: new Set<string>() as ReadonlySet<string>,
   create: vi.fn(async (..._args: unknown[]) => null),
   revert: vi.fn(async (..._args: unknown[]) => ({ _tag: "Success" })),
@@ -89,12 +90,13 @@ vi.mock(import("./state"), async () => {
   return {
     mtalkAppEnvironment: {
       changes: (({ input }: { input: { limit?: number } }) =>
-        AtomModule.make(() =>
-          Result.success({
+        AtomModule.make(() => {
+          const result = Result.success({
             changes: state.changes.slice(0, input.limit ?? 50),
             pending: state.pending,
-          }),
-        )) as never,
+          });
+          return state.waiting ? Result.waiting(result) : result;
+        })) as never,
       acted: (() => AtomModule.make(() => state.acted)) as never,
       revert: { label: "revert", permissionAtom: allowed },
       confirm: { label: "confirm", permissionAtom: allowed },
@@ -146,6 +148,7 @@ function setup(projects = [code, reserved(mac)]) {
   state.canOperate = true;
   state.canWrite = true;
   state.connected = true;
+  state.waiting = false;
   state.acted = new Set();
   state.revert.mockImplementation(async () => ({ _tag: "Success" }));
   state.confirm.mockImplementation(async () => ({ _tag: "Success" }));
@@ -455,10 +458,11 @@ describe("Recent changes", () => {
     );
   });
 
-  it("keeps a done row's button off until the list shows it, and says so", async () => {
+  it("keeps a done row's button off until the list shows it, and lets Refresh recover while stalled", async () => {
     setup();
     state.changes = [change("c1"), change("c2")];
     state.acted = new Set(["c1"]);
+    state.waiting = true;
     await using screen = await render(<MtalkRecentChanges environmentId={mac} />);
     await expect
       .element(screen.getByText("Done. Refresh if the list has not updated yet."))
@@ -466,6 +470,9 @@ describe("Recent changes", () => {
     const undo = screen.getByRole("button", { name: "Undo" });
     await expect.element(undo.first()).toBeDisabled();
     await expect.element(undo.last()).toBeEnabled();
+    await expect
+      .element(screen.getByRole("button", { name: "Refresh recent changes" }))
+      .toBeEnabled();
   });
 
   it("turns the review's confirm button off when the machine disconnects", async () => {

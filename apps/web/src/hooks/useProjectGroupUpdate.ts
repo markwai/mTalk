@@ -92,10 +92,13 @@ export function useProjectGroupUpdate() {
   };
 
   /** Older servers drop pin and archive, and Your mTalk App is reserved, so neither offers them. */
-  const canOrganizeProjectGroup = (members: ReadonlyArray<ProjectGroupMember>) =>
+  const canOrganizeProjectGroup = (
+    members: ReadonlyArray<ProjectGroupMember>,
+    options?: { readonly allowReserved?: boolean },
+  ) =>
     members.every(
       (member) =>
-        !isMtalkAppProject(member) &&
+        (options?.allowReserved === true || !isMtalkAppProject(member)) &&
         serverConfigs.get(member.environmentId)?.environment.capabilities.projectOrganization ===
           true,
     );
@@ -118,7 +121,7 @@ export function useProjectPin() {
     readonly pinned: boolean;
   };
   const canPinProjectGroup = (group: PinnableGroup) =>
-    canOrganizeProjectGroup(group.memberProjects) &&
+    canOrganizeProjectGroup(group.memberProjects, { allowReserved: group.pinned }) &&
     group.memberProjects.every((member) => operableEnvironmentIds.has(member.environmentId));
   const setProjectGroupPinned = (group: PinnableGroup, pinned: boolean) => {
     void updateProjectGroup(

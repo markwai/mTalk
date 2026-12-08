@@ -280,8 +280,9 @@ function RecentChangesList(props: {
   };
   // Done here, but the refetch has not shown it yet: keep the row's button off until it does.
   const awaitingRefresh =
-    pending.some((entry) => acted.has(entry.pendingId)) ||
-    allChanges.some((change) => canUndoMtalkConfigChange(change) && acted.has(change.changeId));
+    busy === null &&
+    (pending.some((entry) => acted.has(entry.pendingId)) ||
+      allChanges.some((change) => canUndoMtalkConfigChange(change) && acted.has(change.changeId)));
   const reviewing =
     review === null || review.kind === "inspect"
       ? null
@@ -298,7 +299,7 @@ function RecentChangesList(props: {
           label={gt`Refresh`}
           tone="text"
           size="compact"
-          disabled={!connected || latest.isPending || retained.isPending}
+          disabled={!connected || (!awaitingRefresh && (latest.isPending || retained.isPending))}
           onPress={refresh}
         />
       </View>
