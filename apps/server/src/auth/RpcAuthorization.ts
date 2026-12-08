@@ -107,6 +107,11 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.peerLinksThreadHistoryPage]: AuthOrchestrationReadScope,
   [WS_METHODS.peerLinksThreadItem]: AuthOrchestrationReadScope,
   // mTalk Fleet index reads & repo catalog listing.
+  [WS_METHODS.mtalkConfigRead]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkConfigSchema]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkConfigChanges]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkDocsSearch]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkAppProject]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsEvidence]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsDigest]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsStatus]: AuthOrchestrationReadScope,
