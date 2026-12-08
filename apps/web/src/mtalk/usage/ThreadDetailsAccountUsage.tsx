@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  collectUsageAccountGroups,
+  collectUsageAccountRows,
   usageRowLimits,
   usageRowStatus,
   type UsageAccountRow,
@@ -10,12 +10,12 @@ import { useGT } from "gt-react";
 import { ChevronRightIcon, GaugeIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 
+import { ThreadDetailsControl } from "../../components/chat/ThreadDetailsControl";
 import { LimitRow, UsageRow } from "../../components/chat/ThreadDetailsUsage";
 import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
-  THREAD_DETAILS_PANEL_ROW_CLASS,
 } from "../../components/chat/threadDetailsPanelStyles";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../components/ui/collapsible";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -24,6 +24,8 @@ import { cn } from "../../lib/utils";
 import { environmentPresentations } from "../../state/presentation";
 import { PROVIDER_NAMES } from "./AccountRows";
 
+const DRIVERS = ["claudeAgent", "codex", "antigravity"] as const;
+
 /** Every account's limits from the Usage page, in a collapsible card above Thread details. */
 export function ThreadDetailsAccountUsage() {
   const gt = useGT();
@@ -31,13 +33,10 @@ export function ThreadDetailsAccountUsage() {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
-  const groups = collectUsageAccountGroups(selectUsageHost(presentations).presentations, now)
-    .map((group) => ({
-      ...group,
-      rows: group.rows.filter((row) => usageRowStatus(row) !== "off"),
-    }))
-    .filter((group) => group.rows.length > 0);
-  if (groups.length === 0) return null;
+  const rows = collectUsageAccountRows(selectUsageHost(presentations).presentations).filter(
+    (row) => usageRowStatus(row) !== "off",
+  );
+  if (rows.length === 0) return null;
 
   return (
     <div
@@ -45,37 +44,37 @@ export function ThreadDetailsAccountUsage() {
       data-thread-details-account-usage
     >
       <Collapsible open={open} onOpenChange={setOpen}>
-        <CollapsibleTrigger
-          render={
-            <button
-              type="button"
-              className={cn("flex items-center", THREAD_DETAILS_PANEL_ROW_CLASS)}
-            />
-          }
-        >
+        <CollapsibleTrigger render={<ThreadDetailsControl className="w-full" />}>
           <GaugeIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
           <span className={cn("flex-1", THREAD_DETAILS_PANEL_LABEL_CLASS)}>{gt`Usage`}</span>
           <ChevronRightIcon
-            className={cn(
-              THREAD_DETAILS_PANEL_CHEVRON_CLASS,
-              "transition-transform",
-              open && "rotate-90",
-            )}
+            className={cn(THREAD_DETAILS_PANEL_CHEVRON_CLASS, open && "rotate-90")}
             aria-hidden
           />
         </CollapsibleTrigger>
-        <CollapsiblePanel>
-          <div className="flex flex-col gap-2 pt-1">
-            {groups.map(({ driver, rows }) => (
-              <section key={driver} aria-label={PROVIDER_NAMES[driver]}>
-                <h3 className="px-2.5 pb-0.5 text-2xs font-medium text-foreground/80">
-                  {PROVIDER_NAMES[driver]}
-                </h3>
-                {rows.map((row) => (
-                  <AccountLimits key={row.key} row={row} now={now} showName={rows.length > 1} />
-                ))}
-              </section>
-            ))}
+        {/* Not animated: each animation frame would re-measure the details card below. */}
+        <CollapsiblePanel animate={false}>
+          {/* Capped so Thread details below keeps room however many accounts there are. */}
+          <div className="flex max-h-[min(24rem,40dvh)] flex-col gap-2 overflow-y-auto pt-1">
+            {DRIVERS.map((driver) => {
+              const accounts = rows.filter((row) => row.driver === driver);
+              if (accounts.length === 0) return null;
+              return (
+                <div key={driver}>
+                  <h3 className="px-2.5 pb-0.5 text-2xs font-medium text-foreground/80">
+                    {PROVIDER_NAMES[driver]}
+                  </h3>
+                  {accounts.map((row) => (
+                    <AccountLimits
+                      key={row.key}
+                      row={row}
+                      now={now}
+                      showName={accounts.length > 1}
+                    />
+                  ))}
+                </div>
+              );
+            })}
           </div>
         </CollapsiblePanel>
       </Collapsible>

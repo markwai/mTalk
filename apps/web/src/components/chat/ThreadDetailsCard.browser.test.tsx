@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { EnvironmentId, ProjectId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
+import "~/index.css";
+
 import { act, render } from "../../../test/render";
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { PopoverCreateHandle } from "../ui/popover";
@@ -219,6 +221,11 @@ it("leaves room for a header card stacked above", async () => {
     <Card threadRef={threadB} inline fixture={fixture} rows={3} headerHeight={200} />,
   );
   await expect.element(card).toHaveAttribute("data-density", "compact");
+  const frame = document.querySelector("[data-thread-details-card]")!.getBoundingClientRect();
+  const aside = card.element().getBoundingClientRect();
+  // The compact content (50px) fits in the 400px placement below the 200px header.
+  expect(frame.height).toBeGreaterThan(50);
+  expect(frame.bottom).toBeLessThanOrEqual(aside.top + placement.height + 0.5);
 });
 
 it("keeps full density when many automations make the content tall", async () => {

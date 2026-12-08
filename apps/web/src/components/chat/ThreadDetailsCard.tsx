@@ -20,9 +20,6 @@ import {
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 
-// Matches the gap-2 between the header card and this one.
-const HEADER_GAP = 8;
-
 export function ThreadDetailsCard({
   threadRef,
   anchor,
@@ -63,19 +60,23 @@ export function ThreadDetailsCard({
   const contentHeights =
     measurements.key === measurementKey ? measurements.heights : { full: 0, compact: 0 };
   const [headerElement, setHeaderElement] = useState<HTMLDivElement | null>(null);
-  const [headerHeight, setHeaderHeight] = useState(0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the header card's DOM height so this card's height budget leaves room for it
+  const [measuredHeaderOffset, setMeasuredHeaderOffset] = useState(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the header card and the gap below it so this card's height budget leaves room for them
   useLayoutEffect(() => {
     if (!headerElement) return;
-    const measure = () => setHeaderHeight(headerElement.offsetHeight);
+    const measure = () => {
+      const headerHeight = headerElement.offsetHeight;
+      const gap = headerElement.parentElement
+        ? Number.parseFloat(getComputedStyle(headerElement.parentElement).rowGap) || 0
+        : 0;
+      setMeasuredHeaderOffset(headerHeight > 0 ? headerHeight + gap : 0);
+    };
     measure();
     return observeResize(headerElement, measure);
   }, [headerElement]);
-  const headerOffset = header && headerHeight > 0 ? headerHeight + HEADER_GAP : 0;
-  const height = Math.max(
-    0,
-    (placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - 52)) - headerOffset,
-  );
+  const headerOffset = header ? measuredHeaderOffset : 0;
+  const outerHeight = placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - 52);
+  const height = Math.max(0, outerHeight - headerOffset);
   const density = resolveThreadDetailsCardDensity(height, contentHeights);
   const measureDetailsCard = canvas?.measureDetailsCard;
   const cardWidth = preferredPlacement?.width;
@@ -205,7 +206,7 @@ export function ThreadDetailsCard({
             right: placement.right,
             top: placement.y,
             width: placement.width,
-            maxHeight: height,
+            maxHeight: outerHeight,
           }}
           data-density={density}
           data-thread-details-panel="inline"
