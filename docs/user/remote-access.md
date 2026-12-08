@@ -73,7 +73,7 @@ This installs an AppArmor profile for Chrome's sandbox plus missing libraries an
 
 Link two T3 Code machines (beta) so agents on one can launch, message, delegate to, and manage threads on the other.
 
-1. Enable **Settings → Labs → Linked environments** on **both** machines (or `"linkedEnvironmentsEnabled": true` in `userdata/settings.json`).
+1. Linked environments is on by default. To turn it off on a machine, use **Settings → Labs → Linked environments** there (or `"linkedEnvironmentsEnabled": false` in `userdata/settings.json`); both machines need it on to link.
 2. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `t3 environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking.
 3. Links are one-way (tick **Also link … back** for two-way) and do not chain. Links expire after 30 days of inactivity and can be revoked in **Settings → Sharing & access** or **Forget**.
 
@@ -87,6 +87,10 @@ Open a delegated task or thread link on a linked machine to follow it live (read
 ### Continue a thread on another machine
 
 A thread can move to a linked machine with its conversation and its code: commits you have not pushed, uncommitted edits and new files. Choose **Continue on another machine** from the thread's menu or the command palette (the thread's long-press menu on mobile), then pick the machine. The thread has to be idle.
+
+You can also pick the machine with the chip just before the model picker in the composer, the way you pick a model, on desktop, web and mobile. Nothing moves until your next message: that message moves the thread and runs there as yours. If a turn is running, or the thread is waiting on background work, the message waits for it and for anything already queued, and the thread takes no other message until it has moved. Remove the queued message, or choose **Keep it here**, to stay. A machine this app is connected to but not linked to is linked both ways, with full access, when you send. A send that fails right away leaves your whole message in the composer, files included.
+
+If the move fails after the other machine was asked, desktop and web put your message back in the composer with the machine still picked, so sending again retries; its attached files do not come with it, and the app says so: attach them again before you send. On mobile the message waits for desktop or web to take it back, and moving the thread again from mobile waits until then. On mobile you need to be online to move a thread with a message, and messages still waiting on the device go first.
 
 You can also tell the agent to move it, for example "I need to wrap up, move this to my VPS". The agent can only ask: a card in the thread lets you pick the machine and confirm, or decline. Once you accept, the agent finishes its reply, then the thread moves and picks up where it said it would. Sending a message before then cancels the move.
 

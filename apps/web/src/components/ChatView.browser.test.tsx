@@ -46,8 +46,11 @@ import { environmentThreadDetails } from "~/state/threads";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
+  acceptAttachmentUploads,
   answerAssetUrls,
   answerRpc,
+  setProviders,
+  CODEX_PROVIDER,
   assistantItem,
   dispatchedCommands,
   emitThreadEvent,
@@ -66,31 +69,6 @@ const PNG = Uint8Array.from(
   ),
   (char) => char.charCodeAt(0),
 );
-
-/** Accepts every attachment upload without sending its bytes, until disposed. */
-function acceptAttachmentUploads(): Disposable {
-  const mint = answerRpc(WS_METHODS.attachmentsCreateUploadUrl, () =>
-    Effect.succeed({ attachmentId: "upload-1", relativeUrl: "/upload", expiresAt: 0 }),
-  );
-  // Sending verifies each ready upload still exists on the server.
-  const verify = answerRpc(WS_METHODS.assetsCreateUrl, () =>
-    Effect.succeed({ relativeUrl: "/upload-1", expiresAt: 0 }),
-  );
-  const status = vi.spyOn(XMLHttpRequest.prototype, "status", "get").mockReturnValue(200);
-  const send = vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(function (
-    this: XMLHttpRequest,
-  ) {
-    queueMicrotask(() => this.dispatchEvent(new ProgressEvent("load")));
-  });
-  return {
-    [Symbol.dispose]: () => {
-      send.mockRestore();
-      status.mockRestore();
-      mint[Symbol.dispose]();
-      verify[Symbol.dispose]();
-    },
-  };
-}
 
 // One input event, where typing a key at a time takes seconds on a loaded CI runner.
 const insertText = (text: string) => cdp().send("Input.insertText", { text });
@@ -1005,6 +983,59 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
       expect.objectContaining({ manualContinuationOfRunId: interruptedRun.id }),
     ),
   );
+});
+
+it("with no other machine, the composer names the thread's machine without offering a choice", async () => {
+  const thread = threadWithHistory("one-machine", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText("Answer 0 for one-machine.")).toBeVisible();
+  const footer = page.elementLocator(
+    document.querySelector('[data-chat-composer-footer-controls="true"]')!,
+  );
+  await expect.element(footer.getByText("Render scenarios")).toBeVisible();
+  await expect.element(page.getByRole("combobox", { name: /^Run on/ })).not.toBeInTheDocument();
+});
+
+it("a machine with no provider still shows the machine chip beside the provider notice", async () => {
+  const thread = threadWithHistory("no-provider", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText("Answer 0 for no-provider.")).toBeVisible();
+  // The app keeps one config subscription across tests, so the providers go away on it.
+  await using _providers = {
+    [Symbol.asyncDispose]: () => setProviders([CODEX_PROVIDER]),
+  };
+  await setProviders([]);
+  await vi.waitFor(() => {
+    const footer = document.querySelector('[data-chat-composer-footer-controls="true"]');
+    expect(footer?.querySelector('[data-chat-provider-unavailable="true"]')).toBeTruthy();
+    expect(footer?.querySelector("[data-composer-machine-control]")?.textContent).toContain(
+      "Render scenarios",
+    );
+  });
 });
 
 it("opening a thread or returning to the window on a touch tablet does not focus the composer", async () => {

@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomValue } from "@effect/atom-react";
 import { StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import {
   isAtomCommandInterrupted,
@@ -16,7 +16,11 @@ import * as Dialog from "../../components/ui/Dialog";
 import { cn } from "../../lib/cn";
 import { useEnvironments } from "../../state/environments";
 import { useConnectLinkedEnvironment } from "../../state/linkedThread";
-import { threadHandoffEnvironment, useCanMoveThreads } from "../../state/threadHandoff";
+import {
+  dismissedThreadHandoffsAtom,
+  threadHandoffEnvironment,
+  useCanMoveThreads,
+} from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
@@ -87,7 +91,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   );
   const { presentationById } = useEnvironments();
   const [cancelling, setCancelling] = useState(false);
-  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useAtom(dismissedThreadHandoffsAtom);
   const handoff = thread.handoff;
   const moved = handoff?.state === "departed" ? handoff : null;
   const movedId = moved?.handoffId;
@@ -124,7 +128,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   if (handoff === null && threadAwaitsAdoption(thread)) {
     return <AdoptMovedThread thread={thread} canAdopt={canAdopt} />;
   }
-  if (handoff === null || (handoff.state === "failed" && dismissed === handoff.handoffId)) {
+  if (handoff === null || (handoff.state === "failed" && dismissed.has(handoff.handoffId))) {
     return null;
   }
   const machine = handoff.label;
@@ -133,7 +137,8 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
     setCancelling(true);
     const result = await cancel({
       environmentId: thread.environmentId,
-      input: { threadId: thread.id },
+      // Only the move this card shows; a newer one is refused, not ended.
+      input: { threadId: thread.id, handoffId: handoff.handoffId },
     });
     setCancelling(false);
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
@@ -158,9 +163,16 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
     );
   };
 
+  // A move that carries the user's message waits behind the queue, and removing it drops the message.
+  const carriesMessage = handoff.state === "pending" && handoff.message !== undefined;
+  // A failed move's message waits on the server until desktop or web takes it back; until then a
+  // move without it is refused, and once taken back the move can be tried again from here.
+  const returnsMessage = handoff.state === "failed" && handoff.message !== undefined;
   const title =
     handoff.state === "pending"
-      ? gt`Moving to ${{ machine }} when this turn ends`
+      ? carriesMessage
+        ? gt`Moving to ${{ machine }} after this turn`
+        : gt`Moving to ${{ machine }} when this turn ends`
       : handoff.state === "departing"
         ? gt`Moving to ${{ machine }}…`
         : handoff.state === "departed"
@@ -170,7 +182,11 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
           : gt`Could not move to ${{ machine }}`;
   const detail =
     handoff.state === "pending"
-      ? gt`Sending a message keeps it here instead.`
+      ? !carriesMessage
+        ? gt`Sending a message keeps it here instead.`
+        : handoff.held === true
+          ? gt`Stopped. Resume to move it.`
+          : gt`Your message runs there once everything queued here is done.`
       : handoff.state === "departed"
         ? gt`This copy is read-only.`
         : handoff.state === "failed"
@@ -188,9 +204,14 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
         {title}
       </Text>
       {detail === null ? null : <Text className="text-sm text-foreground-secondary">{detail}</Text>}
+      {returnsMessage ? (
+        <Text className="text-sm text-foreground-secondary">
+          {gt`Your message was not sent. It comes back in the composer on desktop or web.`}
+        </Text>
+      ) : null}
       {handoff.state === "pending" ? (
         <Button
-          label={gt`Keep it here`}
+          label={carriesMessage ? gt`Remove from queue and keep the thread here` : gt`Keep it here`}
           size="compact"
           loading={cancelling}
           disabled={!canMove}
@@ -205,7 +226,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
         />
       ) : handoff.state === "failed" ? (
         <View className="flex-row gap-2">
-          {canMove ? (
+          {canMove && !returnsMessage ? (
             <Button
               label={gt`Try again`}
               size="compact"
@@ -221,7 +242,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
             label={gt`Dismiss`}
             size="compact"
             tone="text"
-            onPress={() => setDismissed(handoff.handoffId)}
+            onPress={() => setDismissed(new Set([...dismissed, handoff.handoffId]))}
           />
         </View>
       ) : null}

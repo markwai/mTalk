@@ -39,13 +39,19 @@ import {
   resolveLockedWorkspaceLabel,
   resolvePreviousWorktreeLabel,
   resolvePreviousWorktreeSeed,
-  shouldShowEnvironmentIndicator,
 } from "./BranchToolbar.logic";
 import {
   BranchToolbarBranchSelector,
   type BranchToolbarBranchSelectorHandle,
 } from "./BranchToolbarBranchSelector";
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
+import type { MachinePickControl } from "./chat/useComposerMachinePick";
+import {
+  machinePickCanRetry,
+  MachinePickCurrentBody,
+  MachinePickRowBody,
+  MachinePickStatus,
+} from "./chat/MachinePickRows";
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
@@ -57,7 +63,7 @@ import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
 } from "./chat/threadDetailsPanelStyles";
-import { ComposerControl } from "./chat/ComposerControl";
+import { ComposerControl, type ComposerControlSize } from "./chat/ComposerControl";
 import {
   Menu,
   MenuGroup,
@@ -72,7 +78,6 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "./ui/menu";
-import { Separator } from "./ui/separator";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { useComposerMenuProps } from "./chat/composerEventScope";
@@ -119,6 +124,8 @@ interface BranchToolbarProps {
   trailing?: ReactNode;
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
+  /** On a started thread: the machine its next message moves it to. */
+  machinePick?: MachinePickControl | null;
 }
 
 function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string) {
@@ -179,6 +186,7 @@ interface RunContextSelectorProps {
   onUsePreviousWorktree: () => void;
   addTargets: readonly AddProjectTarget[];
   onAddToMachine: (environmentId: EnvironmentId) => void;
+  machinePick: MachinePickControl | null;
 }
 
 const RunContextSelector = memo(function RunContextSelector({
@@ -203,12 +211,24 @@ const RunContextSelector = memo(function RunContextSelector({
   onUsePreviousWorktree,
   addTargets,
   onAddToMachine,
+  machinePick,
 }: RunContextSelectorProps) {
   const gt = useGT();
   const m = useMessages();
   const composerFloatingLayerProps = useComposerMenuProps();
-  const activeEnvironment =
+  const currentEnvironment =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
+  const pickedRow = machinePick?.rows?.find((row) => row.environmentId === machinePick.picked);
+  // A picked machine shows in place of the current one until the next message moves the thread.
+  const activeEnvironment =
+    machinePick?.pickedLabel != null && currentEnvironment !== null
+      ? {
+          ...currentEnvironment,
+          label: machinePick.pickedLabel,
+          machine: pickedRow?.machine ?? currentEnvironment.machine,
+        }
+      : currentEnvironment;
+  const machineMenu = envLocked && machinePick != null;
   // A folder no worktree can come from runs threads in place, whatever mode was requested.
   const forceNewWorktree = offersWorkspaceModes && requestedForceNewWorktree;
   const effectiveEnvMode = offersWorkspaceModes ? requestedEnvMode : "local";
@@ -227,7 +247,9 @@ const RunContextSelector = memo(function RunContextSelector({
         : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
   const isPanel = displayMode === "panel";
   const workspaceModesLocked = envModeLocked || !offersWorkspaceModes;
-  const isLocked = envLocked || (workspaceModesLocked && (!isPanel || !showEnvironmentPicker));
+  const isLocked = machineMenu
+    ? false
+    : envLocked || (workspaceModesLocked && (!isPanel || !showEnvironmentPicker));
   const workspacePath =
     forceNewWorktree || (effectiveEnvMode === "worktree" && !activeWorktreePath)
       ? null
@@ -311,7 +333,7 @@ const RunContextSelector = memo(function RunContextSelector({
   }
 
   return (
-    <Menu>
+    <Menu {...(machineMenu ? { onOpenChange: machinePick.onOpenChange } : {})}>
       <MenuTrigger
         render={isPanel ? <ThreadDetailsControl part="select" /> : <ComposerControl size="xs" />}
         className={isPanel ? undefined : "min-w-0 max-w-[48%] flex-initial justify-start"}
@@ -334,7 +356,7 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         data-composer-context-control
         data-composer-shortcut={[
-          showEnvironmentPicker && !envLocked ? "composer.host" : "",
+          (showEnvironmentPicker && !envLocked) || machineMenu ? "composer.host" : "",
           !workspaceModesLocked ? "composer.workspace" : "",
         ].join(" ")}
       >
@@ -352,8 +374,13 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         {...(!isPanel ? composerFloatingLayerProps : {})}
       >
-        {availableEnvironments &&
-        ((showEnvironmentPicker && onEnvironmentChange) || addTargets.length > 0) ? (
+        {machineMenu ? (
+          <>
+            <MachinePickMenuGroup control={machinePick} current={currentEnvironment} />
+            {offersWorkspaceModes ? <MenuSeparator /> : null}
+          </>
+        ) : availableEnvironments &&
+          ((showEnvironmentPicker && onEnvironmentChange) || addTargets.length > 0) ? (
           <>
             <MenuGroup>
               <MenuGroupLabel>
@@ -665,6 +692,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   availableEnvironments,
   onEnvironmentChange,
   trailing,
+  machinePick = null,
 }: BranchToolbarProps) {
   const m = useMessages();
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
@@ -726,12 +754,6 @@ export const BranchToolbar = memo(function BranchToolbar({
   const showEnvironmentPicker = hasMultipleEnvironments && onEnvironmentChange !== undefined;
   const activeEnvironmentOption =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
-  // Started threads get no handler but still show which machine they run on,
-  // matching the strip visibility ChatView computes from the same inputs.
-  const showEnvironmentIndicator = shouldShowEnvironmentIndicator({
-    activeEnvironment: activeEnvironmentOption,
-    canPickEnvironment: hasMultipleEnvironments,
-  });
   const [attachStrip, labelsOverflow] = useLabelsOverflow();
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 
@@ -771,6 +793,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             onUsePreviousWorktree={onUsePreviousWorktree}
             addTargets={addTargets}
             onAddToMachine={onAddToMachine}
+            machinePick={machinePick}
           />
         ) : null}
         {panelSection !== "workspace" ? (
@@ -801,71 +824,43 @@ export const BranchToolbar = memo(function BranchToolbar({
       data-compact={labelsOverflow ? "" : undefined}
       className={cn("gap-1 text-xs font-normal text-foreground/70 dark:text-muted-foreground")}
     >
+      {/* The machine has its own chip beside the model picker, so the strip holds the workspace. */}
       {showGitControls ? (
         <div className="contents @xl/composer-surface:hidden">
           <RunContextSelector
             forceNewWorktree={forceNewWorktree}
             offersWorkspaceModes={showGitControls}
-            autoEnvironmentLabel={autoEnvironmentLabel}
-            onAutoEnvironment={onAutoEnvironment}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
             availableEnvironments={availableEnvironments}
-            showEnvironmentPicker={showEnvironmentPicker}
-            showEnvironmentIndicator={showEnvironmentIndicator}
-            onEnvironmentChange={onEnvironmentChange}
+            showEnvironmentPicker={false}
+            showEnvironmentIndicator={false}
+            onEnvironmentChange={undefined}
             effectiveEnvMode={effectiveEnvMode}
             activeWorktreePath={activeWorktreePath}
             onEnvModeChange={onEnvModeChange}
             previousWorktreeLabel={previousWorktreeLabel}
             previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
             onUsePreviousWorktree={onUsePreviousWorktree}
-            addTargets={addTargets}
+            addTargets={[]}
             onAddToMachine={onAddToMachine}
+            machinePick={null}
           />
         </div>
       ) : null}
-      {showGitControls || showEnvironmentIndicator ? (
-        <div
-          className={cn(
-            "min-h-7 min-w-10 items-center gap-1 sm:min-h-6",
-            showGitControls ? "hidden @xl/composer-surface:flex" : "flex",
-            "flex-1",
-          )}
-        >
-          {showEnvironmentIndicator && availableEnvironments && (
-            <>
-              <BranchToolbarEnvironmentSelector
-                autoEnvironmentLabel={autoEnvironmentLabel}
-                onAutoEnvironment={onAutoEnvironment}
-                envLocked={envLocked}
-                environmentId={environmentId}
-                availableEnvironments={availableEnvironments}
-                {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
-                {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
-              />
-              {showGitControls ? (
-                <Separator
-                  orientation="vertical"
-                  className="mx-0.5 h-3.5!"
-                  data-composer-context-control
-                />
-              ) : null}
-            </>
-          )}
-          {showGitControls ? (
-            <BranchToolbarEnvModeSelector
-              forceNewWorktree={forceNewWorktree}
-              envLocked={envModeLocked}
-              effectiveEnvMode={effectiveEnvMode}
-              activeWorktreePath={activeWorktreePath}
-              onEnvModeChange={onEnvModeChange}
-              previousWorktreeLabel={previousWorktreeLabel}
-              previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
-              onUsePreviousWorktree={onUsePreviousWorktree}
-            />
-          ) : null}
+      {showGitControls ? (
+        <div className="hidden min-h-7 min-w-10 flex-1 items-center gap-1 sm:min-h-6 @xl/composer-surface:flex">
+          <BranchToolbarEnvModeSelector
+            forceNewWorktree={forceNewWorktree}
+            envLocked={envModeLocked}
+            effectiveEnvMode={effectiveEnvMode}
+            activeWorktreePath={activeWorktreePath}
+            onEnvModeChange={onEnvModeChange}
+            previousWorktreeLabel={previousWorktreeLabel}
+            previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
+            onUsePreviousWorktree={onUsePreviousWorktree}
+          />
         </div>
       ) : null}
 
@@ -911,3 +906,90 @@ export const BranchToolbar = memo(function BranchToolbar({
     </ComposerSurface.ContextStrip>
   );
 });
+
+/**
+ * The composer's machine chip, beside the model picker: a draft's machine, a started thread's
+ * pick for its next message, or the machine's name alone when there is nothing to choose.
+ */
+export const ComposerMachineControl = memo(function ComposerMachineControl(props: {
+  readonly size: ComposerControlSize;
+  readonly environmentId: EnvironmentId;
+  readonly projectId: ProjectId;
+  readonly envLocked: boolean;
+  readonly autoEnvironmentLabel?: string | undefined;
+  readonly onAutoEnvironment?: (() => void) | undefined;
+  readonly availableEnvironments: readonly EnvironmentOption[];
+  readonly onEnvironmentChange?: ((environmentId: EnvironmentId) => void) | undefined;
+  readonly machinePick: MachinePickControl | null;
+}) {
+  const projectRef = scopeProjectRef(props.environmentId, props.projectId);
+  const project = useProject(projectRef);
+  const addTargets = useAddProjectTargets(project, props.availableEnvironments);
+  // A project on one machine still gets the picker when it can be added to another.
+  const canPick = props.availableEnvironments.length > 1 || addTargets.length > 0;
+  return (
+    <BranchToolbarEnvironmentSelector
+      size={props.size}
+      autoEnvironmentLabel={props.autoEnvironmentLabel}
+      onAutoEnvironment={props.onAutoEnvironment}
+      envLocked={props.envLocked}
+      environmentId={props.environmentId}
+      availableEnvironments={props.availableEnvironments}
+      {...(canPick && props.onEnvironmentChange !== undefined
+        ? { onEnvironmentChange: props.onEnvironmentChange }
+        : {})}
+      {...(!props.envLocked && addTargets.length > 0
+        ? {
+            onAddToMachine: () =>
+              openAddProjectToMachine({ projectRef, targetEnvironmentId: null }),
+          }
+        : {})}
+      machinePick={props.machinePick}
+    />
+  );
+});
+
+/** The run-context menu's machines on a started thread: the pick moves it with the next message. */
+export function MachinePickMenuGroup(props: {
+  readonly control: MachinePickControl;
+  readonly current: EnvironmentOption | null;
+}) {
+  const { control, current } = props;
+  const currentValue = "machine:current";
+  return (
+    <MenuGroup className="max-w-80">
+      <MenuGroupLabel>
+        <T>Run on</T>
+      </MenuGroupLabel>
+      <MenuRadioGroup
+        value={control.picked ?? currentValue}
+        onValueChange={(value) =>
+          value === currentValue ? control.onKeepHere() : control.onPick(value as EnvironmentId)
+        }
+      >
+        <MenuRadioItem value={currentValue} closeOnClick>
+          <MachinePickCurrentBody control={control} current={current} />
+        </MenuRadioItem>
+        <MachinePickStatus control={control} />
+        {(control.rows ?? [])
+          .filter((row) => !row.current)
+          .map((row) => (
+            <MenuRadioItem
+              key={row.environmentId}
+              value={row.environmentId}
+              disabled={row.reason !== null}
+              closeOnClick
+            >
+              <MachinePickRowBody row={row} />
+            </MenuRadioItem>
+          ))}
+      </MenuRadioGroup>
+      {/* Outside the radio group, so it is an action the keyboard reaches, not a choice. */}
+      {machinePickCanRetry(control) ? (
+        <MenuItem closeOnClick={false} onClick={control.retry}>
+          <T>Retry</T>
+        </MenuItem>
+      ) : null}
+    </MenuGroup>
+  );
+}

@@ -218,6 +218,7 @@ import {
 import { useComposerBottomInset } from "../../components/ComposerSurface";
 import {
   COMPOSER_COLLAPSED_CHROME,
+  type ComposerMachineChipModel,
   ThreadComposer,
   type ThreadComposerProps,
 } from "./ThreadComposer";
@@ -250,6 +251,19 @@ export interface ThreadDetailScreenProps {
     readonly interactionLocked: boolean;
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
+  /** The composer's machine chip, beside its model control. */
+  readonly machineChip?: ComposerMachineChipModel | null;
+  /** The composer waits, saying why, while its message is on its way. */
+  readonly composerLockedReason?: string | null;
+  /** A machine held for the next message: the feed says where it goes, with a way to keep it here. */
+  readonly machinePickNotice?: {
+    readonly from: string | null;
+    readonly to: string;
+    readonly linksOnSend: boolean;
+    /** Why the next send cannot move the thread, said in place of where it would go. */
+    readonly blocked: string | null;
+    readonly onKeepHere: () => void;
+  } | null;
   readonly canOperateThread: boolean;
   readonly selectedThread: EnvironmentThreadShell;
   /** Use this for detail reads; it stays null until queued creation reaches the server. */
@@ -323,6 +337,7 @@ export interface ThreadDetailScreenProps {
     beforeDispatch?: (
       text: string,
       hasAttachmentsOrContext: boolean,
+      answersOnly: boolean,
     ) => Promise<boolean | "responded">,
     onWillEnqueue?: () => void,
   ) => Promise<MessageId | null>;
@@ -850,7 +865,40 @@ function ThreadDetailBody(
       },
     };
   })();
-  const statusLines = [backgroundLine, lifecycleLine].filter((line) => line !== null);
+  const machinePickNotice = props.machinePickNotice ?? null;
+  const machinePickLine: ThreadStatusLineModel | null =
+    machinePickNotice === null
+      ? null
+      : {
+          key: "machine-pick",
+          icon: "arrow.left.arrow.right",
+          label:
+            machinePickNotice.blocked ??
+            (machinePickNotice.linksOnSend
+              ? `${gt`Moves to ${{ machine: machinePickNotice.to }} on next send`} · ${gt`links both machines with full access`}`
+              : gt`Moves to ${{ machine: machinePickNotice.to }} on next send`),
+          // The link disclosure is never cut off on a narrow phone.
+          lines: 3,
+          accessibilityLabel:
+            machinePickNotice.blocked ??
+            [
+              gt`Moves to another machine on next send`,
+              `${machinePickNotice.from ?? gt`This machine`} → ${machinePickNotice.to}`,
+              machinePickNotice.linksOnSend ? gt`links both machines with full access` : null,
+            ]
+              .filter((part) => part !== null)
+              .join(" · "),
+          action: {
+            label: gt`Keep it here`,
+            accessibilityLabel: gt`Keep it here`,
+            // The message is already on its way; keeping the thread here now would not stop it.
+            disabled: (props.composerLockedReason ?? null) !== null,
+            onPress: machinePickNotice.onKeepHere,
+          },
+        };
+  const statusLines = [machinePickLine, backgroundLine, lifecycleLine].filter(
+    (line) => line !== null,
+  );
   const floatingStatus = ((): FloatingWorkingStatus | null => {
     const connectionStatus = connectionFloatingStatus(
       {
@@ -1351,7 +1399,7 @@ function ThreadDetailBody(
     const approvalsToDecline = props.activePendingApprovals;
     const declineBeforeDispatch =
       approvalsToDecline.length > 0 && props.activePendingUserInput === null
-        ? async (text: string, hasAttachmentsOrContext: boolean) => {
+        ? async (text: string, hasAttachmentsOrContext: boolean, answersOnly: boolean) => {
             if (scope.aborted || stillSendable?.() === false || props.respondingApprovalId !== null)
               return false;
             const feedbackTarget = approvalsToDecline[0];
@@ -1367,6 +1415,8 @@ function ThreadDetailBody(
                 ? ("responded" as const)
                 : false;
             }
+            // Declining to redirect needs a new message, which the caller is refusing.
+            if (answersOnly) return false;
             return (
               props.respondingApprovalId === null &&
               (await declinePendingApprovals(approvalsToDecline, props.onRespondToApproval)) &&
@@ -1978,6 +2028,7 @@ function ThreadDetailBody(
                     <>
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
+                        machineChip={props.machineChip ?? null}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
                         editorRef={composerEditorRef}
@@ -2024,14 +2075,19 @@ function ThreadDetailBody(
                         sendBlockedReason={
                           props.draftMode
                             ? props.draftMode.sendBlockedReason
-                            : props.missingWorkspace && props.queuedRunEdit === null
-                              ? gt`Workspace folder missing`
-                              : props.creationState?.kind === "preparing" &&
-                                  !props.creationState.serverOwned
-                                ? gt`Starting the task…`
-                                : null
+                            : (props.composerLockedReason ?? null) !== null
+                              ? props.composerLockedReason
+                              : props.missingWorkspace && props.queuedRunEdit === null
+                                ? gt`Workspace folder missing`
+                                : props.creationState?.kind === "preparing" &&
+                                    !props.creationState.serverOwned
+                                  ? gt`Starting the task…`
+                                  : null
                         }
-                        interactionLocked={props.draftMode?.interactionLocked}
+                        interactionLocked={
+                          props.draftMode?.interactionLocked ??
+                          (props.composerLockedReason ?? null) !== null
+                        }
                         draftKey={props.composerDraftKey ?? undefined}
                         followUpBehavior={
                           props.activePendingApprovals.length > 0 &&

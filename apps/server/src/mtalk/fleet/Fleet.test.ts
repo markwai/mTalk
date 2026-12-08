@@ -5,13 +5,558 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Local git clone test fixture.
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  EventId,
+  ProjectId,
+  ThreadId,
+  type FleetFeedThread,
+  type FleetFeedItem,
+  type FleetFeedQuery,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
-import { FleetIndexDb, buildSafeFtsQuery, normalizeRepoIdentifier } from "./FleetIndexDb.ts";
-import { summarizeToolTurnItem } from "./FleetIndexer.ts";
+import { FleetIndexDb, buildSafeFtsQuery } from "./FleetIndexDb.ts";
+import { normalizeRepoIdentifier, fleetRepositoryIdentity } from "./FleetRepository.ts";
+import { scanLocalState, summarizeToolTurnItem } from "./FleetIndexer.ts";
 import { parseReposJsonText, resolveCloneDestination } from "./FleetService.ts";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as DateTime from "effect/DateTime";
+import * as TestClock from "effect/testing/TestClock";
+import * as ServerConfig from "../../config.ts";
+import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
+import * as PeerLinks from "../../peer/PeerLinks.ts";
+import * as FleetService from "./FleetService.ts";
+
+const peerEnv = EnvironmentId.make("peer");
+const localEnv = EnvironmentId.make("local");
+const timestamp = (n: number) =>
+  DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 11, 1, 0, 0, n)));
+const thread = (id: number, updatedAt = timestamp(id)): FleetFeedThread => ({
+  threadId: ThreadId.make(`thread:${id.toString().padStart(5, "0")}`),
+  projectId: ProjectId.make("project"),
+  projectTitle: "Project",
+  repository: null,
+  title: `Thread ${id}`,
+  branch: null,
+  archived: false,
+  settled: false,
+  createdAt: updatedAt,
+  updatedAt,
+});
+const item = (id: number, updatedAt = timestamp(id)): FleetFeedItem => ({
+  itemId: `msg:${id.toString().padStart(5, "0")}`,
+  threadId: thread(id % 600).threadId,
+  source: "user",
+  text: `Message ${id}`,
+  createdAt: updatedAt,
+  updatedAt,
+});
+function seed(
+  db: FleetIndexDb,
+  environmentId: string,
+  threads: FleetFeedThread[],
+  items: FleetFeedItem[],
+  isLocal = true,
+) {
+  db.ingestFeed({
+    environmentId,
+    label: environmentId,
+    isLocal,
+    syncedAt: timestamp(4000),
+    nextCursor: null,
+    threads,
+    items,
+    repos: [],
+  });
+}
+const serviceDependencies = Layer.mergeAll(
+  ProjectStore.layer,
+  Layer.mock(ServerEnvironment.ServerEnvironment)({
+    getDescriptor: Effect.succeed({
+      environmentId: localEnv,
+      label: "Local",
+      platform: { os: "darwin", arch: "arm64" },
+      serverVersion: "test",
+      capabilities: { repositoryIdentity: true },
+    }),
+  }),
+  Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+    resolve: () => Effect.succeed(null),
+  }),
+  Layer.mock(PeerLinks.PeerLinks)({
+    enabled: Effect.succeed(true),
+    names: Effect.succeed([{ environmentId: peerEnv, label: "Peer" }]),
+    resolve: () =>
+      Effect.succeed({
+        url: "https://peer.example",
+        token: "test-token",
+        capabilities: { repositoryIdentity: true },
+        link: {
+          environmentId: peerEnv,
+          label: "Peer",
+          urls: ["https://peer.example"],
+          access: "full-access",
+          linkedAt: DateTime.makeUnsafe(0),
+          expiresAt: DateTime.makeUnsafe(999999),
+          lastReachedAt: null,
+          lastError: null,
+        },
+      }),
+  }),
+).pipe(
+  Layer.provideMerge(SqlitePersistence.layerMemory),
+  Layer.provideMerge(ServerConfig.layerTest("/test", { prefix: "mtalk-fleet-test-" })),
+  Layer.provideMerge(NodeServices.layer),
+);
+
+const withServices = <A, E, R>(program: Effect.Effect<A, E, R>) =>
+  program.pipe(Effect.provide(serviceDependencies), Effect.scoped);
+
+describe("fleet regression proof", () => {
+  it.each([false, true])(
+    "pages 600 threads and 3000 items without losing skewed or tied timestamps (ties=%s)",
+    (ties) => {
+      const source = new FleetIndexDb(":memory:");
+      const mirror = new FleetIndexDb(":memory:");
+      try {
+        seed(
+          source,
+          peerEnv,
+          Array.from({ length: 600 }, (_, n) => thread(n, timestamp(ties ? 1 : 3000 + n))),
+          Array.from({ length: 3000 }, (_, n) => item(n, timestamp(ties ? 1 : n))),
+        );
+        let cursors: Pick<FleetFeedQuery, "threadCursor" | "itemCursor"> = {};
+        for (let pages = 0; pages < 10; pages++) {
+          const page = source.exportLocalFeed({
+            localEnvironmentId: peerEnv,
+            localLabel: "Peer",
+            since: mirror.getPeerCursor(peerEnv),
+            ...cursors,
+            limit: 500,
+            generatedAt: timestamp(5000),
+          });
+          mirror.ingestFeed({ ...page, isLocal: false, syncedAt: timestamp(5000) });
+          cursors = {
+            threadCursor: page.threadCursor ?? null,
+            itemCursor: page.itemCursor ?? null,
+          };
+          if (!page.threadsHasMore && !page.itemsHasMore) break;
+        }
+        const status = mirror.getStatus(localEnv, "Local");
+        expect({ threads: status.totalThreads, items: status.totalItems }).toEqual({
+          threads: 600,
+          items: 3000,
+        });
+        const end = source.exportLocalFeed({
+          localEnvironmentId: peerEnv,
+          localLabel: "Peer",
+          since: mirror.getPeerCursor(peerEnv),
+          ...cursors,
+          limit: 500,
+          generatedAt: timestamp(5000),
+        });
+        expect(end.threads).toHaveLength(0);
+        expect(end.items).toHaveLength(0);
+      } finally {
+        source.close();
+        mirror.close();
+      }
+    },
+  );
+
+  it("advances a legacy feed to the older list end when either list is full", () => {
+    const mirror = new FleetIndexDb(":memory:");
+    try {
+      const payload = {
+        environmentId: peerEnv,
+        label: "Peer",
+        generatedAt: timestamp(5000),
+        nextCursor: timestamp(3599),
+        repos: [],
+        threads: Array.from({ length: 500 }, (_, n) => thread(n, timestamp(3100 + n))),
+        items: Array.from({ length: 2000 }, (_, n) => item(n)),
+      };
+      expect(mirror.ingestPeerPage(payload, timestamp(5000))).toBe(true);
+      expect(mirror.getPeerCursor(peerEnv)).toBe(timestamp(1998));
+      expect(
+        mirror.ingestPeerPage(
+          { ...payload, threads: [], items: [item(2999)], nextCursor: timestamp(2999) },
+          timestamp(5001),
+        ),
+      ).toBe(false);
+      expect(mirror.getPeerCursor(peerEnv)).toBe(timestamp(2999));
+    } finally {
+      mirror.close();
+    }
+  });
+
+  it("keeps an oversized legacy timestamp boundary pending until the peer supports tie-breakers", () => {
+    const source = new FleetIndexDb(":memory:");
+    const mirror = new FleetIndexDb(":memory:");
+    try {
+      seed(
+        source,
+        peerEnv,
+        [thread(0, timestamp(2))],
+        Array.from({ length: 3000 }, (_, n) => item(n, timestamp(1))),
+      );
+      const page = source.exportLocalFeed({
+        localEnvironmentId: peerEnv,
+        localLabel: "Peer",
+        since: null,
+        limit: 500,
+        generatedAt: timestamp(5000),
+      });
+      const {
+        threadCursor: _thread,
+        itemCursor: _item,
+        threadsHasMore: _threadsMore,
+        itemsHasMore: _itemsMore,
+        ...legacy
+      } = page;
+      expect(mirror.ingestPeerPage({ ...legacy, nextCursor: timestamp(2) }, timestamp(5000))).toBe(
+        true,
+      );
+      expect(mirror.getPeerCursor(peerEnv)).toBeNull();
+      for (let n = 0; n < 3; n++) {
+        const upgraded = source.exportLocalFeed({
+          localEnvironmentId: peerEnv,
+          localLabel: "Peer",
+          since: mirror.getPeerCursor(peerEnv),
+          ...mirror.getPeerFeedCursors(peerEnv),
+          limit: 500,
+          generatedAt: timestamp(5000),
+        });
+        if (!mirror.ingestPeerPage(upgraded, timestamp(5000))) break;
+      }
+      expect(mirror.getStatus(localEnv, "Local").totalItems).toBe(3000);
+    } finally {
+      source.close();
+      mirror.close();
+    }
+  });
+
+  it("counts only mirrored data and evicts oldest rows of the largest peer first", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-budget-"));
+    const db = new FleetIndexDb(NodePath.join(dir, "index.sqlite"));
+    try {
+      seed(db, localEnv, [thread(0)], [{ ...item(0), text: "local".repeat(500_000) }]);
+      seed(db, peerEnv, [thread(0)], [item(0, timestamp(10)), item(1, timestamp(11))], false);
+      const smallEnv = EnvironmentId.make("small");
+      seed(db, smallEnv, [thread(0)], [item(0)], false);
+      expect(db.getDbBytes()).toBeGreaterThan(1024 * 1024);
+      expect(db.enforceDiskBudget(1024 * 1024)).toBe(0);
+      const mirroredBytes = db.getMirroredBytes();
+      expect(db.enforceDiskBudget(mirroredBytes)).toBe(0);
+      expect(db.enforceDiskBudget(mirroredBytes - 1)).toBe(1);
+      const status = db.getStatus(localEnv, "Local");
+      expect(status.peers.find((p) => p.environmentId === localEnv)?.itemCount).toBe(1);
+      expect(status.peers.find((p) => p.environmentId === smallEnv)?.itemCount).toBe(1);
+      expect(
+        db
+          .exportLocalFeed({
+            localEnvironmentId: peerEnv,
+            localLabel: "Peer",
+            since: null,
+            limit: 500,
+            generatedAt: timestamp(5000),
+          })
+          .items.map((i) => i.itemId),
+      ).toEqual([item(1).itemId]);
+      expect(status.peers.find((p) => p.environmentId === peerEnv)?.oldestItemAt).toBe(
+        timestamp(11),
+      );
+    } finally {
+      db.close();
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps explicit cap overrides and can fully prune mirrored titles and FTS rows", () => {
+    const db = new FleetIndexDb(":memory:");
+    try {
+      expect(db.getConfig().maxMirrorBytes).toBe(2 * 1024 ** 3);
+      db.updateConfig({ maxMirrorBytes: 100 * 1024 ** 2 });
+      expect(db.getConfig().maxMirrorBytes).toBe(100 * 1024 ** 2);
+      seed(db, peerEnv, [thread(0)], [item(0)], false);
+      seed(db, localEnv, [thread(0)], [item(0)]);
+      expect(db.enforceDiskBudget(0)).toBe(2);
+      expect(db.getMirroredBytes()).toBe(0);
+      expect(db.getStatus(localEnv, "Local").totalThreads).toBe(1);
+      expect(db.search({ query: "Message", includeLocal: false }, localEnv)).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it.effect("uses origin's host/owner/repo for a real fork resolved with upstream as primary", () =>
+    Effect.gen(function* () {
+      const cwd = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-fork-"));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => NodeFS.rmSync(cwd, { recursive: true, force: true })),
+      );
+      NodeChildProcess.execFileSync("git", ["init", cwd], { stdio: "ignore" });
+      NodeChildProcess.execFileSync("git", [
+        "-C",
+        cwd,
+        "remote",
+        "add",
+        "origin",
+        "https://github.com/markwai/mTalk.git",
+      ]);
+      NodeChildProcess.execFileSync("git", [
+        "-C",
+        cwd,
+        "remote",
+        "add",
+        "upstream",
+        "https://github.com/pingdotgg/t3code.git",
+      ]);
+      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      const identity = yield* resolver.resolve(cwd);
+      expect(identity?.locator.remoteName).toBe("upstream");
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      const projectId = ProjectId.make("fork-project");
+      yield* projects.apply({
+        sequence: 0,
+        eventId: EventId.make("created:fork"),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: timestamp(0),
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId,
+          title: "Fork",
+          workspaceRoot: cwd,
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: timestamp(0),
+          updatedAt: timestamp(0),
+        },
+      });
+      const snapshot = yield* scanLocalState({ since: null });
+      expect(snapshot.repos.map((repo) => repo.repository)).toEqual(["github.com/markwai/mtalk"]);
+
+      expect(fleetRepositoryIdentity(identity)).toEqual({
+        repository: "github.com/markwai/mtalk",
+        remoteUrl: "https://github.com/markwai/mTalk.git",
+      });
+      expect(normalizeRepoIdentifier("https://gitlab.com/markwai/mTalk.git")).toBe(
+        "gitlab.com/markwai/mtalk",
+      );
+    }).pipe(
+      Effect.provide(
+        RepositoryIdentityResolver.layer.pipe(Layer.provideMerge(serviceDependencies)),
+      ),
+      Effect.scoped,
+    ),
+  );
+
+  it.effect(
+    "catches up in one sync, persists independent cursors, and stops at 20 pages per cycle",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const source = new FleetIndexDb(":memory:");
+          yield* Effect.addFinalizer(() => Effect.sync(() => source.close()));
+          seed(
+            source,
+            peerEnv,
+            Array.from({ length: 600 }, (_, n) => thread(n, timestamp(3000 + n))),
+            Array.from({ length: 3000 }, (_, n) => item(n)),
+          );
+          let requests = 0;
+          let neverCaughtUp = false;
+          const service = yield* FleetService.make({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn: async (url) => {
+              requests++;
+              const params = new URL(String(url)).searchParams;
+              const payload = source.exportLocalFeed({
+                localEnvironmentId: peerEnv,
+                localLabel: "Peer",
+                since: params.get("since"),
+                limit: 500,
+                generatedAt: timestamp(5000),
+                ...(params.has("threadCursor")
+                  ? { threadCursor: JSON.parse(params.get("threadCursor")!) }
+                  : {}),
+                ...(params.has("itemCursor")
+                  ? { itemCursor: JSON.parse(params.get("itemCursor")!) }
+                  : {}),
+              });
+              return Response.json(neverCaughtUp ? { ...payload, threadsHasMore: true } : payload);
+            },
+          });
+          expect((yield* service.syncNow()).syncedPeers).toBe(1);
+          expect(requests).toBe(2);
+          const status = yield* service.status();
+          expect(status.totalThreads).toBe(600);
+          expect(status.totalItems).toBe(3000);
+          expect((yield* service.search({ query: "Thread 599" })).matches[0]?.threadId).toBe(
+            thread(599).threadId,
+          );
+          neverCaughtUp = true;
+          requests = 0;
+          yield* service.syncNow();
+          expect(requests).toBe(20);
+        }),
+      ),
+  );
+
+  it.effect(
+    "drains skewed pages from a legacy peer whose cursor advances to the newer list end",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const source = new FleetIndexDb(":memory:");
+          yield* Effect.addFinalizer(() => Effect.sync(() => source.close()));
+          seed(
+            source,
+            peerEnv,
+            Array.from({ length: 600 }, (_, n) => thread(n, timestamp(3000 + n))),
+            Array.from({ length: 3000 }, (_, n) => item(n)),
+          );
+          const service = yield* FleetService.make({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn: async (url) => {
+              const page = source.exportLocalFeed({
+                localEnvironmentId: peerEnv,
+                localLabel: "Peer",
+                since: new URL(String(url)).searchParams.get("since"),
+                limit: 500,
+                generatedAt: timestamp(5000),
+              });
+              const ends = [...page.threads, ...page.items].map((row) => row.updatedAt).sort();
+              return Response.json({
+                environmentId: page.environmentId,
+                label: page.label,
+                generatedAt: page.generatedAt,
+                nextCursor: ends.at(-1) ?? page.nextCursor,
+                threads: page.threads,
+                items: page.items,
+                repos: page.repos,
+              });
+            },
+          });
+          yield* service.syncNow();
+          const status = yield* service.status();
+          expect(status.totalThreads).toBe(600);
+          expect(status.totalItems).toBe(3000);
+        }),
+      ),
+  );
+
+  it.effect("reads changed pull intervals on subsequent cycles", () =>
+    withServices(
+      Effect.gen(function* () {
+        let requests = 0;
+        const service = yield* FleetService.make({
+          dbPath: ":memory:",
+          fetchFn: async () => {
+            requests++;
+            return Response.json({
+              environmentId: peerEnv,
+              label: "Peer",
+              generatedAt: timestamp(5000),
+              nextCursor: timestamp(1),
+              threads: [thread(0)],
+              items: [item(0)],
+              repos: [],
+            });
+          },
+        });
+        yield* TestClock.adjust("3 seconds");
+        const initial = requests;
+        expect(initial).toBeGreaterThan(0);
+        yield* TestClock.adjust("30 seconds");
+        yield* service.updateConfig({ syncIntervalSeconds: 15 });
+        yield* TestClock.adjust("30 seconds");
+        expect(requests).toBe(initial + 1);
+        yield* TestClock.adjust("15 seconds");
+        expect(requests).toBe(initial + 2);
+      }),
+    ),
+  );
+
+  it.effect("reports real sync time through search even with no local rows", () =>
+    withServices(
+      Effect.gen(function* () {
+        const service = yield* FleetService.make({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+        });
+        yield* service.updateConfig({ mirrorRole: "spoke" });
+        yield* service.syncNow();
+        const first = yield* service.search({ query: "Message" });
+        yield* TestClock.adjust("30 seconds");
+        expect((yield* service.search({ query: "Message" })).indexUpdatedAt).toBe(
+          first.indexUpdatedAt,
+        );
+      }),
+    ),
+  );
+
+  it("resumes separate cursors after restarting the mirror without skipping the remaining page", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-resume-"));
+    const path = NodePath.join(dir, "index.sqlite");
+    const source = new FleetIndexDb(":memory:");
+    let mirror = new FleetIndexDb(path);
+    try {
+      seed(
+        source,
+        peerEnv,
+        Array.from({ length: 600 }, (_, n) => thread(n, timestamp(3000 + n))),
+        Array.from({ length: 3000 }, (_, n) => item(n)),
+      );
+      const next = () =>
+        source.exportLocalFeed({
+          localEnvironmentId: peerEnv,
+          localLabel: "Peer",
+          since: mirror.getPeerCursor(peerEnv),
+          ...mirror.getPeerFeedCursors(peerEnv),
+          limit: 500,
+          generatedAt: timestamp(5000),
+        });
+      expect(mirror.ingestPeerPage(next(), timestamp(5000))).toBe(true);
+      mirror.close();
+      mirror = new FleetIndexDb(path);
+      expect(mirror.ingestPeerPage(next(), timestamp(5001))).toBe(false);
+      expect(mirror.getStatus(localEnv, "Local").totalItems).toBe(3000);
+      expect(mirror.getStatus(localEnv, "Local").totalThreads).toBe(600);
+    } finally {
+      source.close();
+      mirror.close();
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reports the stored index time instead of the time it is queried", () => {
+    const db = new FleetIndexDb(":memory:");
+    try {
+      seed(db, localEnv, [thread(0)], [item(0)]);
+      expect(db.getIndexUpdatedAt()).toBe(timestamp(4000));
+      expect(db.getIndexUpdatedAt()).toBe(timestamp(4000));
+    } finally {
+      db.close();
+    }
+  });
+});
 
 describe("mTalk FleetIndexDb & Mirror Sync", () => {
   it("indexes titles, messages, tool calls, and archived/settled threads with safe FTS5 queries", () => {
@@ -201,7 +746,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
 
       // Mirror sees spoke's repo in Fleet Repo Catalog
       const catalog = mirrorDb.listRepos();
-      expect(catalog.map((r) => r.repository)).toContain("acme/billing-service");
+      expect(catalog.map((r) => r.repository)).toContain("github.com/acme/billing-service");
       expect(catalog[0]?.presentOn[0]?.machineLabel).toBe("Always-On Mini");
 
       // 2. Spoke goes to sleep (unreachable)
@@ -274,9 +819,19 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
   });
 
   it("parses repos.json format, normalizes repo identifiers, and resolves clone paths", () => {
-    expect(normalizeRepoIdentifier("git@github.com:Acme/My-Repo.git")).toBe("acme/my-repo");
-    expect(normalizeRepoIdentifier("https://github.com/Acme/My-Repo.git")).toBe("acme/my-repo");
-    expect(normalizeRepoIdentifier("Acme/My-Repo")).toBe("acme/my-repo");
+    expect(normalizeRepoIdentifier("git@github.com:Acme/My-Repo.git")).toBe(
+      "github.com/acme/my-repo",
+    );
+    expect(normalizeRepoIdentifier("https://github.com/Acme/My-Repo.git")).toBe(
+      "github.com/acme/my-repo",
+    );
+    expect(normalizeRepoIdentifier("Acme/My-Repo")).toBe("github.com/acme/my-repo");
+    expect(normalizeRepoIdentifier("dev.azure.com/org/my%20proj/repo")).toBe(
+      "dev.azure.com/org/my%20proj/repo",
+    );
+    const srht = normalizeRepoIdentifier("https://git.sr.ht/~alice/my-repo");
+    expect(srht).toBe("git.sr.ht/~alice/my-repo");
+    expect(normalizeRepoIdentifier(srht!)).toBe("git.sr.ht/~alice/my-repo");
 
     const parsed = parseReposJsonText(
       JSON.stringify({
@@ -306,7 +861,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       }),
     );
     expect(parsedMap.repos).toHaveLength(2);
-    expect(parsedMap.repos[0]?.repository).toBe("acme/core-api");
+    expect(parsedMap.repos[0]?.repository).toBe("github.com/acme/core-api");
     expect(parsedMap.repos[1]?.path).toBe("~/.dotfiles");
 
     const destDefault = resolveCloneDestination({
@@ -387,6 +942,216 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       expect(NodeFS.existsSync(NodePath.join(targetDir, ".git"))).toBe(true);
       expect(NodeFS.readFileSync(NodePath.join(targetDir, "README.md"), "utf8")).toBe("# Demo\n");
     } finally {
+      NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("paging_v2 migration clears stale fork repos/presence, keeps local cursor, resets remote cursor, and reconciles threads", () => {
+    const tmpRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-mig-"));
+    const dbPath = NodePath.join(tmpRoot, "fleet-index.sqlite");
+    try {
+      // Seed a legacy pre-paging_v2 database with fork keyed to upstream and a manual override.
+      const seed = new NodeSqlite.DatabaseSync(dbPath);
+      seed.exec(`
+        CREATE TABLE fleet_config (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);
+        CREATE TABLE fleet_peers (
+          environment_id TEXT PRIMARY KEY, label TEXT NOT NULL, reachable INTEGER NOT NULL DEFAULT 1,
+          is_local INTEGER NOT NULL DEFAULT 0, last_synced_at TEXT, last_error TEXT, cursor_updated_at TEXT
+        );
+        CREATE TABLE fleet_threads (
+          environment_id TEXT NOT NULL, thread_id TEXT NOT NULL, project_id TEXT NOT NULL,
+          project_title TEXT NOT NULL, repository TEXT, title TEXT NOT NULL, branch TEXT,
+          archived INTEGER NOT NULL DEFAULT 0, settled INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (environment_id, thread_id)
+        );
+        CREATE TABLE fleet_items (
+          environment_id TEXT NOT NULL, item_id TEXT NOT NULL, thread_id TEXT NOT NULL,
+          source TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+          PRIMARY KEY (environment_id, item_id)
+        );
+        CREATE VIRTUAL TABLE fleet_items_fts USING fts5(
+          title, text, project_title, repository, machine_label,
+          environment_id UNINDEXED, thread_id UNINDEXED, item_id UNINDEXED, source UNINDEXED
+        );
+        CREATE TABLE fleet_fts_map (
+          environment_id TEXT NOT NULL, item_id TEXT NOT NULL, fts_rowid INTEGER NOT NULL,
+          PRIMARY KEY (environment_id, item_id)
+        );
+        CREATE TABLE fleet_repos (
+          repository TEXT PRIMARY KEY, remote_url TEXT, title TEXT NOT NULL, default_branch TEXT,
+          dir TEXT, path TEXT, skip INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE fleet_repo_presence (
+          repository TEXT NOT NULL, environment_id TEXT NOT NULL, project_id TEXT NOT NULL,
+          workspace_root TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (repository, environment_id)
+        );
+        INSERT INTO fleet_peers VALUES
+          ('local', 'This Mac', 1, 1, '2026-12-07T00:00:00.000Z', NULL, '2026-12-07T00:00:00.000Z'),
+          ('peer', 'Other Mac', 1, 0, '2026-12-07T00:00:00.000Z', NULL, '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_repos VALUES
+          ('pingdotgg/t3code', 'https://github.com/pingdotgg/t3code.git', 'mTalk', 'main', NULL, NULL, 0, '2026-12-07T00:00:00.000Z'),
+          ('acme/manual', 'https://github.com/acme/manual.git', 'Manual', 'main', 'custom-dir', NULL, 0, '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_repo_presence VALUES
+          ('pingdotgg/t3code', 'local', 'proj-mtalk', '/Users/dev/mTalk', '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_threads VALUES
+          ('local', 'thread-1', 'proj-mtalk', 'mTalk', 'pingdotgg/t3code', 'Fork work', 'main', 0, 0, '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_items VALUES
+          ('local', 'item-1', 'thread-1', 'assistant', 'unique fork reconcile payload', '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_items_fts (rowid, title, text, project_title, repository, machine_label, environment_id, thread_id, item_id, source) VALUES
+          (1, 'Fork work', 'Fork work main', 'mTalk', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'title:thread-1', 'title'),
+          (2, 'Fork work', 'unique fork reconcile payload', 'mTalk', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'item-1', 'assistant');
+        INSERT INTO fleet_fts_map VALUES
+          ('local', 'title:thread-1', 1),
+          ('local', 'item-1', 2);
+      `);
+      seed.close();
+
+      const db = new FleetIndexDb(dbPath);
+      try {
+        // Local cursor stays intact (no 17s full replay); remote peer cursor resets for lossless re-pull.
+        expect(db.getPeerCursor(localEnv)).toBe("2026-12-07T00:00:00.000Z");
+        expect(db.getPeerCursor(peerEnv)).toBeNull();
+        // Auto-discovered upstream fork key is cleared; manual override is preserved & normalized.
+        const reposAfterMig = db.listRepos();
+        expect(reposAfterMig.map((r) => r.repository)).toEqual(["github.com/acme/manual"]);
+        expect(reposAfterMig[0]?.dir).toBe("custom-dir");
+
+        // Next local scan repopulates origin-first repo & reconciles existing local thread repository.
+        db.ingestFeed({
+          environmentId: localEnv,
+          label: "This Mac",
+          isLocal: true,
+          syncedAt: "2026-12-07T01:00:00.000Z",
+          nextCursor: "2026-12-07T00:00:00.000Z",
+          threads: [],
+          items: [],
+          repos: [
+            {
+              repository: "github.com/markwai/mtalk",
+              remoteUrl: "https://github.com/markwai/mtalk.git",
+              title: "mTalk",
+              defaultBranch: "main",
+              dir: null,
+              path: null,
+              skip: false,
+              projectId: ProjectId.make("proj-mtalk"),
+              workspaceRoot: "/Users/dev/mTalk",
+            },
+          ],
+        });
+        const repos = db.listRepos();
+        expect(repos.map((r) => r.repository)).toEqual([
+          "github.com/acme/manual",
+          "github.com/markwai/mtalk",
+        ]);
+        expect(
+          repos.find((r) => r.repository === "github.com/markwai/mtalk")?.presentOn,
+        ).toHaveLength(1);
+        const exported = db.exportLocalFeed({
+          localEnvironmentId: localEnv,
+          localLabel: "This Mac",
+          since: null,
+          limit: 50,
+          generatedAt: "2026-12-07T01:00:00.000Z",
+        });
+        expect(exported.threads[0]?.repository).toBe("github.com/markwai/mtalk");
+        const ftsHits = db.search({ query: "markwai reconcile" }, localEnv);
+        expect(ftsHits).toHaveLength(1);
+        expect(ftsHits[0]?.repository).toBe("github.com/markwai/mtalk");
+        const titleHits = db.search({ query: "markwai main" }, localEnv);
+        expect(titleHits).toHaveLength(1);
+        expect(titleHits[0]?.source).toBe("title");
+        expect(titleHits[0]?.repository).toBe("github.com/markwai/mtalk");
+      } finally {
+        db.close();
+      }
+    } finally {
+      NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("updates item FTS rows when a thread arrives after its items without rewriting unchanged rows", () => {
+    const tmpRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-fts-"));
+    const dbPath = NodePath.join(tmpRoot, "fleet-index.sqlite");
+    const db = new FleetIndexDb(dbPath);
+    try {
+      const tId = ThreadId.make("thread:late");
+      const pId = ProjectId.make("project:late");
+      // Item arrives before its thread.
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(1),
+        nextCursor: timestamp(1),
+        threads: [],
+        items: [
+          {
+            itemId: "item:early",
+            threadId: tId,
+            source: "assistant",
+            text: "unique early payload token",
+            createdAt: timestamp(1),
+            updatedAt: timestamp(1),
+          },
+        ],
+        repos: [],
+      });
+      // Thread arrives later with its title; item FTS row should pick up the title.
+      const lateThread: FleetFeedThread = {
+        threadId: tId,
+        projectId: pId,
+        projectTitle: "LateProj",
+        repository: "github.com/acme/late",
+        title: "QuantumWidget Title",
+        branch: "main",
+        archived: false,
+        settled: false,
+        createdAt: timestamp(2),
+        updatedAt: timestamp(2),
+      };
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(2),
+        nextCursor: timestamp(2),
+        threads: [lateThread],
+        items: [],
+        repos: [],
+      });
+      const hits = db.search({ query: "QuantumWidget early" }, localEnv);
+      expect(hits).toHaveLength(1);
+      expect(hits[0]?.title).toBe("QuantumWidget Title");
+
+      // Re-ingesting the unchanged thread should not rewrite item FTS storage rows.
+      const check = new NodeSqlite.DatabaseSync(dbPath, { readOnly: true });
+      try {
+        const before = (
+          check.prepare("SELECT COUNT(*) AS n FROM fleet_items_fts_data").get() as { n: number }
+        ).n;
+        for (let i = 0; i < 5; i++) {
+          db.ingestFeed({
+            environmentId: peerEnv,
+            label: "Peer",
+            isLocal: false,
+            syncedAt: timestamp(10 + i),
+            nextCursor: timestamp(10 + i),
+            threads: [{ ...lateThread, updatedAt: timestamp(10 + i) }],
+            items: [],
+            repos: [],
+          });
+        }
+        const after = (
+          check.prepare("SELECT COUNT(*) AS n FROM fleet_items_fts_data").get() as { n: number }
+        ).n;
+        // Only the title row updates; the item row is untouched, so FTS segments stay minimal.
+        expect(after - before).toBeLessThanOrEqual(5);
+      } finally {
+        check.close();
+      }
+    } finally {
+      db.close();
       NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });

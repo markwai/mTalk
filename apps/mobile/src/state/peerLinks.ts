@@ -1,11 +1,12 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   linkableMachines,
-  linkedEnvironmentNames,
+  linkedEnvironmentsRead,
   offersLinkedEnvironments,
 } from "@t3tools/client-runtime/link-request";
 import { createPeerLinkEnvironmentAtoms } from "@t3tools/client-runtime/state/peerLinks";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -16,6 +17,17 @@ import { useAtomCommand } from "./use-atom-command";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
 
+/** Each listed machine's own links, keyed by the ids joined with newlines so equal lists share one atom. */
+export const peerLinkListsAtom = Atom.family((key: string) =>
+  Atom.make((get) =>
+    key === ""
+      ? []
+      : (key.split("\n") as EnvironmentId[]).map((environmentId) =>
+          get(peerLinkEnvironment.list({ environmentId, input: {} })),
+        ),
+  ).pipe(Atom.withLabel(`peer-links:lists:${key}`)),
+);
+
 /**
  * The machines `environmentId` links to, by name, while it offers links, and none otherwise.
  * Its agents can read threads there, and so can a client allowed to read threads on it.
@@ -25,10 +37,22 @@ export function useLinkedEnvironments(
   environmentId: EnvironmentId | null,
   wanted: ReadonlyArray<EnvironmentId> = [],
 ): ReadonlyMap<EnvironmentId, string> {
+  return useLinkedEnvironmentsRead(environmentId, wanted).names;
+}
+
+/**
+ * `useLinkedEnvironments`, and whether the names are known: not while this app lacks that
+ * machine's config or its list has not answered.
+ */
+export function useLinkedEnvironmentsRead(
+  environmentId: EnvironmentId | null,
+  wanted: ReadonlyArray<EnvironmentId> = [],
+): { readonly names: ReadonlyMap<EnvironmentId, string>; readonly known: boolean } {
   const { environments } = useEnvironments();
-  const offered = offersLinkedEnvironments(
-    environments.find((environment) => environment.environmentId === environmentId)?.serverConfig,
-  );
+  const serverConfig = environments.find(
+    (environment) => environment.environmentId === environmentId,
+  )?.serverConfig;
+  const offered = offersLinkedEnvironments(serverConfig);
   const queried = offered ? environmentId : null;
   const links = useEnvironmentQuery(
     queried === null ? null : peerLinkEnvironment.names({ environmentId: queried, input: {} }),
@@ -50,8 +74,15 @@ export function useLinkedEnvironments(
     if (refreshKey !== "") refreshLacking();
   }, [refreshKey]);
   return useMemo(
-    () => linkedEnvironmentNames({ links: offered ? (links.data?.links ?? []) : [], environments }),
-    [environments, links.data, offered],
+    () =>
+      linkedEnvironmentsRead({
+        environmentId,
+        configKnown: serverConfig != null,
+        offered,
+        links: links.data?.links ?? null,
+        environments,
+      }),
+    [environmentId, serverConfig, environments, links.data, offered],
   );
 }
 
@@ -84,4 +115,22 @@ export function useLinkableMachines(environmentId: EnvironmentId, enabled: boole
     links: links.data?.links ?? [],
     connect: discovery.environments,
   });
+}
+
+/** The addresses another machine reaches `environmentId` at, as this app knows them. */
+export function useMachineUrls(
+  environmentId: EnvironmentId | null,
+  enabled: boolean,
+): ReadonlyArray<string> {
+  const { environments } = useEnvironments();
+  const discovery = useAtomValue(relayEnvironmentDiscovery.stateValueAtom);
+  if (!enabled || environmentId === null) return [];
+  return (
+    linkableMachines({
+      environments,
+      threadEnvironmentId: null,
+      links: [],
+      connect: discovery.environments,
+    }).find((machine) => machine.environmentId === environmentId)?.urls ?? []
+  );
 }

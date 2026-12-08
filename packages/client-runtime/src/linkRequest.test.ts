@@ -11,6 +11,7 @@ import {
   ANOTHER_ADDRESS,
   linkableMachines,
   linkedEnvironmentNames,
+  linkedEnvironmentsRead,
   linkRequestAnswerInput,
   linkRequestDisplay,
   linkRequestFailureMessage,
@@ -363,6 +364,38 @@ describe("linkedEnvironmentNames", () => {
   });
 });
 
+describe("linkedEnvironmentsRead", () => {
+  const box = EnvironmentId.make("environment-box");
+  const vps = EnvironmentId.make("environment-vps");
+  const read = (overrides: Partial<Parameters<typeof linkedEnvironmentsRead>[0]>) =>
+    linkedEnvironmentsRead({
+      environmentId: box,
+      configKnown: true,
+      offered: true,
+      links: null,
+      environments: [],
+      ...overrides,
+    });
+
+  it("is not known while the machine has not answered or its config is unknown", () => {
+    // Loading, or the list failed: nothing here can say the machine cannot read a thread.
+    expect(read({})).toEqual({ names: new Map(), known: false });
+    expect(read({ configKnown: false, links: [] }).known).toBe(false);
+  });
+
+  it("is known once the machine answered, or when it offers no links", () => {
+    expect(read({ links: [{ environmentId: vps, label: "VPS" }] })).toEqual({
+      names: new Map([[vps, "VPS"]]),
+      known: true,
+    });
+    expect(read({ offered: false, links: [{ environmentId: vps, label: "VPS" }] })).toEqual({
+      names: new Map(),
+      known: true,
+    });
+    expect(read({ environmentId: null, configKnown: false }).known).toBe(true);
+  });
+});
+
 describe("rankMachinesByHint", () => {
   const machines = [
     { label: "Old vps box" },
@@ -480,6 +513,22 @@ describe("linkRequestFailureMessage", () => {
     expect(
       linkRequestFailureMessage({ _tag: "PeerLinkRequestError", message: "Already answered." }),
     ).toBe("Already answered.");
+    // Why a link could not be made is written for the user: an address that is plain http, say.
+    expect(
+      linkRequestFailureMessage({
+        _tag: "PeerLinkError",
+        reason: "unreachable",
+        message: "Could not reach Box.",
+      }),
+    ).toBe("Could not reach Box.");
+    // A refusal quotes the other machine, which was just sent the pairing code.
+    expect(
+      linkRequestFailureMessage({
+        _tag: "PeerLinkError",
+        reason: "pairing_rejected",
+        message: "The peer refused the sign-in: code ABCD-1234 is wrong",
+      }),
+    ).toBe("Could not answer the request. Try again.");
     expect(linkRequestFailureMessage({ _tag: "SchemaError", message: "code=abc" })).toBe(
       "Could not answer the request. Try again.",
     );

@@ -124,6 +124,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkUsageDetect]: AuthProvidersManageScope,
   [WS_METHODS.mtalkUsageAddDetected]: AuthProvidersManageScope,
   // mTalk Fleet mutations (config, repo catalog, auto-clone).
+  [WS_METHODS.mtalkConfigUpdate]: AuthSettingsWriteScope,
+  [WS_METHODS.mtalkConfigConfirm]: AuthSettingsWriteScope,
+  [WS_METHODS.mtalkConfigRevert]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetUpdateConfig]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetSyncNow]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkFleetUpsertRepo]: AuthSettingsWriteScope,
@@ -175,6 +178,19 @@ export function clientRpcRequiredScopes(
   }
   if (method === WS_METHODS.mtalkUsageAddDetected || method === WS_METHODS.mtalkUsageDetect)
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
+  if (
+    [
+      WS_METHODS.mtalkConfigUpdate,
+      WS_METHODS.mtalkConfigConfirm,
+      WS_METHODS.mtalkConfigRevert,
+    ].some((tag) => tag === method)
+  )
+    return [
+      AuthSettingsWriteScope,
+      AuthProvidersManageScope,
+      AuthOrchestrationOperateScope,
+      AuthAccessWriteScope,
+    ];
   // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (method === WS_METHODS.serverCheckSecretSource) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];

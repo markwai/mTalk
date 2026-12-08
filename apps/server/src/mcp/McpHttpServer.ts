@@ -1,3 +1,4 @@
+import * as MtalkAppMcp from "../mtalk/app/AppMcpToolkit.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -1667,6 +1668,7 @@ export const layerTools = Layer.mergeAll(
   layerMessageToolkit,
   layerMtalkFleetToolkit,
   layerMtalkWorkstreamToolkit,
+  toolkitRegistration(MtalkAppMcp.AppToolkit, MtalkAppMcp.handlersLayer),
 );
 
 const enabledWhenFallbackClient = {

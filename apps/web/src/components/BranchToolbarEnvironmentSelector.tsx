@@ -1,12 +1,13 @@
-import { ComposerSelectControl } from "./chat/ComposerControl";
-import { ComposerContextLabel } from "./ComposerContextLabel";
+import { type ComposerControlSize, ComposerSelectControl } from "./chat/ComposerControl";
 import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { PlusIcon, ScaleIcon } from "lucide-react";
-import { memo } from "react";
+import { memo, type ReactNode, useRef, useState } from "react";
 import { T, useGT } from "gt-react";
+
+import { cn } from "~/lib/utils";
 
 import { ADD_TO_MACHINE_LABEL_CLASS, type EnvironmentOption } from "./BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
@@ -20,8 +21,17 @@ import {
   SelectValue,
 } from "./ui/select";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import type { MachinePickControl } from "./chat/useComposerMachinePick";
+import {
+  machinePickCanRetry,
+  MachinePickCurrentBody,
+  MachinePickRowBody,
+  MachinePickStatus,
+} from "./chat/MachinePickRows";
 
 interface BranchToolbarEnvironmentSelectorProps {
+  /** The model picker's size, so the two read as siblings in the composer footer. */
+  size: ComposerControlSize;
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
   envLocked: boolean;
@@ -29,6 +39,8 @@ interface BranchToolbarEnvironmentSelectorProps {
   availableEnvironments: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onAddToMachine?: (() => void) | undefined;
+  /** On a started thread: the machine its next message moves it to. */
+  machinePick?: MachinePickControl | null | undefined;
 }
 
 // Action values cannot collide with server-minted environment IDs.
@@ -36,7 +48,26 @@ const AUTO_VALUE = "action:auto";
 const ADD_MACHINE_VALUE = "action:add-machine";
 const environmentValue = (id: EnvironmentId) => `env:${id}`;
 
+/** The machine's name; a narrow composer keeps only the icon beside it. */
+function MachineLabel({ children }: { children: ReactNode }) {
+  return (
+    <span
+      data-composer-control-label
+      className="min-w-0 max-w-[160px] truncate @max-md/composer-surface:sr-only"
+    >
+      {children}
+    </span>
+  );
+}
+
+// Never narrower than its icon and padding, so a crowded footer cannot crush it under a neighbour.
+const machineMinWidthClass = (size: ComposerControlSize) => (size === "xs" ? "min-w-7" : "min-w-8");
+
+const machineIconClass = (size: ComposerControlSize) =>
+  cn("shrink-0", size === "xs" ? "size-3" : "size-4 sm:size-3.5");
+
 export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvironmentSelector({
+  size,
   autoEnvironmentLabel,
   onAutoEnvironment,
   envLocked,
@@ -44,6 +75,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   availableEnvironments,
   onEnvironmentChange,
   onAddToMachine,
+  machinePick,
 }: BranchToolbarEnvironmentSelectorProps) {
   const gt = useGT();
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -65,19 +97,36 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt`Add to another machine` }] : []),
   ];
 
-  // Match the xs control's height and padding: the composer strip has no min-height,
-  // and its glass seam assumes that height even when this label is the only control.
+  if (envLocked && machinePick) {
+    return (
+      <MachinePickSelect
+        size={size}
+        control={machinePick}
+        current={activeEnvironment}
+        shortcutLabel={shortcutLabel}
+      />
+    );
+  }
+
+  // Nothing to choose: the machine's name alone, at the picker's height so the row stays level.
   if (envLocked || (onEnvironmentChange === undefined && onAddToMachine === undefined)) {
     const lockedRow = (
       <span
-        className="inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
-        data-composer-context-control
+        className={cn(
+          "inline-flex h-7 max-w-full shrink items-center border border-transparent text-muted-foreground",
+          machineMinWidthClass(size),
+          size === "xs" ? "gap-1.5 px-1.75 text-sm sm:h-6 sm:text-xs" : "gap-1.5 px-2 sm:text-sm",
+        )}
+        data-composer-machine-control
       >
-        <EnvironmentMachineIcon
-          kind={activeEnvironment?.machine ?? "server"}
-          className="size-3 shrink-0"
-        />
-        <ComposerContextLabel>{activeEnvironment?.label ?? gt`Run on`}</ComposerContextLabel>
+        <span className="sr-only">{gt`Runs on ${{ machine: activeEnvironment?.label ?? "" }}`}</span>
+        <span aria-hidden className="contents">
+          <EnvironmentMachineIcon
+            kind={activeEnvironment?.machine ?? "server"}
+            className={machineIconClass(size)}
+          />
+          <MachineLabel>{activeEnvironment?.label ?? gt`Run on`}</MachineLabel>
+        </span>
       </span>
     );
     return (
@@ -103,11 +152,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       <SharedTooltipTrigger
         render={
           <ComposerSelectControl
-            size="xs"
-            className="min-w-0 max-w-full"
-            aria-label={gt`Run on`}
+            size={size}
+            className={cn("max-w-full shrink", machineMinWidthClass(size))}
+            aria-label={gt`Run on: ${{ machine: autoEnvironmentLabel ?? activeEnvironment?.label ?? "" }}`}
             data-composer-shortcut="composer.host"
-            data-composer-context-control
+            data-composer-machine-control
           />
         }
         label={
@@ -118,16 +167,16 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
       >
         {autoEnvironmentLabel ? (
-          <ScaleIcon className="size-3 shrink-0" aria-hidden="true" />
+          <ScaleIcon className={machineIconClass(size)} aria-hidden="true" />
         ) : (
           <EnvironmentMachineIcon
             kind={activeEnvironment?.machine ?? "server"}
-            className="size-3 shrink-0"
+            className={machineIconClass(size)}
           />
         )}
-        <ComposerContextLabel>
+        <MachineLabel>
           <SelectValue />
-        </ComposerContextLabel>
+        </MachineLabel>
       </SharedTooltipTrigger>
       <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
         <SelectGroup>
@@ -172,3 +221,117 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     </Select>
   );
 });
+
+const CURRENT_VALUE = "machine:current";
+const RETRY_VALUE = "machine:retry";
+
+/** A started thread's machine: the pick moves it with the next message, as a model pick does. */
+function MachinePickSelect(props: {
+  readonly size: ComposerControlSize;
+  readonly control: MachinePickControl;
+  readonly current: EnvironmentOption | null;
+  readonly shortcutLabel: string | null;
+}) {
+  const gt = useGT();
+  const composerFloatingLayerProps = useComposerMenuProps();
+  const { control, current } = props;
+  const pickedRow = control.rows?.find((row) => row.environmentId === control.picked);
+  const shownLabel = control.pickedLabel ?? current?.label ?? gt`Run on`;
+  const items = [
+    { value: CURRENT_VALUE, label: current?.label ?? gt`This machine` },
+    ...(control.rows ?? [])
+      .filter((row) => !row.current)
+      .map((row) => ({ value: environmentValue(row.environmentId), label: row.label })),
+  ];
+  // Asking again keeps the list open: the machines answer into it.
+  const [open, setOpen] = useState(false);
+  const retried = useRef(false);
+  return (
+    <Select
+      modal={false}
+      open={open}
+      value={control.picked === null ? CURRENT_VALUE : environmentValue(control.picked)}
+      onOpenChange={(next) => {
+        if (!next && retried.current) {
+          retried.current = false;
+          return;
+        }
+        setOpen(next);
+        control.onOpenChange(next);
+      }}
+      onValueChange={(value) => {
+        if (value === RETRY_VALUE) {
+          retried.current = true;
+          control.retry();
+        } else if (value === CURRENT_VALUE) {
+          control.onKeepHere();
+        } else if (value?.startsWith("env:")) {
+          control.onPick(value.slice(4) as EnvironmentId);
+        }
+      }}
+      items={items}
+    >
+      <SharedTooltipTrigger
+        render={
+          <ComposerSelectControl
+            size={props.size}
+            className={cn("max-w-full shrink", machineMinWidthClass(props.size))}
+            aria-label={
+              control.pickedLabel === null
+                ? gt`Run on: ${{ machine: current?.label ?? "" }}`
+                : gt`Run on: ${{ current: current?.label ?? "" }}, moves to ${{ machine: control.pickedLabel }} on next send`
+            }
+            data-composer-shortcut="composer.host"
+            data-composer-machine-control
+          />
+        }
+        label={
+          <>
+            {control.pickedLabel === null
+              ? shownLabel
+              : gt`Moves to ${{ machine: control.pickedLabel }} on next send`}
+            {props.shortcutLabel ? ` · ${props.shortcutLabel}` : null}
+          </>
+        }
+      >
+        <EnvironmentMachineIcon
+          aria-hidden
+          kind={pickedRow?.machine ?? current?.machine ?? "server"}
+          className={machineIconClass(props.size)}
+        />
+        <MachineLabel>{shownLabel}</MachineLabel>
+      </SharedTooltipTrigger>
+      <SelectPopup
+        alignItemWithTrigger={false}
+        className="max-w-80"
+        {...composerFloatingLayerProps}
+      >
+        <SelectGroup>
+          <SelectGroupLabel>
+            <T>Run on</T>
+          </SelectGroupLabel>
+          <SelectItem value={CURRENT_VALUE}>
+            <MachinePickCurrentBody control={control} current={current} />
+          </SelectItem>
+          <MachinePickStatus control={control} />
+          {machinePickCanRetry(control) ? (
+            <SelectItem value={RETRY_VALUE} hideIndicator>
+              <T>Retry</T>
+            </SelectItem>
+          ) : null}
+          {(control.rows ?? [])
+            .filter((row) => !row.current)
+            .map((row) => (
+              <SelectItem
+                key={row.environmentId}
+                value={environmentValue(row.environmentId)}
+                disabled={row.reason !== null}
+              >
+                <MachinePickRowBody row={row} />
+              </SelectItem>
+            ))}
+        </SelectGroup>
+      </SelectPopup>
+    </Select>
+  );
+}
