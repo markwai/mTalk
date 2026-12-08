@@ -1,3 +1,4 @@
+import { launchedWorkstream } from "@t3tools/shared/mtalk/workstreamChat";
 import { describe, it, expect } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 import {
@@ -600,4 +601,44 @@ it("uses a reopened snapshot in either order and retains duplicate ownership evi
       if (evidence.source === "created") expect(grouped.prs[0]?.source).toBe("created");
     }
   }
+});
+
+it("keeps lead chats out of every member list and retains their empty workstream", () => {
+  const lead = thread("lead", {
+    tags: ["ws-lead:Goal", "ws:Wrong"],
+    messageCount: 2,
+    excluded: true,
+    waiting: true,
+  });
+  const groups = groupWorkstreams([lead], [], now);
+  expect(groups.ungrouped).toEqual([]);
+  expect(groups.needsYou).toEqual([]);
+  expect(groups.workstreams).toHaveLength(1);
+  expect(groups.workstreams[0]).toMatchObject({
+    name: "Goal",
+    threads: [],
+    lead,
+    section: "inactive",
+  });
+  expect(
+    groupWorkstreams([{ ...lead, tags: [...lead.tags, "ws-lead-archived"] }], [], now).workstreams,
+  ).toEqual([]);
+});
+it("inherits a lead's durable tag across machines without waiting for a completed run", () => {
+  const lead = thread("lead", { tags: ["ws-lead:Goal"], excluded: true });
+  const child = thread("new", {
+    launchedBy: { environmentId: lead.environmentId, threadId: lead.threadId },
+    finished: false,
+  });
+  expect(launchedWorkstream(child, [lead, child])).toBe("Goal");
+  expect(launchedWorkstream({ ...child, tags: ["ws:Manual"] }, [lead, child])).toBeUndefined();
+  expect(
+    launchedWorkstream(
+      {
+        ...child,
+        launchedBy: { ...child.launchedBy!, environmentId: EnvironmentId.make("other") },
+      },
+      [lead, child],
+    ),
+  ).toBeUndefined();
 });

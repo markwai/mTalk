@@ -109,7 +109,8 @@ export const layer = McpToolAccess.toLayer(
               ...(caller === undefined ? {} : { senderThreadId: caller.id }),
               text: input.message ?? "",
               attachments,
-              mode: "auto",
+              // mTalk: a Workstream lead never steers a member's running turn.
+              mode: caller?.tags?.some((tag) => tag.startsWith("ws-lead:")) ? "queue" : "auto",
               createdBy: "agent",
               creationSource: "mcp",
             }).pipe(

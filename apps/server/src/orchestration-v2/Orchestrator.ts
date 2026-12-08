@@ -1,3 +1,4 @@
+import { WorkstreamDispatchGuard } from "../mtalk/workstreams/dispatchGuard.ts";
 import type {
   OrchestrationV2ThreadLinkMetadata,
   GuestShareId,
@@ -4320,6 +4321,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       projectId: command.projectId,
       title: command.title,
       ...(command.titleRenamed === true ? { titleRenamed: true } : {}),
+      ...(command.tags === undefined ? {} : { tags: command.tags }),
       providerInstanceId: command.modelSelection.instanceId,
       modelSelection: command.modelSelection,
       runtimeMode: command.runtimeMode,
@@ -17578,6 +17580,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     if (Option.isSome(existingReceipt)) {
       return yield* replayCommandReceipt(command, existingReceipt.value);
+    }
+
+    const workstreamGuard = yield* WorkstreamDispatchGuard;
+    if (workstreamGuard?.commandId === command.commandId) {
+      const threadId = commandThreadId(command);
+      const shell = yield* projectionStore
+        .getThreadShell(threadId)
+        .pipe(Effect.mapError((cause) => new OrchestratorProjectionError({ threadId, cause })));
+      const reason = workstreamGuard.check(shell);
+      if (reason)
+        return yield* new OrchestratorCommandRejectedError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: reason,
+        });
     }
 
     // Recheck under the lock; the user may have raised modes since sender preflight.

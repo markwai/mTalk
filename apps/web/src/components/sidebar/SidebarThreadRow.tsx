@@ -1,3 +1,6 @@
+import { useClientSettings } from "../../hooks/useSettings";
+import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
+import { WorkstreamRowLabel } from "../../mtalk/workstreams/RowLabel";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -792,6 +795,7 @@ const NO_INTENT_PREFETCH = {
 } as const;
 
 export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowProps) {
+  const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
   const gt = useGT();
   const messages = useMessages();
   const {
@@ -846,6 +850,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
+  const selecting = useThreadSelectionStore((s) => s.selecting) && workstreamsEnabled;
   const isSelected = useThreadSelectionStore((state) => state.selectedThreadKeys.has(threadKey));
   const openPrLink = useOpenPrLink();
   const runningTerminalIds = useThreadRunningTerminalIds({
@@ -1559,6 +1564,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : null;
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
+      case "workstream":
+        return workstreamsEnabled &&
+          typeof readWorkstreamTag(thread.source.tags ?? []) === "string" ? (
+          <WorkstreamRowLabel tags={thread.source.tags ?? []} />
+        ) : null;
       case "projectIcon":
         return projectFavicon;
       case "projectName":
@@ -1801,6 +1811,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 ) : null}
               </span>
             )}
+            {selecting ? (
+              <span aria-hidden="true" className="shrink-0">
+                {isSelected ? "☑" : "☐"}
+              </span>
+            ) : null}
             {draftIndicator}
             {title}
             {multiline ? titleLineItems : null}
@@ -2049,6 +2064,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 LINE_BADGE_ROOM_CLASS_NAME,
               )}
             >
+              {selecting ? (
+                <span aria-hidden="true" className="shrink-0">
+                  {isSelected ? "☑" : "☐"}
+                </span>
+              ) : null}
               {draftIndicator}
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
               {/* Left of the status slot, the pin would slide when hover swaps the
@@ -2201,7 +2221,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   /** The query `searchMatch` was found for, which lags `searchQuery` while a search runs. */
   searchMatchQuery?: string;
   onHighlight: () => void;
-  onSelect: () => void;
+  onSelect: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   onContextMenu: (
     threadRef: ScopedThreadRef,
     position: { x: number; y: number },

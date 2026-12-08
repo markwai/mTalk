@@ -1,3 +1,4 @@
+import { useWorkstreamThreadOpen } from "../../mtalk/workstreams/chatContext";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
@@ -32,6 +33,7 @@ export function MarkdownThreadLink(props: {
   readonly link: ThreadLink;
   readonly label: string | null;
 }) {
+  const openBeside = useWorkstreamThreadOpen();
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
@@ -98,17 +100,19 @@ export function MarkdownThreadLink(props: {
                 type="button"
                 {...trigger(
                   (intent) =>
-                    openLinkedThreadRead({
-                      panelRef,
-                      target: {
-                        viaEnvironmentId: props.environmentId,
-                        ...writtenRef,
-                        label: linkedLabel,
-                        title: knownTitle,
-                      },
-                      intent,
-                      navigate,
-                    }),
+                    openBeside
+                      ? openBeside(writtenRef)
+                      : openLinkedThreadRead({
+                          panelRef,
+                          target: {
+                            viaEnvironmentId: props.environmentId,
+                            ...writtenRef,
+                            label: linkedLabel,
+                            title: knownTitle,
+                          },
+                          intent,
+                          navigate,
+                        }),
                   // Outside a thread there is no panel to read it in.
                   { panel: panelRef !== null },
                 )}

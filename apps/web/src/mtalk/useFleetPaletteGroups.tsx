@@ -1,3 +1,4 @@
+import { useClientSettings } from "../hooks/useSettings";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { FleetRepoEntry, FleetSearchMatch } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
@@ -40,6 +41,7 @@ export function useFleetPaletteGroups(input: {
   readonly enabled: boolean;
 }): ReadonlyArray<CommandPaletteGroup> {
   const { query, existingThreadKeys, enabled } = input;
+  const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const navigate = useNavigate();
@@ -110,6 +112,7 @@ export function useFleetPaletteGroups(input: {
   const groups: CommandPaletteGroup[] = [];
 
   const fleetMatches = matches.filter((m) => {
+    if (workstreamsEnabled && m.workstreamLead) return false;
     const key = `thread:${m.environmentId}:${m.threadId}`;
     if (!m.reachable || m.archived || m.source === "tool") return true;
     return !existingThreadKeys.has(key);
@@ -130,6 +133,9 @@ export function useFleetPaletteGroups(input: {
       return {
         kind: "action",
         value: `mtalk-fleet:${match.environmentId}:${match.threadId}:${match.source}`,
+        ...(match.source === "title"
+          ? { threadRef: scopeThreadRef(match.environmentId, match.threadId) }
+          : {}),
         title: match.title,
         searchTitle: `${match.title} ${match.snippet} ${match.machineLabel} ${match.projectTitle}`,
         searchTerms: [trimmed, match.title, match.machineLabel, match.projectTitle, match.snippet],

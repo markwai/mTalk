@@ -1,6 +1,6 @@
 import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
-import { ThreadId } from "../baseSchemas.ts";
+import { CommandId, ThreadId } from "../baseSchemas.ts";
 import { EnvironmentAuthorizationError } from "../auth.ts";
 import {
   MTALK_WORKSTREAM_WS_METHODS as W,
@@ -16,11 +16,24 @@ import {
   WorkstreamBriefWriteInput,
   WorkstreamBriefWriteResult,
   WorkstreamRef,
+  WorkstreamSnapshot,
+  WorkstreamLaunch,
 } from "./workstreams.ts";
 const error = Schema.Union([WorkstreamError, EnvironmentAuthorizationError]);
 export const workstreamRpcs = [
+  Rpc.make(W.mtalkWorkstreamsSnapshot, {
+    payload: WorkstreamSnapshot,
+    success: Schema.Void,
+    error,
+  }),
+  Rpc.make(W.mtalkWorkstreamsLaunch, {
+    payload: WorkstreamLaunch,
+    success: Schema.Struct({ threadId: ThreadId }),
+    error,
+  }),
   Rpc.make(W.mtalkWorkstreamsRename, {
     payload: Schema.Struct({
+      operationId: Schema.optionalKey(CommandId),
       from: ExistingWorkstreamName,
       to: WorkstreamName,
       merge: Schema.Boolean,

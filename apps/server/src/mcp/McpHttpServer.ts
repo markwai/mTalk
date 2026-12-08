@@ -119,6 +119,7 @@ import {
 } from "./toolkits/device/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
+import * as MtalkWorkstreamMcp from "../mtalk/workstreams/WorkstreamMcpToolkit.ts";
 import * as MtalkFleetMcp from "../mtalk/fleet/FleetMcpToolkit.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
@@ -1550,6 +1551,10 @@ export const layerThreadToolkit = toolkitRegistration(ThreadToolkit, ThreadHandl
 const layerWorkflowToolkit = toolkitRegistration(WorkflowToolkit, WorkflowHandlers.layer);
 
 export const layerMessageToolkit = toolkitRegistration(MessageToolkit, MessageHandlers.layer);
+const layerMtalkWorkstreamToolkit = toolkitRegistration(
+  MtalkWorkstreamMcp.WorkstreamToolkit,
+  MtalkWorkstreamMcp.handlersLayer,
+);
 const layerMtalkFleetToolkit = toolkitRegistration(
   MtalkFleetMcp.FleetToolkit,
   MtalkFleetMcp.handlersLayer,
@@ -1662,6 +1667,7 @@ export const layerTools = Layer.mergeAll(
   layerHtmlToolkit,
   layerMessageToolkit,
   layerMtalkFleetToolkit,
+  layerMtalkWorkstreamToolkit,
   toolkitRegistration(MtalkAppMcp.AppToolkit, MtalkAppMcp.handlersLayer),
 );
 

@@ -6,6 +6,7 @@ export type SidebarRowLine = (typeof SIDEBAR_ROW_LINES)[number];
 // Ids are stored in client settings, so never rename one.
 export const SIDEBAR_ROW_ITEMS = [
   { id: "title", label: msg("Thread title") },
+  { id: "workstream", label: msg("Workstream") },
   { id: "projectIcon", label: msg("Project icon") },
   { id: "projectName", label: msg("Project name") },
   { id: "environment", label: msg("Environment") },
@@ -81,6 +82,7 @@ const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   middle: ["title"],
   bottom: [
     "environment:wide",
+    "workstream",
     "spacer",
     "terminals",
     "subagents",
@@ -108,7 +110,7 @@ export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
   bottom: ["projectName", "environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["branch:wide", "terminals", "subagents", "issues"],
+  hidden: ["workstream", "branch:wide", "terminals", "subagents", "issues"],
   keep: ["middle", "bottom"],
 };
 

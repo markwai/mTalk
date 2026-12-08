@@ -1,21 +1,36 @@
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { carriesLinkCredentials } from "@t3tools/shared/hostClassification";
-import type {
-  EnvironmentId,
-  EnvironmentMachineKind,
-  MessageId,
-  OrchestrationV2ThreadHandoff,
-  OrchestrationV2ThreadShellHandoff,
-  PeerLinkCreateInput,
-  PeerLinkCreateResult,
-  PeerLinkRemoveInput,
-  ProjectId,
-  ProviderInstanceId,
-  ScopedThreadRef,
-  ThreadHandoffOption,
-  ThreadHandoffProjectChoice,
+import {
+  type ComposerContextRecord,
+  type EnvironmentId,
+  type EnvironmentMachineKind,
+  linkOriginIsFenced,
+  type MessageId,
+  type OrchestrationV2LinkOrigin,
+  type ThreadContextRecord,
+  type OrchestrationV2ThreadHandoff,
+  type OrchestrationV2ThreadShellHandoff,
+  type PeerLinkCreateInput,
+  type PeerLinkCreateResult,
+  type PeerLinkRemoveInput,
+  type PeerLinkRemoveResult,
+  type ProjectId,
+  type ProviderInstanceId,
+  type ScopedThreadRef,
+  type ThreadHandoffOption,
+  type ThreadHandoffProjectChoice,
 } from "@t3tools/contracts";
+import type * as Cause from "effect/Cause";
+import * as Result from "effect/Result";
+
+import { linkRequestFailureMessage } from "./linkRequest.ts";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "./state/runtime.ts";
 
 /**
  * A machine the composer can move a started thread to with its next message, the way it picks
@@ -70,6 +85,8 @@ interface ConnectedMachineFacts {
 export type LinkBlock =
   | "update-source"
   | "update"
+  | "links-off-source"
+  | "links-off"
   | "permission"
   | "no-address"
   | "no-address-back"
@@ -84,6 +101,8 @@ export const linkableUrls = (urls: ReadonlyArray<string>) => urls.filter(carries
 interface LinkOnSendMachine {
   /** It decides itself whether it already links there, so racing sends never replace a link. */
   readonly linksUnlessLinked: boolean;
+  /** Its Linked environments setting is on. */
+  readonly offersLinks: boolean;
   /** Where the other machine reaches it. */
   readonly urls: ReadonlyArray<string>;
 }
@@ -92,13 +111,15 @@ interface LinkOnSendMachine {
 export function linkOnSendBlock(input: {
   readonly source: LinkOnSendMachine;
   readonly target: LinkOnSendMachine;
-  /** This device may mint full-access codes and link on both, and both offer links. */
+  /** This device may mint full-access codes and link on both. */
   readonly mayLink: boolean;
   /** The access the target already links back to the thread's machine with, if it does. */
   readonly linkBackAccess: string | undefined;
 }): LinkBlock | null {
   if (!input.source.linksUnlessLinked) return "update-source";
   if (!input.target.linksUnlessLinked) return "update";
+  if (!input.source.offersLinks) return "links-off-source";
+  if (!input.target.offersLinks) return "links-off";
   if (!input.mayLink) return "permission";
   if (input.target.urls.length === 0) return "no-address";
   if (linkableUrls(input.target.urls).length === 0) return "no-safe-address";
@@ -142,7 +163,7 @@ export const linkOnSendUndo = (
 ): PeerLinkRemoveInput => ({ environmentId, linkedAt: made.linkedAt });
 
 /** Why an existing link between the two machines keeps them from linking on send. */
-export const restrictedLinkBackReason = (
+const restrictedLinkBackReason = (
   names: { readonly source: string; readonly machine: string },
   resolve: M = mFallback,
 ) =>
@@ -161,6 +182,10 @@ function linkBlockReason(
       return resolve(msg`Update mTalk on ${{ machine: names.source }}`);
     case "update":
       return resolve(msg`Update mTalk on ${{ machine: names.machine }}`);
+    case "links-off-source":
+      return resolve(msg`Linked environments is off on ${{ via: names.source }}`);
+    case "links-off":
+      return resolve(msg`Linked environments is off on ${{ via: names.machine }}`);
     case "permission":
       return resolve(msg("This device cannot link these machines."));
     case "no-address":
@@ -325,8 +350,8 @@ export function machinePickAvailable(input: {
   readonly canMove: boolean;
   readonly sourceConnected: boolean;
   readonly archived: boolean;
-  /** Arrived over a limited link and not yet adopted here. */
-  readonly awaitingAdoption: boolean;
+  /** Where a thread that arrived over a link came from; one still fenced to it cannot move on. */
+  readonly linkOrigin: OrchestrationV2LinkOrigin | null | undefined;
   readonly sideChat: boolean;
   readonly subagent: boolean;
   readonly handoff: OrchestrationV2ThreadShellHandoff | null | undefined;
@@ -346,7 +371,8 @@ export function machinePickAvailable(input: {
     input.canMove &&
     input.sourceConnected &&
     !input.archived &&
-    !input.awaitingAdoption &&
+    // The same rule the server refuses a move by.
+    !(input.linkOrigin != null && linkOriginIsFenced(input.linkOrigin)) &&
     !input.sideChat &&
     !input.subagent &&
     !input.openMoveRequest &&
@@ -433,4 +459,356 @@ export async function linkBothWays<There extends LinkAnswer>(input: {
   // Only a link this send made is this send's to undo.
   if (back === null || there.alreadyLinked) return back;
   return (await input.unlinkThere(there).catch(() => false)) ? back : input.leftThere(back);
+}
+
+/** The pick as the machines answer it: one made to link on send whose machine linked since moves as a linked one. */
+export function heldPickNow(
+  pick: HeldMachinePick | null,
+  rows: ReadonlyArray<MachinePickRow> | null,
+): HeldMachinePick | null {
+  const row = rows?.find((candidate) => candidate.environmentId === pick?.environmentId);
+  if (pick?.linksOnSend !== true || row === undefined || row.linksOnSend) return pick;
+  const { linksOnSend: _linksOnSend, ...linked } = pick;
+  return linked;
+}
+
+/**
+ * The connected machines a pick could link on send, each with why it cannot, as `machinePickRows`
+ * takes them. Linking both ways needs this client to link on each machine, and each to reach the other.
+ */
+export function linkOnSendCandidates(input: {
+  readonly candidates: ReadonlyArray<MachinePickMachine & { readonly urls: ReadonlyArray<string> }>;
+  readonly sourceId: EnvironmentId;
+  readonly sourceUrls: ReadonlyArray<string>;
+  /** The machine decides itself whether it already links there. */
+  readonly linksUnlessLinked: (environmentId: EnvironmentId) => boolean;
+  /** The machine's Linked environments setting is on. */
+  readonly offersLinks: (environmentId: EnvironmentId) => boolean;
+  /** This client may link on both the thread's machine and this one. */
+  readonly mayLink: (environmentId: EnvironmentId) => boolean;
+  readonly linkBackAccess: (environmentId: EnvironmentId) => string | undefined;
+}): ReadonlyArray<MachinePickMachine & { readonly blocked: LinkBlock | null }> {
+  return input.candidates.map((machine) => ({
+    environmentId: machine.environmentId,
+    label: machine.label,
+    machine: machine.machine,
+    blocked: linkOnSendBlock({
+      source: {
+        linksUnlessLinked: input.linksUnlessLinked(input.sourceId),
+        offersLinks: input.offersLinks(input.sourceId),
+        urls: input.sourceUrls,
+      },
+      target: {
+        linksUnlessLinked: input.linksUnlessLinked(machine.environmentId),
+        offersLinks: input.offersLinks(machine.environmentId),
+        urls: machine.urls,
+      },
+      mayLink: input.mayLink(machine.environmentId),
+      linkBackAccess: input.linkBackAccess(machine.environmentId),
+    }),
+  }));
+}
+
+/** Why a held pick cannot go while the thread cannot be offered another machine at all. */
+export function heldPickUnavailableReason(
+  input: {
+    /** The held pick's machine; null when nothing is picked yet. */
+    readonly machine: string | null;
+    readonly openMoveRequest: boolean;
+    readonly handoff: OrchestrationV2ThreadShellHandoff | null | undefined;
+    readonly failureDismissed: boolean;
+    readonly canMove: boolean;
+    /** The thread's machine, and whether it offers links. */
+    readonly source: { readonly label: string; readonly offersLinks: boolean } | null;
+  },
+  resolve: M = mFallback,
+): string {
+  const handoff = input.handoff;
+  if (input.openMoveRequest) {
+    return resolve(msg`Answer the agent's request to move this thread first.`);
+  }
+  if (handoff?.state === "pending" || handoff?.state === "departing") {
+    return resolve(msg`A move to ${{ machine: handoff.label }} is already waiting.`);
+  }
+  if (
+    handoff?.state === "failed" &&
+    !failedMoveRetriedBySending(handoff) &&
+    !input.failureDismissed
+  ) {
+    return resolve(msg`Dismiss the notice of the move that failed first.`);
+  }
+  if (!input.canMove && input.source !== null) {
+    return input.source.offersLinks
+      ? resolve(msg`This app may not move threads on ${{ machine: input.source.label }}.`)
+      : resolve(msg`Linked environments is off on ${{ via: input.source.label }}`);
+  }
+  return input.machine === null
+    ? resolve(msg("This thread cannot move to another machine now."))
+    : resolve(msg`${{ machine: input.machine }} can no longer take this thread.`);
+}
+
+interface LinkOnSendEnd {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly urls: ReadonlyArray<string>;
+}
+
+/**
+ * Links the thread's machine and a pick that links on send both ways, with full access, before
+ * the message moves the thread; resolves to why it could not, or null. The client supplies how
+ * it mints a code and links or unlinks on one machine.
+ */
+export async function linkPickOnSend(input: {
+  readonly pick: HeldMachinePick;
+  readonly source: LinkOnSendEnd;
+  /** The picked machine as this client is connected to it; undefined when it is not. */
+  readonly there: LinkOnSendEnd | undefined;
+  readonly mintCode: (environmentId: EnvironmentId) => Promise<Result.Result<string, unknown>>;
+  readonly link: (
+    from: EnvironmentId,
+    request: PeerLinkCreateInput,
+  ) => Promise<AtomCommandResult<PeerLinkCreateResult, unknown>>;
+  readonly unlink: (
+    from: EnvironmentId,
+    request: PeerLinkRemoveInput,
+  ) => Promise<AtomCommandResult<PeerLinkRemoveResult, unknown>>;
+  readonly resolve?: M;
+}): Promise<string | null> {
+  const resolve = input.resolve ?? mFallback;
+  const { pick, source, there } = input;
+  if (pick.linksOnSend !== true) return null;
+  // Linking reads and writes on both machines, so it needs this client connected to each.
+  if (there === undefined) {
+    return resolve(msg`${{ machine: pick.label }} can no longer take this thread.`);
+  }
+  const couldNotLink = resolve(msg`Could not link these machines. Try again.`);
+  const failureMessage = (failure: unknown) =>
+    typeof failure === "object" &&
+    failure !== null &&
+    "_tag" in failure &&
+    failure._tag === "PeerPairingCodeError"
+      ? "reason" in failure && failure.reason === "not_allowed"
+        ? resolve(msg("This device cannot link these machines."))
+        : couldNotLink
+      : linkRequestFailureMessage(failure, resolve, couldNotLink);
+  /** Links `from` to `to` unless `from` already links there; the link, or why not. */
+  const linkOnce = async (
+    from: EnvironmentId,
+    to: LinkOnSendEnd,
+  ): Promise<(PeerLinkCreateResult & { readonly alreadyLinked: boolean }) | string> => {
+    const noAddress = resolve(msg`No address reaches ${{ machine: to.label }}.`);
+    if (linkableUrls(to.urls).length === 0) return noAddress;
+    const code = await input.mintCode(to.environmentId);
+    if (Result.isFailure(code)) return failureMessage(code.failure);
+    const request = linkOnSendRequest(to, code.success);
+    if (request === null) return noAddress;
+    const linked = await input.link(from, request);
+    if (linked._tag === "Success") {
+      return { ...linked.value, alreadyLinked: linked.value.alreadyLinked === true };
+    }
+    return isAtomCommandInterrupted(linked)
+      ? resolve(msg`Linking was interrupted.`)
+      : failureMessage(squashAtomCommandFailure(linked));
+  };
+  const sourceName = source.label;
+  // Both ways before anything moves, so the thread can come home the same way.
+  return linkBothWays({
+    linkThere: () => linkOnce(source.environmentId, there),
+    linkBack: () => linkOnce(pick.environmentId, source),
+    restrictedThere: restrictedLinkBackReason({ source: pick.label, machine: sourceName }, resolve),
+    restrictedBack: restrictedLinkBackReason({ source: sourceName, machine: pick.label }, resolve),
+    unlinkThere: (made) =>
+      input
+        .unlink(source.environmentId, linkOnSendUndo(pick.environmentId, made))
+        .then((result) => result._tag === "Success" && result.value.removed),
+    leftThere: (linkBackFailure) =>
+      `${linkBackFailure} ${resolve(
+        msg`A link from ${{ source: sourceName }} to ${{ machine: pick.label }} was left. Remove it in Settings → Connections on ${{ source: sourceName }}.`,
+      )}`,
+  });
+}
+
+/**
+ * Why a held pick cannot move the thread with the next message now, or null. `device` is what
+ * only a client that keeps an outbox knows: a move cannot wait in it, and messages still in it
+ * would be stranded by the move. `keepsFailedMessage` is for a client that cannot take back the
+ * message a failed move holds: moving again would replace that move, and its message with it.
+ */
+export function heldPickSendBlockReason(
+  input: {
+    readonly held: HeldMachinePick | null;
+    readonly rows: ReadonlyArray<MachinePickRow> | null;
+    /** The thread can be offered another machine at all; otherwise `unavailable` says why not. */
+    readonly available: boolean;
+    readonly unavailable: Omit<Parameters<typeof heldPickUnavailableReason>[0], "machine">;
+    /** Why asking the machines failed, while they have not answered. */
+    readonly optionsError: string | null;
+    readonly device?: { readonly sourceConnected: boolean; readonly outboxWaiting: boolean };
+    readonly keepsFailedMessage?: boolean;
+  },
+  resolve: M = mFallback,
+): string | null {
+  const held = input.held;
+  if (held === null) return null;
+  if (input.device !== undefined && !input.device.sourceConnected) {
+    return resolve(msg("Connect to move this thread."));
+  }
+  if (input.device?.outboxWaiting === true) {
+    return resolve(
+      msg("A message is still waiting to send from this device. Send or discard it first."),
+    );
+  }
+  const handoff = input.unavailable.handoff;
+  if (
+    input.keepsFailedMessage === true &&
+    handoff?.state === "failed" &&
+    handoff.message !== undefined
+  ) {
+    return resolve(
+      msg("This thread holds a message that was not sent. Get it back on desktop or web first."),
+    );
+  }
+  if (!input.available) {
+    return heldPickUnavailableReason({ ...input.unavailable, machine: held.label }, resolve);
+  }
+  if (input.optionsError !== null) return input.optionsError;
+  return heldMachinePickBlockReason(held, input.rows, resolve);
+}
+
+/** A thread chip a moving message cannot take along; `unchecked` when nothing here could tell. */
+export interface StrandedMoveThread {
+  readonly thread: ThreadContextRecord;
+  readonly unchecked: boolean;
+}
+
+/**
+ * The first thread chip in a message that moves the thread which the picked machine cannot read.
+ * A pick that links on send links back to the thread's machine before the message goes. When this
+ * client cannot read the target's links, the thread's own machine is given the benefit of the
+ * doubt; any other machine's thread is refused, since nothing here can check it.
+ */
+export function strandedThreadForMove(input: {
+  readonly text: string;
+  readonly records: ReadonlyArray<ComposerContextRecord>;
+  readonly sourceId: EnvironmentId;
+  readonly pick: HeldMachinePick;
+  /** The machines the picked one links to, by name. */
+  readonly targetLinks: ReadonlyMap<EnvironmentId, string>;
+  /** Whether `targetLinks` is the target's own answer. */
+  readonly targetLinksKnown: boolean;
+}): StrandedMoveThread | null {
+  const linked =
+    input.pick.linksOnSend === true || !input.targetLinksKnown
+      ? new Map([...input.targetLinks, [input.sourceId, ""]])
+      : input.targetLinks;
+  const thread = threadContextsOutsideEnvironment({
+    text: input.text,
+    records: input.records,
+    environmentId: input.pick.environmentId,
+    linkedEnvironments: linked,
+  })[0];
+  return thread === undefined ? null : { thread, unchecked: !input.targetLinksKnown };
+}
+
+/** What to say about a thread chip that cannot go with the message. */
+export function strandedThreadMoveReason(
+  stranded: StrandedMoveThread,
+  names: { readonly pick: string; readonly owner: string | null },
+  resolve: M = mFallback,
+): string {
+  const title = stranded.thread.title;
+  if (stranded.unchecked) {
+    return resolve(
+      msg`This app can't check whether ${{ machine: names.pick }} can read "${{ title }}". Remove it to send.`,
+    );
+  }
+  return names.owner === null
+    ? resolve(
+        msg`This machine's agent can't read "${{ title }}". Remove it, or switch back to its machine to send.`,
+      )
+    : resolve(
+        msg`This machine's agent can't read "${{ title }}". Remove it, or switch back to ${{ owner: names.owner }} to send.`,
+      );
+}
+
+/**
+ * How a move that carries a message stands once its start settled. `moving`: the server has the
+ * message and delivers it once (a thread already departed took it along). `kept`: the move failed
+ * and the thread holds the message. `failed`: the server did not take it. `unknown`: the server
+ * could not be asked, or it moved by a start that may have been this one.
+ */
+export type MoveSendOutcome = "moving" | "kept" | "failed" | "unknown";
+
+type MoveHandoff = OrchestrationV2ThreadShellHandoff;
+
+export async function moveSendOutcome(input: {
+  readonly messageId: string;
+  /** The start's answer; null when the start failed or was cut off. */
+  readonly answer: MoveHandoff | null;
+  /** Asks the server how the thread's move stands; undefined when it could not answer. */
+  readonly read: () => Promise<MoveHandoff | null | undefined>;
+}): Promise<{ readonly outcome: MoveSendOutcome; readonly handoff: MoveHandoff | null }> {
+  const carries = (handoff: MoveHandoff) =>
+    "message" in handoff && handoff.message?.messageId === input.messageId;
+  if (input.answer !== null) {
+    const answer = input.answer;
+    if (answer.state !== "failed") return { outcome: "moving", handoff: answer };
+    return { outcome: carries(answer) ? "kept" : "failed", handoff: answer };
+  }
+  const now = await input.read();
+  if (now === undefined) return { outcome: "unknown", handoff: null };
+  if (now === null) return { outcome: "failed", handoff: null };
+  if ((now.state === "pending" || now.state === "departing") && carries(now)) {
+    return { outcome: "moving", handoff: now };
+  }
+  if (now.state === "failed" && carries(now)) return { outcome: "kept", handoff: now };
+  // A departed thread carries no message, so this start may be the one that moved it.
+  if (now.state === "departed") return { outcome: "unknown", handoff: now };
+  return { outcome: "failed", handoff: now };
+}
+
+/**
+ * The steps a message that moves the thread takes once its draft is ready: link when the pick
+ * needs it, save the draft's modes on the thread, start the move, then see how it stands. A step
+ * that fails stops the rest, so nothing starts after a link or a mode that did not take.
+ */
+export async function sendMoveWithMessage(input: {
+  readonly messageId: string;
+  /** Why linking failed, or null when it linked or needed nothing. */
+  readonly linkBeforeSend: () => Promise<string | null>;
+  /** Each saves one of the draft's modes on the thread when it differs; failures stop the move. */
+  readonly saveModes: ReadonlyArray<() => Promise<AtomCommandResult<unknown, unknown>>>;
+  readonly start: () => Promise<AtomCommandResult<MoveHandoff, unknown>>;
+  readonly read: () => Promise<MoveHandoff | null | undefined>;
+  readonly resolve?: M;
+}): Promise<{ readonly outcome: MoveSendOutcome; readonly reason: string }> {
+  const resolve = input.resolve ?? mFallback;
+  const couldNotMove = resolve(msg("The thread could not be moved."));
+  const failureReason = (result: { readonly cause: Cause.Cause<unknown> }) => {
+    const failure = squashAtomCommandFailure(result);
+    return failure instanceof Error && failure.message.trim().length > 0
+      ? failure.message
+      : couldNotMove;
+  };
+  const linkFailure = await input.linkBeforeSend();
+  if (linkFailure !== null) return { outcome: "failed", reason: linkFailure };
+  for (const save of input.saveModes) {
+    const saved = await save();
+    if (saved._tag === "Failure") return { outcome: "failed", reason: failureReason(saved) };
+  }
+  const started = await input.start();
+  const { outcome } = await moveSendOutcome({
+    messageId: input.messageId,
+    answer: started._tag === "Success" ? started.value : null,
+    read: input.read,
+  });
+  return {
+    outcome,
+    reason:
+      outcome === "unknown"
+        ? resolve(msg("Could not tell whether the thread moved. Check it before sending again."))
+        : started._tag === "Failure"
+          ? failureReason(started)
+          : couldNotMove,
+  };
 }

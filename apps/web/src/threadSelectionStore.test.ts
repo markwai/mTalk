@@ -57,31 +57,47 @@ describe("threadSelectionStore", () => {
     });
   });
 
-  describe("starting from the open thread", () => {
-    it("Cmd-click and Shift-click select the same threads", () => {
+  describe("explicit selection", () => {
+    it("includes the open thread when modifier selection starts outside Select mode", () => {
       const store = useThreadSelectionStore.getState();
-      store.toggleThread(THREAD_C, THREAD_B);
-      store.toggleThread(THREAD_D, THREAD_B);
-      const toggled = [...useThreadSelectionStore.getState().selectedThreadKeys].toSorted();
-
+      store.toggleThread(THREAD_C, THREAD_A);
+      expect([...useThreadSelectionStore.getState().selectedThreadKeys]).toEqual([
+        THREAD_A,
+        THREAD_C,
+      ]);
       store.clearSelection();
-      store.rangeSelectTo(THREAD_D, ORDERED, THREAD_B);
-      const ranged = [...useThreadSelectionStore.getState().selectedThreadKeys].toSorted();
-
-      expect(toggled).toEqual([THREAD_B, THREAD_C, THREAD_D]);
-      expect(ranged).toEqual(toggled);
+      store.rangeSelectTo(THREAD_C, ORDERED, THREAD_A);
+      expect([...useThreadSelectionStore.getState().selectedThreadKeys]).toEqual([
+        THREAD_A,
+        THREAD_B,
+        THREAD_C,
+      ]);
     });
 
-    it("ignores the open thread once a selection exists", () => {
+    it("starts with only the clicked thread and uses that as the range anchor", () => {
       const store = useThreadSelectionStore.getState();
-      store.toggleThread(THREAD_D, THREAD_B);
-      store.toggleThread(THREAD_B, THREAD_B);
-      store.toggleThread(THREAD_E, THREAD_B);
-
+      store.beginSelection();
+      store.toggleThread(THREAD_C, THREAD_A);
+      expect([...useThreadSelectionStore.getState().selectedThreadKeys]).toEqual([THREAD_C]);
+      store.rangeSelectTo(THREAD_E, ORDERED, THREAD_A);
       expect([...useThreadSelectionStore.getState().selectedThreadKeys]).toEqual([
+        THREAD_C,
         THREAD_D,
         THREAD_E,
       ]);
+      expect(useThreadSelectionStore.getState().selecting).toBe(true);
+      store.clearSelection();
+      store.beginSelection();
+      store.rangeSelectTo(THREAD_C, ORDERED, THREAD_A);
+      expect([...useThreadSelectionStore.getState().selectedThreadKeys]).toEqual([THREAD_C]);
+    });
+    it("starts Select empty and Done clears even an empty mode", () => {
+      const store = useThreadSelectionStore.getState();
+      store.beginSelection();
+      expect(useThreadSelectionStore.getState().selectedThreadKeys.size).toBe(0);
+      expect(useThreadSelectionStore.getState().selecting).toBe(true);
+      store.clearSelection();
+      expect(useThreadSelectionStore.getState().selecting).toBe(false);
     });
   });
 
@@ -124,5 +140,26 @@ describe("threadSelectionStore", () => {
       expect(state.selectedThreadKeys.has(THREAD_D)).toBe(true);
       expect(state.selectedThreadKeys.size).toBe(4);
     });
+  });
+});
+
+it("modifier selection leaves explicit mode off and clears the anchor when the last selected row is removed", () => {
+  const store = useThreadSelectionStore.getState();
+  store.clearSelection();
+  store.toggleThread("clicked", "open");
+  expect([...useThreadSelectionStore.getState().selectedThreadKeys]).toEqual(["open", "clicked"]);
+  expect(useThreadSelectionStore.getState().selecting).toBe(false);
+  store.toggleThread("clicked");
+  store.toggleThread("open");
+  expect(useThreadSelectionStore.getState()).toMatchObject({
+    selecting: false,
+    anchorThreadKey: null,
+  });
+  store.beginSelection();
+  store.toggleThread("clicked", "open");
+  store.toggleThread("clicked");
+  expect(useThreadSelectionStore.getState()).toMatchObject({
+    selecting: false,
+    anchorThreadKey: null,
   });
 });
