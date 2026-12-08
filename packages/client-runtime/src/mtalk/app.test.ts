@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vite-plus/test";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
+import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import {
   AuthAccessWriteScope,
@@ -27,7 +31,9 @@ import {
   mtalkConfigActorKind,
   mtalkConfigCommandError,
   mtalkConfigDiffTarget,
+  mtalkConfigChangesInput,
   mtalkConfigUndoNeedsReview,
+  settleMtalkConfigAction,
   summarizeMtalkConfigValue,
   withoutIdleMtalkAppProjects,
 } from "./app.ts";
@@ -226,5 +232,88 @@ describe("createMtalkAppEnvironmentAtoms", () => {
     expect(atoms.changes({ environmentId: mac, input: {} })).not.toBe(
       atoms.changes({ environmentId: laptop, input: {} }),
     );
+  });
+});
+
+describe("settleMtalkConfigAction", () => {
+  // One change list on screen: its first fetch answers at once, a refetch waits for `answer`.
+  const setup = Effect.gen(function* () {
+    const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (registry) =>
+      Effect.sync(() => registry.dispose()),
+    );
+    const refetch = Deferred.makeUnsafe<string>();
+    let fetches = 0;
+    const list = Atom.make(
+      Effect.suspend(() => {
+        fetches += 1;
+        return fetches === 1 ? Effect.succeed("before") : Deferred.await(refetch);
+      }),
+    );
+    let offScreenFetches = 0;
+    const offScreen = Atom.make(
+      Effect.sync(() => {
+        offScreenFetches += 1;
+        return "off screen";
+      }),
+    );
+    registry.mount(list);
+    yield* AtomRegistry.getResult(registry, list);
+    const acted = Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(Atom.keepAlive);
+    const settle = (exit: Exit.Exit<unknown, unknown>) =>
+      Effect.forkChild(
+        settleMtalkConfigAction({ registry, lists: [list, offScreen], acted, id: "c1", exit }),
+        { startImmediately: true },
+      );
+    return {
+      registry,
+      list,
+      settle,
+      acted: () => registry.get(acted),
+      fetches: () => fetches,
+      offScreenFetches: () => offScreenFetches,
+      answer: (value: string) => Deferred.succeed(refetch, value),
+    };
+  });
+
+  it.effect("waits for the list to refetch before a successful action settles", () =>
+    Effect.gen(function* () {
+      const screen = yield* setup;
+      const fiber = yield* screen.settle(Exit.succeed(null));
+      expect(screen.fetches()).toBe(2);
+      expect(fiber.pollUnsafe()).toBeUndefined();
+      expect(screen.acted().has("c1")).toBe(true);
+      yield* screen.answer("after");
+      yield* Fiber.join(fiber);
+      expect(screen.registry.get(screen.list)).toMatchObject({ value: "after", waiting: false });
+      expect(screen.offScreenFetches()).toBe(0);
+    }),
+  );
+
+  it.effect("settles a failed action at once and refetches in the background", () =>
+    Effect.gen(function* () {
+      const screen = yield* setup;
+      yield* Fiber.join(yield* screen.settle(Exit.fail("socket closed")));
+      expect(screen.fetches()).toBe(2);
+      expect(screen.registry.get(screen.list).waiting).toBe(true);
+      expect(screen.acted().has("c1")).toBe(false);
+      yield* screen.answer("after");
+    }),
+  );
+
+  it.effect("keeps a successful action marked when the refetch times out", () =>
+    Effect.gen(function* () {
+      const screen = yield* setup;
+      const fiber = yield* screen.settle(Exit.succeed(null));
+      yield* TestClock.adjust("15 seconds");
+      yield* Fiber.join(fiber);
+      expect(screen.registry.get(screen.list)).toMatchObject({ value: "before", waiting: true });
+      // The list still offers the row: only the mark keeps its button from coming back.
+      expect(screen.acted().has("c1")).toBe(true);
+    }),
+  );
+
+  it("asks for every retained change only once the first 50 are shown", () => {
+    expect(mtalkConfigChangesInput(false)).toEqual({});
+    expect(mtalkConfigChangesInput(true)).toEqual({ limit: 200 });
   });
 });

@@ -112,7 +112,7 @@ import {
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
-import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { isMtalkAppProject, withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
 import { deriveHomeEmptyState } from "./home-empty-state";
 
 interface HomeScreenProps {
@@ -671,7 +671,12 @@ export function HomeScreen(props: HomeScreenProps) {
       ? null
       : (props.savedConnectionsById[props.selectedEnvironmentId]?.environmentLabel ??
         "this environment");
-  const emptyState = deriveHomeEmptyState(props.catalogState, props.projects.length, m);
+  // Your mTalk App is always there, so it does not count toward the no-projects state.
+  const emptyState = deriveHomeEmptyState(
+    props.catalogState,
+    props.projects.filter((project) => !isMtalkAppProject(project)).length,
+    m,
+  );
 
   if (!hasAnyThreads) {
     return (

@@ -1,5 +1,6 @@
 import {
   MTALK_APP_PROJECT_ID,
+  MTALK_CONFIG_CHANGES_MAX_LIMIT,
   WS_METHODS,
   type EnvironmentId,
   type MtalkConfigChange,
@@ -7,8 +8,10 @@ import {
   type MtalkPendingChange,
   type ProjectId,
 } from "@t3tools/contracts";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import { AtomRegistry, type Atom } from "effect/reactivity";
+import * as Exit from "effect/Exit";
+import { AtomRegistry, Atom, type AsyncResult } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -19,6 +22,42 @@ import {
   squashAtomCommandFailure,
 } from "../state/runtime.ts";
 
+/** Recent changes lists the latest 50 changes, then every retained one up to 200 on request. */
+export function mtalkConfigChangesInput(all: boolean): { readonly limit?: number } {
+  return all ? { limit: MTALK_CONFIG_CHANGES_MAX_LIMIT } : {};
+}
+
+/**
+ * After Undo or Approve, refetches the change lists on screen. A success marks the row as acted on
+ * and waits for the refetch, so its button never returns for a change already made, even when the
+ * refetch times out. A failure settles at once; its refetch runs in the background.
+ */
+export function settleMtalkConfigAction<A, E>(options: {
+  readonly registry: AtomRegistry.AtomRegistry;
+  readonly lists: ReadonlyArray<Atom.Atom<AsyncResult.AsyncResult<A, E>>>;
+  readonly acted: Atom.Writable<ReadonlySet<string>>;
+  readonly id: string;
+  readonly exit: Exit.Exit<unknown, unknown>;
+  readonly timeout?: Duration.Input;
+}): Effect.Effect<void> {
+  const { registry } = options;
+  return Effect.suspend(() => {
+    const lists = options.lists.filter((list) => {
+      const node = registry.getNodes().get(list);
+      return node !== undefined && !node.canBeRemoved;
+    });
+    for (const list of lists) registry.refresh(list);
+    if (Exit.isFailure(options.exit)) return Effect.void;
+    registry.update(options.acted, (ids) => new Set(ids).add(options.id));
+    return Effect.forEach(
+      lists,
+      (list) =>
+        AtomRegistry.getResult(registry, list, { suspendOnWaiting: true }).pipe(Effect.ignore),
+      { concurrency: "unbounded", discard: true },
+    ).pipe(Effect.timeoutOption(options.timeout ?? "15 seconds"), Effect.asVoid);
+  });
+}
+
 export function createMtalkAppEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
@@ -28,18 +67,26 @@ export function createMtalkAppEnvironmentAtoms<R, E>(
     // Another device or a running thread may have changed settings since: refetch on every visit.
     staleTimeMs: 0,
   });
-  // Undo and Approve settle only once the list shows the result, so their buttons stay busy
-  // until then instead of offering the same row again.
-  const refreshChanges = (
-    target: { readonly environmentId: EnvironmentId },
-    registry: AtomRegistry.AtomRegistry,
-  ) => {
-    const list = changes({ environmentId: target.environmentId, input: {} });
-    return Effect.suspend(() => {
-      registry.refresh(list);
-      return AtomRegistry.getResult(registry, list, { suspendOnWaiting: true });
-    }).pipe(Effect.ignore, Effect.timeoutOption("15 seconds"), Effect.asVoid);
-  };
+  /** Changes and pending ids this client undid or approved, until its lists catch up. */
+  const acted = Atom.family((_environmentId: EnvironmentId) =>
+    Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(Atom.keepAlive),
+  );
+  const settle =
+    <I>(idOf: (input: I) => string) =>
+    (
+      target: { readonly environmentId: EnvironmentId; readonly input: I },
+      registry: AtomRegistry.AtomRegistry,
+      exit: Exit.Exit<unknown, unknown>,
+    ) =>
+      settleMtalkConfigAction({
+        registry,
+        lists: [false, true].map((all) =>
+          changes({ environmentId: target.environmentId, input: mtalkConfigChangesInput(all) }),
+        ),
+        acted: acted(target.environmentId),
+        id: idOf(target.input),
+        exit,
+      });
   return {
     project: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "mtalk:app:project",
@@ -50,6 +97,7 @@ export function createMtalkAppEnvironmentAtoms<R, E>(
       tag: WS_METHODS.mtalkConfigRead,
     }),
     changes,
+    acted,
     docsSearch: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:app:docs-search",
       tag: WS_METHODS.mtalkDocsSearch,
@@ -57,12 +105,12 @@ export function createMtalkAppEnvironmentAtoms<R, E>(
     revert: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:app:config-revert",
       tag: WS_METHODS.mtalkConfigRevert,
-      onSettled: refreshChanges,
+      onSettled: settle((input: { readonly changeId: string }) => input.changeId),
     }),
     confirm: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:app:config-confirm",
       tag: WS_METHODS.mtalkConfigConfirm,
-      onSettled: refreshChanges,
+      onSettled: settle((input: { readonly pendingId: string }) => input.pendingId),
     }),
   };
 }

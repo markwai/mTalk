@@ -1,4 +1,6 @@
 import {
+  MTALK_CONFIG_CHANGES_DEFAULT_LIMIT,
+  MTALK_CONFIG_CHANGES_MAX_LIMIT,
   MtalkConfigError,
   type MtalkConfigScope,
   type MtalkConfigUpdateInput,
@@ -302,7 +304,13 @@ const make = Effect.gen(function* () {
   }) {
     yield* clean();
     const includeTokens = options?.includeTokens === true;
-    const limit = Math.max(1, Math.min(options?.limit ?? 50, 200));
+    const limit = Math.max(
+      1,
+      Math.min(
+        options?.limit ?? MTALK_CONFIG_CHANGES_DEFAULT_LIMIT,
+        MTALK_CONFIG_CHANGES_MAX_LIMIT,
+      ),
+    );
     return yield* attempt(() => ({
       changes: db.changes().slice(0, limit).map(safeChange),
       pending: db.pending().map((entry) => safePending(entry, includeTokens)),

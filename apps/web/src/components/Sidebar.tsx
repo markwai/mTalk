@@ -228,6 +228,7 @@ import {
   type SidebarListItem,
   type SidebarSection,
 } from "./Sidebar.logic";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 import {
   createSidebarCollisionDetection,
   createSidebarSortingStrategy,
@@ -865,6 +866,8 @@ function isOptimisticDropReleased(input: {
 function useSidebarLookups() {
   const gt = useGT();
   const projects = useProjects();
+  // Your mTalk App is always there, so it does not count toward "No projects yet".
+  const hasUserProjects = projects.some((project) => !isMtalkAppProject(project));
   const environments = useEnvironmentIdentities();
   const serverConfigs = useServerConfigs();
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
@@ -915,6 +918,7 @@ function useSidebarLookups() {
   ];
   return {
     projects,
+    hasUserProjects,
     serverConfigs,
     projectGroups,
     environmentLabelById,
@@ -989,6 +993,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const messages = useMessages();
   const {
     projects,
+    hasUserProjects,
     serverConfigs,
     projectGroups,
     environmentLabelById,
@@ -3503,7 +3508,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 </Combobox>
               }
               onNewThread={handleNewThreadClick}
-              newThreadDisabled={projects.length === 0}
+              newThreadDisabled={!hasUserProjects}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
               showNewThreadInProjectHint={
@@ -3619,7 +3624,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             0 &&
           (settledCount === 0 || scopedProjectGroups.length > 0) ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
-              {projects.length === 0 ? (
+              {!hasUserProjects ? (
                 <>
                   <span>
                     <T>No projects yet</T>

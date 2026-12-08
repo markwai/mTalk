@@ -26,6 +26,7 @@ const { Children, mocks } = vi.hoisted(() => ({
     }>,
     canOperate: true,
     canWrite: true,
+    acted: new Set<string>() as ReadonlySet<string>,
     query: {
       data: null as null | { changes: MtalkConfigChange[]; pending: MtalkPendingChange[] },
       error: null as string | null,
@@ -44,6 +45,7 @@ const { Children, mocks } = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
   View: Children,
   ScrollView: Children,
   Modal: ({ children }: { children?: ReactNode }) => <div role="dialog">{children}</div>,
@@ -53,7 +55,9 @@ vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({}),
   useFocusEffect: (effect: () => void) => effect(),
 }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => mocks.canWrite }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: unknown) => (atom === "acted" ? mocks.acted : mocks.canWrite),
+}));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
@@ -102,9 +106,28 @@ vi.mock("../../state/session", () => ({
   useEnvironmentsWithScope: (environments: Array<{ environmentId: string }>) =>
     new Set(mocks.canOperate ? environments.map((entry) => entry.environmentId) : []),
 }));
-vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: () => ({ ...mocks.query, refresh: mocks.refresh }),
-}));
+// Each list answers with as many changes as it asked for, like the server, keeping its identity.
+vi.mock("../../state/query", () => {
+  type Data = NonNullable<typeof mocks.query.data>;
+  const answers = new WeakMap<Data, Map<number, Data>>();
+  const answer = (data: Data, limit: number) => {
+    const byLimit = answers.get(data) ?? new Map<number, Data>();
+    answers.set(data, byLimit);
+    const found = byLimit.get(limit) ?? { ...data, changes: data.changes.slice(0, limit) };
+    byLimit.set(limit, found);
+    return found;
+  };
+  return {
+    useEnvironmentQuery: (list: { limit?: number } | null) =>
+      list === null
+        ? { data: null, error: null, isPending: false, isSuccess: false, refresh: mocks.refresh }
+        : {
+            ...mocks.query,
+            data: mocks.query.data && answer(mocks.query.data, list.limit ?? 50),
+            refresh: mocks.refresh,
+          },
+  };
+});
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { label: "revert" | "confirm" }) => mocks[command.label],
 }));
@@ -123,7 +146,8 @@ vi.mock("@t3tools/client-runtime/state/runtime", async (original) => ({
 }));
 vi.mock("./state", () => ({
   mtalkAppEnvironment: {
-    changes: () => ({}),
+    changes: ({ input }: { input: { limit?: number } }) => ({ ...input }),
+    acted: () => "acted",
     revert: { label: "revert", permissionAtom: () => ({}) },
     confirm: { label: "confirm", permissionAtom: () => ({}) },
   },
@@ -151,6 +175,7 @@ beforeEach(() => {
   mocks.environments = [{ ...studio, connection: { phase: "connected" } }];
   mocks.canOperate = true;
   mocks.canWrite = true;
+  mocks.acted = new Set();
   mocks.query = {
     data: { changes: [], pending: [] },
     error: null,
@@ -319,7 +344,7 @@ describe("Recent changes", () => {
     const dialog = container.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain("github-new-SECOND-SERVER.json");
     expect(dialog.textContent).toContain("github-old.json");
-    expect(dialog.textContent).toContain("can run code on this machine");
+    expect(dialog.textContent).toContain("can run code on Studio.");
     expect(mocks.confirm).not.toHaveBeenCalled();
 
     await act(async () => button("Approve", dialog)!.click());
@@ -382,6 +407,37 @@ describe("Recent changes", () => {
     expect(container.textContent).toContain("This machine is disconnected");
     expect(button("Undo")!.disabled).toBe(true);
     expect(button("Refresh")!.disabled).toBe(true);
+  });
+
+  it("keeps a done row's button off until the list shows it, and says so", () => {
+    setData([change("c1"), change("c2")]);
+    mocks.acted = new Set(["c1"]);
+    renderScreen();
+    expect(container.textContent).toContain("Done. Refresh if the list has not updated yet.");
+    const undo = buttons().filter((entry) => entry.textContent === "Undo");
+    expect(undo.map((entry) => entry.disabled)).toEqual([true, false]);
+  });
+
+  it("turns the review's confirm button off when the machine disconnects", async () => {
+    setData([change("c1", { tier: "tier2", diff: longDiff })]);
+    renderScreen();
+    act(() => button("Undo")!.click());
+    const confirm = () => button("Undo change", container.querySelector('[role="dialog"]')!)!;
+    expect(confirm().disabled).toBe(false);
+    mocks.environments = [{ ...studio, connection: { phase: "disconnected" } }];
+    renderScreen();
+    expect(confirm().disabled).toBe(true);
+    await act(async () => confirm().click());
+    expect(mocks.revert).not.toHaveBeenCalled();
+  });
+
+  it("reaches every retained change past the latest 50", () => {
+    setData(Array.from({ length: 60 }, (_, index) => change(`c${index}`)));
+    renderScreen();
+    act(() => button("Show more")!.click());
+    act(() => button("Show more")!.click());
+    expect(buttons().filter((entry) => entry.textContent === "Undo")).toHaveLength(60);
+    expect(button("Show more")).toBeUndefined();
   });
 
   it("refreshes on request and shows 20 changes, then more", () => {

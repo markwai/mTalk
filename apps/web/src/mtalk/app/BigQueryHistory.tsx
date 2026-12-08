@@ -16,26 +16,24 @@ const GUIDE_PATH = "docs/bigquery-history.md";
 const SETUP_PROMPT =
   "Help me set up optional agent-history export to my own BigQuery project. Follow docs/bigquery-history.md step by step, never ask me to paste credentials into chat, and remind me mTalk itself never contacts BigQuery.";
 
-/** The guide's Markdown as headings and paragraphs, without its `#` markers. */
+/** The guide's Markdown as headings and paragraphs, one per line, without its `#` markers. */
 function GuideText({ text }: { text: string }) {
   const seen = new Map<string, number>();
   const blocks = text
-    .split(/\n\s*\n/)
-    .map((block) => block.trim())
+    .split("\n")
+    .map((line) => line.trim())
     .filter(Boolean)
-    .map((block) => {
-      const occurrence = (seen.get(block) ?? 0) + 1;
-      seen.set(block, occurrence);
-      const heading = block.includes("\n") ? null : /^#{1,6}\s+(.*)$/.exec(block);
-      return { key: `${occurrence}:${block}`, heading: heading?.[1] ?? null, block };
+    .map((line) => {
+      const occurrence = (seen.get(line) ?? 0) + 1;
+      seen.set(line, occurrence);
+      const heading = /^#{1,6}\s+(.*)$/.exec(line);
+      return { key: `${occurrence}:${line}`, heading: heading?.[1] ?? null, line };
     });
   return (
     <div className="space-y-2 pb-3 text-xs text-muted-foreground">
-      {blocks.map(({ key, heading, block }) =>
+      {blocks.map(({ key, heading, line }) =>
         heading === null ? (
-          <p key={key} className="whitespace-pre-wrap">
-            {block}
-          </p>
+          <p key={key}>{line}</p>
         ) : (
           <p key={key} className="font-semibold text-foreground">
             {heading}

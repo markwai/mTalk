@@ -6,17 +6,20 @@ import {
   formatMtalkConfigFullValue,
   isMtalkConfigDiffTruncated,
   mtalkConfigActorKind,
+  mtalkConfigChangesInput,
   mtalkConfigCommandError,
   mtalkConfigDiffTarget,
   mtalkConfigUndoNeedsReview,
   summarizeMtalkConfigValue,
   type MtalkConfigActorKind,
 } from "@t3tools/client-runtime/mtalk/app";
-import type {
-  EnvironmentId,
-  MtalkConfigChange,
-  MtalkConfigDiff,
-  MtalkPendingChange,
+import {
+  MTALK_CONFIG_CHANGES_DEFAULT_LIMIT,
+  MTALK_CONFIG_CHANGES_MAX_LIMIT,
+  type EnvironmentId,
+  type MtalkConfigChange,
+  type MtalkConfigDiff,
+  type MtalkPendingChange,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, RefreshCwIcon, Undo2Icon } from "lucide-react";
@@ -39,6 +42,7 @@ import {
 import { Spinner } from "../../components/ui/spinner";
 import { toastManager } from "../../components/ui/toast";
 import { useProjects } from "../../state/entities";
+import { useEnvironment } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { mtalkAppEnvironment } from "./state";
@@ -88,6 +92,9 @@ function FullValue({ label, value }: { label: string; value: string }) {
 /** The whole redacted before and after, so Approve and Undo never act on a value cut short. */
 function ReviewDialog(props: {
   review: Review | null;
+  /** Set while the machine is away, write access is gone, or another action is running. */
+  disabled: boolean;
+  machine: string | null;
   onClose: () => void;
   onConfirm: (review: Review) => void;
 }) {
@@ -120,9 +127,14 @@ function ReviewDialog(props: {
           </DialogDescription>
           {review !== null && review.kind !== "inspect" ? (
             <p className="text-sm text-warning-foreground">
-              <T>
-                This change can run code on this machine. Read the full values before you continue.
-              </T>
+              {props.machine === null ? (
+                <T>
+                  This change can run code on this machine. Read the full values before you
+                  continue.
+                </T>
+              ) : (
+                gt`This change can run code on ${{ machine: props.machine }}. Read the full values before you continue.`
+              )}
             </p>
           ) : null}
         </DialogHeader>
@@ -144,11 +156,11 @@ function ReviewDialog(props: {
             {review?.kind === "inspect" ? <T>Close</T> : <T>Cancel</T>}
           </DialogClose>
           {review !== null && review.kind !== "inspect" ? (
-            <Button onClick={() => props.onConfirm(review)}>
+            <Button disabled={props.disabled} onClick={() => props.onConfirm(review)}>
               {review.kind === "approve" ? (
                 <T>Approve</T>
               ) : (
-                gt({ context: "verb, reverts a settings change" })`Undo`
+                gt({ context: "confirm button, reverts a reviewed settings change" })`Undo change`
               )}
             </Button>
           ) : null}
@@ -170,12 +182,25 @@ export function MtalkRecentChanges({
   const gt = useGT();
   const m = useMessages();
   const supported = findMtalkAppProject(useProjects(), environmentId) !== null;
-  const query = useEnvironmentQuery(
-    supported ? mtalkAppEnvironment.changes({ environmentId, input: {} }) : null,
+  const environment = useEnvironment(environmentId);
+  const connected = environment?.connection.phase === "connected";
+  const [all, setAll] = useState(false);
+  const latest = useEnvironmentQuery(
+    supported
+      ? mtalkAppEnvironment.changes({ environmentId, input: mtalkConfigChangesInput(false) })
+      : null,
+    m,
+  );
+  // Past the latest 50, every retained change; the latest stay on screen while it loads.
+  const retained = useEnvironmentQuery(
+    supported && all
+      ? mtalkAppEnvironment.changes({ environmentId, input: mtalkConfigChangesInput(true) })
+      : null,
     m,
   );
   const canUndo = useAtomValue(mtalkAppEnvironment.revert.permissionAtom(environmentId));
   const canApprove = useAtomValue(mtalkAppEnvironment.confirm.permissionAtom(environmentId));
+  const acted = useAtomValue(mtalkAppEnvironment.acted(environmentId));
   const revert = useAtomCommand(mtalkAppEnvironment.revert, { reportFailure: false });
   const confirm = useAtomCommand(mtalkAppEnvironment.confirm, { reportFailure: false });
   const [busy, setBusy] = useState<string | null>(null);
@@ -204,18 +229,45 @@ export function MtalkRecentChanges({
     setBusy(null);
     report(gt`Could not apply the change`, mtalkConfigCommandError(result));
   };
+  const canAct = (id: string, permitted: boolean) =>
+    connected && permitted && busy === null && !acted.has(id);
   const runReview = (entry: Review) => {
     setReview(null);
-    if (entry.kind === "approve" && canConfirmMtalkPendingChange(entry.pending)) {
+    if (
+      entry.kind === "approve" &&
+      canConfirmMtalkPendingChange(entry.pending) &&
+      canAct(entry.pending.pendingId, canApprove)
+    ) {
       void approve(entry.pending.pendingId, entry.pending.confirmationToken);
-    } else if (entry.kind === "undo") {
+    } else if (entry.kind === "undo" && canAct(entry.change.changeId, canUndo)) {
       void undo(entry.change.changeId);
     }
   };
 
-  const pending = query.data?.pending ?? [];
-  const allChanges = query.data?.changes ?? [];
+  const data = retained.data ?? latest.data;
+  const query = retained.error ? retained : latest;
+  const refresh = () => {
+    latest.refresh();
+    if (all) retained.refresh();
+  };
+  const pending = data?.pending ?? [];
+  const allChanges = data?.changes ?? [];
   const changes = allChanges.slice(0, visible);
+  const moreRetained = !all && allChanges.length >= MTALK_CONFIG_CHANGES_DEFAULT_LIMIT;
+  const showMore = () => {
+    setVisible(visible + PAGE_SIZE);
+    if (moreRetained && visible + PAGE_SIZE >= allChanges.length) setAll(true);
+  };
+  // Done here, but the refetch has not shown it yet: keep the row's button off until it does.
+  const awaitingRefresh =
+    pending.some((entry) => acted.has(entry.pendingId)) ||
+    allChanges.some((change) => canUndoMtalkConfigChange(change) && acted.has(change.changeId));
+  const reviewing =
+    review === null || review.kind === "inspect"
+      ? null
+      : review.kind === "approve"
+        ? { id: review.pending.pendingId, permitted: canApprove }
+        : { id: review.change.changeId, permitted: canUndo };
   const inspect = (diff: MtalkConfigDiff) =>
     isMtalkConfigDiffTruncated(diff) ? (
       <Button size="xs" variant="link" onClick={() => setReview({ kind: "inspect", diff })}>
@@ -229,9 +281,9 @@ export function MtalkRecentChanges({
         <Button
           size="xs"
           variant="ghost"
-          disabled={query.isPending}
+          disabled={latest.isPending || retained.isPending}
           aria-label={gt`Refresh recent changes`}
-          onClick={query.refresh}
+          onClick={refresh}
         >
           <RefreshCwIcon />
           {gt`Refresh`}
@@ -240,6 +292,11 @@ export function MtalkRecentChanges({
     >
       {query.error ? (
         <p className="px-3 py-2.5 text-xs text-destructive-foreground sm:px-4">{query.error}</p>
+      ) : null}
+      {awaitingRefresh ? (
+        <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+          <T>Done. Refresh if the list has not updated yet.</T>
+        </p>
       ) : null}
       {pending.map((entry) => (
         <SettingsRow
@@ -264,7 +321,7 @@ export function MtalkRecentChanges({
               <Button
                 size="sm"
                 variant="outline"
-                disabled={!canApprove || busy !== null}
+                disabled={!canAct(entry.pendingId, canApprove)}
                 onClick={() => setReview({ kind: "approve", pending: entry })}
               >
                 {busy === entry.pendingId ? <Spinner /> : <CheckIcon />}
@@ -300,7 +357,7 @@ export function MtalkRecentChanges({
               <Button
                 size="sm"
                 variant="outline"
-                disabled={!canUndo || busy !== null}
+                disabled={!canAct(change.changeId, canUndo)}
                 onClick={() =>
                   mtalkConfigUndoNeedsReview(change)
                     ? setReview({ kind: "undo", change })
@@ -314,19 +371,29 @@ export function MtalkRecentChanges({
           }
         />
       ))}
-      {allChanges.length > changes.length ? (
+      {allChanges.length > changes.length || moreRetained ? (
         <div className="px-3 py-2 sm:px-4">
-          <Button size="sm" variant="ghost" onClick={() => setVisible(visible + PAGE_SIZE)}>
+          <Button size="sm" variant="ghost" onClick={showMore}>
             {gt`Show more`}
           </Button>
         </div>
+      ) : all && changes.length >= MTALK_CONFIG_CHANGES_MAX_LIMIT ? (
+        <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+          {gt`Showing the latest ${{ count: MTALK_CONFIG_CHANGES_MAX_LIMIT }} changes.`}
+        </p>
       ) : null}
-      {query.isSuccess && pending.length === 0 && allChanges.length === 0 ? (
+      {latest.isSuccess && pending.length === 0 && allChanges.length === 0 ? (
         <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
           <T>Changes made by a Settings chat or the mtalk CLI show here for 30 days, with Undo.</T>
         </p>
       ) : null}
-      <ReviewDialog review={review} onClose={() => setReview(null)} onConfirm={runReview} />
+      <ReviewDialog
+        review={review}
+        disabled={reviewing === null || !canAct(reviewing.id, reviewing.permitted)}
+        machine={machineLabel ?? environment?.label ?? null}
+        onClose={() => setReview(null)}
+        onConfirm={runReview}
+      />
     </SettingsSection>
   );
 }

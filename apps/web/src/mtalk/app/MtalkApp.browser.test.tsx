@@ -31,6 +31,7 @@ const state = vi.hoisted(() => ({
     archivedAt: string | null;
   }>,
   scope: {
+    scope: { kind: "environment" as string },
     environment: { environmentId: "mac", label: "Studio" } as null | {
       environmentId: string;
       label: string;
@@ -39,6 +40,8 @@ const state = vi.hoisted(() => ({
   },
   canOperate: true,
   canWrite: true,
+  connected: true,
+  acted: new Set<string>() as ReadonlySet<string>,
   create: vi.fn(async (..._args: unknown[]) => null),
   revert: vi.fn(async (..._args: unknown[]) => ({ _tag: "Success" })),
   confirm: vi.fn(async (..._args: unknown[]) => ({ _tag: "Success" })),
@@ -62,6 +65,10 @@ vi.mock(import("~/state/session"), async (original) => ({
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
   usePrimaryEnvironmentId: () => mac,
+  useEnvironment: (() => ({
+    label: "Studio",
+    connection: { phase: state.connected ? "connected" : "disconnected" },
+  })) as never,
   useEnvironmentIdentities: (() => [
     { environmentId: mac, label: "Studio" },
     { environmentId: laptop, label: "Laptop" },
@@ -81,10 +88,14 @@ vi.mock(import("./state"), async () => {
   const allowed = () => AtomModule.make(state.canWrite);
   return {
     mtalkAppEnvironment: {
-      changes: (() =>
+      changes: (({ input }: { input: { limit?: number } }) =>
         AtomModule.make(() =>
-          Result.success({ changes: state.changes, pending: state.pending }),
+          Result.success({
+            changes: state.changes.slice(0, input.limit ?? 50),
+            pending: state.pending,
+          }),
         )) as never,
+      acted: (() => AtomModule.make(() => state.acted)) as never,
       revert: { label: "revert", permissionAtom: allowed },
       confirm: { label: "confirm", permissionAtom: allowed },
       docsSearch: { label: "docsSearch", permissionAtom: allowed },
@@ -127,9 +138,15 @@ const diff = {
 
 function setup(projects = [code, reserved(mac)]) {
   vi.clearAllMocks();
-  state.scope = { environment: { environmentId: mac, label: "Studio" }, environments: [] };
+  state.scope = {
+    scope: { kind: "environment" },
+    environment: { environmentId: mac, label: "Studio" },
+    environments: [],
+  };
   state.canOperate = true;
   state.canWrite = true;
+  state.connected = true;
+  state.acted = new Set();
   state.revert.mockImplementation(async () => ({ _tag: "Success" }));
   state.confirm.mockImplementation(async () => ({ _tag: "Success" }));
   state.projects = projects;
@@ -250,12 +267,24 @@ describe("Ask mTalk", () => {
 
   it("stays on a chosen machine that is offline instead of using another", async () => {
     setup([code, reserved(mac), reserved(laptop)]);
-    state.scope = { environment: null, environments: [{ environmentId: laptop, label: "Laptop" }] };
+    state.scope = {
+      scope: { kind: "environment" },
+      environment: null,
+      environments: [{ environmentId: laptop, label: "Laptop" }],
+    };
     await using screen = await render(<AskMtalkButton />);
     const button = screen.getByRole("button", { name: "Ask mTalk" });
     await expect.element(button).toBeDisabled();
     await expect.element(button).toHaveAttribute("title", "Laptop is offline");
     await userEvent.click(button, { force: true });
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it("is absent while the chosen machine is gone, instead of using the primary", async () => {
+    setup([code, reserved(mac)]);
+    state.scope = { scope: { kind: "unavailable" }, environment: null, environments: [] };
+    await using screen = await render(<AskMtalkButton />);
+    await expect.element(screen.getByRole("button", { name: "Ask mTalk" })).not.toBeInTheDocument();
     expect(state.create).not.toHaveBeenCalled();
   });
 
@@ -349,7 +378,7 @@ describe("Recent changes", () => {
     await expect.element(screen.getByText("unset → true")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     const dialog = page.getByRole("dialog");
-    await expect.element(dialog.getByText(/can run code on this machine/)).toBeVisible();
+    await expect.element(dialog.getByText(/can run code on Studio\./)).toBeVisible();
     expect(state.confirm).not.toHaveBeenCalled();
     await clickInDialog("Approve");
     expect(state.confirm).toHaveBeenCalledWith({
@@ -391,7 +420,7 @@ describe("Recent changes", () => {
     await expect.element(dialog.getByText("After undo")).toBeVisible();
     await expect.element(dialog.getByText(/github-old\.json/)).toBeVisible();
     expect(state.revert).not.toHaveBeenCalled();
-    await clickInDialog("Undo");
+    await clickInDialog("Undo change");
     expect(state.revert).toHaveBeenCalledWith({ environmentId: mac, input: { changeId: "c1" } });
   });
 
@@ -424,6 +453,33 @@ describe("Recent changes", () => {
     await vi.waitFor(() =>
       expect(undoButtons().map((button) => button.disabled)).toEqual([false, false]),
     );
+  });
+
+  it("keeps a done row's button off until the list shows it, and says so", async () => {
+    setup();
+    state.changes = [change("c1"), change("c2")];
+    state.acted = new Set(["c1"]);
+    await using screen = await render(<MtalkRecentChanges environmentId={mac} />);
+    await expect
+      .element(screen.getByText("Done. Refresh if the list has not updated yet."))
+      .toBeVisible();
+    const undo = screen.getByRole("button", { name: "Undo" });
+    await expect.element(undo.first()).toBeDisabled();
+    await expect.element(undo.last()).toBeEnabled();
+  });
+
+  it("turns the review's confirm button off when the machine disconnects", async () => {
+    setup();
+    state.changes = [change("c1", { tier: "tier2", diff: longDiff })];
+    await using screen = await render(<MtalkRecentChanges environmentId={mac} />);
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    const confirm = page.getByRole("dialog").getByRole("button", { name: "Undo change" });
+    await expect.element(confirm).toBeEnabled();
+    state.connected = false;
+    await screen.rerender(<MtalkRecentChanges environmentId={mac} />);
+    await expect.element(confirm).toBeDisabled();
+    await act(() => (confirm.element() as HTMLElement).click());
+    expect(state.revert).not.toHaveBeenCalled();
   });
 
   it("reports a refused Undo", async () => {
@@ -477,6 +533,28 @@ describe("Recent changes", () => {
     expect(screen.getByRole("button", { name: "Undo" }).all()).toHaveLength(25);
   });
 
+  it("reaches every retained change past the latest 50", async () => {
+    setup();
+    state.changes = Array.from({ length: 60 }, (_, index) => change(`c${index}`));
+    await using screen = await render(<MtalkRecentChanges environmentId={mac} />);
+    const showMore = screen.getByRole("button", { name: "Show more" });
+    await userEvent.click(showMore);
+    await userEvent.click(showMore);
+    await expect.element(showMore).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" }).all()).toHaveLength(60);
+  });
+
+  it("says when the 200 retained changes it shows are not all", async () => {
+    setup();
+    state.changes = Array.from({ length: 250 }, (_, index) => change(`c${index}`));
+    await using screen = await render(<MtalkRecentChanges environmentId={mac} />);
+    const showMore = screen.getByRole("button", { name: "Show more" });
+    for (let page = 0; page < 9; page++) await userEvent.click(showMore);
+    await expect.element(screen.getByText("Showing the latest 200 changes.")).toBeVisible();
+    await expect.element(showMore).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" }).all()).toHaveLength(200);
+  });
+
   it("names the machine when several are connected", async () => {
     setup();
     await using screen = await render(
@@ -506,9 +584,13 @@ describe("Recent changes", () => {
 describe("BigQuery history helper", () => {
   it("reads the bundled guide from this machine's server and hides it again", async () => {
     setup();
+    // Like the bundled guide, one line per heading or paragraph.
     state.docs = [
       { path: "docs/settings-chat.md", text: "Settings chat guide mentions BigQuery." },
-      { path: "docs/bigquery-history.md", text: "# Optional BigQuery history setup" },
+      {
+        path: "docs/bigquery-history.md",
+        text: "# Optional BigQuery history setup\nmTalk sends no telemetry.\nCreate a dataset.",
+      },
     ];
     await using screen = await render(<MtalkBigQueryHistory environmentId={mac} />);
     await expect.element(screen.getByText(/mTalk never contacts BigQuery/)).toBeVisible();
@@ -517,15 +599,20 @@ describe("BigQuery history helper", () => {
       environmentId: mac,
       input: { query: "bigquery" },
     });
-    await expect.element(screen.getByText("Optional BigQuery history setup")).toBeVisible();
-    expect(screen.container.textContent).not.toContain("# Optional");
+    const heading = screen.getByText("Optional BigQuery history setup", { exact: true });
+    await expect.element(heading).toBeVisible();
+    await expect
+      .element(screen.getByText("mTalk sends no telemetry.", { exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Create a dataset.", { exact: true })).toBeVisible();
+    expect(screen.container.textContent).not.toContain("#");
     await userEvent.click(screen.getByRole("button", { name: "Hide setup steps" }));
     await expect
       .element(screen.getByText("Optional BigQuery history setup"))
       .not.toBeInTheDocument();
   });
 
-  it("tells an older server apart from a missing guide", async () => {
+  it("says this machine's mTalk lacks the guide, not that the request failed", async () => {
     setup();
     await using screen = await render(<MtalkBigQueryHistory environmentId={mac} />);
     await userEvent.click(screen.getByRole("button", { name: "Show setup steps" }));

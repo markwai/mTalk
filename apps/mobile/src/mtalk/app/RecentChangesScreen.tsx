@@ -6,21 +6,24 @@ import {
   formatMtalkConfigFullValue,
   isMtalkConfigDiffTruncated,
   mtalkConfigActorKind,
+  mtalkConfigChangesInput,
   mtalkConfigCommandError,
   mtalkConfigDiffTarget,
   mtalkConfigUndoNeedsReview,
   summarizeMtalkConfigValue,
   type MtalkConfigActorKind,
 } from "@t3tools/client-runtime/mtalk/app";
-import type {
-  EnvironmentId,
-  MtalkConfigChange,
-  MtalkConfigDiff,
-  MtalkPendingChange,
+import {
+  MTALK_CONFIG_CHANGES_DEFAULT_LIMIT,
+  MTALK_CONFIG_CHANGES_MAX_LIMIT,
+  type EnvironmentId,
+  type MtalkConfigChange,
+  type MtalkConfigDiff,
+  type MtalkPendingChange,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { Modal, ScrollView as ModalScrollView, View } from "react-native";
+import { Modal, Platform, ScrollView as ModalScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RelativeTime } from "../../components/RelativeTime";
@@ -107,6 +110,9 @@ function FullValue({ label, value }: { label: string; value: string }) {
 /** The whole redacted before and after, so Approve and Undo never act on a value cut short. */
 function ReviewModal(props: {
   readonly review: Review | null;
+  /** Set while the machine is away, write access is gone, or another action is running. */
+  readonly disabled: boolean;
+  readonly machine: string;
   readonly onClose: () => void;
   readonly onConfirm: (review: Review) => void;
 }) {
@@ -130,7 +136,14 @@ function ReviewModal(props: {
       presentationStyle="pageSheet"
       onRequestClose={props.onClose}
     >
-      <View className="flex-1 bg-screen" style={{ paddingBottom: Math.max(insets.bottom, 18) }}>
+      <View
+        className="flex-1 bg-screen"
+        style={{
+          // Android draws the sheet under the status bar; iOS page sheets start below it.
+          paddingTop: Platform.OS === "android" ? insets.top : 0,
+          paddingBottom: Math.max(insets.bottom, 18),
+        }}
+      >
         <ModalScrollView contentContainerClassName="gap-4 p-5">
           <Text className="text-xl font-semibold text-foreground">
             {review.kind === "approve"
@@ -144,9 +157,7 @@ function ReviewModal(props: {
           </Text>
           {review.kind === "inspect" ? null : (
             <Text className="text-sm text-warning-foreground">
-              <T>
-                This change can run code on this machine. Read the full values before you continue.
-              </T>
+              {gt`This change can run code on ${{ machine: props.machine }}. Read the full values before you continue.`}
             </Text>
           )}
           {review.kind === "undo" ? (
@@ -172,9 +183,12 @@ function ReviewModal(props: {
               label={
                 review.kind === "approve"
                   ? gt`Approve`
-                  : gt({ context: "verb, reverts a settings change" })`Undo`
+                  : gt({
+                      context: "confirm button, reverts a reviewed settings change",
+                    })`Undo change`
               }
               tone="primary"
+              disabled={props.disabled}
               onPress={() => props.onConfirm(review)}
             />
           )}
@@ -192,12 +206,24 @@ type ChangesData = {
 function RecentChangesList(props: {
   readonly environmentId: EnvironmentId;
   readonly connected: boolean;
+  readonly machine: string;
 }) {
   const { environmentId, connected } = props;
   const gt = useGT();
-  const query = useEnvironmentQuery(mtalkAppEnvironment.changes({ environmentId, input: {} }));
+  const [all, setAll] = useState(false);
+  const latest = useEnvironmentQuery(
+    mtalkAppEnvironment.changes({ environmentId, input: mtalkConfigChangesInput(false) }),
+  );
+  // Past the latest 50, every retained change; the latest stay on screen while it loads.
+  const retained = useEnvironmentQuery(
+    all
+      ? mtalkAppEnvironment.changes({ environmentId, input: mtalkConfigChangesInput(true) })
+      : null,
+  );
+  const query = retained.error ? retained : latest;
   const canUndo = useAtomValue(mtalkAppEnvironment.revert.permissionAtom(environmentId));
   const canApprove = useAtomValue(mtalkAppEnvironment.confirm.permissionAtom(environmentId));
+  const acted = useAtomValue(mtalkAppEnvironment.acted(environmentId));
   const revert = useAtomCommand(mtalkAppEnvironment.revert, { reportFailure: false });
   const confirm = useAtomCommand(mtalkAppEnvironment.confirm, { reportFailure: false });
   const [busy, setBusy] = useState<string | null>(null);
@@ -205,8 +231,9 @@ function RecentChangesList(props: {
   const [visible, setVisible] = useState(PAGE_SIZE);
   // The last list stays on screen while the machine is away, read-only.
   const [cached, setCached] = useState<ChangesData | null>(null);
-  if (query.data !== null && query.data !== cached) setCached(query.data);
-  const data = query.data ?? cached;
+  const fetched = retained.data ?? latest.data;
+  if (fetched !== null && fetched !== cached) setCached(fetched);
+  const data = fetched ?? cached;
 
   const report = (title: string, message: string | null) => {
     if (message !== null) Dialog.alert(title, message || undefined);
@@ -224,18 +251,43 @@ function RecentChangesList(props: {
     setBusy(null);
     report(gt`Could not apply the change`, mtalkConfigCommandError(result));
   };
+  const canAct = (id: string, permitted: boolean) =>
+    connected && permitted && busy === null && !acted.has(id);
   const runReview = (entry: Review) => {
     setReview(null);
-    if (entry.kind === "approve" && canConfirmMtalkPendingChange(entry.pending)) {
+    if (
+      entry.kind === "approve" &&
+      canConfirmMtalkPendingChange(entry.pending) &&
+      canAct(entry.pending.pendingId, canApprove)
+    ) {
       void approve(entry.pending.pendingId, entry.pending.confirmationToken);
-    } else if (entry.kind === "undo") {
+    } else if (entry.kind === "undo" && canAct(entry.change.changeId, canUndo)) {
       void undo(entry.change.changeId);
     }
   };
 
+  const refresh = () => {
+    latest.refresh();
+    if (all) retained.refresh();
+  };
   const pending = data?.pending ?? [];
   const allChanges = data?.changes ?? [];
   const changes = allChanges.slice(0, visible);
+  const moreRetained = !all && allChanges.length >= MTALK_CONFIG_CHANGES_DEFAULT_LIMIT;
+  const showMore = () => {
+    setVisible(visible + PAGE_SIZE);
+    if (moreRetained && visible + PAGE_SIZE >= allChanges.length) setAll(true);
+  };
+  // Done here, but the refetch has not shown it yet: keep the row's button off until it does.
+  const awaitingRefresh =
+    pending.some((entry) => acted.has(entry.pendingId)) ||
+    allChanges.some((change) => canUndoMtalkConfigChange(change) && acted.has(change.changeId));
+  const reviewing =
+    review === null || review.kind === "inspect"
+      ? null
+      : review.kind === "approve"
+        ? { id: review.pending.pendingId, permitted: canApprove }
+        : { id: review.change.changeId, permitted: canUndo };
   return (
     <>
       {query.error && connected ? (
@@ -246,10 +298,15 @@ function RecentChangesList(props: {
           label={gt`Refresh`}
           tone="text"
           size="compact"
-          disabled={!connected || query.isPending}
-          onPress={query.refresh}
+          disabled={!connected || latest.isPending || retained.isPending}
+          onPress={refresh}
         />
       </View>
+      {awaitingRefresh ? (
+        <Text className="px-1 text-sm text-foreground-muted">
+          <T>Done. Refresh if the list has not updated yet.</T>
+        </Text>
+      ) : null}
       {pending.length > 0 ? (
         <SettingsSection title={gt`Waiting for approval`}>
           {pending.map((entry, index) => (
@@ -265,7 +322,7 @@ function RecentChangesList(props: {
                     label={gt`Approve`}
                     tone="secondary"
                     size="compact"
-                    disabled={!connected || !canApprove || busy !== null}
+                    disabled={!canAct(entry.pendingId, canApprove)}
                     loading={busy === entry.pendingId}
                     onPress={() => setReview({ kind: "approve", pending: entry })}
                   />
@@ -300,7 +357,7 @@ function RecentChangesList(props: {
                   label={gt({ context: "verb, reverts a settings change" })`Undo`}
                   tone="secondary"
                   size="compact"
-                  disabled={!connected || !canUndo || busy !== null}
+                  disabled={!canAct(change.changeId, canUndo)}
                   loading={busy === change.changeId}
                   onPress={() =>
                     mtalkConfigUndoNeedsReview(change)
@@ -320,17 +377,22 @@ function RecentChangesList(props: {
           </Text>
         ) : null}
       </SettingsSection>
-      {allChanges.length > changes.length ? (
+      {allChanges.length > changes.length || moreRetained ? (
         <View className="flex-row">
-          <Button
-            label={gt`Show more`}
-            tone="text"
-            size="compact"
-            onPress={() => setVisible(visible + PAGE_SIZE)}
-          />
+          <Button label={gt`Show more`} tone="text" size="compact" onPress={showMore} />
         </View>
+      ) : all && changes.length >= MTALK_CONFIG_CHANGES_MAX_LIMIT ? (
+        <Text className="px-1 text-sm text-foreground-muted">
+          {gt`Showing the latest ${{ count: MTALK_CONFIG_CHANGES_MAX_LIMIT }} changes.`}
+        </Text>
       ) : null}
-      <ReviewModal review={review} onClose={() => setReview(null)} onConfirm={runReview} />
+      <ReviewModal
+        review={review}
+        disabled={reviewing === null || !canAct(reviewing.id, reviewing.permitted)}
+        machine={props.machine}
+        onClose={() => setReview(null)}
+        onConfirm={runReview}
+      />
     </>
   );
 }
@@ -376,6 +438,7 @@ export function MtalkRecentChangesRouteScreen({
               key={environmentId}
               environmentId={environmentId}
               connected={connected}
+              machine={environment?.label ?? environmentId}
             />
           </>
         )}

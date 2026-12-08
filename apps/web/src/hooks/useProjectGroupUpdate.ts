@@ -18,6 +18,7 @@ import { readEnvironment } from "../state/environments";
 import { projectEnvironment } from "../state/projects";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 
 export type ProjectGroupUpdate = Partial<{
   title: string;
@@ -90,12 +91,13 @@ export function useProjectGroupUpdate() {
     return AsyncResult.success(undefined);
   };
 
-  /** Older servers drop pin and archive, so their projects do not offer them. */
+  /** Older servers drop pin and archive, and Your mTalk App is reserved, so neither offers them. */
   const canOrganizeProjectGroup = (members: ReadonlyArray<ProjectGroupMember>) =>
     members.every(
       (member) =>
+        !isMtalkAppProject(member) &&
         serverConfigs.get(member.environmentId)?.environment.capabilities.projectOrganization ===
-        true,
+          true,
     );
 
   return { updateProjectGroup, canOrganizeProjectGroup };
