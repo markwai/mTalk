@@ -190,6 +190,8 @@ it.effect("runs background Git in its own lane so user commands never queue behi
       "foreground",
       "foreground",
     ]);
+    yield* TestClock.adjust("2 seconds");
+    assert.equal(yield* Queue.size(starts), 0);
     yield* Deferred.succeed(gate, undefined);
     assert.equal((yield* Fiber.join(background)).length, 12);
     assert.equal((yield* Fiber.join(foreground)).length, 4);

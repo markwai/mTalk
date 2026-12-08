@@ -499,15 +499,15 @@ fi
 # Self-contained release archive: no Node, npm, or compiler on the remote.
 # Unpacked into the pinned-runtime layout so \`mtalk service install\` reuses it.
 T3_RELEASE_BASE_URL=@@T3_RELEASE_BASE_URL@@
-if [ -z "$T3_RELEASE_BASE_URL" ]; then
-  printf 'Remote host is missing mtalk. Install mtalk on that host from https://github.com/markwai/mTalk and try again.\\n' >&2
-  exit 1
-fi
 T3_RELEASE_BASE_URL_SHOWN=@@T3_RELEASE_BASE_URL_SHOWN@@
 T3_RUNTIME_DIR="$HOME/.mtalk/runtime/versions/$T3_ARCHIVE_VERSION"
 t3_runtime_ready() {
   [ -x "$T3_RUNTIME_DIR/t3" ] && [ "$(cat "$T3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$T3_ARCHIVE_VERSION" ]
 }
+if [ -z "$T3_RELEASE_BASE_URL" ] && ! t3_runtime_ready; then
+  printf 'Remote host is missing mtalk. Install mtalk on that host from https://github.com/markwai/mTalk and try again.\\n' >&2
+  exit 1
+fi
 if ! t3_runtime_ready; then
   mkdir -p "$HOME/.mtalk/runtime/versions"
   T3_LOCK="$HOME/.mtalk/runtime/versions/.$T3_ARCHIVE_VERSION.install.lock"

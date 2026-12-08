@@ -61,7 +61,8 @@ Last synced with upstream: `c91e94830d` (2026-12-08).
   copy alone brings "T3 Code" back, as the 2026-12-04 sync did to both `zh.json` files.
   Reachable copy also never says "T3 home", "T3 team" or "T3 Connect"; Connect-only screens stay
   unmounted (cloud is disabled), and Labs hides Guest links, which need a Connect hostname. Remote
-  device hosts keep their files in `$HOME/.mtalk/device`, never `$HOME/.t3/device`. Upstream tests
+  device hosts keep their files in `$HOME/.mtalk/device`, never `$HOME/.t3/device` (a host set up
+  before 2026-12-08 re-provisions once; stop any old hub left under `~/.t3/device/hosts` by hand). Upstream tests
   that assert the old brand, `~/.t3`, the `t3` CLI or a stripped feature are rewritten to assert
   mTalk's behavior (2026-12-08), so a failing test means a real regression.
 - **Still works when:** `vp run check:mtalk` passes (its `upstream-brand` rule fails on any
@@ -70,8 +71,8 @@ Last synced with upstream: `c91e94830d` (2026-12-08).
 
 ### SSH setup never installs upstream's CLI
 
-- **What it does:** when `mtalk` is missing on an SSH host, setup stops and tells the user to
-  install mTalk there, instead of downloading upstream T3 Code's release archive into
+- **What it does:** when neither `mtalk` nor an installed mTalk runtime is on an SSH host, setup
+  stops and tells the user to install mTalk there, instead of downloading upstream T3 Code's release archive into
   `~/.mtalk/runtime`. An explicitly configured mirror (`T3CODE_RELEASE_BASE_URL`) still installs
   from that mirror. Startup-recovery links point at mTalk's releases.
 - **Upstream files touched:** `packages/ssh/src/tunnel.ts` (remote runner script),
@@ -79,7 +80,7 @@ Last synced with upstream: `c91e94830d` (2026-12-08).
 - **On conflict:** take upstream's runner script, then keep the archive download behind the
   configured-mirror check.
 - **Still works when:** `packages/ssh/src/tunnel.test.ts` passes (default fails without a download;
-  a mirror installs).
+  an installed runtime still starts without a mirror; a mirror installs).
 
 ### Upstream compatibility version
 

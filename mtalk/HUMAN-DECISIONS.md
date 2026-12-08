@@ -4,7 +4,7 @@ Automated upstream syncs (`vp run sync:upstream`) merge clean fixes automaticall
 
 ## Open Decisions
 
-- [ ] `cli-update-upstream-archive` (2026-12-08): `mtalk update` and `mtalk install` (`apps/server/src/cloud/pinnedRuntime.ts`) still default to upstream's release archives (`pingdotgg/t3code`), like the SSH fallback did. Recommendation: point them at an explicit mirror only (or disable them) until mTalk publishes its own CLI archives.
+- [ ] `cli-update-upstream-archive` (2026-12-08): `mtalk update` (`apps/server/src/cli/update.ts`) and the service boot (`apps/server/src/cloud/bootService.ts`) still download upstream's release archives (`pingdotgg/t3code`) through `cloud/pinnedRuntime.ts`, as the SSH fallback did. Related: `cloud/serviceLauncherClient.ts` `repointLaunchers` still looks for a launcher named `t3`, so after a service-driven update the `mtalk` launcher would keep pointing at the old runtime. Recommendation: require an explicit mirror (or disable `mtalk update`) until mTalk publishes its own CLI archives, and fix the launcher name in the same change.
 
 ## Resolved Decisions
 

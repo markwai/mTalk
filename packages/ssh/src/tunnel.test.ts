@@ -1377,13 +1377,7 @@ const canBind = (port) =>
       const connect = (archiveVersion: string) =>
         Effect.gen(function* () {
           const launch = `${root}/launch-${archiveVersion}.sh`;
-          yield* fs.writeFileString(
-            launch,
-            SshTunnel.buildRemoteLaunchScript({
-              archiveVersion,
-              releaseBaseUrl: "https://mirror.example/mtalk",
-            }),
-          );
+          yield* fs.writeFileString(launch, SshTunnel.buildRemoteLaunchScript({ archiveVersion }));
           const result = yield* runScript(home, [launch, "test-state"]);
           assert.equal(result.exitCode, 0, result.stderr);
           const pid = yield* readManagedPid;
@@ -1427,10 +1421,7 @@ const canBind = (port) =>
 describe("SSH launch during desktop update", () => {
   it.effect("archive launcher reuses the replacement without host Node", () =>
     Effect.gen(function* () {
-      const script = yield* captureLauncherFor({
-        archiveVersion: "1.2.3",
-        releaseBaseUrl: "https://mirror.example/mtalk",
-      });
+      const script = yield* captureLauncherFor({ archiveVersion: "1.2.3" });
       const result = runLauncher(script, {
         archive: true,
         marker: { startedAt: 0, expiresAt: 60_000 },
