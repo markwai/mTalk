@@ -1,3 +1,4 @@
+import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
 import type {
   EnvironmentThreadShell,
   EnvironmentProject,
@@ -61,6 +62,7 @@ export function workstreamThread(
     tags: t.source.tags ?? [],
     personal: project?.isScratch === true,
     excluded:
+      !!workstreamLeadName(t.source.tags ?? []) ||
       !!t.archivedAt ||
       !!t.deletedAt ||
       (t.lineage.parentThreadId !== null && t.lineage.relationshipToParent !== "fork") ||
@@ -97,7 +99,7 @@ export function workstreamThread(
     pullRequests: t.pullRequests,
     ...(launch ? { launchedBy: launch } : {}),
     ...(e?.stepHint ? { stepHint: e.stepHint } : {}),
-    messageCount: d?.messageCount ?? 0,
+    messageCount: d?.messageCount ?? (t.latestUserMessageAt ? 1 : 0),
     latestMessageId: d?.latestMessageId ?? "",
     finished: !!e && !!d && d.finished,
   };

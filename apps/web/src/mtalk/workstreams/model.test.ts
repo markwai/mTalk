@@ -42,3 +42,11 @@ it("places a completed shell only after both evidence and a digest arrive", () =
     if (eligible) expect(thread.messageCount).toBe(7);
   }
 });
+
+it("excludes lead chats from placement, members, and Needs you", () => {
+  const base = makeThreadFixture();
+  const shell = { ...base, source: { ...base.source, tags: ["ws-lead:Goal"] } };
+  const result = workstreamThread(shell, [], [], [], 0, new Set(), [shell]);
+  expect(result.excluded).toBe(true);
+  expect(placementEligible(result, 0)).toBe(false);
+});

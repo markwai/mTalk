@@ -98,6 +98,7 @@ export const FleetSearchInput = Schema.Struct({
 export type FleetSearchInput = typeof FleetSearchInput.Type;
 
 export const FleetSearchMatch = Schema.Struct({
+  workstreamLead: Schema.optionalKey(Schema.Boolean),
   environmentId: EnvironmentId,
   machineLabel: Schema.String,
   threadId: ThreadId,
@@ -203,6 +204,7 @@ export type FleetSyncNowResult = typeof FleetSyncNowResult.Type;
 
 /** Wire schemas for `GET /api/mtalk/fleet/feed`. */
 export const FleetFeedThread = Schema.Struct({
+  workstreamLead: Schema.optionalKey(Schema.Boolean),
   threadId: ThreadId,
   projectId: ProjectId,
   projectTitle: Schema.String,

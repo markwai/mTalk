@@ -27,6 +27,7 @@ import {
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
+  workstreamSendFromToolItem,
 } from "@t3tools/shared/toolOutput";
 import {
   contextCompactionLabel,
@@ -58,6 +59,8 @@ import { m, type MessageResolver } from "./i18n/messages";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
+
+import type { WorkstreamSend } from "@t3tools/shared/mtalk/workstreamChat";
 
 export {
   workEntryDisplayIndicatesToolFailure,
@@ -129,6 +132,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly htmlRender: HtmlRenderReference;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "workstream-send";
+      readonly sent: WorkstreamSend;
+      readonly createdAt: string;
+      readonly runId: RunId | null;
     }
   | {
       readonly id: string;
@@ -578,6 +588,7 @@ function projectedWorkEntry(
 
 /** Preserve visibleTurnItems' committed order; interleave client messages by timestamp. */
 export interface TimelineEntriesInput {
+  readonly workstreamSendCards?: boolean;
   readonly visibleTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
   readonly optimisticMessages: ReadonlyArray<ChatMessage>;
   readonly anchoredMessages?: ReadonlyArray<ChatMessage>;
@@ -749,6 +760,22 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       continue;
     }
 
+    const sent =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? workstreamSendFromToolItem(item, input.workstreamSendCards)
+        : undefined;
+    if (sent) {
+      entries.push({
+        id: item.id,
+        kind: "workstream-send",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        sent,
+        ...attemptMetadata,
+      });
+      continue;
+    }
     const sentMessage =
       item.type === "dynamic_tool" && item.status === "completed"
         ? sentMessageFromToolItem(item)
@@ -1011,6 +1038,7 @@ function reuseTimelineEntries(
 ): TimelineEntry[] | null {
   const before = previous.input;
   if (
+    input.workstreamSendCards !== before.workstreamSendCards ||
     input.visibleTurnItems.length < before.visibleTurnItems.length ||
     !shallow(input.optimisticMessages, before.optimisticMessages) ||
     !shallow(input.anchoredMessages, before.anchoredMessages) ||

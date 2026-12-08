@@ -588,6 +588,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
           },
           {
             threadId: thread2,
+            workstreamLead: true,
             projectId: proj1,
             projectTitle: "mtalk",
             repository: "acme/mtalk",
@@ -652,6 +653,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       expect(archivedHits).toHaveLength(1);
       expect(archivedHits[0]?.threadId).toBe(thread2);
       expect(archivedHits[0]?.archived).toBe(true);
+      expect(archivedHits[0]?.workstreamLead).toBe(true);
       expect(archivedHits[0]?.settled).toBe(true);
 
       const withoutArchived = db.search(

@@ -1,3 +1,4 @@
+import { WorkstreamSelect } from "../mtalk/workstreams/SelectBar";
 import { WorkstreamSwitch, WorkstreamSidebar } from "../mtalk/workstreams/Chrome";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
@@ -1202,12 +1203,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
-      ? threads
-      : threads.map((thread) =>
-          promotingDraftThreadKeys.includes(threadShellKey(thread))
-            ? asLaunchingThread(thread)
-            : thread,
-        );
+      ? threads.filter(
+          (t) => !workstreamsEnabled || !t.source.tags?.some((tag) => tag.startsWith("ws-lead:")),
+        )
+      : threads
+          .filter(
+            (t) => !workstreamsEnabled || !t.source.tags?.some((tag) => tag.startsWith("ws-lead:")),
+          )
+          .map((thread) =>
+            promotingDraftThreadKeys.includes(threadShellKey(thread))
+              ? asLaunchingThread(thread)
+              : thread,
+          );
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -1728,6 +1735,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (event.shiftKey) {
       event.preventDefault();
       rangeSelectTo(threadKey, orderedThreadKeysRef.current, openThreadKey);
+      return;
+    }
+    if (workstreamsEnabled && useThreadSelectionStore.getState().selecting) {
+      event.preventDefault();
+      toggleThreadSelection(threadKey);
       return;
     }
     // macOS keeps counting quick clicks across rows, so only the open row's trailing click is a double-click.
@@ -3261,7 +3273,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         className="min-h-full"
         fixedHeader={
           <SidebarGroup className="z-[1]">
+            <WorkstreamSelect />
             <SidebarThreadHeader
+              selectionControl={<WorkstreamSelect control />}
               hasProjects={projectGroups.length > 0}
               projectScope={
                 <Combobox
@@ -3587,7 +3601,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         searchQuery={threadSearchQuery}
                         searchMatchQuery={threadSearch.query}
                         onHighlight={() => setActiveSearchResultIndex(index)}
-                        onSelect={() => selectThreadSearchResult(thread)}
+                        onSelect={(event) => {
+                          const key = scopedThreadKey(
+                            scopeThreadRef(thread.environmentId, thread.id),
+                          );
+                          const openThreadKey =
+                            routeRowThreadKey !== null &&
+                            threadSearchResultKeys.includes(routeRowThreadKey)
+                              ? routeRowThreadKey
+                              : null;
+                          const mod = isMacPlatform(navigator.platform)
+                            ? event.metaKey
+                            : event.ctrlKey;
+                          if (
+                            workstreamsEnabled &&
+                            (mod || event.shiftKey || useThreadSelectionStore.getState().selecting)
+                          ) {
+                            event.preventDefault();
+                            if (event.shiftKey && !mod)
+                              rangeSelectTo(key, threadSearchResultKeys, openThreadKey);
+                            else toggleThreadSelection(key, openThreadKey);
+                          } else selectThreadSearchResult(thread);
+                        }}
                         onContextMenu={handleSearchResultContextMenu}
                         onFileDropThreads={handleThreadFileDrop}
                       />

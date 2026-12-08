@@ -24,6 +24,7 @@ export function ThreadTimeline({
   activeThreadKey,
   syncing,
   detailLoading,
+  filterTimelineItems,
   ...timelineProps
 }: Omit<ComponentProps<typeof MessagesTimeline>, "timelineEntries"> & {
   /** Null until the thread's detail may load; see resolveThreadDetailRef. */
@@ -34,8 +35,14 @@ export function ThreadTimeline({
   activeThreadKey: string | null;
   syncing: boolean;
   detailLoading: boolean;
+  filterTimelineItems?:
+    | ((
+        items: ReturnType<typeof useTimelineVisibleTurnItems>,
+      ) => ReturnType<typeof useTimelineVisibleTurnItems>)
+    | undefined;
 }) {
-  const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
+  const rawItems = useTimelineVisibleTurnItems(threadDetailRef);
+  const visibleTurnItems = filterTimelineItems ? filterTimelineItems(rawItems) : rawItems;
   const serverEntries = useIncrementalTimelineEntries(activeThreadKey, {
     ...entriesInput,
     visibleTurnItems,

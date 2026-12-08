@@ -66,7 +66,7 @@ it("forgets every thread the owner action succeeded on, including ones needing n
     expect(forgotten).toEqual(["ok"]);
   }
 });
-it("finishes rename despite another machine failing, writes tags first, and preserves an organizer error and merge on Retry", async () => {
+it("reports rename record failure on every machine, writes tags first, and preserves an organizer error and merge on Retry", async () => {
   const organizer = EnvironmentId.make("organizer"),
     other = EnvironmentId.make("other");
   for (const failing of [other, organizer]) {
@@ -86,7 +86,7 @@ it("finishes rename despite another machine failing, writes tags first, and pres
       },
     };
     const result = await renameWorkstreamThreads([], input, options);
-    expect(result).toEqual({ missing: [], recordError: failing === organizer });
+    expect(result).toEqual({ missing: [], recordError: true });
     expect(events).toEqual(
       failing === organizer ? ["tags", organizer] : ["tags", organizer, other],
     );
@@ -98,4 +98,60 @@ it("finishes rename despite another machine failing, writes tags first, and pres
       );
     }
   }
+});
+
+it("refuses rename before moving members when the chat authority cannot be reached", async () => {
+  const authority = EnvironmentId.make("lead-machine");
+  let moved = false;
+  const result = await renameWorkstreamThreads(
+    [],
+    { from: "Old", to: "New", merge: false },
+    {
+      organizer: authority,
+      machines: [authority],
+      available: async () => false,
+      move: async () => {
+        moved = true;
+        return [];
+      },
+      rename: async () => ({ _tag: "Success" }),
+    },
+  );
+  expect(result.recordError).toBe(true);
+  expect(moved).toBe(false);
+});
+
+it("reports offline members before moving tags or chat records, and renames tags without an organizer", async () => {
+  const local = EnvironmentId.make("local"),
+    offline = EnvironmentId.make("offline");
+  const threads = [local, offline].map((environmentId) => ({
+    environmentId,
+    threadId: ThreadId.make(environmentId),
+    tags: ["ws:Old"],
+  }));
+  const events: string[] = [];
+  const options = {
+    organizer: local,
+    machines: [local],
+    move: async () => {
+      events.push("tags");
+      return [];
+    },
+    rename: async () => {
+      events.push("records");
+      return { _tag: "Success" };
+    },
+  };
+  expect(
+    await renameWorkstreamThreads(threads, { from: "Old", to: "New", merge: false }, options),
+  ).toEqual({ missing: [threads[1]], recordError: false });
+  expect(events).toEqual([]);
+  expect(
+    await renameWorkstreamThreads(
+      [threads[0]!],
+      { from: "Old", to: "New", merge: false },
+      { ...options, organizer: null },
+    ),
+  ).toEqual({ missing: [], recordError: false });
+  expect(events).toEqual(["tags"]);
 });

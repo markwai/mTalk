@@ -7,6 +7,14 @@ export function createWorkstreamCommands<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | Persistence.EnvironmentCacheStore | R, E>,
 ) {
   return {
+    snapshot: createEnvironmentRpcCommand(runtime, {
+      label: "workstreams:snapshot",
+      tag: WS_METHODS.mtalkWorkstreamsSnapshot,
+    }),
+    launch: createEnvironmentRpcCommand(runtime, {
+      label: "workstreams:launch",
+      tag: WS_METHODS.mtalkWorkstreamsLaunch,
+    }),
     rename: createEnvironmentRpcCommand(runtime, {
       label: "workstreams:rename",
       tag: WS_METHODS.mtalkWorkstreamsRename,

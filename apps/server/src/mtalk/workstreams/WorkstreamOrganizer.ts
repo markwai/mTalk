@@ -68,6 +68,24 @@ const BriefOutput = Schema.Struct({
 export class WorkstreamOrganizer extends Context.Service<
   WorkstreamOrganizer,
   {
+    readonly claimLead: (
+      name: string,
+      requested: import("@t3tools/contracts").ThreadId,
+    ) => Effect.Effect<import("@t3tools/contracts").ThreadId, WorkstreamError>;
+    readonly lead: (
+      name: string,
+    ) => Effect.Effect<import("@t3tools/contracts").ThreadId | null, WorkstreamError>;
+    readonly replaceLead: (
+      name: string,
+      dead: import("@t3tools/contracts").ThreadId,
+      requested: import("@t3tools/contracts").ThreadId,
+    ) => Effect.Effect<import("@t3tools/contracts").ThreadId, WorkstreamError>;
+    readonly snapshot: (
+      input: import("@t3tools/contracts").WorkstreamSnapshot,
+    ) => Effect.Effect<void, WorkstreamError>;
+    readonly chatRead: (
+      name: string,
+    ) => Effect.Effect<import("@t3tools/contracts").WorkstreamSnapshot | null, WorkstreamError>;
     readonly rename: (
       from: string,
       to: string,
@@ -354,6 +372,17 @@ export const make = Effect.gen(function* () {
   // Capture SQL in the service layer, not in transports.
 
   return WorkstreamOrganizer.of({
+    lead: Effect.fn("WorkstreamOrganizer.lead")((name) => store(() => db.lead(name))),
+    replaceLead: Effect.fn("WorkstreamOrganizer.replaceLead")((name, dead, requested) =>
+      store(() => db.replaceLead(name, dead, requested)),
+    ),
+    claimLead: Effect.fn("WorkstreamOrganizer.claimLead")((name, requested) =>
+      store(() => db.claimLead(name, requested)),
+    ),
+    snapshot: Effect.fn("WorkstreamOrganizer.snapshot")((input) =>
+      store(() => db.saveSnapshot(input)),
+    ),
+    chatRead: Effect.fn("WorkstreamOrganizer.chatRead")((name) => store(() => db.snapshot(name))),
     status,
     rename: Effect.fn("WorkstreamOrganizer.rename")((from, to, merge) =>
       store(() => db.rename(from, to, merge)),

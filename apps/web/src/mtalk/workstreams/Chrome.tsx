@@ -1,3 +1,4 @@
+import { WorkstreamGatherDialog } from "./SelectBar";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isThreadRoutePathname } from "../../threadRoutes";
 import { useWorkstreamWriteAccess } from "./availability";
@@ -38,13 +39,13 @@ export function StateDot({ tone }: { tone: Tone }) {
     />
   );
 }
-export function WorkstreamNull() {
+function WorkstreamNull() {
   return (
     <div className="space-y-4 p-4 text-sm text-muted-foreground">
       <p>
         <T>
-          Workstreams needs Luna, Haiku or Hydrogen. Sign in to Codex, Claude or Antigravity in
-          Settings → Providers.
+          Sorting and briefs need Luna, Haiku or Hydrogen. Workstream chat uses your default model.
+          Sign in to Codex, Claude or Antigravity in Settings → Providers.
         </T>
       </p>
       <Button render={<Link to="/settings/providers" />} variant="outline" size="sm">
@@ -84,6 +85,7 @@ export function WorkstreamSwitch() {
   return (
     <>
       <WorkstreamEngine />
+      <WorkstreamGatherDialog />
       <PendingDraftTags />
       <div className="mx-2 mb-1 flex shrink-0 gap-1 rounded-lg bg-secondary p-0.5" role="tablist">
         <button
@@ -124,7 +126,7 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
-  if (data.status?.state === "unconfigured")
+  if (data.status?.state === "unconfigured" && !data.workstreams.length)
     return (
       <SidebarContent>
         <WorkstreamNull />

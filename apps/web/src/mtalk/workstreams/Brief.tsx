@@ -1,3 +1,5 @@
+import { useComposerDraftStore } from "../../composerDraftStore";
+import { useWorkstreamThreadOpen } from "./chatContext";
 import { useWorkstreamAvailability } from "./availability";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useConnectedEnvironmentIds } from "../../state/environments";
@@ -17,14 +19,17 @@ import { getClientSettings } from "../../hooks/useSettings";
 import { Button } from "../../components/ui/button";
 import { commands, useWorkstreamState } from "./state";
 import { useWorkstreams } from "./hooks";
-import { fillReply } from "./actionState";
 import { Panel } from "./Page";
 export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
+  const openBeside = useWorkstreamThreadOpen();
   const data = useWorkstreams();
   const gt = useGT();
   const ids = useConnectedEnvironmentIds();
   const availability = useWorkstreamAvailability(
-    data.organizer ?? workstream.threads[0]!.environmentId,
+    data.organizer ??
+      workstream.lead?.environmentId ??
+      workstream.threads[0]?.environmentId ??
+      null,
   );
   const write = useAtomCommand(commands.briefWrite, { reportFailure: false });
   const [busy, setBusy] = useState(false);
@@ -130,13 +135,15 @@ export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
                         size="sm-multiline"
                         variant="outline"
                         className="max-w-full shrink text-left"
-                        onClick={() =>
-                          fillReply(
-                            workstream.name,
-                            scopeThreadRef(r.environmentId, r.threadId),
-                            text,
-                          )
-                        }
+                        onClick={() => {
+                          const ref = scopeThreadRef(r.environmentId, r.threadId);
+                          if (openBeside) {
+                            const store = useComposerDraftStore.getState();
+                            const prior = store.getComposerDraft(ref)?.prompt ?? "";
+                            store.setPrompt(ref, prior.trim() ? `${prior}\n\n${text}` : text);
+                            openBeside(ref);
+                          }
+                        }}
                       >
                         {text}
                       </Button>
