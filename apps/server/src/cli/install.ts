@@ -59,8 +59,8 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const windows = platform === "win32";
   if (Option.isNone(runtime)) {
     const script = windows
-      ? "irm https://github.com/markwai/t3code/install.ps1 | iex"
-      : "curl -fsSL https://github.com/markwai/t3code/install.sh | sh";
+      ? "irm https://github.com/markwai/mTalk/install.ps1 | iex"
+      : "curl -fsSL https://github.com/markwai/mTalk/install.sh | sh";
     return yield* new CliInstallError({
       reason: `Only the standalone t3 can install itself. Use \`${script}\`, or Settings in the desktop app.`,
     });

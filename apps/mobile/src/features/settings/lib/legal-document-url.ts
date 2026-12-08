@@ -1,4 +1,4 @@
-const DEFAULT_MARKETING_SITE_URL = "https://github.com/markwai/t3code";
+const DEFAULT_MARKETING_SITE_URL = "https://github.com/markwai/mTalk";
 
 function resolveMarketingSiteUrl(override: string | undefined): URL {
   try {

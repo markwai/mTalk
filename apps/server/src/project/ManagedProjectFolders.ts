@@ -260,7 +260,7 @@ function namedProjectReadme(name: string): string {
     "",
     `# ${name}`,
     "",
-    "Created in [mTalk](https://github.com/markwai/t3code).",
+    "Created in [mTalk](https://github.com/markwai/mTalk).",
     "",
   ].join("\n");
 }

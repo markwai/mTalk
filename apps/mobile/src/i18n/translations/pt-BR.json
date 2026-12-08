@@ -16,10 +16,10 @@
   "ece7c59acc26a52f": "Resolvendo deltas",
   "72ff7998c0bc5796": "Fazendo checkout dos arquivos",
   "f999afca00c8768e": "Travado",
-  "9d25e949b29cc42b": [["organization"], " manages mTalk updates."],
+  "9d25e949b29cc42b": [["organization"], " gerencia as atualizações do mTalk."],
   "5bf1a96faf0228df": [
     ["organization"],
-    " manages mTalk updates. Only stable releases can be installed."
+    " gerencia as atualizações do mTalk. Só é possível instalar versões estáveis."
   ],
   "78f24f0bffc911e5": [["organization"], " limita as threads a Supervisionado."],
   "3d01047596ba4f86": [["organization"], " limita as threads a Aceitar edições automaticamente."],
@@ -58,7 +58,7 @@
   "173fdc5b4643db9d": "Não instalado nesta máquina.",
   "844111bf06abda7b": "Precisa de acesso ao Keychain para ler os cookies.",
   "5200d1e06ba2b6af": "Não há chave de criptografia no seu Keychain. Entre nesse navegador uma vez e tente novamente.",
-  "d0da19cb9c0a5623": "Give mTalk Full Disk Access in System Settings → Privacy & Security, then retry.",
+  "d0da19cb9c0a5623": "Dê ao mTalk Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
   "0014fd338f658c7e": "Feche o navegador primeiro para que o banco de dados de cookies possa ser lido.",
   "a9c9b92f663fa340": "Não é possível importar deste navegador nesta plataforma.",
   "d8429a8868b599d8": "Não foi possível acessar o keyring do sistema. Verifique se o keyring da área de trabalho está em execução e desbloqueado e tente novamente.",
@@ -2772,22 +2772,22 @@
     "."
   ],
   "60a70dd16905e5f0": [
-    "This client requires a newer server. Update mTalk on ",
+    "Este cliente exige um servidor mais recente. Atualize o mTalk em ",
     ["host"],
-    " to connect."
+    " para se conectar."
   ],
   "061db4286660c980": "Este dispositivo está offline",
   "7ada273df5553bca": "Este dispositivo ainda está carregando o login do T3 Connect",
   "bc1e9f13486ec3a5": [["host"], " está aguardando alguém aprovar este dispositivo"],
-  "e5fc11c531026e43": [["host"], " runs an older mTalk"],
+  "e5fc11c531026e43": [["host"], " usa uma versão antiga do mTalk"],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
   "7f1fbbeca06af652": [["host"], " não está vinculado à sua conta do T3 Connect"],
   "a74cb03733de05dd": "O T3 Connect retornou um erro",
   "9cb566bb725d2984": ["O túnel de ", ["host"], " ainda está sendo configurado"],
   "57dea97fc7fb406f": ["O T3 Connect não está ativado em ", ["host"]],
   "ec84381209552a7a": ["O túnel de ", ["host"], " está offline"],
-  "aa8fa41e016fd213": ["Tunnel works, but mTalk on ", ["host"], " did not answer"],
-  "453e15772afee11d": ["mTalk on ", ["host"], " sent an unexpected answer"],
+  "aa8fa41e016fd213": ["O túnel funciona, mas o mTalk em ", ["host"], " não respondeu"],
+  "453e15772afee11d": ["O mTalk em ", ["host"], " enviou uma resposta inesperada"],
   "1eaee247ae41504e": ["O endereço do túnel de ", ["host"], " não foi resolvido"],
   "e10f24b8aaffb6cc": ["A conexão segura com o túnel de ", ["host"], " falhou"],
   "89afd6fd3f7e1da0": ["O túnel de ", ["host"], " recusou a conexão"],
@@ -2797,16 +2797,16 @@
   "c987a6d0235cc6c4": "Este dispositivo não consegue acessar o T3 Connect",
   "8f820ec6dbabefd2": ["Este dispositivo não consegue acessar o túnel de ", ["host"]],
   "5ec39810fe974f5c": ["O T3 Connect não conseguiu acessar o túnel de ", ["host"]],
-  "7f81b06a9c613aa7": ["mTalk on ", ["host"], " did not accept this device"],
-  "dae9d3d648b1a9a3": ["mTalk on ", ["host"], " did not answer"],
+  "7f81b06a9c613aa7": ["O mTalk em ", ["host"], " não aceitou este dispositivo"],
+  "dae9d3d648b1a9a3": ["O mTalk em ", ["host"], " não respondeu"],
   "bb54c41bcdcd711b": [
     "Em ",
     ["host"],
     ", verifique Configurações > Compartilhamento e acesso ou execute `t3 connect status`."
   ],
-  "64513325f49330c6": "Connect this device to the internet. mTalk reconnects on its own.",
-  "e9f7663c742b0b80": "Wait a moment. mTalk retries on its own.",
-  "a44cec27c80bb929": "If it keeps waiting, reload or restart mTalk on this device.",
+  "64513325f49330c6": "Conecte este dispositivo à internet. O mTalk se reconecta sozinho.",
+  "e9f7663c742b0b80": "Aguarde um momento. O mTalk tenta novamente sozinho.",
+  "a44cec27c80bb929": "Se continuar aguardando, recarregue ou reinicie o mTalk neste dispositivo.",
   "d8acbd125d2486c5": [
     "Em um dispositivo já conectado a ",
     ["host"],
@@ -2826,7 +2826,7 @@
     ["host"],
     "."
   ],
-  "03380082d38a3585": ["Update mTalk on ", ["host"], "."],
+  "03380082d38a3585": ["Atualize o mTalk em ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Ative data e hora automáticas neste dispositivo e em ",
     ["host"],
@@ -2838,18 +2838,18 @@
     ["host"],
     ", abra Configurações > Compartilhamento e acesso e ative o T3 Connect."
   ],
-  "187460c783c51607": "Wait a minute. mTalk retries on its own.",
-  "ae8257f5b9e04adb": "Wait a few minutes. mTalk retries on its own.",
+  "187460c783c51607": "Aguarde um minuto. O mTalk tenta novamente sozinho.",
+  "ae8257f5b9e04adb": "Aguarde alguns minutos. O mTalk tenta novamente sozinho.",
   "e3f82d69d5f4af68": "Se continuar falhando, copie o diagnóstico e relate o problema.",
-  "761b55058582ae46": ["Make sure ", ["host"], " is awake and mTalk is running on it."],
+  "761b55058582ae46": ["Verifique se ", ["host"], " está ativo e com o mTalk em execução."],
   "39eb7a38b5f05efa": [
     "Uma VPN ou um exit node do Tailscale em ",
     ["host"],
     " pode bloquear o túnel (porta 7844). Desative-o ou libere o túnel."
   ],
-  "b5c98c89d1c5de5e": ["Open or restart mTalk on ", ["host"], "."],
+  "b5c98c89d1c5de5e": ["Abra ou reinicie o mTalk em ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Verifique se ", ["host"], " está ativo e online."],
-  "2097298e3f5eb740": "Restart mTalk on this device.",
+  "2097298e3f5eb740": "Reinicie o mTalk neste dispositivo.",
   "a06bdd94d9a766d7": [
     "Se continuar falhando, remova ",
     ["host"],
@@ -2867,11 +2867,11 @@
     ["host"],
     "."
   ],
-  "7185ebb9e32db090": ["Make sure mTalk is running on ", ["host"], "."],
+  "7185ebb9e32db090": ["Verifique se o mTalk está em execução em ", ["host"], "."],
   "908211dc25baaa25": "Tente novamente. Se continuar falhando, copie o diagnóstico.",
   "d794ec1b0592d85a": "Este dispositivo",
   "febd60fc49e52e52": ["Túnel de ", ["host"]],
-  "26dc4a4d768a051a": ["mTalk on ", ["host"]],
+  "26dc4a4d768a051a": ["mTalk em ", ["host"]],
   "19525502f7f9d83d": "Causa",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Tentativas",
@@ -2886,11 +2886,11 @@
   "f5ab5f07f6647836": ["O perfil de conexão ", ["connectionId"], " não está disponível."],
   "1b71a62f4551088c": ["A credencial de conexão ", ["connectionId"], " não está disponível."],
   "93bb7568484c19c9": [
-    "This address now runs a different mTalk install (",
+    "Este endereço agora executa outra instalação do mTalk (",
     ["actual"],
-    ", not ",
+    ", não ",
     ["expected"],
-    "). Remove this connection and add it again."
+    "). Remova esta conexão e adicione-a novamente."
   ],
   "6a7eefcdebd51956": "A credencial do ambiente é inválida.",
   "0a923bdf389555ac": "A credencial do ambiente não concede o acesso necessário.",
@@ -2913,7 +2913,7 @@
     ],
     ")."
   ],
-  "aa7acd79d6f60a93": ["mTalk on ", ["host"], " was too busy to answer."],
+  "aa7acd79d6f60a93": ["O mTalk em ", ["host"], " estava ocupado demais para responder."],
   "8abbb805af80b2a5": "Os detalhes de pareamento são inválidos.",
   "f0d1a3ad1f6a872f": [
     "Esse endereço leva a ",
@@ -2923,8 +2923,12 @@
   "9e0bfb0117e752dd": "A URL do ambiente é inválida.",
   "78b74c9039fcde9a": "Só é possível editar ambientes bearer salvos.",
   "3aebd53b885b54da": "A credencial bearer salva não está disponível.",
-  "a65fe20b8f616c70": ["Update mTalk on ", ["host"], " manually; it cannot update itself."],
-  "0a4bd5d6426358b3": [["host"], " did not come back on a compatible mTalk version."],
+  "a65fe20b8f616c70": [
+    "Atualize o mTalk em ",
+    ["host"],
+    " manualmente; ele não consegue se atualizar sozinho."
+  ],
+  "0a4bd5d6426358b3": [["host"], " não voltou em uma versão compatível do mTalk."],
   "967e098b5f1cd486": "Disponível",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Conectando...",
@@ -3075,7 +3079,7 @@
   "95690dfe04bff138": ["O relay encontrou um erro interno (", ["reason"], ")."],
   "451052f59781a678": "O relay atingiu o tempo limite antes de concluir a solicitação (HTTP 504). Tente novamente em alguns minutos. Se continuar falhando, copie o ID de rastreamento ao relatar o problema.",
   "cd1b7f7fe4209f60": ["O relay retornou um HTTP ", ["status"], " inesperado."],
-  "b236dc6eb0bb7c44": "Offline for a while, so its T3 Connect tunnel was removed. Start mTalk on that computer and update it to the latest version to reconnect.",
+  "b236dc6eb0bb7c44": "Ficou offline por um tempo, então o túnel do T3 Connect foi removido. Inicie o mTalk naquele computador e atualize-o para a versão mais recente para reconectar.",
   "2047a3b7ca77f365": "Não foi possível carregar a chave de prova DPoP do relay.",
   "9516251633488486": "A troca do token de acesso DPoP do relay atingiu o tempo limite.",
   "1860144bdea16f13": "A listagem de ambientes do relay atingiu o tempo limite.",
@@ -3485,12 +3489,12 @@
   "94e485621988ab44": ["Caminho: ", ["path"]],
   "ff56417bdb195448": ["Ambiente: ", ["environment"]],
   "d4c2ae84e841347e": ["Isto remove ", ["count"], " entradas de projeto agrupadas."],
-  "e40aa4387071155f": "Those threads and any archived threads are deleted from mTalk. Provider sessions are kept.",
-  "1f94e4162ed24e34": "Any archived threads are deleted from mTalk. Provider sessions are kept.",
+  "e40aa4387071155f": "Essas threads e as threads arquivadas são excluídas do mTalk. As sessões do provedor são mantidas.",
+  "1f94e4162ed24e34": "As threads arquivadas são excluídas do mTalk. As sessões do provedor são mantidas.",
   "bebcd316dae945d9": "Isto remove apenas as entradas do projeto, não os arquivos no disco.",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "0e54bead1984a4c7": "Esta ação não pode ser desfeita.",
-  "5e0ad8c1c9657813": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen mTalk.",
+  "5e0ad8c1c9657813": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o mTalk.",
   "f35ed412353e4761": "O ambiente não respondeu à solicitação do PR.",
   "fbd8f6c6e68baa18": "O ambiente foi removido.",
   "d08ccb18ce9f350f": "A conexão HTTP do ambiente não está pronta.",
@@ -3743,7 +3747,7 @@
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
-  "8936cf6f5374578d": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. mTalk can't turn these off, so check the request and approve it if it's what you expect.",
+  "8936cf6f5374578d": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O mTalk não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
   "1c7d050a23500052": [
     [
       "count",
@@ -5818,14 +5822,14 @@
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (ao concluir)"],
   "312ce633c66753e1": [
-    "This prompt is longer than ",
+    "Este prompt tem mais de ",
     ["maxLength"],
-    " characters, so mTalk did not open it."
+    " caracteres, então o mTalk não o abriu."
   ],
-  "e324792618bcb052": "This prompt had only hidden characters, so it may be malicious. mTalk did not open it.",
-  "20b695870f427555": "This link names a pull request mTalk cannot read.",
+  "e324792618bcb052": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O mTalk não o abriu.",
+  "20b695870f427555": "Este link aponta para um pull request que o mTalk não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
-  "99076abc746af596": "This link names a repository mTalk cannot read.",
+  "99076abc746af596": "Este link aponta para um repositório que o mTalk não consegue ler.",
   "f6dd82054d2c8b75": [
     "Depois que você parar, ",
     ["environment"],
@@ -6445,7 +6449,7 @@
   "3c4875cc1b78c41b": "Connecting fleet…",
   "30286387858acd87": "Connect all Macs",
   "9c75ae23f1b323d3": "No endpoints",
-  "2972f2817ea47c52": "Connecting…",
+  "2972f2817ea47c52": "Conectando…",
   "54696ff0d5fe1b8e": "Conectar",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
@@ -6458,7 +6462,7 @@
   ],
   "914246d08133ce6a": "Enter this code in GitHub to authorize:",
   "728d9cd7a0cb2229": "Open github.com/login/device",
-  "d15d4ce9981708e9": "Cancel",
+  "d15d4ce9981708e9": "Cancelar",
   "dcccbcef03a19423": [
     "First time? Create ",
     {
@@ -6467,7 +6471,7 @@
     },
     " repo"
   ],
-  "78a1a02732fc74e8": "Sign out",
+  "78a1a02732fc74e8": "Sair",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
   "5c096da59920f00f": "Marcador",
   "f92b4a0c6d770bb0": "Marcador aninhado",
@@ -7221,12 +7225,12 @@
   "82bcca755b3375da": "O túnel de pré-visualização está desativado lá, então seus servidores locais só abrem no navegador transmitido.",
   "02149a5e94cf92b9": "Este dispositivo não consegue abrir páginas de localhost",
   "01e9eeba94f16e47": [["reason"], " Você ainda pode usar o navegador transmitido para esta aba."],
-  "10865955ab4f6075": ["Update mTalk on ", ["environment"]],
+  "10865955ab4f6075": ["Atualize o mTalk em ", ["environment"]],
   "75468727bc97f171": ["Sem conexão com ", ["environment"]],
   "ef0966762e0bc8a2": ["Não é possível acessar ", ["host"]],
   "312d0f810054de55": [
     ["environment"],
-    " runs a version of mTalk that can't open its localhost pages on this device. Update it there, then try again."
+    " executa uma versão do mTalk que não consegue abrir as páginas de localhost dele neste dispositivo. Atualize-o lá e tente novamente."
   ],
   "e0024a2eaf9b5531": [
     "As páginas do localhost de ",
@@ -7641,13 +7645,13 @@
   "dc7bb245682702c3": "Enviar relatórios de falhas",
   "ca49803f0ea85df9": "Diagnóstico de conexão",
   "bc2aa0247429f965": [
-    "When the app connects to a computer through ",
+    "Quando o app se conecta a um computador pelo ",
     ["product"],
-    ", it sends the mTalk team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code."
+    ", ele envia à equipe do mTalk quanto tempo cada etapa levou, o tipo de erro, um ID desta sessão do app e a versão do app. Os traces nunca incluem suas conversas, prompts ou código."
   ],
   "93eb8ae0bf209025": "Lendo log de falhas…",
   "4429ccae147b2b2f": "Cole o relatório em uma issue do GitHub. Ele contém a versão do app, a mensagem de erro do JavaScript e a pilha de componentes. As mensagens de erro podem citar valores do app, então revise antes de compartilhar.",
-  "3db4ee7c63081e7e": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the mTalk team. Each launch also sends startup timings. Reports carry a random ID for this install.",
+  "3db4ee7c63081e7e": "Quando o app falha ou encontra um erro, ele envia a mensagem de erro, o stack trace, a versão do app e o modelo e a versão do sistema do dispositivo à equipe do mTalk. Cada inicialização também envia os tempos de inicialização. Os relatórios levam um ID aleatório desta instalação.",
   "1dd993097b000338": "Não foi possível exibir o diff",
   "9f5803fbf9c4c9f2": "Tente carregar a visualização do diff novamente.",
   "6303d25312581389": "Tentar o diff novamente",
@@ -7855,8 +7859,9 @@
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
   "8c7d2b4fb89f62eb": [
+    "Restam ",
     ["free"],
-    " left where mTalk keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+    " onde o mTalk guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
   ],
   "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
   "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",
@@ -8253,7 +8258,7 @@
   "a20baba0c6f9c47f": "Conectar um ambiente",
   "ae0851d12d2bdf5d": "As issues dos projetos dos seus ambientes aparecem aqui.",
   "d499607681259951": "Reconecte para carregar as issues.",
-  "51db523389830c6b": "Update the environment's mTalk server to browse issues.",
+  "51db523389830c6b": "Atualize o servidor do mTalk do ambiente para navegar pelas issues.",
   "6302509a41c43566": "Adicione um ambiente em Configurações para navegar pelas issues dele.",
   "fc6d5dcb13f10325": "Este dispositivo não tem permissão para alterar o controle de versão neste ambiente.",
   "e3637d4c1e914b96": "Reconecte para fazer alterações.",
@@ -11805,7 +11810,7 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Pendente",
   "c2cd1abeed1da46d": "Compactação do contexto",
-  "459ec6d0ae541511": "Sent by mTalk",
+  "459ec6d0ae541511": "Enviado pelo mTalk",
   "c37f986818531665": "Editar mensagem pendente",
   "de5331276861cb54": "Copiar mensagem",
   "afe99176d9110617": "Criar fork a partir desta resposta",
@@ -12637,7 +12642,7 @@
   ],
   "1f8486f9b5a75976": "Não foi possível salvar o acesso ao uso",
   "411d9136c9e0dae3": "Mostrar o uso dos agentes?",
-  "26cc6ef0742afa22": "mTalk reads these from each agent, system-wide. Pick which agents to allow.",
+  "26cc6ef0742afa22": "O mTalk lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
   "16d1331d666983ae": "Você pode mudar isso para cada agente em Configurações → Provedores, na web ou no desktop.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Permitir",
@@ -12937,7 +12942,7 @@
   "3c3a60f7ed588826": "Não foi possível ler esta gravação. Tente gravar novamente.",
   "136e886dfbe5951a": "O gravador de voz não está pronto. Tente novamente.",
   "a10ccb794f8ad2a5": "Instale um modelo de transcrição para este ambiente em Configurações → Voz e tente novamente.",
-  "51224bf39be45c26": "Update mTalk to transcribe on an environment.",
+  "51224bf39be45c26": "Atualize o mTalk para transcrever em um ambiente.",
   "392ddd7038b5cc2b": "Preparando",
   "357e12a1c75e47a0": ["Gravando ", ["time"]],
   "ab3942bf93ba68fc": "Transcrevendo",

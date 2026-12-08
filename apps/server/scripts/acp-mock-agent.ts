@@ -1374,8 +1374,8 @@ const program = Effect.gen(function* () {
                 type: "search",
                 query: "t3 code",
                 sources: [
-                  { type: "url", url: "https://github.com/markwai/t3code" },
-                  { type: "url", url: "https://github.com/markwai/t3code" },
+                  { type: "url", url: "https://github.com/markwai/mTalk" },
+                  { type: "url", url: "https://github.com/markwai/mTalk" },
                   { type: "url", url: "https://github.com/pingdotgg/t3code" },
                 ],
               },
@@ -1386,13 +1386,13 @@ const program = Effect.gen(function* () {
           {
             sessionUpdate: "tool_call_update",
             toolCallId: "grok-web-fetch",
-            title: "Fetch: https://github.com/markwai/t3code",
+            title: "Fetch: https://github.com/markwai/mTalk",
             kind: "fetch",
             status: "completed",
-            rawInput: { variant: "WebFetch", url: "https://github.com/markwai/t3code" },
+            rawInput: { variant: "WebFetch", url: "https://github.com/markwai/mTalk" },
             rawOutput: {
               type: "WebFetch",
-              Content: { url: "https://github.com/markwai/t3code", content: "mTalk page" },
+              Content: { url: "https://github.com/markwai/mTalk", content: "mTalk page" },
             },
             content: [{ type: "content", content: { type: "text", text: "mTalk page" } }],
           },

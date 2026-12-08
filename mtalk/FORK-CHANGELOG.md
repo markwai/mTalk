@@ -121,6 +121,36 @@ Last synced with upstream: `c91e94830d` (2026-12-08).
 
 ## Fleet and remote access
 
+### Pick the machine in the composer, and move a started thread
+
+- **What it does:** a machine chip sits beside the model picker on web, desktop and mobile. Before
+  the first message it picks where the thread runs; after that, picking another machine moves the
+  thread there over a peer link, carrying the unsent message (it waits in a queued card until the
+  move lands, and a queued move never declines an approval it can't redirect).
+- **Upstream files touched:** `apps/web/src/components/{ChatView,BranchToolbar,BranchToolbarEnvironmentSelector}.tsx`,
+  `chat/{ChatComposer,ComposerControlsBar,ThreadDetailsPanel,TimelineWorkEntryRow}.tsx`,
+  `chat/useComposerSend.ts`, `composerDraftStore.ts`, `state/{session,peerLinks,entities}.ts`;
+  `apps/mobile/src/features/threads/{ThreadDetailScreen,ThreadRouteScreen,ThreadComposer}.tsx`,
+  `state/{session,peerLinks,threadHandoff}.ts`; `apps/server/src/peer/{PeerLinks,handoff/ThreadHandoff}.ts`,
+  `orchestration-v2/{ProjectionStore,Orchestrator,ThreadImportService}.ts`, `ws.ts`;
+  `packages/contracts/src/{environment,orchestrationV2}.ts`. Fork-only: `useComposerMachinePick`,
+  `MachinePickRows`, `QueuedMoveMessage`, `ResendMovedMessage`, `client-runtime/src/machinePick.ts`.
+- **On conflict:** take upstream's handoff and peer-link code (it keeps evolving: tracked-folder
+  packaging, managed-policy denial), then re-apply the move-with-message path and the per-peer lock.
+- **Still works when:** `ChatView.machinePick.browser.test.tsx` and `ThreadHandoff.test.ts` pass, and a
+  started thread shows "Runs on <machine>" with the chip in the composer.
+
+### Antigravity silent-command watchdog
+
+- **What it does:** an Antigravity tool command that never prints and never exits no longer holds
+  the turn open forever; it is ended after a quiet period, without touching other holds or host
+  sleep.
+- **Upstream files touched:** `packages/provider-acp/src/server/adapter.ts`,
+  `apps/server/src/orchestration-v2/Adapters/AntigravityAdapterV2.ts`,
+  `apps/server/src/provider/antigravityAuthSupport.ts`.
+- **On conflict:** take upstream's ACP adapter, then re-apply the quiet-period cutoff.
+- **Still works when:** the "silent command" cases in `AcpAdapterV2.test.ts` pass.
+
 ### GitHub Fleet, Cloudflare Tunnel and peer links
 
 - **What it does:** sign in with GitHub once, and each Mac publishes its address to a private config

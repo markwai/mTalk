@@ -2,7 +2,7 @@
 /**
  * Automated mTalk fork invariant guard (`vp run check:mtalk`).
  * Exits 0 only when all privacy, zero-telemetry, and identity invariants hold.
- * Must FAIL on upstream `pingdotgg/t3code` and PASS on `markwai/t3code`.
+ * Must FAIL on upstream `pingdotgg/t3code` and PASS on `markwai/mTalk`.
  */
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -249,7 +249,8 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
   for (const rel of brandFiles) {
     const full = NodePath.join(rootDir, rel);
     if (!NodeFS.existsSync(full)) continue;
-    const count = NodeFS.readFileSync(full, "utf8").split("T3 Code").length - 1;
+    // Translations hyphenate the name too (German "T3-Code-Version").
+    const count = NodeFS.readFileSync(full, "utf8").match(/T3[ -]Code/g)?.length ?? 0;
     if (count > 0) {
       violations.push({
         rule: "upstream-brand",
