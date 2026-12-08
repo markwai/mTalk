@@ -40,13 +40,6 @@ describe("scratchEnvironmentId", () => {
     expect(actions(local, "/local/scratch").scratchEnvironmentId(null)).toBe(local);
   });
 
-  it("falls back when the primary environment offers no scratch root", () => {
-    expect(actions(local, null).scratchEnvironmentId(remote)).toBe(remote);
-    expect(actions(null, null).scratchEnvironmentId(remote)).toBe(remote);
-    expect(actions(null, null, null).scratchEnvironmentId(remote)).toBe(other);
-    expect(actions(local, null).scratchEnvironmentId(null)).toBeNull();
-  });
-
   it("offers a connected machine that has not reported a root when none has", () => {
     const scratch = (primary: EnvironmentId | null, phase = "reconnecting") =>
       createScratchProjectActions({

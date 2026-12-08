@@ -74,7 +74,9 @@ it; never discard it.
    - Upstream deleted a file the fork edited: find where the code moved and re-apply there.
      If the fork edit no longer maps onto upstream's code, stop and ask rather than guess.
 3. Revert each commit listed in `mtalk/upstream-skips.txt` (the script only reminds you).
-4. Commit the merge as `chore(sync): merge upstream/main (<short sha>)`.
+4. Set `apps/server/src/mtalk/upstreamVersion.ts` to upstream's `apps/server/package.json` version
+   (`git show upstream/main:apps/server/package.json`), so compatibility policies keep applying.
+5. Commit the merge as `chore(sync): merge upstream/main (<short sha>)`.
 
 ## 3. Verify
 

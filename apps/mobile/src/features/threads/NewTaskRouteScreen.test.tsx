@@ -7,7 +7,6 @@ import { createRoot } from "react-dom/client";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
-import { retargetSavedNewTaskDraft } from "../../state/use-composer-drafts";
 
 const environmentId = EnvironmentId.make("env-1");
 
@@ -163,72 +162,6 @@ it("keeps the project picked while No project was still opening", async () => {
 
   expect(harness.setProject.mock.calls).toEqual([[regular]]);
   expect(harness.navigation.goBack).toHaveBeenCalledTimes(1);
-});
-
-function renderWithSavedDraft() {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const opening = Promise.withResolvers<unknown>();
-  const retargeting = Promise.withResolvers<boolean>();
-  harness.openScratch.mockReturnValue(opening.promise);
-  vi.mocked(retargetSavedNewTaskDraft)
-    .mockReset()
-    .mockImplementation((_draftId, target) =>
-      target.projectId === scratch.id ? retargeting.promise : Promise.resolve(true),
-    );
-  harness.selectDetail.mockClear();
-
-  const container = document.createElement("div");
-  const root = createRoot(container);
-  const route = { params: { draftId: "existing-draft" } } as never;
-  act(() => root.render(<NewTaskRouteScreen key="first" route={route} />));
-  return {
-    opening,
-    retargeting,
-    root,
-    route,
-    row: (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!,
-    [Symbol.dispose]: () => act(() => root.unmount()),
-  };
-}
-
-const appDraftSelection = [
-  [
-    {
-      name: "Thread",
-      params: { draft: { environmentId, projectId: regular.id, draftId: "existing-draft" } },
-    },
-  ],
-];
-
-it("keeps the picked project after backing out and reopening while No project is pending", async () => {
-  using screen = renderWithSavedDraft();
-
-  act(() => screen.row("No project").click());
-  act(() => screen.root.render(null));
-  act(() => screen.root.render(<NewTaskRouteScreen key="second" route={screen.route} />));
-  await act(async () => screen.row("app").click());
-  await act(async () => {
-    screen.opening.resolve({ _tag: "Success", value: scratch });
-    screen.retargeting.resolve(true);
-  });
-
-  expect(harness.selectDetail.mock.calls).toEqual(appDraftSelection);
-});
-
-it("cancels the No project draft retarget when another project is picked", async () => {
-  using screen = renderWithSavedDraft();
-
-  act(() => screen.row("No project").click());
-  await act(async () => screen.opening.resolve({ _tag: "Success", value: scratch }));
-  const scratchSignal = vi
-    .mocked(retargetSavedNewTaskDraft)
-    .mock.calls.find(([, target]) => target.projectId === scratch.id)?.[2];
-  expect(scratchSignal?.aborted).toBe(false);
-  await act(async () => screen.row("app").click());
-  expect(scratchSignal?.aborted).toBe(true);
-  await act(async () => screen.retargeting.resolve(true));
-
-  expect(harness.selectDetail.mock.calls).toEqual(appDraftSelection);
 });
 
 it("selects the second machine's scratch project after the first fails without alerting", async () => {

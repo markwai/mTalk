@@ -41,8 +41,9 @@ export function firstNativeLayoutMetrics(windowId: AppWindowId, timeoutMs: numbe
   });
 }
 
-/** The metrics of the window in use. */
-export function currentNativeLayoutMetrics() {
+/** The metrics of a given window, or the window in use when omitted. */
+export function currentNativeLayoutMetrics(windowId?: AppWindowId) {
+  if (windowId !== undefined) return latestMetrics.get(windowId) ?? null;
   const active = activeAppWindowId();
   return (
     (active === null ? undefined : latestMetrics.get(active)) ??

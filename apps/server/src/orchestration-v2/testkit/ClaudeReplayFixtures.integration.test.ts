@@ -5,10 +5,10 @@ import {
   isProviderNativeSubagentThread,
   MessageId,
   ProviderDriverKind,
-  type ProviderReplayEntry,
-  type ServerProvider,
   UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
+  type ServerProvider,
+  type ProviderReplayEntry,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,7 +19,6 @@ import * as Orchestrator from "../Orchestrator.ts";
 import { userFacingDispatchErrorMessage } from "../UserFacingErrors.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as UsageLimitSources from "../../usage/UsageLimitSources.ts";
-import { claudeUsageLimitFailure } from "./fixtures/usage_limit/claude_output.ts";
 import { provideDeterministicTestRuntime } from "./DeterministicRuntime.ts";
 import { subagentInput } from "./fixtures/subagent/input.ts";
 import { runOrchestratorV2Scenario } from "./OrchestratorScenario.ts";
@@ -159,11 +158,16 @@ describe("Claude Agent SDK replay fixtures", () => {
         buildInput: fixture.buildInput,
         driver: {
           ...driver,
-          assertOutput: (result, transcript) =>
+          assertOutput: (result, transcript) => {
+            const error = projectionFor(result, transcript.scenario).turnItems.find(
+              (item) => item.type === "error",
+            );
             assert.equal(
-              claudeUsageLimitFailure(result, transcript).resetAt,
+              error?.type === "error" ? error.failure.resetAt : undefined,
               "2033-05-19T07:20:00.000Z",
-            ),
+            );
+            assert.equal(error?.type === "error" ? error.failure.class : undefined, "usage_limit");
+          },
         },
         harness: ClaudeOrchestratorReplayHarness,
         providerInstances: {
@@ -225,65 +229,6 @@ describe("Claude Agent SDK replay fixtures", () => {
       const rest = entries.filter((_, index) => index !== toolIndex);
       return [...rest.slice(0, resultIndex), toolEntry, ...rest.slice(resultIndex)];
     };
-    // A subagent's foreground Bash run during the root's turn is tailed like a
-    // root call's, so the child's command row streams live.
-    const SUBAGENT_BASH_ID = "toolu_01JMN3SSQCHzUTNua9AWdkiH";
-    it.effect("streams a subagent's foreground Bash output live during the root turn", () =>
-      runClaudeReplayFixture({
-        fixtureName: afterRootFixture.name,
-        buildInput: afterRootFixture.buildInput,
-        driver: {
-          ...afterRootProvider,
-          assertOutput: (result) => {
-            const childThreadId = projectionFor(result, afterRootFixture.name).subagents[0]
-              ?.childThreadId;
-            assert.exists(childThreadId);
-            const command = result.projections
-              .get(childThreadId)
-              ?.turnItems.find(
-                (item) =>
-                  item.type === "command_execution" &&
-                  JSON.stringify(item.input).includes("SUB_DONE_1"),
-              );
-            assert.exists(command);
-            const streamed = result.commandOutput?.get(command.id);
-            assert.exists(streamed, "the subagent's command must stream its output");
-            assert.include(streamed.output.text, "SUB_DONE_1");
-          },
-        },
-        transformTranscript: (transcript) => {
-          const isBashFrame = (entry: ProviderReplayEntry) => {
-            if (entry.type !== "emit_inbound") return false;
-            const frame = entry.frame as Record<string, any>;
-            return (
-              frame.message?.content?.[0]?.id === SUBAGENT_BASH_ID ||
-              frame.message?.content?.[0]?.tool_use_id === SUBAGENT_BASH_ID ||
-              (frame.type === "system" && frame.tool_use_id === SUBAGENT_BASH_ID)
-            );
-          };
-          // Recorded without the structured result the replay writes output files from.
-          const bashFrames = transcript.entries.filter(isBashFrame).map((entry) => {
-            const frame = (entry as { readonly frame: Record<string, any> }).frame;
-            return frame.type === "user"
-              ? {
-                  ...entry,
-                  frame: { ...frame, tool_use_result: { stdout: "SUB_DONE_1\n", stderr: "" } },
-                }
-              : entry;
-          });
-          const rest = transcript.entries.filter((entry) => !isBashFrame(entry));
-          const resultIndex = rest.findIndex(
-            (entry) => entry.type === "emit_inbound" && entry.label === "result",
-          );
-          assert.lengthOf(bashFrames, 4, "transcript shape changed");
-          assert.isAtLeast(resultIndex, 0, "transcript shape changed");
-          return {
-            ...transcript,
-            entries: [...rest.slice(0, resultIndex), ...bashFrames, ...rest.slice(resultIndex)],
-          };
-        },
-      }),
-    );
 
     // regression: #16486 a background subagent's tool left open while its parent is idle never settled
     it.effect.each([

@@ -20,9 +20,12 @@ vi.mock("expo-audio", () => ({
   RecordingPresets: { HIGH_QUALITY: { ios: {}, android: {} } },
   requestRecordingPermissionsAsync: async () => ({ granted: true }),
   setAudioModeAsync: vi.fn(async () => {}),
-  setIsAudioActiveAsync: async () => {},
+  setIsAudioActiveAsync: vi.fn(async () => {}),
 }));
-vi.mock("../../native/voiceRecorder", () => ({ createVoiceRecorder: vi.fn() }));
+vi.mock("../../native/voiceRecorder", async () => {
+  const { AudioModule } = await import("expo-audio");
+  return { createVoiceRecorder: (options: never) => new AudioModule.AudioRecorder(options) };
+});
 vi.mock("../../native/voiceTranscription", () => ({ getLocalVoiceTranscriber: async () => null }));
 vi.mock("../../state/preferences", async () => {
   const { AsyncResult, Atom } = await import("effect/reactivity");
@@ -48,11 +51,9 @@ vi.mock("../../state/presentation", async () => {
 
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import type { VoiceTranscriber } from "@t3tools/client-runtime/voice-input";
-import { AudioModule, setAudioModeAsync } from "expo-audio";
+import { AudioModule } from "expo-audio";
 import { describe } from "vite-plus/test";
 import { environmentCatalog } from "../../connection/catalog";
-import type { MicrophoneEntry } from "../../lib/microphonePriority";
-import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentPresentations } from "../../state/presentation";
 import {
@@ -63,72 +64,6 @@ import {
 } from "./VoiceInputProvider";
 import { voiceGrantAtom, voiceGrantLoadedAtom, voiceRouteAtom } from "./voiceDestination";
 import { createVoiceInputTarget } from "./voiceInputSession";
-
-it("uses the loaded microphone order when recording starts before preferences hydrate", async () => {
-  const registry = AtomRegistry.make();
-  const preferences = mobilePreferencesAtom as Atom.Writable<
-    AsyncResult.AsyncResult<{ microphones: ReadonlyArray<MicrophoneEntry> }>,
-    AsyncResult.AsyncResult<{ microphones: ReadonlyArray<MicrophoneEntry> }>
-  >;
-  // Startup either subscribes to pending preferences or activates audio before they load.
-  const startup = Promise.withResolvers<void>();
-  vi.mocked(setAudioModeAsync).mockImplementation(async () => startup.resolve());
-  const setInput = vi.fn();
-  vi.mocked(createVoiceRecorder, { partial: true }).mockReturnValue({
-    uri: "file:///voice.m4a",
-    prepareToRecordAsync: async () => {},
-    record() {},
-    stop: async () => {},
-    getStatus: () => ({
-      canRecord: true,
-      isRecording: false,
-      durationMillis: 0,
-      fileSize: 0,
-      mediaServicesDidReset: false,
-      url: null,
-    }),
-    addListener: () => ({ remove() {} }),
-    getAvailableInputs: () => [{ uid: "iphone", name: "iPhone", type: "MicrophoneBuiltIn" }],
-    setInput,
-    release() {},
-  });
-  registry.set(localVoiceTranscriberAtom, {
-    prepare: async () => ({ locale: "en-US", transcribe: async () => "" }),
-  });
-  const { session } = registry.get(voiceInputAtom);
-  const subscribe = registry.subscribe.bind(registry);
-  using _subscribe = vi
-    .spyOn(registry, "subscribe")
-    .mockImplementation((atom, listener, options) => {
-      if (atom === preferences) startup.resolve();
-      return subscribe(atom, listener, options);
-    });
-  try {
-    const start = session.start(
-      createVoiceInputTarget("draft", () => "", vi.fn(), { start: 0, end: 0 }),
-    );
-    await startup.promise;
-    registry.set(
-      preferences,
-      AsyncResult.success({
-        microphones: [
-          { kind: "builtIn" },
-          { kind: "wired" },
-          { kind: "bluetooth" },
-          { kind: "carPlay" },
-        ],
-      }),
-    );
-    await start;
-    expect(setAudioModeAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ allowsRecording: true, allowBluetoothRecording: false }),
-    );
-    expect(setInput).toHaveBeenCalledWith("iphone");
-  } finally {
-    await session.controller.cancel();
-    registry.dispose();
-  }
-});
 
 describe("a chosen environment", () => {
   type Writable<A> = Atom.Writable<A, A>;

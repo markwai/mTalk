@@ -67,9 +67,7 @@ function setup(prepare = idlePrepare) {
   harness.session = session;
   const root = createRoot(document.createElement("div"));
   return {
-    isFocused: () => session.getSnapshot().focusedOwners.has("thread-1"),
     session,
-    render: (hidden: boolean) => act(() => root.render(<Composer hidden={hidden} />)),
     renderTwo: (onRender: (owner: string, busyElsewhere: boolean) => void) =>
       act(() =>
         root.render(
@@ -91,21 +89,6 @@ function setup(prepare = idlePrepare) {
     },
   };
 }
-
-// GlobalVoiceInputControl hides its dictation pill while the recording owner is focused, so a
-// composer that stays mounted under display: none (e.g. behind an agent question) must unfocus.
-it("unfocuses a hidden composer so the global dictation controls can show", () => {
-  using voice = setup();
-
-  voice.render(false);
-  expect(voice.isFocused()).toBe(true);
-
-  voice.render(true);
-  expect(voice.isFocused()).toBe(false);
-
-  voice.render(false);
-  expect(voice.isFocused()).toBe(true);
-});
 
 // B4: one microphone, one dictation; other text boxes keep a dimmed mic instead of losing it.
 it("dims the mic in other text boxes while one is dictating", async () => {

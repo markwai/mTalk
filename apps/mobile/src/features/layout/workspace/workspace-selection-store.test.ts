@@ -1,3 +1,4 @@
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as NodeModule from "node:module";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -29,7 +30,7 @@ vi.mock(expoLinking.modulesCore, () => ({
   Platform: { select: (options: { readonly ios?: unknown }) => options.ios },
 }));
 vi.mock("expo-constants", () => ({
-  default: { executionEnvironment: "bare", expoConfig: { scheme: "t3code-dev" } },
+  default: { executionEnvironment: "bare", expoConfig: { scheme: "mtalk-dev" } },
   ExecutionEnvironment: { Bare: "bare", Standalone: "standalone", StoreClient: "storeClient" },
 }));
 vi.mock("expo/internal/bundle-origin", () => ({ getBundleOrigin: () => null }));
@@ -49,7 +50,7 @@ vi.mock("../../../native/NativeWorkspaceColumns", () => ({
   nativeWorkspaceColumnsSupportedFor: () => true,
 }));
 vi.mock("../../../lib/layout", () => ({ deriveLayout: () => ({ usesSplitView: true }) }));
-// The environment catalog and the chat's snapshot have not loaded yet, as on a cold start.
+// The environment catalog has not loaded yet, as on a cold start.
 vi.mock("../../../connection/catalog", () => ({
   environmentCatalog: { catalogValueAtom: { isReady: false } },
 }));
@@ -57,10 +58,13 @@ vi.mock("../../../state/presentation", () => ({ environmentPresentations: {} }))
 vi.mock("../../../state/atom-registry", () => ({
   appAtomRegistry: { get: (atom: unknown) => atom },
 }));
+// The shell has loaded without a row for the chat: it leaves an idle subagent out.
+vi.mock("../../../state/shell", () => ({
+  environmentShell: { stateValueAtom: () => ({ removedAt: new Map() }) },
+}));
 vi.mock("../../../state/threads", () => ({
-  environmentThreadShells: {},
+  environmentThreadShells: { environmentThreadIndexAtom: () => new Map() },
   startOpeningEnvironmentThread: vi.fn(),
-  threadEnvironment: { snapshotAtom: () => undefined },
 }));
 
 import {
@@ -68,13 +72,18 @@ import {
   forgetWorkspaceSelections,
   recordWorkspaceSelections,
   launchWorkspaceURL,
+  markWorkspaceThreadReopened,
+  workspaceThreadReopening,
+  leaveWorkspaceThreadPosition,
+  workspaceThreadReturnPosition,
+  forgetWorkspaceThread,
 } from "./workspace-selection-store";
 
 it("reopens a remembered chat whose id has reserved characters at that same chat", async () => {
   const url = await launchWorkspaceURL(1);
   expect(url).not.toBeNull();
 
-  const state = getStateFromPath(url!.replace(/^t3code-dev:\/\//, ""), {
+  const state = getStateFromPath(url!.replace(/^mtalk-dev:\/\//, ""), {
     screens: { Thread: "threads/:environmentId/:threadId" },
   });
 
@@ -107,6 +116,23 @@ it("keeps each window's chat when another window opens a different one", () => {
   // The window used last is what the app saves and what a new window starts from.
   expect(currentWorkspaceSelections().threads?.threadId).toBe("thread-b");
 
+  const environmentId = EnvironmentId.make(ENVIRONMENT_ID);
+  const threadA = ThreadId.make("thread-a");
+  const threadB = ThreadId.make("thread-b");
+  markWorkspaceThreadReopened({ environmentId, threadId: threadA }, 1);
+  markWorkspaceThreadReopened({ environmentId, threadId: threadB }, 2);
+  const secondReopening = workspaceThreadReopening(environmentId, threadB, 2);
+  const firstPosition = { rowId: "first-row", offsetWithinRow: 12, scrollOffset: 40 };
+  const secondPosition = { rowId: "second-row", offsetWithinRow: 8, scrollOffset: 90 };
+  leaveWorkspaceThreadPosition(environmentId, threadA, firstPosition, 1);
+  leaveWorkspaceThreadPosition(environmentId, threadB, secondPosition, 2);
+  expect(workspaceThreadReturnPosition(environmentId, threadA, 1)).toMatchObject(firstPosition);
+  expect(workspaceThreadReturnPosition(environmentId, threadB, 2)).toMatchObject(secondPosition);
+  expect(workspaceThreadReturnPosition(environmentId, threadA, 2)).toBeUndefined();
+  forgetWorkspaceThread(environmentId, threadA, 1);
+  expect(workspaceThreadReopening(environmentId, threadA, 1)).toBeNull();
+  expect(workspaceThreadReopening(environmentId, threadB, 2)).toBe(secondReopening);
+  expect(currentWorkspaceSelections(2).threads?.threadId).toBe("thread-b");
   forgetWorkspaceSelections(1);
   expect(currentWorkspaceSelections(1).threads?.threadId).toBe("thread-b");
 });

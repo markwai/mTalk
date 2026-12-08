@@ -208,6 +208,25 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
     }
   }
 
+  // Deep links must default to mtalk://; upstream spells its scheme as a bare "t3code" default.
+  const upstreamSchemeDefault =
+    /APP_SCHEME = \/\^t3code|scheme = "t3code"|\?\? "t3code"|getString\("scheme", "t3code"\)/;
+  for (const rel of [
+    ...sourceFiles,
+    ...tracked.filter((f) => f.startsWith("apps/mobile/modules/") && f.endsWith(".kt")),
+  ]) {
+    const full = NodePath.join(rootDir, rel);
+    if (!NodeFS.existsSync(full)) continue;
+    const match = upstreamSchemeDefault.exec(NodeFS.readFileSync(full, "utf8"));
+    if (match) {
+      violations.push({
+        rule: "upstream-scheme",
+        file: rel,
+        detail: `Defaults to upstream's t3code scheme (${match[0]}); use mtalk`,
+      });
+    }
+  }
+
   // A merge that takes upstream's copy of a file whole brings its product name back.
   const brandFiles = [
     ...sourceFiles.filter((f) => !f.startsWith("apps/docs/")),

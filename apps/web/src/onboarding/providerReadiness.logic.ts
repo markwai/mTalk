@@ -5,6 +5,7 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
+import { vendorCliInstallCommand } from "@t3tools/shared/vendorCliInstall";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -44,31 +45,12 @@ export function getOnboardingProviderState(provider: ServerProvider | undefined)
   return "attention";
 }
 
-// These need no Node/npm and install where provider maintenance recognizes native binaries.
-const NATIVE_INSTALL_COMMANDS = {
-  claudeAgent: {
-    windows: "irm https://claude.ai/install.ps1 | iex",
-    posix: "curl -fsSL https://claude.ai/install.sh | bash",
-  },
-  codex: {
-    windows: "irm https://chatgpt.com/codex/install.ps1 | iex",
-    posix: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
-  },
-} as const;
-
-export function resolveOnboardingProviderInstallCommand(
-  driver: keyof typeof NATIVE_INSTALL_COMMANDS,
-  platform: ExecutionEnvironmentPlatformOs,
-): string {
-  const commands = NATIVE_INSTALL_COMMANDS[driver];
-  return platform === "windows" ? commands.windows : commands.posix;
-}
-
+/** The terminal sign-in command for Claude Code and Codex; other agents have none. */
 export function resolveOnboardingProviderLoginCommand(
   provider: ServerProvider,
   settings: ServerSettings,
   platform: ExecutionEnvironmentPlatformOs,
-): string {
+): string | null {
   const instance = settings.providerInstances[provider.instanceId];
 
   if (provider.driver === "claudeAgent") {
@@ -83,8 +65,10 @@ export function resolveOnboardingProviderLoginCommand(
     return `${quoteProviderBinary(binaryPath, "codex", platform)} login`;
   }
 
-  return provider.driver;
+  return null;
 }
+
+const VENDOR_INSTALL_DRIVERS = ["claudeAgent", "codex", "antigravity"] as const;
 
 export type ProviderSuggestedTerminalAction =
   | { readonly kind: "install"; readonly command: string }
@@ -99,17 +83,9 @@ export function resolveProviderSuggestedTerminalAction(
   if (!provider || !platform) return { kind: "shell", command: null };
 
   if (!provider.installed) {
-    if (provider.driver === "claudeAgent") {
-      return {
-        kind: "install",
-        command: resolveOnboardingProviderInstallCommand("claudeAgent", platform),
-      };
-    }
-    if (provider.driver === "codex") {
-      return {
-        kind: "install",
-        command: resolveOnboardingProviderInstallCommand("codex", platform),
-      };
+    const driver = VENDOR_INSTALL_DRIVERS.find((candidate) => candidate === provider.driver);
+    if (driver !== undefined) {
+      return { kind: "install", command: vendorCliInstallCommand(driver, platform) };
     }
     if (provider.driver === "opencode") {
       return {
@@ -125,10 +101,8 @@ export function resolveProviderSuggestedTerminalAction(
     settings !== undefined &&
     (provider.driver === "claudeAgent" || provider.driver === "codex")
   ) {
-    return {
-      kind: "signIn",
-      command: resolveOnboardingProviderLoginCommand(provider, settings, platform),
-    };
+    const command = resolveOnboardingProviderLoginCommand(provider, settings, platform);
+    if (command !== null) return { kind: "signIn", command };
   }
 
   return { kind: "shell", command: null };

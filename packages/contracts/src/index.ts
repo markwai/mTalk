@@ -1,4 +1,5 @@
 export * from "./baseSchemas.ts";
+export * from "./canonicalDigest.ts";
 export * from "./assistantCitations.ts";
 export * from "./composerContext.ts";
 export * from "./composerContextClipboard.ts";
@@ -84,3 +85,5 @@ export * from "./mtalk/remote.ts";
 
 export * from "./mtalk/usage/contracts.ts";
 export * from "./mtalk/usage/host.ts";
+
+export * from "./readAloud.ts";

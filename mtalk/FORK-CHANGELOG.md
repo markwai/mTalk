@@ -63,6 +63,19 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   "T3 Code" in product source or translation catalogs) and no new `~/.t3`, `t3code://` or `3773`
   appears in the merge diff outside vendored references.
 
+### Upstream compatibility version
+
+- **What it does:** mTalk reports version `0.0.1`, but upstream's provider compatibility policies
+  (withdrawn or broken agent releases) are written against T3 Code versions such as `>=0.0.42`.
+  Compatibility checks use the upstream version this tree is synced to, so those safety blocks
+  still apply. Every other version display stays mTalk's.
+- **Upstream files touched:** `apps/server/src/provider/providerCompatibility.ts` (default version).
+  Fork-only: `apps/server/src/mtalk/upstreamVersion.ts`.
+- **On conflict:** keep the default pointed at `upstreamVersion.ts`. Each sync sets the constant to
+  upstream's `apps/server/package.json` version.
+- **Still works when:** the providerCompatibility test that applies a shipped `>=0.0.42` policy
+  passes.
+
 ### Global Antigravity CLI
 
 - **What it does:** uses the owner's `agy`/`antigravity` CLI on PATH (the same sign-in the rest of
