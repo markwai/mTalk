@@ -40,7 +40,7 @@ export type FleetRepoOverride = typeof FleetRepoOverride.Type;
 
 export const FleetConfig = Schema.Struct({
   mirrorRole: FleetMirrorRole,
-  /** Maximum target size in bytes for `fleet-index.sqlite` before oldest peer items are pruned. */
+  /** Maximum mirrored row bytes, excluding local rows and SQLite WAL/free space. */
   maxMirrorBytes: NonNegativeInt,
   /** Default parent folder when cloning Fleet Catalog repositories on this machine (e.g. `~/Documents`). */
   defaultCloneRoot: TrimmedNonEmptyString,
@@ -68,6 +68,7 @@ export const FleetPeerStatus = Schema.Struct({
   lastError: Schema.NullOr(Schema.String),
   threadCount: NonNegativeInt,
   itemCount: NonNegativeInt,
+  oldestItemAt: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type FleetPeerStatus = typeof FleetPeerStatus.Type;
 
@@ -76,6 +77,7 @@ export const FleetStatusResult = Schema.Struct({
   localLabel: Schema.String,
   config: FleetConfig,
   dbBytes: NonNegativeInt,
+  mirroredBytes: Schema.optionalKey(NonNegativeInt),
   totalThreads: NonNegativeInt,
   totalItems: NonNegativeInt,
   totalRepos: NonNegativeInt,
@@ -131,7 +133,7 @@ export const FleetRepoPresence = Schema.Struct({
 export type FleetRepoPresence = typeof FleetRepoPresence.Type;
 
 export const FleetRepoEntry = Schema.Struct({
-  /** Canonical normalized repo identifier, e.g. `owner/repo`. */
+  /** Canonical normalized repo identifier, e.g. `github.com/owner/repo`. */
   repository: TrimmedNonEmptyString,
   remoteUrl: Schema.NullOr(Schema.String),
   title: Schema.String,
@@ -174,7 +176,7 @@ export const FleetImportReposJsonResult = Schema.Struct({
 export type FleetImportReposJsonResult = typeof FleetImportReposJsonResult.Type;
 
 export const FleetEnsureRepoInput = Schema.Struct({
-  /** Canonical `owner/repo` identifier from the Fleet Repo Catalog (or git URL). */
+  /** Canonical `host/owner/repo` identifier from the Fleet Repo Catalog (or git URL). */
   repository: TrimmedNonEmptyString,
   remoteUrl: Schema.optionalKey(TrimmedNonEmptyString),
   destinationPath: Schema.optionalKey(TrimmedNonEmptyString),
@@ -237,11 +239,29 @@ export const FleetFeedRepo = Schema.Struct({
 });
 export type FleetFeedRepo = typeof FleetFeedRepo.Type;
 
+export const FleetFeedCursor = Schema.Struct({
+  updatedAt: Schema.String,
+  id: Schema.String,
+});
+export type FleetFeedCursor = typeof FleetFeedCursor.Type;
+
+export const FleetFeedQuery = Schema.Struct({
+  since: Schema.NullOr(Schema.String),
+  limit: Schema.optionalKey(NonNegativeInt),
+  threadCursor: Schema.optionalKey(Schema.NullOr(FleetFeedCursor)),
+  itemCursor: Schema.optionalKey(Schema.NullOr(FleetFeedCursor)),
+});
+export type FleetFeedQuery = typeof FleetFeedQuery.Type;
+
 export const FleetFeedPayload = Schema.Struct({
   environmentId: EnvironmentId,
   label: Schema.String,
   generatedAt: Schema.String,
   nextCursor: Schema.NullOr(Schema.String),
+  threadCursor: Schema.optionalKey(Schema.NullOr(FleetFeedCursor)),
+  itemCursor: Schema.optionalKey(Schema.NullOr(FleetFeedCursor)),
+  threadsHasMore: Schema.optionalKey(Schema.Boolean),
+  itemsHasMore: Schema.optionalKey(Schema.Boolean),
   threads: Schema.Array(FleetFeedThread),
   items: Schema.Array(FleetFeedItem),
   repos: Schema.Array(FleetFeedRepo),
