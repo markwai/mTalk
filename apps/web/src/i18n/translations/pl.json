@@ -331,6 +331,47 @@
   "4bf9a0873b2618c8": ["Sprawdzanie ", ["machine"], "…"],
   "5a2706142f66dcab": [["machine"], " nie może już przejąć tego wątku."],
   "8dfead3c3cd6c294": ["Wybierz projekt na ", ["machine"], "."],
+  "c61b2a37cfab50ee": "Najpierw odpowiedz na prośbę agenta o przeniesienie tego wątku.",
+  "9e6a8bbcdda1e063": ["Przeniesienie na ", ["machine"], " już czeka."],
+  "78349fbf7367875f": "Najpierw odrzuć powiadomienie o nieudanym przeniesieniu.",
+  "fef001af6be403b4": ["Ta aplikacja nie może przenosić wątków na ", ["machine"], "."],
+  "83de9b2ccc8fe5dd": "Tego wątku nie można teraz przenieść na inny komputer.",
+  "d319d23e67468719": "Nie udało się połączyć tych maszyn. Spróbuj ponownie.",
+  "903dd0af9be69c75": ["Żaden adres nie prowadzi do ", ["machine"], "."],
+  "380320b1296dc6f1": "Łączenie zostało przerwane.",
+  "1ba1efcf8735fb92": [
+    "Pozostało połączenie z ",
+    ["source"],
+    " do ",
+    ["machine"],
+    ". Usuń je w Ustawienia → Połączenia na ",
+    ["source"],
+    "."
+  ],
+  "6b90c1117a2ac7fd": "Połącz się, aby przenieść ten wątek.",
+  "a0f6a0dbc5d114e1": "Wiadomość z tego urządzenia nadal czeka na wysłanie. Najpierw ją wyślij lub odrzuć.",
+  "ed6ccada01458be7": "Ten wątek przechowuje wiadomość, która nie została wysłana. Najpierw odzyskaj ją na komputerze lub w przeglądarce.",
+  "18daec31dd02f689": [
+    "Ta aplikacja nie może sprawdzić, czy ",
+    ["machine"],
+    " może odczytać „",
+    ["title"],
+    "”. Usuń go, aby wysłać."
+  ],
+  "062584d739230c90": [
+    "Agent tego komputera nie może odczytać „",
+    ["title"],
+    "”. Usuń go albo przełącz z powrotem na jego komputer, aby wysłać."
+  ],
+  "c23bff417172c50d": [
+    "Agent tego komputera nie może odczytać „",
+    ["title"],
+    "”. Usuń go albo przełącz z powrotem na ",
+    ["owner"],
+    ", aby wysłać."
+  ],
+  "a43197fc01c3931b": "Nie udało się przenieść wątku.",
+  "0005094d3280c657": "Nie udało się ustalić, czy wątek został przeniesiony. Sprawdź go przed ponownym wysłaniem.",
   "ecc6d3027eee509d": "Normalny",
   "4d4fa2e9cff279f9": [["label"], ": włączone"],
   "c3ebf54d06929c29": [["label"], ": wyłączone"],
@@ -7001,6 +7042,14 @@
   ],
   "d4b2f7ee5a355f8b": "Workspace",
   "52fe31800606ec22": "Dodaj na innym komputerze",
+  "9d8661ea115638b2": ["Działa na ", ["machine"]],
+  "182f7913fb8c951c": ["Uruchom na: ", ["machine"]],
+  "e44330dddf9a57a2": [
+    "Uruchom na: ",
+    ["current"],
+    ", przy następnym wysłaniu przeniesie się na ",
+    ["machine"]
+  ],
   "dbf30432626b9014": ["Przeniesie się na ", ["machine"], " przy następnym wysłaniu"],
   "73aa44f35aa128cb": "Spostrzeżenie",
   "2336aeedb9bb9c14": "Uwaga",
@@ -10886,7 +10935,6 @@
   "18d166056c1ab6ff": "Przestań udostępniać",
   "7a2d510eac9e4587": "Link gościa wygasł",
   "fd895c390f33d87d": "Przenieś ten wątek",
-  "a43197fc01c3931b": "Nie udało się przenieść wątku.",
   "f8aff030f772cdeb": "Komputer, na którym kontynuować",
   "95aa1ee493ef0d9d": "Odpytywanie powiązanych komputerów…",
   "3142a6397a47397d": "Wybierz komputer",
@@ -11351,7 +11399,6 @@
   "8e4f4a8e430c7ff1": "Nie udało się usunąć wiadomości z kolejki",
   "a585da1d1169a9cc": "Twoja wiadomość wróciła do edytora. Przeniesienie może nadal czekać w kolejce; jeśli tak, usuń je z kolejki.",
   "6d67eab33f77bd0e": ["Wiadomość w kolejce, która przeniesie ten wątek na ", ["machine"]],
-  "9d8661ea115638b2": ["Uruchomi się na ", ["machine"]],
   "b0f38030dd99aa29": [
     [
       "count",
@@ -12549,22 +12596,6 @@
   "da42facd035a4101": "Nie udało się pobrać go ze źródła.",
   "0eb20c05c6f7254f": "Osiągnięto limit załączników.",
   "ee0fa654072fd5eb": "Wersja robocza odrzuciła ten załącznik (duplikat lub osiągnięto limit załączników).",
-  "c61b2a37cfab50ee": "Najpierw odpowiedz na prośbę agenta o przeniesienie tego wątku.",
-  "9e6a8bbcdda1e063": ["Przeniesienie na ", ["machine"], " już czeka."],
-  "78349fbf7367875f": "Najpierw odrzuć powiadomienie o nieudanym przeniesieniu.",
-  "fef001af6be403b4": ["Ta aplikacja nie może przenosić wątków na ", ["machine"], "."],
-  "d319d23e67468719": "Nie udało się połączyć tych maszyn. Spróbuj ponownie.",
-  "903dd0af9be69c75": ["Żaden adres nie prowadzi do ", ["machine"], "."],
-  "380320b1296dc6f1": "Łączenie zostało przerwane.",
-  "1ba1efcf8735fb92": [
-    "Pozostało połączenie z ",
-    ["source"],
-    " do ",
-    ["machine"],
-    ". Usuń je w Ustawienia → Połączenia na ",
-    ["source"],
-    "."
-  ],
   "e9f37ac3272f33db": ["Przenieś na ", ["machine"], " przy następnym wysłaniu"],
   "9033baaf8b679754": ["Żaden projekt na ", ["machine"], " nie ma tego repozytorium."],
   "3bb403727623f546": ["Użyj ", ["machine"]],
@@ -12589,25 +12620,6 @@
   "9bdfe3b2dfeb36f3": "Ponowne łączenie ze środowiskiem. Spróbuj ponownie po połączeniu.",
   "13e193600720c760": "Czat boczny nie został uruchomiony",
   "730c223883093527": "Załączony wątek jest na innym komputerze",
-  "18daec31dd02f689": [
-    "Ta aplikacja nie może sprawdzić, czy ",
-    ["machine"],
-    " może odczytać „",
-    ["title"],
-    "”. Usuń go, aby wysłać."
-  ],
-  "062584d739230c90": [
-    "Agent tego komputera nie może odczytać \\\"",
-    ["title"],
-    "\\\". Usuń go albo przełącz z powrotem na jego komputer, aby wysłać."
-  ],
-  "c23bff417172c50d": [
-    "Agent tego komputera nie może odczytać \\\"",
-    ["title"],
-    "\\\". Usuń go albo przełącz z powrotem na ",
-    ["owner"],
-    ", aby wysłać."
-  ],
   "ea46833a09cc8dd7": "Usuń załączniki i kontekst, a potem wyślij ponownie.",
   "d55b31cfbd775004": "Nie udało się rozpocząć czatu bocznego.",
   "1bd98f59414358a4": "Zaktualizuj ten serwer przed uruchomieniem wielu modeli.",
@@ -18749,8 +18761,8 @@
     },
     ". Wyłączenie kończy wszystkie linki gości."
   ],
-  "bff0033ea41eb38e": [
-    "Pozwól agentom tutaj pracować na Twoich innych komputerach i odwrotnie. Włącz to osobno na każdym komputerze, po czym powiąż je w",
+  "b549ec3f9b40ee13": [
+    "Pozwól agentom tutaj pracować na Twoich innych komputerach i odwrotnie. Domyślnie włączone; powiąż komputery w",
     " ",
     {
       "t": "Link",

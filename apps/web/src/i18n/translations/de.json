@@ -314,7 +314,7 @@
     " vollen Zugriff."
   ],
   "27a7a3673418f3a2": ["mTalk auf ", ["machine"], " aktualisieren"],
-  "f922ff76358c424b": "Dieses Gerät kann diese Maschinen nicht verknüpfen.",
+  "f922ff76358c424b": "Dieses Gerät kann diese Rechner nicht verknüpfen.",
   "bb7a0958be9b43a3": [["source"], " hat keine Adresse für ", ["machine"], "."],
   "b3266b70fd76bdac": [
     ["machine"],
@@ -326,6 +326,47 @@
   "4bf9a0873b2618c8": [["machine"], " wird geprüft…"],
   "5a2706142f66dcab": [["machine"], " kann diesen Thread nicht mehr übernehmen."],
   "8dfead3c3cd6c294": ["Wähle ein Projekt auf ", ["machine"], "."],
+  "c61b2a37cfab50ee": "Beantworte zuerst die Anfrage des Agenten, diesen Thread zu verschieben.",
+  "9e6a8bbcdda1e063": ["Ein Umzug nach ", ["machine"], " wartet bereits."],
+  "78349fbf7367875f": "Verwirf zuerst den Hinweis zur fehlgeschlagenen Verschiebung.",
+  "fef001af6be403b4": ["Diese App darf auf ", ["machine"], " keine Threads verschieben."],
+  "83de9b2ccc8fe5dd": "Dieser Thread kann gerade auf keinen anderen Rechner verschoben werden.",
+  "d319d23e67468719": "Diese Rechner konnten nicht verknüpft werden. Versuche es erneut.",
+  "903dd0af9be69c75": ["Keine Adresse erreicht ", ["machine"], "."],
+  "380320b1296dc6f1": "Die Verknüpfung wurde unterbrochen.",
+  "1ba1efcf8735fb92": [
+    "Eine Verknüpfung von ",
+    ["source"],
+    " zu ",
+    ["machine"],
+    " ist geblieben. Entferne sie unter Einstellungen → Verbindungen auf ",
+    ["source"],
+    "."
+  ],
+  "6b90c1117a2ac7fd": "Stelle eine Verbindung her, um diesen Thread zu verschieben.",
+  "a0f6a0dbc5d114e1": "Auf diesem Gerät wartet noch eine Nachricht auf den Versand. Sende oder verwirf sie zuerst.",
+  "ed6ccada01458be7": "Dieser Thread hält eine Nachricht, die nicht gesendet wurde. Hole sie zuerst auf dem Desktop oder im Web zurück.",
+  "18daec31dd02f689": [
+    "Diese App kann nicht prüfen, ob ",
+    ["machine"],
+    " „",
+    ["title"],
+    "“ lesen kann. Entferne ihn, um zu senden."
+  ],
+  "062584d739230c90": [
+    "Der Agent dieses Rechners kann „",
+    ["title"],
+    "“ nicht lesen. Entferne ihn oder wechsle zum Senden zurück zu seinem Rechner."
+  ],
+  "c23bff417172c50d": [
+    "Der Agent dieses Rechners kann „",
+    ["title"],
+    "“ nicht lesen. Entferne ihn oder wechsle zum Senden zurück zu ",
+    ["owner"],
+    "."
+  ],
+  "a43197fc01c3931b": "Der Thread konnte nicht verschoben werden.",
+  "0005094d3280c657": "Es ließ sich nicht feststellen, ob der Thread verschoben wurde. Prüfe ihn, bevor du erneut sendest.",
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " an"],
   "c3ebf54d06929c29": [["label"], " aus"],
@@ -6347,6 +6388,14 @@
   ],
   "d4b2f7ee5a355f8b": "Arbeitsbereich",
   "52fe31800606ec22": "Zu einem anderen Rechner hinzufügen",
+  "9d8661ea115638b2": ["Läuft auf ", ["machine"]],
+  "182f7913fb8c951c": ["Ausführen auf: ", ["machine"]],
+  "e44330dddf9a57a2": [
+    "Ausführen auf: ",
+    ["current"],
+    ", wechselt beim nächsten Senden zu ",
+    ["machine"]
+  ],
   "dbf30432626b9014": ["Wechselt beim nächsten Senden zu ", ["machine"]],
   "73aa44f35aa128cb": "Erkenntnis",
   "2336aeedb9bb9c14": "Hinweis",
@@ -6479,7 +6528,7 @@
       }
     ]
   ],
-  "bcf1025a64468ca6": "Wechselt beim nächsten Senden auf eine andere Maschine",
+  "bcf1025a64468ca6": "Wechselt beim nächsten Senden auf einen anderen Rechner",
   "0b96bf612968d405": "verknüpft beide Rechner mit vollem Zugriff",
   "7741c39a6118bd1b": "Hier behalten",
   "e45dcf348dd8213e": "Diese Verbindung kann keine Threads ändern.",
@@ -10010,7 +10059,6 @@
   "18d166056c1ab6ff": "Freigabe beenden",
   "7a2d510eac9e4587": "Gastlink abgelaufen",
   "fd895c390f33d87d": "Diesen Thread verschieben",
-  "a43197fc01c3931b": "Der Thread konnte nicht verschoben werden.",
   "f8aff030f772cdeb": "Rechner, auf dem fortgesetzt wird",
   "95aa1ee493ef0d9d": "Verknüpfte Rechner werden abgefragt…",
   "3142a6397a47397d": "Rechner auswählen",
@@ -10474,7 +10522,6 @@
     ["machine"],
     " verschiebt"
   ],
-  "9d8661ea115638b2": ["Läuft auf ", ["machine"]],
   "b0f38030dd99aa29": [
     [
       "count",
@@ -11661,22 +11708,6 @@
   "da42facd035a4101": "Der Download aus der Quelle ist fehlgeschlagen.",
   "0eb20c05c6f7254f": "Das Limit für Anhänge ist erreicht.",
   "ee0fa654072fd5eb": "Der Entwurf hat diesen Anhang abgelehnt (Duplikat oder Limit für Anhänge erreicht).",
-  "c61b2a37cfab50ee": "Beantworte zuerst die Anfrage des Agenten, diesen Thread zu verschieben.",
-  "9e6a8bbcdda1e063": ["Ein Umzug nach ", ["machine"], " wartet bereits."],
-  "78349fbf7367875f": "Verwirf zuerst den Hinweis zur fehlgeschlagenen Verschiebung.",
-  "fef001af6be403b4": ["Diese App darf auf ", ["machine"], " keine Threads verschieben."],
-  "d319d23e67468719": "Diese Maschinen konnten nicht verknüpft werden. Versuche es erneut.",
-  "903dd0af9be69c75": ["Keine Adresse erreicht ", ["machine"], "."],
-  "380320b1296dc6f1": "Die Verknüpfung wurde unterbrochen.",
-  "1ba1efcf8735fb92": [
-    "Eine Verknüpfung von ",
-    ["source"],
-    " zu ",
-    ["machine"],
-    " ist geblieben. Entferne sie unter Einstellungen → Verbindungen auf ",
-    ["source"],
-    "."
-  ],
   "e9f37ac3272f33db": ["Beim nächsten Senden zu ", ["machine"], " wechseln"],
   "9033baaf8b679754": ["Kein Projekt auf ", ["machine"], " hat dieses Repository."],
   "3bb403727623f546": [["machine"], " verwenden"],
@@ -11701,25 +11732,6 @@
   "9bdfe3b2dfeb36f3": "Verbindung zur Umgebung wird wiederhergestellt. Versuche es erneut, sobald sie verbunden ist.",
   "13e193600720c760": "Nebenchat nicht gestartet",
   "730c223883093527": "Angehängter Thread liegt auf einem anderen Rechner",
-  "18daec31dd02f689": [
-    "Diese App kann nicht prüfen, ob ",
-    ["machine"],
-    " „",
-    ["title"],
-    "“ lesen kann. Entferne es, um zu senden."
-  ],
-  "062584d739230c90": [
-    "Der Agent dieses Rechners kann „",
-    ["title"],
-    "“ nicht lesen. Entferne es oder wechsle zum Senden zurück zu seinem Rechner."
-  ],
-  "c23bff417172c50d": [
-    "Der Agent dieses Rechners kann „",
-    ["title"],
-    "“ nicht lesen. Entferne es oder wechsle zum Senden zurück zu ",
-    ["owner"],
-    "."
-  ],
   "ea46833a09cc8dd7": "Entferne die Anhänge und den Kontext und sende dann erneut.",
   "d55b31cfbd775004": "Nebenchat konnte nicht gestartet werden.",
   "1bd98f59414358a4": "Aktualisiere diesen Server, bevor du mehrere Modelle startest.",
@@ -17424,8 +17436,8 @@
     },
     ". Beim Ausschalten werden alle Gastlinks beendet."
   ],
-  "bff0033ea41eb38e": [
-    "Lass Agenten hier auf deinen anderen Rechnern arbeiten und deren Agenten hier. Schalte es für jeden Rechner ein und verknüpfe sie dann unter",
+  "b549ec3f9b40ee13": [
+    "Lass Agenten hier auf deinen anderen Rechnern arbeiten und deren Agenten hier. Standardmäßig an; verknüpfe Rechner unter",
     " ",
     {
       "t": "Link",

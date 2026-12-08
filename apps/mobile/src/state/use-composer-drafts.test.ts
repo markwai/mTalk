@@ -208,6 +208,7 @@ import {
   createNewTaskDraft,
   createComposerDraftContextHistory,
   setComposerDraftContext,
+  setComposerDraftMachinePick,
   decodePersistedComposerState,
   ensureComposerDraftsLoaded,
   type ComposerDraft,
@@ -2494,6 +2495,29 @@ describe("mobile composer drafts", () => {
         attachments: [],
       },
     });
+  });
+
+  it("keeps a held machine pick through a restart and a sent message", async () => {
+    const draftKey = "environment-1:thread-1";
+    const machinePick = {
+      environmentId: EnvironmentId.make("environment-2"),
+      label: "Studio",
+      projectId: ProjectId.make("project-2"),
+      linksOnSend: true as const,
+    };
+    // Nothing but the pick is in the draft, which would otherwise count as empty and be dropped.
+    setComposerDraftMachinePick(draftKey, machinePick);
+    await flushComposerDrafts();
+    const restored = decodePersistedComposerState(
+      JSON.parse(composerDraftFileMocks.getDocument()),
+    ).drafts;
+    expect(restored[draftKey]).toEqual({ text: "", attachments: [], machinePick });
+
+    const sent = clearComposerDraftContentState(
+      { [draftKey]: { ...restored[draftKey]!, text: "move with this" } },
+      draftKey,
+    );
+    expect(sent[draftKey]?.machinePick).toEqual(machinePick);
   });
 
   it("drops another environment's upload stamp when a draft moves across machines", () => {
