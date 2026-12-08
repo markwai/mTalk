@@ -5,6 +5,8 @@ import {
   MTALK_APP_PROJECT_TITLE,
 } from "@t3tools/contracts";
 import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
+import * as WorkstreamOrganizer from "./mtalk/workstreams/WorkstreamOrganizer.ts";
+import * as WorkstreamRpc from "./mtalk/workstreams/rpc.ts";
 import { readAboutBuildInfo } from "./mtalk/remote/MtalkUpdateService.ts";
 import { usageHostConfigUpdates } from "./mtalk/usage/hostConfigStream.ts";
 import { makeUsageDetection } from "./mtalk/usage/usageDetection.ts";
@@ -1668,6 +1670,7 @@ export const layerWsRpc = (
             ),
           onSome: fn,
         });
+      const workstreamHandlers = yield* WorkstreamRpc.handlers;
       const fleetServiceOption = yield* Effect.serviceOption(FleetService.FleetService);
       const withFleet = <A>(
         fn: (fleet: FleetService.FleetServiceShape) => Effect.Effect<A, FleetError>,
@@ -3012,8 +3015,14 @@ export const layerWsRpc = (
           peerLinks.list.pipe(Effect.map((links) => ({ links }))),
         [WS_METHODS.peerLinksNames]: (_input) =>
           peerLinks.names.pipe(Effect.map((links) => ({ links }))),
-        [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),
-        [WS_METHODS.peerLinksUnlink]: ({ environmentId }) => peerLinks.unlink(environmentId),
+        [WS_METHODS.peerLinksLink]: (input) =>
+          input.unlessLinked === true
+            ? peerLinks
+                .linkUnlessLinked(input)
+                .pipe(Effect.map(({ link, alreadyLinked }) => ({ ...link, alreadyLinked })))
+            : peerLinks.link(input),
+        [WS_METHODS.peerLinksUnlink]: ({ environmentId, linkedAt }) =>
+          peerLinks.unlink(environmentId, linkedAt === undefined ? undefined : { linkedAt }),
         [WS_METHODS.peerLinksSubscribeThread]: (input) => peerThreadRelay.subscribe(input),
         [WS_METHODS.peerLinksThreadHistoryPage]: (input) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
@@ -3057,6 +3066,7 @@ export const layerWsRpc = (
             title: MTALK_APP_PROJECT_TITLE,
             workspaceRoot: appWorkspace,
           }),
+        ...workstreamHandlers,
         [WS_METHODS.mtalkFleetSearch]: (input) => withFleet((fleet) => fleet.search(input)),
         [WS_METHODS.mtalkFleetStatus]: () => withFleet((fleet) => fleet.status()),
         [WS_METHODS.mtalkFleetUpdateConfig]: (input) =>
@@ -4215,9 +4225,13 @@ export const layer = Layer.unwrap(
       FleetProfileService.FleetProfileService,
     );
     const updateServiceOption = yield* Effect.serviceOption(MtalkUpdateService.MtalkUpdateService);
+    const workstreamOption = yield* Effect.serviceOption(WorkstreamOrganizer.WorkstreamOrganizer);
     const mtalkServicesLayer = Layer.mergeAll(
       Option.isSome(appConfigOption)
         ? Layer.succeed(MtalkAppConfig.MtalkConfigService, appConfigOption.value)
+        : Layer.empty,
+      Option.isSome(workstreamOption)
+        ? Layer.succeed(WorkstreamOrganizer.WorkstreamOrganizer, workstreamOption.value)
         : Layer.empty,
       Option.isSome(fleetServiceOption)
         ? Layer.succeed(FleetService.FleetService, fleetServiceOption.value)
