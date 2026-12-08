@@ -3,11 +3,10 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   createAppUpdateDeferral,
+  isAppUpdateCheckAvailable,
   installAppUpdateChecks,
   runAppUpdateCheck,
-  type AppUpdateCheckState,
   type AppUpdateClient,
-  type AppUpdateEnvironment,
 } from "./app-updates";
 
 vi.mock("react-native", () => ({
@@ -33,138 +32,27 @@ function makeUpdateClient(overrides: Partial<AppUpdateClient> = {}): AppUpdateCl
   };
 }
 
-function makeUpdateEnvironment(overrides: Partial<AppUpdateEnvironment> = {}): {
-  readonly backgroundCallbacks: Array<() => void>;
-  readonly environment: AppUpdateEnvironment;
-  readonly foregroundStayCallbacks: Array<() => void>;
-} {
-  const backgroundCallbacks: Array<() => void> = [];
-  const foregroundStayCallbacks: Array<() => void> = [];
-  return {
-    backgroundCallbacks,
-    foregroundStayCallbacks,
-    environment: {
-      confirmInstallNow: vi.fn(async () => true),
-      flushPendingWrites: vi.fn(async () => {}),
-      isSafeToRestartInBackground: vi.fn(async () => true),
-      onNextBackground: vi.fn((apply: () => void, _includeCurrent: boolean) => {
-        backgroundCallbacks.push(apply);
-      }),
-      onForegroundStay: vi.fn((apply: () => void) => {
-        foregroundStayCallbacks.push(apply);
-      }),
-      ...overrides,
-    },
-  };
-}
-
-function makeAvailableUpdateClient(overrides: Partial<AppUpdateClient> = {}): AppUpdateClient {
-  return makeUpdateClient({
-    checkForUpdateAsync: vi.fn(async () => ({
-      isAvailable: true,
-      isRollBackToEmbedded: false,
-    })),
-    ...overrides,
-  });
-}
-
-describe("runAppUpdateCheck", () => {
-  it("flushes pending writes before restarting", async () => {
-    const client = makeAvailableUpdateClient();
-    const { environment } = makeUpdateEnvironment();
-
-    await runAppUpdateCheck({
-      applyMode: "immediate",
-      client,
-      deferral: createAppUpdateDeferral(),
-      environment,
-    });
-
-    const flushOrder = vi.mocked(environment.flushPendingWrites).mock.invocationCallOrder[0]!;
-    const reloadOrder = vi.mocked(client.reloadAsync).mock.invocationCallOrder[0]!;
-    expect(flushOrder).toBeLessThan(reloadOrder);
-  });
-
-  it("restarts into an already-downloaded update when the user asks to install", async () => {
+describe("mTalk app updates", () => {
+  it("ignores enabled update clients and pending installs", async () => {
     const client = makeUpdateClient();
-    const { environment } = makeUpdateEnvironment();
     const deferral = createAppUpdateDeferral();
     deferral.pendingInstall = true;
+    const onStateChange = vi.fn();
+    expect(isAppUpdateCheckAvailable(client)).toBe(false);
 
-    await runAppUpdateCheck({ applyMode: "immediate", client, deferral, environment });
+    await runAppUpdateCheck({ client, deferral, applyMode: "immediate", onStateChange });
 
     expect(client.checkForUpdateAsync).not.toHaveBeenCalled();
-    expect(client.reloadAsync).toHaveBeenCalledOnce();
+    expect(client.fetchUpdateAsync).not.toHaveBeenCalled();
+    expect(client.reloadAsync).not.toHaveBeenCalled();
+    expect(onStateChange).not.toHaveBeenCalled();
   });
 
-  it("restarts into the embedded bundle for a rollback directive", async () => {
-    const client = makeUpdateClient({
-      checkForUpdateAsync: vi.fn(async () => ({
-        isAvailable: false,
-        isRollBackToEmbedded: true,
-      })),
-      fetchUpdateAsync: vi.fn(async () => ({
-        isNew: false,
-        isRollBackToEmbedded: true,
-      })),
-    });
-    const { environment } = makeUpdateEnvironment();
-
-    await runAppUpdateCheck({ client, deferral: createAppUpdateDeferral(), environment });
-
-    expect(client.fetchUpdateAsync).toHaveBeenCalledOnce();
-    expect(environment.confirmInstallNow).not.toHaveBeenCalled();
-    expect(client.reloadAsync).toHaveBeenCalledOnce();
-  });
-
-  it("coalesces overlapping launch and manual checks", async () => {
-    let resolveCheck!: (result: {
-      readonly isAvailable: boolean;
-      readonly isRollBackToEmbedded: boolean;
-    }) => void;
-    const checkResult = new Promise<{
-      readonly isAvailable: boolean;
-      readonly isRollBackToEmbedded: boolean;
-    }>((resolve) => {
-      resolveCheck = resolve;
-    });
-    const client = makeUpdateClient({
-      checkForUpdateAsync: vi.fn(() => checkResult),
-    });
-    const manualStates: AppUpdateCheckState[] = [];
-
-    const launchCheck = runAppUpdateCheck({ client });
-    const manualCheck = runAppUpdateCheck({
-      client,
-      onStateChange: (state) => manualStates.push(state),
-    });
-
-    expect(client.checkForUpdateAsync).toHaveBeenCalledOnce();
-    expect(manualStates).toEqual(["checking"]);
-
-    resolveCheck({
-      isAvailable: false,
-      isRollBackToEmbedded: false,
-    });
-    await Promise.all([launchCheck, manualCheck]);
-
-    expect(manualStates).toEqual(["checking", "current"]);
-
-    await runAppUpdateCheck({ client });
-    expect(client.checkForUpdateAsync).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("installAppUpdateChecks", () => {
-  it("checks once at launch and stops listening for foregrounds when disposed", () => {
-    const remove = vi.fn();
-    vi.mocked(AppState.addEventListener).mockReturnValueOnce({ remove });
+  it("installs no launch or foreground checks", () => {
     const client = makeUpdateClient();
-
     const dispose = installAppUpdateChecks(client);
-    expect(client.checkForUpdateAsync).toHaveBeenCalledOnce();
     dispose();
-
-    expect(remove).toHaveBeenCalledOnce();
+    expect(client.checkForUpdateAsync).not.toHaveBeenCalled();
+    expect(AppState.addEventListener).not.toHaveBeenCalled();
   });
 });

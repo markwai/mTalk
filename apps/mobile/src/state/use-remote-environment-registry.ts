@@ -217,7 +217,11 @@ export function useRemoteConnections() {
         m(msg("Remove from this device?")),
         `${m(
           msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device.`,
-        )}\n\n${m(RELAY_REMOVAL_ACCOUNT_NOTE[registration])}`,
+        )}\n\n${
+          hasCloudPublicConfig()
+            ? m(RELAY_REMOVAL_ACCOUNT_NOTE[registration])
+            : m(msg("This only removes it from this device."))
+        }`,
         registration === "unregistered" || !hasCloudPublicConfig()
           ? [cancel, remove]
           : [cancel, openAccount, remove],

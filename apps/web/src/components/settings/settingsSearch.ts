@@ -593,6 +593,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "guest-links",
+    cloudOnly: true,
     title: msg("Guest links"),
     to: "/settings/labs",
     scope: "environment-defaults",
@@ -1097,9 +1098,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     scope: "environment-defaults",
     agentFeedbackOnly: true,
-    searchTerms: [
-      msg("report bug problem t3 team send feedback agents tools automatic when i ask"),
-    ],
+    searchTerms: [msg("report bug problem local feedback agents tools automatic when i ask")],
   },
   {
     id: "open-source-licenses",
@@ -1580,7 +1579,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved t3 connect")],
+    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved mtalk")],
   },
   {
     id: "load-balancing",

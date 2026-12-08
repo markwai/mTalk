@@ -23,7 +23,9 @@ const { Children, harness } = vi.hoisted(() => ({
 
 vi.mock("react-native", () => ({
   View: Children,
-  Pressable: Children,
+  Pressable: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) => (
+    <button onClick={onPress}>{children}</button>
+  ),
   Linking: { openSettings: vi.fn() },
   StyleSheet: { absoluteFill: {} },
 }));
@@ -42,7 +44,7 @@ vi.mock("@react-navigation/native", () => ({
   useRoute: () => ({ name: "ConnectionsNew" }),
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
-vi.mock("@clerk/expo", () => ({ useAuth: () => ({ isLoaded: false, isSignedIn: false }) }));
+vi.mock("../../mtalk/GitHubFleetSection", () => ({ GitHubFleetSection: () => null }));
 vi.mock("expo-camera", () => ({
   CameraView: () => null,
   useCameraPermissions: () => [null, vi.fn()],
@@ -139,6 +141,11 @@ it("splits a pasted pairing link and preserves the code during address edits", (
 
   try {
     act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    act(() => {
+      [...container.querySelectorAll("button")]
+        .find((button) => button.textContent === "Manual or QR pairing")!
+        .click();
+    });
     const address = container.querySelector<HTMLInputElement>('input[aria-label="Address"]')!;
     const code = container.querySelector<HTMLInputElement>('input[aria-label="Code"]')!;
     const enter = (input: HTMLInputElement, value: string) => {

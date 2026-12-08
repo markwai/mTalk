@@ -1,12 +1,13 @@
 // @effect-diagnostics nodeBuiltinImport:off - Runs the generated runner in a real shell.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeCryptoPlatform from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
@@ -131,6 +132,78 @@ describe("ssh tunnel scripts", () => {
     );
   });
 
+  it.each([undefined, "https://mirror.example/mtalk///"])(
+    "downloads a runtime only from an explicitly configured mirror (%s)",
+    (releaseBaseUrl) => {
+      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-ssh-runner-"));
+      try {
+        const bin = NodePath.join(root, "bin");
+        const home = NodePath.join(root, "home");
+        const archive = `t3-${ARCHIVE.archiveVersion}-linux-x64.tar.gz`;
+        NodeFS.mkdirSync(bin);
+        NodeFS.mkdirSync(home);
+        const payload = NodePath.join(root, "payload");
+        NodeFS.mkdirSync(payload);
+        NodeFS.writeFileSync(NodePath.join(payload, "t3"), '#!/bin/sh\necho "mirror mtalk $*"\n', {
+          mode: 0o755,
+        });
+        const packed = NodeChildProcess.spawnSync("tar", [
+          "-czf",
+          NodePath.join(root, archive),
+          "-C",
+          root,
+          "payload",
+        ]);
+        assert.equal(packed.status, 0, String(packed.stderr));
+        const checksum = NodeCrypto.createHash("sha256")
+          .update(NodeFS.readFileSync(NodePath.join(root, archive)))
+          .digest("hex");
+        NodeFS.writeFileSync(NodePath.join(root, "SHA256SUMS"), `${checksum}  ${archive}\n`);
+        NodeFS.writeFileSync(
+          NodePath.join(bin, "uname"),
+          '#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac\n',
+          { mode: 0o755 },
+        );
+        NodeFS.writeFileSync(
+          NodePath.join(bin, "curl"),
+          '#!/bin/sh\nprintf "%s\\n" "$6" >> "$HOME/downloads"\ncp "$HOME/../${6##*/}" "$8"\n',
+          { mode: 0o755 },
+        );
+        NodeFS.copyFileSync(NodePath.join(bin, "curl"), NodePath.join(bin, "wget"));
+        const runner = NodePath.join(root, "runner.sh");
+        NodeFS.writeFileSync(
+          runner,
+          SshTunnel.buildRemoteT3RunnerScript({
+            ...ARCHIVE,
+            ...(releaseBaseUrl === undefined ? {} : { releaseBaseUrl }),
+          }),
+        );
+        const result = NodeChildProcess.spawnSync("sh", [runner, "serve"], {
+          encoding: "utf8",
+          env: { HOME: home, PATH: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin` },
+        });
+        if (releaseBaseUrl?.trim()) {
+          assert.equal(result.status, 0, result.stderr);
+          assert.equal(result.stdout, "mirror mtalk serve\n");
+          assert.equal(
+            NodeFS.readFileSync(NodePath.join(home, "downloads"), "utf8"),
+            `https://mirror.example/mtalk/v${ARCHIVE.archiveVersion}/SHA256SUMS\nhttps://mirror.example/mtalk/v${ARCHIVE.archiveVersion}/${archive}\n`,
+          );
+        } else {
+          assert.notEqual(result.status, 0);
+          assert.include(
+            result.stderr,
+            "Install mtalk on that host from https://github.com/markwai/mTalk",
+          );
+          assert.isFalse(NodeFS.existsSync(NodePath.join(home, "downloads")));
+          assert.isFalse(NodeFS.existsSync(NodePath.join(home, ".mtalk")));
+        }
+      } finally {
+        NodeFS.rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
   it("names a mirror without its credentials when its download fails", () => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-ssh-runner-"));
     try {
@@ -200,7 +273,10 @@ describe("ssh tunnel scripts", () => {
           assert.equal(result.stdout, "host mtalk serve\n");
         } else {
           assert.notEqual(result.status, 0);
-          assert.include(result.stderr, "has no t3 release archive.");
+          assert.include(
+            result.stderr,
+            "Install mtalk on that host from https://github.com/markwai/mTalk",
+          );
         }
         assert.notInclude(result.stderr, "unexpected t3 invocation");
       } finally {
@@ -221,7 +297,7 @@ describe("ssh tunnel scripts", () => {
     );
     const layerSpawner = Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner);
     const layerProcess = Layer.merge(
-      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer),
+      Layer.mergeAll(NodeServices.layer, NodeCryptoPlatform.layer),
       layerSpawner,
     );
 
@@ -340,7 +416,7 @@ describe("ssh tunnel scripts", () => {
             shell || "unset SHELL",
           );
         }
-      }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
+      }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCryptoPlatform.layer))),
   );
 
   it.effect("waits for a tunnel whose ssh connection outlasts the readiness timeout", () =>
@@ -392,7 +468,7 @@ describe("ssh tunnel scripts", () => {
       });
       const layer = Layer.mergeAll(
         NodeServices.layer,
-        NodeCrypto.layer,
+        NodeCryptoPlatform.layer,
         Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Layer.succeed(HttpClient.HttpClient, httpClient),
         Layer.succeed(NetService.NetService, net),
@@ -457,7 +533,7 @@ describe("ssh tunnel scripts", () => {
       );
       const layer = Layer.mergeAll(
         NodeServices.layer,
-        NodeCrypto.layer,
+        NodeCryptoPlatform.layer,
         Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Layer.succeed(HttpClient.HttpClient, httpClient),
         Layer.succeed(NetService.NetService, testNetService),
@@ -533,7 +609,7 @@ describe("ssh tunnel scripts", () => {
       );
       const layer = Layer.mergeAll(
         NodeServices.layer,
-        NodeCrypto.layer,
+        NodeCryptoPlatform.layer,
         Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Layer.succeed(HttpClient.HttpClient, httpClient),
         Layer.succeed(NetService.NetService, testNetService),
@@ -587,7 +663,7 @@ describe("ssh tunnel scripts", () => {
         });
         const layer = Layer.mergeAll(
           NodeServices.layer,
-          NodeCrypto.layer,
+          NodeCryptoPlatform.layer,
           Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Layer.succeed(HttpClient.HttpClient, testHttpClient),
           Layer.succeed(NetService.NetService, testNetService),
@@ -639,7 +715,7 @@ describe("ssh tunnel scripts", () => {
       );
       const layer = Layer.mergeAll(
         NodeServices.layer,
-        NodeCrypto.layer,
+        NodeCryptoPlatform.layer,
         Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Layer.succeed(HttpClient.HttpClient, hangingHttpClient),
         Layer.succeed(
@@ -704,7 +780,7 @@ describe("ssh tunnel scripts", () => {
       );
       const layer = Layer.mergeAll(
         NodeServices.layer,
-        NodeCrypto.layer,
+        NodeCryptoPlatform.layer,
         Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Layer.succeed(HttpClient.HttpClient, testHttpClient),
         Layer.succeed(NetService.NetService, testNetService),
@@ -809,7 +885,7 @@ describe("ssh tunnel scripts", () => {
         );
         const layer = Layer.mergeAll(
           NodeServices.layer,
-          NodeCrypto.layer,
+          NodeCryptoPlatform.layer,
           Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Layer.succeed(HttpClient.HttpClient, testHttpClient),
           Layer.succeed(NetService.NetService, testNetService),
@@ -893,7 +969,7 @@ describe("ssh tunnel scripts", () => {
         );
         const layer = Layer.mergeAll(
           NodeServices.layer,
-          NodeCrypto.layer,
+          NodeCryptoPlatform.layer,
           Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Layer.succeed(
             HttpClient.HttpClient,
@@ -1059,7 +1135,7 @@ server.listen(Number(flag("--port") ?? 0), "127.0.0.1", () => {
       assert.equal(second.remoteServerKind, "managed");
       assert.notEqual(newPid, stuckPid);
       assert.isFalse(yield* isRunning(stuckPid), "the stuck server was left running");
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCryptoPlatform.layer))),
   );
 
   it.live(
@@ -1115,7 +1191,7 @@ server.listen(Number(flag("--port") ?? 0), "127.0.0.1", () => {
           yield* isRunning(serverPid),
           "the second desktop's disconnect stopped the server the first desktop launched",
         );
-      }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCryptoPlatform.layer))),
   );
 
   it.live.each(staleIds)("disconnecting does not signal %s named by the managed pid file", (kind) =>
@@ -1137,7 +1213,7 @@ server.listen(Number(flag("--port") ?? 0), "127.0.0.1", () => {
         manager.disconnectEnvironment(target),
       ).pipe(Effect.provide(layer));
       assert.isTrue(yield* isRunning(holder.pid), `disconnecting signalled ${kind}`);
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCryptoPlatform.layer))),
   );
 });
 
@@ -1301,7 +1377,13 @@ const canBind = (port) =>
       const connect = (archiveVersion: string) =>
         Effect.gen(function* () {
           const launch = `${root}/launch-${archiveVersion}.sh`;
-          yield* fs.writeFileString(launch, SshTunnel.buildRemoteLaunchScript({ archiveVersion }));
+          yield* fs.writeFileString(
+            launch,
+            SshTunnel.buildRemoteLaunchScript({
+              archiveVersion,
+              releaseBaseUrl: "https://mirror.example/mtalk",
+            }),
+          );
           const result = yield* runScript(home, [launch, "test-state"]);
           assert.equal(result.exitCode, 0, result.stderr);
           const pid = yield* readManagedPid;
@@ -1345,7 +1427,10 @@ const canBind = (port) =>
 describe("SSH launch during desktop update", () => {
   it.effect("archive launcher reuses the replacement without host Node", () =>
     Effect.gen(function* () {
-      const script = yield* captureLauncherFor({ archiveVersion: "1.2.3" });
+      const script = yield* captureLauncherFor({
+        archiveVersion: "1.2.3",
+        releaseBaseUrl: "https://mirror.example/mtalk",
+      });
       const result = runLauncher(script, {
         archive: true,
         marker: { startedAt: 0, expiresAt: 60_000 },
@@ -1509,6 +1594,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("remote stop sc
         manager.disconnectEnvironment(target),
       ).pipe(Effect.provide(layer));
       assert.isFalse(yield* fs.exists(`${stateDir}/pid`), "the stopped server is still on record");
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCryptoPlatform.layer))),
   );
 });

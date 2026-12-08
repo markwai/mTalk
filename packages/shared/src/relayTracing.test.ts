@@ -1,8 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Tracer from "effect/Tracer";
@@ -32,7 +30,7 @@ function collectingTracer(spans: Array<string>): Tracer.Tracer {
 }
 
 describe("withRelayClientTracing", () => {
-  it.effect("uses the product tracer only for relay operations", () =>
+  it.effect("keeps relay operations on the caller tracer", () =>
     Effect.gen(function* () {
       const userSpans: Array<string> = [];
       const productSpans: Array<string> = [];
@@ -47,55 +45,20 @@ describe("withRelayClientTracing", () => {
         Effect.withTracer(userTracer),
       );
 
-      expect(userSpans).toEqual(["user.operation"]);
-      expect(productSpans).toEqual(["relay.operation"]);
+      expect(userSpans).toEqual(["user.operation", "relay.operation"]);
+      expect(productSpans).toEqual([]);
     }),
   );
 });
 
 describe("nonInterferingTracer", () => {
-  it.effect("exports failure types without messages or frames", () =>
-    Effect.gen(function* () {
-      const exits: Array<Exit.Exit<unknown, unknown>> = [];
-      const delegate = Tracer.make({
-        span: (options) => {
-          const span = new Tracer.NativeSpan(options);
-          const end = span.end.bind(span);
-          span.end = (endTime, exit) => {
-            end(endTime, exit);
-            exits.push(exit);
-          };
-          return span;
-        },
-      });
-      const failure = Object.assign(
-        new Error("studio-mac could not establish a WebSocket connection.", {
-          cause: new Error("connect ECONNREFUSED studio-mac.local"),
-        }),
-        { name: "ConnectionTransientError" },
-      );
-
-      failure.stack = "    at connect (/home/user/private.mjs:12:34)";
-
-      yield* Effect.fail(failure).pipe(
-        Effect.withSpan("relay.connection.attempt"),
-        Effect.withTracer(nonInterferingTracer(delegate)),
-        Effect.ignore,
-      );
-
-      const exit = exits[0];
-      if (exit === undefined || !Exit.isFailure(exit)) throw new Error("expected a failed span");
-      const exported = Cause.prettyErrors(exit.cause);
-      expect(exported.map((error) => error.name)).toEqual(["ConnectionTransientError"]);
-      const text = exported.map((error) => `${error.message}\n${error.stack}`).join("\n");
-      expect(text).toContain("Caused by: Error");
-      expect(text).not.toContain("studio-mac");
-      expect(text).not.toContain("private.mjs");
-    }),
-  );
+  it("preserves the caller's local tracer", () => {
+    const tracer = collectingTracer([]);
+    expect(nonInterferingTracer(tracer)).toBe(tracer);
+  });
 });
 
-it.effect.each([true, false])("filters relay exports at flush (%s)", (enabledAtFlush) => {
+it.effect.each([true, false])("never exports relay traces at flush (%s)", (enabledAtFlush) => {
   const fetchFn = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }));
   let enabled = true;
   return Effect.logWarning("private error detail").pipe(
@@ -129,13 +92,7 @@ it.effect.each([true, false])("filters relay exports at flush (%s)", (enabledAtF
     Effect.scoped,
     Effect.andThen(
       Effect.sync(() => {
-        expect(fetchFn).toHaveBeenCalledTimes(Number(enabledAtFlush));
-        if (!enabledAtFlush) return;
-        const sent = new TextDecoder().decode(fetchFn.mock.calls[0]?.[1]?.body as Uint8Array);
-        expect(sent).toContain("/api/threads");
-        expect(sent).not.toMatch(
-          /studio-mac|cursor=secret|server\.port|private error detail|private-host/,
-        );
+        expect(fetchFn).not.toHaveBeenCalled();
       }),
     ),
   );
@@ -164,11 +121,13 @@ describe("withLocalTracing", () => {
         Effect.withTracer(localTracer),
       );
 
-      expect(productSpans).toEqual([
+      expect(productSpans).toEqual([]);
+      expect(localSpans).toEqual([
         "relay.connection.nested",
+        "sql.execute",
+        "ServerSecretStore.get",
         "environment.orchestration.threadSnapshot",
       ]);
-      expect(localSpans).toEqual(["sql.execute", "ServerSecretStore.get"]);
     }),
   );
 });

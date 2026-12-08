@@ -418,7 +418,11 @@ const layerCapabilities = Layer.effectContext(
         if (session === null) {
           return yield* new ConnectionBlockedError({
             reason: "authentication",
-            detail: m(msg("Sign in to T3 Connect to connect this environment.")),
+            detail: m(
+              msg(
+                "Cloud connections are not available in mTalk. Pair this environment directly instead.",
+              ),
+            ),
           });
         }
         const token = yield* session.readClerkToken().pipe(

@@ -132,10 +132,13 @@ it.effect("starts the hub requiring a session token and reports the one it print
           encoding: "utf8",
         });
       try {
-        const state = NodePath.join(home, ".t3/device/hosts/owner");
+        const upstreamState = NodePath.join(home, ".t3/device/hosts/owner");
+        await NodeFSP.mkdir(upstreamState, { recursive: true });
+        await NodeFSP.writeFile(NodePath.join(upstreamState, "hub.json"), "upstream-owned");
+        const state = NodePath.join(home, ".mtalk/device/hosts/owner");
         const install = NodePath.join(
           home,
-          ".t3/device/tools",
+          ".mtalk/device/tools",
           `expo-device-hub@${DEVICE_HUB_VERSION}`,
         );
         const entry = NodePath.join(install, "node_modules/expo-device-hub/dist/server/cli.mjs");
@@ -160,6 +163,9 @@ http.createServer((_request, response) => response.end("ok")).listen(Number(args
         expect(
           JSON.parse(await NodeFSP.readFile(NodePath.join(state, "hub.json"), "utf8")).token,
         ).toBe("printed-token");
+        expect(await NodeFSP.readFile(NodePath.join(upstreamState, "hub.json"), "utf8")).toBe(
+          "upstream-owned",
+        );
         expect((await NodeFSP.stat(NodePath.join(state, "hub.log"))).mode & 0o077).toBe(0);
         expect(await NodeFSP.readFile(NodePath.join(state, "hub.log"), "utf8")).toContain(
           `state-dir=${state}\n`,

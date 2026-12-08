@@ -79,7 +79,7 @@ export function UseInAnotherAppDialog({ requested }: { readonly requested: Envir
                 title={
                   environment === null
                     ? gt`Connect to an environment first.`
-                    : gt`T3 Connect is not available in this build.`
+                    : gt`Remote MCP setup is not available in mTalk.`
                 }
               />
             </WizardPanel>

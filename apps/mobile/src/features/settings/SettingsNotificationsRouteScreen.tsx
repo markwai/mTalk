@@ -196,7 +196,7 @@ export function SettingsNotificationsRouteScreen() {
           contentContainerClassName="px-5 pt-4"
         >
           <Text className="text-base text-foreground-muted">
-            {gt`Notifications require ${{ product: "T3 Connect" }} in this app build.`}
+            {gt`Notifications are not available in mTalk.`}
           </Text>
         </ScrollView>
       </SettingsScreen>

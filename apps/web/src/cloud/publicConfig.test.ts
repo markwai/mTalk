@@ -24,15 +24,15 @@ describe("hasCloudPublicConfig", () => {
     });
 
     it.each(["https://example.com", "https://nightly.app.example.com:443"])(
-      "enables production auth on the configured root and subdomains: %s",
+      "keeps cloud auth disabled on public origins: %s",
       (origin) => {
         vi.stubGlobal("window", { location: new URL(origin) });
 
-        expect(hasCloudPublicConfig()).toBe(true);
+        expect(hasCloudPublicConfig()).toBe(false);
       },
     );
 
-    it.each(["http://localhost:3773", "https://machine.example.ts.net"])(
+    it.each(["http://localhost:4773", "https://machine.example.ts.net"])(
       "disables production auth on private browser origins: %s",
       (origin) => {
         vi.stubGlobal("window", { location: new URL(origin) });
@@ -41,10 +41,10 @@ describe("hasCloudPublicConfig", () => {
       },
     );
 
-    it("keeps production keys available in the Electron auth shell", () => {
+    it("keeps cloud auth disabled in the Electron auth shell", () => {
       vi.stubGlobal("window", { location: new URL("file:///app/index.html"), desktopBridge: {} });
 
-      expect(hasCloudPublicConfig()).toBe(true);
+      expect(hasCloudPublicConfig()).toBe(false);
     });
   });
 });

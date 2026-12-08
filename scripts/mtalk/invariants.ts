@@ -227,6 +227,20 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
     }
   }
 
+  const upstreamDevicePath = /\.t3(?:\/device\b|["'`]\s*,\s*["'`]device["'`])/;
+  for (const rel of sourceFiles) {
+    const full = NodePath.join(rootDir, rel);
+    if (!NodeFS.existsSync(full)) continue;
+    const match = upstreamDevicePath.exec(NodeFS.readFileSync(full, "utf8"));
+    if (match) {
+      violations.push({
+        rule: "upstream-device-path",
+        file: rel,
+        detail: `Uses upstream's device directory (${match[0]}); use .mtalk/device`,
+      });
+    }
+  }
+
   // A merge that takes upstream's copy of a file whole brings its product name back.
   const brandFiles = [
     ...sourceFiles.filter((f) => !f.startsWith("apps/docs/")),
