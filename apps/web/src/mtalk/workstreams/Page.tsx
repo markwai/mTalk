@@ -430,7 +430,7 @@ export function WorkstreamPage({
   );
 }
 
-export function WorkstreamOverview({ workstream: w }: { workstream: Workstream }) {
+function WorkstreamOverview({ workstream: w }: { workstream: Workstream }) {
   const gt = useGT();
   return (
     <div className="space-y-4 p-4">

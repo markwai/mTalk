@@ -33,7 +33,8 @@ export function getThreadKeysToDeselectAfterDelete(
 
 export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) => ({
   selecting: false,
-  beginSelection: () => set({ selecting: true }),
+  beginSelection: () =>
+    set({ selecting: true, selectedThreadKeys: EMPTY_SET, anchorThreadKey: null }),
   selectedThreadKeys: EMPTY_SET,
   anchorThreadKey: null,
 
@@ -54,9 +55,10 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
         next.add(threadKey);
       }
       return {
-        selecting: true,
+        selecting: state.selecting && next.size > 0,
         selectedThreadKeys: next,
-        anchorThreadKey: next.has(threadKey) ? threadKey : state.anchorThreadKey,
+        anchorThreadKey:
+          next.size === 0 ? null : next.has(threadKey) ? threadKey : state.anchorThreadKey,
       };
     });
   },
@@ -70,7 +72,11 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
       if (anchor === null) {
         const next = new Set(state.selectedThreadKeys);
         next.add(threadKey);
-        return { selecting: true, selectedThreadKeys: next, anchorThreadKey: threadKey };
+        return {
+          selecting: state.selecting && next.size > 0,
+          selectedThreadKeys: next,
+          anchorThreadKey: threadKey,
+        };
       }
 
       const anchorIndex = orderedThreadKeys.indexOf(anchor);
@@ -78,7 +84,11 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
       if (anchorIndex === -1 || targetIndex === -1) {
         const next = new Set(state.selectedThreadKeys);
         next.add(threadKey);
-        return { selecting: true, selectedThreadKeys: next, anchorThreadKey: threadKey };
+        return {
+          selecting: state.selecting && next.size > 0,
+          selectedThreadKeys: next,
+          anchorThreadKey: threadKey,
+        };
       }
 
       const start = Math.min(anchorIndex, targetIndex);
@@ -90,7 +100,11 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
           next.add(key);
         }
       }
-      return { selecting: true, selectedThreadKeys: next, anchorThreadKey: anchor };
+      return {
+        selecting: state.selecting && next.size > 0,
+        selectedThreadKeys: next,
+        anchorThreadKey: anchor,
+      };
     });
   },
 
@@ -118,7 +132,11 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
         state.anchorThreadKey !== null && toRemove.has(state.anchorThreadKey)
           ? null
           : state.anchorThreadKey;
-      return { selecting: true, selectedThreadKeys: next, anchorThreadKey: newAnchor };
+      return {
+        selecting: state.selecting && next.size > 0,
+        selectedThreadKeys: next,
+        anchorThreadKey: next.size ? newAnchor : null,
+      };
     });
   },
 

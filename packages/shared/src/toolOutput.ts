@@ -154,7 +154,9 @@ export function compactDynamicToolOutput(
   toolName?: string | null,
 ): CompactToolOutput | undefined {
   const readsThread = resolveT3McpToolId(toolName) === "t3_thread_read";
-  const readsForward = resolveT3McpToolId(toolName) === "mtalk_workstream_forward";
+  const readsForward = ["mtalk_workstream_forward", "mtalk_workstream_start"].includes(
+    resolveT3McpToolId(toolName) ?? "",
+  );
   const budget: ResultReadBudget = {
     // Thread-read pages can exceed the generic envelope budget before JSON escaping.
     remainingBytes: readsForward ? 512 * 1024 : readsThread ? 128 * 1024 : MAX_PARSED_BYTES,
@@ -446,16 +448,26 @@ export function omitToolOutputImageData(value: unknown): unknown {
   return omit(value);
 }
 
-export function workstreamSendFromToolItem(item: {
-  readonly toolName: string | null | undefined;
-  readonly input?: unknown;
-  readonly output?: unknown;
-}): WorkstreamSend | undefined {
+export function workstreamSendFromToolItem(
+  item: {
+    readonly toolName: string | null | undefined;
+    readonly input?: unknown;
+    readonly output?: unknown;
+  },
+  workstreamSendCards = false,
+): WorkstreamSend | undefined {
   const tool = resolveT3McpToolId(item.toolName);
-  if (tool !== "t3_thread_send" && tool !== "mtalk_workstream_forward") return undefined;
+  if (
+    tool !== "t3_thread_send" &&
+    tool !== "mtalk_workstream_forward" &&
+    tool !== "mtalk_workstream_start"
+  )
+    return undefined;
   const output = compactDynamicToolOutput(item.output, item.toolName);
   if (!output || output.isError) return undefined;
-  if (tool === "mtalk_workstream_forward") return output.workstreamSend;
+  if (tool === "mtalk_workstream_forward" || tool === "mtalk_workstream_start")
+    return output.workstreamSend;
+  if (!workstreamSendCards) return undefined;
   const input = item.input;
   if (
     typeof input !== "object" ||

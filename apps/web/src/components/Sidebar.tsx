@@ -3275,6 +3275,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           <SidebarGroup className="z-[1]">
             <WorkstreamSelect />
             <SidebarThreadHeader
+              selectionControl={<WorkstreamSelect control />}
               hasProjects={projectGroups.length > 0}
               projectScope={
                 <Combobox

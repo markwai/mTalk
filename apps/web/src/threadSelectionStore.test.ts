@@ -142,3 +142,24 @@ describe("threadSelectionStore", () => {
     });
   });
 });
+
+it("modifier selection leaves explicit mode off and clears the anchor when the last selected row is removed", () => {
+  const store = useThreadSelectionStore.getState();
+  store.clearSelection();
+  store.toggleThread("clicked", "open");
+  expect([...useThreadSelectionStore.getState().selectedThreadKeys]).toEqual(["open", "clicked"]);
+  expect(useThreadSelectionStore.getState().selecting).toBe(false);
+  store.toggleThread("clicked");
+  store.toggleThread("open");
+  expect(useThreadSelectionStore.getState()).toMatchObject({
+    selecting: false,
+    anchorThreadKey: null,
+  });
+  store.beginSelection();
+  store.toggleThread("clicked", "open");
+  store.toggleThread("clicked");
+  expect(useThreadSelectionStore.getState()).toMatchObject({
+    selecting: false,
+    anchorThreadKey: null,
+  });
+});

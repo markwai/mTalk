@@ -588,6 +588,7 @@ function projectedWorkEntry(
 
 /** Preserve visibleTurnItems' committed order; interleave client messages by timestamp. */
 export interface TimelineEntriesInput {
+  readonly workstreamSendCards?: boolean;
   readonly visibleTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
   readonly optimisticMessages: ReadonlyArray<ChatMessage>;
   readonly anchoredMessages?: ReadonlyArray<ChatMessage>;
@@ -761,7 +762,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
 
     const sent =
       item.type === "dynamic_tool" && item.status === "completed"
-        ? workstreamSendFromToolItem(item)
+        ? workstreamSendFromToolItem(item, input.workstreamSendCards)
         : undefined;
     if (sent) {
       entries.push({
@@ -1037,6 +1038,7 @@ function reuseTimelineEntries(
 ): TimelineEntry[] | null {
   const before = previous.input;
   if (
+    input.workstreamSendCards !== before.workstreamSendCards ||
     input.visibleTurnItems.length < before.visibleTurnItems.length ||
     !shallow(input.optimisticMessages, before.optimisticMessages) ||
     !shallow(input.anchoredMessages, before.anchoredMessages) ||

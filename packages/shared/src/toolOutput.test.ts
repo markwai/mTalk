@@ -313,11 +313,14 @@ describe("Workstream sent cards", () => {
   });
   it("shows an agent-written send with its target and exact input", () => {
     expect(
-      workstreamSendFromToolItem({
-        toolName: "t3_thread_send",
-        input: { environmentId: "other", threadId: "member", message: "Agent words" },
-        output: { threadId: "member", messageId: "sent" },
-      }),
+      workstreamSendFromToolItem(
+        {
+          toolName: "t3_thread_send",
+          input: { environmentId: "other", threadId: "member", message: "Agent words" },
+          output: { threadId: "member", messageId: "sent" },
+        },
+        true,
+      ),
     ).toEqual({
       environmentId: "other",
       threadId: "member",

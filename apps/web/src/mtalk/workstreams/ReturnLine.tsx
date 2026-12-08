@@ -1,3 +1,4 @@
+import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
 import { useEffect, useState } from "react";
 import { T, useGT } from "gt-react";
 import type { WorkstreamThread } from "@t3tools/contracts";
@@ -35,12 +36,16 @@ export function WorkstreamReturnLine({
     return () => {
       cancelled = true;
     };
-  }, [thread.environmentId, thread.threadId, thread.failed, thread.updatedAt, read]);
+  }, [thread.environmentId, thread.threadId, thread.failed, read]);
   return (
     <div className="border-t px-3 py-2 text-sm">
       <ThreadLink thread={thread} /> · {thread.failed ? gt`Failed` : gt`Finished`}
       <p className="line-clamp-3 whitespace-pre-wrap text-xs text-muted-foreground">
-        {thread.failed ? (failedWords ?? lastAssistant) : lastAssistant}
+        {searchableMessageSegments({
+          role: "assistant",
+          text: thread.failed ? (failedWords ?? lastAssistant) : lastAssistant,
+          streaming: false,
+        })?.join(" ")}
       </p>
       <div className="flex gap-2">
         <Button

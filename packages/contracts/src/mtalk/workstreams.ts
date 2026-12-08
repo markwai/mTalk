@@ -201,7 +201,7 @@ export const WorkstreamSnapshot = Schema.Struct({
       lastAssistant: Schema.String,
       reachable: Schema.Boolean,
     }),
-  ).check(Schema.isMaxLength(300)),
+  ),
 });
 export type WorkstreamSnapshot = typeof WorkstreamSnapshot.Type;
 export const WorkstreamLaunch = Schema.Struct({
@@ -218,6 +218,15 @@ export const WorkstreamForward = Schema.Struct({
   leadThreadId: ThreadId,
   ...WorkstreamRef.fields,
   delivered: Schema.optionalKey(Schema.Boolean),
+  sequence: Schema.optionalKey(Schema.Number),
+  status: Schema.optionalKey(Schema.Literals(["pending", "delivered", "failed"])),
+  reason: Schema.optionalKey(Schema.String),
+  createdAt: Schema.optionalKey(Schema.Number),
+  kind: Schema.optionalKey(Schema.Literals(["forward", "start"])),
+  name: Schema.optionalKey(ExistingWorkstreamName),
+  projectId: Schema.optionalKey(ProjectId),
+  title: Schema.optionalKey(Schema.String),
+  modelSelection: Schema.optionalKey(ModelSelection),
   sourceMessageId: MessageId,
   text: Schema.String,
   attachments: Schema.Array(ChatAttachment),

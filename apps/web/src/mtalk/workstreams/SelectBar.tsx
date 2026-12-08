@@ -1,3 +1,4 @@
+import { ListChecksIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { T, useGT } from "gt-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -34,14 +35,15 @@ export function SelectionBar({
     </div>
   );
 }
-export function WorkstreamSelect() {
+export function WorkstreamSelect({ control = false }: { control?: boolean }) {
   const data = useWorkstreams();
+  const gt = useGT();
   const keys = useThreadSelectionStore((s) => s.selectedThreadKeys);
   const selecting = useThreadSelectionStore((s) => s.selecting);
   const [moving, setMoving] = useState(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Escape ends the explicit Select keyboard mode, including an empty selection
   useEffect(() => {
-    if (!selecting) return;
+    if (!data.enabled || !selecting) return;
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !moving) {
         e.preventDefault();
@@ -50,11 +52,22 @@ export function WorkstreamSelect() {
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [selecting, moving]);
+  }, [data.enabled, selecting, moving]);
   if (!data.enabled) return null;
   const threads = data.threads.filter((t) =>
     keys.has(scopedThreadKey(scopeThreadRef(t.environmentId, t.threadId))),
   );
+  if (control)
+    return (
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label={gt`Select`}
+        onClick={() => useThreadSelectionStore.getState().beginSelection()}
+      >
+        <ListChecksIcon />
+      </Button>
+    );
   return (
     <>
       {selecting || keys.size ? (
@@ -63,15 +76,7 @@ export function WorkstreamSelect() {
           onMove={() => setMoving(true)}
           onDone={() => useThreadSelectionStore.getState().clearSelection()}
         />
-      ) : (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => useThreadSelectionStore.getState().beginSelection()}
-        >
-          <T>Select</T>
-        </Button>
-      )}
+      ) : null}
       {moving ? (
         <OrganizeDialog
           threads={threads}

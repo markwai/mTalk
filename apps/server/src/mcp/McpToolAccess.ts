@@ -446,6 +446,7 @@ const linksUnavailable = new OrchestratorMcpFailure({
 const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenFromOutsideClients,
   McpInvocationContext.hiddenWithoutBackgroundWait,
+  McpInvocationContext.hiddenWorkstreamTools,
 ]);
 
 /**
@@ -487,6 +488,20 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
     handlers[name] = ({ environmentId, ...params }: { readonly environmentId?: EnvironmentId }) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
+        if (
+          name === "t3_thread_send" ||
+          (name === "t3_pending_request" && "action" in params && params.action === "respond")
+        ) {
+          const caller = yield* readCaller();
+          if (caller.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
+            if (name === "t3_pending_request")
+              return yield* new OrchestratorMcpFailure({
+                code: "capability_denied",
+                message: "Only Mark may answer or decline member requests.",
+              });
+            params = { ...params, mode: "queue" };
+          }
+        }
         const target = PeerForwarding.remoteTarget(scope, environmentId);
         if (target === undefined) return yield* here(params);
         if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;

@@ -97,7 +97,7 @@ export function WorkstreamChatLayout({
                 role="tab"
                 aria-selected={!active}
                 onClick={() => select("overview")}
-                className="shrink-0 rounded px-3 py-1.5 text-sm aria-selected:bg-secondary"
+                className="hidden shrink-0 rounded px-3 py-1.5 text-sm aria-selected:bg-secondary @min-[1080px]:block"
               >
                 <T>Overview</T>
               </button>

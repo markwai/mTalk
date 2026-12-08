@@ -850,6 +850,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
+  const selecting = useThreadSelectionStore((s) => s.selecting) && workstreamsEnabled;
   const isSelected = useThreadSelectionStore((state) => state.selectedThreadKeys.has(threadKey));
   const openPrLink = useOpenPrLink();
   const runningTerminalIds = useThreadRunningTerminalIds({
@@ -1810,6 +1811,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 ) : null}
               </span>
             )}
+            {selecting ? (
+              <span
+                role="checkbox"
+                aria-checked={isSelected}
+                aria-label={gt`Select thread`}
+                className="shrink-0"
+              >
+                {isSelected ? "☑" : "☐"}
+              </span>
+            ) : null}
             {draftIndicator}
             {title}
             {multiline ? titleLineItems : null}
@@ -2058,6 +2069,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 LINE_BADGE_ROOM_CLASS_NAME,
               )}
             >
+              {selecting ? (
+                <span
+                  role="checkbox"
+                  aria-checked={isSelected}
+                  aria-label={gt`Select thread`}
+                  className="shrink-0"
+                >
+                  {isSelected ? "☑" : "☐"}
+                </span>
+              ) : null}
               {draftIndicator}
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
               {/* Left of the status slot, the pin would slide when hover swaps the

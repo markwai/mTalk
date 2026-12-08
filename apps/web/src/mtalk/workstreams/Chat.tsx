@@ -1,4 +1,5 @@
-import { WorkstreamReturnLine } from "./ReturnLine";
+import { WorkstreamUpdates } from "./Updates";
+import { hideLeadSetup } from "./chatTimeline";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentsWithScope } from "../../state/session";
@@ -24,7 +25,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { resolveProjectDefaultProviderModelSelection } from "../../providerInstances";
 import { newMessageId, newThreadId } from "../../lib/utils";
 import { useWorkstreams } from "./hooks";
-import { commands, useWorkstreamState } from "./state";
+import { commands } from "./state";
 import { WorkstreamChatLayout } from "./ChatLayout";
 import { PendingRequest } from "./Requests";
 import { useWorkstreamDrafts } from "./actionState";
@@ -85,10 +86,11 @@ export function WorkstreamChat({
     messageId: ReturnType<typeof newMessageId>;
   } | null>(null);
   const drafts = useWorkstreamDrafts();
-  const text = drafts.ask[w.name] ?? "";
+  const text = drafts.chat[w.name] ?? "";
   const setText = (text: string) =>
-    useWorkstreamDrafts.setState((s) => ({ ask: { ...s.ask, [w.name]: text } }));
-  const refresh = useStableCallback(async (threadId: ThreadId | undefined = lead?.threadId) => {
+    useWorkstreamDrafts.setState((s) => ({ chat: { ...s.chat, [w.name]: text } }));
+  const refresh = useStableCallback(async (requestedThreadId?: ThreadId) => {
+    const threadId = requestedThreadId ?? lead?.threadId;
     if (!machine || !threadId) return false;
     const result = await snapshot({
       environmentId: machine,
@@ -96,7 +98,7 @@ export function WorkstreamChat({
         name: w.name,
         leadThreadId: threadId,
         goal: data.goals[w.name] ?? data.briefs[w.name]?.goal ?? "",
-        members: w.threads.map((t) => {
+        members: w.threads.slice(0, 300).map((t) => {
           const d = data.digests.find((d) => threadKey(d) === threadKey(t));
           const env = data.environments.presentationById.get(t.environmentId);
           return {
@@ -131,8 +133,8 @@ export function WorkstreamChat({
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- launched members and changing requests refresh the lead's durable snapshot during a run
   useEffect(() => {
-    if (lead) void refresh();
-  }, [lead, w.threads, data.digests, linked, refresh]);
+    if (lead) void refresh(lead.threadId);
+  }, [lead, refresh]);
   const start = async () => {
     if (!machine || !access.canOperate || !text.trim() || busy) return;
     setBusy(true);
@@ -170,22 +172,11 @@ export function WorkstreamChat({
     setBusy(false);
   };
   const returns = (
-    <div className="space-y-2">
+    <div className="max-h-64 space-y-2 overflow-auto">
       {w.threads
         .filter((t) => t.waiting)
         .map((t) => (
-          <PendingRequest key={threadKey(t)} thread={t} />
-        ))}
-      {w.threads
-        .filter((t) => !t.working && !t.waiting && !t.settledAt && (t.finished || t.failed))
-        .map((t) => (
-          <WorkstreamReturnLine
-            key={threadKey(t)}
-            thread={t}
-            lastAssistant={
-              data.digests.find((d) => threadKey(d) === threadKey(t))?.lastAssistant ?? ""
-            }
-          />
+          <PendingRequest key={`${threadKey(t)}:${t.pendingRequestId ?? ""}`} thread={t} />
         ))}
       {error ? (
         <div role="alert" className="p-3 text-sm text-destructive">
@@ -193,7 +184,7 @@ export function WorkstreamChat({
             Couldn't refresh or send. Your message is still here. Check the machine connection and
             try again.
           </T>
-          {text && lead ? (
+          {text && !lead ? (
             <>
               <p className="whitespace-pre-wrap">{text}</p>
               <Button
@@ -238,6 +229,10 @@ export function WorkstreamChat({
               embedded={{ hostRef: lead, openToolDiff: openFull, runShellCommand: openFull }}
               beforeSend={refresh}
               composerTop={returns}
+              conversationBottom={
+                <WorkstreamUpdates name={w.name} threads={w.threads} digests={data.digests} />
+              }
+              filterTimelineItems={hideLeadSetup}
             />
           </ComposerHandleContext>
         </BackgroundThreadContext>

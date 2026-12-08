@@ -21,7 +21,7 @@ import { WS_METHODS } from "./rpc.ts";
 export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkWorkstreamsSnapshot]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkWorkstreamsLaunch]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsForwards]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsForwards]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsForwardAck]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkWorkstreamsEvidence]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsDigest]: AuthOrchestrationReadScope,

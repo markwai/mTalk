@@ -99,3 +99,24 @@ it("finishes rename despite another machine failing, writes tags first, and pres
     }
   }
 });
+
+it("refuses rename before moving members when the chat authority cannot be reached", async () => {
+  const authority = EnvironmentId.make("lead-machine");
+  let moved = false;
+  const result = await renameWorkstreamThreads(
+    [],
+    { from: "Old", to: "New", merge: false },
+    {
+      organizer: authority,
+      machines: [authority],
+      available: async () => false,
+      move: async () => {
+        moved = true;
+        return [];
+      },
+      rename: async () => ({ _tag: "Success" }),
+    },
+  );
+  expect(result.recordError).toBe(true);
+  expect(moved).toBe(false);
+});

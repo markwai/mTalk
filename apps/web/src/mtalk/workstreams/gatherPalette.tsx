@@ -12,6 +12,7 @@ import { useWorkstreams } from "./hooks";
 export function useGatherPaletteGroups(
   groups: readonly CommandPaletteGroup[],
   enabled: boolean,
+  query: string,
 ): readonly CommandPaletteGroup[] {
   const data = useWorkstreams();
   const gt = useGT();
@@ -20,11 +21,13 @@ export function useGatherPaletteGroups(
   const leads = new Set(
     data.threads.filter((t) => t.tags.some((tag) => tag.startsWith("ws-lead:"))).map(threadKey),
   );
-  const visible = groups.map((g) => ({
-    ...g,
-    items: g.items.filter((i) => !i.threadRef || !leads.has(threadKey(i.threadRef))),
-  }));
-  if (!enabled) return visible;
+  const visible = groups
+    .map((g) => ({
+      ...g,
+      items: g.items.filter((i) => !i.threadRef || !leads.has(threadKey(i.threadRef))),
+    }))
+    .filter((g) => g.items.length > 0);
+  if (!enabled || !query.trim()) return visible;
   const refs = visible.flatMap((g) =>
     g.items.flatMap((i) =>
       i.threadRef &&
@@ -39,7 +42,10 @@ export function useGatherPaletteGroups(
   const row: CommandPaletteActionItem = {
     kind: "action",
     value: "mtalk-gather",
-    title: gt`Gather ${{ count: movable.length }} threads…`,
+    title:
+      movable.length === 1
+        ? gt`Gather 1 thread…`
+        : gt`Gather ${{ count: movable.length }} threads…`,
     searchTerms: [],
     icon: <LayersIcon />,
     run: async () => {

@@ -11,6 +11,9 @@ import * as Option from "effect/Option";
 import * as Organizer from "./WorkstreamOrganizer.ts";
 
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
+import { assertWorkstreamLink } from "./linkAccess.ts";
+import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import { newCommandId } from "../../mcp/threadAccess.ts";
 import { WORKSTREAM_CHAT_RULES } from "./chatRules.ts";
 
 export const handlers = Effect.gen(function* () {
@@ -23,23 +26,56 @@ export const handlers = Effect.gen(function* () {
       : Effect.fail(new WorkstreamError({ stage: "unsupported" }));
   return {
     [W.mtalkWorkstreamsSnapshot]: (input: WorkstreamSnapshot) => call((s) => s.snapshot(input)),
-    [W.mtalkWorkstreamsForwards]: (input: { id?: string; after?: string }) =>
-      call((s) => s.forwards(input.id, input.after)),
-    [W.mtalkWorkstreamsForwardAck]: (input: { id: string }) => call((s) => s.forwardAck(input.id)),
-    [W.mtalkWorkstreamsLaunch]: (input: WorkstreamLaunch) =>
-      Effect.gen(function* () {
+    [W.mtalkWorkstreamsForwards]: Effect.fnUntraced(function* (input: {
+      id?: string;
+      after?: number;
+    }) {
+      const rows = yield* call((s) => s.forwards(input.id, input.after));
+      const identity = yield* Effect.serviceOption(ServerEnvironment.ServerEnvironment);
+      const local = Option.isSome(identity) ? yield* identity.value.getEnvironmentId : null;
+      const checked = [];
+      for (const row of rows) {
+        if (row.status === "failed" || row.status === "delivered" || row.environmentId === local) {
+          checked.push(row);
+          continue;
+        }
+        const valid = yield* assertWorkstreamLink(row.environmentId).pipe(Effect.result);
+        if (valid._tag === "Failure") {
+          const reason = "The machine link was revoked, expired, or no longer permits full access";
+          yield* call((s) => s.forwardAck(row.id, reason));
+          checked.push({ ...row, status: "failed" as const, reason });
+        } else checked.push(row);
+      }
+      return checked;
+    }),
+    [W.mtalkWorkstreamsForwardAck]: (input: { id: string; reason?: string }) =>
+      call((s) => s.forwardAck(input.id, input.reason)),
+    [W.mtalkWorkstreamsLaunch]: Effect.fn("Workstreams.launch")(
+      function* (input: WorkstreamLaunch) {
         const available = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
         if (Option.isNone(available)) return yield* new WorkstreamError({ stage: "unsupported" });
         const threads = available.value;
-        const threadId = yield* call((s) => s.claimLead(input.name, input.threadId));
-        input = { ...input, threadId };
+        const requested = input.threadId;
+        const claimed = yield* call((s) => s.lead(input.name));
+        const claimedShell = claimed
+          ? yield* threads.getThreadShell(claimed).pipe(Effect.orElseSucceed(() => null))
+          : null;
+        const dead =
+          claimed && (!claimedShell || claimedShell.archivedAt || claimedShell.deletedAt)
+            ? claimed
+            : null;
+        if (claimed && !dead) input = { ...input, threadId: claimed };
         const existing = yield* threads
           .getThreadShell(input.threadId)
           .pipe(Effect.orElseSucceed(() => null));
+        const leadTags = existing?.tags?.filter((t) => t.startsWith("ws-lead:")) ?? [];
         if (
           existing &&
-          !(existing.tags ?? []).includes(`ws-lead:${input.name}`) &&
-          !(yield* threads.hasReceipt(CommandId.make(`ws:create:${input.threadId}`)))
+          (existing.archivedAt ||
+            existing.deletedAt ||
+            leadTags.some((t) => t !== `ws-lead:${input.name}`) ||
+            (!leadTags.length &&
+              !(yield* threads.hasReceipt(CommandId.make(`ws:create:${input.threadId}`)))))
         )
           return yield* new WorkstreamError({ stage: "lead-conflict" });
         if (existing) input = { ...input, projectId: existing.projectId };
@@ -60,9 +96,29 @@ export const handlers = Effect.gen(function* () {
             creationSource: "web",
           });
         }
+        const threadId = dead
+          ? yield* call((s) => s.replaceLead(input.name, dead, requested))
+          : yield* call((s) => s.claimLead(input.name, input.threadId));
+        if (threadId !== input.threadId) {
+          if (!existing)
+            yield* threads.dispatch({
+              type: "thread.archive",
+              commandId: CommandId.make(`ws:unused:${input.threadId}`),
+              threadId: input.threadId,
+            });
+          const winner = yield* threads.getThreadShell(threadId);
+          if (
+            !winner ||
+            winner.archivedAt ||
+            winner.deletedAt ||
+            winner.tags?.some((t) => t.startsWith("ws-lead:") && t !== `ws-lead:${input.name}`)
+          )
+            return yield* new WorkstreamError({ stage: "lead-conflict" });
+          input = { ...input, threadId, projectId: winner.projectId };
+        }
         yield* threads.dispatch({
           type: "thread.tag.set",
-          commandId: CommandId.make(`ws:lead:${input.threadId}`),
+          commandId: CommandId.make(`ws:lead:${input.threadId}:${input.name}`),
           threadId: input.threadId,
           tag: `ws-lead:${input.name}`,
           tagged: true,
@@ -90,7 +146,9 @@ export const handlers = Effect.gen(function* () {
           creationSource: "web",
         });
         return { threadId: input.threadId };
-      }).pipe(Effect.mapError((cause) => new WorkstreamError({ stage: "launch", cause }))),
+      },
+      Effect.mapError((cause) => new WorkstreamError({ stage: "launch", cause })),
+    ),
     [W.mtalkWorkstreamsEvidence]: (input: {
       threadIds?: Parameters<Organizer.WorkstreamOrganizer["Service"]["digest"]>[0];
     }) => call((s) => s.evidence(input.threadIds)),
@@ -98,8 +156,45 @@ export const handlers = Effect.gen(function* () {
       threadIds: Parameters<Organizer.WorkstreamOrganizer["Service"]["digest"]>[0];
     }) => call((s) => s.digest(input.threadIds)),
     [W.mtalkWorkstreamsStatus]: () => call((s) => s.status()),
-    [W.mtalkWorkstreamsRename]: (input: { from: string; to: string; merge: boolean }) =>
-      call((s) => s.rename(input.from, input.to, input.merge)),
+    [W.mtalkWorkstreamsRename]: Effect.fn("Workstreams.rename")(
+      function* (input: { from: string; to: string; merge: boolean; operationId?: CommandId }) {
+        const operation = input.operationId ?? (yield* newCommandId());
+        const lead = yield* call((s) => s.lead(input.from));
+        if (lead) {
+          const available = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
+          if (Option.isNone(available))
+            return yield* new WorkstreamError({ stage: "lead-unavailable" });
+          const threads = available.value;
+          if (input.merge)
+            yield* threads.dispatch({
+              type: "thread.archive",
+              commandId: CommandId.make(`ws:merge:${operation}:${lead}:${input.to}`),
+              threadId: lead,
+            });
+          else {
+            yield* threads.dispatch({
+              type: "thread.metadata.update",
+              commandId: CommandId.make(`ws:rename:${operation}:${lead}:${input.to}`),
+              threadId: lead,
+              title: input.to,
+            });
+            for (const [tag, tagged] of [
+              [`ws-lead:${input.to}`, true],
+              [`ws-lead:${input.from}`, false],
+            ] as const)
+              yield* threads.dispatch({
+                type: "thread.tag.set",
+                commandId: CommandId.make(`ws:retag:${operation}:${lead}:${tag}:${tagged}`),
+                threadId: lead,
+                tag,
+                tagged,
+              });
+          }
+        }
+        yield* call((s) => s.rename(input.from, input.to, input.merge));
+      },
+      Effect.mapError((cause) => new WorkstreamError({ stage: "rename", cause })),
+    ),
     [W.mtalkWorkstreamsForget]: (input: {
       threads: Parameters<Organizer.WorkstreamOrganizer["Service"]["forget"]>[0];
     }) => call((s) => s.forget(input.threads)),

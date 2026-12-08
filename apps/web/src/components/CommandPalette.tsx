@@ -2096,6 +2096,7 @@ function OpenCommandPaletteDialog(props: {
         : []),
     ],
     currentView === null && !isActionsOnly && !isLinkedThreadSearch,
+    threadSearchQuery,
   );
 
   function captureProjectViewCurrent(): () => boolean {

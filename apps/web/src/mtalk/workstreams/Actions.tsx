@@ -1,10 +1,7 @@
 import { useWorkstreamThreadOpen } from "./chatContext";
-import { dictionary } from "./dictionary";
 import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
-import { useEnvironments } from "../../state/environments";
 import { useState } from "react";
 import { T, useGT } from "gt-react";
-import { useNavigate } from "@tanstack/react-router";
 import {
   threadKey,
   unattendedPrs,
@@ -12,32 +9,11 @@ import {
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { WorkstreamThread } from "@t3tools/contracts";
-import {
-  useQuietThreadShell,
-  useQuietThreadProjection,
-  useProjects,
-  readThreadShell,
-} from "../../state/entities";
-import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { useEnvironmentsWithScope, readEnvironmentScope } from "../../state/session";
+import { readEnvironmentScope } from "../../state/session";
 import { readEnvironment } from "../../state/environments";
-import { useConnectedEnvironmentIds } from "../../state/environments";
-import { useLinkedEnvironments } from "../../state/peerLinks";
-import { threadEnvironment } from "../../state/threads";
 import { useThreadActions } from "../../hooks/useThreadActions";
-import { newMessageId, newThreadId } from "../../lib/utils";
-import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { Textarea } from "../../components/ui/textarea";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectPopup,
-  SelectItem,
-} from "../../components/ui/select";
 import {
   Dialog,
   DialogPopup,
@@ -47,8 +23,7 @@ import {
 } from "../../components/ui/dialog";
 import { useWorkstreams } from "./hooks";
 import { useWorkstreamWriteAccess, useWorkstreamAvailability } from "./availability";
-import { useWorkstreamDrafts, fillReply } from "./actionState";
-import { Panel, ThreadLink, PrState } from "./Page";
+import { ThreadLink, PrState } from "./Page";
 import { PendingRequest } from "./Requests";
 import { NewWorkstreamThread } from "./NewThread";
 
@@ -77,7 +52,7 @@ export function ThreadControls({ thread, name }: { thread: WorkstreamThread; nam
           onClick={() =>
             openBeside
               ? openBeside(scopeThreadRef(thread.environmentId, thread.threadId))
-              : fillReply(name, scopeThreadRef(thread.environmentId, thread.threadId))
+              : undefined
           }
         >
           <T>Message</T>
@@ -102,154 +77,6 @@ export function ThreadControls({ thread, name }: { thread: WorkstreamThread; nam
         </span>
       ) : null}
     </div>
-  );
-}
-export function ThreadComposer({ workstream }: { workstream: Workstream }) {
-  const drafts = useWorkstreamDrafts();
-  const latest = workstream.threads.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]!;
-  const selected =
-    workstream.threads.find((t) => threadKey(t) === drafts.targets[workstream.name]) ?? latest;
-  return <ComposerTarget workstream={workstream} thread={selected} />;
-}
-function ComposerTarget({
-  workstream,
-  thread,
-}: {
-  workstream: Workstream;
-  thread: WorkstreamThread;
-}) {
-  const drafts = useWorkstreamDrafts();
-  const gt = useGT();
-  const environments = useEnvironments();
-  const label = (id: WorkstreamThread["environmentId"]) =>
-    environments.presentationById.get(id)?.entry.target.label ?? gt`Unknown machine`;
-  const ref = scopeThreadRef(thread.environmentId, thread.threadId);
-  const shell = useQuietThreadShell(ref);
-  const detail = useQuietThreadProjection(shell?.hasPendingUserInput ? ref : null);
-  const a = useWorkstreamAvailability(thread.environmentId);
-  const send = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const [newThread, setNewThread] = useState(false);
-  const text = drafts.text[workstream.name] ?? "";
-  const preparing =
-    shell?.runtime?.status === "preparing" ||
-    shell?.latestRun?.status === "preparing" ||
-    shell?.source.activityRunStatus === "preparing";
-  const blocked = !a.canOperate || shell?.hasPendingApprovals || preparing;
-  const messageAnswered = detail?.projection.runtimeRequests.some(
-    (r) =>
-      r.status === "pending" && r.kind === "user_input" && r.responseCapability.type === "message",
-  );
-  const submit = async () => {
-    if (!shell || blocked || !text.trim()) return;
-    setBusy(true);
-    const result = await send({
-      environmentId: thread.environmentId,
-      input: {
-        threadId: thread.threadId,
-        message: { messageId: newMessageId(), role: "user", text, attachments: [] },
-        runtimeMode: shell.runtimeMode,
-        interactionMode: shell.interactionMode,
-        dispatchMode: "queue",
-      },
-    });
-    setBusy(false);
-    setError(result._tag !== "Success");
-    if (result._tag === "Success")
-      useWorkstreamDrafts.setState((s) => ({
-        text:
-          s.text[workstream.name] === text ? dictionary(s.text, { [workstream.name]: "" }) : s.text,
-      }));
-  };
-  return (
-    <Panel title={gt`Message a thread`}>
-      <div className="space-y-3">
-        <Select
-          value={threadKey(thread)}
-          onValueChange={(key) => {
-            if (key === "@new") setNewThread(true);
-            else if (key)
-              useWorkstreamDrafts.setState((s) => ({
-                targets: dictionary(s.targets, { [workstream.name]: key }),
-              }));
-          }}
-        >
-          <SelectTrigger aria-label={gt`Message target`}>
-            <SelectValue>
-              {thread.title} · {a.label}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup>
-            {workstream.threads.map((t) => (
-              <SelectItem
-                key={threadKey(t)}
-                value={threadKey(t)}
-                disabled={
-                  environments.presentationById.get(t.environmentId)?.connection.phase !==
-                  "connected"
-                }
-              >
-                {t.title} · {label(t.environmentId)}
-              </SelectItem>
-            ))}
-            <SelectItem value="@new">
-              <T>New thread in this workstream</T>
-            </SelectItem>
-          </SelectPopup>
-        </Select>
-        <Textarea
-          id={`workstream-reply-${workstream.name}`}
-          aria-label={gt`Message`}
-          placeholder={gt`Message…`}
-          rows={4}
-          value={text}
-          onChange={(e) =>
-            useWorkstreamDrafts.setState((s) => ({
-              text: dictionary(s.text, { [workstream.name]: e.target.value }),
-            }))
-          }
-        />
-        <p className="text-xs text-muted-foreground">
-          {a.reason ??
-            (shell?.hasPendingApprovals
-              ? gt`Answer the approval in the thread before sending a message.`
-              : preparing
-                ? gt`This thread is preparing its worktree. Open thread to follow setup.`
-                : shell?.hasPendingUserInput
-                  ? messageAnswered
-                    ? gt`This message will be taken as the answer to the open question.`
-                    : gt`This thread has a question open. A message here does not answer it.`
-                  : gt`Queues behind a running turn. Edit or cancel queued messages in the thread.`)}
-        </p>
-        <div className="flex justify-between gap-2">
-          <ThreadLink thread={thread}>
-            <T>Open thread</T>
-          </ThreadLink>
-          <Button
-            size="sm"
-            disabled={busy || !!blocked || !text.trim()}
-            onClick={() => {
-              void submit();
-            }}
-          >
-            <T>Send</T>
-          </Button>
-        </div>
-        {error ? (
-          <p role="alert" className="text-xs text-destructive">
-            <T>Couldn't send. Your message is still here. Open the thread or try again.</T>
-          </p>
-        ) : null}
-      </div>
-      {newThread ? (
-        <NewWorkstreamThread
-          workstream={workstream}
-          prompt={text}
-          close={() => setNewThread(false)}
-        />
-      ) : null}
-    </Panel>
   );
 }
 export function Moves({ threads, name }: { threads: readonly WorkstreamThread[]; name?: string }) {
@@ -296,9 +123,7 @@ export function Moves({ threads, name }: { threads: readonly WorkstreamThread[];
                 size="sm"
                 variant="outline"
                 onClick={() =>
-                  openBeside
-                    ? openBeside(scopeThreadRef(t.environmentId, t.threadId))
-                    : fillReply(name, scopeThreadRef(t.environmentId, t.threadId))
+                  openBeside ? openBeside(scopeThreadRef(t.environmentId, t.threadId)) : undefined
                 }
               >
                 <T>Reply…</T>
@@ -451,155 +276,5 @@ export function WorkstreamHeaderActions({ workstream }: { workstream: Workstream
         </DialogPopup>
       </Dialog>
     </>
-  );
-}
-export function AskWorkstream({ workstream }: { workstream: Workstream }) {
-  const ids = useConnectedEnvironmentIds();
-  const projects = useProjects();
-  const navigate = useNavigate();
-  const gt = useGT();
-  const permitted = useEnvironmentsWithScope(workstream.threads, AuthOrchestrationOperateScope);
-  const candidates = workstream.threads.filter(
-    (t) => ids.includes(t.environmentId) && permitted.has(t.environmentId),
-  );
-  const counts = new Map(
-    candidates.map((t) => [
-      t.environmentId,
-      candidates.filter((other) => other.environmentId === t.environmentId).length,
-    ]),
-  );
-  const target =
-    candidates.toSorted(
-      (a, b) =>
-        (counts.get(b.environmentId) ?? 0) - (counts.get(a.environmentId) ?? 0) ||
-        b.updatedAt.localeCompare(a.updatedAt),
-    )[0] ?? workstream.threads[0]!;
-  const a = useWorkstreamAvailability(target.environmentId);
-  const links = useLinkedEnvironments(target.environmentId);
-  const unreachable = workstream.threads.filter(
-    (t) => t.environmentId !== target.environmentId && !links.has(t.environmentId),
-  );
-  const drafts = useWorkstreamDrafts();
-  const question = drafts.ask[workstream.name] ?? "";
-  const setQuestion = (text: string) =>
-    useWorkstreamDrafts.setState((s) => ({ ask: dictionary(s.ask, { [workstream.name]: text }) }));
-  const environments = useEnvironments();
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const start = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
-  const send = async (confirmed = false) => {
-    if (unreachable.length && !confirmed) {
-      setConfirm(true);
-      return;
-    }
-    const shell = readThreadShell(scopeThreadRef(target.environmentId, target.threadId));
-    const project = projects.find(
-      (p) => p.environmentId === target.environmentId && p.id === shell?.projectId,
-    );
-    if (!shell || !project || !question.trim() || !a.canOperate) return;
-    setBusy(true);
-    setError(false);
-    const threadId = newThreadId();
-    const reachable = workstream.threads.filter((t) => !unreachable.includes(t));
-    const text = `${question}\n\nRead this workstream's reachable threads and PRs before answering. Workstream: ${workstream.name}\nThreads:\n${reachable.map((t) => `${t.title}: environment ${t.environmentId}, thread ${t.threadId}`).join("\n")}\nPRs:\n${workstream.prs.map((p) => p.url).join("\n")}${unreachable.length ? `\nUnavailable threads (do not claim to have read them): ${unreachable.map((t) => t.title).join(", ")}` : ""}`;
-    const result = await start({
-      environmentId: target.environmentId,
-      input: {
-        threadId,
-        message: { messageId: newMessageId(), role: "user", text, attachments: [] },
-        runtimeMode: shell.runtimeMode,
-        interactionMode: "default",
-        bootstrap: {
-          createThread: {
-            projectId: project.id,
-            title: question.slice(0, 100),
-            modelSelection: shell.modelSelection,
-            runtimeMode: shell.runtimeMode,
-            interactionMode: "default",
-            branch: null,
-            worktreePath: null,
-            createdAt: new Date().toISOString(),
-          },
-        },
-      },
-    });
-    if (result._tag === "Success") {
-      setQuestion("");
-      useWorkstreamDrafts.setState((s) => ({
-        assignments: dictionary(s.assignments, {
-          [threadKey({ environmentId: target.environmentId, threadId })]: {
-            environmentId: target.environmentId,
-            threadId,
-            name: workstream.name,
-          },
-        }),
-      }));
-      await navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(scopeThreadRef(target.environmentId, threadId)),
-      });
-    } else setError(true);
-    setBusy(false);
-    setConfirm(false);
-  };
-  return (
-    <Panel title={gt`Ask about this workstream`}>
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
-        <Input
-          aria-label={gt`Ask about this workstream`}
-          placeholder={gt`Ask a question…`}
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-        />
-        <Button size="sm" type="submit" disabled={busy || !a.canOperate || !question.trim()}>
-          <T>Ask</T>
-        </Button>
-      </form>
-      <p className="mt-2 text-xs text-muted-foreground">
-        {a.reason ??
-          gt`Starts a new thread on ${{ machine: a.label }} to read this workstream and answer.`}
-      </p>
-      {error ? (
-        <p role="alert" className="text-xs text-destructive">
-          <T>Couldn't start the workstream question. Try again or open a thread.</T>
-        </p>
-      ) : null}
-      <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogPopup>
-          <DialogTitle>
-            <T>Some threads cannot be read</T>
-          </DialogTitle>
-          <DialogDescription>
-            <T>The answering agent cannot reach these threads. Continue without them?</T>
-          </DialogDescription>
-          <ul className="py-3 text-sm">
-            {unreachable.map((t) => (
-              <li key={threadKey(t)}>
-                {t.title} ·{" "}
-                {environments.presentationById.get(t.environmentId)?.entry.target.label ??
-                  gt`Unknown machine`}
-              </li>
-            ))}
-          </ul>
-          <DialogFooter>
-            <Button
-              disabled={busy}
-              onClick={() => {
-                void send(true);
-              }}
-            >
-              <T>Continue without them</T>
-            </Button>
-          </DialogFooter>
-        </DialogPopup>
-      </Dialog>
-    </Panel>
   );
 }

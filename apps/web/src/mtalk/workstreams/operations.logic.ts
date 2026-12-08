@@ -41,6 +41,7 @@ export async function renameWorkstreamThreads(
   input: { from: string; to: string; merge: boolean },
   options: {
     organizer: EnvironmentId | null;
+    available?: (id: EnvironmentId) => Promise<boolean>;
     machines: readonly EnvironmentId[];
     move: (threads: readonly Thread[], name: string) => Promise<readonly Thread[]>;
     rename: (
@@ -49,10 +50,13 @@ export async function renameWorkstreamThreads(
     ) => Promise<{ _tag: string }>;
   },
 ) {
+  const organizer = options.organizer;
+  if (!organizer || !options.machines.includes(organizer))
+    return { missing: threads, recordError: true };
+  if (options.available && !(await options.available(organizer)))
+    return { missing: threads, recordError: true };
   const missing = await options.move(threads, input.to);
   if (missing.length) return { missing, recordError: false };
-  const organizer = options.organizer;
-  if (!organizer) return { missing, recordError: true };
   const result = await options.rename(organizer, input).catch(() => null);
   if (result?._tag !== "Success") return { missing, recordError: true };
   for (const id of options.machines)

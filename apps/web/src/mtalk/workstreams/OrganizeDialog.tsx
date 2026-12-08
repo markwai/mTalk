@@ -1,7 +1,3 @@
-import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { orchestrationEnvironment } from "../../state/orchestration";
-import { CommandId } from "@t3tools/contracts";
-import { randomUUID } from "../../lib/utils";
 import { useWorkstreamDrafts } from "./actionState";
 import { gatherIneligibleReason } from "./gather";
 import { readWorkstreamTag, threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
@@ -15,6 +11,8 @@ import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useWorkstreamNavigation } from "./Chrome";
 import { useWorkstreamAvailability } from "./availability";
 import { useState } from "react";
+import { CommandId } from "@t3tools/contracts";
+import { randomUUID } from "../../lib/utils";
 import { T, useGT } from "gt-react";
 import type { WorkstreamThread } from "@t3tools/contracts";
 import { validWorkstreamName } from "@t3tools/client-runtime/mtalk/workstreams";
@@ -40,10 +38,9 @@ export function OrganizeDialog({
   close: () => void;
 }) {
   const data = useWorkstreams();
-  const dispatch = useOrchestrationCommand(orchestrationEnvironment.v2.dispatchCommand, {
-    reportFailure: false,
-  });
+  const [operationId] = useState(() => CommandId.make(randomUUID()));
   const move = useWorkstreamMoves();
+  const readAuthority = useAtomCommand(commands.briefRead, { reportFailure: false });
   const renameRecords = useAtomCommand(commands.rename, { reportFailure: false });
   const ids = useConnectedEnvironmentIds();
   const operable = useEnvironmentsWithScope(
@@ -113,55 +110,16 @@ export function OrganizeDialog({
         moving,
         { from: rename, to: target, merge: merging },
         {
-          organizer: data.organizer,
-          machines: [...data.machineStatuses.keys()].filter(
-            (id) => ids.includes(id) && operable.has(id),
-          ),
+          organizer: lead?.environmentId ?? data.organizer,
+          available: async (id) =>
+            (await readAuthority({ environmentId: id, input: { name: rename } }))._tag ===
+            "Success",
+          machines: [
+            ...new Set([...data.machineStatuses.keys(), ...(lead ? [lead.environmentId] : [])]),
+          ].filter((id) => ids.includes(id) && operable.has(id)),
           move,
           rename: async (id, input) => {
-            if (id === data.organizer && lead) {
-              if (!ids.includes(lead.environmentId) || !operable.has(lead.environmentId))
-                return { _tag: "Failure" };
-              if (input.merge) {
-                const archived = await dispatch({
-                  environmentId: lead.environmentId,
-                  input: {
-                    type: "thread.archive",
-                    commandId: CommandId.make(randomUUID()),
-                    threadId: lead.threadId,
-                  },
-                });
-                if (archived._tag !== "Success") return archived;
-              } else {
-                const titled = await dispatch({
-                  environmentId: lead.environmentId,
-                  input: {
-                    type: "thread.metadata.update",
-                    commandId: CommandId.make(randomUUID()),
-                    threadId: lead.threadId,
-                    title: input.to,
-                  },
-                });
-                if (titled._tag !== "Success") return titled;
-                for (const [tag, tagged] of [
-                  [`ws-lead:${input.to}`, true],
-                  [`ws-lead:${input.from}`, false],
-                ] as const) {
-                  const result = await dispatch({
-                    environmentId: lead.environmentId,
-                    input: {
-                      type: "thread.tag.set",
-                      commandId: CommandId.make(randomUUID()),
-                      threadId: lead.threadId,
-                      tag,
-                      tagged,
-                    },
-                  });
-                  if (result._tag !== "Success") return result;
-                }
-              }
-            }
-            return renameRecords({ environmentId: id, input });
+            return renameRecords({ environmentId: id, input: { ...input, operationId } });
           },
         },
       );
@@ -203,9 +161,8 @@ export function OrganizeDialog({
             return next;
           };
           return {
-            ask: relocate(s.ask),
-            text: relocate(s.text),
-            targets: relocate(s.targets),
+            chat: relocate(s.chat),
+            dismissedUpdates: relocate(s.dismissedUpdates),
             tabs: relocate(s.tabs),
             panel: relocate(s.panel),
           };
@@ -295,6 +252,7 @@ export function OrganizeDialog({
           ) : null}
           <Input
             aria-label={gt`Workstream name`}
+            placeholder={gt`New workstream name`}
             value={name}
             onChange={(e) => {
               setName(e.target.value);

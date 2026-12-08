@@ -2,6 +2,7 @@ import { PLACEMENT_INSTRUCTIONS, BRIEF_INSTRUCTIONS } from "./prompts.ts";
 import * as Cache from "effect/Cache";
 import * as Option from "effect/Option";
 import * as Context from "effect/Context";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as DateTime from "effect/DateTime";
@@ -72,6 +73,17 @@ export class WorkstreamOrganizer extends Context.Service<
       name: string,
       requested: import("@t3tools/contracts").ThreadId,
     ) => Effect.Effect<import("@t3tools/contracts").ThreadId, WorkstreamError>;
+    readonly lead: (
+      name: string,
+    ) => Effect.Effect<import("@t3tools/contracts").ThreadId | null, WorkstreamError>;
+    readonly replaceLead: (
+      name: string,
+      dead: import("@t3tools/contracts").ThreadId,
+      requested: import("@t3tools/contracts").ThreadId,
+    ) => Effect.Effect<import("@t3tools/contracts").ThreadId, WorkstreamError>;
+    readonly failures: (
+      lead: import("@t3tools/contracts").ThreadId,
+    ) => Effect.Effect<readonly import("@t3tools/contracts").WorkstreamForward[], WorkstreamError>;
     readonly snapshot: (
       input: import("@t3tools/contracts").WorkstreamSnapshot,
     ) => Effect.Effect<void, WorkstreamError>;
@@ -83,9 +95,9 @@ export class WorkstreamOrganizer extends Context.Service<
     ) => Effect.Effect<void, WorkstreamError>;
     readonly forwards: (
       id?: string,
-      after?: string,
+      after?: number,
     ) => Effect.Effect<readonly import("@t3tools/contracts").WorkstreamForward[], WorkstreamError>;
-    readonly forwardAck: (id: string) => Effect.Effect<void, WorkstreamError>;
+    readonly forwardAck: (id: string, reason?: string) => Effect.Effect<void, WorkstreamError>;
     readonly rename: (
       from: string,
       to: string,
@@ -372,6 +384,11 @@ export const make = Effect.gen(function* () {
   // Capture SQL in the service layer, not in transports.
 
   return WorkstreamOrganizer.of({
+    lead: Effect.fn("WorkstreamOrganizer.lead")((name) => store(() => db.lead(name))),
+    replaceLead: Effect.fn("WorkstreamOrganizer.replaceLead")((name, dead, requested) =>
+      store(() => db.replaceLead(name, dead, requested)),
+    ),
+    failures: Effect.fn("WorkstreamOrganizer.failures")((lead) => store(() => db.failures(lead))),
     claimLead: Effect.fn("WorkstreamOrganizer.claimLead")((name, requested) =>
       store(() => db.claimLead(name, requested)),
     ),
@@ -379,12 +396,16 @@ export const make = Effect.gen(function* () {
       store(() => db.saveSnapshot(input)),
     ),
     chatRead: Effect.fn("WorkstreamOrganizer.chatRead")((name) => store(() => db.snapshot(name))),
-    enqueue: Effect.fn("WorkstreamOrganizer.enqueue")((input) => store(() => db.enqueue(input))),
-    forwards: Effect.fn("WorkstreamOrganizer.forwards")((id, after) =>
-      store(() => db.forwards(id, after)),
-    ),
-    forwardAck: Effect.fn("WorkstreamOrganizer.forwardAck")((id) =>
-      store(() => db.acknowledge(id)),
+    enqueue: Effect.fn("WorkstreamOrganizer.enqueue")(function* (input) {
+      const now = yield* Clock.currentTimeMillis;
+      yield* store(() => db.enqueue(input, now));
+    }),
+    forwards: Effect.fn("WorkstreamOrganizer.forwards")(function* (id, after) {
+      const now = yield* Clock.currentTimeMillis;
+      return yield* store(() => db.forwards(id, after, now));
+    }),
+    forwardAck: Effect.fn("WorkstreamOrganizer.forwardAck")((id, reason) =>
+      store(() => db.acknowledge(id, reason)),
     ),
     status,
     rename: Effect.fn("WorkstreamOrganizer.rename")((from, to, merge) =>

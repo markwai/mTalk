@@ -40,7 +40,7 @@ export function StateDot({ tone }: { tone: Tone }) {
     />
   );
 }
-export function WorkstreamNull() {
+function WorkstreamNull() {
   return (
     <div className="space-y-4 p-4 text-sm text-muted-foreground">
       <p>

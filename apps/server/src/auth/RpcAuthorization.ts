@@ -109,7 +109,7 @@ export const RPC_REQUIRED_SCOPES = {
   // mTalk Fleet index reads & repo catalog listing.
   [WS_METHODS.mtalkWorkstreamsSnapshot]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkWorkstreamsLaunch]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsForwards]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsForwards]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsForwardAck]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkWorkstreamsEvidence]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsDigest]: AuthOrchestrationReadScope,
@@ -322,6 +322,9 @@ const decodeSecretRequestAnswer = Schema.decodeUnknownSync(SecretRequestAnswerIn
  * ThreadMessageIntake.dispatchCommand decides that case.
  */
 const sendsProviderSignOutPrompt = (method: string, payload: unknown): boolean => {
+  if (method === WS_METHODS.mtalkWorkstreamsLaunch) {
+    return isProviderSignOutPrompt({ text: (payload as { text: string }).text, attachments: [] });
+  }
   if (method === ORCHESTRATION_V2_WS_METHODS.launchThread) {
     const message = (payload as OrchestrationV2ThreadLaunchInput).initialMessage;
     return message !== undefined && isProviderSignOutPrompt(message);

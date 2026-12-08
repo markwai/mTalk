@@ -19,7 +19,6 @@ import { getClientSettings } from "../../hooks/useSettings";
 import { Button } from "../../components/ui/button";
 import { commands, useWorkstreamState } from "./state";
 import { useWorkstreams } from "./hooks";
-import { fillReply } from "./actionState";
 import { Panel } from "./Page";
 export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
   const openBeside = useWorkstreamThreadOpen();
@@ -143,7 +142,7 @@ export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
                             const prior = store.getComposerDraft(ref)?.prompt ?? "";
                             store.setPrompt(ref, prior.trim() ? `${prior}\n\n${text}` : text);
                             openBeside(ref);
-                          } else fillReply(workstream.name, ref, text);
+                          }
                         }}
                       >
                         {text}
