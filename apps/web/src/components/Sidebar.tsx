@@ -3614,9 +3614,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             ? event.metaKey
                             : event.ctrlKey;
                           if (
-                            mod ||
-                            event.shiftKey ||
-                            (workstreamsEnabled && useThreadSelectionStore.getState().selecting)
+                            workstreamsEnabled &&
+                            (mod || event.shiftKey || useThreadSelectionStore.getState().selecting)
                           ) {
                             event.preventDefault();
                             if (event.shiftKey && !mod)

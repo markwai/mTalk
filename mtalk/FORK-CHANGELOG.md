@@ -363,6 +363,8 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **What it does:** each workstream page is a chat with a lead thread (tagged `ws-lead:<name>`) that forwards Mark's exact messages into member threads or starts new ones as Mark synchronously on the lead’s own Mac, shows Sent-to cards, member questions, approvals and dismissible updates, and opens members beside the chat. The Threads view gains a workstream row-layout item, a Select bar and a Cmd+K gather row.
 - **Upstream files touched:**
   - `apps/server/src/auth/RpcAuthorization.ts` (+7/−0): Snapshot and launch authorization; forward/ack outbox RPC entries are retired.
+  - `apps/server/src/mcp/toolkits/attachment/handlers.ts` (+2/−1): Attachment sends from a Workstream lead queue instead of steering.
+  - `apps/server/src/mcp/toolkits/core.test.ts`: Regression test for that queue mode.
   - `apps/server/src/mcp/McpHttpServer.ts` (+6/−0): Register the fork-owned caller-only Workstream toolkit.
   - `apps/server/src/mcp/OrchestratorMcpService.ts` (+3/−1): Force agent sends from lead threads to queue.
   - `apps/server/src/observability/RpcInstrumentation.ts` (+4/−0): Classify the new RPCs for existing local instrumentation.

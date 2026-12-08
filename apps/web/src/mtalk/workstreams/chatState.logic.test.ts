@@ -2,6 +2,7 @@ import { it, expect } from "vite-plus/test";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { pruneWorkstreamTabs, recoverFirstLaunch } from "./chatState.logic";
 import { dictionary } from "./dictionary";
+import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
 
 it("prunes unknown and authoritative missing, archived or removed members, preserving offline and loading tabs", () => {
   const local = EnvironmentId.make("local"),
@@ -63,3 +64,12 @@ it.each(["toString", "constructor"])(
     }
   },
 );
+it("keeps a tab the user opened this session even when the thread isn't a member", () => {
+  const local = EnvironmentId.make("local");
+  const tab = { environmentId: local, threadId: ThreadId.make("linked") };
+  const machines = new Map([[local, { connection: { phase: "connected" } }]]);
+  expect(pruneWorkstreamTabs([tab], machines, new Set([local]), [])).toEqual([]);
+  expect(
+    pruneWorkstreamTabs([tab], machines, new Set([local]), [], new Set([threadKey(tab)])),
+  ).toEqual([tab]);
+});

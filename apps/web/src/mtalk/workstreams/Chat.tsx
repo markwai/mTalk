@@ -65,8 +65,17 @@ export function WorkstreamChat({
   const view = useWorkstreamDrafts();
   const loaded = useAtomValue(liveShellEnvironmentIdsAtom);
   const savedTabs = view.tabs[w.name] ?? [];
+  // Tabs opened on purpose this session (links, refusal cards, new threads) skip the membership
+  // check; saved tabs from earlier sessions are pruned once their machine proves them gone.
+  const openedHere = useRef(new Set<string>());
   const tabs = data.environments.isReady
-    ? pruneWorkstreamTabs(savedTabs, data.environments.presentationById, loaded, w.threads)
+    ? pruneWorkstreamTabs(
+        savedTabs,
+        data.environments.presentationById,
+        loaded,
+        w.threads,
+        openedHere.current,
+      )
     : savedTabs;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retire saved references once authoritative machine state proves they no longer belong here
   useEffect(() => {
@@ -94,6 +103,7 @@ export function WorkstreamChat({
   const select = (key: string) =>
     useWorkstreamDrafts.setState((s) => ({ panel: dictionary(s.panel, { [w.name]: key }) }));
   const open = (ref: ScopedThreadRef) => {
+    openedHere.current.add(threadKey(ref));
     setTabs((current) =>
       current.some((t) => threadKey(t) === threadKey(ref)) ? current : [...current, ref],
     );
