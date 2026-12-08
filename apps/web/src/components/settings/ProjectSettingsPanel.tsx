@@ -642,7 +642,7 @@ function ProjectDetail({
               </div>
             }
           />
-          {canOrganize ? (
+          {canOrganize && !reserved ? (
             <>
               <SettingsRow
                 title={gt`Pin`}
@@ -661,35 +661,33 @@ function ProjectDetail({
                   />
                 }
               />
-              {reserved ? null : (
-                <SettingsRow
-                  title={gt`Archive`}
-                  description={
-                    group.archived
-                      ? gt`Hidden from project pickers. Threads and files are kept.`
-                      : gt`Hides the project from project pickers. Threads and files are kept.`
-                  }
-                  control={
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isOrganizing}
-                      onClick={() =>
-                        void organize(
-                          { archived: !group.archived },
-                          group.archived
-                            ? gt`Failed to unarchive project`
-                            : gt`Failed to archive project`,
-                        )
-                      }
-                    >
-                      {group.archived
-                        ? gt`Unarchive`
-                        : gt({ context: "verb, archives a project" })`Archive`}
-                    </Button>
-                  }
-                />
-              )}
+              <SettingsRow
+                title={gt`Archive`}
+                description={
+                  group.archived
+                    ? gt`Hidden from project pickers. Threads and files are kept.`
+                    : gt`Hides the project from project pickers. Threads and files are kept.`
+                }
+                control={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isOrganizing}
+                    onClick={() =>
+                      void organize(
+                        { archived: !group.archived },
+                        group.archived
+                          ? gt`Failed to unarchive project`
+                          : gt`Failed to archive project`,
+                      )
+                    }
+                  >
+                    {group.archived
+                      ? gt`Unarchive`
+                      : gt({ context: "verb, archives a project" })`Archive`}
+                  </Button>
+                }
+              />
             </>
           ) : null}
         </SettingsSection>

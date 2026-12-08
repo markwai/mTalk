@@ -387,34 +387,53 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 
 ### Your mTalk App — clients (Phase 1, web, desktop, mobile)
 
-- **What it does:** **Ask mTalk** in the Settings header, a "Your mTalk App" command palette group,
-  and a "Your mTalk App" section at the top of mobile Settings start a Settings chat in the reserved
-  project on that machine. Settings → General (web) and Settings → Your mTalk App → Recent changes
-  (mobile) list journaled changes with Undo and Approve for pending ones. An optional "History
-  warehouse" card explains owner-run BigQuery export, shows the bundled guide from the local server,
-  and can start a Settings chat about it; nothing contacts BigQuery. Project lists leave the reserved
-  project out until it has an open thread, and its project pages offer no rename, archive or removal.
-  Entry points appear only where the server has the reserved project, so older servers show nothing.
-- **Upstream files touched (one-line hooks):**
+- **What it does:** **Ask mTalk** in the Settings header, a "Your mTalk App" command palette group
+  (also in `>` actions mode), and a "Your mTalk App" section at the top of mobile Settings start a
+  Settings chat in the reserved project on a named machine; a chosen machine that is offline
+  disables the button instead of falling back to another. Settings → General (web/desktop) and
+  Settings → Your mTalk App → Recent changes (mobile, pinned to one machine) list journaled changes
+  with Undo and Approve, a Refresh button, refetch on each visit, and Show more past 20 rows.
+  Approve, and Undo of a tier-2 or tier-3 change, first show the full redacted before and after
+  values and say the change can run code. The optional "History warehouse" card is in web/desktop
+  Settings → General only (mobile reaches the guide through a Settings chat): it explains owner-run
+  BigQuery export, shows the bundled guide from the local server, and can start a Settings chat
+  about it; nothing contacts BigQuery. Project lists, pickers and the palette leave the reserved
+  project out until it has an open thread; it never becomes the remembered or default project and
+  never counts as a project for first-run onboarding. Its project pages offer no rename, pin,
+  archive or removal. Entry points appear only where the server has the reserved project, so older
+  servers show nothing.
+- **Upstream files touched:**
   - `packages/client-runtime/package.json` (`./mtalk/app` export)
   - `apps/web/src/routes/_chat.settings.tsx` (`<AskMtalkButton />`)
   - `apps/web/src/components/settings/SettingsPanels.tsx` (`<MtalkAppGeneralSections />` after App Updates)
-  - `apps/web/src/components/CommandPalette.tsx` (`useMtalkAppPaletteGroups` beside workstreams)
-  - `apps/web/src/hooks/useSidebarProjectGroups.ts` and, on mobile, `features/home/HomeRouteScreen.tsx`
-    and `features/threads/ThreadNavigationSidebar.tsx` (`withoutIdleMtalkAppProjects`)
+  - `apps/web/src/components/CommandPalette.tsx` (`useMtalkAppPaletteGroups` beside workstreams, kept
+    in `>` mode)
+  - `withoutIdleMtalkAppProjects` on project lists: `apps/web/src/hooks/useSidebarProjectGroups.ts`,
+    `apps/web/src/components/CommandPaletteLookups.ts`, and on mobile
+    `features/home/HomeRouteScreen.tsx`, `features/home/HomeScreen.tsx`,
+    `features/threads/ThreadNavigationSidebar.tsx`, `features/threads/new-task-flow-provider.tsx`
+    and `features/keyboard/CommandPalette.tsx`
+  - `isMtalkAppProject` exclusions: `apps/web/src/hooks/useHandleNewThread.ts`
+    (`resolveDefaultProjectRef`), `apps/web/src/routes/_chat.index.tsx` (most recent project),
+    `apps/web/src/components/onboarding/FirstRunGate.tsx` (project count), and
+    `apps/mobile/src/features/threads/useRememberThreadProject.ts` (last project, like scratch)
   - `apps/web/src/components/settings/ProjectSettingsPanel.tsx` and
-    `apps/mobile/src/features/settings/SettingsProjectOverviewRouteScreen.tsx` (`reserved` gate on
-    name, archive, checkout removal and Danger)
+    `apps/mobile/src/features/settings/SettingsProjectOverviewRouteScreen.tsx`: a `reserved` flag
+    that disables the name field and hides the Organize (pin, archive), checkout removal and Danger
+    sections
   - `apps/mobile/src/features/settings/SettingsRouteScreen.tsx` (`useMtalkAppSettingsSections`),
-    `apps/mobile/src/Stack.tsx` (`SettingsMtalkAppChanges` screen), `apps/mobile/vite.config.ts`
-    (react test list)
-  - Tests: one case in `apps/web/src/components/settings/ProjectSettingsPanel.browser.test.tsx`
+    `apps/mobile/src/features/settings/settings-search.ts` (keywords for the two rows, and an
+    optional `searchId` so per-machine row ids share one keyword entry), `apps/mobile/src/Stack.tsx`
+    (`SettingsMtalkAppChanges` screen), `apps/mobile/vite.config.ts` (react test list)
+  - Translations: the 22 web and mobile catalogs in `apps/{web,mobile}/src/i18n/translations/`
+  - Tests: `apps/web/src/components/settings/ProjectSettingsPanel.browser.test.tsx` and
+    `apps/web/src/components/CommandPalette.browser.test.tsx` ("Your mTalk App" cases)
 - **Fork-only implementation:** `packages/client-runtime/src/mtalk/app.ts`,
   `apps/web/src/mtalk/app/`, `apps/mobile/src/mtalk/app/`.
-- **On conflict:** take upstream's change, then re-add the hook lines above. The Recent changes row
-  on mobile opens its page with `openSettings` instead of a `SettingsPageTarget`: adding a 26th target
+- **On conflict:** take upstream's change, then re-add the hooks above. The Recent changes row on
+  mobile opens its page with `openSettings` instead of a `SettingsPageTarget`: adding a 26th target
   breaks `SettingsRow`'s `navigation.navigate(target)` union typing.
 - **Still works when:** `packages/client-runtime/src/mtalk/app.test.ts`,
-  `apps/web/src/mtalk/app/MtalkApp.browser.test.tsx`, the ProjectSettingsPanel "Your mTalk App" case
-  and `apps/mobile/src/mtalk/app/MtalkApp.test.tsx` pass, with web and mobile typecheck and
-  `vp run check:mtalk`.
+  `apps/web/src/mtalk/app/MtalkApp.browser.test.tsx`, the ProjectSettingsPanel and CommandPalette
+  "Your mTalk App" cases and `apps/mobile/src/mtalk/app/MtalkApp.test.tsx` pass, with web and mobile
+  typecheck, `gt generate --check` and `vp run check:mtalk`.

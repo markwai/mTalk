@@ -2087,13 +2087,16 @@ function OpenCommandPaletteDialog(props: {
     enabled: !isLinkedThreadSearch,
   });
   const workstreamPaletteGroups = useWorkstreamPaletteGroups(threadSearchQuery);
-  const mtalkAppPaletteGroups = useMtalkAppPaletteGroups(threadSearchQuery);
+  const mtalkAppPaletteGroups = useMtalkAppPaletteGroups(
+    isActionsOnly ? deferredQuery.slice(1) : threadSearchQuery,
+  );
   const filteredGroups = [
     ...baseFilteredGroups,
     ...fleetPaletteGroups,
     ...(currentView === null && !isActionsOnly && !isLinkedThreadSearch
-      ? [...workstreamPaletteGroups, ...mtalkAppPaletteGroups]
+      ? workstreamPaletteGroups
       : []),
+    ...(currentView === null && !isLinkedThreadSearch ? mtalkAppPaletteGroups : []),
   ];
 
   function captureProjectViewCurrent(): () => boolean {

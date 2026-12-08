@@ -355,7 +355,7 @@ describe("project organization", () => {
 });
 
 describe("Your mTalk App", () => {
-  it("withholds rename, archive and removal for the reserved project", async () => {
+  it("withholds rename, pin, archive and removal for the reserved project", async () => {
     setup();
     state.projects = [
       {
@@ -371,7 +371,7 @@ describe("Your mTalk App", () => {
     expect(nameInput(screen).disabled).toBe(true);
     expect(screen.container.textContent).not.toContain("Remove project");
     await expect.element(page.getByRole("button", { name: "Archive" })).not.toBeInTheDocument();
-    await expect.element(page.getByRole("switch", { name: "Pin project" })).toBeInTheDocument();
+    await expect.element(page.getByRole("switch", { name: "Pin project" })).not.toBeInTheDocument();
   });
 });
 

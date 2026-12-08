@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Cause from "effect/Cause";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import {
+  AuthAccessWriteScope,
+  AuthOrchestrationOperateScope,
+  AuthProvidersManageScope,
   AuthSettingsWriteScope,
   EnvironmentId,
   MTALK_APP_PROJECT_ID,
@@ -17,9 +21,13 @@ import {
   canConfirmMtalkPendingChange,
   canUndoMtalkConfigChange,
   findMtalkAppProject,
+  formatMtalkConfigFullValue,
   isMtalkAppProject,
+  isMtalkConfigDiffTruncated,
   mtalkConfigActorKind,
+  mtalkConfigCommandError,
   mtalkConfigDiffTarget,
+  mtalkConfigUndoNeedsReview,
   summarizeMtalkConfigValue,
   withoutIdleMtalkAppProjects,
 } from "./app.ts";
@@ -32,7 +40,8 @@ const thread = (
   environmentId: EnvironmentId,
   projectId: ProjectId,
   archivedAt: string | null = null,
-) => ({ environmentId, projectId, archivedAt });
+  deletedAt: string | null = null,
+) => ({ environmentId, projectId, archivedAt, deletedAt });
 const diff = {
   scope: "serverSettings" as const,
   path: "enableAssistantStreaming",
@@ -57,6 +66,14 @@ describe("Your mTalk App project visibility", () => {
     expect(
       withoutIdleMtalkAppProjects(projects, [
         thread(mac, MTALK_APP_PROJECT_ID, "2026-12-01T00:00:00.000Z"),
+      ]),
+    ).toEqual([project(mac, code)]);
+  });
+
+  it("treats a deleted thread as no thread", () => {
+    expect(
+      withoutIdleMtalkAppProjects(projects, [
+        thread(mac, MTALK_APP_PROJECT_ID, null, "2026-12-01T00:00:00.000Z"),
       ]),
     ).toEqual([project(mac, code)]);
   });
@@ -106,7 +123,7 @@ describe("Recent changes helpers", () => {
     expect(mtalkConfigActorKind("client:abc")).toBe("settings");
     expect(mtalkConfigActorKind("cli:abc")).toBe("cli");
     expect(mtalkConfigActorKind("outside-client")).toBe("agent");
-    expect(mtalkConfigActorKind("thread-1")).toBe("chat");
+    expect(mtalkConfigActorKind("thread-1")).toBe("thread");
   });
 
   it("summarizes values and unset sides", () => {
@@ -116,6 +133,38 @@ describe("Recent changes helpers", () => {
     const long = summarizeMtalkConfigValue("x".repeat(200), true);
     expect(long).toHaveLength(80);
     expect(long?.endsWith("…")).toBe(true);
+  });
+
+  it("shows a whole value, pretty-printed, for review", () => {
+    const servers = { github: { command: "npx", args: ["-y", "@modelcontextprotocol/server"] } };
+    expect(formatMtalkConfigFullValue(servers, true)).toBe(JSON.stringify(servers, null, 2));
+    expect(formatMtalkConfigFullValue("x".repeat(200), true)).toBe("x".repeat(200));
+    expect(formatMtalkConfigFullValue("[redacted]", true)).toBe("[redacted]");
+    expect(formatMtalkConfigFullValue(undefined, false)).toBeNull();
+    expect(formatMtalkConfigFullValue(null, true)).toBe("null");
+  });
+
+  it("flags a diff whose summary was cut short", () => {
+    expect(isMtalkConfigDiffTruncated(diff)).toBe(false);
+    expect(isMtalkConfigDiffTruncated({ ...diff, after: "x".repeat(81) })).toBe(true);
+    expect(
+      isMtalkConfigDiffTruncated({ ...diff, before: "x".repeat(81), beforeExists: false }),
+    ).toBe(false);
+  });
+
+  it("reviews Undo for every change above tier 1", () => {
+    expect(mtalkConfigUndoNeedsReview(change)).toBe(false);
+    expect(mtalkConfigUndoNeedsReview({ ...change, tier: "tier2" })).toBe(true);
+    expect(mtalkConfigUndoNeedsReview({ ...change, tier: "tier3" })).toBe(true);
+  });
+
+  it("reports command failures, and nothing for success or interruption", () => {
+    expect(mtalkConfigCommandError(AsyncResult.success(null))).toBeNull();
+    expect(mtalkConfigCommandError(AsyncResult.failure(Cause.interrupt()))).toBeNull();
+    expect(
+      mtalkConfigCommandError(AsyncResult.failure(Cause.fail({ message: "Config changed." }))),
+    ).toBe("Config changed.");
+    expect(mtalkConfigCommandError(AsyncResult.failure(Cause.fail({ code: "storage" })))).toBe("");
   });
 
   it("formats the changed path", () => {
@@ -152,11 +201,19 @@ describe("createMtalkAppEnvironmentAtoms", () => {
   );
   const atoms = createMtalkAppEnvironmentAtoms(runtime);
 
-  it("guards Undo and Approve behind settings write access", () => {
-    expect(atoms.revert.requiredScopes({ changeId: "c1" })).toContain(AuthSettingsWriteScope);
-    expect(atoms.confirm.requiredScopes({ pendingId: "p1", confirmationToken: "token" })).toContain(
+  it("guards Undo and Approve behind every scope a config write can touch", () => {
+    const scopes = [
       AuthSettingsWriteScope,
+      AuthProvidersManageScope,
+      AuthOrchestrationOperateScope,
+      AuthAccessWriteScope,
+    ];
+    expect([...atoms.revert.requiredScopes({ changeId: "c1" })].toSorted()).toEqual(
+      scopes.toSorted(),
     );
+    expect(
+      [...atoms.confirm.requiredScopes({ pendingId: "p1", confirmationToken: "token" })].toSorted(),
+    ).toEqual(scopes.toSorted());
     const registry = AtomRegistry.make();
     expect(registry.get(atoms.revert.permissionAtom(mac))).toBe(false);
     registry.dispose();

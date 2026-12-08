@@ -376,7 +376,7 @@ function ProjectOverviewContent(props: {
         </View>
       </SettingsSection>
 
-      {canOrganize ? (
+      {canOrganize && !reserved ? (
         <SettingsSection title={gt`Organize`}>
           <SettingsSwitchRow
             icon="pin"
@@ -390,19 +390,17 @@ function ProjectOverviewContent(props: {
             disabled={isOrganizing || offline}
             onValueChange={(pinned) => void organize({ pinned })}
           />
-          {reserved ? null : (
-            <SettingsActionRow
-              icon="archivebox"
-              label={props.group.archived ? gt`Unarchive project` : gt`Archive project`}
-              description={
-                props.group.archived
-                  ? gt`Hidden from project pickers. Threads and files are kept.`
-                  : gt`Hides the project from project pickers. Threads and files are kept.`
-              }
-              disabled={isOrganizing || offline}
-              onPress={() => void organize({ archived: !props.group.archived })}
-            />
-          )}
+          <SettingsActionRow
+            icon="archivebox"
+            label={props.group.archived ? gt`Unarchive project` : gt`Archive project`}
+            description={
+              props.group.archived
+                ? gt`Hidden from project pickers. Threads and files are kept.`
+                : gt`Hides the project from project pickers. Threads and files are kept.`
+            }
+            disabled={isOrganizing || offline}
+            onPress={() => void organize({ archived: !props.group.archived })}
+          />
         </SettingsSection>
       ) : null}
 

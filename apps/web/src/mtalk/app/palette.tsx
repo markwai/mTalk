@@ -29,7 +29,7 @@ export function useMtalkAppPaletteGroups(query: string): readonly CommandPalette
         Number(b.environmentId === primaryEnvironmentId) -
         Number(a.environmentId === primaryEnvironmentId),
     );
-  const needle = query.trim().toLowerCase();
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const items: CommandPaletteActionItem[] = [];
   for (const project of targets) {
     const machine =
@@ -38,8 +38,8 @@ export function useMtalkAppPaletteGroups(query: string): readonly CommandPalette
     const title =
       targets.length > 1 ? gt`Ask mTalk on ${{ machine }}` : gt`Ask mTalk: new Settings chat`;
     const searchTerms = ["Your mTalk App", "Ask mTalk", "Settings chat", machine];
-    if (needle && ![title, ...searchTerms].some((text) => text.toLowerCase().includes(needle)))
-      continue;
+    const haystack = [title, ...searchTerms].join(" ").toLowerCase();
+    if (!tokens.every((token) => haystack.includes(token))) continue;
     items.push({
       kind: "action",
       value: `mtalk-app:${project.environmentId}`,

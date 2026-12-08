@@ -8,7 +8,7 @@ import {
   type ProjectId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import type { Atom } from "effect/reactivity";
+import { AtomRegistry, type Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -25,14 +25,21 @@ export function createMtalkAppEnvironmentAtoms<R, E>(
   const changes = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "mtalk:app:changes",
     tag: WS_METHODS.mtalkConfigChanges,
+    // Another device or a running thread may have changed settings since: refetch on every visit.
+    staleTimeMs: 0,
   });
+  // Undo and Approve settle only once the list shows the result, so their buttons stay busy
+  // until then instead of offering the same row again.
   const refreshChanges = (
     target: { readonly environmentId: EnvironmentId },
-    registry: { readonly refresh: (atom: Atom.Atom<unknown>) => void },
-  ) =>
-    Effect.sync(() =>
-      registry.refresh(changes({ environmentId: target.environmentId, input: {} })),
-    );
+    registry: AtomRegistry.AtomRegistry,
+  ) => {
+    const list = changes({ environmentId: target.environmentId, input: {} });
+    return Effect.suspend(() => {
+      registry.refresh(list);
+      return AtomRegistry.getResult(registry, list, { suspendOnWaiting: true });
+    }).pipe(Effect.ignore, Effect.timeoutOption("15 seconds"), Effect.asVoid);
+  };
   return {
     project: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "mtalk:app:project",
@@ -122,22 +129,51 @@ export function findMtalkAppProject<
   );
 }
 
-export type MtalkConfigActorKind = "settings" | "cli" | "chat" | "agent";
+/** `thread` is any agent thread: Settings chats and ordinary threads both reach the config tools (D8). */
+export type MtalkConfigActorKind = "settings" | "cli" | "thread" | "agent";
 
 export function mtalkConfigActorKind(actor: string): MtalkConfigActorKind {
   if (actor.startsWith("client:")) return "settings";
   if (actor.startsWith("cli:")) return "cli";
   if (actor === "outside-client") return "agent";
-  return "chat";
+  return "thread";
 }
 
 const SUMMARY_LIMIT = 80;
 
+function compactMtalkConfigValue(value: unknown): string {
+  return typeof value === "string" ? value : (JSON.stringify(value) ?? "null");
+}
+
 /** One-line before or after value; `null` when the setting was unset on that side. */
 export function summarizeMtalkConfigValue(value: unknown, exists: boolean): string | null {
   if (!exists) return null;
-  const text = typeof value === "string" ? value : (JSON.stringify(value) ?? "null");
+  const text = compactMtalkConfigValue(value);
   return text.length > SUMMARY_LIMIT ? `${text.slice(0, SUMMARY_LIMIT - 1)}…` : text;
+}
+
+/**
+ * The whole before or after value, pretty-printed, for review before Approve or Undo. The server
+ * already redacted secrets in the diff; `null` when the setting was unset on that side.
+ */
+export function formatMtalkConfigFullValue(value: unknown, exists: boolean): string | null {
+  if (!exists) return null;
+  return typeof value === "string" ? value : (JSON.stringify(value, null, 2) ?? "null");
+}
+
+/** Whether a one-line summary cut either side short, so the row should offer the full values. */
+export function isMtalkConfigDiffTruncated(diff: MtalkConfigDiff): boolean {
+  return [
+    [diff.before, diff.beforeExists],
+    [diff.after, diff.afterExists],
+  ].some(
+    ([value, exists]) => exists === true && compactMtalkConfigValue(value).length > SUMMARY_LIMIT,
+  );
+}
+
+/** Approving a pending change, or undoing a tier-2 or tier-3 one, can run code: review it first. */
+export function mtalkConfigUndoNeedsReview(change: MtalkConfigChange): boolean {
+  return change.tier !== "tier1";
 }
 
 export function mtalkConfigDiffTarget(diff: MtalkConfigDiff): string {
