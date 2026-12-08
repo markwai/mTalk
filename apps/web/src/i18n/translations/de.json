@@ -22591,6 +22591,7 @@
   "bba2028df2049381": "Keine Nutzungsquellen eingerichtet",
   "52157f25f5f28f68": "Als Nutzungshost festlegen",
   "9bd5e4d1f397b4c6": "Kein Nutzungshost",
+  "146520b52fc8d0d7": "No reading",
   "cf9990d66f9f32b4": [
     "Nutzungshost ",
     {
@@ -22681,6 +22682,7 @@
   "5cd3e0924527c904": "Offline oder schreibgeschützt",
   "4e32b887d18eea33": "Arbeitsstrang umbenennen",
   "49654d48addaa354": "In Arbeitsstrang verschieben",
+  "6e877b0f8c1cf78e": "Nicht gruppiert",
   "3a48db312187f1d0": ["Workstreams, die Threads verlieren: ", ["names"]],
   "54d460870b1e99f7": "Name des Arbeitsstrangs",
   "586fb20f5f179d99": "Name des neuen Workstreams",
@@ -22723,7 +22725,6 @@
   "333a48ed66e5b1cc": ["Verknüpft mit #", ["number"]],
   "bc5120157c1d7d50": ["Gestartet von ", ["title"]],
   "5af6c787b9730f25": "Automatisch sortiert",
-  "6e877b0f8c1cf78e": "Nicht gruppiert",
   "dd0e66edfc365dd3": [["title"], " auswählen"],
   "0308bab3285da649": "Zurückgestellt",
   "a513fe804629308e": "Zu Arbeitsstrang hinzufügen",

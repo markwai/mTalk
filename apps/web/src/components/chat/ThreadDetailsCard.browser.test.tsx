@@ -53,6 +53,7 @@ function Card({
   automationRows = 0,
   serverOverflowRows = 0,
   issueListRows = 0,
+  headerHeight = 0,
 }: {
   threadRef: ScopedThreadRef;
   inline: boolean;
@@ -65,6 +66,8 @@ function Card({
   serverOverflowRows?: number;
   /** Rows of 100px that expanded linked issues add, which density ignores. */
   issueListRows?: number;
+  /** Height of a card stacked above, which shares the placement height. */
+  headerHeight?: number;
 }) {
   return (
     // The web root renders in StrictMode, which re-runs ref callbacks on every mount.
@@ -86,6 +89,7 @@ function Card({
           anchor={fixture.anchor}
           handle={fixture.handle}
           contentKey={String(rows)}
+          header={headerHeight > 0 ? <div style={{ height: headerHeight }} /> : undefined}
         >
           {(density) => (
             <>
@@ -203,6 +207,18 @@ it("returns to full density when hidden items make the content fit", async () =>
 
   await screen.rerender(<Card threadRef={threadB} inline fixture={fixture} rows={2} />);
   await expect.element(card).toHaveAttribute("data-density", "full");
+});
+
+it("leaves room for a header card stacked above", async () => {
+  using fixture = setup();
+  await using screen = await render(<Card threadRef={threadB} inline fixture={fixture} rows={3} />);
+  const card = page.getByRole("region", { name: "Thread details" });
+  await expect.element(card).toHaveAttribute("data-density", "full");
+
+  await screen.rerender(
+    <Card threadRef={threadB} inline fixture={fixture} rows={3} headerHeight={200} />,
+  );
+  await expect.element(card).toHaveAttribute("data-density", "compact");
 });
 
 it("keeps full density when many automations make the content tall", async () => {

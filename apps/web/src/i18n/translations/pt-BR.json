@@ -22543,6 +22543,7 @@
   "bba2028df2049381": "Nenhuma fonte de uso configurada",
   "52157f25f5f28f68": "Definir como host de uso",
   "9bd5e4d1f397b4c6": "Sem host de uso",
+  "146520b52fc8d0d7": "No reading",
   "cf9990d66f9f32b4": [
     "O host de uso ",
     {
@@ -22627,6 +22628,7 @@
   "5cd3e0924527c904": "Offline ou somente leitura",
   "4e32b887d18eea33": "Renomear fluxo de trabalho",
   "49654d48addaa354": "Mover para fluxo de trabalho",
+  "6e877b0f8c1cf78e": "Não agrupado",
   "3a48db312187f1d0": ["Frentes que perdem conversas: ", ["names"]],
   "54d460870b1e99f7": "Nome do fluxo de trabalho",
   "586fb20f5f179d99": "Nome do novo fluxo de trabalho",
@@ -22664,7 +22666,6 @@
   "333a48ed66e5b1cc": ["Compartilha #", ["number"]],
   "bc5120157c1d7d50": ["Iniciado por ", ["title"]],
   "5af6c787b9730f25": "Organizado automaticamente",
-  "6e877b0f8c1cf78e": "Não agrupado",
   "dd0e66edfc365dd3": ["Selecionar ", ["title"]],
   "0308bab3285da649": "Adiada",
   "a513fe804629308e": "Adicionar ao fluxo de trabalho",

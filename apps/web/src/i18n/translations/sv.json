@@ -22389,6 +22389,7 @@
   "bba2028df2049381": "Inga användningskällor konfigurerade",
   "52157f25f5f28f68": "Ange som användningsvärd",
   "9bd5e4d1f397b4c6": "Ingen användningsvärd",
+  "146520b52fc8d0d7": "No reading",
   "cf9990d66f9f32b4": [
     "Användningsvärden ",
     {
@@ -22473,6 +22474,7 @@
   "5cd3e0924527c904": "Offline eller skrivskyddad",
   "4e32b887d18eea33": "Byt namn på arbetsflödet",
   "49654d48addaa354": "Flytta till arbetsflöde",
+  "6e877b0f8c1cf78e": "Ogrupperad",
   "3a48db312187f1d0": ["Arbetsströmmar som förlorar trådar: ", ["names"]],
   "54d460870b1e99f7": "Arbetsflödets namn",
   "586fb20f5f179d99": "Namn på ny arbetsström",
@@ -22510,7 +22512,6 @@
   "333a48ed66e5b1cc": ["Delar #", ["number"]],
   "bc5120157c1d7d50": ["Startad av ", ["title"]],
   "5af6c787b9730f25": "Sorterad automatiskt",
-  "6e877b0f8c1cf78e": "Ogrupperad",
   "dd0e66edfc365dd3": ["Välj ", ["title"]],
   "0308bab3285da649": "Snoozad",
   "a513fe804629308e": "Lägg till i arbetsflöde",

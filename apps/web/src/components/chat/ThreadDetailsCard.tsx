@@ -20,12 +20,16 @@ import {
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 
+// Matches the gap-2 between the header card and this one.
+const HEADER_GAP = 8;
+
 export function ThreadDetailsCard({
   threadRef,
   anchor,
   handle,
   contentKey,
   onContextMenu,
+  header,
   children,
 }: {
   threadRef: ScopedThreadRef;
@@ -34,6 +38,8 @@ export function ThreadDetailsCard({
   /** Changes when the set of rendered items changes, so cached heights are measured again. */
   contentKey: string;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
+  /** A separate card stacked above this one; it shares the height this card would get. */
+  header?: ReactNode;
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
   const gt = useGT();
@@ -56,7 +62,20 @@ export function ThreadDetailsCard({
   });
   const contentHeights =
     measurements.key === measurementKey ? measurements.heights : { full: 0, compact: 0 };
-  const height = placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - 52);
+  const [headerElement, setHeaderElement] = useState<HTMLDivElement | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the header card's DOM height so this card's height budget leaves room for it
+  useLayoutEffect(() => {
+    if (!headerElement) return;
+    const measure = () => setHeaderHeight(headerElement.offsetHeight);
+    measure();
+    return observeResize(headerElement, measure);
+  }, [headerElement]);
+  const headerOffset = header && headerHeight > 0 ? headerHeight + HEADER_GAP : 0;
+  const height = Math.max(
+    0,
+    (placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - 52)) - headerOffset,
+  );
   const density = resolveThreadDetailsCardDensity(height, contentHeights);
   const measureDetailsCard = canvas?.measureDetailsCard;
   const cardWidth = preferredPlacement?.width;
@@ -99,7 +118,7 @@ export function ThreadDetailsCard({
         measureDetailsCard?.({
           threadRef: { environmentId, threadId },
           width: cardWidth,
-          fullContentHeight: next,
+          fullContentHeight: next + headerOffset,
         });
       }
     };
@@ -113,6 +132,7 @@ export function ThreadDetailsCard({
     measureDetailsCard,
     environmentId,
     threadId,
+    headerOffset,
   ]);
   const card = (
     <div
@@ -121,7 +141,15 @@ export function ThreadDetailsCard({
         mode === "popover" &&
           "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
-      style={placement ? { maxHeight: height } : undefined}
+      style={
+        placement
+          ? { maxHeight: height }
+          : headerOffset > 0
+            ? {
+                maxHeight: `calc(min(calc(100dvh - 6.5rem), calc(var(--available-height, 100dvh) - 1rem)) - ${headerOffset}px)`,
+              }
+            : undefined
+      }
       onContextMenu={onContextMenu}
       data-thread-details-card
     >
@@ -130,6 +158,11 @@ export function ThreadDetailsCard({
       </ScrollArea>
     </div>
   );
+  const headerSlot = header ? (
+    <div ref={setHeaderElement} className="shrink-0 empty:hidden">
+      {header}
+    </div>
+  ) : null;
   return (
     <Popover
       handle={handle}
@@ -165,7 +198,7 @@ export function ThreadDetailsCard({
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
           // Skip the return transition to avoid overlapping the rising preview.
           className={cn(
-            "absolute z-20",
+            "absolute z-20 flex flex-col gap-2",
             topInset > 0 && "transition-[top] duration-150 ease-out motion-reduce:transition-none",
           )}
           style={{
@@ -177,6 +210,7 @@ export function ThreadDetailsCard({
           data-density={density}
           data-thread-details-panel="inline"
         >
+          {headerSlot}
           {card}
         </aside>
       ) : null}
@@ -202,7 +236,12 @@ export function ThreadDetailsCard({
         padding="none"
       >
         {mode === "popover" ? (
-          <div data-density={density} data-thread-details-panel="popover">
+          <div
+            className="flex flex-col gap-2"
+            data-density={density}
+            data-thread-details-panel="popover"
+          >
+            {headerSlot}
             {card}
           </div>
         ) : null}
