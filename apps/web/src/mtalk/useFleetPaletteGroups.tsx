@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useClientSettings } from "../hooks/useSettings";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { fleetHitState } from "@t3tools/client-runtime/mtalk/fleet";
 import type { FleetRepoEntry } from "@t3tools/contracts";
@@ -41,6 +42,7 @@ export function useFleetPaletteGroups(input: {
   readonly enabled: boolean;
 }): ReadonlyArray<CommandPaletteGroup> {
   const { query, existingThreadKeys, enabled } = input;
+  const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
   const gt = useGT();
   const messages = useMessages();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -76,6 +78,7 @@ export function useFleetPaletteGroups(input: {
   const groups: CommandPaletteGroup[] = [];
 
   const fleetMatches = matches.filter((m) => {
+    if (workstreamsEnabled && m.workstreamLead) return false;
     const key = `thread:${m.environmentId}:${m.threadId}`;
     if (fleetHitState(m, presentations) !== "open" || m.archived || m.source === "tool")
       return true;
@@ -145,6 +148,9 @@ export function useFleetPaletteGroups(input: {
       return {
         kind: "action",
         value: `mtalk-fleet:${match.environmentId}:${match.threadId}:${match.source}`,
+        ...(match.source === "title"
+          ? { threadRef: scopeThreadRef(match.environmentId, match.threadId) }
+          : {}),
         title: match.title,
         searchTitle: `${match.title} ${match.snippet} ${match.machineLabel} ${match.projectTitle}`,
         searchTerms: [trimmed, match.title, match.machineLabel, match.projectTitle, match.snippet],

@@ -44,6 +44,7 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
+import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
 
 export function HomeRouteScreen() {
   const gt = useGT();
@@ -123,17 +124,18 @@ export function HomeRouteScreen() {
     setSelectedProjectKey,
   } = useHomeListOptions(availableEnvironmentIds);
   const selectedEnvironmentId = listOptions.selectedEnvironmentId;
+  const listedProjects = withoutIdleMtalkAppProjects(projects, threads);
   const projectScopes = useMemo(
     () =>
       buildHomeProjectScopes(
         {
-          projects,
+          projects: listedProjects,
           environmentId: selectedEnvironmentId,
           projectGroupingMode: listOptions.projectGroupingMode,
         },
         m,
       ),
-    [listOptions.projectGroupingMode, projects, selectedEnvironmentId, m],
+    [listOptions.projectGroupingMode, listedProjects, selectedEnvironmentId, m],
   );
   const projectFilterOptions = useMemo(
     () =>

@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { EnvironmentId, ProjectId, RuntimeMode } from "@t3tools/contracts";
+import {
+  MTALK_APP_PROJECT_ID,
+  type EnvironmentId,
+  type ProjectId,
+  type RuntimeMode,
+} from "@t3tools/contracts";
 
 const testState = vi.hoisted(() => {
   type ProjectFile = { readonly defaultThreadEnvMode?: "local" | "worktree" } | null;
@@ -180,6 +185,10 @@ vi.mock("@t3tools/client-runtime/environment", () => ({
 vi.mock("@t3tools/contracts", () => ({
   DEFAULT_RUNTIME_MODE: "default",
   DEFAULT_SERVER_SETTINGS: {},
+  MTALK_APP_PROJECT_ID: "mtalk:your-app",
+}));
+vi.mock("@t3tools/client-runtime/mtalk/app", () => ({
+  isMtalkAppProject: (project: { id: string }) => project.id === "mtalk:your-app",
 }));
 vi.mock("../mtalk/workstreams/actionState", () => ({ clearWorkstreamDraftAssignment: vi.fn() }));
 vi.mock("@t3tools/shared/projectSettings", () => ({
@@ -492,6 +501,11 @@ describe("default project selection", () => {
         [],
         "last-used:project",
       ),
+    ).toEqual({ environmentId: "first", projectId: "project" });
+    // Your mTalk App is never the default, even when last used or first in order.
+    const reserved = { ...projects[1]!, id: MTALK_APP_PROJECT_ID };
+    expect(
+      resolveDefaultProjectRef([reserved, projects[0]!], [], `last-used:${MTALK_APP_PROJECT_ID}`),
     ).toEqual({ environmentId: "first", projectId: "project" });
   });
 });

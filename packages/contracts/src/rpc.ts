@@ -8,6 +8,7 @@ import {
   MtalkConfigSchemaInput,
   MtalkConfigUpdateInput,
   MtalkConfigConfirmInput,
+  MtalkConfigChangesInput,
   MtalkConfigRevertInput,
   MtalkConfigReadResult,
   MtalkConfigSchemaResult,
@@ -2738,7 +2739,7 @@ const WsMtalkAppConfirmRpc = Rpc.make(WS_METHODS.mtalkConfigConfirm, {
   error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
 });
 const WsMtalkAppChangesRpc = Rpc.make(WS_METHODS.mtalkConfigChanges, {
-  payload: Schema.Struct({}),
+  payload: MtalkConfigChangesInput,
   success: MtalkConfigChangesResult,
   error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
 });

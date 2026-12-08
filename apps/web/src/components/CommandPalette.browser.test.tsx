@@ -1,5 +1,11 @@
 import { threadKey } from "@t3tools/client-runtime/state/entities";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  EnvironmentId,
+  MTALK_APP_PROJECT_ID,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -18,6 +24,7 @@ const entities = vi.hoisted(() => ({
   activeThread: undefined as Thread | undefined,
   delegatedUnderParent: new Set<string>() as ReadonlySet<string>,
   handleNewThread: vi.fn(async () => undefined),
+  canOperate: false,
 }));
 vi.mock("../state/server", async (original) => {
   const actual = await original<typeof import("../state/server")>();
@@ -51,6 +58,23 @@ vi.mock("../state/entities", async (original) => ({
   useDelegatedUnderParent: () => entities.delegatedUnderParent,
 }));
 
+// Your mTalk App's palette entry needs permission to start a thread on its machine.
+vi.mock("../state/session", async (original) => {
+  const actual = await original<typeof import("../state/session")>();
+  return {
+    ...actual,
+    useEnvironmentsWithScope: ((
+      environments: ReadonlyArray<{ readonly environmentId: EnvironmentId }>,
+      scope: string,
+    ) => {
+      const granted = actual.useEnvironmentsWithScope(environments, scope as never);
+      return entities.canOperate && scope === AuthOrchestrationOperateScope
+        ? new Set(environments.map((environment) => environment.environmentId))
+        : granted;
+    }) as typeof actual.useEnvironmentsWithScope,
+  };
+});
+
 function setup(state: Partial<typeof entities> = {}) {
   // Earlier browser test files share this origin's localStorage; a remembered project
   // that is not listed here hides the default "New thread in <project>" row.
@@ -60,6 +84,7 @@ function setup(state: Partial<typeof entities> = {}) {
   entities.threads = state.threads ?? [];
   entities.activeThread = state.activeThread;
   entities.delegatedUnderParent = state.delegatedUnderParent ?? new Set();
+  entities.canOperate = state.canOperate ?? false;
   entities.handleNewThread.mockClear();
 }
 
@@ -383,5 +408,34 @@ describe("CommandPalette open intents", () => {
 
     await userEvent.keyboard("{Escape}");
     await expect.element(palette).not.toBeInTheDocument();
+  });
+});
+
+describe("Your mTalk App", () => {
+  const reserved = { ...makeProject("Your mTalk App"), id: MTALK_APP_PROJECT_ID };
+
+  it("keeps Ask mTalk in actions-only mode and matches every word", async () => {
+    setup({ projects: [makeProject("server"), reserved], canOperate: true });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette({ query: ">chat settings" });
+    await expect
+      .element(page.getByRole("option", { name: "Ask mTalk: new Settings chat" }))
+      .toBeVisible();
+    await userEvent.fill(page.getByPlaceholder(/Search/), ">settings zebra");
+    await expect
+      .element(page.getByRole("option", { name: "Ask mTalk: new Settings chat" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("leaves the idle reserved project out of New thread in...", async () => {
+    setup({ projects: [makeProject("server"), reserved], canOperate: true });
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+
+    openCommandPalette({ open: "new-thread-in" });
+    await expect.element(page.getByRole("option", { name: /server/ })).toBeVisible();
+    await expect
+      .element(page.getByRole("option", { name: /Your mTalk App/ }))
+      .not.toBeInTheDocument();
   });
 });

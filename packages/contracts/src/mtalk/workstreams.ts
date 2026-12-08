@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { EnvironmentId, ThreadId, NonNegativeInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
+import { MessageId, ProjectId } from "../baseSchemas.ts";
 import { ModelSelection } from "../modelSelection.ts";
 import { ThreadPullRequestLink } from "../threadPullRequest.ts";
 
@@ -10,6 +11,8 @@ export const WORKSTREAM_MODELS = [
 ] as const;
 
 export const MTALK_WORKSTREAM_WS_METHODS = {
+  mtalkWorkstreamsSnapshot: "mtalk.workstreams.snapshot",
+  mtalkWorkstreamsLaunch: "mtalk.workstreams.launch",
   mtalkWorkstreamsEvidence: "mtalk.workstreams.evidence",
   mtalkWorkstreamsDigest: "mtalk.workstreams.digest",
   mtalkWorkstreamsStatus: "mtalk.workstreams.status",
@@ -179,3 +182,31 @@ export const WorkstreamBriefReadResult = Schema.Struct({
   goal: Schema.NullOr(Schema.String),
 });
 export type WorkstreamBriefReadResult = typeof WorkstreamBriefReadResult.Type;
+
+export const WorkstreamSnapshot = Schema.Struct({
+  name: ExistingWorkstreamName,
+  leadThreadId: ThreadId,
+  goal: Schema.String,
+  members: Schema.Array(
+    Schema.Struct({
+      ...WorkstreamRef.fields,
+      title: Schema.String,
+      machine: Schema.String,
+      projectId: Schema.NullOr(ProjectId),
+      state: Schema.String,
+      lastUser: Schema.String,
+      lastAssistant: Schema.String,
+      reachable: Schema.Boolean,
+    }),
+  ),
+});
+export type WorkstreamSnapshot = typeof WorkstreamSnapshot.Type;
+export const WorkstreamLaunch = Schema.Struct({
+  name: ExistingWorkstreamName,
+  threadId: ThreadId,
+  messageId: MessageId,
+  projectId: ProjectId,
+  modelSelection: ModelSelection,
+  text: Schema.String,
+});
+export type WorkstreamLaunch = typeof WorkstreamLaunch.Type;

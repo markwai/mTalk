@@ -1,3 +1,4 @@
+import { launchedWorkstream } from "@t3tools/shared/mtalk/workstreamChat";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { RegistryContext } from "@effect/atom-react";
@@ -64,7 +65,32 @@ export function WorkstreamEngine() {
   const readingBriefs = useRef(false);
   const connectedBefore = useRef<readonly EnvironmentId[]>([]);
   const organizerBefore = useRef<EnvironmentId | null>(null);
+  const membershipRunning = useRef(new Set<string>());
+  const membershipRetry = useRef(new Map<string, number>());
   const observed = useRef(new Map<string, { signature: string; at: number }>());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- durable launch evidence assigns a lead's new threads even while cheap models are unavailable
+  useEffect(() => {
+    if (!data.enabled) return;
+    for (const thread of data.threads) {
+      const name = launchedWorkstream(thread, data.threads);
+      const key = threadKey(thread);
+      if (
+        name &&
+        !thread.excluded &&
+        !thread.scheduled &&
+        thread.automaticEligible &&
+        !membershipRunning.current.has(key) &&
+        (membershipRetry.current.get(key) ?? 0) <= Date.now()
+      ) {
+        membershipRunning.current.add(key);
+        void move([thread], name)
+          .then(() => {
+            membershipRetry.current.set(key, Date.now() + 30_000);
+          })
+          .finally(() => membershipRunning.current.delete(key));
+      }
+    }
+  }, [data.enabled, data.threads, move]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a client clock evaluates age thresholds; no server work runs without a client
   useEffect(() => {
     if (!data.enabled) return;

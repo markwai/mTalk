@@ -443,6 +443,10 @@
       "types": "./src/mtalk/workstreamRpc.ts",
       "default": "./src/mtalk/workstreamRpc.ts"
     },
+    "./mtalk/app": {
+      "types": "./src/mtalk/app.ts",
+      "default": "./src/mtalk/app.ts"
+    },
     "./mtalk/fleet": {
       "types": "./src/mtalk/fleet.ts",
       "default": "./src/mtalk/fleet.ts"

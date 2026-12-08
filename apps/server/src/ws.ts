@@ -3057,8 +3057,13 @@ export const layerWsRpc = (
           withAppConfig((s) =>
             s.confirm(input, { actor: `client:${currentSession.sessionId}`, human: true }),
           ),
-        [WS_METHODS.mtalkConfigChanges]: () =>
-          withAppConfig((s) => s.changes({ includeTokens: true })),
+        [WS_METHODS.mtalkConfigChanges]: (input) =>
+          withAppConfig((s) =>
+            s.changes({
+              includeTokens: true,
+              ...(input.limit === undefined ? {} : { limit: input.limit }),
+            }),
+          ),
         [WS_METHODS.mtalkConfigRevert]: (input) =>
           withAppConfig((s) =>
             s.revert(input.changeId, { actor: `client:${currentSession.sessionId}`, human: true }),

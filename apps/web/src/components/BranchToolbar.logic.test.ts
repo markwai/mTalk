@@ -166,16 +166,24 @@ describe("shouldShowComposerContextStrip", () => {
     persistInActiveThreads: false,
     hasActiveProject: true,
     isGitRepo: true,
-    showEnvironmentIndicator: false,
   };
 
-  it("shows a started thread's machine chip when another machine could take it", () => {
+  it("shows a new thread's strip, and a started thread's only when kept and in a repository", () => {
     expect(shouldShowComposerContextStrip(started)).toBe(false);
-    expect(shouldShowComposerContextStrip({ ...started, offersOtherMachines: true })).toBe(true);
+    expect(shouldShowComposerContextStrip({ ...started, isDraftHeroState: true })).toBe(true);
+    expect(shouldShowComposerContextStrip({ ...started, persistInActiveThreads: true })).toBe(true);
+    // The machine has its own chip in the composer, so a plain folder's strip has nothing to hold.
     expect(
       shouldShowComposerContextStrip({
         ...started,
-        offersOtherMachines: true,
+        persistInActiveThreads: true,
+        isGitRepo: false,
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowComposerContextStrip({
+        ...started,
+        isDraftHeroState: true,
         hasActiveProject: false,
       }),
     ).toBe(false);

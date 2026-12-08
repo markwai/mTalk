@@ -1,6 +1,6 @@
 import * as Struct from "effect/Struct";
 import * as Schema from "effect/Schema";
-import { ProjectId } from "../baseSchemas.ts";
+import { PositiveInt, ProjectId } from "../baseSchemas.ts";
 import { ServerSettingsPatch } from "../settings.ts";
 import { KeybindingsConfig } from "../keybindings.ts";
 import { MtalkProfileConfigureInput } from "./remote.ts";
@@ -98,6 +98,14 @@ export const MtalkConfigConfirmInput = Schema.Struct({
   confirmationToken: Schema.String,
 });
 export const MtalkConfigRevertInput = Schema.Struct({ changeId: Schema.String });
+/** The server keeps 30 days of changes and lists the latest 50 unless asked for up to 200. */
+export const MTALK_CONFIG_CHANGES_DEFAULT_LIMIT = 50;
+export const MTALK_CONFIG_CHANGES_MAX_LIMIT = 200;
+export const MtalkConfigChangesInput = Schema.Struct({
+  limit: Schema.optionalKey(
+    PositiveInt.check(Schema.isLessThanOrEqualTo(MTALK_CONFIG_CHANGES_MAX_LIMIT)),
+  ),
+});
 export const MtalkConfigChangesResult = Schema.Struct({
   changes: Schema.Array(MtalkConfigChange),
   pending: Schema.Array(MtalkPendingChange),

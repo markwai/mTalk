@@ -1,6 +1,7 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
+import { useWorkstreamFullThreadOpen } from "../mtalk/workstreams/chatContext";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
@@ -93,6 +94,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   ProviderInteractionMode,
+  resolveEnvironmentMachineKind,
   resolveIdleCompaction,
   RuntimeMode,
 } from "@t3tools/contracts";
@@ -149,6 +151,7 @@ import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy"
 import { useAtomValue } from "@effect/atom-react";
 import {
   type CSSProperties,
+  type ReactNode,
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
   use,
@@ -236,7 +239,8 @@ import {
   useThreadHandoffBannerItem,
 } from "./chat/ThreadHandoffBanner";
 import { useDeviceState } from "~/state/device";
-import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
+import { BranchToolbar, type BranchToolbarHandle, ComposerMachineControl } from "./BranchToolbar";
+import type { ComposerControlSize } from "./chat/ComposerControl";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
@@ -367,11 +371,11 @@ import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { ThreadDetailsPanel } from "./chat/ThreadDetailsPanel";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
+  type EnvironmentOption,
   offersWorkspaceModes,
   resolveEffectiveEnvMode,
   resolveLocalCheckoutBranchMismatch,
   shouldShowComposerContextStrip,
-  shouldShowEnvironmentIndicator,
 } from "./BranchToolbar.logic";
 import {
   getProviderStatusDismissalKey,
@@ -483,6 +487,12 @@ type ChatViewProps =
       forceExpandedMobileComposer?: boolean;
       /** A side chat in its parent's right panel; the parent keeps the keyboard and workspace UI. */
       embedded?: SideChatParentPanel;
+      composerTop?: ReactNode;
+      conversationBottom?: ReactNode;
+      filterTimelineItems?: <T extends ReturnType<typeof useQuietThreadVisibleTurnItems>[number]>(
+        items: readonly T[],
+      ) => readonly T[];
+      beforeSend?: () => Promise<boolean>;
       routeKind: "server";
       draftId?: never;
     }
@@ -563,6 +573,7 @@ function createPromptHistoryReader(input: {
 }
 
 export default function ChatView(props: ChatViewProps) {
+  const openFullThread = useWorkstreamFullThreadOpen();
   const gt = useGT();
   const messages = useMessages();
   const {
@@ -683,7 +694,12 @@ export default function ChatView(props: ChatViewProps) {
     serverProjection,
     activeProviderThread,
   );
-  const serverVisibleTurnItems = useQuietThreadVisibleTurnItems(routeThreadDetailRef);
+  const rawServerVisibleTurnItems = useQuietThreadVisibleTurnItems(routeThreadDetailRef);
+  const serverVisibleTurnItems =
+    routeKind === "server" && props.filterTimelineItems
+      ? props.filterTimelineItems(rawServerVisibleTurnItems)
+      : rawServerVisibleTurnItems;
+  const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
   const serverThreadHistory = useThreadHistory(routeThreadDetailRef);
   const threadHistoryControls = (() => {
     const historyGaps = serverThreadHistory.gaps ?? [];
@@ -1448,14 +1464,6 @@ export default function ChatView(props: ChatViewProps) {
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
   const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
-  const activeEnvironmentOption =
-    logicalProjectEnvironments.find(
-      (environment) => environment.environmentId === activeThread?.environmentId,
-    ) ?? null;
-  const showComposerEnvironmentIndicator = shouldShowEnvironmentIndicator({
-    activeEnvironment: activeEnvironmentOption,
-    canPickEnvironment: hasMultipleEnvironments,
-  });
 
   const pullRequestLinking = usePullRequestLinking(environmentId);
   // Best effort: the thread already exists, so a failed link is only logged.
@@ -1821,6 +1829,7 @@ export default function ChatView(props: ChatViewProps) {
   };
   const downloadFileAttachmentStable = useStableCallback(downloadFileAttachment);
   const openFileAttachment = (attachment: ChatFileAttachment) => {
+    openFullThread?.();
     if (activeThreadRef) {
       useRightPanelStore.getState().openAttachment(activeThreadRef, attachment);
       return;
@@ -1844,6 +1853,8 @@ export default function ChatView(props: ChatViewProps) {
         ],
   );
   const timelineEntriesInput = {
+    workstreamSendCards:
+      workstreamsEnabled && !!activeThreadShell?.source.tags?.some((t) => t.startsWith("ws-lead:")),
     optimisticMessages: optimisticUserMessages,
     anchoredMessages: anchoredTimelineMessages,
     attachmentUrlById: timelineAttachmentUrlById,
@@ -2099,11 +2110,9 @@ export default function ChatView(props: ChatViewProps) {
     !embedded &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
-      offersOtherMachines: machinePick.control !== null,
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       isGitRepo,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
     });
   const terminalShortcutLabelOptions = {
     context: {
@@ -2159,6 +2168,45 @@ export default function ChatView(props: ChatViewProps) {
     projectGroupingSettings,
     sendInFlightRef,
   });
+  // A draft has no machine to name until it has a project; a started thread names its own even
+  // while its project is not loaded.
+  const machineChipEnvironment =
+    activeThread === undefined ? undefined : environmentById.get(activeThread.environmentId);
+  const machineChipEnvironments: readonly EnvironmentOption[] =
+    activeProject !== null || activeThread === undefined || !isServerThread
+      ? logicalProjectEnvironments
+      : [
+          {
+            environmentId: activeThread.environmentId,
+            projectId: activeThread.projectId,
+            label: machineChipEnvironment?.label ?? activeThread.environmentId,
+            isPrimary: activeThread.environmentId === primaryEnvironment?.environmentId,
+            machine: resolveEnvironmentMachineKind(machineChipEnvironment?.serverConfig ?? null),
+          },
+        ];
+  const composerMachineControl =
+    embedded || !activeThread || machineChipEnvironments.length === 0
+      ? null
+      : (size: ComposerControlSize) => (
+          <ComposerMachineControl
+            size={size}
+            environmentId={activeThread.environmentId}
+            projectId={activeThread.projectId}
+            envLocked={envLocked}
+            autoEnvironmentLabel={autoEnvironmentLabel}
+            onAutoEnvironment={
+              draftId &&
+              !envLocked &&
+              canAutoBalanceEnvironments &&
+              loadBalancingSettings.loadBalancingEnabled
+                ? onAutoEnvironmentStable
+                : undefined
+            }
+            availableEnvironments={machineChipEnvironments}
+            onEnvironmentChange={canChangeEnvironment ? onEnvironmentChangeStable : undefined}
+            machinePick={machinePick.control}
+          />
+        );
 
   const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
     useComposerFocus(composerRef);
@@ -3427,12 +3475,26 @@ export default function ChatView(props: ChatViewProps) {
     });
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
-  const onComposerSendStable = useStableCallback(onSend);
+  const beforeSendRunning = useRef(false);
+  const onComposerSendStable = useStableCallback(async (...args: Parameters<typeof onSend>) => {
+    args[0]?.preventDefault();
+    const beforeSend = routeKind === "server" ? props.beforeSend : undefined;
+    if (!beforeSend) return onSend(...args);
+    if (beforeSendRunning.current) return;
+    beforeSendRunning.current = true;
+    const send = async () => {
+      if (!(await beforeSend())) return;
+      return onSend(...args);
+    };
+    return send().finally(() => {
+      beforeSendRunning.current = false;
+    });
+  });
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
   ) => {
-    void onSend(undefined, "auto", "foreground", { annotation, image });
+    void onComposerSendStable(undefined, "auto", "foreground", { annotation, image });
   };
   const sendPreviewAnnotationStable = useStableCallback(sendPreviewAnnotation);
   const onComposerResumeStable = useStableCallback(onResume);
@@ -3967,7 +4029,19 @@ export default function ChatView(props: ChatViewProps) {
                     : {})}
                   {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
                   isPreparingWorktree={isPreparingWorktree}
-                  footer={timelineFooter}
+                  footer={
+                    routeKind === "server" && props.conversationBottom ? (
+                      <>
+                        {props.conversationBottom}
+                        {timelineFooter}
+                      </>
+                    ) : (
+                      timelineFooter
+                    )
+                  }
+                  filterTimelineItems={
+                    routeKind === "server" ? props.filterTimelineItems : undefined
+                  }
                   footerStatus={
                     shownThreadSyncPhase === null ? null : (
                       <ThreadSyncStatus phase={shownThreadSyncPhase} />
@@ -4087,6 +4161,7 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {routeKind === "server" ? props.composerTop : null}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
@@ -4240,6 +4315,7 @@ export default function ChatView(props: ChatViewProps) {
                                 permissionsShownInStrip={
                                   showComposerContextStrip && !isServerThread
                                 }
+                                machineControl={composerMachineControl}
                                 promptRef={promptRef}
                                 composerImagesRef={composerImagesRef}
                                 composerFilesRef={composerFilesRef}

@@ -7,6 +7,7 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { mapAtomCommandResult, settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 import { type EnvironmentId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
 import {
   checkProjectAccess,
@@ -280,6 +281,8 @@ function ProjectDetail({
   const canEditGroup = group.memberProjects.every((member) =>
     editableIds.has(member.environmentId),
   );
+  // Your mTalk App is reserved: no rename, archive or removal (A12).
+  const reserved = group.memberProjects.some(isMtalkAppProject);
   const filePickerProject =
     group.memberProjects.find(
       (member) => environmentById.get(member.environmentId)?.serverConfig != null,
@@ -445,7 +448,7 @@ function ProjectDetail({
       <div className="min-w-0 flex-1 @min-[32rem]/settings-row:w-72 @min-[32rem]/settings-row:flex-none">
         <CheckoutGroupingSelect member={member} />
       </div>
-      {hasMultipleCheckouts ? (
+      {hasMultipleCheckouts && !reserved ? (
         <Button
           size="sm"
           variant="outline"
@@ -576,7 +579,7 @@ function ProjectDetail({
                 size="sm"
                 className="w-full sm:w-64"
                 aria-label={gt`Project name`}
-                disabled={!canEditGroup}
+                disabled={!canEditGroup || reserved}
                 defaultValue={group.displayName}
                 onChange={() => {
                   projectNameEditedRef.current = true;
@@ -639,7 +642,7 @@ function ProjectDetail({
               </div>
             }
           />
-          {canOrganize ? (
+          {canOrganize && !reserved ? (
             <>
               <SettingsRow
                 title={gt`Pin`}
@@ -693,44 +696,46 @@ function ProjectDetail({
         <ProjectRepositoriesSettings members={group.memberProjects} />
         <ProjectWorktreeLayoutSettings members={group.memberProjects} />
         {checkoutChoices}
-        <SettingsSection title={gt`Danger`}>
-          <SettingsRow
-            title={
-              hasOtherMembers
-                ? gt`Remove checkout`
-                : group.memberProjects.length > 1
-                  ? gt`Remove this project everywhere`
-                  : gt`Remove project`
-            }
-            description={
-              hasOtherMembers
-                ? gt`Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.`
-                : group.memberProjects.length > 1
-                  ? gt`${plural(
-                      { count: group.memberProjects.length },
-                      {
-                        other: part`Deletes all ${{ count: group.memberProjects.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
-                      },
-                    )}`
-                  : gt`Deletes the project entry and its threads. Files on disk are not touched.`
-            }
-            control={
-              <Button
-                size="sm"
-                variant="destructive-outline"
-                disabled={!canEditGroup}
-                onClick={() => void removeMembers(group.memberProjects)}
-              >
-                <Trash2Icon />
-                {hasOtherMembers
+        {reserved ? null : (
+          <SettingsSection title={gt`Danger`}>
+            <SettingsRow
+              title={
+                hasOtherMembers
                   ? gt`Remove checkout`
                   : group.memberProjects.length > 1
-                    ? gt`Remove all entries`
-                    : gt`Remove project`}
-              </Button>
-            }
-          />
-        </SettingsSection>
+                    ? gt`Remove this project everywhere`
+                    : gt`Remove project`
+              }
+              description={
+                hasOtherMembers
+                  ? gt`Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.`
+                  : group.memberProjects.length > 1
+                    ? gt`${plural(
+                        { count: group.memberProjects.length },
+                        {
+                          other: part`Deletes all ${{ count: group.memberProjects.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
+                        },
+                      )}`
+                    : gt`Deletes the project entry and its threads. Files on disk are not touched.`
+              }
+              control={
+                <Button
+                  size="sm"
+                  variant="destructive-outline"
+                  disabled={!canEditGroup}
+                  onClick={() => void removeMembers(group.memberProjects)}
+                >
+                  <Trash2Icon />
+                  {hasOtherMembers
+                    ? gt`Remove checkout`
+                    : group.memberProjects.length > 1
+                      ? gt`Remove all entries`
+                      : gt`Remove project`}
+                </Button>
+              }
+            />
+          </SettingsSection>
+        )}
       </SettingsPageContainer>
 
       <ProjectFaviconPickerDialog

@@ -234,6 +234,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeResourceTelemetry]: "server",
   [WS_METHODS.mtalkUsageDetect]: "usage",
   [WS_METHODS.mtalkUsageAddDetected]: "usage",
+  [WS_METHODS.mtalkWorkstreamsSnapshot]: "fleet",
+  [WS_METHODS.mtalkWorkstreamsLaunch]: "fleet",
   [WS_METHODS.mtalkConfigRead]: "mtalkApp",
   [WS_METHODS.mtalkConfigSchema]: "mtalkApp",
   [WS_METHODS.mtalkConfigUpdate]: "mtalkApp",

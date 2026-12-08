@@ -8,6 +8,7 @@ import {
 
 function sameInput(left: TimelineEntriesInput, right: TimelineEntriesInput): boolean {
   return (
+    left.workstreamSendCards === right.workstreamSendCards &&
     left.visibleTurnItems === right.visibleTurnItems &&
     left.optimisticMessages === right.optimisticMessages &&
     left.anchoredMessages === right.anchoredMessages &&

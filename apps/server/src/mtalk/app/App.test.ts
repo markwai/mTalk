@@ -94,6 +94,20 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
       ).not.toBeNull();
     }),
   );
+  it.effect("lists the latest 50 changes unless asked for up to 200", () =>
+    Effect.gen(function* () {
+      const service = yield* Config.MtalkConfigService;
+      const path = { scope: "serverSettings" as const, path: "keepAwakeWhileAgentsWork" };
+      for (let index = 0; index < 60; index++) {
+        const current = yield* service.read(path);
+        applied(yield* service.update({ ...path, value: !current.value }, agent));
+      }
+      expect((yield* service.changes()).changes).toHaveLength(50);
+      const retained = (yield* service.changes({ limit: 200 })).changes;
+      expect(retained.length).toBeGreaterThanOrEqual(60);
+      expect(retained.length).toBeLessThanOrEqual(200);
+    }),
+  );
   it.effect("tier 2 previews exact diff, requires human confirmation once, and can undo", () =>
     Effect.gen(function* () {
       const service = yield* Config.MtalkConfigService;

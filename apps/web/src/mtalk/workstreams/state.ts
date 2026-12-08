@@ -12,6 +12,7 @@ import type {
 import { connectionAtomRuntime } from "../../connection/runtime";
 export const commands = createWorkstreamCommands(connectionAtomRuntime);
 export const useWorkstreamState = create<{
+  gather: readonly import("@t3tools/contracts").ScopedThreadRef[] | null;
   evidence: readonly WorkstreamEvidence[];
   digests: readonly WorkstreamDigest[];
   accounts: readonly string[];
@@ -22,7 +23,6 @@ export const useWorkstreamState = create<{
   goals: Record<string, string | null>;
   briefs: Record<string, WorkstreamBrief | null>;
   briefErrors: Record<string, boolean>;
-  drafts: Record<string, string>;
   pendingTags: Record<
     string,
     { environmentId: EnvironmentId; threadId: import("@t3tools/contracts").ThreadId; name: string }
@@ -34,6 +34,7 @@ export const useWorkstreamState = create<{
   briefRechecks: ReadonlyMap<string, { remaining: number; nextAt: number; staleOnly?: boolean }>;
   now: number;
 }>(() => ({
+  gather: null,
   evidence: [],
   digests: [],
   accounts: [],
@@ -44,7 +45,6 @@ export const useWorkstreamState = create<{
   goals: Object.create(null),
   briefs: Object.create(null),
   briefErrors: Object.create(null),
-  drafts: Object.create(null),
   pendingTags: Object.create(null),
   digestMissing: new Set(),
   digestMachines: new Map(),

@@ -386,6 +386,56 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **On conflict:** preserve the reserved tag format, strict cheap-model allowlist, isolated store, client-only triggers and per-device off gate. Reapply registrations without importing upstream grouping machinery.
 - **Still works when:** focused workstream tests, package typechecks, translation catalogs, `vp run check:mtalk`, and `vp run check:changed` pass. Real-app proof remains with the briefing session.
 
+### Workstream chat (v3)
+
+- **What it does:** each workstream page is a chat with a lead thread (tagged `ws-lead:<name>`) that forwards Mark's exact messages into member threads or starts new ones as Mark synchronously on the lead’s own Mac, shows Sent-to cards, member questions, approvals and dismissible updates, and opens members beside the chat. The Threads view gains a workstream row-layout item, a Select bar and a Cmd+K gather row.
+- **Upstream files touched:**
+  - `apps/server/src/auth/RpcAuthorization.ts` (+7/−0): Snapshot and launch authorization; forward/ack outbox RPC entries are retired.
+  - `apps/server/src/mcp/toolkits/attachment/handlers.ts` (+2/−1): Attachment sends from a Workstream lead queue instead of steering.
+  - `apps/server/src/mcp/toolkits/core.test.ts`: Regression test for that queue mode.
+  - `apps/server/src/mcp/McpHttpServer.ts` (+6/−0): Register the fork-owned caller-only Workstream toolkit.
+  - `apps/server/src/mcp/OrchestratorMcpService.ts` (+3/−1): Force agent sends from lead threads to queue.
+  - `apps/server/src/observability/RpcInstrumentation.ts` (+4/−0): Classify the new RPCs for existing local instrumentation.
+  - `apps/web/src/components/ChatMarkdown.tsx` (+7/−1): File-link actions reach the full embedded thread.
+  - `apps/web/src/components/ChatView.tsx` (+48/−4): Optional composer and conversation slots, setup filtering, guarded beforeSend and lead-only cards.
+  - `apps/web/src/components/CommandPalette.tsx` (+12/−7): Separate fork hooks for workstream navigation and lead hiding/Gather insertion.
+  - `apps/web/src/components/Sidebar.tsx` (+36/−7): Hide leads; add the fork Select control and select-mode/search-row handling.
+  - `apps/web/src/components/Sidebar.browser.test.tsx` (+45/−0): Check that navigation clears the previous row's active state.
+  - `apps/web/src/components/ThreadContextChip.tsx` (+14/−0): Fork-owned page callback intercepts thread links.
+  - `apps/web/src/components/chat/MarkdownThreadLink.tsx` (+15/−11): Linked-machine links use the page callback.
+  - `apps/web/src/components/chat/MessagesTimeline.logic.ts` (+29/−1): Dedicated Sent-to row, run association and stable identity.
+  - `apps/web/src/components/chat/MessagesTimeline.tsx` (+2/−0): Render the fork-owned Sent-to card.
+  - `apps/web/src/components/chat/useThreadLifecycle.tsx` (+6/−0): Related-thread/subagent links open page-owned tabs.
+  - `apps/web/src/components/settings/SidebarRowLayoutRow.tsx` (+1/−0): Icon for the shared workstream layout item.
+  - `apps/web/src/components/sidebar/SidebarThreadRow.tsx` (+31/−1): Render the layout item and pass search-row click events.
+  - `apps/web/src/lib/openPullRequestLink.ts` (+3/−0): Reach the full embedded thread before opening its PR panel.
+  - `apps/web/src/session-logic.ts` (+28/−0): Project completed forward/send tools into Sent-to timeline entries.
+  - `apps/web/src/threadSelectionStore.test.ts` (+53/−16): Cover ordinary modifier selection and explicit Select mode separately.
+  - `apps/web/src/threadSelectionStore.ts` (+42/−10): Explicit Select mode starts empty; ordinary modifier selection retains the open-thread seed.
+  - `packages/client-runtime/src/threadRowLayout.ts` (+3/−1): Add the user-arrangeable workstream layout token.
+  - `packages/contracts/src/clientRpcPermissions.ts` (+4/−0): Client permission declarations for the new RPCs.
+  - `packages/shared/package.json` (+4/−0): Export the fork-owned Workstream chat helpers.
+  - `packages/shared/src/t3McpToolPresentation.ts` (+9/−0): Recognize read, forward and start MCP tool IDs.
+  - `packages/shared/src/toolOutput.test.ts` (+54/−0): Compacted, failed, agent-written and long forward output cases.
+  - `packages/shared/src/toolOutput.ts` (+49/−1): Preserve forward metadata and extract Sent-to references.
+  - `apps/server/src/auth/RpcAuthorization.test.ts` (+47/−0): Cover launch sign-out authorization.
+  - `apps/server/src/mcp/McpInvocationContext.ts` (+4/−0): Hide Workstream tools from outside clients and subagents.
+  - `apps/server/src/mcp/McpToolAccess.ts` (+15/−0): Force lead sends to queue and refuse queue writes, interrupts and request responses before linked forwarding.
+  - `apps/server/src/mcp/McpToolAccess.test.ts` (+63/−0): Prove caller-side queue forcing without changing ordinary callers.
+  - `apps/server/src/mcp/toolkits/thread/handlers.ts` (+6/−0): Refuse lead answers or declines of member requests.
+  - `apps/web/src/components/ChatView.beforeSend.browser.test.tsx` (+109/−0): Real embedded-composer click and double-Enter proof.
+  - `apps/web/src/components/chat/ThreadTimeline.tsx` (+8/−1): Optional fork-owned setup filter.
+  - `apps/web/src/components/sidebar/SidebarThreadHeader.tsx` (+3/−0): Optional small Select control beside search.
+  - `apps/web/src/hooks/useIncrementalTimelineEntries.ts` (+1/−0): Invalidate card projections when Workstreams toggles.
+  - `apps/web/src/session-logic.test.ts` (+55/−0): Keep ordinary sends grouped when Workstreams is off.
+  - `apps/web/src/i18n/translations/*.json`: generated web copy.
+- **Fork-only implementation:** `apps/server/src/mtalk/workstreams/` (WorkstreamMcpToolkit, chatRules), `apps/web/src/mtalk/workstreams/` (Chat, ChatLayout, SentCard, ReturnLine, Updates, chatTimeline, SelectBar, RowLabel, gather, gatherPalette), `packages/shared/src/mtalk/workstreamChat.ts`.
+- **Delivery:** forwarding and starting verify original user messages from the active lead run and deliver exact text and local attachments synchronously on the server with `queue_after_active` and stable command receipts. A fork-only guard checks live membership, settlement, archive/deletion and pending requests under the orchestrator's dispatch lock. Starts validate local projects, tag at creation, and send the user message first. Other Macs are named with an Open link for direct messaging. No outbox, client delivery loop, expiry, acknowledgements or polling remains; legacy outbox tables stay unused. Sent cards read tool results and the live target. Lead queue writes, interrupts and responses are refused before peer forwarding.
+- **Additional upstream hooks:** `apps/server/src/orchestration-v2/Orchestrator.ts` invokes the fork guard under the command lock and carries initial tags from `packages/contracts/src/orchestrationV2.ts`. Keep both hooks together. Mobile catalogs include the Workstream layout label; title remains the first fallback item.
+- **Ship-pass recovery:** rename checks the complete member list before moving chat records, offline members remain failures, and no-lead/no-organizer renames only change tags. Partial first-launch text moves into the lead composer. Authoritative stale tabs are pruned; name-keyed drafts keep null prototypes.
+- **On conflict:** keep forwards as verified copies of the user's own message (never free text as the user), lead exclusion from grouping and Threads, and the composerTop/beforeSend hooks optional so upstream ChatView callers are unchanged.
+- **Still works when:** the workstream unit and browser tests, package typechecks and `vp run check:mtalk` pass.
+
 ### Your mTalk App — config service and generated workspace (Phase 1, server)
 
 - **What it does:** creates the reserved Your mTalk App project under the configured mTalk home (inside the state directory for isolated dev instances),
@@ -411,4 +461,74 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **Still works when:** isolated config/transport tests exercise all tiers, confirmation and undo,
   retention, secret refusal/redaction, caller restrictions, schemas, docs, NOTES preservation and
   reserved-project mutations; `check:changed` and `check:mtalk` pass. Client entry points and Recent
-  changes UI are Phase 1's following PR.
+  changes UI are in the next entry.
+
+### Your mTalk App — clients (Phase 1, web, desktop, mobile)
+
+- **What it does:** **Ask mTalk** in the Settings header, a "Your mTalk App" command palette group
+  (also in `>` actions mode), and a "Your mTalk App" section at the top of mobile Settings start a
+  Settings chat in the reserved project on a named machine; a chosen machine that is offline
+  disables the button, and one that is gone hides it, instead of falling back to another.
+  Settings → General (web/desktop) and Settings → Your mTalk App → Recent changes (mobile, pinned
+  to one machine) list journaled changes with Undo and Approve, a Refresh button, refetch on each
+  visit, and Show more past 20 rows, then past the latest 50 up to the 200 the server returns
+  (`mtalk.config.changes` takes an optional `limit`; older servers ignore it). Approve, and Undo of
+  a tier-2 or tier-3 change, first show the full redacted before and after values and say the
+  change can run code on the named machine; the review's confirm button is off while the machine
+  is away, write access is gone or another action runs. A done Undo or Approve keeps its row's
+  button off until the refetched list shows it, even past the 15-second refetch wait; a failed one
+  settles at once. The optional "History warehouse" card is in web/desktop
+  Settings → General only (mobile reaches the guide through a Settings chat): it explains owner-run
+  BigQuery export, shows the bundled guide from the local server, and can start a Settings chat
+  about it; nothing contacts BigQuery. Project lists, pickers and the palette leave the reserved
+  project out until it has an open thread (Cmd+N groups projects the same way); it never becomes
+  the remembered, last-used or default project and never counts as a project for first-run
+  onboarding or the sidebar and mobile Home empty states. Its project pages, the sidebar, command
+  palette and draft hero offer no rename, pin, archive or removal. Entry points appear only where the server has the reserved project, so older
+  servers show nothing.
+- **Upstream files touched:**
+  - `packages/client-runtime/package.json` (`./mtalk/app` export)
+  - `apps/web/src/routes/_chat.settings.tsx` (`<AskMtalkButton />`)
+  - `apps/web/src/components/settings/SettingsPanels.tsx` (`<MtalkAppGeneralSections />` after App Updates)
+  - `apps/web/src/components/CommandPalette.tsx` (`useMtalkAppPaletteGroups` beside workstreams, kept
+    in `>` mode)
+  - `withoutIdleMtalkAppProjects` on project lists: `apps/web/src/hooks/useSidebarProjectGroups.ts`,
+    `apps/web/src/components/CommandPaletteLookups.ts`,
+    `apps/web/src/shortcuts/chatRouteCommands.ts` (Cmd+N's project groups), and on mobile
+    `features/home/HomeRouteScreen.tsx`, `features/home/HomeScreen.tsx`,
+    `features/threads/ThreadNavigationSidebar.tsx`, `features/threads/new-task-flow-provider.tsx`
+    and `features/keyboard/CommandPalette.tsx`
+  - `isMtalkAppProject` exclusions: `apps/web/src/hooks/useHandleNewThread.ts`
+    (`resolveDefaultProjectRef`), `apps/web/src/routes/_chat.index.tsx` (most recent project),
+    `apps/web/src/components/onboarding/FirstRunGate.tsx` (project count),
+    `apps/web/src/components/Sidebar.tsx` (`hasUserProjects` for New thread and "No projects
+    yet"), `apps/mobile/src/features/home/HomeScreen.tsx` (empty-state project count),
+    `apps/web/src/components/desktop/SnapShotCoordinator.tsx` (last-used project),
+    `apps/web/src/hooks/useProjectGroupUpdate.ts` (`canOrganizeProjectGroup`, so no Pin anywhere)
+    and `apps/mobile/src/features/threads/useRememberThreadProject.ts` (last project, like scratch)
+  - `packages/contracts/src/rpc.ts` (`MtalkConfigChangesInput` payload) and `apps/server/src/ws.ts`
+    (passes `limit` to `MtalkConfigService.changes`)
+  - `apps/web/src/components/settings/ProjectSettingsPanel.tsx` and
+    `apps/mobile/src/features/settings/SettingsProjectOverviewRouteScreen.tsx`: a `reserved` flag
+    that disables the name field and hides the Organize (pin, archive), checkout removal and Danger
+    sections
+  - `apps/mobile/src/features/settings/SettingsRouteScreen.tsx` (`useMtalkAppSettingsSections`),
+    `apps/mobile/src/features/settings/settings-search.ts` (keywords for the two rows, and an
+    optional `searchId` so per-machine row ids share one keyword entry), `apps/mobile/src/Stack.tsx`
+    (`SettingsMtalkAppChanges` screen), `apps/mobile/vite.config.ts` (react test list)
+  - Translations: the 22 web and mobile catalogs in `apps/{web,mobile}/src/i18n/translations/`
+  - Tests: `apps/web/src/components/settings/ProjectSettingsPanel.browser.test.tsx`,
+    `apps/web/src/components/CommandPalette.browser.test.tsx` ("Your mTalk App" cases),
+    `apps/web/src/hooks/useHandleNewThread.test.ts` (default project skips it),
+    `apps/web/src/shortcuts/chatRouteCommands.test.ts` (one project plus an idle Your mTalk App) and
+    `apps/mobile/src/features/settings/settings-search.test.ts` (`searchId`)
+- **Fork-only implementation:** `packages/client-runtime/src/mtalk/app.ts`,
+  `apps/web/src/mtalk/app/`, `apps/mobile/src/mtalk/app/`.
+- **On conflict:** take upstream's change, then re-add the hooks above. The Recent changes row on
+  mobile opens its page with `openSettings` instead of a `SettingsPageTarget`: adding a 26th target
+  breaks `SettingsRow`'s `navigation.navigate(target)` union typing.
+- **Still works when:** `packages/client-runtime/src/mtalk/app.test.ts`,
+  `apps/web/src/mtalk/app/MtalkApp.browser.test.tsx`, the ProjectSettingsPanel, CommandPalette,
+  `chatRouteCommands`, `useHandleNewThread` and `settings-search` cases,
+  `apps/server/src/mtalk/app/App.test.ts` and `apps/mobile/src/mtalk/app/MtalkApp.test.tsx` pass, with web and mobile
+  typecheck, `gt generate --check` and `vp run check:mtalk`.

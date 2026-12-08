@@ -83,6 +83,7 @@ import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
+import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
 import {
   openAppWindow,
   threadWindowPath,
@@ -247,9 +248,10 @@ export function CommandPalette(props: {
   const { themeVariables } = useAppearancePreferences();
   const selectDetail = useSelectWorkspaceDetail();
   const runCommand = props.onCommand;
-  const projects = useProjects();
-  const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
   const threads = useVisibleThreadShells();
+  // Your mTalk App is listed only while it has an open thread (D7).
+  const projects = withoutIdleMtalkAppProjects(useProjects(), threads);
+  const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
   const delegatedUnderParent = useDelegatedUnderParent();
   const activeThreadRef = parseActiveThreadPath(props.pathname);
   const activeThread = useThreadShell(activeThreadRef);

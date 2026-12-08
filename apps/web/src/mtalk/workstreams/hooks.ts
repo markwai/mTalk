@@ -35,6 +35,9 @@ const workstreamsAtom = Atom.family((enabled: boolean) =>
     const presentations = get(environmentPresentations.presentationsAtom);
     const threads = shells.map((t) => ({
       ...workstreamThread(t, projects, evidence, digests, now, hidden, shells),
+      ...(t.archivedAt && t.source.tags?.some((tag) => tag.startsWith("ws-lead:"))
+        ? { tags: [...(t.source.tags ?? []), "ws-lead-archived"] }
+        : {}),
       automaticEligible:
         sessionHasScope(
           get(environmentSession.sessionStateAtom(t.environmentId)),

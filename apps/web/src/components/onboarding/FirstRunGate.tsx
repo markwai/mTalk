@@ -26,6 +26,7 @@ import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../../state/s
 import { environmentShell } from "../../state/shell";
 import { environmentThreadShells } from "../../state/threads";
 import { Button } from "../ui/button";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 
 /** Pending blocks all rendering, including EventRouter welcome navigation. */
 
@@ -81,7 +82,8 @@ export function FirstRunGate({
   const onboardingCompletedAt = useClientSettings((settings) => settings.onboardingCompletedAt);
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const { isReady: environmentCatalogReady } = useEnvironments();
-  const projects = useProjects();
+  // The server adds Your mTalk App on its own, so it never makes a fresh install look used.
+  const projects = useProjects().filter((project) => !isMtalkAppProject(project));
   const threadCount = useAtomValue(threadCountAtom);
   const soleThread = useAtomValue(soleThreadAtom);
   const serverConfig = useAtomValue(primaryServerConfigAtom);

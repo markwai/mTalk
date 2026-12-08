@@ -47,6 +47,7 @@ import {
 } from "../../questionAttachments";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { readComposerImageBytes } from "../chat/composerAttachmentFiles";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 
 type CaptureTarget = DraftId | ScopedThreadRef;
 type CaptureFailure = "missing-project" | "delivery";
@@ -249,12 +250,14 @@ export function SnapShotCoordinator() {
     lastUsedProjectKeySchema,
   );
   const currentProject = activeThread ?? activeDraftThread;
-  const currentProjectKey = currentProject
-    ? scopedProjectKey({
-        environmentId: currentProject.environmentId,
-        projectId: currentProject.projectId,
-      })
-    : null;
+  // Like mobile, a Settings chat in Your mTalk App never becomes the last-used project.
+  const currentProjectKey =
+    currentProject && !isMtalkAppProject({ id: currentProject.projectId })
+      ? scopedProjectKey({
+          environmentId: currentProject.environmentId,
+          projectId: currentProject.projectId,
+        })
+      : null;
   const rememberProject = useEffectEvent((projectKey: string) => {
     if (projectKey !== lastUsedProjectKey) setLastUsedProjectKey(projectKey);
   });

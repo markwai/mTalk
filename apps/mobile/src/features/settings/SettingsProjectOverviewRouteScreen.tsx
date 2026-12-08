@@ -7,6 +7,7 @@ import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { planProjectRemoval } from "@t3tools/client-runtime/state/projects";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -155,6 +156,8 @@ function ProjectOverviewContent(props: {
   const [isSaving, setIsSaving] = useState(false);
   const threads = useThreadShells();
   const allMembers = props.group.members.map((member) => member.project);
+  // Your mTalk App is reserved: no rename, archive or removal (A12).
+  const reserved = allMembers.some(isMtalkAppProject);
   const removableEnvironments = useEnvironmentsWithScope(allMembers, AuthOrchestrationOperateScope);
   const canRemoveGroup = props.members.every((member) =>
     removableEnvironments.has(member.environmentId),
@@ -359,7 +362,7 @@ function ProjectOverviewContent(props: {
               onChangeText={setDraftName}
               onSubmitEditing={saveName}
               returnKeyType="done"
-              editable={!isSaving}
+              editable={!isSaving && !reserved}
             />
             {canSave ? (
               <Button
@@ -373,7 +376,7 @@ function ProjectOverviewContent(props: {
         </View>
       </SettingsSection>
 
-      {canOrganize ? (
+      {canOrganize && !reserved ? (
         <SettingsSection title={gt`Organize`}>
           <SettingsSwitchRow
             icon="pin"
@@ -428,7 +431,7 @@ function ProjectOverviewContent(props: {
               <Text className="text-sm leading-normal text-foreground-muted" selectable>
                 {member.workspaceRoot}
               </Text>
-              {props.members.length > 1 || props.hasOtherMembers ? (
+              {!reserved && (props.members.length > 1 || props.hasOtherMembers) ? (
                 <RemoveCheckoutAction
                   member={member}
                   disabled={isRemoving}
@@ -455,34 +458,36 @@ function ProjectOverviewContent(props: {
           />
         );
       })}
-      <SettingsSection title={gt({ context: "section heading for destructive actions" })`Danger`}>
-        <SettingsActionRow
-          icon="trash"
-          label={
-            props.hasOtherMembers
-              ? gt`Remove checkout`
-              : props.members.length > 1
-                ? gt`Remove this project everywhere`
-                : gt`Remove project`
-          }
-          description={
-            props.hasOtherMembers
-              ? gt`Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.`
-              : props.members.length > 1
-                ? gt`${plural(
-                    { count: props.members.length },
-                    {
-                      other: part`Deletes all ${{ count: props.members.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
-                    },
-                  )}`
-                : gt`Deletes the project entry and its threads. Files on disk are not touched.`
-          }
-          tone="danger"
-          disabled={!canRemoveGroup || isRemoving}
-          loading={isRemoving}
-          onPress={() => removeMembers(props.members)}
-        />
-      </SettingsSection>
+      {reserved ? null : (
+        <SettingsSection title={gt({ context: "section heading for destructive actions" })`Danger`}>
+          <SettingsActionRow
+            icon="trash"
+            label={
+              props.hasOtherMembers
+                ? gt`Remove checkout`
+                : props.members.length > 1
+                  ? gt`Remove this project everywhere`
+                  : gt`Remove project`
+            }
+            description={
+              props.hasOtherMembers
+                ? gt`Deletes the selected machine's checkout entries and their threads. Other machines and files on disk are not touched.`
+                : props.members.length > 1
+                  ? gt`${plural(
+                      { count: props.members.length },
+                      {
+                        other: part`Deletes all ${{ count: props.members.length }} checkout entries and their threads on every machine. Files on disk are not touched.`,
+                      },
+                    )}`
+                  : gt`Deletes the project entry and its threads. Files on disk are not touched.`
+            }
+            tone="danger"
+            disabled={!canRemoveGroup || isRemoving}
+            loading={isRemoving}
+            onPress={() => removeMembers(props.members)}
+          />
+        </SettingsSection>
+      )}
     </>
   );
 }
