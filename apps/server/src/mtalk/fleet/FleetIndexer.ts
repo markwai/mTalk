@@ -10,7 +10,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
-import { defaultRemoteUrlForRepo, normalizeRepoIdentifier } from "./FleetIndexDb.ts";
+import { defaultRemoteUrlForRepo, fleetRepositoryIdentity } from "./FleetRepository.ts";
 
 const MAX_MESSAGE_CHARS = 4000;
 const MAX_TOOL_SUMMARY_CHARS = 600;
@@ -167,11 +167,10 @@ export const scanLocalState = Effect.fn("FleetIndexer.scanLocalState")(function*
     const identity = yield* repoResolver
       .resolve(project.workspaceRoot)
       .pipe(Effect.orElseSucceed(() => null));
-    const rawRepo = identity?.locator.remoteUrl ?? identity?.canonicalKey ?? null;
-    const normalizedRepo = rawRepo ? normalizeRepoIdentifier(rawRepo) : null;
+    const fleetIdentity = fleetRepositoryIdentity(identity);
+    const normalizedRepo = fleetIdentity.repository;
     const remoteUrl =
-      identity?.locator.remoteUrl ??
-      (normalizedRepo ? defaultRemoteUrlForRepo(normalizedRepo) : null);
+      fleetIdentity.remoteUrl ?? (normalizedRepo ? defaultRemoteUrlForRepo(normalizedRepo) : null);
 
     projectMeta.set(project.projectId, {
       projectId: project.projectId,

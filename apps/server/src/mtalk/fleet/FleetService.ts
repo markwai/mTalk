@@ -15,6 +15,7 @@ import {
   MTALK_FLEET_FEED_ROUTE,
   ProjectId,
   type FleetConfig,
+  type FleetFeedQuery,
   type FleetConfigPatch,
   type FleetEnsureRepoInput,
   type FleetEnsureRepoResult,
@@ -34,7 +35,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -44,12 +44,12 @@ import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as PeerLinks from "../../peer/PeerLinks.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
+import { FleetIndexDb, expandHomeDir } from "./FleetIndexDb.ts";
 import {
-  FleetIndexDb,
   defaultRemoteUrlForRepo,
-  expandHomeDir,
   normalizeRepoIdentifier,
-} from "./FleetIndexDb.ts";
+  fleetRepositoryIdentity,
+} from "./FleetRepository.ts";
 import { scanLocalState } from "./FleetIndexer.ts";
 
 const execFileAsync = NodeUtil.promisify(NodeChildProcess.execFile);
@@ -64,10 +64,7 @@ export interface FleetServiceShape {
   readonly status: () => Effect.Effect<FleetStatusResult, FleetError>;
   readonly updateConfig: (patch: FleetConfigPatch) => Effect.Effect<FleetConfig, FleetError>;
   readonly syncNow: () => Effect.Effect<FleetSyncNowResult, FleetError>;
-  readonly getLocalFeed: (input: {
-    readonly since: string | null;
-    readonly limit?: number;
-  }) => Effect.Effect<FleetFeedPayload, FleetError>;
+  readonly getLocalFeed: (input: FleetFeedQuery) => Effect.Effect<FleetFeedPayload, FleetError>;
   readonly listRepos: () => Effect.Effect<FleetListReposResult, FleetError>;
   readonly upsertRepo: (
     input: FleetUpsertRepoInput,
@@ -179,7 +176,7 @@ export function resolveCloneDestination(input: {
   if (input.catalogPath) {
     return NodePath.resolve(expandHomeDir(input.catalogPath));
   }
-  const repoName = input.repository.split("/")[1] ?? input.repository;
+  const repoName = input.repository.split("/").at(-1) ?? input.repository;
   const dirName = override?.dir ?? input.catalogDir ?? repoName;
   const root = expandHomeDir(input.config.defaultCloneRoot);
   return NodePath.resolve(NodePath.join(root, dirName));
@@ -280,70 +277,83 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       }
 
       const { url, token, link } = resolved.success;
-      const cursor = db.getPeerCursor(peer.environmentId);
-      const feedUrl = new URL(MTALK_FLEET_FEED_ROUTE, url);
-      if (cursor) {
-        feedUrl.searchParams.set("since", cursor);
-      }
+      let peerFailed = false;
+      for (let page = 0; page < 20; page++) {
+        const cursor = db.getPeerCursor(peer.environmentId);
+        const feedUrl = new URL(MTALK_FLEET_FEED_ROUTE, url);
+        if (cursor) feedUrl.searchParams.set("since", cursor);
+        const cursors = db.getPeerFeedCursors(peer.environmentId);
+        for (const key of ["threadCursor", "itemCursor"] as const) {
+          if (cursors[key] !== undefined)
+            feedUrl.searchParams.set(key, JSON.stringify(cursors[key]));
+        }
 
-      const fetchResult = yield* Effect.tryPromise({
-        try: async (signal) => {
-          const res = await fetchImpl(feedUrl.toString(), {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: "application/json",
-            },
-            signal,
-          });
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status} from ${feedUrl.origin}`);
-          }
-          return (await res.json()) as unknown;
-        },
-        catch: (cause) =>
-          cause instanceof Error ? cause.message : "Failed to fetch fleet feed from peer",
-      }).pipe(
-        Effect.timeoutOption(PEER_FETCH_TIMEOUT),
-        Effect.flatMap(
-          Option.match({
-            onNone: () => Effect.fail("Timed out fetching fleet feed from peer"),
-            onSome: Effect.succeed,
-          }),
-        ),
-        Effect.result,
-      );
-
-      if (Result.isFailure(fetchResult)) {
-        db.markPeerUnreachable(peer.environmentId, link.label || peer.label, fetchResult.failure);
-        failedPeers += 1;
-        continue;
-      }
-
-      const decoded = yield* decodeFeedPayload(fetchResult.success).pipe(Effect.result);
-      if (Result.isFailure(decoded)) {
-        db.markPeerUnreachable(
-          peer.environmentId,
-          link.label || peer.label,
-          "Peer returned incompatible fleet feed payload",
+        const fetchResult = yield* Effect.tryPromise({
+          try: async (signal) => {
+            const res = await fetchImpl(feedUrl.toString(), {
+              method: "GET",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: "application/json",
+              },
+              signal,
+            });
+            if (!res.ok) {
+              throw new Error(`HTTP ${res.status} from ${feedUrl.origin}`);
+            }
+            return (await res.json()) as unknown;
+          },
+          catch: (cause) =>
+            cause instanceof Error ? cause.message : "Failed to fetch fleet feed from peer",
+        }).pipe(
+          Effect.timeoutOption(PEER_FETCH_TIMEOUT),
+          Effect.flatMap(
+            Option.match({
+              onNone: () => Effect.fail("Timed out fetching fleet feed from peer"),
+              onSome: Effect.succeed,
+            }),
+          ),
+          Effect.result,
         );
-        failedPeers += 1;
-        continue;
-      }
 
-      const payload = decoded.success;
-      const syncedAt = yield* nowIsoEffect;
-      db.ingestFeed({
-        environmentId: peer.environmentId,
-        label: link.label || payload.label || peer.label,
-        isLocal: false,
-        syncedAt,
-        nextCursor: payload.nextCursor,
-        threads: payload.threads,
-        items: payload.items,
-        repos: payload.repos,
-      });
-      syncedPeers += 1;
+        if (Result.isFailure(fetchResult)) {
+          db.markPeerUnreachable(peer.environmentId, link.label || peer.label, fetchResult.failure);
+          peerFailed = true;
+          break;
+        }
+
+        const decoded = yield* decodeFeedPayload(fetchResult.success).pipe(Effect.result);
+        if (Result.isFailure(decoded)) {
+          db.markPeerUnreachable(
+            peer.environmentId,
+            link.label || peer.label,
+            "Peer returned incompatible fleet feed payload",
+          );
+          peerFailed = true;
+          break;
+        }
+
+        const payload = decoded.success;
+        const syncedAt = yield* nowIsoEffect;
+        if (payload.environmentId !== peer.environmentId) {
+          db.markPeerUnreachable(
+            peer.environmentId,
+            peer.label,
+            "Peer returned mismatched environment identity",
+          );
+          peerFailed = true;
+          break;
+        }
+        if (
+          !db.ingestPeerPage(
+            { ...payload, label: link.label || payload.label || peer.label },
+            syncedAt,
+          )
+        )
+          break;
+      }
+      if (peerFailed) failedPeers += 1;
+      else syncedPeers += 1;
     }
 
     db.enforceDiskBudget(config.maxMirrorBytes);
@@ -365,11 +375,11 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     input: FleetSearchInput,
   ) {
     const { environmentId } = yield* getLocalIdentity;
-    if (db.getPeerCursor(environmentId) === null) {
+    if (!db.hasIndexedPeer(environmentId)) {
       yield* indexLocalNow().pipe(Effect.ignore);
     }
     const matches = db.search(input, environmentId);
-    const indexUpdatedAt = yield* nowIsoEffect;
+    const indexUpdatedAt = db.getIndexUpdatedAt();
     return {
       matches,
       indexUpdatedAt,
@@ -378,7 +388,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
 
   const status: FleetServiceShape["status"] = Effect.fn("FleetService.status")(function* () {
     const { environmentId, label } = yield* getLocalIdentity;
-    if (db.getPeerCursor(environmentId) === null) {
+    if (!db.hasIndexedPeer(environmentId)) {
       yield* indexLocalNow().pipe(Effect.ignore);
     }
     return db.getStatus(environmentId, label);
@@ -398,14 +408,14 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
   );
 
   const getLocalFeed: FleetServiceShape["getLocalFeed"] = Effect.fn("FleetService.getLocalFeed")(
-    function* (input: { readonly since: string | null; readonly limit?: number }) {
+    function* (input: FleetFeedQuery) {
       yield* indexLocalNow().pipe(Effect.ignore);
       const { environmentId, label } = yield* getLocalIdentity;
       const generatedAt = yield* nowIsoEffect;
       return db.exportLocalFeed({
         localEnvironmentId: environmentId,
         localLabel: label,
-        since: input.since,
+        ...input,
         limit: input.limit ?? 500,
         generatedAt,
       });
@@ -415,7 +425,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
   const listRepos: FleetServiceShape["listRepos"] = Effect.fn("FleetService.listRepos")(
     function* () {
       const { environmentId } = yield* getLocalIdentity;
-      if (db.getPeerCursor(environmentId) === null) {
+      if (!db.hasIndexedPeer(environmentId)) {
         yield* indexLocalNow().pipe(Effect.ignore);
       }
       return {
@@ -506,8 +516,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         const identity = yield* repoResolver
           .resolve(project.workspaceRoot)
           .pipe(Effect.orElseSucceed(() => null));
-        const rawProjectRepo = identity?.locator.remoteUrl ?? identity?.canonicalKey ?? null;
-        const projectRepo = rawProjectRepo ? normalizeRepoIdentifier(rawProjectRepo) : null;
+        const projectRepo = fleetRepositoryIdentity(identity).repository;
         if (projectRepo === normalized) {
           const nowIso = yield* nowIsoEffect;
           db.recordRepoPresence({
@@ -516,7 +525,8 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
             projectId: project.projectId,
             workspaceRoot: project.workspaceRoot,
             title: project.title,
-            remoteUrl: identity?.locator.remoteUrl ?? catalogEntry?.remoteUrl ?? null,
+            remoteUrl:
+              fleetRepositoryIdentity(identity).remoteUrl ?? catalogEntry?.remoteUrl ?? null,
             nowIso,
           });
           return {
@@ -560,7 +570,8 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           ? input.repository
           : defaultRemoteUrlForRepo(normalized));
 
-      const title = input.title ?? catalogEntry?.title ?? (normalized.split("/")[1] || normalized);
+      const title =
+        input.title ?? catalogEntry?.title ?? (normalized.split("/").at(-1) || normalized);
       let cloned = false;
 
       // 3. Clone if directory doesn't already exist on disk.
@@ -632,12 +643,12 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       yield* Effect.sleep(Duration.seconds(3));
       yield* indexLocalNow().pipe(Effect.ignoreCause({ log: true }));
       yield* syncPeersNow().pipe(Effect.ignoreCause({ log: true }));
-      yield* Effect.repeat(
+      yield* Effect.forever(
         Effect.gen(function* () {
+          yield* Effect.sleep(Duration.seconds(Math.max(15, db.getConfig().syncIntervalSeconds)));
           yield* indexLocalNow().pipe(Effect.ignoreCause({ log: true }));
           yield* syncPeersNow().pipe(Effect.ignoreCause({ log: true }));
         }),
-        Schedule.spaced(Duration.seconds(Math.max(15, db.getConfig().syncIntervalSeconds))),
       );
     }).pipe(Effect.ignoreCause({ log: true }), Effect.forkScoped);
   }
