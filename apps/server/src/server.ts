@@ -993,12 +993,8 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
     ),
   ),
-  Layer.provide(
-    Layer.merge(
-      PreviewBrowser.layer,
-      MtalkAppConfig.layer.pipe(Layer.provide(MtalkAppBackend.layer)),
-    ),
-  ),
+  Layer.provide(PreviewBrowser.layer),
+  Layer.provide(MtalkAppConfig.layer.pipe(Layer.provide(MtalkAppBackend.layer))),
   // mTalk Fleet cross-machine search index, peer feed sync, repo catalog, remote tunnel/profile sync, and updater.
   Layer.provide(
     Layer.mergeAll(

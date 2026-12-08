@@ -37,7 +37,20 @@ export const ensureReservedProject = Effect.fn("MtalkConfigService.ensureReserve
         title: MTALK_APP_PROJECT_TITLE,
         workspaceRoot: info.workspaceRoot,
       });
+    else if (existing.value.workspaceRoot !== info.workspaceRoot)
+      yield* projects.update({
+        commandId: CommandId.make(`mtalk:app:reconcile:${info.workspaceRoot}`),
+        projectId: MTALK_APP_PROJECT_ID,
+        workspaceRoot: info.workspaceRoot,
+        allowReservedWorkspaceRoot: true,
+      });
     return info;
   },
 );
-export const layer = Layer.effectDiscard(ensureReservedProject());
+export const layer = Layer.effectDiscard(
+  ensureReservedProject().pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("Failed to initialize Your mTalk App reserved project", cause),
+    ),
+  ),
+);

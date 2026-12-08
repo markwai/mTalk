@@ -7,7 +7,7 @@ Reversible preferences apply immediately and return a change id. Undo with mtalk
 The chat cannot remove tunnels, revoke sessions or pairings, sign out of Fleet, change auth or managed policy, delete projects or threads, or uninstall. Use the corresponding manual control in Settings (Sharing & access, Fleet, or managed policy) or the project's own menu.
 Supervised and plan mode threads cannot write. Linked machines can read, but change this Mac from a local Settings chat. Device appearance and font preferences stay on that device; use its Settings page.
 Secrets never belong in chat or command arguments. Use request_secret, then a secret reference. Reads show { stored: true }. Recent changes last 30 days. Undo refuses if that setting has changed since.
-CLI: mtalk settings get [scope.path], schema [scope], set <scope.path> <json>, validate, changes, confirm <pending-id> <token>, revert <change-id>. mtalk docs [query] searches these guides. A running server is required.`,
+CLI: mtalk settings get [scope.path], schema [scope.path], set <scope.path> <json>, validate, changes, revert <change-id> (tier 1 only). Tier 2 confirmation and undo require the owner's approval in the mTalk app prompt or Settings, never via CLI. mtalk docs [query] searches these guides. A running server is required.`,
   "fleet-jobs.md": `# Fleet jobs preview
 Fleet jobs are planned for a later release. A job belongs to one Mac. An asleep Mac is shown as asleep; there is no automatic failover. Moving a job requires approval on its owner. Synced code and unattended prompts require approval before running. Use ordinary waits for active work; do not create persistent jobs just to wait for a tool or a pull request.`,
   "bigquery-history.md": `# Optional BigQuery history setup

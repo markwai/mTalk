@@ -335,7 +335,52 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
         "your own GCP project",
       );
       expect((yield* service.docsSearch("nonexistent-phrase")).matches).toEqual([]);
+      const emptyDocs = yield* service.docsSearch("");
+      expect(emptyDocs.matches.every((m) => m.text.length <= 240)).toBe(true);
+      const narrowed = yield* service.schema("serverSettings", "keepAwakeWhileAgentsWork");
+      expect(narrowed.schemas["serverSettings.keepAwakeWhileAgentsWork"]).toMatchObject({
+        type: "boolean",
+      });
     }),
+  );
+  it.effect(
+    "allows non-secret token pricing fields like usagePriceOverrides and strips pending token from non-human callers",
+    () =>
+      Effect.gen(function* () {
+        const service = yield* Config.MtalkConfigService;
+        const pricing = {
+          "claude-opus-5-5": {
+            inputCostPerMillionTokens: 15,
+            outputCostPerMillionTokens: 75,
+          },
+        };
+        const priceChange = applied(
+          yield* service.update(
+            { scope: "serverSettings", path: "usagePriceOverrides", value: pricing },
+            agent,
+          ),
+        );
+        expect(priceChange.tier).toBe("tier1");
+        expect(
+          (yield* service.read({ scope: "serverSettings", path: "usagePriceOverrides" })).value,
+        ).toEqual(pricing);
+        // Agent-staged pending change strips confirmationToken; human WS listing includes it.
+        const staged = pending(
+          yield* service.update(
+            { scope: "serverSettings", path: "workflowsEnabled", value: true },
+            agent,
+          ),
+        );
+        expect(staged.confirmationToken).toBeUndefined();
+        expect((yield* service.changes()).pending[0]?.confirmationToken).toBeUndefined();
+        const humanToken = (yield* service.changes({ includeTokens: true })).pending[0]
+          ?.confirmationToken;
+        expect(typeof humanToken).toBe("string");
+        expect(humanToken?.length).toBeGreaterThan(10);
+        // Confirm by pendingId works for human caller after in-app approval prompt.
+        const confirmed = applied(yield* service.confirm({ pendingId: staged.pendingId }, owner));
+        expect(confirmed.tier).toBe("tier2");
+      }),
   );
   it.effect("regenerates machine docs and schemas without overwriting NOTES.md", () =>
     Effect.gen(function* () {

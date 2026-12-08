@@ -168,7 +168,6 @@ export function clientRpcRequiredScopes(
   }
   if (method === WS_METHODS.mtalkUsageAddDetected || method === WS_METHODS.mtalkUsageDetect)
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
-  // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (
     [
       WS_METHODS.mtalkConfigUpdate,
@@ -182,6 +181,7 @@ export function clientRpcRequiredScopes(
       AuthOrchestrationOperateScope,
       AuthAccessWriteScope,
     ];
+  // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (method === WS_METHODS.serverCheckSecretSource) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
   }

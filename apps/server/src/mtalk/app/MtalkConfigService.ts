@@ -35,23 +35,28 @@ export interface ConfigCaller {
 export class MtalkConfigService extends Context.Service<
   MtalkConfigService,
   {
+    readonly assertCanWrite: (caller: ConfigCaller) => Effect.Effect<void, MtalkConfigError>;
     readonly read: (input: {
       readonly scope: MtalkConfigScope;
       readonly path?: string;
     }) => Effect.Effect<{ scope: MtalkConfigScope; value: unknown }, MtalkConfigError>;
     readonly schema: (
       scope?: MtalkConfigScope,
+      path?: string,
     ) => Effect.Effect<{ schemas: Record<string, unknown> }, MtalkConfigError>;
     readonly update: (
       input: MtalkConfigUpdateInput,
       caller: ConfigCaller,
     ) => Effect.Effect<MtalkConfigUpdateResult, MtalkConfigError>;
     readonly confirm: (
-      input: { readonly pendingId: string; readonly confirmationToken: string },
+      input: { readonly pendingId: string; readonly confirmationToken?: string },
       caller: ConfigCaller,
     ) => Effect.Effect<MtalkConfigUpdateResult, MtalkConfigError>;
     readonly validate: () => Effect.Effect<void, MtalkConfigError>;
-    readonly changes: () => Effect.Effect<
+    readonly changes: (options?: {
+      readonly includeTokens?: boolean;
+      readonly limit?: number;
+    }) => Effect.Effect<
       { changes: readonly MtalkConfigChange[]; pending: readonly MtalkPendingChange[] },
       MtalkConfigError
     >;
@@ -98,10 +103,40 @@ const safeChange = (change: MtalkConfigChange): MtalkConfigChange => ({
   ...change,
   diff: { ...change.diff, before: redact(change.diff.before), after: redact(change.diff.after) },
 });
-const safePending = (pending: MtalkPendingChange): MtalkPendingChange => ({
-  ...pending,
-  diff: { ...pending.diff, before: redact(pending.diff.before), after: redact(pending.diff.after) },
-});
+const safePending = (pending: MtalkPendingChange, includeToken = false): MtalkPendingChange => {
+  const { confirmationToken, ...rest } = pending;
+  return {
+    ...rest,
+    ...(includeToken && confirmationToken !== undefined ? { confirmationToken } : {}),
+    diff: {
+      ...pending.diff,
+      before: redact(pending.diff.before),
+      after: redact(pending.diff.after),
+    },
+  };
+};
+function narrowSchema(root: unknown, configPath: string): unknown {
+  let cursor = root;
+  for (const seg of segments(configPath)) {
+    if (cursor === null || typeof cursor !== "object") return undefined;
+    const obj = cursor as Record<string, unknown>;
+    const props = obj.properties;
+    if (props !== null && typeof props === "object" && Object.hasOwn(props, seg)) {
+      cursor = (props as Record<string, unknown>)[seg];
+      continue;
+    }
+    if (
+      obj.additionalProperties !== null &&
+      typeof obj.additionalProperties === "object" &&
+      !Array.isArray(obj.additionalProperties)
+    ) {
+      cursor = obj.additionalProperties;
+      continue;
+    }
+    return undefined;
+  }
+  return cursor;
+}
 const isConfigError = Schema.is(MtalkConfigError);
 const storage = (cause: unknown) =>
   isConfigError(cause)
@@ -219,13 +254,13 @@ const make = Effect.gen(function* () {
         expiresAt: DateTime.formatIso(DateTime.add(yield* DateTime.now, { minutes: 15 })),
       };
       yield* attempt(() => db.stage(pending));
-      return { status: "pending", pending: safePending(pending) };
+      return { status: "pending", pending: safePending(pending, caller.human === true) };
     },
     (effect) => mutex.withPermits(1)(effect),
   );
   const confirm = Effect.fn("MtalkConfigService.confirm")(
     function* (
-      input: { readonly pendingId: string; readonly confirmationToken: string },
+      input: { readonly pendingId: string; readonly confirmationToken?: string },
       caller: ConfigCaller,
     ): Effect.fn.Return<MtalkConfigUpdateResult, MtalkConfigError> {
       yield* attempt(() => access(caller));
@@ -236,7 +271,10 @@ const make = Effect.gen(function* () {
         });
       yield* clean();
       const pending = (yield* attempt(() => db.pending())).find(
-        (p) => p.pendingId === input.pendingId && p.confirmationToken === input.confirmationToken,
+        (p) =>
+          p.pendingId === input.pendingId &&
+          (input.confirmationToken === undefined ||
+            p.confirmationToken === input.confirmationToken),
       );
       if (!pending)
         return yield* new MtalkConfigError({
@@ -258,11 +296,16 @@ const make = Effect.gen(function* () {
     },
     (effect) => mutex.withPermits(1)(effect),
   );
-  const changes = Effect.fn("MtalkConfigService.changes")(function* () {
+  const changes = Effect.fn("MtalkConfigService.changes")(function* (options?: {
+    readonly includeTokens?: boolean;
+    readonly limit?: number;
+  }) {
     yield* clean();
+    const includeTokens = options?.includeTokens === true;
+    const limit = Math.max(1, Math.min(options?.limit ?? 50, 200));
     return yield* attempt(() => ({
-      changes: db.changes().map(safeChange),
-      pending: db.pending().map(safePending),
+      changes: db.changes().slice(0, limit).map(safeChange),
+      pending: db.pending().map((entry) => safePending(entry, includeTokens)),
     }));
   });
   const revert = Effect.fn("MtalkConfigService.revert")(
@@ -315,13 +358,31 @@ const make = Effect.gen(function* () {
     (effect) => mutex.withPermits(1)(effect),
   );
   // A crash between the config write and journal completion is resolved against the actual config.
-  for (const intent of yield* attempt(() => db.intents())) {
-    const current = yield* backend.read(intent.diff.scope);
-    if (same(intent.diff.path ? at(current, intent.diff.path) : current, intent.diff.after))
-      yield* attempt(() => db.finish(intent));
-    else yield* attempt(() => db.discardIntent(intent.changeId));
+  const pendingIntents = yield* attempt(() => db.intents()).pipe(
+    Effect.tapError((error) =>
+      Effect.logWarning("Failed to read pending mTalk config journal intents on startup", error),
+    ),
+    Effect.orElseSucceed(() => [] as readonly MtalkConfigChange[]),
+  );
+  for (const intent of pendingIntents) {
+    yield* Effect.gen(function* () {
+      const current = yield* backend.read(intent.diff.scope);
+      if (same(intent.diff.path ? at(current, intent.diff.path) : current, intent.diff.after))
+        yield* attempt(() => db.finish(intent));
+      else yield* attempt(() => db.discardIntent(intent.changeId));
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.logWarning(
+          `Failed to recover mTalk config intent ${intent.changeId} on startup`,
+          error,
+        ),
+      ),
+    );
   }
   return MtalkConfigService.of({
+    assertCanWrite: Effect.fn("MtalkConfigService.assertCanWrite")((caller: ConfigCaller) =>
+      attempt(() => access(caller)),
+    ),
     read,
     update,
     confirm,
@@ -331,20 +392,32 @@ const make = Effect.gen(function* () {
       for (const scope of ["serverSettings", "keybindings", "mcpServers", "fleetProfile"] as const)
         yield* backend.validate(scope, "", yield* backend.read(scope));
     }),
-    schema: Effect.fn("MtalkConfigService.schema")(function* (scope?: MtalkConfigScope) {
+    schema: Effect.fn("MtalkConfigService.schema")(function* (
+      scope?: MtalkConfigScope,
+      configPath?: string,
+    ) {
       const schemas = yield* attempt(configSchemas);
-      return { schemas: scope ? { [scope]: schemas[scope] } : schemas };
+      if (!scope) return { schemas };
+      if (!configPath) return { schemas: { [scope]: schemas[scope] } };
+      const narrowed = yield* attempt(() => narrowSchema(schemas[scope], configPath));
+      if (narrowed === undefined)
+        return yield* new MtalkConfigError({
+          code: "invalid",
+          message: `Unknown schema path "${configPath}" in ${scope}.`,
+        });
+      return { schemas: { [`${scope}.${configPath}`]: narrowed } };
     }),
     docsSearch: Effect.fn("MtalkConfigService.docsSearch")((query = "") =>
       Effect.sync(() => {
         const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+        const maxChars = terms.length === 0 ? 240 : 5000;
         return {
           matches: Object.entries(appDocs)
             .filter(([name, text]) =>
               terms.every((term) => `${name} ${text}`.toLowerCase().includes(term)),
             )
             .slice(0, 10)
-            .map(([name, text]) => ({ path: `docs/${name}`, text: text.slice(0, 5000) })),
+            .map(([name, text]) => ({ path: `docs/${name}`, text: text.slice(0, maxChars) })),
         };
       }),
     ),

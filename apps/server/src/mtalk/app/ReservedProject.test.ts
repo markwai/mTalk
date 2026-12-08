@@ -15,6 +15,7 @@ it.layer(appTestLayer)("reserved project startup", (it) => {
     Effect.gen(function* () {
       let existing = Option.none<Project>();
       let creates = 0;
+      let updates = 0;
       const projects = Layer.mock(Projects.ProjectService)({
         getById: (id) =>
           Effect.sync(() => {
@@ -39,6 +40,17 @@ it.layer(appTestLayer)("reserved project startup", (it) => {
               }),
             ),
           ),
+        update: (input) =>
+          Effect.sync(() => {
+            expect(input.allowReservedWorkspaceRoot).toBe(true);
+            updates++;
+            const next = {
+              ...Option.getOrThrow(existing),
+              workspaceRoot: input.workspaceRoot ?? Option.getOrThrow(existing).workspaceRoot,
+            };
+            existing = Option.some(next);
+            return next;
+          }),
       });
       const environment = ServerEnvironment.ServerEnvironment.of({
         getEnvironmentId: Effect.succeed(EnvironmentId.make("app-test-env")),
@@ -58,8 +70,17 @@ it.layer(appTestLayer)("reserved project startup", (it) => {
       const second = yield* run;
       expect(second).toEqual(first);
       expect(creates).toBe(1);
+      expect(updates).toBe(0);
       expect(Option.getOrThrow(existing).workspaceRoot).toBe(first.workspaceRoot);
       expect(first.title).toBe("Your mTalk App");
+      // Simulate copied dev state pointing at a stale prod workspaceRoot: startup reconciles it.
+      existing = Option.some({
+        ...Option.getOrThrow(existing),
+        workspaceRoot: "/Users/prod/.mtalk/app",
+      });
+      yield* run;
+      expect(updates).toBe(1);
+      expect(Option.getOrThrow(existing).workspaceRoot).toBe(first.workspaceRoot);
     }),
   );
 });

@@ -5,7 +5,6 @@ import {
   MtalkConfigSchemaResult,
   MtalkConfigUpdateInput,
   MtalkConfigUpdateResult,
-  MtalkConfigConfirmInput,
   MtalkConfigChangesResult,
   MtalkConfigRevertInput,
   MtalkDocsSearchInput,
@@ -44,10 +43,10 @@ const schemaTool = Tool.make("mtalk_config_schema", {
 const updateTool = Tool.make("mtalk_config_update", {
   ...shared,
   description:
-    "Change mTalk config with action update, or confirm a pendingId and confirmationToken. Tier 1 preferences apply with undo; tier 2 code, Labs, MCP and config repo changes require the owner's explicit approval of the exact diff. Tier 3 auth, tunnels, sessions, sign-out, deletions and uninstall are refused: use the manual UI. Never paste secrets; use request_secret. Supervised, plan mode and linked callers cannot write. Use a dotted path for serverSettings/fleetProfile. validateOnly checks without applying.",
+    "Change mTalk config with action update, or confirm a pendingId via the in-app owner approval prompt. Tier 1 preferences apply with undo; tier 2 code, Labs, MCP and config repo changes require the owner's explicit approval of the exact diff (never confirm via CLI). Tier 3 auth, tunnels, sessions, sign-out, deletions and uninstall are refused: use the manual UI. Never paste secrets; use request_secret. Supervised, plan mode and linked callers cannot write. Use a dotted path for serverSettings/fleetProfile. validateOnly checks without applying.",
   parameters: Schema.Union([
     Schema.Struct({ action: Schema.Literal("update"), ...MtalkConfigUpdateInput.fields }),
-    Schema.Struct({ action: Schema.Literal("confirm"), ...MtalkConfigConfirmInput.fields }),
+    Schema.Struct({ action: Schema.Literal("confirm"), pendingId: Schema.String }),
   ]),
   success: MtalkConfigUpdateResult,
 });
@@ -123,7 +122,9 @@ export const handlersLayer = McpToolAccess.toLayer(AppToolkit, {
     Effect.flatMap(service, (s) => s.read(input)).pipe(Effect.mapError(failure)),
   ),
   mtalk_config_schema: McpToolAccess.reads((input) =>
-    Effect.flatMap(service, (s) => s.schema(input.scope)).pipe(Effect.mapError(failure)),
+    Effect.flatMap(service, (s) => s.schema(input.scope, input.path)).pipe(
+      Effect.mapError(failure),
+    ),
   ),
   mtalk_docs_search: McpToolAccess.reads((input) =>
     Effect.flatMap(service, (s) => s.docsSearch(input.query)),
@@ -135,19 +136,17 @@ export const handlersLayer = McpToolAccess.toLayer(AppToolkit, {
       if (input.action === "update")
         return yield* s.update(input, who).pipe(Effect.mapError(failure));
       // Validate access before asking; an approval never raises a caller's mode or link ceiling.
-      yield* s
-        .update({ scope: "keybindings", value: [], validateOnly: true }, who)
-        .pipe(Effect.mapError(failure));
-      const pending = (yield* s.changes().pipe(Effect.mapError(failure))).pending.find(
-        (p) => p.pendingId === input.pendingId && p.confirmationToken === input.confirmationToken,
-      );
+      yield* s.assertCanWrite(who).pipe(Effect.mapError(failure));
+      const pending = (yield* s
+        .changes({ includeTokens: false })
+        .pipe(Effect.mapError(failure))).pending.find((p) => p.pendingId === input.pendingId);
       if (!pending)
         return yield* failure({
           message: "Pending change expired or was consumed. Request a fresh diff.",
         });
-      yield* approval(`confirm:${pending.pendingId}:${pending.confirmationToken}`, pending.diff);
+      yield* approval(`confirm:${pending.pendingId}`, pending.diff);
       return yield* s
-        .confirm(input, { ...(yield* caller), human: true })
+        .confirm({ pendingId: input.pendingId }, { ...(yield* caller), human: true })
         .pipe(Effect.mapError(failure));
     }),
   ),
@@ -156,15 +155,14 @@ export const handlersLayer = McpToolAccess.toLayer(AppToolkit, {
     (input) =>
       Effect.gen(function* () {
         const s = yield* service;
-        if (input.action === "list") return yield* s.changes().pipe(Effect.mapError(failure));
+        if (input.action === "list")
+          return yield* s.changes({ includeTokens: false }).pipe(Effect.mapError(failure));
         const who = yield* caller;
-        const change = (yield* s.changes().pipe(Effect.mapError(failure))).changes.find(
-          (c) => c.changeId === input.changeId,
-        );
+        const change = (yield* s
+          .changes({ includeTokens: false, limit: 200 })
+          .pipe(Effect.mapError(failure))).changes.find((c) => c.changeId === input.changeId);
         if (change?.tier === "tier2") {
-          yield* s
-            .update({ scope: "keybindings", value: [], validateOnly: true }, who)
-            .pipe(Effect.mapError(failure));
+          yield* s.assertCanWrite(who).pipe(Effect.mapError(failure));
           yield* approval(`revert:${input.changeId}`, {
             ...change.diff,
             before: change.diff.after,

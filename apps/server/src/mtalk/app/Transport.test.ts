@@ -74,41 +74,64 @@ it("owner CLI HTTP route checks credentials, audience, scope and origin before m
     await dispose();
   }
 });
-it("owner CLI transport previews, confirms, lists, undoes, validates and searches through the service", async () => {
+it("owner CLI transport applies tier 1, stages tier 2 without token, refuses CLI tier-2 confirm, and validates/searches", async () => {
   const { handler, dispose } = HttpRouter.toWebHandler(httpLayer, { disableLogger: true });
   try {
-    const call = async (operation: string, payload: unknown) => {
-      const response = await handler(
+    const post = (operation: string, payload: unknown) =>
+      handler(
         new Request("http://app.test/api/mtalk/app/command", {
           method: "POST",
           headers: { authorization: "Bearer owner", "content-type": "application/json" },
           body: JSON.stringify({ operation, payload }),
         }),
       );
+    const call = async (operation: string, payload: unknown) => {
+      const response = await post(operation, payload);
       expect(response.status).toBe(200);
       return (await response.json()) as unknown;
     };
+    // Tier 1 applies and can be undone via CLI.
+    const tier1 = decodeUpdate(
+      await call("update", {
+        scope: "serverSettings",
+        path: "keepAwakeWhileAgentsWork",
+        value: false,
+      }),
+    );
+    expect(tier1.status).toBe("applied");
+    if (tier1.status !== "applied") throw new Error("Expected applied");
+    expect(
+      await call("read", { scope: "serverSettings", path: "keepAwakeWhileAgentsWork" }),
+    ).toMatchObject({ value: false });
+    await call("revert", { changeId: tier1.change.changeId });
+    expect(
+      await call("read", { scope: "serverSettings", path: "keepAwakeWhileAgentsWork" }),
+    ).toMatchObject({ value: true });
+
+    // Tier 2 stages a pending preview WITHOUT confirmationToken, and CLI confirm is refused (403).
     const staged = decodeUpdate(
       await call("update", { scope: "serverSettings", path: "workflowsEnabled", value: true }),
     );
     expect(staged.status).toBe("pending");
     if (staged.status !== "pending") throw new Error("Expected preview");
-    const applied = decodeUpdate(await call("confirm", staged.pending));
-    expect(applied.status).toBe("applied");
-    if (applied.status !== "applied") throw new Error("Expected applied");
-    expect(await call("read", { scope: "serverSettings", path: "workflowsEnabled" })).toMatchObject(
-      { value: true },
-    );
-    expect(await call("changes", {})).toMatchObject({
-      changes: [expect.objectContaining({ changeId: applied.change.changeId })],
-      pending: [],
+    expect(staged.pending.confirmationToken).toBeUndefined();
+    const cliConfirm = await post("confirm", {
+      pendingId: staged.pending.pendingId,
+      confirmationToken: "forged-token",
     });
-    await call("revert", { changeId: applied.change.changeId });
-    expect(await call("read", { scope: "serverSettings", path: "workflowsEnabled" })).toMatchObject(
-      { value: false },
-    );
+    expect(cliConfirm.status).toBe(403);
+    expect(await call("changes", {})).toMatchObject({
+      pending: [
+        expect.objectContaining({
+          pendingId: staged.pending.pendingId,
+        }),
+      ],
+    });
     expect(await call("validate", {})).toEqual({ valid: true });
     expect(await call("schema", { scope: "keybindings" })).toHaveProperty("schemas.keybindings");
+    expect(
+      await call("schema", { scope: "serverSettings", path: "keepAwakeWhileAgentsWork" }),
+    ).toHaveProperty("schemas");
     expect(await call("docsSearch", { query: "BigQuery" })).toHaveProperty("matches");
   } finally {
     await dispose();

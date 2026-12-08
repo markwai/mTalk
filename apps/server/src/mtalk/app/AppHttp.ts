@@ -80,19 +80,28 @@ const makeRoute = (
         : [AuthOrchestrationReadScope];
       if (required.some((scope) => !session.value.scopes.includes(scope)))
         return response({ error: "scope_required" }, 403);
-      const caller = { actor: `cli:${session.value.sessionId}`, human: true };
+      // CLI sessions are minted from local state and may be invoked by an agent shell,
+      // so they never count as an interactive human approval for tier-2 confirm or undo.
+      const caller = {
+        actor: `cli:${session.value.sessionId}`,
+        human: false,
+        live: true,
+        runtimeMode: "auto",
+      };
       return yield* Effect.gen(function* () {
         switch (operation) {
           case "read":
             return yield* service.read(yield* decode(MtalkConfigReadInput, payload));
-          case "schema":
-            return yield* service.schema((yield* decode(MtalkConfigSchemaInput, payload)).scope);
+          case "schema": {
+            const parsed = yield* decode(MtalkConfigSchemaInput, payload);
+            return yield* service.schema(parsed.scope, parsed.path);
+          }
           case "update":
             return yield* service.update(yield* decode(MtalkConfigUpdateInput, payload), caller);
           case "confirm":
             return yield* service.confirm(yield* decode(MtalkConfigConfirmInput, payload), caller);
           case "changes":
-            return yield* service.changes();
+            return yield* service.changes({ includeTokens: false });
           case "revert":
             return yield* service.revert(
               (yield* decode(MtalkConfigRevertInput, payload)).changeId,

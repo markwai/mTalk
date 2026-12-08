@@ -3034,7 +3034,8 @@ export const layerWsRpc = (
         [WS_METHODS.mtalkUsageDetect]: (input) => usageDetection.detect(input),
         [WS_METHODS.mtalkUsageAddDetected]: (input) => usageDetection.addDetected(input),
         [WS_METHODS.mtalkConfigRead]: (input) => withAppConfig((s) => s.read(input)),
-        [WS_METHODS.mtalkConfigSchema]: (input) => withAppConfig((s) => s.schema(input.scope)),
+        [WS_METHODS.mtalkConfigSchema]: (input) =>
+          withAppConfig((s) => s.schema(input.scope, input.path)),
         [WS_METHODS.mtalkConfigUpdate]: (input) =>
           withAppConfig((s) =>
             s.update(input, { actor: `client:${currentSession.sessionId}`, human: true }),
@@ -3043,7 +3044,8 @@ export const layerWsRpc = (
           withAppConfig((s) =>
             s.confirm(input, { actor: `client:${currentSession.sessionId}`, human: true }),
           ),
-        [WS_METHODS.mtalkConfigChanges]: () => withAppConfig((s) => s.changes()),
+        [WS_METHODS.mtalkConfigChanges]: () =>
+          withAppConfig((s) => s.changes({ includeTokens: true })),
         [WS_METHODS.mtalkConfigRevert]: (input) =>
           withAppConfig((s) =>
             s.revert(input.changeId, { actor: `client:${currentSession.sessionId}`, human: true }),

@@ -132,11 +132,14 @@ export function record(value: unknown): Record<string, unknown> {
     ? (value as Record<string, unknown>)
     : {};
 }
+const nonSecretTokenKey =
+  /(?:per[-_]?million[-_]?tokens|max[-_]?tokens|token[-_]?(?:count|limit|budget|rate|cost|price)|(?:^|[-_])tokens$)/i;
 const secretKey =
   /(?:secret|token|password|credential|api[-_]?key|authorization|private[-_]?key|passphrase|bearer)/i;
+const isSecretKey = (name: string) => secretKey.test(name) && !nonSecretTokenKey.test(name);
 export function redact(value: unknown, key = ""): unknown {
   if (isSecretReference(value) || value === "••••••") return { stored: true };
-  if (secretKey.test(key) && value !== null && value !== "") return { stored: true };
+  if (isSecretKey(key) && value !== null && value !== "") return { stored: true };
   if (Array.isArray(value)) return value.map((entry) => redact(entry));
   if (value !== null && typeof value === "object") {
     const obj = record(value);
@@ -146,7 +149,7 @@ export function redact(value: unknown, key = ""): unknown {
         name === "value" &&
         (obj.sensitive === true ||
           obj.valueRedacted === true ||
-          (typeof obj.name === "string" && secretKey.test(obj.name)))
+          (typeof obj.name === "string" && isSecretKey(obj.name)))
           ? { stored: entry !== "" || obj.valueRedacted === true }
           : redact(entry, name),
       ]),
@@ -160,7 +163,7 @@ export function rejectPlainSecrets(value: unknown, key = ""): void {
     Object.keys(record(value)).every((name) => name === "provider" || name === "reference")
   )
     return;
-  if (secretKey.test(key) && value !== null && value !== "") {
+  if (isSecretKey(key) && value !== null && value !== "") {
     throw new MtalkConfigError({
       code: "secret",
       message:
@@ -176,7 +179,7 @@ export function rejectPlainSecrets(value: unknown, key = ""): void {
     for (const [name, entry] of Object.entries(obj)) {
       if (
         name === "value" &&
-        (obj.sensitive === true || (typeof obj.name === "string" && secretKey.test(obj.name))) &&
+        (obj.sensitive === true || (typeof obj.name === "string" && isSecretKey(obj.name))) &&
         typeof entry === "string" &&
         entry !== ""
       ) {

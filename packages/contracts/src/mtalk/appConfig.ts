@@ -26,7 +26,6 @@ export const MtalkConfigScope = Schema.Literals([
 export type MtalkConfigScope = typeof MtalkConfigScope.Type;
 export const MtalkSafetyTier = Schema.Literals(["tier1", "tier2", "tier3"]);
 export type MtalkSafetyTier = typeof MtalkSafetyTier.Type;
-export const MtalkStoredSecret = Schema.Struct({ stored: Schema.Boolean });
 export const MtalkConfigSchemas = {
   serverSettings: ServerSettingsPatch.mapFields(
     Struct.omit([
@@ -46,6 +45,7 @@ export const MtalkConfigReadInput = Schema.Struct({
 });
 export const MtalkConfigSchemaInput = Schema.Struct({
   scope: Schema.optionalKey(MtalkConfigScope),
+  path: Schema.optionalKey(Schema.String),
 });
 export const MtalkConfigReadResult = Schema.Struct({
   scope: MtalkConfigScope,
@@ -71,7 +71,7 @@ export const MtalkConfigDiff = Schema.Struct({
 export type MtalkConfigDiff = typeof MtalkConfigDiff.Type;
 export const MtalkPendingChange = Schema.Struct({
   pendingId: Schema.String,
-  confirmationToken: Schema.String,
+  confirmationToken: Schema.optionalKey(Schema.String),
   diff: MtalkConfigDiff,
   actor: Schema.String,
   expiresAt: Schema.String,

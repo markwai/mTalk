@@ -62,6 +62,7 @@ export interface ProjectCreateInput extends ProjectCreatePayload {
 
 export interface ProjectUpdateInput extends ProjectUpdatePayload {
   readonly expectedMissingWorkspaceRoot?: string;
+  readonly allowReservedWorkspaceRoot?: boolean;
   readonly commandId: CommandId;
   readonly projectId: ProjectId;
   /** Added to, and removed by path from, the list the project has when the update commits. */
@@ -665,7 +666,7 @@ export const make = Effect.gen(function* () {
       if (
         input.projectId === MTALK_APP_PROJECT_ID &&
         ((input.title !== undefined && input.title !== existing.value.title) ||
-          workspaceRoot !== previousRoot ||
+          (workspaceRoot !== previousRoot && input.allowReservedWorkspaceRoot !== true) ||
           input.archived === true)
       )
         return yield* new ProjectInvalidError({

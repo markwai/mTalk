@@ -101,10 +101,14 @@ const get = Command.make("get", { baseDir: baseDirFlag, path: optionalPath }).pi
 );
 const schema = Command.make("schema", {
   baseDir: baseDirFlag,
-  scope: Argument.String("scope").pipe(Argument.optional),
+  path: Argument.String("scope").pipe(Argument.optional),
 }).pipe(
   Command.withHandler((f) =>
-    call(f.baseDir, "schema", Option.isSome(f.scope) ? { scope: f.scope.value } : {}),
+    Option.isSome(f.path)
+      ? Effect.try({ try: () => scopePath(f.path.value), catch: commandError }).pipe(
+          Effect.flatMap((p) => call(f.baseDir, "schema", p)),
+        )
+      : call(f.baseDir, "schema", {}),
   ),
 );
 const set = Command.make("set", {
@@ -129,18 +133,9 @@ const changes = Command.make("changes", { baseDir: baseDirFlag }).pipe(
 const revert = Command.make("revert", { baseDir: baseDirFlag, id: Argument.String("id") }).pipe(
   Command.withHandler((f) => call(f.baseDir, "revert", { changeId: f.id })),
 );
-const confirm = Command.make("confirm", {
-  baseDir: baseDirFlag,
-  pendingId: Argument.String("pending-id"),
-  token: Argument.String("token"),
-}).pipe(
-  Command.withHandler((f) =>
-    call(f.baseDir, "confirm", { pendingId: f.pendingId, confirmationToken: f.token }),
-  ),
-);
 export const settingsCommand = Command.make("settings").pipe(
   Command.withDescription("Read, validate and change mTalk config, with approval and undo."),
-  Command.withSubcommands([get, schema, set, validate, changes, revert, confirm]),
+  Command.withSubcommands([get, schema, set, validate, changes, revert]),
 );
 export const docsCommand = Command.make("docs", {
   baseDir: baseDirFlag,
