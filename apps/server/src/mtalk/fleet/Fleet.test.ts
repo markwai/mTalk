@@ -5,7 +5,6 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Local git clone test fixture.
 import * as NodePath from "node:path";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Direct sqlite fixture for migration tests.
 import * as NodeSqlite from "node:sqlite";
 
 import {
@@ -359,8 +358,9 @@ describe("fleet regression proof", () => {
         "gitlab.com/markwai/mtalk",
       );
     }).pipe(
-      Effect.provide(RepositoryIdentityResolver.layer),
-      Effect.provide(serviceDependencies),
+      Effect.provide(
+        RepositoryIdentityResolver.layer.pipe(Layer.provideMerge(serviceDependencies)),
+      ),
       Effect.scoped,
     ),
   );
@@ -1056,6 +1056,10 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
         const ftsHits = db.search({ query: "markwai reconcile" }, localEnv);
         expect(ftsHits).toHaveLength(1);
         expect(ftsHits[0]?.repository).toBe("github.com/markwai/mtalk");
+        const titleHits = db.search({ query: "markwai main" }, localEnv);
+        expect(titleHits).toHaveLength(1);
+        expect(titleHits[0]?.source).toBe("title");
+        expect(titleHits[0]?.repository).toBe("github.com/markwai/mtalk");
       } finally {
         db.close();
       }

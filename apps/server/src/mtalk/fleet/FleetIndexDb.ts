@@ -241,24 +241,20 @@ export class FleetIndexDb {
         }>;
         for (const repo of manualRepos) {
           const key = normalizeRepoIdentifier(repo.remote_url ?? repo.repository);
-          if (!key || key === repo.repository) continue;
-          try {
-            this.upsertCatalogRepo(
-              {
-                repository: key,
-                remoteUrl: repo.remote_url,
-                title: repo.title,
-                defaultBranch: repo.default_branch,
-                dir: repo.dir,
-                path: repo.path,
-                skip: repo.skip === 1,
-              },
-              repo.updated_at,
-            );
-            this.#db.prepare("DELETE FROM fleet_repos WHERE repository = ?").run(repo.repository);
-          } catch {
-            // Skip any legacy manual row that cannot be normalized rather than blocking startup.
-          }
+          if (!key || key === repo.repository || normalizeRepoIdentifier(key) !== key) continue;
+          this.upsertCatalogRepo(
+            {
+              repository: key,
+              remoteUrl: repo.remote_url,
+              title: repo.title,
+              defaultBranch: repo.default_branch,
+              dir: repo.dir,
+              path: repo.path,
+              skip: repo.skip === 1,
+            },
+            repo.updated_at,
+          );
+          this.#db.prepare("DELETE FROM fleet_repos WHERE repository = ?").run(repo.repository);
         }
         this.#db
           .prepare("INSERT INTO fleet_config (key, value_json) VALUES ('paging_v2', 'true')")
