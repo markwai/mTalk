@@ -1,6 +1,7 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
+import { useWorkstreamFullThreadOpen } from "../mtalk/workstreams/chatContext";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
@@ -144,6 +145,7 @@ import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy"
 import { useAtomValue } from "@effect/atom-react";
 import {
   type CSSProperties,
+  type ReactNode,
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
   use,
@@ -478,6 +480,8 @@ type ChatViewProps =
       forceExpandedMobileComposer?: boolean;
       /** A side chat in its parent's right panel; the parent keeps the keyboard and workspace UI. */
       embedded?: SideChatParentPanel;
+      composerTop?: ReactNode;
+      beforeSend?: () => Promise<boolean>;
       routeKind: "server";
       draftId?: never;
     }
@@ -558,6 +562,7 @@ function createPromptHistoryReader(input: {
 }
 
 export default function ChatView(props: ChatViewProps) {
+  const openFullThread = useWorkstreamFullThreadOpen();
   const gt = useGT();
   const messages = useMessages();
   const {
@@ -1793,6 +1798,7 @@ export default function ChatView(props: ChatViewProps) {
   };
   const downloadFileAttachmentStable = useStableCallback(downloadFileAttachment);
   const openFileAttachment = (attachment: ChatFileAttachment) => {
+    openFullThread?.();
     if (activeThreadRef) {
       useRightPanelStore.getState().openAttachment(activeThreadRef, attachment);
       return;
@@ -3385,7 +3391,10 @@ export default function ChatView(props: ChatViewProps) {
     });
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
-  const onComposerSendStable = useStableCallback(onSend);
+  const onComposerSendStable = useStableCallback(async (...args: Parameters<typeof onSend>) => {
+    if (routeKind === "server" && props.beforeSend && !(await props.beforeSend())) return;
+    return onSend(...args);
+  });
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -4018,6 +4027,7 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
+                    {routeKind === "server" ? props.composerTop : null}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>

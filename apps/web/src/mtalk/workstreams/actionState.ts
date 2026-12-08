@@ -5,12 +5,16 @@ import type { ScopedThreadRef, EnvironmentId, ThreadId } from "@t3tools/contract
 import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
 export const useWorkstreamDrafts = create(
   persist<{
+    tabs: Record<string, readonly ScopedThreadRef[]>;
+    panel: Record<string, string>;
     text: Record<string, string>;
     ask: Record<string, string>;
     targets: Record<string, string>;
     assignments: Record<string, { name: string; environmentId: EnvironmentId; threadId: ThreadId }>;
   }>(
     () => ({
+      tabs: Object.create(null),
+      panel: Object.create(null),
       text: Object.create(null),
       ask: Object.create(null),
       targets: Object.create(null),
@@ -23,6 +27,8 @@ export const useWorkstreamDrafts = create(
         const s = saved as Partial<typeof current> | undefined;
         return {
           ...current,
+          tabs: Object.assign(Object.create(null), s?.tabs),
+          panel: Object.assign(Object.create(null), s?.panel),
           text: Object.assign(Object.create(null), s?.text),
           ask: Object.assign(Object.create(null), s?.ask),
           targets: Object.assign(Object.create(null), s?.targets),

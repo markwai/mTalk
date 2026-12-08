@@ -242,6 +242,10 @@ export const scanLocalState = Effect.fn("FleetIndexer.scanLocalState")(function*
       (typeof payload?.settledAt === "string" && payload.settledAt.length > 0);
 
     threads.push({
+      ...(Array.isArray(payload?.tags) &&
+      payload.tags.some((tag: unknown) => typeof tag === "string" && tag.startsWith("ws-lead:"))
+        ? { workstreamLead: true }
+        : {}),
       threadId: ThreadId.make(row.thread_id),
       projectId: ProjectId.make(row.project_id),
       projectTitle: project?.title ?? "Workspace",

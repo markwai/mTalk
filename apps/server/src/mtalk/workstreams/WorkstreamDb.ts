@@ -4,7 +4,14 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as Schema from "effect/Schema";
-import { WorkstreamBrief, WorkstreamPlacement, type WorkstreamActivity } from "@t3tools/contracts";
+import {
+  ThreadId,
+  WorkstreamSnapshot,
+  WorkstreamForward,
+  WorkstreamBrief,
+  WorkstreamPlacement,
+  type WorkstreamActivity,
+} from "@t3tools/contracts";
 
 const decodePlacement = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamPlacement));
 const decodeBrief = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamBrief));
@@ -14,6 +21,9 @@ export class WorkstreamDb {
     if (path !== ":memory:") NodeFS.mkdirSync(NodePath.dirname(path), { recursive: true });
     this.#db = new NodeSqlite.DatabaseSync(path);
     this.#db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS chat_leads (name TEXT PRIMARY KEY, thread_id TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS chat_snapshots (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS chat_forwards (id TEXT PRIMARY KEY, value TEXT NOT NULL, delivered INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS placements (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS goals (name TEXT PRIMARY KEY, goal TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS briefs (name TEXT PRIMARY KEY, value TEXT);
@@ -24,6 +34,53 @@ export class WorkstreamDb {
       INSERT OR IGNORE INTO goals SELECT name,json_extract(value,'$.goal') FROM briefs WHERE json_extract(value,'$.writtenAt')=0;
       DELETE FROM briefs WHERE json_extract(value,'$.writtenAt')=0;
     `);
+  }
+  claimLead(name: string, requested: ThreadId): ThreadId {
+    this.#db.prepare("INSERT OR IGNORE INTO chat_leads VALUES (?,?)").run(name, requested);
+    const row = this.#db.prepare("SELECT thread_id FROM chat_leads WHERE name=?").get(name)!;
+    const threadId = ThreadId.make(String(row.thread_id));
+    const snapshot = this.snapshot(name);
+    if (snapshot && snapshot.leadThreadId !== threadId)
+      this.saveSnapshot({ ...snapshot, leadThreadId: threadId });
+    return threadId;
+  }
+  snapshot(name: string): WorkstreamSnapshot | null {
+    const row = this.#db.prepare("SELECT value FROM chat_snapshots WHERE name=?").get(name);
+    return row
+      ? Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamSnapshot))(row.value)
+      : null;
+  }
+  saveSnapshot(value: WorkstreamSnapshot) {
+    const claimed = this.#db
+      .prepare("SELECT thread_id FROM chat_leads WHERE name=?")
+      .get(value.name);
+    if (claimed) value = { ...value, leadThreadId: ThreadId.make(String(claimed.thread_id)) };
+    this.#db
+      .prepare(
+        "INSERT INTO chat_snapshots VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+      )
+      .run(value.name, JSON.stringify(value));
+  }
+  enqueue(value: WorkstreamForward) {
+    this.#db
+      .prepare("INSERT OR IGNORE INTO chat_forwards(id,value) VALUES (?,?)")
+      .run(value.id, JSON.stringify(value));
+  }
+  forwards(id?: string, after = "") {
+    const rows = id
+      ? this.#db.prepare("SELECT value,delivered FROM chat_forwards WHERE id=?").all(id)
+      : this.#db
+          .prepare(
+            "SELECT id,value,delivered FROM chat_forwards WHERE delivered=0 AND id>? ORDER BY id LIMIT 100",
+          )
+          .all(after);
+    return rows.map((r) => ({
+      ...Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamForward))(r.value),
+      delivered: !!r.delivered,
+    }));
+  }
+  acknowledge(id: string) {
+    this.#db.prepare("UPDATE chat_forwards SET delivered=1 WHERE id=?").run(id);
   }
   close() {
     this.#db.close();
@@ -72,6 +129,19 @@ export class WorkstreamDb {
     if (from === to) return;
     this.#db.exec("BEGIN IMMEDIATE");
     try {
+      const lead = this.#db.prepare("SELECT thread_id FROM chat_leads WHERE name=?").get(from);
+      if (lead) {
+        if (!merge) {
+          this.#db.prepare("DELETE FROM chat_leads WHERE name=?").run(to);
+          this.#db
+            .prepare("INSERT OR IGNORE INTO chat_leads VALUES (?,?)")
+            .run(to, String(lead.thread_id));
+        }
+        this.#db.prepare("DELETE FROM chat_leads WHERE name=?").run(from);
+      }
+      const snapshot = this.snapshot(from);
+      if (snapshot && !merge) this.saveSnapshot({ ...snapshot, name: to });
+      this.#db.prepare("DELETE FROM chat_snapshots WHERE name=?").run(from);
       const brief = this.brief(from);
       const goal = this.goal(from);
       // A lost RPC response can replay a rename after its source records have moved.

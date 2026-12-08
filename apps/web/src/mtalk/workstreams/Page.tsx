@@ -1,16 +1,13 @@
-import { WorkstreamColumns } from "./Layout";
+import { useWorkstreamThreadOpen } from "./chatContext";
+import { WorkstreamSelect } from "./SelectBar";
+import { useThreadSelectionStore } from "../../threadSelectionStore";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { WorkstreamChat } from "./Chat";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { RelativeAge } from "./RelativeAge";
 import { useWorkstreamAvailability } from "./availability";
 import { WorkstreamBrief } from "./Brief";
-import {
-  WorkstreamHeaderActions,
-  Moves,
-  ThreadComposer,
-  AskWorkstream,
-  BabysitPrs,
-  ThreadControls,
-} from "./Actions";
+import { WorkstreamHeaderActions, Moves, BabysitPrs, ThreadControls } from "./Actions";
 import { Link, Navigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useState, type ReactNode } from "react";
@@ -26,7 +23,7 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { SidebarInset, SidebarTrigger } from "../../components/ui/sidebar";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useWorkstreams } from "./hooks";
-import { StateDot, WorkstreamNull, WorkstreamAvailability } from "./Chrome";
+import { StateDot, WorkstreamAvailability } from "./Chrome";
 import { OrganizeDialog } from "./OrganizeDialog";
 
 export function Panel({ title, children }: { title: ReactNode; children: ReactNode }) {
@@ -46,10 +43,17 @@ export function ThreadLink({
   thread: WorkstreamThread;
   children?: ReactNode;
 }) {
+  const open = useWorkstreamThreadOpen();
   return (
     <Link
       to="/$environmentId/$threadId"
       params={buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.threadId))}
+      onClick={(e) => {
+        if (open && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          open(scopeThreadRef(thread.environmentId, thread.threadId));
+        }
+      }}
       className="hover:underline"
     >
       {children ?? thread.title}
@@ -225,7 +229,7 @@ function ThreadRows({
 }) {
   const data = useWorkstreams();
   const gt = useGT();
-  const [selected, setSelected] = useState<readonly string[]>([]);
+  const selected = useThreadSelectionStore((s) => s.selectedThreadKeys);
   const [moving, setMoving] = useState<readonly WorkstreamThread[] | null>(null);
   return (
     <>
@@ -274,13 +278,13 @@ function ThreadRows({
               {selectable ? (
                 <Checkbox
                   aria-label={gt`Select ${{ title: t.title }}`}
-                  checked={selected.includes(threadKey(t))}
-                  onCheckedChange={(checked) =>
-                    setSelected(
-                      checked
-                        ? [...selected, threadKey(t)]
-                        : selected.filter((k) => k !== threadKey(t)),
-                    )
+                  checked={selected.has(
+                    scopedThreadKey(scopeThreadRef(t.environmentId, t.threadId)),
+                  )}
+                  onCheckedChange={() =>
+                    useThreadSelectionStore
+                      .getState()
+                      .toggleThread(scopedThreadKey(scopeThreadRef(t.environmentId, t.threadId)))
                   }
                 />
               ) : null}
@@ -299,21 +303,12 @@ function ThreadRows({
           );
         })}
       </div>
-      {selected.length ? (
-        <Button
-          size="sm"
-          disabled={!threads.some((t) => selected.includes(threadKey(t)) && t.automaticEligible)}
-          onClick={() => setMoving(threads.filter((t) => selected.includes(threadKey(t))))}
-        >
-          <T>Add selected to workstream</T>
-        </Button>
-      ) : null}
       {moving ? (
         <OrganizeDialog
           threads={moving}
           close={() => {
             setMoving(null);
-            setSelected([]);
+            useThreadSelectionStore.getState().clearSelection();
           }}
         />
       ) : null}
@@ -386,94 +381,75 @@ export function WorkstreamPage({
           <Button
             size="sm"
             variant="outline"
-            disabled={!w.threads.some((t) => t.automaticEligible)}
+            disabled={!w.lead?.automaticEligible && !w.threads.some((t) => t.automaticEligible)}
             onClick={() => setRename(w.threads)}
           >
             <T>Rename</T>
           </Button>
         ) : null}
       </header>
-      <div className="min-h-0 flex-1 overflow-auto scrollbar-gutter-both p-3 sm:p-5">
-        <div className="mx-auto min-w-0 max-w-6xl space-y-4">
-          {data.status?.state === "unconfigured" ? (
-            <WorkstreamNull />
+      {name && w ? (
+        <WorkstreamChat
+          key={name}
+          workstream={w}
+          overview={<WorkstreamOverview workstream={w} />}
+        />
+      ) : (
+        <div className="min-h-0 flex-1 overflow-auto p-4">
+          {ungrouped ? <WorkstreamSelect /> : null}
+          <WorkstreamAvailability />
+          {name ? (
+            <Panel title={gt`Workstream unavailable`}>
+              <T>Not found among loaded threads.</T>
+            </Panel>
+          ) : ungrouped ? (
+            <>
+              <Panel title={gt`Work`}>
+                <ThreadRows selectable threads={data.ungrouped.filter((t) => !t.personal)} />
+              </Panel>
+              <Panel title={gt`Personal chats`}>
+                <ThreadRows selectable threads={data.ungrouped.filter((t) => t.personal)} />
+              </Panel>
+            </>
           ) : (
             <>
-              <WorkstreamAvailability />
-              {name ? (
-                w ? (
-                  <>
-                    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                      {[...new Set(w.threads.map((t) => t.project))].map((p) => (
-                        <span key={p}>{p}</span>
-                      ))}
-                      <span>{gt`${{ count: w.threads.length }} threads · ${{ prs: w.prs.length }} PRs`}</span>
-                    </div>
-                    <WorkstreamBrief key={w.name} workstream={w} />
-                    {w.lanes.length ? <Lanes workstream={w} /> : null}
-                    <WorkstreamColumns>
-                      <div className="min-w-0 space-y-4">
-                        <Panel title={gt`To pick it back up`}>
-                          <Moves threads={w.threads} name={w.name} />
-                          <BabysitPrs workstream={w} />
-                        </Panel>
-                        {w.prs.length ? (
-                          <Panel title={gt`PRs`}>
-                            <PrRows prs={w.prs} automation={w.automation} />
-                          </Panel>
-                        ) : null}
-                        <Panel title={gt`Threads`}>
-                          <ThreadRows threads={w.threads} name={w.name} />
-                        </Panel>
-                      </div>
-                      <div className="min-w-0 space-y-4">
-                        <AskWorkstream workstream={w} />
-                        <ThreadComposer workstream={w} />
-                        <Recent workstream={w} />
-                      </div>
-                    </WorkstreamColumns>
-                  </>
-                ) : (
-                  <Panel title={gt`Workstream unavailable`}>
-                    <p className="text-sm text-muted-foreground">
-                      <T>Not found among loaded threads.</T>
-                    </p>
-                    <Link to="/workstreams">
-                      <T>Back to the list</T>
-                    </Link>
-                  </Panel>
-                )
-              ) : ungrouped ? (
-                <>
-                  <Panel title={gt`Work`}>
-                    <ThreadRows selectable threads={data.ungrouped.filter((t) => !t.personal)} />
-                  </Panel>
-                  <Panel title={gt`Personal chats`}>
-                    <ThreadRows selectable threads={data.ungrouped.filter((t) => t.personal)} />
-                  </Panel>
-                </>
-              ) : (
-                <>
-                  <Panel title={gt`Threads waiting on you`}>
-                    <Moves threads={data.needsYou} />
-                    {!data.needsYou.length ? (
-                      <p className="text-sm text-muted-foreground">
-                        <T>Nothing is waiting on you.</T>
-                      </p>
-                    ) : null}
-                  </Panel>
-                  <Panel title={gt`Your PRs nobody is working on`}>
-                    <BabysitPrs />
-                  </Panel>
-                </>
-              )}
+              <Panel title={gt`Threads waiting on you`}>
+                <Moves threads={data.needsYou} />
+              </Panel>
+              <Panel title={gt`Your PRs nobody is working on`}>
+                <BabysitPrs />
+              </Panel>
             </>
           )}
         </div>
-      </div>
+      )}
       {rename && name ? (
         <OrganizeDialog threads={rename} rename={name} close={() => setRename(null)} />
       ) : null}
     </SidebarInset>
+  );
+}
+
+export function WorkstreamOverview({ workstream: w }: { workstream: Workstream }) {
+  const gt = useGT();
+  return (
+    <div className="space-y-4 p-4">
+      <WorkstreamAvailability />
+      <WorkstreamBrief key={w.name} workstream={w} />
+      {w.lanes.length ? <Lanes workstream={w} /> : null}
+      <Panel title={gt`To pick it back up`}>
+        <Moves threads={w.threads} name={w.name} />
+        <BabysitPrs workstream={w} />
+      </Panel>
+      {w.prs.length ? (
+        <Panel title={gt`PRs`}>
+          <PrRows prs={w.prs} automation={w.automation} />
+        </Panel>
+      ) : null}
+      <Panel title={gt`Threads`}>
+        <ThreadRows threads={w.threads} name={w.name} />
+      </Panel>
+      <Recent workstream={w} />
+    </div>
   );
 }

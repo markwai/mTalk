@@ -1,3 +1,4 @@
+import { useWorkstreamThreadOpen } from "./chatContext";
 import { dictionary } from "./dictionary";
 import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
 import { useEnvironments } from "../../state/environments";
@@ -52,6 +53,7 @@ import { PendingRequest } from "./Requests";
 import { NewWorkstreamThread } from "./NewThread";
 
 export function ThreadControls({ thread, name }: { thread: WorkstreamThread; name?: string }) {
+  const openBeside = useWorkstreamThreadOpen();
   const { settleThread, unsettleThread } = useThreadActions();
   const a = useWorkstreamAvailability(thread.environmentId);
   const gt = useGT();
@@ -72,7 +74,11 @@ export function ThreadControls({ thread, name }: { thread: WorkstreamThread; nam
           size="sm"
           variant="ghost"
           disabled={!a.canOperate}
-          onClick={() => fillReply(name, scopeThreadRef(thread.environmentId, thread.threadId))}
+          onClick={() =>
+            openBeside
+              ? openBeside(scopeThreadRef(thread.environmentId, thread.threadId))
+              : fillReply(name, scopeThreadRef(thread.environmentId, thread.threadId))
+          }
         >
           <T>Message</T>
         </Button>
@@ -247,6 +253,7 @@ function ComposerTarget({
   );
 }
 export function Moves({ threads, name }: { threads: readonly WorkstreamThread[]; name?: string }) {
+  const openBeside = useWorkstreamThreadOpen();
   const gt = useGT();
   const data = useWorkstreams();
   const pending = threads.filter(
@@ -288,7 +295,11 @@ export function Moves({ threads, name }: { threads: readonly WorkstreamThread[];
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => fillReply(name, scopeThreadRef(t.environmentId, t.threadId))}
+                onClick={() =>
+                  openBeside
+                    ? openBeside(scopeThreadRef(t.environmentId, t.threadId))
+                    : fillReply(name, scopeThreadRef(t.environmentId, t.threadId))
+                }
               >
                 <T>Reply…</T>
               </Button>

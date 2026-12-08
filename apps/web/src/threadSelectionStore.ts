@@ -1,12 +1,14 @@
 import { create } from "zustand";
 
 export interface ThreadSelectionState {
+  selecting: boolean;
   selectedThreadKeys: ReadonlySet<string>;
   anchorThreadKey: string | null;
 }
 
 interface ThreadSelectionStore extends ThreadSelectionState {
-  /** The open thread looks selected, so a new selection starts from it. */
+  beginSelection: () => void;
+  /** Outside explicit Select mode, a new selection includes the open thread. */
   toggleThread: (threadKey: string, openThreadKey?: string | null) => void;
   /** Requires ordered scoped thread keys from the same project. */
   rangeSelectTo: (
@@ -30,13 +32,20 @@ export function getThreadKeysToDeselectAfterDelete(
 }
 
 export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) => ({
+  selecting: false,
+  beginSelection: () => set({ selecting: true }),
   selectedThreadKeys: EMPTY_SET,
   anchorThreadKey: null,
 
   toggleThread: (threadKey, openThreadKey = null) => {
     set((state) => {
       const next = new Set(state.selectedThreadKeys);
-      if (next.size === 0 && openThreadKey !== null && openThreadKey !== threadKey) {
+      if (
+        !state.selecting &&
+        next.size === 0 &&
+        openThreadKey !== null &&
+        openThreadKey !== threadKey
+      ) {
         next.add(openThreadKey);
         next.add(threadKey);
       } else if (next.has(threadKey)) {
@@ -45,6 +54,7 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
         next.add(threadKey);
       }
       return {
+        selecting: true,
         selectedThreadKeys: next,
         anchorThreadKey: next.has(threadKey) ? threadKey : state.anchorThreadKey,
       };
@@ -53,11 +63,14 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
 
   rangeSelectTo: (threadKey, orderedThreadKeys, openThreadKey = null) => {
     set((state) => {
-      const anchor = state.selectedThreadKeys.size === 0 ? openThreadKey : state.anchorThreadKey;
+      const anchor =
+        !state.selecting && state.selectedThreadKeys.size === 0
+          ? openThreadKey
+          : state.anchorThreadKey;
       if (anchor === null) {
         const next = new Set(state.selectedThreadKeys);
         next.add(threadKey);
-        return { selectedThreadKeys: next, anchorThreadKey: threadKey };
+        return { selecting: true, selectedThreadKeys: next, anchorThreadKey: threadKey };
       }
 
       const anchorIndex = orderedThreadKeys.indexOf(anchor);
@@ -65,7 +78,7 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
       if (anchorIndex === -1 || targetIndex === -1) {
         const next = new Set(state.selectedThreadKeys);
         next.add(threadKey);
-        return { selectedThreadKeys: next, anchorThreadKey: threadKey };
+        return { selecting: true, selectedThreadKeys: next, anchorThreadKey: threadKey };
       }
 
       const start = Math.min(anchorIndex, targetIndex);
@@ -77,14 +90,15 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
           next.add(key);
         }
       }
-      return { selectedThreadKeys: next, anchorThreadKey: anchor };
+      return { selecting: true, selectedThreadKeys: next, anchorThreadKey: anchor };
     });
   },
 
   clearSelection: () => {
     const state = get();
-    if (state.selectedThreadKeys.size === 0 && state.anchorThreadKey === null) return;
-    set({ selectedThreadKeys: EMPTY_SET, anchorThreadKey: null });
+    if (!state.selecting && state.selectedThreadKeys.size === 0 && state.anchorThreadKey === null)
+      return;
+    set({ selecting: false, selectedThreadKeys: EMPTY_SET, anchorThreadKey: null });
   },
 
   removeFromSelection: (threadKeys) => {
@@ -104,7 +118,7 @@ export const useThreadSelectionStore = create<ThreadSelectionStore>((set, get) =
         state.anchorThreadKey !== null && toRemove.has(state.anchorThreadKey)
           ? null
           : state.anchorThreadKey;
-      return { selectedThreadKeys: next, anchorThreadKey: newAnchor };
+      return { selecting: true, selectedThreadKeys: next, anchorThreadKey: newAnchor };
     });
   },
 

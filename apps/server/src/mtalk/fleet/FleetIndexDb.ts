@@ -213,6 +213,11 @@ export class FleetIndexDb {
         PRIMARY KEY (repository, environment_id)
       );
     `);
+    const columns = this.#db.prepare("PRAGMA table_info(fleet_threads)").all();
+    if (!columns.some((c) => c.name === "workstream_lead"))
+      this.#db.exec(
+        "ALTER TABLE fleet_threads ADD COLUMN workstream_lead INTEGER NOT NULL DEFAULT 0",
+      );
   }
 
   close(): void {
@@ -344,14 +349,15 @@ export class FleetIndexDb {
       const upsertThreadStmt = this.#db.prepare(`
         INSERT INTO fleet_threads (
           environment_id, thread_id, project_id, project_title, repository,
-          title, branch, archived, settled, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          title, branch, archived, settled, created_at, updated_at, workstream_lead
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(environment_id, thread_id) DO UPDATE SET
           project_id = excluded.project_id,
           project_title = excluded.project_title,
           repository = excluded.repository,
           title = excluded.title,
           branch = excluded.branch,
+          workstream_lead = excluded.workstream_lead,
           archived = excluded.archived,
           settled = excluded.settled,
           updated_at = excluded.updated_at
@@ -422,6 +428,7 @@ export class FleetIndexDb {
           t.settled ? 1 : 0,
           t.createdAt,
           t.updatedAt,
+          t.workstreamLead ? 1 : 0,
         );
         threadMeta.set(t.threadId, {
           title: t.title,
@@ -695,7 +702,7 @@ export class FleetIndexDb {
     const threadRows = this.#db
       .prepare(
         `SELECT thread_id, project_id, project_title, repository, title, branch,
-                archived, settled, created_at, updated_at
+                archived, settled, created_at, updated_at, workstream_lead
          FROM fleet_threads
          WHERE environment_id = ? AND updated_at > ?
          ORDER BY updated_at ASC
@@ -708,6 +715,7 @@ export class FleetIndexDb {
       repository: string | null;
       title: string;
       branch: string | null;
+      workstream_lead: number;
       archived: number;
       settled: number;
       created_at: string;
@@ -772,6 +780,7 @@ export class FleetIndexDb {
         repository: t.repository,
         title: t.title,
         branch: t.branch,
+        ...(t.workstream_lead === 1 ? { workstreamLead: true } : {}),
         archived: t.archived === 1,
         settled: t.settled === 1,
         createdAt: t.created_at,
@@ -821,6 +830,7 @@ export class FleetIndexDb {
            t.repository,
            t.title,
            t.branch,
+           t.workstream_lead,
            t.archived,
            t.settled,
            t.updated_at,
@@ -861,6 +871,7 @@ export class FleetIndexDb {
       repository: string | null;
       title: string;
       branch: string | null;
+      workstream_lead: number;
       archived: number;
       settled: number;
       updated_at: string;
@@ -888,6 +899,7 @@ export class FleetIndexDb {
         branch: row.branch,
         source: row.source,
         snippet: makeSnippet(row.matched_text || row.title, input.query),
+        ...(row.workstream_lead === 1 ? { workstreamLead: true } : {}),
         archived: row.archived === 1,
         settled: row.settled === 1,
         reachable: row.reachable === 1,

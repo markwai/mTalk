@@ -1,3 +1,4 @@
+import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
 import type {
   WorkstreamActivity,
   WorkstreamBrief,
@@ -105,7 +106,10 @@ export function groupWorkstreams(
   accounts: readonly string[],
   now: number,
 ) {
-  const visible = threads.filter((t) => !t.excluded && !t.scheduled);
+  const leads = threads.filter(
+    (t) => workstreamLeadName(t.tags) && t.messageCount > 0 && !t.tags.includes("ws-lead-archived"),
+  );
+  const visible = threads.filter((t) => !t.excluded && !t.scheduled && !workstreamLeadName(t.tags));
   const groups = new Map<string, WorkstreamThread[]>();
   const ungrouped: WorkstreamThread[] = [];
   for (const t of visible) {
@@ -118,8 +122,13 @@ export function groupWorkstreams(
     group.push(t);
     groups.set(name, group);
   }
+  for (const t of leads) {
+    const name = workstreamLeadName(t.tags)!;
+    if (!groups.has(name)) groups.set(name, []);
+  }
   const workstreams = [...groups]
     .map(([name, members]) => {
+      const lead = leads.find((t) => workstreamLeadName(t.tags) === name) ?? null;
       const prs = informativePrs(members.flatMap(visiblePrs)).filter(
         (p) => !p.snapshot || ownedPr(p, accounts),
       );
@@ -169,18 +178,20 @@ export function groupWorkstreams(
       ].sort((a, b) => toneOrder[a.tone] - toneOrder[b.tone]);
       const tone = lanes[0]?.tone ?? (members.some((t) => !t.settledAt) ? "idle" : "done");
       const updatedAt = Math.max(
+        ...(lead ? [Date.parse(lead.updatedAt)] : []),
         ...members.map((t) => Date.parse(t.updatedAt)),
         ...prs.map((p) => Date.parse(p.snapshot?.updatedAt ?? p.linkedAt)),
       );
-      const section =
-        members.every((t) => t.settledAt) &&
-        prs.every((p) => p.snapshot && p.snapshot.state !== "open")
+      const section = !members.length
+        ? "inactive"
+        : members.every((t) => t.settledAt) &&
+            prs.every((p) => p.snapshot && p.snapshot.state !== "open")
           ? "settled"
           : members.every((t) => t.settledAt) ||
               ((tone === "idle" || tone === "done") && now - updatedAt >= 2 * 86400_000)
             ? "inactive"
             : "working";
-      return { name, threads: members, automation, prs, lanes, tone, updatedAt, section };
+      return { name, threads: members, lead, automation, prs, lanes, tone, updatedAt, section };
     })
     .sort(
       (a, b) =>

@@ -511,6 +511,7 @@ describe("sidebar render isolation", () => {
     await userEvent.click(screen.getByText("Thread 1", { exact: true }));
     await expect.element(row(1)).toHaveAttribute("aria-current", "page");
     expect(unaffectedRowRenders() - beforeSwitch, "unaffected row renders").toBe(0);
+    await expect.element(row(0)).not.toHaveAttribute("aria-current", "page");
 
     const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
     await userEvent.click(screen.getByText("Thread 3", { exact: true }), { modifiers: [modifier] });

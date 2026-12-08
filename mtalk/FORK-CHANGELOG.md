@@ -357,3 +357,38 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **Fork-only implementation:** `apps/server/src/mtalk/workstreams/`, `apps/web/src/mtalk/workstreams/`, `packages/contracts/src/mtalk/workstream*`, `packages/client-runtime/src/mtalk/workstream*`, `packages/shared/src/mtalk/workstreamPlacement.ts`.
 - **On conflict:** preserve the reserved tag format, strict cheap-model allowlist, isolated store, client-only triggers and per-device off gate. Reapply registrations without importing upstream grouping machinery.
 - **Still works when:** focused workstream tests, package typechecks, translation catalogs, `vp run check:mtalk`, and `vp run check:changed` pass. Real-app proof remains with the briefing session.
+
+### Workstream chat (v3)
+
+- **What it does:** each workstream page is a chat with a lead thread (tagged `ws-lead:<name>`) that forwards Mark's exact messages into member threads or starts new ones, shows Sent-to cards, member questions, approvals and finishes, and opens members beside the chat. The Threads view gains a workstream row-layout item, a Select bar and a Cmd+K gather row.
+- **Upstream files touched:**
+  - `apps/server/src/auth/RpcAuthorization.ts` (+4/−0): Scopes for the four new workstream RPCs.
+  - `apps/server/src/mcp/McpHttpServer.ts` (+6/−0): Register the fork-owned caller-only Workstream toolkit.
+  - `apps/server/src/mcp/OrchestratorMcpService.ts` (+3/−1): Force agent sends from lead threads to queue.
+  - `apps/server/src/observability/RpcInstrumentation.ts` (+4/−0): Classify the new RPCs for existing local instrumentation.
+  - `apps/web/src/components/ChatMarkdown.tsx` (+7/−1): File-link actions reach the full embedded thread.
+  - `apps/web/src/components/ChatView.tsx` (+11/−1): Optional composerTop and beforeSend hooks; embedded file actions reach the full thread.
+  - `apps/web/src/components/CommandPalette.tsx` (+11/−7): Separate fork hooks for workstream navigation and lead hiding/Gather insertion.
+  - `apps/web/src/components/Sidebar.tsx` (+35/−7): Hide leads; add the fork Select control and select-mode/search-row handling.
+  - `apps/web/src/components/Sidebar.browser.test.tsx` (+1/−0): Check that navigation clears the previous row's active state.
+  - `apps/web/src/components/ThreadContextChip.tsx` (+14/−0): Fork-owned page callback intercepts thread links.
+  - `apps/web/src/components/chat/MarkdownThreadLink.tsx` (+15/−11): Linked-machine links use the page callback.
+  - `apps/web/src/components/chat/MessagesTimeline.logic.ts` (+29/−1): Dedicated Sent-to row, run association and stable identity.
+  - `apps/web/src/components/chat/MessagesTimeline.tsx` (+2/−0): Render the fork-owned Sent-to card.
+  - `apps/web/src/components/chat/useThreadLifecycle.tsx` (+6/−0): Related-thread/subagent links open page-owned tabs.
+  - `apps/web/src/components/settings/SidebarRowLayoutRow.tsx` (+1/−0): Icon for the shared workstream layout item.
+  - `apps/web/src/components/sidebar/SidebarThreadRow.tsx` (+10/−1): Render the layout item and pass search-row click events.
+  - `apps/web/src/lib/openPullRequestLink.ts` (+3/−0): Reach the full embedded thread before opening its PR panel.
+  - `apps/web/src/session-logic.ts` (+26/−0): Project completed forward/send tools into Sent-to timeline entries.
+  - `apps/web/src/threadSelectionStore.test.ts` (+32/−16): Cover ordinary modifier selection and explicit Select mode separately.
+  - `apps/web/src/threadSelectionStore.ts` (+23/−9): Explicit Select mode starts empty; ordinary modifier selection retains the open-thread seed.
+  - `packages/client-runtime/src/threadRowLayout.ts` (+3/−1): Add the user-arrangeable workstream layout token.
+  - `packages/contracts/src/clientRpcPermissions.ts` (+4/−0): Client permission declarations for the new RPCs.
+  - `packages/shared/package.json` (+4/−0): Export the fork-owned Workstream chat helpers.
+  - `packages/shared/src/t3McpToolPresentation.ts` (+5/−0): Recognize the two fork MCP tool IDs.
+  - `packages/shared/src/toolOutput.test.ts` (+51/−0): Compacted, failed, agent-written and long forward output cases.
+  - `packages/shared/src/toolOutput.ts` (+37/−1): Preserve forward metadata and extract Sent-to references.
+  - `apps/web/src/i18n/translations/*.json`: generated web copy.
+- **Fork-only implementation:** `apps/server/src/mtalk/workstreams/` (WorkstreamMcpToolkit, chatRules), `apps/web/src/mtalk/workstreams/` (Chat, ChatLayout, SentCard, ReturnLine, ForwardDelivery, SelectBar, RowLabel, gather, gatherPalette), `packages/shared/src/mtalk/workstreamChat.ts`.
+- **On conflict:** keep forwards as verified copies of the user's own message (never free text as the user), lead exclusion from grouping and Threads, and the composerTop/beforeSend hooks optional so upstream ChatView callers are unchanged.
+- **Still works when:** the workstream unit and browser tests, package typechecks and `vp run check:mtalk` pass.

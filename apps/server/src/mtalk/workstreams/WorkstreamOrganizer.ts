@@ -68,6 +68,24 @@ const BriefOutput = Schema.Struct({
 export class WorkstreamOrganizer extends Context.Service<
   WorkstreamOrganizer,
   {
+    readonly claimLead: (
+      name: string,
+      requested: import("@t3tools/contracts").ThreadId,
+    ) => Effect.Effect<import("@t3tools/contracts").ThreadId, WorkstreamError>;
+    readonly snapshot: (
+      input: import("@t3tools/contracts").WorkstreamSnapshot,
+    ) => Effect.Effect<void, WorkstreamError>;
+    readonly chatRead: (
+      name: string,
+    ) => Effect.Effect<import("@t3tools/contracts").WorkstreamSnapshot | null, WorkstreamError>;
+    readonly enqueue: (
+      input: import("@t3tools/contracts").WorkstreamForward,
+    ) => Effect.Effect<void, WorkstreamError>;
+    readonly forwards: (
+      id?: string,
+      after?: string,
+    ) => Effect.Effect<readonly import("@t3tools/contracts").WorkstreamForward[], WorkstreamError>;
+    readonly forwardAck: (id: string) => Effect.Effect<void, WorkstreamError>;
     readonly rename: (
       from: string,
       to: string,
@@ -354,6 +372,20 @@ export const make = Effect.gen(function* () {
   // Capture SQL in the service layer, not in transports.
 
   return WorkstreamOrganizer.of({
+    claimLead: Effect.fn("WorkstreamOrganizer.claimLead")((name, requested) =>
+      store(() => db.claimLead(name, requested)),
+    ),
+    snapshot: Effect.fn("WorkstreamOrganizer.snapshot")((input) =>
+      store(() => db.saveSnapshot(input)),
+    ),
+    chatRead: Effect.fn("WorkstreamOrganizer.chatRead")((name) => store(() => db.snapshot(name))),
+    enqueue: Effect.fn("WorkstreamOrganizer.enqueue")((input) => store(() => db.enqueue(input))),
+    forwards: Effect.fn("WorkstreamOrganizer.forwards")((id, after) =>
+      store(() => db.forwards(id, after)),
+    ),
+    forwardAck: Effect.fn("WorkstreamOrganizer.forwardAck")((id) =>
+      store(() => db.acknowledge(id)),
+    ),
     status,
     rename: Effect.fn("WorkstreamOrganizer.rename")((from, to, merge) =>
       store(() => db.rename(from, to, merge)),

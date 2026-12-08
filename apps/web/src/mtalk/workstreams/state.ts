@@ -12,6 +12,7 @@ import type {
 import { connectionAtomRuntime } from "../../connection/runtime";
 export const commands = createWorkstreamCommands(connectionAtomRuntime);
 export const useWorkstreamState = create<{
+  gather: readonly import("@t3tools/contracts").ScopedThreadRef[] | null;
   evidence: readonly WorkstreamEvidence[];
   digests: readonly WorkstreamDigest[];
   accounts: readonly string[];
@@ -34,6 +35,7 @@ export const useWorkstreamState = create<{
   briefRechecks: ReadonlyMap<string, { remaining: number; nextAt: number; staleOnly?: boolean }>;
   now: number;
 }>(() => ({
+  gather: null,
   evidence: [],
   digests: [],
   accounts: [],

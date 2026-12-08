@@ -1,3 +1,6 @@
+import { useClientSettings } from "../../hooks/useSettings";
+import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
+import { WorkstreamRowLabel } from "../../mtalk/workstreams/RowLabel";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -792,6 +795,7 @@ const NO_INTENT_PREFETCH = {
 } as const;
 
 export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowProps) {
+  const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
   const gt = useGT();
   const messages = useMessages();
   const {
@@ -1559,6 +1563,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : null;
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
+      case "workstream":
+        return workstreamsEnabled &&
+          typeof readWorkstreamTag(thread.source.tags ?? []) === "string" ? (
+          <WorkstreamRowLabel tags={thread.source.tags ?? []} />
+        ) : null;
       case "projectIcon":
         return projectFavicon;
       case "projectName":
@@ -2201,7 +2210,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   /** The query `searchMatch` was found for, which lags `searchQuery` while a search runs. */
   searchMatchQuery?: string;
   onHighlight: () => void;
-  onSelect: () => void;
+  onSelect: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   onContextMenu: (
     threadRef: ScopedThreadRef,
     position: { x: number; y: number },
