@@ -6145,12 +6145,50 @@
   "be0b1613de92e6ea": [["count"], " Min."],
   "2623428ac6566efa": [["count"], " Std."],
   "0494da6b334ce1dc": [["count"], " T."],
+  "79f17d010439a5a9": "Zum Suchhost machen",
+  "5d52993f5de03576": [["mac"], ": ", ["rows"], " Zeilen · ", ["state"], ["error"]],
+  "7974a8e060abf9ec": "wach",
+  "1ce11ab43d609fdd": "im Ruhezustand",
+  "20d59904049002d6": "Kein Suchhost",
+  "45d7da3c3cd7b7bd": "Suchhost",
+  "6e7873c9631c9b20": [
+    "Suchhost: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9df230d51daed0c1": "Die Fleet-Suche, auch nach schlafenden Macs, läuft über diesen Mac.",
+  "8f3ec02a7e9b8153": "Von diesem Gerät nicht verbunden. Die Fleet-Suche zeigt nur, was der verbundene Mac hat.",
   "8e03e2854fe73342": [["machine"], " is asleep"],
-  "c8d763c8a6882bee": ["Last synced ", ["syncedAgo"], "\n\n", ["title"], "\n", ["snippet"]],
+  "f85b877364ca247e": [
+    "Der Thread öffnet sich, sobald dieser Mac aufwacht. Zuletzt synchronisiert ",
+    ["syncedAgo"],
+    "\n\n",
+    ["title"],
+    "\n",
+    ["snippet"]
+  ],
+  "6133e38db2669f3c": [["machine"], " ist von diesem Gerät nicht verbunden"],
+  "2ab4b0582d0e6115": [
+    "Verbinde ihn unter Umgebungen, um diesen Thread zu öffnen.\n\n",
+    ["title"],
+    "\n",
+    ["snippet"]
+  ],
   "c08c18635fb77cf6": [["machine"], " · asleep (", ["syncedAgo"], ")"],
+  "06af9bedf6addac8": [["machine"], " · nicht verbunden (", ["syncedAgo"], ")"],
   "175006143a98f087": "tool call",
   "2a7dee8e5c0b7d03": "archived",
-  "bb1983aecc496dc0": "Other Macs & Fleet Mirror",
+  "a9b9bd0f7e032ca2": "Andere Macs",
+  "4547384fe488ba52": [
+    "Suchhost ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ist nicht verbunden. Nur der Mac dieses Geräts wird angezeigt; schlafende Macs erscheinen, sobald der Suchhost erreichbar ist."
+  ],
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",

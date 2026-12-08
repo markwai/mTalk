@@ -40,7 +40,6 @@ export const DEFAULT_SYNC_INTERVAL_SECONDS = 60;
 export const DEFAULT_CLONE_ROOT = "~/Documents";
 
 export const DEFAULT_FLEET_CONFIG: FleetConfig = {
-  mirrorRole: "mirror",
   maxMirrorBytes: DEFAULT_MAX_MIRROR_BYTES,
   defaultCloneRoot: DEFAULT_CLONE_ROOT,
   syncIntervalSeconds: DEFAULT_SYNC_INTERVAL_SECONDS,
@@ -281,9 +280,9 @@ export class FleetIndexDb {
       .get() as { value_json?: string } | undefined;
     if (!row?.value_json) return { ...DEFAULT_FLEET_CONFIG };
     try {
+      // Older rows also carry `mirrorRole`; the search host replaced it, so it is ignored.
       const parsed = JSON.parse(row.value_json) as Partial<FleetConfig>;
       return {
-        mirrorRole: parsed.mirrorRole === "spoke" ? "spoke" : "mirror",
         maxMirrorBytes:
           typeof parsed.maxMirrorBytes === "number" && parsed.maxMirrorBytes >= 0
             ? parsed.maxMirrorBytes
@@ -306,7 +305,6 @@ export class FleetIndexDb {
   updateConfig(patch: FleetConfigPatch): FleetConfig {
     const current = this.getConfig();
     const next: FleetConfig = {
-      mirrorRole: patch.mirrorRole ?? current.mirrorRole,
       maxMirrorBytes: patch.maxMirrorBytes ?? current.maxMirrorBytes,
       defaultCloneRoot: patch.defaultCloneRoot ?? current.defaultCloneRoot,
       syncIntervalSeconds: patch.syncIntervalSeconds ?? current.syncIntervalSeconds,
@@ -422,6 +420,47 @@ export class FleetIndexDb {
         input.lastError ?? null,
         input.cursorUpdatedAt ?? null,
       );
+  }
+
+  listMirroredPeerIds(): ReadonlyArray<string> {
+    return (
+      this.#db.prepare("SELECT environment_id FROM fleet_peers WHERE is_local = 0").all() as Array<{
+        environment_id: string;
+      }>
+    ).map((row) => row.environment_id);
+  }
+
+  /** Removes everything mirrored from one Mac, cursors included, so a later pull starts over. */
+  dropPeer(environmentId: string): void {
+    this.#db.exec("BEGIN IMMEDIATE");
+    try {
+      this.#db
+        .prepare(
+          `DELETE FROM fleet_items_fts WHERE rowid IN (
+             SELECT fts_rowid FROM fleet_fts_map WHERE environment_id = ?)`,
+        )
+        .run(environmentId);
+      for (const table of [
+        "fleet_fts_map",
+        "fleet_items",
+        "fleet_threads",
+        "fleet_repo_presence",
+        "fleet_feed_cursors",
+        "fleet_peers",
+      ]) {
+        this.#db.prepare(`DELETE FROM ${table} WHERE environment_id = ?`).run(environmentId);
+      }
+      this.#db.exec("COMMIT");
+    } catch (error) {
+      this.#db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  dropMirroredPeers(): number {
+    const ids = this.listMirroredPeerIds();
+    for (const environmentId of ids) this.dropPeer(environmentId);
+    return ids.length;
   }
 
   markPeerUnreachable(environmentId: string, label: string, errorMessage: string): void {

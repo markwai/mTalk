@@ -8814,6 +8814,44 @@
   "3c508acf751e65ff": "Inspelat innehåll efter",
   "d3d4906c67de01ee": "Utforskaren",
   "3a046338454e5d36": "Filer",
+  "4bcaec68dc11d765": "Sökvärd",
+  "20d59904049002d6": "Ingen sökvärd",
+  "31eb806db1f71f3d": [["rows"], " rader · synkad ", ["when"]],
+  "74a7389c92685c9d": "aldrig",
+  "5b099cbde1220b43": [" · sedan ", ["since"]],
+  "45d7da3c3cd7b7bd": "Sökvärd",
+  "d59579cf2c52545d": "En Mac som håller sig vaken speglar alla andra Mac-datorer så att deras trådar går att hitta medan de sover. Andra Mac-datorer indexerar bara sina egna trådar.",
+  "95a5ffff149d2095": "Ingen sökvärd. Flottsökningen visar bara det varje Mac har indexerat själv.",
+  "19d84d8cf067e007": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " svarar på flottsökningen för den här enheten."
+  ],
+  "145da0d85dadaf68": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är inte ansluten från den här enheten. Tills dess visar flottsökningen bara den här Macens index."
+  ],
+  "25e3e067aeee37b9": "Logga in på GitHub på en ansluten Mac för att välja sökvärd.",
+  "712c3bfc26feaee1": [
+    "Speglat på ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1a768f5d913fa207": [
+    "Indexerat på ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3fb9fd19e6c72d3d": "Asleep · cached",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
   "b3d885cfdce0b36f": "Fleet index synced",
@@ -8829,8 +8867,6 @@
   "7947813cb701607b": ["Failed to clone ", ["repository"]],
   "8f761dd2e82d6d3d": "Syncing…",
   "a093297f47342f14": "Sync Now",
-  "dfb49fe819d21272": "Mirror (pull & index peers)",
-  "278711fee0d6fead": "Spoke (local index + serve feed)",
   "5bfc102ad9398f6b": [
     "Index size: ",
     ["size"],
@@ -8843,7 +8879,6 @@
     " repos"
   ],
   "553ce5a2085f0739": "Save Fleet Config",
-  "c73a1948a406f423": [["threads"], " threads · ", ["items"], " items · synced ", ["when"]],
   "52aca8b45c2e65ec": "Optional machine key in roots",
   "ad925d343f4dafe5": "{\"roots\": {\"mac\": \"~/Documents\"}, \"repos\": [{\"repo\": \"owner/repo\"}]}",
   "2397bb67f038befd": "owner/repo",
@@ -8852,17 +8887,12 @@
   "8d083ecc75082ac8": "Not cloned on any indexed Mac yet",
   "e6c41e1fbbe549e4": "Cloning…",
   "897bd183292fee75": "Clone here",
-  "dd436dad7c39abd7": "Fleet Mirror Search & Repo Catalog",
-  "bb390408746101bb": "Keep a compact local FTS5 mirror of threads, tool calls, and archived chats from linked Macs (even when peers are asleep), plus a shared repo catalog for one-click clone.",
-  "f49bb83b202dd421": "Machine Role",
+  "aa0fc05d6beef61d": "Flottsökning och repokatalog",
+  "2d7d61876ed0bc56": "Varje Mac indexerar sina egna trådar, verktygsanrop och arkiverade chattar. Sökvärden speglar också de andra Mac-datorerna så att de går att hitta medan de sover, och har en delad repokatalog för kloning med ett klick.",
   "a0943919f8aa9e0a": "Default Clone Root",
   "2444023d0613a36a": "Index Cap (MB)",
   "139ad1bd5970f96a": "Sync Interval (s)",
   "b77230c585903a72": "Loading fleet status…",
-  "3a00339601d38770": "Indexed Fleet Machines",
-  "9fbaaca157bae13f": "This Mac",
-  "ce96fc01807cae19": "Online",
-  "3fb9fd19e6c72d3d": "Asleep · cached",
   "54cd1b34560af1bd": "Fleet Repo Catalog",
   "c7e6a708043a3428": "Import repos.json",
   "a1e397d5b6c1877e": "Paste a repos.json manifest containing roots and repos.",
@@ -9106,11 +9136,23 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "Ange som standard",
   "6d49999f19231b80": "Återställ",
+  "792c8682c9b615f9": ["Sökvärden ", ["host"], " är inte ansluten"],
+  "d09fe10f1ddc68d8": "Visar bara den här Macens index. Sovande Mac-datorer visas när sökvärden går att nå.",
+  "b629bfe449a2064e": "Anslut den under Inställningar → Miljöer eller välj en annan sökvärd där.",
   "2d5829a7008b8312": ["Asleep · synced ", ["syncedAgo"]],
+  "97da374696a1e070": ["Inte ansluten här · synkad ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "tool",
   "2a7dee8e5c0b7d03": "archived",
   "e30dad470993226d": [["machine"], " is asleep (synced ", ["syncedAgo"], ")"],
-  "eeac94e4d8fd2e3a": "Fleet Mirror (Other Macs, Tools & Archived)",
+  "7065023694b7d79d": ["Tråden öppnas när den Macen vaknar. ", ["title"], ": ", ["snippet"]],
+  "6133e38db2669f3c": [["machine"], " är inte ansluten från den här enheten"],
+  "88d02e52a3df70b1": [
+    "Anslut den under Inställningar → Miljöer för att öppna tråden. ",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "b17deb8eb1c52783": "Andra Mac-datorer, verktyg och arkiv",
   "3c52020b8cfcb384": ["Klona ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",

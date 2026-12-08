@@ -8715,6 +8715,44 @@
   "3c508acf751e65ff": "Recorded content after",
   "d3d4906c67de01ee": "File Explorer",
   "3a046338454e5d36": "Files",
+  "4bcaec68dc11d765": "Search host",
+  "20d59904049002d6": "No search host",
+  "31eb806db1f71f3d": [["rows"], " rows · synced ", ["when"]],
+  "74a7389c92685c9d": "never",
+  "5b099cbde1220b43": [" · since ", ["since"]],
+  "45d7da3c3cd7b7bd": "Search host",
+  "d59579cf2c52545d": "One Mac that stays awake mirrors every other Mac, so their threads can be found while they sleep. Other Macs only index their own threads.",
+  "95a5ffff149d2095": "No search host. Fleet search shows only what each Mac has indexed itself.",
+  "19d84d8cf067e007": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " answers fleet search for this device."
+  ],
+  "145da0d85dadaf68": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is not connected from this device. Fleet search shows only this Mac's index until it is."
+  ],
+  "25e3e067aeee37b9": "Sign in to GitHub on a connected Mac to choose the search host.",
+  "712c3bfc26feaee1": [
+    "Mirrored on ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1a768f5d913fa207": [
+    "Indexed on ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3fb9fd19e6c72d3d": "Asleep · cached",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
   "b3d885cfdce0b36f": "Fleet index synced",
@@ -8730,8 +8768,6 @@
   "7947813cb701607b": ["Failed to clone ", ["repository"]],
   "8f761dd2e82d6d3d": "Syncing…",
   "a093297f47342f14": "Sync Now",
-  "dfb49fe819d21272": "Mirror (pull & index peers)",
-  "278711fee0d6fead": "Spoke (local index + serve feed)",
   "5bfc102ad9398f6b": [
     "Index size: ",
     ["size"],
@@ -8744,7 +8780,6 @@
     " repos"
   ],
   "553ce5a2085f0739": "Save Fleet Config",
-  "c73a1948a406f423": [["threads"], " threads · ", ["items"], " items · synced ", ["when"]],
   "52aca8b45c2e65ec": "Optional machine key in roots",
   "ad925d343f4dafe5": "{\"roots\": {\"mac\": \"~/Documents\"}, \"repos\": [{\"repo\": \"owner/repo\"}]}",
   "2397bb67f038befd": "owner/repo",
@@ -8753,17 +8788,12 @@
   "8d083ecc75082ac8": "Not cloned on any indexed Mac yet",
   "e6c41e1fbbe549e4": "Cloning…",
   "897bd183292fee75": "Clone here",
-  "dd436dad7c39abd7": "Fleet Mirror Search & Repo Catalog",
-  "bb390408746101bb": "Keep a compact local FTS5 mirror of threads, tool calls, and archived chats from linked Macs (even when peers are asleep), plus a shared repo catalog for one-click clone.",
-  "f49bb83b202dd421": "Machine Role",
+  "aa0fc05d6beef61d": "Fleet Search & Repo Catalog",
+  "2d7d61876ed0bc56": "Each Mac indexes its own threads, tool calls, and archived chats. The search host also mirrors the other Macs so they can be found while asleep, and keeps a shared repo catalog for one-click clone.",
   "a0943919f8aa9e0a": "Default Clone Root",
   "2444023d0613a36a": "Index Cap (MB)",
   "139ad1bd5970f96a": "Sync Interval (s)",
   "b77230c585903a72": "Loading fleet status…",
-  "3a00339601d38770": "Indexed Fleet Machines",
-  "9fbaaca157bae13f": "This Mac",
-  "ce96fc01807cae19": "Online",
-  "3fb9fd19e6c72d3d": "Asleep · cached",
   "54cd1b34560af1bd": "Fleet Repo Catalog",
   "c7e6a708043a3428": "Import repos.json",
   "a1e397d5b6c1877e": "Paste a repos.json manifest containing roots and repos.",
@@ -9007,11 +9037,23 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "Set as default",
   "6d49999f19231b80": "Reset",
+  "792c8682c9b615f9": ["Search host ", ["host"], " is not connected"],
+  "d09fe10f1ddc68d8": "Showing only this Mac's index. Asleep Macs appear once the search host is reachable.",
+  "b629bfe449a2064e": "Connect it in Settings → Environments, or choose another search host there.",
   "2d5829a7008b8312": ["Asleep · synced ", ["syncedAgo"]],
+  "97da374696a1e070": ["Not connected here · synced ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "tool",
   "2a7dee8e5c0b7d03": "archived",
   "e30dad470993226d": [["machine"], " is asleep (synced ", ["syncedAgo"], ")"],
-  "eeac94e4d8fd2e3a": "Fleet Mirror (Other Macs, Tools & Archived)",
+  "7065023694b7d79d": ["The thread opens once that Mac wakes. ", ["title"], ": ", ["snippet"]],
+  "6133e38db2669f3c": [["machine"], " is not connected from this device"],
+  "88d02e52a3df70b1": [
+    "Connect it in Settings → Environments to open this thread. ",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "b17deb8eb1c52783": "Other Macs, tools & archived",
   "3c52020b8cfcb384": ["Clone ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",

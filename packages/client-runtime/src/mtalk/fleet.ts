@@ -1,4 +1,10 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import {
+  WS_METHODS,
+  type EnvironmentId,
+  type FleetSearchHostChoice,
+  type FleetSearchMatch,
+} from "@t3tools/contracts";
+import { latestHostChoice } from "@t3tools/shared/mtalk/usage/host";
 import type { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -56,5 +62,65 @@ export function createMtalkFleetEnvironmentAtoms<R, E>(
       label: "mtalk:fleet:ensure-repo",
       tag: WS_METHODS.mtalkFleetEnsureRepo,
     }),
+    setSearchHost: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:fleet:search-host:set",
+      tag: WS_METHODS.mtalkSearchHostSet,
+    }),
+    clearSearchHost: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:fleet:search-host:clear",
+      tag: WS_METHODS.mtalkSearchHostClear,
+    }),
   };
+}
+
+type FleetPresentations = ReadonlyMap<
+  EnvironmentId,
+  {
+    readonly connection: { readonly phase: string };
+    readonly serverConfig: { readonly mtalkSearchHost?: unknown } | null;
+  }
+>;
+
+export interface FleetSearchRoute {
+  /** The Mac this device asks for fleet search, or null with nothing to ask. */
+  readonly environmentId: EnvironmentId | null;
+  /** The fleet's chosen search host, or null when none is chosen. */
+  readonly host: FleetSearchHostChoice | null;
+  /** `offline`: a host is chosen but this device is not connected to it, so its own Mac answers. */
+  readonly hostStatus: "none" | "connected" | "offline";
+}
+
+/**
+ * Fleet search goes to the search host when this device is connected to it, since only the host
+ * holds other Macs' rows. Otherwise the device's own Mac answers with what it has.
+ */
+export function fleetSearchRoute(
+  presentations: FleetPresentations,
+  primaryEnvironmentId: EnvironmentId | null,
+): FleetSearchRoute {
+  const connected = (id: EnvironmentId) => presentations.get(id)?.connection.phase === "connected";
+  const fallback =
+    primaryEnvironmentId !== null && connected(primaryEnvironmentId)
+      ? primaryEnvironmentId
+      : ([...presentations.keys()].find(connected) ?? primaryEnvironmentId);
+  const choice = latestHostChoice(presentations, "mtalkSearchHost");
+  const host = choice?.environmentId ? choice : null;
+  if (!host?.environmentId) return { environmentId: fallback, host: null, hostStatus: "none" };
+  if (connected(host.environmentId)) {
+    return { environmentId: host.environmentId, host, hostStatus: "connected" };
+  }
+  return { environmentId: fallback, host, hostStatus: "offline" };
+}
+
+/**
+ * What opening a fleet hit does on this device: `open` when its Mac is connected here, `asleep`
+ * when the search host could not reach it either, `unconnected` when it is awake but not paired
+ * with this device.
+ */
+export function fleetHitState(
+  match: Pick<FleetSearchMatch, "environmentId" | "reachable">,
+  presentations: FleetPresentations,
+): "open" | "asleep" | "unconnected" {
+  if (presentations.get(match.environmentId)?.connection.phase === "connected") return "open";
+  return match.reachable ? "unconnected" : "asleep";
 }

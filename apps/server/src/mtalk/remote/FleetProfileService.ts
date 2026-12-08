@@ -43,11 +43,17 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Stream from "effect/Stream";
 import {
   type EnvironmentId,
+  type FleetSearchHostChoice,
   type UsageHostChoice,
   decodeUsageHostChoice,
 } from "@t3tools/contracts";
 import type { UsageHostReport } from "../usage/hostConfigStream.ts";
-import { readUsageHost, saveUsageHost, usageHostRecord } from "../usage/hostFile.ts";
+import {
+  type HostFileKind,
+  readHostFile,
+  saveHostFile,
+  usageHostRecord,
+} from "../usage/hostFile.ts";
 
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
@@ -55,6 +61,7 @@ import * as DirectEndpoints from "../../environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as CloudflareTunnelService from "./CloudflareTunnelService.ts";
 import { readBundledBuildInfo } from "./MtalkUpdateService.ts";
+import { FeedTokenStore } from "./feedTokens.ts";
 
 export const MTALK_GITHUB_AUTH_SECRET_NAME = "mtalk-github-auth";
 const MTALK_PROFILE_FILENAME = "mtalk-profile.json";
@@ -63,6 +70,7 @@ const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
 interface PersistedMtalkProfileState {
   readonly usageHost: UsageHostChoice | null;
+  readonly searchHost: FleetSearchHostChoice | null;
   readonly githubClientId: string | null;
   readonly githubAppSlug: string | null;
   readonly ownerGithubId: number | null;
@@ -77,6 +85,7 @@ interface PersistedMtalkProfileState {
 
 const DEFAULT_PROFILE_STATE = (): PersistedMtalkProfileState => ({
   usageHost: null,
+  searchHost: null,
   githubClientId:
     process.env.MTALK_GITHUB_CLIENT_ID?.trim() || readBundledBuildInfo().githubClientId || null,
   githubAppSlug: process.env.MTALK_GITHUB_APP_SLUG?.trim() || null,
@@ -99,6 +108,7 @@ function readProfileStateSync(profilePath: string): PersistedMtalkProfileState {
     ) as Partial<PersistedMtalkProfileState>;
     return {
       usageHost: Option.getOrNull(decodeUsageHostChoice(raw.usageHost)),
+      searchHost: Option.getOrNull(decodeUsageHostChoice(raw.searchHost)),
       githubClientId:
         typeof raw.githubClientId === "string" && raw.githubClientId.trim()
           ? raw.githubClientId.trim()
@@ -119,6 +129,16 @@ function readProfileStateSync(profilePath: string): PersistedMtalkProfileState {
   } catch {
     return defaults;
   }
+}
+
+/** Keeps the later of two saved host choices; a retried save always carries a later time. */
+function newerHostChoice<T extends { readonly savedAt: string }>(
+  previous: T | null,
+  next: T | null,
+): T | null {
+  if (!previous) return next;
+  if (!next) return previous;
+  return Date.parse(previous.savedAt) > Date.parse(next.savedAt) ? previous : next;
 }
 
 function parseStoredTokensBytes(bytes: Uint8Array): GitHubAuthTokens | null {
@@ -172,12 +192,30 @@ export type OwnerTokenVerificationResult =
       readonly message: string;
     };
 
+/** What the fleet mirror needs from the profile: who is the search host and where each Mac is. */
+export interface FleetSearchHostView {
+  readonly localEnvironmentId: EnvironmentId;
+  readonly searchHost: FleetSearchHostChoice | null;
+  /** False until a signed-in sync has read the fleet list at least once. */
+  readonly fleetKnown: boolean;
+  readonly environments: ReadonlyArray<MtalkPublishedEnvironment>;
+}
+
 export interface FleetProfileServiceShape {
   readonly usageHostState: Effect.Effect<UsageHostReport>;
   readonly usageHostChanges: Stream.Stream<UsageHostReport>;
   readonly setUsageHost: (
     environmentId: EnvironmentId | null,
   ) => Effect.Effect<UsageHostChoice, MtalkRemoteError>;
+  readonly setSearchHost: (
+    environmentId: EnvironmentId | null,
+  ) => Effect.Effect<FleetSearchHostChoice, MtalkRemoteError>;
+  readonly searchHostView: Effect.Effect<FleetSearchHostView>;
+  /** Asks another fleet Mac for a token that only its fleet feed route accepts. */
+  readonly mintFeedCredential: (input: {
+    readonly targetBaseUrl: string;
+    readonly expectedEnvironmentId: EnvironmentId;
+  }) => Effect.Effect<MtalkFleetAuthExchangeResponse, MtalkRemoteError>;
   readonly status: () => Effect.Effect<MtalkProfileStatus, MtalkRemoteError>;
   readonly startDeviceAuth: (
     input: MtalkProfileStartDeviceAuthInput,
@@ -196,6 +234,9 @@ export interface FleetProfileServiceShape {
   readonly verifyOwnerToken: (
     githubAccessToken: string,
   ) => Effect.Effect<OwnerTokenVerificationResult>;
+  /** Issues a read-only token for this Mac's fleet feed; call only after `verifyOwnerToken`. */
+  readonly issueFeedToken: Effect.Effect<{ readonly token: string; readonly expiresAt: string }>;
+  readonly verifyFeedToken: (token: string) => Effect.Effect<boolean>;
 }
 
 export class FleetProfileService extends Context.Service<
@@ -215,6 +256,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
   const stateRef = yield* SubscriptionRef.make<PersistedMtalkProfileState>(
     readProfileStateSync(profilePath),
   );
+  const feedTokens = new FeedTokenStore();
 
   const persistState = (
     updater: (prev: PersistedMtalkProfileState) => PersistedMtalkProfileState,
@@ -288,7 +330,15 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       state.ownerGithubId !== null &&
       state.configRepo !== null &&
       state.lastSyncError === null;
-    return { mtalkUsageHost: writable ? state.usageHost : null, mtalkUsageHostWritable: writable };
+    return {
+      mtalkUsageHost: writable ? state.usageHost : null,
+      mtalkUsageHostWritable: writable,
+      // Routing needs the search host even while a sync is failing, so it is not gated on writable.
+      mtalkSearchHost:
+        hasToken && state.ownerGithubId !== null && state.configRepo !== null
+          ? state.searchHost
+          : null,
+    };
   };
 
   const collectLocalEndpoints = Effect.fn("FleetProfileService.collectLocalEndpoints")(
@@ -368,12 +418,12 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
             owner: selectedRepo.owner,
             repo: selectedRepo.repo,
           });
-          const usageHost = await readUsageHost({
-            accessToken,
-            owner: selectedRepo.owner,
-            repo: selectedRepo.repo,
-          });
-          return { repos, selectedRepo, environments, usageHost, error: null };
+          const repoRef = { accessToken, owner: selectedRepo.owner, repo: selectedRepo.repo };
+          const [usageHost, searchHost] = await Promise.all([
+            readHostFile("usage", repoRef),
+            readHostFile("search", repoRef),
+          ]);
+          return { repos, selectedRepo, environments, usageHost, searchHost, error: null };
         },
         catch: (cause) =>
           new MtalkRemoteError({
@@ -388,21 +438,19 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         ),
       );
 
-      const next = yield* persistState((prev) => ({
-        ...prev,
-        availableRepos: synced.repos,
-        configRepo: synced.selectedRepo,
-        environments: synced.environments,
-        usageHost:
-          prev.configRepo?.fullName === synced.selectedRepo?.fullName &&
-          prev.usageHost &&
-          (!synced.usageHost ||
-            Date.parse(prev.usageHost.savedAt) > Date.parse(synced.usageHost.savedAt))
-            ? prev.usageHost
-            : (synced.usageHost ?? null),
-        lastSyncedAt: synced.error ? prev.lastSyncedAt : nowIso,
-        lastSyncError: synced.error,
-      }));
+      const next = yield* persistState((prev) => {
+        const sameRepo = prev.configRepo?.fullName === synced.selectedRepo?.fullName;
+        return {
+          ...prev,
+          availableRepos: synced.repos,
+          configRepo: synced.selectedRepo,
+          environments: synced.environments,
+          usageHost: newerHostChoice(sameRepo ? prev.usageHost : null, synced.usageHost ?? null),
+          searchHost: newerHostChoice(sameRepo ? prev.searchHost : null, synced.searchHost ?? null),
+          lastSyncedAt: synced.error ? prev.lastSyncedAt : nowIso,
+          lastSyncError: synced.error,
+        };
+      });
       return toStatus(next, true);
     },
   );
@@ -510,6 +558,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       return {
         ...prev,
         usageHost: nextRepo?.fullName === prev.configRepo?.fullName ? prev.usageHost : null,
+        searchHost: nextRepo?.fullName === prev.configRepo?.fullName ? prev.searchHost : null,
         githubClientId:
           input.githubClientId === undefined
             ? prev.githubClientId
@@ -529,9 +578,10 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     return toStatus(next, tokens !== null);
   });
 
-  const setUsageHost: FleetProfileServiceShape["setUsageHost"] = Effect.fn(
-    "FleetProfileService.setUsageHost",
-  )(function* (environmentId) {
+  const setHost = Effect.fn("FleetProfileService.setHost")(function* (
+    kind: HostFileKind,
+    environmentId: EnvironmentId | null,
+  ) {
     const accessToken = yield* getValidAccessToken();
     let state = yield* SubscriptionRef.get(stateRef);
     if (!accessToken || !state.configRepo)
@@ -555,19 +605,18 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     );
     const saved = yield* Effect.tryPromise({
       try: () =>
-        saveUsageHost(
+        saveHostFile(
+          kind,
           { accessToken, owner: state.configRepo!.owner, repo: state.configRepo!.repo },
           choice,
         ),
       catch: (cause) =>
         new MtalkRemoteError({ message: cause instanceof Error ? cause.message : String(cause) }),
     });
+    const key = kind === "usage" ? "usageHost" : "searchHost";
     yield* persistState((prev) => ({
       ...prev,
-      usageHost:
-        prev.usageHost && Date.parse(prev.usageHost.savedAt) > Date.parse(saved.savedAt)
-          ? prev.usageHost
-          : saved,
+      [key]: newerHostChoice(prev[key], saved),
       lastSyncError: null,
     }));
     return saved;
@@ -579,6 +628,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       const next = yield* persistState((prev) => ({
         ...prev,
         usageHost: null,
+        searchHost: null,
         ownerGithubId: null,
         ownerLogin: null,
         configRepo: null,
@@ -673,7 +723,42 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     signOut,
     mintRemotePairing,
     verifyOwnerToken,
-    setUsageHost,
+    issueFeedToken: Clock.currentTimeMillis.pipe(
+      Effect.map((now) => {
+        const issued = feedTokens.issue(now);
+        return {
+          token: issued.token,
+          expiresAt: DateTime.formatIso(DateTime.makeUnsafe(issued.expiresAtMs)),
+        };
+      }),
+    ),
+    verifyFeedToken: Effect.fn("FleetProfileService.verifyFeedToken")(function* (token: string) {
+      return feedTokens.verify(token, yield* Clock.currentTimeMillis);
+    }),
+    setUsageHost: Effect.fn("FleetProfileService.setUsageHost")(function* (environmentId) {
+      return yield* setHost("usage", environmentId);
+    }),
+    setSearchHost: Effect.fn("FleetProfileService.setSearchHost")(function* (environmentId) {
+      return yield* setHost("search", environmentId);
+    }),
+    searchHostView: Effect.gen(function* () {
+      const state = yield* SubscriptionRef.get(stateRef);
+      const tokens = yield* readStoredTokens();
+      const signedIn = tokens !== null && state.ownerGithubId !== null && state.configRepo !== null;
+      return {
+        localEnvironmentId,
+        searchHost: signedIn ? state.searchHost : null,
+        fleetKnown: signedIn && state.lastSyncedAt !== null,
+        environments: signedIn ? state.environments : [],
+      };
+    }),
+    mintFeedCredential: Effect.fn("FleetProfileService.mintFeedCredential")(function* (input) {
+      return yield* mintRemotePairing({
+        targetBaseUrl: input.targetBaseUrl,
+        expectedEnvironmentId: input.expectedEnvironmentId,
+        purpose: "feed",
+      });
+    }),
     usageHostState: SubscriptionRef.get(stateRef).pipe(
       Effect.flatMap((state) =>
         readStoredTokens().pipe(Effect.map((tokens) => usageHostReport(state, tokens !== null))),

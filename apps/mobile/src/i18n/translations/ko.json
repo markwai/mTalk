@@ -5664,12 +5664,45 @@
   "be0b1613de92e6ea": [["count"], "분"],
   "2623428ac6566efa": [["count"], "시간"],
   "0494da6b334ce1dc": [["count"], "일"],
+  "79f17d010439a5a9": "검색 호스트로 설정",
+  "5d52993f5de03576": [["mac"], ": ", ["rows"], "행 · ", ["state"], ["error"]],
+  "7974a8e060abf9ec": "깨어 있음",
+  "1ce11ab43d609fdd": "잠자기",
+  "20d59904049002d6": "검색 호스트 없음",
+  "45d7da3c3cd7b7bd": "검색 호스트",
+  "6e7873c9631c9b20": [
+    "검색 호스트: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9df230d51daed0c1": "잠자기 중인 Mac을 포함한 플릿 검색은 이 Mac을 거칩니다.",
+  "8f3ec02a7e9b8153": "이 기기에서 연결되지 않았습니다. 플릿 검색에는 연결된 Mac의 내용만 표시됩니다.",
   "8e03e2854fe73342": [["machine"], " is asleep"],
-  "c8d763c8a6882bee": ["Last synced ", ["syncedAgo"], "\n\n", ["title"], "\n", ["snippet"]],
+  "f85b877364ca247e": [
+    "해당 Mac이 깨어나면 스레드가 열립니다. 마지막 동기화 ",
+    ["syncedAgo"],
+    "\n\n",
+    ["title"],
+    "\n",
+    ["snippet"]
+  ],
+  "6133e38db2669f3c": [["machine"], "이(가) 이 기기에서 연결되지 않았습니다"],
+  "2ab4b0582d0e6115": ["이 스레드를 열려면 환경에서 연결하세요.\n\n", ["title"], "\n", ["snippet"]],
   "c08c18635fb77cf6": [["machine"], " · asleep (", ["syncedAgo"], ")"],
+  "06af9bedf6addac8": [["machine"], " · 연결 안 됨 (", ["syncedAgo"], ")"],
   "175006143a98f087": "tool call",
   "2a7dee8e5c0b7d03": "archived",
-  "bb1983aecc496dc0": "Other Macs & Fleet Mirror",
+  "a9b9bd0f7e032ca2": "다른 Mac",
+  "4547384fe488ba52": [
+    "검색 호스트 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "이(가) 연결되지 않았습니다. 이 기기의 Mac만 표시하며, 잠자기 중인 Mac은 검색 호스트에 연결되면 표시됩니다."
+  ],
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",

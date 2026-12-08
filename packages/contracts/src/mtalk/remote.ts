@@ -11,6 +11,8 @@ export const MTALK_REMOTE_WS_METHODS = {
   mtalkTunnelDisconnect: "mtalk.tunnel.disconnect",
   mtalkUsageHostSet: "mtalk.usage.host.set",
   mtalkUsageHostClear: "mtalk.usage.host.clear",
+  mtalkSearchHostSet: "mtalk.search.host.set",
+  mtalkSearchHostClear: "mtalk.search.host.clear",
   mtalkProfileStatus: "mtalk.profile.status",
   mtalkProfileStartDeviceAuth: "mtalk.profile.startDeviceAuth",
   mtalkProfilePollDeviceAuth: "mtalk.profile.pollDeviceAuth",
@@ -168,7 +170,8 @@ export const MtalkProfileConfigureInput = Schema.Struct({
 });
 export type MtalkProfileConfigureInput = typeof MtalkProfileConfigureInput.Type;
 
-export const MtalkFleetExchangePurpose = Schema.Literals(["client", "peer-link"]);
+/** `feed` returns a read-only token that only `GET /api/mtalk/fleet/feed` accepts. */
+export const MtalkFleetExchangePurpose = Schema.Literals(["client", "peer-link", "feed"]);
 export type MtalkFleetExchangePurpose = typeof MtalkFleetExchangePurpose.Type;
 
 export const MtalkProfileMintRemotePairingInput = Schema.Struct({
@@ -189,6 +192,7 @@ export type MtalkFleetAuthExchangeRequest = typeof MtalkFleetAuthExchangeRequest
 export const MtalkFleetAuthExchangeResponse = Schema.Struct({
   environmentId: EnvironmentId,
   label: TrimmedNonEmptyString,
+  /** A one-time pairing code, or for purpose `feed` the feed bearer token itself. */
   pairingCode: TrimmedNonEmptyString,
   expiresAt: TrimmedNonEmptyString,
 });

@@ -7,6 +7,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "../baseSchemas.ts";
+import { UsageHostChoice } from "./usage/host.ts";
 
 /** Fork-only read-only peer feed route for side-effect-free fleet index mirroring. */
 export const MTALK_FLEET_FEED_ROUTE = "/api/mtalk/fleet/feed" as const;
@@ -23,12 +24,12 @@ export const MTALK_FLEET_WS_METHODS = {
 } as const;
 
 /**
- * Per-machine mirroring role:
- * - `mirror`: indexes local threads and pulls incremental deltas from all linked peers into `fleet-index.sqlite`.
- * - `spoke`: indexes local threads only and serves read-only `/api/mtalk/fleet/feed` to mirrors.
+ * The fleet's search host, saved as `search-host.json` in `mtalk-config`. Only that Mac mirrors
+ * the other Macs' feeds; every Mac still indexes and serves its own threads.
  */
-export const FleetMirrorRole = Schema.Literals(["mirror", "spoke"]);
-export type FleetMirrorRole = typeof FleetMirrorRole.Type;
+export const FleetSearchHostChoice = UsageHostChoice;
+export type FleetSearchHostChoice = typeof FleetSearchHostChoice.Type;
+export const FleetSearchHostSetInput = Schema.Struct({ environmentId: EnvironmentId });
 
 export const FleetRepoOverride = Schema.Struct({
   repository: TrimmedNonEmptyString,
@@ -39,19 +40,17 @@ export const FleetRepoOverride = Schema.Struct({
 export type FleetRepoOverride = typeof FleetRepoOverride.Type;
 
 export const FleetConfig = Schema.Struct({
-  mirrorRole: FleetMirrorRole,
   /** Maximum mirrored row bytes, excluding local rows and SQLite WAL/free space. */
   maxMirrorBytes: NonNegativeInt,
   /** Default parent folder when cloning Fleet Catalog repositories on this machine (e.g. `~/Documents`). */
   defaultCloneRoot: TrimmedNonEmptyString,
-  /** Background peer pull cadence in seconds when `mirrorRole === "mirror"`. */
+  /** Background peer pull cadence in seconds on the search host. */
   syncIntervalSeconds: NonNegativeInt,
   repoOverrides: Schema.Array(FleetRepoOverride),
 });
 export type FleetConfig = typeof FleetConfig.Type;
 
 export const FleetConfigPatch = Schema.Struct({
-  mirrorRole: Schema.optionalKey(FleetMirrorRole),
   maxMirrorBytes: Schema.optionalKey(NonNegativeInt),
   defaultCloneRoot: Schema.optionalKey(TrimmedNonEmptyString),
   syncIntervalSeconds: Schema.optionalKey(NonNegativeInt),
@@ -82,6 +81,10 @@ export const FleetStatusResult = Schema.Struct({
   totalItems: NonNegativeInt,
   totalRepos: NonNegativeInt,
   peers: Schema.Array(FleetPeerStatus),
+  /** The fleet's search host as this Mac last read it; null when none is chosen. */
+  searchHost: Schema.optionalKey(Schema.NullOr(FleetSearchHostChoice)),
+  /** Whether this Mac is the search host and so mirrors the other Macs. */
+  isSearchHost: Schema.optionalKey(Schema.Boolean),
 });
 export type FleetStatusResult = typeof FleetStatusResult.Type;
 

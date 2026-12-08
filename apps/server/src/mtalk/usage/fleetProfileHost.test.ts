@@ -115,11 +115,15 @@ function repoNetwork() {
     fail: (value: boolean) => {
       fail = value;
     },
-    host: (choice: UsageHostChoice) =>
-      files.set("mtalk-config/contents/usage-host.json", {
+    host: (choice: UsageHostChoice, file = "usage-host.json") =>
+      files.set(`mtalk-config/contents/${file}`, {
         content: JSON.stringify(choice),
         sha: String(++sequence),
       }),
+    read: (file: string) => {
+      const stored = files.get(`mtalk-config/contents/${file}`);
+      return stored ? JSON.parse(stored.content) : null;
+    },
     hold: (suffix: string) => {
       const held = {
         suffix,
@@ -210,12 +214,14 @@ it.effect(
         expect(yield* f.service.usageHostState).toEqual({
           mtalkUsageHost: null,
           mtalkUsageHostWritable: false,
+          mtalkSearchHost: null,
         });
         f.host(old);
         yield* f.signIn;
         expect(yield* f.service.usageHostState).toEqual({
           mtalkUsageHost: old,
           mtalkUsageHostWritable: true,
+          mtalkSearchHost: null,
         });
         f.fail(true);
         yield* f.service.setUsageHost(null).pipe(Effect.flip);
@@ -224,6 +230,7 @@ it.effect(
         expect(yield* f.service.usageHostState).toEqual({
           mtalkUsageHost: null,
           mtalkUsageHostWritable: false,
+          mtalkSearchHost: null,
         });
         f.fail(false);
         yield* f.service.syncNow();
@@ -243,12 +250,73 @@ it.effect(
         expect(yield* f.service.usageHostState).toEqual({
           mtalkUsageHost: null,
           mtalkUsageHostWritable: false,
+          mtalkSearchHost: null,
         });
         yield* f.stop;
         const restarted = yield* f.start();
         expect((yield* restarted.service.usageHostState).mtalkUsageHost).toBeNull();
       }),
     ),
+);
+
+it.effect(
+  "search-host.json is read, set and cleared on its own, routes through sync errors, and drops on sign-out",
+  () =>
+    provided(
+      Effect.gen(function* () {
+        const f = yield* fixture();
+        f.host(old);
+        f.host(usageHostRecord(birch, "Birch Mac", "2026-12-04T00:00:00.000Z"), "search-host.json");
+        yield* f.signIn;
+        expect((yield* f.service.usageHostState).mtalkSearchHost?.environmentId).toBe(birch);
+        const view = yield* f.service.searchHostView;
+        expect(view).toMatchObject({ localEnvironmentId: cedar, fleetKnown: true });
+        expect(view.searchHost?.environmentId).toBe(birch);
+        expect(view.environments.map((entry) => entry.environmentId)).toEqual([cedar]);
+
+        const saved = yield* f.service.setSearchHost(cedar);
+        expect(saved).toMatchObject({ version: 1, environmentId: cedar, label: "Cedar Mac" });
+        expect(f.read("search-host.json")).toEqual(saved);
+        // The usage host file is untouched by the search host write.
+        expect(f.read("usage-host.json")).toEqual(old);
+        expect((yield* f.service.usageHostState).mtalkUsageHost).toEqual(old);
+
+        f.fail(true);
+        yield* f.service.syncNow().pipe(Effect.flip);
+        // Writes are refused while sync fails, but clients still route to the known host.
+        expect(yield* f.service.usageHostState).toMatchObject({
+          mtalkUsageHostWritable: false,
+          mtalkSearchHost: saved,
+        });
+        f.fail(false);
+
+        const cleared = yield* f.service.setSearchHost(null);
+        expect(cleared.environmentId).toBeNull();
+        expect(f.read("search-host.json")).toEqual(cleared);
+        expect((yield* f.service.searchHostView).searchHost?.environmentId).toBeNull();
+        yield* f.service.setSearchHost(birch).pipe(Effect.flip);
+
+        yield* f.service.setSearchHost(cedar);
+        yield* f.service.signOut();
+        expect((yield* f.service.searchHostView).searchHost).toBeNull();
+        expect((yield* f.service.usageHostState).mtalkSearchHost).toBeNull();
+      }),
+    ),
+);
+
+it.effect("issues feed tokens that verify until they expire and reject anything else", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      const issued = yield* f.service.issueFeedToken;
+      expect(yield* f.service.verifyFeedToken(issued.token)).toBe(true);
+      expect(yield* f.service.verifyFeedToken(`${issued.token}x`)).toBe(false);
+      expect(yield* f.service.verifyFeedToken("fake-token")).toBe(false);
+      yield* f.stop;
+      const restarted = yield* f.start();
+      expect(yield* restarted.service.verifyFeedToken(issued.token)).toBe(false);
+    }),
+  ),
 );
 
 it.effect(
@@ -293,6 +361,7 @@ it.effect(
         expect(yield* signedOut.service.usageHostState).toEqual({
           mtalkUsageHost: null,
           mtalkUsageHostWritable: false,
+          mtalkSearchHost: null,
         });
       }),
     ),
@@ -336,7 +405,7 @@ it.effect(
   "config updates suppress the replayed initial report but keep changes during snapshot delivery",
   () =>
     Effect.gen(function* () {
-      const initial = { mtalkUsageHost: old, mtalkUsageHostWritable: true };
+      const initial = { mtalkUsageHost: old, mtalkUsageHostWritable: true, mtalkSearchHost: null };
       expect(
         yield* usageHostConfigUpdates(
           Stream.make(initial, { ...initial, mtalkUsageHost: { ...old } }),

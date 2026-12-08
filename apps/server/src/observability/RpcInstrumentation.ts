@@ -267,6 +267,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.mtalkProfileConfigure]: "fleet",
   [WS_METHODS.mtalkUsageHostSet]: "fleet",
   [WS_METHODS.mtalkUsageHostClear]: "fleet",
+  [WS_METHODS.mtalkSearchHostSet]: "fleet",
+  [WS_METHODS.mtalkSearchHostClear]: "fleet",
   [WS_METHODS.mtalkProfileSyncNow]: "fleet",
   [WS_METHODS.mtalkProfileSignOut]: "fleet",
   [WS_METHODS.mtalkProfileMintRemotePairing]: "fleet",

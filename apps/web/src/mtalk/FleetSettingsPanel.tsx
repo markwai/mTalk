@@ -1,11 +1,9 @@
-import type { FleetListReposResult, FleetMirrorRole, FleetStatusResult } from "@t3tools/contracts";
+import type { FleetListReposResult, FleetStatusResult } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import {
   DownloadIcon,
   FolderGit2Icon,
   HardDriveIcon,
-  LaptopIcon,
-  MoonIcon,
   PlusIcon,
   RefreshCwIcon,
   UploadIcon,
@@ -17,19 +15,13 @@ import { Input } from "../components/ui/input";
 import { toastManager } from "../components/ui/toast";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useAtomCommand } from "../state/use-atom-command";
+import { FleetSearchHostSection } from "./FleetSearchHostSection";
 import { mtalkFleetEnvironment } from "./fleetState";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatTime(iso: string | null): string {
-  if (!iso) return "never";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString();
 }
 
 export function FleetSettingsPanel() {
@@ -53,7 +45,6 @@ export function FleetSettingsPanel() {
   const [saving, setSaving] = useState(false);
   const [cloningRepo, setCloningRepo] = useState<string | null>(null);
 
-  const [mirrorRole, setMirrorRole] = useState<FleetMirrorRole>("mirror");
   const [maxMirrorMb, setMaxMirrorMb] = useState("100");
   const [defaultCloneRoot, setDefaultCloneRoot] = useState("~/Documents");
   const [syncIntervalSec, setSyncIntervalSec] = useState("60");
@@ -77,7 +68,6 @@ export function FleetSettingsPanel() {
         if (cancelled) return;
         if (s._tag === "Success") {
           setStatus(s.value);
-          setMirrorRole(s.value.config.mirrorRole);
           setMaxMirrorMb(String(Math.round(s.value.config.maxMirrorBytes / (1024 * 1024))));
           setDefaultCloneRoot(s.value.config.defaultCloneRoot);
           setSyncIntervalSec(String(s.value.config.syncIntervalSeconds));
@@ -102,7 +92,6 @@ export function FleetSettingsPanel() {
       await updateConfig({
         environmentId: primaryEnvironmentId,
         input: {
-          mirrorRole,
           maxMirrorBytes: mb * 1024 * 1024,
           defaultCloneRoot: defaultCloneRoot.trim() || "~/Documents",
           syncIntervalSeconds: interval,
@@ -238,13 +227,13 @@ export function FleetSettingsPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-semibold text-foreground">
-            <T>Fleet Mirror Search &amp; Repo Catalog</T>
+            <T>Fleet Search &amp; Repo Catalog</T>
           </h3>
           <p className="text-xs text-muted-foreground">
             <T>
-              Keep a compact local FTS5 mirror of threads, tool calls, and archived chats from
-              linked Macs (even when peers are asleep), plus a shared repo catalog for one-click
-              clone.
+              Each Mac indexes its own threads, tool calls, and archived chats. The search host also
+              mirrors the other Macs so they can be found while asleep, and keeps a shared repo
+              catalog for one-click clone.
             </T>
           </p>
         </div>
@@ -254,22 +243,11 @@ export function FleetSettingsPanel() {
         </Button>
       </div>
 
+      <FleetSearchHostSection refreshTick={refreshTick} />
+
       {/* Config Card */}
       <div className="space-y-4 rounded-lg border border-border/70 bg-card/40 p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="space-y-1 text-xs">
-            <span className="font-medium text-muted-foreground">
-              <T>Machine Role</T>
-            </span>
-            <select
-              className="flex h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground"
-              value={mirrorRole}
-              onChange={(e) => setMirrorRole(e.target.value === "spoke" ? "spoke" : "mirror")}
-            >
-              <option value="mirror">{gt`Mirror (pull & index peers)`}</option>
-              <option value="spoke">{gt`Spoke (local index + serve feed)`}</option>
-            </select>
-          </label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="space-y-1 text-xs">
             <span className="font-medium text-muted-foreground">
               <T>Default Clone Root</T>
@@ -325,48 +303,6 @@ export function FleetSettingsPanel() {
           </Button>
         </div>
       </div>
-
-      {/* Peers Table */}
-      {status && status.peers.length > 0 ? (
-        <div className="space-y-2 rounded-lg border border-border/70 bg-card/40 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <T>Indexed Fleet Machines</T>
-          </div>
-          <div className="divide-y divide-border/50">
-            {status.peers.map((peer) => (
-              <div
-                key={peer.environmentId}
-                className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
-              >
-                <div className="flex items-center gap-2">
-                  {peer.reachable ? (
-                    <LaptopIcon className="size-3.5 text-success" />
-                  ) : (
-                    <MoonIcon className="size-3.5 text-warning" />
-                  )}
-                  <span className="font-medium text-foreground">{peer.label}</span>
-                  {peer.isLocal ? (
-                    <span className="rounded bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">
-                      <T>This Mac</T>
-                    </span>
-                  ) : peer.reachable ? (
-                    <span className="rounded bg-success/15 px-1.5 py-0.5 text-2xs font-medium text-success">
-                      <T>Online</T>
-                    </span>
-                  ) : (
-                    <span className="rounded bg-warning/15 px-1.5 py-0.5 text-2xs font-medium text-warning">
-                      <T>Asleep · cached</T>
-                    </span>
-                  )}
-                </div>
-                <div className="text-muted-foreground">
-                  {gt`${{ threads: peer.threadCount }} threads · ${{ items: peer.itemCount }} items · synced ${{ when: formatTime(peer.lastSyncedAt) }}`}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       {/* Fleet Repo Catalog */}
       <div className="space-y-3 rounded-lg border border-border/70 bg-card/40 p-4">

@@ -2122,7 +2122,11 @@ export const layerWsRpc = (
           mtalkBuild,
           mtalkUsageDetection: true,
           ...(yield* withProfile((profile) => profile.usageHostState).pipe(
-            Effect.orElseSucceed(() => ({ mtalkUsageHost: null, mtalkUsageHostWritable: false })),
+            Effect.orElseSucceed(() => ({
+              mtalkUsageHost: null,
+              mtalkUsageHostWritable: false,
+              mtalkSearchHost: null,
+            })),
           )),
           featureFlags: {
             secretProviders: featureFlags.secretProviders,
@@ -3098,6 +3102,10 @@ export const layerWsRpc = (
           withProfile((profile) => profile.setUsageHost(input.environmentId)),
         [WS_METHODS.mtalkUsageHostClear]: () =>
           withProfile((profile) => profile.setUsageHost(null)),
+        [WS_METHODS.mtalkSearchHostSet]: (input) =>
+          withProfile((profile) => profile.setSearchHost(input.environmentId)),
+        [WS_METHODS.mtalkSearchHostClear]: () =>
+          withProfile((profile) => profile.setSearchHost(null)),
         [WS_METHODS.mtalkProfileStatus]: () => withProfile((profile) => profile.status()),
         [WS_METHODS.mtalkProfileStartDeviceAuth]: (input) =>
           withProfile((profile) => profile.startDeviceAuth(input)),

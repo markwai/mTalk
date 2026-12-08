@@ -583,7 +583,7 @@ export async function exchangeGitHubTokenForRemotePairing(
     readonly targetBaseUrl: string;
     readonly githubAccessToken: string;
     readonly clientLabel?: string;
-    readonly purpose?: "client" | "peer-link";
+    readonly purpose?: "client" | "peer-link" | "feed";
     readonly timeoutMs?: number;
   },
   fetchImpl: typeof fetch = fetch,

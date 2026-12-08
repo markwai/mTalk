@@ -28,7 +28,9 @@ import {
   type FleetStatusResult,
   type FleetSyncNowResult,
   type FleetUpsertRepoInput,
+  type MtalkPublishedEnvironment,
 } from "@t3tools/contracts";
+import { sortPublishedEndpoints } from "@t3tools/shared/mtalk/githubApp";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -42,9 +44,9 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
-import * as PeerLinks from "../../peer/PeerLinks.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
+import * as FleetProfileService from "../remote/FleetProfileService.ts";
 import { FleetIndexDb, expandHomeDir } from "./FleetIndexDb.ts";
 import {
   defaultRemoteUrlForRepo,
@@ -61,6 +63,7 @@ const nowIsoEffect = Effect.map(DateTime.now, DateTime.formatIso);
 const encodeFeedCursor = Schema.encodeSync(Schema.fromJsonString(Schema.NullOr(FleetFeedCursor)));
 
 const PEER_FETCH_TIMEOUT = Duration.seconds(10);
+const MAX_PAGES_PER_CYCLE = 20;
 
 export interface FleetServiceShape {
   readonly search: (input: FleetSearchInput) => Effect.Effect<FleetSearchResult, FleetError>;
@@ -197,7 +200,7 @@ export interface FleetServiceOptions {
 export const make = Effect.fn("FleetService.make")(function* (options: FleetServiceOptions = {}) {
   const serverConfig = yield* ServerConfig.ServerConfig;
   const serverEnv = yield* ServerEnvironment.ServerEnvironment;
-  const peerLinksOption = yield* Effect.serviceOption(PeerLinks.PeerLinks);
+  const profileOption = yield* Effect.serviceOption(FleetProfileService.FleetProfileService);
   const projectStore = yield* ProjectStore.ProjectStoreV2;
   const projectServiceOption = yield* Effect.serviceOption(ProjectService.ProjectService);
   const repoResolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
@@ -248,115 +251,152 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     return stats;
   });
 
-  const syncPeersNow = Effect.fn("FleetService.syncPeersNow")(function* () {
-    const config = db.getConfig();
-    if (config.mirrorRole !== "mirror") {
-      return { syncedPeers: 0, failedPeers: 0 };
-    }
-    if (Option.isNone(peerLinksOption)) {
-      return { syncedPeers: 0, failedPeers: 0 };
-    }
-    const peerLinks = peerLinksOption.value;
-    const enabled = yield* peerLinks.enabled.pipe(Effect.orElseSucceed(() => false));
-    if (!enabled) {
-      return { syncedPeers: 0, failedPeers: 0 };
-    }
+  const fetchFeedPage = (feedUrl: URL, token: string) =>
+    Effect.tryPromise({
+      try: async (signal) => {
+        const res = await fetchImpl(feedUrl.toString(), {
+          method: "GET",
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+          signal,
+        });
+        if (res.status === 401 || res.status === 403) return { unauthorized: true as const };
+        if (!res.ok) throw new Error(`HTTP ${res.status} from ${feedUrl.origin}`);
+        return { unauthorized: false as const, body: (await res.json()) as unknown };
+      },
+      catch: (cause) =>
+        cause instanceof Error ? cause.message : "Failed to fetch fleet feed from peer",
+    }).pipe(
+      Effect.timeoutOption(PEER_FETCH_TIMEOUT),
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.fail("Timed out fetching fleet feed from peer"),
+          onSome: Effect.succeed,
+        }),
+      ),
+    );
 
-    const peerNames = yield* peerLinks.names.pipe(Effect.orElseSucceed(() => []));
-    let syncedPeers = 0;
-    let failedPeers = 0;
+  // Feed tokens are per peer and live in memory; a restart of either side mints a new one.
+  const feedTokens = new Map<string, string>();
+  const workingBaseUrls = new Map<string, string>();
 
-    for (const peer of peerNames) {
-      const resolved = yield* peerLinks.resolve(peer.environmentId).pipe(Effect.result);
+  const pullPeerFrom = Effect.fn("FleetService.pullPeerFrom")(function* (
+    profile: FleetProfileService.FleetProfileServiceShape,
+    peer: MtalkPublishedEnvironment,
+    baseUrl: string,
+  ) {
+    let minted = false;
+    for (let page = 0; page < MAX_PAGES_PER_CYCLE; page++) {
+      let token = feedTokens.get(peer.environmentId);
+      if (token === undefined) {
+        const issued = yield* profile
+          .mintFeedCredential({ targetBaseUrl: baseUrl, expectedEnvironmentId: peer.environmentId })
+          .pipe(Effect.mapError((error) => error.message));
+        minted = true;
+        token = issued.pairingCode;
+        feedTokens.set(peer.environmentId, token);
+      }
 
-      if (Result.isFailure(resolved)) {
-        db.markPeerUnreachable(
-          peer.environmentId,
-          peer.label,
-          resolved.failure.message || "Peer unreachable",
-        );
-        failedPeers += 1;
+      const feedUrl = new URL(MTALK_FLEET_FEED_ROUTE, baseUrl);
+      const cursor = db.getPeerCursor(peer.environmentId);
+      if (cursor) feedUrl.searchParams.set("since", cursor);
+      const cursors = db.getPeerFeedCursors(peer.environmentId);
+      for (const key of ["threadCursor", "itemCursor"] as const) {
+        if (cursors[key] !== undefined)
+          feedUrl.searchParams.set(key, encodeFeedCursor(cursors[key]));
+      }
+
+      const response = yield* fetchFeedPage(feedUrl, token);
+      if (response.unauthorized) {
+        feedTokens.delete(peer.environmentId);
+        if (minted) return yield* Effect.fail("Peer refused the fleet feed credential");
+        // A peer that restarted forgets its tokens; mint once and retry this page.
+        page--;
+        minted = true;
         continue;
       }
 
-      const { url, token, link } = resolved.success;
-      let peerFailed = false;
-      for (let page = 0; page < 20; page++) {
-        const cursor = db.getPeerCursor(peer.environmentId);
-        const feedUrl = new URL(MTALK_FLEET_FEED_ROUTE, url);
-        if (cursor) feedUrl.searchParams.set("since", cursor);
-        const cursors = db.getPeerFeedCursors(peer.environmentId);
-        for (const key of ["threadCursor", "itemCursor"] as const) {
-          if (cursors[key] !== undefined)
-            feedUrl.searchParams.set(key, encodeFeedCursor(cursors[key]));
-        }
-
-        const fetchResult = yield* Effect.tryPromise({
-          try: async (signal) => {
-            const res = await fetchImpl(feedUrl.toString(), {
-              method: "GET",
-              headers: {
-                Authorization: `Bearer ${token}`,
-                Accept: "application/json",
-              },
-              signal,
-            });
-            if (!res.ok) {
-              throw new Error(`HTTP ${res.status} from ${feedUrl.origin}`);
-            }
-            return (await res.json()) as unknown;
-          },
-          catch: (cause) =>
-            cause instanceof Error ? cause.message : "Failed to fetch fleet feed from peer",
-        }).pipe(
-          Effect.timeoutOption(PEER_FETCH_TIMEOUT),
-          Effect.flatMap(
-            Option.match({
-              onNone: () => Effect.fail("Timed out fetching fleet feed from peer"),
-              onSome: Effect.succeed,
-            }),
-          ),
-          Effect.result,
-        );
-
-        if (Result.isFailure(fetchResult)) {
-          db.markPeerUnreachable(peer.environmentId, link.label || peer.label, fetchResult.failure);
-          peerFailed = true;
-          break;
-        }
-
-        const decoded = yield* decodeFeedPayload(fetchResult.success).pipe(Effect.result);
-        if (Result.isFailure(decoded)) {
-          db.markPeerUnreachable(
-            peer.environmentId,
-            link.label || peer.label,
-            "Peer returned incompatible fleet feed payload",
-          );
-          peerFailed = true;
-          break;
-        }
-
-        const payload = decoded.success;
-        const syncedAt = yield* nowIsoEffect;
-        if (payload.environmentId !== peer.environmentId) {
-          db.markPeerUnreachable(
-            peer.environmentId,
-            peer.label,
-            "Peer returned mismatched environment identity",
-          );
-          peerFailed = true;
-          break;
-        }
-        if (
-          !db.ingestPeerPage(
-            { ...payload, label: link.label || payload.label || peer.label },
-            syncedAt,
-          )
-        )
-          break;
+      const decoded = yield* decodeFeedPayload(response.body).pipe(
+        Effect.mapError(() => "Peer returned incompatible fleet feed payload"),
+      );
+      if (decoded.environmentId !== peer.environmentId) {
+        return yield* Effect.fail("Peer returned mismatched environment identity");
       }
-      if (peerFailed) failedPeers += 1;
-      else syncedPeers += 1;
+      const syncedAt = yield* nowIsoEffect;
+      if (!db.ingestPeerPage({ ...decoded, label: peer.label || decoded.label }, syncedAt)) break;
+    }
+  });
+
+  const pullPeer = Effect.fn("FleetService.pullPeer")(function* (
+    profile: FleetProfileService.FleetProfileServiceShape,
+    peer: MtalkPublishedEnvironment,
+  ) {
+    const remembered = workingBaseUrls.get(peer.environmentId);
+    const baseUrls = [
+      ...new Set([
+        ...(remembered ? [remembered] : []),
+        ...sortPublishedEndpoints(peer.endpoints).map((endpoint) => endpoint.url),
+      ]),
+    ];
+    if (baseUrls.length === 0) return yield* Effect.fail("This Mac publishes no address");
+    let lastError = "Peer unreachable";
+    for (const baseUrl of baseUrls) {
+      const result = yield* pullPeerFrom(profile, peer, baseUrl).pipe(Effect.result);
+      if (Result.isSuccess(result)) {
+        workingBaseUrls.set(peer.environmentId, baseUrl);
+        return;
+      }
+      lastError = result.failure;
+      if (workingBaseUrls.get(peer.environmentId) === baseUrl) {
+        workingBaseUrls.delete(peer.environmentId);
+      }
+    }
+    return yield* Effect.fail(lastError);
+  });
+
+  const syncPeersNow = Effect.fn("FleetService.syncPeersNow")(function* () {
+    const config = db.getConfig();
+    if (Option.isNone(profileOption)) return { syncedPeers: 0, failedPeers: 0 };
+    const profile = profileOption.value;
+    const view = yield* profile.searchHostView;
+    if (view.searchHost?.environmentId !== view.localEnvironmentId) {
+      // Only the search host keeps other Macs' rows. Wait for a signed-in sync before dropping
+      // them, so a failed keychain read cannot throw a whole mirror away.
+      if (view.fleetKnown) {
+        const dropped = db.dropMirroredPeers();
+        feedTokens.clear();
+        workingBaseUrls.clear();
+        if (dropped > 0) {
+          yield* Effect.logInfo(`[mtalk:fleet] not the search host; dropped ${dropped} mirrors`);
+        }
+      }
+      return { syncedPeers: 0, failedPeers: 0 };
+    }
+
+    const peers = view.environments.filter(
+      (environment) => environment.environmentId !== view.localEnvironmentId,
+    );
+    if (view.fleetKnown) {
+      // A Mac that left the fleet is dropped from the mirror.
+      const fleetIds = new Set<string>(peers.map((peer) => peer.environmentId));
+      for (const environmentId of db.listMirroredPeerIds()) {
+        if (!fleetIds.has(environmentId)) {
+          db.dropPeer(environmentId);
+          feedTokens.delete(environmentId);
+          workingBaseUrls.delete(environmentId);
+        }
+      }
+    }
+
+    let syncedPeers = 0;
+    let failedPeers = 0;
+    for (const peer of peers) {
+      const result = yield* pullPeer(profile, peer).pipe(Effect.result);
+      if (Result.isSuccess(result)) {
+        syncedPeers += 1;
+      } else {
+        db.markPeerUnreachable(peer.environmentId, peer.label, result.failure);
+        failedPeers += 1;
+      }
     }
 
     db.enforceDiskBudget(config.maxMirrorBytes);
@@ -394,7 +434,14 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     if (!db.hasIndexedPeer(environmentId)) {
       yield* indexLocalNow().pipe(Effect.ignore);
     }
-    return db.getStatus(environmentId, label);
+    const searchHost = Option.isSome(profileOption)
+      ? (yield* profileOption.value.searchHostView).searchHost
+      : null;
+    return {
+      ...db.getStatus(environmentId, label),
+      searchHost,
+      isSearchHost: searchHost?.environmentId === environmentId,
+    };
   });
 
   const updateConfig: FleetServiceShape["updateConfig"] = Effect.fn("FleetService.updateConfig")(

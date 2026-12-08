@@ -97,6 +97,8 @@ import {
   FleetSearchInput,
   FleetSearchResult,
   FleetStatusResult,
+  FleetSearchHostChoice,
+  FleetSearchHostSetInput,
   FleetSyncNowResult,
   FleetUpsertRepoInput,
   MTALK_FLEET_WS_METHODS,
@@ -2694,6 +2696,16 @@ const WsMtalkUsageHostClearRpc = Rpc.make(WS_METHODS.mtalkUsageHostClear, {
   success: UsageHostChoice,
   error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
 });
+const WsMtalkSearchHostSetRpc = Rpc.make(WS_METHODS.mtalkSearchHostSet, {
+  payload: FleetSearchHostSetInput,
+  success: FleetSearchHostChoice,
+  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+});
+const WsMtalkSearchHostClearRpc = Rpc.make(WS_METHODS.mtalkSearchHostClear, {
+  payload: Schema.Void,
+  success: FleetSearchHostChoice,
+  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+});
 const WsMtalkUsageDetectRpc = Rpc.make(WS_METHODS.mtalkUsageDetect, {
   payload: UsageHubDetectInput,
   success: UsageHubDetection,
@@ -3141,6 +3153,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribePromptSuggestionRpc,
   WsMtalkUsageHostSetRpc,
   WsMtalkUsageHostClearRpc,
+  WsMtalkSearchHostSetRpc,
+  WsMtalkSearchHostClearRpc,
   WsMtalkUsageDetectRpc,
   WsMtalkUsageAddDetectedRpc,
   WsMtalkAppReadRpc,

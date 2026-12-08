@@ -94,13 +94,27 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 
 ### Fleet search and repo catalog
 
-- **What it does:** searches threads across every Mac from a local mirror, lists the repos each Mac
-  has, and clones one on demand. Agents reach it through the `mtalk_fleet_*` MCP tools.
+- **What it does:** searches threads across every Mac, lists the repos each Mac has, and clones one
+  on demand. One Mac, the search host named in `search-host.json` in `mtalk-config`, mirrors every
+  other fleet Mac's feed with a read-only feed token from the GitHub-verified exchange, so its hits
+  survive those Macs sleeping; other Macs index only themselves. Web and mobile ask the search host
+  when connected to it, otherwise their own Mac, and say when the host is offline. Agents reach it
+  through the `mtalk_fleet_*` MCP tools.
 - **Upstream files touched:** the same server and contract registration files as above, plus
   `apps/server/src/mcp/McpHttpServer.ts`, `apps/web/src/components/CommandPalette.tsx`,
-  `apps/mobile/src/features/home/HomeScreen.tsx`. Fork-only: `apps/server/src/mtalk/fleet/`.
-- **On conflict:** take upstream and re-add the registration lines and the command palette entry.
-- **Still works when:** the command palette's fleet search returns a thread from another Mac.
+  `apps/mobile/src/features/home/HomeScreen.tsx`. Search host hooks: `apps/server/src/server.ts`
+  (FleetService is built on FleetProfileService), `ws.ts` (set/clear handlers and the
+  `mtalkSearchHost` config default), `packages/contracts/src/server.ts` (optional `mtalkSearchHost`
+  config and settings-event field), `rpc.ts`, `clientRpcPermissions.ts`,
+  `observability/RpcInstrumentation.ts`, and
+  `packages/client-runtime/src/state/serverConfigProjection.ts` (apply search host updates).
+  Fork-only: `apps/server/src/mtalk/fleet/`, `apps/server/src/mtalk/remote/feedTokens.ts`,
+  `packages/client-runtime/src/mtalk/fleet.ts`, `apps/web/src/mtalk/FleetSearchHostSection.tsx`,
+  `apps/mobile/src/mtalk/FleetSearchHost.tsx`.
+- **On conflict:** take upstream and re-add the registration lines, the command palette entry and
+  the `mtalkSearchHost` lines beside the usage host ones.
+- **Still works when:** Settings → Environments shows the search host, and with that Mac connected
+  the command palette's fleet search returns a thread from another, asleep Mac.
 
 ### App updates from GitHub Releases
 

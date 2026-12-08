@@ -9713,6 +9713,44 @@
   "3c508acf751e65ff": "Записанное содержимое после",
   "d3d4906c67de01ee": "Проводник",
   "3a046338454e5d36": "Файлы",
+  "4bcaec68dc11d765": "Хост поиска",
+  "20d59904049002d6": "Нет хоста поиска",
+  "31eb806db1f71f3d": [["rows"], " строк · синхронизировано ", ["when"]],
+  "74a7389c92685c9d": "никогда",
+  "5b099cbde1220b43": [" · с ", ["since"]],
+  "45d7da3c3cd7b7bd": "Хост поиска",
+  "d59579cf2c52545d": "Один Mac, который не засыпает, зеркалирует все остальные Mac, чтобы их треды находились, пока они спят. Остальные Mac индексируют только свои треды.",
+  "95a5ffff149d2095": "Нет хоста поиска. Поиск по парку показывает только то, что каждый Mac проиндексировал сам.",
+  "19d84d8cf067e007": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " отвечает на поиск по парку для этого устройства."
+  ],
+  "145da0d85dadaf68": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " не подключён с этого устройства. Пока это так, поиск по парку показывает только индекс этого Mac."
+  ],
+  "25e3e067aeee37b9": "Войдите в GitHub на подключённом Mac, чтобы выбрать хост поиска.",
+  "712c3bfc26feaee1": [
+    "Зеркало на ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1a768f5d913fa207": [
+    "Индекс на ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3fb9fd19e6c72d3d": "Asleep · cached",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
   "b3d885cfdce0b36f": "Fleet index synced",
@@ -9728,8 +9766,6 @@
   "7947813cb701607b": ["Failed to clone ", ["repository"]],
   "8f761dd2e82d6d3d": "Syncing…",
   "a093297f47342f14": "Sync Now",
-  "dfb49fe819d21272": "Mirror (pull & index peers)",
-  "278711fee0d6fead": "Spoke (local index + serve feed)",
   "5bfc102ad9398f6b": [
     "Index size: ",
     ["size"],
@@ -9742,7 +9778,6 @@
     " repos"
   ],
   "553ce5a2085f0739": "Save Fleet Config",
-  "c73a1948a406f423": [["threads"], " threads · ", ["items"], " items · synced ", ["when"]],
   "52aca8b45c2e65ec": "Optional machine key in roots",
   "ad925d343f4dafe5": "{\"roots\": {\"mac\": \"~/Documents\"}, \"repos\": [{\"repo\": \"owner/repo\"}]}",
   "2397bb67f038befd": "owner/repo",
@@ -9751,17 +9786,12 @@
   "8d083ecc75082ac8": "Not cloned on any indexed Mac yet",
   "e6c41e1fbbe549e4": "Cloning…",
   "897bd183292fee75": "Clone here",
-  "dd436dad7c39abd7": "Fleet Mirror Search & Repo Catalog",
-  "bb390408746101bb": "Keep a compact local FTS5 mirror of threads, tool calls, and archived chats from linked Macs (even when peers are asleep), plus a shared repo catalog for one-click clone.",
-  "f49bb83b202dd421": "Machine Role",
+  "aa0fc05d6beef61d": "Поиск по парку и каталог репозиториев",
+  "2d7d61876ed0bc56": "Каждый Mac индексирует свои треды, вызовы инструментов и архивные чаты. Хост поиска также зеркалирует остальные Mac, чтобы их можно было найти во сне, и ведёт общий каталог репозиториев для клонирования в один клик.",
   "a0943919f8aa9e0a": "Default Clone Root",
   "2444023d0613a36a": "Index Cap (MB)",
   "139ad1bd5970f96a": "Sync Interval (s)",
   "b77230c585903a72": "Loading fleet status…",
-  "3a00339601d38770": "Indexed Fleet Machines",
-  "9fbaaca157bae13f": "This Mac",
-  "ce96fc01807cae19": "Online",
-  "3fb9fd19e6c72d3d": "Asleep · cached",
   "54cd1b34560af1bd": "Fleet Repo Catalog",
   "c7e6a708043a3428": "Import repos.json",
   "a1e397d5b6c1877e": "Paste a repos.json manifest containing roots and repos.",
@@ -10005,11 +10035,23 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "Сделать по умолчанию",
   "6d49999f19231b80": "Сбросить",
+  "792c8682c9b615f9": ["Хост поиска ", ["host"], " не подключён"],
+  "d09fe10f1ddc68d8": "Показан только индекс этого Mac. Спящие Mac появятся, когда хост поиска станет доступен.",
+  "b629bfe449a2064e": "Подключите его в Настройки → Окружения или выберите там другой хост поиска.",
   "2d5829a7008b8312": ["Asleep · synced ", ["syncedAgo"]],
+  "97da374696a1e070": ["Здесь не подключён · синхронизировано ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "tool",
   "2a7dee8e5c0b7d03": "archived",
   "e30dad470993226d": [["machine"], " is asleep (synced ", ["syncedAgo"], ")"],
-  "eeac94e4d8fd2e3a": "Fleet Mirror (Other Macs, Tools & Archived)",
+  "7065023694b7d79d": ["Тред откроется, когда этот Mac проснётся. ", ["title"], ": ", ["snippet"]],
+  "6133e38db2669f3c": [["machine"], " не подключён с этого устройства"],
+  "88d02e52a3df70b1": [
+    "Подключите его в Настройки → Окружения, чтобы открыть этот тред. ",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "b17deb8eb1c52783": "Другие Mac, инструменты и архив",
   "3c52020b8cfcb384": ["Клонировать ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
