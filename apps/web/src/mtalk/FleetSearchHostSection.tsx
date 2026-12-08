@@ -9,7 +9,9 @@ import { T, Var, part, plural, useGT, useMessages } from "gt-react";
 import { CloudOffIcon, LaptopIcon, MoonIcon, SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { requestConfirmDialog } from "../confirmDialog";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useAtomCommand } from "../state/use-atom-command";
 import { fleetSearchRouteAtom, mtalkFleetEnvironment, searchHostWriterAtom } from "./fleetState";
@@ -81,8 +83,19 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
 
   const hostId = route.host?.environmentId ?? null;
   const hostLabel = route.host?.label ?? hostId ?? "";
-  const choose = async (environmentId: EnvironmentId | null) => {
+  const choose = async (environmentId: EnvironmentId | null, targetLabel = "") => {
     if (!writerId) return;
+    // The current host drops everything it mirrored, so leaving it is confirmed first.
+    if (hostId !== null) {
+      const confirmed =
+        (await requestConfirmDialog(
+          environmentId === null
+            ? gt`Clear the search host? ${{ host: hostLabel }} stops mirroring the other Macs and drops what it mirrored. Fleet search then shows only what each Mac has indexed itself.`
+            : gt`Change the search host? ${{ host: hostLabel }} stops mirroring the other Macs and drops what it mirrored. ${{ target: targetLabel }} starts mirroring them from the beginning.`,
+          { variant: environmentId === null ? "destructive" : "default" },
+        )) ?? true;
+      if (!confirmed) return;
+    }
     setBusy(true);
     setError(null);
     const result =
@@ -156,15 +169,15 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
             >
               <span className="font-medium text-foreground">{mac.label}</span>
               {mac.environmentId === hostId ? (
-                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">
+                <Badge variant="info" size="sm">
                   <T>Search host</T>
-                </span>
+                </Badge>
               ) : (
                 <Button
                   size="xs"
                   variant="outline"
                   disabled={busy}
-                  onClick={() => void choose(mac.environmentId)}
+                  onClick={() => void choose(mac.environmentId, mac.label)}
                 >
                   <T>Make search host</T>
                 </Button>
@@ -208,14 +221,14 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
                       )}
                       <span className="font-medium text-foreground">{peer.label}</span>
                       {peer.environmentId === hostId ? (
-                        <span className="rounded bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">
+                        <Badge variant="info" size="sm">
                           <T>Search host</T>
-                        </span>
+                        </Badge>
                       ) : null}
                       {!peer.isLocal && !peer.reachable ? (
-                        <span className="rounded bg-warning/15 px-1.5 py-0.5 text-2xs font-medium text-warning">
+                        <Badge variant="warning" size="sm">
                           <T>Asleep · cached</T>
-                        </span>
+                        </Badge>
                       ) : null}
                     </div>
                     <div className="text-muted-foreground">

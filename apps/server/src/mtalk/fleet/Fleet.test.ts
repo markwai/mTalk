@@ -1693,6 +1693,53 @@ describe("search host credentials and routing", () => {
   );
 });
 
+describe("asking the search host", () => {
+  it.effect(
+    "passes on the host's reach and newer index time, skips blank queries, and forgets unpublished addresses",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          viewFromNonHost();
+          const asked: string[] = [];
+          const service = yield* makeFleet({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn: async (url) => {
+              asked.push(new URL(String(url)).origin);
+              return Response.json({
+                matches: [],
+                indexUpdatedAt: timestamp(9000),
+                mirrorReachAt: timestamp(7),
+              });
+            },
+          });
+          // A blank query never reaches the host, so it cannot back the host off either.
+          yield* service.search({ query: "   " });
+          expect(asked).toEqual([]);
+          expect(yield* service.search({ query: "deploy" })).toMatchObject({
+            indexUpdatedAt: timestamp(9000),
+            mirrorReachAt: timestamp(7),
+            searchHost: { environmentId: hostEnv, reachable: true },
+          });
+
+          // The host moved; the address it no longer publishes is not probed again.
+          answeringAs.set("host2.example", hostEnv);
+          fleetView = {
+            ...fleetView,
+            environments: [
+              publishedPeer(localEnv, "https://local.example"),
+              publishedPeer(hostEnv, "https://host2.example"),
+              publishedPeer(peerEnv),
+            ],
+          };
+          probes.length = 0;
+          yield* service.search({ query: "deploy" });
+          expect(probes).toEqual(["https://host2.example"]);
+        }),
+      ),
+  );
+});
+
 describe("dropping a Mac", () => {
   it("prunes auto-discovered repos no Mac has any more, and keeps catalog entries", () => {
     const db = new FleetIndexDb(":memory:");
@@ -1743,6 +1790,90 @@ describe("dropping a Mac", () => {
         "github.com/example/pinned",
         "github.com/example/shared",
       ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("never deletes a repo saved by hand, even one only the dropped Mac had cloned", () => {
+    const db = new FleetIndexDb(":memory:");
+    try {
+      db.upsertCatalogRepo({ repository: "example/saved" }, timestamp(1));
+      db.dropPeer(EnvironmentId.make("unrelated"));
+      expect(db.listRepos().map((entry) => entry.repository)).toEqual(["github.com/example/saved"]);
+
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(2),
+        nextCursor: timestamp(2),
+        threads: [],
+        items: [],
+        repos: ["github.com/example/saved", "github.com/example/discovered"].map((repository) => ({
+          repository,
+          remoteUrl: null,
+          title: repository,
+          defaultBranch: null,
+          dir: null,
+          path: null,
+          skip: false,
+          projectId: ProjectId.make(`project:${repository}`),
+          workspaceRoot: `/peer/${repository}`,
+        })),
+      });
+      db.dropPeer(peerEnv);
+      expect(db.listRepos().map((entry) => entry.repository)).toEqual(["github.com/example/saved"]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("marks catalog entries an older index kept with a dir, path or skip as saved by hand", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-manual-"));
+    const dbPath = NodePath.join(dir, "index.sqlite");
+    try {
+      new FleetIndexDb(dbPath).close();
+      const raw = new NodeSqlite.DatabaseSync(dbPath);
+      raw.exec(`
+        ALTER TABLE fleet_repos DROP COLUMN manual;
+        INSERT INTO fleet_repos (repository, title, dir, skip, updated_at) VALUES
+          ('github.com/example/pinned', 'pinned', 'pinned', 0, '${timestamp(1)}'),
+          ('github.com/example/found', 'found', NULL, 0, '${timestamp(1)}');
+        INSERT INTO fleet_repo_presence VALUES
+          ('github.com/example/pinned', 'peer', 'p1', '/peer/pinned', '${timestamp(1)}'),
+          ('github.com/example/found', 'peer', 'p2', '/peer/found', '${timestamp(1)}');
+      `);
+      raw.close();
+      const db = new FleetIndexDb(dbPath);
+      try {
+        db.dropPeer(peerEnv);
+        expect(db.listRepos().map((entry) => entry.repository)).toEqual([
+          "github.com/example/pinned",
+        ]);
+      } finally {
+        db.close();
+      }
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("mirror reach", () => {
+  it("is the latest of each mirrored Mac's oldest row, never this Mac's own", () => {
+    const db = new FleetIndexDb(":memory:");
+    try {
+      expect(db.getMirrorReachAt()).toBeNull();
+      seed(db, localEnv, [thread(0)], [item(0, timestamp(1))]);
+      expect(db.getMirrorReachAt()).toBeNull();
+      // A small Mac with old rows must not hide a large Mac whose older rows were evicted.
+      const small = EnvironmentId.make("small");
+      seed(db, small, [thread(1)], [item(1, timestamp(10))], false);
+      seed(db, peerEnv, [thread(2)], [item(2, timestamp(500)), item(3, timestamp(900))], false);
+      expect(db.getMirrorReachAt()).toBe(timestamp(500));
+      expect(db.getMirrorReachAt(small)).toBe(timestamp(10));
+      expect(db.getMirrorReachAt(localEnv)).toBeNull();
     } finally {
       db.close();
     }

@@ -6137,9 +6137,11 @@
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " j"],
   "6ee7e8115ea3c968": "Changer d’hôte de recherche ?",
-  "5d83bb75c9c889ce": [
+  "c45d599e03d272bf": [
     ["host"],
-    " cesse de mettre en miroir les autres Mac et supprime ce qu’il avait copié. Ce Mac les met en miroir depuis le début."
+    " cesse de mettre en miroir les autres Mac et supprime ce qu’il avait copié. ",
+    ["target"],
+    " les met en miroir depuis le début."
   ],
   "79f17d010439a5a9": "Définir comme hôte de recherche",
   "b7b7a86613f67b05": "Retirer l’hôte de recherche ?",

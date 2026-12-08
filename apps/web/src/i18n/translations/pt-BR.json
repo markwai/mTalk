@@ -8904,6 +8904,18 @@
   "3c508acf751e65ff": "Conteúdo gravado depois",
   "d3d4906c67de01ee": "Explorador de Arquivos",
   "3a046338454e5d36": "Arquivos",
+  "f228c4999fe197a4": [
+    "Remover o host de pesquisa? ",
+    ["host"],
+    " para de espelhar os outros Macs e descarta o que espelhou. A busca na frota mostrará só o que cada Mac indexou sozinho."
+  ],
+  "a7c73e2d7141807e": [
+    "Trocar o host de pesquisa? ",
+    ["host"],
+    " para de espelhar os outros Macs e descarta o que espelhou. ",
+    ["target"],
+    " começa a espelhá-los do zero."
+  ],
   "74a7389c92685c9d": "nunca",
   "f7ab993ecac6e2c8": [
     [
@@ -8962,9 +8974,23 @@
   "3fb9fd19e6c72d3d": "Em repouso · em cache",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "Este Mac não conseguiu atualizar o índice.",
+  "674f85989c60da33": ["O host de pesquisa ", ["host"], " não sincronizou"],
+  "c94d47a6466b74ef": [
+    ["threads"],
+    " threads locais atualizadas. Os outros Macs sincronizam quando o host de pesquisa estiver conectado."
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    ["threads"],
+    " threads locais atualizadas · ",
+    ["peers"],
+    " Macs sincronizados · ",
+    ["failed"],
+    " inacessíveis"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -9017,9 +9043,9 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
-  "e5603d33aac3ed46": "Outros Macs",
+  "b17deb8eb1c52783": "Outros Macs, ferramentas e arquivados",
   "b97d1c63cbf6d487": [["machine"], " · em repouso, sincronizado ", ["syncedAgo"]],
-  "b72b5657b1539536": [["machine"], " · not connected here"],
+  "b72b5657b1539536": [["machine"], " · não conectado aqui"],
   "7a67f52543f8a7df": [["machine"], " · reconectando"],
   "e30dad470993226d": [["machine"], " está em repouso (sincronizado ", ["syncedAgo"], ")"],
   "7065023694b7d79d": ["O tópico abre quando esse Mac acordar. ", ["title"], ": ", ["snippet"]],
@@ -9032,7 +9058,6 @@
   ],
   "e36e6f5a7af9948d": ["Reconectando a ", ["machine"]],
   "9766cbd1f2a73d25": ["Tente de novo quando reconectar. ", ["title"], ": ", ["snippet"]],
-  "a9b9bd0f7e032ca2": "Outros Macs",
   "85b15d9defcf31cc": [
     "O host de pesquisa ",
     {
@@ -9288,13 +9313,18 @@
   "792c8682c9b615f9": ["O host de pesquisa ", ["host"], " não está conectado"],
   "d09fe10f1ddc68d8": "Mostrando apenas o índice deste Mac. Macs dormindo aparecem quando o host de pesquisa estiver acessível.",
   "b629bfe449a2064e": "Conecte-o em Configurações → Ambientes ou escolha outro host de pesquisa lá.",
+  "314c051e2e5bc95d": "Nenhum resultado em outros Macs",
+  "db188581fe1e48eb": [
+    "Macs em repouso estão espelhados desde ",
+    ["since"],
+    "; threads mais antigas podem não ser encontradas."
+  ],
   "2d5829a7008b8312": ["Em repouso · sincronizado ", ["syncedAgo"]],
   "97da374696a1e070": ["Não conectado aqui · sincronizado ", ["syncedAgo"]],
   "315d92d074aac7ec": ["Reconectando · sincronizado ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "ferramenta",
   "2a7dee8e5c0b7d03": "arquivado",
   "6efacefe45a02b14": ["Outros Macs, ferramentas e arquivados · espelhado desde ", ["since"]],
-  "b17deb8eb1c52783": "Outros Macs, ferramentas e arquivados",
   "3c52020b8cfcb384": ["Clonar ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",

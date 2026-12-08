@@ -6098,9 +6098,11 @@
   "2623428ac6566efa": [["count"], "h"],
   "0494da6b334ce1dc": [["count"], "d"],
   "6ee7e8115ea3c968": "Trocar o host de pesquisa?",
-  "5d83bb75c9c889ce": [
+  "c45d599e03d272bf": [
     ["host"],
-    " para de espelhar os outros Macs e descarta o que espelhou. Este Mac começa a espelhá-los do zero."
+    " para de espelhar os outros Macs e descarta o que espelhou. ",
+    ["target"],
+    " começa a espelhá-los do zero."
   ],
   "79f17d010439a5a9": "Tornar host de pesquisa",
   "b7b7a86613f67b05": "Remover o host de pesquisa?",

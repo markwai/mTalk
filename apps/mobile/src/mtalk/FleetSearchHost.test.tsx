@@ -113,16 +113,21 @@ it("offers the toggle only to a Mac that can save the host, and confirms a switc
     ["host", mac("connected", "host")],
   ]);
   state.writerId = null;
-  const readOnly = await mount(<FleetSearchHostToggle environmentId={"laptop" as never} />);
+  const readOnly = await mount(
+    <FleetSearchHostToggle environmentId={"laptop" as never} label="Laptop Mac" />,
+  );
   expect(button(readOnly.container, "Make search host")).toBeUndefined();
   await readOnly.unmount();
 
   state.writerId = "laptop";
-  const view = await mount(<FleetSearchHostToggle environmentId={"laptop" as never} />);
+  const view = await mount(
+    <FleetSearchHostToggle environmentId={"laptop" as never} label="Laptop Mac" />,
+  );
   await act(async () => button(view.container, "Make search host")?.click());
   expect(state.calls.some((call) => call.command === "set")).toBe(false);
   expect(state.confirms).toHaveLength(1);
   expect(state.confirms[0]?.message).toContain("host Mac stops mirroring the other Macs");
+  expect(state.confirms[0]?.message).toContain("Laptop Mac starts mirroring them");
   await act(async () => state.confirms[0]?.onConfirm());
   expect(state.calls.find((call) => call.command === "set")?.value).toEqual({
     environmentId: "laptop",
@@ -134,7 +139,9 @@ it("offers the toggle only to a Mac that can save the host, and confirms a switc
 it("saves a first search host without asking", async () => {
   state.presentations = new Map([["laptop", mac("connected", null)]]);
   state.writerId = "laptop";
-  const view = await mount(<FleetSearchHostToggle environmentId={"laptop" as never} />);
+  const view = await mount(
+    <FleetSearchHostToggle environmentId={"laptop" as never} label="Laptop Mac" />,
+  );
   await act(async () => button(view.container, "Make search host")?.click());
   expect(state.confirms).toHaveLength(0);
   expect(state.calls.some((call) => call.command === "set")).toBe(true);

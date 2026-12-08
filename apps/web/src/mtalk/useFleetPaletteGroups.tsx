@@ -8,6 +8,7 @@ import {
   ArchiveIcon,
   CloudOffIcon,
   DownloadIcon,
+  HistoryIcon,
   LaptopIcon,
   MoonIcon,
   RefreshCwIcon,
@@ -83,7 +84,9 @@ export function useFleetPaletteGroups(input: {
   });
 
   const { hostLabel } = fleet;
-  const reachSince = fleet.oldestItemAt ? new Date(fleet.oldestItemAt).toLocaleDateString() : null;
+  const reachSince = fleet.mirrorReachAt
+    ? new Date(fleet.mirrorReachAt).toLocaleDateString()
+    : null;
   const hostOfflineItem: CommandPaletteActionItem | null = fleet.hostOffline
     ? {
         kind: "action",
@@ -103,7 +106,22 @@ export function useFleetPaletteGroups(input: {
       }
     : null;
 
-  if (fleetMatches.length > 0 || hostOfflineItem) {
+  // With no hits, still say how far back the mirror reaches: older rows may have been evicted.
+  const noHitsItem: CommandPaletteActionItem | null =
+    fleetMatches.length === 0 && !hostOfflineItem && reachSince
+      ? {
+          kind: "action",
+          value: "mtalk-fleet-no-hits",
+          title: gt`No matches on other Macs`,
+          searchTitle: trimmed,
+          searchTerms: [trimmed],
+          description: gt`Asleep Macs are mirrored back to ${{ since: reachSince }}; older threads may not be found.`,
+          icon: <HistoryIcon className={ITEM_ICON_CLASS} />,
+          run: async () => {},
+        }
+      : null;
+
+  if (fleetMatches.length > 0 || hostOfflineItem || noHitsItem) {
     const items: CommandPaletteActionItem[] = fleetMatches.slice(0, 10).map((match) => {
       const syncedAgo = match.lastSyncedAt
         ? formatRelativeTimeLabel(match.lastSyncedAt, undefined, messages)
@@ -191,7 +209,11 @@ export function useFleetPaletteGroups(input: {
       label: reachSince
         ? gt`Other Macs, tools & archived · mirrored back to ${{ since: reachSince }}`
         : gt`Other Macs, tools & archived`,
-      items: hostOfflineItem ? [hostOfflineItem, ...items] : items,
+      items: [
+        ...(hostOfflineItem ? [hostOfflineItem] : []),
+        ...(noHitsItem ? [noHitsItem] : []),
+        ...items,
+      ],
     });
   }
 

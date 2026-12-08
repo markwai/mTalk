@@ -9793,6 +9793,18 @@
   "3c508acf751e65ff": "Zarejestrowana treść po",
   "d3d4906c67de01ee": "Eksplorator plików",
   "3a046338454e5d36": "Pliki",
+  "f228c4999fe197a4": [
+    "Usunąć host wyszukiwania? ",
+    ["host"],
+    " przestaje kopiować inne Maki i usuwa skopiowane dane. Wyszukiwanie we flocie pokaże wtedy tylko to, co każdy Mac zindeksował sam."
+  ],
+  "a7c73e2d7141807e": [
+    "Zmienić host wyszukiwania? ",
+    ["host"],
+    " przestaje kopiować inne Maki i usuwa skopiowane dane. ",
+    ["target"],
+    " zaczyna je kopiować od początku."
+  ],
   "74a7389c92685c9d": "nigdy",
   "f7ab993ecac6e2c8": [
     [
@@ -9819,7 +9831,7 @@
     ]
   ],
   "45d7da3c3cd7b7bd": "Host wyszukiwania",
-  "d59579cf2c52545d": "Jeden Mac, który nie usypia, tworzy kopię wszystkich innych Maców, więc ich wątki można znaleźć, gdy śpią. Pozostałe Maci indeksują tylko własne wątki.",
+  "d59579cf2c52545d": "Jeden Mac, który nie usypia, tworzy kopię wszystkich innych Maców, więc ich wątki można znaleźć, gdy śpią. Pozostałe Maki indeksują tylko własne wątki.",
   "95a5ffff149d2095": "Brak hosta wyszukiwania. Wyszukiwanie we flocie pokazuje tylko to, co każdy Mac zaindeksował sam.",
   "19d84d8cf067e007": [
     {
@@ -9855,9 +9867,24 @@
   "3fb9fd19e6c72d3d": "Uśpiony · w pamięci",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "Ten Mac nie mógł zaktualizować swojego indeksu.",
+  "674f85989c60da33": ["Host wyszukiwania ", ["host"], " nie zsynchronizował się"],
+  "c94d47a6466b74ef": [
+    "Zaktualizowane lokalne wątki: ",
+    ["threads"],
+    ". Inne Maki zsynchronizują się po połączeniu hosta wyszukiwania."
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    "Zaktualizowane lokalne wątki: ",
+    ["threads"],
+    " · zsynchronizowane Maki: ",
+    ["peers"],
+    " · nieosiągalne: ",
+    ["failed"]
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -9889,7 +9916,7 @@
   "e6c41e1fbbe549e4": "Cloning…",
   "897bd183292fee75": "Clone here",
   "aa0fc05d6beef61d": "Wyszukiwanie we flocie i katalog repozytoriów",
-  "2d7d61876ed0bc56": "Każdy Mac indeksuje własne wątki, wywołania narzędzi i zarchiwizowane czaty. Host wyszukiwania kopiuje też pozostałe Maci, aby można je było znaleźć, gdy śpią, i prowadzi wspólny katalog repozytoriów do klonowania jednym kliknięciem.",
+  "2d7d61876ed0bc56": "Każdy Mac indeksuje własne wątki, wywołania narzędzi i zarchiwizowane czaty. Host wyszukiwania kopiuje też pozostałe Maki, aby można je było znaleźć, gdy śpią, i prowadzi wspólny katalog repozytoriów do klonowania jednym kliknięciem.",
   "a0943919f8aa9e0a": "Default Clone Root",
   "2444023d0613a36a": "Index Cap (MB)",
   "139ad1bd5970f96a": "Sync Interval (s)",
@@ -9910,9 +9937,9 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
-  "e5603d33aac3ed46": "Inne Maki",
+  "b17deb8eb1c52783": "Inne Maki, narzędzia i archiwum",
   "b97d1c63cbf6d487": [["machine"], " · uśpiony, synchronizacja ", ["syncedAgo"]],
-  "b72b5657b1539536": [["machine"], " · not connected here"],
+  "b72b5657b1539536": [["machine"], " · nie połączono tutaj"],
   "7a67f52543f8a7df": [["machine"], " · ponowne łączenie"],
   "e30dad470993226d": [["machine"], " jest uśpiony (synchronizacja ", ["syncedAgo"], ")"],
   "7065023694b7d79d": ["Wątek otworzy się, gdy ten Mac się obudzi. ", ["title"], ": ", ["snippet"]],
@@ -9925,7 +9952,6 @@
   ],
   "e36e6f5a7af9948d": ["Ponowne łączenie z ", ["machine"]],
   "9766cbd1f2a73d25": ["Spróbuj ponownie po ponownym połączeniu. ", ["title"], ": ", ["snippet"]],
-  "a9b9bd0f7e032ca2": "Inne Maki",
   "85b15d9defcf31cc": [
     "Host wyszukiwania ",
     {
@@ -10179,15 +10205,20 @@
   "1c5879d287821457": "Ustaw jako domyślne",
   "6d49999f19231b80": "Resetuj",
   "792c8682c9b615f9": ["Host wyszukiwania ", ["host"], " nie jest połączony"],
-  "d09fe10f1ddc68d8": "Pokazywany jest tylko indeks tego Maca. Uśpione Maci pojawią się, gdy host wyszukiwania będzie osiągalny.",
+  "d09fe10f1ddc68d8": "Pokazywany jest tylko indeks tego Maca. Uśpione Maki pojawią się, gdy host wyszukiwania będzie osiągalny.",
   "b629bfe449a2064e": "Połącz go w Ustawienia → Środowiska lub wybierz tam inny host wyszukiwania.",
+  "314c051e2e5bc95d": "Brak wyników na innych Makach",
+  "db188581fe1e48eb": [
+    "Uśpione Maki są skopiowane od ",
+    ["since"],
+    "; starsze wątki mogą nie zostać znalezione."
+  ],
   "2d5829a7008b8312": ["Uśpiony · synchronizacja ", ["syncedAgo"]],
   "97da374696a1e070": ["Niepołączony tutaj · zsynchronizowano ", ["syncedAgo"]],
   "315d92d074aac7ec": ["Ponowne łączenie · synchronizacja ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "narzędzie",
   "2a7dee8e5c0b7d03": "zarchiwizowany",
   "6efacefe45a02b14": ["Inne Maki, narzędzia i archiwum · kopia od ", ["since"]],
-  "b17deb8eb1c52783": "Inne Maci, narzędzia i archiwum",
   "3c52020b8cfcb384": ["Sklonuj ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",

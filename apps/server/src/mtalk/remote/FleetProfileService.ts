@@ -195,14 +195,40 @@ function pickDefaultConfigRepo(
   return repos[0] ?? null;
 }
 
+/**
+ * The owner and sign-in generation a GitHub check ran under. Sign-out, a new owner and "revoke all
+ * others" each start a new generation, so a check that was still waiting on GitHub cannot mint.
+ */
+export interface OwnerAuthFence {
+  readonly ownerGithubId: number;
+  readonly authGeneration: number;
+}
+
 export type OwnerTokenVerificationResult =
-  | { readonly ok: true; readonly ownerGithubId: number; readonly ownerLogin: string }
+  | {
+      readonly ok: true;
+      readonly ownerGithubId: number;
+      readonly ownerLogin: string;
+      readonly fence: OwnerAuthFence;
+    }
   | {
       readonly ok: false;
       readonly status: 401 | 403;
-      readonly code: "owner_not_configured" | "invalid_github_token" | "github_user_mismatch";
+      readonly code:
+        | "owner_not_configured"
+        | "invalid_github_token"
+        | "github_user_mismatch"
+        | "owner_changed";
       readonly message: string;
     };
+
+/** The sign-in a GitHub check ran under ended before a credential was issued. */
+export class OwnerAuthChanged extends Schema.TaggedError<OwnerAuthChanged>()("OwnerAuthChanged", {
+  message: Schema.String,
+}) {}
+
+export const OWNER_AUTH_CHANGED_MESSAGE =
+  "This Mac's GitHub sign-in changed while the request was being checked.";
 
 /** The Mac runs an mTalk from before read-only feeds, so it refused the `feed` exchange. */
 export class FeedPurposeUnsupported extends Schema.TaggedError<FeedPurposeUnsupported>()(
@@ -257,8 +283,13 @@ export interface FleetProfileServiceShape {
   readonly verifyOwnerToken: (
     githubAccessToken: string,
   ) => Effect.Effect<OwnerTokenVerificationResult>;
-  /** Issues a read-only token for this Mac's fleet feed; call only after `verifyOwnerToken`. */
-  readonly issueFeedToken: Effect.Effect<{ readonly token: string; readonly expiresAt: string }>;
+  /**
+   * Issues a read-only token for this Mac's fleet feed under the fence `verifyOwnerToken` returned,
+   * failing when that sign-in has since ended.
+   */
+  readonly issueFeedToken: (
+    fence: OwnerAuthFence,
+  ) => Effect.Effect<{ readonly token: string; readonly expiresAt: string }, OwnerAuthChanged>;
   readonly verifyFeedToken: (token: string) => Effect.Effect<boolean>;
 }
 
@@ -281,12 +312,19 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     readProfileStateSync(profilePath),
   );
   const feedTokens = new FeedTokenStore();
+  let authGeneration = 0;
+  const endAuthGeneration = () => {
+    feedTokens.clear();
+    authGeneration += 1;
+  };
   // "Revoke all others" in Connections also ends every feed token issued before it.
   const observeRevocations = Option.match(environmentAuth, {
     onNone: () => Effect.void,
     onSome: (auth) =>
       auth.otherSessionRevocationCount.pipe(
-        Effect.map((count) => feedTokens.observeRevocations(count)),
+        Effect.map((count) => {
+          if (feedTokens.observeRevocations(count)) authGeneration += 1;
+        }),
       ),
   });
   yield* observeRevocations;
@@ -297,9 +335,19 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     SubscriptionRef.modify(stateRef, (prev) => {
       const next = updater(prev);
       // Feed tokens were issued to the previous owner's fleet.
-      if (next.ownerGithubId !== prev.ownerGithubId) feedTokens.clear();
+      if (next.ownerGithubId !== prev.ownerGithubId) endAuthGeneration();
       return [next, next] as const;
     }).pipe(Effect.tap((next) => Effect.sync(() => writeProfileStateSync(profilePath, next))));
+
+  /** Whether the sign-in `fence` was taken under is still the current one. */
+  const fenceHolds = (fence: OwnerAuthFence) =>
+    observeRevocations.pipe(
+      Effect.andThen(SubscriptionRef.get(stateRef)),
+      Effect.map(
+        (state) =>
+          state.ownerGithubId === fence.ownerGithubId && authGeneration === fence.authGeneration,
+      ),
+    );
 
   const readStoredTokens = (): Effect.Effect<GitHubAuthTokens | null> =>
     secretStore.get(MTALK_GITHUB_AUTH_SECRET_NAME).pipe(
@@ -592,10 +640,13 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
             ? null
             : (prev.availableRepos.find((r) => r.fullName === input.configRepoFullName) ??
               prev.configRepo);
+      const sameRepo = nextRepo?.fullName === prev.configRepo?.fullName;
       return {
         ...prev,
-        usageHost: nextRepo?.fullName === prev.configRepo?.fullName ? prev.usageHost : null,
-        searchHost: nextRepo?.fullName === prev.configRepo?.fullName ? prev.searchHost : null,
+        usageHost: sameRepo ? prev.usageHost : null,
+        searchHost: sameRepo ? prev.searchHost : null,
+        // Even switching back to a repo read before needs a fresh read of its search-host.json.
+        searchHostSyncedFor: sameRepo ? prev.searchHostSyncedFor : null,
         githubClientId:
           input.githubClientId === undefined
             ? prev.githubClientId
@@ -676,7 +727,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         environments: [],
         searchHostSyncedFor: null,
       }));
-      feedTokens.clear();
+      endAuthGeneration();
       return toStatus(next, false);
     },
   );
@@ -748,6 +799,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
   const verifyOwnerToken: FleetProfileServiceShape["verifyOwnerToken"] = Effect.fn(
     "FleetProfileService.verifyOwnerToken",
   )(function* (githubAccessToken) {
+    yield* observeRevocations;
     const state = yield* SubscriptionRef.get(stateRef);
     if (state.ownerGithubId === null) {
       return {
@@ -757,6 +809,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         message: "This mTalk environment has no GitHub owner signed in yet.",
       };
     }
+    const fence: OwnerAuthFence = { ownerGithubId: state.ownerGithubId, authGeneration };
     const userResult = yield* Effect.tryPromise({
       try: () => fetchGitHubUser(githubAccessToken),
       catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
@@ -770,7 +823,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         message: "GitHub rejected the supplied access token.",
       };
     }
-    if (userResult.success.id !== state.ownerGithubId) {
+    if (userResult.success.id !== fence.ownerGithubId) {
       return {
         ok: false as const,
         status: 403 as const,
@@ -778,10 +831,19 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         message: "Signed-in GitHub user does not match this environment's owner.",
       };
     }
+    if (!(yield* fenceHolds(fence))) {
+      return {
+        ok: false as const,
+        status: 403 as const,
+        code: "owner_changed" as const,
+        message: OWNER_AUTH_CHANGED_MESSAGE,
+      };
+    }
     return {
       ok: true as const,
       ownerGithubId: userResult.success.id,
       ownerLogin: userResult.success.login,
+      fence,
     };
   });
 
@@ -794,16 +856,16 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     signOut,
     mintRemotePairing,
     verifyOwnerToken,
-    issueFeedToken: observeRevocations.pipe(
-      Effect.andThen(Clock.currentTimeMillis),
-      Effect.map((now) => {
-        const issued = feedTokens.issue(now);
-        return {
-          token: issued.token,
-          expiresAt: DateTime.formatIso(DateTime.makeUnsafe(issued.expiresAtMs)),
-        };
-      }),
-    ),
+    issueFeedToken: Effect.fn("FleetProfileService.issueFeedToken")(function* (fence) {
+      if (!(yield* fenceHolds(fence))) {
+        return yield* new OwnerAuthChanged({ message: OWNER_AUTH_CHANGED_MESSAGE });
+      }
+      const issued = feedTokens.issue(yield* Clock.currentTimeMillis);
+      return {
+        token: issued.token,
+        expiresAt: DateTime.formatIso(DateTime.makeUnsafe(issued.expiresAtMs)),
+      };
+    }),
     verifyFeedToken: Effect.fn("FleetProfileService.verifyFeedToken")(function* (token: string) {
       if ((yield* SubscriptionRef.get(stateRef)).ownerGithubId === null) return false;
       yield* observeRevocations;

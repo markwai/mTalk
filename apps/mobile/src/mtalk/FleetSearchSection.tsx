@@ -1,16 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   fleetHitState,
+  fleetSearchKey,
+  fleetSearchRequests,
   fleetSearchRoute,
-  fleetSearchSources,
-  mergeFleetMatches,
+  showFleetSearchSection,
+  summarizeFleetSearch,
+  type FleetSearchRequest,
 } from "@t3tools/client-runtime/mtalk/fleet";
-import type {
-  EnvironmentId,
-  FleetSearchHostReach,
-  FleetSearchMatch,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, FleetSearchResult, ThreadId } from "@t3tools/contracts";
 import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
@@ -21,24 +19,9 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { mtalkFleetEnvironment } from "./fleetState";
 
 interface MatchesState {
-  readonly environmentId: EnvironmentId | null;
-  readonly query: string;
-  readonly items: ReadonlyArray<FleetSearchMatch>;
-  readonly searchHost: FleetSearchHostReach | null;
-}
-
-/** The oldest row the search host still mirrors from another Mac, or null when unknown. */
-function mirrorReach(
-  peers: ReadonlyArray<{ readonly isLocal: boolean; readonly oldestItemAt?: string | null }>,
-) {
-  let oldest: string | null = null;
-  for (const peer of peers) {
-    if (peer.isLocal || !peer.oldestItemAt) continue;
-    if (oldest === null || Date.parse(peer.oldestItemAt) < Date.parse(oldest)) {
-      oldest = peer.oldestItemAt;
-    }
-  }
-  return oldest;
+  readonly key: string;
+  readonly requests: ReadonlyArray<FleetSearchRequest>;
+  readonly results: ReadonlyArray<FleetSearchResult | null>;
 }
 
 export function FleetSearchSection(props: {
@@ -52,98 +35,73 @@ export function FleetSearchSection(props: {
   const messages = useMessages();
   const trimmed = props.query.trim();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const localEnvironmentId = props.environmentIds[0] ?? null;
   // The search host holds asleep Macs' rows; without it the first connected Mac answers alone.
-  const route = fleetSearchRoute(presentations, props.environmentIds[0] ?? null);
-  const sourcesKey = fleetSearchSources(route, props.environmentIds[0] ?? null).join("\n");
+  const route = fleetSearchRoute(presentations, localEnvironmentId);
   const filter = props.selectedEnvironmentId;
-  const hostId = route.hostStatus === "connected" ? route.environmentId : null;
+  const key = fleetSearchKey(fleetSearchRequests(route, localEnvironmentId, filter), trimmed);
   const searchFleet = useAtomCommand(mtalkFleetEnvironment.searchCommand, { reportFailure: false });
-  const fetchStatus = useAtomCommand(mtalkFleetEnvironment.statusCommand, { reportFailure: false });
   const [matchesState, setMatchesState] = useState<MatchesState>({
-    environmentId: null,
-    query: "",
-    items: [],
-    searchHost: null,
+    key: "",
+    requests: [],
+    results: [],
   });
-  const [reach, setReach] = useState<{
-    readonly environmentId: EnvironmentId;
-    readonly oldestItemAt: string | null;
-  } | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounced RPC search on the search host and this device's Mac
   useEffect(() => {
-    if (sourcesKey === "" || trimmed.length < 2) return;
+    const [pending, query] = JSON.parse(key) as [ReadonlyArray<FleetSearchRequest>, string];
+    if (pending.length === 0 || query.length < 2) return;
     let cancelled = false;
-    const sources = sourcesKey.split("\n") as EnvironmentId[];
     const timer = setTimeout(() => {
       void Promise.all(
-        sources.map((environmentId) =>
+        pending.map((request) =>
           searchFleet({
-            environmentId,
+            environmentId: request.environmentId,
             input: {
-              query: trimmed,
+              query,
               limit: 12,
               includeArchived: true,
               includeLocal: true,
-              ...(filter ? { environmentId: filter } : {}),
+              ...(request.scope ? { environmentId: request.scope } : {}),
             },
-          }).catch(() => null),
+          })
+            .then((result) => (result._tag === "Success" ? result.value : null))
+            .catch(() => null),
         ),
       ).then((results) => {
-        if (cancelled) return;
-        const answered = results.flatMap((result) =>
-          result?._tag === "Success" ? [result.value] : [],
-        );
-        setMatchesState({
-          environmentId: sources[0] ?? null,
-          query: trimmed,
-          items: mergeFleetMatches(...answered.map((result) => result.matches)),
-          searchHost: answered.find((result) => result.searchHost)?.searchHost ?? null,
-        });
+        if (!cancelled) setMatchesState({ key, requests: pending, results });
       });
     }, 180);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [sourcesKey, trimmed, filter, searchFleet]);
+  }, [key, searchFleet]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads how far back the search host's mirror reaches over RPC
-  useEffect(() => {
-    if (!hostId) return;
-    let cancelled = false;
-    void fetchStatus({ environmentId: hostId, input: {} })
-      .then((result) => {
-        if (cancelled) return;
-        setReach({
-          environmentId: hostId,
-          oldestItemAt:
-            result._tag === "Success" && result.value.isSearchHost
-              ? mirrorReach(result.value.peers)
-              : null,
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [hostId, fetchStatus]);
-
-  const current =
-    matchesState.environmentId === route.environmentId && matchesState.query === trimmed;
+  const summary =
+    matchesState.key === key
+      ? summarizeFleetSearch(route, matchesState.requests, matchesState.results)
+      : null;
   // Upstream search already lists live threads on Macs this device is connected to.
-  const matches = (current ? matchesState.items : []).filter(
+  const matches = (summary?.matches ?? []).filter(
     (m) =>
       (filter === null || m.environmentId === filter) &&
       (m.archived || m.source === "tool" || fleetHitState(m, presentations) !== "open"),
   );
-  const hostReach = current ? matchesState.searchHost : null;
-  // This device's Mac may reach the search host when this device cannot, and say so.
-  const hostOffline = hostReach ? !hostReach.reachable : route.hostStatus === "offline";
-  if (trimmed.length < 2 || (matches.length === 0 && !hostOffline)) return null;
-  const hostLabel = hostReach?.label ?? route.host?.label ?? route.host?.environmentId ?? "";
-  const oldest = reach !== null && reach.environmentId === hostId ? reach.oldestItemAt : null;
-  const reachSince = oldest ? new Date(oldest).toLocaleDateString() : null;
+  const hostOffline = summary?.hostOffline ?? false;
+  const mirrorReachAt = summary?.mirrorReachAt ?? null;
+  if (
+    !showFleetSearchSection({
+      query: trimmed,
+      hitCount: matches.length,
+      hostOffline,
+      mirrorReachAt,
+    })
+  ) {
+    return null;
+  }
+  const hostLabel = summary?.hostLabel ?? "";
+  const reachSince = mirrorReachAt ? new Date(mirrorReachAt).toLocaleDateString() : null;
 
   return (
     <View className="mt-4 px-4 pb-6">

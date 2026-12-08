@@ -8715,6 +8715,18 @@
   "3c508acf751e65ff": "Recorded content after",
   "d3d4906c67de01ee": "File Explorer",
   "3a046338454e5d36": "Files",
+  "f228c4999fe197a4": [
+    "Clear the search host? ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored. Fleet search then shows only what each Mac has indexed itself."
+  ],
+  "a7c73e2d7141807e": [
+    "Change the search host? ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored. ",
+    ["target"],
+    " starts mirroring them from the beginning."
+  ],
   "74a7389c92685c9d": "never",
   "f7ab993ecac6e2c8": [
     [
@@ -8773,9 +8785,23 @@
   "3fb9fd19e6c72d3d": "Asleep · cached",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "This Mac could not update its index.",
+  "674f85989c60da33": ["Search host ", ["host"], " did not sync"],
+  "c94d47a6466b74ef": [
+    ["threads"],
+    " local threads updated. Other Macs sync once the search host is connected."
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    ["threads"],
+    " local threads updated · ",
+    ["peers"],
+    " peers synced · ",
+    ["failed"],
+    " unreachable"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -8829,7 +8855,7 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
-  "e5603d33aac3ed46": "Other Macs",
+  "b17deb8eb1c52783": "Other Macs, tools & archived",
   "b97d1c63cbf6d487": [["machine"], " · asleep, synced ", ["syncedAgo"]],
   "b72b5657b1539536": [["machine"], " · not connected here"],
   "7a67f52543f8a7df": [["machine"], " · reconnecting"],
@@ -8844,7 +8870,6 @@
   ],
   "e36e6f5a7af9948d": ["Reconnecting to ", ["machine"]],
   "9766cbd1f2a73d25": ["Try again once it reconnects. ", ["title"], ": ", ["snippet"]],
-  "a9b9bd0f7e032ca2": "Other Macs",
   "85b15d9defcf31cc": [
     "Search host ",
     {
@@ -9100,13 +9125,18 @@
   "792c8682c9b615f9": ["Search host ", ["host"], " is not connected"],
   "d09fe10f1ddc68d8": "Showing only this Mac's index. Asleep Macs appear once the search host is reachable.",
   "b629bfe449a2064e": "Connect it in Settings → Environments, or choose another search host there.",
+  "314c051e2e5bc95d": "No matches on other Macs",
+  "db188581fe1e48eb": [
+    "Asleep Macs are mirrored back to ",
+    ["since"],
+    "; older threads may not be found."
+  ],
   "2d5829a7008b8312": ["Asleep · synced ", ["syncedAgo"]],
   "97da374696a1e070": ["Not connected here · synced ", ["syncedAgo"]],
   "315d92d074aac7ec": ["Reconnecting · synced ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "tool",
   "2a7dee8e5c0b7d03": "archived",
   "6efacefe45a02b14": ["Other Macs, tools & archived · mirrored back to ", ["since"]],
-  "b17deb8eb1c52783": "Other Macs, tools & archived",
   "3c52020b8cfcb384": ["Clone ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",

@@ -8923,6 +8923,18 @@
   "3c508acf751e65ff": "Contenu enregistré après",
   "d3d4906c67de01ee": "Explorateur de fichiers",
   "3a046338454e5d36": "Fichiers",
+  "f228c4999fe197a4": [
+    "Retirer l’hôte de recherche ? ",
+    ["host"],
+    " cesse de mettre en miroir les autres Mac et supprime ce qu’il avait copié. La recherche de la flotte n’affichera que ce que chaque Mac a indexé lui-même."
+  ],
+  "a7c73e2d7141807e": [
+    "Changer d’hôte de recherche ? ",
+    ["host"],
+    " cesse de mettre en miroir les autres Mac et supprime ce qu’il avait copié. ",
+    ["target"],
+    " les met en miroir depuis le début."
+  ],
   "74a7389c92685c9d": "jamais",
   "f7ab993ecac6e2c8": [
     [
@@ -8981,9 +8993,23 @@
   "3fb9fd19e6c72d3d": "En veille · en cache",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "Ce Mac n’a pas pu mettre à jour son index.",
+  "674f85989c60da33": ["L’hôte de recherche ", ["host"], " ne s’est pas synchronisé"],
+  "c94d47a6466b74ef": [
+    ["threads"],
+    " fils locaux mis à jour. Les autres Mac se synchronisent une fois l’hôte de recherche connecté."
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    ["threads"],
+    " fils locaux mis à jour · ",
+    ["peers"],
+    " Mac synchronisés · ",
+    ["failed"],
+    " injoignables"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -9036,9 +9062,9 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
-  "e5603d33aac3ed46": "Autres Mac",
+  "b17deb8eb1c52783": "Autres Mac, outils et archives",
   "b97d1c63cbf6d487": [["machine"], " · en veille, synchronisé ", ["syncedAgo"]],
-  "b72b5657b1539536": [["machine"], " · not connected here"],
+  "b72b5657b1539536": [["machine"], " · non connecté ici"],
   "7a67f52543f8a7df": [["machine"], " · reconnexion"],
   "e30dad470993226d": [["machine"], " est en veille (synchronisé ", ["syncedAgo"], ")"],
   "7065023694b7d79d": [
@@ -9056,7 +9082,6 @@
   ],
   "e36e6f5a7af9948d": ["Reconnexion à ", ["machine"]],
   "9766cbd1f2a73d25": ["Réessayez une fois la connexion rétablie. ", ["title"], " : ", ["snippet"]],
-  "a9b9bd0f7e032ca2": "Autres Mac",
   "85b15d9defcf31cc": [
     "L’hôte de recherche ",
     {
@@ -9312,13 +9337,18 @@
   "792c8682c9b615f9": ["L’hôte de recherche ", ["host"], " n’est pas connecté"],
   "d09fe10f1ddc68d8": "Seul l’index de ce Mac est affiché. Les Mac en veille apparaissent dès que l’hôte de recherche est joignable.",
   "b629bfe449a2064e": "Connectez-le dans Paramètres → Environnements, ou choisissez-y un autre hôte de recherche.",
+  "314c051e2e5bc95d": "Aucun résultat sur les autres Mac",
+  "db188581fe1e48eb": [
+    "Les Mac en veille sont copiés jusqu’au ",
+    ["since"],
+    " en remontant ; les fils plus anciens peuvent ne pas être trouvés."
+  ],
   "2d5829a7008b8312": ["En veille · synchronisé ", ["syncedAgo"]],
   "97da374696a1e070": ["Non connecté ici · synchronisé ", ["syncedAgo"]],
   "315d92d074aac7ec": ["Reconnexion · synchronisé ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "outil",
   "2a7dee8e5c0b7d03": "archivé",
   "6efacefe45a02b14": ["Autres Mac, outils et archives · miroir depuis le ", ["since"]],
-  "b17deb8eb1c52783": "Autres Mac, outils et archives",
   "3c52020b8cfcb384": ["Cloner ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",

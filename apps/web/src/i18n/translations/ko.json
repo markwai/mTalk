@@ -8293,6 +8293,18 @@
   "3c508acf751e65ff": "변경 후 기록된 내용",
   "d3d4906c67de01ee": "파일 탐색기",
   "3a046338454e5d36": "파일",
+  "f228c4999fe197a4": [
+    "검색 호스트를 해제할까요? ",
+    ["host"],
+    "은(는) 다른 Mac의 미러링을 중지하고 미러링한 내용을 삭제합니다. 이후 플릿 검색에는 각 Mac이 직접 색인한 내용만 표시됩니다."
+  ],
+  "a7c73e2d7141807e": [
+    "검색 호스트를 변경할까요? ",
+    ["host"],
+    "은(는) 다른 Mac의 미러링을 중지하고 미러링한 내용을 삭제합니다. ",
+    ["target"],
+    "이(가) 처음부터 미러링을 시작합니다."
+  ],
   "74a7389c92685c9d": "없음",
   "f7ab993ecac6e2c8": [
     [
@@ -8349,9 +8361,25 @@
   "3fb9fd19e6c72d3d": "잠자기 · 캐시됨",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "이 Mac이 색인을 업데이트하지 못했습니다.",
+  "674f85989c60da33": ["검색 호스트 ", ["host"], "이(가) 동기화되지 않음"],
+  "c94d47a6466b74ef": [
+    "로컬 스레드 ",
+    ["threads"],
+    "개를 업데이트했습니다. 다른 Mac은 검색 호스트가 연결되면 동기화됩니다."
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    "로컬 스레드 ",
+    ["threads"],
+    "개 업데이트 · Mac ",
+    ["peers"],
+    "대 동기화 · ",
+    ["failed"],
+    "대 연결 불가"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -8404,9 +8432,9 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
-  "e5603d33aac3ed46": "다른 Mac",
+  "b17deb8eb1c52783": "다른 Mac, 도구 및 보관됨",
   "b97d1c63cbf6d487": [["machine"], " · 잠자기, 동기화 ", ["syncedAgo"]],
-  "b72b5657b1539536": [["machine"], " · not connected here"],
+  "b72b5657b1539536": [["machine"], " · 이 기기에서 연결 안 됨"],
   "7a67f52543f8a7df": [["machine"], " · 다시 연결 중"],
   "e30dad470993226d": [["machine"], "이(가) 잠자기 상태입니다(동기화 ", ["syncedAgo"], ")"],
   "7065023694b7d79d": ["해당 Mac이 깨어나면 스레드가 열립니다. ", ["title"], ": ", ["snippet"]],
@@ -8419,7 +8447,6 @@
   ],
   "e36e6f5a7af9948d": [["machine"], "에 다시 연결 중"],
   "9766cbd1f2a73d25": ["다시 연결되면 다시 시도하세요. ", ["title"], ": ", ["snippet"]],
-  "a9b9bd0f7e032ca2": "다른 Mac",
   "85b15d9defcf31cc": [
     "검색 호스트 ",
     {
@@ -8434,7 +8461,7 @@
       "i": 1,
       "v": "v"
     },
-    "까지 미러링되어 있습니다."
+    "까지 거슬러 올라가 미러링되어 있습니다."
   ],
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
@@ -8675,13 +8702,18 @@
   "792c8682c9b615f9": ["검색 호스트 ", ["host"], "이(가) 연결되지 않음"],
   "d09fe10f1ddc68d8": "이 Mac의 색인만 표시합니다. 잠자기 중인 Mac은 검색 호스트에 연결되면 표시됩니다.",
   "b629bfe449a2064e": "설정 → 환경에서 연결하거나 다른 검색 호스트를 선택하세요.",
+  "314c051e2e5bc95d": "다른 Mac에 일치하는 항목 없음",
+  "db188581fe1e48eb": [
+    "잠자기 중인 Mac은 ",
+    ["since"],
+    "까지 거슬러 올라가 미러링되어 있습니다. 그보다 오래된 스레드는 찾지 못할 수 있습니다."
+  ],
   "2d5829a7008b8312": ["잠자기 · 동기화 ", ["syncedAgo"]],
   "97da374696a1e070": ["여기서 연결 안 됨 · 동기화 ", ["syncedAgo"]],
   "315d92d074aac7ec": ["다시 연결 중 · 동기화 ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "도구",
   "2a7dee8e5c0b7d03": "보관됨",
-  "6efacefe45a02b14": ["다른 Mac, 도구 및 보관됨 · ", ["since"], "까지 미러링"],
-  "b17deb8eb1c52783": "다른 Mac, 도구 및 보관됨",
+  "6efacefe45a02b14": ["다른 Mac, 도구 및 보관됨 · ", ["since"], "까지 거슬러 미러링"],
   "3c52020b8cfcb384": [["repository"], " 복제"],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",

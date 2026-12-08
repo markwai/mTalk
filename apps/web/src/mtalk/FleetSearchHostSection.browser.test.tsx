@@ -6,6 +6,12 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { render } from "../../test/render";
+import {
+  completeConfirmDialogClose,
+  readConfirmDialogState,
+  respondToConfirmDialog,
+  subscribeConfirmDialogHost,
+} from "../confirmDialog";
 import { FleetSearchHostSection } from "./FleetSearchHostSection";
 
 const fixture = vi.hoisted(() => {
@@ -99,6 +105,15 @@ async function runCommand(name: string, value: unknown) {
   return { _tag: "Success", value: fixture.choice("laptop") };
 }
 
+/** Stands in for the themed dialog host, answering the next confirmation with `confirmed`. */
+async function answerConfirm(confirmed: boolean) {
+  await vi.waitFor(() => expect(readConfirmDialogState().status).toBe("confirming"));
+  const state = readConfirmDialogState();
+  respondToConfirmDialog(confirmed);
+  completeConfirmDialogClose();
+  return state;
+}
+
 function reset(route: unknown, status: unknown) {
   fixture.calls.length = 0;
   fixture.route = route;
@@ -107,7 +122,7 @@ function reset(route: unknown, status: unknown) {
   fixture.failSet = null;
 }
 
-it("says the search host is offline, reads this Mac's index, and saves a new host", async () => {
+it("says the search host is offline, reads this Mac's index, and confirms before switching host", async () => {
   reset(
     { environmentId: "laptop", host: fixture.choice("host"), hostStatus: "offline" },
     {
@@ -131,7 +146,17 @@ it("says the search host is offline, reads this Mac's index, and saves a new hos
     input: {},
   });
 
+  using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
   await page.getByRole("button", { name: "Make search host" }).click();
+  const asked = await answerConfirm(false);
+  expect(asked).toMatchObject({ variant: "default" });
+  expect(asked.status === "confirming" ? asked.message : "").toContain(
+    "host Mac stops mirroring the other Macs and drops what it mirrored. laptop Mac starts mirroring them",
+  );
+  expect(fixture.calls.some((call) => call.command === "set")).toBe(false);
+
+  await page.getByRole("button", { name: "Make search host" }).click();
+  await answerConfirm(true);
   await vi.waitFor(() =>
     expect(fixture.calls.find((call) => call.command === "set")?.value).toEqual({
       environmentId: "laptop",
@@ -173,7 +198,9 @@ it("shows what the connected search host mirrored from each Mac, with errors", a
     )
     .toBeVisible();
 
+  using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
   await page.getByRole("button", { name: "Clear search host" }).click();
+  expect(await answerConfirm(true)).toMatchObject({ variant: "destructive" });
   await vi.waitFor(() =>
     expect(fixture.calls.find((call) => call.command === "clear")?.value).toEqual({
       environmentId: "laptop",

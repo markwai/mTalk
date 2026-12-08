@@ -205,11 +205,18 @@ const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* () {
     githubClientId: "fake-client",
     deviceCode: "fake-code",
   });
+  /** What the GitHub exchange route does for purpose `feed`: check the owner, then issue. */
+  const issue = Effect.gen(function* () {
+    const verified = yield* first.service.verifyOwnerToken("fake-token");
+    if (!verified.ok) return yield* Effect.die(verified.message);
+    return yield* first.service.issueFeedToken(verified.fence);
+  });
   return {
     ...network,
     ...first,
     start,
     signIn,
+    issue,
     secrets,
     revokeAllOthers: Ref.update(revocations, (count) => count + 1),
   };
@@ -327,11 +334,14 @@ it.effect("issues feed tokens that verify until they expire and reject anything 
   provided(
     Effect.gen(function* () {
       const f = yield* fixture();
-      const early = yield* f.service.issueFeedToken;
-      // Signed out, no token is honoured.
-      expect(yield* f.service.verifyFeedToken(early.token)).toBe(false);
+      // Signed out, nothing is verified or issued.
+      expect(yield* f.service.verifyOwnerToken("fake-token")).toMatchObject({
+        ok: false,
+        code: "owner_not_configured",
+      });
+      yield* f.service.issueFeedToken({ ownerGithubId: 1, authGeneration: 0 }).pipe(Effect.flip);
       yield* f.signIn;
-      const issued = yield* f.service.issueFeedToken;
+      const issued = yield* f.issue;
       expect(yield* f.service.verifyFeedToken(issued.token)).toBe(true);
       expect(yield* f.service.verifyFeedToken(`${issued.token}x`)).toBe(false);
       expect(yield* f.service.verifyFeedToken("fake-token")).toBe(false);
@@ -339,7 +349,7 @@ it.effect("issues feed tokens that verify until they expire and reject anything 
       expect(yield* f.service.verifyFeedToken(issued.token)).toBe(true);
       yield* TestClock.adjust("1 day");
       expect(yield* f.service.verifyFeedToken(issued.token)).toBe(false);
-      const fresh = yield* f.service.issueFeedToken;
+      const fresh = yield* f.issue;
       yield* f.stop;
       const restarted = yield* f.start();
       expect(yield* restarted.service.verifyFeedToken(fresh.token)).toBe(false);
@@ -354,7 +364,7 @@ it.effect(`keeps at most ${MAX_LIVE_TOKENS} feed tokens, dropping the oldest fir
       yield* f.signIn;
       const issued = yield* Effect.forEach(
         Array.from({ length: MAX_LIVE_TOKENS + 1 }),
-        () => f.service.issueFeedToken,
+        () => f.issue,
       );
       const live = yield* Effect.forEach(issued, (entry) => f.service.verifyFeedToken(entry.token));
       expect(live[0]).toBe(false);
@@ -368,23 +378,82 @@ it.effect("sign-out, a new owner and revoking all other sessions end every feed 
     Effect.gen(function* () {
       const f = yield* fixture();
       yield* f.signIn;
-      const beforeSignOut = yield* f.service.issueFeedToken;
+      const beforeSignOut = yield* f.issue;
       yield* f.service.signOut();
       yield* f.signIn;
       expect(yield* f.service.verifyFeedToken(beforeSignOut.token)).toBe(false);
 
-      const beforeOwnerChange = yield* f.service.issueFeedToken;
+      const beforeOwnerChange = yield* f.issue;
       expect(yield* f.service.verifyFeedToken(beforeOwnerChange.token)).toBe(true);
       f.signInAs({ id: 2, login: "someone-else" });
       yield* f.signIn;
       expect(yield* f.service.verifyFeedToken(beforeOwnerChange.token)).toBe(false);
 
-      const beforeRevoke = yield* f.service.issueFeedToken;
+      const beforeRevoke = yield* f.issue;
       expect(yield* f.service.verifyFeedToken(beforeRevoke.token)).toBe(true);
       yield* f.revokeAllOthers;
       expect(yield* f.service.verifyFeedToken(beforeRevoke.token)).toBe(false);
-      const afterRevoke = yield* f.service.issueFeedToken;
+      const afterRevoke = yield* f.issue;
       expect(yield* f.service.verifyFeedToken(afterRevoke.token)).toBe(true);
+    }),
+  ),
+);
+
+it.effect("a GitHub check still waiting when the sign-in ends never mints a feed token", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* f.signIn;
+      const checkWhile = Effect.fn("test.checkWhile")(function* <E>(
+        end: Effect.Effect<unknown, E>,
+      ) {
+        const held = f.hold("/user");
+        const check = yield* f.service.verifyOwnerToken("fake-token").pipe(Effect.forkChild);
+        yield* held.entered;
+        yield* end;
+        held.release();
+        return yield* Fiber.join(check);
+      });
+
+      // GitHub answers for the right owner, but only after the sign-in it was asked under ended.
+      expect(yield* checkWhile(f.service.signOut().pipe(Effect.andThen(f.signIn)))).toMatchObject({
+        ok: false,
+        code: "owner_changed",
+      });
+      expect(yield* checkWhile(f.revokeAllOthers)).toMatchObject({
+        ok: false,
+        code: "owner_changed",
+      });
+      const ownerChange = Effect.sync(() => f.signInAs({ id: 2, login: "someone-else" })).pipe(
+        Effect.andThen(f.signIn),
+      );
+      expect(yield* checkWhile(ownerChange)).toMatchObject({ ok: false, code: "owner_changed" });
+
+      // A check that passed cannot mint once the sign-in it passed under has ended.
+      const passed = yield* f.service.verifyOwnerToken("fake-token");
+      if (!passed.ok) return yield* Effect.die("expected the owner check to pass");
+      yield* f.revokeAllOthers;
+      const refused = yield* f.service.issueFeedToken(passed.fence).pipe(Effect.flip);
+      expect(refused._tag).toBe("OwnerAuthChanged");
+      const again = yield* f.service.verifyOwnerToken("fake-token");
+      if (!again.ok) return yield* Effect.die("expected the owner check to pass");
+      yield* f.service.signOut();
+      yield* f.service.issueFeedToken(again.fence).pipe(Effect.flip);
+    }),
+  ),
+);
+
+it.effect("switching the config repo away and back still waits for a fresh search-host.json", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* f.signIn;
+      expect((yield* f.service.searchHostView).searchHostKnown).toBe(true);
+      yield* f.service.configure({ configRepoFullName: "example/alternate-config" });
+      yield* f.service.configure({ configRepoFullName: "example/mtalk-config" });
+      expect((yield* f.service.searchHostView).searchHostKnown).toBe(false);
+      yield* f.service.syncNow();
+      expect((yield* f.service.searchHostView).searchHostKnown).toBe(true);
     }),
   ),
 );

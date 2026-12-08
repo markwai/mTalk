@@ -42,10 +42,12 @@ export class FeedTokenStore {
     this.#tokens.clear();
   }
 
-  /** Forgets every token once "revoke all others" has run since the last call. */
-  observeRevocations(count: number): void {
-    if (this.#revocationEpoch !== null && this.#revocationEpoch !== count) this.clear();
+  /** Forgets every token once "revoke all others" has run since the last call; true if it did. */
+  observeRevocations(count: number): boolean {
+    const revoked = this.#revocationEpoch !== null && this.#revocationEpoch !== count;
+    if (revoked) this.clear();
     this.#revocationEpoch = count;
+    return revoked;
   }
 
   #prune(nowMs: number) {

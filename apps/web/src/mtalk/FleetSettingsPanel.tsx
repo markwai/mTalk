@@ -29,8 +29,6 @@ export function FleetSettingsPanel() {
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const route = useAtomValue(fleetSearchRouteAtom);
-  // The search host holds the fleet's catalog; clones still land on this device's Mac.
-  const catalogSource = route.environmentId ?? primaryEnvironmentId;
   const remoteHostId =
     route.hostStatus === "connected" && route.environmentId !== primaryEnvironmentId
       ? route.environmentId
@@ -66,11 +64,13 @@ export function FleetSettingsPanel() {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads Fleet status and catalog over RPC on mount and after mutations
   useEffect(() => {
-    if (!primaryEnvironmentId || !catalogSource || refreshTick < 0) return;
+    if (!primaryEnvironmentId || refreshTick < 0) return;
     let cancelled = false;
+    // This Mac lays its own entries over the search host's catalog, so an add, import or clone
+    // here shows at once instead of after the host's next pull.
     void Promise.all([
       fetchStatus({ environmentId: primaryEnvironmentId, input: {} }),
-      fetchRepos({ environmentId: catalogSource, input: {} }),
+      fetchRepos({ environmentId: primaryEnvironmentId, input: {} }),
     ])
       .then(([s, r]) => {
         if (cancelled) return;
@@ -86,7 +86,7 @@ export function FleetSettingsPanel() {
     return () => {
       cancelled = true;
     };
-  }, [primaryEnvironmentId, catalogSource, fetchStatus, fetchRepos, refreshTick]);
+  }, [primaryEnvironmentId, fetchStatus, fetchRepos, refreshTick]);
 
   const triggerRefresh = () => setRefreshTick((tick) => tick + 1);
 
@@ -127,13 +127,29 @@ export function FleetSettingsPanel() {
         syncNow({ environmentId: primaryEnvironmentId, input: {} }),
         remoteHostId ? syncNow({ environmentId: remoteHostId, input: {} }) : null,
       ]);
-      if (res._tag === "Success") {
-        const peers =
-          hostRes?._tag === "Success" ? hostRes.value.syncedPeers : res.value.syncedPeers;
+      const hostLabel = route.host?.label ?? route.host?.environmentId ?? "";
+      if (res._tag !== "Success") {
         toastManager.add({
-          type: "success",
+          type: "error",
+          title: gt`Fleet sync failed`,
+          description: gt`This Mac could not update its index.`,
+        });
+      } else if (route.hostStatus === "offline" || (hostRes && hostRes._tag !== "Success")) {
+        // Only the search host pulls other Macs; without it nothing else was synced.
+        toastManager.add({
+          type: "warning",
+          title: gt`Search host ${{ host: hostLabel }} did not sync`,
+          description: gt`${{ threads: res.value.indexedLocalThreads }} local threads updated. Other Macs sync once the search host is connected.`,
+        });
+      } else {
+        const synced = hostRes?._tag === "Success" ? hostRes.value : res.value;
+        toastManager.add({
+          type: synced.failedPeers > 0 ? "warning" : "success",
           title: gt`Fleet index synced`,
-          description: gt`${{ threads: res.value.indexedLocalThreads }} local threads updated · ${{ peers }} peers synced`,
+          description:
+            synced.failedPeers > 0
+              ? gt`${{ threads: res.value.indexedLocalThreads }} local threads updated · ${{ peers: synced.syncedPeers }} peers synced · ${{ failed: synced.failedPeers }} unreachable`
+              : gt`${{ threads: res.value.indexedLocalThreads }} local threads updated · ${{ peers: synced.syncedPeers }} peers synced`,
         });
       }
       triggerRefresh();

@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { fleetHitState } from "@t3tools/client-runtime/mtalk/fleet";
+import { fleetHitState, showFleetSearchSection } from "@t3tools/client-runtime/mtalk/fleet";
 import { useNavigate } from "@tanstack/react-router";
 import { T, Var, useGT, useMessages } from "gt-react";
 import { CloudOffIcon, MoonIcon, RefreshCwIcon, TerminalIcon, UnplugIcon } from "lucide-react";
@@ -29,13 +29,26 @@ export function FleetSidebarResults(props: {
     if (match.archived || match.source === "tool") return true;
     return !props.shownThreadKeys.has(`${match.environmentId}:${match.threadId}`);
   });
-  if (!fleet.shouldSearch || (hits.length === 0 && !fleet.hostOffline)) return null;
-  const reachSince = fleet.oldestItemAt ? new Date(fleet.oldestItemAt).toLocaleDateString() : null;
+  if (
+    !fleet.shouldSearch ||
+    !showFleetSearchSection({
+      query: fleet.query,
+      hitCount: hits.length,
+      hostOffline: fleet.hostOffline,
+      mirrorReachAt: fleet.mirrorReachAt,
+    })
+  ) {
+    return null;
+  }
+  const reachSince = fleet.mirrorReachAt
+    ? new Date(fleet.mirrorReachAt).toLocaleDateString()
+    : null;
+  const heading = gt`Other Macs, tools & archived`;
 
   return (
-    <section aria-label={gt`Other Macs`} className="mt-3 flex flex-col gap-1 px-2">
+    <section aria-label={heading} className="mt-3 flex flex-col gap-1 px-2">
       <div className="text-2xs font-semibold uppercase tracking-wide text-sidebar-muted-foreground">
-        <T>Other Macs</T>
+        {heading}
       </div>
       {fleet.hostOffline ? (
         <p role="status" className="flex items-start gap-1.5 text-2xs text-warning">

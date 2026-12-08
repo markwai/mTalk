@@ -8940,6 +8940,18 @@
   "3c508acf751e65ff": "Aufgezeichneter Inhalt nachher",
   "d3d4906c67de01ee": "Explorer",
   "3a046338454e5d36": "Dateien",
+  "f228c4999fe197a4": [
+    "Suchhost entfernen? ",
+    ["host"],
+    " spiegelt die anderen Macs nicht mehr und verwirft, was gespiegelt wurde. Die Fleet-Suche zeigt dann nur, was jeder Mac selbst indiziert hat."
+  ],
+  "a7c73e2d7141807e": [
+    "Suchhost wechseln? ",
+    ["host"],
+    " spiegelt die anderen Macs nicht mehr und verwirft, was gespiegelt wurde. ",
+    ["target"],
+    " spiegelt sie von Anfang an neu."
+  ],
   "74a7389c92685c9d": "nie",
   "f7ab993ecac6e2c8": [
     [
@@ -8998,9 +9010,23 @@
   "3fb9fd19e6c72d3d": "Ruht · zwischengespeichert",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "Dieser Mac konnte seinen Index nicht aktualisieren.",
+  "674f85989c60da33": ["Suchhost ", ["host"], " wurde nicht synchronisiert"],
+  "c94d47a6466b74ef": [
+    ["threads"],
+    " lokale Threads aktualisiert. Andere Macs werden synchronisiert, sobald der Suchhost verbunden ist."
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    ["threads"],
+    " lokale Threads aktualisiert · ",
+    ["peers"],
+    " Macs synchronisiert · ",
+    ["failed"],
+    " nicht erreichbar"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -9053,9 +9079,9 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
-  "e5603d33aac3ed46": "Andere Macs",
+  "b17deb8eb1c52783": "Andere Macs, Tools & Archiv",
   "b97d1c63cbf6d487": [["machine"], " · ruht, synchronisiert ", ["syncedAgo"]],
-  "b72b5657b1539536": [["machine"], " · not connected here"],
+  "b72b5657b1539536": [["machine"], " · hier nicht verbunden"],
   "7a67f52543f8a7df": [["machine"], " · verbindet neu"],
   "e30dad470993226d": [["machine"], " ruht (synchronisiert ", ["syncedAgo"], ")"],
   "7065023694b7d79d": [
@@ -9078,7 +9104,6 @@
     ": ",
     ["snippet"]
   ],
-  "a9b9bd0f7e032ca2": "Andere Macs",
   "85b15d9defcf31cc": [
     "Suchhost ",
     {
@@ -9088,7 +9113,7 @@
     " ist nicht verbunden. Es wird nur der Index dieses Macs angezeigt."
   ],
   "43d7f8064441a530": [
-    "Ruhende Macs sind bis ",
+    "Ruhende Macs sind zurück bis ",
     {
       "i": 1,
       "v": "v"
@@ -9334,13 +9359,18 @@
   "792c8682c9b615f9": ["Suchhost ", ["host"], " ist nicht verbunden"],
   "d09fe10f1ddc68d8": "Nur der Index dieses Macs wird angezeigt. Schlafende Macs erscheinen, sobald der Suchhost erreichbar ist.",
   "b629bfe449a2064e": "Verbinde ihn unter Einstellungen → Umgebungen oder wähle dort einen anderen Suchhost.",
+  "314c051e2e5bc95d": "Keine Treffer auf anderen Macs",
+  "db188581fe1e48eb": [
+    "Ruhende Macs sind zurück bis ",
+    ["since"],
+    " gespiegelt; ältere Threads werden womöglich nicht gefunden."
+  ],
   "2d5829a7008b8312": ["Ruht · synchronisiert ", ["syncedAgo"]],
   "97da374696a1e070": ["Hier nicht verbunden · synchronisiert ", ["syncedAgo"]],
   "315d92d074aac7ec": ["Verbindet neu · synchronisiert ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "Tool",
   "2a7dee8e5c0b7d03": "archiviert",
-  "6efacefe45a02b14": ["Andere Macs, Tools & Archiv · gespiegelt bis ", ["since"]],
-  "b17deb8eb1c52783": "Andere Macs, Tools & Archiv",
+  "6efacefe45a02b14": ["Andere Macs, Tools & Archiv · gespiegelt zurück bis ", ["since"]],
   "3c52020b8cfcb384": [["repository"], " klonen"],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",

@@ -6053,9 +6053,11 @@
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " d"],
   "6ee7e8115ea3c968": "Byta sökvärd?",
-  "5d83bb75c9c889ce": [
+  "c45d599e03d272bf": [
     ["host"],
-    " slutar spegla de andra Macarna och tar bort det som speglats. Den här Macen börjar spegla dem från början."
+    " slutar spegla de andra Macarna och tar bort det som speglats. ",
+    ["target"],
+    " börjar spegla dem från början."
   ],
   "79f17d010439a5a9": "Gör till sökvärd",
   "b7b7a86613f67b05": "Ta bort sökvärden?",

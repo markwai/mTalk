@@ -311,6 +311,8 @@ export function GitHubFleetSection(props: {
             targetBaseUrl: endpoint.url,
             githubAccessToken: fresh.accessToken,
             clientLabel: gt`mTalk Mobile`,
+            // The address may since belong to another device; never send it the GitHub token.
+            expectedEnvironmentId: env.environmentId,
           });
           const pairingUrl = buildPairingUrl(endpoint.url, exchanged.pairingCode);
           const outcome = await props.onConnectPairingUrl(pairingUrl, env.environmentId);
@@ -546,7 +548,10 @@ export function GitHubFleetSection(props: {
                           {env.endpoints.map((ep) => ep.kind).join(" · ") || gt`No endpoints`}
                         </Text>
                         <FleetUsage environmentId={env.environmentId} writerId={writerId} />
-                        <FleetSearchHostToggle environmentId={env.environmentId} />
+                        <FleetSearchHostToggle
+                          environmentId={env.environmentId}
+                          label={env.label}
+                        />
                       </View>
                       {isSaved ? null : (
                         <Pressable
@@ -583,7 +588,7 @@ export function GitHubFleetSection(props: {
                   {presentation.entry.target.label}
                 </Text>
                 <FleetUsage environmentId={id} writerId={writerId} />
-                <FleetSearchHostToggle environmentId={id} />
+                <FleetSearchHostToggle environmentId={id} label={presentation.entry.target.label} />
               </View>
             ))}
           </View>

@@ -4,9 +4,12 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   fleetHitState,
   fleetSearchRoute,
-  fleetSearchSources,
+  fleetSearchKey,
+  fleetSearchRequests,
   mergeFleetMatches,
   searchHostWriter,
+  showFleetSearchSection,
+  summarizeFleetSearch,
 } from "./fleet.ts";
 
 const laptop = EnvironmentId.make("laptop");
@@ -150,15 +153,99 @@ describe("fleet search sources and merging", () => {
     messageCreatedAt: null,
   });
 
-  it("asks the connected search host and this device's own Mac", () => {
-    const connected = { environmentId: host, host: choice(host), hostStatus: "connected" as const };
-    expect(fleetSearchSources(connected, laptop)).toEqual([host, laptop]);
-    expect(fleetSearchSources(connected, host)).toEqual([host]);
-    const offline = { environmentId: laptop, host: choice(host), hostStatus: "offline" as const };
-    expect(fleetSearchSources(offline, laptop)).toEqual([laptop]);
+  const connected = { environmentId: host, host: choice(host), hostStatus: "connected" as const };
+  const offline = { environmentId: laptop, host: choice(host), hostStatus: "offline" as const };
+  const result = (
+    matches: ReadonlyArray<ReturnType<typeof hit>>,
+    extra: { mirrorReachAt?: string | null; searchHost?: { reachable: boolean } } = {},
+  ) => ({
+    matches,
+    indexUpdatedAt: "2026-12-08T00:00:00.000Z",
+    ...(extra.mirrorReachAt !== undefined ? { mirrorReachAt: extra.mirrorReachAt } : {}),
+    ...(extra.searchHost
+      ? {
+          searchHost: {
+            environmentId: host,
+            label: "host Mac",
+            reachable: extra.searchHost.reachable,
+            error: extra.searchHost.reachable ? null : "away",
+          },
+        }
+      : {}),
+  });
+
+  it("asks the connected host for the fleet and this device's Mac only for its own rows", () => {
+    expect(fleetSearchRequests(connected, laptop)).toEqual([
+      { environmentId: host, scope: null },
+      { environmentId: laptop, scope: laptop },
+    ]);
+    expect(fleetSearchRequests(connected, host)).toEqual([{ environmentId: host, scope: null }]);
+    expect(fleetSearchRequests(offline, laptop)).toEqual([{ environmentId: laptop, scope: null }]);
     expect(
-      fleetSearchSources({ environmentId: null, host: null, hostStatus: "none" }, laptop),
+      fleetSearchRequests({ environmentId: null, host: null, hostStatus: "none" }, laptop),
     ).toEqual([]);
+  });
+
+  it("asks only the Mac holding a filtered Mac's rows", () => {
+    expect(fleetSearchRequests(connected, laptop, other)).toEqual([
+      { environmentId: host, scope: other },
+    ]);
+    expect(fleetSearchRequests(connected, laptop, laptop)).toEqual([
+      { environmentId: laptop, scope: laptop },
+    ]);
+    expect(fleetSearchRequests(offline, laptop, other)).toEqual([
+      { environmentId: laptop, scope: other },
+    ]);
+  });
+
+  it("keys a search by every request and the query", () => {
+    const all = fleetSearchKey(fleetSearchRequests(connected, laptop), "deploy");
+    expect(fleetSearchKey(fleetSearchRequests(connected, laptop), "deploy")).toBe(all);
+    expect(fleetSearchKey(fleetSearchRequests(connected, laptop, other), "deploy")).not.toBe(all);
+    expect(fleetSearchKey(fleetSearchRequests(offline, laptop), "deploy")).not.toBe(all);
+    expect(fleetSearchKey(fleetSearchRequests(connected, laptop), "deploys")).not.toBe(all);
+  });
+
+  it("only says the host is offline when it did not answer", () => {
+    const requests = fleetSearchRequests(connected, laptop);
+    // Connected directly, the host answered: a stale relay report from this Mac is ignored.
+    expect(
+      summarizeFleetSearch(connected, requests, [
+        result([hit(other, "a")]),
+        result([], { searchHost: { reachable: false } }),
+      ]).hostOffline,
+    ).toBe(false);
+    expect(
+      summarizeFleetSearch(connected, requests, [null, result([hit(laptop, "b")])]),
+    ).toMatchObject({ hostOffline: true, hostLabel: "host Mac" });
+    const viaLaptop = fleetSearchRequests(offline, laptop);
+    expect(
+      summarizeFleetSearch(offline, viaLaptop, [result([], { searchHost: { reachable: true } })])
+        .hostOffline,
+    ).toBe(false);
+    expect(
+      summarizeFleetSearch(offline, viaLaptop, [result([], { searchHost: { reachable: false } })])
+        .hostOffline,
+    ).toBe(true);
+    expect(summarizeFleetSearch(offline, viaLaptop, [null]).hostOffline).toBe(true);
+  });
+
+  it("reports the latest mirror reach and keeps showing it with no hits", () => {
+    const summary = summarizeFleetSearch(connected, fleetSearchRequests(connected, laptop), [
+      result([], { mirrorReachAt: "2026-11-01T00:00:00.000Z" }),
+      result([], { mirrorReachAt: null }),
+    ]);
+    expect(summary).toMatchObject({ matches: [], mirrorReachAt: "2026-11-01T00:00:00.000Z" });
+    expect(showFleetSearchSection({ query: "deploy", hitCount: 0, ...summary })).toBe(true);
+    expect(showFleetSearchSection({ query: "d", hitCount: 0, ...summary })).toBe(false);
+    expect(
+      showFleetSearchSection({
+        query: "deploy",
+        hitCount: 0,
+        hostOffline: false,
+        mirrorReachAt: null,
+      }),
+    ).toBe(false);
   });
 
   it("keeps this Mac's tool calls the host's capped mirror evicted, without duplicates", () => {

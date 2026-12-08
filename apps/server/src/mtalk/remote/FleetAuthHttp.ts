@@ -66,12 +66,15 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
       const environmentId = yield* serverEnvironment.getEnvironmentId;
 
       if (parsed.value.purpose === "feed") {
-        const feed = yield* profile.issueFeedToken;
+        const feed = yield* profile.issueFeedToken(verified.fence).pipe(Effect.option);
+        if (feed._tag === "None") {
+          return jsonError(403, "owner_changed", FleetProfileService.OWNER_AUTH_CHANGED_MESSAGE);
+        }
         const feedPayload = yield* encodeResponse({
           environmentId,
           label: `mTalk Fleet Feed (${verified.ownerLogin})`,
-          pairingCode: feed.token,
-          expiresAt: feed.expiresAt,
+          pairingCode: feed.value.token,
+          expiresAt: feed.value.expiresAt,
         }).pipe(Effect.option);
         if (feedPayload._tag === "None") {
           return jsonError(500, "encode_failed", "Failed to encode feed credential.");

@@ -6092,9 +6092,11 @@
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " d"],
   "6ee7e8115ea3c968": "¿Cambiar el host de búsqueda?",
-  "5d83bb75c9c889ce": [
+  "c45d599e03d272bf": [
     ["host"],
-    " deja de replicar los otros Mac y descarta lo replicado. Este Mac empieza a replicarlos desde cero."
+    " deja de replicar los otros Mac y descarta lo replicado. ",
+    ["target"],
+    " empieza a replicarlos desde cero."
   ],
   "79f17d010439a5a9": "Hacer host de búsqueda",
   "b7b7a86613f67b05": "¿Quitar el host de búsqueda?",

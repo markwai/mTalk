@@ -5970,9 +5970,11 @@
   "2623428ac6566efa": [["count"], "h"],
   "0494da6b334ce1dc": [["count"], "d"],
   "6ee7e8115ea3c968": "Change the search host?",
-  "5d83bb75c9c889ce": [
+  "c45d599e03d272bf": [
     ["host"],
-    " stops mirroring the other Macs and drops what it mirrored. This Mac starts mirroring them from the beginning."
+    " stops mirroring the other Macs and drops what it mirrored. ",
+    ["target"],
+    " starts mirroring them from the beginning."
   ],
   "79f17d010439a5a9": "Make search host",
   "b7b7a86613f67b05": "Clear the search host?",

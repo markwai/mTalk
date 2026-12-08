@@ -6742,9 +6742,11 @@
   "2623428ac6566efa": [["count"], " godz."],
   "0494da6b334ce1dc": [["count"], " dni"],
   "6ee7e8115ea3c968": "Zmienić host wyszukiwania?",
-  "5d83bb75c9c889ce": [
+  "c45d599e03d272bf": [
     ["host"],
-    " przestaje kopiować inne Maki i usuwa skopiowane dane. Ten Mac zaczyna je kopiować od początku."
+    " przestaje kopiować inne Maki i usuwa skopiowane dane. ",
+    ["target"],
+    " zaczyna je kopiować od początku."
   ],
   "79f17d010439a5a9": "Ustaw jako host wyszukiwania",
   "b7b7a86613f67b05": "Usunąć host wyszukiwania?",
@@ -6827,7 +6829,7 @@
       "i": 1,
       "v": "v"
     },
-    " nie jest połączony. Pokazywany jest tylko Mac tego urządzenia; uśpione Maci pojawią się, gdy host będzie osiągalny."
+    " nie jest połączony. Pokazywany jest tylko Mac tego urządzenia; uśpione Maki pojawią się, gdy host będzie osiągalny."
   ],
   "43d7f8064441a530": [
     "Uśpione Maki są skopiowane od ",

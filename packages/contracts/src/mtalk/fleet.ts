@@ -140,6 +140,8 @@ export const FleetSearchResult = Schema.Struct({
   matches: Schema.Array(FleetSearchMatch),
   indexUpdatedAt: Schema.String,
   searchHost: Schema.optionalKey(FleetSearchHostReach),
+  /** How far back the search host still mirrors other Macs; null when it mirrors none. */
+  mirrorReachAt: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type FleetSearchResult = typeof FleetSearchResult.Type;
 

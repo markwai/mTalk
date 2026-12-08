@@ -6146,9 +6146,11 @@
   "2623428ac6566efa": [["count"], " Std."],
   "0494da6b334ce1dc": [["count"], " T."],
   "6ee7e8115ea3c968": "Suchhost wechseln?",
-  "5d83bb75c9c889ce": [
+  "c45d599e03d272bf": [
     ["host"],
-    " spiegelt die anderen Macs nicht mehr und verwirft, was gespiegelt wurde. Dieser Mac spiegelt sie von Anfang an neu."
+    " spiegelt die anderen Macs nicht mehr und verwirft, was gespiegelt wurde. ",
+    ["target"],
+    " spiegelt sie von Anfang an neu."
   ],
   "79f17d010439a5a9": "Zum Suchhost machen",
   "b7b7a86613f67b05": "Suchhost entfernen?",
@@ -6179,7 +6181,7 @@
   ],
   "e107903826a07521": "Nie synchronisiert",
   "419309f8a00fca56": ["Synchronisiert ", ["synced"]],
-  "193f3869a9bd6057": ["Synchronisiert ", ["synced"], " · gespiegelt bis ", ["since"]],
+  "193f3869a9bd6057": ["Synchronisiert ", ["synced"], " · gespiegelt zurück bis ", ["since"]],
   "45d7da3c3cd7b7bd": "Suchhost",
   "6e7873c9631c9b20": [
     "Suchhost: ",
@@ -6230,7 +6232,7 @@
     " ist nicht verbunden. Nur der Mac dieses Geräts wird angezeigt; schlafende Macs erscheinen, sobald der Suchhost erreichbar ist."
   ],
   "43d7f8064441a530": [
-    "Ruhende Macs sind bis ",
+    "Ruhende Macs sind zurück bis ",
     {
       "i": 1,
       "v": "v"

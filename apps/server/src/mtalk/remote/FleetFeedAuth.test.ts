@@ -99,7 +99,12 @@ function makeApp(options: { readonly linkedEnvironmentsEnabled?: boolean } = {})
     verifyOwnerToken: (token) =>
       Effect.succeed(
         token === "owner-token"
-          ? { ok: true as const, ownerGithubId: 1, ownerLogin: "example" }
+          ? {
+              ok: true as const,
+              ownerGithubId: 1,
+              ownerLogin: "example",
+              fence: { ownerGithubId: 1, authGeneration: 0 },
+            }
           : {
               ok: false as const,
               status: 403 as const,
@@ -107,13 +112,14 @@ function makeApp(options: { readonly linkedEnvironmentsEnabled?: boolean } = {})
               message: "Not the owner.",
             },
       ),
-    issueFeedToken: Effect.sync(() => {
-      const issued = tokens.issue(NOW);
-      return {
-        token: issued.token,
-        expiresAt: DateTime.formatIso(DateTime.makeUnsafe(issued.expiresAtMs)),
-      };
-    }),
+    issueFeedToken: () =>
+      Effect.sync(() => {
+        const issued = tokens.issue(NOW);
+        return {
+          token: issued.token,
+          expiresAt: DateTime.formatIso(DateTime.makeUnsafe(issued.expiresAtMs)),
+        };
+      }),
     verifyFeedToken: (token) => Effect.sync(() => tokens.verify(token, NOW)),
   });
   const fleet = Layer.mock(FleetService.FleetService)({

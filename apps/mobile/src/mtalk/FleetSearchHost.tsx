@@ -51,8 +51,10 @@ function useSearchHostCommand() {
 /** A fleet Mac's row: marks the search host and offers to make this Mac the host. */
 export function FleetSearchHostToggle({
   environmentId,
+  label,
 }: {
   readonly environmentId: EnvironmentId;
+  readonly label: string;
 }) {
   const gt = useGT();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
@@ -80,7 +82,7 @@ export function FleetSearchHostToggle({
     // The old host drops what it mirrored, so switching away is confirmed first.
     confirm({
       title: gt`Change the search host?`,
-      message: gt`${{ host: current.label ?? current.environmentId ?? "" }} stops mirroring the other Macs and drops what it mirrored. This Mac starts mirroring them from the beginning.`,
+      message: gt`${{ host: current.label ?? current.environmentId ?? "" }} stops mirroring the other Macs and drops what it mirrored. ${{ target: label }} starts mirroring them from the beginning.`,
       confirmText: gt`Make search host`,
       onConfirm: () => void choose(environmentId),
     });

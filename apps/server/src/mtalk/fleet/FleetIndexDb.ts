@@ -206,7 +206,8 @@ export class FleetIndexDb {
         dir TEXT,
         path TEXT,
         skip INTEGER NOT NULL DEFAULT 0,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        manual INTEGER NOT NULL DEFAULT 0
       );
 
       CREATE TABLE IF NOT EXISTS fleet_repo_presence (
@@ -218,6 +219,17 @@ export class FleetIndexDb {
         PRIMARY KEY (repository, environment_id)
       );
     `);
+    const repoColumns = this.#db.prepare("PRAGMA table_info(fleet_repos)").all() as Array<{
+      name: string;
+    }>;
+    if (!repoColumns.some((column) => column.name === "manual")) {
+      // Repos saved before provenance was tracked count as saved by hand when they carry
+      // anything a person set, so dropping a Mac never deletes them.
+      this.#db.exec(`
+        ALTER TABLE fleet_repos ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
+        UPDATE fleet_repos SET manual = 1 WHERE dir IS NOT NULL OR path IS NOT NULL OR skip = 1;
+      `);
+    }
     const migrated = this.#db.prepare("SELECT 1 FROM fleet_config WHERE key = 'paging_v2'").get();
     if (!migrated) {
       this.#db.exec("BEGIN IMMEDIATE");
@@ -389,6 +401,25 @@ export class FleetIndexDb {
     return row.updated_at ?? "1970-01-01T00:00:00.000Z";
   }
 
+  /**
+   * How far back the mirror reaches: the latest of each mirrored Mac's oldest kept row, so a small
+   * Mac with old rows never hides a larger one whose older rows were evicted. Eviction drops rows
+   * by `updated_at`, and `fleet_items_updated_idx` makes each per-Mac minimum an index seek.
+   */
+  getMirrorReachAt(environmentId?: string): string | null {
+    const row = this.#db
+      .prepare(
+        `SELECT MAX(oldest) AS reach FROM (
+           SELECT (SELECT MIN(i.updated_at) FROM fleet_items i
+                   WHERE i.environment_id = p.environment_id) AS oldest
+           FROM fleet_peers p
+           WHERE p.is_local = 0 AND (?1 IS NULL OR p.environment_id = ?1)
+         )`,
+      )
+      .get(environmentId ?? null) as { reach: string | null } | undefined;
+    return row?.reach ?? null;
+  }
+
   upsertPeer(input: {
     readonly environmentId: string;
     readonly label: string;
@@ -434,6 +465,11 @@ export class FleetIndexDb {
   dropPeer(environmentId: string): void {
     this.#db.exec("BEGIN IMMEDIATE");
     try {
+      const droppedRepos = (
+        this.#db
+          .prepare("SELECT repository FROM fleet_repo_presence WHERE environment_id = ?")
+          .all(environmentId) as Array<{ repository: string }>
+      ).map((row) => row.repository);
       this.#db
         .prepare(
           `DELETE FROM fleet_items_fts WHERE rowid IN (
@@ -451,11 +487,14 @@ export class FleetIndexDb {
         this.#db.prepare(`DELETE FROM ${table} WHERE environment_id = ?`).run(environmentId);
       }
       // Auto-discovered repos only existed because some Mac had them cloned.
-      this.#db.exec(
-        `DELETE FROM fleet_repos
-         WHERE dir IS NULL AND path IS NULL AND skip = 0
-           AND repository NOT IN (SELECT repository FROM fleet_repo_presence)`,
-      );
+      this.#db
+        .prepare(
+          `DELETE FROM fleet_repos
+           WHERE repository IN (${droppedRepos.map(() => "?").join(", ") || "NULL"})
+             AND manual = 0 AND dir IS NULL AND path IS NULL AND skip = 0
+             AND repository NOT IN (SELECT repository FROM fleet_repo_presence)`,
+        )
+        .run(...droppedRepos);
       this.#db.exec("COMMIT");
     } catch (error) {
       this.#db.exec("ROLLBACK");
@@ -777,7 +816,11 @@ export class FleetIndexDb {
     }
   }
 
-  upsertCatalogRepo(input: FleetUpsertRepoInput, nowIso: string): void {
+  /**
+   * Saves a catalog entry. `manual` (the default) marks it saved by a person, so it outlives every
+   * Mac that has it cloned; discovery passes false and never clears an earlier manual save.
+   */
+  upsertCatalogRepo(input: FleetUpsertRepoInput, nowIso: string, manual = true): void {
     const normalized = normalizeRepoIdentifier(input.repository);
     if (!normalized) {
       throw new Error(`Invalid repository identifier: "${input.repository}"`);
@@ -786,8 +829,8 @@ export class FleetIndexDb {
     this.#db
       .prepare(
         `INSERT INTO fleet_repos (
-           repository, remote_url, title, default_branch, dir, path, skip, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           repository, remote_url, title, default_branch, dir, path, skip, updated_at, manual
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(repository) DO UPDATE SET
            remote_url = COALESCE(excluded.remote_url, fleet_repos.remote_url),
            title = COALESCE(NULLIF(excluded.title, ''), fleet_repos.title),
@@ -795,7 +838,8 @@ export class FleetIndexDb {
            dir = COALESCE(excluded.dir, fleet_repos.dir),
            path = COALESCE(excluded.path, fleet_repos.path),
            skip = excluded.skip,
-           updated_at = excluded.updated_at`,
+           updated_at = excluded.updated_at,
+           manual = MAX(fleet_repos.manual, excluded.manual)`,
       )
       .run(
         normalized,
@@ -806,6 +850,7 @@ export class FleetIndexDb {
         input.path ?? null,
         input.skip ? 1 : 0,
         nowIso,
+        manual ? 1 : 0,
       );
   }
 
@@ -827,6 +872,7 @@ export class FleetIndexDb {
         title: input.title,
       },
       input.nowIso,
+      false,
     );
     this.#db
       .prepare(

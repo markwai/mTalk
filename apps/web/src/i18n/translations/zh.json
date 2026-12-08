@@ -8098,6 +8098,18 @@
   "3c508acf751e65ff": "记录的内容（之后）",
   "d3d4906c67de01ee": "文件资源管理器",
   "3a046338454e5d36": "文件",
+  "f228c4999fe197a4": [
+    "清除搜索主机？",
+    ["host"],
+    " 将停止镜像其他 Mac 并删除已镜像的内容。之后舰队搜索只显示每台 Mac 自己索引的内容。"
+  ],
+  "a7c73e2d7141807e": [
+    "更改搜索主机？",
+    ["host"],
+    " 将停止镜像其他 Mac 并删除已镜像的内容。",
+    ["target"],
+    " 将从头开始镜像它们。"
+  ],
   "74a7389c92685c9d": "从未",
   "f7ab993ecac6e2c8": [
     [
@@ -8154,9 +8166,21 @@
   "3fb9fd19e6c72d3d": "休眠 · 已缓存",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "此 Mac 无法更新其索引。",
+  "674f85989c60da33": ["搜索主机 ", ["host"], " 未同步"],
+  "c94d47a6466b74ef": ["已更新 ", ["threads"], " 个本地线程。搜索主机连接后会同步其他 Mac。"],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    "已更新 ",
+    ["threads"],
+    " 个本地线程 · 已同步 ",
+    ["peers"],
+    " 台 Mac · ",
+    ["failed"],
+    " 台无法访问"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -8209,9 +8233,9 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
-  "e5603d33aac3ed46": "其他 Mac",
+  "b17deb8eb1c52783": "其他 Mac、工具与归档",
   "b97d1c63cbf6d487": [["machine"], " · 休眠，同步于 ", ["syncedAgo"]],
-  "b72b5657b1539536": [["machine"], " · not connected here"],
+  "b72b5657b1539536": [["machine"], " · 此设备未连接"],
   "7a67f52543f8a7df": [["machine"], " · 正在重新连接"],
   "e30dad470993226d": [["machine"], " 处于休眠（同步于 ", ["syncedAgo"], "）"],
   "7065023694b7d79d": ["该 Mac 唤醒后即可打开此线程。", ["title"], ": ", ["snippet"]],
@@ -8219,7 +8243,6 @@
   "88d02e52a3df70b1": ["请在 设置 → 环境 中连接它以打开此线程。", ["title"], ": ", ["snippet"]],
   "e36e6f5a7af9948d": ["正在重新连接 ", ["machine"]],
   "9766cbd1f2a73d25": ["重新连接后请再试一次。", ["title"], "：", ["snippet"]],
-  "a9b9bd0f7e032ca2": "其他 Mac",
   "85b15d9defcf31cc": [
     "搜索主机 ",
     {
@@ -8475,13 +8498,14 @@
   "792c8682c9b615f9": ["搜索主机 ", ["host"], " 未连接"],
   "d09fe10f1ddc68d8": "仅显示此 Mac 的索引。搜索主机可访问后，睡眠中的 Mac 才会出现。",
   "b629bfe449a2064e": "请在 设置 → 环境 中连接它，或在那里选择其他搜索主机。",
+  "314c051e2e5bc95d": "其他 Mac 上没有匹配项",
+  "db188581fe1e48eb": ["休眠的 Mac 已镜像至最早 ", ["since"], "；更早的线程可能无法找到。"],
   "2d5829a7008b8312": ["休眠 · 同步于 ", ["syncedAgo"]],
   "97da374696a1e070": ["此处未连接 · 同步于 ", ["syncedAgo"]],
   "315d92d074aac7ec": ["正在重新连接 · 同步于 ", ["syncedAgo"]],
   "ee8f0b386a3ac6b4": "工具",
   "2a7dee8e5c0b7d03": "已归档",
   "6efacefe45a02b14": ["其他 Mac、工具和已归档 · 镜像回溯至 ", ["since"]],
-  "b17deb8eb1c52783": "其他 Mac、工具与归档",
   "3c52020b8cfcb384": ["克隆 ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",

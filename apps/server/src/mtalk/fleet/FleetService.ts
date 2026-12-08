@@ -388,21 +388,28 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
    * Where to reach a Mac without sending credentials in the clear: https, Tailscale or this
    * machine. A published LAN address is plain http and may since belong to another device.
    */
-  const credentialSafeBaseUrls = (environment: MtalkPublishedEnvironment) => {
+  const credentialSafeBaseUrls = Effect.fn("FleetService.credentialSafeBaseUrls")(function* (
+    environment: MtalkPublishedEnvironment,
+  ) {
+    const published = sortPublishedEndpoints(environment.endpoints).map((endpoint) => endpoint.url);
+    // A remembered address the Mac no longer publishes is never probed again.
     const remembered = workingBaseUrls.get(environment.environmentId);
+    if (remembered !== undefined && !published.includes(remembered)) {
+      workingBaseUrls.delete(environment.environmentId);
+    }
     const urls = [
       ...new Set([
-        ...(remembered ? [remembered] : []),
-        ...sortPublishedEndpoints(environment.endpoints).map((endpoint) => endpoint.url),
+        ...(remembered !== undefined && published.includes(remembered) ? [remembered] : []),
+        ...published,
       ]),
     ].filter(carriesLinkCredentials);
-    if (urls.length > 0) return Effect.succeed(urls);
-    return Effect.fail(
+    if (urls.length > 0) return urls;
+    return yield* Effect.fail(
       environment.endpoints.length === 0
         ? "This Mac publishes no address"
         : "This Mac publishes only plain-http LAN addresses; connect it over Tailscale or a tunnel",
     );
-  };
+  });
 
   const mintFeedToken = (
     profile: FleetProfileService.FleetProfileServiceShape,
@@ -672,6 +679,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     return {
       matches: db.search(input, environmentId),
       indexUpdatedAt: db.getIndexUpdatedAt(),
+      mirrorReachAt: db.getMirrorReachAt(input.environmentId),
     };
   });
 
@@ -680,7 +688,8 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
   ) {
     const local = yield* searchLocalIndex(input);
     const { environmentId } = yield* getLocalIdentity;
-    if (input.environmentId === environmentId) return local;
+    // A blank query would only earn a 400 from the host and back it off for every later search.
+    if (input.environmentId === environmentId || !input.query.trim()) return local;
     const params = new URLSearchParams({ query: input.query });
     if (input.limit !== undefined) params.set("limit", String(input.limit));
     if (input.environmentId !== undefined) params.set("environmentId", input.environmentId);
@@ -711,7 +720,12 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
               environmentId,
               Math.max(1, Math.min(input.limit ?? 30, 100)),
             ),
-      indexUpdatedAt: local.indexUpdatedAt,
+      indexUpdatedAt:
+        hosted !== null &&
+        Date.parse(hosted.value.indexUpdatedAt) > Date.parse(local.indexUpdatedAt)
+          ? hosted.value.indexUpdatedAt
+          : local.indexUpdatedAt,
+      mirrorReachAt: hosted === null ? null : (hosted.value.mirrorReachAt ?? null),
       searchHost: asked.reach,
     };
   });
