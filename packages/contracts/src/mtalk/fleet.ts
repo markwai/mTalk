@@ -11,6 +11,10 @@ import { UsageHostChoice } from "./usage/host.ts";
 
 /** Fork-only read-only peer feed route for side-effect-free fleet index mirroring. */
 export const MTALK_FLEET_FEED_ROUTE = "/api/mtalk/fleet/feed" as const;
+/** Fork-only read-only search of a Mac's fleet index; the search host answers for the fleet. */
+export const MTALK_FLEET_SEARCH_ROUTE = "/api/mtalk/fleet/search" as const;
+/** Fork-only read-only Fleet Repo Catalog listing, read from the search host by other Macs. */
+export const MTALK_FLEET_REPOS_ROUTE = "/api/mtalk/fleet/repos" as const;
 
 export const MTALK_FLEET_WS_METHODS = {
   mtalkFleetSearch: "mtalk.fleet.search",
@@ -120,9 +124,22 @@ export const FleetSearchMatch = Schema.Struct({
 });
 export type FleetSearchMatch = typeof FleetSearchMatch.Type;
 
+/**
+ * Whether a Mac that is not the search host could ask the search host. Absent when this Mac is
+ * the search host or none is chosen; `reachable: false` means only this Mac's rows answered.
+ */
+export const FleetSearchHostReach = Schema.Struct({
+  environmentId: EnvironmentId,
+  label: Schema.String,
+  reachable: Schema.Boolean,
+  error: Schema.NullOr(Schema.String),
+});
+export type FleetSearchHostReach = typeof FleetSearchHostReach.Type;
+
 export const FleetSearchResult = Schema.Struct({
   matches: Schema.Array(FleetSearchMatch),
   indexUpdatedAt: Schema.String,
+  searchHost: Schema.optionalKey(FleetSearchHostReach),
 });
 export type FleetSearchResult = typeof FleetSearchResult.Type;
 
@@ -151,6 +168,7 @@ export type FleetRepoEntry = typeof FleetRepoEntry.Type;
 export const FleetListReposResult = Schema.Struct({
   defaultCloneRoot: Schema.String,
   repos: Schema.Array(FleetRepoEntry),
+  searchHost: Schema.optionalKey(FleetSearchHostReach),
 });
 export type FleetListReposResult = typeof FleetListReposResult.Type;
 

@@ -450,6 +450,12 @@ export class FleetIndexDb {
       ]) {
         this.#db.prepare(`DELETE FROM ${table} WHERE environment_id = ?`).run(environmentId);
       }
+      // Auto-discovered repos only existed because some Mac had them cloned.
+      this.#db.exec(
+        `DELETE FROM fleet_repos
+         WHERE dir IS NULL AND path IS NULL AND skip = 0
+           AND repository NOT IN (SELECT repository FROM fleet_repo_presence)`,
+      );
       this.#db.exec("COMMIT");
     } catch (error) {
       this.#db.exec("ROLLBACK");

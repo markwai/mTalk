@@ -8,6 +8,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
@@ -43,7 +44,16 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
       }
       const parsed = yield* decodeRequest(rawBody.value).pipe(Effect.option);
       if (parsed._tag === "None") {
-        return jsonError(400, "invalid_request", "Missing or invalid githubAccessToken.");
+        const token = Predicate.hasProperty(rawBody.value, "githubAccessToken")
+          ? rawBody.value.githubAccessToken
+          : undefined;
+        return jsonError(
+          400,
+          "invalid_request",
+          typeof token === "string" && token.trim().length > 0
+            ? "Invalid fleet auth request."
+            : "Missing or invalid githubAccessToken.",
+        );
       }
 
       const verified = yield* profile.verifyOwnerToken(parsed.value.githubAccessToken);

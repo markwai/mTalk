@@ -1,5 +1,7 @@
-import { createMtalkFleetEnvironmentAtoms } from "@t3tools/client-runtime/mtalk/fleet";
-import { usageHostWriter } from "@t3tools/client-runtime/mtalk/usage/host";
+import {
+  createMtalkFleetEnvironmentAtoms,
+  searchHostWriter,
+} from "@t3tools/client-runtime/mtalk/fleet";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -9,7 +11,7 @@ export const mtalkFleetEnvironment = createMtalkFleetEnvironmentAtoms(connection
 
 /** A connected Mac that can save the fleet's search host for this device. */
 export const searchHostWriterAtom = Atom.make((get) =>
-  usageHostWriter(get(environmentPresentations.presentationsAtom), (id) =>
+  searchHostWriter(get(environmentPresentations.presentationsAtom), (id) =>
     get(mtalkFleetEnvironment.setSearchHost.permissionAtom(id)),
   ),
 );

@@ -13,6 +13,8 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
+import * as TestClock from "effect/testing/TestClock";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -20,11 +22,13 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { afterEach, vi } from "vite-plus/test";
 import * as ServerConfig from "../../config.ts";
+import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import { ServerSecretStore } from "../../auth/ServerSecretStore.ts";
 import { DirectEndpoints } from "../../environment/DirectEndpoints.ts";
 import { ServerEnvironment } from "../../environment/ServerEnvironment.ts";
 import { CloudflareTunnelService } from "../remote/CloudflareTunnelService.ts";
 import * as FleetProfile from "../remote/FleetProfileService.ts";
+import { MAX_LIVE_TOKENS } from "../remote/feedTokens.ts";
 import { upsertProfileAndEnvironmentInRepo } from "@t3tools/shared/mtalk/githubApp";
 import { usageHostRecord } from "./hostFile.ts";
 import { usageHostConfigUpdates } from "./hostConfigStream.ts";
@@ -44,6 +48,7 @@ function repoNetwork() {
   const files = new Map<string, { content: string; sha: string }>();
   let sequence = 0;
   let fail = false;
+  let user = { id: 1, login: "example" };
   let gate: {
     suffix: string;
     entered: ReturnType<typeof Promise.withResolvers<void>>;
@@ -55,7 +60,7 @@ function repoNetwork() {
     if (fail) return new Response("unreachable", { status: 503 });
     let response: Response;
     if (url.endsWith("/login/oauth/access_token")) response = json({ access_token: "fake-token" });
-    else if (url.endsWith("/user")) response = json({ id: 1, login: "example" });
+    else if (url.endsWith("/user")) response = json(user);
     else if (url.endsWith("/user/installations?per_page=100"))
       response = json({ installations: [{ id: 1 }] });
     else if (url.includes("/user/installations/1/repositories"))
@@ -115,6 +120,9 @@ function repoNetwork() {
     fail: (value: boolean) => {
       fail = value;
     },
+    signInAs: (next: { id: number; login: string }) => {
+      user = next;
+    },
     host: (choice: UsageHostChoice, file = "usage-host.json") =>
       files.set(`mtalk-config/contents/${file}`, {
         content: JSON.stringify(choice),
@@ -157,7 +165,11 @@ const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* () {
         secrets.delete(name);
       }),
   });
+  const revocations = yield* Ref.make(0);
   const dependencies = Layer.mergeAll(
+    Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+      otherSessionRevocationCount: Ref.get(revocations),
+    }),
     Layer.succeed(ServerConfig.ServerConfig, config),
     Layer.succeed(ServerSecretStore, secretStore),
     Layer.succeed(ServerEnvironment, {
@@ -193,7 +205,14 @@ const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* () {
     githubClientId: "fake-client",
     deviceCode: "fake-code",
   });
-  return { ...network, ...first, start, signIn, secrets };
+  return {
+    ...network,
+    ...first,
+    start,
+    signIn,
+    secrets,
+    revokeAllOthers: Ref.update(revocations, (count) => count + 1),
+  };
 });
 const provided = <A, E, R>(effect: Effect.Effect<A, E, R | ServerConfig.ServerConfig>) =>
   effect.pipe(
@@ -308,15 +327,102 @@ it.effect("issues feed tokens that verify until they expire and reject anything 
   provided(
     Effect.gen(function* () {
       const f = yield* fixture();
+      const early = yield* f.service.issueFeedToken;
+      // Signed out, no token is honoured.
+      expect(yield* f.service.verifyFeedToken(early.token)).toBe(false);
+      yield* f.signIn;
       const issued = yield* f.service.issueFeedToken;
       expect(yield* f.service.verifyFeedToken(issued.token)).toBe(true);
       expect(yield* f.service.verifyFeedToken(`${issued.token}x`)).toBe(false);
       expect(yield* f.service.verifyFeedToken("fake-token")).toBe(false);
+      yield* TestClock.adjust("6 days");
+      expect(yield* f.service.verifyFeedToken(issued.token)).toBe(true);
+      yield* TestClock.adjust("1 day");
+      expect(yield* f.service.verifyFeedToken(issued.token)).toBe(false);
+      const fresh = yield* f.service.issueFeedToken;
       yield* f.stop;
       const restarted = yield* f.start();
-      expect(yield* restarted.service.verifyFeedToken(issued.token)).toBe(false);
+      expect(yield* restarted.service.verifyFeedToken(fresh.token)).toBe(false);
     }),
   ),
+);
+
+it.effect(`keeps at most ${MAX_LIVE_TOKENS} feed tokens, dropping the oldest first`, () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* f.signIn;
+      const issued = yield* Effect.forEach(
+        Array.from({ length: MAX_LIVE_TOKENS + 1 }),
+        () => f.service.issueFeedToken,
+      );
+      const live = yield* Effect.forEach(issued, (entry) => f.service.verifyFeedToken(entry.token));
+      expect(live[0]).toBe(false);
+      expect(live.slice(1).every(Boolean)).toBe(true);
+    }),
+  ),
+);
+
+it.effect("sign-out, a new owner and revoking all other sessions end every feed token", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* f.signIn;
+      const beforeSignOut = yield* f.service.issueFeedToken;
+      yield* f.service.signOut();
+      yield* f.signIn;
+      expect(yield* f.service.verifyFeedToken(beforeSignOut.token)).toBe(false);
+
+      const beforeOwnerChange = yield* f.service.issueFeedToken;
+      expect(yield* f.service.verifyFeedToken(beforeOwnerChange.token)).toBe(true);
+      f.signInAs({ id: 2, login: "someone-else" });
+      yield* f.signIn;
+      expect(yield* f.service.verifyFeedToken(beforeOwnerChange.token)).toBe(false);
+
+      const beforeRevoke = yield* f.service.issueFeedToken;
+      expect(yield* f.service.verifyFeedToken(beforeRevoke.token)).toBe(true);
+      yield* f.revokeAllOthers;
+      expect(yield* f.service.verifyFeedToken(beforeRevoke.token)).toBe(false);
+      const afterRevoke = yield* f.service.issueFeedToken;
+      expect(yield* f.service.verifyFeedToken(afterRevoke.token)).toBe(true);
+    }),
+  ),
+);
+
+it.effect(
+  "the search host stays unknown until search-host.json is read from the current repo",
+  () =>
+    provided(
+      Effect.gen(function* () {
+        const f = yield* fixture();
+        // A profile saved before search hosts existed: synced, but search-host.json never read.
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const config = yield* ServerConfig.ServerConfig;
+        const profilePath = path.join(config.stateDir, "mtalk-profile.json");
+        yield* f.signIn;
+        const saved = JSON.parse(yield* fs.readFileString(profilePath));
+        expect(saved.searchHostSyncedFor).toBe("example/mtalk-config");
+        yield* f.stop;
+        const { searchHostSyncedFor: _dropped, searchHost: _host, ...legacy } = saved;
+        yield* fs.writeFileString(profilePath, JSON.stringify(legacy));
+        const held = f.hold("/user/installations?per_page=100");
+        const upgraded = yield* f.start();
+        yield* held.entered;
+        expect(yield* upgraded.service.searchHostView).toMatchObject({
+          fleetKnown: true,
+          searchHostKnown: false,
+        });
+        held.release();
+        yield* upgraded.service.syncNow();
+        expect((yield* upgraded.service.searchHostView).searchHostKnown).toBe(true);
+
+        yield* upgraded.service.configure({ configRepoFullName: "example/alternate-config" });
+        expect((yield* upgraded.service.searchHostView).searchHostKnown).toBe(false);
+        yield* upgraded.service.syncNow();
+        expect((yield* upgraded.service.searchHostView).searchHostKnown).toBe(true);
+      }),
+    ),
 );
 
 it.effect(

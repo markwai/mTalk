@@ -8387,11 +8387,25 @@
   "3c508acf751e65ff": "記録された変更後の内容",
   "d3d4906c67de01ee": "エクスプローラー",
   "3a046338454e5d36": "ファイル",
-  "4bcaec68dc11d765": "検索ホスト",
-  "20d59904049002d6": "検索ホストなし",
-  "31eb806db1f71f3d": [["rows"], "行 · 同期 ", ["when"]],
   "74a7389c92685c9d": "未同期",
-  "5b099cbde1220b43": [" · 開始 ", ["since"]],
+  "f7ab993ecac6e2c8": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 行 · 同期 ", ["synced"], " · ", ["since"], " まで遡る"]
+      }
+    ]
+  ],
+  "a168f20cfaec44ac": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 行 · 同期 ", ["synced"]]
+      }
+    ]
+  ],
   "45d7da3c3cd7b7bd": "検索ホスト",
   "d59579cf2c52545d": "スリープしない1台のMacが他のすべてのMacをミラーするので、スリープ中でもスレッドを見つけられます。他のMacは自分のスレッドだけをインデックスします。",
   "95a5ffff149d2095": "検索ホストがありません。フリート検索には各Macが自分でインデックスした内容だけが表示されます。",
@@ -8410,6 +8424,8 @@
     " はこのデバイスから接続されていません。接続されるまで、フリート検索にはこのMacのインデックスだけが表示されます。"
   ],
   "25e3e067aeee37b9": "検索ホストを選ぶには、接続中のMacでGitHubにサインインしてください。",
+  "82a4150fcce91c7c": "検索ホストにする",
+  "3b2b5e3714b720a2": "検索ホストを解除",
   "712c3bfc26feaee1": [
     {
       "i": 1,
@@ -8424,7 +8440,7 @@
     },
     " でインデックス"
   ],
-  "3fb9fd19e6c72d3d": "Asleep · cached",
+  "3fb9fd19e6c72d3d": "スリープ中 · キャッシュ",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
   "b3d885cfdce0b36f": "Fleet index synced",
@@ -8465,6 +8481,15 @@
   "a0943919f8aa9e0a": "Default Clone Root",
   "2444023d0613a36a": "Index Cap (MB)",
   "139ad1bd5970f96a": "Sync Interval (s)",
+  "b7658bb3d4d0a807": [
+    "ミラーの上限と同期間隔は検索ホスト ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " で設定します。"
+  ],
+  "375f1434fa9b9b56": "ミラーの上限と同期間隔は、この Mac が検索ホストになると適用されます。",
   "b77230c585903a72": "Loading fleet status…",
   "54cd1b34560af1bd": "Fleet Repo Catalog",
   "c7e6a708043a3428": "Import repos.json",
@@ -8473,6 +8498,43 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
+  "e5603d33aac3ed46": "ほかの Mac",
+  "b97d1c63cbf6d487": [["machine"], " · スリープ中、同期 ", ["syncedAgo"]],
+  "b72b5657b1539536": [["machine"], " · not connected here"],
+  "7a67f52543f8a7df": [["machine"], " · 再接続中"],
+  "e30dad470993226d": [["machine"], " はスリープ中です（同期 ", ["syncedAgo"], "）"],
+  "7065023694b7d79d": [
+    "そのMacがスリープから復帰するとスレッドが開きます。",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "6133e38db2669f3c": [["machine"], " はこのデバイスから接続されていません"],
+  "88d02e52a3df70b1": [
+    "このスレッドを開くには 設定 → 環境 で接続してください。",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "e36e6f5a7af9948d": [["machine"], " に再接続中"],
+  "9766cbd1f2a73d25": ["再接続したらもう一度お試しください。", ["title"], ": ", ["snippet"]],
+  "a9b9bd0f7e032ca2": "ほかの Mac",
+  "85b15d9defcf31cc": [
+    "検索ホスト ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " は接続されていません。この Mac のインデックスのみを表示しています。"
+  ],
+  "43d7f8064441a530": [
+    "スリープ中の Mac は ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " までさかのぼってミラーされています。"
+  ],
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "更新を確認できませんでした",
@@ -8712,24 +8774,12 @@
   "792c8682c9b615f9": ["検索ホスト ", ["host"], " は接続されていません"],
   "d09fe10f1ddc68d8": "このMacのインデックスだけを表示しています。スリープ中のMacは検索ホストに接続できると表示されます。",
   "b629bfe449a2064e": "設定 → 環境 で接続するか、そこで別の検索ホストを選んでください。",
-  "2d5829a7008b8312": ["Asleep · synced ", ["syncedAgo"]],
+  "2d5829a7008b8312": ["スリープ中 · 同期 ", ["syncedAgo"]],
   "97da374696a1e070": ["ここでは未接続 · 同期 ", ["syncedAgo"]],
-  "ee8f0b386a3ac6b4": "tool",
-  "2a7dee8e5c0b7d03": "archived",
-  "e30dad470993226d": [["machine"], " is asleep (synced ", ["syncedAgo"], ")"],
-  "7065023694b7d79d": [
-    "そのMacがスリープから復帰するとスレッドが開きます。",
-    ["title"],
-    ": ",
-    ["snippet"]
-  ],
-  "6133e38db2669f3c": [["machine"], " はこのデバイスから接続されていません"],
-  "88d02e52a3df70b1": [
-    "このスレッドを開くには 設定 → 環境 で接続してください。",
-    ["title"],
-    ": ",
-    ["snippet"]
-  ],
+  "315d92d074aac7ec": ["再接続中 · 同期 ", ["syncedAgo"]],
+  "ee8f0b386a3ac6b4": "ツール",
+  "2a7dee8e5c0b7d03": "アーカイブ済み",
+  "6efacefe45a02b14": ["ほかの Mac、ツール、アーカイブ · ", ["since"], " までミラー"],
   "b17deb8eb1c52783": "他のMac、ツール、アーカイブ",
   "3c52020b8cfcb384": [["repository"], " をクローン"],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],

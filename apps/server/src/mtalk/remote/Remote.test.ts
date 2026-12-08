@@ -4,6 +4,7 @@ import {
   buildGitHubAppInstallUrl,
   discoverInstalledConfigRepos,
   exchangeGitHubTokenForRemotePairing,
+  FleetExchangeError,
   listPublishedEnvironmentsInRepo,
   pollGitHubDeviceFlow,
   refreshGitHubDeviceTokens,
@@ -352,6 +353,67 @@ describe("mTalk Remote Environments", () => {
       );
       expect(res.pairingCode).toBe("PAIR-999");
       expect(res.environmentId).toBe("env-mac-a");
+    });
+
+    it("sends the GitHub token only after the endpoint answers as the expected Mac", async () => {
+      const requests: Array<{ url: string; redirect: RequestInit["redirect"]; body: unknown }> = [];
+      let answeringAs = "env-other";
+      const mockFetch: typeof fetch = async (input, init) => {
+        requests.push({ url: String(input), redirect: init?.redirect, body: init?.body });
+        if (String(input).endsWith("/.well-known/t3/environment")) {
+          return jsonResponse({ environmentId: answeringAs });
+        }
+        return jsonResponse({
+          environmentId: "env-mac-a",
+          label: "Mac A",
+          pairingCode: "mtalk-feed-1",
+          expiresAt: "2026-12-03T19:02:00Z",
+        });
+      };
+      const request = {
+        targetBaseUrl: "https://mtalk-maca.example.com",
+        githubAccessToken: "ghu_owner",
+        purpose: "feed" as const,
+        expectedEnvironmentId: "env-mac-a",
+      };
+      await expect(exchangeGitHubTokenForRemotePairing(request, mockFetch)).rejects.toMatchObject({
+        code: "identity_mismatch",
+      });
+      expect(requests.map((entry) => entry.url)).toEqual([
+        "https://mtalk-maca.example.com/.well-known/t3/environment",
+      ]);
+      answeringAs = "env-mac-a";
+      expect((await exchangeGitHubTokenForRemotePairing(request, mockFetch)).pairingCode).toBe(
+        "mtalk-feed-1",
+      );
+      expect(requests.every((entry) => entry.redirect === "manual")).toBe(true);
+    });
+
+    it("refuses a redirected exchange and reports the refusal's status and code", async () => {
+      const redirected: typeof fetch = async () =>
+        new Response(null, { status: 307, headers: { location: "https://evil.example/" } });
+      const error = await exchangeGitHubTokenForRemotePairing(
+        { targetBaseUrl: "https://mtalk-maca.example.com", githubAccessToken: "ghu_owner" },
+        redirected,
+      ).catch((cause: unknown) => cause);
+      expect(error).toBeInstanceOf(FleetExchangeError);
+      expect(error).toMatchObject({ status: 307, code: "redirect" });
+
+      const oldMac: typeof fetch = async () =>
+        jsonResponse(
+          { error: "invalid_request", message: "Missing or invalid githubAccessToken." },
+          400,
+        );
+      await expect(
+        exchangeGitHubTokenForRemotePairing(
+          {
+            targetBaseUrl: "https://mtalk-maca.example.com",
+            githubAccessToken: "ghu_owner",
+            purpose: "feed",
+          },
+          oldMac,
+        ),
+      ).rejects.toMatchObject({ status: 400, code: "invalid_request" });
     });
   });
 });

@@ -4,12 +4,15 @@ import {
   EnvironmentId,
   MTALK_FLEET_AUTH_EXCHANGE_ROUTE,
   MTALK_FLEET_FEED_ROUTE,
+  MTALK_FLEET_REPOS_ROUTE,
+  MTALK_FLEET_SEARCH_ROUTE,
   type FleetFeedPayload,
+  type FleetSearchInput,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpRouter, HttpServerRequest } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "@effect/vitest";
 
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
@@ -45,8 +48,53 @@ const layerEnvironmentAuth = EnvironmentAuth.layer.pipe(
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "mtalk-feed-auth-test-" })),
 );
 
-function makeApp() {
+/** Test-only routes that ask this app's own EnvironmentAuth about a bearer. */
+const authProbeRoutes = Layer.mergeAll(
+  HttpRouter.add(
+    "GET",
+    "/test/auth-probe",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const token = request.headers.authorization?.replace(/^Bearer\s+/i, "") ?? "";
+      const auth = yield* EnvironmentAuth.EnvironmentAuth;
+      const websocket = HttpServerRequest.fromWeb(
+        new Request(`https://peer.example/ws?wsTicket=${encodeURIComponent(token)}`, {
+          headers: { authorization: `Bearer ${token}` },
+        }),
+      );
+      const outcome = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(Effect.match({ onFailure: (error) => error._tag, onSuccess: () => "Success" }));
+      return HttpServerResponse.jsonUnsafe({
+        http: yield* outcome(auth.authenticateHttpRequest(request)),
+        websocket: yield* outcome(auth.authenticateWebSocketUpgrade(websocket, "rpc")),
+        mcp: yield* outcome(auth.authenticateMcpClient(request)),
+        pairing: yield* outcome(
+          auth.exchangeBootstrapCredentialForAccessToken(token, undefined, {
+            deviceType: "desktop",
+          }),
+        ),
+      });
+    }),
+  ),
+  HttpRouter.add(
+    "POST",
+    "/test/peer-link-session",
+    Effect.gen(function* () {
+      const auth = yield* EnvironmentAuth.EnvironmentAuth;
+      const session = yield* auth.issueMcpClientSession({
+        label: "mTalk · Search Host",
+        access: "read-only",
+        peerLink: true,
+        client: { deviceType: "desktop" },
+      });
+      return HttpServerResponse.jsonUnsafe({ token: session.token });
+    }),
+  ),
+);
+
+function makeApp(options: { readonly linkedEnvironmentsEnabled?: boolean } = {}) {
   const tokens = new FeedTokenStore();
+  const searches: FleetSearchInput[] = [];
   const profile = Layer.mock(FleetProfileService.FleetProfileService)({
     verifyOwnerToken: (token) =>
       Effect.succeed(
@@ -70,21 +118,33 @@ function makeApp() {
   });
   const fleet = Layer.mock(FleetService.FleetService)({
     getLocalFeed: () => Effect.succeed(feed),
+    searchLocalIndex: (input) =>
+      Effect.sync(() => {
+        searches.push(input);
+        return { matches: [], indexUpdatedAt: feed.generatedAt };
+      }),
+    listLocalRepos: () => Effect.succeed({ defaultCloneRoot: "~/Documents", repos: [] }),
   });
-  const app = Layer.mergeAll(FleetAuthHttp.layer, FleetFeedHttp.layer).pipe(
+  const app = Layer.mergeAll(FleetAuthHttp.layer, FleetFeedHttp.layer, authProbeRoutes).pipe(
     Layer.provide(profile),
     Layer.provide(fleet),
     Layer.provideMerge(
       Layer.mock(ServerEnvironment.ServerEnvironment)({ getEnvironmentId: Effect.succeed(peer) }),
     ),
-    Layer.provideMerge(ServerSettings.ServerSettingsService.layerTest()),
+    Layer.provideMerge(
+      ServerSettings.ServerSettingsService.layerTest({
+        linkedEnvironmentsEnabled: options.linkedEnvironmentsEnabled ?? true,
+      }),
+    ),
     Layer.provideMerge(layerEnvironmentAuth),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer)),
   );
-  return HttpRouter.toWebHandler(app, { disableLogger: true });
+  return { ...HttpRouter.toWebHandler(app, { disableLogger: true }), searches };
 }
 
-const exchange = (handler: (request: Request) => Promise<Response>, body: unknown) =>
+type Handler = (request: Request) => Promise<Response>;
+
+const exchange = (handler: Handler, body: unknown) =>
   handler(
     new Request(`https://peer.example${MTALK_FLEET_AUTH_EXCHANGE_ROUTE}`, {
       method: "POST",
@@ -92,73 +152,130 @@ const exchange = (handler: (request: Request) => Promise<Response>, body: unknow
       body: JSON.stringify(body),
     }),
   );
-const readFeed = (handler: (request: Request) => Promise<Response>, token?: string) =>
+const read = (
+  handler: Handler,
+  route: string,
+  token?: string,
+  headers: Record<string, string> = {},
+) =>
   handler(
-    new Request(`https://peer.example${MTALK_FLEET_FEED_ROUTE}`, {
-      headers: token ? { authorization: `Bearer ${token}` } : {},
+    new Request(`https://peer.example${route}`, {
+      headers: { ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}) },
     }),
   );
+const readOnlyRoutes = [
+  MTALK_FLEET_FEED_ROUTE,
+  `${MTALK_FLEET_SEARCH_ROUTE}?query=deploy&limit=5&includeArchived=false`,
+  MTALK_FLEET_REPOS_ROUTE,
+];
+const mintFeedToken = async (handler: Handler) => {
+  const issued = await exchange(handler, { githubAccessToken: "owner-token", purpose: "feed" });
+  expect(issued.status).toBe(200);
+  const body = (await issued.json()) as { environmentId: string; pairingCode: string };
+  expect(body.environmentId).toBe(peer);
+  expect(body.pairingCode).toMatch(/^mtalk-feed-/);
+  return body.pairingCode;
+};
 
 describe("read-only fleet feed credential", () => {
-  it("is issued only to the GitHub owner and admits the feed route", async () => {
-    const { handler, dispose } = makeApp();
+  it("is issued only to the GitHub owner and admits the read-only fleet routes", async () => {
+    const { handler, dispose, searches } = makeApp();
     try {
       const refused = await exchange(handler, { githubAccessToken: "other", purpose: "feed" });
       expect(refused.status).toBe(403);
+      const token = await mintFeedToken(handler);
 
-      const issued = await exchange(handler, {
-        githubAccessToken: "owner-token",
-        purpose: "feed",
+      for (const route of readOnlyRoutes) {
+        const ok = await read(handler, route, token);
+        expect(ok.status, route).toBe(200);
+        expect((await read(handler, route)).status, route).toBe(401);
+        expect((await read(handler, route, `${token}x`)).status, route).toBe(401);
+      }
+      expect(searches).toEqual([{ query: "deploy", limit: 5, includeArchived: false }]);
+      expect(await (await read(handler, MTALK_FLEET_FEED_ROUTE, token)).json()).toMatchObject({
+        environmentId: peer,
+        label: "Peer",
       });
-      expect(issued.status).toBe(200);
-      const body = (await issued.json()) as { environmentId: string; pairingCode: string };
-      expect(body.environmentId).toBe(peer);
-      expect(body.pairingCode).toMatch(/^mtalk-feed-/);
-
-      const ok = await readFeed(handler, body.pairingCode);
-      expect(ok.status).toBe(200);
-      expect(await ok.json()).toMatchObject({ environmentId: peer, label: "Peer" });
-
-      expect((await readFeed(handler)).status).toBe(401);
-      expect((await readFeed(handler, `${body.pairingCode}x`)).status).toBe(401);
+      expect((await read(handler, MTALK_FLEET_SEARCH_ROUTE, token)).status).toBe(400);
     } finally {
       await dispose();
     }
   });
 
-  it.effect("is refused by HTTP API, WebSocket and MCP authentication", () =>
-    Effect.gen(function* () {
-      const token = new FeedTokenStore().issue(NOW).token;
-      const bearer = HttpServerRequest.fromWeb(
-        new Request("https://peer.example/api/environment", {
-          headers: { authorization: `Bearer ${token}` },
-        }),
-      );
-      const websocket = HttpServerRequest.fromWeb(
-        new Request(`https://peer.example/ws?wsTicket=${encodeURIComponent(token)}`, {
-          headers: { authorization: `Bearer ${token}` },
-        }),
-      );
-      const auth = yield* EnvironmentAuth.EnvironmentAuth;
-      const results = yield* Effect.all([
-        auth.authenticateHttpRequest(bearer).pipe(Effect.result),
-        auth.authenticateWebSocketUpgrade(websocket, "rpc").pipe(Effect.result),
-        auth.authenticateMcpClient(bearer).pipe(Effect.result),
-      ]);
-      expect(
-        results.map((result) => (result._tag === "Failure" ? result.failure._tag : "Success")),
-      ).toEqual([
-        "ServerAuthInvalidCredentialError",
-        "ServerAuthInvalidCredentialError",
-        "ServerAuthInvalidCredentialError",
-      ]);
-    }).pipe(
-      Effect.provide(
-        layerEnvironmentAuth.pipe(
-          Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer)),
-        ),
-      ),
-      Effect.scoped,
-    ),
-  );
+  it("is refused by HTTP API, WebSocket, MCP and pairing exchange on the same server", async () => {
+    const { handler, dispose } = makeApp();
+    try {
+      const token = await mintFeedToken(handler);
+      const probe = await read(handler, "/test/auth-probe", token);
+      expect(await probe.json()).toEqual({
+        http: "ServerAuthInvalidCredentialError",
+        websocket: "ServerAuthInvalidCredentialError",
+        mcp: "ServerAuthInvalidCredentialError",
+        pairing: "ServerAuthInvalidCredentialError",
+      });
+    } finally {
+      await dispose();
+    }
+  });
+
+  it("refuses browser origins on every read-only fleet route", async () => {
+    const { handler, dispose } = makeApp();
+    try {
+      const token = await mintFeedToken(handler);
+      for (const route of readOnlyRoutes) {
+        const refused = await read(handler, route, token, { origin: "https://evil.example" });
+        expect(refused.status, route).toBe(403);
+        expect(await refused.json()).toEqual({ error: "origin_not_allowed" });
+      }
+    } finally {
+      await dispose();
+    }
+  });
+
+  it("admits a peer link only while Linked environments is on, and feed tokens either way", async () => {
+    for (const linkedEnvironmentsEnabled of [true, false]) {
+      const { handler, dispose } = makeApp({ linkedEnvironmentsEnabled });
+      try {
+        const link = (await (
+          await handler(
+            new Request("https://peer.example/test/peer-link-session", { method: "POST" }),
+          )
+        ).json()) as { token: string };
+        const feedToken = await mintFeedToken(handler);
+        for (const route of readOnlyRoutes) {
+          const viaLink = await read(handler, route, link.token);
+          expect(viaLink.status, route).toBe(linkedEnvironmentsEnabled ? 200 : 403);
+          if (!linkedEnvironmentsEnabled) {
+            expect(await viaLink.json()).toEqual({ error: "linked_environments_off" });
+          }
+          expect((await read(handler, route, feedToken)).status, route).toBe(200);
+        }
+      } finally {
+        await dispose();
+      }
+    }
+  });
+
+  it("names the field it could not read in a bad exchange request", async () => {
+    const { handler, dispose } = makeApp();
+    try {
+      const missing = await exchange(handler, { purpose: "feed" });
+      expect(missing.status).toBe(400);
+      expect(await missing.json()).toEqual({
+        error: "invalid_request",
+        message: "Missing or invalid githubAccessToken.",
+      });
+      const badPurpose = await exchange(handler, {
+        githubAccessToken: "owner-token",
+        purpose: "everything",
+      });
+      expect(badPurpose.status).toBe(400);
+      expect(await badPurpose.json()).toEqual({
+        error: "invalid_request",
+        message: "Invalid fleet auth request.",
+      });
+    } finally {
+      await dispose();
+    }
+  });
 });

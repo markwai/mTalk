@@ -1,5 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { FleetListReposResult, FleetStatusResult } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, Var, useGT } from "gt-react";
 import {
   DownloadIcon,
   FolderGit2Icon,
@@ -16,7 +17,7 @@ import { toastManager } from "../components/ui/toast";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useAtomCommand } from "../state/use-atom-command";
 import { FleetSearchHostSection } from "./FleetSearchHostSection";
-import { mtalkFleetEnvironment } from "./fleetState";
+import { fleetSearchRouteAtom, mtalkFleetEnvironment } from "./fleetState";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -27,6 +28,13 @@ function formatBytes(bytes: number): string {
 export function FleetSettingsPanel() {
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const route = useAtomValue(fleetSearchRouteAtom);
+  // The search host holds the fleet's catalog; clones still land on this device's Mac.
+  const catalogSource = route.environmentId ?? primaryEnvironmentId;
+  const remoteHostId =
+    route.hostStatus === "connected" && route.environmentId !== primaryEnvironmentId
+      ? route.environmentId
+      : null;
   const fetchStatus = useAtomCommand(mtalkFleetEnvironment.statusCommand, { reportFailure: false });
   const fetchRepos = useAtomCommand(mtalkFleetEnvironment.listReposCommand, {
     reportFailure: false,
@@ -58,11 +66,11 @@ export function FleetSettingsPanel() {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads Fleet status and catalog over RPC on mount and after mutations
   useEffect(() => {
-    if (!primaryEnvironmentId || refreshTick < 0) return;
+    if (!primaryEnvironmentId || !catalogSource || refreshTick < 0) return;
     let cancelled = false;
     void Promise.all([
       fetchStatus({ environmentId: primaryEnvironmentId, input: {} }),
-      fetchRepos({ environmentId: primaryEnvironmentId, input: {} }),
+      fetchRepos({ environmentId: catalogSource, input: {} }),
     ])
       .then(([s, r]) => {
         if (cancelled) return;
@@ -78,11 +86,12 @@ export function FleetSettingsPanel() {
     return () => {
       cancelled = true;
     };
-  }, [primaryEnvironmentId, fetchStatus, fetchRepos, refreshTick]);
+  }, [primaryEnvironmentId, catalogSource, fetchStatus, fetchRepos, refreshTick]);
 
   const triggerRefresh = () => setRefreshTick((tick) => tick + 1);
 
   if (!primaryEnvironmentId) return null;
+  const isSearchHost = status?.isSearchHost === true;
 
   const handleSaveConfig = async () => {
     setSaving(true);
@@ -92,9 +101,10 @@ export function FleetSettingsPanel() {
       await updateConfig({
         environmentId: primaryEnvironmentId,
         input: {
-          maxMirrorBytes: mb * 1024 * 1024,
           defaultCloneRoot: defaultCloneRoot.trim() || "~/Documents",
-          syncIntervalSeconds: interval,
+          ...(isSearchHost
+            ? { maxMirrorBytes: mb * 1024 * 1024, syncIntervalSeconds: interval }
+            : {}),
         },
       });
       toastManager.add({ type: "success", title: gt`Fleet settings saved` });
@@ -113,12 +123,17 @@ export function FleetSettingsPanel() {
   const handleSyncNow = async () => {
     setSyncing(true);
     try {
-      const res = await syncNow({ environmentId: primaryEnvironmentId, input: {} });
+      const [res, hostRes] = await Promise.all([
+        syncNow({ environmentId: primaryEnvironmentId, input: {} }),
+        remoteHostId ? syncNow({ environmentId: remoteHostId, input: {} }) : null,
+      ]);
       if (res._tag === "Success") {
+        const peers =
+          hostRes?._tag === "Success" ? hostRes.value.syncedPeers : res.value.syncedPeers;
         toastManager.add({
           type: "success",
           title: gt`Fleet index synced`,
-          description: gt`${{ threads: res.value.indexedLocalThreads }} local threads updated · ${{ peers: res.value.syncedPeers }} peers synced`,
+          description: gt`${{ threads: res.value.indexedLocalThreads }} local threads updated · ${{ peers }} peers synced`,
         });
       }
       triggerRefresh();
@@ -259,31 +274,47 @@ export function FleetSettingsPanel() {
               placeholder="~/Documents"
             />
           </label>
-          <label className="space-y-1 text-xs">
-            <span className="font-medium text-muted-foreground">
-              <T>Index Cap (MB)</T>
-            </span>
-            <Input
-              size="sm"
-              type="number"
-              min={5}
-              value={maxMirrorMb}
-              onChange={(e) => setMaxMirrorMb(e.target.value)}
-            />
-          </label>
-          <label className="space-y-1 text-xs">
-            <span className="font-medium text-muted-foreground">
-              <T>Sync Interval (s)</T>
-            </span>
-            <Input
-              size="sm"
-              type="number"
-              min={15}
-              value={syncIntervalSec}
-              onChange={(e) => setSyncIntervalSec(e.target.value)}
-            />
-          </label>
+          {isSearchHost ? (
+            <>
+              <label className="space-y-1 text-xs">
+                <span className="font-medium text-muted-foreground">
+                  <T>Index Cap (MB)</T>
+                </span>
+                <Input
+                  size="sm"
+                  type="number"
+                  min={5}
+                  value={maxMirrorMb}
+                  onChange={(e) => setMaxMirrorMb(e.target.value)}
+                />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="font-medium text-muted-foreground">
+                  <T>Sync Interval (s)</T>
+                </span>
+                <Input
+                  size="sm"
+                  type="number"
+                  min={15}
+                  value={syncIntervalSec}
+                  onChange={(e) => setSyncIntervalSec(e.target.value)}
+                />
+              </label>
+            </>
+          ) : null}
         </div>
+        {isSearchHost ? null : (
+          <p className="text-2xs text-muted-foreground">
+            {route.host ? (
+              <T>
+                The mirror cap and sync interval are set on the search host,{" "}
+                <Var>{route.host.label ?? route.host.environmentId}</Var>.
+              </T>
+            ) : (
+              <T>The mirror cap and sync interval apply once this Mac is the search host.</T>
+            )}
+          </p>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">

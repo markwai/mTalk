@@ -5,10 +5,11 @@ import type {
   FleetStatusResult,
   MtalkPublishedEnvironment,
 } from "@t3tools/contracts";
-import { T, Var, useGT, useMessages } from "gt-react";
+import { T, Var, part, plural, useGT, useMessages } from "gt-react";
 import { CloudOffIcon, LaptopIcon, MoonIcon, SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Button } from "../components/ui/button";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useAtomCommand } from "../state/use-atom-command";
 import { fleetSearchRouteAtom, mtalkFleetEnvironment, searchHostWriterAtom } from "./fleetState";
@@ -94,6 +95,7 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
   };
 
   const peers = status?.peers ?? [];
+  const never = gt`never`;
   const showsHostMirror = route.hostStatus === "connected" && status?.isSearchHost === true;
 
   return (
@@ -111,35 +113,6 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
             </T>
           </p>
         </div>
-        <label className="flex items-center gap-2 text-xs">
-          <span className="sr-only">
-            <T>Search host</T>
-          </span>
-          <select
-            aria-label={gt`Search host`}
-            className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground disabled:opacity-60"
-            value={hostId ?? ""}
-            disabled={busy || !writerId || !canManage || macs.length === 0}
-            onChange={(event) =>
-              void choose(
-                event.target.value === ""
-                  ? null
-                  : (macs.find((mac) => mac.environmentId === event.target.value)?.environmentId ??
-                      null),
-              )
-            }
-          >
-            <option value="">{gt`No search host`}</option>
-            {macs.map((mac) => (
-              <option key={mac.environmentId} value={mac.environmentId}>
-                {mac.label}
-              </option>
-            ))}
-            {hostId && !macs.some((mac) => mac.environmentId === hostId) ? (
-              <option value={hostId}>{hostLabel}</option>
-            ) : null}
-          </select>
-        </label>
       </div>
 
       <p className="text-xs">
@@ -174,6 +147,38 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
         </p>
       ) : null}
 
+      {writerId && canManage && (macs.length > 0 || hostId) ? (
+        <div className="space-y-1.5">
+          {macs.map((mac) => (
+            <div
+              key={mac.environmentId}
+              className="flex flex-wrap items-center justify-between gap-2 text-xs"
+            >
+              <span className="font-medium text-foreground">{mac.label}</span>
+              {mac.environmentId === hostId ? (
+                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-2xs font-medium text-primary">
+                  <T>Search host</T>
+                </span>
+              ) : (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void choose(mac.environmentId)}
+                >
+                  <T>Make search host</T>
+                </Button>
+              )}
+            </div>
+          ))}
+          {hostId ? (
+            <Button size="xs" variant="outline" disabled={busy} onClick={() => void choose(null)}>
+              <T>Clear search host</T>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
       {peers.length > 0 ? (
         <div className="space-y-1.5">
           <div className="text-2xs font-medium text-muted-foreground">
@@ -190,6 +195,8 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
           <div className="divide-y divide-border/50">
             {peers.map((peer) => {
               const since = formatDay(peer.oldestItemAt);
+              const count = peer.threadCount + peer.itemCount;
+              const synced = formatTime(peer.lastSyncedAt, never);
               return (
                 <div key={peer.environmentId} className="space-y-0.5 py-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -212,8 +219,21 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
                       ) : null}
                     </div>
                     <div className="text-muted-foreground">
-                      {gt`${{ rows: peer.threadCount + peer.itemCount }} rows · synced ${{ when: formatTime(peer.lastSyncedAt, gt`never`) }}`}
-                      {since ? gt` · since ${{ since }}` : ""}
+                      {since
+                        ? gt`${plural(
+                            { count },
+                            {
+                              one: part`${{ count }} row · synced ${{ synced }} · back to ${{ since }}`,
+                              other: part`${{ count }} rows · synced ${{ synced }} · back to ${{ since }}`,
+                            },
+                          )}`
+                        : gt`${plural(
+                            { count },
+                            {
+                              one: part`${{ count }} row · synced ${{ synced }}`,
+                              other: part`${{ count }} rows · synced ${{ synced }}`,
+                            },
+                          )}`}
                     </div>
                   </div>
                   {peer.lastError ? (

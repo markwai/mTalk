@@ -1,15 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { fleetHitState } from "@t3tools/client-runtime/mtalk/fleet";
-import type { FleetRepoEntry, FleetSearchMatch } from "@t3tools/contracts";
+import type { FleetRepoEntry } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import {
   ArchiveIcon,
   CloudOffIcon,
   DownloadIcon,
   LaptopIcon,
   MoonIcon,
+  RefreshCwIcon,
   TerminalIcon,
   UnplugIcon,
 } from "lucide-react";
@@ -25,19 +26,9 @@ import { usePrimaryEnvironmentId } from "../state/environments";
 import { environmentPresentations } from "../state/presentation";
 import { useAtomCommand } from "../state/use-atom-command";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { fleetSearchRouteAtom, mtalkFleetEnvironment } from "./fleetState";
-
-function formatSyncTime(iso: string | null): string {
-  if (!iso) return "never";
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return iso;
-  const diffMin = Math.max(0, Math.round((Date.now() - ms) / 60_000));
-  if (diffMin < 1) return "just now";
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.round(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  return `${Math.round(diffHr / 24)}d ago`;
-}
+import { formatRelativeTimeLabel } from "../timestampFormat";
+import { mtalkFleetEnvironment } from "./fleetState";
+import { useFleetSearch } from "./useFleetSearch";
 
 /**
  * Fork-only palette groups: `Other Macs` hits from the search host (or this device's Mac, saying
@@ -50,26 +41,19 @@ export function useFleetPaletteGroups(input: {
 }): ReadonlyArray<CommandPaletteGroup> {
   const { query, existingThreadKeys, enabled } = input;
   const gt = useGT();
+  const messages = useMessages();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const route = useAtomValue(fleetSearchRouteAtom);
+  const fleet = useFleetSearch({ query, enabled, limit: 16 });
+  const { route, matches } = fleet;
+  const trimmed = fleet.query;
   const searchEnvironmentId = route.environmentId;
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const navigate = useNavigate();
-  const searchFleet = useAtomCommand(mtalkFleetEnvironment.searchCommand, { reportFailure: false });
   const listRepos = useAtomCommand(mtalkFleetEnvironment.listReposCommand, {
     reportFailure: false,
   });
   const ensureRepo = useAtomCommand(mtalkFleetEnvironment.ensureRepo, { reportFailure: false });
-
-  const [matchesState, setMatchesState] = useState<{
-    readonly query: string;
-    readonly items: ReadonlyArray<FleetSearchMatch>;
-  }>({ query: "", items: [] });
   const [repos, setRepos] = useState<ReadonlyArray<FleetRepoEntry>>([]);
-
-  const trimmed = query.trim();
-  const shouldSearch =
-    enabled && searchEnvironmentId !== null && trimmed.length >= 2 && !trimmed.startsWith(">");
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads Fleet Repo Catalog over RPC when the palette opens
   useEffect(() => {
@@ -85,40 +69,10 @@ export function useFleetPaletteGroups(input: {
     };
   }, [enabled, searchEnvironmentId, listRepos]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounced RPC query to the search host's fleet index
-  useEffect(() => {
-    if (!shouldSearch || !searchEnvironmentId) return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      void searchFleet({
-        environmentId: searchEnvironmentId,
-        input: {
-          query: trimmed,
-          limit: 16,
-          includeArchived: true,
-          includeLocal: true,
-        },
-      })
-        .then((res) => {
-          if (!cancelled && res._tag === "Success") {
-            setMatchesState({ query: trimmed, items: res.value.matches });
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setMatchesState({ query: trimmed, items: [] });
-        });
-    }, 140);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [shouldSearch, searchEnvironmentId, trimmed, searchFleet]);
-
-  if (!shouldSearch) {
+  if (!fleet.shouldSearch) {
     return [];
   }
 
-  const matches = matchesState.query === trimmed ? matchesState.items : [];
   const groups: CommandPaletteGroup[] = [];
 
   const fleetMatches = matches.filter((m) => {
@@ -128,37 +82,41 @@ export function useFleetPaletteGroups(input: {
     return !existingThreadKeys.has(key);
   });
 
-  const hostLabel = route.host?.label ?? route.host?.environmentId ?? "";
-  const hostOfflineItem: CommandPaletteActionItem | null =
-    route.hostStatus === "offline"
-      ? {
-          kind: "action",
-          value: "mtalk-fleet-search-host-offline",
-          title: gt`Search host ${{ host: hostLabel }} is not connected`,
-          searchTitle: trimmed,
-          searchTerms: [trimmed],
-          description: gt`Showing only this Mac's index. Asleep Macs appear once the search host is reachable.`,
-          icon: <CloudOffIcon className={ITEM_ICON_CLASS} />,
-          run: async () => {
-            toastManager.add({
-              type: "info",
-              title: gt`Search host ${{ host: hostLabel }} is not connected`,
-              description: gt`Connect it in Settings → Environments, or choose another search host there.`,
-            });
-          },
-        }
-      : null;
+  const { hostLabel } = fleet;
+  const reachSince = fleet.oldestItemAt ? new Date(fleet.oldestItemAt).toLocaleDateString() : null;
+  const hostOfflineItem: CommandPaletteActionItem | null = fleet.hostOffline
+    ? {
+        kind: "action",
+        value: "mtalk-fleet-search-host-offline",
+        title: gt`Search host ${{ host: hostLabel }} is not connected`,
+        searchTitle: trimmed,
+        searchTerms: [trimmed],
+        description: gt`Showing only this Mac's index. Asleep Macs appear once the search host is reachable.`,
+        icon: <CloudOffIcon className={ITEM_ICON_CLASS} />,
+        run: async () => {
+          toastManager.add({
+            type: "info",
+            title: gt`Search host ${{ host: hostLabel }} is not connected`,
+            description: gt`Connect it in Settings → Environments, or choose another search host there.`,
+          });
+        },
+      }
+    : null;
 
   if (fleetMatches.length > 0 || hostOfflineItem) {
     const items: CommandPaletteActionItem[] = fleetMatches.slice(0, 10).map((match) => {
-      const syncedAgo = formatSyncTime(match.lastSyncedAt);
+      const syncedAgo = match.lastSyncedAt
+        ? formatRelativeTimeLabel(match.lastSyncedAt, undefined, messages)
+        : gt`never`;
       const state = fleetHitState(match, presentations);
       const stateLabel =
         state === "asleep"
           ? gt`Asleep · synced ${{ syncedAgo }}`
           : state === "unconnected"
             ? gt`Not connected here · synced ${{ syncedAgo }}`
-            : null;
+            : state === "reconnecting"
+              ? gt`Reconnecting · synced ${{ syncedAgo }}`
+              : null;
       const metaParts = [
         match.machineLabel,
         match.projectTitle,
@@ -184,6 +142,8 @@ export function useFleetPaletteGroups(input: {
         icon:
           state === "asleep" ? (
             <MoonIcon className={ITEM_ICON_CLASS} />
+          ) : state === "reconnecting" ? (
+            <RefreshCwIcon className={ITEM_ICON_CLASS} />
           ) : state === "unconnected" ? (
             <UnplugIcon className={ITEM_ICON_CLASS} />
           ) : match.source === "tool" ? (
@@ -199,6 +159,14 @@ export function useFleetPaletteGroups(input: {
               type: "info",
               title: gt`${{ machine: match.machineLabel }} is asleep (synced ${{ syncedAgo }})`,
               description: gt`The thread opens once that Mac wakes. ${{ title: match.title }}: ${{ snippet: match.snippet }}`,
+            });
+            return;
+          }
+          if (state === "reconnecting") {
+            toastManager.add({
+              type: "info",
+              title: gt`Reconnecting to ${{ machine: match.machineLabel }}`,
+              description: gt`Try again once it reconnects. ${{ title: match.title }}: ${{ snippet: match.snippet }}`,
             });
             return;
           }
@@ -220,7 +188,9 @@ export function useFleetPaletteGroups(input: {
 
     groups.push({
       value: "mtalk-fleet-mirror",
-      label: gt`Other Macs, tools & archived`,
+      label: reachSince
+        ? gt`Other Macs, tools & archived · mirrored back to ${{ since: reachSince }}`
+        : gt`Other Macs, tools & archived`,
       items: hostOfflineItem ? [hostOfflineItem, ...items] : items,
     });
   }

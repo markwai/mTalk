@@ -1,5 +1,6 @@
 import "~/index.css";
 import { RegistryContext } from "@effect/atom-react";
+import * as Cause from "effect/Cause";
 import { AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -31,6 +32,8 @@ const fixture = vi.hoisted(() => {
     peer,
     route: { environmentId: "laptop", host: choice("host"), hostStatus: "offline" } as unknown,
     status: {} as unknown,
+    macs: ["laptop", "host"],
+    failSet: null as string | null,
     calls: [] as Array<{ command: string; value: unknown }>,
   };
 });
@@ -79,7 +82,7 @@ async function runCommand(name: string, value: unknown) {
     return {
       _tag: "Success",
       value: {
-        environments: ["laptop", "host"].map((id) => ({
+        environments: fixture.macs.map((id) => ({
           version: 1,
           environmentId: id,
           label: `${id} Mac`,
@@ -90,17 +93,29 @@ async function runCommand(name: string, value: unknown) {
       },
     };
   }
+  if (name === "set" && fixture.failSet) {
+    return { _tag: "Failure", cause: Cause.fail(new Error(fixture.failSet)) };
+  }
   return { _tag: "Success", value: fixture.choice("laptop") };
 }
 
-it("says the search host is offline, reads this Mac's index, and saves a new host", async () => {
+function reset(route: unknown, status: unknown) {
   fixture.calls.length = 0;
-  fixture.route = { environmentId: "laptop", host: fixture.choice("host"), hostStatus: "offline" };
-  fixture.status = {
-    localLabel: "laptop Mac",
-    isSearchHost: false,
-    peers: [fixture.peer("laptop", { isLocal: true })],
-  };
+  fixture.route = route;
+  fixture.status = status;
+  fixture.macs = ["laptop", "host"];
+  fixture.failSet = null;
+}
+
+it("says the search host is offline, reads this Mac's index, and saves a new host", async () => {
+  reset(
+    { environmentId: "laptop", host: fixture.choice("host"), hostStatus: "offline" },
+    {
+      localLabel: "laptop Mac",
+      isSearchHost: false,
+      peers: [fixture.peer("laptop", { isLocal: true })],
+    },
+  );
   await using _screen = await render(
     <RegistryContext.Provider value={AtomRegistry.make()}>
       <FleetSearchHostSection refreshTick={0} />
@@ -116,7 +131,7 @@ it("says the search host is offline, reads this Mac's index, and saves a new hos
     input: {},
   });
 
-  await page.getByRole("combobox", { name: "Search host" }).selectOptions("laptop Mac");
+  await page.getByRole("button", { name: "Make search host" }).click();
   await vi.waitFor(() =>
     expect(fixture.calls.find((call) => call.command === "set")?.value).toEqual({
       environmentId: "laptop",
@@ -126,16 +141,17 @@ it("says the search host is offline, reads this Mac's index, and saves a new hos
 });
 
 it("shows what the connected search host mirrored from each Mac, with errors", async () => {
-  fixture.calls.length = 0;
-  fixture.route = { environmentId: "host", host: fixture.choice("host"), hostStatus: "connected" };
-  fixture.status = {
-    localLabel: "host Mac",
-    isSearchHost: true,
-    peers: [
-      fixture.peer("host", { isLocal: true }),
-      fixture.peer("laptop", { reachable: false, lastError: "Timed out fetching fleet feed" }),
-    ],
-  };
+  reset(
+    { environmentId: "host", host: fixture.choice("host"), hostStatus: "connected" },
+    {
+      localLabel: "host Mac",
+      isSearchHost: true,
+      peers: [
+        fixture.peer("host", { isLocal: true }),
+        fixture.peer("laptop", { reachable: false, lastError: "Timed out fetching fleet feed" }),
+      ],
+    },
+  );
   await using _screen = await render(
     <RegistryContext.Provider value={AtomRegistry.make()}>
       <FleetSearchHostSection refreshTick={0} />
@@ -149,12 +165,54 @@ it("shows what the connected search host mirrored from each Mac, with errors", a
   await expect.element(page.getByText("Asleep · cached")).toBeVisible();
   await expect.element(page.getByText("Timed out fetching fleet feed")).toBeVisible();
   await expect.element(page.getByText("42 rows", { exact: false }).first()).toBeVisible();
+  await expect
+    .element(
+      page
+        .getByText(new Date("2026-11-01T00:00:00.000Z").toLocaleDateString(), { exact: false })
+        .first(),
+    )
+    .toBeVisible();
 
-  await page.getByRole("combobox", { name: "Search host" }).selectOptions("No search host");
+  await page.getByRole("button", { name: "Clear search host" }).click();
   await vi.waitFor(() =>
     expect(fixture.calls.find((call) => call.command === "clear")?.value).toEqual({
       environmentId: "laptop",
       input: undefined,
     }),
   );
+});
+
+it("clears a search host even when the fleet list is empty", async () => {
+  reset(
+    { environmentId: "laptop", host: fixture.choice("host"), hostStatus: "offline" },
+    { localLabel: "laptop Mac", isSearchHost: false, peers: [] },
+  );
+  fixture.macs = [];
+  await using _screen = await render(
+    <RegistryContext.Provider value={AtomRegistry.make()}>
+      <FleetSearchHostSection refreshTick={0} />
+    </RegistryContext.Provider>,
+  );
+
+  await page.getByRole("button", { name: "Clear search host" }).click();
+  await vi.waitFor(() => expect(fixture.calls.some((call) => call.command === "clear")).toBe(true));
+});
+
+it("shows why saving a new search host failed", async () => {
+  reset(
+    { environmentId: "laptop", host: null, hostStatus: "none" },
+    { localLabel: "laptop Mac", isSearchHost: false, peers: [] },
+  );
+  fixture.failSet = "Sync the fleet before choosing this Mac.";
+  await using _screen = await render(
+    <RegistryContext.Provider value={AtomRegistry.make()}>
+      <FleetSearchHostSection refreshTick={0} />
+    </RegistryContext.Provider>,
+  );
+
+  await page.getByRole("button", { name: "Make search host" }).first().click();
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("Sync the fleet before choosing this Mac.");
+  expect(page.getByRole("button", { name: "Clear search host" }).query()).toBeNull();
 });

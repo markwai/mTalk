@@ -170,7 +170,7 @@ export const MtalkProfileConfigureInput = Schema.Struct({
 });
 export type MtalkProfileConfigureInput = typeof MtalkProfileConfigureInput.Type;
 
-/** `feed` returns a read-only token that only `GET /api/mtalk/fleet/feed` accepts. */
+/** `feed` returns a read-only token that only the read-only `/api/mtalk/fleet/*` routes accept. */
 export const MtalkFleetExchangePurpose = Schema.Literals(["client", "peer-link", "feed"]);
 export type MtalkFleetExchangePurpose = typeof MtalkFleetExchangePurpose.Type;
 

@@ -97,12 +97,23 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **What it does:** searches threads across every Mac, lists the repos each Mac has, and clones one
   on demand. One Mac, the search host named in `search-host.json` in `mtalk-config`, mirrors every
   other fleet Mac's feed with a read-only feed token from the GitHub-verified exchange, so its hits
-  survive those Macs sleeping; other Macs index only themselves. Web and mobile ask the search host
-  when connected to it, otherwise their own Mac, and say when the host is offline. Agents reach it
-  through the `mtalk_fleet_*` MCP tools.
+  survive those Macs sleeping; other Macs index only themselves and keep any mirror until a sync has
+  read `search-host.json` from the current config repo. Credentials go only to an address whose
+  `/.well-known/t3/environment` names the expected Mac, never follow a redirect, and are never sent
+  automatically over plain-http LAN. A Mac too old for the `feed` purpose is pulled over an
+  existing peer link. Feed tokens end on sign-out, owner change and "revoke all others". Web
+  (command palette, sidebar search) and mobile ask the search host and their own Mac and merge the
+  hits, and say when the host is offline, how far back its mirror reaches, and whether a hit's Mac
+  is asleep, reconnecting or not connected here. Agents reach it through the `mtalk_fleet_*` MCP
+  tools; on a Mac that is not the search host, `mtalk_fleet_search` and `mtalk_fleet_repos` ask the
+  host over the read-only `/api/mtalk/fleet/{search,repos}` routes and merge its answer with local
+  rows, falling back to local rows when it is away.
 - **Upstream files touched:** the same server and contract registration files as above, plus
   `apps/server/src/mcp/McpHttpServer.ts`, `apps/web/src/components/CommandPalette.tsx`,
-  `apps/mobile/src/features/home/HomeScreen.tsx`. Search host hooks: `apps/server/src/server.ts`
+  `apps/web/src/components/Sidebar.tsx` (fleet results under thread search),
+  `apps/mobile/src/features/home/HomeScreen.tsx` (fleet search, with the selected Mac),
+  `apps/mobile/vite.config.ts` (fleet test registration), and the web and mobile
+  `src/i18n/translations/*.json` catalogs. Search host hooks: `apps/server/src/server.ts`
   (FleetService is built on FleetProfileService), `ws.ts` (set/clear handlers and the
   `mtalkSearchHost` config default), `packages/contracts/src/server.ts` (optional `mtalkSearchHost`
   config and settings-event field), `rpc.ts`, `clientRpcPermissions.ts`,
@@ -110,11 +121,14 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   `packages/client-runtime/src/state/serverConfigProjection.ts` (apply search host updates).
   Fork-only: `apps/server/src/mtalk/fleet/`, `apps/server/src/mtalk/remote/feedTokens.ts`,
   `packages/client-runtime/src/mtalk/fleet.ts`, `apps/web/src/mtalk/FleetSearchHostSection.tsx`,
+  `apps/web/src/mtalk/useFleetSearch.ts`, `apps/web/src/mtalk/FleetSidebarResults.tsx`,
   `apps/mobile/src/mtalk/FleetSearchHost.tsx`.
-- **On conflict:** take upstream and re-add the registration lines, the command palette entry and
-  the `mtalkSearchHost` lines beside the usage host ones.
+- **On conflict:** take upstream and re-add the registration lines, the command palette entry, the
+  sidebar's `FleetSidebarResults` line, the `mtalkSearchHost` lines beside the usage host ones, and
+  regenerate the catalogs with `vp run i18n:generate`.
 - **Still works when:** Settings → Environments shows the search host, and with that Mac connected
-  the command palette's fleet search returns a thread from another, asleep Mac.
+  the command palette and sidebar search return a thread from another, asleep Mac; an agent on a
+  Mac that is not the host gets the same hit from `mtalk_fleet_search`.
 
 ### App updates from GitHub Releases
 

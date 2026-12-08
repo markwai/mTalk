@@ -2,17 +2,18 @@
 import * as NodeCrypto from "node:crypto";
 
 const FEED_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_LIVE_TOKENS = 32;
+export const MAX_LIVE_TOKENS = 32;
 
 const hash = (token: string) => NodeCrypto.createHash("sha256").update(token).digest("hex");
 
 /**
- * Read-only fleet feed credentials. They live only in memory and only the fleet feed route
- * checks them, so every other route, RPC and WebSocket rejects them as unknown tokens. After
+ * Read-only fleet feed credentials. They live only in memory and only the read-only fleet routes
+ * check them, so every other route, RPC and WebSocket rejects them as unknown tokens. After
  * a restart the search host gets a 401 and asks for a new one through the GitHub exchange.
  */
 export class FeedTokenStore {
   readonly #tokens = new Map<string, number>();
+  #revocationEpoch: number | null = null;
 
   issue(nowMs: number): { readonly token: string; readonly expiresAtMs: number } {
     this.#prune(nowMs);
@@ -35,6 +36,16 @@ export class FeedTokenStore {
       return false;
     }
     return true;
+  }
+
+  clear(): void {
+    this.#tokens.clear();
+  }
+
+  /** Forgets every token once "revoke all others" has run since the last call. */
+  observeRevocations(count: number): void {
+    if (this.#revocationEpoch !== null && this.#revocationEpoch !== count) this.clear();
+    this.#revocationEpoch = count;
   }
 
   #prune(nowMs: number) {

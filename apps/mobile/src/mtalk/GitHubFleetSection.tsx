@@ -583,6 +583,7 @@ export function GitHubFleetSection(props: {
                   {presentation.entry.target.label}
                 </Text>
                 <FleetUsage environmentId={id} writerId={writerId} />
+                <FleetSearchHostToggle environmentId={id} />
               </View>
             ))}
           </View>

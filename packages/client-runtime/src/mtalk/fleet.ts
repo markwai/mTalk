@@ -7,6 +7,8 @@ import {
 import { latestHostChoice } from "@t3tools/shared/mtalk/usage/host";
 import type { Atom } from "effect/reactivity";
 
+import { usageHostWriter } from "./usage/host.ts";
+
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import type * as Persistence from "../platform/persistence.ts";
 import {
@@ -113,14 +115,72 @@ export function fleetSearchRoute(
 }
 
 /**
- * What opening a fleet hit does on this device: `open` when its Mac is connected here, `asleep`
- * when the search host could not reach it either, `unconnected` when it is awake but not paired
- * with this device.
+ * What opening a fleet hit does on this device: `open` when its Mac is connected here,
+ * `reconnecting` while this device is getting back to it, `asleep` when the search host could not
+ * reach it either, `unconnected` when it is awake but not paired with this device.
  */
 export function fleetHitState(
   match: Pick<FleetSearchMatch, "environmentId" | "reachable">,
   presentations: FleetPresentations,
-): "open" | "asleep" | "unconnected" {
-  if (presentations.get(match.environmentId)?.connection.phase === "connected") return "open";
+): "open" | "reconnecting" | "asleep" | "unconnected" {
+  const phase = presentations.get(match.environmentId)?.connection.phase;
+  if (phase === "connected") return "open";
+  if (phase === "connecting" || phase === "reconnecting") return "reconnecting";
   return match.reachable ? "unconnected" : "asleep";
+}
+
+/**
+ * A connected Mac that can save the fleet's search host. Macs from before the search host existed
+ * report no `mtalkSearchHost` and do not know the RPC, so they are skipped.
+ */
+export function searchHostWriter(
+  presentations: ReadonlyMap<
+    EnvironmentId,
+    {
+      readonly connection: { readonly phase: string };
+      readonly serverConfig: {
+        readonly mtalkUsageHostWritable?: boolean;
+        readonly mtalkSearchHost?: unknown;
+      } | null;
+    }
+  >,
+  allowed: (id: EnvironmentId) => boolean,
+  preferred: EnvironmentId | null = null,
+) {
+  return usageHostWriter(
+    presentations,
+    (id) => presentations.get(id)?.serverConfig?.mtalkSearchHost !== undefined && allowed(id),
+    preferred,
+  );
+}
+
+/** The Macs fleet search asks: the search host, and this device's own Mac when that differs. */
+export function fleetSearchSources(
+  route: FleetSearchRoute,
+  localEnvironmentId: EnvironmentId | null,
+) {
+  if (route.environmentId === null) return [];
+  return route.hostStatus === "connected" &&
+    localEnvironmentId !== null &&
+    localEnvironmentId !== route.environmentId
+    ? [route.environmentId, localEnvironmentId]
+    : [route.environmentId];
+}
+
+/**
+ * The search host's hits first, then this Mac's own ones it lacks. The host caps its mirror, so
+ * older tool calls it evicted stay findable from the Mac that ran them.
+ */
+export function mergeFleetMatches(
+  ...results: ReadonlyArray<ReadonlyArray<FleetSearchMatch>>
+): ReadonlyArray<FleetSearchMatch> {
+  const seen = new Set<string>();
+  const merged: FleetSearchMatch[] = [];
+  for (const match of results.flat()) {
+    const key = `${match.environmentId}:${match.threadId}:${match.source}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(match);
+  }
+  return merged;
 }
