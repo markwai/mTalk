@@ -57,8 +57,8 @@ const makeFeedRoute = (fleet: FleetService.FleetServiceShape) =>
           : 500;
 
       const cursors: {
-        threadCursor?: typeof FleetFeedCursor.Type | null;
-        itemCursor?: typeof FleetFeedCursor.Type | null;
+        threadCursor?: FleetFeedCursor | null;
+        itemCursor?: FleetFeedCursor | null;
       } = {};
       for (const key of ["threadCursor", "itemCursor"] as const) {
         const raw = params.get(key);

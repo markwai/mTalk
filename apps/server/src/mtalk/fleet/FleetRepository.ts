@@ -9,7 +9,7 @@ export function normalizeRepoIdentifier(raw: string): string | null {
     .trim()
     .replace(/^\/+|\/+$/g, "")
     .replace(/\.git$/i, "");
-  if (!/^[a-z0-9._%-]+(?:\/[a-z0-9._%-]+)+$/i.test(plain)) return null;
+  if (!/^[a-z0-9._%~()!*'-]+(?:\/[a-z0-9._%~()!*'-]+)+$/i.test(plain)) return null;
   return canonicalRepositoryPath(plain.split("/").length === 2 ? `github.com/${plain}` : plain);
 }
 

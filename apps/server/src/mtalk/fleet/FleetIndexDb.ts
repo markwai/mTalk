@@ -242,19 +242,23 @@ export class FleetIndexDb {
         for (const repo of manualRepos) {
           const key = normalizeRepoIdentifier(repo.remote_url ?? repo.repository);
           if (!key || key === repo.repository) continue;
-          this.upsertCatalogRepo(
-            {
-              repository: key,
-              remoteUrl: repo.remote_url,
-              title: repo.title,
-              defaultBranch: repo.default_branch,
-              dir: repo.dir,
-              path: repo.path,
-              skip: repo.skip === 1,
-            },
-            repo.updated_at,
-          );
-          this.#db.prepare("DELETE FROM fleet_repos WHERE repository = ?").run(repo.repository);
+          try {
+            this.upsertCatalogRepo(
+              {
+                repository: key,
+                remoteUrl: repo.remote_url,
+                title: repo.title,
+                defaultBranch: repo.default_branch,
+                dir: repo.dir,
+                path: repo.path,
+                skip: repo.skip === 1,
+              },
+              repo.updated_at,
+            );
+            this.#db.prepare("DELETE FROM fleet_repos WHERE repository = ?").run(repo.repository);
+          } catch {
+            // Skip any legacy manual row that cannot be normalized rather than blocking startup.
+          }
         }
         this.#db
           .prepare("INSERT INTO fleet_config (key, value_json) VALUES ('paging_v2', 'true')")
@@ -675,10 +679,15 @@ export class FleetIndexDb {
         `UPDATE fleet_items_fts SET repository = ?1
          WHERE rowid IN (
            SELECT m.fts_rowid FROM fleet_threads t
-           JOIN fleet_fts_map m ON m.environment_id = t.environment_id
-             AND (m.item_id = 'title:' || t.thread_id OR m.item_id IN (
-               SELECT i.item_id FROM fleet_items i WHERE i.environment_id = t.environment_id AND i.thread_id = t.thread_id
-             ))
+           JOIN fleet_fts_map m
+             ON m.environment_id = t.environment_id AND m.item_id = 'title:' || t.thread_id
+           WHERE t.environment_id = ?2 AND t.project_id = ?3
+           UNION ALL
+           SELECT m.fts_rowid FROM fleet_threads t
+           JOIN fleet_items i
+             ON i.environment_id = t.environment_id AND i.thread_id = t.thread_id
+           JOIN fleet_fts_map m
+             ON m.environment_id = i.environment_id AND m.item_id = i.item_id
            WHERE t.environment_id = ?2 AND t.project_id = ?3
          ) AND repository IS NOT ?1`,
       );

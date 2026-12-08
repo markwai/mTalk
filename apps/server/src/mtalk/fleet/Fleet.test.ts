@@ -39,7 +39,8 @@ import * as FleetService from "./FleetService.ts";
 
 const peerEnv = EnvironmentId.make("peer");
 const localEnv = EnvironmentId.make("local");
-const timestamp = (n: number) => new Date(Date.UTC(2026, 11, 1, 0, 0, n)).toISOString();
+const timestamp = (n: number) =>
+  DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 11, 1, 0, 0, n)));
 const thread = (id: number, updatedAt = timestamp(id)): FleetFeedThread => ({
   threadId: ThreadId.make(`thread:${id.toString().padStart(5, "0")}`),
   projectId: ProjectId.make("project"),
@@ -104,7 +105,7 @@ const serviceDependencies = Layer.mergeAll(
           environmentId: peerEnv,
           label: "Peer",
           urls: ["https://peer.example"],
-          access: { mode: "full" },
+          access: "full-access",
           linkedAt: DateTime.makeUnsafe(0),
           expiresAt: DateTime.makeUnsafe(999999),
           lastReachedAt: null,
@@ -826,6 +827,9 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
     expect(normalizeRepoIdentifier("dev.azure.com/org/my%20proj/repo")).toBe(
       "dev.azure.com/org/my%20proj/repo",
     );
+    const srht = normalizeRepoIdentifier("https://git.sr.ht/~alice/my-repo");
+    expect(srht).toBe("git.sr.ht/~alice/my-repo");
+    expect(normalizeRepoIdentifier(srht!)).toBe("git.sr.ht/~alice/my-repo");
 
     const parsed = parseReposJsonText(
       JSON.stringify({
@@ -989,6 +993,14 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
           ('pingdotgg/t3code', 'local', 'proj-mtalk', '/Users/dev/mTalk', '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_threads VALUES
           ('local', 'thread-1', 'proj-mtalk', 'mTalk', 'pingdotgg/t3code', 'Fork work', 'main', 0, 0, '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_items VALUES
+          ('local', 'item-1', 'thread-1', 'assistant', 'unique fork reconcile payload', '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_items_fts (rowid, title, text, project_title, repository, machine_label, environment_id, thread_id, item_id, source) VALUES
+          (1, 'Fork work', 'Fork work main', 'mTalk', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'title:thread-1', 'title'),
+          (2, 'Fork work', 'unique fork reconcile payload', 'mTalk', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'item-1', 'assistant');
+        INSERT INTO fleet_fts_map VALUES
+          ('local', 'title:thread-1', 1),
+          ('local', 'item-1', 2);
       `);
       seed.close();
 
@@ -1041,6 +1053,9 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
           generatedAt: "2026-12-07T01:00:00.000Z",
         });
         expect(exported.threads[0]?.repository).toBe("github.com/markwai/mtalk");
+        const ftsHits = db.search({ query: "markwai reconcile" }, localEnv);
+        expect(ftsHits).toHaveLength(1);
+        expect(ftsHits[0]?.repository).toBe("github.com/markwai/mtalk");
       } finally {
         db.close();
       }

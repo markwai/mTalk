@@ -11,6 +11,7 @@ import * as NodeUtil from "node:util";
 import {
   CommandId,
   FleetError,
+  FleetFeedCursor,
   FleetFeedPayload,
   MTALK_FLEET_FEED_ROUTE,
   ProjectId,
@@ -56,6 +57,8 @@ const execFileAsync = NodeUtil.promisify(NodeChildProcess.execFile);
 const decodeFeedPayload = Schema.decodeUnknownEffect(FleetFeedPayload);
 const isFleetError = Schema.is(FleetError);
 const nowIsoEffect = Effect.map(DateTime.now, DateTime.formatIso);
+
+const encodeFeedCursor = Schema.encodeSync(Schema.fromJsonString(Schema.NullOr(FleetFeedCursor)));
 
 const PEER_FETCH_TIMEOUT = Duration.seconds(10);
 
@@ -285,7 +288,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         const cursors = db.getPeerFeedCursors(peer.environmentId);
         for (const key of ["threadCursor", "itemCursor"] as const) {
           if (cursors[key] !== undefined)
-            feedUrl.searchParams.set(key, JSON.stringify(cursors[key]));
+            feedUrl.searchParams.set(key, encodeFeedCursor(cursors[key]));
         }
 
         const fetchResult = yield* Effect.tryPromise({
@@ -643,7 +646,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       yield* Effect.sleep(Duration.seconds(3));
       yield* indexLocalNow().pipe(Effect.ignoreCause({ log: true }));
       yield* syncPeersNow().pipe(Effect.ignoreCause({ log: true }));
-      yield* Effect.forever(
+      return yield* Effect.forever(
         Effect.gen(function* () {
           yield* Effect.sleep(Duration.seconds(Math.max(15, db.getConfig().syncIntervalSeconds)));
           yield* indexLocalNow().pipe(Effect.ignoreCause({ log: true }));
