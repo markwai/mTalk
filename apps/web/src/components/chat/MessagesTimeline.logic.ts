@@ -1,3 +1,4 @@
+import type { WorkstreamSend } from "@t3tools/shared/mtalk/workstreamChat";
 import * as DateTime from "effect/DateTime";
 import { msg, plural, part } from "gt-react";
 import {
@@ -96,7 +97,12 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "proposed-plan") {
     return entry.proposedPlan.runId;
   }
-  if (entry.kind === "html-render" || entry.kind === "mcp-app" || entry.kind === "sent-message") {
+  if (
+    entry.kind === "html-render" ||
+    entry.kind === "mcp-app" ||
+    entry.kind === "workstream-send" ||
+    entry.kind === "sent-message"
+  ) {
     return entry.runId;
   }
   return entry.kind === "work" ? (entry.entry.runId ?? null) : null;
@@ -714,6 +720,12 @@ type MessagesTimelineRowContent =
       htmlRender: HtmlRenderReference;
     }
   | {
+      kind: "workstream-send";
+      id: string;
+      createdAt: string;
+      sent: WorkstreamSend;
+    }
+  | {
       kind: "sent-message";
       id: string;
       createdAt: string;
@@ -906,6 +918,7 @@ function deriveSupersededAttemptFolds(
       (entry.kind === "event" && entry.projectedItem.item.type === "handoff") ||
       entry.kind === "html-render" ||
       entry.kind === "mcp-app" ||
+      entry.kind === "workstream-send" ||
       entry.kind === "sent-message" ||
       timelineEntryIsPersistentResourceCard(entry) ||
       liveSubagentEntryIds.has(entry.id) ||
@@ -2446,6 +2459,16 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "workstream-send") {
+      nextRows.push({
+        kind: "workstream-send",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        sent: timelineEntry.sent,
+      });
+      continue;
+    }
     if (timelineEntry.kind === "sent-message") {
       nextRows.push({
         kind: "sent-message",
@@ -3090,6 +3113,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return a.createdAt === bh.createdAt && htmlRenderReferencesEqual(a.htmlRender, bh.htmlRender);
     }
 
+    case "workstream-send":
+      return (
+        a.createdAt === b.createdAt &&
+        JSON.stringify(a.sent) === JSON.stringify((b as typeof a).sent)
+      );
     case "sent-message": {
       const bs = b as typeof a;
       return a.createdAt === bs.createdAt && a.text === bs.text;

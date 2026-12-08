@@ -98,6 +98,7 @@ function SelectorHarness({
 
   return (
     <BranchToolbarEnvironmentSelector
+      size="xs"
       envLocked={false}
       environmentId={PRIMARY}
       availableEnvironments={availableEnvironments}
@@ -116,7 +117,7 @@ it("pins from an open selector without selecting or jumping rows, then reorders 
     { router: false },
   );
 
-  const trigger = screen.getByRole("combobox", { name: "Run on" });
+  const trigger = screen.getByRole("combobox", { name: /^Run on:/ });
   await trigger.click();
 
   const optionLabels = () =>

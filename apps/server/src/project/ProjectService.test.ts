@@ -1,3 +1,4 @@
+import { MTALK_APP_PROJECT_ID } from "@t3tools/contracts";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -287,6 +288,45 @@ const waitForProject = Effect.fn("ProjectServiceTest.waitForProject")(function* 
         if (predicate(project)) return project;
         yield* Queue.take(completions);
       }
+    }),
+  );
+});
+
+it.layer(Layer.fresh(layerTest))("reserved mTalk project", (it) => {
+  it.effect("protects the reserved mTalk app project from rename, move, archive and delete", () =>
+    Effect.gen(function* () {
+      const service = yield* ProjectService.ProjectService;
+      yield* service.create({
+        projectId: MTALK_APP_PROJECT_ID,
+        commandId: CommandId.make("reserved:create"),
+        title: "Your mTalk App",
+        workspaceRoot: "/work/reserved-app",
+      });
+      yield* service.update({
+        projectId: MTALK_APP_PROJECT_ID,
+        commandId: CommandId.make("reserved:unchanged"),
+        title: "Your mTalk App",
+        workspaceRoot: "/work/reserved-app",
+        autoPull: false,
+      });
+      for (const patch of [{ title: "Renamed" }, { workspaceRoot: "/other" }, { archived: true }]) {
+        const error = yield* service
+          .update({
+            projectId: MTALK_APP_PROJECT_ID,
+            commandId: CommandId.make("reserved:update"),
+            ...patch,
+          })
+          .pipe(Effect.flip);
+        assert.equal(error._tag, "ProjectInvalidError");
+      }
+      const error = yield* service
+        .delete({
+          projectId: MTALK_APP_PROJECT_ID,
+          commandId: CommandId.make("reserved:delete"),
+          force: true,
+        })
+        .pipe(Effect.flip);
+      assert.equal(error._tag, "ProjectInvalidError");
     }),
   );
 });

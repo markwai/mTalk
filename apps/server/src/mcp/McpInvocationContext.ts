@@ -226,6 +226,10 @@ export const hiddenFromOutsideClients = (): boolean => {
   return scope === undefined || scope.thread !== undefined;
 };
 
+/** Workstream tools act only as a top-level thread. */
+export const hiddenWorkstreamTools = (): boolean =>
+  hiddenFromOutsideClients() && hiddenFromSubagents();
+
 /** `hiddenFromOutsideClients`, and hidden from a thread whose provider cannot hold for background work. */
 export const hiddenWithoutBackgroundWait = (): boolean => {
   const fiber = Fiber.getCurrent();

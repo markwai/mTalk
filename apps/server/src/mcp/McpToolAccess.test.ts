@@ -541,3 +541,66 @@ it.effect("refuses to build a thread-bound tool that outside clients would be of
     );
   }),
 );
+
+it.effect(
+  "forces Workstream sends to queue before linked forwarding, and leaves ordinary callers' mode alone",
+  () => {
+    const toolkit = Toolkit.make(
+      Tool.make("t3_thread_send", {
+        parameters: Schema.Struct({
+          threadId: ThreadId,
+          mode: Schema.String,
+          environmentId: OrchestratorMcpEnvironmentTarget,
+        }),
+        success: Schema.Struct({ mode: Schema.String }),
+        failure: OrchestratorMcpFailure,
+        failureMode: "return",
+        dependencies: [
+          McpInvocationContext.McpInvocationContext,
+          ThreadManagement.ThreadManagementService,
+        ],
+      }),
+    );
+    const layer = McpToolAccess.toLayer(toolkit, {
+      t3_thread_send: McpToolAccess.writesThreads(
+        (i) => [i.threadId],
+        (i) => Effect.succeed({ mode: i.mode }),
+      ),
+    });
+    return Effect.gen(function* () {
+      for (const isLead of [true, false]) {
+        const built = yield* toolkit;
+        const { result } = yield* built
+          .handle("t3_thread_send", {
+            threadId: supervisedThreadId,
+            mode: "steer",
+            environmentId: EnvironmentId.make("peer"),
+          })
+          .pipe(
+            Stream.unwrap,
+            Stream.run(Sink.last()),
+            Effect.flatMap(Effect.fromOption),
+            Effect.provideService(McpInvocationContext.McpInvocationContext, fullAccess),
+            Effect.provide(
+              Layer.mock(ThreadManagement.ThreadManagementService)({
+                getThreadShell: (id) =>
+                  Effect.succeed({ ...liveThreadShell(id), tags: isLead ? ["ws-lead:Goal"] : [] }),
+              }),
+            ),
+          );
+        expect(result).toEqual({ mode: isLead ? "queue" : "steer" });
+      }
+    }).pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(layer).pipe(
+          Layer.provideMerge(
+            Layer.mock(PeerForwarding.PeerForwarding)({
+              call: (_scope, _tool, _target, input) =>
+                Effect.succeed({ mode: (input as { mode: string }).mode }) as never,
+            }),
+          ),
+        ),
+      ),
+    );
+  },
+);

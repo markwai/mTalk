@@ -12,6 +12,9 @@ import {
   type FleetConfig,
   type FleetConfigPatch,
   type FleetFeedItem,
+  type FleetFeedCursor,
+  type FleetFeedQuery,
+  type FleetFeedPayload,
   type FleetFeedRepo,
   type FleetFeedThread,
   type FleetPeerStatus,
@@ -23,54 +26,25 @@ import {
   type FleetUpsertRepoInput,
 } from "@t3tools/contracts";
 
-export const DEFAULT_MAX_MIRROR_BYTES = 100 * 1024 * 1024; // 100 MiB default cap
+import { defaultRemoteUrlForRepo, normalizeRepoIdentifier } from "./FleetRepository.ts";
+
+const THREAD_BYTES = `128 + length(CAST(json_array(t.thread_id, t.project_id,
+  t.project_title, t.repository, t.title, t.branch, t.created_at, t.updated_at) AS BLOB))`;
+const ITEM_BYTES = `128 + length(CAST(json_array(i.item_id, i.thread_id, i.source,
+  i.text, i.created_at, i.updated_at) AS BLOB))`;
+const FTS_BYTES = `192 + length(CAST(json_array(f.title, f.text, f.project_title,
+  f.repository, f.machine_label, f.thread_id, f.item_id, f.source) AS BLOB))`;
+
+export const DEFAULT_MAX_MIRROR_BYTES = 2 * 1024 * 1024 * 1024;
 export const DEFAULT_SYNC_INTERVAL_SECONDS = 60;
 export const DEFAULT_CLONE_ROOT = "~/Documents";
 
 export const DEFAULT_FLEET_CONFIG: FleetConfig = {
-  mirrorRole: "mirror",
   maxMirrorBytes: DEFAULT_MAX_MIRROR_BYTES,
   defaultCloneRoot: DEFAULT_CLONE_ROOT,
   syncIntervalSeconds: DEFAULT_SYNC_INTERVAL_SECONDS,
   repoOverrides: [],
 };
-
-/** Normalize git remote URLs or `owner/repo` strings to lowercase `owner/repo`. */
-export function normalizeRepoIdentifier(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  // SSH form: git@github.com:owner/repo.git
-  const sshMatch = /^[^@\s]+@[^:\s]+:([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(trimmed);
-  if (sshMatch?.[1]) {
-    return sshMatch[1].toLowerCase();
-  }
-
-  // HTTPS / SSH URL form: https://github.com/owner/repo.git
-  try {
-    const url = new URL(trimmed);
-    const segments = url.pathname
-      .replace(/^\/+|\/+$/g, "")
-      .replace(/\.git$/i, "")
-      .split("/")
-      .filter(Boolean);
-    if (segments.length >= 2) {
-      return `${segments[segments.length - 2]}/${segments[segments.length - 1]}`.toLowerCase();
-    }
-  } catch {
-    // Fall through to plain owner/repo check.
-  }
-
-  const plain = trimmed.replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
-  if (/^[a-z0-9._-]+\/[a-z0-9._-]+$/i.test(plain)) {
-    return plain.toLowerCase();
-  }
-  return null;
-}
-
-export function defaultRemoteUrlForRepo(repository: string): string {
-  return `https://github.com/${repository}.git`;
-}
 
 export function expandHomeDir(inputPath: string): string {
   if (inputPath === "~") return NodeOS.homedir();
@@ -105,6 +79,32 @@ function makeSnippet(text: string, query: string, maxLen = 220): string {
   return `${prefix}${clean.slice(start, end)}${suffix}`;
 }
 
+function legacyFeedCursor(
+  since: string | null,
+  threadTimes: ReadonlyArray<string>,
+  itemTimes: ReadonlyArray<string>,
+  limit: number,
+): string | null {
+  const ends = [threadTimes.at(-1), itemTimes.at(-1)]
+    .filter((s): s is string => s !== undefined)
+    .sort();
+  const fullEnds = [
+    threadTimes.length >= limit ? threadTimes.at(-1) : undefined,
+    itemTimes.length >= limit * 4 ? itemTimes.at(-1) : undefined,
+  ];
+  if (fullEnds.every((end) => end === undefined)) return ends.at(-1) ?? since;
+  const cutoff = ends[0];
+  if (!cutoff) return since;
+  // A legacy timestamp cursor cannot drain a tie larger than a page. Keep its boundary
+  // pending for the upgraded peer rather than silently skipping unseen rows at that time.
+  return fullEnds.includes(cutoff)
+    ? ([...threadTimes, ...itemTimes]
+        .filter((time) => time < cutoff)
+        .sort()
+        .at(-1) ?? since)
+    : cutoff;
+}
+
 export class FleetIndexDb {
   readonly dbPath: string;
   readonly #db: NodeSqlite.DatabaseSync;
@@ -126,6 +126,11 @@ export class FleetIndexDb {
 
   #migrate(): void {
     this.#db.exec(`
+      CREATE TABLE IF NOT EXISTS fleet_feed_cursors (
+        environment_id TEXT PRIMARY KEY,
+        thread_cursor TEXT,
+        item_cursor TEXT
+      );
       CREATE TABLE IF NOT EXISTS fleet_config (
         key TEXT PRIMARY KEY,
         value_json TEXT NOT NULL
@@ -201,7 +206,8 @@ export class FleetIndexDb {
         dir TEXT,
         path TEXT,
         skip INTEGER NOT NULL DEFAULT 0,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        manual INTEGER NOT NULL DEFAULT 0
       );
 
       CREATE TABLE IF NOT EXISTS fleet_repo_presence (
@@ -212,6 +218,88 @@ export class FleetIndexDb {
         updated_at TEXT NOT NULL,
         PRIMARY KEY (repository, environment_id)
       );
+    `);
+    const repoColumns = this.#db.prepare("PRAGMA table_info(fleet_repos)").all() as Array<{
+      name: string;
+    }>;
+    if (!repoColumns.some((column) => column.name === "manual")) {
+      // Legacy rows didn't record provenance; conservatively keep all existing entries as manual
+      // so name-only hand-saved repos survive dropping a peer after upgrade.
+      this.#db.exec("BEGIN IMMEDIATE");
+      try {
+        this.#db.exec(`
+          ALTER TABLE fleet_repos ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
+          UPDATE fleet_repos SET manual = 1;
+        `);
+        this.#db.exec("COMMIT");
+      } catch (error) {
+        this.#db.exec("ROLLBACK");
+        throw error;
+      }
+    }
+    const columns = this.#db.prepare("PRAGMA table_info(fleet_threads)").all();
+    if (!columns.some((c) => c.name === "workstream_lead"))
+      this.#db.exec(
+        "ALTER TABLE fleet_threads ADD COLUMN workstream_lead INTEGER NOT NULL DEFAULT 0",
+      );
+    const migrated = this.#db.prepare("SELECT 1 FROM fleet_config WHERE key = 'paging_v2'").get();
+    if (!migrated) {
+      this.#db.exec("BEGIN IMMEDIATE");
+      try {
+        // Old shared cursors may have skipped remote rows; keep the local cursor to avoid a full replay.
+        this.#db.exec("UPDATE fleet_peers SET cursor_updated_at = NULL WHERE is_local = 0");
+        // Drop old auto-discovered repo rows (which had presence rows and no manual fields, and
+        // may have keyed forks to upstream) while preserving manual overrides and presence-free
+        // name-only catalog saves. The next local scan and peer pulls rebuild discovered rows.
+        this.#db.exec(`
+          DELETE FROM fleet_repos
+          WHERE dir IS NULL
+            AND path IS NULL
+            AND skip = 0
+            AND EXISTS (
+              SELECT 1 FROM fleet_repo_presence p WHERE p.repository = fleet_repos.repository
+            )
+        `);
+        this.#db.exec("DELETE FROM fleet_repo_presence");
+        const manualRepos = this.#db.prepare("SELECT * FROM fleet_repos").all() as Array<{
+          repository: string;
+          remote_url: string | null;
+          title: string;
+          default_branch: string | null;
+          dir: string | null;
+          path: string | null;
+          skip: number;
+          updated_at: string;
+        }>;
+        for (const repo of manualRepos) {
+          const key = normalizeRepoIdentifier(repo.remote_url ?? repo.repository);
+          if (!key || key === repo.repository || normalizeRepoIdentifier(key) !== key) continue;
+          this.upsertCatalogRepo(
+            {
+              repository: key,
+              remoteUrl: repo.remote_url,
+              title: repo.title,
+              defaultBranch: repo.default_branch,
+              dir: repo.dir,
+              path: repo.path,
+              skip: repo.skip === 1,
+            },
+            repo.updated_at,
+          );
+          this.#db.prepare("DELETE FROM fleet_repos WHERE repository = ?").run(repo.repository);
+        }
+        this.#db
+          .prepare("INSERT INTO fleet_config (key, value_json) VALUES ('paging_v2', 'true')")
+          .run();
+        this.#db.exec("COMMIT");
+      } catch (error) {
+        this.#db.exec("ROLLBACK");
+        throw error;
+      }
+    }
+    this.#db.exec(`
+      CREATE INDEX IF NOT EXISTS fleet_threads_page_idx ON fleet_threads (environment_id, updated_at, thread_id);
+      CREATE INDEX IF NOT EXISTS fleet_items_page_idx ON fleet_items (environment_id, updated_at, item_id);
     `);
   }
 
@@ -225,11 +313,11 @@ export class FleetIndexDb {
       .get() as { value_json?: string } | undefined;
     if (!row?.value_json) return { ...DEFAULT_FLEET_CONFIG };
     try {
+      // Older rows also carry `mirrorRole`; the search host replaced it, so it is ignored.
       const parsed = JSON.parse(row.value_json) as Partial<FleetConfig>;
       return {
-        mirrorRole: parsed.mirrorRole === "spoke" ? "spoke" : "mirror",
         maxMirrorBytes:
-          typeof parsed.maxMirrorBytes === "number" && parsed.maxMirrorBytes >= 1024 * 1024
+          typeof parsed.maxMirrorBytes === "number" && parsed.maxMirrorBytes >= 0
             ? parsed.maxMirrorBytes
             : DEFAULT_MAX_MIRROR_BYTES,
         defaultCloneRoot:
@@ -237,7 +325,7 @@ export class FleetIndexDb {
             ? parsed.defaultCloneRoot.trim()
             : DEFAULT_CLONE_ROOT,
         syncIntervalSeconds:
-          typeof parsed.syncIntervalSeconds === "number" && parsed.syncIntervalSeconds >= 10
+          typeof parsed.syncIntervalSeconds === "number" && parsed.syncIntervalSeconds >= 0
             ? parsed.syncIntervalSeconds
             : DEFAULT_SYNC_INTERVAL_SECONDS,
         repoOverrides: Array.isArray(parsed.repoOverrides) ? parsed.repoOverrides : [],
@@ -250,7 +338,6 @@ export class FleetIndexDb {
   updateConfig(patch: FleetConfigPatch): FleetConfig {
     const current = this.getConfig();
     const next: FleetConfig = {
-      mirrorRole: patch.mirrorRole ?? current.mirrorRole,
       maxMirrorBytes: patch.maxMirrorBytes ?? current.maxMirrorBytes,
       defaultCloneRoot: patch.defaultCloneRoot ?? current.defaultCloneRoot,
       syncIntervalSeconds: patch.syncIntervalSeconds ?? current.syncIntervalSeconds,
@@ -270,6 +357,88 @@ export class FleetIndexDb {
       .prepare("SELECT cursor_updated_at FROM fleet_peers WHERE environment_id = ?")
       .get(environmentId) as { cursor_updated_at?: string | null } | undefined;
     return row?.cursor_updated_at ?? null;
+  }
+
+  hasIndexedPeer(environmentId: string): boolean {
+    return (
+      this.#db
+        .prepare(
+          "SELECT 1 FROM fleet_peers WHERE environment_id = ? AND last_synced_at IS NOT NULL",
+        )
+        .get(environmentId) !== undefined
+    );
+  }
+
+  getPeerFeedCursors(environmentId: string): Pick<FleetFeedQuery, "threadCursor" | "itemCursor"> {
+    const row = this.#db
+      .prepare("SELECT thread_cursor, item_cursor FROM fleet_feed_cursors WHERE environment_id = ?")
+      .get(environmentId) as
+      | { thread_cursor: string | null; item_cursor: string | null }
+      | undefined;
+    return row
+      ? {
+          threadCursor: row.thread_cursor
+            ? (JSON.parse(row.thread_cursor) as FleetFeedCursor)
+            : null,
+          itemCursor: row.item_cursor ? (JSON.parse(row.item_cursor) as FleetFeedCursor) : null,
+        }
+      : {};
+  }
+
+  ingestPeerPage(payload: FleetFeedPayload, syncedAt: string, limit = 500): boolean {
+    const separate =
+      payload.threadsHasMore !== undefined &&
+      payload.itemsHasMore !== undefined &&
+      payload.threadCursor !== undefined &&
+      payload.itemCursor !== undefined;
+    const hasMore = separate
+      ? payload.threadsHasMore || payload.itemsHasMore
+      : payload.threads.length >= limit || payload.items.length >= limit * 4;
+    let nextCursor = payload.nextCursor;
+    if (!separate && hasMore) {
+      nextCursor = legacyFeedCursor(
+        this.getPeerCursor(payload.environmentId),
+        payload.threads.map((t) => t.updatedAt),
+        payload.items.map((i) => i.updatedAt),
+        limit,
+      );
+    }
+    this.ingestFeed({
+      ...payload,
+      isLocal: false,
+      syncedAt,
+      nextCursor,
+      ...(separate
+        ? { feedCursors: { threadCursor: payload.threadCursor, itemCursor: payload.itemCursor } }
+        : {}),
+    });
+    return hasMore === true;
+  }
+
+  getIndexUpdatedAt(): string {
+    const row = this.#db
+      .prepare("SELECT MAX(last_synced_at) AS updated_at FROM fleet_peers")
+      .get() as { updated_at: string | null };
+    return row.updated_at ?? "1970-01-01T00:00:00.000Z";
+  }
+
+  /**
+   * How far back the mirror reaches: the latest of each mirrored Mac's oldest kept row, so a small
+   * Mac with old rows never hides a larger one whose older rows were evicted. Eviction drops rows
+   * by `updated_at`, and `fleet_items_updated_idx` makes each per-Mac minimum an index seek.
+   */
+  getMirrorReachAt(environmentId?: string): string | null {
+    const row = this.#db
+      .prepare(
+        `SELECT MAX(oldest) AS reach FROM (
+           SELECT (SELECT MIN(i.updated_at) FROM fleet_items i
+                   WHERE i.environment_id = p.environment_id) AS oldest
+           FROM fleet_peers p
+           WHERE p.is_local = 0 AND (?1 IS NULL OR p.environment_id = ?1)
+         )`,
+      )
+      .get(environmentId ?? null) as { reach: string | null } | undefined;
+    return row?.reach ?? null;
   }
 
   upsertPeer(input: {
@@ -305,6 +474,61 @@ export class FleetIndexDb {
       );
   }
 
+  listMirroredPeerIds(): ReadonlyArray<string> {
+    return (
+      this.#db.prepare("SELECT environment_id FROM fleet_peers WHERE is_local = 0").all() as Array<{
+        environment_id: string;
+      }>
+    ).map((row) => row.environment_id);
+  }
+
+  /** Removes everything mirrored from one Mac, cursors included, so a later pull starts over. */
+  dropPeer(environmentId: string): void {
+    this.#db.exec("BEGIN IMMEDIATE");
+    try {
+      const droppedRepos = (
+        this.#db
+          .prepare("SELECT repository FROM fleet_repo_presence WHERE environment_id = ?")
+          .all(environmentId) as Array<{ repository: string }>
+      ).map((row) => row.repository);
+      this.#db
+        .prepare(
+          `DELETE FROM fleet_items_fts WHERE rowid IN (
+             SELECT fts_rowid FROM fleet_fts_map WHERE environment_id = ?)`,
+        )
+        .run(environmentId);
+      for (const table of [
+        "fleet_fts_map",
+        "fleet_items",
+        "fleet_threads",
+        "fleet_repo_presence",
+        "fleet_feed_cursors",
+        "fleet_peers",
+      ]) {
+        this.#db.prepare(`DELETE FROM ${table} WHERE environment_id = ?`).run(environmentId);
+      }
+      // Auto-discovered repos only existed because some Mac had them cloned.
+      this.#db
+        .prepare(
+          `DELETE FROM fleet_repos
+           WHERE repository IN (${droppedRepos.map(() => "?").join(", ") || "NULL"})
+             AND manual = 0 AND dir IS NULL AND path IS NULL AND skip = 0
+             AND repository NOT IN (SELECT repository FROM fleet_repo_presence)`,
+        )
+        .run(...droppedRepos);
+      this.#db.exec("COMMIT");
+    } catch (error) {
+      this.#db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  dropMirroredPeers(): number {
+    const ids = this.listMirroredPeerIds();
+    for (const environmentId of ids) this.dropPeer(environmentId);
+    return ids.length;
+  }
+
   markPeerUnreachable(environmentId: string, label: string, errorMessage: string): void {
     this.#db
       .prepare(
@@ -328,6 +552,7 @@ export class FleetIndexDb {
     readonly threads: ReadonlyArray<FleetFeedThread>;
     readonly items: ReadonlyArray<FleetFeedItem>;
     readonly repos: ReadonlyArray<FleetFeedRepo>;
+    readonly feedCursors?: Pick<FleetFeedQuery, "threadCursor" | "itemCursor">;
   }): { readonly threadsUpserted: number; readonly itemsUpserted: number } {
     this.#db.exec("BEGIN IMMEDIATE");
     try {
@@ -341,17 +566,35 @@ export class FleetIndexDb {
         cursorUpdatedAt: input.nextCursor,
       });
 
+      if (!input.isLocal && !input.feedCursors) {
+        this.#db
+          .prepare("DELETE FROM fleet_feed_cursors WHERE environment_id = ?")
+          .run(input.environmentId);
+      }
+      if (input.feedCursors) {
+        this.#db
+          .prepare(`INSERT INTO fleet_feed_cursors (environment_id, thread_cursor, item_cursor)
+          VALUES (?, ?, ?) ON CONFLICT(environment_id) DO UPDATE SET
+          thread_cursor = excluded.thread_cursor, item_cursor = excluded.item_cursor`)
+          .run(
+            input.environmentId,
+            JSON.stringify(input.feedCursors.threadCursor ?? null),
+            JSON.stringify(input.feedCursors.itemCursor ?? null),
+          );
+      }
+
       const upsertThreadStmt = this.#db.prepare(`
         INSERT INTO fleet_threads (
           environment_id, thread_id, project_id, project_title, repository,
-          title, branch, archived, settled, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          title, branch, archived, settled, created_at, updated_at, workstream_lead
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(environment_id, thread_id) DO UPDATE SET
           project_id = excluded.project_id,
           project_title = excluded.project_title,
           repository = excluded.repository,
           title = excluded.title,
           branch = excluded.branch,
+          workstream_lead = excluded.workstream_lead,
           archived = excluded.archived,
           settled = excluded.settled,
           updated_at = excluded.updated_at
@@ -409,32 +652,48 @@ export class FleetIndexDb {
         { title: string; projectTitle: string; repository: string }
       >();
 
+      const refreshThreadFts = this.#db
+        .prepare(`UPDATE fleet_items_fts SET title = ?1, project_title = ?2, repository = ?3, machine_label = ?4
+          WHERE rowid IN (SELECT m.fts_rowid FROM fleet_items i JOIN fleet_fts_map m
+            ON m.environment_id = i.environment_id AND m.item_id = i.item_id
+            WHERE i.environment_id = ?5 AND i.thread_id = ?6)
+            AND (title IS NOT ?1 OR project_title IS NOT ?2 OR repository IS NOT ?3 OR machine_label IS NOT ?4)`);
+
       for (const t of input.threads) {
         upsertThreadStmt.run(
           input.environmentId,
           t.threadId,
           t.projectId,
           t.projectTitle,
-          t.repository,
+          t.repository ? normalizeRepoIdentifier(t.repository) : null,
           t.title,
           t.branch,
           t.archived ? 1 : 0,
           t.settled ? 1 : 0,
           t.createdAt,
           t.updatedAt,
+          t.workstreamLead ? 1 : 0,
         );
         threadMeta.set(t.threadId, {
           title: t.title,
           projectTitle: t.projectTitle,
-          repository: t.repository ?? "",
+          repository: t.repository ? (normalizeRepoIdentifier(t.repository) ?? "") : "",
         });
+        refreshThreadFts.run(
+          t.title,
+          t.projectTitle,
+          t.repository ? (normalizeRepoIdentifier(t.repository) ?? "") : "",
+          input.label,
+          input.environmentId,
+          t.threadId,
+        );
         // Maintain a dedicated title FTS row per thread so title-only matches always hit.
         const titleItemId = `title:${t.threadId}`;
         replaceFtsRow(
           t.title,
           `${t.title} ${t.branch ?? ""}`.trim(),
           t.projectTitle,
-          t.repository ?? "",
+          t.repository ? (normalizeRepoIdentifier(t.repository) ?? "") : "",
           input.label,
           input.environmentId,
           t.threadId,
@@ -516,13 +775,33 @@ export class FleetIndexDb {
           updated_at = excluded.updated_at
       `);
 
+      const reconcileProjectRepoStmt = this.#db.prepare(
+        "UPDATE fleet_threads SET repository = ? WHERE environment_id = ? AND project_id = ? AND repository IS NOT ?",
+      );
+      const reconcileProjectFtsStmt = this.#db.prepare(
+        `UPDATE fleet_items_fts SET repository = ?1
+         WHERE rowid IN (
+           SELECT m.fts_rowid FROM fleet_threads t
+           JOIN fleet_fts_map m
+             ON m.environment_id = t.environment_id AND m.item_id = 'title:' || t.thread_id
+           WHERE t.environment_id = ?2 AND t.project_id = ?3
+           UNION ALL
+           SELECT m.fts_rowid FROM fleet_threads t
+           JOIN fleet_items i
+             ON i.environment_id = t.environment_id AND i.thread_id = t.thread_id
+           JOIN fleet_fts_map m
+             ON m.environment_id = i.environment_id AND m.item_id = i.item_id
+           WHERE t.environment_id = ?2 AND t.project_id = ?3
+         ) AND repository IS NOT ?1`,
+      );
+
       for (const r of input.repos) {
         const normalized = normalizeRepoIdentifier(r.repository);
         if (!normalized) continue;
         upsertRepoStmt.run(
           normalized,
           r.remoteUrl ?? defaultRemoteUrlForRepo(normalized),
-          r.title || normalized.split("/")[1] || normalized,
+          r.title || normalized.split("/").at(-1) || normalized,
           r.defaultBranch,
           r.dir,
           r.path,
@@ -537,6 +816,15 @@ export class FleetIndexDb {
             r.workspaceRoot,
             input.syncedAt,
           );
+          const updatedThreads = reconcileProjectRepoStmt.run(
+            normalized,
+            input.environmentId,
+            r.projectId,
+            normalized,
+          );
+          if (updatedThreads.changes > 0) {
+            reconcileProjectFtsStmt.run(normalized, input.environmentId, r.projectId);
+          }
         }
       }
 
@@ -551,17 +839,21 @@ export class FleetIndexDb {
     }
   }
 
-  upsertCatalogRepo(input: FleetUpsertRepoInput, nowIso: string): void {
+  /**
+   * Saves a catalog entry. `manual` (the default) marks it saved by a person, so it outlives every
+   * Mac that has it cloned; discovery passes false and never clears an earlier manual save.
+   */
+  upsertCatalogRepo(input: FleetUpsertRepoInput, nowIso: string, manual = true): void {
     const normalized = normalizeRepoIdentifier(input.repository);
     if (!normalized) {
       throw new Error(`Invalid repository identifier: "${input.repository}"`);
     }
-    const repoName = normalized.split("/")[1] ?? normalized;
+    const repoName = normalized.split("/").at(-1) ?? normalized;
     this.#db
       .prepare(
         `INSERT INTO fleet_repos (
-           repository, remote_url, title, default_branch, dir, path, skip, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           repository, remote_url, title, default_branch, dir, path, skip, updated_at, manual
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(repository) DO UPDATE SET
            remote_url = COALESCE(excluded.remote_url, fleet_repos.remote_url),
            title = COALESCE(NULLIF(excluded.title, ''), fleet_repos.title),
@@ -569,7 +861,8 @@ export class FleetIndexDb {
            dir = COALESCE(excluded.dir, fleet_repos.dir),
            path = COALESCE(excluded.path, fleet_repos.path),
            skip = excluded.skip,
-           updated_at = excluded.updated_at`,
+           updated_at = excluded.updated_at,
+           manual = MAX(fleet_repos.manual, excluded.manual)`,
       )
       .run(
         normalized,
@@ -580,6 +873,7 @@ export class FleetIndexDb {
         input.path ?? null,
         input.skip ? 1 : 0,
         nowIso,
+        manual ? 1 : 0,
       );
   }
 
@@ -601,6 +895,7 @@ export class FleetIndexDb {
         title: input.title,
       },
       input.nowIso,
+      false,
     );
     this.#db
       .prepare(
@@ -674,55 +969,90 @@ export class FleetIndexDb {
     }));
   }
 
-  exportLocalFeed(input: {
-    readonly localEnvironmentId: string;
-    readonly localLabel: string;
-    readonly since: string | null;
-    readonly limit: number;
-    readonly generatedAt: string;
-  }): {
-    readonly environmentId: EnvironmentId;
-    readonly label: string;
-    readonly generatedAt: string;
-    readonly nextCursor: string | null;
-    readonly threads: ReadonlyArray<FleetFeedThread>;
-    readonly items: ReadonlyArray<FleetFeedItem>;
-    readonly repos: ReadonlyArray<FleetFeedRepo>;
-  } {
+  exportLocalFeed(
+    input: FleetFeedQuery & {
+      readonly localEnvironmentId: string;
+      readonly localLabel: string;
+      readonly limit: number;
+      readonly generatedAt: string;
+    },
+  ): FleetFeedPayload {
     const clampedLimit = Math.max(1, Math.min(input.limit, 2000));
-    const sinceParam = input.since ?? "";
+    const threadSince =
+      input.threadCursor === undefined
+        ? (input.since ?? "")
+        : (input.threadCursor?.updatedAt ?? "");
+    const itemSince =
+      input.itemCursor === undefined ? (input.since ?? "") : (input.itemCursor?.updatedAt ?? "");
 
-    const threadRows = this.#db
-      .prepare(
-        `SELECT thread_id, project_id, project_title, repository, title, branch,
-                archived, settled, created_at, updated_at
-         FROM fleet_threads
-         WHERE environment_id = ? AND updated_at > ?
-         ORDER BY updated_at ASC
-         LIMIT ?`,
-      )
-      .all(input.localEnvironmentId, sinceParam, clampedLimit) as Array<{
+    const allThreadRows = (
+      input.threadCursor
+        ? this.#db
+            .prepare(
+              `SELECT thread_id, project_id, project_title, repository, title, branch,
+                      archived, settled, created_at, updated_at, workstream_lead
+               FROM fleet_threads
+               WHERE environment_id = ? AND (updated_at, thread_id) > (?, ?)
+               ORDER BY updated_at ASC, thread_id ASC
+               LIMIT ?`,
+            )
+            .all(
+              input.localEnvironmentId,
+              input.threadCursor.updatedAt,
+              input.threadCursor.id,
+              clampedLimit + 1,
+            )
+        : this.#db
+            .prepare(
+              `SELECT thread_id, project_id, project_title, repository, title, branch,
+                      archived, settled, created_at, updated_at, workstream_lead
+               FROM fleet_threads
+               WHERE environment_id = ? AND updated_at > ?
+               ORDER BY updated_at ASC, thread_id ASC
+               LIMIT ?`,
+            )
+            .all(input.localEnvironmentId, threadSince, clampedLimit + 1)
+    ) as Array<{
       thread_id: string;
       project_id: string;
       project_title: string;
       repository: string | null;
       title: string;
       branch: string | null;
+      workstream_lead: number;
       archived: number;
       settled: number;
       created_at: string;
       updated_at: string;
     }>;
 
-    const itemRows = this.#db
-      .prepare(
-        `SELECT item_id, thread_id, source, text, created_at, updated_at
-         FROM fleet_items
-         WHERE environment_id = ? AND updated_at > ?
-         ORDER BY updated_at ASC
-         LIMIT ?`,
-      )
-      .all(input.localEnvironmentId, sinceParam, clampedLimit * 4) as Array<{
+    const threadRows = allThreadRows.slice(0, clampedLimit);
+    const allItemRows = (
+      input.itemCursor
+        ? this.#db
+            .prepare(
+              `SELECT item_id, thread_id, source, text, created_at, updated_at
+               FROM fleet_items
+               WHERE environment_id = ? AND (updated_at, item_id) > (?, ?)
+               ORDER BY updated_at ASC, item_id ASC
+               LIMIT ?`,
+            )
+            .all(
+              input.localEnvironmentId,
+              input.itemCursor.updatedAt,
+              input.itemCursor.id,
+              clampedLimit * 4 + 1,
+            )
+        : this.#db
+            .prepare(
+              `SELECT item_id, thread_id, source, text, created_at, updated_at
+               FROM fleet_items
+               WHERE environment_id = ? AND updated_at > ?
+               ORDER BY updated_at ASC, item_id ASC
+               LIMIT ?`,
+            )
+            .all(input.localEnvironmentId, itemSince, clampedLimit * 4 + 1)
+    ) as Array<{
       item_id: string;
       thread_id: string;
       source: FleetSearchSource;
@@ -731,6 +1061,7 @@ export class FleetIndexDb {
       updated_at: string;
     }>;
 
+    const itemRows = allItemRows.slice(0, clampedLimit * 4);
     const repoRows = this.#db
       .prepare(
         `SELECT r.repository, r.remote_url, r.title, r.default_branch, r.dir, r.path, r.skip,
@@ -752,19 +1083,30 @@ export class FleetIndexDb {
       workspace_root: string | null;
     }>;
 
-    let maxUpdatedAt: string | null = input.since;
-    for (const t of threadRows) {
-      if (!maxUpdatedAt || t.updated_at > maxUpdatedAt) maxUpdatedAt = t.updated_at;
-    }
-    for (const i of itemRows) {
-      if (!maxUpdatedAt || i.updated_at > maxUpdatedAt) maxUpdatedAt = i.updated_at;
-    }
+    const threadsHasMore = allThreadRows.length > clampedLimit;
+    const itemsHasMore = allItemRows.length > clampedLimit * 4;
+    const threadEnd = threadRows.at(-1);
+    const itemEnd = itemRows.at(-1);
+    const nextCursor = legacyFeedCursor(
+      input.since,
+      threadRows.map((t) => t.updated_at),
+      itemRows.map((i) => i.updated_at),
+      clampedLimit,
+    );
 
     return {
       environmentId: EnvironmentId.make(input.localEnvironmentId),
       label: input.localLabel,
       generatedAt: input.generatedAt,
-      nextCursor: maxUpdatedAt,
+      nextCursor,
+      threadCursor: threadEnd
+        ? { updatedAt: threadEnd.updated_at, id: threadEnd.thread_id }
+        : (input.threadCursor ?? null),
+      itemCursor: itemEnd
+        ? { updatedAt: itemEnd.updated_at, id: itemEnd.item_id }
+        : (input.itemCursor ?? null),
+      threadsHasMore,
+      itemsHasMore,
       threads: threadRows.map((t) => ({
         threadId: ThreadId.make(t.thread_id),
         projectId: ProjectId.make(t.project_id),
@@ -772,6 +1114,7 @@ export class FleetIndexDb {
         repository: t.repository,
         title: t.title,
         branch: t.branch,
+        ...(t.workstream_lead === 1 ? { workstreamLead: true } : {}),
         archived: t.archived === 1,
         settled: t.settled === 1,
         createdAt: t.created_at,
@@ -821,6 +1164,7 @@ export class FleetIndexDb {
            t.repository,
            t.title,
            t.branch,
+           t.workstream_lead,
            t.archived,
            t.settled,
            t.updated_at,
@@ -861,6 +1205,7 @@ export class FleetIndexDb {
       repository: string | null;
       title: string;
       branch: string | null;
+      workstream_lead: number;
       archived: number;
       settled: number;
       updated_at: string;
@@ -888,6 +1233,7 @@ export class FleetIndexDb {
         branch: row.branch,
         source: row.source,
         snippet: makeSnippet(row.matched_text || row.title, input.query),
+        ...(row.workstream_lead === 1 ? { workstreamLead: true } : {}),
         archived: row.archived === 1,
         settled: row.settled === 1,
         reachable: row.reachable === 1,
@@ -901,53 +1247,97 @@ export class FleetIndexDb {
     return matches;
   }
 
-  /** Prunes oldest mirrored non-local items if the SQLite file exceeds `maxMirrorBytes`. */
+  #mirroredUsage(): Array<{ environment_id: string; bytes: number }> {
+    // Logical row bytes include the FTS copy and mapping. Shared pages, free space and WAL
+    // cannot be attributed to a peer and must never make local history evict mirrored data.
+    return this.#db
+      .prepare(`
+      SELECT environment_id, SUM(bytes) AS bytes FROM (
+        SELECT t.environment_id, ${THREAD_BYTES} AS bytes
+        FROM fleet_threads t JOIN fleet_peers p ON p.environment_id = t.environment_id WHERE p.is_local = 0
+        UNION ALL
+        SELECT i.environment_id, ${ITEM_BYTES} AS bytes
+        FROM fleet_items i JOIN fleet_peers p ON p.environment_id = i.environment_id WHERE p.is_local = 0
+        UNION ALL
+        SELECT f.environment_id, ${FTS_BYTES} AS bytes
+        FROM fleet_peers p JOIN fleet_fts_map m ON m.environment_id = p.environment_id
+        CROSS JOIN fleet_items_fts f ON f.rowid = m.fts_rowid WHERE p.is_local = 0
+      ) GROUP BY environment_id
+    `)
+      .all() as Array<{ environment_id: string; bytes: number }>;
+  }
+
+  getMirroredBytes(): number {
+    return this.#mirroredUsage().reduce((sum, peer) => sum + peer.bytes, 0);
+  }
+
   enforceDiskBudget(maxMirrorBytes: number): number {
-    if (this.dbPath === ":memory:") return 0;
-    const currentSize = this.getDbBytes();
-    if (currentSize <= maxMirrorBytes) return 0;
-
-    const toDelete = this.#db
-      .prepare(
-        `SELECT i.environment_id, i.item_id
-         FROM fleet_items i
-         JOIN fleet_peers p ON p.environment_id = i.environment_id
-         WHERE p.is_local = 0
-         ORDER BY i.updated_at ASC
-         LIMIT 500`,
+    // On disk, total DB bytes upper-bound logical mirrored bytes; skip the full scan when under cap.
+    if (this.dbPath !== ":memory:" && this.getDbBytes() <= maxMirrorBytes) return 0;
+    const usage = this.#mirroredUsage();
+    let total = usage.reduce((sum, peer) => sum + peer.bytes, 0);
+    if (total <= maxMirrorBytes) return 0;
+    const candidates = this.#db.prepare(`
+      SELECT i.item_id, i.updated_at, 0 AS is_thread, ${ITEM_BYTES} + COALESCE((
+        SELECT ${FTS_BYTES} FROM fleet_fts_map m JOIN fleet_items_fts f ON f.rowid = m.fts_rowid
+        WHERE m.environment_id = i.environment_id AND m.item_id = i.item_id
+      ), 0) AS bytes FROM fleet_items i
+      WHERE i.environment_id = ?
+      UNION ALL
+      SELECT t.thread_id, t.updated_at, 1 AS is_thread, ${THREAD_BYTES} + COALESCE((
+        SELECT ${FTS_BYTES} FROM fleet_fts_map m JOIN fleet_items_fts f ON f.rowid = m.fts_rowid
+        WHERE m.environment_id = t.environment_id AND m.item_id = 'title:' || t.thread_id
+      ), 0) AS bytes FROM fleet_threads t
+      WHERE t.environment_id = ? AND NOT EXISTS (
+        SELECT 1 FROM fleet_items i WHERE i.environment_id = t.environment_id AND i.thread_id = t.thread_id
       )
-      .all() as Array<{ environment_id: string; item_id: string }>;
-
-    if (toDelete.length === 0) return 0;
-
+      ORDER BY updated_at ASC, item_id ASC LIMIT 500
+    `);
+    const delFts = this.#db.prepare(`DELETE FROM fleet_items_fts WHERE rowid IN (
+      SELECT fts_rowid FROM fleet_fts_map WHERE environment_id = ? AND item_id = ?)`);
+    const delMap = this.#db.prepare(
+      "DELETE FROM fleet_fts_map WHERE environment_id = ? AND item_id = ?",
+    );
+    const delItem = this.#db.prepare(
+      "DELETE FROM fleet_items WHERE environment_id = ? AND item_id = ?",
+    );
+    const delThread = this.#db.prepare(
+      "DELETE FROM fleet_threads WHERE environment_id = ? AND thread_id = ?",
+    );
+    const pending = new Map<string, Array<{ item_id: string; is_thread: number; bytes: number }>>();
+    let deleted = 0;
     this.#db.exec("BEGIN IMMEDIATE");
     try {
-      const delItem = this.#db.prepare(
-        "DELETE FROM fleet_items WHERE environment_id = ? AND item_id = ?",
-      );
-      const lookupFts = this.#db.prepare(
-        "SELECT fts_rowid FROM fleet_fts_map WHERE environment_id = ? AND item_id = ?",
-      );
-      const delFts = this.#db.prepare("DELETE FROM fleet_items_fts WHERE rowid = ?");
-      const delMap = this.#db.prepare(
-        "DELETE FROM fleet_fts_map WHERE environment_id = ? AND item_id = ?",
-      );
-      for (const row of toDelete) {
-        delItem.run(row.environment_id, row.item_id);
-        const mapped = lookupFts.get(row.environment_id, row.item_id) as
-          | { fts_rowid?: number }
-          | undefined;
-        if (mapped?.fts_rowid !== undefined) {
-          delFts.run(mapped.fts_rowid);
-          delMap.run(row.environment_id, row.item_id);
+      while (total > maxMirrorBytes) {
+        const largest = usage.toSorted(
+          (a, b) => b.bytes - a.bytes || a.environment_id.localeCompare(b.environment_id),
+        )[0];
+        if (!largest || largest.bytes === 0) break;
+        let rows = pending.get(largest.environment_id);
+        if (!rows?.length) {
+          rows = candidates.all(largest.environment_id, largest.environment_id) as Array<{
+            item_id: string;
+            is_thread: number;
+            bytes: number;
+          }>;
+          pending.set(largest.environment_id, rows);
         }
+        const row = rows.shift();
+        if (!row) break;
+        const key = row.is_thread === 1 ? `title:${row.item_id}` : row.item_id;
+        delFts.run(largest.environment_id, key);
+        delMap.run(largest.environment_id, key);
+        (row.is_thread === 1 ? delThread : delItem).run(largest.environment_id, row.item_id);
+        deleted++;
+        total -= row.bytes;
+        largest.bytes -= row.bytes;
       }
       this.#db.exec("COMMIT");
     } catch (err) {
       this.#db.exec("ROLLBACK");
       throw err;
     }
-    return toDelete.length;
+    return deleted;
   }
 
   getDbBytes(): number {
@@ -972,7 +1362,8 @@ export class FleetIndexDb {
       .prepare(
         `SELECT p.environment_id, p.label, p.reachable, p.is_local, p.last_synced_at, p.last_error,
                 (SELECT COUNT(*) FROM fleet_threads t WHERE t.environment_id = p.environment_id) AS thread_count,
-                (SELECT COUNT(*) FROM fleet_items i WHERE i.environment_id = p.environment_id) AS item_count
+                (SELECT COUNT(*) FROM fleet_items i WHERE i.environment_id = p.environment_id) AS item_count,
+                (SELECT MIN(created_at) FROM fleet_items i WHERE i.environment_id = p.environment_id) AS oldest_item_at
          FROM fleet_peers p
          ORDER BY p.is_local DESC, p.label ASC`,
       )
@@ -985,6 +1376,7 @@ export class FleetIndexDb {
       last_error: string | null;
       thread_count: number;
       item_count: number;
+      oldest_item_at: string | null;
     }>;
 
     const repoCountRow = this.#db.prepare("SELECT COUNT(*) AS cnt FROM fleet_repos").get() as {
@@ -1000,6 +1392,7 @@ export class FleetIndexDb {
       lastError: p.last_error,
       threadCount: p.thread_count,
       itemCount: p.item_count,
+      oldestItemAt: p.oldest_item_at,
     }));
 
     return {
@@ -1007,6 +1400,7 @@ export class FleetIndexDb {
       localLabel,
       config: this.getConfig(),
       dbBytes: this.getDbBytes(),
+      mirroredBytes: this.getMirroredBytes(),
       totalThreads: peers.reduce((sum, p) => sum + p.threadCount, 0),
       totalItems: peers.reduce((sum, p) => sum + p.itemCount, 0),
       totalRepos: repoCountRow?.cnt ?? 0,

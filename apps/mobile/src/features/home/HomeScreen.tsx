@@ -125,6 +125,7 @@ import {
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
+import { isMtalkAppProject, withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
@@ -361,17 +362,18 @@ export function HomeScreen(props: HomeScreenProps) {
   });
 
   const { projects, selectedEnvironmentId, projectGroupingMode } = props;
+  const listedProjects = withoutIdleMtalkAppProjects(projects, props.threads);
   const projectScopes = useMemo(
     () =>
       buildHomeProjectScopes(
         {
-          projects,
+          projects: listedProjects,
           environmentId: selectedEnvironmentId,
           projectGroupingMode,
         },
         m,
       ),
-    [projects, selectedEnvironmentId, projectGroupingMode, m],
+    [listedProjects, selectedEnvironmentId, projectGroupingMode, m],
   );
   const projectIconFallbacksByKey = useMemo(
     () => homeProjectIconFallbacksByKey(projectScopes),
@@ -833,7 +835,11 @@ export function HomeScreen(props: HomeScreenProps) {
     props.selectedEnvironmentId === null
       ? null
       : (environmentLabelsById.get(props.selectedEnvironmentId) ?? "this environment");
-  const emptyState = deriveHomeEmptyState(props.catalogState, props.projects.length, m);
+  const emptyState = deriveHomeEmptyState(
+    props.catalogState,
+    props.projects.filter((project) => !isMtalkAppProject(project)).length,
+    m,
+  );
   const bottomNotice = (
     <ThreadUndoNotice
       visible={props.visible}
@@ -1037,6 +1043,7 @@ export function HomeScreen(props: HomeScreenProps) {
                       <FleetSearchSection
                         query={props.searchQuery}
                         environmentIds={searchEnvironmentIds}
+                        selectedEnvironmentId={props.selectedEnvironmentId}
                         onSelectThread={(environmentId, threadId) => {
                           const target = props.threads.find(
                             (candidate) =>

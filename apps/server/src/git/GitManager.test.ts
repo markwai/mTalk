@@ -314,6 +314,7 @@ function createTextGeneration(
       Effect.succeed({
         title: "Update workflow",
       }),
+    generateWorkstreamJson: () => Effect.die("unused"),
     generateReviewGuide: () => Effect.succeed({ stops: [] }),
     generateTranscriptionPostProcessing: () =>
       Effect.succeed({ transcription: "processed transcript" }),
@@ -365,6 +366,7 @@ function createTextGeneration(
             }),
         ),
       ),
+    generateWorkstreamJson: () => Effect.die("unused"),
     generateReviewGuide: (input) => implementation.generateReviewGuide(input),
     generateTranscriptionPostProcessing: (input) =>
       implementation.generateTranscriptionPostProcessing(input),

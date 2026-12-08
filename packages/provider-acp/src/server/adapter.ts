@@ -774,7 +774,8 @@ export interface AcpAdapterV2Flavor {
   /**
    * Finalize a settled turn held only by running commands once the session has been silent for
    * `timeout`, so a command that never reports back cannot leave the thread in Working forever.
-   * Other holds (questions, schedules, subagents) keep the turn open as before.
+   * Other holds (questions, schedules, subagents) keep the turn open as before. While the
+   * prompt is still open, such a command stops holding off `promptInactivityTimeout` instead.
    */
   readonly postSettleCommandHold?: {
     readonly timeout: Duration.Input;
@@ -2140,6 +2141,8 @@ interface ActiveAcpTurn {
   nativePromptId: string | undefined;
   /** Clock millis of the prompt's last progress, for `promptInactivityTimeout`. */
   lastProgressAt: number;
+  /** Like `lastProgressAt`, but a paused inactivity watchdog re-arming leaves it alone. */
+  lastHeardAt: number;
   inactivityWatchdog: Fiber.Fiber<void> | undefined;
   inactivityOutcomeCheck: AcpPromptOutcomeCheck | undefined;
   /** The outcome check of the turn's first prompt, which later prompt-steers build on. */
@@ -3596,7 +3599,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             ) {
               return;
             }
-            context.lastProgressAt = yield* Clock.currentTimeMillis;
+            context.lastProgressAt = context.lastHeardAt = yield* Clock.currentTimeMillis;
           });
         const closeAgentRequest = (agentRequests: Set<string>, requestId: string) =>
           Effect.suspend(() =>
@@ -10820,11 +10823,18 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
 
         const promptInactivityPaused = Effect.fn("AcpAdapterV2.promptInactivityPaused")(function* (
           context: ActiveAcpTurn,
+          now: number,
         ) {
           if (openAgentRequests.size > 0) return true;
           if ((yield* Ref.get(pendingRuntimeRequests)).size > 0) return true;
+          // agy keeps session/prompt open while a background command runs, so a command that
+          // never returns would otherwise hold the turn forever.
+          const hold = flavor.postSettleCommandHold;
+          const commandHoldSpent =
+            hold !== undefined && now - context.lastHeardAt >= Duration.toMillis(hold.timeout);
           for (const tool of context.tools.values()) {
             const status = toolStatus(tool.status);
+            if (commandHoldSpent && status === "running" && hold.isCommand(tool)) continue;
             if (status === "pending" || status === "running" || status === "waiting") return true;
           }
           for (const subagent of context.subagents.values()) {
@@ -10856,7 +10866,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               if (yield* Deferred.isDone(context.promptWireSettled)) return "done" as const;
               const now = yield* Clock.currentTimeMillis;
               if (context.lastProgressAt + timeoutMillis > now) return "rearm" as const;
-              if (yield* promptInactivityPaused(context)) {
+              if (yield* promptInactivityPaused(context, now)) {
                 context.lastProgressAt = now;
                 return "rearm" as const;
               }
@@ -10885,7 +10895,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 yield* finalizeTurn(context, "completed");
                 return "retired" as const;
               }
-              const minutes = Math.max(1, Math.round(timeoutMillis / 60_000));
+              const silentMillis = Math.max(timeoutMillis, now - context.lastHeardAt);
+              const minutes = Math.max(1, Math.round(silentMillis / 60_000));
               yield* finalizeTurn(
                 context,
                 "failed",
@@ -10925,7 +10936,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           yield* Deferred.await(dispatched);
           const dispatchedAt = yield* Clock.currentTimeMillis;
           if (context.promptDispatched !== dispatched) return;
-          context.lastProgressAt = dispatchedAt;
+          context.lastProgressAt = context.lastHeardAt = dispatchedAt;
           while (context.promptDispatched === dispatched) {
             const sliceStartedAt = yield* Clock.currentTimeMillis;
             const remaining = context.lastProgressAt + timeoutMillis - sliceStartedAt;
@@ -10939,7 +10950,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 context.promptDispatched === dispatched &&
                 now - sliceStartedAt > slice + ACP_HOST_SLEEP_TOLERANCE_MILLIS
               ) {
-                context.lastProgressAt = now;
+                context.lastProgressAt = context.lastHeardAt = now;
               }
               continue;
             }
@@ -11692,6 +11703,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               replyOpen: false,
               nativePromptId: undefined,
               lastProgressAt: 0,
+              lastHeardAt: 0,
               inactivityWatchdog: undefined,
               inactivityOutcomeCheck: undefined,
               turnOutcomeCheck: undefined,

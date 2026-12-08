@@ -196,6 +196,18 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`restart`,
     msg({ context: "settings search keyword" })`manage environments`,
   ],
+  // mTalk: Your mTalk App rows (mtalk/app/settingsSection.ts).
+  MtalkAppAsk: [
+    msg({ context: "settings search keyword" })`settings chat`,
+    msg({ context: "settings search keyword" })`config`,
+  ],
+  SettingsMtalkAppChanges: [
+    msg({ context: "settings search keyword" })`undo`,
+    msg({ context: "settings search keyword" })`history`,
+    msg({ context: "settings search keyword" })`revert`,
+    msg({ context: "settings search keyword" })`settings chat`,
+    msg({ context: "settings search keyword" })`config`,
+  ],
   SettingsAbout: [
     msg({ context: "settings search keyword" })`version`,
     msg({ context: "settings search keyword" })`diagnostics`,
@@ -206,13 +218,20 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`terms`,
     msg({ context: "settings search keyword" })`open source licenses`,
   ],
-} satisfies Partial<Record<SettingsPageTarget | "account", readonly (string | Msg)[]>>;
+} satisfies Partial<
+  Record<
+    SettingsPageTarget | "account" | "MtalkAppAsk" | "SettingsMtalkAppChanges",
+    readonly (string | Msg)[]
+  >
+>;
 const termsById: ReadonlyMap<string, readonly (string | Msg)[]> = new Map(
   Object.entries(SETTINGS_SEARCH_TERMS),
 );
 
 export interface SettingsSearchRow {
   readonly id: string;
+  /** The keyword entry for rows that repeat per machine and so need distinct ids. */
+  readonly searchId?: string;
   readonly label: string;
 }
 
@@ -241,7 +260,7 @@ export function filterSettingsSections<
             [
               row.label,
               ...(section ? [section] : []),
-              ...(termsById.get(row.id) ?? []).map((term) => resolve(term)),
+              ...(termsById.get(row.searchId ?? row.id) ?? []).map((term) => resolve(term)),
             ],
             options,
           ),

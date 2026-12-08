@@ -5,13 +5,746 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Local git clone test fixture.
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  EventId,
+  ProjectId,
+  ThreadId,
+  type FleetFeedThread,
+  type FleetFeedItem,
+  type FleetFeedQuery,
+  type PeerLink,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
-import { FleetIndexDb, buildSafeFtsQuery, normalizeRepoIdentifier } from "./FleetIndexDb.ts";
-import { summarizeToolTurnItem } from "./FleetIndexer.ts";
+import { FleetIndexDb, buildSafeFtsQuery } from "./FleetIndexDb.ts";
+import { normalizeRepoIdentifier, fleetRepositoryIdentity } from "./FleetRepository.ts";
+import { scanLocalState, summarizeToolTurnItem } from "./FleetIndexer.ts";
 import { parseReposJsonText, resolveCloneDestination } from "./FleetService.ts";
+
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as DateTime from "effect/DateTime";
+import * as TestClock from "effect/testing/TestClock";
+import * as ServerConfig from "../../config.ts";
+import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
+import * as PeerLinks from "../../peer/PeerLinks.ts";
+import * as FleetProfileService from "../remote/FleetProfileService.ts";
+import * as FleetService from "./FleetService.ts";
+
+const peerEnv = EnvironmentId.make("peer");
+const localEnv = EnvironmentId.make("local");
+const timestamp = (n: number) =>
+  DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 11, 1, 0, 0, n)));
+const thread = (id: number, updatedAt = timestamp(id)): FleetFeedThread => ({
+  threadId: ThreadId.make(`thread:${id.toString().padStart(5, "0")}`),
+  projectId: ProjectId.make("project"),
+  projectTitle: "Project",
+  repository: null,
+  title: `Thread ${id}`,
+  branch: null,
+  archived: false,
+  settled: false,
+  createdAt: updatedAt,
+  updatedAt,
+});
+const item = (id: number, updatedAt = timestamp(id)): FleetFeedItem => ({
+  itemId: `msg:${id.toString().padStart(5, "0")}`,
+  threadId: thread(id % 600).threadId,
+  source: "user",
+  text: `Message ${id}`,
+  createdAt: updatedAt,
+  updatedAt,
+});
+function seed(
+  db: FleetIndexDb,
+  environmentId: string,
+  threads: FleetFeedThread[],
+  items: FleetFeedItem[],
+  isLocal = true,
+) {
+  db.ingestFeed({
+    environmentId,
+    label: environmentId,
+    isLocal,
+    syncedAt: timestamp(4000),
+    nextCursor: null,
+    threads,
+    items,
+    repos: [],
+  });
+}
+const hostChoice = (environmentId: EnvironmentId | null) => ({
+  version: 1 as const,
+  environmentId,
+  label: environmentId,
+  savedAt: timestamp(1),
+});
+const publishedPeer = (environmentId: EnvironmentId, url = "https://peer.example") => ({
+  version: 1 as const,
+  environmentId,
+  label: environmentId === peerEnv ? "Peer" : environmentId,
+  platform: "darwin",
+  endpoints: [{ kind: "cloudflare" as const, url }],
+  updatedAt: timestamp(1),
+});
+// The fleet profile as the search host reads it: this Mac is the host and one peer is published.
+let fleetView: FleetProfileService.FleetSearchHostView;
+let mintedFeedCredentials: Array<{ targetBaseUrl: string; expectedEnvironmentId: EnvironmentId }>;
+let mintFailure: FleetProfileService.FeedPurposeUnsupported | null;
+// Which environment each host's public descriptor names, and the probes made of it.
+let answeringAs: Map<string, EnvironmentId>;
+let probes: string[];
+const resetFleetView = () => {
+  fleetView = {
+    localEnvironmentId: localEnv,
+    searchHost: hostChoice(localEnv),
+    fleetKnown: true,
+    searchHostKnown: true,
+    environments: [publishedPeer(localEnv, "https://local.example"), publishedPeer(peerEnv)],
+  };
+  mintedFeedCredentials = [];
+  mintFailure = null;
+  answeringAs = new Map([["peer.example", peerEnv]]);
+  probes = [];
+};
+resetFleetView();
+const serviceDependencies = Layer.mergeAll(
+  ProjectStore.layer,
+  Layer.mock(ServerEnvironment.ServerEnvironment)({
+    getDescriptor: Effect.succeed({
+      environmentId: localEnv,
+      label: "Local",
+      platform: { os: "darwin", arch: "arm64" },
+      serverVersion: "test",
+      capabilities: { repositoryIdentity: true },
+    }),
+  }),
+  Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+    resolve: () => Effect.succeed(null),
+  }),
+  Layer.mock(FleetProfileService.FleetProfileService)({
+    searchHostView: Effect.sync(() => fleetView),
+    mintFeedCredential: (input) =>
+      mintFailure
+        ? Effect.fail(mintFailure)
+        : Effect.sync(() => {
+            mintedFeedCredentials.push(input);
+            return {
+              environmentId: input.expectedEnvironmentId,
+              label: "Feed",
+              pairingCode: `feed-token-${mintedFeedCredentials.length}`,
+              expiresAt: timestamp(9000),
+            };
+          }),
+  }),
+).pipe(
+  Layer.provideMerge(SqlitePersistence.layerMemory),
+  Layer.provideMerge(ServerConfig.layerTest("/test", { prefix: "mtalk-fleet-test-" })),
+  Layer.provideMerge(NodeServices.layer),
+);
+
+/** Answers each Mac's public descriptor from `answeringAs`, then hands other requests on. */
+const answering =
+  (handler: typeof fetch): typeof fetch =>
+  async (url, init) => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname === "/.well-known/t3/environment") {
+      probes.push(parsed.origin);
+      const environmentId = answeringAs.get(parsed.host);
+      return environmentId
+        ? Response.json({ environmentId, label: environmentId })
+        : new Response("not found", { status: 404 });
+    }
+    return handler(url, init);
+  };
+const makeFleet = (options: FleetService.FleetServiceOptions) =>
+  FleetService.make({
+    ...options,
+    ...(options.fetchFn ? { fetchFn: answering(options.fetchFn) } : {}),
+  });
+const peerPage = (threads = [thread(1)], items = [item(1)]) =>
+  Response.json({
+    environmentId: peerEnv,
+    label: "Peer",
+    generatedAt: timestamp(5000),
+    nextCursor: timestamp(1),
+    threads,
+    items,
+    repos: [],
+  });
+
+const withServices = <A, E, R>(program: Effect.Effect<A, E, R>) =>
+  Effect.sync(resetFleetView).pipe(
+    Effect.andThen(program),
+    Effect.provide(serviceDependencies),
+    Effect.scoped,
+  );
+
+describe("fleet regression proof", () => {
+  it.each([false, true])(
+    "pages 600 threads and 3000 items without losing skewed or tied timestamps (ties=%s)",
+    (ties) => {
+      const source = new FleetIndexDb(":memory:");
+      const mirror = new FleetIndexDb(":memory:");
+      try {
+        seed(
+          source,
+          peerEnv,
+          Array.from({ length: 600 }, (_, n) => thread(n, timestamp(ties ? 1 : 3000 + n))),
+          Array.from({ length: 3000 }, (_, n) => item(n, timestamp(ties ? 1 : n))),
+        );
+        let cursors: Pick<FleetFeedQuery, "threadCursor" | "itemCursor"> = {};
+        for (let pages = 0; pages < 10; pages++) {
+          const page = source.exportLocalFeed({
+            localEnvironmentId: peerEnv,
+            localLabel: "Peer",
+            since: mirror.getPeerCursor(peerEnv),
+            ...cursors,
+            limit: 500,
+            generatedAt: timestamp(5000),
+          });
+          mirror.ingestFeed({ ...page, isLocal: false, syncedAt: timestamp(5000) });
+          cursors = {
+            threadCursor: page.threadCursor ?? null,
+            itemCursor: page.itemCursor ?? null,
+          };
+          if (!page.threadsHasMore && !page.itemsHasMore) break;
+        }
+        const status = mirror.getStatus(localEnv, "Local");
+        expect({ threads: status.totalThreads, items: status.totalItems }).toEqual({
+          threads: 600,
+          items: 3000,
+        });
+        const end = source.exportLocalFeed({
+          localEnvironmentId: peerEnv,
+          localLabel: "Peer",
+          since: mirror.getPeerCursor(peerEnv),
+          ...cursors,
+          limit: 500,
+          generatedAt: timestamp(5000),
+        });
+        expect(end.threads).toHaveLength(0);
+        expect(end.items).toHaveLength(0);
+      } finally {
+        source.close();
+        mirror.close();
+      }
+    },
+  );
+
+  it("advances a legacy feed to the older list end when either list is full", () => {
+    const mirror = new FleetIndexDb(":memory:");
+    try {
+      const payload = {
+        environmentId: peerEnv,
+        label: "Peer",
+        generatedAt: timestamp(5000),
+        nextCursor: timestamp(3599),
+        repos: [],
+        threads: Array.from({ length: 500 }, (_, n) => thread(n, timestamp(3100 + n))),
+        items: Array.from({ length: 2000 }, (_, n) => item(n)),
+      };
+      expect(mirror.ingestPeerPage(payload, timestamp(5000))).toBe(true);
+      expect(mirror.getPeerCursor(peerEnv)).toBe(timestamp(1998));
+      expect(
+        mirror.ingestPeerPage(
+          { ...payload, threads: [], items: [item(2999)], nextCursor: timestamp(2999) },
+          timestamp(5001),
+        ),
+      ).toBe(false);
+      expect(mirror.getPeerCursor(peerEnv)).toBe(timestamp(2999));
+    } finally {
+      mirror.close();
+    }
+  });
+
+  it("keeps an oversized legacy timestamp boundary pending until the peer supports tie-breakers", () => {
+    const source = new FleetIndexDb(":memory:");
+    const mirror = new FleetIndexDb(":memory:");
+    try {
+      seed(
+        source,
+        peerEnv,
+        [thread(0, timestamp(2))],
+        Array.from({ length: 3000 }, (_, n) => item(n, timestamp(1))),
+      );
+      const page = source.exportLocalFeed({
+        localEnvironmentId: peerEnv,
+        localLabel: "Peer",
+        since: null,
+        limit: 500,
+        generatedAt: timestamp(5000),
+      });
+      const {
+        threadCursor: _thread,
+        itemCursor: _item,
+        threadsHasMore: _threadsMore,
+        itemsHasMore: _itemsMore,
+        ...legacy
+      } = page;
+      expect(mirror.ingestPeerPage({ ...legacy, nextCursor: timestamp(2) }, timestamp(5000))).toBe(
+        true,
+      );
+      expect(mirror.getPeerCursor(peerEnv)).toBeNull();
+      for (let n = 0; n < 3; n++) {
+        const upgraded = source.exportLocalFeed({
+          localEnvironmentId: peerEnv,
+          localLabel: "Peer",
+          since: mirror.getPeerCursor(peerEnv),
+          ...mirror.getPeerFeedCursors(peerEnv),
+          limit: 500,
+          generatedAt: timestamp(5000),
+        });
+        if (!mirror.ingestPeerPage(upgraded, timestamp(5000))) break;
+      }
+      expect(mirror.getStatus(localEnv, "Local").totalItems).toBe(3000);
+    } finally {
+      source.close();
+      mirror.close();
+    }
+  });
+
+  it("counts only mirrored data and evicts oldest rows of the largest peer first", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-budget-"));
+    const db = new FleetIndexDb(NodePath.join(dir, "index.sqlite"));
+    try {
+      seed(db, localEnv, [thread(0)], [{ ...item(0), text: "local".repeat(500_000) }]);
+      seed(db, peerEnv, [thread(0)], [item(0, timestamp(10)), item(1, timestamp(11))], false);
+      const smallEnv = EnvironmentId.make("small");
+      seed(db, smallEnv, [thread(0)], [item(0)], false);
+      expect(db.getDbBytes()).toBeGreaterThan(1024 * 1024);
+      expect(db.enforceDiskBudget(1024 * 1024)).toBe(0);
+      const mirroredBytes = db.getMirroredBytes();
+      expect(db.enforceDiskBudget(mirroredBytes)).toBe(0);
+      expect(db.enforceDiskBudget(mirroredBytes - 1)).toBe(1);
+      const status = db.getStatus(localEnv, "Local");
+      expect(status.peers.find((p) => p.environmentId === localEnv)?.itemCount).toBe(1);
+      expect(status.peers.find((p) => p.environmentId === smallEnv)?.itemCount).toBe(1);
+      expect(
+        db
+          .exportLocalFeed({
+            localEnvironmentId: peerEnv,
+            localLabel: "Peer",
+            since: null,
+            limit: 500,
+            generatedAt: timestamp(5000),
+          })
+          .items.map((i) => i.itemId),
+      ).toEqual([item(1).itemId]);
+      expect(status.peers.find((p) => p.environmentId === peerEnv)?.oldestItemAt).toBe(
+        timestamp(11),
+      );
+    } finally {
+      db.close();
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps explicit cap overrides and can fully prune mirrored titles and FTS rows", () => {
+    const db = new FleetIndexDb(":memory:");
+    try {
+      expect(db.getConfig().maxMirrorBytes).toBe(2 * 1024 ** 3);
+      db.updateConfig({ maxMirrorBytes: 100 * 1024 ** 2 });
+      expect(db.getConfig().maxMirrorBytes).toBe(100 * 1024 ** 2);
+      seed(db, peerEnv, [thread(0)], [item(0)], false);
+      seed(db, localEnv, [thread(0)], [item(0)]);
+      expect(db.enforceDiskBudget(0)).toBe(2);
+      expect(db.getMirroredBytes()).toBe(0);
+      expect(db.getStatus(localEnv, "Local").totalThreads).toBe(1);
+      expect(db.search({ query: "Message", includeLocal: false }, localEnv)).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it.effect("uses origin's host/owner/repo for a real fork resolved with upstream as primary", () =>
+    Effect.gen(function* () {
+      const cwd = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-fork-"));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => NodeFS.rmSync(cwd, { recursive: true, force: true })),
+      );
+      NodeChildProcess.execFileSync("git", ["init", cwd], { stdio: "ignore" });
+      NodeChildProcess.execFileSync("git", [
+        "-C",
+        cwd,
+        "remote",
+        "add",
+        "origin",
+        "https://github.com/markwai/mTalk.git",
+      ]);
+      NodeChildProcess.execFileSync("git", [
+        "-C",
+        cwd,
+        "remote",
+        "add",
+        "upstream",
+        "https://github.com/pingdotgg/t3code.git",
+      ]);
+      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      const identity = yield* resolver.resolve(cwd);
+      expect(identity?.locator.remoteName).toBe("upstream");
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      const projectId = ProjectId.make("fork-project");
+      yield* projects.apply({
+        sequence: 0,
+        eventId: EventId.make("created:fork"),
+        aggregateKind: "project",
+        aggregateId: projectId,
+        occurredAt: timestamp(0),
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        type: "project.created",
+        payload: {
+          projectId,
+          title: "Fork",
+          workspaceRoot: cwd,
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: timestamp(0),
+          updatedAt: timestamp(0),
+        },
+      });
+      const snapshot = yield* scanLocalState({ since: null });
+      expect(snapshot.repos.map((repo) => repo.repository)).toEqual(["github.com/markwai/mtalk"]);
+
+      expect(fleetRepositoryIdentity(identity)).toEqual({
+        repository: "github.com/markwai/mtalk",
+        remoteUrl: "https://github.com/markwai/mTalk.git",
+      });
+      expect(normalizeRepoIdentifier("https://gitlab.com/markwai/mTalk.git")).toBe(
+        "gitlab.com/markwai/mtalk",
+      );
+    }).pipe(
+      Effect.provide(
+        RepositoryIdentityResolver.layer.pipe(Layer.provideMerge(serviceDependencies)),
+      ),
+      Effect.scoped,
+    ),
+  );
+
+  it.effect(
+    "catches up in one sync, persists independent cursors, and stops at 20 pages per cycle",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const source = new FleetIndexDb(":memory:");
+          yield* Effect.addFinalizer(() => Effect.sync(() => source.close()));
+          seed(
+            source,
+            peerEnv,
+            Array.from({ length: 600 }, (_, n) => thread(n, timestamp(3000 + n))),
+            Array.from({ length: 3000 }, (_, n) => item(n)),
+          );
+          let requests = 0;
+          let neverCaughtUp = false;
+          const service = yield* makeFleet({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn: async (url) => {
+              requests++;
+              const params = new URL(String(url)).searchParams;
+              const payload = source.exportLocalFeed({
+                localEnvironmentId: peerEnv,
+                localLabel: "Peer",
+                since: params.get("since"),
+                limit: 500,
+                generatedAt: timestamp(5000),
+                ...(params.has("threadCursor")
+                  ? { threadCursor: JSON.parse(params.get("threadCursor")!) }
+                  : {}),
+                ...(params.has("itemCursor")
+                  ? { itemCursor: JSON.parse(params.get("itemCursor")!) }
+                  : {}),
+              });
+              return Response.json(neverCaughtUp ? { ...payload, threadsHasMore: true } : payload);
+            },
+          });
+          expect((yield* service.syncNow()).syncedPeers).toBe(1);
+          expect(requests).toBe(2);
+          const status = yield* service.status();
+          expect(status.totalThreads).toBe(600);
+          expect(status.totalItems).toBe(3000);
+          expect((yield* service.search({ query: "Thread 599" })).matches[0]?.threadId).toBe(
+            thread(599).threadId,
+          );
+          neverCaughtUp = true;
+          requests = 0;
+          yield* service.syncNow();
+          expect(requests).toBe(20);
+        }),
+      ),
+  );
+
+  it.effect(
+    "the search host finds peers in the fleet profile and pulls with a feed token, minting again after a 401",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const authorizations: Array<string | null> = [];
+          let refuseNext = false;
+          const service = yield* makeFleet({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn: async (url, init) => {
+              expect(String(url)).toMatch(/^https:\/\/peer\.example\/api\/mtalk\/fleet\/feed/);
+              authorizations.push(new Headers(init?.headers).get("authorization"));
+              if (refuseNext) {
+                refuseNext = false;
+                return new Response("{}", { status: 401 });
+              }
+              return Response.json({
+                environmentId: peerEnv,
+                label: "Peer",
+                generatedAt: timestamp(5000),
+                nextCursor: timestamp(1),
+                threads: [thread(1)],
+                items: [item(1)],
+                repos: [],
+              });
+            },
+          });
+          expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 1, failedPeers: 0 });
+          expect(mintedFeedCredentials).toEqual([
+            { targetBaseUrl: "https://peer.example", expectedEnvironmentId: peerEnv },
+          ]);
+          expect(authorizations).toEqual(["Bearer feed-token-1"]);
+
+          refuseNext = true;
+          expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 1, failedPeers: 0 });
+          expect(mintedFeedCredentials).toHaveLength(2);
+          expect(authorizations.slice(1)).toEqual(["Bearer feed-token-1", "Bearer feed-token-2"]);
+
+          const status = yield* service.status();
+          expect(status.isSearchHost).toBe(true);
+          expect(status.searchHost?.environmentId).toBe(localEnv);
+          const peer = status.peers.find((entry) => entry.environmentId === peerEnv);
+          expect(peer).toMatchObject({ label: "Peer", reachable: true, lastError: null });
+          expect(peer?.threadCount).toBe(1);
+          expect(peer?.itemCount).toBe(1);
+        }),
+      ),
+  );
+
+  it.effect("a Mac that is not the search host stops mirroring and drops mirrored rows", () =>
+    withServices(
+      Effect.gen(function* () {
+        let requests = 0;
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: async (url) => {
+            if (new URL(String(url)).pathname !== "/api/mtalk/fleet/feed") {
+              return Response.json({ matches: [], indexUpdatedAt: timestamp(5000) });
+            }
+            requests++;
+            return peerPage();
+          },
+        });
+        yield* service.syncNow();
+        expect(requests).toBe(1);
+        expect((yield* service.search({ query: "Message" })).matches).toHaveLength(1);
+
+        fleetView = { ...fleetView, searchHost: hostChoice(peerEnv) };
+        expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 0, failedPeers: 0 });
+        expect(requests).toBe(1);
+        const status = yield* service.status();
+        expect(status.isSearchHost).toBe(false);
+        expect(status.searchHost?.environmentId).toBe(peerEnv);
+        expect(status.peers.map((entry) => entry.environmentId)).not.toContain(peerEnv);
+        expect((yield* service.search({ query: "Message" })).matches).toHaveLength(0);
+
+        // No search host at all: nobody mirrors.
+        fleetView = { ...fleetView, searchHost: hostChoice(null) };
+        yield* service.syncNow();
+        expect(requests).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect("drops a Mac that left the fleet and reports a peer with no address", () =>
+    withServices(
+      Effect.gen(function* () {
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: async () =>
+            Response.json({
+              environmentId: peerEnv,
+              label: "Peer",
+              generatedAt: timestamp(5000),
+              nextCursor: timestamp(1),
+              threads: [thread(1)],
+              items: [item(1)],
+              repos: [],
+            }),
+        });
+        yield* service.syncNow();
+        const away = EnvironmentId.make("away");
+        fleetView = {
+          ...fleetView,
+          environments: [
+            publishedPeer(localEnv, "https://local.example"),
+            { ...publishedPeer(away), endpoints: [] },
+          ],
+        };
+        expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 0, failedPeers: 1 });
+        const peers = (yield* service.status()).peers;
+        expect(peers.map((entry) => entry.environmentId)).not.toContain(peerEnv);
+        expect(peers.find((entry) => entry.environmentId === away)).toMatchObject({
+          reachable: false,
+          lastError: "This Mac publishes no address",
+        });
+      }),
+    ),
+  );
+
+  it.effect(
+    "drains skewed pages from a legacy peer whose cursor advances to the newer list end",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const source = new FleetIndexDb(":memory:");
+          yield* Effect.addFinalizer(() => Effect.sync(() => source.close()));
+          seed(
+            source,
+            peerEnv,
+            Array.from({ length: 600 }, (_, n) => thread(n, timestamp(3000 + n))),
+            Array.from({ length: 3000 }, (_, n) => item(n)),
+          );
+          const service = yield* makeFleet({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn: async (url) => {
+              const page = source.exportLocalFeed({
+                localEnvironmentId: peerEnv,
+                localLabel: "Peer",
+                since: new URL(String(url)).searchParams.get("since"),
+                limit: 500,
+                generatedAt: timestamp(5000),
+              });
+              const ends = [...page.threads, ...page.items].map((row) => row.updatedAt).sort();
+              return Response.json({
+                environmentId: page.environmentId,
+                label: page.label,
+                generatedAt: page.generatedAt,
+                nextCursor: ends.at(-1) ?? page.nextCursor,
+                threads: page.threads,
+                items: page.items,
+                repos: page.repos,
+              });
+            },
+          });
+          yield* service.syncNow();
+          const status = yield* service.status();
+          expect(status.totalThreads).toBe(600);
+          expect(status.totalItems).toBe(3000);
+        }),
+      ),
+  );
+
+  it.effect("reads changed pull intervals on subsequent cycles", () =>
+    withServices(
+      Effect.gen(function* () {
+        let requests = 0;
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          fetchFn: async () => {
+            requests++;
+            return Response.json({
+              environmentId: peerEnv,
+              label: "Peer",
+              generatedAt: timestamp(5000),
+              nextCursor: timestamp(1),
+              threads: [thread(0)],
+              items: [item(0)],
+              repos: [],
+            });
+          },
+        });
+        yield* TestClock.adjust("3 seconds");
+        const initial = requests;
+        expect(initial).toBeGreaterThan(0);
+        yield* TestClock.adjust("30 seconds");
+        yield* service.updateConfig({ syncIntervalSeconds: 15 });
+        yield* TestClock.adjust("30 seconds");
+        expect(requests).toBe(initial + 1);
+        yield* TestClock.adjust("15 seconds");
+        expect(requests).toBe(initial + 2);
+      }),
+    ),
+  );
+
+  it.effect("reports real sync time through search even with no local rows", () =>
+    withServices(
+      Effect.gen(function* () {
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+        });
+        yield* service.syncNow();
+        const first = yield* service.search({ query: "Message" });
+        yield* TestClock.adjust("30 seconds");
+        expect((yield* service.search({ query: "Message" })).indexUpdatedAt).toBe(
+          first.indexUpdatedAt,
+        );
+      }),
+    ),
+  );
+
+  it("resumes separate cursors after restarting the mirror without skipping the remaining page", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-resume-"));
+    const path = NodePath.join(dir, "index.sqlite");
+    const source = new FleetIndexDb(":memory:");
+    let mirror = new FleetIndexDb(path);
+    try {
+      seed(
+        source,
+        peerEnv,
+        Array.from({ length: 600 }, (_, n) => thread(n, timestamp(3000 + n))),
+        Array.from({ length: 3000 }, (_, n) => item(n)),
+      );
+      const next = () =>
+        source.exportLocalFeed({
+          localEnvironmentId: peerEnv,
+          localLabel: "Peer",
+          since: mirror.getPeerCursor(peerEnv),
+          ...mirror.getPeerFeedCursors(peerEnv),
+          limit: 500,
+          generatedAt: timestamp(5000),
+        });
+      expect(mirror.ingestPeerPage(next(), timestamp(5000))).toBe(true);
+      mirror.close();
+      mirror = new FleetIndexDb(path);
+      expect(mirror.ingestPeerPage(next(), timestamp(5001))).toBe(false);
+      expect(mirror.getStatus(localEnv, "Local").totalItems).toBe(3000);
+      expect(mirror.getStatus(localEnv, "Local").totalThreads).toBe(600);
+    } finally {
+      source.close();
+      mirror.close();
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reports the stored index time instead of the time it is queried", () => {
+    const db = new FleetIndexDb(":memory:");
+    try {
+      seed(db, localEnv, [thread(0)], [item(0)]);
+      expect(db.getIndexUpdatedAt()).toBe(timestamp(4000));
+      expect(db.getIndexUpdatedAt()).toBe(timestamp(4000));
+    } finally {
+      db.close();
+    }
+  });
+});
 
 describe("mTalk FleetIndexDb & Mirror Sync", () => {
   it("indexes titles, messages, tool calls, and archived/settled threads with safe FTS5 queries", () => {
@@ -43,6 +776,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
           },
           {
             threadId: thread2,
+            workstreamLead: true,
             projectId: proj1,
             projectTitle: "mtalk",
             repository: "acme/mtalk",
@@ -107,6 +841,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       expect(archivedHits).toHaveLength(1);
       expect(archivedHits[0]?.threadId).toBe(thread2);
       expect(archivedHits[0]?.archived).toBe(true);
+      expect(archivedHits[0]?.workstreamLead).toBe(true);
       expect(archivedHits[0]?.settled).toBe(true);
 
       const withoutArchived = db.search(
@@ -199,7 +934,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
 
       // Mirror sees spoke's repo in Fleet Repo Catalog
       const catalog = mirrorDb.listRepos();
-      expect(catalog.map((r) => r.repository)).toContain("acme/billing-service");
+      expect(catalog.map((r) => r.repository)).toContain("github.com/acme/billing-service");
       expect(catalog[0]?.presentOn[0]?.machineLabel).toBe("Always-On Mini");
 
       // 2. Spoke goes to sleep (unreachable)
@@ -272,9 +1007,19 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
   });
 
   it("parses repos.json format, normalizes repo identifiers, and resolves clone paths", () => {
-    expect(normalizeRepoIdentifier("git@github.com:Acme/My-Repo.git")).toBe("acme/my-repo");
-    expect(normalizeRepoIdentifier("https://github.com/Acme/My-Repo.git")).toBe("acme/my-repo");
-    expect(normalizeRepoIdentifier("Acme/My-Repo")).toBe("acme/my-repo");
+    expect(normalizeRepoIdentifier("git@github.com:Acme/My-Repo.git")).toBe(
+      "github.com/acme/my-repo",
+    );
+    expect(normalizeRepoIdentifier("https://github.com/Acme/My-Repo.git")).toBe(
+      "github.com/acme/my-repo",
+    );
+    expect(normalizeRepoIdentifier("Acme/My-Repo")).toBe("github.com/acme/my-repo");
+    expect(normalizeRepoIdentifier("dev.azure.com/org/my%20proj/repo")).toBe(
+      "dev.azure.com/org/my%20proj/repo",
+    );
+    const srht = normalizeRepoIdentifier("https://git.sr.ht/~alice/my-repo");
+    expect(srht).toBe("git.sr.ht/~alice/my-repo");
+    expect(normalizeRepoIdentifier(srht!)).toBe("git.sr.ht/~alice/my-repo");
 
     const parsed = parseReposJsonText(
       JSON.stringify({
@@ -304,13 +1049,12 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       }),
     );
     expect(parsedMap.repos).toHaveLength(2);
-    expect(parsedMap.repos[0]?.repository).toBe("acme/core-api");
+    expect(parsedMap.repos[0]?.repository).toBe("github.com/acme/core-api");
     expect(parsedMap.repos[1]?.path).toBe("~/.dotfiles");
 
     const destDefault = resolveCloneDestination({
       repository: "acme/core-api",
       config: {
-        mirrorRole: "mirror",
         maxMirrorBytes: 50_000_000,
         defaultCloneRoot: "~/Dev",
         syncIntervalSeconds: 60,
@@ -323,7 +1067,6 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       repository: "acme/dotfiles",
       catalogPath: "~/.dotfiles",
       config: {
-        mirrorRole: "mirror",
         maxMirrorBytes: 50_000_000,
         defaultCloneRoot: "~/Dev",
         syncIntervalSeconds: 60,
@@ -386,6 +1129,783 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       expect(NodeFS.readFileSync(NodePath.join(targetDir, "README.md"), "utf8")).toBe("# Demo\n");
     } finally {
       NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("paging_v2 migration clears stale fork repos/presence, keeps local cursor, resets remote cursor, and reconciles threads", () => {
+    const tmpRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-mig-"));
+    const dbPath = NodePath.join(tmpRoot, "fleet-index.sqlite");
+    try {
+      // Seed a legacy pre-paging_v2 database with fork keyed to upstream and a manual override.
+      const seed = new NodeSqlite.DatabaseSync(dbPath);
+      seed.exec(`
+        CREATE TABLE fleet_config (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);
+        CREATE TABLE fleet_peers (
+          environment_id TEXT PRIMARY KEY, label TEXT NOT NULL, reachable INTEGER NOT NULL DEFAULT 1,
+          is_local INTEGER NOT NULL DEFAULT 0, last_synced_at TEXT, last_error TEXT, cursor_updated_at TEXT
+        );
+        CREATE TABLE fleet_threads (
+          environment_id TEXT NOT NULL, thread_id TEXT NOT NULL, project_id TEXT NOT NULL,
+          project_title TEXT NOT NULL, repository TEXT, title TEXT NOT NULL, branch TEXT,
+          archived INTEGER NOT NULL DEFAULT 0, settled INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (environment_id, thread_id)
+        );
+        CREATE TABLE fleet_items (
+          environment_id TEXT NOT NULL, item_id TEXT NOT NULL, thread_id TEXT NOT NULL,
+          source TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+          PRIMARY KEY (environment_id, item_id)
+        );
+        CREATE VIRTUAL TABLE fleet_items_fts USING fts5(
+          title, text, project_title, repository, machine_label,
+          environment_id UNINDEXED, thread_id UNINDEXED, item_id UNINDEXED, source UNINDEXED
+        );
+        CREATE TABLE fleet_fts_map (
+          environment_id TEXT NOT NULL, item_id TEXT NOT NULL, fts_rowid INTEGER NOT NULL,
+          PRIMARY KEY (environment_id, item_id)
+        );
+        CREATE TABLE fleet_repos (
+          repository TEXT PRIMARY KEY, remote_url TEXT, title TEXT NOT NULL, default_branch TEXT,
+          dir TEXT, path TEXT, skip INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE fleet_repo_presence (
+          repository TEXT NOT NULL, environment_id TEXT NOT NULL, project_id TEXT NOT NULL,
+          workspace_root TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (repository, environment_id)
+        );
+        INSERT INTO fleet_peers VALUES
+          ('local', 'This Mac', 1, 1, '2026-12-07T00:00:00.000Z', NULL, '2026-12-07T00:00:00.000Z'),
+          ('peer', 'Other Mac', 1, 0, '2026-12-07T00:00:00.000Z', NULL, '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_repos VALUES
+          ('pingdotgg/t3code', 'https://github.com/pingdotgg/t3code.git', 'mTalk', 'main', NULL, NULL, 0, '2026-12-07T00:00:00.000Z'),
+          ('acme/manual', 'https://github.com/acme/manual.git', 'Manual', 'main', 'custom-dir', NULL, 0, '2026-12-07T00:00:00.000Z'),
+          ('github.com/example/name-only-saved', NULL, 'Name Only', NULL, NULL, NULL, 0, '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_repo_presence VALUES
+          ('pingdotgg/t3code', 'local', 'proj-mtalk', '/Users/dev/mTalk', '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_threads VALUES
+          ('local', 'thread-1', 'proj-mtalk', 'mTalk', 'pingdotgg/t3code', 'Fork work', 'main', 0, 0, '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_items VALUES
+          ('local', 'item-1', 'thread-1', 'assistant', 'unique fork reconcile payload', '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_items_fts (rowid, title, text, project_title, repository, machine_label, environment_id, thread_id, item_id, source) VALUES
+          (1, 'Fork work', 'Fork work main', 'mTalk', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'title:thread-1', 'title'),
+          (2, 'Fork work', 'unique fork reconcile payload', 'mTalk', 'pingdotgg/t3code', 'This Mac', 'local', 'thread-1', 'item-1', 'assistant');
+        INSERT INTO fleet_fts_map VALUES
+          ('local', 'title:thread-1', 1),
+          ('local', 'item-1', 2);
+      `);
+      seed.close();
+
+      const db = new FleetIndexDb(dbPath);
+      try {
+        // Local cursor stays intact (no 17s full replay); remote peer cursor resets for lossless re-pull.
+        expect(db.getPeerCursor(localEnv)).toBe("2026-12-07T00:00:00.000Z");
+        expect(db.getPeerCursor(peerEnv)).toBeNull();
+        // Auto-discovered upstream fork key is cleared; manual override and name-only save are preserved.
+        const reposAfterMig = db.listRepos();
+        expect(reposAfterMig.map((r) => r.repository)).toEqual([
+          "github.com/acme/manual",
+          "github.com/example/name-only-saved",
+        ]);
+        expect(reposAfterMig[0]?.dir).toBe("custom-dir");
+
+        // Next local scan repopulates origin-first repo & reconciles existing local thread repository.
+        db.ingestFeed({
+          environmentId: localEnv,
+          label: "This Mac",
+          isLocal: true,
+          syncedAt: "2026-12-07T01:00:00.000Z",
+          nextCursor: "2026-12-07T00:00:00.000Z",
+          threads: [],
+          items: [],
+          repos: [
+            {
+              repository: "github.com/markwai/mtalk",
+              remoteUrl: "https://github.com/markwai/mtalk.git",
+              title: "mTalk",
+              defaultBranch: "main",
+              dir: null,
+              path: null,
+              skip: false,
+              projectId: ProjectId.make("proj-mtalk"),
+              workspaceRoot: "/Users/dev/mTalk",
+            },
+          ],
+        });
+        const repos = db.listRepos();
+        expect(repos.map((r) => r.repository)).toEqual([
+          "github.com/acme/manual",
+          "github.com/example/name-only-saved",
+          "github.com/markwai/mtalk",
+        ]);
+        expect(
+          repos.find((r) => r.repository === "github.com/markwai/mtalk")?.presentOn,
+        ).toHaveLength(1);
+        const exported = db.exportLocalFeed({
+          localEnvironmentId: localEnv,
+          localLabel: "This Mac",
+          since: null,
+          limit: 50,
+          generatedAt: "2026-12-07T01:00:00.000Z",
+        });
+        expect(exported.threads[0]?.repository).toBe("github.com/markwai/mtalk");
+        const ftsHits = db.search({ query: "markwai reconcile" }, localEnv);
+        expect(ftsHits).toHaveLength(1);
+        expect(ftsHits[0]?.repository).toBe("github.com/markwai/mtalk");
+        const titleHits = db.search({ query: "markwai main" }, localEnv);
+        expect(titleHits).toHaveLength(1);
+        expect(titleHits[0]?.source).toBe("title");
+        expect(titleHits[0]?.repository).toBe("github.com/markwai/mtalk");
+      } finally {
+        db.close();
+      }
+    } finally {
+      NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("updates item FTS rows when a thread arrives after its items without rewriting unchanged rows", () => {
+    const tmpRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-fts-"));
+    const dbPath = NodePath.join(tmpRoot, "fleet-index.sqlite");
+    const db = new FleetIndexDb(dbPath);
+    try {
+      const tId = ThreadId.make("thread:late");
+      const pId = ProjectId.make("project:late");
+      // Item arrives before its thread.
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(1),
+        nextCursor: timestamp(1),
+        threads: [],
+        items: [
+          {
+            itemId: "item:early",
+            threadId: tId,
+            source: "assistant",
+            text: "unique early payload token",
+            createdAt: timestamp(1),
+            updatedAt: timestamp(1),
+          },
+        ],
+        repos: [],
+      });
+      // Thread arrives later with its title; item FTS row should pick up the title.
+      const lateThread: FleetFeedThread = {
+        threadId: tId,
+        projectId: pId,
+        projectTitle: "LateProj",
+        repository: "github.com/acme/late",
+        title: "QuantumWidget Title",
+        branch: "main",
+        archived: false,
+        settled: false,
+        createdAt: timestamp(2),
+        updatedAt: timestamp(2),
+      };
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(2),
+        nextCursor: timestamp(2),
+        threads: [lateThread],
+        items: [],
+        repos: [],
+      });
+      const hits = db.search({ query: "QuantumWidget early" }, localEnv);
+      expect(hits).toHaveLength(1);
+      expect(hits[0]?.title).toBe("QuantumWidget Title");
+
+      // Re-ingesting the unchanged thread should not rewrite item FTS storage rows.
+      const check = new NodeSqlite.DatabaseSync(dbPath, { readOnly: true });
+      try {
+        const before = (
+          check.prepare("SELECT COUNT(*) AS n FROM fleet_items_fts_data").get() as { n: number }
+        ).n;
+        for (let i = 0; i < 5; i++) {
+          db.ingestFeed({
+            environmentId: peerEnv,
+            label: "Peer",
+            isLocal: false,
+            syncedAt: timestamp(10 + i),
+            nextCursor: timestamp(10 + i),
+            threads: [{ ...lateThread, updatedAt: timestamp(10 + i) }],
+            items: [],
+            repos: [],
+          });
+        }
+        const after = (
+          check.prepare("SELECT COUNT(*) AS n FROM fleet_items_fts_data").get() as { n: number }
+        ).n;
+        // Only the title row updates; the item row is untouched, so FTS segments stay minimal.
+        expect(after - before).toBeLessThanOrEqual(5);
+      } finally {
+        check.close();
+      }
+    } finally {
+      db.close();
+      NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+});
+
+const hostEnv = EnvironmentId.make("host");
+const searchMatch = (
+  environmentId: EnvironmentId,
+  id: number,
+  source: "user" | "tool" = "user",
+) => ({
+  environmentId,
+  machineLabel: environmentId,
+  threadId: thread(id).threadId,
+  projectId: ProjectId.make("project"),
+  projectTitle: "Project",
+  repository: null,
+  title: `Thread ${id}`,
+  branch: null,
+  source,
+  snippet: `deploy ${id}`,
+  archived: false,
+  settled: false,
+  reachable: true,
+  lastSyncedAt: timestamp(4000),
+  updatedAt: timestamp(id),
+  messageCreatedAt: null,
+});
+/** This Mac sees `host` as the search host, published at https://host.example. */
+const viewFromNonHost = () => {
+  answeringAs.set("host.example", hostEnv);
+  fleetView = {
+    ...fleetView,
+    searchHost: hostChoice(hostEnv),
+    environments: [
+      publishedPeer(localEnv, "https://local.example"),
+      publishedPeer(hostEnv, "https://host.example"),
+      publishedPeer(peerEnv),
+    ],
+  };
+};
+
+describe("search host credentials and routing", () => {
+  it.effect("asks who answers before sending any credential, and sends none to an impostor", () =>
+    withServices(
+      Effect.gen(function* () {
+        const sent: string[] = [];
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: async (url, init) => {
+            sent.push(`${String(url)} ${new Headers(init?.headers).get("authorization")}`);
+            return peerPage();
+          },
+        });
+        answeringAs.set("peer.example", EnvironmentId.make("someone-else"));
+        expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 0, failedPeers: 1 });
+        expect(probes).toEqual(["https://peer.example"]);
+        expect(mintedFeedCredentials).toEqual([]);
+        expect(sent).toEqual([]);
+        expect(
+          (yield* service.status()).peers.find((entry) => entry.environmentId === peerEnv),
+        ).toMatchObject({
+          reachable: false,
+          lastError: "https://peer.example now answers as another Mac",
+        });
+
+        answeringAs.set("peer.example", peerEnv);
+        expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 1 });
+        expect(mintedFeedCredentials).toHaveLength(1);
+        expect(sent).toHaveLength(1);
+      }),
+    ),
+  );
+
+  it.effect("never follows a redirect with a credential", () =>
+    withServices(
+      Effect.gen(function* () {
+        const requests: Array<{ url: string; redirect: RequestInit["redirect"] }> = [];
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: async (url, init) => {
+            requests.push({ url: String(url), redirect: init?.redirect });
+            return new Response(null, {
+              status: 307,
+              headers: { location: "https://evil.example/api/mtalk/fleet/feed" },
+            });
+          },
+        });
+        expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 0, failedPeers: 1 });
+        expect(requests.map((request) => new URL(request.url).host)).toEqual(["peer.example"]);
+        expect(requests.every((request) => request.redirect === "manual")).toBe(true);
+        expect(
+          (yield* service.status()).peers.find((entry) => entry.environmentId === peerEnv)
+            ?.lastError,
+        ).toBe("https://peer.example redirected a fleet request; it was not followed");
+      }),
+    ),
+  );
+
+  it.effect("skips plain-http LAN addresses but uses https and this machine's loopback", () =>
+    withServices(
+      Effect.gen(function* () {
+        const hosts: string[] = [];
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: async (url) => {
+            hosts.push(new URL(String(url)).host);
+            return peerPage();
+          },
+        });
+        const lanOnly = {
+          ...publishedPeer(peerEnv),
+          endpoints: [{ kind: "lan" as const, url: "http://192.168.1.50:4773" }],
+        };
+        fleetView = { ...fleetView, environments: [lanOnly] };
+        expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 0, failedPeers: 1 });
+        expect(probes).toEqual([]);
+        expect(mintedFeedCredentials).toEqual([]);
+        expect(
+          (yield* service.status()).peers.find((entry) => entry.environmentId === peerEnv)
+            ?.lastError,
+        ).toBe(
+          "This Mac publishes only plain-http LAN addresses; connect it over Tailscale or a tunnel",
+        );
+
+        answeringAs.set("127.0.0.1:4999", peerEnv);
+        fleetView = {
+          ...fleetView,
+          environments: [
+            {
+              ...lanOnly,
+              endpoints: [
+                ...lanOnly.endpoints,
+                { kind: "cloudflare" as const, url: "http://127.0.0.1:4999" },
+              ],
+            },
+          ],
+        };
+        expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 1 });
+        expect(probes).toEqual(["http://127.0.0.1:4999"]);
+        expect(hosts).toEqual(["127.0.0.1:4999"]);
+      }),
+    ),
+  );
+
+  it.effect("keeps the mirror until search-host.json has been read for this config repo", () =>
+    withServices(
+      Effect.gen(function* () {
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: async () => peerPage(),
+        });
+        yield* service.syncNow();
+        expect((yield* service.searchLocalIndex({ query: "Message" })).matches).toHaveLength(1);
+
+        // Upgraded from before search hosts: synced before, but the host is not known yet.
+        fleetView = { ...fleetView, searchHost: null, searchHostKnown: false };
+        yield* service.syncNow();
+        expect((yield* service.searchLocalIndex({ query: "Message" })).matches).toHaveLength(1);
+
+        fleetView = { ...fleetView, searchHostKnown: true };
+        yield* service.syncNow();
+        expect((yield* service.searchLocalIndex({ query: "Message" })).matches).toHaveLength(0);
+      }),
+    ),
+  );
+
+  it.effect(
+    "an older Mac that refuses the feed purpose is pulled over its peer link, or says to update",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const authorizations: Array<string | null> = [];
+          const fetchFn: typeof fetch = async (_url, init) => {
+            authorizations.push(new Headers(init?.headers).get("authorization"));
+            return peerPage();
+          };
+          mintFailure = new FleetProfileService.FeedPurposeUnsupported({
+            message: FleetProfileService.FEED_PURPOSE_UNSUPPORTED_MESSAGE,
+          });
+
+          const unlinked = yield* makeFleet({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn,
+          });
+          expect(yield* unlinked.syncNow()).toMatchObject({ syncedPeers: 0, failedPeers: 1 });
+          expect(
+            (yield* unlinked.status()).peers.find((entry) => entry.environmentId === peerEnv)
+              ?.lastError,
+          ).toBe("Update mTalk on this Mac to enable read-only fleet feeds.");
+          expect(authorizations).toEqual([]);
+
+          const linked = yield* makeFleet({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn,
+          }).pipe(
+            Effect.provide(
+              Layer.mock(PeerLinks.PeerLinks)({
+                resolve: (environmentId) =>
+                  Effect.succeed({
+                    link: {} as PeerLink,
+                    url: environmentId === peerEnv ? "https://peer.example" : "https://nowhere",
+                    token: "link-token",
+                    capabilities: { repositoryIdentity: true },
+                  }),
+              }),
+            ),
+          );
+          expect(yield* linked.syncNow()).toMatchObject({ syncedPeers: 1, failedPeers: 0 });
+          expect(authorizations).toEqual(["Bearer link-token"]);
+          expect((yield* linked.searchLocalIndex({ query: "Message" })).matches).toHaveLength(1);
+        }),
+      ),
+  );
+
+  it.effect("stops after one new feed token when a Mac keeps refusing it", () =>
+    withServices(
+      Effect.gen(function* () {
+        let refuse = false;
+        let feedRequests = 0;
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: async () => {
+            feedRequests++;
+            return refuse ? new Response("{}", { status: 401 }) : peerPage();
+          },
+        });
+        yield* service.syncNow();
+        expect(mintedFeedCredentials).toHaveLength(1);
+        refuse = true;
+        feedRequests = 0;
+        expect(yield* service.syncNow()).toMatchObject({ syncedPeers: 0, failedPeers: 1 });
+        expect(mintedFeedCredentials).toHaveLength(2);
+        expect(feedRequests).toBe(2);
+        // With no token cached, a fresh one that is refused is not minted again.
+        feedRequests = 0;
+        yield* service.syncNow();
+        expect(mintedFeedCredentials).toHaveLength(3);
+        expect(feedRequests).toBe(1);
+      }),
+    ),
+  );
+
+  it.effect(
+    "a Mac that is not the search host asks it, keeping its own rows, and falls back when it is away",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const tmpRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-host-"));
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => NodeFS.rmSync(tmpRoot, { recursive: true, force: true })),
+          );
+          const dbPath = NodePath.join(tmpRoot, "fleet-index.sqlite");
+          const seeded = new FleetIndexDb(dbPath);
+          seed(seeded, localEnv, [thread(1)], [{ ...item(1), source: "tool", text: "deploy old" }]);
+          seeded.close();
+
+          viewFromNonHost();
+          let hostAway = false;
+          const asked: Array<{ url: string; authorization: string | null }> = [];
+          const service = yield* makeFleet({
+            dbPath,
+            startBackgroundLoop: false,
+            fetchFn: async (url, init) => {
+              const parsed = new URL(String(url));
+              asked.push({
+                url: `${parsed.origin}${parsed.pathname}${parsed.search}`,
+                authorization: new Headers(init?.headers).get("authorization"),
+              });
+              if (hostAway) throw new Error("connect ECONNREFUSED");
+              if (parsed.pathname === "/api/mtalk/fleet/repos") {
+                return Response.json({
+                  defaultCloneRoot: "/host/Documents",
+                  repos: [
+                    {
+                      repository: "github.com/example/shared",
+                      remoteUrl: null,
+                      title: "shared",
+                      defaultBranch: null,
+                      dir: null,
+                      path: null,
+                      skip: false,
+                      presentOn: [
+                        {
+                          environmentId: peerEnv,
+                          machineLabel: "Peer",
+                          projectId: ProjectId.make("peer-project"),
+                          workspaceRoot: "/peer/shared",
+                          reachable: false,
+                        },
+                      ],
+                    },
+                  ],
+                });
+              }
+              return Response.json({
+                matches: [searchMatch(peerEnv, 2), searchMatch(localEnv, 3)],
+                indexUpdatedAt: timestamp(5000),
+              });
+            },
+          });
+
+          const found = yield* service.search({ query: "deploy", limit: 10 });
+          expect(found.searchHost).toEqual({
+            environmentId: hostEnv,
+            label: "host",
+            reachable: true,
+            error: null,
+          });
+          // This Mac's own tool-call hit stays; the host's copy of this Mac is not used.
+          expect(found.matches.map((match) => [match.environmentId, match.source])).toEqual([
+            [localEnv, "tool"],
+            [peerEnv, "user"],
+          ]);
+          expect(asked).toEqual([
+            {
+              url: "https://host.example/api/mtalk/fleet/search?query=deploy&limit=10",
+              authorization: "Bearer feed-token-1",
+            },
+          ]);
+          expect(mintedFeedCredentials).toEqual([
+            { targetBaseUrl: "https://host.example", expectedEnvironmentId: hostEnv },
+          ]);
+
+          const repos = yield* service.listRepos();
+          expect(repos.searchHost?.reachable).toBe(true);
+          expect(repos.repos.map((entry) => entry.repository)).toContain(
+            "github.com/example/shared",
+          );
+
+          // Asking for this Mac's own rows never leaves this Mac.
+          asked.length = 0;
+          yield* service.search({ query: "deploy", environmentId: localEnv });
+          expect(asked).toEqual([]);
+
+          hostAway = true;
+          const away = yield* service.search({ query: "deploy" });
+          expect(away.searchHost).toMatchObject({ environmentId: hostEnv, reachable: false });
+          expect(away.matches.map((match) => match.environmentId)).toEqual([localEnv]);
+          const tries = asked.length;
+          yield* service.search({ query: "deploy" });
+          expect(asked.length).toBe(tries);
+          yield* TestClock.adjust("31 seconds");
+          yield* service.search({ query: "deploy" });
+          expect(asked.length).toBeGreaterThan(tries);
+        }),
+      ),
+  );
+});
+
+describe("asking the search host", () => {
+  it.effect(
+    "passes on the host's reach and newer index time, skips blank queries, and forgets unpublished addresses",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          viewFromNonHost();
+          const asked: string[] = [];
+          const service = yield* makeFleet({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn: async (url) => {
+              asked.push(new URL(String(url)).origin);
+              return Response.json({
+                matches: [],
+                indexUpdatedAt: timestamp(9000),
+                mirrorReachAt: timestamp(7),
+              });
+            },
+          });
+          // A blank query never reaches the host, so it cannot back the host off either.
+          yield* service.search({ query: "   " });
+          expect(asked).toEqual([]);
+          expect(yield* service.search({ query: "deploy" })).toMatchObject({
+            indexUpdatedAt: timestamp(9000),
+            mirrorReachAt: timestamp(7),
+            searchHost: { environmentId: hostEnv, reachable: true },
+          });
+
+          // The host moved; the address it no longer publishes is not probed again.
+          answeringAs.set("host2.example", hostEnv);
+          fleetView = {
+            ...fleetView,
+            environments: [
+              publishedPeer(localEnv, "https://local.example"),
+              publishedPeer(hostEnv, "https://host2.example"),
+              publishedPeer(peerEnv),
+            ],
+          };
+          probes.length = 0;
+          yield* service.search({ query: "deploy" });
+          expect(probes).toEqual(["https://host2.example"]);
+        }),
+      ),
+  );
+});
+
+describe("dropping a Mac", () => {
+  it("prunes auto-discovered repos no Mac has any more, and keeps catalog entries", () => {
+    const db = new FleetIndexDb(":memory:");
+    try {
+      const repo = (repository: string, dir: string | null = null) => ({
+        repository,
+        remoteUrl: null,
+        title: repository,
+        defaultBranch: null,
+        dir,
+        path: null,
+        skip: false,
+        projectId: ProjectId.make(`project:${repository}`),
+        workspaceRoot: `/peer/${repository}`,
+      });
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(1),
+        nextCursor: timestamp(1),
+        threads: [],
+        items: [],
+        repos: [repo("github.com/example/only-peer"), repo("github.com/example/pinned", "pinned")],
+      });
+      db.ingestFeed({
+        environmentId: localEnv,
+        label: "Local",
+        isLocal: true,
+        syncedAt: timestamp(1),
+        nextCursor: timestamp(1),
+        threads: [],
+        items: [],
+        repos: [repo("github.com/example/shared")],
+      });
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(2),
+        nextCursor: timestamp(2),
+        threads: [],
+        items: [],
+        repos: [repo("github.com/example/shared")],
+      });
+      db.dropPeer(peerEnv);
+      expect(db.listRepos().map((entry) => entry.repository)).toEqual([
+        "github.com/example/pinned",
+        "github.com/example/shared",
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("never deletes a repo saved by hand, even one only the dropped Mac had cloned", () => {
+    const db = new FleetIndexDb(":memory:");
+    try {
+      db.upsertCatalogRepo({ repository: "example/saved" }, timestamp(1));
+      db.dropPeer(EnvironmentId.make("unrelated"));
+      expect(db.listRepos().map((entry) => entry.repository)).toEqual(["github.com/example/saved"]);
+
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(2),
+        nextCursor: timestamp(2),
+        threads: [],
+        items: [],
+        repos: ["github.com/example/saved", "github.com/example/discovered"].map((repository) => ({
+          repository,
+          remoteUrl: null,
+          title: repository,
+          defaultBranch: null,
+          dir: null,
+          path: null,
+          skip: false,
+          projectId: ProjectId.make(`project:${repository}`),
+          workspaceRoot: `/peer/${repository}`,
+        })),
+      });
+      db.dropPeer(peerEnv);
+      expect(db.listRepos().map((entry) => entry.repository)).toEqual(["github.com/example/saved"]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("preserves ambiguous legacy catalog entries (including name-only saves) across upgrade", () => {
+    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-manual-"));
+    const dbPath = NodePath.join(dir, "index.sqlite");
+    try {
+      new FleetIndexDb(dbPath).close();
+      const raw = new NodeSqlite.DatabaseSync(dbPath);
+      raw.exec(`
+        ALTER TABLE fleet_repos DROP COLUMN manual;
+        INSERT INTO fleet_repos (repository, title, dir, skip, updated_at) VALUES
+          ('github.com/example/pinned', 'pinned', 'pinned', 0, '${timestamp(1)}'),
+          ('github.com/example/name-only-saved', 'name-only-saved', NULL, 0, '${timestamp(1)}');
+        INSERT INTO fleet_repo_presence VALUES
+          ('github.com/example/pinned', 'peer', 'p1', '/peer/pinned', '${timestamp(1)}'),
+          ('github.com/example/name-only-saved', 'peer', 'p2', '/peer/name-only', '${timestamp(1)}');
+      `);
+      raw.close();
+      const db = new FleetIndexDb(dbPath);
+      try {
+        db.ingestFeed({
+          environmentId: peerEnv,
+          label: "Peer",
+          isLocal: false,
+          syncedAt: timestamp(2),
+          nextCursor: timestamp(2),
+          threads: [],
+          items: [],
+          repos: [
+            {
+              repository: "github.com/example/post-upgrade-discovered",
+              remoteUrl: null,
+              title: "discovered",
+              defaultBranch: null,
+              dir: null,
+              path: null,
+              skip: false,
+              projectId: ProjectId.make("p3"),
+              workspaceRoot: "/peer/discovered",
+            },
+          ],
+        });
+        db.dropPeer(peerEnv);
+        expect(db.listRepos().map((entry) => entry.repository)).toEqual([
+          "github.com/example/name-only-saved",
+          "github.com/example/pinned",
+        ]);
+      } finally {
+        db.close();
+      }
+    } finally {
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("mirror reach", () => {
+  it("is the latest of each mirrored Mac's oldest row, never this Mac's own", () => {
+    const db = new FleetIndexDb(":memory:");
+    try {
+      expect(db.getMirrorReachAt()).toBeNull();
+      seed(db, localEnv, [thread(0)], [item(0, timestamp(1))]);
+      expect(db.getMirrorReachAt()).toBeNull();
+      // A small Mac with old rows must not hide a large Mac whose older rows were evicted.
+      const small = EnvironmentId.make("small");
+      seed(db, small, [thread(1)], [item(1, timestamp(10))], false);
+      seed(db, peerEnv, [thread(2)], [item(2, timestamp(500)), item(3, timestamp(900))], false);
+      expect(db.getMirrorReachAt()).toBe(timestamp(500));
+      expect(db.getMirrorReachAt(small)).toBe(timestamp(10));
+      expect(db.getMirrorReachAt(localEnv)).toBeNull();
+    } finally {
+      db.close();
     }
   });
 });

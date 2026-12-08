@@ -389,6 +389,7 @@ describe("sidebar render isolation", () => {
     await userEvent.click(screen.getByText("Thread 1", { exact: true }));
     await expect.element(row(1)).toHaveAttribute("aria-current", "page");
     expect(unaffectedRowRenders() - beforeSwitch, "unaffected row renders").toBe(0);
+    await expect.element(row(0)).not.toHaveAttribute("aria-current", "page");
 
     const modifier = isMacPlatform(navigator.platform) ? "Meta" : "Control";
     await userEvent.click(screen.getByText("Thread 3", { exact: true }), { modifiers: [modifier] });
@@ -1078,3 +1079,47 @@ describe("sidebar thread card layout", () => {
     expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
   });
 });
+
+it.each([true, false])(
+  "shows Workstream leads only with Workstreams off (enabled=%s)",
+  async (enabled) => {
+    const previous = getClientSettings();
+    using _settings = { [Symbol.dispose]: () => __setClientSettingsForTests(previous) };
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workstreamsEnabled: enabled });
+    const p = project("lead-visibility");
+    const ordinary = threadShell(p.id, 0);
+    const lead = threadShell(p.id, 1);
+    const tagged = { ...lead, source: { ...lead.source, tags: ["ws-lead:Goal"] } };
+    vi.mocked(useProjects).mockReturnValue([p]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([ordinary, tagged]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(p.environmentId, ordinary.id),
+    });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: scopeProjectRef(p.environmentId, p.id),
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn(),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect
+      .element(screen.getByRole("button", { name: new RegExp(ordinary.title) }))
+      .toBeVisible();
+    if (enabled)
+      await expect
+        .element(screen.getByRole("button", { name: new RegExp(tagged.title) }))
+        .not.toBeInTheDocument();
+    else
+      await expect
+        .element(screen.getByRole("button", { name: new RegExp(tagged.title) }))
+        .toBeVisible();
+  },
+);

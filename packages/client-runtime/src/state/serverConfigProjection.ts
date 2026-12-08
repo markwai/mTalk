@@ -244,17 +244,23 @@ export function applyServerConfigProjection(
             : reuseUnchanged(projection.config.mtalkUsageHost, event.payload.mtalkUsageHost);
         const mtalkUsageHostWritable =
           event.payload.mtalkUsageHostWritable ?? projection.config.mtalkUsageHostWritable;
+        const mtalkSearchHost =
+          event.payload.mtalkSearchHost === undefined
+            ? projection.config.mtalkSearchHost
+            : reuseUnchanged(projection.config.mtalkSearchHost, event.payload.mtalkSearchHost);
         return {
           config:
             settings === projection.config.settings &&
             mtalkUsageHost === projection.config.mtalkUsageHost &&
-            mtalkUsageHostWritable === projection.config.mtalkUsageHostWritable
+            mtalkUsageHostWritable === projection.config.mtalkUsageHostWritable &&
+            mtalkSearchHost === projection.config.mtalkSearchHost
               ? projection.config
               : {
                   ...projection.config,
                   settings,
                   ...(mtalkUsageHost === undefined ? {} : { mtalkUsageHost }),
                   ...(mtalkUsageHostWritable === undefined ? {} : { mtalkUsageHostWritable }),
+                  ...(mtalkSearchHost === undefined ? {} : { mtalkSearchHost }),
                 },
           latestEvent: event,
           source: "live",

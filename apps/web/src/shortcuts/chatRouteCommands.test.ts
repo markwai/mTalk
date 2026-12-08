@@ -1,4 +1,9 @@
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentId, ProjectId } from "@t3tools/contracts";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  EnvironmentId,
+  MTALK_APP_PROJECT_ID,
+  ProjectId,
+} from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -15,7 +20,7 @@ import * as dispatcher from "./dispatcher";
 
 function project(id: string): Project {
   return {
-    id: ProjectId.make(id),
+    id: id === "app" ? MTALK_APP_PROJECT_ID : ProjectId.make(id),
     environmentId: EnvironmentId.make("local"),
     title: id,
     workspaceRoot: `/projects/${id}`,
@@ -32,6 +37,8 @@ describe("new thread commands", () => {
     { mode: "normal", count: 2, command: "chat.new", picker: true },
     { mode: "boring", count: 1, command: "chat.new", picker: false },
     { mode: "boring", count: 2, command: "chat.newLocal", picker: false },
+    // Your mTalk App without an open thread is not in the sidebar, so it is not a second project.
+    { mode: "normal", count: 1, command: "chat.new", picker: false, idleApp: true },
   ] as const)("$mode sidebar, $count projects, $command: picker=$picker", (scenario) => {
     using _settings = vi.spyOn(settings, "getClientSettings").mockReturnValue({
       ...DEFAULT_CLIENT_SETTINGS,
@@ -39,7 +46,10 @@ describe("new thread commands", () => {
     });
     using _projects = vi
       .spyOn(entities, "readProjects")
-      .mockReturnValue([project("active"), project("idle")].slice(0, scenario.count));
+      .mockReturnValue([
+        ...[project("active"), project("idle")].slice(0, scenario.count),
+        ...("idleApp" in scenario ? [project("app")] : []),
+      ]);
     using _ready = vi
       .spyOn(projectsState, "defaultProjectFallbackReadyAtom")
       .mockReturnValue(Atom.make(true));

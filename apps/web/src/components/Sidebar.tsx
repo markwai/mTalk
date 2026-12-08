@@ -1,3 +1,6 @@
+import { WorkstreamSelect } from "../mtalk/workstreams/SelectBar";
+import { WorkstreamSwitch, WorkstreamSidebar } from "../mtalk/workstreams/Chrome";
+import { FleetSidebarResults } from "../mtalk/FleetSidebarResults";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -233,6 +236,7 @@ import {
   type SidebarListItem,
   type SidebarSection,
 } from "./Sidebar.logic";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 import {
   createSidebarCollisionDetection,
   createSidebarSortingStrategy,
@@ -818,6 +822,8 @@ function isOptimisticDropReleased(input: {
 function useSidebarLookups() {
   const gt = useGT();
   const projects = useProjects();
+  // Your mTalk App is always there, so it does not count toward "No projects yet".
+  const hasUserProjects = projects.some((project) => !isMtalkAppProject(project));
   const environments = useEnvironmentIdentities();
   const serverConfigs = useServerConfigs();
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
@@ -868,6 +874,7 @@ function useSidebarLookups() {
   ];
   return {
     projects,
+    hasUserProjects,
     serverConfigs,
     projectGroups,
     environmentLabelById,
@@ -942,6 +949,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const messages = useMessages();
   const {
     projects,
+    hasUserProjects,
     serverConfigs,
     projectGroups,
     environmentLabelById,
@@ -956,6 +964,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
+  const sidebarView = useUiStateStore((s) => s.sidebarView);
+  const showingWorkstreams = workstreamsEnabled && sidebarView === "workstreams";
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
@@ -1159,12 +1170,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
-      ? threads
-      : threads.map((thread) =>
-          promotingDraftThreadKeys.includes(threadShellKey(thread))
-            ? asLaunchingThread(thread)
-            : thread,
-        );
+      ? threads.filter(
+          (t) => !workstreamsEnabled || !t.source.tags?.some((tag) => tag.startsWith("ws-lead:")),
+        )
+      : threads
+          .filter(
+            (t) => !workstreamsEnabled || !t.source.tags?.some((tag) => tag.startsWith("ws-lead:")),
+          )
+          .map((thread) =>
+            promotingDraftThreadKeys.includes(threadShellKey(thread))
+              ? asLaunchingThread(thread)
+              : thread,
+          );
   const routeRowThreadKey =
     routeThreadRef === null
       ? null
@@ -1703,6 +1720,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (event.shiftKey) {
       event.preventDefault();
       rangeSelectTo(threadKey, orderedThreadKeysRef.current, openThreadKey);
+      return;
+    }
+    if (workstreamsEnabled && useThreadSelectionStore.getState().selecting) {
+      event.preventDefault();
+      toggleThreadSelection(threadKey);
       return;
     }
     // macOS keeps counting quick clicks across rows, so only the open row's trailing click is a double-click.
@@ -3286,12 +3308,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
+      <WorkstreamSwitch />
+      {showingWorkstreams ? <WorkstreamSidebar onNewThread={() => handleNewThreadClick()} /> : null}
       <SidebarContent
         ref={sidebarContentRef}
+        hidden={showingWorkstreams}
         className="min-h-full"
         fixedHeader={
           <SidebarGroup className="z-[1]">
+            <WorkstreamSelect />
             <SidebarThreadHeader
+              selectionControl={<WorkstreamSelect control />}
               hasProjects={projectGroups.length > 0}
               projectScope={
                 <Combobox
@@ -3533,7 +3560,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 </Combobox>
               }
               onNewThread={handleNewThreadClick}
-              newThreadDisabled={projects.length === 0}
+              newThreadDisabled={!hasUserProjects}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}
               showNewThreadInProjectHint={
@@ -3623,7 +3650,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           setScrollActiveSearchResult(false);
                           setActiveSearchResultIndex(index);
                         }}
-                        onSelect={() => selectThreadSearchResult(thread)}
+                        onSelect={(event) => {
+                          const key = scopedThreadKey(
+                            scopeThreadRef(thread.environmentId, thread.id),
+                          );
+                          const openThreadKey =
+                            routeRowThreadKey !== null &&
+                            threadSearchResultKeys.includes(routeRowThreadKey)
+                              ? routeRowThreadKey
+                              : null;
+                          const mod = isMacPlatform(navigator.platform)
+                            ? event.metaKey
+                            : event.ctrlKey;
+                          if (
+                            workstreamsEnabled &&
+                            (mod || event.shiftKey || useThreadSelectionStore.getState().selecting)
+                          ) {
+                            event.preventDefault();
+                            if (event.shiftKey && !mod)
+                              rangeSelectTo(key, threadSearchResultKeys, openThreadKey);
+                            else toggleThreadSelection(key, openThreadKey);
+                          } else selectThreadSearchResult(thread);
+                        }}
                         onContextMenu={handleSearchResultContextMenu}
                         onFileDropThreads={handleThreadFileDrop}
                       />
@@ -3644,10 +3692,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               </p>
             )
           ) : null}
+          {isSearchingThreads ? (
+            <FleetSidebarResults
+              query={threadSearchQuery}
+              shownThreadKeys={
+                new Set(threadSearchResults.map((thread) => `${thread.environmentId}:${thread.id}`))
+              }
+            />
+          ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
           {showEmptyState ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
-              {projects.length === 0 ? (
+              {!hasUserProjects ? (
                 <>
                   <span>
                     <T>No projects yet</T>

@@ -75,6 +75,7 @@ import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettin
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { MtalkAppUpdateSection } from "../../mtalk/MtalkAppUpdateSection";
+import { MtalkAppGeneralSections } from "../../mtalk/app/GeneralSections";
 import { managedTelemetryOffMessage, usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
   getTextGenerationModelOptionsByInstance,
@@ -889,6 +890,7 @@ export function GeneralSettingsPanel() {
       <SettingsSection id="app-updates" title={gt`App Updates`}>
         <MtalkAppUpdateSection />
       </SettingsSection>
+      <MtalkAppGeneralSections />
 
       <SettingsSection id="notifications" title={gt`Notifications`}>
         <NotificationSettings />

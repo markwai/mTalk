@@ -11,6 +11,7 @@ import {
   sanitizeNewRefName,
   shouldIncludeBranchPickerItem,
   isBranchHoldCurrent,
+  shouldShowComposerContextStrip,
 } from "./BranchToolbar.logic";
 
 describe("resolveDraftEnvModeAfterBranchChange", () => {
@@ -65,6 +66,36 @@ describe("resolveLocalCheckoutBranchMismatch", () => {
       threadBranch: "feature/thread",
       currentBranch: "feature/current",
     });
+  });
+});
+
+describe("shouldShowComposerContextStrip", () => {
+  const started = {
+    isDraftHeroState: false,
+    persistInActiveThreads: false,
+    hasActiveProject: true,
+    isGitRepo: true,
+  };
+
+  it("shows a new thread's strip, and a started thread's only when kept and in a repository", () => {
+    expect(shouldShowComposerContextStrip(started)).toBe(false);
+    expect(shouldShowComposerContextStrip({ ...started, isDraftHeroState: true })).toBe(true);
+    expect(shouldShowComposerContextStrip({ ...started, persistInActiveThreads: true })).toBe(true);
+    // The machine has its own chip in the composer, so a plain folder's strip has nothing to hold.
+    expect(
+      shouldShowComposerContextStrip({
+        ...started,
+        persistInActiveThreads: true,
+        isGitRepo: false,
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowComposerContextStrip({
+        ...started,
+        isDraftHeroState: true,
+        hasActiveProject: false,
+      }),
+    ).toBe(false);
   });
 });
 

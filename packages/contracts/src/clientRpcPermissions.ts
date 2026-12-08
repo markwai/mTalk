@@ -19,6 +19,16 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
+  [WS_METHODS.mtalkWorkstreamsSnapshot]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsLaunch]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsEvidence]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkWorkstreamsDigest]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkWorkstreamsStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkWorkstreamsRename]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsForget]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsPlace]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsBriefRead]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkWorkstreamsBriefWrite]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
@@ -117,6 +127,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkUsageDetect]: AuthProvidersManageScope,
   [WS_METHODS.mtalkUsageAddDetected]: AuthProvidersManageScope,
   // mTalk Fleet mutations (config, repo catalog, auto-clone).
+  [WS_METHODS.mtalkConfigUpdate]: AuthSettingsWriteScope,
+  [WS_METHODS.mtalkConfigConfirm]: AuthSettingsWriteScope,
+  [WS_METHODS.mtalkConfigRevert]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetUpdateConfig]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetSyncNow]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkFleetUpsertRepo]: AuthSettingsWriteScope,
@@ -130,6 +143,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkProfileConfigure]: AuthAccessWriteScope,
   [WS_METHODS.mtalkUsageHostSet]: AuthAccessWriteScope,
   [WS_METHODS.mtalkUsageHostClear]: AuthAccessWriteScope,
+  [WS_METHODS.mtalkSearchHostSet]: AuthAccessWriteScope,
+  [WS_METHODS.mtalkSearchHostClear]: AuthAccessWriteScope,
   [WS_METHODS.mtalkProfileSyncNow]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkProfileSignOut]: AuthAccessWriteScope,
   [WS_METHODS.mtalkProfileMintRemotePairing]: AuthAccessWriteScope,
@@ -168,6 +183,19 @@ export function clientRpcRequiredScopes(
   }
   if (method === WS_METHODS.mtalkUsageAddDetected || method === WS_METHODS.mtalkUsageDetect)
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
+  if (
+    [
+      WS_METHODS.mtalkConfigUpdate,
+      WS_METHODS.mtalkConfigConfirm,
+      WS_METHODS.mtalkConfigRevert,
+    ].some((tag) => tag === method)
+  )
+    return [
+      AuthSettingsWriteScope,
+      AuthProvidersManageScope,
+      AuthOrchestrationOperateScope,
+      AuthAccessWriteScope,
+    ];
   // Checking a secret source resolves a caller-named reference and applies it to providers.
   if (method === WS_METHODS.serverCheckSecretSource) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];

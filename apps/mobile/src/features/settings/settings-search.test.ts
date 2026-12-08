@@ -57,4 +57,26 @@ describe("filterSettingsSections", () => {
   ])("$query", ({ query, expected }) => {
     expect(visible(query)).toEqual(expected);
   });
+
+  it("matches rows repeated per machine by their shared keywords", () => {
+    const changes = (machine: string) => ({
+      id: `SettingsMtalkAppChanges:${machine}`,
+      searchId: "SettingsMtalkAppChanges",
+      label: `Recent changes · ${machine}`,
+    });
+    const labels = (rows: ReadonlyArray<{ id: string; searchId?: string; label: string }>) =>
+      filterSettingsSections([{ title: "Your mTalk App", rows }], "revert").flatMap((section) =>
+        section.rows.map((row) => row.label),
+      );
+    expect(labels([changes("mac"), changes("laptop")])).toEqual([
+      "Recent changes · mac",
+      "Recent changes · laptop",
+    ]);
+    const { searchId: _, ...withoutSearchId } = changes("mac");
+    expect(labels([withoutSearchId])).toEqual([]);
+  });
+
+  it("drops sections that start empty", () => {
+    expect(filterSettingsSections([{ rows: [] }, ...SECTIONS], "").length).toBe(SECTIONS.length);
+  });
 });

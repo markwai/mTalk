@@ -358,3 +358,15 @@ it.each(["chatgpt", "openai"])(
     expect(settings.speechCorrectionWord).toBe("correct");
   },
 );
+
+describe("composer context strip default", () => {
+  it("defaults persistComposerContextStrip to true and preserves explicit false", () => {
+    expect(decodeClientSettings({}).persistComposerContextStrip).toBe(true);
+    expect(
+      decodeClientSettings({ persistComposerContextStrip: false }).persistComposerContextStrip,
+    ).toBe(false);
+    expect(decodeClientSettingsPatch({ persistComposerContextStrip: false })).toEqual({
+      persistComposerContextStrip: false,
+    });
+  });
+});

@@ -8,6 +8,7 @@ import {
   AuthSettingsWriteScope,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  MTALK_APP_PROJECT_ID,
   ProjectId,
   ProviderInstanceId,
   type AuthEnvironmentScope,
@@ -345,6 +346,27 @@ describe("project organization", () => {
       [primaryId, true],
       [remoteId, true],
     ]);
+  });
+});
+
+describe("Your mTalk App", () => {
+  it("withholds rename, pin, archive and removal for the reserved project", async () => {
+    setup();
+    state.projects = [
+      {
+        ...state.projects[0]!,
+        id: MTALK_APP_PROJECT_ID,
+        title: "Your mTalk App",
+        workspaceRoot: "/home/.mtalk/app",
+        repositoryIdentity: null,
+      },
+    ];
+    await using screen = await mountPanel();
+
+    expect(nameInput(screen).disabled).toBe(true);
+    expect(screen.container.textContent).not.toContain("Remove project");
+    await expect.element(page.getByRole("button", { name: "Archive" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("switch", { name: "Pin project" })).not.toBeInTheDocument();
   });
 });
 

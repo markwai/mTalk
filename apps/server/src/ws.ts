@@ -1,3 +1,12 @@
+import { appWorkspaceRoot } from "./mtalk/app/workspace.ts";
+import {
+  MtalkConfigError,
+  MTALK_APP_PROJECT_ID,
+  MTALK_APP_PROJECT_TITLE,
+} from "@t3tools/contracts";
+import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
+import * as WorkstreamOrganizer from "./mtalk/workstreams/WorkstreamOrganizer.ts";
+import * as WorkstreamRpc from "./mtalk/workstreams/rpc.ts";
 import { readAboutBuildInfo } from "./mtalk/remote/MtalkUpdateService.ts";
 import { usageHostConfigUpdates } from "./mtalk/usage/hostConfigStream.ts";
 import { makeUsageDetection } from "./mtalk/usage/usageDetection.ts";
@@ -2147,6 +2156,24 @@ export const layerWsRpc = (
       const hostEnvironment = yield* HostProcess.Environment;
       const secretResolver = yield* SecretResolver.SecretResolver;
       const peerLinks = yield* PeerLinks.PeerLinks;
+      const appConfigOption = yield* Effect.serviceOption(MtalkAppConfig.MtalkConfigService);
+      const appWorkspace = appWorkspaceRoot(config.stateDir, yield* Path.Path);
+      const withAppConfig = <A>(
+        fn: (
+          service: MtalkAppConfig.MtalkConfigService["Service"],
+        ) => Effect.Effect<A, MtalkConfigError>,
+      ): Effect.Effect<A, MtalkConfigError> =>
+        Option.match(appConfigOption, {
+          onNone: () =>
+            Effect.fail(
+              new MtalkConfigError({
+                code: "unavailable",
+                message: "mTalk config service is unavailable.",
+              }),
+            ),
+          onSome: fn,
+        });
+      const workstreamHandlers = yield* WorkstreamRpc.handlers;
       const fleetServiceOption = yield* Effect.serviceOption(FleetService.FleetService);
       const withFleet = <A>(
         fn: (fleet: FleetService.FleetServiceShape) => Effect.Effect<A, FleetError>,
@@ -2607,7 +2634,11 @@ export const layerWsRpc = (
           mtalkBuild,
           mtalkUsageDetection: true,
           ...(yield* withProfile((profile) => profile.usageHostState).pipe(
-            Effect.orElseSucceed(() => ({ mtalkUsageHost: null, mtalkUsageHostWritable: false })),
+            Effect.orElseSucceed(() => ({
+              mtalkUsageHost: null,
+              mtalkUsageHostWritable: false,
+              mtalkSearchHost: null,
+            })),
           )),
           featureFlags: {
             secretProviders: featureFlags.secretProviders,
@@ -3646,8 +3677,14 @@ export const layerWsRpc = (
           peerLinks.list.pipe(Effect.map((links) => ({ links }))),
         [WS_METHODS.peerLinksNames]: (_input) =>
           peerLinks.names.pipe(Effect.map((links) => ({ links }))),
-        [WS_METHODS.peerLinksLink]: (input) => peerLinks.link(input),
-        [WS_METHODS.peerLinksUnlink]: ({ environmentId }) => peerLinks.unlink(environmentId),
+        [WS_METHODS.peerLinksLink]: (input) =>
+          input.unlessLinked === true
+            ? peerLinks
+                .linkUnlessLinked(input)
+                .pipe(Effect.map(({ link, alreadyLinked }) => ({ ...link, alreadyLinked })))
+            : peerLinks.link(input),
+        [WS_METHODS.peerLinksUnlink]: ({ environmentId, linkedAt }) =>
+          peerLinks.unlink(environmentId, linkedAt === undefined ? undefined : { linkedAt }),
         [WS_METHODS.peerLinksSubscribeThread]: (input) => peerThreadRelay.subscribe(input),
         [WS_METHODS.peerLinksThreadHistoryPage]: (input) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
@@ -3667,6 +3704,36 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.mtalkUsageDetect]: (input) => usageDetection.detect(input),
         [WS_METHODS.mtalkUsageAddDetected]: (input) => usageDetection.addDetected(input),
+        [WS_METHODS.mtalkConfigRead]: (input) => withAppConfig((s) => s.read(input)),
+        [WS_METHODS.mtalkConfigSchema]: (input) =>
+          withAppConfig((s) => s.schema(input.scope, input.path)),
+        [WS_METHODS.mtalkConfigUpdate]: (input) =>
+          withAppConfig((s) =>
+            s.update(input, { actor: `client:${currentSession.sessionId}`, human: true }),
+          ),
+        [WS_METHODS.mtalkConfigConfirm]: (input) =>
+          withAppConfig((s) =>
+            s.confirm(input, { actor: `client:${currentSession.sessionId}`, human: true }),
+          ),
+        [WS_METHODS.mtalkConfigChanges]: (input) =>
+          withAppConfig((s) =>
+            s.changes({
+              includeTokens: true,
+              ...(input.limit === undefined ? {} : { limit: input.limit }),
+            }),
+          ),
+        [WS_METHODS.mtalkConfigRevert]: (input) =>
+          withAppConfig((s) =>
+            s.revert(input.changeId, { actor: `client:${currentSession.sessionId}`, human: true }),
+          ),
+        [WS_METHODS.mtalkDocsSearch]: (input) => withAppConfig((s) => s.docsSearch(input.query)),
+        [WS_METHODS.mtalkAppProject]: () =>
+          Effect.succeed({
+            projectId: MTALK_APP_PROJECT_ID,
+            title: MTALK_APP_PROJECT_TITLE,
+            workspaceRoot: appWorkspace,
+          }),
+        ...workstreamHandlers,
         [WS_METHODS.mtalkFleetSearch]: (input) => withFleet((fleet) => fleet.search(input)),
         [WS_METHODS.mtalkFleetStatus]: () => withFleet((fleet) => fleet.status()),
         [WS_METHODS.mtalkFleetUpdateConfig]: (input) =>
@@ -3698,6 +3765,10 @@ export const layerWsRpc = (
           withProfile((profile) => profile.setUsageHost(input.environmentId)),
         [WS_METHODS.mtalkUsageHostClear]: () =>
           withProfile((profile) => profile.setUsageHost(null)),
+        [WS_METHODS.mtalkSearchHostSet]: (input) =>
+          withProfile((profile) => profile.setSearchHost(input.environmentId)),
+        [WS_METHODS.mtalkSearchHostClear]: () =>
+          withProfile((profile) => profile.setSearchHost(null)),
         [WS_METHODS.mtalkProfileStatus]: () => withProfile((profile) => profile.status()),
         [WS_METHODS.mtalkProfileStartDeviceAuth]: (input) =>
           withProfile((profile) => profile.startDeviceAuth(input)),
@@ -4852,6 +4923,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const appConfigOption = yield* Effect.serviceOption(MtalkAppConfig.MtalkConfigService);
     const fleetServiceOption = yield* Effect.serviceOption(FleetService.FleetService);
     const tunnelServiceOption = yield* Effect.serviceOption(
       CloudflareTunnelService.CloudflareTunnelService,
@@ -4860,7 +4932,14 @@ export const layer = Layer.unwrap(
       FleetProfileService.FleetProfileService,
     );
     const updateServiceOption = yield* Effect.serviceOption(MtalkUpdateService.MtalkUpdateService);
+    const workstreamOption = yield* Effect.serviceOption(WorkstreamOrganizer.WorkstreamOrganizer);
     const mtalkServicesLayer = Layer.mergeAll(
+      Option.isSome(appConfigOption)
+        ? Layer.succeed(MtalkAppConfig.MtalkConfigService, appConfigOption.value)
+        : Layer.empty,
+      Option.isSome(workstreamOption)
+        ? Layer.succeed(WorkstreamOrganizer.WorkstreamOrganizer, workstreamOption.value)
+        : Layer.empty,
       Option.isSome(fleetServiceOption)
         ? Layer.succeed(FleetService.FleetService, fleetServiceOption.value)
         : Layer.empty,

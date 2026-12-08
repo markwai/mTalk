@@ -1,4 +1,5 @@
 import { useAppWindowId } from "../../lib/appWindows";
+import { KeyboardController } from "react-native-keyboard-controller";
 import * as Dialog from "../../components/ui/Dialog";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -105,6 +106,7 @@ import { useSelectedThreadRequests } from "../../state/use-selected-thread-reque
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
+import { useComposerMachinePick } from "./useComposerMachinePick";
 import { resolveMergeBackTargetThreadId } from "@t3tools/client-runtime/state/thread-relationships";
 import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -711,9 +713,15 @@ function ThreadRouteContent(
   const { selectedThreadCwd, selectedThreadWorktreePath } = useSelectedThreadWorktree();
   const startSideChat = useStartSideChat();
   const missingWorkspace = useMissingWorkspace(selectedThread);
+  const machinePick = useComposerMachinePick({
+    thread: selectedThread,
+    started: selectedThread !== null && selectedThreadCreation === null,
+    listing: false,
+  });
   const composer = useThreadComposerState({
     startSideChat,
     workspaceMissing: missingWorkspace !== null,
+    machinePick,
   });
   const gitState = useSelectedThreadGitState();
   const gitActions = useSelectedThreadGitActions();
@@ -1452,6 +1460,47 @@ function ThreadRouteContent(
             />
           )
         }
+        machineChip={
+          selectedThreadCreation === null
+            ? {
+                label: machinePick.held?.label ?? machinePick.sourceLabel ?? gt`This machine`,
+                machine:
+                  (machinePick.held === null
+                    ? null
+                    : machinePick.rows?.find(
+                        (row) => row.environmentId === machinePick.held?.environmentId,
+                      )?.machine) ?? machinePick.sourceMachine,
+                picked: machinePick.held !== null,
+                offline: routeConnectionState !== "connected",
+                accessibilityLabel:
+                  machinePick.held === null
+                    ? gt`Runs on ${{ machine: machinePick.sourceLabel ?? gt`This machine` }}`
+                    : gt`Moves to ${{ machine: machinePick.held.label }} on next send`,
+                onPress:
+                  machinePick.interactive && !composer.movingWithPick
+                    ? () => {
+                        void KeyboardController.dismiss({ animated: true });
+                        navigation.navigate("ThreadMachinePick", {
+                          environmentId: selectedThread.environmentId,
+                          threadId: selectedThread.id,
+                        });
+                      }
+                    : null,
+              }
+            : null
+        }
+        machinePickNotice={
+          machinePick.held === null
+            ? null
+            : {
+                from: machinePick.sourceLabel,
+                to: machinePick.held.label,
+                linksOnSend: machinePick.held.linksOnSend === true,
+                blocked: machinePick.keptMessage ? machinePick.blockReason : null,
+                onKeepHere: machinePick.keepHere,
+              }
+        }
+        composerLockedReason={composer.movingWithPick ? gt`Moving the thread…` : null}
         canOperateThread={canOperateThread}
         selectedThread={selectedThreadWithDraftSettings ?? selectedThread}
         selectedThreadDetailRef={selectedThreadDetailRef}
@@ -1475,7 +1524,8 @@ function ThreadRouteContent(
             : composer.activeWorkStartedAt
         }
         isCompacting={composer.isCompacting}
-        compactBeforeSend={composer.compactBeforeSend}
+        // A move starts there from the handed-off history, so nothing compacts first (B6).
+        compactBeforeSend={machinePick.held === null ? composer.compactBeforeSend : null}
         runlessWorkActive={composer.runlessWorkActive}
         extensionStatuses={composer.extensionStatuses}
         providerSubagentStatus={composer.providerSubagentStatus}

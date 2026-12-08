@@ -23,6 +23,7 @@ function sameOptionalMap<K, V>(
 
 function sameInput(left: TimelineEntriesInput, right: TimelineEntriesInput): boolean {
   return (
+    left.workstreamSendCards === right.workstreamSendCards &&
     left.visibleTurnItems === right.visibleTurnItems &&
     sameOptionalArray(left.optimisticMessages, right.optimisticMessages) &&
     sameOptionalArray(left.anchoredMessages, right.anchoredMessages) &&

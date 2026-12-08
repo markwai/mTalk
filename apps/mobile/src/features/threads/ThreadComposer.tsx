@@ -16,6 +16,7 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   type EnvironmentId,
+  type EnvironmentMachineKind,
   type MessageId,
   type ModelSelection,
   type ServerConfig as T3ServerConfig,
@@ -74,6 +75,7 @@ import {
   COMPOSER_TRANSITION_DURATION_MS,
   ComposerSurface,
   INLINE_EDITOR_MIN_WIDTH,
+  INLINE_EDITOR_MIN_WIDTH_BESIDE_MACHINE,
   useComposerChrome,
   useCompactComposerEditor,
 } from "../../components/ComposerSurface";
@@ -85,6 +87,8 @@ import {
 } from "../../components/ComposerToolbar";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
+import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import {
   composerStripAttachments,
   type DraftComposerFileAttachment,
@@ -139,8 +143,21 @@ export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
 
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 
+/** The machine chip beside the model control: where the thread runs, or where it moves next. */
+export interface ComposerMachineChipModel {
+  readonly label: string;
+  readonly machine: EnvironmentMachineKind;
+  /** A machine held for the next message, shown in place of the thread's own. */
+  readonly picked: boolean;
+  readonly offline: boolean;
+  readonly accessibilityLabel: string;
+  /** Null when there is nothing to choose: the machine's name alone. */
+  readonly onPress: (() => void) | null;
+}
+
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
+  readonly machineChip?: ComposerMachineChipModel | null;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
   readonly contentMaxWidth?: number;
@@ -726,10 +743,47 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         prompt={draftMessage}
         surfaceColor={composerPanel}
         iconOnly={!compactEditor.isExpanded}
+        // Locked while a send owns the draft: a model or mode changed now would not ride it.
+        disabled={props.interactionLocked === true}
         onPress={openSettings}
       />
     </View>
   );
+
+  const machineChip = props.machineChip ?? null;
+  // Its name shows only where the row has room for it beside the model label.
+  const machineShowsLabel = compactEditor.isExpanded && compactRowWidth >= 500;
+  const machineControl =
+    machineChip === null ? null : (
+      <View className={machineShowsLabel ? "min-w-0 shrink" : "shrink-0"}>
+        <ComposerInlineControl
+          size={usesLargeControls ? "large" : "regular"}
+          accessibilityLabel={machineChip.accessibilityLabel}
+          renderIcon={(size) => (
+            <View>
+              <EnvironmentMachineSymbol
+                kind={machineChip.machine}
+                size={size}
+                tintColorClassName={machineChip.picked ? "accent-icon" : "accent-icon-muted"}
+              />
+              {/* On the icon, so it stays when the one-row composer hides the label. */}
+              {machineChip.offline ? (
+                <View className="absolute -right-1 -top-1">
+                  <ConnectionStatusDot state="error" pulse={false} size={6} />
+                </View>
+              ) : null}
+            </View>
+          )}
+          label={machineChip.label}
+          selected={machineChip.picked}
+          iconOnly={!machineShowsLabel}
+          static={machineChip.onPress === null}
+          showChevron={machineChip.onPress !== null && machineShowsLabel}
+          maxWidth="100%"
+          onPress={machineChip.onPress ?? undefined}
+        />
+      </View>
+    );
 
   const compactBeforeSend =
     props.compactBeforeSend && !showResumeAction && queuedEdit === null
@@ -821,6 +875,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           <Button
             label={gt`Model unavailable. Open model settings.`}
             tone="text"
+            disabled={props.interactionLocked === true}
             onPress={openSettings}
           />
         ) : null}
@@ -883,7 +938,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       stripAttachments.length > 0 ||
                       compactControl !== null
                         ? 0
-                        : INLINE_EDITOR_MIN_WIDTH,
+                        : machineControl !== null
+                          ? INLINE_EDITOR_MIN_WIDTH_BESIDE_MACHINE
+                          : INLINE_EDITOR_MIN_WIDTH,
                   },
                   compactEditor.containerStyle,
                   compactEditor.isExpanded ? { flex: 0, width: 0 } : undefined,
@@ -1070,6 +1127,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   entering={compactEditor.toolbarControlsEntering}
                 >
                   {compactControl}
+                  {/* Attachment thumbnails in the row take the chip's place; it is back on focus. */}
+                  {!isExpanded && stripAttachments.length > 0 ? null : machineControl}
                   {modelControl}
                 </Animated.View>
                 <ComposerDictationStartAction

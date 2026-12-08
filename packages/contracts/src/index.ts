@@ -87,3 +87,5 @@ export * from "./mtalk/usage/contracts.ts";
 export * from "./mtalk/usage/host.ts";
 
 export * from "./readAloud.ts";
+export * from "./mtalk/appConfig.ts";
+export * from "./mtalk/workstreams.ts";

@@ -1649,3 +1649,58 @@ it("renders automatic completion as a work entry instead of a user bubble", () =
     })[0]?.kind,
   ).toBe("message");
 });
+
+it("keeps t3_thread_send grouped with Workstreams off and ordinary threads; fork forward/start always get cards", () => {
+  const at = DateTime.makeUnsafe(0);
+  const base = {
+    id: TurnItemId.make("send-tool"),
+    threadId: ThreadId.make("host"),
+    runId: RunId.make("run"),
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 1,
+    status: "completed" as const,
+    title: null,
+    startedAt: at,
+    completedAt: at,
+    updatedAt: at,
+    type: "dynamic_tool" as const,
+  };
+  for (const workstreamSendCards of [undefined, false, true]) {
+    for (const toolName of [
+      "t3_thread_send",
+      "mtalk_workstream_forward",
+      "mtalk_workstream_start",
+    ]) {
+      const item: OrchestrationV2TurnItem = {
+        ...base,
+        toolName,
+        input: { threadId: "member", message: "exact" },
+        output: {
+          threadId: "member",
+          messageId: "sent",
+          workstreamSend: { threadId: "member", text: "exact", forwardId: "forward" },
+        },
+      };
+      const rows = deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: [
+          {
+            position: 1,
+            visibility: "local",
+            sourceThreadId: item.threadId,
+            sourceItemId: item.id,
+            item,
+          },
+        ],
+        optimisticMessages: [],
+        ...(workstreamSendCards === undefined ? {} : { workstreamSendCards }),
+      });
+      expect(rows[0]?.kind).toBe(
+        toolName !== "t3_thread_send" || workstreamSendCards ? "workstream-send" : "work",
+      );
+    }
+  }
+});

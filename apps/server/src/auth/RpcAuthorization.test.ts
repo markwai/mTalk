@@ -912,3 +912,50 @@ it.effect("requires provider management to send /logout through chat", () =>
     ]);
   }).pipe(Effect.scoped),
 );
+
+it.effect("requires provider management for /logout through Workstream launch", () =>
+  Effect.gen(function* () {
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RPC_REQUIRED_SCOPES,
+          typeof WS_METHODS.mtalkWorkstreamsLaunch
+        > => tag !== WS_METHODS.mtalkWorkstreamsLaunch,
+      ),
+    );
+    let launched = 0;
+    const handler = group.toLayerHandler(WS_METHODS.mtalkWorkstreamsLaunch, (input) =>
+      Effect.sync(() => {
+        launched++;
+        return { threadId: input.threadId };
+      }),
+    );
+    const input = {
+      name: "Goal",
+      threadId: ThreadId.make("lead"),
+      messageId: MessageId.make("first"),
+      projectId: ProjectId.make("project"),
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+      text: " /LOGOUT ",
+    };
+    const operator = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(Layer.merge(handler, RpcAuthorization.layer([AuthOrchestrationOperateScope]))),
+    );
+    expect(
+      yield* operator[WS_METHODS.mtalkWorkstreamsLaunch](input).pipe(Effect.flip),
+    ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
+    expect(launched).toBe(0);
+    const manager = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(
+        Layer.merge(
+          handler,
+          RpcAuthorization.layer([AuthOrchestrationOperateScope, AuthProvidersManageScope]),
+        ),
+      ),
+    );
+    yield* manager[WS_METHODS.mtalkWorkstreamsLaunch](input);
+    expect(launched).toBe(1);
+  }).pipe(Effect.scoped),
+);

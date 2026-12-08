@@ -578,20 +578,103 @@ export async function upsertProfileAndEnvironmentInRepo(
   }
 }
 
+const ENVIRONMENT_DESCRIPTOR_ROUTE = "/.well-known/t3/environment";
+
+/** A refused fleet sign-in, with the HTTP status and error code the endpoint answered. */
+export class FleetExchangeError extends Schema.TaggedError<FleetExchangeError>()(
+  "FleetExchangeError",
+  {
+    message: Schema.String,
+    status: Schema.NullOr(Schema.Number),
+    code: Schema.NullOr(Schema.String),
+  },
+) {}
+
+/** A redirect can carry a credential to another host, so credential requests never follow one. */
+export const isRedirectResponse = (response: Response) =>
+  response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400);
+
+const withTimeout = async <A>(
+  timeoutMs: number,
+  run: (signal: AbortSignal) => Promise<A>,
+): Promise<A> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await run(controller.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/**
+ * Which environment answers at `baseUrl`, from its public descriptor. Sending a credential only
+ * after this matches keeps a stale or reassigned address from receiving it.
+ */
+export async function probeEnvironmentIdentity(
+  baseUrl: string,
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = 10_000,
+): Promise<string> {
+  const url = new URL(ENVIRONMENT_DESCRIPTOR_ROUTE, baseUrl).toString();
+  return withTimeout(timeoutMs, async (signal) => {
+    const response = await fetchImpl(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      redirect: "manual",
+      signal,
+    });
+    if (isRedirectResponse(response)) {
+      throw new FleetExchangeError({
+        message: `${new URL(baseUrl).origin} redirected its environment descriptor.`,
+        status: response.status,
+        code: "redirect",
+      });
+    }
+    if (!response.ok) {
+      throw new FleetExchangeError({
+        message: `${new URL(baseUrl).origin} did not answer as an mTalk environment (HTTP ${response.status}).`,
+        status: response.status,
+        code: "not_an_environment",
+      });
+    }
+    const body = (await response.json().catch(() => null)) as { environmentId?: unknown } | null;
+    if (typeof body?.environmentId !== "string" || body.environmentId.length === 0) {
+      throw new FleetExchangeError({
+        message: `${new URL(baseUrl).origin} did not answer as an mTalk environment.`,
+        status: response.status,
+        code: "not_an_environment",
+      });
+    }
+    return body.environmentId;
+  });
+}
+
 export async function exchangeGitHubTokenForRemotePairing(
   input: {
     readonly targetBaseUrl: string;
     readonly githubAccessToken: string;
     readonly clientLabel?: string;
-    readonly purpose?: "client" | "peer-link";
+    readonly purpose?: "client" | "peer-link" | "feed";
+    /** When set, the GitHub token is sent only after the endpoint answers as this environment. */
+    readonly expectedEnvironmentId?: string;
     readonly timeoutMs?: number;
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<MtalkFleetAuthExchangeResponse> {
+  const timeoutMs = input.timeoutMs ?? 10_000;
+  if (input.expectedEnvironmentId !== undefined) {
+    const answeredAs = await probeEnvironmentIdentity(input.targetBaseUrl, fetchImpl, timeoutMs);
+    if (answeredAs !== input.expectedEnvironmentId) {
+      throw new FleetExchangeError({
+        message: `${new URL(input.targetBaseUrl).origin} answered as ${answeredAs}, not the expected environment.`,
+        status: null,
+        code: "identity_mismatch",
+      });
+    }
+  }
   const url = new URL(MTALK_FLEET_AUTH_EXCHANGE_ROUTE, input.targetBaseUrl).toString();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? 10_000);
-  try {
+  return withTimeout(timeoutMs, async (signal) => {
     const response = await fetchImpl(url, {
       method: "POST",
       headers: {
@@ -603,22 +686,34 @@ export async function exchangeGitHubTokenForRemotePairing(
         ...(input.clientLabel ? { clientLabel: input.clientLabel } : {}),
         ...(input.purpose ? { purpose: input.purpose } : {}),
       }),
-      signal: controller.signal,
+      redirect: "manual",
+      signal,
     });
+    if (isRedirectResponse(response)) {
+      throw new FleetExchangeError({
+        message: "Remote environment redirected the GitHub sign-in; it was not followed.",
+        status: response.status,
+        code: "redirect",
+      });
+    }
     if (!response.ok) {
       let detail = `${response.status}`;
+      let code: string | null = null;
       try {
         const errBody = (await response.json()) as { error?: string; message?: string };
         detail = errBody.message ?? errBody.error ?? detail;
+        code = errBody.error ?? null;
       } catch {}
-      throw new Error(`Remote environment refused GitHub sign-in: ${detail}`);
+      throw new FleetExchangeError({
+        message: `Remote environment refused GitHub sign-in: ${detail}`,
+        status: response.status,
+        code: code,
+      });
     }
     const payload = (await response.json()) as MtalkFleetAuthExchangeResponse;
     if (!payload.pairingCode || !payload.environmentId) {
       throw new Error("Remote environment returned an invalid pairing exchange payload.");
     }
     return payload;
-  } finally {
-    clearTimeout(timer);
-  }
+  });
 }

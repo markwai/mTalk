@@ -201,6 +201,20 @@ export const writes = <P, A, E, R>(
     () => orchestratingCaller,
   );
 
+/** Read/list and write actions sharing one tool retain the normal write checks on each mutation. */
+export const readsOrWrites = <P, A, E, R>(
+  isWrite: (params: P) => boolean,
+  handle: (params: P) => Effect.Effect<A, E, R>,
+) => {
+  const write = writes(handle);
+  const checked = checkedHandler(write);
+  const remote = remoteCheckOf(write)!;
+  return declare(
+    (params: P) => (isWrite(params) ? checked(params) : handle(params)),
+    (params: P) => (isWrite(params) ? remote(params as never) : Effect.void),
+  );
+};
+
 /**
  * Drives work that runs for this environment's owner in modes its definition picks, such as a
  * workflow run. `what` names it in a refusal, after "can" or "cannot".
@@ -446,6 +460,7 @@ const linksUnavailable = new OrchestratorMcpFailure({
 const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenFromOutsideClients,
   McpInvocationContext.hiddenWithoutBackgroundWait,
+  McpInvocationContext.hiddenWorkstreamTools,
 ]);
 
 /**
@@ -487,6 +502,25 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
     handlers[name] = ({ environmentId, ...params }: { readonly environmentId?: EnvironmentId }) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
+        if (
+          name === "t3_thread_send" ||
+          (name === "t3_pending_request" && "action" in params && params.action === "respond") ||
+          name === "t3_thread_interrupt" ||
+          (name === "t3_queue" &&
+            "action" in params &&
+            !["list", "read"].includes(String(params.action)))
+        ) {
+          const caller = yield* readCaller();
+          if (caller.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
+            if (name !== "t3_thread_send")
+              return yield* new OrchestratorMcpFailure({
+                code: "capability_denied",
+                message:
+                  "Only Mark may change queued messages, interrupt threads, or answer member requests.",
+              });
+            params = { ...params, mode: "queue" };
+          }
+        }
         const target = PeerForwarding.remoteTarget(scope, environmentId);
         if (target === undefined) return yield* here(params);
         if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;

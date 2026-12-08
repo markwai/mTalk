@@ -48,6 +48,34 @@ export function linkedEnvironmentNames(input: {
   );
 }
 
+/**
+ * The machines an environment links to by name, and whether that is known: an environment that
+ * offers links is known only once it answered, and a missing config means nothing is known yet.
+ */
+export function linkedEnvironmentsRead(input: {
+  /** Null asks about no environment, which links nowhere. */
+  readonly environmentId: EnvironmentId | null;
+  /** This client holds the environment's server config, so it can tell whether it offers links. */
+  readonly configKnown: boolean;
+  readonly offered: boolean;
+  /** The environment's answer; null while it has not answered or asking failed. */
+  readonly links: ReadonlyArray<PeerLinkName> | null;
+  readonly environments: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly label: string;
+  }>;
+}): { readonly names: ReadonlyMap<EnvironmentId, string>; readonly known: boolean } {
+  return {
+    names: linkedEnvironmentNames({
+      links: input.offered ? (input.links ?? []) : [],
+      environments: input.environments,
+    }),
+    known:
+      input.environmentId === null ||
+      (input.configKnown && (!input.offered || input.links !== null)),
+  };
+}
+
 /** The access a request opens with: the agent's suggestion, else supervised. */
 export const linkRequestDefaultAccess = (
   item: Pick<LinkRequestItem, "requestedAccess">,
@@ -389,22 +417,38 @@ const USER_FACING_FAILURE_TAGS = new Set([
 ]);
 
 /**
+ * A refused link quotes the other machine's sign-in error, which a hostile one could fill
+ * with the pairing code it was sent; every other reason's message is written by this server.
+ */
+const isUserFacingFailure = (failure: { readonly _tag: string }) =>
+  USER_FACING_FAILURE_TAGS.has(failure._tag) ||
+  (failure._tag === "PeerLinkError" &&
+    "reason" in failure &&
+    typeof failure.reason === "string" &&
+    failure.reason !== "pairing_rejected");
+
+/**
  * Inline error copy for a failed answer. Only known errors pass their message
  * through: anything else (transport or encoding failures) gets the generic
  * copy, so the pairing code can never surface in the UI.
  */
-export function linkRequestFailureMessage(failure: unknown, resolve: M = mFallback): string {
+export function linkRequestFailureMessage(
+  failure: unknown,
+  resolve: M = mFallback,
+  /** What to say for a failure whose own message is not shown. */
+  fallback?: string,
+): string {
   if (
     typeof failure === "object" &&
     failure !== null &&
     "_tag" in failure &&
     typeof failure._tag === "string" &&
-    USER_FACING_FAILURE_TAGS.has(failure._tag) &&
+    isUserFacingFailure({ ...failure, _tag: failure._tag }) &&
     "message" in failure &&
     typeof failure.message === "string" &&
     failure.message.trim().length > 0
   ) {
     return errorDisplayMessage(failure, resolve) ?? failure.message;
   }
-  return resolve(msg("Could not answer the request. Try again."));
+  return fallback ?? resolve(msg("Could not answer the request. Try again."));
 }

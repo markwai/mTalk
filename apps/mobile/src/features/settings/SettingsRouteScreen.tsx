@@ -34,6 +34,7 @@ import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
 import { useGT, useMessages } from "gt-react-native";
 import { useAppWindowId } from "../../lib/appWindows";
+import { useMtalkAppSettingsSections } from "../../mtalk/app/settingsSection";
 
 export function SettingsRouteScreen() {
   const list = useSettingsListPlacement();
@@ -150,8 +151,14 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
   const indexSections = useSettingsIndexSections();
+  const mtalkAppSections = useMtalkAppSettingsSections();
   const sections = filterSettingsSections(
-    [{ rows: overflowRows }, { title: gt`Connections`, rows: props.connections }, ...indexSections],
+    [
+      ...mtalkAppSections,
+      { rows: overflowRows },
+      { title: gt`Connections`, rows: props.connections },
+      ...indexSections,
+    ],
     query,
     m,
   );

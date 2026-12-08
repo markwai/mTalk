@@ -3,6 +3,7 @@
 > **Fork & Upstream Pointer**
 >
 > - **This repository** is **mTalk** (`https://github.com/markwai/mTalk`, remote `origin`), a personal, local-first, zero-telemetry fork of **T3 Code**. See [README.md](README.md) for fork goals and invariants.
+> - **No GitHub PRs — merge directly into `main` and push:** This is Mark's personal repository. Do **not** open GitHub pull requests (including during `full-send`) unless Mark explicitly asks for a PR. Work in a branch/worktree, verify locally and complete review, merge cleanly with `origin/main`, and push directly to `origin/main` (never force-push `main`). Also mirrored in `~/.agents/projects/mTalk.md`.
 > - **Official upstream repository:** `https://github.com/pingdotgg/t3code` (configured as git remote `upstream`). When checking upstream behavior, cherry-picking fixes, or comparing new features, run `git fetch upstream` and inspect `upstream/main`.
 > - **mTalk workstream docs:** Project explorations, options considered, decisions, and build records live in `docs/mtalk/<workstream>/` (indexed in [docs/mtalk/README.md](docs/mtalk/README.md)). This intentionally overrides the upstream "Plans and work artifacts" rule below for mTalk workstreams.
 > - **Research upstream first:** Before any engineering exploration or design, search `pingdotgg/t3code` open/closed PRs, issues, and discussions for prior work and cite it in the workstream doc (commands in [docs/mtalk/README.md](docs/mtalk/README.md#research-upstream-first)).

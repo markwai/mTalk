@@ -6,7 +6,12 @@ import * as NodeModule from "node:module";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { workspaceDetailRouter } from "../layout/workspace/workspace-detail-selection";
 import type { NavigationState } from "@react-navigation/native";
-import { AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+  EnvironmentId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { act, createElement, isValidElement, type ReactNode } from "react";
@@ -35,6 +40,8 @@ const state = vi.hoisted(() => ({
   dispatch: vi.fn(),
   alert: vi.fn(),
   navigationState: undefined as NavigationState | undefined,
+  startMove: vi.fn(),
+  setMachinePick: vi.fn(),
   environments: [{ environmentId: "environment", environmentLabel: "Environment" }],
 }));
 
@@ -76,6 +83,7 @@ vi.mock("@react-navigation/native", () => ({
   useRoute: () => state.navigationState?.routes[state.navigationState.index],
   useNavigation: () => ({
     dispatch: state.dispatch,
+    isFocused: () => true,
     getState: () =>
       state.navigationState ?? {
         index: 4,
@@ -91,6 +99,7 @@ vi.mock("@react-navigation/native", () => ({
   CommonActions: { reset: (input: unknown) => input },
   StackActions: {
     push: (name: string, params: unknown) => ({ type: "PUSH", payload: { name, params } }),
+    pop: (count: number) => ({ type: "POP", payload: { count } }),
   },
 }));
 vi.mock("react-native-safe-area-context", () => ({
@@ -138,8 +147,12 @@ vi.mock("../../state/use-remote-environment-registry", () => ({
   }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: (command: unknown) => command }));
-vi.mock("../../state/projectClones", () => ({ waitForHandoffClone: vi.fn() }));
-vi.mock("../../state/threadHandoff", () => ({ threadHandoffEnvironment: { start: vi.fn() } }));
+vi.mock("../../state/projectClones", () => ({
+  waitForHandoffClone: vi.fn(async () => ({ phase: "done" })),
+}));
+vi.mock("../../state/threadHandoff", () => ({
+  threadHandoffEnvironment: { start: state.startMove },
+}));
 vi.mock("../../state/use-thread-outbox", () => ({ threadHasQueuedMessages: () => false }));
 // Only filesystem.browse of `~` answers, with the host's home as its parentPath.
 vi.mock("../../state/use-atom-query-runner", () => ({
@@ -189,6 +202,7 @@ vi.mock("../../state/use-composer-drafts", () => ({
   waitForComposerDraftsLoaded: async () => {},
   createNewTaskDraft: () => "prompt-draft",
   setComposerDraftText: () => {},
+  setComposerDraftMachinePick: state.setMachinePick,
 }));
 
 import {
@@ -278,6 +292,53 @@ describe("clone project permissions", () => {
 
     expect(NodeFS.existsSync(NodePath.join(state.baseDirectory, "repo"))).toBe(false);
     expect(state.projects).toEqual([]);
+  });
+});
+
+describe("adding a project for the composer's machine pick", () => {
+  beforeEach(async () => {
+    state.baseDirectory = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-pick-clone-"));
+    state.scopes = new Set([AuthSourceControlWriteScope, AuthOrchestrationOperateScope]);
+    state.startMove.mockClear();
+    state.setMachinePick.mockClear();
+    state.startCloneResult = Promise.resolve(AsyncResult.success({ projectId: "project-new" }));
+  });
+
+  afterEach(async () => {
+    state.startCloneResult = null;
+    await NodeFSP.rm(state.baseDirectory, { recursive: true, force: true });
+  });
+
+  it("sets the pick with the new project and moves nothing until the next message", async () => {
+    const add = findAction(
+      renderScreen(() =>
+        AddProjectDestinationScreen({
+          environmentId: "environment",
+          remoteUrl: "https://example.com/owner/repo.git",
+          repositoryName: "repo",
+          handoff: {
+            environmentId: EnvironmentId.make("laptop"),
+            threadId: ThreadId.make("thread"),
+            holdUntilSend: { linksOnSend: true },
+          },
+        }),
+      ),
+      "Add project",
+    );
+    if (!add) throw new Error("Add project action missing");
+    await act(async () => {
+      await add();
+    });
+
+    expect(state.startMove).not.toHaveBeenCalled();
+    expect(state.setMachinePick).toHaveBeenCalledExactlyOnceWith(
+      "laptop:thread",
+      expect.objectContaining({
+        environmentId: "environment",
+        projectId: "project-new",
+        linksOnSend: true,
+      }),
+    );
   });
 });
 

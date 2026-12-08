@@ -2465,7 +2465,11 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     const configRpcServices = Layer.mergeAll(
       layerUnusedConfigRpcServices,
       Layer.mock(FleetProfileService.FleetProfileService)({
-        usageHostState: Effect.succeed({ mtalkUsageHost: null, mtalkUsageHostWritable: true }),
+        usageHostState: Effect.succeed({
+          mtalkUsageHost: null,
+          mtalkUsageHostWritable: true,
+          mtalkSearchHost: null,
+        }),
         usageHostChanges: Stream.fromQueue(usageHosts),
       }),
       Layer.mock(ExternalLauncher.ExternalLauncher)({
@@ -2591,7 +2595,11 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       savedAt: "2026-12-08T00:00:00.000Z",
     };
     environmentLabel = "Renamed config test";
-    yield* Queue.offer(usageHosts, { mtalkUsageHost: host, mtalkUsageHostWritable: true });
+    yield* Queue.offer(usageHosts, {
+      mtalkUsageHost: host,
+      mtalkUsageHostWritable: true,
+      mtalkSearchHost: null,
+    });
     const renamed = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
     assert.equal(renamed.type, "snapshot");
     if (renamed.type === "snapshot") {

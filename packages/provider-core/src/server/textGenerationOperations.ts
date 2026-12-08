@@ -234,6 +234,7 @@ export function fromRunner(
   });
 
   return {
+    generateWorkstreamJson: (input) => run({ ...input, operation: "generateWorkstreamJson" }),
     generateCommitMessage,
     generatePrContent,
     generateBranchName,

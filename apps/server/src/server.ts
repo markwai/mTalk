@@ -1,3 +1,8 @@
+import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
+import * as MtalkAppBackend from "./mtalk/app/ConfigBackend.ts";
+import * as MtalkAppProject from "./mtalk/app/reservedProject.ts";
+import * as MtalkAppHttp from "./mtalk/app/AppHttp.ts";
+import * as WorkstreamOrganizer from "./mtalk/workstreams/WorkstreamOrganizer.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
@@ -955,6 +960,8 @@ const layerMakeRoutes = Layer.mergeAll(
     GuestHttp.layer,
     LinkThreadHttp.layer,
     FleetFeedHttp.layer,
+    MtalkAppHttp.layer,
+    MtalkAppProject.layer,
     FleetAuthHttp.layer,
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
@@ -1016,12 +1023,26 @@ const layerMakeRoutes = Layer.mergeAll(
     ),
   ),
   Layer.provide(PreviewBrowser.layer),
-  // mTalk Fleet cross-machine search index, peer feed sync, repo catalog, remote tunnel/profile sync, and updater.
+  // mTalk Fleet cross-machine search index, peer feed sync, repo catalog, remote tunnel/profile sync, updater, and guarded app config.
   Layer.provide(
-    Layer.mergeAll(
-      FleetService.layer,
-      FleetProfileService.layer.pipe(Layer.provideMerge(CloudflareTunnelService.layer)),
-      MtalkUpdateService.layer,
+    MtalkAppConfig.layer.pipe(
+      Layer.provide(MtalkAppBackend.layer),
+      Layer.provideMerge(
+        Layer.mergeAll(
+          // The search host reads its peers and feed credentials from the fleet profile.
+          FleetService.layer.pipe(
+            Layer.provideMerge(
+              FleetProfileService.layer.pipe(Layer.provideMerge(CloudflareTunnelService.layer)),
+            ),
+          ),
+          WorkstreamOrganizer.layer.pipe(
+            Layer.provide(
+              TextGeneration.layer.pipe(Layer.provide(layerSourceControlProviderRegistry)),
+            ),
+          ),
+          MtalkUpdateService.layer,
+        ),
+      ),
     ),
   ),
   // Links to other environments, shared by clients (WebSocket) and agents (/mcp).

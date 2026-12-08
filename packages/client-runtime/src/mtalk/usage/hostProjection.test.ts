@@ -51,6 +51,42 @@ const choice: UsageHostChoice = {
   savedAt: "2026-12-04T00:00:00.000Z",
 };
 
+it("applies a search host push on its own and keeps it through a usage host push", () => {
+  const initial = applyServerConfigProjection(Option.none(), {
+    version: 1,
+    type: "snapshot",
+    config,
+  });
+  const pushed = applyServerConfigProjection(
+    initial,
+    decodeEvent({
+      version: 1,
+      type: "settingsUpdated",
+      payload: { settings: {}, mtalkSearchHost: choice },
+    }),
+  );
+  expect(Option.getOrThrow(pushed).config.mtalkSearchHost).toEqual(choice);
+  expect(Option.getOrThrow(pushed).config.mtalkUsageHost).toBeUndefined();
+  const usage = applyServerConfigProjection(
+    pushed,
+    decodeEvent({
+      version: 1,
+      type: "settingsUpdated",
+      payload: { settings: {}, mtalkUsageHost: choice },
+    }),
+  );
+  expect(Option.getOrThrow(usage).config.mtalkSearchHost).toEqual(choice);
+  const cleared = applyServerConfigProjection(
+    usage,
+    decodeEvent({
+      version: 1,
+      type: "settingsUpdated",
+      payload: { settings: {}, mtalkSearchHost: null },
+    }),
+  );
+  expect(Option.getOrThrow(cleared).config.mtalkSearchHost).toBeNull();
+});
+
 it("applies a host push even when settings are unchanged, carries it through ordinary pushes, and clears it", () => {
   const initial = applyServerConfigProjection(Option.none(), {
     version: 1,

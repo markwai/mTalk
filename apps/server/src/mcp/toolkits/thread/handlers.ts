@@ -282,6 +282,12 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
     writesThread((input) =>
       Effect.gen(function* () {
         const requestId = yield* required(input.requestId, "requestId");
+        const caller = yield* readCaller();
+        if (caller.caller?.tags?.some((tag) => tag.startsWith("ws-lead:")))
+          return yield* new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message: "Only Mark may answer or decline member requests.",
+          });
         const answers = yield* required(input.answers, "answers");
         const { threads, projection } = yield* readQuestion({
           threadId: input.threadId,

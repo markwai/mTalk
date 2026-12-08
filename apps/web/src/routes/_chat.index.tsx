@@ -14,6 +14,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/
 import { SidebarInset } from "../components/ui/sidebar";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { isMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 import {
   readProject,
   useAllEnvironmentShellsBootstrapped,
@@ -47,7 +48,7 @@ function IndexDraftLanding() {
 
   const mostRecentProject =
     sortScopedProjectsForSidebar(
-      projects.filter((project) => project.archivedAt == null),
+      projects.filter((project) => project.archivedAt == null && !isMtalkAppProject(project)),
       threads,
       "updated_at",
     )[0] ?? null;

@@ -1,3 +1,22 @@
+import {
+  MTALK_APP_WS_METHODS,
+  MtalkConfigError,
+  MtalkDocsSearchInput,
+  MtalkDocsSearchResult,
+  MtalkAppProjectInfo,
+  MtalkConfigReadInput,
+  MtalkConfigSchemaInput,
+  MtalkConfigUpdateInput,
+  MtalkConfigConfirmInput,
+  MtalkConfigChangesInput,
+  MtalkConfigRevertInput,
+  MtalkConfigReadResult,
+  MtalkConfigSchemaResult,
+  MtalkConfigUpdateResult,
+  MtalkConfigChangesResult,
+} from "./mtalk/appConfig.ts";
+import { workstreamRpcs } from "./mtalk/workstreamRpc.ts";
+import { MTALK_WORKSTREAM_WS_METHODS } from "./mtalk/workstreams.ts";
 import { UsageHostChoice, UsageHostSetInput } from "./mtalk/usage/host.ts";
 import {
   MTALK_USAGE_WS_METHODS,
@@ -31,11 +50,11 @@ import {
   McpAppUpdateModelContextInput,
 } from "./mcpApps.ts";
 import {
-  PeerLink,
   PeerLinkClientPairingInput,
   PeerLinkLinkPairingInput,
   PeerLinkClientPairingResult,
   PeerLinkCreateInput,
+  PeerLinkCreateResult,
   PeerLinkError,
   PeerLinkName,
   PeerLinkRemoveInput,
@@ -63,6 +82,7 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import {
   EnvironmentId,
   IsoDateTime,
+  MessageId,
   NonNegativeInt,
   ProjectId,
   ThreadId,
@@ -83,6 +103,8 @@ import {
   FleetSearchInput,
   FleetSearchResult,
   FleetStatusResult,
+  FleetSearchHostChoice,
+  FleetSearchHostSetInput,
   FleetSyncNowResult,
   FleetUpsertRepoInput,
   MTALK_FLEET_WS_METHODS,
@@ -354,6 +376,7 @@ import {
   OrchestrationV2RpcSchemas,
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadHandoff,
+  OrchestrationV2ThreadHandoffMessage,
   OrchestrationV2ThreadLaunchError,
 } from "./orchestrationV2.ts";
 import {
@@ -830,6 +853,8 @@ export const WS_METHODS = {
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
 
   ...MTALK_FLEET_WS_METHODS,
+  ...MTALK_APP_WS_METHODS,
+  ...MTALK_WORKSTREAM_WS_METHODS,
   ...MTALK_USAGE_WS_METHODS,
   ...MTALK_REMOTE_WS_METHODS,
 } as const;
@@ -1085,6 +1110,8 @@ const ThreadHandoffOption = Schema.Struct({
   reason: Schema.NullOr(Schema.String),
   projectSelectionRequired: Schema.optionalKey(Schema.Boolean),
   projectChoices: Schema.optionalKey(Schema.Array(ThreadHandoffProjectChoice)),
+  /** It runs the message a move carries there. Absent from older servers and toward older peers. */
+  moveWithMessage: Schema.optionalKey(Schema.Boolean),
 });
 export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
 
@@ -1101,14 +1128,30 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     projectId: Schema.optional(ProjectId),
     /** The agent's request this accepts, when the move answers one. */
     turnItemId: Schema.optional(TurnItemId),
+    /**
+     * The user's next message, which moves the thread and runs there as theirs. It waits behind
+     * the running turn and everything queued, and the thread takes no other message until then.
+     * Only for servers that advertise `threadMoveWithMessage`.
+     */
+    message: Schema.optional(OrchestrationV2ThreadHandoffMessage),
   }),
   success: OrchestrationV2ThreadHandoff,
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
 
 const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
-  /** With `turnItemId` it declines that request; without, it cancels a move waiting on its turn. */
-  payload: Schema.Struct({ threadId: ThreadId, turnItemId: Schema.optional(TurnItemId) }),
+  /**
+   * With `turnItemId` it declines that request; without, it cancels a move waiting on its turn,
+   * and with `handoffId` only while that move is still the one waiting. With `handoffId` and
+   * `messageId` of a move that failed, the caller has taken that message back, so the thread
+   * stops holding it.
+   */
+  payload: Schema.Struct({
+    threadId: ThreadId,
+    turnItemId: Schema.optional(TurnItemId),
+    handoffId: Schema.optional(TrimmedNonEmptyString),
+    messageId: Schema.optional(MessageId),
+  }),
   success: Schema.Struct({}),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
@@ -1140,7 +1183,7 @@ const WsPeerLinksNamesRpc = Rpc.make(WS_METHODS.peerLinksNames, {
 
 const WsPeerLinksLinkRpc = Rpc.make(WS_METHODS.peerLinksLink, {
   payload: PeerLinkCreateInput,
-  success: PeerLink,
+  success: PeerLinkCreateResult,
   error: Schema.Union([PeerLinkError, EnvironmentAuthorizationError]),
 });
 
@@ -2737,6 +2780,16 @@ const WsMtalkUsageHostClearRpc = Rpc.make(WS_METHODS.mtalkUsageHostClear, {
   success: UsageHostChoice,
   error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
 });
+const WsMtalkSearchHostSetRpc = Rpc.make(WS_METHODS.mtalkSearchHostSet, {
+  payload: FleetSearchHostSetInput,
+  success: FleetSearchHostChoice,
+  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+});
+const WsMtalkSearchHostClearRpc = Rpc.make(WS_METHODS.mtalkSearchHostClear, {
+  payload: Schema.Void,
+  success: FleetSearchHostChoice,
+  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+});
 const WsMtalkUsageDetectRpc = Rpc.make(WS_METHODS.mtalkUsageDetect, {
   payload: UsageHubDetectInput,
   success: UsageHubDetection,
@@ -2748,6 +2801,46 @@ const WsMtalkUsageAddDetectedRpc = Rpc.make(WS_METHODS.mtalkUsageAddDetected, {
   error: Schema.Union([UsageHubDetectionError, EnvironmentAuthorizationError]),
 });
 
+const WsMtalkAppReadRpc = Rpc.make(WS_METHODS.mtalkConfigRead, {
+  payload: MtalkConfigReadInput,
+  success: MtalkConfigReadResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppSchemaRpc = Rpc.make(WS_METHODS.mtalkConfigSchema, {
+  payload: MtalkConfigSchemaInput,
+  success: MtalkConfigSchemaResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppUpdateRpc = Rpc.make(WS_METHODS.mtalkConfigUpdate, {
+  payload: MtalkConfigUpdateInput,
+  success: MtalkConfigUpdateResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppConfirmRpc = Rpc.make(WS_METHODS.mtalkConfigConfirm, {
+  payload: MtalkConfigConfirmInput,
+  success: MtalkConfigUpdateResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppChangesRpc = Rpc.make(WS_METHODS.mtalkConfigChanges, {
+  payload: MtalkConfigChangesInput,
+  success: MtalkConfigChangesResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppRevertRpc = Rpc.make(WS_METHODS.mtalkConfigRevert, {
+  payload: MtalkConfigRevertInput,
+  success: MtalkConfigUpdateResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppDocsSearchRpc = Rpc.make(WS_METHODS.mtalkDocsSearch, {
+  payload: MtalkDocsSearchInput,
+  success: MtalkDocsSearchResult,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
+const WsMtalkAppAppProjectRpc = Rpc.make(WS_METHODS.mtalkAppProject, {
+  payload: Schema.Struct({}),
+  success: MtalkAppProjectInfo,
+  error: Schema.Union([MtalkConfigError, EnvironmentAuthorizationError]),
+});
 const WsMtalkFleetSearchRpc = Rpc.make(WS_METHODS.mtalkFleetSearch, {
   payload: FleetSearchInput,
   success: FleetSearchResult,
@@ -3150,8 +3243,19 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribePromptSuggestionRpc,
   WsMtalkUsageHostSetRpc,
   WsMtalkUsageHostClearRpc,
+  WsMtalkSearchHostSetRpc,
+  WsMtalkSearchHostClearRpc,
   WsMtalkUsageDetectRpc,
   WsMtalkUsageAddDetectedRpc,
+  WsMtalkAppReadRpc,
+  WsMtalkAppSchemaRpc,
+  WsMtalkAppUpdateRpc,
+  WsMtalkAppConfirmRpc,
+  WsMtalkAppChangesRpc,
+  WsMtalkAppRevertRpc,
+  WsMtalkAppDocsSearchRpc,
+  WsMtalkAppAppProjectRpc,
+  ...workstreamRpcs,
   WsMtalkFleetSearchRpc,
   WsMtalkFleetStatusRpc,
   WsMtalkFleetUpdateConfigRpc,

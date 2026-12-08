@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   commandIndicatesFailure,
+  workstreamSendFromToolItem,
   compactDynamicToolOutput,
   compactT3McpToolOutput,
   mcpToolResultOutput,
@@ -163,5 +164,61 @@ describe("toolOutputImages", () => {
         { type: "image", source: { type: "url", url: "https://example.com/a.png" } },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("Workstream sent cards", () => {
+  it("preserves the exact forwarded text through compacted MCP output", () => {
+    const sent = {
+      threadId: "member",
+      environmentId: "other",
+      text: "  Mark's exact words\n",
+      forwardId: "receipt",
+      status: "refused",
+      reason: "That thread is settled.",
+      started: true,
+    };
+    const compact = compactDynamicToolOutput({
+      content: [{ type: "text", text: JSON.stringify({ workstreamSend: sent }) }],
+    });
+    expect(
+      workstreamSendFromToolItem({
+        toolName: "mcp__t3-code__mtalk_workstream_forward",
+        output: compact,
+      }),
+    ).toEqual(sent);
+    expect(
+      workstreamSendFromToolItem({
+        toolName: "mtalk_workstream_forward",
+        output: { isError: true, workstreamSend: sent },
+      }),
+    ).toBeUndefined();
+  });
+  it("keeps a long forward's original text through JSON envelopes", () => {
+    const sent = { threadId: "member", text: "界".repeat(40000) };
+    const compact = compactDynamicToolOutput(
+      JSON.stringify({ workstreamSend: sent }),
+      "mtalk_workstream_forward",
+    );
+    expect(
+      workstreamSendFromToolItem({ toolName: "mtalk_workstream_forward", output: compact })?.text,
+    ).toBe(sent.text);
+  });
+  it("shows an agent-written send with its target and exact input", () => {
+    expect(
+      workstreamSendFromToolItem(
+        {
+          toolName: "t3_thread_send",
+          input: { environmentId: "other", threadId: "member", message: "Agent words" },
+          output: { threadId: "member", messageId: "sent" },
+        },
+        true,
+      ),
+    ).toEqual({
+      environmentId: "other",
+      threadId: "member",
+      messageId: "sent",
+      text: "Agent words",
+    });
   });
 });
