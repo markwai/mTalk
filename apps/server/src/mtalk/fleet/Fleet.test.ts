@@ -5,6 +5,8 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Local git clone test fixture.
 import * as NodePath from "node:path";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Direct sqlite fixture for migration tests.
+import * as NodeSqlite from "node:sqlite";
 
 import {
   EnvironmentId,
@@ -821,6 +823,9 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       "github.com/acme/my-repo",
     );
     expect(normalizeRepoIdentifier("Acme/My-Repo")).toBe("github.com/acme/my-repo");
+    expect(normalizeRepoIdentifier("dev.azure.com/org/my%20proj/repo")).toBe(
+      "dev.azure.com/org/my%20proj/repo",
+    );
 
     const parsed = parseReposJsonText(
       JSON.stringify({
@@ -931,6 +936,201 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       expect(NodeFS.existsSync(NodePath.join(targetDir, ".git"))).toBe(true);
       expect(NodeFS.readFileSync(NodePath.join(targetDir, "README.md"), "utf8")).toBe("# Demo\n");
     } finally {
+      NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("paging_v2 migration clears stale fork repos/presence, keeps local cursor, resets remote cursor, and reconciles threads", () => {
+    const tmpRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-mig-"));
+    const dbPath = NodePath.join(tmpRoot, "fleet-index.sqlite");
+    try {
+      // Seed a legacy pre-paging_v2 database with fork keyed to upstream and a manual override.
+      const seed = new NodeSqlite.DatabaseSync(dbPath);
+      seed.exec(`
+        CREATE TABLE fleet_config (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);
+        CREATE TABLE fleet_peers (
+          environment_id TEXT PRIMARY KEY, label TEXT NOT NULL, reachable INTEGER NOT NULL DEFAULT 1,
+          is_local INTEGER NOT NULL DEFAULT 0, last_synced_at TEXT, last_error TEXT, cursor_updated_at TEXT
+        );
+        CREATE TABLE fleet_threads (
+          environment_id TEXT NOT NULL, thread_id TEXT NOT NULL, project_id TEXT NOT NULL,
+          project_title TEXT NOT NULL, repository TEXT, title TEXT NOT NULL, branch TEXT,
+          archived INTEGER NOT NULL DEFAULT 0, settled INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (environment_id, thread_id)
+        );
+        CREATE TABLE fleet_items (
+          environment_id TEXT NOT NULL, item_id TEXT NOT NULL, thread_id TEXT NOT NULL,
+          source TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+          PRIMARY KEY (environment_id, item_id)
+        );
+        CREATE VIRTUAL TABLE fleet_items_fts USING fts5(
+          title, text, project_title, repository, machine_label,
+          environment_id UNINDEXED, thread_id UNINDEXED, item_id UNINDEXED, source UNINDEXED
+        );
+        CREATE TABLE fleet_fts_map (
+          environment_id TEXT NOT NULL, item_id TEXT NOT NULL, fts_rowid INTEGER NOT NULL,
+          PRIMARY KEY (environment_id, item_id)
+        );
+        CREATE TABLE fleet_repos (
+          repository TEXT PRIMARY KEY, remote_url TEXT, title TEXT NOT NULL, default_branch TEXT,
+          dir TEXT, path TEXT, skip INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE fleet_repo_presence (
+          repository TEXT NOT NULL, environment_id TEXT NOT NULL, project_id TEXT NOT NULL,
+          workspace_root TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (repository, environment_id)
+        );
+        INSERT INTO fleet_peers VALUES
+          ('local', 'This Mac', 1, 1, '2026-12-07T00:00:00.000Z', NULL, '2026-12-07T00:00:00.000Z'),
+          ('peer', 'Other Mac', 1, 0, '2026-12-07T00:00:00.000Z', NULL, '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_repos VALUES
+          ('pingdotgg/t3code', 'https://github.com/pingdotgg/t3code.git', 'mTalk', 'main', NULL, NULL, 0, '2026-12-07T00:00:00.000Z'),
+          ('acme/manual', 'https://github.com/acme/manual.git', 'Manual', 'main', 'custom-dir', NULL, 0, '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_repo_presence VALUES
+          ('pingdotgg/t3code', 'local', 'proj-mtalk', '/Users/dev/mTalk', '2026-12-07T00:00:00.000Z');
+        INSERT INTO fleet_threads VALUES
+          ('local', 'thread-1', 'proj-mtalk', 'mTalk', 'pingdotgg/t3code', 'Fork work', 'main', 0, 0, '2026-12-07T00:00:00.000Z', '2026-12-07T00:00:00.000Z');
+      `);
+      seed.close();
+
+      const db = new FleetIndexDb(dbPath);
+      try {
+        // Local cursor stays intact (no 17s full replay); remote peer cursor resets for lossless re-pull.
+        expect(db.getPeerCursor(localEnv)).toBe("2026-12-07T00:00:00.000Z");
+        expect(db.getPeerCursor(peerEnv)).toBeNull();
+        // Auto-discovered upstream fork key is cleared; manual override is preserved & normalized.
+        const reposAfterMig = db.listRepos();
+        expect(reposAfterMig.map((r) => r.repository)).toEqual(["github.com/acme/manual"]);
+        expect(reposAfterMig[0]?.dir).toBe("custom-dir");
+
+        // Next local scan repopulates origin-first repo & reconciles existing local thread repository.
+        db.ingestFeed({
+          environmentId: localEnv,
+          label: "This Mac",
+          isLocal: true,
+          syncedAt: "2026-12-07T01:00:00.000Z",
+          nextCursor: "2026-12-07T00:00:00.000Z",
+          threads: [],
+          items: [],
+          repos: [
+            {
+              repository: "github.com/markwai/mtalk",
+              remoteUrl: "https://github.com/markwai/mtalk.git",
+              title: "mTalk",
+              defaultBranch: "main",
+              dir: null,
+              path: null,
+              skip: false,
+              projectId: ProjectId.make("proj-mtalk"),
+              workspaceRoot: "/Users/dev/mTalk",
+            },
+          ],
+        });
+        const repos = db.listRepos();
+        expect(repos.map((r) => r.repository)).toEqual([
+          "github.com/acme/manual",
+          "github.com/markwai/mtalk",
+        ]);
+        expect(
+          repos.find((r) => r.repository === "github.com/markwai/mtalk")?.presentOn,
+        ).toHaveLength(1);
+        const exported = db.exportLocalFeed({
+          localEnvironmentId: localEnv,
+          localLabel: "This Mac",
+          since: null,
+          limit: 50,
+          generatedAt: "2026-12-07T01:00:00.000Z",
+        });
+        expect(exported.threads[0]?.repository).toBe("github.com/markwai/mtalk");
+      } finally {
+        db.close();
+      }
+    } finally {
+      NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("updates item FTS rows when a thread arrives after its items without rewriting unchanged rows", () => {
+    const tmpRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-fleet-fts-"));
+    const dbPath = NodePath.join(tmpRoot, "fleet-index.sqlite");
+    const db = new FleetIndexDb(dbPath);
+    try {
+      const tId = ThreadId.make("thread:late");
+      const pId = ProjectId.make("project:late");
+      // Item arrives before its thread.
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(1),
+        nextCursor: timestamp(1),
+        threads: [],
+        items: [
+          {
+            itemId: "item:early",
+            threadId: tId,
+            source: "assistant",
+            text: "unique early payload token",
+            createdAt: timestamp(1),
+            updatedAt: timestamp(1),
+          },
+        ],
+        repos: [],
+      });
+      // Thread arrives later with its title; item FTS row should pick up the title.
+      const lateThread: FleetFeedThread = {
+        threadId: tId,
+        projectId: pId,
+        projectTitle: "LateProj",
+        repository: "github.com/acme/late",
+        title: "QuantumWidget Title",
+        branch: "main",
+        archived: false,
+        settled: false,
+        createdAt: timestamp(2),
+        updatedAt: timestamp(2),
+      };
+      db.ingestFeed({
+        environmentId: peerEnv,
+        label: "Peer",
+        isLocal: false,
+        syncedAt: timestamp(2),
+        nextCursor: timestamp(2),
+        threads: [lateThread],
+        items: [],
+        repos: [],
+      });
+      const hits = db.search({ query: "QuantumWidget early" }, localEnv);
+      expect(hits).toHaveLength(1);
+      expect(hits[0]?.title).toBe("QuantumWidget Title");
+
+      // Re-ingesting the unchanged thread should not rewrite item FTS storage rows.
+      const check = new NodeSqlite.DatabaseSync(dbPath, { readOnly: true });
+      try {
+        const before = (
+          check.prepare("SELECT COUNT(*) AS n FROM fleet_items_fts_data").get() as { n: number }
+        ).n;
+        for (let i = 0; i < 5; i++) {
+          db.ingestFeed({
+            environmentId: peerEnv,
+            label: "Peer",
+            isLocal: false,
+            syncedAt: timestamp(10 + i),
+            nextCursor: timestamp(10 + i),
+            threads: [{ ...lateThread, updatedAt: timestamp(10 + i) }],
+            items: [],
+            repos: [],
+          });
+        }
+        const after = (
+          check.prepare("SELECT COUNT(*) AS n FROM fleet_items_fts_data").get() as { n: number }
+        ).n;
+        // Only the title row updates; the item row is untouched, so FTS segments stay minimal.
+        expect(after - before).toBeLessThanOrEqual(5);
+      } finally {
+        check.close();
+      }
+    } finally {
+      db.close();
       NodeFS.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });

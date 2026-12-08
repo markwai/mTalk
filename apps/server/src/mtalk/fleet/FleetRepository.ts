@@ -1,4 +1,4 @@
-import type { RepositoryIdentity } from "@t3tools/contracts";
+import { repositoryGroupingKeyOf, type RepositoryIdentity } from "@t3tools/contracts";
 import { canonicalRepositoryPath, parseGitRemoteRepository } from "@t3tools/shared/git";
 
 /** Legacy owner/repo inputs name GitHub; canonical keys retain the forge host. */
@@ -9,14 +9,13 @@ export function normalizeRepoIdentifier(raw: string): string | null {
     .trim()
     .replace(/^\/+|\/+$/g, "")
     .replace(/\.git$/i, "");
-  if (!/^[a-z0-9._-]+(?:\/[a-z0-9._-]+)+$/i.test(plain)) return null;
+  if (!/^[a-z0-9._%-]+(?:\/[a-z0-9._%-]+)+$/i.test(plain)) return null;
   return canonicalRepositoryPath(plain.split("/").length === 2 ? `github.com/${plain}` : plain);
 }
 
 export function fleetRepositoryIdentity(identity: RepositoryIdentity | null) {
-  const repository = identity?.origin ?? identity;
   return {
-    repository: repository ? normalizeRepoIdentifier(repository.canonicalKey) : null,
+    repository: identity ? normalizeRepoIdentifier(repositoryGroupingKeyOf(identity)) : null,
     remoteUrl: identity?.origin?.remoteUrl ?? identity?.locator.remoteUrl ?? null,
   };
 }

@@ -22,7 +22,8 @@ const refusal = (status: number, error: string) =>
   HttpServerResponse.jsonUnsafe({ error }, { status, headers: NO_STORE });
 
 /**
- * Fork-only read-only peer feed endpoint (`GET /api/mtalk/fleet/feed?since=<iso>&limit=<n>`).
+ * Fork-only read-only peer feed endpoint
+ * (`GET /api/mtalk/fleet/feed?since=<iso>&threadCursor=<json>&itemCursor=<json>&limit=<n>`).
  * Admits linked peers using the exact same peer-link bearer auth as `linkThreadHttp.ts`.
  * Completely side-effect-free (never marks delegated results delivered).
  */
