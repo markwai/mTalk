@@ -383,4 +383,38 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **Still works when:** isolated config/transport tests exercise all tiers, confirmation and undo,
   retention, secret refusal/redaction, caller restrictions, schemas, docs, NOTES preservation and
   reserved-project mutations; `check:changed` and `check:mtalk` pass. Client entry points and Recent
-  changes UI are Phase 1's following PR.
+  changes UI are in the next entry.
+
+### Your mTalk App — clients (Phase 1, web, desktop, mobile)
+
+- **What it does:** **Ask mTalk** in the Settings header, a "Your mTalk App" command palette group,
+  and a "Your mTalk App" section at the top of mobile Settings start a Settings chat in the reserved
+  project on that machine. Settings → General (web) and Settings → Your mTalk App → Recent changes
+  (mobile) list journaled changes with Undo and Approve for pending ones. An optional "History
+  warehouse" card explains owner-run BigQuery export, shows the bundled guide from the local server,
+  and can start a Settings chat about it; nothing contacts BigQuery. Project lists leave the reserved
+  project out until it has an open thread, and its project pages offer no rename, archive or removal.
+  Entry points appear only where the server has the reserved project, so older servers show nothing.
+- **Upstream files touched (one-line hooks):**
+  - `packages/client-runtime/package.json` (`./mtalk/app` export)
+  - `apps/web/src/routes/_chat.settings.tsx` (`<AskMtalkButton />`)
+  - `apps/web/src/components/settings/SettingsPanels.tsx` (`<MtalkAppGeneralSections />` after App Updates)
+  - `apps/web/src/components/CommandPalette.tsx` (`useMtalkAppPaletteGroups` beside workstreams)
+  - `apps/web/src/hooks/useSidebarProjectGroups.ts` and, on mobile, `features/home/HomeRouteScreen.tsx`
+    and `features/threads/ThreadNavigationSidebar.tsx` (`withoutIdleMtalkAppProjects`)
+  - `apps/web/src/components/settings/ProjectSettingsPanel.tsx` and
+    `apps/mobile/src/features/settings/SettingsProjectOverviewRouteScreen.tsx` (`reserved` gate on
+    name, archive, checkout removal and Danger)
+  - `apps/mobile/src/features/settings/SettingsRouteScreen.tsx` (`useMtalkAppSettingsSections`),
+    `apps/mobile/src/Stack.tsx` (`SettingsMtalkAppChanges` screen), `apps/mobile/vite.config.ts`
+    (react test list)
+  - Tests: one case in `apps/web/src/components/settings/ProjectSettingsPanel.browser.test.tsx`
+- **Fork-only implementation:** `packages/client-runtime/src/mtalk/app.ts`,
+  `apps/web/src/mtalk/app/`, `apps/mobile/src/mtalk/app/`.
+- **On conflict:** take upstream's change, then re-add the hook lines above. The Recent changes row
+  on mobile opens its page with `openSettings` instead of a `SettingsPageTarget`: adding a 26th target
+  breaks `SettingsRow`'s `navigation.navigate(target)` union typing.
+- **Still works when:** `packages/client-runtime/src/mtalk/app.test.ts`,
+  `apps/web/src/mtalk/app/MtalkApp.browser.test.tsx`, the ProjectSettingsPanel "Your mTalk App" case
+  and `apps/mobile/src/mtalk/app/MtalkApp.test.tsx` pass, with web and mobile typecheck and
+  `vp run check:mtalk`.

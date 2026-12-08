@@ -1,0 +1,173 @@
+import { describe, expect, it } from "vite-plus/test";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import { Atom, AtomRegistry } from "effect/reactivity";
+import {
+  AuthSettingsWriteScope,
+  EnvironmentId,
+  MTALK_APP_PROJECT_ID,
+  ProjectId,
+  type MtalkConfigChange,
+  type MtalkPendingChange,
+} from "@t3tools/contracts";
+
+import { EnvironmentRegistry } from "../connection/registry.ts";
+import {
+  createMtalkAppEnvironmentAtoms,
+  canConfirmMtalkPendingChange,
+  canUndoMtalkConfigChange,
+  findMtalkAppProject,
+  isMtalkAppProject,
+  mtalkConfigActorKind,
+  mtalkConfigDiffTarget,
+  summarizeMtalkConfigValue,
+  withoutIdleMtalkAppProjects,
+} from "./app.ts";
+
+const mac = EnvironmentId.make("mac");
+const laptop = EnvironmentId.make("laptop");
+const code = ProjectId.make("code");
+const project = (environmentId: EnvironmentId, id: ProjectId) => ({ environmentId, id });
+const thread = (
+  environmentId: EnvironmentId,
+  projectId: ProjectId,
+  archivedAt: string | null = null,
+) => ({ environmentId, projectId, archivedAt });
+const diff = {
+  scope: "serverSettings" as const,
+  path: "enableAssistantStreaming",
+  before: false,
+  after: true,
+  beforeExists: true,
+  afterExists: true,
+};
+
+describe("Your mTalk App project visibility", () => {
+  const projects = [project(mac, code), project(mac, MTALK_APP_PROJECT_ID)];
+
+  it("recognizes the reserved project", () => {
+    expect(isMtalkAppProject(project(mac, MTALK_APP_PROJECT_ID))).toBe(true);
+    expect(isMtalkAppProject(project(mac, code))).toBe(false);
+  });
+
+  it("hides the reserved project while it has no open thread", () => {
+    expect(withoutIdleMtalkAppProjects(projects, [thread(mac, code)])).toEqual([
+      project(mac, code),
+    ]);
+    expect(
+      withoutIdleMtalkAppProjects(projects, [
+        thread(mac, MTALK_APP_PROJECT_ID, "2026-12-01T00:00:00.000Z"),
+      ]),
+    ).toEqual([project(mac, code)]);
+  });
+
+  it("shows it while an open thread exists on the same machine only", () => {
+    expect(withoutIdleMtalkAppProjects(projects, [thread(mac, MTALK_APP_PROJECT_ID)])).toEqual(
+      projects,
+    );
+    expect(withoutIdleMtalkAppProjects(projects, [thread(laptop, MTALK_APP_PROJECT_ID)])).toEqual([
+      project(mac, code),
+    ]);
+  });
+
+  it("keeps the input array when there is nothing to hide", () => {
+    const plain = [project(mac, code)];
+    expect(withoutIdleMtalkAppProjects(plain, [])).toBe(plain);
+    expect(withoutIdleMtalkAppProjects(projects, [thread(mac, MTALK_APP_PROJECT_ID)])).toBe(
+      projects,
+    );
+  });
+
+  it("returns the same list across thread updates that hide the same machines", () => {
+    const first = withoutIdleMtalkAppProjects(projects, [thread(mac, code)]);
+    expect(withoutIdleMtalkAppProjects(projects, [thread(mac, code), thread(laptop, code)])).toBe(
+      first,
+    );
+  });
+
+  it("finds the reserved project on one machine", () => {
+    expect(findMtalkAppProject(projects, mac)).toEqual(project(mac, MTALK_APP_PROJECT_ID));
+    expect(findMtalkAppProject(projects, laptop)).toBeNull();
+    expect(findMtalkAppProject(projects, null)).toBeNull();
+  });
+});
+
+describe("Recent changes helpers", () => {
+  const change: MtalkConfigChange = {
+    changeId: "c1",
+    diff,
+    tier: "tier1",
+    actor: "client:abc",
+    appliedAt: "2026-12-08T00:00:00.000Z",
+    revertedAt: null,
+  };
+
+  it("names who made a change", () => {
+    expect(mtalkConfigActorKind("client:abc")).toBe("settings");
+    expect(mtalkConfigActorKind("cli:abc")).toBe("cli");
+    expect(mtalkConfigActorKind("outside-client")).toBe("agent");
+    expect(mtalkConfigActorKind("thread-1")).toBe("chat");
+  });
+
+  it("summarizes values and unset sides", () => {
+    expect(summarizeMtalkConfigValue(true, true)).toBe("true");
+    expect(summarizeMtalkConfigValue("dark", true)).toBe("dark");
+    expect(summarizeMtalkConfigValue(undefined, false)).toBeNull();
+    const long = summarizeMtalkConfigValue("x".repeat(200), true);
+    expect(long).toHaveLength(80);
+    expect(long?.endsWith("…")).toBe(true);
+  });
+
+  it("formats the changed path", () => {
+    expect(mtalkConfigDiffTarget(diff)).toBe("serverSettings.enableAssistantStreaming");
+    expect(mtalkConfigDiffTarget({ ...diff, scope: "keybindings", path: "" })).toBe("keybindings");
+  });
+
+  it("offers Undo only until a change is reverted", () => {
+    expect(canUndoMtalkConfigChange(change)).toBe(true);
+    expect(canUndoMtalkConfigChange({ ...change, revertedAt: "2026-12-08T01:00:00.000Z" })).toBe(
+      false,
+    );
+  });
+
+  it("offers Approve only for a pending change that carries its token", () => {
+    const pending: MtalkPendingChange = {
+      pendingId: "p1",
+      confirmationToken: "token",
+      diff,
+      actor: "thread-1",
+      expiresAt: "2026-12-08T00:15:00.000Z",
+    };
+    expect(canConfirmMtalkPendingChange(pending)).toBe(true);
+    const { confirmationToken: _, ...withoutToken } = pending;
+    expect(canConfirmMtalkPendingChange(withoutToken)).toBe(false);
+  });
+});
+
+describe("createMtalkAppEnvironmentAtoms", () => {
+  const runtime = Atom.runtime(
+    Layer.succeed(EnvironmentRegistry, {
+      run: (_id: EnvironmentId, effect: Effect.Effect<unknown>) => effect,
+    } as unknown as EnvironmentRegistry["Service"]),
+  );
+  const atoms = createMtalkAppEnvironmentAtoms(runtime);
+
+  it("guards Undo and Approve behind settings write access", () => {
+    expect(atoms.revert.requiredScopes({ changeId: "c1" })).toContain(AuthSettingsWriteScope);
+    expect(atoms.confirm.requiredScopes({ pendingId: "p1", confirmationToken: "token" })).toContain(
+      AuthSettingsWriteScope,
+    );
+    const registry = AtomRegistry.make();
+    expect(registry.get(atoms.revert.permissionAtom(mac))).toBe(false);
+    registry.dispose();
+  });
+
+  it("keys each machine's change list separately", () => {
+    expect(atoms.changes({ environmentId: mac, input: {} })).toBe(
+      atoms.changes({ environmentId: mac, input: {} }),
+    );
+    expect(atoms.changes({ environmentId: mac, input: {} })).not.toBe(
+      atoms.changes({ environmentId: laptop, input: {} }),
+    );
+  });
+});
