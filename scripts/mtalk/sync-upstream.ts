@@ -123,9 +123,8 @@ function appendHumanDecisions(
   const block = fresh
     .map((item) => `- [ ] \`${item.id}\` (${dateStr}): ${item.summary}`)
     .join("\n");
-  const updated = existing.includes("_(None yet.)_")
-    ? existing.replace("_(None yet.)_", block)
-    : existing.replace("## Resolved Decisions", `${block}\n\n## Resolved Decisions`);
+  // New items are open: they always go above the Resolved heading.
+  const updated = existing.replace("## Resolved Decisions", `${block}\n\n## Resolved Decisions`);
   fs.writeFileSync(docPath, updated, "utf8");
 }
 

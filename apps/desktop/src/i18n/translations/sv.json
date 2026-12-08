@@ -4,48 +4,24 @@
   "0d4569fb5cff90e0": "Söker efter en nyare version…",
   "be924a534cb8ecc5": [
     "Version ",
-    [
-      "version"
-    ],
+    ["version"],
     " är tillgänglig. Den kan innehålla en korrigering."
   ],
-  "72dea87608e4858d": [
-    "Uppdatera till ",
-    [
-      "version"
-    ]
-  ],
-  "6baf8c978abf3491": [
-    "Laddar ner ",
-    [
-      "version"
-    ],
-    ". mTalk startar om när nedladdningen är klar."
-  ],
+  "72dea87608e4858d": ["Uppdatera till ", ["version"]],
+  "6baf8c978abf3491": ["Laddar ner ", ["version"], ". mTalk startar om när nedladdningen är klar."],
   "afd2c810f5598cf5": [
     "Laddar ner ",
-    [
-      "version"
-    ],
+    ["version"],
     " (",
-    [
-      "percent"
-    ],
+    ["percent"],
     " %). mTalk startar om när nedladdningen är klar."
   ],
   "bf2b26aeee1552f1": [
     "Version ",
-    [
-      "version"
-    ],
+    ["version"],
     " startade korrekt på den här datorn. Ladda ner och installera den för att gå tillbaka."
   ],
-  "518893f91e445430": [
-    "Ladda ner ",
-    [
-      "version"
-    ]
-  ],
+  "518893f91e445430": ["Ladda ner ", ["version"]],
   "60372d4553a730fd": "Hämta en annan version från versionssidan.",
   "c53bda742e62e95f": "Öppna versioner",
   "ad36878a8158ab67": "Din organisations hanterade policy hindrade mTalk från att starta. Skicka informationen nedan till din IT-administratör.",
@@ -55,13 +31,9 @@
   "8ac85f6f6b935f15": "Servern skrev ingen utdata.",
   "59682fdf6384038e": [
     "Version ",
-    [
-      "version"
-    ],
+    ["version"],
     ". mTalk försöker igen i bakgrunden. Loggar: ",
-    [
-      "logDir"
-    ]
+    ["logDir"]
   ],
   "4f12f349194f1c68": "WSL-backend är fortfarande inte tillgänglig",
   "b08d148006722102": "mTalk använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
@@ -70,54 +42,34 @@
   "0132becbe0fb1615": "En annan mTalk-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
   "b9a33832c5fc48ff": [
     "mTalks bakgrundstjänst använder den här T3-hemkatalogen (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", port ",
-    [
-      "port"
-    ],
+    ["port"],
     ", version ",
-    [
-      "version"
-    ],
+    ["version"],
     "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
   "f342dc981f15e163": [
     "mTalks bakgrundstjänst använder den här T3-hemkatalogen (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", port ",
-    [
-      "port"
-    ],
+    ["port"],
     "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
   "08bcae6bec703320": [
     "En annan mTalk-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", port ",
-    [
-      "port"
-    ],
+    ["port"],
     ", version ",
-    [
-      "version"
-    ],
+    ["version"],
     "). Om en mTalk-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
   "379039ec99363cd2": [
     "En annan mTalk-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
-    [
-      "pid"
-    ],
+    ["pid"],
     ", port ",
-    [
-      "port"
-    ],
+    ["port"],
     "). Om en mTalk-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
   ],
   "90ccaf218f2b1927": "Konfigurera skärminspelning",
@@ -129,132 +81,42 @@
   "8930286b4c6e67d8": "Ingen betrodd utfärdare utfärdade det här certifikatet.",
   "fafa28a9a0c86ad8": "Det här certifikatet gäller inte den här adressen.",
   "534feb3050ddeb82": "Det här certifikatet har gått ut eller är inte giltigt än.",
-  "b5c3a0e2519a5be0": [
-    [
-      "origin"
-    ],
-    " vill använda din kamera och mikrofon"
-  ],
-  "b1ae3d5ae4066f18": [
-    [
-      "origin"
-    ],
-    " vill använda din mikrofon"
-  ],
-  "fae6dfa023d0a4a4": [
-    [
-      "origin"
-    ],
-    " vill använda din kamera"
-  ],
+  "b5c3a0e2519a5be0": [["origin"], " vill använda din kamera och mikrofon"],
+  "b1ae3d5ae4066f18": [["origin"], " vill använda din mikrofon"],
+  "fae6dfa023d0a4a4": [["origin"], " vill använda din kamera"],
   "086a283884518d42": "macOS har blockerat mTalk från att använda din kamera och mikrofon",
   "ba0ba59aa7168fb5": "macOS har blockerat mTalk från att använda din mikrofon",
   "9c6b82fbc40ec059": "macOS har blockerat mTalk från att använda din kamera",
   "c345d00924a92be1": "Öppna",
   "744985ab3a0d1e4e": "Avbryt",
-  "7fbe6d61df6b59b8": [
-    "Öppna den här ",
-    [
-      "protocol"
-    ],
-    "-länken?"
-  ],
-  "e2bde7802b0fb8b2": [
-    "En sida i webbläsaren vill öppna ett annat program:\n\n",
-    [
-      "url"
-    ]
-  ],
+  "7fbe6d61df6b59b8": ["Öppna den här ", ["protocol"], "-länken?"],
+  "e2bde7802b0fb8b2": ["En sida i webbläsaren vill öppna ett annat program:\n\n", ["url"]],
   "c4e4ae0b8fe1b147": "Lita på och kom ihåg",
-  "1c99bdb4ea717497": [
-    [
-      "host"
-    ],
-    " har ett certifikat som inte är betrott"
-  ],
-  "cf80c5ce72c27154": [
-    "Utfärdat till: ",
-    [
-      "name"
-    ]
-  ],
-  "b6276c40af82225c": [
-    "Utfärdat av: ",
-    [
-      "name"
-    ]
-  ],
-  "d6aea91e5a2a33c0": [
-    "Giltigt: ",
-    [
-      "start"
-    ],
-    " – ",
-    [
-      "end"
-    ]
-  ],
-  "b6885e2f5a4dda1a": [
-    "Fingeravtryck: ",
-    [
-      "fingerprint"
-    ]
-  ],
+  "1c99bdb4ea717497": [["host"], " har ett certifikat som inte är betrott"],
+  "cf80c5ce72c27154": ["Utfärdat till: ", ["name"]],
+  "b6276c40af82225c": ["Utfärdat av: ", ["name"]],
+  "d6aea91e5a2a33c0": ["Giltigt: ", ["start"], " – ", ["end"]],
+  "b6885e2f5a4dda1a": ["Fingeravtryck: ", ["fingerprint"]],
   "adb80c5e0028772a": "Lita bara på det om du vet att certifikatet tillhör webbplatsen. Om du rensar cookies i den här webbläsarprofilen glöms det.",
-  "08b5d738539b7463": [
-    "Kunde inte lita på certifikatet för ",
-    [
-      "host"
-    ]
-  ],
+  "08b5d738539b7463": ["Kunde inte lita på certifikatet för ", ["host"]],
   "4a30165294f99bac": "mTalk kunde inte spara det här godkännandet, så sidan förblir blockerad. Kontrollera att disken inte är full och att datamappen är skrivbar och försök sedan igen.",
   "68efd8afc5acda41": "Tillåt",
   "b99b41c2bbd45a69": "Blockera",
-  "50f30c68d9047924": [
-    [
-      "origin"
-    ],
-    " vill veta var du befinner dig"
-  ],
-  "d2531b5fc19c58b3": [
-    [
-      "origin"
-    ],
-    " vill se text och bilder som kopierats till urklipp"
-  ],
+  "50f30c68d9047924": [["origin"], " vill veta var du befinner dig"],
+  "d2531b5fc19c58b3": [["origin"], " vill se text och bilder som kopierats till urklipp"],
   "e65bbe9fcd576a10": "OK",
   "74d4711a4b0cb1a9": "Tillåt mTalk i Systeminställningar › Integritet och säkerhet och starta sedan om mTalk.",
-  "2605288cfd106cc8": [
-    "Förhandsvisning · ",
-    [
-      "title"
-    ]
-  ],
+  "2605288cfd106cc8": ["Förhandsvisning · ", ["title"]],
   "5fc83e63e028cfed": "Förhandsvisning i webbläsaren",
   "9a977b37cce7d9ea": "Namnlös lösenordsnyckel",
   "8cfcc2b2943aae3e": "Välj en lösenordsnyckel",
-  "461d2709ee66419a": [
-    "Om ",
-    [
-      "appName"
-    ]
-  ],
+  "461d2709ee66419a": ["Om ", ["appName"]],
   "87111169e6f002e4": "Inställningar...",
   "4a68edd86ac8138e": "Tjänster",
-  "ea5807311cde5ccb": [
-    "Dölj ",
-    [
-      "appName"
-    ]
-  ],
+  "ea5807311cde5ccb": ["Dölj ", ["appName"]],
   "ed6261c81e85b1be": "Göm andra",
   "683ee862a8f20cb3": "Visa alla",
-  "3b81d07d6c446645": [
-    "Avsluta ",
-    [
-      "appName"
-    ]
-  ],
+  "3b81d07d6c446645": ["Avsluta ", ["appName"]],
   "0d91c5bf1f88e860": "Arkiv",
   "3d4f5cfdfbc1ee83": "Stäng utvecklarverktyg",
   "2fc9e196cf9b50a6": "Stäng fönster",

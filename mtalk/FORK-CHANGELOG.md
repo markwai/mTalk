@@ -15,7 +15,7 @@ Each entry has:
 - **On conflict**: the rule the sync follows without asking.
 - **Still works when**: the check that proves the feature survived a merge.
 
-Last synced with upstream: `a542d25f85` (2026-12-04).
+Last synced with upstream: `c91e94830d` (2026-12-08).
 
 ---
 

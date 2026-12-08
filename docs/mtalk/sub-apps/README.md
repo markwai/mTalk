@@ -28,13 +28,13 @@ choice is a file in the config repo; its view is Usage → Limits.
 
 ## What exists already
 
-| Piece                                 | Where                                                       | State                                                         |
-| ------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------- |
-| Config repo sync between Macs         | `apps/server/src/mtalk/remote/FleetProfileService.ts`       | Shipped. Syncs a profile file and, on the fleet-usage branch, the usage host file |
-| "Which Mac runs this" with fallback   | `packages/shared/src/mtalk/usage/host.ts`                   | On the fleet-usage branch. Written for usage only             |
-| Sources declared as settings          | Upstream user-hosted HTTP quota sources (t3code#41291)      | Shipped upstream. HTTP only, usage shape only                 |
-| Sandboxed pages inside the app        | `apps/server/src/mcpApps`, mobile `McpAppWebView.tsx`, HTML renders | Shipped upstream. Opens inside a thread; not checked whether it can open as its own tab |
-| Agents adding MCP servers to mTalk    | `t3_mcp_server_update`                                      | Shipped upstream                                              |
+| Piece                               | Where                                                               | State                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Config repo sync between Macs       | `apps/server/src/mtalk/remote/FleetProfileService.ts`               | Shipped. Syncs a profile file and, on the fleet-usage branch, the usage host file       |
+| "Which Mac runs this" with fallback | `packages/shared/src/mtalk/usage/host.ts`                           | On the fleet-usage branch. Written for usage only                                       |
+| Sources declared as settings        | Upstream user-hosted HTTP quota sources (t3code#41291)              | Shipped upstream. HTTP only, usage shape only                                           |
+| Sandboxed pages inside the app      | `apps/server/src/mcpApps`, mobile `McpAppWebView.tsx`, HTML renders | Shipped upstream. Opens inside a thread; not checked whether it can open as its own tab |
+| Agents adding MCP servers to mTalk  | `t3_mcp_server_update`                                              | Shipped upstream                                                                        |
 
 ## Upstream Prior Art
 
@@ -49,11 +49,11 @@ generic plugin UI in the app's own chrome.
 
 ## Options Considered
 
-| Option                | What the owner writes                                              | View                                    | Cost     | Main limit                                                         |
-| --------------------- | ------------------------------------------------------------------ | --------------------------------------- | -------- | ------------------------------------------------------------------ |
-| **1. Recipes**        | A config file: sources plus a mapping onto fixed row types         | Native rows, bars, numbers, status      | Small    | Only fits tools that look like a list of readings                  |
-| **2. Pages**          | A folder: manifest, sources, one HTML page                         | The page, in the existing sandbox       | Medium   | Looks like a web page inside the app; no widget or composer access |
-| **3. Native plugins** | Code that adds native screens                                      | Native                                  | Large    | Mobile cannot load new native screens without a new build          |
+| Option                | What the owner writes                                      | View                               | Cost   | Main limit                                                         |
+| --------------------- | ---------------------------------------------------------- | ---------------------------------- | ------ | ------------------------------------------------------------------ |
+| **1. Recipes**        | A config file: sources plus a mapping onto fixed row types | Native rows, bars, numbers, status | Small  | Only fits tools that look like a list of readings                  |
+| **2. Pages**          | A folder: manifest, sources, one HTML page                 | The page, in the existing sandbox  | Medium | Looks like a web page inside the app; no widget or composer access |
+| **3. Native plugins** | Code that adds native screens                              | Native                             | Large  | Mobile cannot load new native screens without a new build          |
 
 Option 3 is ruled out: it does not meet the goal on mobile.
 
@@ -61,10 +61,10 @@ Option 3 is ruled out: it does not meet the goal on mobile.
 
 A sub-app's view could be plain text, which removes most of the view problem.
 
-| Variant              | What it is                                                                                   | Fits                                   | Limit                                                           |
-| -------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------- |
-| **0a. Text page**    | The source prints text or Markdown; mTalk shows it and refreshes it. Named actions in the manifest become buttons that run a command on the host Mac | Status boards, lists, tables, reports  | No free-form input beyond the declared buttons                  |
-| **0b. Live terminal** | A real terminal program runs on the host Mac and is shown in mTalk's terminal view           | Anything already built as a TUI        | Keyboard-driven screens are awkward on a phone; one viewer's keystrokes affect the shared session |
+| Variant               | What it is                                                                                                                                           | Fits                                  | Limit                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **0a. Text page**     | The source prints text or Markdown; mTalk shows it and refreshes it. Named actions in the manifest become buttons that run a command on the host Mac | Status boards, lists, tables, reports | No free-form input beyond the declared buttons                                                    |
+| **0b. Live terminal** | A real terminal program runs on the host Mac and is shown in mTalk's terminal view                                                                   | Anything already built as a TUI       | Keyboard-driven screens are awkward on a phone; one viewer's keystrokes affect the shared session |
 
 Variant 0a needs no new renderer: mTalk already draws Markdown, including tables, on every client.
 A manifest is then a name, a command, a refresh interval, a host rule and a list of actions.

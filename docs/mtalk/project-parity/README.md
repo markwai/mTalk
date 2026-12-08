@@ -21,17 +21,17 @@ synced or removed unless the owner asks.
 Searched `pingdotgg/t3code` PRs, issues and Ideas discussions, and `upstream/main` (last commit
 2026-12-05), on 2026-12-07.
 
-| Item | State | What it is | Use here |
-| --- | --- | --- | --- |
-| t3code#22180 | merged | "Add to another machine" in the web Run on menu: clone onto a connected machine, choose SSH or HTTPS and the folder, copy ignored files such as `.env` | **Adopt.** This is the clone flow |
-| t3code#11762, #40739, #33439, #47239, #48074 | merged | Tracked background clone with progress, cancel, retry; re-clone after failure; HTTPS to SSH fallback on GitHub | Adopt (already in the fork) |
-| t3code#11323 | merged | Project pickers mark projects that live on another machine | Same grouping rule reused |
-| t3code#41109 | open | Mobile: add the current project to another machine from the new-task picker | Reuse its sheet if it merges before PR 3 |
-| t3code#45266 (issue #45265, discussion #40861) | open | Browse the target machine's folders in the dialog | Comes for free when merged |
-| t3code#39704 (issue #39655) | open | Clone URL for forges on plain HTTP or a custom port | Comes for free when merged |
-| t3code#49159 | open | Clearer error when an HTTPS clone has no credentials | Comes for free when merged |
-| t3code#23531 | closed, not merged | Explicit grouping of non-Git copies across machines | Not adopted; non-Git folders stay per machine |
-| Discussion #38571 "Add actual clustering", #16173 "Per-project default environment" | open ideas | Fleet-level project placement | No code to adopt |
+| Item                                                                                | State              | What it is                                                                                                                                             | Use here                                      |
+| ----------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| t3code#22180                                                                        | merged             | "Add to another machine" in the web Run on menu: clone onto a connected machine, choose SSH or HTTPS and the folder, copy ignored files such as `.env` | **Adopt.** This is the clone flow             |
+| t3code#11762, #40739, #33439, #47239, #48074                                        | merged             | Tracked background clone with progress, cancel, retry; re-clone after failure; HTTPS to SSH fallback on GitHub                                         | Adopt (already in the fork)                   |
+| t3code#11323                                                                        | merged             | Project pickers mark projects that live on another machine                                                                                             | Same grouping rule reused                     |
+| t3code#41109                                                                        | open               | Mobile: add the current project to another machine from the new-task picker                                                                            | Reuse its sheet if it merges before PR 3      |
+| t3code#45266 (issue #45265, discussion #40861)                                      | open               | Browse the target machine's folders in the dialog                                                                                                      | Comes for free when merged                    |
+| t3code#39704 (issue #39655)                                                         | open               | Clone URL for forges on plain HTTP or a custom port                                                                                                    | Comes for free when merged                    |
+| t3code#49159                                                                        | open               | Clearer error when an HTTPS clone has no credentials                                                                                                   | Comes for free when merged                    |
+| t3code#23531                                                                        | closed, not merged | Explicit grouping of non-Git copies across machines                                                                                                    | Not adopted; non-Git folders stay per machine |
+| Discussion #38571 "Add actual clustering", #16173 "Per-project default environment" | open ideas         | Fleet-level project placement                                                                                                                          | No code to adopt                              |
 
 Nothing upstream, merged or open, shows projects against machines in one view, and nothing clones
 for an agent on a named machine with progress. We build the view and reuse upstream's clone.
@@ -82,25 +82,25 @@ identities and different clone code.
 
 Problems found in the catalog, each of which would make a parity view wrong:
 
-| # | Problem | Where |
-| --- | --- | --- |
-| C1 | Presence is only ever added. A project removed from a machine stays "present" forever | `FleetIndexDb.ts:509-541`; the only `DELETE`s are for search items (`:363`, `:926-933`) |
-| C2 | One presence row per repository per machine, so a second checkout overwrites the first | `FleetIndexDb.ts:207-214` |
-| C3 | The key is `owner/repo` with the host dropped, so the same path on two hosts is one entry | `FleetIndexDb.ts:39-69` |
-| C4 | Folders without a Git remote are not indexed at all | `FleetIndexer.ts:185-197` |
-| C5 | `ensureRepo` runs a bare `git clone` with a 3-minute limit: no progress, no cancel or retry, no HTTPS/SSH fallback, no guard against threads starting mid-clone | `FleetService.ts:566-584` |
-| C6 | `mtalk_fleet_ensure_repo` on another machine is refused when the link between the two is paired below full access, although `t3_project_create` and `t3_project_clone` are allowed there | `FleetMcpToolkit.ts:129`, `apps/server/src/mcp/McpToolAccess.ts:360-391`, `apps/server/src/mcp/linkOrigin.ts:57-63`, `apps/server/src/mcp/toolkits/project/handlers.ts:735`, `:780` |
-| C7 | The default folder differs from the Add project flow: fleet `defaultCloneRoot` (`~/Documents`) against the machine's "Add project" base directory | `FleetService.ts:163-186`, `FleetIndexDb.ts:28` |
-| C8 | A machine only knows peers it is linked to and only when its role is `mirror` | `FleetService.ts:253-265` |
+| #   | Problem                                                                                                                                                                                  | Where                                                                                                                                                                               |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | Presence is only ever added. A project removed from a machine stays "present" forever                                                                                                    | `FleetIndexDb.ts:509-541`; the only `DELETE`s are for search items (`:363`, `:926-933`)                                                                                             |
+| C2  | One presence row per repository per machine, so a second checkout overwrites the first                                                                                                   | `FleetIndexDb.ts:207-214`                                                                                                                                                           |
+| C3  | The key is `owner/repo` with the host dropped, so the same path on two hosts is one entry                                                                                                | `FleetIndexDb.ts:39-69`                                                                                                                                                             |
+| C4  | Folders without a Git remote are not indexed at all                                                                                                                                      | `FleetIndexer.ts:185-197`                                                                                                                                                           |
+| C5  | `ensureRepo` runs a bare `git clone` with a 3-minute limit: no progress, no cancel or retry, no HTTPS/SSH fallback, no guard against threads starting mid-clone                          | `FleetService.ts:566-584`                                                                                                                                                           |
+| C6  | `mtalk_fleet_ensure_repo` on another machine is refused when the link between the two is paired below full access, although `t3_project_create` and `t3_project_clone` are allowed there | `FleetMcpToolkit.ts:129`, `apps/server/src/mcp/McpToolAccess.ts:360-391`, `apps/server/src/mcp/linkOrigin.ts:57-63`, `apps/server/src/mcp/toolkits/project/handlers.ts:735`, `:780` |
+| C7  | The default folder differs from the Add project flow: fleet `defaultCloneRoot` (`~/Documents`) against the machine's "Add project" base directory                                        | `FleetService.ts:163-186`, `FleetIndexDb.ts:28`                                                                                                                                     |
+| C8  | A machine only knows peers it is linked to and only when its role is `mirror`                                                                                                            | `FleetService.ts:253-265`                                                                                                                                                           |
 
 ## Options Considered
 
-| Option | Where the table's data comes from | For | Against |
-| --- | --- | --- | --- |
-| **A. Client join** | The project lists every client already holds, grouped by `repositoryIdentity` | No new server call or polling. Live. Same identity as the sidebar and Run on. Works the same on web, desktop and mobile. Shows non-Git folders. Offline machines keep their last-known list | Only machines saved on this device. Does nothing for agents |
-| **B. Server catalog** | `listRepos` on one Mac | One call. Covers Macs this device never paired with. Serves agents | Wrong today (C1 to C4). Up to a minute stale. Depends on that one Mac being reachable, on peer links between Macs, and on its mirror role |
-| **C. A for the view, B fixed for agents** | View: A. Agents: the catalog, repaired, with both using the same key | Each side uses the source that is accurate for it. The view ships without server work | Two code paths to keep agreeing; held together by one shared key function and tests |
-| D. New fleet-wide table in the config repo | A file per machine listing its projects | Works with no machine online | New sync surface and a third source of truth; iOS cannot write the repo |
+| Option                                     | Where the table's data comes from                                             | For                                                                                                                                                                                         | Against                                                                                                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Client join**                         | The project lists every client already holds, grouped by `repositoryIdentity` | No new server call or polling. Live. Same identity as the sidebar and Run on. Works the same on web, desktop and mobile. Shows non-Git folders. Offline machines keep their last-known list | Only machines saved on this device. Does nothing for agents                                                                               |
+| **B. Server catalog**                      | `listRepos` on one Mac                                                        | One call. Covers Macs this device never paired with. Serves agents                                                                                                                          | Wrong today (C1 to C4). Up to a minute stale. Depends on that one Mac being reachable, on peer links between Macs, and on its mirror role |
+| **C. A for the view, B fixed for agents**  | View: A. Agents: the catalog, repaired, with both using the same key          | Each side uses the source that is accurate for it. The view ships without server work                                                                                                       | Two code paths to keep agreeing; held together by one shared key function and tests                                                       |
+| D. New fleet-wide table in the config repo | A file per machine listing its projects                                       | Works with no machine online                                                                                                                                                                | New sync surface and a third source of truth; iOS cannot write the repo                                                                   |
 
 **Recommendation: C.** Build the view on A first (it answers the owner's ask and needs no server
 change), then repair the catalog so an agent or scheduled task can check and fix parity, which is
@@ -209,22 +209,22 @@ m1           ✗  Not on this machine
 
 Every state says what it is on hover (web) or in the detail row (all clients).
 
-| State | Cell shows | When | Way out |
-| --- | --- | --- | --- |
-| Present | ✓ | A project for this repository is registered there and the machine is connected | Open it, or its project settings, from the detail row |
-| Present, several checkouts | ✓ and a count | More than one project there shares the repository | Detail lists each path |
-| Present, archived | dim ✓ "archived" | Every project there for it is archived | Unarchive in project settings |
-| Path differs | ✓, with the path printed under it for the whole row | Folder name differs between machines | None needed; informational |
-| Missing, can add | "+ Add" | Machine connected, the row has a remote URL, this device may clone there | Click: clone flow below |
-| Missing, no remote | ✗ "no Git remote" | The folder has no remote anywhere | Publish it from the machine that has it (existing Publish repository), or add the folder by hand on the other machine |
-| Missing, not allowed | ✗ "this device can't add projects on m1" | The device's pairing lacks the source-control or project permission there | Change the device's access on that machine (Settings → Access) |
-| Missing, machine too old | ✗ "update mTalk on m1" | Its server has no tracked clone | Update that machine |
-| Cloning | "Cloning 42%" and the stage; "No progress for a while" when Git goes quiet | A tracked clone is running there | ✕ cancels and removes the partial folder |
-| Copying files | "Copying files…" (web and desktop) | Clone done, ignored files being written | Finishes by itself; failures list the files |
-| Clone failed or cancelled | "Failed" with Git's message in the detail | The tracked clone ended without finishing | Retry, or Remove (deletes the empty project there) |
-| Offline, last known | dim ✓ or ✗ "last known" | Machine saved on this device but not connected; the cached list is shown | "Connect" in the column header; no Add while offline |
-| Unknown | ? | Saved machine whose list this device has never loaded, or is still loading | Connect; resolves by itself once the list arrives |
-| Not paired | named in the note, no column | Fleet Mac this device has no saved connection to | Pair it in Environments |
+| State                      | Cell shows                                                                 | When                                                                           | Way out                                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Present                    | ✓                                                                          | A project for this repository is registered there and the machine is connected | Open it, or its project settings, from the detail row                                                                 |
+| Present, several checkouts | ✓ and a count                                                              | More than one project there shares the repository                              | Detail lists each path                                                                                                |
+| Present, archived          | dim ✓ "archived"                                                           | Every project there for it is archived                                         | Unarchive in project settings                                                                                         |
+| Path differs               | ✓, with the path printed under it for the whole row                        | Folder name differs between machines                                           | None needed; informational                                                                                            |
+| Missing, can add           | "+ Add"                                                                    | Machine connected, the row has a remote URL, this device may clone there       | Click: clone flow below                                                                                               |
+| Missing, no remote         | ✗ "no Git remote"                                                          | The folder has no remote anywhere                                              | Publish it from the machine that has it (existing Publish repository), or add the folder by hand on the other machine |
+| Missing, not allowed       | ✗ "this device can't add projects on m1"                                   | The device's pairing lacks the source-control or project permission there      | Change the device's access on that machine (Settings → Access)                                                        |
+| Missing, machine too old   | ✗ "update mTalk on m1"                                                     | Its server has no tracked clone                                                | Update that machine                                                                                                   |
+| Cloning                    | "Cloning 42%" and the stage; "No progress for a while" when Git goes quiet | A tracked clone is running there                                               | ✕ cancels and removes the partial folder                                                                              |
+| Copying files              | "Copying files…" (web and desktop)                                         | Clone done, ignored files being written                                        | Finishes by itself; failures list the files                                                                           |
+| Clone failed or cancelled  | "Failed" with Git's message in the detail                                  | The tracked clone ended without finishing                                      | Retry, or Remove (deletes the empty project there)                                                                    |
+| Offline, last known        | dim ✓ or ✗ "last known"                                                    | Machine saved on this device but not connected; the cached list is shown       | "Connect" in the column header; no Add while offline                                                                  |
+| Unknown                    | ?                                                                          | Saved machine whose list this device has never loaded, or is still loading     | Connect; resolves by itself once the list arrives                                                                     |
+| Not paired                 | named in the note, no column                                               | Fleet Mac this device has no saved connection to                               | Pair it in Environments                                                                                               |
 
 Two edge cases:
 
@@ -254,11 +254,11 @@ Two edge cases:
    composer banner on that project keep working.
 5. **Failure.** The cell turns to Failed with Git's own message. Common causes and what the detail
    row says:
-   - *No credentials on the target* (private repository, no SSH key or credential helper there): the
+   - _No credentials on the target_ (private repository, no SSH key or credential helper there): the
      message from Git, plus "sign in under Settings → Source control on m1, or use SSH, then Retry".
      A GitHub HTTPS failure is already retried over SSH once (t3code#47239).
-   - *Folder exists and is not empty:* pick another folder (Retry reopens the dialog).
-   - *Machine went offline mid-clone:* the cell falls back to Offline; on reconnect it shows what the
+   - _Folder exists and is not empty:_ pick another folder (Retry reopens the dialog).
+   - _Machine went offline mid-clone:_ the cell falls back to Offline; on reconnect it shows what the
      machine reports.
 6. **Undo.** A finished clone is an ordinary project; remove it in project settings on that machine.
    The matrix has no Remove for finished projects in v1.
@@ -282,17 +282,17 @@ The same capability stays reachable without the UI, through the existing tools:
 
 ## Contracts and services touched
 
-| PR | Package | Change |
-| --- | --- | --- |
-| 1 | `packages/client-runtime/src/mtalk/projectParity.ts` (new) | Pure function: projects, machines and clone records in; rows, columns and cell states out. Unit-tested. No wire change |
-| 1 | `apps/web/src/mtalk/projects/` (new), settings route and nav entry, command palette entry | The table, read-only |
-| 2 | `apps/web/src/components/AddProjectToMachineDialog.tsx` (upstream file) | One option: stay on the current page after the clone starts |
-| 2 | `apps/web/src/mtalk/projects/` | Add, progress, cancel, retry, reasons |
-| 3 | `apps/mobile/src/mtalk/projects/` (new), one row in Connections, one stack route | List and detail; Add pushes the existing `AddProjectDestination` route |
-| 4 | `apps/server/src/mtalk/fleet/FleetIndexDb.ts`, `FleetIndexer.ts` | Replace a machine's presence on every sync (C1); key presence by project (C2); host in the key for non-GitHub hosts (C3) |
-| 4 | `packages/contracts/src/mtalk/fleet.ts` | `FleetListReposResult.machines` (optional); `presentOn` may list a machine more than once |
-| 5 | `apps/server/src/project/` (upstream folder), `apps/server/src/ws.ts` | Clone start as one function |
-| 5 | `apps/server/src/mtalk/fleet/FleetService.ts`, `FleetMcpToolkit.ts`, `packages/contracts/src/mtalk/fleet.ts` | `ensureRepo` uses the tracked clone; optional `wait`; result status gains `cloning` (only returned when `wait` is false, so older clients never see it); linked callers allowed |
+| PR  | Package                                                                                                      | Change                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `packages/client-runtime/src/mtalk/projectParity.ts` (new)                                                   | Pure function: projects, machines and clone records in; rows, columns and cell states out. Unit-tested. No wire change                                                          |
+| 1   | `apps/web/src/mtalk/projects/` (new), settings route and nav entry, command palette entry                    | The table, read-only                                                                                                                                                            |
+| 2   | `apps/web/src/components/AddProjectToMachineDialog.tsx` (upstream file)                                      | One option: stay on the current page after the clone starts                                                                                                                     |
+| 2   | `apps/web/src/mtalk/projects/`                                                                               | Add, progress, cancel, retry, reasons                                                                                                                                           |
+| 3   | `apps/mobile/src/mtalk/projects/` (new), one row in Connections, one stack route                             | List and detail; Add pushes the existing `AddProjectDestination` route                                                                                                          |
+| 4   | `apps/server/src/mtalk/fleet/FleetIndexDb.ts`, `FleetIndexer.ts`                                             | Replace a machine's presence on every sync (C1); key presence by project (C2); host in the key for non-GitHub hosts (C3)                                                        |
+| 4   | `packages/contracts/src/mtalk/fleet.ts`                                                                      | `FleetListReposResult.machines` (optional); `presentOn` may list a machine more than once                                                                                       |
+| 5   | `apps/server/src/project/` (upstream folder), `apps/server/src/ws.ts`                                        | Clone start as one function                                                                                                                                                     |
+| 5   | `apps/server/src/mtalk/fleet/FleetService.ts`, `FleetMcpToolkit.ts`, `packages/contracts/src/mtalk/fleet.ts` | `ensureRepo` uses the tracked clone; optional `wait`; result status gains `cloning` (only returned when `wait` is false, so older clients never see it); linked callers allowed |
 
 Upstream-owned files that change get an entry in `mtalk/FORK-CHANGELOG.md`. All user-facing copy goes
 through the web and mobile translation catalogs.
@@ -344,17 +344,17 @@ After PR 4, the web catalog card and the palette group read correct data with no
 
 Each is the owner's to make. First option is the recommendation.
 
-| # | Decision | Recommend | Alternative |
-| --- | --- | --- | --- |
-| D1 | Where the view lives on web/desktop | Its own Settings page, "Fleet projects" | A section inside Settings → Environments, under the fleet panel (no new nav entry, but a narrow, long page) |
-| D2 | Which rows exist | Projects that are on at least one machine | Also repositories listed in the fleet catalog (`repos.json`) that are on no machine, as rows that are missing everywhere. Needs one server call and PR 4 first |
-| D3 | Phone | Can add a project to a machine (reuses the existing clone screen; no ignored-file copy) | Read-only on the phone |
-| D4 | After Add | Stay on the table and watch the cell | Jump to the new project, as Run on does today |
-| D5 | Different paths on different machines | Shown, never flagged | Flag rows whose folder differs from the fleet catalog's expected folder |
-| D6 | Agents working through a limited link | May add a repository on that machine, like `t3_project_create` | Stay refused; only full-access links can |
-| D7 | Bulk add | Later: a column action "Add N missing…" with a confirm list | In v1 |
-| D8 | Offline machine | Show its last-known cells, dimmed | Show ? for every cell until it reconnects |
-| D9 | Default folder for agent clones (`ensure_repo`) | Keep the catalog and per-machine overrides, then fall back to the machine's Add project base directory, so the UI and agents agree | Keep the separate fleet `defaultCloneRoot` (`~/Documents`) |
+| #   | Decision                                        | Recommend                                                                                                                          | Alternative                                                                                                                                                    |
+| --- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Where the view lives on web/desktop             | Its own Settings page, "Fleet projects"                                                                                            | A section inside Settings → Environments, under the fleet panel (no new nav entry, but a narrow, long page)                                                    |
+| D2  | Which rows exist                                | Projects that are on at least one machine                                                                                          | Also repositories listed in the fleet catalog (`repos.json`) that are on no machine, as rows that are missing everywhere. Needs one server call and PR 4 first |
+| D3  | Phone                                           | Can add a project to a machine (reuses the existing clone screen; no ignored-file copy)                                            | Read-only on the phone                                                                                                                                         |
+| D4  | After Add                                       | Stay on the table and watch the cell                                                                                               | Jump to the new project, as Run on does today                                                                                                                  |
+| D5  | Different paths on different machines           | Shown, never flagged                                                                                                               | Flag rows whose folder differs from the fleet catalog's expected folder                                                                                        |
+| D6  | Agents working through a limited link           | May add a repository on that machine, like `t3_project_create`                                                                     | Stay refused; only full-access links can                                                                                                                       |
+| D7  | Bulk add                                        | Later: a column action "Add N missing…" with a confirm list                                                                        | In v1                                                                                                                                                          |
+| D8  | Offline machine                                 | Show its last-known cells, dimmed                                                                                                  | Show ? for every cell until it reconnects                                                                                                                      |
+| D9  | Default folder for agent clones (`ensure_repo`) | Keep the catalog and per-machine overrides, then fall back to the machine's Add project base directory, so the UI and agents agree | Keep the separate fleet `defaultCloneRoot` (`~/Documents`)                                                                                                     |
 
 ## Not verified
 
