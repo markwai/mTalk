@@ -244,7 +244,9 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
             </summary>
             {rowsFor(key).map((w) => {
               const top =
-                w.lanes.find((l) => l.move === "you" || l.move === "agents") ?? w.lanes[0];
+                w.lanes.find((l) => l.move === "you") ??
+                w.lanes.find((l) => l.move === "agents") ??
+                w.lanes[0];
               return (
                 <Link
                   key={w.name}
@@ -265,7 +267,17 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
                   }
                 >
                   <div className="flex items-center gap-2 text-sm">
-                    <StateDot tone={key === "review" ? "review" : w.tone} />
+                    <StateDot
+                      tone={
+                        key === "review"
+                          ? "review"
+                          : top?.move === "you"
+                            ? top.tone === "blocked"
+                              ? "blocked"
+                              : "you"
+                            : w.tone
+                      }
+                    />
                     <span className="flex-1 truncate">{w.name}</span>
                     {key === "working" && w.inReview.length ? (
                       <span className="rounded-md bg-info/10 px-1 text-3xs text-info">

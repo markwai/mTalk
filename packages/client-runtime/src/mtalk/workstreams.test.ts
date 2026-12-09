@@ -272,6 +272,8 @@ describe("list and lanes", () => {
     expect(threadStep({ ...t, stepHint: "babysit" })).toBe(4);
     expect(threadTone({ ...t, waiting: true, failed: true, working: true })).toBe("you");
     expect(threadTone({ ...t, snoozed: true, reply: true })).toBe("idle");
+    expect(threadTone({ ...t, interrupted: true })).toBe("blocked");
+    expect(prTone(pr({ isDraft: true, checksState: "failing" }), [t])).toBe("idle");
     expect(prTone(pr({ reviewDecision: "changes-requested" }), [{ ...t, waiting: true }])).toBe(
       "you",
     );
@@ -305,6 +307,78 @@ describe("list and lanes", () => {
       url: "https://github.com/acme/app/pull/1",
       snapshot: null,
     });
+    expect([unknown.lanes[0]?.move, unknown.lanes[0]?.nextStep.kind]).toEqual(["done", "done"]);
+    const unloaded = pr(
+      {},
+      { number: 2, url: "https://github.com/acme/app/pull/2", snapshot: null },
+    );
+    const third = pr({}, { number: 3, url: "https://github.com/acme/app/pull/3", snapshot: null });
+    const cases: readonly [
+      string,
+      readonly WorkstreamThread[],
+      readonly [number, readonly string[], string][],
+    ][] = [
+      [
+        "loaded and unloaded",
+        [{ ...t, pullRequests: [pr(), unloaded] }],
+        [
+          [1, ["a"], "reviewers"],
+          [2, [], "parked"],
+        ],
+      ],
+      [
+        "two unloaded",
+        [{ ...t, pullRequests: [unloaded, third] }],
+        [
+          [2, ["a"], "parked"],
+          [3, [], "parked"],
+        ],
+      ],
+      [
+        "shared unloaded",
+        [
+          { ...t, pullRequests: [unloaded] },
+          { ...t, threadId: ThreadId.make("b"), pullRequests: [unloaded] },
+        ],
+        [[2, ["a", "b"], "parked"]],
+      ],
+      [
+        "settled unloaded",
+        [{ ...settled, pullRequests: [unloaded, third] }],
+        [
+          [2, ["a"], "done"],
+          [3, [], "done"],
+        ],
+      ],
+      [
+        "unloaded before terminal",
+        [{ ...t, pullRequests: [pr({ state: "merged" }), unloaded] }],
+        [
+          [1, [], "done"],
+          [2, ["a"], "parked"],
+        ],
+      ],
+    ];
+    for (const [name, threads, expected] of cases) {
+      const lanes = groupWorkstreams(threads, accounts, now).workstreams[0]!.lanes;
+      expect(
+        lanes
+          .map((l) => [l.pr?.number, l.threads.map((t) => t.threadId), l.move])
+          .toSorted((a, b) => Number(a[0]) - Number(b[0])),
+        name,
+      ).toEqual(expected);
+      expect(
+        lanes
+          .flatMap((l) => l.threads)
+          .map((t) => t.threadId)
+          .toSorted(),
+        name,
+      ).toEqual(threads.map((t) => t.threadId).toSorted());
+      expect(lanes.find((l) => l.pr?.number === 2)?.pr, name).toMatchObject({
+        url: unloaded.url,
+        snapshot: null,
+      });
+    }
   });
   it("keeps needs-you global but excludes personal, hidden, nested, scheduled and snoozed rows", () => {
     const t = thread("a", { waiting: true });
@@ -822,6 +896,7 @@ describe("reviewPhase", () => {
       readonly WorkstreamThread[],
       readonly [number | null, string, string][],
       string,
+      string?,
     ][] = [
       [
         "scheduled reply",
@@ -879,10 +954,59 @@ describe("reviewPhase", () => {
         "working",
       ],
       [
+        "merged working",
+        [member("working", { working: true, pullRequests: [merged] })],
+        [[1, "agents", "working"]],
+        "working",
+      ],
+      [
+        "merged waiting",
+        [member("waiting", { waiting: true, pullRequests: [merged] })],
+        [[1, "you", "answer"]],
+        "working",
+      ],
+      [
+        "closed reply",
+        [member("reply", { reply: true, pullRequests: [pr({ state: "closed" })] })],
+        [[1, "you", "reply"]],
+        "working",
+      ],
+      [
+        "merged failed",
+        [member("failed", { failed: true, pullRequests: [merged] })],
+        [[1, "you", "restart"]],
+        "working",
+      ],
+      [
+        "merged interrupted",
+        [member("stopped", { interrupted: true, pullRequests: [merged] })],
+        [[1, "you", "restart"]],
+        "working",
+      ],
+      [
+        "stack reply",
+        [member("reply", { reply: true, pullRequests: [waiting, open] })],
+        [
+          [1, "you", "reply"],
+          [2, "parked", "idle"],
+        ],
+        "working",
+      ],
+      [
+        "merged external waiting",
+        [
+          member("settled", { settledAt: idle.updatedAt, pullRequests: [merged] }),
+          thread("outside", { waiting: true, pullRequests: [merged] }),
+        ],
+        [[1, "you", "answer"]],
+        "settled",
+      ],
+      [
         "review interrupted",
         [member("stopped", { interrupted: true, pullRequests: [waiting] })],
         [[1, "you", "restart"]],
         "working",
+        "blocked",
       ],
       [
         "review and draft checks",
@@ -899,9 +1023,14 @@ describe("reviewPhase", () => {
         "review",
       ],
     ];
-    for (const [name, threads, expected, section] of regressions) {
+    for (const [name, threads, expected, section, tone] of regressions) {
       const workstream = groupWorkstreams(threads, accounts, now).workstreams[0]!;
       expect(workstream.section, name).toBe(section);
+      if (tone) expect(workstream.tone, name).toBe(tone);
+      expect(
+        workstream.inReview.map((l) => l.pr?.number),
+        name,
+      ).toEqual(expected.filter(([, move]) => move === "reviewers").map(([number]) => number));
       for (const [number, move, kind] of expected) {
         const lane = workstream.lanes.find((l) => (l.pr?.number ?? null) === number)!;
         expect([lane.move, lane.nextStep.kind], name).toEqual([move, kind]);
@@ -1045,6 +1174,13 @@ describe("reviewPhase", () => {
       quiet.workstreams.find((w) => w.name === "Alpha")?.inReview.map((l) => l.pr?.number),
     ).toEqual([2]);
     expect(quiet.ungroupedInReview.map((l) => l.pr.number)).toEqual([3]);
+    expect(
+      groupWorkstreams(
+        [thread("interrupted", { interrupted: true, pullRequests: [waiting] })],
+        accounts,
+        now,
+      ).ungroupedInReview,
+    ).toEqual([]);
     // A stale lock is not something agents can fix, so no babysit offer.
     expect(
       unattendedPrs([{ ...done, settledAt: null, pullRequests: [waiting] }], accounts),

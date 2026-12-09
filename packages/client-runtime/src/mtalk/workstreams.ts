@@ -43,7 +43,7 @@ export function threadTone(t: WorkstreamThread): Tone {
   if (t.settledAt) return "done";
   if (t.snoozed) return "idle";
   if (t.waiting || t.reply) return "you";
-  if (t.failed) return "blocked";
+  if (t.failed || t.interrupted) return "blocked";
   if (t.working) return "moving";
   return "idle";
 }
@@ -220,7 +220,10 @@ export function prTone(p: ThreadPullRequestLink, threads: readonly WorkstreamThr
       : phase.kind === "queued"
         ? "moving"
         : "review";
-  if (s?.state === "open" && (prBlocker(p) || threads.some((t) => threadTone(t) === "blocked")))
+  if (
+    s?.state === "open" &&
+    ((!s.isDraft && prBlocker(p)) || threads.some((t) => threadTone(t) === "blocked"))
+  )
     return "blocked";
   if (
     s?.state === "open" &&
@@ -236,6 +239,7 @@ type MoveLane = {
   readonly pr: ThreadPullRequestLink | null;
   readonly phase: ReviewPhase | null;
   readonly threads: readonly WorkstreamThread[];
+  readonly actionThreads?: readonly WorkstreamThread[];
   readonly linkedThreads?: readonly WorkstreamThread[];
   readonly watched?: boolean;
   readonly tone: Tone;
@@ -262,15 +266,27 @@ export type LaneNextStep = {
 };
 export function laneMove(lane: MoveLane): LaneMove {
   const { pr, phase } = lane;
-  const placed = lane.threads.filter((t) => !t.scheduled && !t.settledAt);
-  if (pr?.snapshot && pr.snapshot.state !== "open")
-    return !placed.length ? "done" : placed.every((t) => t.snoozed) ? "parked" : "you";
-  if (!pr && !placed.length) return "done";
-  const active = (lane.linkedThreads ?? lane.threads).filter(
+  const placed = lane.threads.filter((t) => !t.scheduled);
+  if (
+    !pr?.snapshot &&
+    (placed.length ? placed : (lane.linkedThreads ?? placed)).every(
+      (t) => t.scheduled || t.settledAt,
+    )
+  )
+    return "done";
+  const unsettled = (lane.actionThreads ?? lane.threads).filter(
+    (t) => !t.scheduled && !t.settledAt,
+  );
+  const active = unsettled.filter((t) => !t.snoozed);
+  if (active.some((t) => t.waiting || t.reply || t.failed || t.interrupted)) return "you";
+  if (pr?.snapshot && pr.snapshot.state !== "open") {
+    if (active.some((t) => t.working)) return "agents";
+    return !unsettled.length ? "done" : unsettled.every((t) => t.snoozed) ? "parked" : "you";
+  }
+  const linkedActive = (lane.linkedThreads ?? lane.threads).filter(
     (t) => !t.scheduled && !t.settledAt && !t.snoozed,
   );
-  if (active.some((t) => threadTone(t) === "you" || t.failed || t.interrupted)) return "you";
-  if (active.some((t) => t.working)) return "agents";
+  if (linkedActive.some((t) => t.working)) return "agents";
   if (pr?.snapshot?.isDraft) return "parked";
   if (phase?.kind === "ready" || phase?.kind === "no-reviewers") return "you";
   if (pr && prBlocker(pr)) return lane.watched ? "agents" : "you";
@@ -281,9 +297,7 @@ export function laneMove(lane: MoveLane): LaneMove {
 function laneNextStep(lane: MoveLane): LaneNextStep {
   const move = laneMove(lane);
   if (move === "done") return { kind: "done" };
-  if (lane.pr?.snapshot && lane.pr.snapshot.state !== "open")
-    return { kind: move === "parked" ? "snoozed" : "settle" };
-  const active = (lane.linkedThreads ?? lane.threads).filter(
+  const active = (lane.actionThreads ?? lane.threads).filter(
     (t) => !t.scheduled && !t.settledAt && !t.snoozed,
   );
   const thread =
@@ -297,6 +311,8 @@ function laneNextStep(lane: MoveLane): LaneNextStep {
       kind: lane.phase?.kind === "queued" ? "queued" : "working",
       blocker: lane.pr ? prBlocker(lane.pr) : null,
     };
+  if (lane.pr?.snapshot && lane.pr.snapshot.state !== "open")
+    return { kind: move === "parked" ? "snoozed" : "settle" };
   if (move === "you")
     return {
       kind:
@@ -414,12 +430,14 @@ export function groupWorkstreams(
           visiblePrs(t).some((p) => prs.some((q) => prKey(p) === prKey(q))),
       );
       const loadedPrs = prs.filter((p) => p.snapshot);
+      const memberKeys = new Set(members.map(threadKey));
       const laneByThread = new Map<string, ThreadPullRequestLink>();
       const threadsByLane = new Map<string, WorkstreamThread[]>();
       for (const t of [...members, ...automation]) {
         const keys = new Set(visiblePrs(t).map(prKey));
         const lane =
           loadedPrs.find((p) => p.snapshot?.state === "open" && keys.has(prKey(p))) ??
+          prs.find((p) => !p.snapshot && keys.has(prKey(p))) ??
           loadedPrs.find((p) => keys.has(prKey(p)));
         if (!lane) continue;
         const key = prKey(lane);
@@ -429,28 +447,35 @@ export function groupWorkstreams(
         threadsByLane.set(key, placed);
       }
       const lanes = [
-        ...loadedPrs.map((p) => {
+        ...prs.map((p) => {
           const linked = threadsByLane.get(prKey(p)) ?? [];
           const own = linkedTo(p);
+          const placed = linked.filter((t) => !t.scheduled);
           const phase = reviewPhase(p, own);
-          const tone = prTone(p, own);
+          const tone = p.snapshot
+            ? prTone(p, own)
+            : ((placed.length ? placed : own)
+                .map(threadTone)
+                .sort((a, b) => toneOrder[a] - toneOrder[b])[0] ?? "done");
           const decision = {
             pr: p,
             phase,
             tone,
             threads: linked,
+            actionThreads: [...linked, ...own.filter((t) => !memberKeys.has(threadKey(t)))],
             linkedThreads: own,
             watched: watched.has(prKey(p)),
           };
           return {
             key: prKey(p),
-            title: p.snapshot!.title,
+            title: p.snapshot?.title ?? `#${p.number}`,
             pr: p,
             phase,
             threads: linked,
+            actionThreads: decision.actionThreads,
             linkedThreads: own,
             watched: decision.watched,
-            step: p.snapshot!.state === "merged" ? 6 : p.snapshot!.isDraft ? 3 : phase ? 5 : 4,
+            step: p.snapshot?.state === "merged" ? 6 : p.snapshot?.isDraft ? 3 : phase ? 5 : 4,
             tone,
             move: laneMove(decision),
             nextStep: laneNextStep(decision),
@@ -460,9 +485,7 @@ export function groupWorkstreams(
           .filter((t) => !laneByThread.has(threadKey(t)))
           .map((t) => {
             const tone = t.settledAt ? ("done" as const) : threadTone(t);
-            const pr =
-              prs.find((p) => !p.snapshot && visiblePrs(t).some((q) => prKey(q) === prKey(p))) ??
-              null;
+            const pr = null;
             const decision = { pr, phase: null, threads: [t], tone };
             return {
               key: threadKey(t),
@@ -470,6 +493,7 @@ export function groupWorkstreams(
               pr,
               phase: null,
               threads: [t],
+              actionThreads: [t],
               linkedThreads: [t],
               watched: false,
               step: threadStep(t),
@@ -485,7 +509,7 @@ export function groupWorkstreams(
         ...members.map((t) => Date.parse(t.updatedAt)),
         ...prs.map((p) => Date.parse(p.snapshot?.updatedAt ?? p.linkedAt)),
       );
-      const inReview = lanes.filter((l) => l.phase && l.tone === "review");
+      const inReview = lanes.filter((l) => l.move === "reviewers");
       const reviewing =
         lanes.some((l) => l.move === "reviewers") &&
         !lanes.some((l) => l.move === "you" || l.move === "agents");
@@ -532,7 +556,7 @@ export function groupWorkstreams(
     .filter((p) => !workstreams.some((w) => w.prs.some((q) => prKey(q) === prKey(p))))
     .map((p) => {
       const linked = linkedTo(p);
-      return {
+      const lane = {
         key: prKey(p),
         title: p.snapshot!.title,
         pr: p,
@@ -540,6 +564,7 @@ export function groupWorkstreams(
         threads: linked,
         tone: prTone(p, linked),
       };
+      return { ...lane, move: laneMove(lane) };
     });
   const seen = new Set<string>();
   const prLanes = [
@@ -562,7 +587,7 @@ export function groupWorkstreams(
     needsYou,
     needsYouPrs,
     needsYouCount: needsYou.length + needsYouPrs.length,
-    ungroupedInReview: ungroupedLanes.filter((l) => l.phase && l.tone === "review"),
+    ungroupedInReview: ungroupedLanes.filter((l) => l.move === "reviewers"),
   };
 }
 export type Workstream = ReturnType<typeof groupWorkstreams>["workstreams"][number];

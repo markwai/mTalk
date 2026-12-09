@@ -152,7 +152,9 @@ export function WorkstreamChatLayout({
               className={`z-10 flex shrink-0 flex-col border-t bg-background ${height === "expanded" ? "absolute inset-0 @min-[1080px]:static @min-[1080px]:min-h-[calc(var(--workstream-composer-height)+2.5rem)] @min-[1080px]:basis-3/5" : ""}`}
             >
               {openLead || active || height === "peek" ? (
-                <div className="flex shrink-0 items-center justify-end gap-1 border-b px-2 py-1">
+                <div
+                  className={`flex shrink-0 items-center justify-end gap-1 border-b px-2 py-1 ${!openLead && height !== "peek" ? "@min-[1080px]:hidden" : ""}`}
+                >
                   {active ? (
                     <div className="mr-auto @min-[1080px]:hidden">
                       <Button size="sm" variant="ghost" onClick={() => setPanelVisible(true)}>

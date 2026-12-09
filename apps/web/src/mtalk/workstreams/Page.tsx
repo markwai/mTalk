@@ -226,7 +226,7 @@ function LaneThreads({
           ? gt`Settled`
           : t.snoozed
             ? gt`Snoozed`
-            : t.waiting || t.reply
+            : !t.scheduled && (t.waiting || t.reply)
               ? gt`Waiting on you`
               : t.working
                 ? gt`Working`
@@ -287,6 +287,7 @@ function LaneRow({
     done: "border-l-border",
   };
   const next = lane.nextStep.kind;
+  const showNextStep = next !== "waiting" && next !== "babysit" && next !== "idle";
   return (
     <article className={`min-w-0 rounded-lg border border-l-2 bg-card p-3 ${borders[lane.move]}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -324,34 +325,36 @@ function LaneRow({
           </span>
         </span>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-        {next !== "waiting" && next !== "babysit" && next !== "idle" ? (
-          <span className={lane.move === "you" ? "font-medium" : "text-muted-foreground"}>
-            {nextStepLabel(lane, gt)}
-          </span>
-        ) : null}
-        {next === "ready" &&
-        (lane.pr?.snapshot?.checksState === "passing" ||
-          lane.pr?.snapshot?.review?.requiredChecksState === "passing") ? (
-          <span className="text-muted-foreground">{gt`Checks passed`}</span>
-        ) : null}
-        {lane.pr && next === "ready" ? (
-          <Button
-            size="sm"
-            variant="outline"
-            render={<a href={lane.pr.url} target="_blank" rel="noreferrer" />}
-          >
-            <T>Open PR</T>
-          </Button>
-        ) : null}
-        {next === "babysit" && lane.pr ? (
-          <>
-            <PrState pr={lane.pr} blocker={lane.nextStep.blocker} />
-            <BabysitButton pr={lane.pr} workstream={workstream} />
-          </>
-        ) : null}
-        {lane.pr && !lane.pr.snapshot ? <PrState pr={lane.pr} /> : null}
-      </div>
+      {showNextStep || (lane.pr && (next === "babysit" || !lane.pr.snapshot)) ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+          {showNextStep ? (
+            <span className={lane.move === "you" ? "font-medium" : "text-muted-foreground"}>
+              {nextStepLabel(lane, gt)}
+            </span>
+          ) : null}
+          {next === "ready" &&
+          (lane.pr?.snapshot?.checksState === "passing" ||
+            lane.pr?.snapshot?.review?.requiredChecksState === "passing") ? (
+            <span className="text-muted-foreground">{gt`Checks passed`}</span>
+          ) : null}
+          {lane.pr && next === "ready" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              render={<a href={lane.pr.url} target="_blank" rel="noreferrer" />}
+            >
+              <T>Open PR</T>
+            </Button>
+          ) : null}
+          {next === "babysit" && lane.pr ? (
+            <>
+              <PrState pr={lane.pr} blocker={lane.nextStep.blocker} />
+              <BabysitButton pr={lane.pr} workstream={workstream} />
+            </>
+          ) : null}
+          {lane.pr && !lane.pr.snapshot ? <PrState pr={lane.pr} /> : null}
+        </div>
+      ) : null}
       {lane.phase ? <ReviewerChips phase={lane.phase} now={now} /> : null}
       {next === "waiting" &&
       lane.phase?.kind === "waiting" &&
@@ -378,15 +381,11 @@ function MoveGroups({ workstream }: { workstream: Workstream }) {
   const [doneOpen, setDoneOpen] = useState(false);
   const machineLabel = (environmentId: WorkstreamThread["environmentId"]) =>
     environments.presentationById.get(environmentId)?.entry.target.label ?? gt`Unknown machine`;
-  const members = new Set(workstream.threads.map(threadKey));
   const shownCards = new Set<string>();
   const cardsByLane = new Map<string, WorkstreamThread[]>();
   for (const lane of workstream.lanes) {
     if (lane.move !== "you") continue;
-    const actionable = [
-      ...lane.threads,
-      ...(lane.linkedThreads ?? []).filter((t) => !members.has(threadKey(t))),
-    ].filter((t) => {
+    const actionable = lane.actionThreads.filter((t) => {
       if (
         t.scheduled ||
         t.settledAt ||

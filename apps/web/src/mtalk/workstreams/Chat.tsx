@@ -166,6 +166,10 @@ export function WorkstreamChat({
           };
         }),
         prs: w.lanes
+          .filter(
+            (l, index, lanes) =>
+              l.pr?.snapshot && lanes.findIndex((other) => other.key === l.key) === index,
+          )
           .flatMap((l) =>
             l.pr
               ? [
