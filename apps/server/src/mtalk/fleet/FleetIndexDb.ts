@@ -10,6 +10,7 @@ import {
   ProjectId,
   ThreadId,
   type FleetConfig,
+  type FleetListReposResult,
   type FleetConfigPatch,
   type FleetFeedItem,
   type FleetFeedCursor,
@@ -216,7 +217,7 @@ export class FleetIndexDb {
         project_id TEXT NOT NULL,
         workspace_root TEXT NOT NULL,
         updated_at TEXT NOT NULL,
-        PRIMARY KEY (repository, environment_id)
+        PRIMARY KEY (environment_id, project_id)
       );
     `);
     const repoColumns = this.#db.prepare("PRAGMA table_info(fleet_repos)").all() as Array<{
@@ -297,6 +298,63 @@ export class FleetIndexDb {
         throw error;
       }
     }
+    const parityMigrated = this.#db
+      .prepare("SELECT 1 FROM fleet_config WHERE key = 'project_parity_v1'")
+      .get();
+    if (!parityMigrated) {
+      this.#db.exec("BEGIN IMMEDIATE");
+      try {
+        this.#db.exec(`
+          ALTER TABLE fleet_repo_presence RENAME TO fleet_repo_presence_old;
+          CREATE TABLE fleet_repo_presence (
+            repository TEXT NOT NULL,
+            environment_id TEXT NOT NULL,
+            project_id TEXT NOT NULL,
+            workspace_root TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (environment_id, project_id)
+          );
+          INSERT OR REPLACE INTO fleet_repo_presence
+            SELECT repository, environment_id, project_id, workspace_root, updated_at
+            FROM fleet_repo_presence_old ORDER BY updated_at;
+          DROP TABLE fleet_repo_presence_old;
+        `);
+        const githubRepos = this.#db
+          .prepare("SELECT repository FROM fleet_repos WHERE repository LIKE 'github.com/%'")
+          .all() as Array<{ repository: string }>;
+        for (const { repository } of githubRepos) {
+          const key = normalizeRepoIdentifier(repository)!;
+          this.#db
+            .prepare(`
+            INSERT INTO fleet_repos SELECT ?1, remote_url, title, default_branch, dir, path, skip, updated_at, manual
+            FROM fleet_repos WHERE repository = ?2
+            ON CONFLICT(repository) DO UPDATE SET
+              remote_url = COALESCE(fleet_repos.remote_url, excluded.remote_url),
+              default_branch = COALESCE(fleet_repos.default_branch, excluded.default_branch),
+              dir = COALESCE(fleet_repos.dir, excluded.dir),
+              path = COALESCE(fleet_repos.path, excluded.path),
+              skip = MAX(fleet_repos.skip, excluded.skip),
+              manual = MAX(fleet_repos.manual, excluded.manual)
+          `)
+            .run(key, repository);
+          this.#db.prepare("DELETE FROM fleet_repos WHERE repository = ?").run(repository);
+        }
+        for (const table of ["fleet_repo_presence", "fleet_threads", "fleet_items_fts"]) {
+          this.#db.exec(
+            `UPDATE ${table} SET repository = substr(repository, 12) WHERE repository LIKE 'github.com/%'`,
+          );
+        }
+        this.#db
+          .prepare(
+            "INSERT INTO fleet_config (key, value_json) VALUES ('project_parity_v1', 'true')",
+          )
+          .run();
+        this.#db.exec("COMMIT");
+      } catch (error) {
+        this.#db.exec("ROLLBACK");
+        throw error;
+      }
+    }
     this.#db.exec(`
       CREATE INDEX IF NOT EXISTS fleet_threads_page_idx ON fleet_threads (environment_id, updated_at, thread_id);
       CREATE INDEX IF NOT EXISTS fleet_items_page_idx ON fleet_items (environment_id, updated_at, item_id);
@@ -335,6 +393,21 @@ export class FleetIndexDb {
     }
   }
 
+  cloneRootOverride(): string | null {
+    const row = this.#db
+      .prepare("SELECT value_json FROM fleet_config WHERE key = 'config'")
+      .get() as { value_json: string } | undefined;
+    if (!row) return null;
+    try {
+      const parsed = JSON.parse(row.value_json) as Partial<FleetConfig>;
+      return typeof parsed.defaultCloneRoot === "string" && parsed.defaultCloneRoot.trim()
+        ? parsed.defaultCloneRoot.trim()
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
   updateConfig(patch: FleetConfigPatch): FleetConfig {
     const current = this.getConfig();
     const next: FleetConfig = {
@@ -343,12 +416,17 @@ export class FleetIndexDb {
       syncIntervalSeconds: patch.syncIntervalSeconds ?? current.syncIntervalSeconds,
       repoOverrides: patch.repoOverrides ?? current.repoOverrides,
     };
+    const { defaultCloneRoot: _defaultCloneRoot, ...withoutRoot } = next;
+    const persisted =
+      patch.defaultCloneRoot !== undefined || this.cloneRootOverride() !== null
+        ? next
+        : withoutRoot;
     this.#db
       .prepare(
         `INSERT INTO fleet_config (key, value_json) VALUES ('config', ?)
          ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json`,
       )
-      .run(JSON.stringify(next));
+      .run(JSON.stringify(persisted));
     return next;
   }
 
@@ -769,8 +847,8 @@ export class FleetIndexDb {
         INSERT INTO fleet_repo_presence (
           repository, environment_id, project_id, workspace_root, updated_at
         ) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(repository, environment_id) DO UPDATE SET
-          project_id = excluded.project_id,
+        ON CONFLICT(environment_id, project_id) DO UPDATE SET
+          repository = excluded.repository,
           workspace_root = excluded.workspace_root,
           updated_at = excluded.updated_at
       `);
@@ -795,6 +873,12 @@ export class FleetIndexDb {
          ) AND repository IS NOT ?1`,
       );
 
+      const previousRepos = this.#db
+        .prepare("SELECT repository FROM fleet_repo_presence WHERE environment_id = ?")
+        .all(input.environmentId) as Array<{ repository: string }>;
+      this.#db
+        .prepare("DELETE FROM fleet_repo_presence WHERE environment_id = ?")
+        .run(input.environmentId);
       for (const r of input.repos) {
         const normalized = normalizeRepoIdentifier(r.repository);
         if (!normalized) continue;
@@ -828,6 +912,11 @@ export class FleetIndexDb {
         }
       }
 
+      this.#db
+        .prepare(`DELETE FROM fleet_repos WHERE repository IN (${previousRepos.map(() => "?").join(",") || "NULL"})
+        AND manual = 0 AND dir IS NULL AND path IS NULL AND skip = 0
+        AND repository NOT IN (SELECT repository FROM fleet_repo_presence)`)
+        .run(...previousRepos.map((repo) => repo.repository));
       this.#db.exec("COMMIT");
       return {
         threadsUpserted: input.threads.length,
@@ -902,12 +991,30 @@ export class FleetIndexDb {
         `INSERT INTO fleet_repo_presence (
            repository, environment_id, project_id, workspace_root, updated_at
          ) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(repository, environment_id) DO UPDATE SET
-           project_id = excluded.project_id,
+         ON CONFLICT(environment_id, project_id) DO UPDATE SET
+           repository = excluded.repository,
            workspace_root = excluded.workspace_root,
            updated_at = excluded.updated_at`,
       )
       .run(normalized, input.environmentId, input.projectId, input.workspaceRoot, input.nowIso);
+  }
+
+  listMachines(): NonNullable<FleetListReposResult["machines"]> {
+    const rows = this.#db
+      .prepare(`SELECT environment_id, label, reachable, last_synced_at
+      FROM fleet_peers ORDER BY is_local DESC, label ASC`)
+      .all() as Array<{
+      environment_id: string;
+      label: string;
+      reachable: number;
+      last_synced_at: string | null;
+    }>;
+    return rows.map((row) => ({
+      environmentId: EnvironmentId.make(row.environment_id),
+      label: row.label,
+      reachable: row.reachable === 1,
+      lastSyncedAt: row.last_synced_at,
+    }));
   }
 
   listRepos(): ReadonlyArray<FleetRepoEntry> {

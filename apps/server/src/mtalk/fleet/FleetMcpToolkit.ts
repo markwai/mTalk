@@ -59,7 +59,7 @@ const FleetSearchTool = Tool.make("mtalk_fleet_search", {
 
 const FleetReposTool = Tool.make("mtalk_fleet_repos", {
   description:
-    "List the Fleet Repo Catalog (canonical owner/repo entries, default clone root, and which fleet Macs currently have each repo cloned).",
+    "List the Fleet Repo Catalog and known machines (label, reachable, lastSyncedAt). Keys are owner/repo for GitHub and host/owner/repo for other forges. presentOn lists each registered checkout, including multiple on one machine; offline presence is last known, not live.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
   }),
@@ -73,10 +73,11 @@ const FleetReposTool = Tool.make("mtalk_fleet_repos", {
 
 const FleetEnsureRepoTool = Tool.make("mtalk_fleet_ensure_repo", {
   description:
-    "Ensure a repository from the Fleet Repo Catalog is cloned and registered as a project on this environment (or a linked environment via environmentId). If missing, clones it into the machine's configured defaultCloneRoot or repo override path.",
+    "Ensure a repository is registered on this machine or a linked machine via environmentId. If missing, start the same tracked clone as the UI, with progress, thread guard, cancel and retry. Waits for completion by default; wait:false returns cloning with projectId for tracking. Uses an explicit destination, repo/catalog overrides, then the machine's Add project base directory. Linked callers may add repositories.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     repository: TrimmedNonEmptyString,
+    wait: Schema.optionalKey(Schema.Boolean),
     remoteUrl: Schema.optionalKey(TrimmedNonEmptyString),
     destinationPath: Schema.optionalKey(TrimmedNonEmptyString),
     title: Schema.optionalKey(TrimmedNonEmptyString),
@@ -126,24 +127,28 @@ export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {
         );
     }),
   ),
-  mtalk_fleet_ensure_repo: McpToolAccess.writesEnvironment((input, check) =>
-    Effect.gen(function* () {
-      yield* check;
-      const fleet = yield* requireFleetService;
-      return yield* fleet
-        .ensureRepo({
-          repository: input.repository,
-          ...(input.remoteUrl !== undefined ? { remoteUrl: input.remoteUrl } : {}),
-          ...(input.destinationPath !== undefined
-            ? { destinationPath: input.destinationPath }
-            : {}),
-          ...(input.title !== undefined ? { title: input.title } : {}),
-        })
-        .pipe(
-          Effect.mapError(
-            (err) => new OrchestratorMcpFailure({ code: "invalid_request", message: err.message }),
-          ),
-        );
-    }),
+  mtalk_fleet_ensure_repo: McpToolAccess.writesEnvironment(
+    (input, check) =>
+      Effect.gen(function* () {
+        yield* check;
+        const fleet = yield* requireFleetService;
+        return yield* fleet
+          .ensureRepo({
+            repository: input.repository,
+            ...(input.wait !== undefined ? { wait: input.wait } : {}),
+            ...(input.remoteUrl !== undefined ? { remoteUrl: input.remoteUrl } : {}),
+            ...(input.destinationPath !== undefined
+              ? { destinationPath: input.destinationPath }
+              : {}),
+            ...(input.title !== undefined ? { title: input.title } : {}),
+          })
+          .pipe(
+            Effect.mapError(
+              (err) =>
+                new OrchestratorMcpFailure({ code: "invalid_request", message: err.message }),
+            ),
+          );
+      }),
+    { linkedCallers: "allowed" },
   ),
 });

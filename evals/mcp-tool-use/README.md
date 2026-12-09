@@ -387,3 +387,9 @@ Limits: the shell is simulated, so a CLI's output is the simulator's reading of 
 2. From `evals/`, run `pnpm mcp-tool-use:trim-capture <claude|codex> <capture.json> mcp-tool-use/templates/<claude|codex>.json.gz`. It keeps only what `run.ts` reads, and removes user instructions, the user's own skills and agents, account ids, and home paths.
 3. Read the output for user data before you commit it: `zcat <file> | less`.
 4. Run the full eval on the old and new templates, and compare.
+
+## Fleet catalog and tracked clones
+
+`cases/mtalk-fleet.ndjson` checks `mtalk_fleet_repos` offline presence and machines,
+`mtalk_fleet_ensure_repo` default completion, and explicit `wait:false`. Run a setup check with
+`--case fleet-catalog-last-known,fleet-ensure-waits,fleet-ensure-nonblocking --samples 1`.
