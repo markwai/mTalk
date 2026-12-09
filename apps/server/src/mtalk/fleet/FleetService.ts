@@ -1089,6 +1089,10 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         catalogPath: catalogEntry?.path ?? null,
         config: { ...config, defaultCloneRoot: yield* cloneRoot() },
       });
+      // A clone named .git turns its parent into a repository whose config runs commands.
+      if (NodePath.basename(destinationPath) === ".git") {
+        return yield* new FleetError({ message: "A clone can't go into a folder named .git." });
+      }
 
       const remoteUrl =
         input.remoteUrl ??
