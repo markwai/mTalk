@@ -88,7 +88,7 @@ function quotaWindows(quota: typeof Quota.Type, prefix: string) {
 }
 
 // Unknown cooldown payloads must not invalidate account readings.
-function cooldownEnd(value: unknown): string | undefined {
+export function cooldownEnd(value: unknown): string | undefined {
   if (!value || typeof value !== "object") return undefined;
   const ends: string[] = [];
   for (const [key, entry] of Object.entries(value)) {

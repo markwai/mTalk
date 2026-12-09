@@ -1,3 +1,5 @@
+import { HubAccountsButton } from "../../mtalk/usage/HubAccounts";
+import type { UsageLimitSourceId } from "@t3tools/contracts";
 import { DetectedUsageSources } from "../../mtalk/usage/DetectedSources";
 import type { EnvironmentId, UnifiedSettings } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
@@ -75,12 +77,20 @@ export function UsageProviderSettings({
                   </span>
                 }
                 control={
-                  !readOnly ? (
-                    <RemoveUsageProviderButton
-                      label={label}
-                      onConfirm={() => updateSettings({ usageLimitSources: { [id]: null } })}
-                    />
-                  ) : null
+                  <div className="flex gap-2">
+                    {source.kind === "cliproxy" ? (
+                      <HubAccountsButton
+                        environmentId={environmentId}
+                        sourceId={id as UsageLimitSourceId}
+                      />
+                    ) : null}
+                    {!readOnly ? (
+                      <RemoveUsageProviderButton
+                        label={label}
+                        onConfirm={() => updateSettings({ usageLimitSources: { [id]: null } })}
+                      />
+                    ) : null}
+                  </div>
                 }
               />
             );

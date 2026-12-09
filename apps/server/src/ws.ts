@@ -2633,6 +2633,7 @@ export const layerWsRpc = (
           secretRequestReferences: true,
           mtalkBuild,
           mtalkUsageDetection: true,
+          mtalkHubAccounts: true,
           ...(yield* withProfile((profile) => profile.usageHostState).pipe(
             Effect.orElseSucceed(() => ({
               mtalkUsageHost: null,
@@ -3702,6 +3703,9 @@ export const layerWsRpc = (
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(peerLinkRequests.answer(input)),
           ),
+        [WS_METHODS.mtalkHubAccountsList]: (input) => usageLimitSources.hubAccountsList(input),
+        [WS_METHODS.mtalkHubAccountsCommand]: (input) =>
+          usageLimitSources.hubAccountsCommand(input),
         [WS_METHODS.mtalkUsageDetect]: (input) => usageDetection.detect(input),
         [WS_METHODS.mtalkUsageAddDetected]: (input) => usageDetection.addDetected(input),
         [WS_METHODS.mtalkConfigRead]: (input) => withAppConfig((s) => s.read(input)),

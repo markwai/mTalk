@@ -77,9 +77,9 @@ export function SettingsProviderAccountsRouteScreen() {
                     environment={environment}
                     providers={managedProviders(environment, providersByEnvironment)}
                   />
-                  <UsageSources environmentId={environment.environmentId} />
                 </>
               )}
+              <UsageSources environmentId={environment.environmentId} />
             </SettingsSection>
           ))
         )}

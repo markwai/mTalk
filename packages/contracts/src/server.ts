@@ -1131,6 +1131,7 @@ export const ServerConfig = Schema.Struct({
   mtalkBuild: Schema.optionalKey(
     Schema.Struct({ commit: Schema.NullOr(Schema.String), builtAt: Schema.NullOr(Schema.String) }),
   ),
+  mtalkHubAccounts: Schema.optionalKey(Schema.Boolean),
   mtalkUsageDetection: Schema.optionalKey(Schema.Boolean),
   mtalkUsageHost: Schema.optionalKey(Schema.Unknown),
   mtalkUsageHostWritable: Schema.optionalKey(Schema.Boolean),

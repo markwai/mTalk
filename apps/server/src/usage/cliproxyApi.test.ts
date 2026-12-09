@@ -1,11 +1,16 @@
+// @effect-diagnostics nodeBuiltinImport:off -- The redirect fixture must exercise real HTTP transport behavior.
+import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
-import { makeCliproxyApi } from "./cliproxyApi.ts";
+import { makeCliproxyApi, safeHubAccountError } from "./cliproxyApi.ts";
 
 const config = {
   kind: "cliproxy",
@@ -152,6 +157,75 @@ describe("CLIProxyAPI hub failures", () => {
 });
 
 describe("CLIProxyAPI built-in management API", () => {
+  it.effect("keeps verified refreshes parallel so optional models and credits can finish", () =>
+    Effect.gen(function* () {
+      const release = yield* Deferred.make<void>();
+      const listed = yield* Deferred.make<void>();
+      let hold = false;
+      let inFlight = 0;
+      let maxInFlight = 0;
+      const http = HttpClient.make((request) =>
+        Effect.gen(function* () {
+          const path = new URL(request.url).pathname;
+          if (path.endsWith("/auth-files") || path.endsWith("/credentials")) {
+            if (hold) {
+              inFlight += 1;
+              maxInFlight = Math.max(maxInFlight, inFlight);
+              if (inFlight === 2) yield* Deferred.succeed(listed, undefined);
+              yield* Deferred.await(release);
+              inFlight -= 1;
+            }
+            return HttpClientResponse.fromWeb(request, Response.json({ files: accounts }));
+          }
+          if (path.endsWith("/auth-files/models"))
+            return yield* Effect.as(
+              Effect.sleep("1 second"),
+              HttpClientResponse.fromWeb(
+                request,
+                Response.json({ models: [{ id: "gpt-6.1-sol" }] }),
+              ),
+            );
+          const body =
+            request.body._tag === "Uint8Array"
+              ? decodeRequest(new TextDecoder().decode(request.body.body))
+              : undefined;
+          const response = body?.url?.endsWith("/rate-limit-reset-credits")
+            ? { credits: [credit("available")] }
+            : { rate_limit: { primary_window: { used_percent: 25 } } };
+          return yield* Effect.as(
+            Effect.sleep("1 second"),
+            HttpClientResponse.fromWeb(
+              request,
+              Response.json({ status_code: 200, body: encodeJson(response) }),
+            ),
+          );
+        }),
+      );
+      const api = yield* makeCliproxyApi.pipe(Effect.provideService(HttpClient.HttpClient, http));
+      yield* api.accountFiles(config);
+      hold = true;
+      const refresh = yield* Effect.all([api.readAccounts(config), api.readAccounts(config)], {
+        concurrency: "unbounded",
+      }).pipe(Effect.forkScoped);
+      // A second listing queued behind the first cannot signal overlap until it is released.
+      const overlap = yield* Deferred.await(listed).pipe(
+        Effect.timeoutOption("3 seconds"),
+        Effect.forkScoped,
+      );
+      yield* TestClock.adjust("3 seconds");
+      expect((yield* Fiber.join(overlap))._tag).toBe("Some");
+      yield* Deferred.succeed(release, undefined);
+      yield* TestClock.adjust("1 second");
+      const results = yield* Fiber.join(refresh);
+      expect(maxInFlight).toBe(2);
+      for (const result of results)
+        for (const account of result.accounts) {
+          expect(account.models).toEqual(["gpt-6.1-sol"]);
+          expect(account.usageLimits.resetCredits?.availableCount).toBe(1);
+        }
+    }).pipe(Effect.provide(NodeCrypto.layer)),
+  );
+
   it.effect(
     "reads both accounts and their earliest unexpired credits without plugin endpoints",
     () =>
@@ -468,3 +542,224 @@ describe("CLIProxyAPI built-in management API", () => {
     }),
   );
 });
+
+it.effect("probes v8, uses PATCH and encodes exactly one credential in DELETE", () => {
+  const requests: { method: string; url: string; body: unknown }[] = [];
+  let v8 = true;
+  const http = HttpClient.make((request) =>
+    Effect.sync(() => {
+      requests.push({
+        method: request.method,
+        url: request.url,
+        body:
+          request.body._tag === "Uint8Array"
+            ? JSON.parse(new TextDecoder().decode(request.body.body))
+            : undefined,
+      });
+      const url = new URL(request.url);
+      return HttpClientResponse.fromWeb(
+        request,
+        url.pathname === "/v8/management/credentials" && request.method === "GET" && !v8
+          ? Response.json({}, { status: 404, headers: { "X-CPA-VERSION": "8.0.61" } })
+          : Response.json(request.method === "GET" ? { files: [] } : { status: "ok" }, {
+              headers: { "X-CPA-VERSION": "8.0.61" },
+            }),
+      );
+    }),
+  );
+  return Effect.gen(function* () {
+    const api = yield* makeCliproxyApi;
+    expect(yield* api.accountFiles(config)).toEqual({
+      files: [],
+      v8: true,
+      targetedRecovery: true,
+    });
+    yield* api.setDisabled(config, "one.json", true, true);
+    yield* api.remove(config, "odd &all=true?#.json", true);
+    const deletion = new URL(requests[2]!.url);
+    expect(requests[1]).toMatchObject({
+      method: "PATCH",
+      body: { name: "one.json", disabled: true },
+    });
+    expect(deletion.pathname).toBe("/v8/management/credentials");
+    expect(deletion.searchParams.get("name")).toBe("odd &all=true?#.json");
+    expect(deletion.searchParams.has("all")).toBe(false);
+    expect([...deletion.searchParams.keys()]).toEqual(["name"]);
+    v8 = false;
+    expect(yield* api.accountFiles(config)).toEqual({
+      files: [],
+      v8: false,
+      targetedRecovery: false,
+    });
+    yield* api.remove(config, "one.json", false);
+    expect(new URL(requests.at(-1)!.url).pathname).toBe("/v0/management/auth-files");
+  }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+});
+
+it.effect(
+  "never falls back or retries a refused management key and allows only known error text",
+  () => {
+    let count = 0;
+    const http = HttpClient.make((request) =>
+      Effect.promise(async () => {
+        count += 1;
+        await Promise.resolve();
+        return HttpClientResponse.fromWeb(
+          request,
+          Response.json({ error: "secret-management-token" }, { status: 401 }),
+        );
+      }),
+    );
+    return Effect.gen(function* () {
+      const api = yield* makeCliproxyApi;
+      const failures = yield* Effect.all(
+        Array.from({ length: 6 }, (_, index) =>
+          index % 2
+            ? api.accountFiles(config).pipe(
+                Effect.flip,
+                Effect.map((error) => error.detail),
+              )
+            : api.readAccounts(config).pipe(
+                Effect.flip,
+                Effect.map((error) => error.detail),
+              ),
+        ),
+        { concurrency: "unbounded" },
+      );
+      expect(count).toBe(1);
+      for (const failure of failures)
+        expect(failure).toBe(
+          "The hub refused the management key. Update this hub's management key in mTalk.",
+        );
+      yield* api.accountFiles({ ...config, managementKey: "changed" }).pipe(Effect.flip);
+      expect(count).toBe(2);
+    }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+  },
+);
+
+it.effect.each([
+  ["failed to start callback server", 500, "Another sign-in is using the callback port."],
+  [
+    "Authenticated account does not match target credential",
+    400,
+    "Sign in with the account you selected on this hub.",
+  ],
+  ["token=private; arbitrary hub text", 502, "The hub refused (HTTP 502)"],
+] as const)("allows only known management error text: %s", ([error, status, expected]) => {
+  const http = HttpClient.make((request) =>
+    Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ error }, { status }))),
+  );
+  return Effect.gen(function* () {
+    const api = yield* makeCliproxyApi;
+    expect((yield* api.startSignIn(config, "claude", true, true).pipe(Effect.flip)).detail).toBe(
+      expected,
+    );
+  }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+});
+
+it.effect("recovers from 403 and remembers every refused key across normalized hub URLs", () => {
+  let count = 0;
+  let status = 403;
+  const http = HttpClient.make((request) =>
+    Effect.sync(() => {
+      count += 1;
+      return HttpClientResponse.fromWeb(request, Response.json({ files: [] }, { status }));
+    }),
+  );
+  return Effect.gen(function* () {
+    const api = yield* makeCliproxyApi;
+    yield* api.accountFiles(config).pipe(Effect.flip);
+    status = 200;
+    expect((yield* api.accountFiles(config)).files).toEqual([]);
+    status = 401;
+    for (const managementKey of ["bad-a", "bad-b", "bad-a", "bad-b"])
+      yield* api
+        .accountFiles({
+          ...config,
+          managementKey,
+          url: count % 2 ? `${config.url}/management.html?tab=accounts` : `${config.url}/`,
+        })
+        .pipe(Effect.flip);
+    expect(count).toBe(4);
+    api.clearRefused(config.url);
+    status = 200;
+    expect((yield* api.accountFiles({ ...config, managementKey: "bad-a" })).files).toEqual([]);
+    expect(count).toBe(5);
+  }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+});
+
+it.effect.each([
+  ["Timeout waiting for OAuth callback", "The sign-in timed out; start again."],
+  ["Bad request", "The provider declined sign-in; start again."],
+  [
+    "Failed to exchange authorization code for tokens",
+    "The provider did not accept the sign-in; start again.",
+  ],
+  ["State code error", "That address belongs to another sign-in attempt."],
+  ["private unknown error", "The sign-in failed; start again."],
+] as const)("maps sign-in status safely: %s", ([error, expected]) =>
+  Effect.sync(() => {
+    expect(safeHubAccountError({ error }, 200)).toBe(expected);
+  }),
+);
+
+it.live("refuses a real HTTP 307 without sending the callback body to its target", () =>
+  Effect.gen(function* () {
+    let targetRequests = 0;
+    const target = yield* Effect.acquireRelease(
+      Effect.promise(
+        () =>
+          new Promise<NodeHttp.Server>((resolve) => {
+            const server = NodeHttp.createServer((_request, response) => {
+              targetRequests += 1;
+              response.end("{}");
+            });
+            server.listen(0, "127.0.0.1", () => resolve(server));
+          }),
+      ),
+      (server) =>
+        Effect.promise(
+          () =>
+            new Promise<void>((resolve, reject) =>
+              server.close((error) => (error ? reject(error) : resolve())),
+            ),
+        ),
+    );
+    const targetAddress = target.address();
+    if (!targetAddress || typeof targetAddress === "string") throw new Error("Missing test port");
+    const redirect = yield* Effect.acquireRelease(
+      Effect.promise(
+        () =>
+          new Promise<NodeHttp.Server>((resolve) => {
+            const server = NodeHttp.createServer((_request, response) => {
+              response.writeHead(307, {
+                Location: `http://127.0.0.1:${targetAddress.port}/callback`,
+              });
+              response.end();
+            });
+            server.listen(0, "127.0.0.1", () => resolve(server));
+          }),
+      ),
+      (server) =>
+        Effect.promise(
+          () =>
+            new Promise<void>((resolve, reject) =>
+              server.close((error) => (error ? reject(error) : resolve())),
+            ),
+        ),
+    );
+    const address = redirect.address();
+    if (!address || typeof address === "string") throw new Error("Missing test port");
+    const api = yield* makeCliproxyApi;
+    const result = yield* api
+      .submitCallback(
+        { url: `http://127.0.0.1:${address.port}`, managementKey: "test" },
+        "claude",
+        "http://localhost/?state=s&code=private",
+        true,
+      )
+      .pipe(Effect.result);
+    expect(result._tag).toBe("Failure");
+    expect(targetRequests).toBe(0);
+  }).pipe(Effect.provide(Layer.mergeAll(FetchHttpClient.layer, NodeCrypto.layer))),
+);

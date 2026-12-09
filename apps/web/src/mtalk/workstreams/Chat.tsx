@@ -3,7 +3,6 @@ import { liveShellEnvironmentIdsAtom } from "../../state/shell";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { pruneWorkstreamTabs, recoverFirstLaunch } from "./chatState.logic";
 import { dictionary } from "./dictionary";
-import { WorkstreamUpdates } from "./Updates";
 import { hideLeadSetup } from "./chatTimeline";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useConnectedEnvironmentIds } from "../../state/environments";
@@ -32,7 +31,6 @@ import { newMessageId, newThreadId } from "../../lib/utils";
 import { useWorkstreams } from "./hooks";
 import { commands } from "./state";
 import { WorkstreamChatLayout } from "./ChatLayout";
-import { PendingRequest } from "./Requests";
 import { useWorkstreamDrafts } from "./actionState";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useNavigate } from "@tanstack/react-router";
@@ -50,6 +48,14 @@ export function WorkstreamChat({
   const navigate = useNavigate();
   const [createdLead, setCreatedLead] = useState<ScopedThreadRef | null>(null);
   const lead = w.lead ?? createdLead;
+  const [sendVersion, setSendVersion] = useState(0);
+  const leadRun = lead
+    ? data.shells.find((s) => s.environmentId === lead.environmentId && s.id === lead.threadId)
+        ?.latestRun
+    : null;
+  const completionKey = leadRun?.completedAt
+    ? `${lead?.environmentId}:${lead?.threadId}:${leadRun.runId}:${leadRun.completedAt}`
+    : null;
   const ids = useConnectedEnvironmentIds();
   const permitted = useEnvironmentsWithScope(
     ids.map((environmentId) => ({ environmentId })),
@@ -67,14 +73,14 @@ export function WorkstreamChat({
   const savedTabs = view.tabs[w.name] ?? [];
   // Tabs opened on purpose this session (links, refusal cards, new threads) skip the membership
   // check; saved tabs from earlier sessions are pruned once their machine proves them gone.
-  const openedHere = useRef(new Set<string>());
+  const [openedHere, setOpenedHere] = useState(() => new Set<string>());
   const tabs = data.environments.isReady
     ? pruneWorkstreamTabs(
         savedTabs,
         data.environments.presentationById,
         loaded,
         w.threads,
-        openedHere.current,
+        openedHere,
       )
     : savedTabs;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retire saved references once authoritative machine state proves they no longer belong here
@@ -103,7 +109,7 @@ export function WorkstreamChat({
   const select = (key: string) =>
     useWorkstreamDrafts.setState((s) => ({ panel: dictionary(s.panel, { [w.name]: key }) }));
   const open = (ref: ScopedThreadRef) => {
-    openedHere.current.add(threadKey(ref));
+    setOpenedHere((current) => new Set([...current, threadKey(ref)]));
     setTabs((current) =>
       current.some((t) => threadKey(t) === threadKey(ref)) ? current : [...current, ref],
     );
@@ -160,6 +166,10 @@ export function WorkstreamChat({
           };
         }),
         prs: w.lanes
+          .filter(
+            (l, index, lanes) =>
+              l.pr?.snapshot && lanes.findIndex((other) => other.key === l.key) === index,
+          )
           .flatMap((l) =>
             l.pr
               ? [
@@ -216,6 +226,7 @@ export function WorkstreamChat({
       setBusy(false);
       return;
     }
+    setSendVersion((version) => version + 1);
     const result = await launch({
       environmentId: machine,
       input: { name: w.name, ...identity, projectId: project.id, modelSelection, text },
@@ -228,12 +239,7 @@ export function WorkstreamChat({
     setBusy(false);
   };
   const returns = (
-    <div className="max-h-64 space-y-2 overflow-auto">
-      {w.threads
-        .filter((t) => t.waiting)
-        .map((t) => (
-          <PendingRequest key={`${threadKey(t)}:${t.pendingRequestId ?? ""}`} thread={t} />
-        ))}
+    <div className="max-h-64 shrink-0 space-y-2 overflow-auto">
       {error ? (
         <div role="alert" className="p-3 text-sm text-destructive">
           <T>
@@ -283,11 +289,11 @@ export function WorkstreamChat({
               threadId={lead.threadId}
               routeKind="server"
               embedded={{ hostRef: lead, openToolDiff: openFull, runShellCommand: openFull }}
-              beforeSend={refresh}
+              beforeSend={() => {
+                setSendVersion((version) => version + 1);
+                return refresh();
+              }}
               composerTop={returns}
-              conversationBottom={
-                <WorkstreamUpdates name={w.name} threads={w.threads} digests={data.digests} />
-              }
               filterTimelineItems={hideLeadSetup}
             />
           </ComposerHandleContext>
@@ -295,48 +301,47 @@ export function WorkstreamChat({
       </div>
     </WorkstreamFullThreadContext>
   ) : (
-    <div className="flex min-h-0 flex-1 flex-col justify-end p-4">
-      <div className="my-auto space-y-2 py-8">
-        <h2 className="text-lg font-medium">{w.name}</h2>
-        <p className="text-sm text-muted-foreground">
-          <T>Talk to this workstream. It forwards your words to a member or starts a new thread.</T>
-        </p>
-      </div>
-      {returns}
-      <form
-        className="space-y-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void start();
-        }}
-      >
-        <Textarea
-          aria-label={gt`Message workstream`}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void start();
-            }
+    <div className="flex min-h-0 flex-1 flex-col justify-end">
+      <div data-chat-composer-overlay="true" className="shrink-0 p-4">
+        {returns}
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void start();
           }}
-          placeholder={gt`Message this workstream…`}
-        />
-        <div className="flex justify-between">
-          <p className="text-xs text-muted-foreground">
-            <T>Default model · Full access · Scratch folder</T>
-          </p>
-          <Button type="submit" disabled={busy || !machine || !access.canOperate || !text.trim()}>
-            <T>Send</T>
-          </Button>
-        </div>
-      </form>
+        >
+          <Textarea
+            aria-label={gt`Message workstream`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void start();
+              }
+            }}
+            placeholder={gt`Talk to this workstream. It forwards your words to a member or starts a new thread.`}
+          />
+          <div className="flex justify-between">
+            <p className="text-xs text-muted-foreground">
+              <T>Default model · Full access · Scratch folder</T>
+            </p>
+            <Button type="submit" disabled={busy || !machine || !access.canOperate || !text.trim()}>
+              <T>Send</T>
+            </Button>
+          </div>
+        </form>
+      </div>
     </div>
   );
   return (
     <WorkstreamChatLayout
       chat={chat}
       overview={overview}
+      completionKey={completionKey}
+      sendVersion={sendVersion}
+      openLead={lead ? openFull : undefined}
       tabs={tabs.map((t) => ({
         ...t,
         title: data.threads.find((m) => threadKey(m) === threadKey(t))?.title ?? gt`Thread`,

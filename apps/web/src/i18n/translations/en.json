@@ -17387,20 +17387,6 @@
   "9c44d877725e13a7": "Connect to your server from your phone or tablet.",
   "a70037f5ab490816": [["store"], " link"],
   "cdcdc54a444a3636": "Scan with your phone camera.",
-  "4f34d72313728fa2": [
-    "We do not recommend managing multiple ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " accounts in mTalk.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "More info"
-    }
-  ],
   "3fd7bfe21c3a7668": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while mTalk is open.",
   "8f3543ce0f2efc8f": "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
   "ef17f1556922239b": "Notifications are unavailable in this browser. Sound only is still available.",
@@ -22274,16 +22260,10 @@
   "f049a7ca2f1b73aa": "Some thread context is unavailable. Refresh uses the available threads.",
   "d9d84aa7a0a9bc8e": "Couldn't refresh · Retry",
   "76c1674500820e19": "Message workstream",
-  "a261fe4ed02b3c45": "Message this workstream…",
   "2754dc753fea2d3f": "Couldn't refresh or send. Your message is still here. Check the machine connection and try again.",
-  "1b21df10991a3e64": "Talk to this workstream. It forwards your words to a member or starts a new thread.",
   "d8583c58f2958931": "Default model · Full access · Scratch folder",
-  "61453b3f749aaf0d": "Workstream view",
   "97b6613a1433e7ae": "Workstream chat",
-  "c37ebfdc28b35fde": "Beside chat",
   "df90d4d6a10d90a4": "Workstream panels",
-  "c45458479459e3f9": "Chat",
-  "29f0824614831f53": "Overview",
   "53ae11ac35051433": ["+", ["count"], " more"],
   "26ee4a4085cd0dc7": ["Sorting paused: ", ["model"], " is unavailable until ", ["time"]],
   "e1179904a53b88f2": "it recovers",
@@ -22312,7 +22292,6 @@
   "7de6cc7b1fe0d9e6": "Threads",
   "2984f2fc750478b4": "Workstreams",
   "1b7c524fccf06537": "Needs you",
-  "ee5862946af429e7": "Ungrouped",
   "14d958ce0d50c36e": "Older settled threads are in Threads → Settled.",
   "d33d071043767913": "Ungrouped threads",
   "d1ac8ccdea822f1b": "This machine is offline.",
@@ -22350,7 +22329,6 @@
   "e4069c27c3532b77": "Checks running",
   "f932f388907dace5": "Checks passed",
   "e1609479ef833e4e": "Conflicts",
-  "82322b48fb38d1ba": ["Automation: ", ["title"]],
   "8191a8fb7cc02b4e": "Investigate",
   "4c09504408a534d0": "Dive",
   "fa438143f76c22de": "Architect",
@@ -22358,10 +22336,6 @@
   "6c4a34c51a168be1": "Babysit",
   "22e6ffe9aa573226": "Review",
   "26ea1bc60a71e117": "Waiting on you",
-  "e2409a74e480d0c1": "Blocked",
-  "b3dc390d839a1f4c": "Moving",
-  "c95f5f4e9035abc4": "With reviewers",
-  "03f186db30198eb6": "Where it is",
   "2a112a081c1c3825": "You removed it",
   "e998557d4b12c5ed": "You added it",
   "b837d3c4d1b41cb2": ["Sorted by ", ["model"]],
@@ -22382,9 +22356,6 @@
   "89e43f557592c0f2": "Threads waiting on you",
   "417a5fccc06adf24": "PRs ready for you",
   "76c43c3acf810ba7": "Your PRs nobody is working on",
-  "0a51ade0993d6dd6": "To pick it back up",
-  "957f336e59850b94": "PRs",
-  "37e8aca9f358a91f": "Recent",
   "9b20df3e21a3d401": "Rename",
   "2d4f77c0b2e47381": "Not found among loaded threads.",
   "6b3b8f1683f53377": "The thread opened, but adding it to the workstream failed.",
@@ -23261,5 +23232,140 @@
       "v": "v"
     },
     " unpriced records."
-  ]
+  ],
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "3e1d836b900ce190": [
+    "Wait for the cancelled sign-in for this account to time out (about ",
+    ["time"],
+    ")."
+  ],
+  "d4c8d6035c7d244a": ["Remove ", ["name"], " from ", ["hub"], "?"],
+  "ad0bd1137897497a": ["Turn off ", ["name"], " in ", ["hub"], "?"],
+  "453b1b57bc436297": [
+    "New ",
+    ["provider"],
+    " requests through this hub will fail until another account is added."
+  ],
+  "2d5d9e64f883589c": ["Clear anyway: it will cool down again until ", ["reset"]],
+  "a6ef9390819c1e70": "Clear cooldown",
+  "6d13d3dab3ba8798": [
+    "For a pool of ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " accounts, add a hub under Usage sources and open Accounts.",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "More info"
+    }
+  ],
+  "1d1ff1445a04f5c0": ["Manage in ", ["hub"], " on ", ["mac"]],
+  "c7030296f01d2d14": ["Sign in as ", ["account"], "."],
+  "433f2748fe544122": ["Waiting for ", ["provider"], " sign-in. Expires at ", ["time"], "."],
+  "871145a56d744670": "Sign-in link",
+  "6935c2db23e386b8": "Paste the address the browser ended on",
+  "f10249027e25d81c": ["Accounts in ", ["hub"]],
+  "90fb644851d46fb2": "Hub accounts",
+  "e07f9354e39abd91": ["A ", ["provider"], " sign-in is waiting in ", ["hub"], "."],
+  "01fc9f76f59fca54": "Accounts",
+  "c1b00df2e8be727a": "Sign in with the account you selected on this hub.",
+  "f7d2b442af8877ab": "Sign in as the new account. If your browser is signed in to one already on this hub, use a private window.",
+  "5732d63754698c23": "Could not copy. Select and copy the sign-in link.",
+  "ba58f96850068f18": "Cancel sign-in",
+  "4ab1a127afeba0f9": "Manage the accounts this hub uses for requests.",
+  "f4c9ed38c1d2b868": "Loading accounts…",
+  "82c52733fc5f40dc": "Read only. Managing accounts requires permission to manage providers and write settings.",
+  "70403e6595fa2855": "Add Claude account",
+  "8d833728048acd45": "Add Codex account",
+  "7545d3b2e504c7ff": "No accounts on this hub yet.",
+  "d02d3885b7326a98": "On",
+  "9f84e9e4766dd3b5": "Set in hub config",
+  "4a35b53ac244b6f8": "Not managed from mTalk",
+  "32111e0efc4c768e": "Sign in again",
+  "a780192787ba0339": "Turn off",
+  "4540a47da5b1ff41": "Remove account?",
+  "e03440a26752d7a1": "Turn off account?",
+  "b7326de0fe9b21ed": "Talk to this workstream. It forwards your words to a member or starts a new thread.",
+  "ed686cadc48fdc2f": "Workstream overview",
+  "b515eb25220c6468": "Dismiss reply",
+  "4342faa54021db6c": "Member thread",
+  "aced1c62d3f115c8": "Collapse history",
+  "99fe243f1f1ca582": "Expand history",
+  "5db03421972e0118": "Back to workstream",
+  "ce890f68539f2ecf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["+", ["count"], " idle thread"],
+        "other": ["+", ["count"], " idle threads"]
+      }
+    ]
+  ],
+  "d4383f40e91b1b0c": ["Waiting on ", ["who"]],
+  "0c74d1bfbb308dbd": "Answer",
+  "9a726dafca1759f6": "Reply",
+  "7700d806e48c0ee4": "Start babysit",
+  "c9676c8b5638fc59": "Fixing failing checks",
+  "6ff2f3cc00a49084": "Addressing review feedback",
+  "6b73c0fa5e13f6c9": "Resolving conflicts",
+  "58bab413324db50b": "Updating branch",
+  "027c0a4e28911fc0": "Agent working",
+  "4d4500cb5e897a55": "Nobody's move",
+  "631a90282fcb01a8": [["label"], " · #", ["number"]],
+  "79fd4f836a7a9100": [["label"], " · ", ["title"]],
+  "478f65e4906c0b36": [["count"], " yours"],
+  "59c1c9bd18e599d1": [["count"], " with agents"],
+  "c69d454b583b49af": [["count"], " with reviewers"],
+  "3940594b5eb80f3b": [["count"], " parked"],
+  "a1454c0cd4fd5d22": "Your move",
+  "db0fb5724aba2805": "Agents working",
+  "40d58a9fdbf1f653": "Waiting on reviewers",
+  "ac3e7940398962e8": "Parked",
+  "11310576892f5adb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " merged PR"],
+        "other": [["count"], " merged PRs"]
+      }
+    ]
+  ],
+  "395b4eacc91c270f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " closed PR"],
+        "other": [["count"], " closed PRs"]
+      }
+    ]
+  ],
+  "9a70900ce98fb00e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " settled thread"],
+        "other": [["count"], " settled threads"]
+      }
+    ]
+  ],
+  "04f77cc392082f97": ["Done · ", ["summary"]],
+  "9cb196053b09c2b0": "Open PR",
+  "908a94655c3ee6fb": "Nothing here is your move or your agents' move.",
+  "55738a58537a14d1": "Waiting on",
+  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
+  "4bc1088051f7fd0b": [
+    "Workstream: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "350ad576e78c9061": "Workstream: None"
 }

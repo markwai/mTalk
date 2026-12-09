@@ -1,6 +1,7 @@
 import {
   isLocalToday,
   type ReviewPhase,
+  type Workstream,
   workingDaysSince,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import { part, plural, useGT } from "gt-react";
@@ -38,9 +39,11 @@ export function reviewLabel(phase: ReviewPhase, gt: Gt) {
       return [
         !started
           ? gt`0 of ${{ count: phase.pending }} started`
-          : phase.pending
-            ? gt`${{ count: phase.pending }} not started`
-            : "",
+          : phase.notStarted.length
+            ? gt`Waiting on ${{ who: names(phase.notStarted, gt) }}`
+            : phase.pending
+              ? gt`${{ count: phase.pending }} not started`
+              : "",
         phase.approved.length ? gt`${{ who: names(phase.approved, gt) }} approved` : "",
         phase.rereview.length ? gt`Re-review: ${{ who: names(phase.rereview, gt) }}` : "",
         phase.commented.length ? gt`${{ who: names(phase.commented, gt) }} commented` : "",
@@ -49,6 +52,45 @@ export function reviewLabel(phase: ReviewPhase, gt: Gt) {
         .join(" · ");
     }
   }
+}
+
+export function nextStepLabel(lane: Workstream["lanes"][number], gt: Gt, target = false) {
+  const kind = lane.nextStep.kind;
+  const label =
+    kind === "answer"
+      ? gt`Answer`
+      : kind === "reply"
+        ? gt`Reply`
+        : kind === "restart"
+          ? gt`Stopped mid-run`
+          : kind === "babysit"
+            ? gt`Start babysit`
+            : kind === "settle"
+              ? gt`Settle`
+              : kind === "working"
+                ? lane.nextStep.blocker === "checks"
+                  ? gt`Fixing failing checks`
+                  : lane.nextStep.blocker === "changes"
+                    ? gt`Addressing review feedback`
+                    : lane.nextStep.blocker === "conflicts"
+                      ? gt`Resolving conflicts`
+                      : lane.nextStep.blocker === "rebase" || lane.nextStep.blocker === "behind"
+                        ? gt`Updating branch`
+                        : gt`Agent working`
+                : kind === "draft"
+                  ? gt`Draft`
+                  : kind === "snoozed"
+                    ? gt`Snoozed`
+                    : kind === "idle"
+                      ? gt`Nobody's move`
+                      : kind === "done"
+                        ? gt`Done`
+                        : lane.phase
+                          ? reviewLabel(lane.phase, gt)
+                          : lane.title;
+  if (!target) return label;
+  if (lane.pr) return gt`${{ label }} · #${{ number: lane.pr.number }}`;
+  return gt`${{ label }} · ${{ title: lane.title }}`;
 }
 
 export function WaitAge({
@@ -91,7 +133,7 @@ function Chip({ icon, label, children }: { icon: ReactNode; label: string; child
 /** Who stands where on one pull request; non-teammates are only counted. */
 export function ReviewerChips({ phase, now }: { phase: ReviewPhase; now: number }) {
   const gt = useGT();
-  if (phase.kind !== "waiting" || !phase.waitingSince) return null;
+  if (phase.kind !== "waiting") return null;
   const shown = phase.notStarted.length + phase.teams.length;
   const facts = [
     phase.pending > shown ? gt`+${{ count: phase.pending - shown }} more requested` : "",
@@ -108,13 +150,26 @@ export function ReviewerChips({ phase, now }: { phase: ReviewPhase; now: number 
     phase.checksRunning ? gt`Checks running` : "",
     phase.optionalFailing ? gt`Optional check failing` : "",
   ].filter(Boolean);
+  if (
+    !phase.notStarted.length &&
+    !phase.rereview.length &&
+    !phase.teams.length &&
+    !phase.approved.length &&
+    !phase.commented.length &&
+    !phase.waitingSince &&
+    !facts.length
+  )
+    return null;
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      {phase.approved.map((l) => (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      {phase.notStarted.length || phase.rereview.length || phase.teams.length ? (
+        <span>{gt`Waiting on`}</span>
+      ) : null}
+      {phase.notStarted.map((l) => (
         <Chip
-          key={`a${l}`}
-          label={gt`${{ who: l }} approved`}
-          icon={<CheckIcon className="size-3 text-success" />}
+          key={`n${l}`}
+          label={gt`${{ who: l }} has not started`}
+          icon={<HourglassIcon className="size-3" />}
         >
           {l}
         </Chip>
@@ -128,24 +183,6 @@ export function ReviewerChips({ phase, now }: { phase: ReviewPhase; now: number 
           {gt`${{ who: l }} · re-review`}
         </Chip>
       ))}
-      {phase.commented.map((l) => (
-        <Chip
-          key={`c${l}`}
-          label={gt`${{ who: l }} commented`}
-          icon={<MessageSquareIcon className="size-3" />}
-        >
-          {l}
-        </Chip>
-      ))}
-      {phase.notStarted.map((l) => (
-        <Chip
-          key={`n${l}`}
-          label={gt`${{ who: l }} has not started`}
-          icon={<HourglassIcon className="size-3" />}
-        >
-          {l}
-        </Chip>
-      ))}
       {phase.teams.map((l) => (
         <Chip
           key={`t${l}`}
@@ -155,10 +192,32 @@ export function ReviewerChips({ phase, now }: { phase: ReviewPhase; now: number 
           {l}
         </Chip>
       ))}
-      <span>
-        <WaitAge since={phase.waitingSince} now={now} />
-        {facts.map((f) => ` · ${f}`).join("")}
-      </span>
+      {phase.approved.length || phase.commented.length ? <span>{gt`Done`}</span> : null}
+      {phase.approved.map((l) => (
+        <Chip
+          key={`a${l}`}
+          label={gt`${{ who: l }} approved`}
+          icon={<CheckIcon className="size-3 text-success" />}
+        >
+          {l}
+        </Chip>
+      ))}
+      {phase.commented.map((l) => (
+        <Chip
+          key={`c${l}`}
+          label={gt`${{ who: l }} commented`}
+          icon={<MessageSquareIcon className="size-3" />}
+        >
+          {l}
+        </Chip>
+      ))}
+      {phase.waitingSince || facts.length ? (
+        <span>
+          <WaitAge since={phase.waitingSince} now={now} />
+          {phase.waitingSince && facts.length ? " · " : ""}
+          {facts.join(" · ")}
+        </span>
+      ) : null}
     </div>
   );
 }

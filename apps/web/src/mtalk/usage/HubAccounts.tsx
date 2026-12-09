@@ -1,0 +1,486 @@
+import { usePrimarySettings } from "../../hooks/useSettings";
+import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { useAtomValue } from "@effect/atom-react";
+import type {
+  EnvironmentId,
+  HubAccount,
+  HubAccountsCommand,
+  HubAccountsSnapshot,
+  HubSignIn,
+  UsageLimitSourceId,
+} from "@t3tools/contracts";
+import {
+  hubAccountConfirmation,
+  hubAccountDetails,
+  hubAccountName,
+  hubCooldownLabel,
+  hubProviderLabel,
+  hubCooldownCurrent,
+  hubWaitingProviders,
+  pollHubSignIns,
+  type HubAccountAction,
+} from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
+import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
+import { T, useGT, useMessages } from "gt-react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import {
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogPanel,
+  DialogPopup,
+} from "../../components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogPopup,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogClose,
+} from "../../components/ui/alert-dialog";
+import { useStableCallback } from "../../hooks/useStableCallback";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { usageSourceAtoms } from "./state";
+
+function useHubTimeFormatter() {
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const minute = useNowMinute();
+  const m = useMessages();
+  return (iso: string) =>
+    formatUpcomingTimestamp(iso, timestampFormat, Date.parse(`${minute}:00Z`), undefined, m);
+}
+
+export function HubAccountsButton({
+  environmentId,
+  sourceId,
+  label,
+  showButton = true,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly sourceId: UsageLimitSourceId;
+  readonly label?: string;
+  readonly showButton?: boolean;
+}) {
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const [open, setOpen] = useState(false);
+  if (!config?.mtalkHubAccounts) return null;
+  return (
+    <>
+      {showButton ? (
+        <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
+          {label ?? <T>Accounts</T>}
+        </Button>
+      ) : null}
+      {open ? (
+        <Dialog open onOpenChange={setOpen}>
+          <DialogPopup className="max-w-2xl">
+            <HubAccounts environmentId={environmentId} sourceId={sourceId} />
+          </DialogPopup>
+        </Dialog>
+      ) : null}
+    </>
+  );
+}
+
+function PendingSignIn({
+  session,
+  target,
+  busy,
+  run,
+}: {
+  readonly session: HubSignIn;
+  readonly target: HubAccount | undefined;
+  readonly busy: boolean;
+  readonly run: (
+    command:
+      | { action: "callback"; sessionId: string; redirectUrl: string }
+      | { action: "cancel"; sessionId: string },
+  ) => Promise<void>;
+}) {
+  const gt = useGT();
+  const [pasted, setPasted] = useState("");
+  const formatTime = useHubTimeFormatter();
+  const [copyError, setCopyError] = useState(false);
+  return (
+    <section className="space-y-3 rounded-xl border p-4">
+      <p className="text-sm">
+        {target ? (
+          gt`Sign in as ${{ account: hubAccountName(target) }}.`
+        ) : session.targetId ? (
+          <T>Sign in with the account you selected on this hub.</T>
+        ) : (
+          <T>
+            Sign in as the new account. If your browser is signed in to one already on this hub, use
+            a private window.
+          </T>
+        )}
+      </p>
+      <p className="text-xs text-muted-foreground">{gt`Waiting for ${{ provider: hubProviderLabel(session.provider) }} sign-in. Expires at ${{ time: formatTime(session.expiresAt) }}.`}</p>
+      {session.url ? (
+        <>
+          <Input aria-label={gt`Sign-in link`} readOnly value={session.url} />
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              render={<a href={session.url} target="_blank" rel="noreferrer" />}
+            >
+              <T>Open</T>
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void navigator.clipboard.writeText(session.url!).catch(() => setCopyError(true))
+              }
+            >
+              <T>Copy</T>
+            </Button>
+          </div>
+        </>
+      ) : null}
+      {copyError ? (
+        <p role="alert" className="text-xs text-destructive">
+          <T>Could not copy. Select and copy the sign-in link.</T>
+        </p>
+      ) : null}
+      <Input
+        aria-label={gt`Paste the address the browser ended on`}
+        placeholder={gt`Paste the address the browser ended on`}
+        autoComplete="off"
+        spellCheck={false}
+        value={pasted}
+        onChange={(event) => setPasted(event.target.value)}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          disabled={busy || !pasted.trim()}
+          onClick={() => {
+            const redirectUrl = pasted;
+            setPasted("");
+            void run({ action: "callback", sessionId: session.id, redirectUrl });
+          }}
+        >
+          <T>Finish sign-in</T>
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void run({ action: "cancel", sessionId: session.id })}
+        >
+          <T>Cancel sign-in</T>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function HubAccounts({
+  environmentId,
+  sourceId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly sourceId: UsageLimitSourceId;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const canManage = useAtomValue(usageSourceAtoms.accountCommand.permissionAtom(environmentId));
+  const read = useAtomCommand(usageSourceAtoms.accounts, { reportFailure: false });
+  const command = useAtomCommand(usageSourceAtoms.accountCommand, { reportFailure: false });
+  const [snapshot, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
+  const [busy, setBusy] = useState(false);
+  const pollingRef = useRef(false);
+  const formatTime = useHubTimeFormatter();
+  const [blocked, setBlocked] = useState(false);
+  const [pollError, setPollError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ account: HubAccount; removing: boolean } | null>(null);
+  const clockMinute = useNowMinute();
+  const now = Date.parse(`${clockMinute}:00Z`);
+  const load = useStableCallback(async () => {
+    const result = await read({ environmentId, input: { sourceId } });
+    setError(usageCommandError(result, m));
+    setBlocked(result._tag !== "Success");
+    if (result._tag === "Success") {
+      setPollError(null);
+      setSnapshot(result.value);
+      setNotice(result.value.notice ?? null);
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the selected hub's live account list when the dialog opens
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const run = useStableCallback(async (input: HubAccountsCommand) => {
+    const polling = input.action === "status";
+    if (!polling) {
+      setBusy(true);
+      setNotice(null);
+    }
+    const result = await command({ environmentId, input });
+    if (!polling) setBusy(false);
+    if (input.action === "status") setPollError(usageCommandError(result, m));
+    else setError(usageCommandError(result, m));
+    if (result._tag === "Success") {
+      if (!polling) setPollError(null);
+      if (result.value.snapshot.sourceId === sourceId) setSnapshot(result.value.snapshot);
+      else await load();
+      if (input.action !== "status" || result.value.message)
+        setNotice(result.value.message ?? null);
+    } else if (!polling) {
+      const refreshed = await read({ environmentId, input: { sourceId } });
+      if (refreshed._tag === "Success") setSnapshot(refreshed.value);
+    }
+  });
+  const poll = useStableCallback(async () => {
+    if (!snapshot || busy || !canManage || pollingRef.current) return;
+    await pollHubSignIns(snapshot, run, pollingRef);
+  });
+  const pendingKey = snapshot?.pending.map((entry) => `${entry.id}:${!!entry.url}`).join(",") ?? "";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while this screen is visible; the Mac never re-sends a refused key, so polling through errors is safe
+  useEffect(() => {
+    if (!pendingKey || !canManage || blocked) return;
+    void poll();
+    const timer = setInterval(() => void poll(), 2000);
+    return () => clearInterval(timer);
+  }, [pendingKey, canManage, blocked, poll]);
+  const waiting = hubWaitingProviders(snapshot);
+  const act = (input: HubAccountAction) => {
+    if (!snapshot) return Promise.resolve();
+    return run({ ...input, sourceId, hubRevision: snapshot.hubRevision });
+  };
+  const accountAction = (
+    account: HubAccount,
+    action: "remove" | "clearCooldown" | "setDisabled",
+    disabled = false,
+  ) =>
+    act({
+      accountId: account.id,
+      revision: account.revision,
+      ...(action === "setDisabled" ? { action, disabled } : { action }),
+    });
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          {snapshot ? gt`Accounts in ${{ hub: snapshot.label }}` : gt`Hub accounts`}
+        </DialogTitle>
+        <DialogDescription>
+          <T>Manage the accounts this hub uses for requests.</T>
+        </DialogDescription>
+      </DialogHeader>
+      <DialogPanel>
+        <div className="space-y-4">
+          {error || pollError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error ?? pollError}
+            </p>
+          ) : null}
+          {notice ? (
+            <p role="status" className="text-sm">
+              {notice}
+            </p>
+          ) : null}
+          {!snapshot && !error ? (
+            <p className="text-sm text-muted-foreground">
+              <T>Loading accounts…</T>
+            </p>
+          ) : null}
+          {!canManage ? (
+            <p className="text-sm text-muted-foreground">
+              <T>
+                Read only. Managing accounts requires permission to manage providers and write
+                settings.
+              </T>
+            </p>
+          ) : null}
+          <Button size="xs" variant="ghost" disabled={busy} onClick={() => void load()}>
+            <T>Refresh</T>
+          </Button>
+          {snapshot ? (
+            <>
+              {canManage && !blocked ? (
+                <div className="flex flex-wrap gap-2">
+                  {(["claude", "codex"] as const).map((provider) => (
+                    <Button
+                      key={provider}
+                      size="sm"
+                      disabled={busy || waiting.has(provider)}
+                      onClick={() => void act({ action: "start", provider })}
+                    >
+                      {provider === "claude" ? <T>Add Claude account</T> : <T>Add Codex account</T>}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+              {canManage && !blocked
+                ? snapshot.pending.map((session) => (
+                    <PendingSignIn
+                      key={session.id}
+                      session={session}
+                      target={snapshot.accounts.find((account) => account.id === session.targetId)}
+                      busy={busy}
+                      run={(input) => act(input)}
+                    />
+                  ))
+                : null}
+              {canManage
+                ? snapshot.waitingElsewhere.map((session) => (
+                    <div key={session.id} className="flex items-center gap-2">
+                      <span className="text-sm">
+                        {gt`A ${{ provider: hubProviderLabel(session.provider) }} sign-in is waiting in ${{ hub: session.label }}.`}
+                      </span>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          void run({
+                            sourceId: session.sourceId,
+                            hubRevision: session.hubRevision,
+                            action: "cancel",
+                            sessionId: session.id,
+                          })
+                        }
+                      >
+                        <T>Cancel sign-in</T>
+                      </Button>
+                    </div>
+                  ))
+                : null}
+              {!snapshot.accounts.length ? (
+                <p className="text-sm text-muted-foreground">
+                  <T>No accounts on this hub yet.</T>
+                </p>
+              ) : null}
+              {snapshot.accounts.map((account) => (
+                <article
+                  aria-label={hubAccountName(account)}
+                  key={account.id}
+                  className="space-y-2 rounded-xl border p-4"
+                >
+                  <p className="break-words text-sm font-medium">{hubAccountName(account)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
+                  </p>
+                  {hubCooldownCurrent(account, now) ? (
+                    <p className="text-xs">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</p>
+                  ) : null}
+                  {account.error ? (
+                    <p className="text-xs text-destructive">{account.error}</p>
+                  ) : null}
+                  {!account.configurable ? (
+                    <p className="text-xs text-muted-foreground">
+                      {account.readOnly === "config" ? (
+                        <T>Set in hub config</T>
+                      ) : (
+                        <T>Not managed from mTalk</T>
+                      )}
+                    </p>
+                  ) : canManage && !blocked ? (
+                    <div className="flex flex-wrap gap-2">
+                      {snapshot.targetedRecovery &&
+                      (account.provider === "claude" || account.provider === "codex") ? (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          disabled={busy || waiting.has(account.provider)}
+                          onClick={() =>
+                            void act({
+                              action: "start",
+                              provider: account.provider === "claude" ? "claude" : "codex",
+                              target: account,
+                            })
+                          }
+                        >
+                          <T>Sign in again</T>
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          account.disabled
+                            ? void accountAction(account, "setDisabled", false)
+                            : setConfirm({ account, removing: false })
+                        }
+                      >
+                        {account.disabled ? <T>Turn on</T> : <T>Turn off</T>}
+                      </Button>
+                      {hubCooldownCurrent(account, now) ? (
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => void accountAction(account, "clearCooldown")}
+                        >
+                          {hubCooldownLabel(account, formatTime, now, m)}
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="xs"
+                        variant="destructive"
+                        disabled={busy}
+                        onClick={() => setConfirm({ account, removing: true })}
+                      >
+                        <T>Remove</T>
+                      </Button>
+                    </div>
+                  ) : null}
+                </article>
+              ))}
+            </>
+          ) : null}
+        </div>
+      </DialogPanel>
+      <AlertDialog
+        open={confirm !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirm(null);
+        }}
+      >
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirm?.removing ? <T>Remove account?</T> : <T>Turn off account?</T>}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="whitespace-pre-line">
+              {snapshot && confirm
+                ? hubAccountConfirmation(snapshot, confirm.account, confirm.removing, now, m)
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              <T>Cancel</T>
+            </AlertDialogClose>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (confirm)
+                  void accountAction(
+                    confirm.account,
+                    confirm.removing ? "remove" : "setDisabled",
+                    true,
+                  );
+                setConfirm(null);
+              }}
+            >
+              {confirm?.removing ? <T>Remove</T> : <T>Turn off</T>}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
+    </>
+  );
+}

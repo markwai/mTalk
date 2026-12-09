@@ -92,3 +92,19 @@ describe.each([
     }
   });
 });
+
+describe("item forms", () => {
+  it("defaults Environment to icon only, saves its name form, and keeps an unchanged layout saved as empty", () => {
+    const layout = resolveSidebarRowLayout({});
+    expect(layout.bottom[0]?.form).toBe("compact");
+    expect(storedSidebarRowLayout(layout)).toEqual({});
+    const stored = storedSidebarRowLayout(setSidebarRowTokenForm(layout, "environment", "wide"));
+    expect(stored.bottom?.[0]).toBe("environment:wide");
+    expect(resolveSidebarRowLayout(stored).bottom[0]?.form).toBe("wide");
+  });
+
+  it("shows Workstream one way, even from a layout saved with an old form", () => {
+    expect(resolveSidebarRowLayout({}).bottom[1]).toMatchObject({ id: "workstream", form: null });
+    expect(resolveSidebarRowLayout({ bottom: ["workstream:wide"] }).bottom[0]?.form).toBeNull();
+  });
+});
