@@ -2,7 +2,11 @@ import { HeaderHeightContext } from "@react-navigation/elements";
 import { use, useState, type ReactNode } from "react";
 import { View, type ColorValue } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { NativeColumnLayoutMetricsContext, useFoldedDuoRailEdge } from "./native-layout-metrics";
+import {
+  NativeColumnLayoutMetricsContext,
+  SpannedRailContext,
+  useFoldedDuoRailEdge,
+} from "./native-layout-metrics";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
 import {
@@ -20,8 +24,6 @@ export function NativeColumnContent(props: {
 }) {
   const tabActivity = use(NativeWorkspaceTabActivityContext);
   const shared = use(WorkspaceColumnMetricsContext);
-  // Only the folded Duo's bar is spanned: a wide window's bar sits beside a column that needs it,
-  // and a phone held sideways keeps its notch inset.
   const foldedRailEdge = useFoldedDuoRailEdge();
   const railEdge = props.insetHorizontally === "exceptRail" ? foldedRailEdge : "none";
   const [measured, setMeasured] = useState<NativeLayoutMetrics | null>(null);
@@ -38,6 +40,10 @@ export function NativeColumnContent(props: {
     columnMetrics === null || railEdge === "none"
       ? columnMetrics
       : { ...columnMetrics, safeArea: { ...columnMetrics.safeArea, [railEdge]: 0 } };
+  const spannedRail =
+    columnMetrics === null || railEdge === "none"
+      ? null
+      : { edge: railEdge, width: columnMetrics.safeArea[railEdge] };
   return (
     <View
       className={props.primary ? "flex-1 bg-drawer" : "flex-1 bg-screen"}
@@ -62,9 +68,11 @@ export function NativeColumnContent(props: {
           <View style={{ flex: 1 }}>
             <NativeLayoutObserver onChange={onMetrics} />
             <NativeColumnLayoutMetricsContext value={metrics}>
-              <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
-                {props.children}
-              </HeaderHeightContext>
+              <SpannedRailContext value={spannedRail}>
+                <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
+                  {props.children}
+                </HeaderHeightContext>
+              </SpannedRailContext>
             </NativeColumnLayoutMetricsContext>
           </View>
         </SafeAreaView>

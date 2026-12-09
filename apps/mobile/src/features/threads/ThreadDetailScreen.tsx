@@ -146,10 +146,10 @@ import {
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import {
   useDeviceType,
-  useFoldedDuoRailEdge,
   useNativeColumnLayoutMetrics,
-  useNativeLayoutMetrics,
+  useSpannedRail,
 } from "../../native/native-layout-metrics";
+import { useSoftKeyboardShowing } from "../keyboard/useSoftKeyboardShowing";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
@@ -574,15 +574,15 @@ function ThreadDetailBody(
   const [screenMetrics, setScreenMetrics] = useState<NativeLayoutMetrics | null>(null);
   const columnMetrics = useNativeColumnLayoutMetrics();
   const nativeMetrics = usesNativeWorkspaceColumns ? columnMetrics : screenMetrics;
-  const railEdge = useFoldedDuoRailEdge();
-  const railWidth = useNativeLayoutMetrics()?.safeArea[railEdge === "none" ? "right" : railEdge];
+  const spannedRail = useSpannedRail();
+  const softKeyboardShowing = useSoftKeyboardShowing();
   const spannedControlInsets = deriveBottomControlInsets(nativeMetrics);
   // The rail's keyboard dismiss sits level with the composer, over Send.
   const controlInsets =
-    railEdge !== "none" && isKeyboardVisible && railWidth !== undefined
+    spannedRail && softKeyboardShowing
       ? {
           ...spannedControlInsets,
-          [railEdge]: Math.max(spannedControlInsets[railEdge], railWidth),
+          [spannedRail.edge]: Math.max(spannedControlInsets[spannedRail.edge], spannedRail.width),
         }
       : spannedControlInsets;
   const selectedThreadKey = scopedThreadKey(props.environmentId, props.selectedThread.id);

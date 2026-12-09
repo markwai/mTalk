@@ -12,8 +12,8 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
-import { dispatchHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
-import { useFoldedDuoRailEdge } from "../../native/native-layout-metrics";
+import { useSpannedRail } from "../../native/native-layout-metrics";
+import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
 import {
   useAdaptiveWorkspaceLayout,
@@ -42,7 +42,8 @@ export function ThreadHeader(props: {
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
   const navigation = useNavigation();
-  const spansRail = useFoldedDuoRailEdge() !== "none";
+  const spansRail = useSpannedRail() !== null;
+  const workspaceTabs = useWorkspaceTabControls();
   const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
@@ -59,9 +60,12 @@ export function ThreadHeader(props: {
           accessibilityLabel: gt`Search threads`,
           icon: "magnifyingglass",
           onPress: () => {
-            navigation.dispatch(StackActions.popToTop());
-            // Focus once the list has slid back in.
-            setTimeout(() => dispatchHardwareKeyboardCommand("focusSearch"), 400);
+            // The list focuses an active search itself once it is back on screen.
+            workspaceTabs?.dispatch({ type: "select", tab: "threads" });
+            workspaceTabs?.dispatch({ type: "search", tab: "threads" });
+            navigation.dispatch(
+              navigation.canGoBack() ? StackActions.popToTop() : StackActions.replace("Home"),
+            );
           },
         },
         ...(props.draft

@@ -98,13 +98,23 @@ export function useDeviceType() {
   return use(DeviceTypeContext);
 }
 
-/**
- * The edge a folded Duo draws its vertical bar on. Pages that span it lose the workspace tabs, so
- * they carry their own way to search and start a task.
- */
+/** The edge a folded Duo draws its vertical bar on. Only that device spans its bar. */
 export function useFoldedDuoRailEdge(): "none" | "left" | "right" {
   const metrics = use(NativeLayoutContext);
-  return metrics?.horizontalSizeClass === "compact" ? metrics.verticalBarEdge : "none";
+  return use(DeviceTypeContext) === "duo-folded" ? (metrics?.verticalBarEdge ?? "none") : "none";
+}
+
+/**
+ * The rail this column's page spans, and how wide it is. Such a page has no workspace tabs beside
+ * it and keeps its own controls off the rail's buttons. Null where the column insets for the rail.
+ */
+export const SpannedRailContext = createContext<{
+  readonly edge: "left" | "right";
+  readonly width: number;
+} | null>(null);
+
+export function useSpannedRail() {
+  return use(SpannedRailContext);
 }
 
 /**
