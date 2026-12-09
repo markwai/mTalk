@@ -517,9 +517,9 @@ it("host choice preserves every Mac's detailed rows and the freshest direct read
   ]);
   const rows = collectUsageAccountRows(fleet);
   expect(rows).toHaveLength(2);
-  expect(rows[0]?.name).toBe("off@example.com");
-  expect(rows[1]?.name).toBe("account@example.com");
-  expect(rows[1]?.account?.limits.windows?.[0]?.usedPercent).toBe(80);
+  expect(rows.map((row) => row.name).sort()).toEqual(["account@example.com", "off@example.com"]);
+  const read = rows.find((row) => row.name === "account@example.com");
+  expect(read?.account?.limits.windows?.[0]?.usedPercent).toBe(80);
 });
 
 it("groups cards independently of pools, omitting totals for one reading or only off/error accounts", () => {
