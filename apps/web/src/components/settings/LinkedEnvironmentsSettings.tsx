@@ -36,8 +36,10 @@ import { useEnvironments } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope, usePreparedConnection } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {
@@ -118,9 +120,14 @@ export function LinkedEnvironmentsSettings({
     },
   );
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
+  const fleetIds = useFleetEnvironmentIds();
   const search = searchableSetting("linked-environments");
-  // A batch needs at least two other machines this app has saved.
-  const otherMachines = useEnvironments().environments.length - 1;
+  // A batch needs at least two other non-fleet machines this app has saved.
+  const otherMachines = useEnvironments().environments.filter(
+    (env) =>
+      env.environmentId !== environmentId &&
+      !(fleetIds.has(environmentId) && fleetIds.has(env.environmentId)),
+  ).length;
   return (
     <SettingsSection
       {...(isSearchTarget ? { id: search.id } : {})}
@@ -151,6 +158,7 @@ export function LinkedEnvironmentsSettings({
             key={link.environmentId}
             environmentId={environmentId}
             link={link}
+            isFleetLink={fleetIds.has(environmentId) && fleetIds.has(link.environmentId)}
           />
         ))
       )}
@@ -161,9 +169,11 @@ export function LinkedEnvironmentsSettings({
 function LinkedEnvironmentRow({
   environmentId,
   link,
+  isFleetLink,
 }: {
   readonly environmentId: EnvironmentId;
   readonly link: PeerLinkSummary;
+  readonly isFleetLink: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -191,13 +201,18 @@ function LinkedEnvironmentRow({
               pingClassName={null}
             />
             <h3 className="text-sm font-medium text-foreground">{link.label}</h3>
+            {isFleetLink ? (
+              <Badge variant="outline" size="sm">
+                <T>Linked via fleet</T>
+              </Badge>
+            ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
             {m(accessConfig[link.access].label)} · {status}
           </p>
           <p className="truncate text-xs text-muted-foreground/80">{link.urls.join(", ")}</p>
         </div>
-        {canUnlink ? (
+        {canUnlink && !isFleetLink ? (
           <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
             <Button
               size="xs"

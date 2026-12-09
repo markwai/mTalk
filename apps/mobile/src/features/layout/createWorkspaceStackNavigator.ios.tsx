@@ -45,7 +45,11 @@ import { isSettingsRoute, settingsOpenIn } from "../settings/settings-navigation
 import { workspaceRoutesOf } from "./workspace-overlay-routes";
 import { setNativelyPoppingWorkspaceRoute } from "./workspace/workspace-detail-selection";
 import { useCollapsedSplitColumn } from "./useCollapsedSplitColumn";
-import { useDeviceType, useNativeLayoutMetrics } from "../../native/native-layout-metrics";
+import {
+  useDeviceType,
+  useFoldedDuoRailEdge,
+  useNativeLayoutMetrics,
+} from "../../native/native-layout-metrics";
 
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "./AdaptiveWorkspaceLayout";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
@@ -483,6 +487,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   // when the primary screen starts appearing, including interactive back gestures.
   const [primaryVisible, setPrimaryVisible] = useState(false);
   const metrics = useNativeLayoutMetrics();
+  const foldedRailEdge = useFoldedDuoRailEdge();
   const projection = projectWorkspaceStack(props.state, (route) => {
     return isPresentedRoute(props.descriptors[route.key]?.options);
   });
@@ -502,6 +507,11 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const baseRoute = { key: `${props.state.key}:workspace`, name: "Workspace" };
   const visibleRoute = projection.detail.at(-1) ?? primaryRoute;
   const workspacePage = !workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen);
+  const topDetailSpansRail =
+    foldedRailEdge !== "none" &&
+    topDetailKey !== undefined &&
+    (descriptors[topDetailKey]?.options as AppNativeStackNavigationOptions | undefined)
+      ?.nativeContentInsetHorizontally === "exceptRail";
   const baseDescriptor: Descriptor = {
     ...primaryDescriptor,
     navigation: props.descriptors[visibleRoute.key]!.navigation,
@@ -516,7 +526,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
           projection.detail.length > 0 &&
           !primaryVisible &&
           !layout.usesSplitView &&
-          (metrics?.verticalBarEdge ?? "none") === "none"
+          ((metrics?.verticalBarEdge ?? "none") === "none" || topDetailSpansRail)
         }
       >
         {(slotWorkspace, headerOnly) => {

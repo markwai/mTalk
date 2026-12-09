@@ -67,7 +67,7 @@ export function FleetSearchHostToggle({
     return (
       <View className="self-start rounded-full border border-border-subtle px-2 py-1">
         <Text className="text-xs text-foreground-muted">
-          <T>Search host</T>
+          {route.host.automatic ? <T>Search host (automatic)</T> : <T>Search host</T>}
         </Text>
       </View>
     );
@@ -135,22 +135,23 @@ export function FleetSearchHostSummary() {
 
   if (!route.host) return null;
   const hostLabel = route.host.label ?? route.host.environmentId ?? "";
+  const isAutomatic = route.host.automatic === true;
+  const hostDisplayLabel = isAutomatic ? gt`${{ host: hostLabel }} (automatic)` : hostLabel;
   // A status read from the previous host never describes the current one.
   const current = source !== null && status?.environmentId === source ? status.value : null;
   const peers = current?.isSearchHost ? current.peers.filter((peer) => !peer.isLocal) : [];
-  const clear = () =>
+  const resetToAutomatic = () =>
     confirm({
-      title: gt`Clear the search host?`,
-      message: gt`${{ host: hostLabel }} stops mirroring the other Macs and drops what it mirrored. Fleet search then shows only what each Mac has indexed itself.`,
-      confirmText: gt`Clear search host`,
-      destructive: true,
+      title: gt`Use automatic search host?`,
+      message: gt`If another Mac is chosen automatically, ${{ host: hostLabel }} stops mirroring the other Macs and drops what it mirrored.`,
+      confirmText: gt`Use automatic`,
       onConfirm: () => void choose(null),
     });
   return (
     <View className="gap-2 rounded-2xl bg-subtle p-3">
       <Text className="text-sm font-t3-medium text-foreground">
         <T>
-          Search host: <Var>{hostLabel}</Var>
+          Search host: <Var>{hostDisplayLabel}</Var>
         </T>
       </Text>
       <Text
@@ -202,8 +203,13 @@ export function FleetSearchHostSummary() {
           </View>
         );
       })}
-      {writerId && canManage ? (
-        <Button size="compact" disabled={busy} onPress={clear} label={gt`Clear search host`} />
+      {writerId && canManage && !isAutomatic ? (
+        <Button
+          size="compact"
+          disabled={busy}
+          onPress={resetToAutomatic}
+          label={gt`Use automatic`}
+        />
       ) : null}
       {error ? (
         <Text accessibilityRole="alert" className="text-xs text-danger-foreground">

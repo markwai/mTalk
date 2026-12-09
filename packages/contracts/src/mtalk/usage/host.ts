@@ -8,6 +8,7 @@ export const UsageHostChoice = Schema.Struct({
   savedAt: IsoDateTime.check(
     Schema.makeFilter((value) => Number.isFinite(Date.parse(value)), { expected: "a finite date" }),
   ),
+  automatic: Schema.optionalKey(Schema.Boolean),
 });
 export type UsageHostChoice = typeof UsageHostChoice.Type;
 export const UsageHostSetInput = Schema.Struct({ environmentId: EnvironmentId });

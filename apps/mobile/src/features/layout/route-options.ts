@@ -51,6 +51,11 @@ export interface PageRouteOptions {
   readonly duoMinimize?: "never" | "onScrollUp";
   /** The page is the root of its column, so it never shows Back. */
   readonly root?: boolean;
+  /**
+   * The page spans the folded Duo's rail and the workspace tabs leave it, like Messages in a
+   * conversation. The rail's Back and overflow float over the page.
+   */
+  readonly spansRail?: boolean;
 }
 
 /** A page in the workspace: pushed on compact windows, a column page on wide ones. */
@@ -62,6 +67,7 @@ export function pageRoute(options: PageRouteOptions = {}): AppScreenOptions {
       ? { unstable_headerMinimizationBehavior: options.duoMinimize }
       : undefined),
     ...(options.root ? { headerBackVisible: false } : undefined),
+    ...(options.spansRail ? { nativeContentInsetHorizontally: "exceptRail" } : undefined),
   };
 }
 

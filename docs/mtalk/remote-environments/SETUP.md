@@ -10,8 +10,9 @@ End-to-end guide to install mTalk across multiple Macs (including mixed work/per
 
 Open `https://github.com/new?name=mtalk-config&visibility=private` and create the empty private repository.
 
-- This repo holds only non-secret metadata (`profile.json`, `environments/<envId>.json`, `repos.json`).
+- This repo holds only non-secret metadata (`profile.json`, `environments/<envId>.json`, `removed/<envId>.json`, `usage-host.json`, `search-host.json`, `repos.json`).
 - Tunnel tokens, Cloudflare API tokens, and DPoP session keys **never** leave local `~/.mtalk/` storage.
+- Fleet auth exchanges verify `X-OAuth-Client-Id` on GitHub `/user` so only tokens issued by your fleet's GitHub App are trusted (PATs, `gh` CLI tokens, and other apps are rejected with HTTP 403).
 
 ### 2. Create one free GitHub App (Device Flow)
 
@@ -99,14 +100,28 @@ mtalk service install
 
 ---
 
-## Part 4 — Connect the Whole Fleet in 1 Click
+## Part 4 — Automatic Fleet Links, Search Host, and Connecting Your App
 
-### On each Mac
+### Automatic peer links & fleet search (zero clicks on Macs)
 
-Open **Settings → Environments → GitHub Fleet Profile** and click **Connect all**:
+Once two or more Macs are signed into the same GitHub App and `mtalk-config` repo:
 
-- Registers every published route per Mac (`LAN` → `Tailscale` → `Cloudflare HTTPS`), so traffic stays local at home and automatically switches to Cloudflare HTTPS away from home.
-- Automatically establishes full-access **Peer Links** between Macs, unlocking **Fleet FTS5 cross-Mac search**, **Fleet Repo Catalog**, and **cross-Mac agent delegation** in the same click.
+- **Automatic peer links:** Every fleet Mac automatically links out (full access) to every other reachable fleet Mac on server start, when a new Mac joins the fleet, and on every periodic sync (~5 min). Existing hand-made fenced links keep their access level, offline Macs are skipped and retried, and links revoked on the receiving side heal at the next sync.
+- **Per-Mac switch:** Toggle **Fleet links on this Mac** in **Settings → Environments** to turn fleet linking on or off for that Mac.
+- **Automatic search host:** When no search host is set, a fleet Mac automatically writes the lowest eligible `environmentId` (new-build Mac with a credential-safe Tailscale or Cloudflare endpoint) to `search-host.json`, flagged automatic. You can override it explicitly or switch back with **Use automatic**.
+
+### Connect the desktop/web app to your other Macs
+
+Open **Settings → Environments → Your mTalk Fleet** and click **Connect all** (or **Connect** on individual Macs):
+
+- Registers every published route per Mac (`LAN` → `Tailscale` → `Cloudflare HTTPS`) in this client app, so traffic stays local at home and automatically switches to Cloudflare HTTPS away from home.
+- Peer links are handled automatically in the background and appear as **Linked via fleet** in Linked environments and the Environments map.
+
+### Removing a Mac (or handling a lost/stolen Mac)
+
+- **Remove a Mac:** Click **Remove this Mac from fleet** or **Remove** on any Mac's row in **Settings → Environments** (desktop/web or iPhone), or run `mtalk profile remove [--environment-id <id>]`. Signing out (`Sign out` / `mtalk profile logout`) also removes this Mac from the fleet.
+- Removal writes `removed/<envId>.json` first, deletes `environments/<envId>.json`, unlinks outbound fleet links, and causes every remaining Mac to revoke inbound fleet link sessions and feed tokens at its next sync (live Macs relink within one sync). Click **Join fleet** (or sign in again / `mtalk profile join`) to clear the marker and rejoin.
+- **Lost or stolen Mac:** Remove it from any device (including your iPhone), then revoke your mTalk GitHub App authorization on GitHub and sign in again on your remaining Macs and phone.
 
 ### On your iPhone
 
@@ -116,7 +131,7 @@ Open **Settings → Environments → GitHub Fleet Profile** and click **Connect 
    ```
    _(Pass `EXPO_PUBLIC_MTALK_GITHUB_CLIENT_ID=Iv23...` when building to hide the Client ID input by default.)_
 2. Open **mTalk → Add environment → Sign in with GitHub** → enter the 8-character code → tap **Connect all Macs**.
-3. Works on home Wi-Fi (LAN) and on 5G with VPN off (Cloudflare HTTPS).
+3. Works on home Wi-Fi (LAN) and on 5G with VPN off (Cloudflare HTTPS). You can also remove any Mac from your fleet directly from your phone using its GitHub sign-in.
 
 ---
 

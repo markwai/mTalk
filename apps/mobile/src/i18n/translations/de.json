@@ -280,11 +280,6 @@
     " braucht möglicherweise ein Update, bevor es verknüpfte Threads lesen kann."
   ],
   "7e59fcb08a09e02e": ["Verknüpfte Umgebungen ist auf ", ["via"], " deaktiviert"],
-  "568fddcf0fabb55d": [
-    "Aktiviere es in den Einstellungen → Labs von ",
-    ["via"],
-    ", um Threads auf den damit verknüpften Rechnern zu lesen."
-  ],
   "8c390d604223f58f": [["via"], " ist nicht mehr mit ", ["label"], " verknüpft"],
   "3a6f11d4be6c0bfe": [
     "Verknüpfe es erneut in den Einstellungen → Verbindungen von ",
@@ -6497,12 +6492,6 @@
     " spiegelt sie von Anfang an neu."
   ],
   "79f17d010439a5a9": "Zum Suchhost machen",
-  "b7b7a86613f67b05": "Suchhost entfernen?",
-  "d368731dda36a2e2": [
-    ["host"],
-    " spiegelt die anderen Macs nicht mehr und verwirft, was gespiegelt wurde. Die Fleet-Suche zeigt dann nur, was jeder Mac selbst indiziert hat."
-  ],
-  "eae8a3dcb21d4805": "Suchhost entfernen",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -10861,8 +10850,6 @@
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
   "af6b4f3907152a1f": "Hält zusammengehörige Threads eines Rechners in der Thread-Liste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Schalte es für jeden Rechner ein. Gruppen erstellst und bearbeitest du im Web oder auf dem Desktop.",
-  "1c1929d5704758d3": "Verknüpfte Umgebungen",
-  "b6fc9ad9c3d3d879": "Lass Agenten auf einem Rechner auf deinen anderen Rechnern arbeiten und deren Agenten auf ihm. Standardmäßig an. Solange es aus ist, startet nichts Neues über eine Verknüpfung; laufende Aufgaben werden beendet.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "2647dcfe9ba03e6e": "Auf einem Mac neue Worktrees aus einem im mTalk-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "053874d81eaeaa89": "Nutzungslimits",
@@ -13946,5 +13933,24 @@
     " hat noch keine gesammelten Daten. Direkte Messwerte werden angezeigt."
   ],
   "b7ab751b843ff425": "Reihenfolge zurücksetzen",
-  "d84506957044dd87": "Wähle in den Einstellungen einen Nutzungshost, um eine Kontoreihenfolge zu speichern."
+  "d84506957044dd87": "Wähle in den Einstellungen einen Nutzungshost, um eine Kontoreihenfolge zu speichern.",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "f0d321812ac7d718": "Removing…",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "ff1ac38dcb16dfd4": "Linked via fleet"
 }

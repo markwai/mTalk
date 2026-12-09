@@ -272,11 +272,6 @@
     " necesite actualizarse para poder leer hilos vinculados."
   ],
   "7e59fcb08a09e02e": ["Entornos vinculados está desactivado en ", ["via"]],
-  "568fddcf0fabb55d": [
-    "Actívalo en Ajustes → Labs de ",
-    ["via"],
-    " para leer hilos de las máquinas que vincula."
-  ],
   "8c390d604223f58f": [["via"], " ya no está vinculado a ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Vuelve a vincularlo en Ajustes → Conexiones de ",
@@ -6451,12 +6446,6 @@
     " empieza a replicarlos desde cero."
   ],
   "79f17d010439a5a9": "Hacer host de búsqueda",
-  "b7b7a86613f67b05": "¿Quitar el host de búsqueda?",
-  "d368731dda36a2e2": [
-    ["host"],
-    " deja de replicar los otros Mac y descarta lo replicado. La búsqueda en la flota mostrará solo lo que cada Mac indexó por sí mismo."
-  ],
-  "eae8a3dcb21d4805": "Quitar host de búsqueda",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -10853,8 +10842,6 @@
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
   "af6b4f3907152a1f": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Crea y edita los grupos en la web o en el escritorio.",
-  "1c1929d5704758d3": "Entornos vinculados",
-  "b6fc9ad9c3d3d879": "Permite que los agentes de una máquina trabajen en tus otras máquinas, y los de ellas en esta. Activado de forma predeterminada. Mientras esté desactivado, no se inicia nada nuevo a través de un vínculo; las tareas en curso terminan.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
   "2647dcfe9ba03e6e": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de mTalk en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "053874d81eaeaa89": "Límites de uso",
@@ -13916,5 +13903,24 @@
     " aún no tiene una instantánea recopilada. Se muestran las lecturas directas."
   ],
   "b7ab751b843ff425": "Restablecer orden",
-  "d84506957044dd87": "Elige un host de uso en Ajustes para guardar el orden de las cuentas."
+  "d84506957044dd87": "Elige un host de uso en Ajustes para guardar el orden de las cuentas.",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "f0d321812ac7d718": "Removing…",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "ff1ac38dcb16dfd4": "Linked via fleet"
 }

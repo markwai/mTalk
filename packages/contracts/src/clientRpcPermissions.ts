@@ -150,6 +150,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkSearchHostClear]: AuthAccessWriteScope,
   [WS_METHODS.mtalkProfileSyncNow]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkProfileSignOut]: AuthAccessWriteScope,
+  [WS_METHODS.mtalkProfileRemoveEnvironment]: AuthAccessWriteScope,
+  [WS_METHODS.mtalkProfileRejoinFleet]: AuthAccessWriteScope,
   [WS_METHODS.mtalkProfileMintRemotePairing]: AuthAccessWriteScope,
   [WS_METHODS.mtalkUpdateApply]: AuthAccessWriteScope,
 } as const;

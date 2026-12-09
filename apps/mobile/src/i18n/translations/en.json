@@ -252,11 +252,6 @@
   "19f516bedbfd712b": ["Could not read this thread through ", ["via"]],
   "7f700cec3baf64a3": [["via"], " may need an update before it can read linked threads."],
   "7e59fcb08a09e02e": ["Linked environments is off on ", ["via"]],
-  "568fddcf0fabb55d": [
-    "Turn it on in ",
-    ["via"],
-    "'s Settings → Labs to read threads on the machines it links to."
-  ],
   "8c390d604223f58f": [["via"], " is no longer linked to ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Link it again in ",
@@ -6313,12 +6308,6 @@
     " starts mirroring them from the beginning."
   ],
   "79f17d010439a5a9": "Make search host",
-  "b7b7a86613f67b05": "Clear the search host?",
-  "d368731dda36a2e2": [
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored. Fleet search then shows only what each Mac has indexed itself."
-  ],
-  "eae8a3dcb21d4805": "Clear search host",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -10666,8 +10655,6 @@
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "2f50aa20dc2b1bf0": "Thread groups",
   "af6b4f3907152a1f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
-  "1c1929d5704758d3": "Linked environments",
-  "b6fc9ad9c3d3d879": "Let agents on a machine work on your other machines, and theirs on it. On by default. While off, nothing new starts over a link; running tasks finish.",
   "eaa192350a5a77de": "Fast worktree checkout",
   "2647dcfe9ba03e6e": "On a Mac, clone new worktrees from a checkout cached in the mTalk home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "053874d81eaeaa89": "Usage limits",
@@ -13684,5 +13671,24 @@
     " has no gathered snapshot yet. Direct readings are shown."
   ],
   "b7ab751b843ff425": "Reset order",
-  "d84506957044dd87": "Choose a usage host in Settings to save an account order."
+  "d84506957044dd87": "Choose a usage host in Settings to save an account order.",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "f0d321812ac7d718": "Removing…",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "ff1ac38dcb16dfd4": "Linked via fleet"
 }

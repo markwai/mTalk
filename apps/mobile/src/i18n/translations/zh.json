@@ -220,7 +220,6 @@
   "19f516bedbfd712b": ["无法通过 ", ["via"], " 读取此会话"],
   "7f700cec3baf64a3": [["via"], " 可能需要更新后才能读取关联的会话。"],
   "7e59fcb08a09e02e": [["via"], " 上的关联环境已关闭"],
-  "568fddcf0fabb55d": ["在 ", ["via"], " 的设置 → Labs 中开启，即可读取其关联机器上的会话。"],
   "8c390d604223f58f": [["via"], " 已不再关联 ", ["label"]],
   "3a6f11d4be6c0bfe": ["在 ", ["via"], " 的设置 → 连接中重新关联，即可从这里读取其会话。"],
   "47719334d5ef34c0": [["via"], " 到 ", ["label"], " 的关联已过期"],
@@ -5833,12 +5832,6 @@
     " 将从头开始镜像它们。"
   ],
   "79f17d010439a5a9": "设为搜索主机",
-  "b7b7a86613f67b05": "清除搜索主机？",
-  "d368731dda36a2e2": [
-    ["host"],
-    " 将停止镜像其他 Mac 并删除已镜像的内容。之后舰队搜索只显示每台 Mac 自己索引的内容。"
-  ],
-  "eae8a3dcb21d4805": "清除搜索主机",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -9855,8 +9848,6 @@
   "305873990baf4738": "按项目文件夹对侧边栏的会话分组。置顶会话保留在顶部，“稍后处理”和“已搞定”分组显示在文件夹下方。",
   "2f50aa20dc2b1bf0": "会话分组",
   "af6b4f3907152a1f": "将一台机器上相关的会话与其他项目和机器的会话一起归拢在会话列表中。该机器上的智能体可以读取和更改分组。请为每台机器分别开启。请在网页端或桌面端创建和编辑分组。",
-  "1c1929d5704758d3": "关联环境",
-  "b6fc9ad9c3d3d879": "让一台机器上的智能体在你的其他机器上工作，也让其他机器的智能体在它上面工作。默认开启。关闭时，不会通过关联启动新任务；正在运行的任务会继续完成。",
   "eaa192350a5a77de": "快速创建工作树",
   "2647dcfe9ba03e6e": "在 Mac 上，从缓存在 mTalk 主目录中的工作副本克隆新的工作树，无需逐个写入每个文件。无法使用时改为 Git 的常规检出。关闭后会删除缓存。",
   "053874d81eaeaa89": "用量限制",
@@ -12728,5 +12719,24 @@
     " 尚无收集的快照。正在显示直接读取的数据。"
   ],
   "b7ab751b843ff425": "重置顺序",
-  "d84506957044dd87": "请在设置中选择用量主机以保存账户顺序。"
+  "d84506957044dd87": "请在设置中选择用量主机以保存账户顺序。",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "f0d321812ac7d718": "Removing…",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "ff1ac38dcb16dfd4": "Linked via fleet"
 }

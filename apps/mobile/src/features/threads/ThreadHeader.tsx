@@ -1,6 +1,7 @@
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
+import { CommonActions, StackActions, useNavigation } from "@react-navigation/native";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -11,6 +12,8 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
+import { useSpannedRail } from "../../native/native-layout-metrics";
+import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
 import {
   useAdaptiveWorkspaceLayout,
@@ -39,7 +42,10 @@ export function ThreadHeader(props: {
   const gt = useGT();
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
-  const { toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
+  const navigation = useNavigation();
+  const spansRail = useSpannedRail() !== null;
+  const workspaceTabs = useWorkspaceTabControls();
+  const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
@@ -48,18 +54,52 @@ export function ThreadHeader(props: {
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
-  const actions: AppBarAction[] = props.hasThreadCwd
+  // A thread spanning the folded Duo's rail has no workspace tabs beside it.
+  const actions: AppBarAction[] = spansRail
     ? [
         {
-          accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
-          icon: "folder",
-          selected: filesVisible,
-          disabled: !props.gitControls.canOpenFiles,
-          separateBackground: false,
-          onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
+          accessibilityLabel: gt`Search threads`,
+          icon: "magnifyingglass",
+          onPress: () => {
+            const atList = navigation.getState()?.routes[0]?.name === "Home";
+            navigation.dispatch(
+              atList
+                ? StackActions.popToTop()
+                : CommonActions.reset({ index: 0, routes: [{ name: "Home" }] }),
+            );
+            // A draft that is sending refuses to leave; its tab and search stay as they are.
+            if (navigation.isFocused()) return;
+            workspaceTabs?.dispatch({
+              type: "scroll",
+              tab: "threads",
+              offset: workspaceTabs.getScrollOffset("threads"),
+            });
+            workspaceTabs?.dispatch({ type: "select", tab: "threads" });
+            // The list focuses an active search itself once it is back on screen.
+            workspaceTabs?.dispatch({ type: "search", tab: "threads" });
+          },
         },
+        ...(props.draft
+          ? []
+          : [
+              {
+                accessibilityLabel: gt`New task`,
+                icon: "square.and.pencil" as const,
+                onPress: startNewTask,
+              },
+            ]),
       ]
     : [];
+  if (props.hasThreadCwd) {
+    actions.push({
+      accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
+      icon: "folder",
+      selected: filesVisible,
+      disabled: !props.gitControls.canOpenFiles,
+      separateBackground: false,
+      onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
+    });
+  }
   if (props.cwd && serverConfig?.availableEditors.includes("devin")) {
     actions.push({
       accessibilityLabel: gt`Open in ${{ editor: "Devin" }}`,

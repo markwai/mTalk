@@ -244,7 +244,6 @@
   "19f516bedbfd712b": [["via"], "을(를) 통해 이 스레드를 읽지 못했습니다"],
   "7f700cec3baf64a3": ["연결된 스레드를 읽으려면 ", ["via"], "을(를) 업데이트해야 할 수 있습니다."],
   "7e59fcb08a09e02e": [["via"], "에서 연결된 환경이 꺼져 있습니다"],
-  "568fddcf0fabb55d": [["via"], "의 설정 → Labs에서 켜면 연결된 기기의 스레드를 읽을 수 있습니다."],
   "8c390d604223f58f": [["via"], "이(가) 더 이상 ", ["label"], "에 연결되어 있지 않습니다"],
   "3a6f11d4be6c0bfe": [
     "여기에서 스레드를 읽으려면 ",
@@ -5993,12 +5992,6 @@
     "이(가) 처음부터 미러링을 시작합니다."
   ],
   "79f17d010439a5a9": "검색 호스트로 설정",
-  "b7b7a86613f67b05": "검색 호스트를 해제할까요?",
-  "d368731dda36a2e2": [
-    ["host"],
-    "은(는) 다른 Mac의 미러링을 중지하고 미러링한 내용을 삭제합니다. 이후 플릿 검색에는 각 Mac이 직접 색인한 내용만 표시됩니다."
-  ],
-  "eae8a3dcb21d4805": "검색 호스트 해제",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -10123,8 +10116,6 @@
   "305873990baf4738": "사이드바 스레드를 프로젝트 폴더로 묶습니다. 고정된 스레드는 맨 위에, 다시 알림과 정리됨은 폴더 아래에 유지됩니다.",
   "2f50aa20dc2b1bf0": "스레드 그룹",
   "af6b4f3907152a1f": "머신의 관련된 스레드를 다른 프로젝트와 머신의 스레드와 함께 스레드 목록에서 묶습니다. 해당 머신의 에이전트가 그룹을 읽고 변경할 수 있습니다. 머신마다 켜세요. 그룹은 웹이나 데스크톱에서 만들고 편집하세요.",
-  "1c1929d5704758d3": "연결된 환경",
-  "b6fc9ad9c3d3d879": "한 머신의 에이전트가 다른 머신에서, 다른 머신의 에이전트가 이 머신에서 작업하도록 허용합니다. 기본적으로 켜져 있습니다. 꺼져 있으면 링크를 통해 새 작업이 시작되지 않으며, 실행 중인 작업은 끝까지 진행됩니다.",
   "eaa192350a5a77de": "빠른 워크트리 체크아웃",
   "2647dcfe9ba03e6e": "Mac에서 모든 파일을 쓰는 대신 mTalk 홈 폴더에 캐시된 체크아웃에서 새 워크트리를 복제합니다. 불가능하면 Git의 일반 체크아웃을 사용합니다. 끄면 캐시가 삭제됩니다.",
   "053874d81eaeaa89": "사용량 한도",
@@ -13042,5 +13033,24 @@
     "에 아직 수집된 스냅샷이 없습니다. 직접 읽은 값을 표시합니다."
   ],
   "b7ab751b843ff425": "순서 초기화",
-  "d84506957044dd87": "계정 순서를 저장하려면 설정에서 사용량 호스트를 선택하세요."
+  "d84506957044dd87": "계정 순서를 저장하려면 설정에서 사용량 호스트를 선택하세요.",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "f0d321812ac7d718": "Removing…",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "ff1ac38dcb16dfd4": "Linked via fleet"
 }

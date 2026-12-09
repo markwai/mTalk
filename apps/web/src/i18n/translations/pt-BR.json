@@ -272,11 +272,6 @@
     " precise de uma atualização para ler threads vinculadas."
   ],
   "7e59fcb08a09e02e": ["Ambientes vinculados está desativado em ", ["via"]],
-  "568fddcf0fabb55d": [
-    "Ative em Configurações → Labs de ",
-    ["via"],
-    " para ler threads das máquinas vinculadas a ele."
-  ],
   "8c390d604223f58f": [["via"], " não está mais vinculado a ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Vincule novamente em Configurações → Conexões de ",
@@ -9331,11 +9326,6 @@
   "3c508acf751e65ff": "Conteúdo gravado depois",
   "d3d4906c67de01ee": "Explorador de Arquivos",
   "3a046338454e5d36": "Arquivos",
-  "f228c4999fe197a4": [
-    "Remover o host de pesquisa? ",
-    ["host"],
-    " para de espelhar os outros Macs e descarta o que espelhou. A busca na frota mostrará só o que cada Mac indexou sozinho."
-  ],
   "a7c73e2d7141807e": [
     "Trocar o host de pesquisa? ",
     ["host"],
@@ -9383,7 +9373,6 @@
   ],
   "25e3e067aeee37b9": "Entre no GitHub em um Mac conectado para escolher o host de pesquisa.",
   "82a4150fcce91c7c": "Tornar host de pesquisa",
-  "3b2b5e3714b720a2": "Remover host de pesquisa",
   "712c3bfc26feaee1": [
     "Espelhado em ",
     {
@@ -9554,10 +9543,8 @@
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
-  "a6487a1c5737a863": "Signed out of GitHub Fleet",
   "4cd73ea58480e55a": "Selected config repository",
   "8619349a112de4e3": "mTalk Desktop",
-  "45712926cb2e7556": "mTalk Peer Link",
   "6e7b13e85e075f50": ["Conectado a ", ["label"]],
   "b7637d8c892a1582": ["Could not connect to ", ["label"]],
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
@@ -17633,11 +17620,6 @@
   "e39e295ef3422539": "Endereços",
   "cad025754d337625": "Vinculado",
   "1348ec7fbac528d1": "Último contato",
-  "d9a46f4bf2c1570d": [
-    "Para vincular a partir de ",
-    ["label"],
-    ", ative Ambientes vinculados nos ajustes de Labs dessa máquina."
-  ],
   "c1bca9ffd214ed5b": ["Este app não tem permissão para ler os vínculos de ", ["label"], "."],
   "33eebd6e0005965c": ["Não foi possível carregar os vínculos de ", ["label"], ": ", ["error"]],
   "e0817800dcff657b": "Carregando ambientes vinculados…",
@@ -17970,16 +17952,6 @@
       "c": "Compartilhamento"
     },
     ". Desativar encerra todos os links de convidado."
-  ],
-  "b549ec3f9b40ee13": [
-    "Permite que os agentes daqui trabalhem nas suas outras máquinas, e os delas aqui. Ativado por padrão; vincule máquinas em",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Conexões"
-    },
-    ". Enquanto desativado, nada novo começa por um vínculo; as tarefas em execução terminam."
   ],
   "7a6d8583ef46648e": [
     "Permite que o painel Dispositivo reserve simuladores e emuladores do seu próprio pool",
@@ -21690,7 +21662,6 @@
   "c5fe746ec731243f": "acessibilidade a11y leitor de tela nvda jaws voiceover orca narrador fala anunciar ler em voz alta mensagens atividade etapas",
   "6a6e92b79568d715": "acessibilidade a11y leitor de tela nvda jaws voiceover orca narrador título da janela título da aba alt tab barra de tarefas status da thread ordem trabalhando aprovação",
   "88a0f175a2ee5030": "beta compartilhar convidado convite link colega acompanhar t3 connect túnel",
-  "5100b41c18d510a4": "beta vincular outra máquina vps par agentes trabalham lá delegar",
   "250a9fc4b7e8bbda": "beta workflow execuções duráveis automação etapas agendamento webhook pasta",
   "ad9c3407cab83d7a": "workflow histórico retenção excluir antigas execuções ignoradas webhook history retention skipped runs",
   "7e4e0b984dd8e00d": "beta tab autocompletar prever próxima mensagem claude codex texto fantasma",
@@ -23938,5 +23909,50 @@
   "467acaea17067f16": "Nova conversa · nova árvore de trabalho",
   "3a3852c2173654c4": ["Anexos: ", ["count"]],
   "c4edac8515496581": "Não foi possível recuperar os anexos após recarregar. Anexe-os novamente antes de tentar de novo.",
-  "2732d4869befee21": ["Respondeu ", ["age"], " ", ["suffix"]]
+  "2732d4869befee21": ["Respondeu ", ["age"], " ", ["suffix"]],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "8ade96131db0caf5": [
+    "Use the automatic search host? If another Mac is chosen, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "89c133b9421d4e2d": "Use automatic",
+  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
+  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
+  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
+  "6a2fc01e2da20953": [
+    "Remove ",
+    ["label"],
+    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
+  ],
+  "a565bb14fc659479": "Removed this Mac from the fleet",
+  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
+  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
+  "326b6374b14171ef": "Rejoined the fleet",
+  "198498b7cfbdf767": "Could not rejoin the fleet",
+  "9883da8cda4e5a19": "Could not update fleet links setting",
+  "e5c19108b5fbb34b": "Fleet links on this Mac",
+  "5b7851c25acdca4e": "This Mac",
+  "3d291fc1679cc142": "Fleet links on this Mac",
+  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
+  "0637a117f285fe37": "This Mac was removed from the fleet",
+  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
+  "ca0801059c6c9172": "Joining…",
+  "e8f579df424e4e63": "Join fleet",
+  "235f25266f14adb6": "Removing…",
+  "809d555061380068": "Remove this Mac from fleet",
+  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "18aebc8e2a7d376f": [
+    "To link from ",
+    ["label"],
+    ", turn on Fleet links on this Mac in Settings → Environments."
+  ],
+  "ce5be1dde602b583": "Linked via fleet",
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
 }

@@ -2,14 +2,17 @@
 // @effect-diagnostics globalTimers:off -- Pure fetch client owns its AbortController timeout across runtimes.
 import * as Schema from "effect/Schema";
 import {
+  type AuthMcpClientAccess,
   MTALK_FLEET_AUTH_EXCHANGE_ROUTE,
   type MtalkConfigRepoRef,
   type MtalkEndpointKind,
   type MtalkFleetAuthExchangeResponse,
   type MtalkPublishedEndpoint,
   type MtalkPublishedEnvironment,
+  type MtalkRemovedEnvironment,
   type MtalkUserProfileDoc,
 } from "@t3tools/contracts";
+import { carriesLinkCredentials } from "../hostClassification.ts";
 
 const ENDPOINT_CONNECT_PRIORITY: Record<MtalkEndpointKind, number> = {
   lan: 0,
@@ -382,6 +385,95 @@ export class GitHubRepoWriteError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("GitHubRepoWriteError", { status: Schema.Number, message: Schema.String }) {}
 
+const isGitHubRepoWriteError = Schema.is(GitHubRepoWriteError);
+
+export function safeEnvironmentFileKey(environmentId: string): string {
+  return environmentId.replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+export function isEligibleAutomaticSearchHost(environment: MtalkPublishedEnvironment): boolean {
+  return (
+    environment.autoLink === true &&
+    environment.endpoints.some((endpoint) => carriesLinkCredentials(endpoint.url))
+  );
+}
+
+/**
+ * Deterministic D5 automatic search host pick: lowest environment ID (code-unit order) among
+ * non-removed, new-build Macs with at least one credential-safe address.
+ */
+export function pickAutomaticSearchHost(
+  environments: ReadonlyArray<MtalkPublishedEnvironment>,
+): MtalkPublishedEnvironment | null {
+  let best: MtalkPublishedEnvironment | null = null;
+  for (const environment of environments) {
+    if (!isEligibleAutomaticSearchHost(environment)) continue;
+    if (best === null || environment.environmentId < best.environmentId) {
+      best = environment;
+    }
+  }
+  return best;
+}
+
+async function withRepoWriteRetry<A>(run: (attempt: number) => Promise<A>): Promise<A> {
+  const maxAttempts = 3;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      return await run(attempt);
+    } catch (error) {
+      if (
+        attempt < maxAttempts - 1 &&
+        isGitHubRepoWriteError(error) &&
+        (error.status === 409 || error.status === 422)
+      ) {
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error("Config repository write failed after conflict retries.");
+}
+
+export async function deleteGitHubRepoFile(
+  input: {
+    readonly accessToken: string;
+    readonly owner: string;
+    readonly repo: string;
+    readonly filePath: string;
+    readonly message: string;
+    readonly sha: string;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  const encodedPath = input.filePath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  const response = await fetchImpl(
+    `${GITHUB_API_BASE}/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/contents/${encodedPath}`,
+    {
+      method: "DELETE",
+      headers: {
+        ...githubApiHeaders(input.accessToken),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: input.message,
+        sha: input.sha,
+      }),
+    },
+  );
+  if (response.status === 404) return false;
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new GitHubRepoWriteError({
+      status: response.status,
+      message: `Failed to delete ${input.filePath} (${response.status}): ${body.slice(0, 200)}`,
+    });
+  }
+  return true;
+}
+
 export async function writeGitHubRepoFile(
   input: {
     readonly accessToken: string;
@@ -424,21 +516,21 @@ export async function writeGitHubRepoFile(
   return data.content?.sha ?? "";
 }
 
-export async function listPublishedEnvironmentsInRepo(
+export async function listRemovedEnvironmentsInRepo(
   input: {
     readonly accessToken: string;
     readonly owner: string;
     readonly repo: string;
   },
   fetchImpl: typeof fetch = fetch,
-): Promise<ReadonlyArray<MtalkPublishedEnvironment>> {
+): Promise<ReadonlyArray<MtalkRemovedEnvironment>> {
   const response = await fetchImpl(
-    `${GITHUB_API_BASE}/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/contents/environments`,
+    `${GITHUB_API_BASE}/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/contents/removed`,
     { headers: githubApiHeaders(input.accessToken) },
   );
   if (response.status === 404) return [];
   if (!response.ok) {
-    throw new Error(`Failed to list environments directory (${response.status}).`);
+    throw new Error(`Failed to list removed directory (${response.status}).`);
   }
   const entries = (await response.json()) as ReadonlyArray<{
     type?: string;
@@ -446,6 +538,82 @@ export async function listPublishedEnvironmentsInRepo(
     path?: string;
   }>;
   if (!Array.isArray(entries)) return [];
+
+  const jsonFiles = entries.filter(
+    (entry) =>
+      entry.type === "file" &&
+      typeof entry.path === "string" &&
+      typeof entry.name === "string" &&
+      entry.name.endsWith(".json"),
+  );
+
+  const results = await Promise.all(
+    jsonFiles.map(async (entry) => {
+      const file = await readGitHubRepoFile(
+        {
+          accessToken: input.accessToken,
+          owner: input.owner,
+          repo: input.repo,
+          filePath: entry.path!,
+        },
+        fetchImpl,
+      );
+      if (!file) return null;
+      try {
+        const parsed = JSON.parse(file.content) as MtalkRemovedEnvironment;
+        if (
+          parsed &&
+          parsed.version === 1 &&
+          typeof parsed.environmentId === "string" &&
+          typeof parsed.removedAt === "string"
+        ) {
+          return parsed;
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+
+  return results
+    .filter((item): item is MtalkRemovedEnvironment => item !== null)
+    .sort((a, b) => a.environmentId.localeCompare(b.environmentId));
+}
+
+export async function listFleetRepoDirectory(
+  input: {
+    readonly accessToken: string;
+    readonly owner: string;
+    readonly repo: string;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<{
+  readonly environments: ReadonlyArray<MtalkPublishedEnvironment>;
+  readonly removed: ReadonlyArray<MtalkRemovedEnvironment>;
+  readonly rawEnvironmentIds: ReadonlySet<string>;
+}> {
+  const [removed, rawResponse] = await Promise.all([
+    listRemovedEnvironmentsInRepo(input, fetchImpl),
+    fetchImpl(
+      `${GITHUB_API_BASE}/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/contents/environments`,
+      { headers: githubApiHeaders(input.accessToken) },
+    ),
+  ]);
+  if (rawResponse.status === 404) {
+    return { environments: [], removed, rawEnvironmentIds: new Set() };
+  }
+  if (!rawResponse.ok) {
+    throw new Error(`Failed to list environments directory (${rawResponse.status}).`);
+  }
+  const entries = (await rawResponse.json()) as ReadonlyArray<{
+    type?: string;
+    name?: string;
+    path?: string;
+  }>;
+  if (!Array.isArray(entries)) {
+    return { environments: [], removed, rawEnvironmentIds: new Set() };
+  }
 
   const jsonFiles = entries.filter(
     (entry) =>
@@ -485,9 +653,158 @@ export async function listPublishedEnvironmentsInRepo(
     }),
   );
 
-  return results
-    .filter((item): item is MtalkPublishedEnvironment => item !== null)
+  const valid = results.filter((item): item is MtalkPublishedEnvironment => item !== null);
+  const rawEnvironmentIds = new Set<string>(valid.map((item) => item.environmentId));
+  const removedIds = new Set<string>(removed.map((item) => item.environmentId));
+  const environments = valid
+    .filter((item) => !removedIds.has(item.environmentId))
     .sort((a, b) => a.label.localeCompare(b.label));
+  return { environments, removed, rawEnvironmentIds };
+}
+
+export async function listPublishedEnvironmentsInRepo(
+  input: {
+    readonly accessToken: string;
+    readonly owner: string;
+    readonly repo: string;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<ReadonlyArray<MtalkPublishedEnvironment>> {
+  const { environments } = await listFleetRepoDirectory(input, fetchImpl);
+  return environments;
+}
+
+export async function writeRemovalMarkerInRepo(
+  input: {
+    readonly accessToken: string;
+    readonly owner: string;
+    readonly repo: string;
+    readonly marker: MtalkRemovedEnvironment;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const filePath = `removed/${safeEnvironmentFileKey(input.marker.environmentId)}.json`;
+  const content = `${JSON.stringify(input.marker, null, 2)}\n`;
+  await withRepoWriteRetry(async () => {
+    const existing = await readGitHubRepoFile(
+      {
+        accessToken: input.accessToken,
+        owner: input.owner,
+        repo: input.repo,
+        filePath,
+      },
+      fetchImpl,
+    );
+    await writeGitHubRepoFile(
+      {
+        accessToken: input.accessToken,
+        owner: input.owner,
+        repo: input.repo,
+        filePath,
+        content,
+        message: `chore(mtalk): mark ${input.marker.label ?? input.marker.environmentId} removed from fleet`,
+        sha: existing?.sha ?? null,
+      },
+      fetchImpl,
+    );
+  });
+}
+
+export async function deletePublishedEnvironmentInRepo(
+  input: {
+    readonly accessToken: string;
+    readonly owner: string;
+    readonly repo: string;
+    readonly environmentId: string;
+    readonly label?: string | null;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  const filePath = `environments/${safeEnvironmentFileKey(input.environmentId)}.json`;
+  return withRepoWriteRetry(async () => {
+    const existing = await readGitHubRepoFile(
+      {
+        accessToken: input.accessToken,
+        owner: input.owner,
+        repo: input.repo,
+        filePath,
+      },
+      fetchImpl,
+    );
+    if (!existing) return false;
+    return deleteGitHubRepoFile(
+      {
+        accessToken: input.accessToken,
+        owner: input.owner,
+        repo: input.repo,
+        filePath,
+        message: `chore(mtalk): remove ${input.label ?? input.environmentId} from fleet`,
+        sha: existing.sha,
+      },
+      fetchImpl,
+    );
+  });
+}
+
+/**
+ * Removes an environment from the fleet config repo: writes the removal marker FIRST so it takes
+ * precedence over any resurrected file, then deletes `environments/<id>.json`.
+ */
+export async function removeEnvironmentFromRepo(
+  input: {
+    readonly accessToken: string;
+    readonly owner: string;
+    readonly repo: string;
+    readonly marker: MtalkRemovedEnvironment;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  await writeRemovalMarkerInRepo(input, fetchImpl);
+  await deletePublishedEnvironmentInRepo(
+    {
+      accessToken: input.accessToken,
+      owner: input.owner,
+      repo: input.repo,
+      environmentId: input.marker.environmentId,
+      ...(input.marker.label !== undefined ? { label: input.marker.label } : {}),
+    },
+    fetchImpl,
+  );
+}
+
+export async function clearRemovalMarkerInRepo(
+  input: {
+    readonly accessToken: string;
+    readonly owner: string;
+    readonly repo: string;
+    readonly environmentId: string;
+  },
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  const filePath = `removed/${safeEnvironmentFileKey(input.environmentId)}.json`;
+  return withRepoWriteRetry(async () => {
+    const existing = await readGitHubRepoFile(
+      {
+        accessToken: input.accessToken,
+        owner: input.owner,
+        repo: input.repo,
+        filePath,
+      },
+      fetchImpl,
+    );
+    if (!existing) return false;
+    return deleteGitHubRepoFile(
+      {
+        accessToken: input.accessToken,
+        owner: input.owner,
+        repo: input.repo,
+        filePath,
+        message: `chore(mtalk): rejoin ${input.environmentId} to fleet`,
+        sha: existing.sha,
+      },
+      fetchImpl,
+    );
+  });
 }
 
 export async function upsertProfileAndEnvironmentInRepo(
@@ -501,88 +818,93 @@ export async function upsertProfileAndEnvironmentInRepo(
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
   // Ensure profile.json exists or stays up to date without noisy commits when unchanged.
-  const existingProfile = await readGitHubRepoFile(
-    {
-      accessToken: input.accessToken,
-      owner: input.owner,
-      repo: input.repo,
-      filePath: "profile.json",
-    },
-    fetchImpl,
-  );
-  const nextProfileJson = `${JSON.stringify(input.profileDoc, null, 2)}\n`;
-  let shouldWriteProfile = existingProfile === null;
-  if (existingProfile !== null) {
-    try {
-      const prev = JSON.parse(existingProfile.content) as Partial<MtalkUserProfileDoc>;
-      shouldWriteProfile =
-        prev.ownerGithubId !== input.profileDoc.ownerGithubId ||
-        prev.ownerLogin !== input.profileDoc.ownerLogin ||
-        prev.baseDomain !== input.profileDoc.baseDomain;
-    } catch {
-      shouldWriteProfile = true;
-    }
-  }
-  if (shouldWriteProfile) {
-    await writeGitHubRepoFile(
+  await withRepoWriteRetry(async () => {
+    const existingProfile = await readGitHubRepoFile(
       {
         accessToken: input.accessToken,
         owner: input.owner,
         repo: input.repo,
         filePath: "profile.json",
-        content: nextProfileJson,
-        message: "chore(mtalk): update user profile metadata",
-        sha: existingProfile?.sha ?? null,
       },
       fetchImpl,
     );
-  }
-
-  const safeEnvId = input.environmentDoc.environmentId.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const envFilePath = `environments/${safeEnvId}.json`;
-  const existingEnv = await readGitHubRepoFile(
-    {
-      accessToken: input.accessToken,
-      owner: input.owner,
-      repo: input.repo,
-      filePath: envFilePath,
-    },
-    fetchImpl,
-  );
-  const nextEnvJson = `${JSON.stringify(input.environmentDoc, null, 2)}\n`;
-  let shouldWriteEnv = existingEnv === null;
-  if (existingEnv !== null) {
-    try {
-      const prev = JSON.parse(existingEnv.content) as Partial<MtalkPublishedEnvironment>;
-      const prevComparable = JSON.stringify({
-        label: prev.label,
-        platform: prev.platform,
-        endpoints: prev.endpoints,
-      });
-      const nextComparable = JSON.stringify({
-        label: input.environmentDoc.label,
-        platform: input.environmentDoc.platform,
-        endpoints: input.environmentDoc.endpoints,
-      });
-      shouldWriteEnv = prevComparable !== nextComparable;
-    } catch {
-      shouldWriteEnv = true;
+    const nextProfileJson = `${JSON.stringify(input.profileDoc, null, 2)}\n`;
+    let shouldWriteProfile = existingProfile === null;
+    if (existingProfile !== null) {
+      try {
+        const prev = JSON.parse(existingProfile.content) as Partial<MtalkUserProfileDoc>;
+        shouldWriteProfile =
+          prev.ownerGithubId !== input.profileDoc.ownerGithubId ||
+          prev.ownerLogin !== input.profileDoc.ownerLogin ||
+          prev.baseDomain !== input.profileDoc.baseDomain;
+      } catch {
+        shouldWriteProfile = true;
+      }
     }
-  }
-  if (shouldWriteEnv) {
-    await writeGitHubRepoFile(
+    if (shouldWriteProfile) {
+      await writeGitHubRepoFile(
+        {
+          accessToken: input.accessToken,
+          owner: input.owner,
+          repo: input.repo,
+          filePath: "profile.json",
+          content: nextProfileJson,
+          message: "chore(mtalk): update user profile metadata",
+          sha: existingProfile?.sha ?? null,
+        },
+        fetchImpl,
+      );
+    }
+  });
+
+  const envFilePath = `environments/${safeEnvironmentFileKey(input.environmentDoc.environmentId)}.json`;
+  await withRepoWriteRetry(async () => {
+    const existingEnv = await readGitHubRepoFile(
       {
         accessToken: input.accessToken,
         owner: input.owner,
         repo: input.repo,
         filePath: envFilePath,
-        content: nextEnvJson,
-        message: `chore(mtalk): update endpoints for ${input.environmentDoc.label}`,
-        sha: existingEnv?.sha ?? null,
       },
       fetchImpl,
     );
-  }
+    const nextEnvJson = `${JSON.stringify(input.environmentDoc, null, 2)}\n`;
+    let shouldWriteEnv = existingEnv === null;
+    if (existingEnv !== null) {
+      try {
+        const prev = JSON.parse(existingEnv.content) as Partial<MtalkPublishedEnvironment>;
+        const prevComparable = JSON.stringify({
+          label: prev.label,
+          platform: prev.platform,
+          endpoints: prev.endpoints,
+          autoLink: prev.autoLink === true,
+        });
+        const nextComparable = JSON.stringify({
+          label: input.environmentDoc.label,
+          platform: input.environmentDoc.platform,
+          endpoints: input.environmentDoc.endpoints,
+          autoLink: input.environmentDoc.autoLink === true,
+        });
+        shouldWriteEnv = prevComparable !== nextComparable;
+      } catch {
+        shouldWriteEnv = true;
+      }
+    }
+    if (shouldWriteEnv) {
+      await writeGitHubRepoFile(
+        {
+          accessToken: input.accessToken,
+          owner: input.owner,
+          repo: input.repo,
+          filePath: envFilePath,
+          content: nextEnvJson,
+          message: `chore(mtalk): update endpoints for ${input.environmentDoc.label}`,
+          sha: existingEnv?.sha ?? null,
+        },
+        fetchImpl,
+      );
+    }
+  });
 }
 
 const ENVIRONMENT_DESCRIPTOR_ROUTE = "/.well-known/t3/environment";
@@ -663,6 +985,7 @@ export async function exchangeGitHubTokenForRemotePairing(
     readonly githubAccessToken: string;
     readonly clientLabel?: string;
     readonly purpose?: "client" | "peer-link" | "feed";
+    readonly access?: AuthMcpClientAccess;
     /** When set, the GitHub token is sent only after the endpoint answers as this environment. */
     readonly expectedEnvironmentId?: string;
     readonly timeoutMs?: number;
@@ -692,6 +1015,7 @@ export async function exchangeGitHubTokenForRemotePairing(
         githubAccessToken: input.githubAccessToken,
         ...(input.clientLabel ? { clientLabel: input.clientLabel } : {}),
         ...(input.purpose ? { purpose: input.purpose } : {}),
+        ...(input.access ? { access: input.access } : {}),
       }),
       redirect: "manual",
       signal,

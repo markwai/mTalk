@@ -274,10 +274,6 @@
     " の更新が必要な可能性があります。"
   ],
   "7e59fcb08a09e02e": [["via"], " でリンクされた環境がオフになっています"],
-  "568fddcf0fabb55d": [
-    ["via"],
-    " の設定 → Labs でオンにすると、リンク先のマシンのスレッドを読み取れます。"
-  ],
   "8c390d604223f58f": [["via"], " は ", ["label"], " にリンクされていません"],
   "3a6f11d4be6c0bfe": [
     "ここからスレッドを読み取るには、",
@@ -6104,12 +6100,6 @@
     " が最初からミラーを始めます。"
   ],
   "79f17d010439a5a9": "検索ホストにする",
-  "b7b7a86613f67b05": "検索ホストを解除しますか？",
-  "d368731dda36a2e2": [
-    ["host"],
-    " はほかの Mac のミラーを停止し、ミラーした内容を削除します。以後、フリート検索には各 Mac が自分で索引付けした内容だけが表示されます。"
-  ],
-  "eae8a3dcb21d4805": "検索ホストを解除",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -10191,8 +10181,6 @@
   "305873990baf4738": "サイドバーのスレッドをプロジェクトフォルダーにまとめます。ピン留めしたスレッドは上部に残り、スヌーズ中と対応済みはフォルダーの下に表示されます。",
   "2f50aa20dc2b1bf0": "スレッドグループ",
   "af6b4f3907152a1f": "マシンの関連するスレッドを、ほかのプロジェクトやマシンのスレッドと一緒にスレッド一覧でまとめます。そのマシンのエージェントはグループを読み取り、変更できます。マシンごとにオンにしてください。グループの作成と編集は Web またはデスクトップで行います。",
-  "1c1929d5704758d3": "リンクされた環境",
-  "b6fc9ad9c3d3d879": "マシン上のエージェントがあなたの他のマシンで作業し、他のマシンのエージェントがそのマシンで作業できるようにします。デフォルトでオンです。オフの間はリンク経由で新しい処理は開始されませんが、実行中のタスクは完了します。",
   "eaa192350a5a77de": "高速ワークツリーチェックアウト",
   "2647dcfe9ba03e6e": "Mac では、すべてのファイルを書き込む代わりに、mTalk ホームフォルダーにキャッシュしたチェックアウトから新しいワークツリーを複製します。できない場合は Git の通常のチェックアウトを使います。オフにするとキャッシュは削除されます。",
   "053874d81eaeaa89": "使用量の上限",
@@ -13132,5 +13120,24 @@
     " には収集済みのスナップショットがまだありません。直接取得した値を表示しています。"
   ],
   "b7ab751b843ff425": "順序をリセット",
-  "d84506957044dd87": "アカウントの順序を保存するには、設定で使用量ホストを選択してください。"
+  "d84506957044dd87": "アカウントの順序を保存するには、設定で使用量ホストを選択してください。",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "f0d321812ac7d718": "Removing…",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "ff1ac38dcb16dfd4": "Linked via fleet"
 }

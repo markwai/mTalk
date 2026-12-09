@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { AuthMcpClientAccess } from "../auth.ts";
 import { EnvironmentId, NonNegativeInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
 
 /** Fork-only HTTP route for GitHub-verified direct fleet pairing exchange. */
@@ -19,6 +20,8 @@ export const MTALK_REMOTE_WS_METHODS = {
   mtalkProfileConfigure: "mtalk.profile.configure",
   mtalkProfileSyncNow: "mtalk.profile.syncNow",
   mtalkProfileSignOut: "mtalk.profile.signOut",
+  mtalkProfileRemoveEnvironment: "mtalk.profile.removeEnvironment",
+  mtalkProfileRejoinFleet: "mtalk.profile.rejoinFleet",
   mtalkProfileMintRemotePairing: "mtalk.profile.mintRemotePairing",
   mtalkUpdateCheck: "mtalk.update.check",
   mtalkUpdateApply: "mtalk.update.apply",
@@ -97,8 +100,26 @@ export const MtalkPublishedEnvironment = Schema.Struct({
   platform: Schema.String,
   endpoints: Schema.Array(MtalkPublishedEndpoint),
   updatedAt: TrimmedNonEmptyString,
+  /** True on builds with fleet auto-link, removal markers, and automatic search host support. */
+  autoLink: Schema.optionalKey(Schema.Boolean),
 });
 export type MtalkPublishedEnvironment = typeof MtalkPublishedEnvironment.Type;
+
+export const MtalkRemovedEnvironment = Schema.Struct({
+  version: Schema.Literal(1),
+  environmentId: EnvironmentId,
+  label: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  removedAt: TrimmedNonEmptyString,
+  removedBy: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
+export type MtalkRemovedEnvironment = typeof MtalkRemovedEnvironment.Type;
+
+export const MtalkFleetAutoLinkStatus = Schema.Struct({
+  environmentId: EnvironmentId,
+  state: Schema.Literals(["linked", "skipped", "error"]),
+  reason: Schema.NullOr(Schema.String),
+});
+export type MtalkFleetAutoLinkStatus = typeof MtalkFleetAutoLinkStatus.Type;
 
 export const MtalkUserProfileDoc = Schema.Struct({
   version: Schema.Literal(1),
@@ -131,8 +152,17 @@ export const MtalkProfileStatus = Schema.Struct({
   lastSyncError: Schema.NullOr(Schema.String),
   localEnvironmentId: EnvironmentId,
   environments: Schema.Array(MtalkPublishedEnvironment),
+  /** True when this Mac has a removal marker in the config repo and must not publish or link. */
+  removedFromFleet: Schema.optionalKey(Schema.Boolean),
+  /** Last per-peer auto-link reconciliation state from this Mac. */
+  autoLinkStatuses: Schema.optionalKey(Schema.Array(MtalkFleetAutoLinkStatus)),
 });
 export type MtalkProfileStatus = typeof MtalkProfileStatus.Type;
+
+export const MtalkProfileRemoveEnvironmentInput = Schema.Struct({
+  environmentId: EnvironmentId,
+});
+export type MtalkProfileRemoveEnvironmentInput = typeof MtalkProfileRemoveEnvironmentInput.Type;
 
 export const MtalkProfileStartDeviceAuthInput = Schema.Struct({
   githubClientId: Schema.optionalKey(TrimmedNonEmptyString),
@@ -179,6 +209,7 @@ export const MtalkProfileMintRemotePairingInput = Schema.Struct({
   expectedEnvironmentId: Schema.optionalKey(EnvironmentId),
   clientLabel: Schema.optionalKey(TrimmedNonEmptyString),
   purpose: Schema.optionalKey(MtalkFleetExchangePurpose),
+  access: Schema.optionalKey(AuthMcpClientAccess),
 });
 export type MtalkProfileMintRemotePairingInput = typeof MtalkProfileMintRemotePairingInput.Type;
 
@@ -186,6 +217,7 @@ export const MtalkFleetAuthExchangeRequest = Schema.Struct({
   githubAccessToken: TrimmedNonEmptyString,
   clientLabel: Schema.optionalKey(TrimmedNonEmptyString),
   purpose: Schema.optionalKey(MtalkFleetExchangePurpose),
+  access: Schema.optionalKey(AuthMcpClientAccess),
 });
 export type MtalkFleetAuthExchangeRequest = typeof MtalkFleetAuthExchangeRequest.Type;
 

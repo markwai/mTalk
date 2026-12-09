@@ -2,7 +2,11 @@ import { HeaderHeightContext } from "@react-navigation/elements";
 import { use, useState, type ReactNode } from "react";
 import { View, type ColorValue } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { NativeColumnLayoutMetricsContext } from "./native-layout-metrics";
+import {
+  NativeColumnLayoutMetricsContext,
+  SpannedRailContext,
+  useFoldedDuoRailEdge,
+} from "./native-layout-metrics";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
 import {
@@ -13,13 +17,15 @@ import {
 export function NativeColumnContent(props: {
   readonly children: ReactNode;
   readonly primary?: boolean;
-  readonly insetHorizontally?: boolean;
+  readonly insetHorizontally?: boolean | "exceptRail";
   readonly backgroundColor?: ColorValue;
   /** Shares this column's metrics across workspace tabs; see `WorkspaceColumnMetricsContext`. */
   readonly column?: string;
 }) {
   const tabActivity = use(NativeWorkspaceTabActivityContext);
   const shared = use(WorkspaceColumnMetricsContext);
+  const foldedRailEdge = useFoldedDuoRailEdge();
+  const railEdge = props.insetHorizontally === "exceptRail" ? foldedRailEdge : "none";
   const [measured, setMeasured] = useState<NativeLayoutMetrics | null>(null);
   const onMetrics = (next: NativeLayoutMetrics) => {
     // A hidden tab's insets lack the bars UIKit lays out only for the selected tab.
@@ -27,8 +33,17 @@ export function NativeColumnContent(props: {
     setMeasured(next);
     if (props.column !== undefined) shared?.publish(props.column, next);
   };
-  const metrics =
+  const columnMetrics =
     measured ?? (props.column === undefined ? null : (shared?.byColumn.get(props.column) ?? null));
+  // UIKit still reports the spanned bar in this body's safe area; pages would inset for it again.
+  const metrics =
+    columnMetrics === null || railEdge === "none"
+      ? columnMetrics
+      : { ...columnMetrics, safeArea: { ...columnMetrics.safeArea, [railEdge]: 0 } };
+  const spannedRail =
+    columnMetrics === null || railEdge === "none"
+      ? null
+      : { edge: railEdge, width: columnMetrics.safeArea[railEdge] };
   return (
     <View
       className={props.primary ? "flex-1 bg-drawer" : "flex-1 bg-screen"}
@@ -38,16 +53,26 @@ export function NativeColumnContent(props: {
     >
       <SafeAreaProvider style={{ flex: 1 }}>
         <SafeAreaView
-          edges={props.insetHorizontally === false ? [] : ["left", "right"]}
+          edges={
+            props.insetHorizontally === false
+              ? []
+              : railEdge === "right"
+                ? ["left"]
+                : railEdge === "left"
+                  ? ["right"]
+                  : ["left", "right"]
+          }
           style={{ flex: 1 }}
         >
           {/* Observe the inset body. UIKit can reserve other columns in its safe area. */}
           <View style={{ flex: 1 }}>
             <NativeLayoutObserver onChange={onMetrics} />
             <NativeColumnLayoutMetricsContext value={metrics}>
-              <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
-                {props.children}
-              </HeaderHeightContext>
+              <SpannedRailContext value={spannedRail}>
+                <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
+                  {props.children}
+                </HeaderHeightContext>
+              </SpannedRailContext>
             </NativeColumnLayoutMetricsContext>
           </View>
         </SafeAreaView>

@@ -3818,6 +3818,9 @@ export const layerWsRpc = (
           withProfile((profile) => profile.configure(input)),
         [WS_METHODS.mtalkProfileSyncNow]: () => withProfile((profile) => profile.syncNow()),
         [WS_METHODS.mtalkProfileSignOut]: () => withProfile((profile) => profile.signOut()),
+        [WS_METHODS.mtalkProfileRemoveEnvironment]: (input) =>
+          withProfile((profile) => profile.removeEnvironment(input.environmentId)),
+        [WS_METHODS.mtalkProfileRejoinFleet]: () => withProfile((profile) => profile.rejoinFleet()),
         [WS_METHODS.mtalkProfileMintRemotePairing]: (input) =>
           withProfile((profile) => profile.mintRemotePairing(input)),
         [WS_METHODS.mtalkUpdateCheck]: () => withUpdate((updater) => updater.check()),

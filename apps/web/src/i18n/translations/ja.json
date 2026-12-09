@@ -274,10 +274,6 @@
     " の更新が必要な可能性があります。"
   ],
   "7e59fcb08a09e02e": [["via"], " でリンクされた環境がオフになっています"],
-  "568fddcf0fabb55d": [
-    ["via"],
-    " の設定 → Labs でオンにすると、リンク先のマシンのスレッドを読み取れます。"
-  ],
   "8c390d604223f58f": [["via"], " は ", ["label"], " にリンクされていません"],
   "3a6f11d4be6c0bfe": [
     "ここからスレッドを読み取るには、",
@@ -8793,11 +8789,6 @@
   "3c508acf751e65ff": "記録された変更後の内容",
   "d3d4906c67de01ee": "エクスプローラー",
   "3a046338454e5d36": "ファイル",
-  "f228c4999fe197a4": [
-    "検索ホストを解除しますか？",
-    ["host"],
-    " はほかの Mac のミラーを停止し、ミラーした内容を削除します。以後、フリート検索には各 Mac が自分で索引付けした内容だけが表示されます。"
-  ],
   "a7c73e2d7141807e": [
     "検索ホストを変更しますか？",
     ["host"],
@@ -8843,7 +8834,6 @@
   ],
   "25e3e067aeee37b9": "検索ホストを選ぶには、接続中のMacでGitHubにサインインしてください。",
   "82a4150fcce91c7c": "検索ホストにする",
-  "3b2b5e3714b720a2": "検索ホストを解除",
   "712c3bfc26feaee1": [
     {
       "i": 1,
@@ -9021,10 +9011,8 @@
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
-  "a6487a1c5737a863": "Signed out of GitHub Fleet",
   "4cd73ea58480e55a": "Selected config repository",
   "8619349a112de4e3": "mTalk Desktop",
-  "45712926cb2e7556": "mTalk Peer Link",
   "6e7b13e85e075f50": [["label"], " に接続しました"],
   "b7637d8c892a1582": ["Could not connect to ", ["label"]],
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
@@ -16741,12 +16729,6 @@
   "e39e295ef3422539": "アドレス",
   "cad025754d337625": "リンク日時",
   "1348ec7fbac528d1": "最終到達",
-  "d9a46f4bf2c1570d": [
-    ["label"],
-    " からリンクするには、",
-    ["label"],
-    " の「試験的機能」設定でリンクされた環境をオンにしてください。"
-  ],
   "c1bca9ffd214ed5b": ["このアプリには ", ["label"], " のリンクを読み取る権限がありません。"],
   "33eebd6e0005965c": [["label"], " のリンクを読み込めませんでした: ", ["error"]],
   "e0817800dcff657b": "リンクされた環境を読み込んでいます…",
@@ -17086,16 +17068,6 @@
       "c": "共有とアクセス"
     },
     " でこのマシンをリンクしてください。オフにするとすべてのゲストリンクが停止します。"
-  ],
-  "b549ec3f9b40ee13": [
-    "ここのエージェントがあなたの他のマシンで作業し、他のマシンのエージェントがここで作業できるようにします。デフォルトでオンです。マシンは",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "接続"
-    },
-    " でリンクできます。オフの間はリンク経由で新しい処理は開始されませんが、実行中のタスクは完了します。"
   ],
   "7a6d8583ef46648e": [
     "デバイスパネルが、",
@@ -20759,7 +20731,6 @@
   "c5fe746ec731243f": "アクセシビリティ a11y スクリーンリーダー NVDA JAWS VoiceOver Orca ナレーター 音声 読み上げ メッセージ アクティビティ ステップ accessibility",
   "6a6e92b79568d715": "アクセシビリティ a11y スクリーンリーダー NVDA JAWS VoiceOver Orca ナレーター ウィンドウタイトル タブタイトル Alt+Tab タスクバー スレッド ステータス 順序 作業中 承認 accessibility",
   "88a0f175a2ee5030": "ベータ 共有 ゲスト 招待 リンク チームメイト 閲覧 T3 Connect トンネル beta share guest",
-  "5100b41c18d510a4": "ベータ リンク 別のマシン VPS ピア エージェント そこで作業 委任 beta link machine",
   "250a9fc4b7e8bbda": "ベータ ワークフロー 永続 実行 自動化 ステップ スケジュール webhook フォルダー beta workflow",
   "ad9c3407cab83d7a": "ワークフロー 履歴 保持 削除 古い スキップ 実行 webhook workflow history retention skipped runs",
   "7e4e0b984dd8e00d": "ベータ Tab 補完 次のメッセージを予測 Claude Codex ゴーストテキスト autocomplete",
@@ -22910,5 +22881,50 @@
   "467acaea17067f16": "新しいスレッド · 新しいワークツリー",
   "3a3852c2173654c4": ["添付ファイル数: ", ["count"]],
   "c4edac8515496581": "再読み込み後に添付ファイルを復元できませんでした。再試行する前にもう一度添付してください。",
-  "2732d4869befee21": [["age"], ["suffix"], "に返信"]
+  "2732d4869befee21": [["age"], ["suffix"], "に返信"],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "8ade96131db0caf5": [
+    "Use the automatic search host? If another Mac is chosen, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "89c133b9421d4e2d": "Use automatic",
+  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
+  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
+  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
+  "6a2fc01e2da20953": [
+    "Remove ",
+    ["label"],
+    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
+  ],
+  "a565bb14fc659479": "Removed this Mac from the fleet",
+  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
+  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
+  "326b6374b14171ef": "Rejoined the fleet",
+  "198498b7cfbdf767": "Could not rejoin the fleet",
+  "9883da8cda4e5a19": "Could not update fleet links setting",
+  "e5c19108b5fbb34b": "Fleet links on this Mac",
+  "5b7851c25acdca4e": "This Mac",
+  "3d291fc1679cc142": "Fleet links on this Mac",
+  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
+  "0637a117f285fe37": "This Mac was removed from the fleet",
+  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
+  "ca0801059c6c9172": "Joining…",
+  "e8f579df424e4e63": "Join fleet",
+  "235f25266f14adb6": "Removing…",
+  "809d555061380068": "Remove this Mac from fleet",
+  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "18aebc8e2a7d376f": [
+    "To link from ",
+    ["label"],
+    ", turn on Fleet links on this Mac in Settings → Environments."
+  ],
+  "ce5be1dde602b583": "Linked via fleet",
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
 }

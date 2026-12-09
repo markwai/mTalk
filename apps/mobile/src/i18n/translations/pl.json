@@ -288,11 +288,6 @@
     " może wymagać aktualizacji, zanim będzie mógł czytać powiązane wątki."
   ],
   "7e59fcb08a09e02e": ["Powiązane środowiska są wyłączone na ", ["via"]],
-  "568fddcf0fabb55d": [
-    "Włącz je w Ustawienia → Laboratorium na ",
-    ["via"],
-    ", aby czytać wątki na maszynach, z którymi się łączy."
-  ],
   "8c390d604223f58f": [["via"], " nie jest już połączony z ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Połącz ponownie w Ustawienia → Połączenia na ",
@@ -7103,12 +7098,6 @@
     " zaczyna je kopiować od początku."
   ],
   "79f17d010439a5a9": "Ustaw jako host wyszukiwania",
-  "b7b7a86613f67b05": "Usunąć host wyszukiwania?",
-  "d368731dda36a2e2": [
-    ["host"],
-    " przestaje kopiować inne Maki i usuwa skopiowane dane. Wyszukiwanie we flocie pokaże wtedy tylko to, co każdy Mac zindeksował sam."
-  ],
-  "eae8a3dcb21d4805": "Usuń host wyszukiwania",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -11861,8 +11850,6 @@
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "2f50aa20dc2b1bf0": "Grupy wątków",
   "af6b4f3907152a1f": "Trzymaj powiązane wątki komputera razem na liście wątków, z wątkami z innych projektów i komputerów. Jego agenci mogą odczytywać i zmieniać grupy. Włącz to dla każdego komputera. Grupy twórz i edytuj w wersji internetowej lub na komputerze.",
-  "1c1929d5704758d3": "Powiązane środowiska",
-  "b6fc9ad9c3d3d879": "Pozwól agentom na maszynie pracować na Twoich innych maszynach, a ich agentom na niej. Domyślnie włączone. Gdy wyłączone, nic nowego nie startuje przez łącze; działające zadania się kończą.",
   "eaa192350a5a77de": "Szybki checkout worktree",
   "2647dcfe9ba03e6e": "Na Macu klonuj nowe worktree z checkoutu zapisanego w pamięci podręcznej w folderze domowym mTalk zamiast zapisywać każdy plik. Używa normalnego checkoutu Gita, gdy się nie da. Wyłączenie usuwa pamięć podręczną.",
   "053874d81eaeaa89": "Limity użycia",
@@ -14998,5 +14985,24 @@
     " nie ma jeszcze zebranej migawki. Wyświetlane są bezpośrednie odczyty."
   ],
   "b7ab751b843ff425": "Zresetuj kolejność",
-  "d84506957044dd87": "Wybierz hosta użycia w Ustawieniach, aby zapisać kolejność kont."
+  "d84506957044dd87": "Wybierz hosta użycia w Ustawieniach, aby zapisać kolejność kont.",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "f0d321812ac7d718": "Removing…",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "ff1ac38dcb16dfd4": "Linked via fleet"
 }

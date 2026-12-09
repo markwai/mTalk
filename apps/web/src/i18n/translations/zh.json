@@ -220,7 +220,6 @@
   "19f516bedbfd712b": ["无法通过 ", ["via"], " 读取此会话"],
   "7f700cec3baf64a3": [["via"], " 可能需要更新后才能读取关联的会话。"],
   "7e59fcb08a09e02e": [["via"], " 上的关联环境已关闭"],
-  "568fddcf0fabb55d": ["在 ", ["via"], " 的设置 → Labs 中开启，即可读取其关联机器上的会话。"],
   "8c390d604223f58f": [["via"], " 已不再关联 ", ["label"]],
   "3a6f11d4be6c0bfe": ["在 ", ["via"], " 的设置 → 连接中重新关联，即可从这里读取其会话。"],
   "47719334d5ef34c0": [["via"], " 到 ", ["label"], " 的关联已过期"],
@@ -8479,11 +8478,6 @@
   "3c508acf751e65ff": "记录的内容（之后）",
   "d3d4906c67de01ee": "文件资源管理器",
   "3a046338454e5d36": "文件",
-  "f228c4999fe197a4": [
-    "清除搜索主机？",
-    ["host"],
-    " 将停止镜像其他 Mac 并删除已镜像的内容。之后舰队搜索只显示每台 Mac 自己索引的内容。"
-  ],
   "a7c73e2d7141807e": [
     "更改搜索主机？",
     ["host"],
@@ -8529,7 +8523,6 @@
   ],
   "25e3e067aeee37b9": "在已连接的 Mac 上登录 GitHub 以选择搜索主机。",
   "82a4150fcce91c7c": "设为搜索主机",
-  "3b2b5e3714b720a2": "清除搜索主机",
   "712c3bfc26feaee1": [
     "镜像于 ",
     {
@@ -8693,10 +8686,8 @@
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
-  "a6487a1c5737a863": "Signed out of GitHub Fleet",
   "4cd73ea58480e55a": "Selected config repository",
   "8619349a112de4e3": "mTalk Desktop",
-  "45712926cb2e7556": "mTalk Peer Link",
   "6e7b13e85e075f50": ["已连接到 ", ["label"]],
   "b7637d8c892a1582": ["Could not connect to ", ["label"]],
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
@@ -16318,7 +16309,6 @@
   "e39e295ef3422539": "地址",
   "cad025754d337625": "关联时间",
   "1348ec7fbac528d1": "上次连通",
-  "d9a46f4bf2c1570d": ["要从 ", ["label"], " 发起关联，请在它的“实验功能”设置中开启关联环境。"],
   "c1bca9ffd214ed5b": ["此应用无权读取 ", ["label"], " 的关联。"],
   "33eebd6e0005965c": ["无法加载 ", ["label"], " 的关联：", ["error"]],
   "e0817800dcff657b": "正在加载已关联的环境…",
@@ -16650,16 +16640,6 @@
       "c": "共享与访问"
     },
     "中关联此机器。关闭后会停止所有访客链接。"
-  ],
-  "b549ec3f9b40ee13": [
-    "让此处的智能体在你的其他机器上工作，也让其他机器的智能体在此处工作。默认开启；可在",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "连接"
-    },
-    "中关联机器。关闭时，不会通过关联启动新任务；正在运行的任务会继续完成。"
   ],
   "7a6d8583ef46648e": [
     "让设备面板从你自己的",
@@ -20230,7 +20210,6 @@
   "c5fe746ec731243f": "无障碍 a11y 屏幕阅读器 nvda jaws voiceover orca 讲述人 语音 播报 朗读 消息 活动 步骤",
   "6a6e92b79568d715": "无障碍 a11y 屏幕阅读器 nvda jaws voiceover orca 讲述人 窗口标题 标签页标题 alt tab 任务栏 会话状态 顺序 运行中 批准",
   "88a0f175a2ee5030": "测试版 共享 访客 邀请 链接 队友 观看 t3 connect 隧道",
-  "5100b41c18d510a4": "测试版 关联 另一台机器 vps 对等 智能体 在那里工作 委派",
   "250a9fc4b7e8bbda": "测试版 工作流 workflow 持久 运行 自动化 步骤 计划 webhook 文件夹",
   "ad9c3407cab83d7a": "工作流 历史 保留 删除 旧的 已跳过 运行 webhook workflow history retention skipped runs",
   "7e4e0b984dd8e00d": "测试版 tab 自动补全 预测 下一条消息 claude codex 幽灵文本",
@@ -22292,5 +22271,50 @@
   "467acaea17067f16": "新建对话 · 新工作树",
   "3a3852c2173654c4": ["附件数：", ["count"]],
   "c4edac8515496581": "重新加载后无法恢复附件。请在重试前重新添加附件。",
-  "2732d4869befee21": [["age"], ["suffix"], "回复"]
+  "2732d4869befee21": [["age"], ["suffix"], "回复"],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "8ade96131db0caf5": [
+    "Use the automatic search host? If another Mac is chosen, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "89c133b9421d4e2d": "Use automatic",
+  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
+  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
+  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
+  "6a2fc01e2da20953": [
+    "Remove ",
+    ["label"],
+    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
+  ],
+  "a565bb14fc659479": "Removed this Mac from the fleet",
+  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
+  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
+  "326b6374b14171ef": "Rejoined the fleet",
+  "198498b7cfbdf767": "Could not rejoin the fleet",
+  "9883da8cda4e5a19": "Could not update fleet links setting",
+  "e5c19108b5fbb34b": "Fleet links on this Mac",
+  "5b7851c25acdca4e": "This Mac",
+  "3d291fc1679cc142": "Fleet links on this Mac",
+  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
+  "0637a117f285fe37": "This Mac was removed from the fleet",
+  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
+  "ca0801059c6c9172": "Joining…",
+  "e8f579df424e4e63": "Join fleet",
+  "235f25266f14adb6": "Removing…",
+  "809d555061380068": "Remove this Mac from fleet",
+  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "18aebc8e2a7d376f": [
+    "To link from ",
+    ["label"],
+    ", turn on Fleet links on this Mac in Settings → Environments."
+  ],
+  "ce5be1dde602b583": "Linked via fleet",
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
 }

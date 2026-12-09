@@ -127,12 +127,27 @@ it; never discard it.
 - `vp run check:mtalk` must pass.
 - `vp run check:changed`. Compare failures with `main` before the merge; report only new ones.
   It diffs against whichever remote main is closest, which during a sync is `upstream/main`, so it
-  skips tests beside files the fork never edited. Run the full `vp test run` once as well (mTalk has
-  no CI behind `origin/main`) and fix what the fork made wrong, not only what the merge broke.
+  skips tests beside files the fork never edited.
+- **Full tests, every sync.** mTalk has no CI behind `origin/main`, so this run is the only full
+  one, and this skill is the ask that AGENTS.md's "no repo-wide checks" rule waits for. Use the
+  pinned Node (`package.json` `engines.node`), set in the same command because shell state does
+  not carry between calls: `fnm exec --using=<version> vp run test`. Under an older Node a handful
+  of tests fail for reasons unrelated to the merge.
+  - `vp run test` runs every package's unit and browser tests (about 25 minutes on an M2; run it
+    in the background). Run it on the sync branch, then, one after the other, re-run on `main`
+    before the merge (a second worktree) only the files that failed, to separate new failures from
+    old ones. Fix each new failure, and anything the fork got
+    wrong, not only what the merge broke. It also catches what `check:changed` cannot: a test in
+    one package that a shared-code change in another package broke.
+  - A failure in fork work another session is still shipping (agent history shows recent turns on
+    it) goes to Mark with the details. Don't edit that work underneath them.
+  - Browser tests can fail together but pass alone. Re-run a failing browser file by itself before
+    you count it.
 - Run every test file next to a conflicted file, and each changelog entry's "Still works when"
   check that can run from the command line.
-- Checks that need the app (sidebar order, fleet Connect, multi-window) are listed for the user as
-  not yet verified unless you ran them with `test-t3-app` or `test-t3-mobile`.
+- Checks that need the app run after landing, in
+  [core workflows on main](#6-after-landing-core-workflows-on-main). Until then, list them as not
+  yet verified in the hand-back report.
 
 ## 4. Review
 
@@ -156,7 +171,72 @@ do not re-review it. Fix real findings, then re-run the checks.
   notice). Land quickly once green, or `origin/main` moves again.
 - `vp run update:mac` quits `/Applications/mTalk.app`, which hosts this session, and deletes the old
   app before copying the new one. Start it detached from the session (its own session ID, output to a
-  log file) as the very last step, never as a child of this shell.
+  log file) as the very last step, never as a child of this shell. Run it after core workflows pass.
+
+## 6. After landing: core workflows on main
+
+Once the sync is on `origin/main`, prove the app still does the everyday things in a real client.
+Unit tests pass when a whole screen is missing. Work from a fresh worktree of `origin/main` (not
+the sync branch: other sessions' fork work is merged in by now). Drive the web app with
+`test-t3-app`, and run turns only on the free `Replay (dev)` provider:
+
+- The first message typed into a new thread's composer also asks the title model for a title. That
+  model is Codex Luna by default, a paid call, even when the chat model is Replay. So start threads
+  with `window.t3dev.replay("<scenario>")` (`preview_evaluate`) or the server CLI below, and type
+  only follow-ups into existing threads.
+- `t3dev.replay` starts the thread in the open thread's project, or in the first project ("Your
+  mTalk App") when a draft is open. To start one in a project you just added, use the CLI.
+
+A plain `vp run dev` copies `~/.mtalk` in (read-only) and adds the checkout as a project, so it
+skips first-run setup. Start empty instead (`vp run dev -- <flags>` hands the flags to the wrong
+process). Pin Node in the same command:
+
+```sh
+H="$PWD/.mtalk/first-run"   # gitignored
+fnm exec --using=<engines.node> env T3CODE_DEV_SEED=0 T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD=0 \
+  node scripts/dev-runner.ts dev --home-dir "$H"
+# A new pairing token for this server (without --base-dir it pairs the worktree's .mtalk):
+node apps/server/src/bin.ts pair --base-dir "$H"
+# A Replay thread in a given project:
+node apps/server/src/bin.ts thread start --base-dir "$H" --provider devReplay --model showcase <project> "go"
+```
+
+1. **Just set up.** As a new user would:
+   - Pairing and the first-run screen ("What should we work on?") say mTalk, not T3 Code.
+   - Add a project (Add project → Local folder; a small `git init` repo inside `$H`).
+   - Start a Replay `showcase` thread in it. The turn streams thinking, a plan, tool calls, an
+     approval and markdown. Approve it, and the turn completes.
+   - Type a follow-up into the same thread.
+   - The command palette (⌘K) opens. Settings opens, and every Settings section renders with no
+     error and no "T3 Code".
+2. **mTalk features.** Every `mtalk/FORK-CHANGELOG.md` entry whose "Still works when" needs the app,
+   such as the Working shelf on top, the machine chip in the composer, Settings → Environments, the
+   mTalk update section, the chat width control and sidebar row icons. Read the list from the
+   changelog each time, so features added since the last sync are included. Traps:
+   - **Working shelf:** a thread that waits for approval is "needs you", not Working, and
+     `command-output` finishes in under a second. Run `bench-stream`, and read the sidebar while it
+     runs.
+   - **No project:** only the composer starts a no-project thread (⌥⌘N, then type), so this check
+     costs one title call. Keep it the only one, and note it in the report.
+   - **Chat width:** the column has no room to widen beside the sidebar and details panel. Hide the
+     sidebar before you compare Comfortable with Wide.
+   - **Antigravity:** needs `agy` on PATH. Without it, Providers doesn't list Antigravity; record
+     "not run", not "failed".
+   - **Mobile:** entries use `test-t3-mobile`. That needs the Device hub and Agent device access on
+     (Settings → Integrations → Devices, which takes effect in a new thread). When either is off,
+     record the mobile checks as not run and say why.
+   - **Second machine:** checks such as Connect on another Mac, or fleet search from an asleep Mac,
+     need Mark. List them for him rather than mark them passed.
+
+Report a table: workflow, client, result (passed, failed, or not run with the reason), and the
+screenshot or output that proves it. A failure is a regression on `main`. Fix it as normal fork
+work, landed per the mTalk project notes (worktree, verify, review, push to `origin/main`), then
+re-run that workflow. Stop the dev
+server with the harness's own stop (never by pattern), close the browser tab you opened, and
+remove the worktree.
+
+When a new mTalk feature lands, its changelog entry's "Still works when" should name the app check
+that proves it, so it joins this list.
 
 ## Rules
 
