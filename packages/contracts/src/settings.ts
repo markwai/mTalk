@@ -1462,6 +1462,16 @@ export const CloudSpeechCredentials = Schema.Struct({
   elevenlabs: CloudSpeechCredential,
 });
 
+/** Display preferences only; hub routing priority is independent. Pattern kinds are reserved for later. */
+export const UsageAccountOrderEntry = Schema.Struct({
+  provider: TrimmedNonEmptyString,
+  match: Schema.Literals(["exact", "wildcard", "regex"]),
+  value: TrimmedNonEmptyString,
+});
+export type UsageAccountOrderEntry = typeof UsageAccountOrderEntry.Type;
+export const UsageAccountOrder = Schema.Array(UsageAccountOrderEntry);
+export type UsageAccountOrder = typeof UsageAccountOrder.Type;
+
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1723,6 +1733,8 @@ export const ServerSettings = Schema.Struct({
   usagePriceOverrides: Schema.Record(TrimmedNonEmptyString, UsageModelPriceOverride).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+
+  usageAccountOrder: UsageAccountOrder.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 
   usageModelAliases: Schema.Record(TrimmedNonEmptyString, TrimmedNonEmptyString).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
@@ -2367,6 +2379,8 @@ export const ServerSettingsPatch = Schema.Struct({
   usagePriceOverrides: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(UsageModelPriceOverride)),
   ),
+
+  usageAccountOrder: Schema.optionalKey(UsageAccountOrder),
 
   usageModelAliases: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(TrimmedNonEmptyString)),

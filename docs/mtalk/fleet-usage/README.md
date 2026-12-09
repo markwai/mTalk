@@ -27,6 +27,33 @@ were not searched (GitHub rate limit).
 - Antigravity limits: #43788 reads `agy -p /usage` a different way; #46232, #48595 open.
 - New places that will show limits: #45119 (sidebar preview), #45914 (Codex limits in Providers).
 
+## Account ordering
+
+Usage → Limits and the thread details Usage card share one display sort on web, desktop and mobile.
+Each provider keeps its section. The first matching entry in the owner's `usageAccountOrder` ranks an
+account before unmatched accounts, even when the ranked account is blocked. Ties use availability,
+then the soonest future quota reset, hub priority descending, name and stable account key. This never
+changes the hub's routing priority.
+
+The list lives in the selected usage host's `settings.json`, through the existing settings RPC and
+config tools. Reading fallback still uses that host's preference. With no usage host selected, all
+clients choose the first paired environment by stable ID; choose a usage host to pin the owner.
+Offline hosts keep their last known preference and cannot be edited until reconnected.
+
+Entries are `{ provider, match, value }`: phase 1 writes `match: "exact"` and the existing merged row
+key as `value`, preserving provider/email/workspace distinctions. `wildcard` and `regex` are accepted
+but inactive, reserving the same list shape for phase 2 without adding a pattern editor now.
+Web reuses dnd-kit handles, with Move up/down buttons for keyboard access. Mobile reuses the native
+row menu's Move up/down pattern rather than introducing another drag implementation. Reordering
+replaces that provider's entries with the exact visible order; Reset order clears its entries.
+Entries for other providers are preserved.
+
+Upstream search on 2026-12-08 found no matching account preference implementation. Related prior art:
+[issue #36178](https://github.com/pingdotgg/t3code/issues/36178) reports accounts swapping on refresh;
+[discussion #46162](https://github.com/pingdotgg/t3code/discussions/46162) proposes one card per account;
+[discussion #32761](https://github.com/pingdotgg/t3code/discussions/32761) covers provider section order,
+which remains outside this change. We keep the fork's existing card layout and provider sections.
+
 ## What the code does today
 
 - Each Mac's server polls its own configured hubs and publishes readings on its config stream.
@@ -147,7 +174,7 @@ Scope: Claude, Codex and Gemini on Usage → Limits, on mobile, web and desktop.
 | D3  | Account card: name                                            | Full email, never masked, on the card and wherever Limits shows that account. No email: the hub name, or the provider instance's own name for an account signed in on a Mac. Two accounts under one email keep today's workspace tag               | this build | user asked      | decision    | Initials and dots did not identify an account. Replaces A8's tap-to-reveal on Limits |
 | D4  | Account card: rows                                            | One row per window: label, "N% left", "resets in…", a bar filled by what is left, pace tick and pace text. Web rows gain the pace tick and text they lack today                                                                                    | this build | user asked      | decision    | Removes the left-or-used doubt                                                       |
 | D5  | Account whose week is used up but whose session is not        | The session row shows 0% left and when it can be used again, as the pooled session bar does today                                                                                                                                                  | this build | agent chose     | consequence | Otherwise the card says an unusable account has quota                                |
-| D6  | Account card: other facts                                     | Kept from PR 1: plan, Codex credit balance, requests and failures, status and "Full error", cooling down, "Mac · source · Checked N ago", and for a Mac sign-in the Macs it is signed in on. Order stays hub priority                              | no change  | already existed | consequence |                                                                                      |
+| D6  | Account card: other facts                                     | Kept from PR 1: plan, Codex credit balance, requests and failures, status and "Full error", cooling down, "Mac · source · Checked N ago", and for a Mac sign-in the Macs it is signed in on. Uses saved order                                      | no change  | already existed | consequence |                                                                                      |
 | D7  | Reset credits                                                 | Shown and used on the account card itself, on every client, with the confirm step that exists today                                                                                                                                                | this build | agent chose     | consequence | Web's only way to use a credit was the segment popover D9 removes                    |
 | D8  | Account turned off in the hub                                 | Dimmed, labelled off, never any bars, even when another reading matches it                                                                                                                                                                         | this build | already existed | consequence | A4 promised it; `usageRowLimits` returns a matching reading first                    |
 | D9  | Pooled segment cards for Claude, Codex and Gemini             | Gone from Limits, with the segment popover (web) and the per-window account screen (mobile) for these providers                                                                                                                                    | this build | user asked      | consequence | Follows D1, D2 and D7                                                                |

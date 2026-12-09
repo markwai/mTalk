@@ -17,6 +17,9 @@ import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import {
   collectUsageAccountRows,
+  sortUsageAccountRows,
+  replaceUsageAccountOrder,
+  type UsageAccountRow,
   collectUsageAccountGroups,
   isUsageCardDriver,
   usageRowLimits,
@@ -783,4 +786,87 @@ it("names the Mac whose reading is shown and blames it only when its hub polls s
   expect(note(at(30))).toBe(
     `As of ${time(at(120))} · desk paused checking (locked, on battery or idle)`,
   );
+});
+
+it("keeps Mark's ranked accounts ahead of dev accounts even when blocked, with available and soonest-reset ties", () => {
+  const now = Date.parse("2026-12-04T12:00:00Z");
+  const makeRow = (
+    name: string,
+    resetHours: number,
+    usedPercent = 25,
+    priority = 0,
+  ): UsageAccountRow => ({
+    key: `claudeAgent:${name}@example.com`,
+    driver: "claudeAgent",
+    name,
+    account: undefined,
+    sourceLabel: "Hub",
+    checkedAt: "2026-12-04T12:00:00.000Z",
+    state: {
+      id: name,
+      driver: "claudeAgent",
+      email: `${name}@example.com`,
+      disabled: false,
+      unavailable: false,
+      priority,
+      observedAt: "2026-12-04T12:00:00.000Z",
+      windows: [
+        {
+          id: "five_hour",
+          kind: "session",
+          label: "Session",
+          usedPercent,
+          resetsAt: DateTime.formatIso(DateTime.makeUnsafe(now + resetHours * 3_600_000)),
+        },
+      ],
+    },
+  });
+  const rows = [
+    makeRow("dev", 4, 100),
+    makeRow("dev1", 3),
+    makeRow("dev2", 2),
+    makeRow("dev3", 2, 25, 5),
+    makeRow("markw90", 5, 100),
+    makeRow("markstevenwai", 1),
+    makeRow("mark.wai", 2),
+    makeRow("markswai", 3),
+  ];
+  const order = rows
+    .filter((row) => row.name.startsWith("mark"))
+    .map((row) => ({
+      provider: row.driver,
+      match: "exact" as const,
+      value: row.key,
+    }));
+  const other = { provider: "codex", match: "exact" as const, value: "codex:mark" };
+  const saved = [other, ...order, order[0]!];
+  expect(sortUsageAccountRows(rows.toReversed(), saved, now).map((row) => row.name)).toEqual([
+    "markw90",
+    "markstevenwai",
+    "mark.wai",
+    "markswai",
+    "dev3",
+    "dev2",
+    "dev1",
+    "dev",
+  ]);
+  expect(sortUsageAccountRows(rows, [], now).map((row) => row.name)).toEqual([
+    "markstevenwai",
+    "dev3",
+    "dev2",
+    "mark.wai",
+    "dev1",
+    "markswai",
+    "dev",
+    "markw90",
+  ]);
+  expect(replaceUsageAccountOrder(saved, "claudeAgent", [])).toEqual([other]);
+  const moved = replaceUsageAccountOrder(saved, "claudeAgent", rows.toReversed());
+  expect(moved[0]).toEqual(other);
+  expect(sortUsageAccountRows(rows, moved, now)).toEqual(rows.toReversed());
+  const codex = { ...rows[0]!, key: "codex:mark", driver: "codex" as const };
+  expect(sortUsageAccountRows([codex, rows[0]!], [other], now).map((row) => row.driver)).toEqual([
+    "claudeAgent",
+    "codex",
+  ]);
 });

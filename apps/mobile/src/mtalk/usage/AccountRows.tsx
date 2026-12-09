@@ -1,3 +1,11 @@
+import { useAtomValue } from "@effect/atom-react";
+import { replaceUsageAccountOrder } from "@t3tools/client-runtime/mtalk/usage/rows";
+import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
+import { usageAccountOrderAtom } from "./state";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { Menu } from "../../components/ui/Menu";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { HubAccountsButton } from "./HubAccounts";
 import { useNowMinuteMs } from "../../lib/clock";
 import { relativeTime } from "../../lib/time";
@@ -15,7 +23,7 @@ import {
 } from "@t3tools/client-runtime/mtalk/usage/rows";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { useMessageTimeFormatter } from "../../features/threads/useMessageTimeFormatter";
@@ -35,7 +43,9 @@ function AccountRow({
   row,
   presentations,
   now,
+  orderMenu,
 }: {
+  readonly orderMenu: React.ReactNode;
   readonly row: UsageAccountRow;
   readonly presentations: Presentations;
   readonly now: number;
@@ -85,9 +95,12 @@ function AccountRow({
           : "gap-3 rounded-xl bg-grouped-card p-4"
       }
     >
-      <Text selectable className="text-sm font-t3-medium text-foreground">
-        {email ?? row.name}
-      </Text>
+      <View className="flex-row items-center justify-between gap-2">
+        <Text selectable className="min-w-0 flex-1 text-sm font-t3-medium text-foreground">
+          {email ?? row.name}
+        </Text>
+        {orderMenu}
+      </View>
       <View className="flex-row flex-wrap gap-x-2">
         {row.secondaryLabel ? (
           <Text className="text-xs text-foreground-muted">{row.secondaryLabel}</Text>
@@ -168,11 +181,50 @@ export function UsageAccountRows({
   readonly now: number;
   readonly wide?: boolean;
 }) {
-  const groups = collectUsageAccountGroups(presentations, now);
+  const { environmentId, order, canEdit } = useAtomValue(usageAccountOrderAtom);
+  const groups = collectUsageAccountGroups(presentations, now, order);
   const m = useMessages();
+  const gt = useGT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
+  const save = async (driver: UsageAccountRow["driver"], rows: readonly UsageAccountRow[]) => {
+    if (!environmentId || !canEdit || busy) return;
+    setBusy(true);
+    setError(null);
+    const result = await update({
+      environmentId,
+      input: {
+        patch: { usageAccountOrder: replaceUsageAccountOrder(order, driver, rows) },
+      },
+    });
+    setError(usageCommandError(result, m));
+    setBusy(false);
+  };
+  const move = (rows: readonly UsageAccountRow[], from: number, to: number) => {
+    const next = [...rows];
+    const row = next.splice(from, 1)[0];
+    if (!row || to < 0 || to >= rows.length) return;
+    next.splice(to, 0, row);
+    void save(row.driver, next);
+  };
   return groups.map(({ driver, rows, totals }) => (
     <View key={driver} className="gap-3">
-      <Text className="text-base font-t3-medium text-foreground">{PROVIDER_NAMES[driver]}</Text>
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <Text className="text-base font-t3-medium text-foreground">{PROVIDER_NAMES[driver]}</Text>
+        <Button
+          tone="text"
+          size="compact"
+          label={gt`Reset order`}
+          disabled={!canEdit || busy || !order.some((entry) => entry.provider === driver)}
+          onPress={() => void save(driver, [])}
+        />
+      </View>
+      {error ? (
+        <Text accessibilityRole="alert" className="text-xs text-danger-foreground">
+          {error}
+        </Text>
+      ) : null}
       {totals.length ? (
         <View className="gap-1">
           {totals.map((window) => (
@@ -186,9 +238,50 @@ export function UsageAccountRows({
         </View>
       ) : null}
       <View className={wide ? "flex-row flex-wrap gap-3" : "gap-3"}>
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <View key={row.key} className={wide ? "min-w-[320px] flex-1 basis-[45%]" : undefined}>
-            <AccountRow row={row} presentations={presentations} now={now} />
+            <AccountRow
+              row={row}
+              presentations={presentations}
+              now={now}
+              orderMenu={
+                canEdit ? (
+                  <Menu
+                    accessibilityLabel={gt`Reorder ${{ item: row.name }}`}
+                    actions={[
+                      {
+                        id: "up",
+                        title: gt`Move up`,
+                        image: "arrow.up",
+                        attributes: { disabled: busy || index === 0 },
+                      },
+                      {
+                        id: "down",
+                        title: gt`Move down`,
+                        image: "arrow.down",
+                        attributes: { disabled: busy || index === rows.length - 1 },
+                      },
+                    ]}
+                    onPressAction={({ nativeEvent }) =>
+                      move(rows, index, index + (nativeEvent.event === "up" ? -1 : 1))
+                    }
+                  >
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={gt`Reorder ${{ item: row.name }}`}
+                      disabled={busy}
+                      className="min-h-11 min-w-11 items-center justify-center"
+                    >
+                      <SymbolView
+                        name="ellipsis"
+                        size={18}
+                        tintColorClassName="accent-foreground-muted"
+                      />
+                    </Pressable>
+                  </Menu>
+                ) : null
+              }
+            />
           </View>
         ))}
       </View>

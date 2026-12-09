@@ -1,3 +1,12 @@
+import { useAtomValue } from "@effect/atom-react";
+import { arrayMove } from "@dnd-kit/sortable";
+import { useState } from "react";
+import { replaceUsageAccountOrder } from "@t3tools/client-runtime/mtalk/usage/rows";
+import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
+import { usageAccountOrderAtom } from "./state";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { AccountOrderSection, OrderedAccount } from "./AccountOrder";
 import { HubAccountsButton } from "./HubAccounts";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { ProviderDriverKind, type ServerProviderUsageWindow } from "@t3tools/contracts";
@@ -231,11 +240,44 @@ export function UsageAccountRows({
   readonly presentations: Presentations;
   readonly now: number;
 }) {
-  const groups = collectUsageAccountGroups(presentations, now);
+  const { environmentId, order, canEdit } = useAtomValue(usageAccountOrderAtom);
+  const groups = collectUsageAccountGroups(presentations, now, order);
   const m = useMessages();
+  const gt = useGT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
+  const save = async (driver: UsageAccountRow["driver"], rows: readonly UsageAccountRow[]) => {
+    if (!environmentId || !canEdit || busy) return;
+    setBusy(true);
+    setError(null);
+    const result = await update({
+      environmentId,
+      input: {
+        patch: { usageAccountOrder: replaceUsageAccountOrder(order, driver, rows) },
+      },
+    });
+    setError(usageCommandError(result, m));
+    setBusy(false);
+  };
   return groups.map(({ driver, rows, totals }) => (
     <section key={driver} className="space-y-3">
-      <h2 className="text-sm font-medium">{PROVIDER_NAMES[driver]}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-medium">{PROVIDER_NAMES[driver]}</h2>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!canEdit || busy || !order.some((entry) => entry.provider === driver)}
+          onClick={() => void save(driver, [])}
+        >
+          {gt`Reset order`}
+        </Button>
+      </div>
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
       {totals.length ? (
         <div className="space-y-1 text-xs text-muted-foreground tabular-nums">
           {totals.map((window) => (
@@ -243,11 +285,24 @@ export function UsageAccountRows({
           ))}
         </div>
       ) : null}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {rows.map((row) => (
-          <AccountRow key={row.key} row={row} presentations={presentations} now={now} />
+      <AccountOrderSection
+        rows={rows}
+        disabled={!canEdit || busy}
+        onMove={(from, to) => void save(driver, arrayMove([...rows], from, to))}
+      >
+        {rows.map((row, index) => (
+          <OrderedAccount
+            key={row.key}
+            row={row}
+            index={index}
+            count={rows.length}
+            disabled={!canEdit || busy}
+            onMove={(from, to) => void save(driver, arrayMove([...rows], from, to))}
+          >
+            <AccountRow row={row} presentations={presentations} now={now} />
+          </OrderedAccount>
         ))}
-      </div>
+      </AccountOrderSection>
     </section>
   ));
 }
