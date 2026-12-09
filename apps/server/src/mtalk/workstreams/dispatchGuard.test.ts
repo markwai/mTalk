@@ -82,6 +82,14 @@ it.layer(layer)("workstream dispatch guard", (it) => {
             1,
           ),
         );
+        assert.strictEqual(
+          workstreamTargetRefusal({ ...shell, archivedAt: DateTime.makeUnsafe(0) }, "Goal", 0),
+          "That thread is archived.",
+        );
+        assert.strictEqual(
+          workstreamTargetRefusal({ ...shell, pendingRuntimeRequest: {} as never }, "Goal", 0),
+          "That thread is awaiting an approval or question.",
+        );
         // Another device settles after preflight, before dispatch obtains the target lock.
         yield* orchestrator.dispatch({
           type: "thread.settle",

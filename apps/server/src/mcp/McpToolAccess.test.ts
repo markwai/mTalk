@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest";
+import { HANDOFF_TOOLS, RESULT_TARGET_ACTIONS } from "./handoffTools.ts";
 import {
   EnvironmentId,
   OrchestratorMcpEnvironmentTarget,
@@ -614,16 +615,12 @@ it.effect(
   "denies every lead escape hatch even when the tool has no linked-environment parameter",
   () =>
     Effect.gen(function* () {
-      for (const name of [
-        "t3_thread_send",
-        "t3_thread_send_attachments",
-        "t3_thread_launch",
-        "delegate_task",
-        "create_threads",
-        "schedule_task",
-        "run_scheduled_task_now",
+      // Every tool in the shared handoff lists, so a tool added to them later is covered too.
+      for (const name of new Set([
+        ...HANDOFF_TOOLS,
+        ...Object.keys(RESULT_TARGET_ACTIONS),
         "t3_thread_transfer",
-      ]) {
+      ])) {
         const toolkit = Toolkit.make(
           Tool.make(name, {
             parameters: Schema.Struct({ threadId: ThreadId, action: Schema.String }),

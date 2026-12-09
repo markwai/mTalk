@@ -660,3 +660,32 @@ it.effect(
       expect(f.shells.get(member)?.tags).not.toContain("ws:Goal");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.effect(
+  "a picked thread on another Mac is refused with where it lives, and nothing is sent",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const remote = ThreadId.make("remote-member");
+      const snapshot = f.db.snapshot("Goal")!;
+      f.db.saveSnapshot({
+        ...snapshot,
+        members: [
+          ...snapshot.members,
+          {
+            ...snapshot.members[0]!,
+            environmentId: EnvironmentId.make("studio"),
+            threadId: remote,
+            machine: "Studio Mac",
+          },
+        ],
+      });
+      expect(
+        yield* f.send({ ...input, sendId: "remote", target: { type: "thread", threadId: remote } }),
+      ).toMatchObject({
+        status: "refused",
+        why: "That thread is on Studio Mac; open it beside the chat to message it there",
+      });
+      expect(f.commands.filter((c) => c.type === "message.dispatch")).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
