@@ -150,8 +150,18 @@ export function ReviewerChips({ phase, now }: { phase: ReviewPhase; now: number 
     phase.checksRunning ? gt`Checks running` : "",
     phase.optionalFailing ? gt`Optional check failing` : "",
   ].filter(Boolean);
+  if (
+    !phase.notStarted.length &&
+    !phase.rereview.length &&
+    !phase.teams.length &&
+    !phase.approved.length &&
+    !phase.commented.length &&
+    !phase.waitingSince &&
+    !facts.length
+  )
+    return null;
   return (
-    <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       {phase.notStarted.length || phase.rereview.length || phase.teams.length ? (
         <span>{gt`Waiting on`}</span>
       ) : null}
@@ -201,11 +211,13 @@ export function ReviewerChips({ phase, now }: { phase: ReviewPhase; now: number 
           {l}
         </Chip>
       ))}
-      <span>
-        <WaitAge since={phase.waitingSince} now={now} />
-        {phase.waitingSince && facts.length ? " · " : ""}
-        {facts.join(" · ")}
-      </span>
+      {phase.waitingSince || facts.length ? (
+        <span>
+          <WaitAge since={phase.waitingSince} now={now} />
+          {phase.waitingSince && facts.length ? " · " : ""}
+          {facts.join(" · ")}
+        </span>
+      ) : null}
     </div>
   );
 }

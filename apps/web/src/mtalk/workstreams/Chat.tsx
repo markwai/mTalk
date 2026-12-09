@@ -222,6 +222,7 @@ export function WorkstreamChat({
       setBusy(false);
       return;
     }
+    setSendVersion((version) => version + 1);
     const result = await launch({
       environmentId: machine,
       input: { name: w.name, ...identity, projectId: project.id, modelSelection, text },

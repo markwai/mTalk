@@ -49,15 +49,16 @@ export function StateDot({ tone }: { tone: Tone }) {
 }
 function ReviewLines({
   lanes,
+  now,
 }: {
   lanes: readonly {
     key: string;
     pr: ThreadPullRequestLink | null;
     phase: ReviewPhase | null;
   }[];
+  now: number;
 }) {
   const gt = useGT();
-  const { now } = useWorkstreams();
   return (
     <>
       {lanes.slice(0, 2).map((l) => (
@@ -81,7 +82,7 @@ function IdleHint({ workstream }: { workstream: Workstream }) {
   const count = workstream.lanes
     .filter((l) => l.move === "parked")
     .flatMap((l) => l.threads)
-    .filter((t) => !t.settledAt).length;
+    .filter((t) => !t.scheduled && !t.settledAt).length;
   return count ? (
     <div className="pl-4 text-xs text-muted-foreground">{gt`${plural({ count }, { one: part`+${{ count }} idle thread`, other: part`+${{ count }} idle threads` })}`}</div>
   ) : null;
@@ -241,46 +242,53 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
             <summary className="cursor-pointer py-2 text-xs text-muted-foreground">
               {label} · {rowsFor(key).length}
             </summary>
-            {rowsFor(key).map((w) => (
-              <Link
-                key={w.name}
-                to="/workstreams/$workstream"
-                params={{ workstream: w.name }}
-                onClick={close}
-                className="block rounded-md px-2 py-2 hover:bg-sidebar-row-hover data-[active=true]:bg-sidebar-row-active"
-                activeProps={{ className: "bg-sidebar-row-active" }}
-                data-active={
-                  w.threads
-                    .concat(w.automation)
-                    .some((t) =>
-                      isThreadRoutePathname(pathname, scopeThreadRef(t.environmentId, t.threadId)),
-                    ) || undefined
-                }
-              >
-                <div className="flex items-center gap-2 text-sm">
-                  <StateDot tone={key === "review" ? "review" : w.tone} />
-                  <span className="flex-1 truncate">{w.name}</span>
-                  {key === "working" && w.inReview.length ? (
-                    <span className="rounded-md bg-info/10 px-1 text-3xs text-info">
-                      {gt`${{ count: w.inReview.length }} in review`}
+            {rowsFor(key).map((w) => {
+              const top =
+                w.lanes.find((l) => l.move === "you" || l.move === "agents") ?? w.lanes[0];
+              return (
+                <Link
+                  key={w.name}
+                  to="/workstreams/$workstream"
+                  params={{ workstream: w.name }}
+                  onClick={close}
+                  className="block rounded-md px-2 py-2 hover:bg-sidebar-row-hover data-[active=true]:bg-sidebar-row-active"
+                  activeProps={{ className: "bg-sidebar-row-active" }}
+                  data-active={
+                    w.threads
+                      .concat(w.automation)
+                      .some((t) =>
+                        isThreadRoutePathname(
+                          pathname,
+                          scopeThreadRef(t.environmentId, t.threadId),
+                        ),
+                      ) || undefined
+                  }
+                >
+                  <div className="flex items-center gap-2 text-sm">
+                    <StateDot tone={key === "review" ? "review" : w.tone} />
+                    <span className="flex-1 truncate">{w.name}</span>
+                    {key === "working" && w.inReview.length ? (
+                      <span className="rounded-md bg-info/10 px-1 text-3xs text-info">
+                        {gt`${{ count: w.inReview.length }} in review`}
+                      </span>
+                    ) : null}
+                    <span className="text-xs text-muted-foreground">
+                      <RelativeAge time={w.updatedAt} />
                     </span>
-                  ) : null}
-                  <span className="text-xs text-muted-foreground">
-                    <RelativeAge time={w.updatedAt} />
-                  </span>
-                </div>
-                {key === "review" ? (
-                  <>
-                    <ReviewLines lanes={w.inReview} />
-                    <IdleHint workstream={w} />
-                  </>
-                ) : (
-                  <div className="truncate pl-4 text-xs text-muted-foreground">
-                    {w.lanes[0] ? nextStepLabel(w.lanes[0], gt, true) : gt`Nothing waiting on you`}
                   </div>
-                )}
-              </Link>
-            ))}
+                  {key === "review" ? (
+                    <>
+                      <ReviewLines lanes={w.inReview} now={data.now} />
+                      <IdleHint workstream={w} />
+                    </>
+                  ) : (
+                    <div className="truncate pl-4 text-xs text-muted-foreground">
+                      {top ? nextStepLabel(top, gt, true) : gt`Nothing waiting on you`}
+                    </div>
+                  )}
+                </Link>
+              );
+            })}
             {key === "settled" ? (
               <p className="p-2 text-xs text-muted-foreground">
                 <T>Older settled threads are in Threads → Settled.</T>

@@ -94,15 +94,14 @@ export function Moves({
   const data = useWorkstreams();
   const pending = threads.filter(
     (t) =>
+      !t.scheduled &&
+      !t.settledAt &&
       !t.snoozed &&
       (t.waiting ||
         t.reply ||
         t.failed ||
         t.interrupted ||
-        (!compact &&
-          !t.settledAt &&
-          !t.working &&
-          t.pullRequests.every((p) => p.snapshot?.state === "merged"))),
+        (!compact && !t.working && t.pullRequests.every((p) => p.snapshot?.state === "merged"))),
   );
   return (
     <div className="space-y-3">
@@ -111,7 +110,7 @@ export function Moves({
           <PendingRequest key={`${threadKey(t)}:${t.pendingRequestId ?? ""}`} thread={t} />
         ) : (
           <div key={threadKey(t)} className="space-y-2 rounded-md bg-secondary p-3">
-            {!compact ? <ThreadLink thread={t} /> : null}
+            <ThreadLink thread={t} />
             <p className="text-xs text-muted-foreground">
               {t.failed || t.interrupted
                 ? gt`Stopped mid-run`
@@ -129,7 +128,7 @@ export function Moves({
                 : null}
             </blockquote>
             {name ? (
-              <>
+              <div className="flex flex-wrap gap-2">
                 {t.reply
                   ? data.briefs[name]?.replies
                       .find((r) => threadKey(r) === threadKey(t))
@@ -160,7 +159,7 @@ export function Moves({
                 >
                   <T>Reply…</T>
                 </Button>
-              </>
+              </div>
             ) : null}
             {!compact ? <ThreadControls thread={t} {...(name ? { name } : {})} /> : null}
             {!compact ? (
@@ -212,11 +211,9 @@ export function BabysitButton({
     </>
   );
 }
-export function BabysitPrs({ workstream }: { workstream?: Workstream }) {
+export function BabysitPrs() {
   const data = useWorkstreams();
-  const prs = unattendedPrs(data.threads, data.accounts).filter(
-    (p) => !workstream || workstream.prs.some((q) => p.url === q.url),
-  );
+  const prs = unattendedPrs(data.threads, data.accounts);
   return (
     <div className="space-y-2">
       {prs.map((p) => (
@@ -225,7 +222,7 @@ export function BabysitPrs({ workstream }: { workstream?: Workstream }) {
             #{p.number} · {p.snapshot?.title}
           </a>
           <PrState pr={p} />
-          <BabysitButton pr={p} {...(workstream ? { workstream } : {})} />
+          <BabysitButton pr={p} />
         </div>
       ))}
     </div>

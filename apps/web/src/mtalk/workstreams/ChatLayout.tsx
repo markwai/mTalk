@@ -32,16 +32,36 @@ export function WorkstreamChatLayout({
   openLead?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  const [panelVisible, setPanelVisible] = useState(tabs.length > 0);
-  const [height, setHeight] = useState<"bar" | "peek" | "expanded">(completionKey ? "peek" : "bar");
-  const [observed, setObserved] = useState({ completionKey, sendVersion });
+  const [panelVisible, setPanelVisible] = useState(false);
+  const [height, setHeight] = useState<"bar" | "peek" | "expanded">("bar");
+  const [observed, setObserved] = useState({
+    completionKey,
+    lastCompletionKey: completionKey,
+    sendVersion,
+    sent: false,
+  });
   if (observed.completionKey !== completionKey || observed.sendVersion !== sendVersion) {
-    setObserved({ completionKey, sendVersion });
+    setObserved({
+      completionKey,
+      lastCompletionKey: completionKey ?? observed.lastCompletionKey,
+      sendVersion,
+      sent: observed.sent || observed.sendVersion !== sendVersion,
+    });
     if (observed.sendVersion !== sendVersion)
       setHeight((current) => (current === "peek" ? "bar" : current));
-    else if (completionKey) setHeight((current) => (current === "expanded" ? current : "peek"));
+    else if (
+      completionKey &&
+      completionKey !== observed.lastCompletionKey &&
+      (observed.lastCompletionKey !== null || observed.sent)
+    )
+      setHeight((current) => (current === "expanded" ? current : "peek"));
   }
   const [chatElement, setChatElement] = useState<HTMLDivElement | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new peek resumes ChatView's own timeline follow after the reader has scrolled up
+  useLayoutEffect(() => {
+    if (height === "peek" && completionKey)
+      chatElement?.querySelector<HTMLButtonElement>("[data-scroll-to-end]")?.click();
+  }, [chatElement, height, completionKey]);
   const [composerHeight, setComposerHeight] = useState(160);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ChatView's absolute composer can grow with drafts, attachments, and banners, and may mount after its thread loads
   useLayoutEffect(() => {
@@ -78,9 +98,17 @@ export function WorkstreamChatLayout({
       <div
         className="@container relative flex min-h-0 flex-1 flex-col"
         onKeyDown={(event) => {
-          if (event.defaultPrevented) return;
+          if (
+            event.defaultPrevented ||
+            !(event.target instanceof Node) ||
+            !event.currentTarget.contains(event.target)
+          )
+            return;
           if (event.key === "Escape") {
-            if (height !== "bar") {
+            if (
+              height !== "bar" &&
+              chatElement?.closest("[data-workstream-dock]")?.contains(event.target)
+            ) {
               event.preventDefault();
               setHeight("bar");
               chatElement
@@ -89,8 +117,13 @@ export function WorkstreamChatLayout({
                 )
                 ?.focus();
             } else if (panelVisible) {
-              event.preventDefault();
-              setPanelVisible(false);
+              const panel = event.currentTarget.querySelector<HTMLElement>(
+                "[data-workstream-member-panel]",
+              );
+              if (panel && getComputedStyle(panel).position === "absolute") {
+                event.preventDefault();
+                setPanelVisible(false);
+              }
             }
           }
           if ((event.metaKey || event.ctrlKey) && event.key === "w" && active) {
@@ -118,40 +151,42 @@ export function WorkstreamChatLayout({
               style={{ "--workstream-composer-height": `${composerHeight}px` } as CSSProperties}
               className={`z-10 flex shrink-0 flex-col border-t bg-background ${height === "expanded" ? "absolute inset-0 @min-[1080px]:static @min-[1080px]:min-h-[calc(var(--workstream-composer-height)+2.5rem)] @min-[1080px]:basis-3/5" : ""}`}
             >
-              <div className="flex shrink-0 items-center justify-end gap-1 border-b px-2 py-1">
-                {active ? (
-                  <div className="mr-auto @min-[1080px]:hidden">
-                    <Button size="sm" variant="ghost" onClick={() => setPanelVisible(true)}>
-                      <span className="max-w-20 truncate">{active.title}</span>
+              {openLead || active || height === "peek" ? (
+                <div className="flex shrink-0 items-center justify-end gap-1 border-b px-2 py-1">
+                  {active ? (
+                    <div className="mr-auto @min-[1080px]:hidden">
+                      <Button size="sm" variant="ghost" onClick={() => setPanelVisible(true)}>
+                        <span className="max-w-20 truncate">{active.title}</span>
+                      </Button>
+                    </div>
+                  ) : null}
+                  {openLead ? (
+                    <Button size="sm" variant="ghost" onClick={openLead}>
+                      <T>Open thread</T>
                     </Button>
-                  </div>
-                ) : null}
-                {openLead ? (
-                  <Button size="sm" variant="ghost" onClick={openLead}>
-                    <T>Open thread</T>
-                  </Button>
-                ) : null}
-                {openLead ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-expanded={height === "expanded"}
-                    onClick={() => setHeight(height === "expanded" ? "bar" : "expanded")}
-                  >
-                    {height === "expanded" ? <T>Collapse history</T> : <T>Expand history</T>}
-                  </Button>
-                ) : null}
-                {height === "peek" ? (
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    aria-label={gt`Dismiss reply`}
-                    onClick={() => setHeight("bar")}
-                  >
-                    ×
-                  </Button>
-                ) : null}
-              </div>
+                  ) : null}
+                  {openLead ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-expanded={height === "expanded"}
+                      onClick={() => setHeight(height === "expanded" ? "bar" : "expanded")}
+                    >
+                      {height === "expanded" ? <T>Collapse history</T> : <T>Expand history</T>}
+                    </Button>
+                  ) : null}
+                  {height === "peek" ? (
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={gt`Dismiss reply`}
+                      onClick={() => setHeight("bar")}
+                    >
+                      ×
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
               <div
                 ref={setChatElement}
                 className={`flex min-h-0 flex-col overflow-hidden ${height === "expanded" ? "flex-1" : height === "peek" ? "h-[calc(var(--workstream-composer-height)+7.5rem)]" : "h-(--workstream-composer-height) [&_[data-workspace-area=conversation]]:invisible [&_[data-scroll-to-end]]:hidden"}`}
@@ -162,6 +197,7 @@ export function WorkstreamChatLayout({
           </main>
           {active ? (
             <aside
+              data-workstream-member-panel
               className={`${panelVisible ? "flex" : "hidden"} absolute inset-0 z-20 min-h-0 min-w-0 flex-col border-l bg-background @min-[1080px]:static @min-[1080px]:flex`}
               aria-label={gt`Member thread`}
             >

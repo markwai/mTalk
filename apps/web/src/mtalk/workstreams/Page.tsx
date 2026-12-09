@@ -24,6 +24,7 @@ import {
   threadKey,
   readWorkstreamTag,
   type LaneMove,
+  type LaneNextStep,
   type ReviewPhase,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
@@ -75,9 +76,11 @@ export function ThreadLink({
 export function PrState({
   pr,
   phase = null,
+  blocker = null,
 }: {
   pr: ThreadPullRequestLink;
   phase?: ReviewPhase | null;
+  blocker?: LaneNextStep["blocker"];
 }) {
   const gt = useGT();
   const s = pr.snapshot;
@@ -95,17 +98,18 @@ export function PrState({
                 : gt`Open`,
           s.reviewDecision === "approved"
             ? gt`Approved`
-            : s.reviewDecision === "changes-requested"
+            : s.reviewDecision === "changes-requested" || blocker === "changes"
               ? gt`Changes requested`
               : "",
-          s.checksState === "failing"
+          s.checksState === "failing" || blocker === "checks"
             ? gt`Failing checks`
             : s.checksState === "pending"
               ? gt`Checks running`
               : s.checksState === "passing"
                 ? gt`Checks passed`
                 : "",
-          s.mergeability === "conflicting" ? gt`Conflicts` : "",
+          s.mergeability === "conflicting" || blocker === "conflicts" ? gt`Conflicts` : "",
+          blocker === "behind" || blocker === "rebase" ? gt`Update branch` : "",
         ];
   return (
     <span className="text-xs text-muted-foreground">{labels.filter(Boolean).join(" · ")}</span>
@@ -113,11 +117,9 @@ export function PrState({
 }
 function PrRows({
   prs,
-  automation = [],
   lanes = [],
 }: {
   prs: readonly ThreadPullRequestLink[];
-  automation?: readonly WorkstreamThread[];
   lanes?: readonly { key: string; pr: ThreadPullRequestLink | null; phase: ReviewPhase | null }[];
 }) {
   const { now } = useWorkstreams();
@@ -138,17 +140,6 @@ function PrRows({
             #{p.number} · {p.snapshot?.title ?? p.repository}
           </a>
           <PrState pr={p} phase={lanes.find((l) => l.key === prKey(p))?.phase ?? null} />
-          {automation
-            .filter((t) =>
-              t.pullRequests.some(
-                (q) => q.host === p.host && q.repository === p.repository && q.number === p.number,
-              ),
-            )
-            .map((t) => (
-              <span key={threadKey(t)} className="w-full text-xs text-muted-foreground">
-                <ThreadLink thread={t}>{gt`Automation: ${{ title: t.title }}`}</ThreadLink>
-              </span>
-            ))}
           {p.snapshot && now - Date.parse(p.snapshot.syncedAt) > 3600_000 ? (
             <span className="text-xs text-muted-foreground">{gt`Checked ${{ time: formatRelativeTimeLabel(p.snapshot.syncedAt, now) }}`}</span>
           ) : null}
@@ -213,8 +204,19 @@ function WorkstreamTally({ workstream }: { workstream: Workstream }) {
     </div>
   );
 }
-function LaneThreads({ lane, name }: { lane: Workstream["lanes"][number]; name: string }) {
-  const data = useWorkstreams();
+type LaneContext = {
+  now: number;
+  machineLabel: (environmentId: WorkstreamThread["environmentId"]) => string;
+};
+function LaneThreads({
+  lane,
+  name,
+  now,
+  machineLabel,
+}: {
+  lane: Workstream["lanes"][number];
+  name: string;
+} & LaneContext) {
   const gt = useGT();
   const [moving, setMoving] = useState<readonly WorkstreamThread[] | null>(null);
   return (
@@ -224,7 +226,7 @@ function LaneThreads({ lane, name }: { lane: Workstream["lanes"][number]; name: 
           ? gt`Settled`
           : t.snoozed
             ? gt`Snoozed`
-            : t.waiting
+            : t.waiting || t.reply
               ? gt`Waiting on you`
               : t.working
                 ? gt`Working`
@@ -241,9 +243,8 @@ function LaneThreads({ lane, name }: { lane: Workstream["lanes"][number]; name: 
                 <ThreadLink thread={t} />
               </span>
               <span>
-                {data.environments.presentationById.get(t.environmentId)?.entry.target.label ??
-                  gt`Unknown machine`}{" "}
-                · {state} · <RelativeAge time={t.updatedAt} />
+                {machineLabel(t.environmentId)} · {state} ·{" "}
+                <time dateTime={t.updatedAt}>{formatRelativeTimeLabel(t.updatedAt, now)}</time>
               </span>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -260,12 +261,15 @@ function LaneThreads({ lane, name }: { lane: Workstream["lanes"][number]; name: 
 function LaneRow({
   lane,
   workstream,
+  actionable,
+  now,
+  machineLabel,
 }: {
   lane: Workstream["lanes"][number];
   workstream: Workstream;
-}) {
+  actionable: readonly WorkstreamThread[];
+} & LaneContext) {
   const gt = useGT();
-  const { now } = useWorkstreams();
   const steps = [
     gt`Investigate`,
     gt`Dive`,
@@ -282,9 +286,6 @@ function LaneRow({
     parked: "border-l-border",
     done: "border-l-border",
   };
-  const actionable = (lane.linkedThreads ?? lane.threads).filter(
-    (t) => !t.snoozed && (t.waiting || t.reply || t.failed || t.interrupted),
-  );
   const next = lane.nextStep.kind;
   return (
     <article className={`min-w-0 rounded-lg border border-l-2 bg-card p-3 ${borders[lane.move]}`}>
@@ -344,19 +345,20 @@ function LaneRow({
           </Button>
         ) : null}
         {next === "babysit" && lane.pr ? (
-          <BabysitButton pr={lane.pr} workstream={workstream} />
+          <>
+            <PrState pr={lane.pr} blocker={lane.nextStep.blocker} />
+            <BabysitButton pr={lane.pr} workstream={workstream} />
+          </>
         ) : null}
+        {lane.pr && !lane.pr.snapshot ? <PrState pr={lane.pr} /> : null}
       </div>
-      {lane.phase ? (
-        <div className="mt-1">
-          <ReviewerChips phase={lane.phase} now={now} />
-        </div>
-      ) : null}
+      {lane.phase ? <ReviewerChips phase={lane.phase} now={now} /> : null}
       {next === "waiting" &&
       lane.phase?.kind === "waiting" &&
       !lane.phase.waitingSince &&
       !lane.phase.notStarted.length &&
       !lane.phase.rereview.length &&
+      !lane.phase.teams.length &&
       !lane.phase.approved.length &&
       !lane.phase.commented.length ? (
         <p className="text-xs text-muted-foreground">{reviewLabel(lane.phase, gt)}</p>
@@ -366,12 +368,38 @@ function LaneRow({
           <Moves threads={actionable} name={workstream.name} compact />
         </div>
       ) : null}
-      <LaneThreads lane={lane} name={workstream.name} />
+      <LaneThreads lane={lane} name={workstream.name} now={now} machineLabel={machineLabel} />
     </article>
   );
 }
 function MoveGroups({ workstream }: { workstream: Workstream }) {
   const gt = useGT();
+  const { now, environments } = useWorkstreams();
+  const [doneOpen, setDoneOpen] = useState(false);
+  const machineLabel = (environmentId: WorkstreamThread["environmentId"]) =>
+    environments.presentationById.get(environmentId)?.entry.target.label ?? gt`Unknown machine`;
+  const members = new Set(workstream.threads.map(threadKey));
+  const shownCards = new Set<string>();
+  const cardsByLane = new Map<string, WorkstreamThread[]>();
+  for (const lane of workstream.lanes) {
+    if (lane.move !== "you") continue;
+    const actionable = [
+      ...lane.threads,
+      ...(lane.linkedThreads ?? []).filter((t) => !members.has(threadKey(t))),
+    ].filter((t) => {
+      if (
+        t.scheduled ||
+        t.settledAt ||
+        t.snoozed ||
+        !(t.waiting || t.reply || t.failed || t.interrupted) ||
+        shownCards.has(threadKey(t))
+      )
+        return false;
+      shownCards.add(threadKey(t));
+      return true;
+    });
+    cardsByLane.set(lane.key, actionable);
+  }
   const labels = {
     you: gt`Your move`,
     agents: gt`Agents working`,
@@ -407,17 +435,37 @@ function MoveGroups({ workstream }: { workstream: Workstream }) {
               {move === "parked" ? <span className="font-normal">{gt`Nobody's move`}</span> : null}
             </h2>
             {lanes.map((lane) => (
-              <LaneRow key={lane.key} lane={lane} workstream={workstream} />
+              <LaneRow
+                key={lane.key}
+                lane={lane}
+                workstream={workstream}
+                actionable={cardsByLane.get(lane.key) ?? []}
+                now={now}
+                machineLabel={machineLabel}
+              />
             ))}
           </section>
         ) : null;
       })}
       {done.length ? (
-        <details className="space-y-2">
+        <details
+          className="space-y-2"
+          open={doneOpen}
+          onToggle={(event) => setDoneOpen(event.currentTarget.open)}
+        >
           <summary className="cursor-pointer text-xs text-muted-foreground">{gt`Done · ${{ summary }}`}</summary>
-          {done.map((lane) => (
-            <LaneRow key={lane.key} lane={lane} workstream={workstream} />
-          ))}
+          {doneOpen
+            ? done.map((lane) => (
+                <LaneRow
+                  key={lane.key}
+                  lane={lane}
+                  workstream={workstream}
+                  actionable={[]}
+                  now={now}
+                  machineLabel={machineLabel}
+                />
+              ))
+            : null}
         </details>
       ) : null}
       {!workstream.lanes.some((l) => l.move === "you" || l.move === "agents") ? (
@@ -431,11 +479,9 @@ function MoveGroups({ workstream }: { workstream: Workstream }) {
 function ThreadRows({
   threads,
   selectable = false,
-  name,
 }: {
   threads: readonly WorkstreamThread[];
   selectable?: boolean;
-  name?: string;
 }) {
   const data = useWorkstreams();
   const gt = useGT();
@@ -507,7 +553,7 @@ function ThreadRows({
                   {t.snoozed ? ` · ${gt`Snoozed`}` : ""} · <RelativeAge time={t.updatedAt} />
                 </p>
               </div>
-              <ThreadControls thread={t} {...(name ? { name } : {})} />
+              <ThreadControls thread={t} />
               <MoveButton thread={t} selectable={selectable} onClick={() => setMoving([t])} />
             </div>
           );

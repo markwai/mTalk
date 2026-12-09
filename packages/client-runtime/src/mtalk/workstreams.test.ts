@@ -300,6 +300,11 @@ describe("list and lanes", () => {
       { ...settled, pullRequests: [pr({}, { snapshot: null })] },
     ]);
     expect(unknown.prs).toHaveLength(1);
+    expect(unknown.lanes[0]?.pr).toMatchObject({
+      number: 1,
+      url: "https://github.com/acme/app/pull/1",
+      snapshot: null,
+    });
   });
   it("keeps needs-you global but excludes personal, hidden, nested, scheduled and snoozed rows", () => {
     const t = thread("a", { waiting: true });
@@ -310,6 +315,7 @@ describe("list and lanes", () => {
         { ...t, excluded: true },
         { ...t, scheduled: true },
         { ...t, snoozed: true },
+        { ...t, settledAt: t.updatedAt },
       ],
       accounts,
       now,
@@ -748,7 +754,7 @@ describe("reviewPhase", () => {
       const t = thread(name, { ...flags, tags: ["ws:Feature"], pullRequests: link ? [link] : [] });
       const lane = groupWorkstreams([t], accounts, now).workstreams[0]!.lanes[0]!;
       expect([lane.move, lane.nextStep.kind], name).toEqual([move, kind]);
-      expect(laneMove(lane, now), name).toBe(move);
+      expect(laneMove(lane), name).toBe(move);
     }
     const waiting = pr({ review: review() });
     const ready = pr(
@@ -791,6 +797,117 @@ describe("reviewPhase", () => {
       "done",
       "unknown",
     ]);
+    const watched = pr(
+      { checksState: "failing" },
+      {
+        watch: {
+          startedAt: idle.updatedAt,
+          headSha: null,
+          failedChecks: [],
+          passed: false,
+          passedChecks: [],
+          remarksThrough: idle.updatedAt,
+          remarkIds: [],
+          conflicting: false,
+          wakes: 0,
+        },
+      },
+    );
+    const member = (id: string, patch: Partial<WorkstreamThread> = {}) =>
+      thread(id, { tags: ["ws:Feature"], ...patch });
+    const merged = pr({ state: "merged" });
+    const open = pr({ review: review() }, { number: 2 });
+    const regressions: readonly [
+      string,
+      readonly WorkstreamThread[],
+      readonly [number | null, string, string][],
+      string,
+    ][] = [
+      [
+        "scheduled reply",
+        [
+          member("review", { pullRequests: [waiting] }),
+          thread("scheduled", { scheduled: true, reply: true, pullRequests: [waiting] }),
+        ],
+        [[1, "reviewers", "waiting"]],
+        "review",
+      ],
+      [
+        "settled with automation",
+        [
+          member("settled", { settledAt: idle.updatedAt, pullRequests: [merged] }),
+          thread("scheduled", { scheduled: true, working: true, pullRequests: [merged] }),
+        ],
+        [[1, "done", "done"]],
+        "settled",
+      ],
+      [
+        "watched blocker",
+        [member("watching", { pullRequests: [watched] })],
+        [[1, "agents", "working"]],
+        "working",
+      ],
+      [
+        "settled stopped",
+        [
+          member("settled", {
+            settledAt: idle.updatedAt,
+            interrupted: true,
+            reply: true,
+            failed: true,
+            working: true,
+            waiting: true,
+            pullRequests: [waiting],
+          }),
+        ],
+        [[1, "reviewers", "waiting"]],
+        "review",
+      ],
+      [
+        "two PRs",
+        [member("both", { pullRequests: [merged, open] })],
+        [
+          [1, "done", "done"],
+          [2, "reviewers", "waiting"],
+        ],
+        "review",
+      ],
+      [
+        "merged snoozed",
+        [member("snoozed", { snoozed: true, pullRequests: [merged] })],
+        [[1, "parked", "snoozed"]],
+        "working",
+      ],
+      [
+        "review interrupted",
+        [member("stopped", { interrupted: true, pullRequests: [waiting] })],
+        [[1, "you", "restart"]],
+        "working",
+      ],
+      [
+        "review and draft checks",
+        [
+          member("review", { pullRequests: [waiting] }),
+          member("draft", {
+            pullRequests: [pr({ isDraft: true, checksState: "failing" }, { number: 2 })],
+          }),
+        ],
+        [
+          [1, "reviewers", "waiting"],
+          [2, "parked", "draft"],
+        ],
+        "review",
+      ],
+    ];
+    for (const [name, threads, expected, section] of regressions) {
+      const workstream = groupWorkstreams(threads, accounts, now).workstreams[0]!;
+      expect(workstream.section, name).toBe(section);
+      for (const [number, move, kind] of expected) {
+        const lane = workstream.lanes.find((l) => (l.pr?.number ?? null) === number)!;
+        expect([lane.move, lane.nextStep.kind], name).toEqual([move, kind]);
+        expect(laneMove(lane), name).toBe(move);
+      }
+    }
   });
   it("reads a stale automated lock on an old commit as a re-review, not a blocker", () => {
     // HammingHQ/signalspace#16244: re-requested lock, optional check failing.
@@ -945,7 +1062,7 @@ describe("reviewPhase", () => {
     const alpha = busy.workstreams.find((w) => w.name === "Alpha")!;
     expect(coveredActivity(alpha.threads, alpha.prs, alpha.lanes).prs[0]?.phase).toBe("agents");
     expect(alpha.lanes[0]?.move).toBe("agents");
-    expect(laneMove(alpha.lanes[0]!, now)).toBe("agents");
+    expect(laneMove(alpha.lanes[0]!)).toBe("agents");
     // A fresh blocker on settled work comes back to Working instead of hiding in Not active.
     const blocked = groupWorkstreams(
       [{ ...done, pullRequests: [pr({ review: review({ requiredChecksState: "failing" }) })] }],
