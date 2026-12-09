@@ -20,7 +20,7 @@ import { Collapsible, CollapsibleTrigger, CollapsiblePanel } from "../../compone
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { formatRelativeTimeLabel, formatUpcomingTimestamp } from "../../timestampFormat";
 
-const PROVIDER_NAMES = { claudeAgent: "Claude", codex: "Codex", antigravity: "Gemini" };
+export const PROVIDER_NAMES = { claudeAgent: "Claude", codex: "Codex", antigravity: "Gemini" };
 function ReadingAge({ checkedAt }: { readonly checkedAt: string }) {
   const gt = useGT();
   const m = useMessages();

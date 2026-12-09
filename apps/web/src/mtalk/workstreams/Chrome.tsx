@@ -19,7 +19,13 @@ import { useUiStateStore, persistState } from "../../uiStateStore";
 import { useWorkstreams } from "./hooks";
 import { PendingDraftTags } from "./PendingDraftTags";
 import { WorkstreamEngine } from "./Engine";
-import { type Tone } from "@t3tools/client-runtime/mtalk/workstreams";
+import {
+  type ReviewPhase,
+  type Tone,
+  type Workstream,
+} from "@t3tools/client-runtime/mtalk/workstreams";
+import type { ThreadPullRequestLink } from "@t3tools/contracts";
+import { reviewLabel, WaitAge } from "./ReviewStatus";
 function setSidebarView(sidebarView: "threads" | "workstreams") {
   useUiStateStore.setState({ sidebarView });
   persistState(useUiStateStore.getState());
@@ -28,6 +34,8 @@ const toneClasses: Record<Tone, string> = {
   you: "bg-warning",
   blocked: "bg-destructive",
   moving: "bg-success",
+  // A ring, not a fill: at 8px a second blue fill reads the same as idle.
+  review: "border-[1.5px] border-info",
   idle: "bg-info",
   done: "bg-muted-foreground",
 };
@@ -37,6 +45,35 @@ export function StateDot({ tone }: { tone: Tone }) {
       aria-hidden
       className={`inline-block size-2 shrink-0 rounded-full ${toneClasses[tone]}`}
     />
+  );
+}
+function ReviewLines({
+  lanes,
+}: {
+  lanes: readonly {
+    key: string;
+    pr: ThreadPullRequestLink | null;
+    phase: ReviewPhase | null;
+  }[];
+}) {
+  const gt = useGT();
+  const { now } = useWorkstreams();
+  return (
+    <>
+      {lanes.slice(0, 2).map((l) => (
+        <div key={l.key} className="flex gap-1 pl-4 text-xs text-muted-foreground">
+          <span className="line-clamp-2 min-w-0 flex-1">
+            #{l.pr?.number} · {l.phase ? reviewLabel(l.phase, gt) : ""}
+          </span>
+          {l.phase?.kind === "waiting" ? (
+            <WaitAge since={l.phase.waitingSince} now={now} compact />
+          ) : null}
+        </div>
+      ))}
+      {lanes.length > 2 ? (
+        <div className="pl-4 text-xs text-muted-foreground">{gt`+${{ count: lanes.length - 2 }} more`}</div>
+      ) : null}
+    </>
   );
 }
 function WorkstreamNull() {
@@ -79,7 +116,7 @@ export function WorkstreamAvailability() {
   ) : null;
 }
 export function WorkstreamSwitch() {
-  const { enabled, needsYou } = useWorkstreams();
+  const { enabled, needsYouCount: needs } = useWorkstreams();
   const view = useUiStateStore((s) => s.sidebarView);
   if (!enabled) return null;
   return (
@@ -105,8 +142,8 @@ export function WorkstreamSwitch() {
           onClick={() => setSidebarView("workstreams")}
         >
           <T>Workstreams</T>{" "}
-          {needsYou.length ? (
-            <span className="rounded-full bg-warning/20 px-1 text-warning">{needsYou.length}</span>
+          {needs ? (
+            <span className="rounded-full bg-warning/20 px-1 text-warning">{needs}</span>
           ) : null}
         </button>
       </div>
@@ -122,10 +159,34 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
   const { setOpenMobile } = useSidebarMobile();
   const close = () => setOpenMobile(false);
   const filtered = data.workstreams.filter((w) =>
-    `${w.name} ${w.threads.map((t) => t.title).join(" ")} ${w.prs.map((p) => p.snapshot?.title ?? "").join(" ")}`
+    `${w.name} ${w.threads.map((t) => t.title).join(" ")} ${w.prs.map((p) => `#${p.number} ${p.snapshot?.title ?? ""}`).join(" ")}`
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
+  const sections = [
+    ["working", gt`Working`],
+    ["review", gt`In review`],
+    ["inactive", gt`Not active`],
+    ["settled", gt`Settled`],
+  ] as const;
+  const ungroupedInReview = data.ungroupedInReview.filter((l) =>
+    `#${l.pr.number} ${l.title}`.toLowerCase().includes(query.toLowerCase()),
+  );
+  const oldestWait = (lanes: Workstream["inReview"]) =>
+    Math.min(
+      ...lanes.map((l) =>
+        l.phase?.kind === "waiting" && l.phase.waitingSince
+          ? Date.parse(l.phase.waitingSince)
+          : Number.POSITIVE_INFINITY,
+      ),
+    );
+  const rowsFor = (key: (typeof sections)[number][0]) =>
+    key === "review"
+      ? filtered
+          .filter((w) => w.inReview.length > 0)
+          .toSorted((a, b) => oldestWait(a.inReview) - oldestWait(b.inReview))
+      : filtered.filter((w) => w.section === key);
+
   if (data.status?.state === "unconfigured" && !data.workstreams.length)
     return (
       <SidebarContent>
@@ -166,52 +227,69 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
           <span className="flex-1">
             <T>Needs you</T>
           </span>
-          {data.needsYou.length}
+          {data.needsYouCount}
         </Link>
-        {(
-          [
-            ["working", gt`Working`],
-            ["inactive", gt`Not active`],
-            ["settled", gt`Settled`],
-          ] as const
-        ).map(([key, label]) => (
+        {sections.map(([key, label]) => (
           <details key={key} open={key !== "settled"}>
             <summary className="cursor-pointer py-2 text-xs text-muted-foreground">
-              {label} · {filtered.filter((w) => w.section === key).length}
+              {label} ·{" "}
+              {rowsFor(key).length + (key === "review" && ungroupedInReview.length ? 1 : 0)}
             </summary>
-            {filtered
-              .filter((w) => w.section === key)
-              .map((w) => (
-                <Link
-                  key={w.name}
-                  to="/workstreams/$workstream"
-                  params={{ workstream: w.name }}
-                  onClick={close}
-                  className="block rounded-md px-2 py-2 hover:bg-sidebar-row-hover data-[active=true]:bg-sidebar-row-active"
-                  activeProps={{ className: "bg-sidebar-row-active" }}
-                  data-active={
-                    w.threads
-                      .concat(w.automation)
-                      .some((t) =>
-                        isThreadRoutePathname(
-                          pathname,
-                          scopeThreadRef(t.environmentId, t.threadId),
-                        ),
-                      ) || undefined
-                  }
+            {rowsFor(key).map((w) => (
+              <Link
+                key={w.name}
+                to="/workstreams/$workstream"
+                params={{ workstream: w.name }}
+                onClick={close}
+                className="block rounded-md px-2 py-2 hover:bg-sidebar-row-hover data-[active=true]:bg-sidebar-row-active"
+                activeProps={{ className: "bg-sidebar-row-active" }}
+                data-active={
+                  w.threads
+                    .concat(w.automation)
+                    .some((t) =>
+                      isThreadRoutePathname(pathname, scopeThreadRef(t.environmentId, t.threadId)),
+                    ) || undefined
+                }
+              >
+                <div
+                  className={`flex items-center gap-2 text-sm ${key === "review" && w.section !== "review" ? "text-muted-foreground" : ""}`}
                 >
-                  <div className="flex items-center gap-2 text-sm">
-                    <StateDot tone={w.tone} />
-                    <span className="flex-1 truncate">{w.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      <RelativeAge time={w.updatedAt} />
+                  <StateDot tone={key === "review" ? "review" : w.tone} />
+                  <span className="flex-1 truncate">{w.name}</span>
+                  {key === "working" && w.inReview.length ? (
+                    <span className="rounded-md bg-info/10 px-1 text-3xs text-info">
+                      {gt`${{ count: w.inReview.length }} in review`}
                     </span>
-                  </div>
+                  ) : null}
+                  <span className="text-xs text-muted-foreground">
+                    <RelativeAge time={w.updatedAt} />
+                  </span>
+                </div>
+                {key === "review" ? (
+                  <ReviewLines lanes={w.inReview} />
+                ) : (
                   <div className="truncate pl-4 text-xs text-muted-foreground">
                     {w.lanes[0]?.title ?? gt`Nothing waiting on you`}
                   </div>
-                </Link>
-              ))}
+                )}
+              </Link>
+            ))}
+            {key === "review" && ungroupedInReview.length ? (
+              <Link
+                to="/workstreams/ungrouped"
+                onClick={close}
+                className="block rounded-md px-2 py-2 hover:bg-sidebar-row-hover"
+                activeProps={{ className: "bg-sidebar-row-active" }}
+              >
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <StateDot tone="review" />
+                  <span className="flex-1 truncate">
+                    <T>Ungrouped</T>
+                  </span>
+                </div>
+                <ReviewLines lanes={ungroupedInReview} />
+              </Link>
+            ) : null}
             {key === "settled" ? (
               <p className="p-2 text-xs text-muted-foreground">
                 <T>Older settled threads are in Threads → Settled.</T>

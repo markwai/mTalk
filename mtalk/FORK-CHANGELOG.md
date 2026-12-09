@@ -436,6 +436,22 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **On conflict:** keep forwards as verified copies of the user's own message (never free text as the user), lead exclusion from grouping and Threads, and the composerTop/beforeSend hooks optional so upstream ChatView callers are unchanged.
 - **Still works when:** the workstream unit and browser tests, package typechecks and `vp run check:mtalk` pass.
 
+### Workstreams: In review
+
+- **What it does:** PRs whose agents are done and that wait on people get an **In review** sidebar section and a Review lane step that name which teammates were asked, who approved, commented or must re-review, and how long it has waited. Ready-to-merge and no-reviewer PRs count toward Needs you; briefs and the workstream lead read the same phase. Bots and other non-teammates are only counted.
+- **Upstream files touched:**
+  - `packages/source-control-github/src/server/pullRequestBatches.graphql` (+58/−1) and generated `pullRequestBatches.graphql.ts`, `schema/github.graphql.ts`: github.com-gated review fields on the batched summary (`latestOpinionatedReviews(writersOnly)`, `reviewRequests`, review timeline, `mergeStateStatus`, auto-merge, merge queue).
+  - `packages/source-control-github/src/server/gitHubPullRequestJson.ts` (+134/−2): map those fields into `review`; required checks resolved from the existing check-context pager with rerun dedupe.
+  - `packages/source-control-github/src/server/GitHubPullRequestApi.ts` (+51/−9): page required checks only for failing rollups, degrade to null on errors, retry an invisible-team FORBIDDEN without review fields; summary batch size 10.
+  - `packages/contracts/src/pullRequest.ts` (+55/−0), `packages/contracts/src/threadPullRequest.ts` (+3/−0): optional `review` (`PullRequestReviewSummary`, `PullRequestMergeState`) on summaries and thread snapshots.
+  - `packages/source-control-core/src/server/PullRequestProvider.ts` (+2/−0), `apps/server/src/pullRequest/PullRequestService.ts` (+3/−0): pass `review` through.
+  - `apps/server/src/orchestration-v2/PullRequestSyncReactor.ts` (+32/−15): copy/compare `review`, keep the last review and known merge state when a read lacks them, and keep open PRs on settled-only threads syncing every 15 minutes.
+  - Tests: `GitHubPullRequestApi.test.ts`, `gitHubPullRequestJson.test.ts`, `PullRequestSyncReactor.test.ts`.
+  - `apps/web/src/i18n/translations/*.json`: generated and translated web copy.
+- **Fork-only implementation:** `reviewPhase`/`prBlocker` and sections in `packages/client-runtime/src/mtalk/workstreams.ts`; `apps/web/src/mtalk/workstreams/{ReviewStatus,Chrome,Page,Chat,Brief,Engine,hooks}`; `WorkstreamPrPhase` and snapshot `prs` in `packages/contracts/src/mtalk/workstreams.ts`; brief/lead text in `apps/server/src/mtalk/workstreams/{WorkstreamOrganizer,prompts,chatRules}.ts`; design in `docs/mtalk/workstreams/README.md` ("In review").
+- **On conflict:** keep `review` optional and absent off github.com; keep teammate verdicts from `latestOpinionatedReviews` (not `latestReviews`, which drops re-requested reviewers' standing verdicts); keep unknown required-check state on a failing rollup a blocker; keep the settled-open slow sync.
+- **Still works when:** the four targeted suites above plus `packages/client-runtime/src/mtalk/workstreams.test.ts` and `apps/server/src/mtalk/workstreams/` pass, package typechecks pass, and a dev server reading a real PR shows its reviewers under In review.
+
 ### Your mTalk App — config service and generated workspace (Phase 1, server)
 
 - **What it does:** creates the reserved Your mTalk App project under the configured mTalk home (inside the state directory for isolated dev instances),
@@ -532,3 +548,18 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   `chatRouteCommands`, `useHandleNewThread` and `settings-search` cases,
   `apps/server/src/mtalk/app/App.test.ts` and `apps/mobile/src/mtalk/app/MtalkApp.test.tsx` pass, with web and mobile
   typecheck, `gt generate --check` and `vp run check:mtalk`.
+
+### Composer context strip on by default
+
+- **What it does:** keeps the branch and worktree context strip visible below the composer after a
+  git-repo thread starts by default (`persistComposerContextStrip` defaults to `true`), while
+  keeping the **Settings → Appearance → Advanced → Composer context** switch as an opt-out.
+- **Upstream files touched:** `packages/contracts/src/settings.ts`,
+  `packages/contracts/src/settings.test.ts`,
+  `apps/desktop/src/settings/DesktopClientSettings.test.ts`,
+  `apps/web/src/components/ChatView.machinePick.browser.test.tsx`, `docs/user/appearance.md`.
+- **On conflict:** keep `persistComposerContextStrip`'s decoding default at `true` and keep the
+  updated `docs/user/appearance.md` wording.
+- **Still works when:** `packages/contracts/src/settings.test.ts` (`composer context strip default`),
+  `apps/desktop/src/settings/DesktopClientSettings.test.ts`, and
+  `apps/web/src/components/ChatView.machinePick.browser.test.tsx` pass.

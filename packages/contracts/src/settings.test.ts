@@ -584,3 +584,15 @@ describe("chat width settings", () => {
     expect(() => decodeClientSettingsPatch({ chatCustomWidthRem: 122 })).toThrow();
   });
 });
+
+describe("composer context strip default", () => {
+  it("defaults persistComposerContextStrip to true and preserves explicit false", () => {
+    expect(decodeClientSettings({}).persistComposerContextStrip).toBe(true);
+    expect(
+      decodeClientSettings({ persistComposerContextStrip: false }).persistComposerContextStrip,
+    ).toBe(false);
+    expect(decodeClientSettingsPatch({ persistComposerContextStrip: false })).toEqual({
+      persistComposerContextStrip: false,
+    });
+  });
+});

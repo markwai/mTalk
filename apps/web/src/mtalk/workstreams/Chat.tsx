@@ -159,6 +159,19 @@ export function WorkstreamChat({
               t.automaticEligible !== false,
           };
         }),
+        prs: w.lanes
+          .flatMap((l) =>
+            l.pr
+              ? [
+                  {
+                    number: l.pr.number,
+                    title: l.title.slice(0, 120),
+                    status: l.phase?.kind ?? l.tone,
+                  },
+                ]
+              : [],
+          )
+          .slice(0, 40),
       },
     });
     setError(result._tag !== "Success");

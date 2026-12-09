@@ -2,7 +2,13 @@
 # pull request, so a batch is one request and a missing pull request fails only its own slice.
 # `stacks` is false off github.com: Enterprise Server has no pull request stacks.
 
-query PullRequestSummary($owner: String!, $name: String!, $number: Int!, $stacks: Boolean!) {
+query PullRequestSummary(
+  $owner: String!
+  $name: String!
+  $number: Int!
+  $stacks: Boolean!
+  $review: Boolean!
+) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       number
@@ -12,6 +18,56 @@ query PullRequestSummary($owner: String!, $name: String!, $number: Int!, $stacks
       isDraft
       mergeable
       reviewDecision
+      mergeStateStatus @include(if: $review)
+      createdAt @include(if: $review)
+      headRefOid @include(if: $review)
+      autoMergeRequest @include(if: $review) {
+        enabledAt
+      }
+      isInMergeQueue @include(if: $review)
+      reviewRequests(first: 20) @include(if: $review) {
+        totalCount
+        nodes {
+          requestedReviewer {
+            ... on User {
+              login
+            }
+            ... on Team {
+              combinedSlug
+            }
+            ... on Bot {
+              login
+            }
+            ... on Mannequin {
+              login
+            }
+          }
+        }
+      }
+      latestOpinionatedReviews(first: 30, writersOnly: true) @include(if: $review) {
+        nodes {
+          state
+          isMinimized
+          author {
+            __typename
+            login
+          }
+          commit {
+            oid
+          }
+        }
+      }
+      timelineItems(last: 1, itemTypes: [REVIEW_REQUESTED_EVENT, READY_FOR_REVIEW_EVENT])
+        @include(if: $review) {
+        nodes {
+          ... on ReviewRequestedEvent {
+            createdAt
+          }
+          ... on ReadyForReviewEvent {
+            createdAt
+          }
+        }
+      }
       additions
       deletions
       changedFiles
@@ -31,6 +87,7 @@ query PullRequestSummary($owner: String!, $name: String!, $number: Int!, $stacks
         nodes {
           state
           isMinimized
+          authorAssociation @include(if: $review)
           author {
             login
           }

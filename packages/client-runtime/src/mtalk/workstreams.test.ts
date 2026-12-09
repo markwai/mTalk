@@ -26,6 +26,10 @@ import {
   shouldPlace,
   placementDue,
   unattendedPrs,
+  reviewPhase,
+  sameActivity,
+  workingDaysSince,
+  isLocalToday,
 } from "./workstreams.ts";
 const decodeTag = Schema.decodeSync(ThreadTag);
 const decodeExistingName = Schema.decodeSync(ExistingWorkstreamName);
@@ -279,10 +283,11 @@ describe("list and lanes", () => {
     ).toBe("inactive");
     const settled = { ...t, settledAt: t.updatedAt };
     expect(groupWorkstreams([settled], accounts, now).workstreams[0]?.section).toBe("settled");
+    // Agents done, PR open: waiting on reviewers is not abandonment.
     expect(
       groupWorkstreams([{ ...settled, pullRequests: [pr()] }], accounts, now).workstreams[0]
         ?.section,
-    ).toBe("inactive");
+    ).toBe("review");
     const unknown = groupWorkstreams(
       [{ ...settled, pullRequests: [pr({}, { snapshot: null })] }],
       accounts,
@@ -327,7 +332,7 @@ it("attaches scheduled automation to an owned PR without creating membership", (
   const result = groupWorkstreams([parent, automation], accounts, now);
   expect(result.workstreams[0]?.threads).toEqual([parent]);
   expect(result.workstreams[0]?.automation).toEqual([automation]);
-  expect(result.workstreams[0]?.lanes[0]?.tone).toBe("idle");
+  expect(result.workstreams[0]?.lanes[0]?.tone).toBe("review");
   expect(result.ungrouped).toEqual([]);
 });
 describe("brief trigger rules", () => {
@@ -641,4 +646,207 @@ it("inherits a lead's durable tag across machines without waiting for a complete
       [lead, child],
     ),
   ).toBeUndefined();
+});
+
+describe("reviewPhase", () => {
+  const people = ["akb", "dario", "esibley", "logan", "sumanyu"];
+  const review = (
+    patch: Partial<NonNullable<NonNullable<ThreadPullRequestLink["snapshot"]>["review"]>> = {},
+  ): NonNullable<NonNullable<ThreadPullRequestLink["snapshot"]>["review"]> => ({
+    hostDecision: "review-required",
+    mergeState: "blocked",
+    requested: people.map((login) => ({ login, kind: "user" as const })),
+    requestedCount: people.length,
+    verdicts: [],
+    commented: [],
+    otherReviewerCount: 4,
+    waitingSince: "2026-12-07T09:00:00Z",
+    requiredChecksState: "passing",
+    autoMergeEnabled: false,
+    inMergeQueue: false,
+    ...patch,
+  });
+  const idle = thread("a", { settledAt: "2026-12-07T10:00:00Z" });
+  const phase = (r: ReturnType<typeof review>, snap = {}, threads = [idle]) =>
+    reviewPhase(pr({ review: r, ...snap }), threads);
+
+  it("reads a stale automated lock on an old commit as a re-review, not a blocker", () => {
+    // HammingHQ/signalspace#16244: re-requested lock, optional check failing.
+    const p = phase(
+      review({
+        hostDecision: "changes-requested",
+        verdicts: [{ login: "esibley", state: "changes-requested", onHead: false }],
+        requestedCount: 7,
+      }),
+      { reviewDecision: "changes-requested", checksState: "failing" },
+    );
+    expect(p).toMatchObject({
+      kind: "waiting",
+      rereview: ["esibley"],
+      notStarted: ["akb", "dario", "logan", "sumanyu"],
+      pending: 6,
+      others: 4,
+      optionalFailing: true,
+    });
+    // Unknown requiredness on a failing rollup stays with agents.
+    expect(phase(review({ requiredChecksState: null }), { checksState: "failing" })).toBeNull();
+    expect(prTone(pr({ review: review() }), [idle])).toBe("review");
+  });
+  it("covers every phase a PR can sit in after babysit", () => {
+    expect(phase(review({ requested: [], requestedCount: 0 }))).toEqual({ kind: "no-reviewers" });
+    expect(phase(review({ hostDecision: "approved", mergeState: "clean" }))).toEqual({
+      kind: "ready",
+    });
+    expect(phase(review({ hostDecision: null, mergeState: "unstable", requested: [] }))).toEqual({
+      kind: "ready",
+    });
+    expect(phase(review({ autoMergeEnabled: true }))).toEqual({
+      kind: "queued",
+      mergeQueue: false,
+    });
+    expect(phase(review({ inMergeQueue: true }))).toEqual({ kind: "queued", mergeQueue: true });
+    expect(prTone(pr({ review: review({ inMergeQueue: true }) }), [idle])).toBe("moving");
+    // No reviewer data (other hosts, older servers): a plain "In review" with no names or age.
+    expect(reviewPhase(pr({}), [idle])).toMatchObject({
+      kind: "waiting",
+      waitingSince: null,
+      notStarted: [],
+    });
+    expect(
+      phase(
+        review({
+          requested: [{ login: "acme/search", kind: "team" }],
+          verdicts: [
+            { login: "akb", state: "approved", onHead: true },
+            { login: "dario", state: "dismissed", onHead: false },
+          ],
+          commented: ["logan"],
+        }),
+      ),
+    ).toMatchObject({
+      approved: ["akb"],
+      rereview: ["dario"],
+      commented: ["logan"],
+      notStarted: [],
+      teams: ["acme/search"],
+    });
+    expect(
+      reviewPhase(
+        pr(
+          { review: review() },
+          {
+            number: 2,
+            stack: {
+              kind: "native",
+              id: "s",
+              number: 9,
+              url: "https://github.com/acme/app/stack/9",
+              base: "main",
+              layers: [
+                { number: 1, headBranch: "a", state: "open" },
+                { number: 2, headBranch: "b", state: "open" },
+              ],
+            },
+          },
+        ),
+        [idle],
+      ),
+    ).toEqual({ kind: "stacked", below: 1 });
+  });
+  it("leaves PRs with agents or real blockers to Working", () => {
+    expect(phase(review(), {}, [thread("w", { working: true })])).toBeNull();
+    expect(phase(review(), {}, [thread("q", { waiting: true })])).toBeNull();
+    expect(phase(review({ requiredChecksState: "failing" }))).toBeNull();
+    expect(phase(review({ mergeState: "dirty" }))).toBeNull();
+    expect(
+      phase(
+        review({
+          requested: [],
+          verdicts: [{ login: "akb", state: "changes-requested", onHead: true }],
+        }),
+      ),
+    ).toBeNull();
+    expect(phase(review(), { isDraft: true })).toBeNull();
+    // A re-requested reviewer's head verdict waits on them, not on agents.
+    expect(
+      phase(review({ verdicts: [{ login: "akb", state: "changes-requested", onHead: true }] })),
+    ).toMatchObject({ kind: "waiting", rereview: ["akb"] });
+    expect(phase(review({ hostDecision: "approved", mergeState: "behind" }))).toBeNull();
+    expect(phase(review({ hostDecision: null, mergeState: "behind", requested: [] }))).toBeNull();
+  });
+  it("judges a PR by every thread linked to it and lists it once", () => {
+    const stale = review({
+      hostDecision: "changes-requested",
+      verdicts: [{ login: "esibley", state: "changes-requested", onHead: false }],
+    });
+    const done = thread("a", { tags: ["ws:Alpha"], settledAt: "2026-12-07T10:00:00Z" });
+    const ready = pr({ review: review({ hostDecision: "approved", mergeState: "clean" }) });
+    const waiting = pr({ review: stale, reviewDecision: "changes-requested" }, { number: 2 });
+    const quiet = groupWorkstreams(
+      [
+        { ...done, pullRequests: [ready, waiting] },
+        thread("b", { tags: ["ws:Beta"], pullRequests: [ready] }),
+        thread("u", { pullRequests: [pr({ review: stale }, { number: 3 }), waiting] }),
+        thread("z", {
+          snoozed: true,
+          pullRequests: [
+            pr(
+              { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+              { number: 4 },
+            ),
+          ],
+        }),
+      ],
+      accounts,
+      now,
+    );
+    expect(quiet.needsYouPrs.map((l) => l.pr.number)).toEqual([1]);
+    expect(quiet.needsYouCount).toBe(1);
+    expect(
+      quiet.workstreams.find((w) => w.name === "Alpha")?.inReview.map((l) => l.pr?.number),
+    ).toEqual([2]);
+    expect(quiet.ungroupedInReview.map((l) => l.pr.number)).toEqual([3]);
+    // A stale lock is not something agents can fix, so no babysit offer.
+    expect(
+      unattendedPrs([{ ...done, settledAt: null, pullRequests: [waiting] }], accounts),
+    ).toEqual([]);
+    const busy = groupWorkstreams(
+      [
+        { ...done, pullRequests: [ready] },
+        thread("b", { tags: ["ws:Beta"], working: true, pullRequests: [ready] }),
+      ],
+      accounts,
+      now,
+    );
+    expect(busy.needsYouPrs).toEqual([]);
+    // The brief follows the page: Beta's agent owns the PR, so Alpha's brief says agents.
+    const alpha = busy.workstreams.find((w) => w.name === "Alpha")!;
+    expect(coveredActivity(alpha.threads, alpha.prs, alpha.lanes).prs[0]?.phase).toBe("agents");
+    // A fresh blocker on settled work comes back to Working instead of hiding in Not active.
+    const blocked = groupWorkstreams(
+      [{ ...done, pullRequests: [pr({ review: review({ requiredChecksState: "failing" }) })] }],
+      accounts,
+      now,
+    ).workstreams[0]!;
+    expect([blocked.section, blocked.tone]).toEqual(["working", "blocked"]);
+  });
+  it("marks agent-owned PRs so briefs notice the hand-off to reviewers", () => {
+    const t = thread("a", { tags: ["ws:Alpha"] });
+    const p = pr({ review: review() });
+    const agents = coveredActivity([{ ...t, working: true, pullRequests: [p] }], [p]);
+    const waiting = coveredActivity([{ ...t, pullRequests: [p] }], [p]);
+    expect(agents.prs[0]?.phase).toBe("agents");
+    expect(waiting.prs[0]?.phase).toBe("waiting");
+    expect(sameActivity(agents, waiting)).toBe(false);
+    const legacy = { ...waiting, prs: waiting.prs.map(({ phase: _, ...rest }) => rest) };
+    expect(sameActivity(legacy, waiting)).toBe(true);
+  });
+  it("counts waiting days on weekdays only", () => {
+    // Friday 2026-12-04 → Monday 2026-12-07 is one working day.
+    expect(workingDaysSince("2026-12-04T15:00:00", Date.parse("2026-12-07T09:00:00"))).toBe(1);
+    expect(workingDaysSince("2026-12-07T08:00:00", Date.parse("2026-12-07T18:00:00"))).toBe(0);
+    // A Friday request seen on Sunday is zero working days but not "today".
+    expect(workingDaysSince("2026-12-04T15:00:00", Date.parse("2026-12-06T09:00:00"))).toBe(0);
+    expect(isLocalToday("2026-12-04T15:00:00", Date.parse("2026-12-06T09:00:00"))).toBe(false);
+  });
 });

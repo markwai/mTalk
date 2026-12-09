@@ -29,6 +29,7 @@ import type {
   PullRequestReactionContent,
   PullRequestReviewCommentDraft,
   PullRequestReviewDecision,
+  PullRequestReviewSummary,
   PullRequestOverviewThread,
   PullRequestReviewThread,
   PullRequestThreadCommentsResult,
@@ -128,6 +129,7 @@ export interface ProviderChangeRequestSummary {
   readonly additions?: number | undefined;
   readonly deletions?: number | undefined;
   readonly changedFiles?: number | undefined;
+  readonly review?: PullRequestReviewSummary | undefined;
   readonly reviewDecision?: PullRequestReviewDecision | null | undefined;
   readonly checksState?: PullRequestChecksState | null | undefined;
   readonly mergeability?: PullRequestMergeability | undefined;

@@ -323,6 +323,7 @@ function snapshotFieldsOf(summary: PullRequestSummary): SnapshotFields {
     ...(summary.additions === undefined ? {} : { additions: summary.additions }),
     ...(summary.deletions === undefined ? {} : { deletions: summary.deletions }),
     ...(summary.changedFiles === undefined ? {} : { changedFiles: summary.changedFiles }),
+    ...(summary.review === undefined ? {} : { review: summary.review }),
     ...(summary.reviewDecision === undefined ? {} : { reviewDecision: summary.reviewDecision }),
     ...(summary.checksState === undefined ? {} : { checksState: summary.checksState }),
     ...(summary.mergeability === undefined ? {} : { mergeability: summary.mergeability }),
@@ -331,20 +332,30 @@ function snapshotFieldsOf(summary: PullRequestSummary): SnapshotFields {
 }
 
 // GitHub briefly returns unknown after base pushes; other hosts may mean a lasting condition.
-function withKnownMergeability(
+function withKnownState(
   previous: ThreadPullRequestSnapshot | null,
   fields: SnapshotFields,
   provider: PullRequestSummary["provider"],
 ): SnapshotFields {
-  if (
-    provider !== "github" ||
-    fields.state !== "open" ||
-    fields.mergeability !== "unknown" ||
-    previous?.updatedAt !== fields.updatedAt
-  )
-    return fields;
-  const known = previous?.state === "open" ? previous.mergeability : undefined;
-  return known === undefined || known === "unknown" ? fields : { ...fields, mergeability: known };
+  const review = fields.review ?? previous?.review;
+  const next = review === undefined ? fields : { ...fields, review };
+  if (provider !== "github" || fields.state !== "open" || previous?.state !== "open") return next;
+  const mergeability =
+    fields.mergeability === "unknown" &&
+    previous.updatedAt === fields.updatedAt &&
+    previous.mergeability !== undefined
+      ? previous.mergeability
+      : fields.mergeability;
+  const knownMergeState = previous.review?.mergeState;
+  return {
+    ...next,
+    ...(mergeability === undefined ? {} : { mergeability }),
+    ...(review?.mergeState === "unknown" &&
+    knownMergeState !== undefined &&
+    knownMergeState !== "unknown"
+      ? { review: { ...review, mergeState: knownMergeState } }
+      : {}),
+  };
 }
 
 // Rotating ghe.com avatar tokens should not make otherwise identical snapshots differ.
@@ -376,7 +387,8 @@ function snapshotFieldsEqual(left: SnapshotFields, right: SnapshotFields): boole
     (left.reviewDecision ?? null) === (right.reviewDecision ?? null) &&
     (left.checksState ?? null) === (right.checksState ?? null) &&
     left.mergeability === right.mergeability &&
-    left.rebaseRequired === right.rebaseRequired
+    left.rebaseRequired === right.rebaseRequired &&
+    JSON.stringify(left.review) === JSON.stringify(right.review)
   );
 }
 
@@ -471,9 +483,14 @@ export const make = Effect.gen(function* () {
     if ((failedReads.get(key)?.retryAtMs ?? 0) > nowMs) return false;
     if (requested.has(key)) return true;
     const active = entries.filter((entry) => isUnsettled(entry.thread));
-    if (active.length === 0) return false;
     const last = lastSyncedAt.get(key);
     const sinceLastMs = last === undefined ? Number.POSITIVE_INFINITY : nowMs - last;
+    if (active.length === 0) {
+      return (
+        entries.some((entry) => entry.link.snapshot?.state === "open") &&
+        sinceLastMs >= SLOW_SYNC_INTERVAL_MS
+      );
+    }
     if (missing.has(key)) return sinceLastMs >= SLOW_SYNC_INTERVAL_MS;
     if (retryStacks.has(key) || active.some((entry) => entry.link.snapshot === null)) return true;
     // Merged snapshots without mergedAt cannot settle threads; reread slowly until supplied.
@@ -547,7 +564,7 @@ export const make = Effect.gen(function* () {
       summary: PullRequestSummary,
     ) {
       const { thread, link } = entry;
-      const fields = withKnownMergeability(link.snapshot, hostFields, summary.provider);
+      const fields = withKnownState(link.snapshot, hostFields, summary.provider);
       const nextStack = fetchedStack === null ? link.stack : fetchedStack.stack;
       const url = hostUrlFor(link, summary);
       const changed =
@@ -636,7 +653,7 @@ export const make = Effect.gen(function* () {
             entry.link.snapshot === null ||
             !snapshotFieldsEqual(
               entry.link.snapshot,
-              withKnownMergeability(entry.link.snapshot, fields, summary.provider),
+              withKnownState(entry.link.snapshot, fields, summary.provider),
             ) ||
             (summary.stack !== undefined &&
               (entry.link.stack?.number ?? null) !== (summary.stack?.number ?? null)),
@@ -966,7 +983,7 @@ export const make = Effect.gen(function* () {
             // Every reaction skips a running command, so only an ended one forks.
             return active ? Effect.void : inThreadOrder(event.threadId, reaction);
           }
-          // Settled threads are not swept, so read their links once to settle with fresh status.
+          // Refresh at settlement before open links move to the slow cadence.
           case "thread.settled":
             return inThreadOrder(event.threadId, refreshUnmergedLinks(event.threadId));
           case "run.updated":
