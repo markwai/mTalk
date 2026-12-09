@@ -52,6 +52,7 @@ it.effect(
         slashCommands: [],
         skills: [],
         usageLimits: { checkedAt, windows: [] },
+        message: undefined,
       });
       let native = [provider("codex", DateTime.formatIso(now))];
       const reading = (): FleetUsageReading => ({
@@ -101,7 +102,8 @@ it.effect(
           }),
         }),
         Layer.mock(UsageLimitSources.UsageLimitSources)({
-          current: Effect.succeed([]),
+          // Live snapshots carry optional fields set to undefined, unlike decoded ones.
+          current: Effect.sync(() => [{ ...reading().sources[0]!, error: undefined }]),
           refreshIfOlderThan: () =>
             Effect.sync(() => {
               sourceReads++;
@@ -157,6 +159,8 @@ it.effect(
       yield* Effect.all([first.gather, first.gather, first.gather], { concurrency: "unbounded" });
       expect([sourceReads, nativeReads, peerReads]).toEqual([1, 1, 1]);
       const fresh = yield* first.current;
+      // Every config snapshot carries this value, and the RPC encoder rejects non-JSON values.
+      expect(fresh).toStrictEqual(JSON.parse(JSON.stringify(fresh)));
       const compact = fresh.machines.find((m) => m.environmentId === localId)!.providers;
       expect(compact).toHaveLength(1);
       expect(compact[0]?.instanceId).toBe("codex");

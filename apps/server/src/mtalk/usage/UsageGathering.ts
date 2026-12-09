@@ -30,6 +30,8 @@ const empty: FleetUsageSnapshot = { version: 1, gatheredAt: null, machines: [] }
 const encode = Schema.encodeSync(Schema.fromJsonString(FleetUsageSnapshot));
 const encodeMachines = Schema.encodeSync(Schema.fromJsonString(Schema.Array(FleetUsageMachine)));
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(FleetUsageSnapshot));
+// Live source and provider snapshots carry undefined optionals; config RPCs only accept JSON values.
+const toJsonSnapshot = Schema.decodeSync(Schema.fromJsonString(FleetUsageSnapshot));
 const compactProvider = Schema.decodeUnknownOption(FleetUsageProvider);
 
 /** A reset becoming due also makes the owning Mac's reading due. */
@@ -199,7 +201,7 @@ const make = Effect.gen(function* () {
         yield* fs.makeDirectory(config.stateDir, { recursive: true });
         yield* fs.writeFileString(`${cachePath}.tmp`, encode(next), { mode: 0o600 });
         yield* fs.rename(`${cachePath}.tmp`, cachePath);
-        yield* SubscriptionRef.set(state, next);
+        yield* SubscriptionRef.set(state, toJsonSnapshot(encode(next)));
       }
       lastGatherAt = yield* Effect.map(DateTime.now, DateTime.toEpochMillis);
     },

@@ -2656,9 +2656,10 @@ export const layerWsRpc = (
           mtalkBuild,
           mtalkUsageDetection: true,
           mtalkUsageGathering: Option.isSome(usageGathering),
-          mtalkFleetUsage: Option.isSome(usageGathering)
-            ? yield* usageGathering.value.current
-            : undefined,
+          // An explicit undefined fails the RPC encoder's JSON check, so omit the key instead.
+          ...(Option.isSome(usageGathering)
+            ? { mtalkFleetUsage: yield* usageGathering.value.current }
+            : {}),
           mtalkHubAccounts: true,
           ...(yield* withProfile((profile) => profile.usageHostState).pipe(
             Effect.orElseSucceed(() => ({
@@ -4951,7 +4952,11 @@ export const layer = Layer.unwrap(
     );
     const updateServiceOption = yield* Effect.serviceOption(MtalkUpdateService.MtalkUpdateService);
     const workstreamOption = yield* Effect.serviceOption(WorkstreamOrganizer.WorkstreamOrganizer);
+    const usageGatheringOption = yield* Effect.serviceOption(UsageGathering.UsageGathering);
     const mtalkServicesLayer = Layer.mergeAll(
+      Option.isSome(usageGatheringOption)
+        ? Layer.succeed(UsageGathering.UsageGathering, usageGatheringOption.value)
+        : Layer.empty,
       Option.isSome(appConfigOption)
         ? Layer.succeed(MtalkAppConfig.MtalkConfigService, appConfigOption.value)
         : Layer.empty,
