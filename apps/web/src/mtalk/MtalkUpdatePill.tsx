@@ -89,7 +89,7 @@ export function MtalkUpdatePill() {
       onClick={() => void handleUpdate()}
       tooltip={gt`Update mTalk to ${{ tag: update.latestTag }}`}
     >
-      {applying ? <Spinner size="md" /> : <ArrowDownToLineIcon className="size-4 text-primary" />}
+      {applying ? <Spinner aria-hidden size="md" /> : <ArrowDownToLineIcon className="size-4" />}
       <span className="truncate font-medium text-foreground">
         {applying ? <T>Updating &amp; restarting…</T> : <T>Update mTalk</T>}
       </span>
