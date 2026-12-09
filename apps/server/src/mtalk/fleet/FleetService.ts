@@ -945,12 +945,10 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     }
   });
 
-  // Retry and project removal discard the clone's destination (a moved project may no longer
-  // point there). A .git in either folder may be a hand-made or failed checkout; never discard it.
-  const gitFolder = (workspaceRoot: string, destinationPath: string | undefined) =>
-    [destinationPath ?? workspaceRoot, workspaceRoot].find((folder) =>
-      NodeFS.existsSync(NodePath.join(folder, ".git")),
-    );
+  // Retry and project removal discard only the clone's destination (a moved project may no
+  // longer point there). A .git in it may be a hand-made or failed checkout; never discard it.
+  const gitFolder = (destinationPath: string) =>
+    NodeFS.existsSync(NodePath.join(destinationPath, ".git")) ? destinationPath : undefined;
   const sameFolder = (a: string, b: string) => NodePath.resolve(a) === NodePath.resolve(b);
   const occupiedError = (folder: string, gitError: string | null | undefined) =>
     new FleetError({
@@ -984,7 +982,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           continue;
         }
         if (clonedThisRepo && tracked?.phase !== "done") {
-          const folder = gitFolder(project.workspaceRoot, tracked?.destinationPath);
+          const folder = gitFolder(tracked?.destinationPath ?? project.workspaceRoot);
           if (folder !== undefined) occupied ??= { projectId: project.projectId, folder };
           else unfinished ??= project;
           continue;
@@ -1035,7 +1033,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         const previous = yield* cloneTracker.get(project.projectId);
         if (previous?.phase === "failed" || previous?.phase === "cancelled") {
           // Read again: a clone that was running when the scan started may have failed since.
-          const folder = gitFolder(project.workspaceRoot, previous.destinationPath);
+          const folder = gitFolder(previous.destinationPath);
           if (folder !== undefined) return yield* occupiedError(folder, previous.error);
         }
         // A moved project no longer points at the folder the tracker clones into.

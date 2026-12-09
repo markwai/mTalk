@@ -2197,7 +2197,7 @@ describe("project parity catalog", () => {
             const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
               Effect.provide(
                 Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
-                  get: (id) => Effect.succeed(failedClone(id)),
+                  get: (id) => Effect.succeed({ ...failedClone(id), destinationPath: root }),
                   retry: () => Effect.die("Retrying would discard the folder"),
                 }),
               ),
@@ -2302,6 +2302,32 @@ describe("project parity catalog", () => {
         );
         const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
         expect(failure.message).toContain("can't be used or retried");
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo does not warn about deleting a moved project's new checkout", () =>
+    withServices(
+      Effect.gen(function* () {
+        const moved = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-moved-good-"));
+        NodeFS.mkdirSync(NodePath.join(moved, ".git"));
+        try {
+          yield* registerProject("app", moved);
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) =>
+                  Effect.succeed({ ...failedClone(id), destinationPath: "/code/original" }),
+                retry: () => Effect.die("Retrying would clone into the old folder"),
+              }),
+            ),
+          );
+          const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+          expect(failure.message).toContain("can't be used or retried");
+          expect(failure.message).not.toContain(`${moved} now holds`);
+        } finally {
+          NodeFS.rmSync(moved, { recursive: true, force: true });
+        }
       }),
     ),
   );
