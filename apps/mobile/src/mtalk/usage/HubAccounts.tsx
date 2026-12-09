@@ -18,6 +18,7 @@ import {
   hubProviderLabel,
   hubCooldownCurrent,
   hubWaitingProviders,
+  pollHubSignIns,
   type HubAccountAction,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
@@ -184,6 +185,7 @@ export function HubAccountsScreen({
     setError(usageCommandError(result, m));
     setBlocked(result._tag !== "Success");
     if (result._tag === "Success") {
+      setPollError(null);
       setSnapshot(result.value);
       setNotice(result.value.notice ?? null);
     }
@@ -203,6 +205,7 @@ export function HubAccountsScreen({
     if (input.action === "status") setPollError(usageCommandError(result, m));
     else setError(usageCommandError(result, m));
     if (result._tag === "Success") {
+      if (!polling) setPollError(null);
       if (result.value.snapshot.sourceId === sourceId) setSnapshot(result.value.snapshot);
       else await load();
       if (input.action !== "status" || result.value.message)
@@ -214,15 +217,7 @@ export function HubAccountsScreen({
   });
   const poll = useStableCallback(async () => {
     if (!snapshot || busy || !canManage || pollingRef.current) return;
-    pollingRef.current = true;
-    for (const session of snapshot.pending)
-      await run({
-        sourceId,
-        hubRevision: snapshot.hubRevision,
-        action: "status",
-        sessionId: session.id,
-      });
-    pollingRef.current = false;
+    await pollHubSignIns(snapshot, run, pollingRef);
   });
   const pendingKey = snapshot?.pending.map((entry) => `${entry.id}:${!!entry.url}`).join(",") ?? "";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while the native route is mounted; the Mac never re-sends a refused key, so polling through errors is safe
@@ -375,6 +370,7 @@ export function HubAccountsScreen({
                     (account.provider === "claude" || account.provider === "codex") ? (
                       <Button
                         label={gt`Sign in again`}
+                        accessibilityLabel={gt`Sign in again for ${{ name: hubAccountName(account) }}`}
                         disabled={busy || waiting.has(account.provider)}
                         onPress={() =>
                           void act({
@@ -387,6 +383,11 @@ export function HubAccountsScreen({
                     ) : null}
                     <Button
                       label={account.disabled ? gt`Turn on` : gt`Turn off`}
+                      accessibilityLabel={
+                        account.disabled
+                          ? gt`Turn on ${{ name: hubAccountName(account) }}`
+                          : gt`Turn off ${{ name: hubAccountName(account) }}`
+                      }
                       disabled={busy}
                       onPress={() =>
                         account.disabled
@@ -397,12 +398,14 @@ export function HubAccountsScreen({
                     {hubCooldownCurrent(account, now) ? (
                       <Button
                         label={hubCooldownLabel(account, formatTime, now, m)}
+                        accessibilityLabel={gt`Clear cooldown for ${{ name: hubAccountName(account) }}`}
                         disabled={busy}
                         onPress={() => void accountAction(account, "clearCooldown")}
                       />
                     ) : null}
                     <Button
                       label={gt`Remove`}
+                      accessibilityLabel={gt`Remove ${{ name: hubAccountName(account) }}`}
                       tone="text"
                       disabled={busy}
                       onPress={() => confirm(account, true)}

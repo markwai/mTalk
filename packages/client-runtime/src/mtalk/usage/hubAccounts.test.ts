@@ -7,6 +7,7 @@ import {
   hubAccountName,
   hubCooldownCurrent,
   hubWaitingProviders,
+  pollHubSignIns,
 } from "./hubAccounts.ts";
 
 const account = (overrides: Partial<HubAccount> = {}): HubAccount => ({
@@ -74,4 +75,20 @@ describe("hub account copy", () => {
       } as unknown as HubAccountsSnapshot),
     ).toEqual(new Set(["claude", "codex"]));
   });
+});
+
+it("releases the polling guard when a sign-in status command rejects", async () => {
+  const polling = { current: false };
+  const view = { ...snapshot([]), pending: [{ id: "waiting" }] } as unknown as HubAccountsSnapshot;
+  await expect(
+    pollHubSignIns(
+      view,
+      async () => {
+        expect(polling.current).toBe(true);
+        throw new Error("Disconnected");
+      },
+      polling,
+    ),
+  ).rejects.toThrow("Disconnected");
+  expect(polling.current).toBe(false);
 });

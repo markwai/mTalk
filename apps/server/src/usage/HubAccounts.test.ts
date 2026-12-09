@@ -13,6 +13,7 @@ import { makeCliproxyApi } from "./cliproxyApi.ts";
 import { makeHubAccounts, validateHubCallback } from "./HubAccounts.ts";
 
 const sourceId = UsageLimitSourceId.make("hub");
+const aliasId = UsageLimitSourceId.make("alias");
 const credential = {
   id: "one.json",
   name: "one.json",
@@ -40,6 +41,7 @@ function fixture(
     runtime_only?: boolean;
   })[] = [credential];
   let hubDown = false;
+  let filesDown = false;
   let status: Record<string, unknown> = { status: "wait" };
   const calls: { method: string; path: string; body: unknown }[] = [];
   let changes = 0;
@@ -54,6 +56,8 @@ function fixture(
       calls.push({ method: request.method, path, body });
       let response: unknown = { status: "ok" };
       if (path.endsWith("/credentials") || path.endsWith("/auth-files")) {
+        if (filesDown)
+          return HttpClientResponse.fromWeb(request, Response.json({}, { status: 503 }));
         if ((options.v8 === false && path.includes("/v8/")) || options.fileStatus)
           return HttpClientResponse.fromWeb(
             request,
@@ -103,6 +107,12 @@ function fixture(
     Layer.succeed(HttpClient.HttpClient, http),
     ServerSettings.layerTest({
       usageLimitSources: {
+        [aliasId]: {
+          kind: "cliproxy",
+          url: "http://hub.test:9999/management.html?tab=accounts",
+          managementKey: "fake",
+          enabled: true,
+        },
         [sourceId]: {
           kind: "cliproxy",
           url: "http://hub.test:9999",
@@ -137,6 +147,9 @@ function fixture(
     calls,
     get changes() {
       return changes;
+    },
+    setFilesDown: (value: boolean) => {
+      filesDown = value;
     },
     setStatus: (value: Record<string, unknown>) => {
       status = value;
@@ -263,7 +276,7 @@ it.effect("expires waiting sessions on the Mac even with no client connected", (
       action: "status",
       sessionId: started.snapshot.pending[0]!.id,
     });
-    expect(done.message).toBe("Sign-in cancelled.");
+    expect(done.message).toBe("The sign-in timed out; start again.");
     expect(done.snapshot.pending).toHaveLength(0);
     expect(f.calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
   }).pipe(Effect.provide(f.layers));
@@ -365,6 +378,10 @@ it.effect(
       const view = yield* hub.list({ sourceId });
       const source = { sourceId, hubRevision: view.hubRevision };
       const account = view.accounts[0]!;
+      const alias = {
+        sourceId: aliasId,
+        hubRevision: (yield* hub.list({ sourceId: aliasId })).hubRevision,
+      };
       f.setAccounts([
         {
           ...credential,
@@ -386,7 +403,7 @@ it.effect(
       ]) {
         expect(
           (yield* hub
-            .command({ ...source, ...command, accountId: account.id, revision: account.revision })
+            .command({ ...alias, ...command, accountId: account.id, revision: account.revision })
             .pipe(Effect.flip)).message,
         ).toBe("Cancel the waiting sign-in for this account first.");
       }
@@ -560,7 +577,7 @@ it.effect("distinguishes same-email accounts, all-provider cooldowns and read-on
   return Effect.gen(function* () {
     f.setAccounts([
       { ...credential, id: "a", id_token: { chatgpt_account_id: "workspace-a" } },
-      { ...credential, id: "b", name: "claude-hashb-one@example.com.json" },
+      { ...credential, id: "b", name: "claude-deadbeef-one@example.com.json" },
       {
         ...credential,
         id: "c",
@@ -575,15 +592,21 @@ it.effect("distinguishes same-email accounts, all-provider cooldowns and read-on
         source: "config",
       },
       { ...credential, id: "e", provider: "plugin", runtime_only: true },
+      { ...credential, id: "empty-a", email: "" },
+      { ...credential, id: "empty-b", email: "" },
+      { ...credential, id: "invalid-hash", name: "claude-notahex-one@example.com.json" },
     ]);
     const { hub } = yield* f.service;
     const view = yield* hub.list({ sourceId });
     expect(view.accounts.map((account) => account.tag)).toEqual([
-      "workspace-a",
-      "hashb",
+      "workspac",
+      "deadbeef",
       "c",
       "d",
       undefined,
+      undefined,
+      undefined,
+      "invalid-hash",
     ]);
     expect(view.accounts[2]?.cooldownUntil).toBe("2099-01-01T00:00:00.000Z");
     expect(view.accounts[3]?.cooldownUntil).toBeUndefined();
@@ -678,3 +701,109 @@ it.effect("shares refused-key state with the usage reader", () => {
     expect(f.calls).toHaveLength(1);
   }).pipe(Effect.provide(f.layers));
 });
+
+it.effect(
+  "keeps a locally dropped recovery target protected through its original expiry across sources",
+  () => {
+    const f = fixture();
+    return Effect.gen(function* () {
+      const { hub } = yield* f.service;
+      const view = yield* hub.list({ sourceId });
+      const alias = yield* hub.list({ sourceId: aliasId });
+      const source = { sourceId, hubRevision: view.hubRevision };
+      const started = yield* hub.command({
+        ...source,
+        action: "start",
+        provider: "claude",
+        target: view.accounts[0]!,
+      });
+      f.setHubDown(true);
+      const cancelled = yield* hub.command({
+        ...source,
+        action: "cancel",
+        sessionId: started.snapshot.pending[0]!.id,
+      });
+      expect(cancelled.message).toBe("Cancelled in mTalk; the hub's own sign-in will time out.");
+      expect(cancelled.snapshot.pending).toEqual([]);
+      f.setHubDown(false);
+      const account = alias.accounts[0]!;
+      const input = {
+        sourceId: aliasId,
+        hubRevision: alias.hubRevision,
+        accountId: account.id,
+        revision: account.revision,
+      };
+      for (const action of [
+        { action: "remove" } as const,
+        { action: "setDisabled", disabled: true } as const,
+      ])
+        expect((yield* hub.command({ ...input, ...action }).pipe(Effect.flip)).message).toContain(
+          "Cancel the waiting sign-in",
+        );
+      expect(f.calls.filter((call) => call.method === "DELETE")).toHaveLength(0);
+      yield* TestClock.adjust("295 seconds");
+      yield* hub.command({ ...input, action: "setDisabled", disabled: true });
+      expect(f.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
+    }).pipe(Effect.provide(f.layers));
+  },
+);
+
+it.effect(
+  "surfaces finish failures after the hub answered a cancel without dropping the session",
+  () => {
+    const f = fixture();
+    return Effect.gen(function* () {
+      const { hub } = yield* f.service;
+      const view = yield* hub.list({ sourceId });
+      const source = { sourceId, hubRevision: view.hubRevision };
+      const started = yield* hub.command({ ...source, action: "start", provider: "claude" });
+      f.setFilesDown(true);
+      const failed = yield* hub
+        .command({ ...source, action: "cancel", sessionId: started.snapshot.pending[0]!.id })
+        .pipe(Effect.flip);
+      expect(failed.message).not.toContain("Cancelled in mTalk");
+      f.setFilesDown(false);
+      expect((yield* hub.list({ sourceId })).pending).toHaveLength(1);
+    }).pipe(Effect.provide(f.layers));
+  },
+);
+
+it.effect("does not say finishing when a cancelling session ignores a pasted callback", () => {
+  const f = fixture({ cancelSaving: true, callbackWait: true });
+  return Effect.gen(function* () {
+    const { hub } = yield* f.service;
+    const view = yield* hub.list({ sourceId });
+    const source = { sourceId, hubRevision: view.hubRevision };
+    const started = yield* hub.command({ ...source, action: "start", provider: "claude" });
+    const sessionId = started.snapshot.pending[0]!.id;
+    yield* hub.command({ ...source, action: "cancel", sessionId });
+    const done = yield* hub.command({
+      ...source,
+      action: "callback",
+      sessionId,
+      redirectUrl: "http://localhost:54545/callback?state=secret-state&code=secret",
+    });
+    expect(done.message).toBeUndefined();
+    expect(f.calls.some((call) => call.path.endsWith("/oauth-callback"))).toBe(false);
+  }).pipe(Effect.provide(f.layers));
+});
+
+it.effect.each(["8.0.48", "v8.0.61"])(
+  "allows targeted recovery at a supported hub version %s",
+  (version) => {
+    const f = fixture({ version });
+    return Effect.gen(function* () {
+      const { hub } = yield* f.service;
+      const view = yield* hub.list({ sourceId });
+      expect(view.targetedRecovery).toBe(true);
+      yield* hub.command({
+        sourceId,
+        hubRevision: view.hubRevision,
+        action: "start",
+        provider: "claude",
+        target: view.accounts[0]!,
+      });
+      expect(f.calls.some((call) => call.path === "/v8/management/oauth/auth-url")).toBe(true);
+    }).pipe(Effect.provide(f.layers));
+  },
+);

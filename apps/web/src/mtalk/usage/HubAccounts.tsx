@@ -18,6 +18,7 @@ import {
   hubProviderLabel,
   hubCooldownCurrent,
   hubWaitingProviders,
+  pollHubSignIns,
   type HubAccountAction,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
@@ -210,6 +211,7 @@ function HubAccounts({
     setError(usageCommandError(result, m));
     setBlocked(result._tag !== "Success");
     if (result._tag === "Success") {
+      setPollError(null);
       setSnapshot(result.value);
       setNotice(result.value.notice ?? null);
     }
@@ -229,6 +231,7 @@ function HubAccounts({
     if (input.action === "status") setPollError(usageCommandError(result, m));
     else setError(usageCommandError(result, m));
     if (result._tag === "Success") {
+      if (!polling) setPollError(null);
       if (result.value.snapshot.sourceId === sourceId) setSnapshot(result.value.snapshot);
       else await load();
       if (input.action !== "status" || result.value.message)
@@ -240,15 +243,7 @@ function HubAccounts({
   });
   const poll = useStableCallback(async () => {
     if (!snapshot || busy || !canManage || pollingRef.current) return;
-    pollingRef.current = true;
-    for (const session of snapshot.pending)
-      await run({
-        sourceId,
-        hubRevision: snapshot.hubRevision,
-        action: "status",
-        sessionId: session.id,
-      });
-    pollingRef.current = false;
+    await pollHubSignIns(snapshot, run, pollingRef);
   });
   const pendingKey = snapshot?.pending.map((entry) => `${entry.id}:${!!entry.url}`).join(",") ?? "";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while this screen is visible; the Mac never re-sends a refused key, so polling through errors is safe

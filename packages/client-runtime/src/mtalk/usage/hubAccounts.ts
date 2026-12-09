@@ -75,3 +75,22 @@ export function hubCooldownLabel(
     ? resolve(msg`Clear anyway: it will cool down again until ${{ reset: formatTime(reset) }}`)
     : resolve(msg("Clear cooldown"));
 }
+
+export async function pollHubSignIns(
+  snapshot: HubAccountsSnapshot,
+  run: (input: HubAccountsCommand) => Promise<void>,
+  polling: { current: boolean },
+) {
+  polling.current = true;
+  try {
+    for (const session of snapshot.pending)
+      await run({
+        sourceId: snapshot.sourceId,
+        hubRevision: snapshot.hubRevision,
+        action: "status",
+        sessionId: session.id,
+      });
+  } finally {
+    polling.current = false;
+  }
+}

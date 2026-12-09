@@ -19,6 +19,7 @@ import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import {
   FetchHttpClient,
   HttpClient,
@@ -494,21 +495,28 @@ export function safeHubAccountError(payload: unknown, status: number): string {
 
 const refusedKey = (url: string, key: string) => JSON.stringify([url, key]);
 
+export const normalizedHubUrl = (url: string) => {
+  const base = new URL(url);
+  // Users often paste the hub's web panel URL, which ends in management.html.
+  base.pathname = base.pathname.replace(/(\/management\.html)?\/?$/i, "/");
+  base.search = "";
+  base.hash = "";
+  return base.toString();
+};
+
 export const makeCliproxyApi = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
   const digest = yield* Digest.Digest;
   const refused = new Map<string, string>();
   const versions = new Map<string, string>();
-  const hubUrl = (hub: CliproxyHub) => {
-    const base = new URL(hub.url);
-    // Users often paste the hub's web panel URL, which ends in management.html.
-    base.pathname = base.pathname.replace(/(\/management\.html)?\/?$/i, "/");
-    base.search = "";
-    base.hash = "";
-    return base.toString();
+  const locks = new Map<string, Semaphore.Semaphore>();
+  const clearRefused = (url: string) => {
+    if (!URL.parse(url)) return;
+    const normalized = normalizedHubUrl(url);
+    for (const key of refused.keys()) if (JSON.parse(key)[0] === normalized) refused.delete(key);
   };
   const targetedRecovery = (version: string | undefined) => {
-    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version ?? "");
+    const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version ?? "");
     if (!match) return false;
     const [major, minor, patch] = match.slice(1).map(Number);
     return major! > 8 || (major === 8 && (minor! > 0 || patch! >= 48));
@@ -527,52 +535,61 @@ export const makeCliproxyApi = Effect.gen(function* () {
   ) {
     const url = yield* Effect.try({
       try: () => {
-        const base = new URL(hubUrl(hub));
+        const base = new URL(normalizedHubUrl(hub.url));
         if (!/^https?:$/.test(base.protocol) || base.username || base.password)
           throw new Error("Invalid hub URL");
         return new URL(`${options?.v8 ? "v8" : "v0"}/management/${path}`, base).toString();
       },
       catch: () => new UsageLimitSourceError({ detail: "The hub URL is not valid." }),
     });
-    const cacheKey = refusedKey(hubUrl(hub), hub.managementKey);
-    const blocked = refused.get(cacheKey);
-    if (blocked) return yield* new UsageLimitSourceError({ detail: blocked });
-    const request = HttpClientRequest.make(
-      options?.method ?? (body === undefined ? "GET" : "POST"),
-    )(url).pipe(HttpClientRequest.setHeader("Authorization", `Bearer ${hub.managementKey}`));
-    const response = yield* client
-      .execute(body === undefined ? request : request.pipe(HttpClientRequest.bodyJsonUnsafe(body)))
-      .pipe(
-        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
-        Effect.flatMap(
-          Effect.fnUntraced(function* (response) {
-            versions.set(hubUrl(hub), response.headers["x-cpa-version"] ?? "");
-            if (response.status === 401) {
-              const message =
-                "The hub refused the management key. Update the key in this hub's settings.";
-              refused.set(cacheKey, message);
-              return yield* new UsageLimitSourceError({ detail: message });
-            }
-            if (options?.probe && response.status === 404) return undefined;
-            if (response.status >= 200 && response.status < 300) return yield* response.json;
-            if (!options?.accounts)
-              return yield* HttpClientResponse.filterStatusOk(response).pipe(
-                Effect.flatMap((value) => value.json),
-              );
-            const payload = yield* response.json.pipe(Effect.orElseSucceed(() => undefined));
-            return yield* new UsageLimitSourceError({
-              detail: safeHubAccountError(payload, response.status),
-            });
-          }),
-        ),
-        Effect.timeout("15 seconds"),
-        Effect.mapError((error) =>
-          isUsageLimitSourceError(error)
-            ? error
-            : new UsageLimitSourceError({ detail: describeManagementFailure(error) }),
-        ),
-      );
-    return response;
+    const cacheKey = refusedKey(normalizedHubUrl(hub.url), hub.managementKey);
+    let lock = locks.get(cacheKey);
+    if (!lock) {
+      lock = Semaphore.makeUnsafe(1);
+      locks.set(cacheKey, lock);
+    }
+    return yield* Effect.gen(function* () {
+      const blocked = refused.get(cacheKey);
+      if (blocked) return yield* new UsageLimitSourceError({ detail: blocked });
+      const request = HttpClientRequest.make(
+        options?.method ?? (body === undefined ? "GET" : "POST"),
+      )(url).pipe(HttpClientRequest.setHeader("Authorization", `Bearer ${hub.managementKey}`));
+      const response = yield* client
+        .execute(
+          body === undefined ? request : request.pipe(HttpClientRequest.bodyJsonUnsafe(body)),
+        )
+        .pipe(
+          Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+          Effect.flatMap(
+            Effect.fnUntraced(function* (response) {
+              versions.set(normalizedHubUrl(hub.url), response.headers["x-cpa-version"] ?? "");
+              if (response.status === 401) {
+                const message =
+                  "The hub refused the management key. Update this hub's management key in mTalk.";
+                refused.set(cacheKey, message);
+                return yield* new UsageLimitSourceError({ detail: message });
+              }
+              if (options?.probe && response.status === 404) return undefined;
+              if (response.status >= 200 && response.status < 300) return yield* response.json;
+              if (!options?.accounts)
+                return yield* HttpClientResponse.filterStatusOk(response).pipe(
+                  Effect.flatMap((value) => value.json),
+                );
+              const payload = yield* response.json.pipe(Effect.orElseSucceed(() => undefined));
+              return yield* new UsageLimitSourceError({
+                detail: safeHubAccountError(payload, response.status),
+              });
+            }),
+          ),
+          Effect.timeout("15 seconds"),
+          Effect.mapError((error) =>
+            isUsageLimitSourceError(error)
+              ? error
+              : new UsageLimitSourceError({ detail: describeManagementFailure(error) }),
+          ),
+        );
+      return response;
+    }).pipe(lock.withPermits(1));
   });
 
   const authFiles = Effect.fn("CliproxyApi.authFiles")(function* (hub: CliproxyHub) {
@@ -794,7 +811,8 @@ export const makeCliproxyApi = Effect.gen(function* () {
     return {
       files: files.files,
       v8: v8 !== undefined,
-      targetedRecovery: targetedRecovery(versions.get(hubUrl(hub))),
+      targetedRecovery:
+        v8 !== undefined && targetedRecovery(versions.get(normalizedHubUrl(hub.url))),
     };
   });
   const setDisabled = (hub: CliproxyHub, name: string, disabled: boolean, v8: boolean) =>
@@ -855,6 +873,7 @@ export const makeCliproxyApi = Effect.gen(function* () {
       { v8, accounts: true },
     );
   return {
+    clearRefused,
     readAccounts,
     consume,
     cooldowns,

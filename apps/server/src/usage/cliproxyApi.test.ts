@@ -202,7 +202,7 @@ describe("CLIProxyAPI hub failures", () => {
       );
       const error = yield* Effect.flip(api.readAccounts(config));
       expect(error.detail).toBe(
-        "The hub refused the management key. Update the key in this hub's settings.",
+        "The hub refused the management key. Update this hub's management key in mTalk.",
       );
       expect(error.detail).not.toContain("management-secret");
     }),
@@ -727,8 +727,10 @@ it.effect("probes v8, uses PATCH and encodes exactly one credential in DELETE", 
       return HttpClientResponse.fromWeb(
         request,
         url.pathname === "/v8/management/credentials" && request.method === "GET" && !v8
-          ? Response.json({}, { status: 404 })
-          : Response.json(request.method === "GET" ? { files: [] } : { status: "ok" }),
+          ? Response.json({}, { status: 404, headers: { "X-CPA-VERSION": "8.0.61" } })
+          : Response.json(request.method === "GET" ? { files: [] } : { status: "ok" }, {
+              headers: { "X-CPA-VERSION": "8.0.61" },
+            }),
       );
     }),
   );
@@ -737,7 +739,7 @@ it.effect("probes v8, uses PATCH and encodes exactly one credential in DELETE", 
     expect(yield* api.accountFiles(config)).toEqual({
       files: [],
       v8: true,
-      targetedRecovery: false,
+      targetedRecovery: true,
     });
     yield* api.setDisabled(config, "one.json", true, true);
     yield* api.remove(config, "odd &all=true?#.json", true);
@@ -766,8 +768,9 @@ it.effect(
   () => {
     let count = 0;
     const http = HttpClient.make((request) =>
-      Effect.sync(() => {
+      Effect.promise(async () => {
         count += 1;
+        await Promise.resolve();
         return HttpClientResponse.fromWeb(
           request,
           Response.json({ error: "secret-management-token" }, { status: 401 }),
@@ -776,13 +779,25 @@ it.effect(
     );
     return Effect.gen(function* () {
       const api = yield* makeCliproxyApi;
-      expect((yield* api.accountFiles(config).pipe(Effect.flip)).detail).toBe(
-        "The hub refused the management key. Update the key in this hub's settings.",
-      );
-      expect((yield* api.accountFiles(config).pipe(Effect.flip)).detail).toBe(
-        "The hub refused the management key. Update the key in this hub's settings.",
+      const failures = yield* Effect.all(
+        Array.from({ length: 6 }, (_, index) =>
+          index % 2
+            ? api.accountFiles(config).pipe(
+                Effect.flip,
+                Effect.map((error) => error.detail),
+              )
+            : api.readAccounts(config).pipe(
+                Effect.flip,
+                Effect.map((error) => error.detail),
+              ),
+        ),
+        { concurrency: "unbounded" },
       );
       expect(count).toBe(1);
+      for (const failure of failures)
+        expect(failure).toBe(
+          "The hub refused the management key. Update this hub's management key in mTalk.",
+        );
       yield* api.accountFiles({ ...config, managementKey: "changed" }).pipe(Effect.flip);
       expect(count).toBe(2);
     }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
@@ -833,6 +848,10 @@ it.effect("recovers from 403 and remembers every refused key across normalized h
         })
         .pipe(Effect.flip);
     expect(count).toBe(4);
+    api.clearRefused(config.url);
+    status = 200;
+    expect((yield* api.accountFiles({ ...config, managementKey: "bad-a" })).files).toEqual([]);
+    expect(count).toBe(5);
   }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
 });
 

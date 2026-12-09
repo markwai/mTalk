@@ -340,7 +340,19 @@ export const make = Effect.gen(function* () {
       ),
   );
 
+  const initialSettings = yield* settingsService.getSettings.pipe(
+    Effect.orElseSucceed(() => undefined),
+  );
+  let previousSources = new Map(Object.entries(initialSettings?.usageLimitSources ?? {}));
   yield* settingsService.streamChanges.pipe(
+    Stream.tap((settings) =>
+      Effect.sync(() => {
+        for (const [id, config] of Object.entries(settings.usageLimitSources))
+          if (config.kind === "cliproxy" && !Equal.equals(previousSources.get(id), config))
+            api.clearRefused(config.url);
+        previousSources = new Map(Object.entries(settings.usageLimitSources));
+      }),
+    ),
     Stream.map(
       (settings) => [settings.usageLimitSources, settings.mtalkUsageOwnAgySignIn] as const,
     ),
