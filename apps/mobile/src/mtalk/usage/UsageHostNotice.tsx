@@ -28,7 +28,7 @@ export function UsageHostNotice({
         </T>
       ) : (
         <T>
-          Read by <Var>{mac}</Var>
+          Preferred usage host: <Var>{mac}</Var>
         </T>
       )}
     </Text>

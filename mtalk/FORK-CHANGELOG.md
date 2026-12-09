@@ -840,3 +840,23 @@ Last synced with upstream: `763633210e` (2026-12-09).
 - **Still works when:** mobile and shared parity tests pass, the mobile catalogs validate, and a
   real phone and iPad can browse all machines, add a missing checkout and stay in Settings while
   cloning, cancelling and retrying.
+
+## Demand-driven fleet usage gathering
+
+- **Why:** a locked Mac must answer usage requests, and a sleeping Mac's last readings must survive
+  the gatherer's restart. The saved usage host now chooses the preferred gatherer instead of
+  filtering accounts out of the merge.
+- **Upstream hooks:** `apps/server/src/{server,ws}.ts` register the gathering service, RPC and opted-in
+  compact config updates; `usage/UsageLimitSources.ts` coalesces requested reads and removes its
+  unconditional startup read. Contracts and client RPC/session/config projections carry the new
+  optional snapshot and subscription flag. `shared/src/usageLimits.ts` adds gathered readings while
+  retaining the freshest direct reading and suppresses actions without a direct connection.
+  Web `AppRoot.tsx` and mobile `App.tsx` mount foreground demand, with the native app's connection
+  and server config opt-ins. Translation catalogs contain account holders and reachability copy.
+- **Fork implementation:** `mtalk/usage/` in server, contracts and clients; the existing fleet service
+  supplies verified Cloudflare HTTPS pulls with feed tokens. Search feeds keep their existing routes
+  and peer-link compatibility. Gathering has no server timer and never exposes a hub port.
+- **Proof:** targeted gathering/persistence, lifecycle/failover, merge/provenance, source coalescing
+  and authenticated peer-pull tests; uncached package typechecks; formatter/linter; web/mobile catalog
+  checks; fork invariants. Real multi-Mac sleep/lock and installed-client checks belong to the parent
+  integration pass; this implementation worker does not launch dev servers.

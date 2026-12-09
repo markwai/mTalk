@@ -23119,13 +23119,6 @@
     },
     " has no readable hub accounts."
   ],
-  "6b89e29009af4218": [
-    "Read by ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c83302e59dd9c71f": "Settle",
   "011537ed3f87cd51": "Stopped mid-run",
   "d0fe5996014534de": "Finished and waiting for your reply",
@@ -23546,5 +23539,15 @@
       "v": "v"
     },
     " has not checked recently, so newer readings from other Macs are shown."
+  ],
+  "b60b78635bffafaa": ["As of ", ["time"], " · ", ["mac"], " unreachable since ", ["since"]],
+  "80dc9f43cb069120": ["Account on ", ["macs"]],
+  "8a69b50605f341b7": "Preferred gatherer; other connected Macs take over when unavailable.",
+  "a4865eb9cdfdeced": [
+    "Preferred usage host: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ]
 }

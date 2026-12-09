@@ -23436,13 +23436,6 @@
     },
     " não tem contas de hub legíveis."
   ],
-  "6b89e29009af4218": [
-    "Lido por ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c83302e59dd9c71f": "Concluir",
   "011537ed3f87cd51": "Interrompido durante a execução",
   "d0fe5996014534de": "Concluído e aguardando sua resposta",
@@ -23865,5 +23858,15 @@
       "v": "v"
     },
     " não verificou recentemente, então leituras mais novas de outros Macs são exibidas."
+  ],
+  "b60b78635bffafaa": ["Em ", ["time"], " · ", ["mac"], " inacessível desde ", ["since"]],
+  "80dc9f43cb069120": ["Conta em ", ["macs"]],
+  "8a69b50605f341b7": "Coletor preferido; outros Macs conectados assumem quando ele está indisponível.",
+  "a4865eb9cdfdeced": [
+    "Host de uso preferido: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ]
 }

@@ -31,6 +31,10 @@ export interface UsageAccountRow {
         readonly mac: string;
       }
     | undefined;
+  readonly holders?: readonly { readonly environmentId: EnvironmentId; readonly label: string }[];
+  readonly reachability?:
+    | { readonly lastReachedAt: string | null; readonly unreachableSince: string | null }
+    | undefined;
   readonly key: string;
   readonly account: LimitAccount | undefined;
   readonly state: UsageHubAccountState | undefined;
@@ -58,13 +62,35 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
       presentations
         .get(environmentId)
         ?.serverConfig?.providers.some(
-          (provider) => provider.usageLimits?.checkedAt === account.limits.checkedAt,
+          (provider) =>
+            provider.usageLimits?.checkedAt === account.limits.checkedAt &&
+            provider.driver === account.driver &&
+            provider.auth.email?.trim().toLowerCase() === account.email?.trim().toLowerCase() &&
+            provider.auth.workspaceId === account.workspaceId,
         ),
     );
   const readingKey = (account: LimitAccount) =>
     account.driver === "antigravity"
       ? account.key
       : (resolveKey({ ...account, usageLimits: account.limits }) ?? account.key);
+  const hubReader = (account: LimitAccount) => {
+    for (const [environmentId, presentation] of presentations) {
+      for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+        if (
+          source.accounts.some(
+            (candidate) =>
+              (resolveKey(candidate) ?? hubAccountReadingKey(environmentId, source, candidate)) ===
+                readingKey(account) && candidate.usageLimits.checkedAt === account.limits.checkedAt,
+          )
+        )
+          return {
+            readBy: { environmentId, label: presentation.entry.target.label },
+            polledAt: source.checkedAt,
+          };
+      }
+    }
+    return undefined;
+  };
   for (const [environmentId, presentation] of presentations) {
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
       if (source.kind === "cliproxy") {
@@ -107,10 +133,10 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
           checkedAt: source.checkedAt,
           ...(account && nativeReader(account)
             ? { readBy: nativeReader(account) }
-            : {
+            : ((account ? hubReader(account) : undefined) ?? {
                 readBy: { environmentId, label: presentation.entry.target.label },
                 polledAt: source.checkedAt,
-              }),
+              })),
           sourceLabel: `${presentation.entry.target.label} · ${source.label}`,
           name: state.email ?? hubAccountName(state),
         });
@@ -127,6 +153,8 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
     const key = readingKey(account);
     if (rows.has(key)) continue;
     const mac = account.environments.map((entry) => entry.label).join(", ");
+    const native = nativeReader(account);
+    const hubReading = native ? undefined : hubReader(account);
     rows.set(key, {
       key,
       account,
@@ -144,8 +172,10 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
       sourceLabel: account.sourceLabel ?? mac,
       checkedAt: account.limits.checkedAt,
       readBy:
-        nativeReader(account) ??
+        native ??
+        hubReading?.readBy ??
         (account.environments.length === 1 ? account.environments[0] : undefined),
+      polledAt: hubReading?.polledAt,
     });
   }
   const rank = { claudeAgent: 0, codex: 1, antigravity: 2 };
@@ -173,8 +203,31 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
                 .replace(/[-_.\s]{2,}/g, "-") || undefined
             : undefined;
       const origins = hubs.get(row.key);
-      const hub = origins?.size === 1 ? [...origins.values()][0] : undefined;
-      return { ...row, secondaryLabel, hub };
+      const onlyHub = origins?.size === 1 ? [...origins.values()][0] : undefined;
+      const hub =
+        onlyHub && presentations.get(onlyHub.environmentId)?.connection?.phase !== "disconnected"
+          ? onlyHub
+          : undefined;
+      const holders = [
+        ...new Map([
+          ...(origins
+            ? [...origins.values()].map(
+                (origin) =>
+                  [
+                    origin.environmentId,
+                    { environmentId: origin.environmentId, label: origin.mac },
+                  ] as const,
+              )
+            : []),
+          ...(row.account?.environments ?? []).map(
+            (entry) => [entry.environmentId, entry] as const,
+          ),
+        ]).values(),
+      ];
+      const reachability = row.readBy
+        ? presentations.get(row.readBy.environmentId)?.serverConfig?.mtalkUsageReachability
+        : undefined;
+      return { ...row, secondaryLabel, hub, holders, reachability };
     })
     .sort(
       (a, b) =>
@@ -344,10 +397,20 @@ export function usageRowStaleNote(
   formatTime: (iso: string) => string,
   resolve: M = mFallback,
 ): string | null {
-  if (!(now - Date.parse(checkedAt) > STALE_READING_MS)) return null;
+  const old = now - Date.parse(checkedAt) > STALE_READING_MS;
+  if (!old && !row.reachability?.unreachableSince) return null;
   const time = formatTime(checkedAt);
   if (!row.readBy) return resolve(msg`As of ${{ time }}`);
   const mac = row.readBy.label;
+  if (row.reachability?.unreachableSince) {
+    const since = formatTime(row.reachability.unreachableSince);
+    return resolve(msg`As of ${{ time }} · ${{ mac }} unreachable since ${{ since }}`);
+  }
+  if (
+    row.reachability?.lastReachedAt &&
+    now - Date.parse(row.reachability.lastReachedAt) < STALE_READING_MS
+  )
+    return resolve(msg`As of ${{ time }}`);
   const connection = presentations.get(row.readBy.environmentId)?.connection;
   if (connection && connection.phase !== "connected")
     return resolve(msg`As of ${{ time }} · ${{ mac }} is not connected`);

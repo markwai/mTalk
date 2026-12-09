@@ -5,6 +5,8 @@ import {
   FleetListReposResult,
   FleetSearchResult,
   MTALK_FLEET_FEED_ROUTE,
+  MTALK_FLEET_USAGE_ROUTE,
+  FleetUsageReading,
   MTALK_FLEET_REPOS_ROUTE,
   MTALK_FLEET_SEARCH_ROUTE,
 } from "@t3tools/contracts";
@@ -19,10 +21,12 @@ import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as FleetProfileService from "../remote/FleetProfileService.ts";
+import * as UsageGathering from "../usage/UsageGathering.ts";
 import * as FleetService from "./FleetService.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
 
+const encodeUsage = Schema.encodeEffect(Schema.toCodecJson(FleetUsageReading));
 const encodeFeed = Schema.encodeEffect(Schema.toCodecJson(FleetFeedPayload));
 const encodeSearch = Schema.encodeEffect(Schema.toCodecJson(FleetSearchResult));
 const encodeRepos = Schema.encodeEffect(Schema.toCodecJson(FleetListReposResult));
@@ -40,6 +44,7 @@ const refusal = (status: number, error: string) =>
  */
 const admitFleetReader = Effect.fn("FleetFeedHttp.admitFleetReader")(function* (
   profile: Option.Option<FleetProfileService.FleetProfileServiceShape>,
+  feedOnly = false,
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest;
   if (request.headers.origin !== undefined) {
@@ -51,6 +56,7 @@ const admitFleetReader = Effect.fn("FleetFeedHttp.admitFleetReader")(function* (
       ? yield* profile.value.verifyFeedToken(bearer)
       : false;
   if (feedToken) return { linkExpiresAt: undefined } as const;
+  if (feedOnly) return { refused: refusal(401, "unauthorized") } as const;
   // Older Macs mirror through a hand-made peer link; keep answering them.
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
   const settings = yield* ServerSettings.ServerSettingsService;
@@ -182,10 +188,27 @@ const makeReposRoute = (
 export const layer = Layer.unwrap(
   Effect.all([
     FleetService.FleetService,
+    Effect.serviceOption(UsageGathering.UsageGathering),
     Effect.serviceOption(FleetProfileService.FleetProfileService),
   ]).pipe(
-    Effect.map(([fleet, profile]) =>
+    Effect.map(([fleet, usage, profile]) =>
       Layer.mergeAll(
+        Option.isNone(usage)
+          ? Layer.empty
+          : HttpRouter.add(
+              "GET",
+              MTALK_FLEET_USAGE_ROUTE,
+              Effect.gen(function* () {
+                const admitted = yield* admitFleetReader(profile, true);
+                if ("refused" in admitted) return admitted.refused;
+                const params = yield* searchParams;
+                const reading = yield* usage.value.local(
+                  positiveInt(params.get("maxAge")) ?? 300000,
+                );
+                const payload = yield* encodeUsage(reading);
+                return respond(payload, admitted.linkExpiresAt);
+              }),
+            ),
         makeFeedRoute(fleet, profile),
         makeSearchRoute(fleet, profile),
         makeReposRoute(fleet, profile),

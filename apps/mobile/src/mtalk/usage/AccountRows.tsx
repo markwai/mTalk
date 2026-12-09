@@ -129,6 +129,9 @@ function AccountRow({
       <Text className="text-3xs text-foreground-muted">
         {row.sourceLabel} · <ReadingAge checkedAt={limits.checkedAt} />
       </Text>
+      {row.holders?.length ? (
+        <Text className="text-3xs text-foreground-muted">{gt`Account on ${{ macs: row.holders.map((holder) => holder.label).join(", ") }}`}</Text>
+      ) : null}
       {staleNote ? <Text className="text-3xs text-warning-foreground">{staleNote}</Text> : null}
       {state?.cooldownUntil && Date.parse(state.cooldownUntil) > rowNow ? (
         <Text className="text-xs text-danger-foreground">{gt`Cooling down until ${{ time: formatTime(state.cooldownUntil, rowNow) }}`}</Text>

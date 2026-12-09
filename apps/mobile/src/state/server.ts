@@ -14,6 +14,7 @@ export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRunt
   omitKeybindings: true,
   sparseSettings: true,
   usageLimitSources: true,
+  mtalkFleetUsage: true,
   hostPressure: true,
   usageLimitsCommand: true,
   providerCatalogsOnDemand: true,

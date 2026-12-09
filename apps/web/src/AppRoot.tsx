@@ -1,3 +1,4 @@
+import { UsageGatherer } from "./mtalk/usage/UsageGatherer";
 import { RouterProvider } from "@tanstack/react-router";
 
 import { ElectronBrowserHost } from "./browser/ElectronBrowserHost";
@@ -11,6 +12,7 @@ export function AppRoot({ router }: { readonly router: AppRouter }) {
   return (
     <I18nProvider>
       <AppAtomRegistryProvider>
+        <UsageGatherer />
         <RouterProvider router={router} />
         <ElectronBrowserHost />
         <QuitHoldOverlay />

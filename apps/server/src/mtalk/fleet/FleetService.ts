@@ -10,6 +10,8 @@ import {
   FleetError,
   FleetFeedCursor,
   FleetFeedPayload,
+  FleetUsageReading,
+  MTALK_FLEET_USAGE_ROUTE,
   FleetListReposResult,
   FleetSearchResult,
   MTALK_FLEET_FEED_ROUTE,
@@ -71,6 +73,7 @@ import {
 } from "./FleetRepository.ts";
 import { scanLocalState } from "./FleetIndexer.ts";
 
+const decodeUsageReading = Schema.decodeUnknownEffect(FleetUsageReading);
 const decodeFeedPayload = Schema.decodeUnknownEffect(FleetFeedPayload);
 const decodeSearchResult = Schema.decodeUnknownEffect(Schema.toCodecJson(FleetSearchResult));
 const decodeReposResult = Schema.decodeUnknownEffect(Schema.toCodecJson(FleetListReposResult));
@@ -162,6 +165,9 @@ function mergeRepoCatalogs(
 }
 
 export interface FleetServiceShape {
+  readonly readPeerUsage: (
+    peer: MtalkPublishedEnvironment,
+  ) => Effect.Effect<FleetUsageReading, FleetError>;
   /** Searches the fleet, asking the search host too when this Mac is not it. */
   readonly search: (input: FleetSearchInput) => Effect.Effect<FleetSearchResult, FleetError>;
   /** Searches only this Mac's index; what another Mac reads over HTTP. */
@@ -565,6 +571,51 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     }
     return yield* Effect.fail(lastError);
   });
+
+  const readPeerUsage = Effect.fn("FleetService.readPeerUsage")(
+    function* (peer: MtalkPublishedEnvironment) {
+      if (Option.isNone(profileOption)) return yield* Effect.fail("Fleet profile unavailable");
+      const profile = profileOption.value;
+      const urls = yield* credentialSafeBaseUrls({
+        ...peer,
+        endpoints: peer.endpoints.filter(
+          (endpoint) =>
+            endpoint.kind === "cloudflare" &&
+            URL.canParse(endpoint.url) &&
+            new URL(endpoint.url).protocol === "https:",
+        ),
+      });
+      let lastError = "Mac unreachable";
+      for (const baseUrl of urls) {
+        const result = yield* Effect.gen(function* () {
+          yield* verifyAnswersAs(baseUrl, peer.environmentId, PEER_FETCH_TIMEOUT_MS);
+          const url = new URL(MTALK_FLEET_USAGE_ROUTE, baseUrl);
+          url.searchParams.set("maxAge", "300000");
+          const body = yield* withFeedToken(
+            profile,
+            peer.environmentId,
+            baseUrl,
+            { reminted: false },
+            (token) => getWithBearer(url, token, Duration.seconds(30)),
+          );
+          const reading = yield* decodeUsageReading(body).pipe(
+            Effect.mapError(() => "Incompatible usage reading"),
+          );
+          if (reading.environmentId !== peer.environmentId)
+            return yield* Effect.fail("Mismatched usage identity");
+          workingBaseUrls.set(peer.environmentId, baseUrl);
+          return reading;
+        }).pipe(Effect.result);
+        if (Result.isSuccess(result)) return result.success;
+        lastError = typeof result.failure === "string" ? result.failure : result.failure.message;
+      }
+      return yield* Effect.fail(lastError);
+    },
+    Effect.timeout("40 seconds"),
+    Effect.mapError(
+      (cause) => new FleetError({ message: "Could not read this Mac's usage.", cause }),
+    ),
+  );
 
   const syncPeersNow = Effect.fn("FleetService.syncPeersNow")(function* () {
     const config = db.getConfig();
@@ -1201,6 +1252,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
   }
 
   return FleetService.of({
+    readPeerUsage,
     search,
     searchLocalIndex,
     status,

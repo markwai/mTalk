@@ -144,7 +144,7 @@ it("accepts old configs and ignores unknown host versions without failing the co
   ).toBeNull();
 });
 
-it("empty source projection falls back to another connected Mac with the unreadable reason", () => {
+it("empty source projection keeps readings from other connected Macs", () => {
   const snapshot = applyServerConfigProjection(Option.none(), {
     version: 1,
     type: "snapshot",
@@ -190,8 +190,28 @@ it("empty source projection falls back to another connected Mac with the unreada
     [EnvironmentId.make("cedar"), presentation(empty)],
     [EnvironmentId.make("birch"), presentation(other)],
   ]);
-  expect(selectUsageHost(fleet).reason).toBe("unreadable");
+  expect(selectUsageHost(fleet).reason).toBeNull();
   expect(collectLimitAccounts(fleet).map((account) => account.email)).toEqual([
     "birch@example.com",
   ]);
+});
+
+it("projects compact fleet usage pushes without settings or catalogs, retaining them through ordinary pushes", () => {
+  const initial = applyServerConfigProjection(Option.none(), {
+    version: 1,
+    type: "snapshot",
+    config,
+  });
+  const payload = { version: 1, gatheredAt: choice.savedAt, machines: [] };
+  const updated = applyServerConfigProjection(
+    initial,
+    decodeEvent({ version: 1, type: "mtalkFleetUsageUpdated", payload }),
+  );
+  expect(Option.getOrThrow(updated).config.mtalkFleetUsage).toEqual(payload);
+  const ordinary = applyServerConfigProjection(updated, {
+    version: 1,
+    type: "settingsUpdated",
+    payload: { settings: config.settings },
+  });
+  expect(Option.getOrThrow(ordinary).config.mtalkFleetUsage).toEqual(payload);
 });

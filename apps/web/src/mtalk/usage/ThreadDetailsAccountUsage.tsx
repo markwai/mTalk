@@ -283,6 +283,9 @@ function AccountLines({
       (window) => gt`${{ label: window.label }}: ${{ used: Math.round(window.usedPercent) }}% used`,
     ),
     row.sourceLabel,
+    row.holders?.length
+      ? gt`Account on ${{ macs: row.holders.map((holder) => holder.label).join(", ") }}`
+      : undefined,
   ].filter((detail): detail is string => Boolean(detail));
   const tooltip = (
     <div className="flex flex-col gap-0.5">

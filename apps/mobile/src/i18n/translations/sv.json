@@ -13220,13 +13220,6 @@
     },
     " har inga läsbara hubbkonton."
   ],
-  "6b89e29009af4218": [
-    "Läst av ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "1642687e3e11a1b4": "Söker efter hubbar…",
   "78c569fedb7aa961": "Ta bort användningskälla?",
   "e2f9d96f5fc65723": "Den sparade anslutningen och dess inloggningsuppgifter tas bort från denna miljö.",
@@ -13756,5 +13749,15 @@
       "v": "v"
     },
     " har inte kontrollerat nyligen, så nyare värden från andra Mac visas."
+  ],
+  "b60b78635bffafaa": ["Per ", ["time"], " · ", ["mac"], " kan inte nås sedan ", ["since"]],
+  "80dc9f43cb069120": ["Konto på ", ["macs"]],
+  "8a69b50605f341b7": "Föredragen insamlare; andra anslutna Mac-datorer tar över när den inte är tillgänglig.",
+  "a4865eb9cdfdeced": [
+    "Föredragen användningsvärd: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ]
 }

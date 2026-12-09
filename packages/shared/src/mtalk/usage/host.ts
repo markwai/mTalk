@@ -1,33 +1,16 @@
 import {
   decodeUsageHostChoice,
+  decodeFleetUsageSnapshot,
   type UsageHostChoice,
   type EnvironmentId,
+  type ServerProvider,
+  type ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import type { LimitPresentations } from "../../usageLimits.ts";
 
-/** Readings older than this show as stale, and a host this far behind another Mac stops hiding it. */
+/** Readings older than this show as stale. */
 export const STALE_READING_MS = 15 * 60_000;
-
-type Presentation = LimitPresentations extends ReadonlyMap<EnvironmentId, infer P> ? P : never;
-
-const isConnected = (presentation: Presentation) =>
-  !presentation.connection || presentation.connection.phase === "connected";
-
-const readableHubSources = (presentation: Presentation | null | undefined) =>
-  presentation?.serverConfig?.usageLimitSources?.filter(
-    (source) =>
-      source.kind === "cliproxy" &&
-      source.accounts.some(
-        (account) => !account.usageLimits.unavailable && account.usageLimits.windows?.length,
-      ),
-  ) ?? [];
-
-const newestHubRead = (presentation: Presentation | null | undefined) =>
-  Math.max(
-    Number.NEGATIVE_INFINITY,
-    ...readableHubSources(presentation).map((source) => Date.parse(source.checkedAt)),
-  );
 
 export function latestUsageHost(
   presentations: ReadonlyMap<
@@ -63,6 +46,7 @@ export function latestHostChoice<K extends "mtalkUsageHost" | "mtalkSearchHost">
   return latest;
 }
 
+/** Add the newest host snapshot without hiding a fresher direct reading. */
 export function selectUsageHost(
   presentations: LimitPresentations,
   manualEnvironmentOverride = false,
@@ -72,63 +56,95 @@ export function selectUsageHost(
   reason: "unreachable" | "unreadable" | "stale" | null;
 } {
   const choice = manualEnvironmentOverride ? null : latestUsageHost(presentations);
-  if (!choice?.environmentId && !manualEnvironmentOverride)
-    return { presentations, choice, reason: null };
-  const host = choice?.environmentId ? presentations.get(choice.environmentId) : null;
-  const nothingConnected = ![...presentations.values()].some(isConnected);
-  const reachable = nothingConnected || (host && isConnected(host));
-  const readable = reachable && readableHubSources(host).length > 0;
-  // A locked or sleeping host stops reading; another Mac's newer reading must not stay hidden.
-  const stale =
-    readable &&
-    [...presentations].some(
-      ([id, presentation]) =>
-        id !== choice?.environmentId &&
-        isConnected(presentation) &&
-        newestHubRead(presentation) - newestHubRead(host) > STALE_READING_MS,
+  const connected = [...presentations.values()].some((p) => p.connection?.phase === "connected");
+  const snapshots = manualEnvironmentOverride
+    ? []
+    : [...presentations]
+        .flatMap(([id, p]) => {
+          if (connected && p.connection?.phase !== "connected") return [];
+          const snapshot = Option.getOrNull(
+            decodeFleetUsageSnapshot(p.serverConfig?.mtalkFleetUsage),
+          );
+          return snapshot?.gatheredAt ? [{ id, snapshot }] : [];
+        })
+        .sort((a, b) => Date.parse(b.snapshot.gatheredAt!) - Date.parse(a.snapshot.gatheredAt!));
+  const snapshot = snapshots[0]?.snapshot;
+  const selected = new Map<
+    EnvironmentId,
+    LimitPresentations extends ReadonlyMap<EnvironmentId, infer P> ? P : never
+  >(
+    [...presentations].map(([id, p]) => [
+      id,
+      {
+        ...p,
+        serverConfig: p.serverConfig
+          ? { ...p.serverConfig, mtalkUsageHost: undefined, mtalkFleetUsage: undefined }
+          : null,
+      },
+    ]),
+  );
+  for (const machine of snapshot?.machines ?? []) {
+    const direct = selected.get(machine.environmentId);
+    const directConfig = direct?.serverConfig;
+    const providers = new Map<ProviderInstanceId, ServerProvider>(
+      machine.providers.map((p) => [
+        p.instanceId,
+        { ...p, models: [], slashCommands: [], skills: [], version: null },
+      ]),
     );
+    for (const provider of directConfig?.providers ?? []) {
+      const remote = providers.get(provider.instanceId);
+      const fresher =
+        !remote ||
+        Date.parse(provider.usageLimits?.checkedAt ?? provider.checkedAt) >=
+          Date.parse(remote.usageLimits?.checkedAt ?? remote.checkedAt);
+      providers.set(
+        provider.instanceId,
+        fresher ? provider : { ...provider, usageLimits: remote.usageLimits },
+      );
+    }
+    const sources = new Map(machine.sources.map((source) => [source.id, source]));
+    for (const source of directConfig?.usageLimitSources ?? []) {
+      const remote = sources.get(source.id);
+      if (!remote) {
+        sources.set(source.id, source);
+        continue;
+      }
+      const newer = Date.parse(source.checkedAt) >= Date.parse(remote.checkedAt) ? source : remote;
+      const older = newer === source ? remote : source;
+      sources.set(source.id, {
+        ...newer,
+        accounts: newer.accounts.map((account) => {
+          const old = older.accounts.find((other) => other.id === account.id);
+          return old &&
+            Date.parse(old.usageLimits.checkedAt) > Date.parse(account.usageLimits.checkedAt)
+            ? { ...account, usageLimits: old.usageLimits }
+            : account;
+        }),
+      });
+    }
+    selected.set(machine.environmentId, {
+      ...direct,
+      entry: direct?.entry ?? { target: { label: machine.label } },
+      connection: direct?.connection ?? { phase: "disconnected" },
+      serverConfig: {
+        ...directConfig,
+        providers: [...providers.values()],
+        usageLimitSources: [...sources.values()],
+        mtalkUsageReachability: {
+          lastReachedAt: machine.lastReachedAt,
+          unreachableSince: machine.unreachableSince,
+        },
+      },
+    });
+  }
+  const host = choice?.environmentId ? presentations.get(choice.environmentId) : undefined;
   const reason = !choice?.environmentId
     ? null
-    : !reachable
-      ? ("unreachable" as const)
-      : !readable
-        ? ("unreadable" as const)
-        : stale
-          ? ("stale" as const)
-          : null;
-  const selected = new Map(
-    [...presentations].map(
-      ([id, presentation]) =>
-        [
-          id,
-          {
-            ...presentation,
-            serverConfig:
-              presentation.serverConfig === null
-                ? null
-                : {
-                    ...presentation.serverConfig,
-                    // The returned view is already selected, including explicit environment overrides.
-                    mtalkUsageHost: undefined,
-                    usageLimitSources: presentation.serverConfig.usageLimitSources?.flatMap(
-                      (source) => {
-                        if (
-                          source.kind === "http" ||
-                          !choice?.environmentId ||
-                          ((nothingConnected || isConnected(presentation)) &&
-                            (reason !== null || id === choice.environmentId))
-                        )
-                          return [source];
-                        // Keep the switch marker so private Antigravity readings stay hidden.
-                        return source.kind === "agy"
-                          ? [{ ...source, ownAgyUsage: undefined, error: undefined }]
-                          : [];
-                      },
-                    ),
-                  },
-          },
-        ] as const,
-    ),
-  );
+    : host?.connection?.phase !== "connected" && connected
+      ? "unreachable"
+      : !snapshot && host?.serverConfig?.mtalkUsageGathering
+        ? "stale"
+        : null;
   return { presentations: selected, choice, reason };
 }

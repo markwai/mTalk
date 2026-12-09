@@ -257,6 +257,11 @@ it.effect("reads a management key from its secret provider", () => {
   });
   return Effect.gen(function* () {
     const sources = yield* UsageLimitSources.make;
+    yield* sources.refreshIfOlderThan(5 * 60_000);
+    yield* Effect.all(
+      [sources.refreshIfOlderThan(5 * 60_000), sources.refreshIfOlderThan(5 * 60_000)],
+      { concurrency: 2 },
+    );
     const snapshots = yield* sources.streamChanges.pipe(
       Stream.filter((next) => next.length > 0),
       Stream.runHead,
@@ -862,7 +867,8 @@ it.effect(
         Stream.runForEach((snapshot) => Queue.offer(emissions, snapshot)),
         Effect.forkScoped,
       );
-      // Wait for the startup refresh to settle before exercising subsequent refreshes and settings edits.
+      // Read on demand before exercising subsequent refreshes and settings edits.
+      yield* sources.refresh;
       const initial = yield* Queue.take(emissions);
       expect(initial[0]?.accounts[0]?.usageLimits.windows[0]?.usedPercent).toBe(35);
       const initialCheckedAt = initial[0]!.checkedAt;
@@ -1009,6 +1015,7 @@ it.effect(
         Effect.forkScoped,
       );
 
+      yield* sources.refresh.pipe(Effect.forkScoped);
       yield* Deferred.await(allInitialReadsStarted);
       // Publish the new source while the watcher's initial getSettings is still in flight.
       initialPhase = false;
@@ -1082,6 +1089,7 @@ it.effect(
         Stream.runForEach((snapshot) => Queue.offer(emissions, snapshot)),
         Effect.forkScoped,
       );
+      yield* sources.refresh;
       const initial = yield* Queue.take(emissions);
       expect(initial[0]?.error).toBe("Could not read the management key from its secret provider.");
       expect(pollCount).toBe(0);

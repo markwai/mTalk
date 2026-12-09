@@ -182,6 +182,12 @@ export type LimitPresentations = ReadonlyMap<
     readonly entry: { readonly target: { readonly label: string } };
     readonly serverConfig: {
       readonly mtalkUsageHost?: unknown;
+      readonly mtalkFleetUsage?: unknown;
+      readonly mtalkUsageGathering?: boolean;
+      readonly mtalkUsageReachability?: {
+        readonly lastReachedAt: string | null;
+        readonly unreachableSince: string | null;
+      };
       readonly providers: readonly ServerProvider[];
       readonly usageLimitSources?: UsageLimitSourceSnapshots | undefined;
     } | null;
@@ -463,7 +469,10 @@ export function collectLimitAccounts(input: LimitPresentations): readonly LimitA
         accentColor: provider.accentColor,
         environments: [{ environmentId, label }],
         sourceLabel: null,
-        redeem: { environmentId, input: { instanceId: provider.instanceId } },
+        redeem:
+          presentation.connection?.phase === "disconnected"
+            ? null
+            : { environmentId, input: { instanceId: provider.instanceId } },
         limits: provider.usageLimits,
       });
     }
@@ -507,16 +516,18 @@ export function collectLimitAccounts(input: LimitPresentations): readonly LimitA
           accentColor: undefined,
           environments: [],
           sourceLabel,
-          redeem: account.usageLimits.resetCredits?.nextCreditId
-            ? {
-                environmentId,
-                input: {
-                  sourceId: source.id,
-                  accountId: account.id,
-                  creditId: account.usageLimits.resetCredits.nextCreditId,
-                },
-              }
-            : null,
+          redeem:
+            presentation.connection?.phase !== "disconnected" &&
+            account.usageLimits.resetCredits?.nextCreditId
+              ? {
+                  environmentId,
+                  input: {
+                    sourceId: source.id,
+                    accountId: account.id,
+                    creditId: account.usageLimits.resetCredits.nextCreditId,
+                  },
+                }
+              : null,
           limits: account.usageLimits,
         });
       }

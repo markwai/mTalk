@@ -13392,13 +13392,6 @@
     },
     " hat keine lesbaren Hub-Konten."
   ],
-  "6b89e29009af4218": [
-    "Gelesen von ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "1642687e3e11a1b4": "Suche nach Hubs…",
   "78c569fedb7aa961": "Nutzungsquelle entfernen?",
   "e2f9d96f5fc65723": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
@@ -13935,5 +13928,23 @@
       "v": "v"
     },
     " hat länger nicht geprüft, daher werden neuere Werte anderer Macs angezeigt."
+  ],
+  "b60b78635bffafaa": [
+    "Stand ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " seit ",
+    ["since"],
+    " nicht erreichbar"
+  ],
+  "80dc9f43cb069120": ["Konto auf ", ["macs"]],
+  "8a69b50605f341b7": "Bevorzugter Sammler; bei Nichterreichbarkeit übernehmen andere verbundene Macs.",
+  "a4865eb9cdfdeced": [
+    "Bevorzugter Nutzungshost: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ]
 }

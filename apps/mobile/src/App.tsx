@@ -1,3 +1,4 @@
+import { UsageGatherer } from "./mtalk/usage/UsageGatherer";
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
@@ -440,6 +441,7 @@ export default function App(props: AppWindowLaunch) {
         <CloudAuthProvider>
           <AppearancePreferencesProvider>
             <I18nProvider>
+              <UsageGatherer />
               <AppContent launch={launch} />
             </I18nProvider>
           </AppearancePreferencesProvider>
