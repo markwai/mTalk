@@ -1613,3 +1613,48 @@ it.each([true, false])(
         .toBeVisible();
   },
 );
+
+it.each([true, false])(
+  "names a thread's workstream as a linked icon and on hover (enabled=%s)",
+  async (enabled) => {
+    const previous = getClientSettings();
+    using _settings = { [Symbol.dispose]: () => __setClientSettingsForTests(previous) };
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, workstreamsEnabled: enabled });
+    const p = project("workstream-icon");
+    const loose = threadShell(p.id, 0);
+    const member = threadShell(p.id, 1);
+    const tagged = { ...member, source: { ...member.source, tags: ["ws:Lance Live"] } };
+    vi.mocked(useProjects).mockReturnValue([p]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([loose, tagged]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({
+      kind: "server",
+      threadRef: scopeThreadRef(p.environmentId, loose.id),
+    });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: scopeProjectRef(p.environmentId, p.id),
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn(),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect
+      .element(screen.getByRole("button", { name: new RegExp(tagged.title) }))
+      .toBeVisible();
+    const link = screen.getByRole("link", { name: "Workstream: Lance Live" });
+    if (!enabled) {
+      await expect.element(link).not.toBeInTheDocument();
+      return;
+    }
+    await expect.element(link).toHaveAttribute("href", "/workstreams/Lance%20Live");
+    await userEvent.hover(screen.getByText(loose.title, { exact: true }).first());
+    // The hover card renders in a portal outside the render container.
+    await expect.element(page.getByText("Workstream: None")).toBeVisible();
+  },
+);
