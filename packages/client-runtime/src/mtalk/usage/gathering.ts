@@ -1,11 +1,29 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { latestUsageHost } from "@t3tools/shared/mtalk/usage/host";
-import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 
 type GatherPresentations = ReadonlyMap<
   EnvironmentId,
-  LimitPresentations extends ReadonlyMap<EnvironmentId, infer P> ? P : never
+  {
+    readonly connection?: { readonly phase: string };
+    readonly serverConfig: {
+      readonly mtalkUsageHost?: unknown;
+      readonly mtalkUsageGathering?: boolean;
+    } | null;
+  }
 >;
+
+export function usageGatheringKey(presentations: GatherPresentations): string {
+  return JSON.stringify([
+    latestUsageHost(presentations)?.environmentId ?? null,
+    [...presentations]
+      .filter(
+        ([, p]) =>
+          p.connection?.phase === "connected" && p.serverConfig?.mtalkUsageGathering === true,
+      )
+      .map(([id]) => id)
+      .sort(),
+  ]);
+}
 
 /** One viewer asks one host at a time; a failed preferred host is retried on the next cycle. */
 export async function gatherUsageFromHost(

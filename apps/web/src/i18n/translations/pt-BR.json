@@ -23428,14 +23428,6 @@
     },
     " não está conectado deste dispositivo."
   ],
-  "4e685a40d8f77f0b": [
-    "O host de uso ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " não tem contas de hub legíveis."
-  ],
   "c83302e59dd9c71f": "Concluir",
   "011537ed3f87cd51": "Interrompido durante a execução",
   "d0fe5996014534de": "Concluído e aguardando sua resposta",
@@ -23851,14 +23843,6 @@
     ["mac"],
     " pausou as verificações (bloqueado, na bateria ou ocioso)"
   ],
-  "d73d4211ed1e5b67": [
-    "O host de uso ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " não verificou recentemente, então leituras mais novas de outros Macs são exibidas."
-  ],
   "b60b78635bffafaa": ["Em ", ["time"], " · ", ["mac"], " inacessível desde ", ["since"]],
   "80dc9f43cb069120": ["Conta em ", ["macs"]],
   "8a69b50605f341b7": "Coletor preferido; outros Macs conectados assumem quando ele está indisponível.",
@@ -23868,5 +23852,13 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "467835d8037c5995": [
+    "O host de uso ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ainda não tem um instantâneo coletado. As leituras diretas são exibidas."
   ]
 }

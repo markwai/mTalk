@@ -25048,14 +25048,6 @@
     },
     " nie jest połączony z tego urządzenia."
   ],
-  "4e685a40d8f77f0b": [
-    "Host użycia ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " nie ma kont huba możliwych do odczytu."
-  ],
   "c83302e59dd9c71f": "Dokończ",
   "011537ed3f87cd51": "Zatrzymano w trakcie działania",
   "d0fe5996014534de": "Zakończono, oczekiwanie na odpowiedź",
@@ -25489,14 +25481,6 @@
     ["mac"],
     " wstrzymał sprawdzanie (zablokowany, na baterii lub bezczynny)"
   ],
-  "d73d4211ed1e5b67": [
-    "Host użycia ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " dawno nie sprawdzał, więc pokazujemy nowsze odczyty z innych Maców."
-  ],
   "b60b78635bffafaa": [
     "Według stanu na ",
     ["time"],
@@ -25513,5 +25497,13 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "467835d8037c5995": [
+    "Host użycia ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nie ma jeszcze zebranej migawki. Wyświetlane są bezpośrednie odczyty."
   ]
 }

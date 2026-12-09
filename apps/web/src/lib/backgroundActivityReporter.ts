@@ -21,6 +21,7 @@ import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
+import { wasRecentlyInteracted } from "./documentActivity";
 import { randomUUID } from "./utils";
 
 const CLIENT_ID_STORAGE_KEY = "t3.backgroundActivity.clientId";
@@ -36,7 +37,6 @@ const LEASE_TTL_MS = 120_000;
 // Unchanged re-sends within 15s skip. Worst-case renewal + retry dispatch (15s skip + 75s cadence
 // + 2s lookup + 15s RPC timeout + 2s retry delay + 2s retry lookup = 111s < 120s) fits the lease.
 const UNCHANGED_SKIP_WINDOW_NANOS = 15_000_000_000n;
-const RECENT_INTERACTION_WINDOW_MS = LEASE_TTL_MS;
 const BASELINE_SCOPES: ReadonlyArray<BackgroundScope> = [{ type: "provider-status" }];
 
 interface ReportStateKey {
@@ -114,13 +114,6 @@ function getClientId(): string {
 
 function resolveClientKind(): ClientActivityReportInput["clientKind"] {
   return window.desktopBridge ? "desktop-renderer" : "web";
-}
-
-function wasRecentlyInteracted(lastInteractionAtMs: number, observedAtMs: number): boolean {
-  return (
-    lastInteractionAtMs <= observedAtMs &&
-    observedAtMs - lastInteractionAtMs <= RECENT_INTERACTION_WINDOW_MS
-  );
 }
 
 function createActivityReport(

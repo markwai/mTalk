@@ -138,3 +138,15 @@ it("a newer dated clear beats a retained host choice", () => {
   });
   expect(latestUsageHost(all)).toEqual(clear);
 });
+
+it.each(["invalid", "+999999-01-01T00:00:00.000Z"])(
+  "ignores invalid savedAt %s when electing a host",
+  (savedAt) => {
+    const all = new Map(fleet());
+    all.set(peer, {
+      entry: { target: { label: "Peer Mac" } },
+      serverConfig: { providers: [], mtalkUsageHost: { ...choice, environmentId: peer, savedAt } },
+    });
+    expect(latestUsageHost(all)).toEqual(choice);
+  },
+);

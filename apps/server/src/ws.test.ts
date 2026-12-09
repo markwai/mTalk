@@ -1,3 +1,5 @@
+import * as UsageGathering from "./mtalk/usage/UsageGathering.ts";
+import type { FleetUsageSnapshot } from "@t3tools/contracts";
 import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
 import type { UsageHostReport } from "./mtalk/usage/hostConfigStream.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
@@ -2571,12 +2573,22 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     let registryProviders: ReadonlyArray<ServerProvider> = [provider];
     const scratchRoots = yield* Queue.unbounded<string>();
     const usageHosts = yield* Queue.unbounded<UsageHostReport>();
+    const fleetUsage = yield* Queue.unbounded<FleetUsageSnapshot>();
+    const gathered: FleetUsageSnapshot = {
+      version: 1,
+      gatheredAt: "2026-12-09T00:00:00.000Z",
+      machines: [],
+    };
     let environmentLabel = "Config test";
     const providerChanges = yield* Queue.unbounded<ReadonlyArray<ServerProvider>>();
     const pulled = yield* Queue.unbounded<void>();
     const responses = yield* Queue.unbounded<unknown>();
     const configRpcServices = Layer.mergeAll(
       layerUnusedConfigRpcServices,
+      Layer.mock(UsageGathering.UsageGathering)({
+        current: Effect.succeed({ version: 1, gatheredAt: null, machines: [] }),
+        changes: Stream.fromQueue(fleetUsage),
+      }),
       Layer.mock(FleetProfileService.FleetProfileService)({
         usageHostState: Effect.succeed({
           mtalkUsageHost: null,
@@ -2689,7 +2701,11 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       _tag: "Request",
       id: configRequest,
       tag: WS_METHODS.subscribeServerConfig,
-      payload: { workspaceSnapshotsOnDemand: true, providerCatalogsOnDemand: true },
+      payload: {
+        workspaceSnapshotsOnDemand: true,
+        providerCatalogsOnDemand: true,
+        mtalkFleetUsage: true,
+      },
       headers: Headers.empty,
     });
     const snapshot = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
@@ -2700,6 +2716,11 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     assert.deepEqual(snapshot.config.providers[0]?.skills, [
       { name: "machine-skill", path: "/skills/machine-skill", enabled: true },
     ]);
+    yield* server.write(0, { _tag: "Ack", requestId: configRequest });
+
+    yield* Queue.offer(fleetUsage, gathered);
+    const usage = (yield* Queue.take(responses)) as ServerConfigStreamEvent;
+    assert.deepEqual(usage, { version: 1, type: "mtalkFleetUsageUpdated", payload: gathered });
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
 
     const host = {
@@ -2719,6 +2740,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
     if (renamed.type === "snapshot") {
       assert.equal(renamed.config.environment.label, environmentLabel);
       assert.deepEqual(renamed.config.mtalkUsageHost, host);
+      assert.deepEqual(renamed.config.mtalkFleetUsage, gathered);
     }
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
 
@@ -2730,6 +2752,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       assert.equal(relocated.config.environment.label, environmentLabel);
       assert.deepEqual(relocated.config.mtalkUsageHost, host);
       assert.isTrue(relocated.config.mtalkUsageHostWritable);
+      assert.deepEqual(relocated.config.mtalkFleetUsage, gathered);
     }
     yield* server.write(0, { _tag: "Ack", requestId: configRequest });
 

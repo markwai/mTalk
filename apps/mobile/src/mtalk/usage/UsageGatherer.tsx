@@ -1,10 +1,18 @@
 import { RegistryContext } from "@effect/atom-react";
-import { startUsageGathering } from "@t3tools/client-runtime/mtalk/usage/gathering";
+import {
+  startUsageGathering,
+  usageGatheringKey,
+} from "@t3tools/client-runtime/mtalk/usage/gathering";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { Atom } from "effect/reactivity";
 import { useContext, useEffect } from "react";
 import { AppState } from "react-native";
 import { environmentPresentations } from "../../state/presentation";
 import { usageSourceAtoms } from "./state";
+
+const gatherersAtom = Atom.make((get) =>
+  usageGatheringKey(get(environmentPresentations.presentationsAtom)),
+);
 
 export function UsageGatherer() {
   const registry = useContext(RegistryContext);
@@ -12,7 +20,7 @@ export function UsageGatherer() {
   useEffect(
     () =>
       startUsageGathering({
-        presentations: () => registry.get(environmentPresentations.presentationsWithProvidersAtom),
+        presentations: () => registry.get(environmentPresentations.presentationsAtom),
         foreground: () =>
           AppState.currentState === "active" || AppState.currentState === "inactive",
         gather: async (environmentId, signal) => {
@@ -27,10 +35,7 @@ export function UsageGatherer() {
         },
         onForegroundChange: (listener) => {
           const subscription = AppState.addEventListener("change", listener);
-          const unsubscribe = registry.subscribe(
-            environmentPresentations.presentationsWithProvidersAtom,
-            listener,
-          );
+          const unsubscribe = registry.subscribe(gatherersAtom, listener);
           return () => {
             subscription.remove();
             unsubscribe();

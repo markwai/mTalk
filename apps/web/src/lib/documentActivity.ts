@@ -87,3 +87,8 @@ export function subscribeDocumentReturn(listener: () => void): () => void {
     document.removeEventListener("visibilitychange", handleVisibilityChange);
   };
 }
+
+/** The same 120-second foreground lease used by BackgroundPolicy activity reports. */
+export function wasRecentlyInteracted(lastInteractionAtMs: number, observedAtMs: number): boolean {
+  return lastInteractionAtMs <= observedAtMs && observedAtMs - lastInteractionAtMs <= 120_000;
+}

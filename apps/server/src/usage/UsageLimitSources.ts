@@ -446,11 +446,14 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((wait) => Effect.sleep(Duration.isPositive(wait) ? wait : "60 seconds")),
       Effect.andThen(interval),
       Effect.flatMap((current) =>
-        Duration.isPositive(current)
-          ? backgroundPolicy.shouldRunScopeWork({ type: "provider-status" })
-          : Effect.succeed(false),
+        Effect.gen(function* () {
+          if (
+            Duration.isPositive(current) &&
+            (yield* backgroundPolicy.shouldRunScopeWork({ type: "provider-status" }))
+          )
+            yield* refreshIfOlderThan(Duration.toMillis(current));
+        }),
       ),
-      Effect.flatMap((shouldRun) => (shouldRun ? refreshIfOlderThan(5 * 60_000) : Effect.void)),
       Effect.ignoreCause({ log: true }),
     ),
   ).pipe(Effect.forkScoped);
@@ -588,9 +591,25 @@ export const layerResetFallback = Layer.effect(
         const atEndpoint = Effect.map(sources.current, (current) =>
           current.filter((source) => source.origin === endpoint),
         );
-        if ((yield* atEndpoint).length === 0) return null;
-        // The pool usually ran out after the last poll, so the cached accounts still show room.
-        yield* sources.refresh.pipe(Effect.timeout("5 seconds"), Effect.ignore);
+        if ((yield* atEndpoint).length === 0) {
+          const configured = yield* settings.getSettings.pipe(
+            Effect.map((current) =>
+              Object.values(current.usageLimitSources).some((source) => {
+                if (!source.enabled || source.kind !== "cliproxy") return false;
+                return URL.parse(source.url)?.origin === endpoint;
+              }),
+            ),
+            Effect.orElseSucceed(() => false),
+          );
+          if (!configured) return null;
+          yield* sources
+            .refreshIfOlderThan(60_000)
+            .pipe(Effect.timeout("5 seconds"), Effect.ignore);
+          if ((yield* atEndpoint).length === 0) return null;
+        } else {
+          // The pool usually ran out after the last poll, so the cached accounts still show room.
+          yield* sources.refresh.pipe(Effect.timeout("5 seconds"), Effect.ignore);
+        }
         // Spent usage windows name the real reset; short throttles show only as hub cooldowns.
         return (
           hubPoolResetAt(

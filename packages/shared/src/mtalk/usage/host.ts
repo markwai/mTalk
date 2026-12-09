@@ -2,6 +2,7 @@ import {
   decodeUsageHostChoice,
   decodeFleetUsageSnapshot,
   type UsageHostChoice,
+  type FleetUsageSnapshot,
   type EnvironmentId,
   type ServerProvider,
   type ProviderInstanceId,
@@ -46,6 +47,15 @@ export function latestHostChoice<K extends "mtalkUsageHost" | "mtalkSearchHost">
   return latest;
 }
 
+const decodedSnapshots = new WeakMap<object, FleetUsageSnapshot | null>();
+function cachedSnapshot(value: unknown): FleetUsageSnapshot | null {
+  if (typeof value !== "object" || value === null) return null;
+  if (decodedSnapshots.has(value)) return decodedSnapshots.get(value)!;
+  const snapshot = Option.getOrNull(decodeFleetUsageSnapshot(value));
+  decodedSnapshots.set(value, snapshot);
+  return snapshot;
+}
+
 /** Add the newest host snapshot without hiding a fresher direct reading. */
 export function selectUsageHost(
   presentations: LimitPresentations,
@@ -53,7 +63,7 @@ export function selectUsageHost(
 ): {
   presentations: LimitPresentations;
   choice: UsageHostChoice | null;
-  reason: "unreachable" | "unreadable" | "stale" | null;
+  reason: "unreachable" | "stale" | null;
 } {
   const choice = manualEnvironmentOverride ? null : latestUsageHost(presentations);
   const connected = [...presentations.values()].some((p) => p.connection?.phase === "connected");
@@ -62,9 +72,7 @@ export function selectUsageHost(
     : [...presentations]
         .flatMap(([id, p]) => {
           if (connected && p.connection?.phase !== "connected") return [];
-          const snapshot = Option.getOrNull(
-            decodeFleetUsageSnapshot(p.serverConfig?.mtalkFleetUsage),
-          );
+          const snapshot = cachedSnapshot(p.serverConfig?.mtalkFleetUsage);
           return snapshot?.gatheredAt ? [{ id, snapshot }] : [];
         })
         .sort((a, b) => Date.parse(b.snapshot.gatheredAt!) - Date.parse(a.snapshot.gatheredAt!));
@@ -123,19 +131,22 @@ export function selectUsageHost(
         }),
       });
     }
+    const serverConfig = {
+      ...directConfig,
+      providers: [...providers.values()],
+      usageLimitSources: [...sources.values()],
+    };
+    if (direct?.connection?.phase === "connected") delete serverConfig.mtalkUsageReachability;
+    else
+      serverConfig.mtalkUsageReachability = {
+        lastReachedAt: machine.lastReachedAt,
+        unreachableSince: machine.unreachableSince,
+      };
     selected.set(machine.environmentId, {
       ...direct,
       entry: direct?.entry ?? { target: { label: machine.label } },
       connection: direct?.connection ?? { phase: "disconnected" },
-      serverConfig: {
-        ...directConfig,
-        providers: [...providers.values()],
-        usageLimitSources: [...sources.values()],
-        mtalkUsageReachability: {
-          lastReachedAt: machine.lastReachedAt,
-          unreachableSince: machine.unreachableSince,
-        },
-      },
+      serverConfig,
     });
   }
   const host = choice?.environmentId ? presentations.get(choice.environmentId) : undefined;

@@ -562,6 +562,8 @@ const withLateConfigDiscovery = <E, R>(
             return [{ ...current, ...event.payload }, [event]];
           case "providerStatuses":
             return [{ ...current, providers: event.payload.providers }, [event]];
+          case "mtalkFleetUsageUpdated":
+            return [{ ...current, mtalkFleetUsage: event.payload }, [event]];
           case "settingsUpdatedWithLabel": {
             const updated = { ...current, ...event.event.payload };
             if (event.label === current.environment.label) return [updated, [event.event]];

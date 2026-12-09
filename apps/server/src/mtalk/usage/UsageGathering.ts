@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -29,12 +30,16 @@ const empty: FleetUsageSnapshot = { version: 1, gatheredAt: null, machines: [] }
 const encode = Schema.encodeSync(Schema.fromJsonString(FleetUsageSnapshot));
 const encodeMachines = Schema.encodeSync(Schema.fromJsonString(Schema.Array(FleetUsageMachine)));
 const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(FleetUsageSnapshot));
-const compactProvider = Schema.decodeUnknownSync(FleetUsageProvider);
+const compactProvider = Schema.decodeUnknownOption(FleetUsageProvider);
 
 /** A reset becoming due also makes the owning Mac's reading due. */
 function due(machine: FleetUsageReading, now: number) {
   const readAt = Date.parse(machine.readAt);
-  if (now - readAt >= MAX_AGE_MS) return true;
+  return now - readAt >= MAX_AGE_MS || resetDue(machine, now);
+}
+
+function resetDue(machine: FleetUsageReading, now: number) {
+  const readAt = Date.parse(machine.readAt);
   if (now - readAt < MIN_AGE_MS) return false;
   return [
     ...machine.sources.flatMap((source) => [
@@ -84,10 +89,18 @@ const make = Effect.gen(function* () {
     const age = Math.max(MIN_AGE_MS, Math.min(MAX_AGE_MS, maxAgeMs));
     if (lastLocal && now - Date.parse(lastLocal.readAt) < age && !due(lastLocal, now))
       return lastLocal;
+    const requestedAge = lastLocal && resetDue(lastLocal, now) ? MIN_AGE_MS : age;
     yield* Effect.all(
       [
-        sources.refreshIfOlderThan(lastLocal && due(lastLocal, now) ? MIN_AGE_MS : age),
-        providers.refreshUsageLimits(undefined, { fresh: true }),
+        sources.refreshIfOlderThan(requestedAge),
+        Effect.forEach(
+          (yield* providers.getProviders).filter((provider) => {
+            const checkedAt = Date.parse(provider.usageLimits?.checkedAt ?? "");
+            return !Number.isFinite(checkedAt) || now - checkedAt >= requestedAge;
+          }),
+          (provider) => providers.refreshUsageLimits(provider.instanceId, { fresh: true }),
+          { concurrency: "unbounded", discard: true },
+        ),
       ],
       { concurrency: 2 },
     );
@@ -99,7 +112,7 @@ const make = Effect.gen(function* () {
       sources: yield* sources.current,
       providers: (yield* providers.getProviders)
         .filter((provider) => provider.usageLimits)
-        .map((provider) => compactProvider(provider)),
+        .flatMap((provider) => Option.toArray(compactProvider(provider))),
     };
     return lastLocal;
   }, localLock.withPermits(1));

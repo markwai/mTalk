@@ -129,3 +129,57 @@ it("starts no gathering while backgrounded and aborts an in-flight request when 
     vi.useRealTimers();
   }
 });
+
+it("changes gathering demand only for connected gatherers or the preferred host", async () => {
+  const { usageGatheringKey } = await import("./gathering.ts");
+  const config = { providers: [], mtalkUsageGathering: true };
+  const presentation = {
+    entry: { target: { label: "Cedar" } },
+    connection: { phase: "connected" },
+    serverConfig: config,
+  };
+  const initial = new Map([[cedar, presentation]]);
+  const key = usageGatheringKey(initial);
+  expect(
+    usageGatheringKey(
+      new Map([
+        [
+          cedar,
+          {
+            ...presentation,
+            serverConfig: {
+              ...config,
+              mtalkFleetUsage: { version: 1, gatheredAt: null, machines: [] },
+            },
+          },
+        ],
+      ]),
+    ),
+  ).toBe(key);
+  expect(
+    usageGatheringKey(
+      new Map([[cedar, { ...presentation, connection: { phase: "disconnected" } }]]),
+    ),
+  ).not.toBe(key);
+  expect(
+    usageGatheringKey(
+      new Map([
+        [
+          cedar,
+          {
+            ...presentation,
+            serverConfig: {
+              ...config,
+              mtalkUsageHost: {
+                version: 1,
+                environmentId: birch,
+                label: "Birch",
+                savedAt: "2026-12-08T12:00:00Z",
+              },
+            },
+          },
+        ],
+      ]),
+    ),
+  ).not.toBe(key);
+});

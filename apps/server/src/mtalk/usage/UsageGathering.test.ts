@@ -4,6 +4,8 @@ import {
   EnvironmentId,
   FleetError,
   ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
   UsageLimitSourceId,
   type FleetUsageReading,
 } from "@t3tools/contracts";
@@ -35,6 +37,23 @@ it.effect(
       let nativeReads = 0;
       let peerReads = 0;
       let sleeping = false;
+      const provider = (id: string, checkedAt: string): ServerProvider => ({
+        instanceId: ProviderInstanceId.make(id),
+        driver: ProviderDriverKind.make("codex"),
+        enabled: true,
+        installed: true,
+        version: "1.0.0",
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt,
+        models: [
+          { slug: "secret-model", name: "Private model", isCustom: false, capabilities: null },
+        ],
+        slashCommands: [],
+        skills: [],
+        usageLimits: { checkedAt, windows: [] },
+      });
+      let native = [provider("codex", DateTime.formatIso(now))];
       const reading = (): FleetUsageReading => ({
         environmentId: peerId,
         label: "Peer Mac",
@@ -89,10 +108,13 @@ it.effect(
             }),
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed([]),
-          refreshUsageLimits: () =>
-            Effect.sync(() => {
+          getProviders: Effect.sync(() => native),
+          refreshUsageLimits: (id) =>
+            Effect.gen(function* () {
               nativeReads++;
+              expect(id).toBe(ProviderInstanceId.make("codex"));
+              const checkedAt = DateTime.formatIso(yield* DateTime.now);
+              native = [provider("codex", checkedAt)];
             }),
         }),
         Layer.mock(FleetProfileService.FleetProfileService)({
@@ -135,6 +157,10 @@ it.effect(
       yield* Effect.all([first.gather, first.gather, first.gather], { concurrency: "unbounded" });
       expect([sourceReads, nativeReads, peerReads]).toEqual([1, 1, 1]);
       const fresh = yield* first.current;
+      const compact = fresh.machines.find((m) => m.environmentId === localId)!.providers;
+      expect(compact).toHaveLength(1);
+      expect(compact[0]?.instanceId).toBe("codex");
+      expect(compact[0]).not.toHaveProperty("models");
       expect(fresh.machines.find((m) => m.environmentId === peerId)).toMatchObject({
         unreachableSince: null,
         sources: [{ accounts: [{ email: "account@example.com" }] }],
@@ -146,6 +172,24 @@ it.effect(
       yield* TestClock.adjust("61 seconds");
       yield* first.gather;
       expect(peerReads).toBe(2);
+      // A recent reading from the Mac's own loop still satisfies a five-minute request.
+      yield* TestClock.adjust("5 minutes");
+      const loopCheckedAt = DateTime.formatIso(
+        DateTime.makeUnsafe(DateTime.toEpochMillis(yield* DateTime.now) - 2 * 60_000),
+      );
+      native = [
+        provider("codex", loopCheckedAt),
+        { ...provider("invalid", loopCheckedAt), displayName: "" },
+      ];
+      const readsBeforeLocal = nativeReads;
+      const local = yield* first.local(5 * 60_000);
+      expect(nativeReads).toBe(readsBeforeLocal);
+      expect(local.providers).toHaveLength(1);
+      expect(local.providers[0]?.usageLimits?.checkedAt).toBe(loopCheckedAt);
+      native = native.filter((p) => p.instanceId === "codex");
+      yield* TestClock.adjust("61 seconds");
+      yield* first.local(60_000);
+      expect(nativeReads).toBe(readsBeforeLocal + 1);
       sleeping = true;
       yield* TestClock.adjust("5 minutes");
       yield* first.gather;

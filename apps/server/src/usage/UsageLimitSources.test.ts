@@ -275,9 +275,12 @@ it.effect("reads a management key from its secret provider", () => {
       },
     ]);
     expect(authorizations).toEqual(["Bearer resolved-key"]);
+    yield* TestClock.adjust("1 minute");
+    expect(authorizations).toEqual(["Bearer resolved-key", "Bearer resolved-key"]);
   }).pipe(
     Effect.provide([
       ServerSettings.layerTest({
+        backgroundActivity: { profile: "performance", overrides: {} },
         usageLimitSources: {
           [UsageLimitSourceId.make("resolved-hub")]: {
             kind: "cliproxy",
@@ -294,7 +297,7 @@ it.effect("reads a management key from its secret provider", () => {
         },
       }),
       Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-        shouldRunScopeWork: () => Effect.succeed(false),
+        shouldRunScopeWork: () => Effect.succeed(true),
       }),
       Layer.succeed(SecretResolver.SecretResolver, {
         label: (provider) => Effect.succeed(provider),
@@ -1187,3 +1190,57 @@ it.effect("editing a hub source clears its refused management key", () => {
     ]),
   );
 });
+
+it.effect("loads a configured hub once on an unviewed Mac before finding its reset", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW);
+    let current: ReadonlyArray<UsageLimitSourceSnapshot> = [];
+    const reads: number[] = [];
+    const lookup = (endpoint: string) =>
+      UsageLimitSources.UsageLimitResetFallback.pipe(
+        Effect.flatMap((reset) =>
+          reset.resetAt(ProviderDriverKind.make("claudeAgent"), endpoint, null),
+        ),
+        Effect.provide(
+          UsageLimitSources.layerResetFallback.pipe(
+            Layer.provide(
+              Layer.mock(UsageLimitSources.UsageLimitSources)({
+                current: Effect.sync(() => current),
+                refreshIfOlderThan: (age) =>
+                  Effect.sync(() => {
+                    reads.push(age);
+                    current = [
+                      { ...hub([{ windows: [spent("five_hour", 2)] }]), origin: "http://hub.test" },
+                    ];
+                  }),
+                cooldownResetAt: () => Effect.succeed(null),
+              }),
+            ),
+            Layer.provide(
+              ServerSettings.layerTest({
+                usageLimitSources: {
+                  [UsageLimitSourceId.make("hub")]: {
+                    kind: "cliproxy",
+                    url: "http://hub.test/management.html",
+                    enabled: true,
+                    managementKey: "",
+                  },
+                  [UsageLimitSourceId.make("disabled")]: {
+                    kind: "cliproxy",
+                    url: "http://disabled.test",
+                    enabled: false,
+                    managementKey: "",
+                  },
+                },
+              }),
+            ),
+          ),
+        ),
+      );
+    expect(yield* lookup("http://other.test")).toBeNull();
+    expect(yield* lookup("http://disabled.test")).toBeNull();
+    expect(reads).toEqual([]);
+    expect(yield* lookup("http://hub.test")).toBe(at(2));
+    expect(reads).toEqual([60_000]);
+  }),
+);

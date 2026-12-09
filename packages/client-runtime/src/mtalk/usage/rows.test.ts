@@ -833,4 +833,16 @@ it("shows all account holders and a gathered Mac's unreachable time even for a r
   const text = usageRowStaleNote(row, row.account!.limits.checkedAt, fleet, now, (iso) => iso);
   expect(text).toContain(`Peer Mac unreachable since ${since}`);
   expect(row.hub).toBeUndefined();
+
+  const directlyConnected = new Map(fleet);
+  directlyConnected.set(peer, {
+    entry: { target: { label: "Peer Mac" } },
+    connection: { phase: "connected" },
+    serverConfig: { providers: [], usageLimitSources: [source] },
+  });
+  const directRow = collectUsageAccountRows(directlyConnected)[0]!;
+  expect(directRow.reachability).toBeUndefined();
+  expect(
+    usageRowStaleNote(directRow, source.checkedAt, directlyConnected, now, (iso) => iso),
+  ).toBeNull();
 });

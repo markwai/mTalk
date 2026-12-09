@@ -13384,14 +13384,6 @@
     },
     " ist von diesem Gerät nicht verbunden."
   ],
-  "4e685a40d8f77f0b": [
-    "Nutzungshost ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " hat keine lesbaren Hub-Konten."
-  ],
   "1642687e3e11a1b4": "Suche nach Hubs…",
   "78c569fedb7aa961": "Nutzungsquelle entfernen?",
   "e2f9d96f5fc65723": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
@@ -13921,14 +13913,6 @@
     ["mac"],
     " hat die Prüfung pausiert (gesperrt, im Akkubetrieb oder inaktiv)"
   ],
-  "d73d4211ed1e5b67": [
-    "Nutzungshost ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " hat länger nicht geprüft, daher werden neuere Werte anderer Macs angezeigt."
-  ],
   "b60b78635bffafaa": [
     "Stand ",
     ["time"],
@@ -13946,5 +13930,13 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "467835d8037c5995": [
+    "Nutzungshost ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat noch keine gesammelten Daten. Direkte Messwerte werden angezeigt."
   ]
 }

@@ -23532,14 +23532,6 @@
     },
     " n’est pas connecté depuis cet appareil."
   ],
-  "4e685a40d8f77f0b": [
-    "L’hôte d’utilisation ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " n’a aucun compte de hub lisible."
-  ],
   "c83302e59dd9c71f": "Clore",
   "011537ed3f87cd51": "Arrêté en cours d’exécution",
   "d0fe5996014534de": "Terminé, en attente de votre réponse",
@@ -23955,14 +23947,6 @@
     ["mac"],
     " a suspendu les vérifications (verrouillé, sur batterie ou inactif)"
   ],
-  "d73d4211ed1e5b67": [
-    "L’hôte d’utilisation ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " n’a pas vérifié récemment ; les relevés plus récents d’autres Mac sont affichés."
-  ],
   "b60b78635bffafaa": ["À ", ["time"], " · ", ["mac"], " inaccessible depuis ", ["since"]],
   "80dc9f43cb069120": ["Compte sur ", ["macs"]],
   "8a69b50605f341b7": "Collecteur préféré ; les autres Mac connectés prennent le relais en cas d’indisponibilité.",
@@ -23972,5 +23956,13 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "467835d8037c5995": [
+    "L’hôte d’utilisation ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n’a pas encore de relevé collecté. Les relevés directs sont affichés."
   ]
 }

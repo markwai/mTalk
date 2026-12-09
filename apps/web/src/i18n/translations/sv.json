@@ -23256,14 +23256,6 @@
     },
     " är inte ansluten från den här enheten."
   ],
-  "4e685a40d8f77f0b": [
-    "Användningsvärden ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " har inga läsbara hubbkonton."
-  ],
   "c83302e59dd9c71f": "Markera som klar",
   "011537ed3f87cd51": "Stoppades under körningen",
   "d0fe5996014534de": "Klar och väntar på ditt svar",
@@ -23677,14 +23669,6 @@
     ["mac"],
     " har pausat kontrollerna (låst, på batteri eller inaktiv)"
   ],
-  "d73d4211ed1e5b67": [
-    "Användningsvärden ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " har inte kontrollerat nyligen, så nyare värden från andra Mac visas."
-  ],
   "b60b78635bffafaa": ["Per ", ["time"], " · ", ["mac"], " kan inte nås sedan ", ["since"]],
   "80dc9f43cb069120": ["Konto på ", ["macs"]],
   "8a69b50605f341b7": "Föredragen insamlare; andra anslutna Mac-datorer tar över när den inte är tillgänglig.",
@@ -23694,5 +23678,13 @@
       "i": 1,
       "v": "v"
     }
+  ],
+  "467835d8037c5995": [
+    "Användningsvärden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " har ännu ingen insamlad ögonblicksbild. Direkta avläsningar visas."
   ]
 }
