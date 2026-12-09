@@ -408,7 +408,7 @@ function MoveGroups({ workstream }: { workstream: Workstream }) {
   const done = workstream.lanes.filter((l) => l.move === "done");
   const merged = done.filter((l) => l.pr?.snapshot?.state === "merged").length;
   const closed = done.filter((l) => l.pr?.snapshot?.state === "closed").length;
-  const settled = done.filter((l) => !l.pr).flatMap((l) => l.threads).length;
+  const settled = done.filter((l) => !l.pr?.snapshot).flatMap((l) => l.threads).length;
   const summary = [
     merged
       ? gt`${plural({ count: merged }, { one: part`${{ count: merged }} merged PR`, other: part`${{ count: merged }} merged PRs` })}`
@@ -452,7 +452,9 @@ function MoveGroups({ workstream }: { workstream: Workstream }) {
           open={doneOpen}
           onToggle={(event) => setDoneOpen(event.currentTarget.open)}
         >
-          <summary className="cursor-pointer text-xs text-muted-foreground">{gt`Done · ${{ summary }}`}</summary>
+          <summary className="cursor-pointer text-xs text-muted-foreground">
+            {summary ? gt`Done · ${{ summary }}` : gt`Done`}
+          </summary>
           {doneOpen
             ? done.map((lane) => (
                 <LaneRow

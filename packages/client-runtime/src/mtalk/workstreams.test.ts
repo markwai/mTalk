@@ -988,9 +988,38 @@ describe("reviewPhase", () => {
         [member("reply", { reply: true, pullRequests: [waiting, open] })],
         [
           [1, "you", "reply"],
-          [2, "parked", "idle"],
+          [2, "reviewers", "waiting"],
         ],
         "working",
+      ],
+      [
+        "stack ready",
+        [
+          member("reply", {
+            reply: true,
+            pullRequests: [
+              waiting,
+              pr(
+                { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+                { number: 2 },
+              ),
+            ],
+          }),
+        ],
+        [
+          [1, "you", "reply"],
+          [2, "you", "ready"],
+        ],
+        "working",
+      ],
+      [
+        "merged external idle",
+        [
+          member("settled", { settledAt: idle.updatedAt, pullRequests: [merged] }),
+          thread("outside", { pullRequests: [merged] }),
+        ],
+        [[1, "done", "done"]],
+        "settled",
       ],
       [
         "merged external waiting",

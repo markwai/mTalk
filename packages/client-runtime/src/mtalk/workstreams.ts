@@ -267,21 +267,24 @@ export type LaneNextStep = {
 export function laneMove(lane: MoveLane): LaneMove {
   const { pr, phase } = lane;
   const placed = lane.threads.filter((t) => !t.scheduled);
-  if (
-    !pr?.snapshot &&
-    (placed.length ? placed : (lane.linkedThreads ?? placed)).every(
-      (t) => t.scheduled || t.settledAt,
-    )
-  )
-    return "done";
-  const unsettled = (lane.actionThreads ?? lane.threads).filter(
-    (t) => !t.scheduled && !t.settledAt,
+  const active = (lane.actionThreads ?? lane.threads).filter(
+    (t) => !t.scheduled && !t.settledAt && !t.snoozed,
   );
-  const active = unsettled.filter((t) => !t.snoozed);
   if (active.some((t) => t.waiting || t.reply || t.failed || t.interrupted)) return "you";
-  if (pr?.snapshot && pr.snapshot.state !== "open") {
+  if (!pr?.snapshot || pr.snapshot.state !== "open") {
     if (active.some((t) => t.working)) return "agents";
-    return !unsettled.length ? "done" : unsettled.every((t) => t.snoozed) ? "parked" : "you";
+    if (!pr?.snapshot) {
+      if (
+        (placed.length ? placed : (lane.linkedThreads ?? placed)).every(
+          (t) => t.scheduled || t.settledAt,
+        )
+      )
+        return "done";
+    } else {
+      // Settling only happens from this lane's own rows, so outside threads can't hold it open.
+      const mine = placed.filter((t) => !t.settledAt);
+      return !mine.length ? "done" : mine.every((t) => t.snoozed) ? "parked" : "you";
+    }
   }
   const linkedActive = (lane.linkedThreads ?? lane.threads).filter(
     (t) => !t.scheduled && !t.settledAt && !t.snoozed,
@@ -451,9 +454,13 @@ export function groupWorkstreams(
           const linked = threadsByLane.get(prKey(p)) ?? [];
           const own = linkedTo(p);
           const placed = linked.filter((t) => !t.scheduled);
-          const phase = reviewPhase(p, own);
+          const actionThreads = [...linked, ...own.filter((t) => !memberKeys.has(threadKey(t)))];
+          const actionKeys = new Set(actionThreads.map(threadKey));
+          // A member placed under another PR of the stack still counts when it is working.
+          const deciders = own.filter((t) => actionKeys.has(threadKey(t)) || t.working);
+          const phase = reviewPhase(p, deciders);
           const tone = p.snapshot
-            ? prTone(p, own)
+            ? prTone(p, deciders)
             : ((placed.length ? placed : own)
                 .map(threadTone)
                 .sort((a, b) => toneOrder[a] - toneOrder[b])[0] ?? "done");
@@ -462,20 +469,28 @@ export function groupWorkstreams(
             phase,
             tone,
             threads: linked,
-            actionThreads: [...linked, ...own.filter((t) => !memberKeys.has(threadKey(t)))],
+            actionThreads,
             linkedThreads: own,
             watched: watched.has(prKey(p)),
           };
           return {
             key: prKey(p),
-            title: p.snapshot?.title ?? `#${p.number}`,
+            title: p.snapshot?.title ?? placed[0]?.title ?? p.repository,
             pr: p,
             phase,
             threads: linked,
             actionThreads: decision.actionThreads,
             linkedThreads: own,
             watched: decision.watched,
-            step: p.snapshot?.state === "merged" ? 6 : p.snapshot?.isDraft ? 3 : phase ? 5 : 4,
+            step: !p.snapshot
+              ? Math.max(0, ...placed.map(threadStep))
+              : p.snapshot.state === "merged"
+                ? 6
+                : p.snapshot.isDraft
+                  ? 3
+                  : phase
+                    ? 5
+                    : 4,
             tone,
             move: laneMove(decision),
             nextStep: laneNextStep(decision),

@@ -275,7 +275,9 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
                             ? top.tone === "blocked"
                               ? "blocked"
                               : "you"
-                            : w.tone
+                            : top?.move === "agents" && w.tone !== "blocked"
+                              ? "moving"
+                              : w.tone
                       }
                     />
                     <span className="flex-1 truncate">{w.name}</span>
