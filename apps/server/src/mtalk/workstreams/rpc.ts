@@ -35,6 +35,7 @@ export const handlers = Effect.gen(function* () {
     input: { from: string; to: string; merge: boolean },
     operation: CommandId,
   ) {
+    if (input.from === input.to) return;
     const lead = yield* call((s) => s.lead(input.from));
     if (lead) {
       const available = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
