@@ -1,261 +1,904 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Proposed · Settings → Projects with machine parity (phone)</title>
-<style>
-  /*
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Proposed · Settings → Projects with machine parity (phone)</title>
+    <style>
+      /*
     Two layouts from one file:
     - 466 wide and up: iPhone Duo folded, as in the live capture (466×678, controls in a right rail).
     - under 466 (for example 390): the same content with the controls in a top bar.
   */
-  :root {
-    --screen: #fcfcfc; --group: #f4f4f5; --card: #ffffff; --fg: #27272a; --muted: #6f6f79;
-    --border: #e4e4e7; --hair: rgba(228,228,231,.9); --primary: #1b4ed8; --danger: #c10007;
-    --warn: #bb4d00; --warn-bg: #fcf4e8; --ok: #047857;
-    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; }
-  body { background: #d9d9dd; font-family: var(--sans); color: var(--fg); -webkit-font-smoothing: antialiased; }
-  svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      :root {
+        --screen: #fcfcfc;
+        --group: #f4f4f5;
+        --card: #ffffff;
+        --fg: #27272a;
+        --muted: #6f6f79;
+        --border: #e4e4e7;
+        --hair: rgba(228, 228, 231, 0.9);
+        --primary: #1b4ed8;
+        --danger: #c10007;
+        --warn: #bb4d00;
+        --warn-bg: #fcf4e8;
+        --ok: #047857;
+        --sans:
+          -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        background: #d9d9dd;
+        font-family: var(--sans);
+        color: var(--fg);
+        -webkit-font-smoothing: antialiased;
+      }
+      svg.i {
+        width: 22px;
+        height: 22px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
 
-  .label { width: 466px; max-width: 100%; padding: 10px 16px; font-size: 12px; line-height: 16px; color: #52525c; }
-  .phone { position: relative; width: 466px; height: 678px; background: var(--screen); overflow: hidden; }
-  .phone.tall { height: auto; min-height: 678px; }
-  .col { width: 386px; padding: 0 20px 28px; }
-  .title { height: 94px; padding-top: 36px; font-size: 17px; line-height: 22px; font-weight: 700; color: #09090b; }
-  .stack { display: flex; flex-direction: column; gap: 20px; }
+      .label {
+        width: 466px;
+        max-width: 100%;
+        padding: 10px 16px;
+        font-size: 12px;
+        line-height: 16px;
+        color: #52525c;
+      }
+      .phone {
+        position: relative;
+        width: 466px;
+        height: 678px;
+        background: var(--screen);
+        overflow: hidden;
+      }
+      .phone.tall {
+        height: auto;
+        min-height: 678px;
+      }
+      .col {
+        width: 386px;
+        padding: 0 20px 28px;
+      }
+      .title {
+        height: 94px;
+        padding-top: 36px;
+        font-size: 17px;
+        line-height: 22px;
+        font-weight: 700;
+        color: #09090b;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
 
-  /* Right rail of the folded Duo: camera, clock, back, filter, tabs. */
-  .rail { position: absolute; top: 0; right: 0; bottom: 0; width: 96px; pointer-events: none; }
-  .rail > * { position: absolute; left: 50%; transform: translateX(-50%); }
-  .cam { top: 28px; width: 38px; height: 38px; border-radius: 50%; background: #000; }
-  .time { top: 82px; font-size: 15px; font-weight: 700; color: #09090b; }
-  .wifi { top: 110px; color: #09090b; } .wifi svg { width: 44px; height: 44px; stroke-width: 2.4; }
-  .round { width: 48px; height: 48px; border-radius: 50%; background: #fff; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,.06); display: grid; place-items: center; color: #09090b; }
-  .back { top: 174px; } .filter { top: 234px; }
-  .filter.on { background: var(--primary); border-color: var(--primary); color: #fff; }
-  .tabs { top: 440px; width: 48px; height: 214px; border-radius: 24px; background: #fff; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,.06); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 2px 0; }
-  .tabs span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #09090b; }
-  .tabs span.on { background: #ececee; color: var(--primary); }
-  .phone.tall .tabs { position: fixed; display: none; }
-  .statusbar { display: none; }
+      /* Right rail of the folded Duo: camera, clock, back, filter, tabs. */
+      .rail {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 96px;
+        pointer-events: none;
+      }
+      .rail > * {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .cam {
+        top: 28px;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: #000;
+      }
+      .time {
+        top: 82px;
+        font-size: 15px;
+        font-weight: 700;
+        color: #09090b;
+      }
+      .wifi {
+        top: 110px;
+        color: #09090b;
+      }
+      .wifi svg {
+        width: 44px;
+        height: 44px;
+        stroke-width: 2.4;
+      }
+      .round {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: #fff;
+        border: 1px solid var(--border);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+        display: grid;
+        place-items: center;
+        color: #09090b;
+      }
+      .back {
+        top: 174px;
+      }
+      .filter {
+        top: 234px;
+      }
+      .filter.on {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #fff;
+      }
+      .tabs {
+        top: 440px;
+        width: 48px;
+        height: 214px;
+        border-radius: 24px;
+        background: #fff;
+        border: 1px solid var(--border);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 2px 0;
+      }
+      .tabs span {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: #09090b;
+      }
+      .tabs span.on {
+        background: #ececee;
+        color: var(--primary);
+      }
+      .phone.tall .tabs {
+        position: fixed;
+        display: none;
+      }
+      .statusbar {
+        display: none;
+      }
 
-  .hint { margin: 0; padding: 0 4px; font-size: 16px; line-height: 22px; color: var(--muted); }
+      .hint {
+        margin: 0;
+        padding: 0 4px;
+        font-size: 16px;
+        line-height: 22px;
+        color: var(--muted);
+      }
 
-  .seg { display: flex; padding: 3px; border-radius: 12px; background: #ececee; font-size: 14px; font-weight: 500; }
-  .seg span { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border-radius: 9px; color: #52525c; white-space: nowrap; }
-  .seg span.on { background: #fff; color: var(--fg); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
-  .seg em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--muted); } .seg .warn em { color: var(--warn); }
+      .seg {
+        display: flex;
+        padding: 3px;
+        border-radius: 12px;
+        background: #ececee;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .seg span {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 32px;
+        border-radius: 9px;
+        color: #52525c;
+        white-space: nowrap;
+      }
+      .seg span.on {
+        background: #fff;
+        color: var(--fg);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+      }
+      .seg em {
+        font-style: normal;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+      }
+      .seg .warn em {
+        color: var(--warn);
+      }
 
-  .section { display: flex; flex-direction: column; gap: 8px; }
-  .section > h3 { margin: 0; padding: 0 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--muted); }
-  .section > .foot { margin: 0; padding: 0 16px; font-size: 13px; line-height: 18px; color: var(--muted); }
-  .group { border-radius: 24px; background: var(--group); overflow: hidden; }
-  .group > * + * { border-top: 1px solid var(--hair); }
+      .section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .section > h3 {
+        margin: 0;
+        padding: 0 8px;
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+      .section > .foot {
+        margin: 0;
+        padding: 0 16px;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--muted);
+      }
+      .group {
+        border-radius: 24px;
+        background: var(--group);
+        overflow: hidden;
+      }
+      .group > * + * {
+        border-top: 1px solid var(--hair);
+      }
 
-  /* Project list rows: the list this screen does not have today. */
-  .proj { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px 10px 16px; }
-  .fav { width: 28px; height: 28px; flex: none; border-radius: 8px; display: grid; place-items: center; font-size: 18px; line-height: 1; }
-  .fav.mono { font-size: 11px; font-weight: 700; letter-spacing: .02em; }
-  .fav.none { color: var(--muted); }
-  .proj .txt { flex: 1; min-width: 0; }
-  .proj b { display: block; font-size: 16px; line-height: 21px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .proj small { display: flex; align-items: center; gap: 5px; font-size: 13px; line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .proj small svg { width: 13px; height: 13px; stroke-width: 2.6; }
-  .proj small.ok svg { color: var(--ok); }
-  .proj small.absent { color: var(--warn); }
-  .dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #f59e0b; }
-  .chev { width: 16px; height: 16px; color: #a1a1aa; }
-  .pill { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 14px; border-radius: 16px; background: #fff; border: 1px solid var(--border); font-size: 14px; font-weight: 600; color: var(--primary); }
-  .pill svg { width: 14px; height: 14px; stroke-width: 2.6; }
-  .pill.quiet { color: var(--fg); font-weight: 500; }
-  .bar { height: 3px; border-radius: 2px; background: #e4e4e7; overflow: hidden; margin-top: 5px; max-width: 190px; } .bar i { display: block; height: 100%; width: 42%; background: var(--primary); }
+      /* Project list rows: the list this screen does not have today. */
+      .proj {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 60px;
+        padding: 10px 14px 10px 16px;
+      }
+      .fav {
+        width: 28px;
+        height: 28px;
+        flex: none;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        font-size: 18px;
+        line-height: 1;
+      }
+      .fav.mono {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      .fav.none {
+        color: var(--muted);
+      }
+      .proj .txt {
+        flex: 1;
+        min-width: 0;
+      }
+      .proj b {
+        display: block;
+        font-size: 16px;
+        line-height: 21px;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .proj small {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .proj small svg {
+        width: 13px;
+        height: 13px;
+        stroke-width: 2.6;
+      }
+      .proj small.ok svg {
+        color: var(--ok);
+      }
+      .proj small.absent {
+        color: var(--warn);
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        flex: none;
+        border-radius: 50%;
+        background: #f59e0b;
+      }
+      .chev {
+        width: 16px;
+        height: 16px;
+        color: #a1a1aa;
+      }
+      .pill {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 16px;
+        background: #fff;
+        border: 1px solid var(--border);
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--primary);
+      }
+      .pill svg {
+        width: 14px;
+        height: 14px;
+        stroke-width: 2.6;
+      }
+      .pill.quiet {
+        color: var(--fg);
+        font-weight: 500;
+      }
+      .bar {
+        height: 3px;
+        border-radius: 2px;
+        background: #e4e4e7;
+        overflow: hidden;
+        margin-top: 5px;
+        max-width: 190px;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        width: 42%;
+        background: var(--primary);
+      }
 
-  /* Project page pieces. */
-  .allback { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; font-size: 15px; font-weight: 500; color: var(--primary); }
-  .allback svg { width: 16px; height: 16px; stroke-width: 2.4; }
-  .hero { display: flex; align-items: center; gap: 16px; padding: 0 8px; }
-  .hero .fav { width: 48px; height: 48px; border-radius: 12px; font-size: 30px; }
-  .hero b { display: block; font-size: 20px; line-height: 26px; font-weight: 600; }
-  .hero small { font-size: 14px; line-height: 20px; color: var(--muted); } .hero small i { font-style: normal; color: var(--warn); }
-  .pad { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-  .pad label { font-size: 14px; font-weight: 500; color: var(--muted); }
-  .input { height: 44px; border-radius: 12px; background: #fff; padding: 0 12px; display: flex; align-items: center; font-size: 16px; }
-  .row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
-  .row .ico { width: 24px; height: 24px; display: grid; place-items: center; color: var(--fg); }
-  .row .txt { flex: 1; min-width: 0; } .row .txt b { display: block; font-size: 16px; line-height: 21px; font-weight: 400; } .row .txt small { display: block; font-size: 13px; line-height: 18px; color: var(--muted); }
-  .row.danger .ico, .row.danger .txt b { color: var(--danger); }
-  .switch { width: 51px; height: 31px; border-radius: 16px; background: #d4d4d8; position: relative; flex: none; } .switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
-  .co { padding: 16px; display: flex; flex-direction: column; gap: 4px; }
-  .co b { font-size: 18px; line-height: 24px; font-weight: 400; } .co small { font-size: 14px; line-height: 20px; color: var(--muted); word-break: break-all; }
-  .co.missing { background: var(--warn-bg); } .co.missing small { color: var(--warn); }
-  .co .pill { align-self: flex-start; margin-top: 8px; height: 36px; border-radius: 18px; padding: 0 14px; }
+      /* Project page pieces. */
+      .allback {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 4px;
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--primary);
+      }
+      .allback svg {
+        width: 16px;
+        height: 16px;
+        stroke-width: 2.4;
+      }
+      .hero {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 8px;
+      }
+      .hero .fav {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        font-size: 30px;
+      }
+      .hero b {
+        display: block;
+        font-size: 20px;
+        line-height: 26px;
+        font-weight: 600;
+      }
+      .hero small {
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--muted);
+      }
+      .hero small i {
+        font-style: normal;
+        color: var(--warn);
+      }
+      .pad {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .pad label {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+      .input {
+        height: 44px;
+        border-radius: 12px;
+        background: #fff;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        font-size: 16px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+      }
+      .row .ico {
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        color: var(--fg);
+      }
+      .row .txt {
+        flex: 1;
+        min-width: 0;
+      }
+      .row .txt b {
+        display: block;
+        font-size: 16px;
+        line-height: 21px;
+        font-weight: 400;
+      }
+      .row .txt small {
+        display: block;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--muted);
+      }
+      .row.danger .ico,
+      .row.danger .txt b {
+        color: var(--danger);
+      }
+      .switch {
+        width: 51px;
+        height: 31px;
+        border-radius: 16px;
+        background: #d4d4d8;
+        position: relative;
+        flex: none;
+      }
+      .switch::after {
+        content: "";
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        width: 27px;
+        height: 27px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      }
+      .co {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .co b {
+        font-size: 18px;
+        line-height: 24px;
+        font-weight: 400;
+      }
+      .co small {
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--muted);
+        word-break: break-all;
+      }
+      .co.missing {
+        background: var(--warn-bg);
+      }
+      .co.missing small {
+        color: var(--warn);
+      }
+      .co .pill {
+        align-self: flex-start;
+        margin-top: 8px;
+        height: 36px;
+        border-radius: 18px;
+        padding: 0 14px;
+      }
 
-  @media (max-width: 465px) {
-    .label { width: 100%; }
-    .phone { width: 100%; height: 844px; }
-    .phone.tall { min-height: 844px; }
-    .col { width: 100%; }
-    .title { height: 150px; padding-top: 108px; font-size: 28px; line-height: 34px; }
-    .rail { left: 0; width: auto; bottom: auto; height: 100px; }
-    .cam, .time, .wifi, .tabs { display: none; }
-    .rail > .back { top: 52px; left: 16px; transform: none; width: 44px; height: 44px; }
-    .rail > .filter { top: 52px; left: auto; right: 16px; transform: none; width: 44px; height: 44px; }
-    .statusbar { display: flex; position: absolute; top: 0; left: 0; right: 0; height: 47px; align-items: flex-end; justify-content: space-between; padding: 0 30px 8px; font-size: 16px; font-weight: 600; color: #09090b; }
-  }
-</style>
-</head>
-<body>
+      @media (max-width: 465px) {
+        .label {
+          width: 100%;
+        }
+        .phone {
+          width: 100%;
+          height: 844px;
+        }
+        .phone.tall {
+          min-height: 844px;
+        }
+        .col {
+          width: 100%;
+        }
+        .title {
+          height: 150px;
+          padding-top: 108px;
+          font-size: 28px;
+          line-height: 34px;
+        }
+        .rail {
+          left: 0;
+          width: auto;
+          bottom: auto;
+          height: 100px;
+        }
+        .cam,
+        .time,
+        .wifi,
+        .tabs {
+          display: none;
+        }
+        .rail > .back {
+          top: 52px;
+          left: 16px;
+          transform: none;
+          width: 44px;
+          height: 44px;
+        }
+        .rail > .filter {
+          top: 52px;
+          left: auto;
+          right: 16px;
+          transform: none;
+          width: 44px;
+          height: 44px;
+        }
+        .statusbar {
+          display: flex;
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          height: 47px;
+          align-items: flex-end;
+          justify-content: space-between;
+          padding: 0 30px 8px;
+          font-size: 16px;
+          font-weight: 600;
+          color: #09090b;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+        <symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+        <symbol id="filter" viewBox="0 0 24 24">
+          <path d="M4 7h16" />
+          <path d="M7 12h10" />
+          <path d="M10 17h4" />
+        </symbol>
+        <symbol id="wifi" viewBox="0 0 24 24">
+          <path d="M5 12.500a10 10 0 0 1 14 0" />
+          <path d="M8.500 15.800a5 5 0 0 1 7 0" />
+          <path d="M12 19h.01" />
+          <path d="M3.200 9.500a13 13 0 0 1 17.600 0" opacity=".9" />
+        </symbol>
+        <symbol id="chat" viewBox="0 0 24 24">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <path d="M8 8h8" />
+          <path d="M8 12h5" />
+        </symbol>
+        <symbol id="pr" viewBox="0 0 24 24">
+          <circle cx="6" cy="6" r="2.500" />
+          <circle cx="18" cy="18" r="2.500" />
+          <path d="M6 8.500V21" />
+          <path d="M18 15.500V9a3 3 0 0 0-3-3h-3" />
+          <path d="m14 3-3 3 3 3" />
+        </symbol>
+        <symbol id="chart" viewBox="0 0 24 24">
+          <path d="M3 21h18" />
+          <path d="M6 18v-6" />
+          <path d="M10 18V7" />
+          <path d="M14 18V4" />
+          <path d="M18 18v-8" />
+        </symbol>
+        <symbol id="gear" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3" />
+          <path
+            d="M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.100a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.100a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.100a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"
+          />
+        </symbol>
+        <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+        <symbol id="plus" viewBox="0 0 24 24">
+          <path d="M5 12h14" />
+          <path d="M12 5v14" />
+        </symbol>
+        <symbol id="x" viewBox="0 0 24 24">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </symbol>
+        <symbol id="ban" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="10" />
+          <path d="m4.900 4.900 14.200 14.200" />
+        </symbol>
+        <symbol id="dashed" viewBox="0 0 24 24">
+          <path d="M5 3a2 2 0 0 0-2 2" />
+          <path d="M19 3a2 2 0 0 1 2 2" />
+          <path d="M21 19a2 2 0 0 1-2 2" />
+          <path d="M5 21a2 2 0 0 1-2-2" />
+          <path d="M9 3h1M9 21h1M14 3h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1" />
+        </symbol>
+        <symbol id="pin" viewBox="0 0 24 24">
+          <path d="M12 17v5" />
+          <path
+            d="M9 10.800a2 2 0 0 1-1.100 1.800l-1.800.9A2 2 0 0 0 5 15.200V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.100-1.700l-1.800-.9A2 2 0 0 1 15 10.800V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+          />
+        </symbol>
+        <symbol id="archive" viewBox="0 0 24 24">
+          <rect width="20" height="5" x="2" y="3" rx="1" />
+          <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+          <path d="M10 12h4" />
+        </symbol>
+        <symbol id="trash" viewBox="0 0 24 24">
+          <path d="M3 6h18" />
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        </symbol>
+        <symbol id="folder" viewBox="0 0 24 24">
+          <path
+            d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.700-.9L9.600 3.900A2 2 0 0 0 7.900 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+          />
+        </symbol>
+      </defs>
+    </svg>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <symbol id="left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
-    <symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
-    <symbol id="filter" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M7 12h10"/><path d="M10 17h4"/></symbol>
-    <symbol id="wifi" viewBox="0 0 24 24"><path d="M5 12.500a10 10 0 0 1 14 0"/><path d="M8.500 15.800a5 5 0 0 1 7 0"/><path d="M12 19h.01"/><path d="M3.200 9.500a13 13 0 0 1 17.600 0" opacity=".9"/></symbol>
-    <symbol id="chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8"/><path d="M8 12h5"/></symbol>
-    <symbol id="pr" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.500"/><circle cx="18" cy="18" r="2.500"/><path d="M6 8.500V21"/><path d="M18 15.500V9a3 3 0 0 0-3-3h-3"/><path d="m14 3-3 3 3 3"/></symbol>
-    <symbol id="chart" viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M6 18v-6"/><path d="M10 18V7"/><path d="M14 18V4"/><path d="M18 18v-8"/></symbol>
-    <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.400 15a1.700 1.700 0 0 0 .3 1.800l.1.100a2 2 0 1 1-2.800 2.800l-.1-.1a1.700 1.700 0 0 0-1.800-.3 1.700 1.700 0 0 0-1 1.500V21a2 2 0 1 1-4 0v-.1a1.700 1.700 0 0 0-1.100-1.500 1.700 1.700 0 0 0-1.800.3l-.1.100a2 2 0 1 1-2.800-2.800l.1-.1a1.700 1.700 0 0 0 .3-1.800 1.700 1.700 0 0 0-1.500-1H3a2 2 0 1 1 0-4h.1a1.700 1.700 0 0 0 1.500-1.100 1.700 1.700 0 0 0-.3-1.800l-.1-.1a2 2 0 1 1 2.800-2.800l.1.100a1.700 1.700 0 0 0 1.800.3H9a1.700 1.700 0 0 0 1-1.500V3a2 2 0 1 1 4 0v.1a1.700 1.700 0 0 0 1 1.500 1.700 1.700 0 0 0 1.800-.3l.1-.1a2 2 0 1 1 2.800 2.800l-.1.100a1.700 1.700 0 0 0-.3 1.800V9a1.700 1.700 0 0 0 1.500 1H21a2 2 0 1 1 0 4h-.1a1.700 1.700 0 0 0-1.500 1z"/></symbol>
-    <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
-    <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
-    <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.900 4.900 14.200 14.200"/></symbol>
-    <symbol id="dashed" viewBox="0 0 24 24"><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1M9 21h1M14 3h1M14 21h1M3 9v1M21 9v1M3 14v1M21 14v1"/></symbol>
-    <symbol id="pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.800a2 2 0 0 1-1.100 1.800l-1.800.9A2 2 0 0 0 5 15.200V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.100-1.700l-1.800-.9A2 2 0 0 1 15 10.800V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
-    <symbol id="archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
-    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
-    <symbol id="folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.700-.9L9.600 3.900A2 2 0 0 0 7.900 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
-  </defs>
-</svg>
+    <!-- ARTBOARD 1 · Settings → Code → Projects, nothing picked -->
+    <div class="phone" id="list">
+      <div class="statusbar"><span>9:41</span><span></span></div>
+      <div class="col">
+        <!-- phone-1 (untouched) -->
+        <div class="title" data-region="phone-1">Projects</div>
+        <div class="stack">
+          <!-- phone-2 (changed): the sentence no longer sends you to the filter -->
+          <p class="hint" data-region="phone-2">
+            Choose a project to manage its name, checkouts and removal.
+          </p>
 
-<!-- ARTBOARD 1 · Settings → Code → Projects, nothing picked -->
-<div class="phone" id="list">
-  <div class="statusbar"><span>9:41</span><span></span></div>
-  <div class="col">
-    <!-- phone-1 (untouched) -->
-    <div class="title" data-region="phone-1">Projects</div>
-    <div class="stack">
-      <!-- phone-2 (changed): the sentence no longer sends you to the filter -->
-      <p class="hint" data-region="phone-2">Choose a project to manage its name, checkouts and removal.</p>
+          <!-- phone-new-a (new) -->
+          <div class="seg" data-region="phone-new-a" role="group" aria-label="Show projects">
+            <span class="on">All <em>6</em></span
+            ><span class="warn">Missing on a machine <em>4</em></span>
+          </div>
 
-      <!-- phone-new-a (new) -->
-      <div class="seg" data-region="phone-new-a" role="group" aria-label="Show projects"><span class="on">All <em>6</em></span><span class="warn">Missing on a machine <em>4</em></span></div>
+          <!-- phone-new-b (new): the project list -->
+          <div class="group" data-region="phone-new-b">
+            <div class="proj">
+              <span class="fav">👾</span>
+              <span class="txt"
+                ><b>ailg</b><small class="absent"><span class="dot"></span>Not on m1</small></span
+              >
+              <span class="pill">Add</span>
+            </div>
+            <div class="proj">
+              <span class="fav mono" style="background: #fce7f3; color: #be185d">GM</span>
+              <span class="txt"
+                ><b>gtm</b><small>Cloning 42% · m1</small>
+                <div class="bar"><i></i></div
+              ></span>
+              <svg class="i chev"><use href="#right" /></svg>
+            </div>
+            <div class="proj">
+              <span class="fav mono" style="background: #dcfce7; color: #15803d">AC</span>
+              <span class="txt"
+                ><b>markwai/agent-config</b
+                ><small class="ok"
+                  ><svg class="i"><use href="#check" /></svg>On both machines</small
+                ></span
+              >
+              <svg class="i chev"><use href="#right" /></svg>
+            </div>
+            <div class="proj">
+              <span class="fav mono" style="background: #2563eb; color: #fff; font-size: 16px"
+                >m</span
+              >
+              <span class="txt"
+                ><b>markwai/mTalk</b
+                ><small class="ok"
+                  ><svg class="i"><use href="#check" /></svg>On both machines</small
+                ></span
+              >
+              <svg class="i chev"><use href="#right" /></svg>
+            </div>
+            <div class="proj">
+              <span class="fav">💰</span>
+              <span class="txt"
+                ><b>mint</b
+                ><small
+                  ><svg class="i"><use href="#ban" /></svg>No Git remote · can't be cloned</small
+                ></span
+              >
+              <svg class="i chev"><use href="#right" /></svg>
+            </div>
+            <div class="proj">
+              <span class="fav">🎙️</span>
+              <span class="txt"
+                ><b>mWhisper</b
+                ><small class="absent"><span class="dot"></span>Not on m1</small></span
+              >
+              <span class="pill">Add</span>
+            </div>
+          </div>
 
-      <!-- phone-new-b (new): the project list -->
-      <div class="group" data-region="phone-new-b">
-        <div class="proj">
-          <span class="fav">👾</span>
-          <span class="txt"><b>ailg</b><small class="absent"><span class="dot"></span>Not on m1</small></span>
-          <span class="pill">Add</span>
-        </div>
-        <div class="proj">
-          <span class="fav mono" style="background:#fce7f3;color:#be185d">GM</span>
-          <span class="txt"><b>gtm</b><small>Cloning 42% · m1</small><div class="bar"><i></i></div></span>
-          <svg class="i chev"><use href="#right"/></svg>
-        </div>
-        <div class="proj">
-          <span class="fav mono" style="background:#dcfce7;color:#15803d">AC</span>
-          <span class="txt"><b>markwai/agent-config</b><small class="ok"><svg class="i"><use href="#check"/></svg>On both machines</small></span>
-          <svg class="i chev"><use href="#right"/></svg>
-        </div>
-        <div class="proj">
-          <span class="fav mono" style="background:#2563eb;color:#fff;font-size:16px">m</span>
-          <span class="txt"><b>markwai/mTalk</b><small class="ok"><svg class="i"><use href="#check"/></svg>On both machines</small></span>
-          <svg class="i chev"><use href="#right"/></svg>
-        </div>
-        <div class="proj">
-          <span class="fav">💰</span>
-          <span class="txt"><b>mint</b><small><svg class="i"><use href="#ban"/></svg>No Git remote · can't be cloned</small></span>
-          <svg class="i chev"><use href="#right"/></svg>
-        </div>
-        <div class="proj">
-          <span class="fav">🎙️</span>
-          <span class="txt"><b>mWhisper</b><small class="absent"><span class="dot"></span>Not on m1</small></span>
-          <span class="pill">Add</span>
+          <!-- phone-new-c (new): No project folders, one per machine, no parity -->
+          <div class="section" data-region="phone-new-c">
+            <h3>No project</h3>
+            <div class="group">
+              <div class="proj">
+                <span class="fav none"
+                  ><svg class="i"><use href="#dashed" /></svg></span
+                ><span class="txt"><b>MacBook Pro</b><small>~/.t3/scratch</small></span
+                ><svg class="i chev"><use href="#right" /></svg>
+              </div>
+              <div class="proj">
+                <span class="fav none"
+                  ><svg class="i"><use href="#dashed" /></svg></span
+                ><span class="txt"><b>MacBook Pro</b><small>~/.mtalk/scratch</small></span
+                ><svg class="i chev"><use href="#right" /></svg>
+              </div>
+              <div class="proj">
+                <span class="fav none"
+                  ><svg class="i"><use href="#dashed" /></svg></span
+                ><span class="txt"><b>m1</b><small>~/.mtalk/scratch</small></span
+                ><svg class="i chev"><use href="#right" /></svg>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-
-      <!-- phone-new-c (new): No project folders, one per machine, no parity -->
-      <div class="section" data-region="phone-new-c">
-        <h3>No project</h3>
-        <div class="group">
-          <div class="proj"><span class="fav none"><svg class="i"><use href="#dashed"/></svg></span><span class="txt"><b>MacBook Pro</b><small>~/.t3/scratch</small></span><svg class="i chev"><use href="#right"/></svg></div>
-          <div class="proj"><span class="fav none"><svg class="i"><use href="#dashed"/></svg></span><span class="txt"><b>MacBook Pro</b><small>~/.mtalk/scratch</small></span><svg class="i chev"><use href="#right"/></svg></div>
-          <div class="proj"><span class="fav none"><svg class="i"><use href="#dashed"/></svg></span><span class="txt"><b>m1</b><small>~/.mtalk/scratch</small></span><svg class="i chev"><use href="#right"/></svg></div>
-        </div>
+      <div class="rail">
+        <span class="cam"></span><span class="time">4:11</span
+        ><span class="wifi"
+          ><svg class="i"><use href="#wifi" /></svg
+        ></span>
+        <span class="round back"
+          ><svg class="i"><use href="#left" /></svg
+        ></span>
+        <span class="round filter"
+          ><svg class="i"><use href="#filter" /></svg
+        ></span>
+        <span class="tabs"
+          ><span
+            ><svg class="i"><use href="#chat" /></svg></span
+          ><span
+            ><svg class="i"><use href="#pr" /></svg></span
+          ><span
+            ><svg class="i"><use href="#chart" /></svg></span
+          ><span class="on"
+            ><svg class="i"><use href="#gear" /></svg></span
+        ></span>
       </div>
     </div>
-  </div>
-  <div class="rail">
-    <span class="cam"></span><span class="time">4:11</span><span class="wifi"><svg class="i"><use href="#wifi"/></svg></span>
-    <span class="round back"><svg class="i"><use href="#left"/></svg></span>
-    <span class="round filter"><svg class="i"><use href="#filter"/></svg></span>
-    <span class="tabs"><span><svg class="i"><use href="#chat"/></svg></span><span><svg class="i"><use href="#pr"/></svg></span><span><svg class="i"><use href="#chart"/></svg></span><span class="on"><svg class="i"><use href="#gear"/></svg></span></span>
-  </div>
-</div>
 
-<div class="label">Artboard 2 · the same screen after tapping <b>ailg</b>, full length. Today this page is only reachable through the filter menu.</div>
+    <div class="label">
+      Artboard 2 · the same screen after tapping <b>ailg</b>, full length. Today this page is only
+      reachable through the filter menu.
+    </div>
 
-<!-- ARTBOARD 2 · project page for ailg -->
-<div class="phone tall" id="detail">
-  <div class="statusbar"><span>9:41</span><span></span></div>
-  <div class="col">
-    <div class="title">Projects</div>
-    <div class="stack">
-      <!-- phone-d0 (new): the way back to the list -->
-      <span class="allback" data-region="phone-d0"><svg class="i"><use href="#left"/></svg>All projects</span>
+    <!-- ARTBOARD 2 · project page for ailg -->
+    <div class="phone tall" id="detail">
+      <div class="statusbar"><span>9:41</span><span></span></div>
+      <div class="col">
+        <div class="title">Projects</div>
+        <div class="stack">
+          <!-- phone-d0 (new): the way back to the list -->
+          <span class="allback" data-region="phone-d0"
+            ><svg class="i"><use href="#left" /></svg>All projects</span
+          >
 
-      <!-- phone-d1 (changed): the count line says where it is missing -->
-      <div class="hero" data-region="phone-d1">
-        <span class="fav">👾</span>
-        <span><b>ailg</b><small>1 checkout · <i>not on 1 machine</i></small></span>
-      </div>
+          <!-- phone-d1 (changed): the count line says where it is missing -->
+          <div class="hero" data-region="phone-d1">
+            <span class="fav">👾</span>
+            <span
+              ><b>ailg</b><small>1 checkout · <i>not on 1 machine</i></small></span
+            >
+          </div>
 
-      <div class="section" data-region="phone-d2">
-        <h3>Project</h3>
-        <div class="group"><div class="pad"><label>Name</label><div class="input">ailg</div></div></div>
-      </div>
+          <div class="section" data-region="phone-d2">
+            <h3>Project</h3>
+            <div class="group">
+              <div class="pad">
+                <label>Name</label>
+                <div class="input">ailg</div>
+              </div>
+            </div>
+          </div>
 
-      <div class="section" data-region="phone-d3">
-        <h3>Organize</h3>
-        <div class="group">
-          <div class="row"><span class="ico"><svg class="i"><use href="#pin"/></svg></span><span class="txt"><b>Pin</b><small>Pinned projects come first in project pickers.</small></span><span class="switch"></span></div>
-          <div class="row"><span class="ico"><svg class="i"><use href="#archive"/></svg></span><span class="txt"><b>Archive project</b><small>Hides the project from project pickers. Threads and files are kept.</small></span></div>
+          <div class="section" data-region="phone-d3">
+            <h3>Organize</h3>
+            <div class="group">
+              <div class="row">
+                <span class="ico"
+                  ><svg class="i"><use href="#pin" /></svg></span
+                ><span class="txt"
+                  ><b>Pin</b><small>Pinned projects come first in project pickers.</small></span
+                ><span class="switch"></span>
+              </div>
+              <div class="row">
+                <span class="ico"
+                  ><svg class="i"><use href="#archive" /></svg></span
+                ><span class="txt"
+                  ><b>Archive project</b
+                  ><small
+                    >Hides the project from project pickers. Threads and files are kept.</small
+                  ></span
+                >
+              </div>
+            </div>
+          </div>
+
+          <!-- phone-d4 (changed): Checkouts lists every machine, with Add on the ones that lack it -->
+          <div class="section" data-region="phone-d4">
+            <h3>Checkouts</h3>
+            <div class="group">
+              <div class="co"><b>MacBook Pro</b><small>~/Documents/ailg</small></div>
+              <div class="co missing">
+                <b>m1</b><small>Not on this machine</small
+                ><span class="pill"
+                  ><svg class="i"><use href="#plus" /></svg>Add to this machine</span
+                >
+              </div>
+            </div>
+            <p class="foot">
+              Adding clones the repository there with that machine's own Git sign-in.
+            </p>
+          </div>
+
+          <div class="section" data-region="phone-d5">
+            <h3>Repositories</h3>
+            <div class="group">
+              <div class="row">
+                <span class="ico"
+                  ><svg class="i"><use href="#folder" /></svg></span
+                ><span class="txt"><b>ailg</b><small>Git repository</small></span>
+              </div>
+            </div>
+            <p class="foot">
+              Repositories inside this project's folder are part of it as soon as they are there.
+            </p>
+          </div>
+
+          <div class="section" data-region="phone-d6">
+            <h3>Danger</h3>
+            <div class="group">
+              <div class="row danger">
+                <span class="ico"
+                  ><svg class="i"><use href="#trash" /></svg></span
+                ><span class="txt"
+                  ><b>Remove project</b
+                  ><small
+                    >Deletes the project entry and its threads. Files on disk are not
+                    touched.</small
+                  ></span
+                >
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-
-      <!-- phone-d4 (changed): Checkouts lists every machine, with Add on the ones that lack it -->
-      <div class="section" data-region="phone-d4">
-        <h3>Checkouts</h3>
-        <div class="group">
-          <div class="co"><b>MacBook Pro</b><small>~/Documents/ailg</small></div>
-          <div class="co missing"><b>m1</b><small>Not on this machine</small><span class="pill"><svg class="i"><use href="#plus"/></svg>Add to this machine</span></div>
-        </div>
-        <p class="foot">Adding clones the repository there with that machine's own Git sign-in.</p>
-      </div>
-
-      <div class="section" data-region="phone-d5">
-        <h3>Repositories</h3>
-        <div class="group"><div class="row"><span class="ico"><svg class="i"><use href="#folder"/></svg></span><span class="txt"><b>ailg</b><small>Git repository</small></span></div></div>
-        <p class="foot">Repositories inside this project's folder are part of it as soon as they are there.</p>
-      </div>
-
-      <div class="section" data-region="phone-d6">
-        <h3>Danger</h3>
-        <div class="group"><div class="row danger"><span class="ico"><svg class="i"><use href="#trash"/></svg></span><span class="txt"><b>Remove project</b><small>Deletes the project entry and its threads. Files on disk are not touched.</small></span></div></div>
+      <div class="rail">
+        <span class="cam"></span><span class="time">4:11</span
+        ><span class="wifi"
+          ><svg class="i"><use href="#wifi" /></svg
+        ></span>
+        <span class="round back"
+          ><svg class="i"><use href="#left" /></svg
+        ></span>
+        <span class="round filter on"
+          ><svg class="i"><use href="#filter" /></svg
+        ></span>
       </div>
     </div>
-  </div>
-  <div class="rail">
-    <span class="cam"></span><span class="time">4:11</span><span class="wifi"><svg class="i"><use href="#wifi"/></svg></span>
-    <span class="round back"><svg class="i"><use href="#left"/></svg></span>
-    <span class="round filter on"><svg class="i"><use href="#filter"/></svg></span>
-  </div>
-</div>
-
-</body>
+  </body>
 </html>

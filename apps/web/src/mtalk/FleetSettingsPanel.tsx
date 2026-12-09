@@ -97,6 +97,13 @@ export function FleetSettingsPanel() {
   if (!primaryEnvironmentId) return null;
   const isSearchHost = status?.isSearchHost === true;
 
+  const showSaveError = (err: unknown) =>
+    toastManager.add({
+      type: "error",
+      title: gt`Failed to save fleet settings`,
+      description: err instanceof Error ? err.message : String(err),
+    });
+
   const handleSaveConfig = async () => {
     setSaving(true);
     try {
@@ -111,18 +118,16 @@ export function FleetSettingsPanel() {
             : {}),
         },
       });
-      if (res._tag === "Failure") throw squashAtomCommandFailure(res);
-      toastManager.add({ type: "success", title: gt`Fleet settings saved` });
-      triggerRefresh();
+      if (res._tag === "Failure") {
+        showSaveError(squashAtomCommandFailure(res));
+      } else {
+        toastManager.add({ type: "success", title: gt`Fleet settings saved` });
+        triggerRefresh();
+      }
     } catch (err) {
-      toastManager.add({
-        type: "error",
-        title: gt`Failed to save fleet settings`,
-        description: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setSaving(false);
+      showSaveError(err);
     }
+    setSaving(false);
   };
 
   const handleSyncNow = async () => {
@@ -164,9 +169,8 @@ export function FleetSettingsPanel() {
         title: gt`Fleet sync failed`,
         description: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setSyncing(false);
     }
+    setSyncing(false);
   };
 
   const handleAddRepo = async () => {
@@ -253,9 +257,8 @@ export function FleetSettingsPanel() {
         title: gt`Failed to clone ${{ repository }}`,
         description: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setCloningRepo(null);
     }
+    setCloningRepo(null);
   };
 
   return (
