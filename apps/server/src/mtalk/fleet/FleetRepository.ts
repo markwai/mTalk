@@ -3,6 +3,12 @@ import { canonicalRepositoryPath, parseGitRemoteRepository } from "@t3tools/shar
 
 /** GitHub keeps legacy owner/repo keys; other forges retain their host. */
 export function normalizeRepoIdentifier(raw: string): string | null {
+  const key = repoKey(raw);
+  // The last segment names the clone folder, so "." or ".." would leave the clone root.
+  return key?.split("/").some((segment) => segment === "." || segment === "..") ? null : key;
+}
+
+function repoKey(raw: string): string | null {
   const remote = parseGitRemoteRepository(raw);
   if (remote) return remote.host === "github.com" ? remote.path : `${remote.host}/${remote.path}`;
   const plain = raw

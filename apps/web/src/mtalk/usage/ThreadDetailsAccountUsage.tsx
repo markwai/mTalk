@@ -2,12 +2,16 @@ import { useAtomValue } from "@effect/atom-react";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
   collectUsageAccountRows,
+  usageRowDisplayWindow,
   usageRowLimits,
   usageRowMessage,
+  usageRowResetNote,
+  usageRowStaleNote,
   usageRowStatus,
   type UsageAccountRow,
 } from "@t3tools/client-runtime/mtalk/usage/rows";
 import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
+import { isPastReset } from "@t3tools/shared/usageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
@@ -19,8 +23,10 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../compone
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { environmentPresentations } from "../../state/presentation";
+import { formatDayAwareTimestamp } from "../../timestampFormat";
 import { PROVIDER_NAMES } from "./AccountRows";
 import {
   compactCountdown,
@@ -45,22 +51,27 @@ interface Account {
   readonly spend: readonly ServerProviderUsageWindow[];
   readonly groups: readonly WindowGroup[];
   readonly problem: boolean;
+  /** Set when the reading is old enough to grey out, with why. */
+  readonly staleNote: string | null;
+  readonly resetNote: string | null;
 }
 
-/**
- * Every account's limits as a table, one line per account (per model pool for Antigravity): a
- * cell per limit whose tint fills to its % used, then when the deciding limit resets. Each
- * provider section collapses to one dot per account.
- */
-export function ThreadDetailsAccountUsage() {
-  const [collapsed, setCollapsed] = useLocalStorage<readonly string[], readonly string[]>(
-    COLLAPSED_KEY,
-    [],
-    Collapsed,
-  );
+export interface AccountUsageSectionData {
+  readonly driver: (typeof DRIVERS)[number];
+  readonly accounts: readonly Account[];
+}
+
+export function useThreadDetailsAccountUsage(): {
+  readonly sections: readonly AccountUsageSectionData[];
+  readonly now: number;
+} {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
+  const m = useMessages();
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const formatTime = (iso: string) =>
+    formatDayAwareTimestamp(iso, timestampFormat, now, undefined, m);
   const rows = collectUsageAccountRows(selectUsageHost(presentations).presentations).filter(
     (row) => usageRowStatus(row) !== "off",
   );
@@ -68,7 +79,8 @@ export function ThreadDetailsAccountUsage() {
     const accounts = rows
       .filter((row) => row.driver === driver)
       .map((row): Account => {
-        const windows = usageRowLimits(row, now).windows;
+        const limits = usageRowLimits(row, now);
+        const windows = limits.windows;
         const quotas = windows.filter((window) => !isSpendWindow(window));
         const groups = labelWindows(quotas);
         return {
@@ -77,6 +89,8 @@ export function ThreadDetailsAccountUsage() {
           quotas,
           spend: windows.filter(isSpendWindow),
           groups,
+          staleNote: usageRowStaleNote(row, limits.checkedAt, presentations, now, formatTime, m),
+          resetNote: usageRowResetNote(limits, now, formatTime, m),
           problem:
             usageRowStatus(row) !== null ||
             quotas.length === 0 ||
@@ -91,30 +105,44 @@ export function ThreadDetailsAccountUsage() {
       );
     return accounts.length > 0 ? [{ driver, accounts }] : [];
   });
+  return { sections, now };
+}
+
+/**
+ * Every account's limits as a table, one line per account (per model pool for Antigravity): a
+ * cell per limit whose tint fills to its % used, then when the deciding limit resets. Each
+ * provider section collapses to one dot per account.
+ */
+export function ThreadDetailsAccountUsageSections({
+  sections,
+  now,
+}: {
+  readonly sections: readonly AccountUsageSectionData[];
+  readonly now: number;
+}) {
+  const [collapsed, setCollapsed] = useLocalStorage<readonly string[], readonly string[]>(
+    COLLAPSED_KEY,
+    [],
+    Collapsed,
+  );
   if (sections.length === 0) return null;
 
   return (
-    <div
-      className="dropdown-glass isolate overflow-hidden rounded-2xl px-2 pt-0.5 pb-1.5"
-      data-thread-details-account-usage
-    >
-      {/* Capped so Thread details below keeps room however many accounts there are. */}
-      <div className="max-h-[min(26rem,45dvh)] overflow-y-auto">
-        {sections.map(({ driver, accounts }) => (
-          <ProviderSection
-            key={driver}
-            name={PROVIDER_NAMES[driver]}
-            accounts={accounts}
-            now={now}
-            open={!collapsed.includes(driver)}
-            onOpenChange={(open) =>
-              setCollapsed((current) =>
-                open ? current.filter((id) => id !== driver) : [...current, driver],
-              )
-            }
-          />
-        ))}
-      </div>
+    <div data-thread-details-account-usage>
+      {sections.map(({ driver, accounts }) => (
+        <ProviderSection
+          key={driver}
+          name={PROVIDER_NAMES[driver]}
+          accounts={accounts}
+          now={now}
+          open={!collapsed.includes(driver)}
+          onOpenChange={(open) =>
+            setCollapsed((current) =>
+              open ? current.filter((id) => id !== driver) : [...current, driver],
+            )
+          }
+        />
+      ))}
     </div>
   );
 }
@@ -189,7 +217,9 @@ function ProviderSection({
                     "size-1.5 rounded-full",
                     usageRowStatus(account.row) !== null || account.quotas.length === 0
                       ? "border border-destructive"
-                      : TONE_DOT[usageTone(peaks[index]!)],
+                      : account.staleNote
+                        ? "bg-muted-foreground/50"
+                        : TONE_DOT[usageTone(peaks[index]!)],
                   )}
                 />
               ))}
@@ -231,7 +261,7 @@ function AccountLines({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { row, email, quotas, spend, groups } = account;
+  const { row, email, quotas, spend, groups, staleNote, resetNote } = account;
   const status = usageRowStatus(row);
   const shown = [email ? (fullEmail ? email : email.split("@")[0]) : row.name, row.secondaryLabel]
     .filter(Boolean)
@@ -255,7 +285,9 @@ function AccountLines({
     return gt`${{ label: window.label }}: ${{ used }}% used, ${{ left: 100 - used }}% left`;
   };
   const withReset = (window: ServerProviderUsageWindow) =>
-    [summary(window), formatResetsIn(window, now, m)].filter(Boolean).join(" · ");
+    [summary(window), formatResetsIn(usageRowDisplayWindow(window, now), now, m)]
+      .filter(Boolean)
+      .join(" · ");
   const plan = row.account?.plan ?? row.state?.plan;
   const details = [
     plan,
@@ -268,11 +300,13 @@ function AccountLines({
     <div className="flex flex-col gap-0.5">
       <span className="text-foreground">{fullName}</span>
       {message ? <span className="max-w-64 text-destructive">{message}</span> : null}
+      {staleNote ? <span className="max-w-64 text-warning">{staleNote}</span> : null}
       {quotas.map((window) => (
         <span key={window.id} className="text-muted-foreground">
           {withReset(window)}
         </span>
       ))}
+      {resetNote ? <span className="max-w-64 text-muted-foreground">{resetNote}</span> : null}
       {details.map((detail) => (
         <span key={detail} className="text-muted-foreground">
           {detail}
@@ -301,6 +335,7 @@ function AccountLines({
         label={[
           [fullName, heading].filter(Boolean).join(" · "),
           message,
+          staleNote,
           ...windows.map(({ window }) => withReset(window)),
         ]
           .filter(Boolean)
@@ -310,7 +345,12 @@ function AccountLines({
         {columns.map((column) => {
           const window = windows.find((labelled) => labelled.label === column)?.window;
           return window ? (
-            <Cell key={column} window={window} lit={window === deciding?.window} />
+            <Cell
+              key={column}
+              window={window}
+              lit={window === deciding?.window}
+              muted={staleNote !== null || isPastReset(window, now)}
+            />
           ) : (
             <span key={column} />
           );
@@ -377,22 +417,34 @@ function Line({
   );
 }
 
+/** `muted`: an old reading, or a limit estimated as refilled because its reset passed. */
 function Cell({
   window,
   lit,
+  muted,
 }: {
   readonly window: ServerProviderUsageWindow;
   readonly lit: boolean;
+  readonly muted: boolean;
 }) {
   const fill = Math.max(0, Math.min(100, window.usedPercent));
   return (
     <span className="relative h-3.5 overflow-hidden rounded-xs bg-muted-foreground/15 text-end leading-3.5 tabular-nums">
       <span
         aria-hidden
-        className={cn("absolute inset-y-0 start-0", TONE_FILL[usageTone(fill)])}
+        className={cn(
+          "absolute inset-y-0 start-0",
+          muted ? "bg-muted-foreground/25" : TONE_FILL[usageTone(fill)],
+        )}
         style={{ width: `${fill}%` }}
       />
-      <span className={cn("relative pe-0.5 text-foreground", lit && "font-semibold")}>
+      <span
+        className={cn(
+          "relative pe-0.5",
+          muted ? "text-muted-foreground" : "text-foreground",
+          lit && "font-semibold",
+        )}
+      >
         {Math.floor(window.usedPercent)}
       </span>
     </span>

@@ -13,12 +13,14 @@ import {
   sameUsageLimitCommandCoverage,
   type LimitPresentations,
 } from "@t3tools/shared/usageLimits";
+import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import {
   collectUsageAccountRows,
   collectUsageAccountGroups,
   isUsageCardDriver,
   usageRowLimits,
+  usageRowStaleNote,
   usageRowStatus,
   usageRowMessage,
   formatUsageNumber,
@@ -632,6 +634,12 @@ it.each(["codex", "claudeAgent"] as const)(
         now,
       ).windows[0]?.usedPercent,
     ).toBe(100);
+    // Once both resets pass unread, the limits read as refilled rather than as last read.
+    const later = Date.parse(week.resetsAt) + 60_000;
+    expect(usageRowLimits(row, later).windows).toMatchObject([
+      { usedPercent: 0, resetsAt: session.resetsAt },
+      { usedPercent: 0, resetsAt: week.resetsAt },
+    ]);
   },
 );
 
@@ -699,4 +707,80 @@ it("offers management only when an account row comes from one hub", () => {
   expect(
     collectUsageAccountRows(presentations({ ...source, kind: "http" }))[0]?.hub,
   ).toBeUndefined();
+});
+
+it("names the Mac whose reading is shown and blames it only when its hub polls stopped", () => {
+  const now = Date.parse("2026-12-04T12:00:00.000Z");
+  const at = (minutes: number) => DateTime.formatIso(DateTime.makeUnsafe(now - minutes * 60_000));
+  const time = (iso: string) => iso.slice(11, 16);
+  const native = (checkedAt: string) =>
+    ({
+      instanceId: ProviderInstanceId.make("claude"),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      displayName: "Claude",
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated", email: "same@example.com" },
+      checkedAt,
+      models: [],
+      skills: [],
+      slashCommands: [],
+      usageLimits: {
+        checkedAt,
+        windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 25 }],
+      },
+    }) satisfies ServerProvider;
+  const mac = (
+    label: string,
+    phase: string,
+    providers: ServerProvider[],
+    hub?: UsageLimitSourceSnapshot,
+  ) =>
+    [
+      EnvironmentId.make(label),
+      {
+        entry: { target: { label } },
+        connection: { phase },
+        serverConfig: { providers, usageLimitSources: hub ? [hub] : [] },
+      },
+    ] as const;
+  // The first-listed Mac is disconnected with an older reading; the newer one must be named.
+  const fleet: LimitPresentations = new Map([
+    mac("alpha", "disconnected", [native(at(120))]),
+    mac("bravo", "connected", [native(at(20))]),
+  ]);
+  const row = collectUsageAccountRows(fleet)[0]!;
+  expect(row.readBy?.label).toBe("bravo");
+  // A native reading has no separate poll time, so an old one says only how old it is.
+  expect(usageRowStaleNote(row, row.checkedAt, fleet, now, time)).toBe(`As of ${time(at(20))}`);
+
+  const hub = (polled: string): UsageLimitSourceSnapshot => ({
+    ...source,
+    checkedAt: polled,
+    hubAccountStates: [
+      {
+        id: "account.json",
+        driver: "codex",
+        email: "account@example.com",
+        disabled: false,
+        unavailable: false,
+        priority: 0,
+        observedAt: at(120),
+        windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 25 }],
+      },
+    ],
+    accounts: [],
+  });
+  const note = (polled: string) => {
+    const hubFleet: LimitPresentations = new Map([mac("desk", "connected", [], hub(polled))]);
+    const hubRow = collectUsageAccountRows(hubFleet)[0]!;
+    return usageRowStaleNote(hubRow, usageRowLimits(hubRow, now).checkedAt, hubFleet, now, time);
+  };
+  // Polling normally while the hub's own reading is old (a failed read) is not a pause.
+  expect(note(at(1))).toBe(`As of ${time(at(120))}`);
+  expect(note(at(30))).toBe(
+    `As of ${time(at(120))} · desk paused checking (locked, on battery or idle)`,
+  );
 });

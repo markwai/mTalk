@@ -49,19 +49,39 @@ function repoNetwork() {
   let sequence = 0;
   let fail = false;
   let user = { id: 1, login: "example" };
+  let userOAuthClientId: string | null = "fake-client";
+  let refreshHandler:
+    | ((refreshToken: string) => {
+        access_token: string;
+        refresh_token?: string;
+        expires_in?: number;
+      })
+    | null = null;
   let gate: {
     suffix: string;
     entered: ReturnType<typeof Promise.withResolvers<void>>;
     release: ReturnType<typeof Promise.withResolvers<void>>;
   } | null = null;
-  const json = (value: unknown) => new Response(JSON.stringify(value));
+  const json = (value: unknown, headers?: Record<string, string>) =>
+    new Response(JSON.stringify(value), headers ? { headers } : undefined);
   const network = vi.fn<typeof fetch>(async (request, init) => {
     const url = String(request);
     if (fail) return new Response("unreachable", { status: 503 });
     let response: Response;
-    if (url.endsWith("/login/oauth/access_token")) response = json({ access_token: "fake-token" });
-    else if (url.endsWith("/user")) response = json(user);
-    else if (url.endsWith("/user/installations?per_page=100"))
+    if (url.endsWith("/login/oauth/access_token")) {
+      const body = typeof init?.body === "string" ? init.body : "";
+      if (body.includes("grant_type=refresh_token") && refreshHandler) {
+        const params = new URLSearchParams(body);
+        response = json(refreshHandler(params.get("refresh_token") ?? ""));
+      } else {
+        response = json({ access_token: "fake-token" });
+      }
+    } else if (url.endsWith("/user")) {
+      response = json(
+        user,
+        userOAuthClientId !== null ? { "X-OAuth-Client-Id": userOAuthClientId } : undefined,
+      );
+    } else if (url.endsWith("/user/installations?per_page=100"))
       response = json({ installations: [{ id: 1 }] });
     else if (url.includes("/user/installations/1/repositories"))
       response = json({
@@ -122,6 +142,18 @@ function repoNetwork() {
     },
     signInAs: (next: { id: number; login: string }) => {
       user = next;
+    },
+    setUserOAuthClientId: (next: string | null) => {
+      userOAuthClientId = next;
+    },
+    onRefresh: (
+      handler: (refreshToken: string) => {
+        access_token: string;
+        refresh_token?: string;
+        expires_in?: number;
+      },
+    ) => {
+      refreshHandler = handler;
     },
     host: (choice: UsageHostChoice, file = "usage-host.json") =>
       files.set(`mtalk-config/contents/${file}`, {
@@ -659,6 +691,102 @@ it.effect("fleet sync propagates a newer saved host from the repo", () =>
       f.host(newer);
       yield* f.service.syncNow();
       expect((yield* f.service.usageHostState).mtalkUsageHost).toEqual(newer);
+    }),
+  ),
+);
+
+it.effect(
+  "verifyOwnerToken refuses tokens from other GitHub apps or without X-OAuth-Client-Id",
+  () =>
+    provided(
+      Effect.gen(function* () {
+        const f = yield* fixture();
+        yield* f.signIn;
+
+        expect(yield* f.service.verifyOwnerToken("fake-token")).toMatchObject({ ok: true });
+
+        // Token from gh CLI or another OAuth/GitHub app.
+        f.setUserOAuthClientId("178c6fc778ccc68e1d6a");
+        expect(yield* f.service.verifyOwnerToken("gh-cli-token")).toMatchObject({
+          ok: false,
+          status: 403,
+          code: "github_app_mismatch",
+          message: expect.stringContaining("Sign in again with the fleet's GitHub app"),
+        });
+
+        // Personal access token (no X-OAuth-Client-Id header).
+        f.setUserOAuthClientId(null);
+        expect(yield* f.service.verifyOwnerToken("ghp-pat-token")).toMatchObject({
+          ok: false,
+          status: 403,
+          code: "github_app_mismatch",
+          message: expect.stringContaining("Sign in again with the fleet's GitHub app"),
+        });
+      }),
+    ),
+);
+
+it.effect("single-flights concurrent GitHub token refreshes and never resurrects on sign-out", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* f.signIn;
+      const seenRefreshTokens: string[] = [];
+      f.onRefresh((refreshToken) => {
+        seenRefreshTokens.push(refreshToken);
+        return {
+          access_token: "refreshed-token",
+          refresh_token: "rotated-refresh",
+          expires_in: 28_800,
+        };
+      });
+      // Seed an expiring token so concurrent sync calls both need a refresh.
+      f.secrets.set(
+        FleetProfile.MTALK_GITHUB_AUTH_SECRET_NAME,
+        Buffer.from(
+          JSON.stringify({
+            accessToken: "expiring-token",
+            refreshToken: "initial-refresh",
+            expiresAtEpochMs: 1_000,
+            refreshTokenExpiresAtEpochMs: null,
+          }),
+          "utf8",
+        ),
+      );
+      const held = f.hold("/login/oauth/access_token");
+      const firstSync = yield* f.service.syncNow().pipe(Effect.forkChild);
+      const secondSync = yield* f.service.syncNow().pipe(Effect.forkChild);
+      yield* held.entered;
+      held.release();
+      yield* Fiber.join(firstSync);
+      yield* Fiber.join(secondSync);
+      expect(seenRefreshTokens).toEqual(["initial-refresh"]);
+      const saved = JSON.parse(
+        Buffer.from(f.secrets.get(FleetProfile.MTALK_GITHUB_AUTH_SECRET_NAME)!).toString("utf8"),
+      ) as { accessToken: string; refreshToken: string };
+      expect(saved.accessToken).toBe("refreshed-token");
+      expect(saved.refreshToken).toBe("rotated-refresh");
+
+      // A refresh still in flight when signOut runs must not resurrect the stored token.
+      f.secrets.set(
+        FleetProfile.MTALK_GITHUB_AUTH_SECRET_NAME,
+        Buffer.from(
+          JSON.stringify({
+            accessToken: "expiring-again",
+            refreshToken: "refresh-before-signout",
+            expiresAtEpochMs: 1_000,
+            refreshTokenExpiresAtEpochMs: null,
+          }),
+          "utf8",
+        ),
+      );
+      const heldSignOut = f.hold("/login/oauth/access_token");
+      const racingSync = yield* f.service.syncNow().pipe(Effect.forkChild);
+      yield* heldSignOut.entered;
+      yield* f.service.signOut();
+      heldSignOut.release();
+      yield* Fiber.join(racingSync);
+      expect(f.secrets.has(FleetProfile.MTALK_GITHUB_AUTH_SECRET_NAME)).toBe(false);
     }),
   ),
 );

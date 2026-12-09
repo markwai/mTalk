@@ -4,6 +4,7 @@ import {
   buildGitHubAppInstallUrl,
   discoverInstalledConfigRepos,
   exchangeGitHubTokenForRemotePairing,
+  fetchGitHubUser,
   FleetExchangeError,
   listPublishedEnvironmentsInRepo,
   pollGitHubDeviceFlow,
@@ -414,6 +415,34 @@ describe("mTalk Remote Environments", () => {
           oldMac,
         ),
       ).rejects.toMatchObject({ status: 400, code: "invalid_request" });
+    });
+
+    it("reads X-OAuth-Client-Id from GitHub /user responses and returns null when absent", async () => {
+      const withHeader = await fetchGitHubUser(
+        "ghu_mtalk",
+        async () =>
+          new Response(JSON.stringify({ id: 7, login: "alice" }), {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json",
+              "X-OAuth-Client-Id": "Iv23limkExample",
+            },
+          }),
+      );
+      expect(withHeader).toEqual({
+        id: 7,
+        login: "alice",
+        oauthClientId: "Iv23limkExample",
+      });
+
+      const withoutHeader = await fetchGitHubUser("ghp_pat", async () =>
+        jsonResponse({ id: 7, login: "alice" }),
+      );
+      expect(withoutHeader).toEqual({
+        id: 7,
+        login: "alice",
+        oauthClientId: null,
+      });
     });
   });
 });

@@ -1113,6 +1113,10 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
     expect(normalizeRepoIdentifier("git@github.com:Acme/My-Repo.git")).toBe("acme/my-repo");
     expect(normalizeRepoIdentifier("https://github.com/Acme/My-Repo.git")).toBe("acme/my-repo");
     expect(normalizeRepoIdentifier("Acme/My-Repo")).toBe("acme/my-repo");
+    for (const outsideCloneRoot of ["acme/..", "acme/.", "https://example.com/acme/.."]) {
+      expect(normalizeRepoIdentifier(outsideCloneRoot)).toBeNull();
+    }
+    expect(normalizeRepoIdentifier("acme/.dotfiles")).toBe("acme/.dotfiles");
     expect(normalizeRepoIdentifier("dev.azure.com/org/my%20proj/repo")).toBe(
       "dev.azure.com/org/my%20proj/repo",
     );
@@ -2513,6 +2517,14 @@ describe("project parity catalog", () => {
         );
         const error = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
         expect(error.message).toContain("fatal: destination is not empty");
+        const dotGit = yield* fleet
+          .ensureRepo({ repository: "evil.example/o/.git.git" })
+          .pipe(Effect.flip);
+        expect(dotGit.message).toContain("folder named .git");
+        const upperDotGit = yield* fleet
+          .ensureRepo({ repository: "acme/app", destinationPath: "/code/.GIT" })
+          .pipe(Effect.flip);
+        expect(upperDotGit.message).toContain("folder named .git");
       }),
     ),
   );
