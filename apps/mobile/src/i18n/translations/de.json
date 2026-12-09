@@ -5549,6 +5549,12 @@
   ],
   "a860c4345ebe7222": "Dieser Hub ist bereits hinzugefügt",
   "73be143d5107a033": "Auf diesem Port wurde kein Hub mit einem standardmäßig gespeicherten Verwaltungsschlüssel gefunden.",
+  "3d799f1cb8173d21": [["minutes"], " Min."],
+  "3e1d836b900ce190": [
+    "Warte, bis die abgebrochene Anmeldung für dieses Konto abgelaufen ist (etwa ",
+    ["time"],
+    ")."
+  ],
   "d4c8d6035c7d244a": [["name"], " aus ", ["hub"], " entfernen?"],
   "ad0bd1137897497a": [["name"], " in ", ["hub"], " ausschalten?"],
   "453b1b57bc436297": [

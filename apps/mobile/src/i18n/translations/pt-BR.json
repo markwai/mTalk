@@ -5507,6 +5507,12 @@
   ],
   "a860c4345ebe7222": "Esse hub já foi adicionado",
   "73be143d5107a033": "Nenhum hub com uma chave de gerenciamento em um local padrão foi encontrado nessa porta.",
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "3e1d836b900ce190": [
+    "Aguarde até que o login cancelado desta conta expire (cerca de ",
+    ["time"],
+    ")."
+  ],
   "d4c8d6035c7d244a": ["Remover ", ["name"], " de ", ["hub"], "?"],
   "ad0bd1137897497a": ["Desativar ", ["name"], " em ", ["hub"], "?"],
   "453b1b57bc436297": [

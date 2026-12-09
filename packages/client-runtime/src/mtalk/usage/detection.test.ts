@@ -1,5 +1,6 @@
 import {
   UsageHubDetectionError,
+  HubAccountsError,
   UsageLimitSourceId,
   type UsageHubDetection,
 } from "@t3tools/contracts";
@@ -78,6 +79,12 @@ it("exposes server failures inline while ignoring interrupted commands", () => {
     ),
   ).toBe("Could not verify who owns the listener on port 8317.");
   expect(usageCommandError(AsyncResult.success(found))).toBeNull();
+  const waiting = AsyncResult.failure(
+    Cause.fail(new HubAccountsError({ message: "server fallback", retryAfterSeconds: 64 })),
+  );
+  expect(usageCommandError(waiting)).toBe(
+    "Wait for the cancelled sign-in for this account to time out (about 2 min).",
+  );
   expect(usageCommandError(AsyncResult.failure(Cause.interrupt(1)))).toBeNull();
 });
 

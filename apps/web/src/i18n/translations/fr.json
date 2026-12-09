@@ -5530,6 +5530,12 @@
   ],
   "a860c4345ebe7222": "Ce hub est déjà ajouté",
   "73be143d5107a033": "Aucun hub avec une clé de gestion dans un emplacement standard n’a été trouvé sur ce port.",
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "3e1d836b900ce190": [
+    "Attendez que la connexion annulée pour ce compte expire (environ ",
+    ["time"],
+    ")."
+  ],
   "d4c8d6035c7d244a": ["Supprimer ", ["name"], " de ", ["hub"], " ?"],
   "ad0bd1137897497a": ["Désactiver ", ["name"], " dans ", ["hub"], " ?"],
   "453b1b57bc436297": [

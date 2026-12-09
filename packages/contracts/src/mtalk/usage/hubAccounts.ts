@@ -77,4 +77,5 @@ export const HubAccountsResult = Schema.Struct({
 export type HubAccountsResult = typeof HubAccountsResult.Type;
 export class HubAccountsError extends Schema.TaggedError<HubAccountsError>()("HubAccountsError", {
   message: Schema.String,
+  retryAfterSeconds: Schema.optional(Schema.Number),
 }) {}

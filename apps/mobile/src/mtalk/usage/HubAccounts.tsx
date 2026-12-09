@@ -399,6 +399,7 @@ export function HubAccountsScreen({
                       <Button
                         label={hubCooldownLabel(account, formatTime, now, m)}
                         accessibilityLabel={gt`Clear cooldown for ${{ name: hubAccountName(account) }}`}
+                        accessibilityHint={hubCooldownLabel(account, formatTime, now, m)}
                         disabled={busy}
                         onPress={() => void accountAction(account, "clearCooldown")}
                       />

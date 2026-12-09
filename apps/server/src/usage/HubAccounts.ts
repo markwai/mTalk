@@ -44,6 +44,7 @@ type Files = Effect.Success<ReturnType<Effect.Success<typeof makeCliproxyApi>["a
 type Credential = Files["files"][number];
 interface Pending {
   readonly signIn: HubSignIn;
+  readonly guardUntil: number;
   readonly label: string;
   readonly state: string;
   readonly hubRevision: string;
@@ -429,15 +430,18 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         const url = URL.parse(started.url ?? "");
         if (!started.state || !url || url.protocol !== "https:" || url.username || url.password)
           return yield* new HubAccountsError({ message: safeHubAccountError(started, 200) });
+        const startedAt = yield* now;
         pending.set(input.provider, {
           signIn: {
             id: yield* random.uuidV4().pipe(Effect.orDie),
             provider: input.provider,
             sourceId: input.sourceId,
-            expiresAt: DateTime.formatIso(DateTime.makeUnsafe((yield* now) + 295_000)),
+            expiresAt: DateTime.formatIso(DateTime.makeUnsafe(startedAt + 295_000)),
             url: url.toString(),
             ...(target ? { targetId: target.id } : {}),
           },
+          // The hub waits five minutes and a callback save can still be in flight afterward.
+          guardUntil: startedAt + 360_000,
           label: hub.config.label ?? new URL(hub.config.url).host,
           state: started.state,
           hubRevision: hub.revision,
@@ -499,19 +503,24 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         );
         if (!account || !accountView(account, yield* now).configurable)
           return yield* new HubAccountsError({ message: changedMessage });
-        if (
-          (input.action === "remove" || input.action === "setDisabled") &&
-          [...pending.values(), ...droppedTargets.values()].some(
-            (entry) =>
-              entry.hubUrl === normalizedHubUrl(hub.hub.url) &&
-              entry.target?.id === account.id &&
-              (pending.get(entry.signIn.provider) === entry ||
-                Date.parse(entry.signIn.expiresAt) > at),
-          )
-        )
-          return yield* new HubAccountsError({
-            message: "Cancel the waiting sign-in for this account first.",
-          });
+        if (input.action === "remove" || input.action === "setDisabled") {
+          const targetsAccount = (entry: Pending) =>
+            entry.hubUrl === normalizedHubUrl(hub.hub.url) && entry.target?.id === account.id;
+          if ([...pending.values()].some(targetsAccount))
+            return yield* new HubAccountsError({
+              message: "Cancel the waiting sign-in for this account first.",
+            });
+          const guardUntil = Math.max(
+            ...[...droppedTargets.values()].filter(targetsAccount).map((entry) => entry.guardUntil),
+          );
+          if (guardUntil > at) {
+            const retryAfterSeconds = Math.ceil((guardUntil - at) / 1000);
+            return yield* new HubAccountsError({
+              message: `Wait for the cancelled sign-in for this account to time out (about ${Math.ceil(retryAfterSeconds / 60)} min).`,
+              retryAfterSeconds,
+            });
+          }
+        }
         yield* assertHub(input.sourceId, input.hubRevision);
         yield* (
           input.action === "setDisabled"
@@ -539,6 +548,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
             // A hub that is briefly unreachable may still hold the session; keep waiting until expiry.
             if (!expired) return;
             pending.delete(entry.signIn.provider);
+            if (entry.target) droppedTargets.set(entry.signIn.id, entry);
             finished.set(entry.signIn.id, {
               sourceId: entry.signIn.sourceId,
               message: error.message,
@@ -549,8 +559,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
       );
     }
     const at = yield* now;
-    for (const [id, entry] of droppedTargets)
-      if (Date.parse(entry.signIn.expiresAt) <= at) droppedTargets.delete(id);
+    for (const [id, entry] of droppedTargets) if (entry.guardUntil <= at) droppedTargets.delete(id);
     for (const [id, result] of finished) if (result.at < at - 600_000) finished.delete(id);
   });
   yield* Effect.forever(

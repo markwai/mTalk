@@ -703,7 +703,7 @@ it.effect("shares refused-key state with the usage reader", () => {
 });
 
 it.effect(
-  "keeps a locally dropped recovery target protected through its original expiry across sources",
+  "keeps a locally dropped recovery target protected for six minutes from sign-in across sources",
   () => {
     const f = fixture();
     return Effect.gen(function* () {
@@ -738,12 +738,20 @@ it.effect(
         { action: "setDisabled", disabled: true } as const,
       ])
         expect((yield* hub.command({ ...input, ...action }).pipe(Effect.flip)).message).toContain(
-          "Cancel the waiting sign-in",
+          "Wait for the cancelled sign-in for this account to time out (about 6 min).",
         );
       expect(f.calls.filter((call) => call.method === "DELETE")).toHaveLength(0);
-      yield* TestClock.adjust("295 seconds");
-      yield* hub.command({ ...input, action: "setDisabled", disabled: true });
-      expect(f.calls.filter((call) => call.method === "PATCH")).toHaveLength(1);
+      for (const advance of ["296 seconds", "34 seconds"] as const) {
+        yield* TestClock.adjust(advance);
+        const error = yield* hub.command({ ...input, action: "remove" }).pipe(Effect.flip);
+        expect(error.message).toBe(
+          `Wait for the cancelled sign-in for this account to time out (about ${advance === "296 seconds" ? 2 : 1} min).`,
+        );
+      }
+      expect(f.calls.filter((call) => call.method === "DELETE")).toHaveLength(0);
+      yield* TestClock.adjust("31 seconds");
+      yield* hub.command({ ...input, action: "remove" });
+      expect(f.calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
     }).pipe(Effect.provide(f.layers));
   },
 );

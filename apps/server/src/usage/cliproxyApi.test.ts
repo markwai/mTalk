@@ -3,6 +3,8 @@ import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
@@ -210,6 +212,75 @@ describe("CLIProxyAPI hub failures", () => {
 });
 
 describe("CLIProxyAPI built-in management API", () => {
+  it.effect("keeps verified refreshes parallel so optional models and credits can finish", () =>
+    Effect.gen(function* () {
+      const release = yield* Deferred.make<void>();
+      const listed = yield* Deferred.make<void>();
+      let hold = false;
+      let inFlight = 0;
+      let maxInFlight = 0;
+      const http = HttpClient.make((request) =>
+        Effect.gen(function* () {
+          const path = new URL(request.url).pathname;
+          if (path.endsWith("/auth-files") || path.endsWith("/credentials")) {
+            if (hold) {
+              inFlight += 1;
+              maxInFlight = Math.max(maxInFlight, inFlight);
+              if (inFlight === 2) yield* Deferred.succeed(listed, undefined);
+              yield* Deferred.await(release);
+              inFlight -= 1;
+            }
+            return HttpClientResponse.fromWeb(request, Response.json({ files: accounts }));
+          }
+          if (path.endsWith("/auth-files/models"))
+            return yield* Effect.as(
+              Effect.sleep("1 second"),
+              HttpClientResponse.fromWeb(
+                request,
+                Response.json({ models: [{ id: "gpt-6.1-sol" }] }),
+              ),
+            );
+          const body =
+            request.body._tag === "Uint8Array"
+              ? decodeRequest(new TextDecoder().decode(request.body.body))
+              : undefined;
+          const response = body?.url?.endsWith("/rate-limit-reset-credits")
+            ? { credits: [credit("available")] }
+            : { rate_limit: { primary_window: { used_percent: 25 } } };
+          return yield* Effect.as(
+            Effect.sleep("1 second"),
+            HttpClientResponse.fromWeb(
+              request,
+              Response.json({ status_code: 200, body: encodeJson(response) }),
+            ),
+          );
+        }),
+      );
+      const api = yield* makeCliproxyApi.pipe(Effect.provideService(HttpClient.HttpClient, http));
+      yield* api.accountFiles(config);
+      hold = true;
+      const refresh = yield* Effect.all([api.readAccounts(config), api.readAccounts(config)], {
+        concurrency: "unbounded",
+      }).pipe(Effect.forkScoped);
+      // A second listing queued behind the first cannot signal overlap until it is released.
+      const overlap = yield* Deferred.await(listed).pipe(
+        Effect.timeoutOption("3 seconds"),
+        Effect.forkScoped,
+      );
+      yield* TestClock.adjust("3 seconds");
+      expect((yield* Fiber.join(overlap))._tag).toBe("Some");
+      yield* Deferred.succeed(release, undefined);
+      yield* TestClock.adjust("1 second");
+      const results = yield* Fiber.join(refresh);
+      expect(maxInFlight).toBe(2);
+      for (const result of results)
+        for (const account of result.accounts) {
+          expect(account.models).toEqual(["gpt-6.1-sol"]);
+          expect(account.usageLimits.resetCredits?.availableCount).toBe(1);
+        }
+    }).pipe(Effect.provide(NodeCrypto.layer)),
+  );
+
   it.effect(
     "reads both accounts and their earliest unexpired credits without plugin endpoints",
     () =>

@@ -508,12 +508,14 @@ export const makeCliproxyApi = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
   const digest = yield* Digest.Digest;
   const refused = new Map<string, string>();
+  const verified = new Set<string>();
   const versions = new Map<string, string>();
   const locks = new Map<string, Semaphore.Semaphore>();
   const clearRefused = (url: string) => {
     if (!URL.parse(url)) return;
     const normalized = normalizedHubUrl(url);
     for (const key of refused.keys()) if (JSON.parse(key)[0] === normalized) refused.delete(key);
+    for (const key of verified) if (JSON.parse(key)[0] === normalized) verified.delete(key);
   };
   const targetedRecovery = (version: string | undefined) => {
     const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version ?? "");
@@ -548,7 +550,7 @@ export const makeCliproxyApi = Effect.gen(function* () {
       lock = Semaphore.makeUnsafe(1);
       locks.set(cacheKey, lock);
     }
-    return yield* Effect.gen(function* () {
+    const execute = Effect.gen(function* () {
       const blocked = refused.get(cacheKey);
       if (blocked) return yield* new UsageLimitSourceError({ detail: blocked });
       const request = HttpClientRequest.make(
@@ -567,10 +569,14 @@ export const makeCliproxyApi = Effect.gen(function* () {
                 const message =
                   "The hub refused the management key. Update this hub's management key in mTalk.";
                 refused.set(cacheKey, message);
+                verified.delete(cacheKey);
                 return yield* new UsageLimitSourceError({ detail: message });
               }
               if (options?.probe && response.status === 404) return undefined;
-              if (response.status >= 200 && response.status < 300) return yield* response.json;
+              if (response.status >= 200 && response.status < 300) {
+                verified.add(cacheKey);
+                return yield* response.json;
+              }
               if (!options?.accounts)
                 return yield* HttpClientResponse.filterStatusOk(response).pipe(
                   Effect.flatMap((value) => value.json),
@@ -589,7 +595,16 @@ export const makeCliproxyApi = Effect.gen(function* () {
           ),
         );
       return response;
+    });
+    if (verified.has(cacheKey)) return yield* execute;
+    const result = yield* Effect.gen(function* () {
+      const blocked = refused.get(cacheKey);
+      if (blocked) return yield* new UsageLimitSourceError({ detail: blocked });
+      // Release the lock before sending requests whose key a preceding caller verified.
+      if (verified.has(cacheKey)) return Option.none();
+      return Option.some(yield* execute);
     }).pipe(lock.withPermits(1));
+    return Option.isSome(result) ? result.value : yield* execute;
   });
 
   const authFiles = Effect.fn("CliproxyApi.authFiles")(function* (hub: CliproxyHub) {

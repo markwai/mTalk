@@ -5491,6 +5491,12 @@
   ],
   "a860c4345ebe7222": "Ese hub ya está añadido",
   "73be143d5107a033": "No se encontró un hub con una clave de gestión en una ubicación estándar en ese puerto.",
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "3e1d836b900ce190": [
+    "Espera a que caduque el inicio de sesión cancelado de esta cuenta (aproximadamente ",
+    ["time"],
+    ")."
+  ],
   "d4c8d6035c7d244a": ["¿Eliminar ", ["name"], " de ", ["hub"], "?"],
   "ad0bd1137897497a": ["¿Desactivar ", ["name"], " en ", ["hub"], "?"],
   "453b1b57bc436297": [
