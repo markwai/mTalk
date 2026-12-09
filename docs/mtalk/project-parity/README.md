@@ -559,7 +559,7 @@ standing in for two machines, in the browser and on the iPhone Duo simulator (fo
   catalog (`path`, `dir`, `remoteUrl`). So a limited link could be made to clone into a folder that
   runs code as the owner, such as `~/.config/git` or `~/Library/LaunchAgents`. A safe version would
   ignore catalog placement and URL below full access and make the Add project folder need approval.
-  Two guards from that work shipped for every caller: no clone into a folder named `.git`, and no
+  Two guards from that work shipped for every caller of the fleet add: no clone into a folder named `.git`, and no
   `.` or `..` segment in a repository name.
 - Whether the owner's machines are all linked to each other and set to `mirror`; PR 5 and 6 only
   help agents on Macs that are.

@@ -2521,6 +2521,10 @@ describe("project parity catalog", () => {
           .ensureRepo({ repository: "evil.example/o/.git.git" })
           .pipe(Effect.flip);
         expect(dotGit.message).toContain("folder named .git");
+        const upperDotGit = yield* fleet
+          .ensureRepo({ repository: "acme/app", destinationPath: "/code/.GIT" })
+          .pipe(Effect.flip);
+        expect(upperDotGit.message).toContain("folder named .git");
       }),
     ),
   );
