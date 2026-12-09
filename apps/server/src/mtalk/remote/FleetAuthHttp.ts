@@ -82,6 +82,10 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
         return HttpServerResponse.jsonUnsafe(feedPayload.value, { status: 200, headers: NO_STORE });
       }
 
+      if (!(yield* profile.checkAuthFence(verified.fence))) {
+        return jsonError(403, "owner_changed", FleetProfileService.OWNER_AUTH_CHANGED_MESSAGE);
+      }
+
       const issued =
         parsed.value.purpose === "peer-link"
           ? yield* environmentAuth
@@ -101,6 +105,11 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
 
       if (issued._tag === "None") {
         return jsonError(500, "pairing_mint_failed", "Failed to mint pairing credential.");
+      }
+
+      if (!(yield* profile.checkAuthFence(verified.fence))) {
+        yield* environmentAuth.revokePairingLink(issued.value.id).pipe(Effect.ignore);
+        return jsonError(403, "owner_changed", FleetProfileService.OWNER_AUTH_CHANGED_MESSAGE);
       }
 
       const payload = yield* encodeResponse({

@@ -58,6 +58,7 @@ export type GitHubDevicePollResult =
 export interface GitHubUserSummary {
   readonly id: number;
   readonly login: string;
+  readonly oauthClientId: string | null;
 }
 
 export interface GitHubFileRecord {
@@ -231,32 +232,35 @@ export async function pollGitHubDeviceFlow(
  * GitHub officially waives `client_secret` for tokens created via Device Flow.
  */
 export async function refreshGitHubDeviceTokens(
-  input: { readonly clientId: string; readonly refreshToken: string },
+  input: { readonly clientId: string; readonly refreshToken: string; readonly timeoutMs?: number },
   fetchImpl: typeof fetch = fetch,
 ): Promise<GitHubAuthTokens> {
-  const response = await fetchImpl(GITHUB_ACCESS_TOKEN_URL, {
-    method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({
-      client_id: input.clientId.trim(),
-      grant_type: "refresh_token",
-      refresh_token: input.refreshToken.trim(),
-    }).toString(),
+  return withTimeout(input.timeoutMs ?? 15_000, async (signal) => {
+    const response = await fetchImpl(GITHUB_ACCESS_TOKEN_URL, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        client_id: input.clientId.trim(),
+        grant_type: "refresh_token",
+        refresh_token: input.refreshToken.trim(),
+      }).toString(),
+      signal,
+    });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw new Error(`GitHub token refresh failed (${response.status}): ${body.slice(0, 200)}`);
+    }
+    const data = (await response.json()) as Record<string, unknown>;
+    if (typeof data.error === "string") {
+      throw new Error(
+        typeof data.error_description === "string" ? data.error_description : data.error,
+      );
+    }
+    return parseTokenPayload(data, Date.now());
   });
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(`GitHub token refresh failed (${response.status}): ${body.slice(0, 200)}`);
-  }
-  const data = (await response.json()) as Record<string, unknown>;
-  if (typeof data.error === "string") {
-    throw new Error(
-      typeof data.error_description === "string" ? data.error_description : data.error,
-    );
-  }
-  return parseTokenPayload(data, Date.now());
 }
 
 export async function fetchGitHubUser(
@@ -273,7 +277,10 @@ export async function fetchGitHubUser(
   if (typeof data.id !== "number" || typeof data.login !== "string") {
     throw new Error("GitHub user response was missing id or login.");
   }
-  return { id: data.id, login: data.login };
+  const rawClientId = response.headers.get("x-oauth-client-id");
+  const oauthClientId =
+    typeof rawClientId === "string" && rawClientId.trim().length > 0 ? rawClientId.trim() : null;
+  return { id: data.id, login: data.login, oauthClientId };
 }
 
 /**
