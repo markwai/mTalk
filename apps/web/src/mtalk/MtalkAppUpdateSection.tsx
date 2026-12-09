@@ -9,6 +9,10 @@ import { usePrimaryEnvironmentId } from "../state/environments";
 import { useAtomCommand } from "../state/use-atom-command";
 import { mtalkRemoteEnvironment } from "./remoteState";
 
+function failCommand(cause: unknown): never {
+  throw new Error(String(cause));
+}
+
 export function MtalkAppUpdateSection() {
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -54,7 +58,7 @@ export function MtalkAppUpdateSection() {
             : gt`mTalk is up to date`,
         });
       } else {
-        throw new Error(String(res.cause));
+        failCommand(res.cause);
       }
     } catch (err) {
       toastManager.add({
@@ -62,9 +66,9 @@ export function MtalkAppUpdateSection() {
         title: gt`Could not check for updates`,
         description: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setChecking(false);
     }
+
+    setChecking(false);
   };
 
   const handleApply = async () => {
@@ -75,7 +79,7 @@ export function MtalkAppUpdateSection() {
         input: updateCheck?.latestTag ? { tag: updateCheck.latestTag } : {},
       });
       if (res._tag === "Failure") {
-        throw new Error(String(res.cause));
+        failCommand(res.cause);
       }
       toastManager.add({
         type: "success",

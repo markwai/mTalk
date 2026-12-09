@@ -93,6 +93,10 @@ function previewTunnelHostname(domain: string, slug: string): string | null {
   return `mtalk-${cleanSlug}.${cleanDomain}`;
 }
 
+function failCommand(cause: unknown): never {
+  throw new Error(String(cause));
+}
+
 export function RemoteFleetPanel() {
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -296,7 +300,7 @@ export function RemoteFleetPanel() {
   const handleCheckRemoteUpdates = async () => {
     if (connectedRemoteIds.length === 0) return;
     setCheckingUpdates(true);
-    try {
+    await (async () => {
       const results = await Promise.all(connectedRemoteIds.map((id) => runUpdateCheckForEnv(id)));
       const availableCount = results.filter((r) => r?.updateAvailable).length;
       toastManager.add({
@@ -306,9 +310,9 @@ export function RemoteFleetPanel() {
             ? gt`Update available on ${{ count: availableCount }} remote Mac(s)`
             : gt`All connected remote Macs are up to date`,
       });
-    } finally {
+    })().finally(() => {
       setCheckingUpdates(false);
-    }
+    });
   };
 
   const handleApplyUpdate = async (environmentId: EnvironmentId, label: string, tag?: string) => {
@@ -319,7 +323,7 @@ export function RemoteFleetPanel() {
         input: tag ? { tag } : {},
       });
       if (res._tag === "Failure") {
-        throw new Error(String(res.cause));
+        failCommand(res.cause);
       }
       toastManager.add({
         type: "success",
@@ -332,9 +336,9 @@ export function RemoteFleetPanel() {
         title: gt`Update failed on ${{ label }}`,
         description: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setUpdatingEnvId(null);
     }
+
+    setUpdatingEnvId(null);
   };
 
   const handleConfigureTunnel = async () => {
@@ -361,7 +365,7 @@ export function RemoteFleetPanel() {
               };
       const res = await configureTunnel({ environmentId: primaryEnvironmentId, input });
       if (res._tag === "Failure") {
-        throw new Error(String(res.cause));
+        failCommand(res.cause);
       }
       setTunnel(res.value);
       setCfApiToken("");
@@ -378,22 +382,22 @@ export function RemoteFleetPanel() {
         title: gt`Cloudflare Tunnel setup failed`,
         description: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setTunnelBusy(false);
     }
+
+    setTunnelBusy(false);
   };
 
   const handleDisconnectTunnel = async () => {
     setTunnelBusy(true);
-    try {
+    await (async () => {
       const res = await disconnectTunnel({ environmentId: primaryEnvironmentId, input: {} });
       if (res._tag === "Success") {
         setTunnel(res.value);
         toastManager.add({ type: "success", title: gt`Cloudflare Tunnel disconnected` });
       }
-    } finally {
+    })().finally(() => {
       setTunnelBusy(false);
-    }
+    });
   };
 
   const handleStartGitHubSignIn = async () => {
@@ -408,7 +412,7 @@ export function RemoteFleetPanel() {
         },
       });
       if (res._tag === "Failure") {
-        throw new Error(String(res.cause));
+        failCommand(res.cause);
       }
       setDeviceAuth(res.value);
       void navigator.clipboard?.writeText(res.value.userCode).catch(() => {});
@@ -424,9 +428,9 @@ export function RemoteFleetPanel() {
         title: gt`Could not start GitHub sign-in`,
         description: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setAuthBusy(false);
     }
+
+    setAuthBusy(false);
   };
 
   const handleSyncNow = async () => {
@@ -441,7 +445,7 @@ export function RemoteFleetPanel() {
           description: res.value.configRepo?.fullName ?? undefined,
         });
       } else {
-        throw new Error(String(res.cause));
+        failCommand(res.cause);
       }
     } catch (err) {
       toastManager.add({
@@ -449,9 +453,9 @@ export function RemoteFleetPanel() {
         title: gt`Sync failed`,
         description: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setSyncBusy(false);
     }
+
+    setSyncBusy(false);
   };
 
   const handleSignOut = async () => {
@@ -534,7 +538,7 @@ export function RemoteFleetPanel() {
 
   const handleConnectDiscovered = async (env: MtalkPublishedEnvironment) => {
     setConnectingEnvId(env.environmentId);
-    try {
+    await (async () => {
       const result = await connectSingleDiscovered(env);
       if (result.ok) {
         toastManager.add({
@@ -550,9 +554,9 @@ export function RemoteFleetPanel() {
             gt`Make sure the machine is online and signed into the same GitHub account.`,
         });
       }
-    } finally {
+    })().finally(() => {
       setConnectingEnvId(null);
-    }
+    });
   };
 
   const handleConnectAllDiscovered = async () => {
@@ -563,7 +567,7 @@ export function RemoteFleetPanel() {
     setConnectingAll(true);
     let connectedCount = 0;
     let lastError: string | null = null;
-    try {
+    await (async () => {
       for (const env of pending) {
         setConnectingEnvId(env.environmentId);
         const result = await connectSingleDiscovered(env);
@@ -578,10 +582,10 @@ export function RemoteFleetPanel() {
             : gt`Could not connect to any Mac in your fleet`,
         ...(connectedCount === 0 && lastError !== null ? { description: lastError } : {}),
       });
-    } finally {
+    })().finally(() => {
       setConnectingEnvId(null);
       setConnectingAll(false);
-    }
+    });
   };
 
   const tunnelStatusText =
