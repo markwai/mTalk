@@ -3,7 +3,8 @@ import { T, useGT } from "gt-react";
 import { ArrowDownToLineIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { SidebarMenuButton, SidebarMenuItem } from "../components/ui/sidebar";
+import { SidebarMenuButton } from "../components/ui/sidebar";
+import { Spinner } from "../components/ui/spinner";
 import { toastManager } from "../components/ui/toast";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { useAtomCommand } from "../state/use-atom-command";
@@ -82,18 +83,16 @@ export function MtalkUpdatePill() {
   };
 
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        size="sm"
-        disabled={applying}
-        onClick={() => void handleUpdate()}
-        tooltip={gt`Update mTalk to ${{ tag: update.latestTag }}`}
-      >
-        <ArrowDownToLineIcon className="size-4 text-primary" />
-        <span className="truncate font-medium text-foreground">
-          {applying ? <T>Updating &amp; restarting…</T> : <T>Update mTalk</T>}
-        </span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+    <SidebarMenuButton
+      size="sm"
+      disabled={applying}
+      onClick={() => void handleUpdate()}
+      tooltip={gt`Update mTalk to ${{ tag: update.latestTag }}`}
+    >
+      {applying ? <Spinner size="md" /> : <ArrowDownToLineIcon className="size-4 text-primary" />}
+      <span className="truncate font-medium text-foreground">
+        {applying ? <T>Updating &amp; restarting…</T> : <T>Update mTalk</T>}
+      </span>
+    </SidebarMenuButton>
   );
 }

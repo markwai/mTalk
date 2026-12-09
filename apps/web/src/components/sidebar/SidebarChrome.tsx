@@ -309,7 +309,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </>
       )}
       <SidebarThreadUndoNotice />
-      <MtalkUpdatePill />
       <SidebarUpdatePill />
     </SidebarMenu>
   );
@@ -323,6 +322,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
         <SidebarHostPressureWarning />
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
+        <MtalkUpdatePill />
       </div>
       <SidebarUtilityMenu />
     </SidebarFooter>
