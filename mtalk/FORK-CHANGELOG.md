@@ -19,6 +19,13 @@ Last synced with upstream: `763633210e` (2026-12-09).
 
 ---
 
+## Personal usage account order
+
+- **Behavior:** Usage Limits and the thread details card share the owner's per-provider account order, saved on the usage host. Web supports drag and keyboard moves; mobile uses row menu moves. Reset clears one provider. Hub routing priority is unchanged.
+- **Upstream files touched:** `packages/contracts/src/settings.ts` (setting/patch schema), `packages/contracts/src/environment.ts` and `apps/server/src/environment/ServerEnvironment.ts` (`usageAccountOrder` capability), `packages/shared/src/serverSettings.ts` and its test (whole-list replacement), web/mobile translation catalogs. Implementation stays in client-runtime and client `mtalk/usage/`.
+- **On conflict:** preserve `usageAccountOrder` and its whole-list replacement, and keep all clients on the shared row sort.
+- **Still works when:** a ranked blocked alice1 account precedes available dev accounts; resetting a provider preserves other providers' entries; all touched packages typecheck.
+
 ## Identity and invariants
 
 ### Strip: telemetry, Clerk, T3 Connect relay, marketing site

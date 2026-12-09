@@ -4,6 +4,7 @@ import { selectUsageHost, STALE_READING_MS } from "@t3tools/shared/mtalk/usage/h
 import {
   ProviderDriverKind,
   type EnvironmentId,
+  type UsageAccountOrder,
   type UsageLimitSourceId,
   type UsageHubAccountState,
   type ServerProviderUsageLimits,
@@ -50,7 +51,11 @@ export interface UsageAccountRow {
 }
 
 /** Detailed display rows never enter the shared readings or pooled totals. */
-export function collectUsageAccountRows(input: Presentations): readonly UsageAccountRow[] {
+export function collectUsageAccountRows(
+  input: Presentations,
+  order: UsageAccountOrder = [],
+  now?: number,
+): readonly UsageAccountRow[] {
   const presentations = selectUsageHost(input).presentations;
   const readings = collectLimitAccounts(presentations);
   const rows = new Map<string, UsageAccountRow>();
@@ -178,12 +183,11 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
       polledAt: hubReading?.polledAt,
     });
   }
-  const rank = { claudeAgent: 0, codex: 1, antigravity: 2 };
   const allRows = [...rows.values()];
   const emailOf = (row: UsageAccountRow) =>
     (row.state?.email ?? row.account?.email)?.trim().toLowerCase();
-  return allRows
-    .map((row) => {
+  return sortUsageAccountRows(
+    allRows.map((row) => {
       const email = emailOf(row);
       const duplicateEmail =
         email &&
@@ -228,13 +232,102 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
         ? presentations.get(row.readBy.environmentId)?.serverConfig?.mtalkUsageReachability
         : undefined;
       return { ...row, secondaryLabel, hub, holders, reachability };
-    })
+    }),
+    order,
+    now ?? Math.max(0, ...allRows.map((row) => Date.parse(row.checkedAt))),
+  );
+}
+
+/** First matching saved rank wins, even when that account cannot serve. */
+export function sortUsageAccountRows(
+  rows: readonly UsageAccountRow[],
+  order: UsageAccountOrder,
+  now: number,
+): readonly UsageAccountRow[] {
+  const providers = { claudeAgent: 0, codex: 1, antigravity: 2 };
+  const ranked = rows.map((row) => {
+    const index = order.findIndex(
+      (entry) =>
+        entry.provider === row.driver && entry.match === "exact" && entry.value === row.key,
+    );
+    const quotas = usageRowLimits(row, now).windows.filter(
+      (window) => !(window.kind === "monthly" && window.windowDurationMins === undefined),
+    );
+    const general = quotas.filter((window) => !window.label.includes(" · "));
+    const blocking = general.length > 0 ? general : quotas;
+    const problem =
+      usageRowStatus(row) !== null ||
+      quotas.length === 0 ||
+      blocking.some((window) => window.usedPercent >= 100) ||
+      (row.state?.cooldownUntil !== undefined && Date.parse(row.state.cooldownUntil) > now);
+    const resets = quotas.flatMap((window) => {
+      const at = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
+      return at > now ? [at] : [];
+    });
+    return {
+      row,
+      rank: index < 0 ? order.length : index,
+      problem,
+      reset: resets.length > 0 ? Math.min(...resets) : Number.POSITIVE_INFINITY,
+    };
+  });
+  return ranked
     .sort(
       (a, b) =>
-        rank[a.driver] - rank[b.driver] ||
-        (b.state?.priority ?? 0) - (a.state?.priority ?? 0) ||
-        a.name.localeCompare(b.name),
-    );
+        providers[a.row.driver] - providers[b.row.driver] ||
+        a.rank - b.rank ||
+        Number(a.problem) - Number(b.problem) ||
+        a.reset - b.reset ||
+        (b.row.state?.priority ?? 0) - (a.row.state?.priority ?? 0) ||
+        a.row.name.localeCompare(b.row.name) ||
+        a.row.key.localeCompare(b.row.key),
+    )
+    .map(({ row }) => row);
+}
+
+/** Visible accounts swap among their own saved slots, so unseen accounts and patterns keep their place. */
+export function replaceUsageAccountOrder(
+  order: UsageAccountOrder,
+  provider: UsageAccountRow["driver"],
+  rows: readonly UsageAccountRow[],
+  rankedCount = rows.length,
+): UsageAccountOrder {
+  const visible = new Set(rows.map((row) => row.key));
+  const ranked = rows
+    .slice(0, rankedCount)
+    .map((row) => ({ provider, match: "exact" as const, value: row.key }));
+  let filled = 0;
+  const kept = order.flatMap((entry) => {
+    if (entry.provider !== provider || entry.match !== "exact" || !visible.has(entry.value)) {
+      return [entry];
+    }
+    const slot = ranked[filled];
+    filled += 1;
+    return slot ? [slot] : [];
+  });
+  return [...kept, ...ranked.slice(filled)];
+}
+
+export function moveUsageAccountOrder(
+  order: UsageAccountOrder,
+  rows: readonly UsageAccountRow[],
+  from: number,
+  to: number,
+): UsageAccountOrder {
+  const row = rows[from];
+  if (!row || to < 0 || to >= rows.length || from === to) return order;
+  const rankedCount = rows.filter((row) =>
+    order.some(
+      (entry) =>
+        entry.provider === row.driver && entry.match === "exact" && entry.value === row.key,
+    ),
+  ).length;
+  const next = [...rows];
+  next.splice(from, 1);
+  next.splice(to, 0, row);
+  // A row entering the ranked block grows it; otherwise the last ranked row would fall out.
+  const ranked = Math.max(to + 1, rankedCount + (from < rankedCount ? 0 : 1));
+  return replaceUsageAccountOrder(order, row.driver, next, ranked);
 }
 
 export function usageRowLimits(row: UsageAccountRow, now: number): ServerProviderUsageLimits {
@@ -297,8 +390,12 @@ export function isUsageCardDriver(driver: string): driver is UsageAccountRow["dr
   return driver === "claudeAgent" || driver === "codex" || driver === "antigravity";
 }
 
-export function collectUsageAccountGroups(presentations: Presentations, now: number) {
-  const rows = collectUsageAccountRows(presentations);
+export function collectUsageAccountGroups(
+  presentations: Presentations,
+  now: number,
+  order: UsageAccountOrder = [],
+) {
+  const rows = collectUsageAccountRows(presentations, order, now);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
   return (["claudeAgent", "codex", "antigravity"] as const).flatMap((driver) => {
     const accounts = rows.filter((row) => row.driver === driver);

@@ -1,6 +1,18 @@
+import { useAtomValue } from "@effect/atom-react";
+import { useRef, useState } from "react";
+import { moveUsageAccountOrder } from "@t3tools/client-runtime/mtalk/usage/rows";
+import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
+import { usageAccountOrderAtom } from "./state";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { AccountOrderSection, OrderedAccount } from "./AccountOrder";
 import { HubAccountsButton } from "./HubAccounts";
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { ProviderDriverKind, type ServerProviderUsageWindow } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  type ServerProviderUsageWindow,
+  type UsageAccountOrder,
+} from "@t3tools/contracts";
 import {
   collectUsageAccountGroups,
   usagePoolSummary,
@@ -234,23 +246,103 @@ export function UsageAccountRows({
   readonly presentations: Presentations;
   readonly now: number;
 }) {
-  const groups = collectUsageAccountGroups(presentations, now);
+  const {
+    environmentId,
+    order: savedOrder,
+    canEdit,
+    hasUsageHost,
+  } = useAtomValue(usageAccountOrderAtom);
+  const [pending, setPending] = useState<{
+    environmentId: typeof environmentId;
+    order: UsageAccountOrder;
+    base: string;
+  } | null>(null);
+  const saved = JSON.stringify(savedOrder);
+  // Any change to the saved order ends the optimistic view: ours echoed, or another writer won.
+  const settled = pending !== null && saved !== pending.base;
+  const order = pending?.environmentId === environmentId && !settled ? pending.order : savedOrder;
+  if (pending && (pending.environmentId !== environmentId || settled)) setPending(null);
+  const groups = collectUsageAccountGroups(presentations, now, order);
   const m = useMessages();
-  return groups.map(({ driver, rows, totals }) => (
-    <section key={driver} className="space-y-3">
-      <h2 className="text-sm font-medium">{PROVIDER_NAMES[driver]}</h2>
-      {totals.length ? (
-        <div className="space-y-1 text-xs text-muted-foreground tabular-nums">
-          {totals.map((window) => (
-            <p key={`${window.kind}:${window.id}`}>{usagePoolSummary(window, now, m)}</p>
-          ))}
-        </div>
+  const gt = useGT();
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
+  const save = async (next: UsageAccountOrder) => {
+    if (!environmentId || !canEdit || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setPending({ environmentId, order: next, base: saved });
+    setError(null);
+    const result = await update({
+      environmentId,
+      input: { patch: { usageAccountOrder: next } },
+    });
+    const failure = usageCommandError(result, m);
+    if (result._tag !== "Success") setPending(null);
+    setError(failure);
+    saving.current = false;
+    setBusy(false);
+  };
+  const move = (rows: readonly UsageAccountRow[], from: number, to: number) =>
+    void save(moveUsageAccountOrder(order, rows, from, to));
+  return (
+    <>
+      {!hasUsageHost ? (
+        <p className="text-xs text-muted-foreground">{gt`Choose a usage host in Settings to save an account order.`}</p>
       ) : null}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {rows.map((row) => (
-          <AccountRow key={row.key} row={row} presentations={presentations} now={now} />
-        ))}
-      </div>
-    </section>
-  ));
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {groups.map(({ driver, rows, totals }) => (
+        <section key={driver} className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-medium">{PROVIDER_NAMES[driver]}</h2>
+            {canEdit ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-disabled={busy || !order.some((entry) => entry.provider === driver)}
+                onClick={() => {
+                  if (!busy && order.some((entry) => entry.provider === driver))
+                    void save(order.filter((entry) => entry.provider !== driver));
+                }}
+              >
+                {gt`Reset order`}
+              </Button>
+            ) : null}
+          </div>
+          {totals.length ? (
+            <div className="space-y-1 text-xs text-muted-foreground tabular-nums">
+              {totals.map((window) => (
+                <p key={`${window.kind}:${window.id}`}>{usagePoolSummary(window, now, m)}</p>
+              ))}
+            </div>
+          ) : null}
+          <AccountOrderSection
+            rows={rows}
+            disabled={!canEdit || busy}
+            onMove={(from, to) => move(rows, from, to)}
+          >
+            {rows.map((row, index) => (
+              <OrderedAccount
+                key={row.key}
+                row={row}
+                index={index}
+                count={rows.length}
+                canEdit={canEdit}
+                disabled={busy}
+                onMove={(from, to) => move(rows, from, to)}
+              >
+                <AccountRow row={row} presentations={presentations} now={now} />
+              </OrderedAccount>
+            ))}
+          </AccountOrderSection>
+        </section>
+      ))}
+    </>
+  );
 }

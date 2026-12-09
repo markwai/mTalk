@@ -1,5 +1,13 @@
+import { latestUsageHost } from "@t3tools/shared/mtalk/usage/host";
+import {
+  AuthSettingsWriteScope,
+  sessionGrantsScope,
+  type AuthSessionState,
+  type EnvironmentId,
+  type ServerSettings,
+} from "@t3tools/contracts";
 import { WS_METHODS } from "@t3tools/contracts";
-import type { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import type { EnvironmentRegistry } from "../../connection/registry.ts";
 import { createEnvironmentRpcCommand } from "../../state/runtime.ts";
 
@@ -36,4 +44,61 @@ export function createUsageSourceAtoms<R, E>(
       tag: WS_METHODS.mtalkUsageAddDetected,
     }),
   };
+}
+
+type OrderPresentations = ReadonlyMap<
+  EnvironmentId,
+  {
+    readonly entry: { readonly enabled: boolean; readonly unsupportedReason?: unknown };
+    readonly connection: { readonly phase: string };
+    readonly serverConfig: {
+      readonly mtalkUsageHost?: unknown;
+      readonly environment: { readonly capabilities: { readonly usageAccountOrder?: boolean } };
+    } | null;
+  }
+>;
+
+function usageAccountOrderHost(presentations: OrderPresentations) {
+  const chosen = latestUsageHost(presentations)?.environmentId ?? null;
+  const fallback =
+    [...presentations]
+      .filter(([, { entry }]) => entry.enabled && entry.unsupportedReason === undefined)
+      .map(([id]) => id)
+      .sort()[0] ?? null;
+  return { environmentId: chosen ?? fallback, hasUsageHost: chosen !== null };
+}
+
+/** Reading failover never changes the owner of the saved order. */
+export function createUsageAccountOrderAtom(input: {
+  readonly presentations: Atom.Atom<OrderPresentations>;
+  readonly settings: (id: EnvironmentId) => Atom.Atom<ServerSettings | null>;
+  readonly session: (
+    id: EnvironmentId,
+  ) => Atom.Atom<AsyncResult.AsyncResult<AuthSessionState, unknown>>;
+}) {
+  return Atom.make((get) => {
+    const presentations = get(input.presentations);
+    const { environmentId, hasUsageHost } = usageAccountOrderHost(presentations);
+    const presentation = environmentId ? presentations.get(environmentId) : null;
+    const settings = environmentId ? get(input.settings(environmentId)) : null;
+    const sessionResult = environmentId ? get(input.session(environmentId)) : null;
+    const session =
+      sessionResult && sessionResult._tag !== "Failure"
+        ? AsyncResult.getOrElse(sessionResult, () => null)
+        : null;
+    return {
+      environmentId,
+      hasUsageHost,
+      order: settings?.usageAccountOrder ?? [],
+      canEdit:
+        hasUsageHost &&
+        settings !== null &&
+        session !== null &&
+        sessionGrantsScope(session, AuthSettingsWriteScope) &&
+        presentation?.entry.enabled === true &&
+        presentation.entry.unsupportedReason === undefined &&
+        presentation.connection.phase === "connected" &&
+        presentation.serverConfig?.environment.capabilities.usageAccountOrder === true,
+    };
+  });
 }

@@ -5,6 +5,7 @@ import {
   ProviderInstanceId,
   UsageLimitSourceId,
   type ServerProvider,
+  type UsageAccountOrder,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import {
@@ -17,6 +18,10 @@ import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import {
   collectUsageAccountRows,
+  sortUsageAccountRows,
+  replaceUsageAccountOrder,
+  moveUsageAccountOrder,
+  type UsageAccountRow,
   collectUsageAccountGroups,
   isUsageCardDriver,
   usageRowLimits,
@@ -845,4 +850,174 @@ it("shows all account holders and a gathered Mac's unreachable time even for a r
   expect(
     usageRowStaleNote(directRow, source.checkedAt, directlyConnected, now, (iso) => iso),
   ).toBeNull();
+});
+
+it("keeps Alice's ranked accounts ahead of team accounts even when blocked, with available and soonest-reset ties", () => {
+  const now = Date.parse("2026-12-04T12:00:00Z");
+  const makeRow = (
+    name: string,
+    resetHours: number,
+    usedPercent = 25,
+    priority = 0,
+  ): UsageAccountRow => ({
+    key: `claudeAgent:${name}@example.com`,
+    driver: "claudeAgent",
+    name,
+    account: undefined,
+    sourceLabel: "Hub",
+    checkedAt: "2026-12-04T12:00:00.000Z",
+    state: {
+      id: name,
+      driver: "claudeAgent",
+      email: `${name}@example.com`,
+      disabled: false,
+      unavailable: false,
+      priority,
+      observedAt: "2026-12-04T12:00:00.000Z",
+      windows: [
+        {
+          id: "five_hour",
+          kind: "session",
+          label: "Session",
+          usedPercent,
+          resetsAt: DateTime.formatIso(DateTime.makeUnsafe(now + resetHours * 3_600_000)),
+        },
+      ],
+    },
+  });
+  const rows = [
+    makeRow("team", 4, 100),
+    makeRow("team1", 3),
+    makeRow("team2", 2),
+    makeRow("team3", 2, 25, 5),
+    makeRow("alice1", 5, 100),
+    makeRow("alice2", 1),
+    makeRow("alice3", 2),
+    makeRow("alice4", 3),
+  ];
+  const order = rows
+    .filter((row) => row.name.startsWith("alice"))
+    .map((row) => ({
+      provider: row.driver,
+      match: "exact" as const,
+      value: row.key,
+    }));
+  const other = { provider: "codex", match: "exact" as const, value: "codex:alice" };
+  const saved = [other, ...order, order[0]!];
+  expect(sortUsageAccountRows(rows.toReversed(), saved, now).map((row) => row.name)).toEqual([
+    "alice1",
+    "alice2",
+    "alice3",
+    "alice4",
+    "team3",
+    "team2",
+    "team1",
+    "team",
+  ]);
+  expect(sortUsageAccountRows(rows, [], now).map((row) => row.name)).toEqual([
+    "alice2",
+    "team3",
+    "alice3",
+    "team2",
+    "alice4",
+    "team1",
+    "team",
+    "alice1",
+  ]);
+  expect(saved.filter((entry) => entry.provider !== "claudeAgent")).toEqual([other]);
+  const moved = replaceUsageAccountOrder(saved, "claudeAgent", rows.toReversed());
+  expect(moved[0]).toEqual(other);
+  expect(sortUsageAccountRows(rows, moved, now)).toEqual(rows.toReversed());
+  // Build a four-account pinned prefix through the same moves as the clients.
+  let floating = sortUsageAccountRows(rows, [], now);
+  let pinned: UsageAccountOrder = [];
+  for (const [to, name] of ["alice1", "alice2", "alice3", "alice4"].entries()) {
+    pinned = [
+      ...moveUsageAccountOrder(
+        pinned,
+        floating,
+        floating.findIndex((row) => row.name === name),
+        to,
+      ),
+    ];
+    floating = sortUsageAccountRows(rows, pinned, now);
+  }
+  expect(pinned.map((entry) => entry.value)).toEqual(order.map((entry) => entry.value));
+  expect(floating.map((row) => row.name)).toEqual([
+    "alice1",
+    "alice2",
+    "alice3",
+    "alice4",
+    "team3",
+    "team2",
+    "team1",
+    "team",
+  ]);
+  const tailChanged = rows.map((row) => (row.name === "team1" ? makeRow("team1", 0.5) : row));
+  expect(
+    sortUsageAccountRows(tailChanged, pinned, now)
+      .slice(4)
+      .map((row) => row.name),
+  ).toEqual(["team1", "team3", "team2", "team"]);
+  const names = (saved: UsageAccountOrder) =>
+    saved.map((entry) => entry.value.replace(/^claudeAgent:|@example\.com$/g, ""));
+  expect(names(moveUsageAccountOrder(pinned, floating, 2, 1))).toEqual([
+    "alice1",
+    "alice3",
+    "alice2",
+    "alice4",
+  ]);
+  expect(names(moveUsageAccountOrder(pinned, floating, 7, 5))).toEqual([
+    "alice1",
+    "alice2",
+    "alice3",
+    "alice4",
+    "team3",
+    "team",
+  ]);
+  // A floating row moved into the ranked block must not push the last pinned row out.
+  expect(names(moveUsageAccountOrder(pinned, floating, 4, 3))).toEqual([
+    "alice1",
+    "alice2",
+    "alice3",
+    "team3",
+    "alice4",
+  ]);
+  expect(names(moveUsageAccountOrder(pinned, floating, 6, 1))).toEqual([
+    "alice1",
+    "team1",
+    "alice2",
+    "alice3",
+    "alice4",
+  ]);
+  const hidden = {
+    provider: "claudeAgent",
+    match: "exact" as const,
+    value: "sleeping-mac-account",
+  };
+  const patterns = [
+    { provider: "claudeAgent", match: "wildcard" as const, value: "alice*" },
+    { provider: "claudeAgent", match: "regex" as const, value: "^team" },
+  ];
+  const preserved = replaceUsageAccountOrder(
+    [other, hidden, ...patterns, ...order],
+    "claudeAgent",
+    floating,
+    4,
+  );
+  expect(preserved).toEqual([other, hidden, ...patterns, ...order]);
+  // An unseen ranked account keeps its slot when visible accounts are reordered around it.
+  const [first, second, ...rest] = order;
+  expect(names(moveUsageAccountOrder([first!, hidden, second!, ...rest], floating, 2, 1))).toEqual([
+    "alice1",
+    "sleeping-mac-account",
+    "alice3",
+    "alice2",
+    "alice4",
+  ]);
+  const codex = { ...rows[0]!, key: "codex:alice", driver: "codex" as const };
+  expect(sortUsageAccountRows([codex, rows[0]!], [other], now).map((row) => row.driver)).toEqual([
+    "claudeAgent",
+    "codex",
+  ]);
 });

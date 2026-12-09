@@ -710,3 +710,16 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
     ).toBeNull();
   });
 });
+
+it("replaces and clears the saved usage account order without retaining old entries", () => {
+  const entry = { provider: "claudeAgent", match: "exact" as const, value: "claudeAgent:alice1" };
+  const first = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+    usageAccountOrder: [entry, { ...entry, value: "claudeAgent:dev" }],
+  });
+  const next = applyServerSettingsPatch(first, { usageAccountOrder: [entry] });
+  expect(next.usageAccountOrder).toEqual([entry]);
+  expect(applyServerSettingsPatch(next, { usageAccountOrder: [] }).usageAccountOrder).toEqual([]);
+  expect(
+    applyServerSettingsPatch(next, { usageModelAliases: { test: "claude" } }).usageAccountOrder,
+  ).toEqual([entry]);
+});

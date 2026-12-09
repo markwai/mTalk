@@ -1,3 +1,4 @@
+import { usageAccountOrderAtom } from "./state";
 import { useAtomValue } from "@effect/atom-react";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
@@ -50,7 +51,6 @@ interface Account {
   readonly quotas: readonly ServerProviderUsageWindow[];
   readonly spend: readonly ServerProviderUsageWindow[];
   readonly groups: readonly WindowGroup[];
-  readonly problem: boolean;
   /** Set when the reading is old enough to grey out, with why. */
   readonly staleNote: string | null;
   readonly resetNote: string | null;
@@ -72,9 +72,12 @@ export function useThreadDetailsAccountUsage(): {
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const formatTime = (iso: string) =>
     formatDayAwareTimestamp(iso, timestampFormat, now, undefined, m);
-  const rows = collectUsageAccountRows(selectUsageHost(presentations).presentations).filter(
-    (row) => usageRowStatus(row) !== "off",
-  );
+  const { order } = useAtomValue(usageAccountOrderAtom);
+  const rows = collectUsageAccountRows(
+    selectUsageHost(presentations).presentations,
+    order,
+    now,
+  ).filter((row) => usageRowStatus(row) !== "off");
   const sections = DRIVERS.flatMap((driver) => {
     const accounts = rows
       .filter((row) => row.driver === driver)
@@ -91,18 +94,8 @@ export function useThreadDetailsAccountUsage(): {
           groups,
           staleNote: usageRowStaleNote(row, limits.checkedAt, presentations, now, formatTime, m),
           resetNote: usageRowResetNote(limits, now, formatTime, m),
-          problem:
-            usageRowStatus(row) !== null ||
-            quotas.length === 0 ||
-            groups.some(
-              (group) => decidingWindow(group.windows.map(({ window }) => window))?.blocked,
-            ),
         };
-      })
-      // Like the sidebar: the soonest reset first, accounts that cannot serve last.
-      .toSorted(
-        (a, b) => Number(a.problem) - Number(b.problem) || nextReset(a, now) - nextReset(b, now),
-      );
+      });
     return accounts.length > 0 ? [{ driver, accounts }] : [];
   });
   return { sections, now };
@@ -145,14 +138,6 @@ export function ThreadDetailsAccountUsageSections({
       ))}
     </div>
   );
-}
-
-function nextReset(account: Account, now: number) {
-  const resets = account.quotas.flatMap((window) => {
-    const at = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
-    return at > now ? [at] : [];
-  });
-  return resets.length > 0 ? Math.min(...resets) : Number.POSITIVE_INFINITY;
 }
 
 const TONE_FILL = { ok: "bg-success/30", warn: "bg-warning/45", out: "bg-error/55" } as const;

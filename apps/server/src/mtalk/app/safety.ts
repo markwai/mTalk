@@ -67,6 +67,7 @@ const reversibleSettings = new Set([
   "usageHistoryRetentionDays",
   "usagePriceOverrides",
   "usageModelAliases",
+  "usageAccountOrder",
   "disabledSkills",
 ]);
 const forbiddenSettings = new Set([
