@@ -24954,6 +24954,66 @@
   "cc17a2a2649a715e": ["Zapytaj mTalk na ", ["machine"]],
   "b1202a3bdf1d67ea": "Zapytaj mTalk: nowy czat ustawień",
   "140d294a5acdf408": "Your mTalk App",
+  "ca4c9a2f87404e30": "Maszyny",
+  "d860528c72854631": "CPU",
+  "462982e2d4a3ab5d": "RAM",
+  "e2e2877158a7ac41": "Dysk",
+  "aee41b01f98f5640": "Wolne",
+  "724bb29fab3af2be": [["name"], ": ", ["status"]],
+  "6b5e64af269accac": "Zadania czekają na odczyt i zapis dysku, więc agenty działają wolno.",
+  "f5bd437b03b566dd": "Zadania czekają na wolne CPU, więc agenty działają wolno.",
+  "2b8c433d84bc2d84": [
+    "Prawie brak miejsca na dysku · ",
+    ["free"],
+    " wolnego tam, gdzie mTalk przechowuje dane i worktree."
+  ],
+  "a280360b58365037": "Prawie brak miejsca na dysku tam, gdzie mTalk przechowuje dane i worktree.",
+  "71dd44c8299978ed": [
+    "Mało miejsca na dysku · ",
+    ["free"],
+    " wolnego tam, gdzie mTalk przechowuje dane i worktree."
+  ],
+  "1db4a52828c32f44": "Mało miejsca na dysku tam, gdzie mTalk przechowuje dane i worktree.",
+  "f12b1228f909e389": "CPU niedostępne",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "9b1681b19080b539": "Pamięć niedostępna",
+  "9d5e1d0c4b4b9289": ["Pamięć ", ["percent"], "%"],
+  "2dc2023f684ecebb": "Dysk niedostępny",
+  "d6613591bafa760a": ["Dysk ", ["percent"], "%, ", ["free"], " wolnego"],
+  "093c616d90b19acb": [
+    "CPU ",
+    ["percent"],
+    "% z ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPU"]
+      }
+    ]
+  ],
+  "474e69384934debf": [
+    "CPU – z ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPU"]
+      }
+    ]
+  ],
+  "ff188f4315664b4a": "CPU –",
+  "eed8d97ed616160f": ["Pamięć ", ["used"], " / ", ["total"]],
+  "3cf64242144fed4c": "Pamięć –",
+  "fb5ee977586e11e4": ["Dysk ", ["free"], " wolnego z ", ["total"]],
+  "3d7a01eaf4bd5f4c": "Dysk –",
+  "3770956c3b1b62ac": [["free"], " wolnego / ", ["total"]],
+  "9c3cdb5bdfb023b9": [["name"], ": spokojnie"],
+  "30e95fbb11c2d21a": [["name"], ": podwyższone obciążenie"],
+  "462d37b8df06c864": [["name"], ": wysokie obciążenie"],
+  "a3ea1b54b8843bd8": [["name"], ": brak odczytu obciążenia"],
   "7716ee97bb5d9e24": ["Klonowanie ", ["percent"], "%"],
   "f1824d093fb46598": [
     "Zaloguj się w Ustawienia → Kontrola wersji na ",
@@ -25485,5 +25545,23 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "dd0d13afb0d894f2": [["label"], " zresetowano o ", ["time"], ", od tego czasu nieodczytane"],
+  "37666f923f5c0a7b": ["Według stanu na ", ["time"]],
+  "0124224f61475edb": ["Według stanu na ", ["time"], " · ", ["mac"], " nie jest połączony"],
+  "d5841ca951e154b3": [
+    "Według stanu na ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " wstrzymał sprawdzanie (zablokowany, na baterii lub bezczynny)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Host użycia ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dawno nie sprawdzał, więc pokazujemy nowsze odczyty z innych Maców."
+  ]
 }

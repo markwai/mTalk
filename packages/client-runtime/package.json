@@ -476,6 +476,10 @@
       "types": "./src/mtalk/fleet.ts",
       "default": "./src/mtalk/fleet.ts"
     },
+    "./mtalk/fleetMachines": {
+      "types": "./src/mtalk/fleetMachines.ts",
+      "default": "./src/mtalk/fleetMachines.ts"
+    },
     "./mtalk/remote": {
       "types": "./src/mtalk/remote.ts",
       "default": "./src/mtalk/remote.ts"

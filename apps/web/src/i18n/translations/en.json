@@ -23017,6 +23017,66 @@
   "cc17a2a2649a715e": ["Ask mTalk on ", ["machine"]],
   "b1202a3bdf1d67ea": "Ask mTalk: new Settings chat",
   "140d294a5acdf408": "Your mTalk App",
+  "ca4c9a2f87404e30": "Machines",
+  "d860528c72854631": "CPU",
+  "462982e2d4a3ab5d": "Mem",
+  "e2e2877158a7ac41": "Disk",
+  "aee41b01f98f5640": "Free",
+  "724bb29fab3af2be": [["name"], ": ", ["status"]],
+  "6b5e64af269accac": "Work waits on disk reads and writes, so agents run slowly.",
+  "f5bd437b03b566dd": "Work waits for a free CPU, so agents run slowly.",
+  "2b8c433d84bc2d84": [
+    "Almost out of disk space · ",
+    ["free"],
+    " free where mTalk keeps its data and worktrees."
+  ],
+  "a280360b58365037": "Almost out of disk space where mTalk keeps its data and worktrees.",
+  "71dd44c8299978ed": [
+    "Running low on disk space · ",
+    ["free"],
+    " free where mTalk keeps its data and worktrees."
+  ],
+  "1db4a52828c32f44": "Running low on disk space where mTalk keeps its data and worktrees.",
+  "f12b1228f909e389": "CPU unavailable",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "9b1681b19080b539": "Memory unavailable",
+  "9d5e1d0c4b4b9289": ["Memory ", ["percent"], "%"],
+  "2dc2023f684ecebb": "Disk unavailable",
+  "d6613591bafa760a": ["Disk ", ["percent"], "%, ", ["free"], " free"],
+  "093c616d90b19acb": [
+    "CPU ",
+    ["percent"],
+    "% of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "474e69384934debf": [
+    "CPU – of ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "ff188f4315664b4a": "CPU –",
+  "eed8d97ed616160f": ["Memory ", ["used"], " / ", ["total"]],
+  "3cf64242144fed4c": "Memory –",
+  "fb5ee977586e11e4": ["Disk ", ["free"], " free of ", ["total"]],
+  "3d7a01eaf4bd5f4c": "Disk –",
+  "3770956c3b1b62ac": [["free"], " free / ", ["total"]],
+  "9c3cdb5bdfb023b9": [["name"], ": calm"],
+  "30e95fbb11c2d21a": [["name"], ": elevated load"],
+  "462d37b8df06c864": [["name"], ": severe load"],
+  "a3ea1b54b8843bd8": [["name"], ": no pressure reading"],
   "7716ee97bb5d9e24": ["Cloning ", ["percent"], "%"],
   "f1824d093fb46598": [
     "Sign in under Settings → Source control on ",
@@ -23528,5 +23588,23 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "dd0d13afb0d894f2": [["label"], " reset at ", ["time"], ", not read since"],
+  "37666f923f5c0a7b": ["As of ", ["time"]],
+  "0124224f61475edb": ["As of ", ["time"], " · ", ["mac"], " is not connected"],
+  "d5841ca951e154b3": [
+    "As of ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " paused checking (locked, on battery or idle)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Usage host ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " has not checked recently, so newer readings from other Macs are shown."
+  ]
 }

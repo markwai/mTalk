@@ -23162,6 +23162,66 @@
   "cc17a2a2649a715e": ["Fråga mTalk på ", ["machine"]],
   "b1202a3bdf1d67ea": "Fråga mTalk: ny inställningschatt",
   "140d294a5acdf408": "Your mTalk App",
+  "ca4c9a2f87404e30": "Datorer",
+  "d860528c72854631": "CPU",
+  "462982e2d4a3ab5d": "Minne",
+  "e2e2877158a7ac41": "Disk",
+  "aee41b01f98f5640": "Ledigt",
+  "724bb29fab3af2be": [["name"], ": ", ["status"]],
+  "6b5e64af269accac": "Arbete väntar på läsning och skrivning till disk, så agenter kör långsamt.",
+  "f5bd437b03b566dd": "Arbete väntar på ledig CPU, så agenter kör långsamt.",
+  "2b8c433d84bc2d84": [
+    "Nästan slut på diskutrymme · ",
+    ["free"],
+    " ledigt där mTalk lagrar data och worktrees."
+  ],
+  "a280360b58365037": "Nästan slut på diskutrymme där mTalk lagrar data och worktrees.",
+  "71dd44c8299978ed": [
+    "Ont om diskutrymme · ",
+    ["free"],
+    " ledigt där mTalk lagrar data och worktrees."
+  ],
+  "1db4a52828c32f44": "Ont om diskutrymme där mTalk lagrar data och worktrees.",
+  "f12b1228f909e389": "CPU ej tillgänglig",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], " %"],
+  "9b1681b19080b539": "Minne ej tillgängligt",
+  "9d5e1d0c4b4b9289": ["Minne ", ["percent"], " %"],
+  "2dc2023f684ecebb": "Disk ej tillgänglig",
+  "d6613591bafa760a": ["Disk ", ["percent"], " %, ", ["free"], " ledigt"],
+  "093c616d90b19acb": [
+    "CPU ",
+    ["percent"],
+    " % av ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPU:er"]
+      }
+    ]
+  ],
+  "474e69384934debf": [
+    "CPU – av ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPU:er"]
+      }
+    ]
+  ],
+  "ff188f4315664b4a": "CPU –",
+  "eed8d97ed616160f": ["Minne ", ["used"], " / ", ["total"]],
+  "3cf64242144fed4c": "Minne –",
+  "fb5ee977586e11e4": ["Disk ", ["free"], " ledigt av ", ["total"]],
+  "3d7a01eaf4bd5f4c": "Disk –",
+  "3770956c3b1b62ac": [["free"], " ledigt / ", ["total"]],
+  "9c3cdb5bdfb023b9": [["name"], ": lugnt"],
+  "30e95fbb11c2d21a": [["name"], ": förhöjd belastning"],
+  "462d37b8df06c864": [["name"], ": hård belastning"],
+  "a3ea1b54b8843bd8": [["name"], ": ingen belastningsavläsning"],
   "7716ee97bb5d9e24": ["Klonar ", ["percent"], "%"],
   "f1824d093fb46598": [
     "Logga in under Inställningar → Versionshantering på ",
@@ -23673,5 +23733,23 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
+  "37666f923f5c0a7b": ["Per ", ["time"]],
+  "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
+  "d5841ca951e154b3": [
+    "Per ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " har pausat kontrollerna (låst, på batteri eller inaktiv)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Användningsvärden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " har inte kontrollerat nyligen, så nyare värden från andra Mac visas."
+  ]
 }

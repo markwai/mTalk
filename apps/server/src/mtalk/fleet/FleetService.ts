@@ -947,6 +947,12 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
 
   // Retry and project removal discard only the clone's destination (a moved project may no
   // longer point there). A .git in it may be a hand-made or failed checkout; never discard it.
+  // A clone named .git (any case, on macOS) turns its parent into a repository whose config runs
+  // commands.
+  const dotGitError = (folder: string) =>
+    NodePath.basename(folder).toLowerCase() === ".git"
+      ? new FleetError({ message: "A clone can't go into a folder named .git." })
+      : undefined;
   const gitFolder = (destinationPath: string) =>
     NodeFS.existsSync(NodePath.join(destinationPath, ".git")) ? destinationPath : undefined;
   const sameFolder = (a: string, b: string) => NodePath.resolve(a) === NodePath.resolve(b);
@@ -1043,6 +1049,8 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           });
         }
         if (previous?.phase === "failed" || previous?.phase === "cancelled") {
+          const refused = dotGitError(previous.destinationPath);
+          if (refused) return yield* refused;
           yield* cloneTracker
             .retry(project.projectId)
             .pipe(Effect.mapError((cause) => new FleetError({ message: cause.message, cause })));
@@ -1089,6 +1097,8 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         catalogPath: catalogEntry?.path ?? null,
         config: { ...config, defaultCloneRoot: yield* cloneRoot() },
       });
+      const refused = dotGitError(destinationPath);
+      if (refused) return yield* refused;
 
       const remoteUrl =
         input.remoteUrl ??

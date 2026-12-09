@@ -23334,6 +23334,66 @@
   "cc17a2a2649a715e": ["Perguntar ao mTalk em ", ["machine"]],
   "b1202a3bdf1d67ea": "Perguntar ao mTalk: novo chat de configurações",
   "140d294a5acdf408": "Your mTalk App",
+  "ca4c9a2f87404e30": "Máquinas",
+  "d860528c72854631": "CPU",
+  "462982e2d4a3ab5d": "Mem",
+  "e2e2877158a7ac41": "Disco",
+  "aee41b01f98f5640": "Livre",
+  "724bb29fab3af2be": [["name"], ": ", ["status"]],
+  "6b5e64af269accac": "As tarefas aguardam leituras e gravações em disco, deixando os agentes lentos.",
+  "f5bd437b03b566dd": "As tarefas aguardam uma CPU livre, deixando os agentes lentos.",
+  "2b8c433d84bc2d84": [
+    "Quase sem espaço em disco · ",
+    ["free"],
+    " livres onde o mTalk mantém seus dados e worktrees."
+  ],
+  "a280360b58365037": "Quase sem espaço em disco onde o mTalk mantém seus dados e worktrees.",
+  "71dd44c8299978ed": [
+    "Pouco espaço em disco · ",
+    ["free"],
+    " livres onde o mTalk mantém seus dados e worktrees."
+  ],
+  "1db4a52828c32f44": "Pouco espaço em disco onde o mTalk mantém seus dados e worktrees.",
+  "f12b1228f909e389": "CPU indisponível",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "9b1681b19080b539": "Memória indisponível",
+  "9d5e1d0c4b4b9289": ["Memória ", ["percent"], "%"],
+  "2dc2023f684ecebb": "Disco indisponível",
+  "d6613591bafa760a": ["Disco ", ["percent"], "%, ", ["free"], " livres"],
+  "093c616d90b19acb": [
+    "CPU ",
+    ["percent"],
+    "% de ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "474e69384934debf": [
+    "CPU – de ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "ff188f4315664b4a": "CPU –",
+  "eed8d97ed616160f": ["Memória ", ["used"], " / ", ["total"]],
+  "3cf64242144fed4c": "Memória –",
+  "fb5ee977586e11e4": ["Disco ", ["free"], " livres de ", ["total"]],
+  "3d7a01eaf4bd5f4c": "Disco –",
+  "3770956c3b1b62ac": [["free"], " livres / ", ["total"]],
+  "9c3cdb5bdfb023b9": [["name"], ": normal"],
+  "30e95fbb11c2d21a": [["name"], ": carga elevada"],
+  "462d37b8df06c864": [["name"], ": carga severa"],
+  "a3ea1b54b8843bd8": [["name"], ": sem leitura de pressão"],
   "7716ee97bb5d9e24": ["Clonando ", ["percent"], "%"],
   "f1824d093fb46598": [
     "Entre em Configurações → Controle de versão em ",
@@ -23847,5 +23907,23 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "dd0d13afb0d894f2": [["label"], " redefinido às ", ["time"], ", sem leitura desde então"],
+  "37666f923f5c0a7b": ["Em ", ["time"]],
+  "0124224f61475edb": ["Em ", ["time"], " · ", ["mac"], " não está conectado"],
+  "d5841ca951e154b3": [
+    "Em ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " pausou as verificações (bloqueado, na bateria ou ocioso)"
+  ],
+  "d73d4211ed1e5b67": [
+    "O host de uso ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " não verificou recentemente, então leituras mais novas de outros Macs são exibidas."
+  ]
 }

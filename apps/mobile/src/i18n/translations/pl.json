@@ -7089,6 +7089,12 @@
       }
     ]
   ],
+  "ff188f4315664b4a": "CPU –",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "47037ee1b60a2eaa": "RAM –",
+  "cf32f47ceff3737a": ["RAM ", ["percent"], "%"],
+  "3d7a01eaf4bd5f4c": "Dysk –",
+  "76e2fbdd0af19a6b": [["free"], " wolnego"],
   "6ee7e8115ea3c968": "Zmienić host wyszukiwania?",
   "c45d599e03d272bf": [
     ["host"],
@@ -14971,5 +14977,22 @@
   "729aee320c60dae6": "Ukryj wszystko",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Wywołania narzędzi na czacie",
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
+  "dd0d13afb0d894f2": [["label"], " zresetowano o ", ["time"], ", od tego czasu nieodczytane"],
+  "0124224f61475edb": ["Według stanu na ", ["time"], " · ", ["mac"], " nie jest połączony"],
+  "d5841ca951e154b3": [
+    "Według stanu na ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " wstrzymał sprawdzanie (zablokowany, na baterii lub bezczynny)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Host użycia ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dawno nie sprawdzał, więc pokazujemy nowsze odczyty z innych Maców."
+  ]
 }

@@ -23404,6 +23404,66 @@
   "cc17a2a2649a715e": ["mTalk auf ", ["machine"], " fragen"],
   "b1202a3bdf1d67ea": "mTalk fragen: neuer Einstellungs-Chat",
   "140d294a5acdf408": "Your mTalk App",
+  "ca4c9a2f87404e30": "Rechner",
+  "d860528c72854631": "CPU",
+  "462982e2d4a3ab5d": "RAM",
+  "e2e2877158a7ac41": "Platte",
+  "aee41b01f98f5640": "Frei",
+  "724bb29fab3af2be": [["name"], ": ", ["status"]],
+  "6b5e64af269accac": "Aufgaben warten auf Festplatten-Lese- und Schreibvorgänge, sodass Agenten langsam laufen.",
+  "f5bd437b03b566dd": "Aufgaben warten auf eine freie CPU, sodass Agenten langsam laufen.",
+  "2b8c433d84bc2d84": [
+    "Speicherplatz fast voll · ",
+    ["free"],
+    " frei, wo mTalk seine Daten und Worktrees speichert."
+  ],
+  "a280360b58365037": "Speicherplatz fast voll, wo mTalk seine Daten und Worktrees speichert.",
+  "71dd44c8299978ed": [
+    "Wenig Speicherplatz · ",
+    ["free"],
+    " frei, wo mTalk seine Daten und Worktrees speichert."
+  ],
+  "1db4a52828c32f44": "Wenig Speicherplatz, wo mTalk seine Daten und Worktrees speichert.",
+  "f12b1228f909e389": "CPU nicht verfügbar",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], " %"],
+  "9b1681b19080b539": "Arbeitsspeicher nicht verfügbar",
+  "9d5e1d0c4b4b9289": ["Arbeitsspeicher ", ["percent"], " %"],
+  "2dc2023f684ecebb": "Festplatte nicht verfügbar",
+  "d6613591bafa760a": ["Festplatte ", ["percent"], " %, ", ["free"], " frei"],
+  "093c616d90b19acb": [
+    "CPU ",
+    ["percent"],
+    " % von ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "474e69384934debf": [
+    "CPU – von ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "ff188f4315664b4a": "CPU –",
+  "eed8d97ed616160f": ["Arbeitsspeicher ", ["used"], " / ", ["total"]],
+  "3cf64242144fed4c": "Arbeitsspeicher –",
+  "fb5ee977586e11e4": ["Festplatte ", ["free"], " frei von ", ["total"]],
+  "3d7a01eaf4bd5f4c": "Festplatte –",
+  "3770956c3b1b62ac": [["free"], " frei / ", ["total"]],
+  "9c3cdb5bdfb023b9": [["name"], ": ruhig"],
+  "30e95fbb11c2d21a": [["name"], ": erhöhte Last"],
+  "462d37b8df06c864": [["name"], ": hohe Last"],
+  "a3ea1b54b8843bd8": [["name"], ": keine Lastmessung"],
   "7716ee97bb5d9e24": ["Klonen ", ["percent"], "%"],
   "f1824d093fb46598": [
     "Unter Einstellungen → Quellcodeverwaltung auf ",
@@ -23925,5 +23985,23 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "dd0d13afb0d894f2": [["label"], " zurückgesetzt um ", ["time"], ", seitdem nicht gelesen"],
+  "37666f923f5c0a7b": ["Stand ", ["time"]],
+  "0124224f61475edb": ["Stand ", ["time"], " · ", ["mac"], " ist nicht verbunden"],
+  "d5841ca951e154b3": [
+    "Stand ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " hat die Prüfung pausiert (gesperrt, im Akkubetrieb oder inaktiv)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Nutzungshost ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat länger nicht geprüft, daher werden neuere Werte anderer Macs angezeigt."
+  ]
 }

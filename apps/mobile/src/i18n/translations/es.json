@@ -6437,6 +6437,12 @@
       }
     ]
   ],
+  "ff188f4315664b4a": "CPU –",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "47037ee1b60a2eaa": "Mem –",
+  "cf32f47ceff3737a": ["Mem ", ["percent"], "%"],
+  "3d7a01eaf4bd5f4c": "Disco –",
+  "76e2fbdd0af19a6b": [["free"], " libres"],
   "6ee7e8115ea3c968": "¿Cambiar el host de búsqueda?",
   "c45d599e03d272bf": [
     ["host"],
@@ -13896,5 +13902,22 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "dd0d13afb0d894f2": [["label"], " se reinició a las ", ["time"], ", sin leer desde entonces"],
+  "0124224f61475edb": ["A las ", ["time"], " · ", ["mac"], " no está conectado"],
+  "d5841ca951e154b3": [
+    "A las ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " pausó las comprobaciones (bloqueado, con batería o inactivo)"
+  ],
+  "d73d4211ed1e5b67": [
+    "El host de uso ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " no ha comprobado recientemente, así que se muestran lecturas más recientes de otros Mac."
+  ]
 }
