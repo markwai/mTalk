@@ -2781,6 +2781,11 @@
   "bc1e9f13486ec3a5": [["host"], " está aguardando alguém aprovar este dispositivo"],
   "e5fc11c531026e43": [["host"], " usa uma versão antiga do mTalk"],
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
+  "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
+  "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
+  "354704e793e6f54c": ["O mTalk em ", ["host"], " não recebeu o login deste dispositivo"],
+  "96b19540d3b0d48b": "O T3 Connect rejeitou a prova de login deste dispositivo",
+  "ad28303ff0058ce5": ["O mTalk em ", ["host"], " rejeitou a prova de login deste dispositivo"],
   "7f1fbbeca06af652": [["host"], " não está vinculado à sua conta do T3 Connect"],
   "a74cb03733de05dd": "O T3 Connect retornou um erro",
   "9cb566bb725d2984": ["O túnel de ", ["host"], " ainda está sendo configurado"],
@@ -2797,6 +2802,7 @@
   "c987a6d0235cc6c4": "Este dispositivo não consegue acessar o T3 Connect",
   "8f820ec6dbabefd2": ["Este dispositivo não consegue acessar o túnel de ", ["host"]],
   "5ec39810fe974f5c": ["O T3 Connect não conseguiu acessar o túnel de ", ["host"]],
+  "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
   "7f81b06a9c613aa7": ["O mTalk em ", ["host"], " não aceitou este dispositivo"],
   "dae9d3d648b1a9a3": ["O mTalk em ", ["host"], " não respondeu"],
   "bb54c41bcdcd711b": [
@@ -2832,6 +2838,45 @@
     ["host"],
     " e tente novamente."
   ],
+  "f121312ffb55e385": [
+    "A sessão deste dispositivo em ",
+    ["host"],
+    " expirou. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
+  "296de0abdaad2844": [
+    "A sessão deste dispositivo em ",
+    ["host"],
+    " expirou. Pareie-o novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "O acesso deste dispositivo a ",
+    ["host"],
+    " foi revogado. Tente novamente ou aprove este dispositivo novamente em ",
+    ["host"],
+    "."
+  ],
+  "f74bda2f439dc17e": [
+    "O acesso deste dispositivo a ",
+    ["host"],
+    " foi revogado. Pareie-o novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "2e7dc4607c528a79": "Tente novamente. Se continuar falhando, saia do T3 Connect e faça login novamente.",
+  "16c7db717f07a9cc": [
+    "Verifique se um proxy reverso na frente de ",
+    ["host"],
+    " está removendo o cabeçalho Authorization ou pareie este dispositivo novamente com um novo link de pareamento de ",
+    ["host"],
+    "."
+  ],
+  "f6b8265f592c9ff9": [
+    "Tente novamente. Se continuar falhando, verifique qualquer proxy entre este dispositivo e ",
+    ["host"],
+    " ou pareie este dispositivo novamente."
+  ],
   "959db46811a67482": "Verifique se este dispositivo está conectado à mesma conta do T3 Connect que o host.",
   "08623649139481e8": [
     "Em ",
@@ -2860,6 +2905,23 @@
   "886730f4461ac81a": "Uma VPN, um firewall ou um bloqueador de anúncios neste dispositivo pode bloquear o T3 Connect.",
   "78e71c35396e1200": "Uma VPN, um firewall ou um filtro de DNS neste dispositivo pode bloquear o túnel.",
   "1a91e028fcc66d25": "Tente outra rede ou adicione uma rota direta, como um endereço do Tailscale.",
+  "cfce15ec99663778": [
+    "O login deste dispositivo em ",
+    ["host"],
+    " não concede o acesso necessário. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
+  "be9c037310085460": [
+    "O login deste dispositivo em ",
+    ["host"],
+    " não concede o acesso necessário. Pareie-o novamente com um link de pareamento de ",
+    ["host"],
+    " que conceda as permissões necessárias."
+  ],
+  "ee9a8f572bb097a2": [
+    "O mTalk em ",
+    ["host"],
+    " não aceitou o login deste dispositivo. Tente novamente ou saia do T3 Connect e faça login novamente."
+  ],
   "a13e24621d73dee1": [
     "O login deste dispositivo em ",
     ["host"],
@@ -2892,6 +2954,9 @@
     ["expected"],
     "). Remova esta conexão e adicione-a novamente."
   ],
+  "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
+  "4e35f20768655e8d": "A sessão do ambiente expirou.",
+  "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
   "6a7eefcdebd51956": "A credencial do ambiente é inválida.",
   "0a923bdf389555ac": "A credencial do ambiente não concede o acesso necessário.",
   "b554ce38015db36b": "O ambiente rejeitou a solicitação de autenticação.",
@@ -2920,6 +2985,14 @@
     ["host"],
     ", outra máquina. Adicione-a como um ambiente próprio."
   ],
+  "a00650204a67f954": "Só é possível parear diretamente um endereço encontrado pelo T3 Connect.",
+  "3706b4712aa54731": "Conecte-se a este ambiente antes de parear diretamente.",
+  "4d46008614db6682": "Conecte-se a este ambiente pelo T3 Connect antes de parear diretamente.",
+  "74def92d148bd26e": "Atualize o mTalk neste ambiente para parear diretamente.",
+  "2f27f3ecb9bf8c15": ["O ambiente não conseguiu emitir um código de pareamento: ", ["cause"]],
+  "fdf05ae83a79abfe": "Este ambiente não está mais salvo.",
+  "515cd49a93147b17": "Este dispositivo não conseguiu assinar a solicitação de pareamento.",
+  "392aee0f679754d8": "Você saiu do T3 Connect durante o pareamento.",
   "9e0bfb0117e752dd": "A URL do ambiente é inválida.",
   "78b74c9039fcde9a": "Só é possível editar ambientes bearer salvos.",
   "3aebd53b885b54da": "A credencial bearer salva não está disponível.",
@@ -2948,6 +3021,7 @@
     ["host"],
     ", que já está salvo. Adicione-o como uma rota nas configurações desse ambiente."
   ],
+  "cf60d69dc03bf548": "Esta rota foi alterada ou removida durante o pareamento.",
   "dbd54874f8c4c135": "A ordem das rotas precisa listar cada rota salva uma vez.",
   "35ae3cbd471897be": ["O perfil de conexão ", ["connectionId"], " não é uma conexão bearer."],
   "da5aa1c1c5cb3638": ["O perfil de conexão ", ["connectionId"], " não é uma conexão SSH."],
@@ -3494,6 +3568,8 @@
   "bebcd316dae945d9": "Isto remove apenas as entradas do projeto, não os arquivos no disco.",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "0e54bead1984a4c7": "Esta ação não pode ser desfeita.",
+  "dfed99393c514126": "Esta sessão do ambiente expirou. Atualize a página ou pareie este dispositivo novamente.",
+  "e86e515f1ecc08b7": "Esta sessão do ambiente foi revogada. Pareie este dispositivo novamente para restaurar o acesso.",
   "5e0ad8c1c9657813": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o mTalk.",
   "f35ed412353e4761": "O ambiente não respondeu à solicitação do PR.",
   "fbd8f6c6e68baa18": "O ambiente foi removido.",
@@ -6355,6 +6431,12 @@
       }
     ]
   ],
+  "ff188f4315664b4a": "CPU –",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "47037ee1b60a2eaa": "Mem –",
+  "cf32f47ceff3737a": ["Mem ", ["percent"], "%"],
+  "3d7a01eaf4bd5f4c": "Disco –",
+  "76e2fbdd0af19a6b": [["free"], " livres"],
   "6ee7e8115ea3c968": "Trocar o host de pesquisa?",
   "c45d599e03d272bf": [
     ["host"],
@@ -6530,7 +6612,6 @@
   "53f8c86c48b6c357": "Citação do assistente",
   "6c2de1d96da46394": "Abrir citação",
   "08423c29da470aa7": "Enviar mensagem",
-  "0bb229440fb631b5": "Nova tarefa",
   "876f4159bfb0513b": "Ocultar teclado",
   "a0fc44bac27fef26": "Pesquisar",
   "9ddec1d5b55a3f2a": "Baixe o Parakeet em Configurações → Voz.",
@@ -9975,6 +10056,7 @@
   "12f7fde51e29ae5b": "Preparando… · Toque para cancelar",
   "97e8846a95676d83": [["percent"], "% baixado · Toque para cancelar"],
   "ad4b2266be8e33a7": ["Progresso do download de ", ["model"]],
+  "d26940b4c84bc412": "Não foi possível parear diretamente",
   "13ae98076a9970ef": ["Remover ", ["route"], "?"],
   "7f209eb6bb209579": "Rotas",
   "78901263cee625c0": "Suas permissões",
@@ -9984,10 +10066,15 @@
   "9baafd679777cbfd": "O host recusou o login deste dispositivo. Pareie este endereço novamente com Adicionar rota.",
   "7b7075fbefa09a51": ["Remover a rota ", ["route"]],
   "8b2c656056276495": "Encontrada automaticamente",
+  "e5b172ccc7d67441": "Pareado diretamente",
+  "58e50732a57c3e94": "Removido quando você sai do T3 Connect ou troca de conta.",
   "d6d44db75e57322b": "Em uso",
   "40f2237f3d34185f": "Login recusado",
   "3d4be11b053efa4a": ["Rota ", ["position"], " de ", ["count"]],
   "ebecc712208e02ad": [["address"], " · encontrada automaticamente"],
+  "5a6ecd53c23f1ef1": [["address"], " · pareado diretamente"],
+  "ef47854ab3206640": "Pareando…",
+  "38d7dab5d4d934bd": "Parear diretamente",
   "369d06ab8037283f": "Vale para a rota marcada como Em uso. As outras rotas podem ter permissões diferentes e não foram verificadas.",
   "09b131a81b2a523b": "Não foi possível iniciar o login com o OpenRouter. Tente novamente.",
   "02157f2744ed96c4": "O OpenRouter não aceitou este login. Entre novamente.",
@@ -10303,6 +10390,7 @@
     ["product"],
     "."
   ],
+  "d54834c9ff78cc32": "Não foi possível desativar as atualizações de atividade dos agentes.",
   "dfcfe85561376db5": "Alguns ambientes foram atualizados",
   "7b645ac406ceafe3": [
     "A configuração do dispositivo não foi salva. A nova configuração foi aplicada a: ",
@@ -10447,6 +10535,7 @@
   "10f5f1cd2604f6b7": "Teste",
   "0b1a5063ffd91314": "Valores, separados por vírgula",
   "3bcdb4aa83c99ebf": "Valor",
+  "0bb229440fb631b5": "Nova tarefa",
   "ef53234e7822c472": "Conecte um ambiente para ver e criar tarefas agendadas.",
   "88811154ed734369": "Nenhum ambiente corresponde a estes filtros. Altere o filtro acima.",
   "a4a6198c6841fb28": "Salvando tarefa",
@@ -10679,6 +10768,8 @@
   "8fad9df87dfc16db": "Pesquisar modelos ou idiomas",
   "840f960ceb691cbb": "Fechar modelos de transcrição",
   "0a70d902051d79b2": "Limpar pesquisa de modelos",
+  "45ec8af7ad5160ba": "Não foi possível carregar os modelos de transcrição",
+  "7ee572efc5170f66": [["environment"], " não retornou a lista de modelos."],
   "e72fc91d7b66d8a9": "Nenhum modelo corresponde",
   "855412abbed9880e": "Nenhum modelo de transcrição",
   "bdd86981622f76e5": "Tente outro nome ou idioma.",
@@ -10748,6 +10839,8 @@
   "6274c9c302ffafc6": "Barra lateral",
   "ccc1e5c173b087a2": "Barra lateral sem graça (agrupar por projeto)",
   "305873990baf4738": "Agrupa as threads da barra lateral em pastas de projeto. As threads fixadas ficam no topo, e Adiadas e Concluídas ficam abaixo das pastas.",
+  "2f50aa20dc2b1bf0": "Grupos de threads",
+  "af6b4f3907152a1f": "Mantém threads relacionadas de uma máquina juntas na lista de threads, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Ative em cada máquina. Crie e edite grupos na web ou no desktop.",
   "1c1929d5704758d3": "Ambientes vinculados",
   "b6fc9ad9c3d3d879": "Permite que os agentes de uma máquina trabalhem nas suas outras máquinas, e os delas nela. Ativado por padrão. Enquanto desativado, nada novo começa por um vínculo; as tarefas em execução terminam.",
   "eaa192350a5a77de": "Checkout rápido de worktree",
@@ -11011,6 +11104,9 @@
   "5e1c8b8b6c8dc95c": "microfone preferido",
   "344f18b7e0c9de55": "ordem dos microfones",
   "854d61dc6458ad00": "bluetooth",
+  "4caa6ffee1092bb4": "ler em voz alta",
+  "546215171deda60b": "texto para fala",
+  "2146c98fa97a90de": "provedor de voz",
   "e3e59889b55da4b1": "automações",
   "d1b6ae22b856c2b1": "agendamento",
   "2a2660f4ff5ab85f": "recorrente",
@@ -13236,7 +13332,6 @@
   "564c1e888336c98c": "Adicionar conta Claude",
   "335b7b0a7fd097e5": "Adicionar conta Codex",
   "e07f9354e39abd91": ["Um login do ", ["provider"], " está aguardando em ", ["hub"], "."],
-  "efe494823426a7f9": "Entrar novamente",
   "b95f8cd60503ad77": ["Entrar novamente como ", ["name"]],
   "e0ba31a8b02bd1a8": "Ativar",
   "45cb3e35e8555473": ["Ativar ", ["name"]],
@@ -13787,5 +13882,22 @@
   "729aee320c60dae6": "Ocultar todas",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
+  "dd0d13afb0d894f2": [["label"], " redefinido às ", ["time"], ", sem leitura desde então"],
+  "0124224f61475edb": ["Em ", ["time"], " · ", ["mac"], " não está conectado"],
+  "d5841ca951e154b3": [
+    "Em ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " pausou as verificações (bloqueado, na bateria ou ocioso)"
+  ],
+  "d73d4211ed1e5b67": [
+    "O host de uso ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " não verificou recentemente, então leituras mais novas de outros Macs são exibidas."
+  ]
 }

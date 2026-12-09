@@ -2745,6 +2745,11 @@
   "bc1e9f13486ec3a5": [["host"], " is waiting for someone to approve this device"],
   "e5fc11c531026e43": [["host"], " runs an older mTalk"],
   "1264a8595d7f54c0": "This device's clock is off",
+  "4b3c32488aeb6888": ["This device's session on ", ["host"], " expired"],
+  "4f999b756625e3c9": ["This device's access to ", ["host"], " was revoked"],
+  "354704e793e6f54c": ["mTalk on ", ["host"], " did not receive this device's sign-in"],
+  "96b19540d3b0d48b": "T3 Connect rejected this device's sign-in proof",
+  "ad28303ff0058ce5": ["mTalk on ", ["host"], " rejected this device's sign-in proof"],
   "7f1fbbeca06af652": [["host"], " is not linked to your T3 Connect account"],
   "a74cb03733de05dd": "T3 Connect returned an error",
   "9cb566bb725d2984": [["host"], "'s tunnel is still being set up"],
@@ -2761,6 +2766,7 @@
   "c987a6d0235cc6c4": "This device can't reach T3 Connect",
   "8f820ec6dbabefd2": ["This device can't reach ", ["host"], "'s tunnel"],
   "5ec39810fe974f5c": ["T3 Connect could not reach ", ["host"], "'s tunnel"],
+  "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
   "7f81b06a9c613aa7": ["mTalk on ", ["host"], " did not accept this device"],
   "dae9d3d648b1a9a3": ["mTalk on ", ["host"], " did not answer"],
   "bb54c41bcdcd711b": [
@@ -2790,6 +2796,45 @@
     ["host"],
     ", then retry."
   ],
+  "f121312ffb55e385": [
+    "This device's session on ",
+    ["host"],
+    " expired. Retry, or sign out of T3 Connect and sign in again."
+  ],
+  "296de0abdaad2844": [
+    "This device's session on ",
+    ["host"],
+    " expired. Pair it again with a new pairing link from ",
+    ["host"],
+    "."
+  ],
+  "055014fc8f5555d6": [
+    "This device's access to ",
+    ["host"],
+    " was revoked. Retry, or approve this device again on ",
+    ["host"],
+    "."
+  ],
+  "f74bda2f439dc17e": [
+    "This device's access to ",
+    ["host"],
+    " was revoked. Pair it again with a new pairing link from ",
+    ["host"],
+    "."
+  ],
+  "2e7dc4607c528a79": "Retry. If it keeps failing, sign out of T3 Connect and sign in again.",
+  "16c7db717f07a9cc": [
+    "Check whether a reverse proxy in front of ",
+    ["host"],
+    " is stripping the Authorization header, or pair this device again with a new pairing link from ",
+    ["host"],
+    "."
+  ],
+  "f6b8265f592c9ff9": [
+    "Retry. If it keeps failing, check any proxy between this device and ",
+    ["host"],
+    ", or pair this device again."
+  ],
   "959db46811a67482": "Check that this device is signed in to the same T3 Connect account as the host.",
   "08623649139481e8": [
     "On ",
@@ -2818,6 +2863,23 @@
   "886730f4461ac81a": "A VPN, firewall, or ad blocker on this device can block T3 Connect.",
   "78e71c35396e1200": "A VPN, firewall, or DNS filter on this device can block the tunnel.",
   "1a91e028fcc66d25": "Try another network, or add a direct route such as a Tailscale address.",
+  "cfce15ec99663778": [
+    "This device's sign-in to ",
+    ["host"],
+    " does not grant the required access. Retry, or sign out of T3 Connect and sign in again."
+  ],
+  "be9c037310085460": [
+    "This device's sign-in to ",
+    ["host"],
+    " does not grant the required access. Pair it again with a pairing link from ",
+    ["host"],
+    " that grants the needed permissions."
+  ],
+  "ee9a8f572bb097a2": [
+    "mTalk on ",
+    ["host"],
+    " did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again."
+  ],
   "a13e24621d73dee1": [
     "This device's sign-in to ",
     ["host"],
@@ -2850,6 +2912,9 @@
     ["expected"],
     "). Remove this connection and add it again."
   ],
+  "57b997ea239b01eb": "The environment did not receive credentials for this request.",
+  "4e35f20768655e8d": "The environment session has expired.",
+  "3db2fe8775c0c11c": "The environment session was revoked.",
   "6a7eefcdebd51956": "The environment credential is invalid.",
   "0a923bdf389555ac": "The environment credential does not grant the required access.",
   "b554ce38015db36b": "The environment rejected the authentication request.",
@@ -2878,6 +2943,14 @@
     ["host"],
     ", a different machine. Add it as its own environment instead."
   ],
+  "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
+  "3706b4712aa54731": "Connect to this environment before pairing directly.",
+  "4d46008614db6682": "Connect to this environment through T3 Connect before pairing directly.",
+  "74def92d148bd26e": "Update mTalk on this environment to pair directly.",
+  "2f27f3ecb9bf8c15": ["The environment could not issue a pairing code: ", ["cause"]],
+  "fdf05ae83a79abfe": "This environment is no longer saved.",
+  "515cd49a93147b17": "This device could not sign the pairing request.",
+  "392aee0f679754d8": "You signed out of T3 Connect while pairing.",
   "9e0bfb0117e752dd": "The environment URL is invalid.",
   "78b74c9039fcde9a": "Only saved bearer environments can be edited.",
   "3aebd53b885b54da": "The saved bearer credential is unavailable.",
@@ -2902,6 +2975,7 @@
     ["host"],
     ", which is already saved. Add it as a route from that environment's settings instead."
   ],
+  "cf60d69dc03bf548": "This route changed or was removed while pairing.",
   "dbd54874f8c4c135": "The route order must list every saved route once.",
   "35ae3cbd471897be": ["Connection profile ", ["connectionId"], " is not a bearer connection."],
   "da5aa1c1c5cb3638": ["Connection profile ", ["connectionId"], " is not an SSH connection."],
@@ -3401,6 +3475,8 @@
   "bebcd316dae945d9": "This removes only the project entries, not the files on disk.",
   "35dbd4fa0d95b57e": "Other entries in this grouped project are unaffected.",
   "0e54bead1984a4c7": "This action cannot be undone.",
+  "dfed99393c514126": "This environment session has expired. Refresh the page or pair this device again.",
+  "e86e515f1ecc08b7": "This environment session was revoked. Pair this device again to restore access.",
   "5e0ad8c1c9657813": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen mTalk.",
   "f35ed412353e4761": "The environment did not respond to the PR request.",
   "fbd8f6c6e68baa18": "The environment was removed.",
@@ -6223,6 +6299,12 @@
       }
     ]
   ],
+  "ff188f4315664b4a": "CPU –",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "47037ee1b60a2eaa": "Mem –",
+  "cf32f47ceff3737a": ["Mem ", ["percent"], "%"],
+  "3d7a01eaf4bd5f4c": "Disk –",
+  "76e2fbdd0af19a6b": [["free"], " free"],
   "6ee7e8115ea3c968": "Change the search host?",
   "c45d599e03d272bf": [
     ["host"],
@@ -6398,7 +6480,6 @@
   "53f8c86c48b6c357": "Assistant quote",
   "6c2de1d96da46394": "Open quote",
   "08423c29da470aa7": "Send Message",
-  "0bb229440fb631b5": "New task",
   "876f4159bfb0513b": "Dismiss keyboard",
   "a0fc44bac27fef26": "Search",
   "9ddec1d5b55a3f2a": "Download Parakeet in Settings → Voice.",
@@ -9814,6 +9895,7 @@
   "12f7fde51e29ae5b": "Preparing… · Tap to cancel",
   "97e8846a95676d83": [["percent"], "% downloaded · Tap to cancel"],
   "ad4b2266be8e33a7": [["model"], " download progress"],
+  "d26940b4c84bc412": "Could not pair directly",
   "13ae98076a9970ef": ["Remove ", ["route"], "?"],
   "7f209eb6bb209579": "Routes",
   "78901263cee625c0": "Your permissions",
@@ -9823,10 +9905,15 @@
   "9baafd679777cbfd": "The host refused this device's sign-in. Pair this address again with Add route.",
   "7b7075fbefa09a51": ["Remove ", ["route"], " route"],
   "8b2c656056276495": "Found automatically",
+  "e5b172ccc7d67441": "Paired directly",
+  "58e50732a57c3e94": "Removed when you sign out of T3 Connect or switch accounts.",
   "d6d44db75e57322b": "In use",
   "40f2237f3d34185f": "Sign-in refused",
   "3d4be11b053efa4a": ["Route ", ["position"], " of ", ["count"]],
   "ebecc712208e02ad": [["address"], " · found automatically"],
+  "5a6ecd53c23f1ef1": [["address"], " · paired directly"],
+  "ef47854ab3206640": "Pairing…",
+  "38d7dab5d4d934bd": "Pair directly",
   "369d06ab8037283f": "Applies to the route marked In use. Other routes may have different permissions and have not been checked.",
   "09b131a81b2a523b": "Couldn’t start signing in with OpenRouter. Try again.",
   "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
@@ -10129,6 +10216,7 @@
   ],
   "af303641e397a79c": "Disable notifications",
   "e51066bbde412e6d": ["Open system Settings to disable notifications for ", ["product"], "."],
+  "d54834c9ff78cc32": "Could not turn off agent activity updates.",
   "dfcfe85561376db5": "Some environments were updated",
   "7b645ac406ceafe3": [
     "The device setting was not saved. The new setting was applied to: ",
@@ -10272,6 +10360,7 @@
   "10f5f1cd2604f6b7": "Test",
   "0b1a5063ffd91314": "Values, comma-separated",
   "3bcdb4aa83c99ebf": "Value",
+  "0bb229440fb631b5": "New task",
   "ef53234e7822c472": "Connect an environment to view and create scheduled tasks.",
   "88811154ed734369": "No environments match these filters. Change the filter above.",
   "a4a6198c6841fb28": "Saving task",
@@ -10504,6 +10593,8 @@
   "8fad9df87dfc16db": "Search models or languages",
   "840f960ceb691cbb": "Close transcription models",
   "0a70d902051d79b2": "Clear model search",
+  "45ec8af7ad5160ba": "Couldn’t load transcription models",
+  "7ee572efc5170f66": [["environment"], " didn’t return its model list."],
   "e72fc91d7b66d8a9": "No models match",
   "855412abbed9880e": "No transcription models",
   "bdd86981622f76e5": "Try another name or language.",
@@ -10573,6 +10664,8 @@
   "6274c9c302ffafc6": "Sidebar",
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
+  "2f50aa20dc2b1bf0": "Thread groups",
+  "af6b4f3907152a1f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.",
   "1c1929d5704758d3": "Linked environments",
   "b6fc9ad9c3d3d879": "Let agents on a machine work on your other machines, and theirs on it. On by default. While off, nothing new starts over a link; running tasks finish.",
   "eaa192350a5a77de": "Fast worktree checkout",
@@ -10827,6 +10920,9 @@
   "5e1c8b8b6c8dc95c": "preferred microphone",
   "344f18b7e0c9de55": "microphone order",
   "854d61dc6458ad00": "bluetooth",
+  "4caa6ffee1092bb4": "read aloud",
+  "546215171deda60b": "text to speech",
+  "2146c98fa97a90de": "speech provider",
   "e3e59889b55da4b1": "automations",
   "d1b6ae22b856c2b1": "schedule",
   "2a2660f4ff5ab85f": "recurring",
@@ -13024,7 +13120,6 @@
   "564c1e888336c98c": "Add Claude account",
   "335b7b0a7fd097e5": "Add Codex account",
   "e07f9354e39abd91": ["A ", ["provider"], " sign-in is waiting in ", ["hub"], "."],
-  "efe494823426a7f9": "Sign in again",
   "b95f8cd60503ad77": ["Sign in again for ", ["name"]],
   "e0ba31a8b02bd1a8": "Turn on",
   "45cb3e35e8555473": ["Turn on ", ["name"]],
@@ -13575,5 +13670,22 @@
   "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "dd0d13afb0d894f2": [["label"], " reset at ", ["time"], ", not read since"],
+  "0124224f61475edb": ["As of ", ["time"], " · ", ["mac"], " is not connected"],
+  "d5841ca951e154b3": [
+    "As of ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " paused checking (locked, on battery or idle)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Usage host ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " has not checked recently, so newer readings from other Macs are shown."
+  ]
 }

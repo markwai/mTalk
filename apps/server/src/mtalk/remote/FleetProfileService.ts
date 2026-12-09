@@ -41,6 +41,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Stream from "effect/Stream";
 import {
@@ -218,6 +219,7 @@ export type OwnerTokenVerificationResult =
         | "owner_not_configured"
         | "invalid_github_token"
         | "github_user_mismatch"
+        | "github_app_mismatch"
         | "owner_changed";
       readonly message: string;
     };
@@ -283,6 +285,8 @@ export interface FleetProfileServiceShape {
   readonly verifyOwnerToken: (
     githubAccessToken: string,
   ) => Effect.Effect<OwnerTokenVerificationResult>;
+  /** Whether the sign-in `fence` returned by `verifyOwnerToken` still holds. */
+  readonly checkAuthFence: (fence: OwnerAuthFence) => Effect.Effect<boolean>;
   /**
    * Issues a read-only token for this Mac's fleet feed under the fence `verifyOwnerToken` returned,
    * failing when that sign-in has since ended.
@@ -312,7 +316,9 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     readProfileStateSync(profilePath),
   );
   const feedTokens = new FeedTokenStore();
+  const refreshLock = yield* Semaphore.make(1);
   let authGeneration = 0;
+  let tokenVersion = 0;
   const endAuthGeneration = () => {
     feedTokens.clear();
     authGeneration += 1;
@@ -334,8 +340,13 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
   ) =>
     SubscriptionRef.modify(stateRef, (prev) => {
       const next = updater(prev);
-      // Feed tokens were issued to the previous owner's fleet.
-      if (next.ownerGithubId !== prev.ownerGithubId) endAuthGeneration();
+      // Feed tokens and exchange fences belong to the previous owner / GitHub app sign-in.
+      if (
+        next.ownerGithubId !== prev.ownerGithubId ||
+        next.githubClientId !== prev.githubClientId
+      ) {
+        endAuthGeneration();
+      }
       return [next, next] as const;
     }).pipe(Effect.tap((next) => Effect.sync(() => writeProfileStateSync(profilePath, next))));
 
@@ -356,38 +367,53 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     );
 
   const saveStoredTokens = (tokens: GitHubAuthTokens) =>
-    secretStore
-      .set(MTALK_GITHUB_AUTH_SECRET_NAME, encodeStoredTokensBytes(tokens))
-      .pipe(
-        Effect.mapError(
-          (err) => new MtalkRemoteError({ message: `Failed to store GitHub auth: ${err.message}` }),
-        ),
-      );
+    secretStore.set(MTALK_GITHUB_AUTH_SECRET_NAME, encodeStoredTokensBytes(tokens)).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          tokenVersion += 1;
+        }),
+      ),
+      Effect.mapError(
+        (err) => new MtalkRemoteError({ message: `Failed to store GitHub auth: ${err.message}` }),
+      ),
+    );
 
   const getValidAccessToken = Effect.fn("FleetProfileService.getValidAccessToken")(function* () {
-    const tokens = yield* readStoredTokens();
-    if (!tokens) return null;
-    const now = yield* Clock.currentTimeMillis;
-    const needsRefresh =
-      tokens.expiresAtEpochMs !== null && tokens.expiresAtEpochMs - now < TOKEN_REFRESH_MARGIN_MS;
-    if (!needsRefresh) return tokens.accessToken;
-    if (!tokens.refreshToken) return tokens.accessToken;
+    return yield* refreshLock.withPermits(1)(
+      Effect.gen(function* () {
+        const tokens = yield* readStoredTokens();
+        if (!tokens) return null;
+        const now = yield* Clock.currentTimeMillis;
+        const needsRefresh =
+          tokens.expiresAtEpochMs !== null &&
+          tokens.expiresAtEpochMs - now < TOKEN_REFRESH_MARGIN_MS;
+        if (!needsRefresh) return tokens.accessToken;
+        if (!tokens.refreshToken) return tokens.accessToken;
 
-    const state = yield* SubscriptionRef.get(stateRef);
-    if (!state.githubClientId) return tokens.accessToken;
-    const refreshed = yield* Effect.tryPromise({
-      try: () =>
-        refreshGitHubDeviceTokens({
-          clientId: state.githubClientId!,
-          refreshToken: tokens.refreshToken!,
-        }),
-      catch: (cause) =>
-        new MtalkRemoteError({
-          message: cause instanceof Error ? cause.message : String(cause),
-        }),
-    });
-    yield* saveStoredTokens(refreshed);
-    return refreshed.accessToken;
+        const state = yield* SubscriptionRef.get(stateRef);
+        if (!state.githubClientId) return tokens.accessToken;
+        const startGeneration = authGeneration;
+        const startTokenVersion = tokenVersion;
+        const refreshed = yield* Effect.tryPromise({
+          try: () =>
+            refreshGitHubDeviceTokens({
+              clientId: state.githubClientId!,
+              refreshToken: tokens.refreshToken!,
+            }),
+          catch: (cause) =>
+            new MtalkRemoteError({
+              message: cause instanceof Error ? cause.message : String(cause),
+            }),
+        });
+        // Do not overwrite tokens if sign-out or another sign-in ran while refresh was in flight.
+        if (authGeneration !== startGeneration || tokenVersion !== startTokenVersion) {
+          const latest = yield* readStoredTokens();
+          return latest?.accessToken ?? null;
+        }
+        yield* saveStoredTokens(refreshed);
+        return refreshed.accessToken;
+      }),
+    );
   });
 
   const toStatus = (state: PersistedMtalkProfileState, hasToken: boolean): MtalkProfileStatus => ({
@@ -714,6 +740,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
   const signOut: FleetProfileServiceShape["signOut"] = Effect.fn("FleetProfileService.signOut")(
     function* () {
       yield* secretStore.remove(MTALK_GITHUB_AUTH_SECRET_NAME).pipe(Effect.ignore);
+      tokenVersion += 1;
       const next = yield* persistState((prev) => ({
         ...prev,
         usageHost: null,
@@ -809,6 +836,16 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         message: "This mTalk environment has no GitHub owner signed in yet.",
       };
     }
+    const expectedClientId = state.githubClientId?.trim() || null;
+    if (!expectedClientId) {
+      return {
+        ok: false as const,
+        status: 403 as const,
+        code: "github_app_mismatch" as const,
+        message:
+          "This Mac's fleet GitHub app is not configured. Sign in again with the fleet's GitHub app.",
+      };
+    }
     const fence: OwnerAuthFence = { ownerGithubId: state.ownerGithubId, authGeneration };
     const userResult = yield* Effect.tryPromise({
       try: () => fetchGitHubUser(githubAccessToken),
@@ -829,6 +866,17 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         status: 403 as const,
         code: "github_user_mismatch" as const,
         message: "Signed-in GitHub user does not match this environment's owner.",
+      };
+    }
+    if (userResult.success.oauthClientId !== expectedClientId) {
+      return {
+        ok: false as const,
+        status: 403 as const,
+        code: "github_app_mismatch" as const,
+        message:
+          userResult.success.oauthClientId !== null
+            ? "This token was issued by a different GitHub app. Sign in again with the fleet's GitHub app."
+            : "Only tokens from this fleet's GitHub app are accepted. Sign in again with the fleet's GitHub app.",
       };
     }
     if (!(yield* fenceHolds(fence))) {
@@ -856,6 +904,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     signOut,
     mintRemotePairing,
     verifyOwnerToken,
+    checkAuthFence: fenceHolds,
     issueFeedToken: Effect.fn("FleetProfileService.issueFeedToken")(function* (fence) {
       const nowMs = yield* Clock.currentTimeMillis;
       yield* observeRevocations;

@@ -51,7 +51,7 @@ export function resolveRelayTracingConfig() {
   return null;
 }
 
-export function hasCloudPublicConfig(): boolean {
+export function hasCloudPublicConfig(_config?: CloudPublicConfig): boolean {
   return false;
 }
 

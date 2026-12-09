@@ -16,10 +16,50 @@ everything the plan says about what is preserved.
 
 ## 1. Plan
 
+### Start from current `main` and earlier decisions
+
+Other Macs sync too. Before planning anything:
+
+```sh
+git fetch origin main && git fetch upstream main
+git rev-list --left-right --count main...origin/main   # expect "0 0"
+```
+
+If local `main` is behind `origin/main`, fast-forward it (`git pull --ff-only`, clean tree only)
+before planning. A plan built on a stale `main` is wrong from the first line. On 2026-12-08 one
+was built 871 commits behind, after another Mac had already merged most of the same upstream
+range.
+
+Then recover what earlier syncs decided. The repo record comes first: `mtalk/HUMAN-DECISIONS.md`
+(Resolved), the "Last synced" line, and `git log --grep '^chore(sync)' origin/main`. Decisions
+made only in chat, and agent memory on other Macs, are not in the repo. Read them from agent
+history (read-only; the `query-fleet` skill covers setup and quota):
+
+```sh
+Q="bun $HOME/.agents/skills/query-fleet/query.ts"
+# Sessions that ran a sync, newest first
+$Q "select t.session_id, any_value(s.host) host, min(t.ts) first_ts, max(t.ts) last_ts
+    from agent_history.search_turns('\"sync-upstream.ts --dry-run\" or \"vp run sync:upstream\"', 300, true) t
+    join v_sessions s on s.id = t.session_id group by 1 order by first_ts desc limit 5"
+# For the last 2-3 sessions: the plan, the questions asked, and the reports
+$Q "select ts, tool_name, substr(content, 1, 3000) c from v_turns where session_id = '<id>'
+    and (tool_name in ('AskUserQuestion', 'mcp__t3-code__send_to_user')
+      or (role = 'assistant' and kind = 'text' and length(content) > 600))
+    order by ts"
+```
+
+- Answers to question-tool prompts are not stored. Infer each answer from what the session did
+  next and from its final report, and say that you inferred it.
+- If a sync session is still running (activity in the last few hours and its merge not yet on
+  `origin/main`), stop and tell the user rather than start a second sync.
+- If agent history is unavailable (no reader key, `quotaExceeded`), say so and plan from the repo
+  record alone.
+
+### Dry run
+
 Run all of this without modifying the working tree.
 
 ```sh
-git fetch upstream main
 git status --short                                    # note uncommitted work
 git rev-list --left-right --count main...upstream/main
 node scripts/mtalk/sync-upstream.ts --dry-run --no-fetch
@@ -49,7 +89,11 @@ Report the plan to the user in this shape, in plain language, leading with the c
   patch gaps; don't propose a bare take. Say "none" when there is none.
 - **Not adopted:** upstream changes the fork will reject (relay, Clerk, telemetry, updater), and
   anything in `mtalk/upstream-skips.txt`.
-- **Needs your call:** genuine product choices only, each with a recommendation.
+- **Previously decided:** each earlier decision that applies to this range again (for example,
+  strip `apps/mobile-nitro`, or keep the PATH `agy` rules). Restate the decision, then give its
+  date and source (a `HUMAN-DECISIONS.md` entry, a commit, or the session ID and host). The user
+  confirms these in the approval question as a group instead of deciding each one again.
+- **Needs your call:** only new product choices, each with a recommendation.
 
 Ask for approval with the question tool and stop. Do not merge on an earlier or general go-ahead.
 

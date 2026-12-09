@@ -1,6 +1,8 @@
 import { needsFleetConnection } from "@t3tools/client-runtime/mtalk/usage/fleet";
 import { useAtomValue } from "@effect/atom-react";
+import { useIsFocused } from "@react-navigation/native";
 import { environmentPresentations } from "../state/presentation";
+import { FleetMachineReading } from "./FleetMachineReading";
 import { FleetSearchHostSummary, FleetSearchHostToggle } from "./FleetSearchHost";
 import { FleetUsage, FleetUsageHost } from "./usage/FleetUsage";
 import type { MtalkConfigRepoRef, MtalkPublishedEnvironment } from "@t3tools/contracts";
@@ -27,6 +29,7 @@ import { AppState, Linking, Pressable, View } from "react-native";
 import { AppText as Text, AppTextInput } from "../components/ui/AppText";
 import { buildPairingUrl } from "../features/connection/pairing";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
+import { useAppForeground } from "../lib/appState";
 
 const STORAGE_KEY_TOKENS = "mtalk.github.tokens.v1";
 const STORAGE_KEY_PROFILE = "mtalk.github.profile.v1";
@@ -73,6 +76,9 @@ export function GitHubFleetSection(props: {
   readonly onConnectedAny?: () => void;
 }) {
   const gt = useGT();
+  const screenFocused = useIsFocused();
+  const appForeground = useAppForeground();
+  const pollingActive = screenFocused && appForeground;
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const connected = [...presentations].filter(
     ([, presentation]) => presentation.connection.phase === "connected",
@@ -553,6 +559,10 @@ export function GitHubFleetSection(props: {
                         <Text numberOfLines={1} className="text-xs text-foreground-muted">
                           {env.endpoints.map((ep) => ep.kind).join(" · ") || gt`No endpoints`}
                         </Text>
+                        <FleetMachineReading
+                          environmentId={env.environmentId}
+                          active={pollingActive}
+                        />
                         <FleetUsage environmentId={env.environmentId} writerId={writerId} />
                         <FleetSearchHostToggle
                           environmentId={env.environmentId}
@@ -593,6 +603,7 @@ export function GitHubFleetSection(props: {
                 <Text className="text-sm font-t3-medium text-foreground">
                   {presentation.entry.target.label}
                 </Text>
+                <FleetMachineReading environmentId={id} active={pollingActive} />
                 <FleetUsage environmentId={id} writerId={writerId} />
                 <FleetSearchHostToggle environmentId={id} label={presentation.entry.target.label} />
               </View>

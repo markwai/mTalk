@@ -5,7 +5,10 @@ import {
   collectUsageAccountGroups,
   usagePoolSummary,
   usagePaceLabel,
+  usageRowDisplayWindow,
   usageRowLimits,
+  usageRowResetNote,
+  usageRowStaleNote,
   usageRowStatus,
   usageRowMessage,
   formatUsageNumber,
@@ -18,7 +21,11 @@ import { barColor, ResetCredits, usePaceMark } from "../../components/usage/Usag
 import { Button } from "../../components/ui/button";
 import { Collapsible, CollapsibleTrigger, CollapsiblePanel } from "../../components/ui/collapsible";
 import { usePrimarySettings } from "../../hooks/useSettings";
-import { formatRelativeTimeLabel, formatUpcomingTimestamp } from "../../timestampFormat";
+import {
+  formatDayAwareTimestamp,
+  formatRelativeTimeLabel,
+  formatUpcomingTimestamp,
+} from "../../timestampFormat";
 
 export const PROVIDER_NAMES = { claudeAgent: "Claude", codex: "Codex", antigravity: "Gemini" };
 function ReadingAge({ checkedAt }: { readonly checkedAt: string }) {
@@ -84,7 +91,17 @@ function CompactWindow({
     </div>
   );
 }
-function AccountRow({ row, now }: { readonly row: UsageAccountRow; readonly now: number }) {
+type Presentations = Parameters<typeof collectUsageAccountGroups>[0];
+
+function AccountRow({
+  row,
+  presentations,
+  now,
+}: {
+  readonly row: UsageAccountRow;
+  readonly presentations: Presentations;
+  readonly now: number;
+}) {
   const gt = useGT();
   const locale = useLocale();
   const m = useMessages();
@@ -101,6 +118,10 @@ function AccountRow({ row, now }: { readonly row: UsageAccountRow; readonly now:
   const plan = row.account?.plan ?? state?.plan;
   const limits = usageRowLimits(row, rowNow);
   const status = usageRowStatus(row);
+  const formatTime = (iso: string) =>
+    formatDayAwareTimestamp(iso, timestampFormat, rowNow, undefined, m);
+  const staleNote = usageRowStaleNote(row, limits.checkedAt, presentations, rowNow, formatTime, m);
+  const resetNote = usageRowResetNote(limits, rowNow, formatTime, m);
   const statusLabel =
     status === "off"
       ? gt`Off`
@@ -142,11 +163,18 @@ function AccountRow({ row, now }: { readonly row: UsageAccountRow; readonly now:
           <p className="text-3xs text-muted-foreground">
             {row.sourceLabel} · <ReadingAge checkedAt={limits.checkedAt} />
           </p>
+          {staleNote ? <p className="text-3xs text-warning">{staleNote}</p> : null}
         </div>
-        <div className="space-y-3">
+        <div className={staleNote ? "space-y-3 opacity-60" : "space-y-3"}>
           {limits.windows.map((window) => (
-            <CompactWindow key={window.id} window={window} color={color} now={rowNow} />
+            <CompactWindow
+              key={window.id}
+              window={usageRowDisplayWindow(window, rowNow)}
+              color={color}
+              now={rowNow}
+            />
           ))}
+          {resetNote ? <p className="text-3xs text-muted-foreground">{resetNote}</p> : null}
         </div>
         {state && (state.success !== undefined || state.failed !== undefined) ? (
           <div className="text-xs text-muted-foreground tabular-nums md:text-right">
@@ -200,7 +228,7 @@ export function UsageAccountRows({
   presentations,
   now,
 }: {
-  readonly presentations: Parameters<typeof collectUsageAccountGroups>[0];
+  readonly presentations: Presentations;
   readonly now: number;
 }) {
   const groups = collectUsageAccountGroups(presentations, now);
@@ -217,7 +245,7 @@ export function UsageAccountRows({
       ) : null}
       <div className="grid gap-3 lg:grid-cols-2">
         {rows.map((row) => (
-          <AccountRow key={row.key} row={row} now={now} />
+          <AccountRow key={row.key} row={row} presentations={presentations} now={now} />
         ))}
       </div>
     </section>

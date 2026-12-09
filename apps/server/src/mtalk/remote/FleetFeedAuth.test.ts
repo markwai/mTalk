@@ -90,28 +90,46 @@ const authProbeRoutes = Layer.mergeAll(
       return HttpServerResponse.jsonUnsafe({ token: session.token });
     }),
   ),
+  HttpRouter.add(
+    "GET",
+    "/test/pairing-links",
+    Effect.gen(function* () {
+      const auth = yield* EnvironmentAuth.EnvironmentAuth;
+      const links = yield* auth.listPairingLinks();
+      return HttpServerResponse.jsonUnsafe({ count: links.length });
+    }),
+  ),
 );
 
-function makeApp(options: { readonly linkedEnvironmentsEnabled?: boolean } = {}) {
+function makeApp(
+  options: {
+    readonly linkedEnvironmentsEnabled?: boolean;
+    readonly fenceHolds?: () => boolean;
+    readonly verifyOwnerToken?: FleetProfileService.FleetProfileServiceShape["verifyOwnerToken"];
+  } = {},
+) {
   const tokens = new FeedTokenStore();
   const searches: FleetSearchInput[] = [];
   const profile = Layer.mock(FleetProfileService.FleetProfileService)({
-    verifyOwnerToken: (token) =>
-      Effect.succeed(
-        token === "owner-token"
-          ? {
-              ok: true as const,
-              ownerGithubId: 1,
-              ownerLogin: "example",
-              fence: { ownerGithubId: 1, authGeneration: 0 },
-            }
-          : {
-              ok: false as const,
-              status: 403 as const,
-              code: "github_user_mismatch" as const,
-              message: "Not the owner.",
-            },
-      ),
+    verifyOwnerToken:
+      options.verifyOwnerToken ??
+      ((token) =>
+        Effect.succeed(
+          token === "owner-token"
+            ? {
+                ok: true as const,
+                ownerGithubId: 1,
+                ownerLogin: "example",
+                fence: { ownerGithubId: 1, authGeneration: 0 },
+              }
+            : {
+                ok: false as const,
+                status: 403 as const,
+                code: "github_user_mismatch" as const,
+                message: "Not the owner.",
+              },
+        )),
+    checkAuthFence: () => Effect.sync(() => options.fenceHolds?.() ?? true),
     issueFeedToken: () =>
       Effect.sync(() => {
         const issued = tokens.issue(NOW);
@@ -282,6 +300,74 @@ describe("read-only fleet feed credential", () => {
       });
     } finally {
       await dispose();
+    }
+  });
+
+  it("refuses peer-link and client exchanges when the auth fence breaks before or during minting", async () => {
+    for (const purpose of ["peer-link", "client"] as const) {
+      let calls = 0;
+      const before = makeApp({ fenceHolds: () => false });
+      try {
+        const refused = await exchange(before.handler, {
+          githubAccessToken: "owner-token",
+          purpose,
+        });
+        expect(refused.status, `${purpose} pre-mint`).toBe(403);
+        expect(await refused.json()).toMatchObject({ error: "owner_changed" });
+      } finally {
+        await before.dispose();
+      }
+
+      // First fence check passes before minting; second fails right after minting, so the
+      // code must be revoked and 403 returned.
+      const during = makeApp({
+        fenceHolds: () => {
+          calls += 1;
+          return calls === 1;
+        },
+      });
+      try {
+        const refused = await exchange(during.handler, {
+          githubAccessToken: "owner-token",
+          purpose,
+        });
+        expect(refused.status, `${purpose} post-mint`).toBe(403);
+        expect(await refused.json()).toMatchObject({ error: "owner_changed" });
+        const remaining = (await (await read(during.handler, "/test/pairing-links")).json()) as {
+          count: number;
+        };
+        expect(remaining.count, `${purpose} revoked leaked link`).toBe(0);
+      } finally {
+        await during.dispose();
+      }
+    }
+  });
+
+  it("returns 403 for every exchange purpose when verifyOwnerToken rejects a foreign app token", async () => {
+    const app = makeApp({
+      verifyOwnerToken: () =>
+        Effect.succeed({
+          ok: false as const,
+          status: 403 as const,
+          code: "github_app_mismatch" as const,
+          message:
+            "This token was issued by a different GitHub app. Sign in again with the fleet's GitHub app.",
+        }),
+    });
+    try {
+      for (const purpose of ["client", "peer-link", "feed"] as const) {
+        const refused = await exchange(app.handler, {
+          githubAccessToken: "gh-cli-token",
+          purpose,
+        });
+        expect(refused.status, purpose).toBe(403);
+        expect(await refused.json()).toMatchObject({
+          error: "github_app_mismatch",
+          message: expect.stringContaining("Sign in again with the fleet's GitHub app"),
+        });
+      }
+    } finally {
+      await app.dispose();
     }
   });
 });
