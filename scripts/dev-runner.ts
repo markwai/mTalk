@@ -286,7 +286,7 @@ const resolveBaseDir = Effect.fn("dev-runner.resolveBaseDir")(function* (
     return yield* HostProcess.HomeDirectory;
   }
   if (configured?.startsWith("~/") || configured?.startsWith("~\\")) {
-    return path.resolve(yield* HostProcess.HomeDirectory, configured.slice(2));
+    return path.resolve(path.join(yield* HostProcess.HomeDirectory, configured.slice(2)));
   }
   if (configured) {
     return path.resolve(configured);
@@ -340,7 +340,11 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   host,
   port,
   devUrl,
-}: CreateDevRunnerEnvInput): Effect.fn.Return<NodeJS.ProcessEnv, never, Path.Path> {
+}: CreateDevRunnerEnvInput): Effect.fn.Return<
+  NodeJS.ProcessEnv,
+  never,
+  Path.Path | FileSystem.FileSystem
+> {
   const serverPort = port ?? BASE_SERVER_PORT + serverOffset;
   const webPort = BASE_WEB_PORT + webOffset;
   const configuredBaseDir = t3Home?.trim() || undefined;
@@ -357,14 +361,19 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   };
 
   const path = yield* Path.Path;
-  // The server stores an explicit home's state in userdata, which for ~/.mtalk is mTalk's live
-  // install and for ~/.t3 the separate upstream install. Left implicit, dev state goes to
-  // ~/.mtalk/dev. MTALK_HOME outranks T3CODE_HOME in the server, so it never passes through.
+  // The server stores an explicit home's state in <home>/userdata, which for ~/.mtalk is mTalk's
+  // live install and for ~/.t3 the separate upstream install. Guard the folder the server writes,
+  // not the name given: a home or its userdata can be another spelling of, or a link to, a live one.
+  // Left implicit, dev state goes to ~/.mtalk/dev.
   const userHome = yield* HostProcess.HomeDirectory;
-  const liveHomeMatches = yield* Effect.forEach([".mtalk", ".t3"], (dir) =>
-    isSameDirectory(resolvedBaseDir, path.join(userHome, dir)),
-  );
-  const isLiveHome = liveHomeMatches.some(Boolean);
+  const liveHomeMatches = yield* Effect.forEach([".mtalk", ".t3"], (dir) => {
+    const liveHome = path.join(userHome, dir);
+    return Effect.all([
+      isSameDirectory(resolvedBaseDir, liveHome),
+      isSameDirectory(path.join(resolvedBaseDir, "userdata"), path.join(liveHome, "userdata")),
+    ]);
+  });
+  const isLiveHome = liveHomeMatches.flat().some(Boolean);
   if (configuredBaseDir !== undefined && !isLiveHome) {
     output.T3CODE_HOME = resolvedBaseDir;
   } else {
@@ -374,6 +383,12 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
       );
     }
     delete output.T3CODE_HOME;
+  }
+  // The server reads MTALK_HOME before T3CODE_HOME, so an inherited one never passes through.
+  if (baseEnv.MTALK_HOME !== undefined) {
+    yield* Effect.logWarning(
+      "Ignoring MTALK_HOME: dev servers choose their home with T3CODE_HOME.",
+    );
   }
   delete output.MTALK_HOME;
 

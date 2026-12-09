@@ -8,6 +8,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { afterAll, assert, describe, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
@@ -240,6 +241,46 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           devUrl: undefined,
         }).pipe(Effect.provideService(HostProcess.HomeDirectory, "/home/dev"));
         assert.equal(env.MTALK_HOME, undefined);
+      }),
+    );
+
+    it.effect("refuses a home whose userdata leads into a live install", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const userHome = yield* fs.makeTempDirectoryScoped({ prefix: "dev-runner-home-" });
+        const liveUserdata = path.join(userHome, ".t3", "userdata");
+        yield* fs.makeDirectory(liveUserdata, { recursive: true });
+        const elsewhere = yield* fs.makeTempDirectoryScoped({ prefix: "dev-runner-link-" });
+        const viaUserdata = path.join(elsewhere, "via-userdata");
+        yield* fs.makeDirectory(viaUserdata);
+        yield* fs.symlink(liveUserdata, path.join(viaUserdata, "userdata"));
+        const homeLink = path.join(elsewhere, "home-link");
+        yield* fs.symlink(path.join(userHome, ".t3"), homeLink);
+        const isolated = path.join(elsewhere, "isolated");
+        yield* fs.makeDirectory(isolated);
+
+        const homeFor = (t3Home: string) =>
+          createDevRunnerEnv({
+            mode: "dev",
+            baseEnv: {},
+            serverOffset: 0,
+            webOffset: 0,
+            t3Home,
+            browser: undefined,
+            autoBootstrapProjectFromCwd: undefined,
+            logWebSocketEvents: undefined,
+            host: undefined,
+            port: undefined,
+            devUrl: undefined,
+          }).pipe(
+            Effect.provideService(HostProcess.HomeDirectory, userHome),
+            Effect.map((env) => env.T3CODE_HOME),
+          );
+
+        assert.equal(yield* homeFor(viaUserdata), undefined);
+        assert.equal(yield* homeFor(homeLink), undefined);
+        assert.equal(yield* homeFor(isolated), isolated);
       }),
     );
 

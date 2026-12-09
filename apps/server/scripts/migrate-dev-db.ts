@@ -665,9 +665,27 @@ export const runMigrateDevDb = Effect.fn("runMigrateDevDb")(function* (
     fs.realPath(sharedHome).pipe(Effect.orElseSucceed(() => sharedHome)),
     fs.realPath(t3Home).pipe(Effect.orElseSucceed(() => t3Home)),
   ]);
+  // Guard the folders this command writes, by identity: a firmlink, symlink or other spelling of a
+  // live home, or a userdata linked into one, must not pass.
+  const folderIdentity = (dir: string) =>
+    fs.stat(dir).pipe(
+      Effect.map((info) => Option.map(info.ino, (ino) => `${info.dev}:${ino}`)),
+      Effect.orElseSucceed(() => Option.none<string>()),
+    );
+  const sameFolder = Effect.fn(function* (left: string, right: string) {
+    const [l, r] = [yield* folderIdentity(left), yield* folderIdentity(right)];
+    return Option.isSome(l) && Option.isSome(r) && l.value === r.value;
+  });
+  const liveFolderHits = yield* Effect.forEach([sharedHome, t3Home], (home) =>
+    Effect.all([
+      sameFolder(baseDir, home),
+      sameFolder(path.join(baseDir, "userdata"), path.join(home, "userdata")),
+    ]),
+  );
   if (
     comparable(canonicalBaseDir) === comparable(canonicalSharedHome) ||
-    comparable(canonicalBaseDir) === comparable(canonicalT3Home)
+    comparable(canonicalBaseDir) === comparable(canonicalT3Home) ||
+    liveFolderHits.flat().some(Boolean)
   ) {
     return yield* new MigrateDevDbSharedHomeError();
   }
