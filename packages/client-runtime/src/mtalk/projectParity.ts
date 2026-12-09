@@ -144,10 +144,10 @@ export function buildProjectParity<T extends ProjectParityGroup>(
               ) ||
                 remoteUrls.has(normalizeGitRemoteUrl(record.snapshot.remoteUrl))),
           );
+          matchingClones.sort((a, b) => b.snapshot.sequence - a.snapshot.sequence);
           const clone =
             matchingClones.find((record) => record.snapshot.phase === "running") ??
             matchingClones.find((record) => record.copyingFiles) ??
-            matchingClones.find((record) => record.snapshot.phase !== "done") ??
             matchingClones[0];
           const state: ProjectParityState = group.isScratch
             ? { kind: "scratch" }

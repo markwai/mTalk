@@ -84,6 +84,7 @@ vi.mock("@react-navigation/native", () => ({
   useRoute: () => state.navigationState?.routes[state.navigationState.index],
   useNavigation: () => ({
     dispatch: state.dispatch,
+    goBack: () => state.dispatch({ type: "GO_BACK" }),
     isFocused: () => true,
     getState: () =>
       state.navigationState ?? {
@@ -371,13 +372,14 @@ it.each([
   },
 );
 
-function cloneAction() {
+function cloneAction(returnToSettings = false) {
   const action = findAction(
     renderScreen(() =>
       AddProjectDestinationScreen({
         environmentId: "environment",
         remoteUrl: "https://example.com/owner/repo.git",
         repositoryName: "repo",
+        returnToSettings,
       }),
     ),
     "Clone project",
@@ -406,6 +408,31 @@ describe("clone project permissions", () => {
 
     expect(NodeFS.existsSync(NodePath.join(state.baseDirectory, "repo"))).toBe(false);
     expect(state.projects).toEqual([]);
+  });
+
+  it("returns to Settings as soon as the tracked clone starts, without opening a draft", async () => {
+    state.scopes.add(AuthOrchestrationOperateScope);
+    state.dispatch.mockClear();
+    state.waitForProject.mockClear();
+    state.startCloneResult = Promise.resolve(AsyncResult.success({ projectId: "project-new" }));
+    state.existingProjects = [
+      {
+        environmentId: "environment",
+        id: "existing",
+        title: "repo",
+        workspaceRoot: NodePath.join(state.baseDirectory, "repo"),
+        repositoryIdentity: { canonicalKey: "example.com/owner/repo" },
+      },
+    ];
+    try {
+      await cloneAction(true)();
+      expect(state.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "GO_BACK" });
+      expect(state.waitForProject).not.toHaveBeenCalled();
+    } finally {
+      state.startCloneResult = null;
+      state.existingProjects = [];
+      state.dispatch.mockClear();
+    }
   });
 
   it.each([AuthSourceControlWriteScope, AuthOrchestrationOperateScope])(

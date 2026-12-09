@@ -181,6 +181,7 @@ export interface Preferences {
   readonly microphones?: ReadonlyArray<MicrophoneEntry>;
   /** On-device dictation model; unset or null means Apple Speech. */
   readonly deviceVoiceModelId?: string | null;
+  readonly projectParityMachines?: readonly string[];
   readonly projectGroupingEnabled?: boolean;
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
   readonly toolCallVisibility?: ToolCallVisibility;
@@ -282,6 +283,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     language?: string;
     microphones?: ReadonlyArray<MicrophoneEntry>;
     deviceVoiceModelId?: string | null;
+    projectParityMachines?: readonly string[];
     projectGroupingEnabled?: boolean;
     projectGroupingMode?: SidebarProjectGroupingMode;
     toolCallVisibility?: ToolCallVisibility;
@@ -392,6 +394,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
       (account): account is string => typeof account === "string",
     );
   }
+  if (Array.isArray(parsed.projectParityMachines)) {
+    preferences.projectParityMachines = parsed.projectParityMachines.filter(
+      (id): id is string => typeof id === "string",
+    );
+  }
+
   if (Array.isArray(parsed.collapsedProjectGroups)) {
     preferences.collapsedProjectGroups = parsed.collapsedProjectGroups.filter(
       (key): key is string => typeof key === "string",
