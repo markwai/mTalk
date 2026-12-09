@@ -974,7 +974,13 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         if (clonedThisRepo && tracked?.phase !== "done") {
           // Retry discards the folder, and a .git there may be a hand-made checkout or a clone
           // whose checkout failed. Neither is safe to delete or to call present.
-          if (NodeFS.existsSync(NodePath.join(project.workspaceRoot, ".git"))) occupied ??= project;
+          // Retry discards the clone's own destination, which a moved project no longer points at.
+          const folders = [
+            project.workspaceRoot,
+            tracked?.destinationPath ?? project.workspaceRoot,
+          ];
+          if (folders.some((folder) => NodeFS.existsSync(NodePath.join(folder, ".git"))))
+            occupied ??= project;
           else unfinished ??= project;
           continue;
         }
@@ -1014,7 +1020,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       if (unfinished === undefined && occupied !== undefined) {
         const tracked = yield* cloneTracker.get(occupied.projectId);
         return yield* new FleetError({
-          message: `The earlier clone into ${occupied.workspaceRoot} did not finish, and that folder now holds a Git repository. Check it and use it, or remove the project there and add the repository again.${tracked?.error ? ` Git said: ${tracked.error}` : ""}`,
+          message: `The earlier clone into ${tracked?.destinationPath ?? occupied.workspaceRoot} did not finish, and that folder now holds a Git repository. Check it and use it, or remove the project there and add the repository again.${tracked?.error ? ` Git said: ${tracked.error}` : ""}`,
         });
       }
 

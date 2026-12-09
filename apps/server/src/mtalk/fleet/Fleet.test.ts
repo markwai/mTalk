@@ -2225,6 +2225,33 @@ describe("project parity catalog", () => {
       ),
   );
 
+  it.effect("ensureRepo never retries over a repository at a moved project's clone folder", () =>
+    withServices(
+      Effect.gen(function* () {
+        const moved = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-moved-"));
+        const original = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-original-"));
+        NodeFS.mkdirSync(NodePath.join(original, ".git"));
+        try {
+          yield* registerProject("app", moved);
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) => Effect.succeed({ ...failedClone(id), destinationPath: original }),
+                retry: () => Effect.die("Retrying would discard the original folder"),
+              }),
+            ),
+          );
+          const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+          expect(failure.message).toContain("now holds a Git repository");
+          expect(NodeFS.existsSync(NodePath.join(original, ".git"))).toBe(true);
+        } finally {
+          NodeFS.rmSync(moved, { recursive: true, force: true });
+          NodeFS.rmSync(original, { recursive: true, force: true });
+        }
+      }),
+    ),
+  );
+
   it.effect("ensureRepo counts a finished clone as present while its identity loads", () =>
     withServices(
       Effect.gen(function* () {
