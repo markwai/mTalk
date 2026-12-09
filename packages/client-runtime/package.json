@@ -726,6 +726,10 @@
     "./mtalk/usage/*": {
       "types": "./src/mtalk/usage/*.ts",
       "default": "./src/mtalk/usage/*.ts"
+    },
+    "./mtalk/projectParity": {
+      "types": "./src/mtalk/projectParity.ts",
+      "default": "./src/mtalk/projectParity.ts"
     }
   },
   "scripts": {

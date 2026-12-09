@@ -65,6 +65,7 @@ import { Toggle, ToggleGroup } from "./ui/toggle-group";
 interface AddProjectToMachineRequest {
   readonly projectRef: ScopedProjectRef;
   readonly targetEnvironmentId: EnvironmentId | null;
+  readonly stayOnCurrentPage?: boolean;
   readonly onReady?: (target: ScopedProjectRef) => void;
 }
 
@@ -108,9 +109,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   const { environments } = useEnvironments();
   const logicalEnvironments = useLogicalProjectEnvironments(project, false);
   const availableTargets = useAddProjectTargets(project, logicalEnvironments);
-  const targets = request.onReady
-    ? availableTargets.filter((target) => target.environmentId === request.targetEnvironmentId)
-    : availableTargets;
+  const targets =
+    request.onReady || request.stayOnCurrentPage
+      ? availableTargets.filter((target) => target.environmentId === request.targetEnvironmentId)
+      : availableTargets;
   const [targetId, setTargetId] = useState(request.targetEnvironmentId);
   const target = targets.find((t) => t.environmentId === targetId) ?? targets[0] ?? null;
   const source = environments.find((env) => env.environmentId === request.projectRef.environmentId);
@@ -138,7 +140,8 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
   const destinationPath = pathOverride ?? defaultPath;
 
   const capabilities = source?.serverConfig?.environment.capabilities;
-  const canListFiles = capabilities?.ignoredFileListing === true;
+  const canListFiles =
+    source?.connection.phase === "connected" && capabilities?.ignoredFileListing === true;
   const canSearchFiles = canListFiles && capabilities?.ignoredFileSearch === true;
   const allIgnoredFiles = useEnvironmentQuery(
     project && canListFiles
@@ -255,7 +258,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
         const targetRef = scopeProjectRef(target.environmentId, projectId);
         close();
         if (request.onReady) request.onReady(targetRef);
-        else {
+        else if (!request.stayOnCurrentPage) {
           silenceProjectCloneToasts(targetRef);
           openClonedProject(targetRef);
         }

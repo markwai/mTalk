@@ -208,6 +208,9 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     }
     void navigate({
       to: item.to,
+      ...(item.id === "projects-missing"
+        ? { search: { project: undefined, machine: undefined, checkout: undefined } }
+        : {}),
       hash: targetId,
       replace: true,
       hashScrollIntoView: false,

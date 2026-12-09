@@ -97,6 +97,10 @@ const useFileCopies = create<{ copies: Readonly<Record<string, ProjectFileCopy>>
   copies: {},
 }));
 
+export function useProjectFileCopies() {
+  return useFileCopies((state) => state.copies);
+}
+
 function setFileCopy(key: string, copy: ProjectFileCopy | null) {
   useFileCopies.setState(({ copies }) => {
     const { [key]: _previous, ...rest } = copies;

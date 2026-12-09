@@ -563,3 +563,26 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **Still works when:** `packages/contracts/src/settings.test.ts` (`composer context strip default`),
   `apps/desktop/src/settings/DesktopClientSettings.test.ts`, and
   `apps/web/src/components/ChatView.machinePick.browser.test.tsx` pass.
+
+### Project parity in Settings (web and desktop)
+
+- **What it does:** Projects shows repository presence across saved machines, up to three machine
+  columns with a remembered swap menu, a missing filter, and a scoped missing group. Checkouts
+  lists missing machines and repository checkouts outside the current sidebar group. Add reuses
+  tracked cloning while Settings stays open, with progress, file-copy errors, cancel and retry.
+- **Upstream files touched:** `packages/client-runtime/package.json` exports the pure fork model;
+  `apps/web/src/components/settings/ProjectsSettings.tsx` enables the chooser hook in
+  `SettingsScopeNotice.tsx`; `ProjectSettingsPanel.tsx` adds the checkout rows;
+  `AddProjectToMachineDialog.tsx` adds the stay-on-page option and omits ignored-file listing for
+  offline sources; `apps/web/src/lib/addProjectToMachine.ts` exposes existing file-copy state;
+  `apps/web/src/components/settings/settingsSearch.ts`, `SettingsSidebarNav.tsx`, and
+  `apps/web/src/components/CommandPaletteSettingsItems.tsx` expose the missing-filter entry;
+  `apps/web/src/i18n/translations/*.json` contain the copy.
+  `ProjectSettingsPanel.logic.test.ts` aligns two existing expectations with mTalk branding.
+  Fork-only implementation: `packages/client-runtime/src/mtalk/projectParity*` and
+  `apps/web/src/mtalk/projects/`; `FleetSettingsPanel.tsx` adds only a link on the catalog card.
+- **On conflict:** keep the upstream chooser and checkout controls, reapply the small fork hooks,
+  and retain the dialog option without changing existing Run on navigation. Presence uses the
+  repository identity of origin, and the view adds no RPC, polling or wire contracts.
+- **Still works when:** parity model tests and targeted Settings checks pass; a real client shows
+  missing machines and can clone, cancel and retry while staying in Settings.
