@@ -24,12 +24,20 @@ import {
   prKey,
   threadKey,
   readWorkstreamTag,
+  reviewStatus,
   type LaneMove,
   type LaneNextStep,
   type ReviewPhase,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
-import { nextStepLabel, reviewLabel, ReviewerChips } from "./ReviewStatus";
+import {
+  nextStepLabel,
+  reviewLabel,
+  ReviewerChips,
+  reviewStatusLabel,
+  ReviewStatusLine,
+} from "./ReviewStatus";
+import { useWorkstreamState } from "./state";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Button } from "../../components/ui/button";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../../components/ui/tooltip";
@@ -84,34 +92,38 @@ export function PrState({
   blocker?: LaneNextStep["blocker"];
 }) {
   const gt = useGT();
+  const now = useWorkstreamState((st) => st.now);
   const s = pr.snapshot;
-  const labels = phase
-    ? [reviewLabel(phase, gt)]
-    : !s
-      ? [gt`Not loaded yet`]
-      : [
-          s.state === "merged"
-            ? gt`Merged`
-            : s.state === "closed"
-              ? gt`Closed without merging`
-              : s.isDraft
-                ? gt`Draft`
-                : gt`Open`,
-          s.reviewDecision === "approved"
-            ? gt`Approved`
-            : s.reviewDecision === "changes-requested" || blocker === "changes"
-              ? gt`Changes requested`
-              : "",
-          s.checksState === "failing" || blocker === "checks"
-            ? gt`Failing checks`
-            : s.checksState === "pending"
-              ? gt`Checks running`
-              : s.checksState === "passing"
-                ? gt`Checks passed`
+  const status = reviewStatus(pr);
+  const labels = status
+    ? [reviewStatusLabel(status, gt, now)]
+    : phase
+      ? [reviewLabel(phase, gt)]
+      : !s
+        ? [gt`Not loaded yet`]
+        : [
+            s.state === "merged"
+              ? gt`Merged`
+              : s.state === "closed"
+                ? gt`Closed without merging`
+                : s.isDraft
+                  ? gt`Draft`
+                  : gt`Open`,
+            s.reviewDecision === "approved"
+              ? gt`Approved`
+              : s.reviewDecision === "changes-requested" || blocker === "changes"
+                ? gt`Changes requested`
                 : "",
-          s.mergeability === "conflicting" || blocker === "conflicts" ? gt`Conflicts` : "",
-          blocker === "behind" || blocker === "rebase" ? gt`Update branch` : "",
-        ];
+            s.checksState === "failing" || blocker === "checks"
+              ? gt`Failing checks`
+              : s.checksState === "pending"
+                ? gt`Checks running`
+                : s.checksState === "passing"
+                  ? gt`Checks passed`
+                  : "",
+            s.mergeability === "conflicting" || blocker === "conflicts" ? gt`Conflicts` : "",
+            blocker === "behind" || blocker === "rebase" ? gt`Update branch` : "",
+          ];
   return (
     <span className="text-xs text-muted-foreground">{labels.filter(Boolean).join(" · ")}</span>
   );
@@ -170,7 +182,9 @@ function ReviewPrs({
             </a>
             <PrState pr={l.pr} phase={l.phase} />
           </div>
-          {l.phase ? <ReviewerChips phase={l.phase} now={now} /> : null}
+          {l.phase ? (
+            <ReviewerChips phase={l.phase} now={now} timed={!!reviewStatus(l.pr)} />
+          ) : null}
         </div>
       ))}
     </div>
@@ -337,7 +351,7 @@ function LaneRow({
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
           {showNextStep ? (
             <span className={lane.move === "you" ? "font-medium" : "text-muted-foreground"}>
-              {nextStepLabel(lane, gt)}
+              {nextStepLabel(lane, gt, now)}
             </span>
           ) : null}
           {next === "ready" &&
@@ -363,7 +377,12 @@ function LaneRow({
           {lane.pr && !lane.pr.snapshot ? <PrState pr={lane.pr} /> : null}
         </div>
       ) : null}
-      {lane.phase ? <ReviewerChips phase={lane.phase} now={now} /> : null}
+      {lane.status && next !== "no-reviewers" && next !== "babysit" ? (
+        <p className="mt-1 text-xs">
+          <ReviewStatusLine parts={lane.status} now={now} />
+        </p>
+      ) : null}
+      {lane.phase ? <ReviewerChips phase={lane.phase} now={now} timed={!!lane.status} /> : null}
       {next === "waiting" &&
       lane.phase?.kind === "waiting" &&
       !lane.phase.waitingSince &&

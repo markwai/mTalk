@@ -1279,30 +1279,35 @@ describe("pull request review summary", () => {
           {
             state: "CHANGES_REQUESTED",
             isMinimized: false,
+            submittedAt: "2026-07-03T00:00:00Z",
             author: user("esibleyhamming"),
             commit: { oid: "old-head" },
           },
           {
             state: "APPROVED",
             isMinimized: false,
+            submittedAt: "2026-07-04T00:00:00Z",
             author: user("zoe"),
             commit: { oid: "new-head" },
           },
           ...["bot1", "bot5"].map((login) => ({
             state: "CHANGES_REQUESTED",
             isMinimized: false,
+            submittedAt: null,
             author: { __typename: "Bot", login },
             commit: { oid: "new-head" },
           })),
           {
             state: "APPROVED",
             isMinimized: false,
+            submittedAt: null,
             author: user("mark"),
             commit: { oid: "new-head" },
           },
           {
             state: "CHANGES_REQUESTED",
             isMinimized: true,
+            submittedAt: null,
             author: user("hidden"),
             commit: { oid: "new-head" },
           },
@@ -1368,8 +1373,13 @@ describe("pull request review summary", () => {
       requestedCount: 6,
       verdicts: [
         { login: "amy", state: "dismissed", onHead: false },
-        { login: "esibleyhamming", state: "changes-requested", onHead: false },
-        { login: "zoe", state: "approved", onHead: true },
+        {
+          login: "esibleyhamming",
+          state: "changes-requested",
+          onHead: false,
+          at: "2026-07-03T00:00:00Z",
+        },
+        { login: "zoe", state: "approved", onHead: true, at: "2026-07-04T00:00:00Z" },
       ],
       commented: ["colleague"],
       otherReviewerCount: 5,
@@ -1377,6 +1387,7 @@ describe("pull request review summary", () => {
       requiredChecksState: "passing",
       autoMergeEnabled: false,
       inMergeQueue: false,
+      checksSettledAt: null,
     });
     expect(toPullRequestSummary({ ...pr, timelineItems: { nodes: [] } }).review?.waitingSince).toBe(
       pr.createdAt,
@@ -1419,6 +1430,7 @@ describe("pull request review summary", () => {
             nodes: [...logins, " z-reviewer ", " "].map((login) => ({
               state: login.trim() === "z-reviewer" ? "CHANGES_REQUESTED" : "APPROVED",
               isMinimized: false,
+              submittedAt: null,
               author: user(login),
               commit: { oid: "head" },
             })),
@@ -1445,5 +1457,118 @@ describe("pull request review summary", () => {
       { login: "z-reviewer", state: "changes-requested", onHead: true },
     ]);
     expect(review.commented).toEqual(["Z-commenter", ...commenters.slice(0, 11)]);
+  });
+
+  it("counts no bot as a reviewer, times settled checks and keeps only human-opened open threads", () => {
+    const bot = (login: string) => ({ __typename: "Bot", login });
+    const thread = (opener: object, latest: object, createdAt: string, isResolved = false) => ({
+      isResolved,
+      opener: { nodes: [{ author: opener }] },
+      latest: { nodes: [{ createdAt, author: latest }] },
+    });
+    const contexts = (nodes: ReadonlyArray<object>, hasNextPage = false) => ({
+      nodes: [
+        {
+          commit: {
+            statusCheckRollup: { state: "SUCCESS", contexts: { pageInfo: { hasNextPage }, nodes } },
+          },
+        },
+      ],
+    });
+    const checks = [
+      { __typename: "CheckRun", completedAt: "2026-07-05T01:00:00Z" },
+      { __typename: "StatusContext", createdAt: "2026-07-05T02:00:00Z" },
+    ];
+    const pr = decodeSummaryResult({
+      repository: {
+        pullRequest: row({
+          number: 16360,
+          additions: 1,
+          deletions: 1,
+          changedFiles: 1,
+          closedAt: null,
+          author: user("mark", { name: null, avatarUrl: "https://example.com/mark.png" }),
+          mergeStateStatus: "BLOCKED",
+          headRefOid: "head",
+          autoMergeRequest: null,
+          isInMergeQueue: false,
+          reviewRequests: {
+            totalCount: 6,
+            nodes: ["a", "b", "c", "d", "e", "f"].map((login) => ({
+              requestedReviewer: user(login),
+            })),
+          },
+          latestOpinionatedReviews: {
+            nodes: [
+              {
+                state: "APPROVED",
+                isMinimized: false,
+                submittedAt: "2026-07-05T00:00:00Z",
+                author: bot("cubic-dev-ai"),
+                commit: { oid: "head" },
+              },
+            ],
+          },
+          latestReviews: {
+            nodes: ["cubic-dev-ai", "devin-ai-integration", "chatgpt-codex-connector"].map(
+              (login) => ({
+                state: login === "cubic-dev-ai" ? "APPROVED" : "COMMENTED",
+                isMinimized: false,
+                authorAssociation: "NONE",
+                author: bot(login),
+              }),
+            ),
+          },
+          reviewThreads: {
+            nodes: [
+              thread(bot("devin-ai-integration"), user("mark"), "2026-07-05T05:00:00Z"),
+              thread(user("mark"), user("mark"), "2026-07-05T06:00:00Z"),
+            ],
+          },
+          commits: contexts(checks),
+        }),
+      },
+    }).repository!.pullRequest!;
+    const review = toPullRequestSummary(pr).review!;
+    expect(review.verdicts).toEqual([]);
+    expect(review.commented).toEqual([]);
+    expect(review.otherReviewerCount).toBe(3);
+    expect(review.checksSettledAt).toBe("2026-07-05T02:00:00Z");
+    expect(review.openThreads).toEqual({ count: 0, lastReplyAt: null });
+
+    const settled = (commits: object) =>
+      toPullRequestSummary({ ...pr, commits } as typeof pr).review!.checksSettledAt;
+    expect(
+      settled(contexts([...checks, { __typename: "CheckRun", completedAt: null }])),
+    ).toBeNull();
+    expect(settled(contexts(checks, true))).toBeNull();
+    expect(
+      settled({
+        nodes: [
+          {
+            commit: {
+              statusCheckRollup: {
+                ...contexts(checks).nodes[0]!.commit.statusCheckRollup,
+                state: "PENDING",
+              },
+            },
+          },
+        ],
+      }),
+    ).toBeNull();
+    expect(settled({ nodes: [{ commit: { statusCheckRollup: null } }] })).toBeNull();
+
+    const withThreads = toPullRequestSummary({
+      ...pr,
+      reviewThreads: {
+        nodes: [
+          ...pr.reviewThreads!.nodes!,
+          thread(user("amy"), user("zoe"), "2026-07-05T07:00:00Z", true),
+          thread(user("amy"), user("mark"), "2026-07-05T03:00:00Z"),
+          thread(user("zoe"), bot("chatgpt-codex-connector"), "2026-07-05T09:00:00Z"),
+        ],
+      },
+    } as typeof pr).review!;
+    expect(withThreads.openThreads).toEqual({ count: 2, lastReplyAt: "2026-07-05T03:00:00Z" });
   });
 });

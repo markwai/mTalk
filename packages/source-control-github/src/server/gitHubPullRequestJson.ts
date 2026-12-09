@@ -1081,7 +1081,9 @@ function toReviewSummary(
           : review.state === "DISMISSED"
             ? ("dismissed" as const)
             : null;
-    return state === null ? [] : [{ login, state, onHead: review.commit?.oid === pr.headRefOid }];
+    if (state === null) return [];
+    const at = trimmed(review.submittedAt);
+    return [{ login, state, onHead: review.commit?.oid === pr.headRefOid, ...(at ? { at } : {}) }];
   });
   const verdictLogins = new Set(verdicts.map(({ login }) => login.toLowerCase()));
   const commented = new Set<string>();
@@ -1117,6 +1119,54 @@ function toReviewSummary(
     requiredChecksState,
     autoMergeEnabled: pr.autoMergeRequest !== null,
     inMergeQueue: pr.isInMergeQueue,
+    checksSettledAt: checksSettledAt(pr),
+    ...openThreads(pr, author),
+  };
+}
+
+const latestOf = (times: ReadonlyArray<string | null>) =>
+  times.reduce<string | null>(
+    (latest, at) => (at !== null && (latest === null || at > latest) ? at : latest),
+    null,
+  );
+
+function checksSettledAt(pr: SummarizedPullRequest): string | null {
+  const rollup = nodesOf(pr.commits)[0]?.commit.statusCheckRollup;
+  const contexts = rollup?.contexts;
+  if (!contexts || contexts.pageInfo.hasNextPage) return null;
+  if (rollup.state === "PENDING" || rollup.state === "EXPECTED") return null;
+  const times = nodesOf(contexts).map((check) =>
+    check.__typename === "CheckRun"
+      ? trimmed(check.completedAt)
+      : check.__typename === "StatusContext"
+        ? trimmed(check.createdAt)
+        : null,
+  );
+  return times.length > 0 && times.every((at) => at !== null) ? latestOf(times) : null;
+}
+
+function openThreads(
+  pr: SummarizedPullRequest,
+  author: string | undefined,
+): Pick<PullRequestReviewSummary, "openThreads"> {
+  if (pr.reviewThreads === undefined) return {};
+  const human = <A extends { readonly __typename: string }>(
+    actor: A | null | undefined,
+  ): actor is A => !!actor && actor.__typename !== "Bot";
+  const open = nodesOf(pr.reviewThreads).filter((thread) => {
+    const opener = nodesOf(thread.opener)[0]?.author;
+    return !thread.isResolved && human(opener) && opener.login.toLowerCase() !== author;
+  });
+  return {
+    openThreads: {
+      count: open.length,
+      lastReplyAt: latestOf(
+        open.map((thread) => {
+          const latest = nodesOf(thread.latest)[0];
+          return human(latest?.author) ? trimmed(latest.createdAt) : null;
+        }),
+      ),
+    },
   };
 }
 

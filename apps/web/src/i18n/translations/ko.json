@@ -22761,5 +22761,23 @@
     ", turn on Fleet links on this Mac in Settings → Environments."
   ],
   "ce5be1dde602b583": "Linked via fleet",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
+  "9e116fcf78caf6e2": [["who"], "님이 ", ["age"], " 변경 요청함"],
+  "3adbd99b57008446": [["who"], "님이 변경 요청함"],
+  "8b50d2597caf5129": [["who"], "님이 ", ["age"], " 승인함"],
+  "e5f59b1915e2b1a3": [["who"], "님이 승인함"],
+  "3b6fcba6437fa03e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["열린 스레드 ", ["count"], "개"]
+      }
+    ]
+  ],
+  "0ca42c0836aa5bd9": ["마지막 답글 ", ["age"]],
+  "2103c3b9542df592": [["count"], "명 대기 중"],
+  "cc9ee86a7baf4161": "아직 아무도 시작하지 않음",
+  "8541ee7487bb5c9c": [["age"], " 요청됨"],
+  "9688e05bb0bb7906": [["age"], " 검사 통과"]
 }

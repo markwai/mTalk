@@ -48,12 +48,37 @@ query PullRequestSummary(
         nodes {
           state
           isMinimized
+          submittedAt
           author {
             __typename
             login
           }
           commit {
             oid
+          }
+        }
+      }
+      # Open review threads and their latest reply. Each thread nests two one-comment connections,
+      # so the latest 25 keep a ten-alias batch near five rate-limit points.
+      reviewThreads(last: 25) @include(if: $review) {
+        nodes {
+          isResolved
+          opener: comments(first: 1) {
+            nodes {
+              author {
+                __typename
+                login
+              }
+            }
+          }
+          latest: comments(last: 1) {
+            nodes {
+              createdAt
+              author {
+                __typename
+                login
+              }
+            }
           }
         }
       }
@@ -98,6 +123,20 @@ query PullRequestSummary(
           commit {
             statusCheckRollup {
               state
+              contexts(first: 100) @include(if: $review) {
+                pageInfo {
+                  hasNextPage
+                }
+                nodes {
+                  __typename
+                  ... on CheckRun {
+                    completedAt
+                  }
+                  ... on StatusContext {
+                    createdAt
+                  }
+                }
+              }
             }
           }
         }

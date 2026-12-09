@@ -24040,5 +24040,24 @@
     ", turn on Fleet links on this Mac in Settings → Environments."
   ],
   "ce5be1dde602b583": "Linked via fleet",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
+  "9e116fcf78caf6e2": [["who"], " hat ", ["age"], " Änderungen angefordert"],
+  "3adbd99b57008446": [["who"], " hat Änderungen angefordert"],
+  "8b50d2597caf5129": ["Genehmigt von ", ["who"], " ", ["age"]],
+  "e5f59b1915e2b1a3": ["Genehmigt von ", ["who"]],
+  "3b6fcba6437fa03e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offener Thread"],
+        "other": [["count"], " offene Threads"]
+      }
+    ]
+  ],
+  "0ca42c0836aa5bd9": ["letzte Antwort ", ["age"]],
+  "2103c3b9542df592": ["wartet auf ", ["count"]],
+  "cc9ee86a7baf4161": "Noch niemand hat angefangen",
+  "8541ee7487bb5c9c": ["angefragt ", ["age"]],
+  "9688e05bb0bb7906": ["Prüfungen bestanden ", ["age"]]
 }

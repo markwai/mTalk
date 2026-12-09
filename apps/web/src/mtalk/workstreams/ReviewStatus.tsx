@@ -1,9 +1,11 @@
 import {
   isLocalToday,
   type ReviewPhase,
+  type ReviewStatusPart,
   type Workstream,
   workingDaysSince,
 } from "@t3tools/client-runtime/mtalk/workstreams";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { part, plural, useGT } from "gt-react";
 import {
   CheckIcon,
@@ -54,7 +56,90 @@ export function reviewLabel(phase: ReviewPhase, gt: Gt) {
   }
 }
 
-export function nextStepLabel(lane: Workstream["lanes"][number], gt: Gt, target = false) {
+/** The review status line: each fact in order, with its age where the host gave a time. */
+export function reviewStatusLabel(parts: readonly ReviewStatusPart[], gt: Gt, now: number) {
+  const ago = (at: string) => formatRelativeTimeLabel(at, now);
+  const lead = (p: { readonly who: string; readonly more: number }) =>
+    p.more ? gt`${{ first: p.who }} +${{ more: p.more }}` : p.who;
+  return parts
+    .flatMap((p) => {
+      switch (p.kind) {
+        case "changes":
+          return p.at
+            ? gt`${{ who: lead(p) }} requested changes ${{ age: ago(p.at) }}`
+            : gt`${{ who: lead(p) }} requested changes`;
+        case "approved":
+          return p.at
+            ? gt`Approved by ${{ who: lead(p) }} ${{ age: ago(p.at) }}`
+            : gt`Approved by ${{ who: lead(p) }}`;
+        case "rereview":
+          return gt`Re-review: ${{ who: names(p.who, gt) }}`;
+        case "commented":
+          return gt`${{ who: names(p.who, gt) }} commented`;
+        case "threads":
+          return [
+            gt`${plural(
+              { count: p.count },
+              {
+                one: part`${{ count: p.count }} thread open`,
+                other: part`${{ count: p.count }} threads open`,
+              },
+            )}`,
+            p.lastReplyAt ? gt`last reply ${{ age: ago(p.lastReplyAt) }}` : "",
+          ];
+        case "waiting-on":
+          return gt`waiting on ${{ count: p.count }}`;
+        case "not-started":
+          return gt`No one has started`;
+        case "no-reviewers":
+          return gt`No reviewers requested`;
+        case "checks-running":
+          return gt`Checks running`;
+        case "requested":
+          return gt`requested ${{ age: ago(p.at) }}`;
+        case "checks-passed":
+          return gt`checks passed ${{ age: ago(p.at) }}`;
+      }
+    })
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Nobody has picked it up for two working days, so it reads as a warning. */
+export function reviewStatusStale(parts: readonly ReviewStatusPart[], now: number) {
+  const requested = parts.find((p) => p.kind === "requested");
+  return (
+    parts[0]?.kind === "not-started" &&
+    requested?.kind === "requested" &&
+    workingDaysSince(requested.at, now) >= 2
+  );
+}
+
+export function ReviewStatusLine({
+  parts,
+  now,
+  className = "",
+}: {
+  parts: readonly ReviewStatusPart[];
+  now: number;
+  className?: string;
+}) {
+  const gt = useGT();
+  return (
+    <span
+      className={`${className} ${reviewStatusStale(parts, now) ? "text-warning" : "text-muted-foreground"}`}
+    >
+      {reviewStatusLabel(parts, gt, now)}
+    </span>
+  );
+}
+
+export function nextStepLabel(
+  lane: Workstream["lanes"][number],
+  gt: Gt,
+  now: number,
+  target = false,
+) {
   const kind = lane.nextStep.kind;
   const label =
     kind === "answer"
@@ -85,9 +170,11 @@ export function nextStepLabel(lane: Workstream["lanes"][number], gt: Gt, target 
                       ? gt`Nobody's move`
                       : kind === "done"
                         ? gt`Done`
-                        : lane.phase
-                          ? reviewLabel(lane.phase, gt)
-                          : lane.title;
+                        : lane.status
+                          ? reviewStatusLabel(lane.status, gt, now)
+                          : lane.phase
+                            ? reviewLabel(lane.phase, gt)
+                            : lane.title;
   if (!target) return label;
   if (lane.pr) return gt`${{ label }} · #${{ number: lane.pr.number }}`;
   return gt`${{ label }} · ${{ title: lane.title }}`;
@@ -131,9 +218,19 @@ function Chip({ icon, label, children }: { icon: ReactNode; label: string; child
 }
 
 /** Who stands where on one pull request; non-teammates are only counted. */
-export function ReviewerChips({ phase, now }: { phase: ReviewPhase; now: number }) {
+export function ReviewerChips({
+  phase: given,
+  now,
+  timed = false,
+}: {
+  phase: ReviewPhase;
+  now: number;
+  /** A status line above already shows the wait and running checks. */
+  timed?: boolean;
+}) {
   const gt = useGT();
-  if (phase.kind !== "waiting") return null;
+  if (given.kind !== "waiting") return null;
+  const phase = timed ? { ...given, waitingSince: null, checksRunning: false } : given;
   const shown = phase.notStarted.length + phase.teams.length;
   const facts = [
     phase.pending > shown ? gt`+${{ count: phase.pending - shown }} more requested` : "",
