@@ -21,6 +21,7 @@ import {
   threadStep,
   threadTone,
   prTone,
+  laneMove,
   coveredActivity,
   briefTrigger,
   shouldPlace,
@@ -294,7 +295,10 @@ describe("list and lanes", () => {
       now,
     ).workstreams[0]!;
     expect(unknown.section).not.toBe("settled");
-    expect(unknown.lanes).toHaveLength(0);
+    expect(unknown.lanes).toHaveLength(1);
+    expect(unknown.lanes[0]?.threads).toEqual([
+      { ...settled, pullRequests: [pr({}, { snapshot: null })] },
+    ]);
     expect(unknown.prs).toHaveLength(1);
   });
   it("keeps needs-you global but excludes personal, hidden, nested, scheduled and snoozed rows", () => {
@@ -670,6 +674,124 @@ describe("reviewPhase", () => {
   const phase = (r: ReturnType<typeof review>, snap = {}, threads = [idle]) =>
     reviewPhase(pr({ review: r, ...snap }), threads);
 
+  it("groups every lane by whose move while preserving sidebar urgency", () => {
+    const cases: readonly [
+      string,
+      Partial<WorkstreamThread>,
+      ThreadPullRequestLink | null,
+      string,
+      string,
+    ][] = [
+      ["question", { waiting: true, working: true }, null, "you", "answer"],
+      ["reply", { reply: true }, null, "you", "reply"],
+      ["failed", { failed: true }, null, "you", "restart"],
+      ["stopped", { interrupted: true }, null, "you", "restart"],
+      ["working", { working: true }, null, "agents", "working"],
+      ["idle", {}, null, "parked", "idle"],
+      ["snoozed", { snoozed: true, reply: true }, null, "parked", "snoozed"],
+      ["settled", { settledAt: idle.updatedAt }, null, "done", "done"],
+      [
+        "ready",
+        {},
+        pr({ review: review({ hostDecision: "approved", mergeState: "clean" }) }),
+        "you",
+        "ready",
+      ],
+      [
+        "no reviewers",
+        {},
+        pr({ review: review({ requested: [], requestedCount: 0 }) }),
+        "you",
+        "no-reviewers",
+      ],
+      ["blocker unattended", {}, pr({ checksState: "failing" }), "you", "babysit"],
+      ["blocker working", { working: true }, pr({ checksState: "failing" }), "agents", "working"],
+      ["queued", {}, pr({ review: review({ autoMergeEnabled: true }) }), "agents", "queued"],
+      ["review", {}, pr({ review: review() }), "reviewers", "waiting"],
+      [
+        "checks with agent",
+        { working: true },
+        pr({ checksState: "pending", review: review({ requiredChecksState: "pending" }) }),
+        "agents",
+        "working",
+      ],
+      [
+        "stacked",
+        {},
+        pr(
+          { review: review() },
+          {
+            number: 2,
+            stack: {
+              kind: "native",
+              id: "s",
+              number: 9,
+              url: "https://github.com/acme/app/stack/9",
+              base: "main",
+              layers: [
+                { number: 1, headBranch: "a", state: "open" },
+                { number: 2, headBranch: "b", state: "open" },
+              ],
+            },
+          },
+        ),
+        "reviewers",
+        "stacked",
+      ],
+      ["draft", {}, pr({ isDraft: true }), "parked", "draft"],
+      ["draft checks", {}, pr({ isDraft: true, checksState: "failing" }), "parked", "draft"],
+      ["merged unsettled", {}, pr({ state: "merged" }), "you", "settle"],
+      ["closed unsettled", {}, pr({ state: "closed" }), "you", "settle"],
+      ["merged settled", { settledAt: idle.updatedAt }, pr({ state: "merged" }), "done", "done"],
+    ];
+    for (const [name, flags, link, move, kind] of cases) {
+      const t = thread(name, { ...flags, tags: ["ws:Feature"], pullRequests: link ? [link] : [] });
+      const lane = groupWorkstreams([t], accounts, now).workstreams[0]!.lanes[0]!;
+      expect([lane.move, lane.nextStep.kind], name).toEqual([move, kind]);
+      expect(laneMove(lane, now), name).toBe(move);
+    }
+    const waiting = pr({ review: review() });
+    const ready = pr(
+      { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+      { number: 2 },
+    );
+    const mixed = groupWorkstreams(
+      [
+        thread("review", { tags: ["ws:Mixed"], pullRequests: [waiting] }),
+        thread("ready", { tags: ["ws:Mixed"], pullRequests: [ready] }),
+        thread("idle", { tags: ["ws:ReviewIdle"] }),
+        thread("review idle", { tags: ["ws:ReviewIdle"], pullRequests: [waiting] }),
+        thread("settled", { tags: ["ws:ReviewIdle"], settledAt: idle.updatedAt }),
+      ],
+      accounts,
+      now,
+    ).workstreams;
+    expect(mixed.find((w) => w.name === "Mixed")).toMatchObject({
+      section: "working",
+      inReview: [expect.anything()],
+    });
+    expect(mixed.find((w) => w.name === "ReviewIdle")).toMatchObject({
+      section: "review",
+      tone: "review",
+    });
+    const many = groupWorkstreams(
+      [
+        thread("both", { tags: ["ws:Many"], pullRequests: [waiting, ready] }),
+        thread("unknown", {
+          tags: ["ws:Many"],
+          pullRequests: [pr({}, { snapshot: null, number: 3 })],
+        }),
+        thread("done", { tags: ["ws:Many"], settledAt: idle.updatedAt }),
+      ],
+      accounts,
+      now,
+    ).workstreams[0]!;
+    expect(many.lanes.flatMap((l) => l.threads.map((t) => t.threadId)).toSorted()).toEqual([
+      "both",
+      "done",
+      "unknown",
+    ]);
+  });
   it("reads a stale automated lock on an old commit as a re-review, not a blocker", () => {
     // HammingHQ/signalspace#16244: re-requested lock, optional check failing.
     const p = phase(
@@ -822,6 +944,8 @@ describe("reviewPhase", () => {
     // The brief follows the page: Beta's agent owns the PR, so Alpha's brief says agents.
     const alpha = busy.workstreams.find((w) => w.name === "Alpha")!;
     expect(coveredActivity(alpha.threads, alpha.prs, alpha.lanes).prs[0]?.phase).toBe("agents");
+    expect(alpha.lanes[0]?.move).toBe("agents");
+    expect(laneMove(alpha.lanes[0]!, now)).toBe("agents");
     // A fresh blocker on settled work comes back to Working instead of hiding in Not active.
     const blocked = groupWorkstreams(
       [{ ...done, pullRequests: [pr({ review: review({ requiredChecksState: "failing" }) })] }],

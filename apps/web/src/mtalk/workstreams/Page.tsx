@@ -6,22 +6,31 @@ import { WorkstreamChat } from "./Chat";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { RelativeAge } from "./RelativeAge";
 import { useWorkstreamAvailability } from "./availability";
+import { WorkstreamUpdates } from "./Updates";
 import { WorkstreamBrief } from "./Brief";
-import { WorkstreamHeaderActions, Moves, BabysitPrs, ThreadControls } from "./Actions";
+import {
+  WorkstreamHeaderActions,
+  Moves,
+  BabysitPrs,
+  BabysitButton,
+  ThreadControls,
+} from "./Actions";
 import { Link, Navigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, part, plural, useGT } from "gt-react";
 import { useState, type ReactNode } from "react";
 import type { WorkstreamThread, ThreadPullRequestLink } from "@t3tools/contracts";
 import {
   prKey,
   threadKey,
   readWorkstreamTag,
+  type LaneMove,
   type ReviewPhase,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
-import { reviewLabel, ReviewerChips } from "./ReviewStatus";
+import { nextStepLabel, reviewLabel, ReviewerChips } from "./ReviewStatus";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Button } from "../../components/ui/button";
+import { Tooltip, TooltipTrigger, TooltipPopup } from "../../components/ui/tooltip";
 import { Checkbox } from "../../components/ui/checkbox";
 import { SidebarInset, SidebarTrigger } from "../../components/ui/sidebar";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -29,7 +38,7 @@ import { useWorkstreams } from "./hooks";
 import { StateDot, WorkstreamAvailability } from "./Chrome";
 import { OrganizeDialog } from "./OrganizeDialog";
 
-export function Panel({ title, children }: { title: ReactNode; children: ReactNode }) {
+function Panel({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <section className="min-w-0 rounded-lg border bg-card p-4 wrap-anywhere">
       <h2 className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -175,10 +184,88 @@ function ReviewPrs({
     </div>
   );
 }
-function Lanes({ workstream }: { workstream: Workstream }) {
+const moveTone = {
+  you: "you",
+  agents: "moving",
+  reviewers: "review",
+  parked: "done",
+  done: "done",
+} as const;
+function WorkstreamTally({ workstream }: { workstream: Workstream }) {
+  const gt = useGT();
+  const labels = {
+    you: (count: number) => gt`${{ count }} yours`,
+    agents: (count: number) => gt`${{ count }} with agents`,
+    reviewers: (count: number) => gt`${{ count }} with reviewers`,
+    parked: (count: number) => gt`${{ count }} parked`,
+  };
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      {(["you", "agents", "reviewers", "parked"] as const).map((move) => {
+        const count = workstream.lanes.filter((l) => l.move === move).length;
+        return count ? (
+          <span key={move} className="inline-flex items-center gap-1">
+            <StateDot tone={moveTone[move]} />
+            {labels[move](count)}
+          </span>
+        ) : null;
+      })}
+    </div>
+  );
+}
+function LaneThreads({ lane, name }: { lane: Workstream["lanes"][number]; name: string }) {
+  const data = useWorkstreams();
+  const gt = useGT();
+  const [moving, setMoving] = useState<readonly WorkstreamThread[] | null>(null);
+  return (
+    <>
+      {lane.threads.map((t) => {
+        const state = t.settledAt
+          ? gt`Settled`
+          : t.snoozed
+            ? gt`Snoozed`
+            : t.waiting
+              ? gt`Waiting on you`
+              : t.working
+                ? gt`Working`
+                : t.failed || t.interrupted
+                  ? gt`Stopped mid-run`
+                  : gt`Idle`;
+        return (
+          <div
+            key={threadKey(t)}
+            className="mt-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-dashed pt-2 text-xs text-muted-foreground"
+          >
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="min-w-0 break-words text-foreground">
+                <ThreadLink thread={t} />
+              </span>
+              <span>
+                {data.environments.presentationById.get(t.environmentId)?.entry.target.label ??
+                  gt`Unknown machine`}{" "}
+                · {state} · <RelativeAge time={t.updatedAt} />
+              </span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              <ThreadControls thread={t} name={name} />
+              <MoveButton thread={t} selectable={false} onClick={() => setMoving([t])} />
+            </div>
+          </div>
+        );
+      })}
+      {moving ? <OrganizeDialog threads={moving} close={() => setMoving(null)} /> : null}
+    </>
+  );
+}
+function LaneRow({
+  lane,
+  workstream,
+}: {
+  lane: Workstream["lanes"][number];
+  workstream: Workstream;
+}) {
   const gt = useGT();
   const { now } = useWorkstreams();
-  const [all, setAll] = useState(false);
   const steps = [
     gt`Investigate`,
     gt`Dive`,
@@ -188,86 +275,157 @@ function Lanes({ workstream }: { workstream: Workstream }) {
     gt({ context: "workstream step: waiting on human reviewers" })`Review`,
     gt`Follow-ups`,
   ];
-  const laneColors = {
-    you: "text-warning",
-    blocked: "text-destructive",
-    moving: "text-success",
-    review: "text-info",
-    idle: "text-info",
-    done: "text-muted-foreground",
+  const borders = {
+    you: "border-l-warning",
+    agents: "border-l-success",
+    reviewers: "border-l-info",
+    parked: "border-l-border",
+    done: "border-l-border",
   };
-  const tones = {
-    you: gt`Waiting on you`,
-    blocked: gt`Blocked`,
-    moving: gt`Moving`,
-    review: gt`With reviewers`,
-    idle: gt`Idle`,
-    done: gt`Done`,
-  };
+  const actionable = (lane.linkedThreads ?? lane.threads).filter(
+    (t) => !t.snoozed && (t.waiting || t.reply || t.failed || t.interrupted),
+  );
+  const next = lane.nextStep.kind;
   return (
-    <Panel title={gt`Where it is`}>
-      <div className="grid grid-cols-7 gap-2 text-center text-3xs text-muted-foreground">
-        {steps.map((s) => (
-          <span key={s} className="truncate" aria-label={s}>
-            {s}
+    <article className={`min-w-0 rounded-lg border border-l-2 bg-card p-3 ${borders[lane.move]}`}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="min-w-0 flex-1 text-sm">
+          <Tooltip>
+            <TooltipTrigger render={<span className="block truncate" />}>
+              {lane.title}
+            </TooltipTrigger>
+            <TooltipPopup>{lane.title}</TooltipPopup>
+          </Tooltip>
+        </span>
+        {lane.pr ? (
+          <a
+            href={lane.pr.url}
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0 text-xs text-muted-foreground hover:underline"
+          >
+            #{lane.pr.number}
+          </a>
+        ) : null}
+        <span className="inline-flex items-center gap-1.5 text-3xs text-muted-foreground">
+          {steps[lane.step]}
+          <span
+            role="img"
+            aria-label={steps[lane.step]}
+            className="inline-flex items-center gap-0.5"
+          >
+            {steps.map((step, i) => (
+              <span
+                key={step}
+                className={`rounded-full ${i === lane.step ? "size-1.5 bg-foreground" : "size-1 bg-muted-foreground/40"}`}
+              />
+            ))}
           </span>
-        ))}
+        </span>
       </div>
-      <div className="divide-y">
-        {workstream.lanes.slice(0, all ? undefined : 8).map((lane) => (
-          <div key={lane.key} className="py-3">
-            <div className="flex items-center gap-2 text-sm">
-              <StateDot tone={lane.tone} />
-              <span>{lane.title}</span>
-              {lane.pr ? (
-                <a
-                  href={lane.pr.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
-                >
-                  #{lane.pr.number}
-                </a>
-              ) : null}
-            </div>
-            <div
-              className="my-2 grid grid-cols-7"
-              role="img"
-              aria-label={`${lane.title}: ${steps[lane.step]}, ${tones[lane.tone]}`}
-            >
-              {steps.map((s, i) => (
-                <div key={s} className="relative flex h-5 items-center justify-center">
-                  <span className="absolute inset-x-0 top-1/2 border-t border-border" />
-                  <span
-                    className={`relative z-1 rounded-full ${i === lane.step ? `size-3 border-2 border-current bg-card ${laneColors[lane.tone]}` : "size-1.5 bg-muted-foreground/40"}`}
-                  />
-                  {i === lane.step ? (
-                    <span className="absolute top-5 text-3xs text-muted-foreground">
-                      {tones[lane.tone]}
-                    </span>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-            {lane.phase ? (
-              <div className="mt-4 space-y-1">
-                {lane.phase.kind === "waiting" && lane.phase.waitingSince ? null : (
-                  <p className="text-xs text-muted-foreground">{reviewLabel(lane.phase, gt)}</p>
-                )}
-                <ReviewerChips phase={lane.phase} now={now} />
-              </div>
-            ) : null}
-          </div>
-        ))}
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+        {next !== "waiting" && next !== "babysit" && next !== "idle" ? (
+          <span className={lane.move === "you" ? "font-medium" : "text-muted-foreground"}>
+            {nextStepLabel(lane, gt)}
+          </span>
+        ) : null}
+        {next === "ready" &&
+        (lane.pr?.snapshot?.checksState === "passing" ||
+          lane.pr?.snapshot?.review?.requiredChecksState === "passing") ? (
+          <span className="text-muted-foreground">{gt`Checks passed`}</span>
+        ) : null}
+        {lane.pr && next === "ready" ? (
+          <Button
+            size="sm"
+            variant="outline"
+            render={<a href={lane.pr.url} target="_blank" rel="noreferrer" />}
+          >
+            <T>Open PR</T>
+          </Button>
+        ) : null}
+        {next === "babysit" && lane.pr ? (
+          <BabysitButton pr={lane.pr} workstream={workstream} />
+        ) : null}
       </div>
-      {!all && workstream.lanes.length > 8 ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setAll(true)}
-        >{gt`Show ${{ count: workstream.lanes.length - 8 }} more`}</Button>
+      {lane.phase ? (
+        <div className="mt-1">
+          <ReviewerChips phase={lane.phase} now={now} />
+        </div>
       ) : null}
-    </Panel>
+      {next === "waiting" &&
+      lane.phase?.kind === "waiting" &&
+      !lane.phase.waitingSince &&
+      !lane.phase.notStarted.length &&
+      !lane.phase.rereview.length &&
+      !lane.phase.approved.length &&
+      !lane.phase.commented.length ? (
+        <p className="text-xs text-muted-foreground">{reviewLabel(lane.phase, gt)}</p>
+      ) : null}
+      {actionable.length && lane.move === "you" ? (
+        <div className="mt-2">
+          <Moves threads={actionable} name={workstream.name} compact />
+        </div>
+      ) : null}
+      <LaneThreads lane={lane} name={workstream.name} />
+    </article>
+  );
+}
+function MoveGroups({ workstream }: { workstream: Workstream }) {
+  const gt = useGT();
+  const labels = {
+    you: gt`Your move`,
+    agents: gt`Agents working`,
+    reviewers: gt`Waiting on reviewers`,
+    parked: gt`Parked`,
+  };
+  const done = workstream.lanes.filter((l) => l.move === "done");
+  const merged = done.filter((l) => l.pr?.snapshot?.state === "merged").length;
+  const closed = done.filter((l) => l.pr?.snapshot?.state === "closed").length;
+  const settled = done.filter((l) => !l.pr).flatMap((l) => l.threads).length;
+  const summary = [
+    merged
+      ? gt`${plural({ count: merged }, { one: part`${{ count: merged }} merged PR`, other: part`${{ count: merged }} merged PRs` })}`
+      : "",
+    closed
+      ? gt`${plural({ count: closed }, { one: part`${{ count: closed }} closed PR`, other: part`${{ count: closed }} closed PRs` })}`
+      : "",
+    settled
+      ? gt`${plural({ count: settled }, { one: part`${{ count: settled }} settled thread`, other: part`${{ count: settled }} settled threads` })}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <div className="space-y-5">
+      {(["you", "agents", "reviewers", "parked"] satisfies LaneMove[]).map((move) => {
+        const lanes = workstream.lanes.filter((l) => l.move === move);
+        return lanes.length ? (
+          <section key={move} className="space-y-2">
+            <h2 className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+              <StateDot tone={moveTone[move]} />
+              {labels[move]} · {lanes.length}
+              {move === "parked" ? <span className="font-normal">{gt`Nobody's move`}</span> : null}
+            </h2>
+            {lanes.map((lane) => (
+              <LaneRow key={lane.key} lane={lane} workstream={workstream} />
+            ))}
+          </section>
+        ) : null;
+      })}
+      {done.length ? (
+        <details className="space-y-2">
+          <summary className="cursor-pointer text-xs text-muted-foreground">{gt`Done · ${{ summary }}`}</summary>
+          {done.map((lane) => (
+            <LaneRow key={lane.key} lane={lane} workstream={workstream} />
+          ))}
+        </details>
+      ) : null}
+      {!workstream.lanes.some((l) => l.move === "you" || l.move === "agents") ? (
+        <p className="text-xs text-muted-foreground">
+          <T>Nothing here is your move or your agents' move.</T>
+        </p>
+      ) : null}
+    </div>
   );
 }
 function ThreadRows({
@@ -386,30 +544,6 @@ function MoveButton({
     </span>
   );
 }
-function Recent({ workstream }: { workstream: Workstream }) {
-  const events = [
-    ...workstream.threads.map((t) => ({ key: threadKey(t), title: t.title, time: t.updatedAt })),
-    ...workstream.prs.map((p) => ({
-      key: p.url,
-      title: `#${p.number} ${p.snapshot?.title ?? ""}`,
-      time: p.snapshot?.updatedAt ?? p.linkedAt,
-    })),
-  ].sort((a, b) => b.time.localeCompare(a.time));
-  return (
-    <Panel title={<T>Recent</T>}>
-      <ul>
-        {events.slice(0, 12).map((e) => (
-          <li key={e.key} className="flex gap-3 py-1 text-xs">
-            <span className="shrink-0 text-muted-foreground">
-              <RelativeAge time={e.time} />
-            </span>
-            <span>{e.title}</span>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
-}
 export function WorkstreamPage({
   name,
   ungrouped = false,
@@ -425,9 +559,14 @@ export function WorkstreamPage({
   if (!data.enabled) return <Navigate to="/" replace />;
   return (
     <SidebarInset className="h-dvh min-h-0 min-w-0 overflow-hidden">
-      <header className="flex min-h-12 shrink-0 items-center gap-2 border-b px-3">
+      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
         <SidebarTrigger />
         <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h1>
+        {w ? (
+          <div className="order-last w-full md:order-none md:w-auto">
+            <WorkstreamTally workstream={w} />
+          </div>
+        ) : null}
         {w ? <WorkstreamHeaderActions workstream={w} /> : null}
         {w ? (
           <Button
@@ -493,25 +632,13 @@ export function WorkstreamPage({
 }
 
 function WorkstreamOverview({ workstream: w }: { workstream: Workstream }) {
-  const gt = useGT();
+  const { digests } = useWorkstreams();
   return (
-    <div className="space-y-4 p-4">
+    <div className="mx-auto w-full max-w-4xl space-y-4 p-4">
       <WorkstreamAvailability />
       <WorkstreamBrief key={w.name} workstream={w} />
-      {w.lanes.length ? <Lanes workstream={w} /> : null}
-      <Panel title={gt`To pick it back up`}>
-        <Moves threads={w.threads} name={w.name} />
-        <BabysitPrs workstream={w} />
-      </Panel>
-      {w.prs.length ? (
-        <Panel title={gt`PRs`}>
-          <PrRows prs={w.prs} automation={w.automation} lanes={w.lanes} />
-        </Panel>
-      ) : null}
-      <Panel title={gt`Threads`}>
-        <ThreadRows threads={w.threads} name={w.name} />
-      </Panel>
-      <Recent workstream={w} />
+      <WorkstreamUpdates name={w.name} threads={w.threads} digests={digests} />
+      <MoveGroups workstream={w} />
     </div>
   );
 }

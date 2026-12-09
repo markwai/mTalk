@@ -22727,8 +22727,8 @@
   "9bd5e4d1f397b4c6": "Kein Nutzungshost",
   "dc51cb3e36e48473": [["peaks"], " % genutzt"],
   "146520b52fc8d0d7": "Keine Messung",
-  "ce5c14971ba74aae": [["label"], ": ", ["used"], " % genutzt"],
   "7b00a33b128fa34d": [["label"], ": ", ["used"], " % genutzt, ", ["left"], " % übrig"],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], " % genutzt"],
   "cf9990d66f9f32b4": [
     "Nutzungshost ",
     {
@@ -22768,22 +22768,33 @@
   "937c605835f0996c": "Inaktive Threads abschließen",
   "498919a0542a5d2b": "Ziel",
   "752baa5e8c3bab50": ["Danach: ", ["next"]],
-  "fc7078196d0bb164": "Seitdem aktualisiert",
   "9c6fb2d536cd861f": "Kurzfassung wird geschrieben…",
+  "fc7078196d0bb164": "Seitdem aktualisiert",
   "f049a7ca2f1b73aa": "Ein Teil des Threadkontexts ist nicht verfügbar. Die Aktualisierung nutzt verfügbare Threads.",
   "d9d84aa7a0a9bc8e": "Aktualisierung fehlgeschlagen · Erneut versuchen",
   "76c1674500820e19": "Workstream anschreiben",
-  "a261fe4ed02b3c45": "Diesem Workstream schreiben…",
+  "b7326de0fe9b21ed": "Sprich mit diesem Arbeitsstrang. Er leitet deine Worte an ein Mitglied weiter oder startet einen neuen Thread.",
   "2754dc753fea2d3f": "Aktualisieren oder Senden fehlgeschlagen. Deine Nachricht ist noch hier. Prüfe die Verbindung zum Rechner und versuche es erneut.",
-  "1b21df10991a3e64": "Sprich mit diesem Workstream. Er leitet deine Worte an ein Mitglied weiter oder startet einen neuen Thread.",
   "d8583c58f2958931": "Standardmodell · Vollzugriff · Temporärer Ordner",
-  "61453b3f749aaf0d": "Workstream-Ansicht",
+  "ed686cadc48fdc2f": "Arbeitsstrang-Übersicht",
   "97b6613a1433e7ae": "Workstream-Chat",
-  "c37ebfdc28b35fde": "Neben dem Chat",
+  "b515eb25220c6468": "Antwort ausblenden",
+  "4342faa54021db6c": "Mitglieds-Thread",
   "df90d4d6a10d90a4": "Workstream-Bereiche",
-  "c45458479459e3f9": "Chat",
-  "29f0824614831f53": "Übersicht",
+  "aced1c62d3f115c8": "Verlauf einklappen",
+  "99fe243f1f1ca582": "Verlauf ausklappen",
+  "5db03421972e0118": "Zurück zum Arbeitsstrang",
   "53ae11ac35051433": ["+", ["count"], " weitere"],
+  "ce890f68539f2ecf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["+", ["count"], " inaktiver Thread"],
+        "other": ["+", ["count"], " inaktive Threads"]
+      }
+    ]
+  ],
   "26ee4a4085cd0dc7": [
     "Sortierung pausiert: ",
     ["model"],
@@ -22805,10 +22816,24 @@
   "92617445df45747f": "Auto-Merge an",
   "f38f5c24204e0fb4": ["Wartet auf #", ["number"]],
   "6ff04b00e923f0d0": ["0 von ", ["count"], " begonnen"],
+  "d4383f40e91b1b0c": ["Wartet auf ", ["who"]],
   "f74db8433b1cf6bc": [["count"], " nicht begonnen"],
   "360aa953c41c21a4": [["who"], " hat genehmigt"],
   "1f2b932725379ad1": ["Erneutes Review: ", ["who"]],
   "a49b4013066ddbec": [["who"], " hat kommentiert"],
+  "0c74d1bfbb308dbd": "Antworten",
+  "9a726dafca1759f6": "Antworten",
+  "7700d806e48c0ee4": "Babysit starten",
+  "c9676c8b5638fc59": "Behebt fehlschlagende Checks",
+  "6ff2f3cc00a49084": "Arbeitet Review-Feedback ein",
+  "6b73c0fa5e13f6c9": "Löst Konflikte",
+  "58bab413324db50b": "Aktualisiert Branch",
+  "027c0a4e28911fc0": "Agent arbeitet",
+  "0f5b427987aa98b9": "Entwurf",
+  "0308bab3285da649": "Zurückgestellt",
+  "4d4500cb5e897a55": "Niemand ist dran",
+  "631a90282fcb01a8": [["label"], " · #", ["number"]],
+  "79fd4f836a7a9100": [["label"], " · ", ["title"]],
   "9041f14c70ef94a2": [["first"], " +", ["more"]],
   "b52843cd3703a342": "Sortierung und Zusammenfassungen benötigen Luna, Haiku oder Hydrogen. Der Workstream-Chat nutzt dein Standardmodell. Melde dich unter Einstellungen → Anbieter bei Codex, Claude oder Antigravity an.",
   "f6ce0f90b214fab8": "Anbieter öffnen",
@@ -22817,7 +22842,6 @@
   "7de6cc7b1fe0d9e6": "Threads",
   "2984f2fc750478b4": "Workstreams",
   "1b7c524fccf06537": "Braucht dich",
-  "ee5862946af429e7": "Nicht gruppiert",
   "14d958ce0d50c36e": "Ältere abgeschlossene Threads findest du unter Threads → Abgeschlossen.",
   "d33d071043767913": "Nicht gruppierte Threads",
   "d1ac8ccdea822f1b": "Dieser Rechner ist offline.",
@@ -22853,7 +22877,6 @@
   "28a58abf129ba793": "Noch nicht geladen",
   "d60b6b409d88cae5": "Gemergt",
   "f35b4a5d8736e7ad": "Ohne Zusammenführung geschlossen",
-  "0f5b427987aa98b9": "Entwurf",
   "7b0aa21dde485b57": "Öffnen",
   "b18e3e588eda37c4": "Genehmigt",
   "00fc5b2c45e1e66c": "Prüfungen fehlgeschlagen",
@@ -22861,17 +22884,52 @@
   "f932f388907dace5": "Prüfungen bestanden",
   "e1609479ef833e4e": "Konflikte",
   "82322b48fb38d1ba": ["Automatisierung: ", ["title"]],
+  "478f65e4906c0b36": [["count"], " bei dir"],
+  "59c1c9bd18e599d1": [["count"], " bei Agents"],
+  "c69d454b583b49af": [["count"], " bei Reviewern"],
+  "3940594b5eb80f3b": [["count"], " geparkt"],
+  "26ea1bc60a71e117": "Wartet auf dich",
   "8191a8fb7cc02b4e": "Untersuchen",
   "4c09504408a534d0": "Vertiefen",
   "fa438143f76c22de": "Entwerfen",
   "a3a075fbbf61f6a1": "Full send",
   "6c4a34c51a168be1": "Betreuen",
   "22e6ffe9aa573226": "Review",
-  "26ea1bc60a71e117": "Wartet auf dich",
-  "e2409a74e480d0c1": "Blockiert",
-  "b3dc390d839a1f4c": "In Arbeit",
-  "c95f5f4e9035abc4": "Bei Reviewern",
-  "03f186db30198eb6": "Aktueller Stand",
+  "a1454c0cd4fd5d22": "Du bist dran",
+  "db0fb5724aba2805": "Agents arbeiten",
+  "40d58a9fdbf1f653": "Wartet auf Reviewer",
+  "ac3e7940398962e8": "Geparkt",
+  "11310576892f5adb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " gemergter PR"],
+        "other": [["count"], " gemergte PRs"]
+      }
+    ]
+  ],
+  "395b4eacc91c270f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " geschlossener PR"],
+        "other": [["count"], " geschlossene PRs"]
+      }
+    ]
+  ],
+  "9a70900ce98fb00e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " erledigter Thread"],
+        "other": [["count"], " erledigte Threads"]
+      }
+    ]
+  ],
+  "04f77cc392082f97": ["Erledigt · ", ["summary"]],
   "2a112a081c1c3825": "Von dir entfernt",
   "e998557d4b12c5ed": "Von dir hinzugefügt",
   "b837d3c4d1b41cb2": ["Sortiert von ", ["model"]],
@@ -22880,7 +22938,6 @@
   "bc5120157c1d7d50": ["Gestartet von ", ["title"]],
   "5af6c787b9730f25": "Automatisch sortiert",
   "dd0e66edfc365dd3": [["title"], " auswählen"],
-  "0308bab3285da649": "Zurückgestellt",
   "a513fe804629308e": "Zu Arbeitsstrang hinzufügen",
   "d9923c1b9b9b32f5": "Verschieben",
   "85dcd234b10e9c44": "Nicht gruppierte Threads",
@@ -22892,9 +22949,8 @@
   "89e43f557592c0f2": "Threads, die auf dich warten",
   "417a5fccc06adf24": "PRs bereit für dich",
   "76c43c3acf810ba7": "Deine PRs, an denen niemand arbeitet",
-  "0a51ade0993d6dd6": "Zum Wiederaufnehmen",
-  "957f336e59850b94": "PRs",
-  "37e8aca9f358a91f": "Zuletzt",
+  "9cb196053b09c2b0": "PR öffnen",
+  "908a94655c3ee6fb": "Hier ist weder du noch ein Agent dran.",
   "9b20df3e21a3d401": "Umbenennen",
   "2d4f77c0b2e47381": "Unter den geladenen Threads nicht gefunden.",
   "6b3b8f1683f53377": "Der Thread wurde geöffnet, konnte aber nicht zum Arbeitsstrang hinzugefügt werden.",
@@ -22928,8 +22984,9 @@
   ],
   "db6bcc769cdb55d0": "Babysitter beobachtet",
   "bb3147a91d706763": "Optionaler Check schlägt fehl",
-  "2d661966bbae68a1": [["who"], " · erneutes Review"],
+  "55738a58537a14d1": "Wartet auf",
   "411d0f82efd9ce17": [["who"], " hat noch nicht begonnen"],
+  "2d661966bbae68a1": [["who"], " · erneutes Review"],
   "013b8051c71b375d": ["Team ", ["who"], " hat noch nicht begonnen"],
   "2cab53348a6dc220": "Thread-Auswahl",
   "3d4100a88648be13": [["count"], " ausgewählt"],

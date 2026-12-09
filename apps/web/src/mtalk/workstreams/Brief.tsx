@@ -1,5 +1,3 @@
-import { useComposerDraftStore } from "../../composerDraftStore";
-import { useWorkstreamThreadOpen } from "./chatContext";
 import { useWorkstreamAvailability } from "./availability";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useConnectedEnvironmentIds } from "../../state/environments";
@@ -13,15 +11,12 @@ import {
   sameActivity,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { getClientSettings } from "../../hooks/useSettings";
 import { Button } from "../../components/ui/button";
 import { commands, useWorkstreamState } from "./state";
 import { useWorkstreams } from "./hooks";
-import { Panel } from "./Page";
 export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
-  const openBeside = useWorkstreamThreadOpen();
   const data = useWorkstreams();
   const gt = useGT();
   const ids = useConnectedEnvironmentIds();
@@ -112,46 +107,12 @@ export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
   ]);
   const error = data.briefErrors[workstream.name];
   return (
-    <Panel title={gt`Goal`}>
-      <div className="space-y-3">
+    <section aria-label={gt`Goal`}>
+      <div className="space-y-1">
         {brief ? (
           <>
             <p className="text-base">{brief.goal}</p>
-            <p className="text-sm text-muted-foreground">{brief.where}</p>
             <p className="text-sm text-muted-foreground">{gt`Then: ${{ next: brief.nextStep }}`}</p>
-            <p className="text-xs text-muted-foreground">
-              {brief.model} · <RelativeAge time={brief.writtenAt} />
-              {!sameActivity(brief.activity, activity) ? ` · ${gt`Updated since`}` : ""}
-            </p>
-            <div className="space-y-2">
-              {brief.replies.map((r) => {
-                const t = workstream.threads.find((t) => threadKey(t) === threadKey(r));
-                return t?.reply && !t.waiting ? (
-                  <div key={threadKey(r)} className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-muted-foreground">{t.title}</span>
-                    {r.suggestions.slice(0, 3).map((text) => (
-                      <Button
-                        key={text}
-                        size="sm-multiline"
-                        variant="outline"
-                        className="max-w-full shrink text-left"
-                        onClick={() => {
-                          const ref = scopeThreadRef(r.environmentId, r.threadId);
-                          if (openBeside) {
-                            const store = useComposerDraftStore.getState();
-                            const prior = store.getComposerDraft(ref)?.prompt ?? "";
-                            store.setPrompt(ref, prior.trim() ? `${prior}\n\n${text}` : text);
-                            openBeside(ref);
-                          }
-                        }}
-                      >
-                        {text}
-                      </Button>
-                    ))}
-                  </div>
-                ) : null;
-              })}
-            </div>
           </>
         ) : (
           <>
@@ -176,24 +137,32 @@ export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
         {availability.reason ? (
           <p className="text-xs text-muted-foreground">{availability.reason}</p>
         ) : null}
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={
-            busy ||
-            !data.organizer ||
-            (!brief && data.briefMissing.get(workstream.name) !== data.organizer) ||
-            !availability.canOperate ||
-            data.organizerStatus?.state !== "ready" ||
-            workstream.section === "settled"
-          }
-          onClick={() => {
-            void refresh(true);
-          }}
-        >
-          {error ? gt`Retry` : gt`Refresh`}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {brief ? (
+            <p className="text-xs text-muted-foreground">
+              {brief.model} · <RelativeAge time={brief.writtenAt} />
+              {!sameActivity(brief.activity, activity) ? ` · ${gt`Updated since`}` : ""}
+            </p>
+          ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={
+              busy ||
+              !data.organizer ||
+              (!brief && data.briefMissing.get(workstream.name) !== data.organizer) ||
+              !availability.canOperate ||
+              data.organizerStatus?.state !== "ready" ||
+              workstream.section === "settled"
+            }
+            onClick={() => {
+              void refresh(true);
+            }}
+          >
+            {error ? gt`Retry` : gt`Refresh`}
+          </Button>
+        </div>
       </div>
-    </Panel>
+    </section>
   );
 }

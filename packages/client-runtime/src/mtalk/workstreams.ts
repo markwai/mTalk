@@ -230,6 +230,85 @@ export function prTone(p: ThreadPullRequestLink, threads: readonly WorkstreamThr
     return "moving";
   return s && s.state !== "open" && threads.every((t) => t.settledAt) ? "done" : "idle";
 }
+export type LaneMove = "you" | "agents" | "reviewers" | "parked" | "done";
+type MoveLane = {
+  readonly pr: ThreadPullRequestLink | null;
+  readonly phase: ReviewPhase | null;
+  readonly threads: readonly WorkstreamThread[];
+  readonly linkedThreads?: readonly WorkstreamThread[];
+  readonly tone: Tone;
+};
+export type LaneNextStep = {
+  readonly kind:
+    | "answer"
+    | "reply"
+    | "restart"
+    | "ready"
+    | "no-reviewers"
+    | "babysit"
+    | "settle"
+    | "working"
+    | "queued"
+    | "waiting"
+    | "stacked"
+    | "draft"
+    | "snoozed"
+    | "idle"
+    | "done";
+  readonly thread?: WorkstreamThread;
+  readonly blocker?: ReturnType<typeof prBlocker>;
+};
+export function laneMove(lane: MoveLane, _now?: number): LaneMove {
+  const { pr, phase } = lane;
+  const threads = lane.linkedThreads ?? lane.threads;
+  if ((!pr || (pr.snapshot && pr.snapshot.state !== "open")) && threads.every((t) => t.settledAt))
+    return "done";
+  if (threads.some((t) => !t.snoozed && (threadTone(t) === "you" || t.failed || t.interrupted)))
+    return "you";
+  if (threads.some((t) => !t.snoozed && t.working)) return "agents";
+  if (pr?.snapshot && pr.snapshot.state !== "open") return "you";
+  if (pr?.snapshot?.isDraft) return "parked";
+  if (phase?.kind === "ready" || phase?.kind === "no-reviewers") return "you";
+  if (pr && prBlocker(pr)) return "you";
+  if (phase?.kind === "queued" || lane.tone === "moving") return "agents";
+  if (phase?.kind === "waiting" || phase?.kind === "stacked") return "reviewers";
+  return "parked";
+}
+function laneNextStep(lane: MoveLane): LaneNextStep {
+  const move = laneMove(lane);
+  if (move === "done") return { kind: "done" };
+  const active = (lane.linkedThreads ?? lane.threads).filter((t) => !t.snoozed);
+  const thread =
+    active.find((t) => t.waiting) ??
+    active.find((t) => t.reply) ??
+    active.find((t) => t.failed || t.interrupted);
+  if (thread)
+    return { kind: thread.waiting ? "answer" : thread.reply ? "reply" : "restart", thread };
+  if (move === "agents")
+    return {
+      kind: lane.phase?.kind === "queued" ? "queued" : "working",
+      blocker: lane.pr ? prBlocker(lane.pr) : null,
+    };
+  if (move === "you")
+    return {
+      kind:
+        lane.pr?.snapshot?.state !== "open"
+          ? "settle"
+          : lane.phase?.kind === "ready"
+            ? "ready"
+            : lane.phase?.kind === "no-reviewers"
+              ? "no-reviewers"
+              : "babysit",
+    };
+  if (move === "reviewers") return { kind: lane.phase?.kind === "stacked" ? "stacked" : "waiting" };
+  return {
+    kind: lane.pr?.snapshot?.isDraft
+      ? "draft"
+      : lane.threads.some((t) => t.snoozed)
+        ? "snoozed"
+        : "idle",
+  };
+}
 export function threadStep(t: WorkstreamThread) {
   if (t.stepHint === "babysit") return 4;
   if (t.stepHint === "full-send" || t.worktreePath) return 3;
@@ -316,44 +395,57 @@ export function groupWorkstreams(
           !t.excluded &&
           visiblePrs(t).some((p) => prs.some((q) => prKey(p) === prKey(q))),
       );
+      const loadedPrs = prs.filter((p) => p.snapshot);
+      const laneFor = (t: WorkstreamThread) =>
+        loadedPrs.find(
+          (p) => p.snapshot?.state === "open" && visiblePrs(t).some((q) => prKey(q) === prKey(p)),
+        ) ?? loadedPrs.find((p) => visiblePrs(t).some((q) => prKey(q) === prKey(p)));
       const lanes = [
-        ...prs
-          .filter((p) => p.snapshot)
-          .map((p) => {
-            const linked = [...members, ...automation].filter((t) =>
-              visiblePrs(t).some((q) => prKey(p) === prKey(q)),
-            );
-            const own = linkedTo(p);
-            const phase = reviewPhase(p, own);
+        ...loadedPrs.map((p) => {
+          const linked = [...members, ...automation].filter((t) => laneFor(t) === p);
+          const own = linkedTo(p);
+          const phase = reviewPhase(p, own);
+          const tone = prTone(p, own);
+          const decision = {
+            pr: p,
+            phase,
+            tone,
+            threads: [
+              ...own,
+              ...automation.filter((t) => visiblePrs(t).some((q) => prKey(q) === prKey(p))),
+            ],
+          };
+          return {
+            key: prKey(p),
+            title: p.snapshot!.title,
+            pr: p,
+            phase,
+            threads: linked,
+            linkedThreads: decision.threads,
+            step: p.snapshot!.state === "merged" ? 6 : p.snapshot!.isDraft ? 3 : phase ? 5 : 4,
+            tone,
+            move: laneMove(decision),
+            nextStep: laneNextStep(decision),
+          };
+        }),
+        ...members
+          .filter((t) => !laneFor(t))
+          .map((t) => {
+            const tone = t.settledAt ? ("done" as const) : threadTone(t);
+            const decision = { pr: null, phase: null, threads: [t], tone };
             return {
-              key: prKey(p),
-              title: p.snapshot!.title,
-              pr: p,
-              phase,
-              threads: linked,
-              step: p.snapshot!.state === "merged" ? 6 : p.snapshot!.isDraft ? 3 : phase ? 5 : 4,
-              tone: prTone(p, own),
+              key: threadKey(t),
+              title: t.title,
+              pr: null,
+              phase: null,
+              threads: [t],
+              linkedThreads: [t],
+              step: threadStep(t),
+              tone,
+              move: laneMove(decision),
+              nextStep: laneNextStep(decision),
             };
           }),
-        ...members
-          .filter(
-            (t) =>
-              !t.settledAt &&
-              !visiblePrs(t).some((p) =>
-                prs.some(
-                  (q) => prKey(p) === prKey(q) && (ownedPr(q, accounts) || q.snapshot === null),
-                ),
-              ),
-          )
-          .map((t) => ({
-            key: threadKey(t),
-            title: t.title,
-            pr: null,
-            phase: null,
-            threads: [t],
-            step: threadStep(t),
-            tone: threadTone(t),
-          })),
       ].sort((a, b) => toneOrder[a.tone] - toneOrder[b.tone]);
       const tone = lanes[0]?.tone ?? (members.some((t) => !t.settledAt) ? "idle" : "done");
       const updatedAt = Math.max(

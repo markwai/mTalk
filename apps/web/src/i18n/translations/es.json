@@ -22655,8 +22655,8 @@
   "9bd5e4d1f397b4c6": "Sin host de uso",
   "dc51cb3e36e48473": [["peaks"], "% usado"],
   "146520b52fc8d0d7": "Sin lectura",
-  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "7b00a33b128fa34d": [["label"], ": ", ["used"], "% usado, ", ["left"], "% restante"],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "cf9990d66f9f32b4": [
     "El host de uso ",
     {
@@ -22696,22 +22696,33 @@
   "937c605835f0996c": "Finalizar hilos inactivos",
   "498919a0542a5d2b": "Objetivo",
   "752baa5e8c3bab50": ["Después: ", ["next"]],
-  "fc7078196d0bb164": "Cambios posteriores",
   "9c6fb2d536cd861f": "Escribiendo resumen…",
+  "fc7078196d0bb164": "Cambios posteriores",
   "f049a7ca2f1b73aa": "Parte del contexto no está disponible. Actualizar usa los hilos disponibles.",
   "d9d84aa7a0a9bc8e": "No se pudo actualizar · Reintentar",
   "76c1674500820e19": "Enviar mensaje al flujo",
-  "a261fe4ed02b3c45": "Escribe a este flujo…",
+  "b7326de0fe9b21ed": "Habla con este flujo de trabajo. Reenvía tus palabras a un miembro o inicia un hilo nuevo.",
   "2754dc753fea2d3f": "No se pudo actualizar o enviar. Tu mensaje sigue aquí. Comprueba la conexión del equipo e inténtalo de nuevo.",
-  "1b21df10991a3e64": "Habla con este flujo. Reenvía tus palabras a un miembro o inicia un hilo nuevo.",
   "d8583c58f2958931": "Modelo predeterminado · Acceso completo · Carpeta temporal",
-  "61453b3f749aaf0d": "Vista del flujo",
+  "ed686cadc48fdc2f": "Resumen del flujo de trabajo",
   "97b6613a1433e7ae": "Chat del flujo",
-  "c37ebfdc28b35fde": "Junto al chat",
+  "b515eb25220c6468": "Descartar respuesta",
+  "4342faa54021db6c": "Hilo de miembro",
   "df90d4d6a10d90a4": "Paneles del flujo",
-  "c45458479459e3f9": "Chat",
-  "29f0824614831f53": "Resumen",
+  "aced1c62d3f115c8": "Contraer historial",
+  "99fe243f1f1ca582": "Expandir historial",
+  "5db03421972e0118": "Volver al flujo de trabajo",
   "53ae11ac35051433": ["+", ["count"], " más"],
+  "ce890f68539f2ecf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["+", ["count"], " hilo inactivo"],
+        "other": ["+", ["count"], " hilos inactivos"]
+      }
+    ]
+  ],
   "26ee4a4085cd0dc7": [
     "Clasificación en pausa: ",
     ["model"],
@@ -22732,10 +22743,24 @@
   "92617445df45747f": "Fusión automática activada",
   "f38f5c24204e0fb4": ["Espera a #", ["number"]],
   "6ff04b00e923f0d0": ["0 de ", ["count"], " iniciadas"],
+  "d4383f40e91b1b0c": ["Esperando a ", ["who"]],
   "f74db8433b1cf6bc": [["count"], " sin iniciar"],
   "360aa953c41c21a4": [["who"], " aprobó"],
   "1f2b932725379ad1": ["Nueva revisión: ", ["who"]],
   "a49b4013066ddbec": [["who"], " comentó"],
+  "0c74d1bfbb308dbd": "Responder",
+  "9a726dafca1759f6": "Responder",
+  "7700d806e48c0ee4": "Iniciar babysit",
+  "c9676c8b5638fc59": "Corrigiendo checks fallidos",
+  "6ff2f3cc00a49084": "Atendiendo comentarios de revisión",
+  "6b73c0fa5e13f6c9": "Resolviendo conflictos",
+  "58bab413324db50b": "Actualizando la rama",
+  "027c0a4e28911fc0": "Agente trabajando",
+  "0f5b427987aa98b9": "Borrador",
+  "0308bab3285da649": "Pospuesto",
+  "4d4500cb5e897a55": "Nadie tiene el turno",
+  "631a90282fcb01a8": [["label"], " · #", ["number"]],
+  "79fd4f836a7a9100": [["label"], " · ", ["title"]],
   "9041f14c70ef94a2": [["first"], " +", ["more"]],
   "b52843cd3703a342": "La clasificación y los resúmenes necesitan Luna, Haiku o Hydrogen. El chat del flujo usa tu modelo predeterminado. Inicia sesión en Codex, Claude o Antigravity en Ajustes → Proveedores.",
   "f6ce0f90b214fab8": "Abrir Proveedores",
@@ -22744,7 +22769,6 @@
   "7de6cc7b1fe0d9e6": "Hilos",
   "2984f2fc750478b4": "Workstreams",
   "1b7c524fccf06537": "Te necesitan",
-  "ee5862946af429e7": "Sin agrupar",
   "14d958ce0d50c36e": "Los hilos finalizados más antiguos están en Hilos → Finalizados.",
   "d33d071043767913": "Hilos sin agrupar",
   "d1ac8ccdea822f1b": "Esta máquina está desconectada.",
@@ -22775,7 +22799,6 @@
   "28a58abf129ba793": "Aún no se ha cargado",
   "d60b6b409d88cae5": "Fusionada",
   "f35b4a5d8736e7ad": "Cerrada sin fusionar",
-  "0f5b427987aa98b9": "Borrador",
   "7b0aa21dde485b57": "Abrir",
   "b18e3e588eda37c4": "Aprobado",
   "00fc5b2c45e1e66c": "Comprobaciones fallidas",
@@ -22783,17 +22806,52 @@
   "f932f388907dace5": "Comprobaciones superadas",
   "e1609479ef833e4e": "Conflictos",
   "82322b48fb38d1ba": ["Automatización: ", ["title"]],
+  "478f65e4906c0b36": [["count"], " tuyos"],
+  "59c1c9bd18e599d1": [["count"], " con agentes"],
+  "c69d454b583b49af": [["count"], " con revisores"],
+  "3940594b5eb80f3b": [["count"], " en pausa"],
+  "26ea1bc60a71e117": "Esperando tu respuesta",
   "8191a8fb7cc02b4e": "Investigar",
   "4c09504408a534d0": "Profundizar",
   "fa438143f76c22de": "Diseñar",
   "a3a075fbbf61f6a1": "Full send",
   "6c4a34c51a168be1": "Seguimiento",
   "22e6ffe9aa573226": "Revisión",
-  "26ea1bc60a71e117": "Esperando tu respuesta",
-  "e2409a74e480d0c1": "Bloqueado",
-  "b3dc390d839a1f4c": "En curso",
-  "c95f5f4e9035abc4": "Con revisores",
-  "03f186db30198eb6": "Estado actual",
+  "a1454c0cd4fd5d22": "Tu turno",
+  "db0fb5724aba2805": "Agentes trabajando",
+  "40d58a9fdbf1f653": "Esperando revisores",
+  "ac3e7940398962e8": "En pausa",
+  "11310576892f5adb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " PR fusionado"],
+        "other": [["count"], " PR fusionados"]
+      }
+    ]
+  ],
+  "395b4eacc91c270f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " PR cerrado"],
+        "other": [["count"], " PR cerrados"]
+      }
+    ]
+  ],
+  "9a70900ce98fb00e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo resuelto"],
+        "other": [["count"], " hilos resueltos"]
+      }
+    ]
+  ],
+  "04f77cc392082f97": ["Hecho · ", ["summary"]],
   "2a112a081c1c3825": "Lo eliminaste tú",
   "e998557d4b12c5ed": "Lo añadiste tú",
   "b837d3c4d1b41cb2": ["Clasificado por ", ["model"]],
@@ -22802,7 +22860,6 @@
   "bc5120157c1d7d50": ["Iniciado por ", ["title"]],
   "5af6c787b9730f25": "Ordenado automáticamente",
   "dd0e66edfc365dd3": ["Seleccionar ", ["title"]],
-  "0308bab3285da649": "Pospuesto",
   "a513fe804629308e": "Añadir al flujo de trabajo",
   "d9923c1b9b9b32f5": "Mover",
   "85dcd234b10e9c44": "Hilos sin agrupar",
@@ -22814,9 +22871,8 @@
   "89e43f557592c0f2": "Hilos que esperan tu respuesta",
   "417a5fccc06adf24": "PR listos para ti",
   "76c43c3acf810ba7": "Tus PR en las que nadie está trabajando",
-  "0a51ade0993d6dd6": "Para retomarlo",
-  "957f336e59850b94": "PR",
-  "37e8aca9f358a91f": "Reciente",
+  "9cb196053b09c2b0": "Abrir PR",
+  "908a94655c3ee6fb": "Aquí no hay nada en tu turno ni en el de tus agentes.",
   "9b20df3e21a3d401": "Cambiar nombre",
   "2d4f77c0b2e47381": "No se encontró entre los hilos cargados.",
   "6b3b8f1683f53377": "Se abrió el hilo, pero no se pudo añadir al flujo de trabajo.",
@@ -22851,8 +22907,9 @@
   ],
   "db6bcc769cdb55d0": "Babysitter vigilando",
   "bb3147a91d706763": "Falla un check opcional",
-  "2d661966bbae68a1": [["who"], " · nueva revisión"],
+  "55738a58537a14d1": "Esperando a",
   "411d0f82efd9ce17": [["who"], " no ha empezado"],
+  "2d661966bbae68a1": [["who"], " · nueva revisión"],
   "013b8051c71b375d": ["El equipo ", ["who"], " no ha empezado"],
   "2cab53348a6dc220": "Selección de hilos",
   "3d4100a88648be13": [["count"], " seleccionados"],

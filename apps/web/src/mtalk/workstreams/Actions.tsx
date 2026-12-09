@@ -1,3 +1,4 @@
+import { useComposerDraftStore } from "../../composerDraftStore";
 import { useWorkstreamThreadOpen } from "./chatContext";
 import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
 import { useState } from "react";
@@ -8,7 +9,7 @@ import {
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { WorkstreamThread } from "@t3tools/contracts";
+import type { ThreadPullRequestLink, WorkstreamThread } from "@t3tools/contracts";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { readEnvironmentScope } from "../../state/session";
 import { readEnvironment } from "../../state/environments";
@@ -79,7 +80,15 @@ export function ThreadControls({ thread, name }: { thread: WorkstreamThread; nam
     </div>
   );
 }
-export function Moves({ threads, name }: { threads: readonly WorkstreamThread[]; name?: string }) {
+export function Moves({
+  threads,
+  name,
+  compact = false,
+}: {
+  threads: readonly WorkstreamThread[];
+  name?: string;
+  compact?: boolean;
+}) {
   const openBeside = useWorkstreamThreadOpen();
   const gt = useGT();
   const data = useWorkstreams();
@@ -90,7 +99,8 @@ export function Moves({ threads, name }: { threads: readonly WorkstreamThread[];
         t.reply ||
         t.failed ||
         t.interrupted ||
-        (!t.settledAt &&
+        (!compact &&
+          !t.settledAt &&
           !t.working &&
           t.pullRequests.every((p) => p.snapshot?.state === "merged"))),
   );
@@ -101,7 +111,7 @@ export function Moves({ threads, name }: { threads: readonly WorkstreamThread[];
           <PendingRequest key={`${threadKey(t)}:${t.pendingRequestId ?? ""}`} thread={t} />
         ) : (
           <div key={threadKey(t)} className="space-y-2 rounded-md bg-secondary p-3">
-            <ThreadLink thread={t} />
+            {!compact ? <ThreadLink thread={t} /> : null}
             <p className="text-xs text-muted-foreground">
               {t.failed || t.interrupted
                 ? gt`Stopped mid-run`
@@ -119,20 +129,45 @@ export function Moves({ threads, name }: { threads: readonly WorkstreamThread[];
                 : null}
             </blockquote>
             {name ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  openBeside ? openBeside(scopeThreadRef(t.environmentId, t.threadId)) : undefined
-                }
-              >
-                <T>Reply…</T>
-              </Button>
+              <>
+                {t.reply
+                  ? data.briefs[name]?.replies
+                      .find((r) => threadKey(r) === threadKey(t))
+                      ?.suggestions.slice(0, 3)
+                      .map((text) => (
+                        <Button
+                          key={text}
+                          size="sm-multiline"
+                          variant="outline"
+                          onClick={() => {
+                            const ref = scopeThreadRef(t.environmentId, t.threadId);
+                            const store = useComposerDraftStore.getState();
+                            const prior = store.getComposerDraft(ref)?.prompt ?? "";
+                            store.setPrompt(ref, prior.trim() ? `${prior}\n\n${text}` : text);
+                            openBeside?.(ref);
+                          }}
+                        >
+                          {text}
+                        </Button>
+                      ))
+                  : null}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    openBeside ? openBeside(scopeThreadRef(t.environmentId, t.threadId)) : undefined
+                  }
+                >
+                  <T>Reply…</T>
+                </Button>
+              </>
             ) : null}
-            <ThreadControls thread={t} {...(name ? { name } : {})} />
-            <ThreadLink thread={t}>
-              <T>Open thread</T>
-            </ThreadLink>
+            {!compact ? <ThreadControls thread={t} {...(name ? { name } : {})} /> : null}
+            {!compact ? (
+              <ThreadLink thread={t}>
+                <T>Open thread</T>
+              </ThreadLink>
+            ) : null}
           </div>
         ),
       )}
@@ -144,57 +179,56 @@ export function Moves({ threads, name }: { threads: readonly WorkstreamThread[];
     </div>
   );
 }
-export function BabysitPrs({ workstream }: { workstream?: Workstream }) {
+export function BabysitButton({
+  pr,
+  workstream,
+}: {
+  pr: ThreadPullRequestLink;
+  workstream?: Workstream;
+}) {
   const canWrite = useWorkstreamWriteAccess();
   const data = useWorkstreams();
-  const [target, setTarget] = useState<{
-    workstream: Pick<Workstream, "threads"> & { name?: string };
-    prompt: string;
-  } | null>(null);
+  const [creating, setCreating] = useState(false);
+  const group = workstream ?? data.workstreams.find((w) => w.prs.some((q) => pr.url === q.url));
+  const thread = data.threads.find((t) => t.pullRequests.some((q) => q.url === pr.url));
+  const target = group ?? (thread ? { threads: [thread] } : null);
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={!canWrite || !target}
+        onClick={() => setCreating(true)}
+      >
+        <T>Start babysit</T>
+      </Button>
+      {creating && target ? (
+        <NewWorkstreamThread
+          workstream={target}
+          prompt={`Babysit this PR: ${pr.url}. Read its current reviews and checks, verify findings, fix real issues, and watch it. Do not merge.`}
+          close={() => setCreating(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+export function BabysitPrs({ workstream }: { workstream?: Workstream }) {
+  const data = useWorkstreams();
   const prs = unattendedPrs(data.threads, data.accounts).filter(
     (p) => !workstream || workstream.prs.some((q) => p.url === q.url),
   );
   return (
-    <>
-      <div className="space-y-2">
-        {prs.map((p) => {
-          const group =
-            workstream ?? data.workstreams.find((w) => w.prs.some((q) => p.url === q.url));
-          return (
-            <div key={p.url} className="flex flex-wrap items-center gap-2 text-sm">
-              <a href={p.url} target="_blank" rel="noreferrer" className="flex-1">
-                #{p.number} · {p.snapshot?.title}
-              </a>
-              <PrState pr={p} />
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!canWrite}
-                onClick={() => {
-                  const thread = data.threads.find((t) =>
-                    t.pullRequests.some((q) => q.url === p.url),
-                  );
-                  if (group || thread)
-                    setTarget({
-                      workstream: group ?? { threads: [thread!] },
-                      prompt: `Babysit this PR: ${p.url}. Read its current reviews and checks, verify findings, fix real issues, and watch it. Do not merge.`,
-                    });
-                }}
-              >
-                <T>Start babysit</T>
-              </Button>
-            </div>
-          );
-        })}
-      </div>
-      {target ? (
-        <NewWorkstreamThread
-          workstream={target.workstream}
-          prompt={target.prompt}
-          close={() => setTarget(null)}
-        />
-      ) : null}
-    </>
+    <div className="space-y-2">
+      {prs.map((p) => (
+        <div key={p.url} className="flex flex-wrap items-center gap-2 text-sm">
+          <a href={p.url} target="_blank" rel="noreferrer" className="flex-1">
+            #{p.number} · {p.snapshot?.title}
+          </a>
+          <PrState pr={p} />
+          <BabysitButton pr={p} {...(workstream ? { workstream } : {})} />
+        </div>
+      ))}
+    </div>
   );
 }
 export function WorkstreamHeaderActions({ workstream }: { workstream: Workstream }) {
