@@ -335,6 +335,23 @@ Last synced with upstream: `c91e94830d` (2026-12-08).
 - **Still works when:** `ManagedProjectFolders.test.ts`, `useScratchProject.test.ts`,
   `projectCommands.test.ts` and the prompt-link tests pass.
 
+### Manage usage-hub accounts from mTalk
+
+- **What it does:** Usage sources → Accounts beside a CLIProxyAPI hub adds Claude or Codex accounts,
+  signs them in again, turns them off or on, removes them and clears cooldowns, on web and mobile.
+  A hub that refuses the management key is not asked again until its source is edited. See
+  `docs/mtalk/hub-accounts/README.md`.
+- **Upstream files touched:** `apps/server/src/usage/UsageLimitSources.ts` (account methods, and the
+  settings watcher clears a hub's refused key when its source config changes),
+  `usage/cliproxyApi.ts` (`management()`: refused-key cache, per-hub lock, `x-cpa-version`,
+  `safeHubAccountError`), `packages/contracts/src/{rpc,clientRpcPermissions}.ts`,
+  `apps/server/src/{ws,auth/RpcAuthorization,observability/RpcInstrumentation}.ts`,
+  `apps/web/src/components/settings/UsageProviderSettings.tsx`, mobile `Stack.tsx`.
+- **On conflict:** take upstream's watcher and HTTP code, then re-apply `management()`'s cache, lock
+  and error mapping and the clear-on-edit hook.
+- **Still works when:** `cliproxyApi.test.ts` and the "editing a hub source clears its refused
+  management key" case in `UsageLimitSources.test.ts` pass.
+
 ### Limited threads auto-resume while a hub pool cools down
 
 - **What it does:** a CLIProxyAPI hub's 503 `auth_unavailable` counts as a usage limit, and a reset

@@ -1130,3 +1130,52 @@ it.effect(
     );
   },
 );
+
+it.effect("editing a hub source clears its refused management key", () => {
+  const id = UsageLimitSourceId.make("hub");
+  const config = {
+    kind: "cliproxy" as const,
+    url: "http://refused-hub.test",
+    managementKey: "fake",
+    enabled: true,
+    label: "A",
+  };
+  let status = 401;
+  let requests = 0;
+  const http = HttpClient.make((request) =>
+    Effect.sync(() => {
+      requests++;
+      return HttpClientResponse.fromWeb(request, Response.json({ files: [] }, { status }));
+    }),
+  );
+  return Effect.gen(function* () {
+    const settings = yield* ServerSettings.ServerSettingsService;
+    const sources = yield* UsageLimitSources.make;
+    yield* sources.refresh;
+    expect((yield* sources.current)[0]?.error).toContain("management key");
+    const refused = requests;
+    status = 200;
+    yield* sources.refresh;
+    expect(requests).toBe(refused);
+    yield* settings.updateSettings({ usageLimitSources: { [id]: { ...config, label: "B" } } });
+    yield* TestClock.adjust("1 millis");
+    yield* sources.refresh;
+    expect(requests).toBeGreaterThan(refused);
+    expect((yield* sources.current)[0]).toMatchObject({ label: "B", accounts: [] });
+    expect((yield* sources.current)[0]?.error).toBeUndefined();
+  }).pipe(
+    Effect.provide([
+      ServerSettings.layerTest({ usageLimitSources: { [id]: config } }),
+      Layer.succeed(HttpClient.HttpClient, http),
+      NodeCrypto.layer,
+      Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+        shouldRunScopeWork: () => Effect.succeed(false),
+      }),
+      Layer.succeed(SecretResolver.SecretResolver, {
+        label: (provider) => Effect.succeed(provider),
+        read: (refs) => Effect.succeed(refs.map(() => undefined)),
+        invalidate: () => Effect.void,
+      }),
+    ]),
+  );
+});
