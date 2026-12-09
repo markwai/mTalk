@@ -101,11 +101,14 @@ export function sectionColumns(lines: readonly (readonly LabelledWindow[])[]) {
 }
 
 /**
- * The window that decides when a line can serve: while any window is used up, the one that frees
- * last; otherwise the most used one.
+ * The window that decides when a line can serve: while a limit that blocks the whole account is
+ * used up, the one that frees last; otherwise the most used one. A model's own limit ("Weekly ·
+ * Fable") blocks only that model, so it counts as blocking only on a line of model limits alone.
  */
 export function decidingWindow(windows: readonly ServerProviderUsageWindow[]) {
-  const spent = windows.filter((window) => window.usedPercent >= 100);
+  const general = windows.filter((window) => qualifierOf(window) === null);
+  const blocking = general.length > 0 ? general : windows;
+  const spent = blocking.filter((window) => window.usedPercent >= 100);
   if (spent.length > 0) {
     const resetAt = (window: ServerProviderUsageWindow) =>
       window.resetsAt ? Date.parse(window.resetsAt) : Number.POSITIVE_INFINITY;

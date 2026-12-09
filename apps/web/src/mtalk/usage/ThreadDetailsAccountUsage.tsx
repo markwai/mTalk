@@ -70,16 +70,19 @@ export function ThreadDetailsAccountUsage() {
       .map((row): Account => {
         const windows = usageRowLimits(row, now).windows;
         const quotas = windows.filter((window) => !isSpendWindow(window));
+        const groups = labelWindows(quotas);
         return {
           row,
           email: driver === "antigravity" ? undefined : (row.state?.email ?? row.account?.email),
           quotas,
           spend: windows.filter(isSpendWindow),
-          groups: labelWindows(quotas),
+          groups,
           problem:
             usageRowStatus(row) !== null ||
             quotas.length === 0 ||
-            quotas.some((window) => window.usedPercent >= 100),
+            groups.some(
+              (group) => decidingWindow(group.windows.map(({ window }) => window))?.blocked,
+            ),
         };
       })
       // Like the sidebar: the soonest reset first, accounts that cannot serve last.
@@ -146,6 +149,8 @@ function ProviderSection({
   );
   const peaks = accounts.map(({ quotas }) => Math.max(0, ...quotas.map((w) => w.usedPercent)));
   const localParts = accounts.map(({ email, row }) => (email ? email.split("@")[0] : row.name));
+  // `repeat(0, …)` is invalid CSS, so a section without readings keeps one empty column.
+  const cols = { "--cols": Math.max(1, columns.length) } as CSSProperties;
   const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
@@ -154,22 +159,22 @@ function ProviderSection({
           render={
             <button
               type="button"
-              style={{ "--cols": columns.length } as CSSProperties}
+              style={cols}
               className={cn(
                 GRID,
-                "h-6 w-full cursor-pointer rounded-sm px-1 text-3xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "h-6 w-full cursor-pointer rounded-sm px-1 text-2xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               )}
             />
           }
         >
-          <span className="flex min-w-0 items-center gap-1 text-2xs font-semibold tracking-wider uppercase">
+          <span className="flex min-w-0 items-center gap-1 font-semibold tracking-wider uppercase">
             <Chevron className="size-3 shrink-0" aria-hidden />
             <span className="truncate">{name}</span>
           </span>
           {open ? (
             <>
               {columns.map((column) => (
-                <span key={column} aria-hidden className="truncate text-end">
+                <span key={column} aria-hidden className="truncate text-end text-3xs">
                   {column}
                 </span>
               ))}
@@ -196,7 +201,7 @@ function ProviderSection({
         </CollapsibleTrigger>
       </h3>
       <CollapsiblePanel animate={false}>
-        <div style={{ "--cols": columns.length } as CSSProperties}>
+        <div style={cols}>
           {accounts.map((account, index) => (
             <AccountLines
               key={account.row.key}
@@ -246,9 +251,11 @@ function AccountLines({
         ? gt`No reading`
         : null;
   const summary = (window: ServerProviderUsageWindow) => {
-    const used = Math.round(window.usedPercent);
+    const used = Math.floor(window.usedPercent);
     return gt`${{ label: window.label }}: ${{ used }}% used, ${{ left: 100 - used }}% left`;
   };
+  const withReset = (window: ServerProviderUsageWindow) =>
+    [summary(window), formatResetsIn(window, now, m)].filter(Boolean).join(" · ");
   const plan = row.account?.plan ?? row.state?.plan;
   const details = [
     plan,
@@ -263,7 +270,7 @@ function AccountLines({
       {message ? <span className="max-w-64 text-destructive">{message}</span> : null}
       {quotas.map((window) => (
         <span key={window.id} className="text-muted-foreground">
-          {[summary(window), formatResetsIn(window, now, m)].filter(Boolean).join(" · ")}
+          {withReset(window)}
         </span>
       ))}
       {details.map((detail) => (
@@ -275,7 +282,8 @@ function AccountLines({
     </div>
   );
 
-  if (message) {
+  // An account in error can still have readings; only one without any shows its message inline.
+  if (quotas.length === 0) {
     return (
       <Line name={shown} label={[fullName, message].join(", ")} tooltip={tooltip} error>
         <span className="col-[2/-1] truncate text-3xs text-destructive">{message}</span>
@@ -284,16 +292,16 @@ function AccountLines({
   }
   return groups.map(({ heading, windows }, index) => {
     const deciding = decidingWindow(windows.map(({ window }) => window));
-    const resets = deciding ? formatResetsIn(deciding.window, now, m) : null;
     return (
       <Line
         key={heading ?? ""}
         name={index === 0 ? [shown, heading].filter(Boolean).join(" · ") : (heading ?? "")}
         sub={index > 0}
+        error={status !== null}
         label={[
           [fullName, heading].filter(Boolean).join(" · "),
-          ...windows.map(({ window }) => summary(window)),
-          resets,
+          message,
+          ...windows.map(({ window }) => withReset(window)),
         ]
           .filter(Boolean)
           .join(", ")}
@@ -313,7 +321,9 @@ function AccountLines({
             deciding?.blocked ? "font-medium text-destructive" : "text-muted-foreground",
           )}
         >
-          {deciding ? compactCountdown(deciding.window, now) : null}
+          {deciding
+            ? (compactCountdown(deciding.window, now) ?? (deciding.blocked ? "?" : null))
+            : null}
         </span>
       </Line>
     );
@@ -352,7 +362,8 @@ function Line({
         <span
           className={cn(
             "truncate text-xs",
-            error ? "text-destructive" : sub ? "ps-3 text-muted-foreground" : "text-foreground",
+            sub && "ps-3",
+            error ? "text-destructive" : sub ? "text-muted-foreground" : "text-foreground",
           )}
         >
           {name}
@@ -381,13 +392,8 @@ function Cell({
         className={cn("absolute inset-y-0 start-0", TONE_FILL[usageTone(fill)])}
         style={{ width: `${fill}%` }}
       />
-      <span
-        className={cn(
-          "relative pe-0.5",
-          lit ? "font-semibold text-foreground" : "text-muted-foreground",
-        )}
-      >
-        {Math.round(window.usedPercent)}
+      <span className={cn("relative pe-0.5 text-foreground", lit && "font-semibold")}>
+        {Math.floor(window.usedPercent)}
       </span>
     </span>
   );

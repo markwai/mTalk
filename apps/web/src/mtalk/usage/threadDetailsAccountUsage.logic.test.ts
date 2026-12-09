@@ -83,4 +83,8 @@ it("shows when a used-up line serves again, else its busiest window", () => {
     blocked: false,
   });
   expect(decidingWindow([])).toBeNull();
+  // A spent model limit leaves the account serving other models.
+  expect(
+    decidingWindow([at("Session", 10, 1), at("Weekly", 30, 9), at("Weekly · Fable", 100, 9)]),
+  ).toMatchObject({ window: { label: "Weekly · Fable" }, blocked: false });
 });
