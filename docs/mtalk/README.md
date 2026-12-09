@@ -18,7 +18,7 @@ Each initiative gets its own folder (`docs/mtalk/<workstream>/`) capturing the p
 | [no-project-everywhere](no-project-everywhere/README.md)         | Shipped                  | No project threads on every connected machine: the server searches for a scratch folder outside any Git work tree instead of turning No project off, and mobile and web list every connected machine.                                            |
 | [ios-parakeet-dictation](ios-parakeet-dictation/README.md)       | Shipped                  | On-device Parakeet v3 dictation on iPhone and iPad through FluidAudio (CoreML), chosen under Settings → Voice → "Method on this device", plus a mic button that never disappears from the composer and explains itself when voice can't be used. |
 | [composer-machine-selector](composer-machine-selector/README.md) | In progress              | Change a started thread's machine from a chip beside the composer's model picker, on every client: the pick is held until the next message, then the thread moves and the message runs there. Web, desktop and mobile built.                     |
-| [project-parity](project-parity/README.md) | Building | Settings → Projects shows which machines have each project, on web, desktop and phone, and adds a missing project to a machine with the tracked clone. Agents get the same through the fleet tools. |
+| [project-parity](project-parity/README.md)                       | Building                 | Settings → Projects shows which machines have each project, on web, desktop and phone, and adds a missing project to a machine with the tracked clone. Agents get the same through the fleet tools.                                              |
 
 ### Recommended Workstream Layout
 
