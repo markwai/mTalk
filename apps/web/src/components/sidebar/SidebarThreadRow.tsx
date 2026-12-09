@@ -1,6 +1,6 @@
 import { useClientSettings } from "../../hooks/useSettings";
 import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
-import { WorkstreamRowLabel } from "../../mtalk/workstreams/RowLabel";
+import { WorkstreamHoverLine, WorkstreamRowLabel } from "../../mtalk/workstreams/RowLabel";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
@@ -321,6 +321,7 @@ function SidebarThreadTooltip({
   branchMismatch,
   terminalStatus,
   terminalProcessCount,
+  workstreamName,
 }: {
   thread: SidebarThreadSummary;
   project: ProjectFaviconProject | null;
@@ -339,6 +340,7 @@ function SidebarThreadTooltip({
   } | null;
   terminalStatus: TerminalStatusIndicator | null;
   terminalProcessCount: number;
+  workstreamName?: string | null | undefined;
 }) {
   const driverKind = providerEntry?.driverKind ?? null;
   const worktreePath = thread.worktreePath?.trim();
@@ -385,6 +387,7 @@ function SidebarThreadTooltip({
             <div className="min-w-0 truncate text-foreground/75">{environmentLabel}</div>
           </div>
         ) : null}
+        {workstreamName !== undefined ? <WorkstreamHoverLine name={workstreamName} /> : null}
         {thread.branch ? (
           <div className="flex min-w-0 items-center gap-2">
             <GitBranchIcon className="size-3 shrink-0 stroke-muted-foreground" />
@@ -823,6 +826,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   } = props;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
+  // Undefined while workstreams are off, so the hover card leaves the line out.
+  const workstreamName = workstreamsEnabled
+    ? (readWorkstreamTag(thread.source.tags ?? []) ?? null)
+    : undefined;
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
     thread.environmentId,
@@ -1028,6 +1035,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       branchMismatch={branchMismatch}
       terminalStatus={terminalStatus}
       terminalProcessCount={terminalProcessCount}
+      workstreamName={workstreamName}
     />
   );
 
@@ -1472,6 +1480,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <GitBranchIcon aria-hidden className="size-3 shrink-0 text-icon-muted" />
     </SharedTooltipTrigger>
   ) : null;
+  const workstreamIcon =
+    typeof workstreamName === "string" ? <WorkstreamRowLabel name={workstreamName} /> : null;
   const worktreeIndicator = <ThreadWorktreeIndicator thread={checkoutThread} />;
   const branchName = checkoutThread.branch ? (
     <MiddleTruncate value={checkoutThread.branch} showTitle={false} />
@@ -1565,10 +1575,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
       case "workstream":
-        return workstreamsEnabled &&
-          typeof readWorkstreamTag(thread.source.tags ?? []) === "string" ? (
-          <WorkstreamRowLabel tags={thread.source.tags ?? []} />
-        ) : null;
+        return workstreamIcon;
       case "projectIcon":
         return projectFavicon;
       case "projectName":
@@ -2230,6 +2237,7 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
   onFileDropThreads: (threadRef: ScopedThreadRef, files: File[]) => void;
 }) {
   const messages = useMessages();
+  const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
   const thread =
     useThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ?? props.thread;
   const accessibility = resolveSidebarRowAccessibility({
@@ -2326,6 +2334,9 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             branchMismatch={branchMismatch}
             terminalStatus={terminalStatus}
             terminalProcessCount={runningTerminalIds.length}
+            workstreamName={
+              workstreamsEnabled ? (readWorkstreamTag(thread.source.tags ?? []) ?? null) : undefined
+            }
           />
         }
         render={

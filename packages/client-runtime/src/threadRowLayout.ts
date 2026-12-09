@@ -75,13 +75,13 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 };
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
-// The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
-// it. Running subagents is new; it only shows while a thread runs some.
+// Upstream's card as it looked before rows could be arranged. Running subagents only shows while a
+// thread runs some. mTalk shows the environment as an icon, named on hover, like the workstream.
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "projectName", "spacer", "time"],
   middle: ["title"],
   bottom: [
-    "environment:wide",
+    "environment:compact",
     "workstream",
     "spacer",
     "terminals",
