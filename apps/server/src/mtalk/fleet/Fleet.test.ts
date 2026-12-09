@@ -2242,7 +2242,8 @@ describe("project parity catalog", () => {
             ),
           );
           const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
-          expect(failure.message).toContain("now holds a Git repository");
+          expect(failure.message).toContain(`${original} now holds a Git repository`);
+          expect(failure.message).toContain("deletes the folder");
           expect(NodeFS.existsSync(NodePath.join(original, ".git"))).toBe(true);
         } finally {
           NodeFS.rmSync(moved, { recursive: true, force: true });

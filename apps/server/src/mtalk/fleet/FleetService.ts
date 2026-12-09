@@ -962,7 +962,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       const existingProjects = yield* projectStore.list().pipe(Effect.orElseSucceed(() => []));
       // A working checkout wins over an earlier clone attempt that is still running or failed.
       let unfinished: (typeof existingProjects)[number] | undefined;
-      let occupied: (typeof existingProjects)[number] | undefined;
+      let occupied: { readonly projectId: ProjectId; readonly folder: string } | undefined;
       for (const project of existingProjects) {
         const tracked = yield* cloneTracker.get(project.projectId);
         const clonedThisRepo: boolean =
@@ -972,15 +972,15 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           continue;
         }
         if (clonedThisRepo && tracked?.phase !== "done") {
-          // Retry discards the folder, and a .git there may be a hand-made checkout or a clone
-          // whose checkout failed. Neither is safe to delete or to call present.
-          // Retry discards the clone's own destination, which a moved project no longer points at.
+          // Retry discards the clone's destination (a moved project may no longer point there), and
+          // a .git in either folder may be a hand-made checkout or a failed checkout. Neither is
+          // safe to delete or to call present.
           const folders = [
             project.workspaceRoot,
             tracked?.destinationPath ?? project.workspaceRoot,
           ];
-          if (folders.some((folder) => NodeFS.existsSync(NodePath.join(folder, ".git"))))
-            occupied ??= project;
+          const folder = folders.find((path) => NodeFS.existsSync(NodePath.join(path, ".git")));
+          if (folder !== undefined) occupied ??= { projectId: project.projectId, folder };
           else unfinished ??= project;
           continue;
         }
@@ -1020,7 +1020,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       if (unfinished === undefined && occupied !== undefined) {
         const tracked = yield* cloneTracker.get(occupied.projectId);
         return yield* new FleetError({
-          message: `The earlier clone into ${tracked?.destinationPath ?? occupied.workspaceRoot} did not finish, and that folder now holds a Git repository. Check it and use it, or remove the project there and add the repository again.${tracked?.error ? ` Git said: ${tracked.error}` : ""}`,
+          message: `An earlier clone did not finish, and ${occupied.folder} now holds a Git repository. Retrying the clone or removing that project deletes the folder, so move anything you want to keep out of it first.${tracked?.error ? ` Git said: ${tracked.error}` : ""}`,
         });
       }
 
