@@ -237,10 +237,18 @@ it("gives an image-only send the same identity before upload and at dispatch", (
     { pending: null, target: { type: "auto" }, text: "", attachments },
     () => "first",
   );
-  expect(
-    workstreamSendIdentity(
-      { pending: preview, target: { type: "auto" }, text: "", attachments },
-      () => "second",
-    ).sendId,
-  ).toBe("first");
+  // Dispatch text can differ from the preview's (the attachment-only prompt); the id must not.
+  const dispatch = workstreamSendPayload(
+    {
+      pending: preview,
+      previewIdentity: preview,
+      target: { type: "auto" },
+      text: "[User attached one or more files]",
+      attachments,
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "model" },
+      runtimeMode: "full-access",
+    },
+    () => "second",
+  );
+  expect(dispatch.identity.sendId).toBe("first");
 });

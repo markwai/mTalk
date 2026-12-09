@@ -365,6 +365,7 @@ export function WorkstreamChat({
           message.modelSelection.instanceId
         ]
       : undefined;
+    const pending = useWorkstreamDrafts.getState().pendingSends[w.name];
     const {
       identity,
       target: sendTarget,
@@ -372,7 +373,9 @@ export function WorkstreamChat({
       runtimeMode,
     } = workstreamSendPayload(
       {
-        pending: useWorkstreamDrafts.getState().pendingSends[w.name],
+        pending,
+        // The preview stored this send's identity before the upload; reuse it.
+        ...(pending && sendsInFlight.has(pending.sendId) ? { previewIdentity: pending } : {}),
         target,
         text: message.composerText,
         attachments: message.composerAttachments,

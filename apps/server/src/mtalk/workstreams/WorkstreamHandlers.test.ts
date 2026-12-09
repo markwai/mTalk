@@ -628,3 +628,35 @@ it.effect("a rename waits for an in-flight launch, moves its receipt and retags 
     expect(f.shells.get(started)?.tags).not.toContain("ws:Goal");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.effect(
+  "after a merge, a launch older than the destination's newest 50 receipts is still retagged",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const receipt = (sendId: string, name: string, createdAt: string) => ({
+        sendId,
+        name,
+        text: "",
+        attachmentCount: 0,
+        status: "delivered" as const,
+        auto: false,
+        why: "You chose it",
+        createdAt,
+      });
+      for (let i = 0; i < 50; i++)
+        f.db.saveReceipt(
+          receipt(`dest-${i}`, "Merged", `2999-01-01T00:00:${String(i).padStart(2, "0")}.000Z`),
+        );
+      f.db.saveReceipt({
+        ...receipt("launch", "Goal", "2000-01-01T00:00:00.000Z"),
+        status: "started",
+        threadId: member,
+      });
+      f.db.rename("Goal", "Merged", true);
+      expect(f.db.sends("Merged", 1000)).toHaveLength(51);
+      yield* Chat.retagStartedAfterRename("Goal", "Merged", "op").pipe(Effect.provide(f.services));
+      expect(f.shells.get(member)?.tags).toContain("ws:Merged");
+      expect(f.shells.get(member)?.tags).not.toContain("ws:Goal");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);

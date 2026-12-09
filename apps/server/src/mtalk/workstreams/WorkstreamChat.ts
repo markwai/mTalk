@@ -472,8 +472,8 @@ export const retagStartedAfterRename = Effect.fn("Workstreams.retagStartedAfterR
   const organizer = yield* Effect.serviceOption(Organizer.WorkstreamOrganizer);
   const threads = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
   if (from === to || Option.isNone(organizer) || Option.isNone(threads)) return;
-  // Every retained receipt (pruned to 50 per name), not just the page's latest ten.
-  for (const receipt of yield* organizer.value.sends(to, 50)) {
+  // Every retained receipt: 50 per name, so up to 100 right after a merge.
+  for (const receipt of yield* organizer.value.sends(to, 1000)) {
     if (receipt.status !== "started" || !receipt.threadId) continue;
     const shell = yield* threads.value
       .getThreadShell(receipt.threadId)

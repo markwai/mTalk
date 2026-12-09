@@ -72,6 +72,8 @@ export function workstreamSendPayload(
     draftModel?: import("@t3tools/contracts").ModelSelection;
     runtimeMode: import("@t3tools/contracts").RuntimeMode;
     leadThreadId?: import("@t3tools/contracts").ThreadId;
+    /** The identity this same send got before its upload; dispatch must reuse it, whatever its text. */
+    previewIdentity?: PendingWorkstreamSend;
   },
   newId: () => string,
 ) {
@@ -89,7 +91,7 @@ export function workstreamSendPayload(
       ? undefined
       : input.runtimeMode;
   return {
-    identity: workstreamSendIdentity(input, newId),
+    identity: input.previewIdentity ?? workstreamSendIdentity(input, newId),
     target: wireSendTarget(target),
     modelSelection,
     runtimeMode,
