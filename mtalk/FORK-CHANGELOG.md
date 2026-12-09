@@ -15,7 +15,7 @@ Each entry has:
 - **On conflict**: the rule the sync follows without asking.
 - **Still works when**: the check that proves the feature survived a merge.
 
-Last synced with upstream: `c91e94830d` (2026-12-08), merged to `main` as `9723b14abb`.
+Last synced with upstream: `763633210e` (2026-12-09).
 
 ---
 
@@ -28,7 +28,8 @@ Last synced with upstream: `c91e94830d` (2026-12-08), merged to `main` as `9723b
   `T3Clerk` module; mTalk's mobile app is `apps/mobile`).
 - **Upstream files touched:** about 390 files deleted (`infra/relay`, `infra/task-cache`,
   `apps/marketing`, `.github/workflows`, Clerk components in `apps/web` and `apps/desktop`), plus
-  the dependency lists in `package.json` files and `pnpm-workspace.yaml`.
+  the dependency lists in `package.json` files and `pnpm-workspace.yaml`, and `AGENTS.md`'s client
+  lists (they name `apps/mobile-nitro` as stripped, not as a client).
 - **On conflict:** the deletion always wins. `scripts/mtalk/strip.ts` re-deletes anything upstream
   re-adds. A new upstream feature that needs the relay or Clerk is not adopted; record it in
   `mtalk/HUMAN-DECISIONS.md`.
