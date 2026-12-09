@@ -1013,6 +1013,36 @@ describe("reviewPhase", () => {
         "working",
       ],
       [
+        "unloaded external waiting",
+        [
+          member("settled", {
+            settledAt: idle.updatedAt,
+            pullRequests: [pr({}, { snapshot: null, number: 4 })],
+          }),
+          thread("outside", {
+            waiting: true,
+            pullRequests: [pr({}, { snapshot: null, number: 4 })],
+          }),
+        ],
+        [[4, "you", "answer"]],
+        "working",
+      ],
+      [
+        "unloaded external working",
+        [
+          member("settled", {
+            settledAt: idle.updatedAt,
+            pullRequests: [pr({}, { snapshot: null, number: 4 })],
+          }),
+          thread("outside", {
+            working: true,
+            pullRequests: [pr({}, { snapshot: null, number: 4 })],
+          }),
+        ],
+        [[4, "agents", "working"]],
+        "working",
+      ],
+      [
         "merged external idle",
         [
           member("settled", { settledAt: idle.updatedAt, pullRequests: [merged] }),
@@ -1066,6 +1096,19 @@ describe("reviewPhase", () => {
         expect(laneMove(lane), name).toBe(move);
       }
     }
+    const stackWatch = groupWorkstreams(
+      [
+        member("watch", {
+          pullRequests: [waiting, pr({ review: review() }, { number: 2, watch: watched.watch })],
+        }),
+      ],
+      accounts,
+      now,
+    ).workstreams[0]!;
+    expect(stackWatch.lanes.find((l) => l.pr?.number === 2)?.phase).toMatchObject({
+      kind: "waiting",
+      watched: true,
+    });
   });
   it("reads a stale automated lock on an old commit as a re-review, not a blocker", () => {
     // HammingHQ/signalspace#16244: re-requested lock, optional check failing.

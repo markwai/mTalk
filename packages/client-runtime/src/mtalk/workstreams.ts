@@ -456,14 +456,16 @@ export function groupWorkstreams(
           const placed = linked.filter((t) => !t.scheduled);
           const actionThreads = [...linked, ...own.filter((t) => !memberKeys.has(threadKey(t)))];
           const actionKeys = new Set(actionThreads.map(threadKey));
-          // A member placed under another PR of the stack still counts when it is working.
-          const deciders = own.filter((t) => actionKeys.has(threadKey(t)) || t.working);
+          // A member placed under another PR of the stack keeps its work and watch here, but its
+          // question or reply belongs to the row it sits in.
+          const deciders = own.filter(
+            (t) =>
+              actionKeys.has(threadKey(t)) || !(t.waiting || t.reply || t.failed || t.interrupted),
+          );
           const phase = reviewPhase(p, deciders);
           const tone = p.snapshot
             ? prTone(p, deciders)
-            : ((placed.length ? placed : own)
-                .map(threadTone)
-                .sort((a, b) => toneOrder[a] - toneOrder[b])[0] ?? "done");
+            : (deciders.map(threadTone).sort((a, b) => toneOrder[a] - toneOrder[b])[0] ?? "done");
           const decision = {
             pr: p,
             phase,
@@ -483,7 +485,7 @@ export function groupWorkstreams(
             linkedThreads: own,
             watched: decision.watched,
             step: !p.snapshot
-              ? Math.max(0, ...placed.map(threadStep))
+              ? Math.max(3, ...placed.map(threadStep))
               : p.snapshot.state === "merged"
                 ? 6
                 : p.snapshot.isDraft

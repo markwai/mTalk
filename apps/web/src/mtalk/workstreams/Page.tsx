@@ -408,7 +408,10 @@ function MoveGroups({ workstream }: { workstream: Workstream }) {
   const done = workstream.lanes.filter((l) => l.move === "done");
   const merged = done.filter((l) => l.pr?.snapshot?.state === "merged").length;
   const closed = done.filter((l) => l.pr?.snapshot?.state === "closed").length;
-  const settled = done.filter((l) => !l.pr?.snapshot).flatMap((l) => l.threads).length;
+  const settled = done
+    .filter((l) => !l.pr?.snapshot)
+    .flatMap((l) => l.threads)
+    .filter((t) => !t.scheduled && t.settledAt).length;
   const summary = [
     merged
       ? gt`${plural({ count: merged }, { one: part`${{ count: merged }} merged PR`, other: part`${{ count: merged }} merged PRs` })}`
