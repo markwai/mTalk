@@ -102,6 +102,10 @@ export class WorkstreamOrganizer extends Context.Service<
       name: string,
       effect: Effect.Effect<A, E, R>,
     ) => Effect.Effect<A, E, R>;
+    readonly withNameLocks: <A, E, R>(
+      names: readonly string[],
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>;
     readonly withSendLock: <A, E, R>(
       sendId: string,
       effect: Effect.Effect<A, E, R>,
@@ -167,6 +171,17 @@ export class WorkstreamOrganizer extends Context.Service<
     ) => Effect.Effect<WorkstreamBriefWriteResult, WorkstreamError>;
   }
 >()("t3/mtalk/workstreams/WorkstreamOrganizer") {}
+
+/** Takes each name's lock in sorted order, so two multi-name holders cannot deadlock. */
+export const sortedLocks =
+  (lock: {
+    readonly withLock: <B, F, S>(
+      key: string,
+      effect: Effect.Effect<B, F, S>,
+    ) => Effect.Effect<B, F, S>;
+  }) =>
+  <A, E, R>(names: readonly string[], effect: Effect.Effect<A, E, R>) =>
+    [...new Set(names)].sort().reduceRight((inner, name) => lock.withLock(name, inner), effect);
 
 export const make = Effect.gen(function* () {
   const sendLock = yield* KeyedLock.make<string>();
@@ -471,6 +486,7 @@ export const make = Effect.gen(function* () {
 
   return WorkstreamOrganizer.of({
     withNameLock: nameLock.withLock,
+    withNameLocks: sortedLocks(nameLock),
     withSendLock: sendLock.withLock,
     sendDecision: Effect.fn("Workstreams.sendDecision")((id) => store(() => db.sendDecision(id))),
     saveSendDecision: Effect.fn("Workstreams.saveSendDecision")((id, decision) =>
@@ -494,11 +510,9 @@ export const make = Effect.gen(function* () {
     ),
     chatRead: Effect.fn("WorkstreamOrganizer.chatRead")((name) => store(() => db.snapshot(name))),
     status,
+    // Callers hold both names' locks (withNameLocks) around the whole rename.
     rename: Effect.fn("WorkstreamOrganizer.rename")((from, to, merge) =>
-      [...new Set(merge ? [from, to] : [from])].sort().reduceRight(
-        (effect, name) => nameLock.withLock(name, effect),
-        store(() => db.rename(from, to, merge)),
-      ),
+      store(() => db.rename(from, to, merge)),
     ),
     forget: Effect.fn("WorkstreamOrganizer.forget")((threads) => store(() => db.forget(threads))),
     place,

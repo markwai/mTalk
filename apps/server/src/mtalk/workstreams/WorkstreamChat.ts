@@ -246,7 +246,8 @@ export const make = Effect.gen(function* () {
                   tags: [`ws-lead:${input.name}`],
                   titleRenamed: true,
                   modelSelection,
-                  runtimeMode: input.runtimeMode ?? "full-access",
+                  // The lead keeps full access as before; its mode never follows the composer.
+                  runtimeMode: "full-access",
                   interactionMode: "default",
                   branch: null,
                   worktreePath: null,

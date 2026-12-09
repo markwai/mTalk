@@ -29,6 +29,45 @@ export const handlers = Effect.gen(function* () {
         Effect.asSome,
       )
     : Option.none();
+  const renameLocked = Effect.fn("Workstreams.renameLocked")(function* (
+    input: { from: string; to: string; merge: boolean },
+    operation: CommandId,
+  ) {
+    const lead = yield* call((s) => s.lead(input.from));
+    if (lead) {
+      const available = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
+      if (Option.isNone(available))
+        return yield* new WorkstreamError({ stage: "lead-unavailable" });
+      const threads = available.value;
+      if (input.merge)
+        yield* threads.dispatch({
+          type: "thread.archive",
+          commandId: CommandId.make(`ws:merge:${operation}:${lead}:${input.to}`),
+          threadId: lead,
+        });
+      else {
+        yield* threads.dispatch({
+          type: "thread.metadata.update",
+          commandId: CommandId.make(`ws:rename:${operation}:${lead}:${input.to}`),
+          threadId: lead,
+          title: input.to,
+        });
+        for (const [tag, tagged] of [
+          [`ws-lead:${input.to}`, true],
+          [`ws-lead:${input.from}`, false],
+        ] as const)
+          yield* threads.dispatch({
+            type: "thread.tag.set",
+            commandId: CommandId.make(`ws:retag:${operation}:${lead}:${tag}:${tagged}`),
+            threadId: lead,
+            tag,
+            tagged,
+          });
+      }
+    }
+    yield* call((s) => s.rename(input.from, input.to, input.merge));
+    yield* retagStartedAfterRename(input.from, input.to, operation);
+  });
   return {
     [W.mtalkWorkstreamsSnapshot]: (input: WorkstreamSnapshot) => call((s) => s.snapshot(input)),
     [W.mtalkWorkstreamsSend]: (input: WorkstreamSend) =>
@@ -46,40 +85,15 @@ export const handlers = Effect.gen(function* () {
     [W.mtalkWorkstreamsRename]: Effect.fn("Workstreams.rename")(
       function* (input: { from: string; to: string; merge: boolean; operationId?: CommandId }) {
         const operation = input.operationId ?? (yield* newCommandId());
-        const lead = yield* call((s) => s.lead(input.from));
-        if (lead) {
-          const available = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
-          if (Option.isNone(available))
-            return yield* new WorkstreamError({ stage: "lead-unavailable" });
-          const threads = available.value;
-          if (input.merge)
-            yield* threads.dispatch({
-              type: "thread.archive",
-              commandId: CommandId.make(`ws:merge:${operation}:${lead}:${input.to}`),
-              threadId: lead,
-            });
-          else {
-            yield* threads.dispatch({
-              type: "thread.metadata.update",
-              commandId: CommandId.make(`ws:rename:${operation}:${lead}:${input.to}`),
-              threadId: lead,
-              title: input.to,
-            });
-            for (const [tag, tagged] of [
-              [`ws-lead:${input.to}`, true],
-              [`ws-lead:${input.from}`, false],
-            ] as const)
-              yield* threads.dispatch({
-                type: "thread.tag.set",
-                commandId: CommandId.make(`ws:retag:${operation}:${lead}:${tag}:${tagged}`),
-                threadId: lead,
-                tag,
-                tagged,
-              });
-          }
-        }
-        yield* call((s) => s.rename(input.from, input.to, input.merge));
-        yield* retagStartedAfterRename(input.from, input.to, operation);
+        // Hold both names for the whole rename so an in-flight send finishes first.
+        return yield* call((s) =>
+          s.withNameLocks(
+            [input.from, input.to],
+            renameLocked(input, operation).pipe(
+              Effect.mapError((cause) => new WorkstreamError({ stage: "rename", cause })),
+            ),
+          ),
+        );
       },
       Effect.mapError((cause) => new WorkstreamError({ stage: "rename", cause })),
     ),

@@ -97,7 +97,12 @@ export function workstreamSendPayload(
 }
 
 export function recoveredWorkstreamSend(pending: PendingWorkstreamSend) {
-  const key = JSON.parse(pending.key);
+  let key: Record<string, unknown>;
+  try {
+    key = JSON.parse(pending.key);
+  } catch {
+    return pending;
+  }
   return {
     ...pending,
     originalKey: pending.originalKey ?? pending.key,

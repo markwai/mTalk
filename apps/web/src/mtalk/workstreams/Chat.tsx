@@ -51,6 +51,9 @@ import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useNavigate } from "@tanstack/react-router";
 import { buildThreadRouteParams } from "../../threadRoutes";
 
+// Sends still awaiting their response in this page session; a remount must not "recover" them.
+const sendsInFlight = new Set<string>();
+
 export function WorkstreamChat({
   workstream: w,
   overview,
@@ -237,7 +240,11 @@ export function WorkstreamChat({
       if (draftId && !recovered.current) {
         recovered.current = true;
         const unresolved = useWorkstreamDrafts.getState().pendingSends[w.name];
-        if (unresolved && unresolved.sendId === recoverSendId) {
+        if (
+          unresolved &&
+          unresolved.sendId === recoverSendId &&
+          !sendsInFlight.has(unresolved.sendId)
+        ) {
           const receipt = result.value.find((r) => r.sendId === unresolved.sendId);
           if (receipt && receipt.status !== "refused") {
             useWorkstreamDrafts.setState((s) => ({
@@ -259,9 +266,11 @@ export function WorkstreamChat({
             }));
           } else {
             const store = useComposerDraftStore.getState();
-            if (!store.getComposerDraft(draftId)?.prompt) {
+            const current = store.getComposerDraft(draftId)?.prompt ?? "";
+            // An earlier failed send may already have restored this text; recover its identity too.
+            if (!current || current === unresolved.text) {
               setLostAttachments(unresolved.attachmentCount > 0);
-              store.setPrompt(draftId, unresolved.text ?? "");
+              if (!current) store.setPrompt(draftId, unresolved.text ?? "");
               useWorkstreamDrafts.setState((s) => ({
                 pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
                   [w.name]: recoveredWorkstreamSend(unresolved),
@@ -393,65 +402,72 @@ export function WorkstreamChat({
       }),
     }));
     setPending({ sendId, text: message.text, previews: message.previews });
-    if (!(await refresh())) {
-      setPending(null);
-      return false;
-    }
-    const fallback =
-      target.type === "thread"
-        ? null
-        : (projects.find((p) => p.environmentId === machine && p.isScratch) ??
-          (await scratch.openScratchProject(machine)));
-    const result = await send({
-      environmentId: machine,
-      input: {
-        name: w.name,
-        sendId,
-        target: sendTarget,
-        message: {
-          text: message.text,
-          attachments: message.attachments,
-          ...(message.context ? { context: message.context } : {}),
-        },
-        ...(modelSelection ? { modelSelection } : {}),
-        ...(runtimeMode ? { runtimeMode } : {}),
-        projectId: mainProjectId ?? draft.projectId,
-        ...(fallback ? { scratchProjectId: fallback.id } : {}),
-      },
-    });
-    setPending(null);
-    setError(result._tag !== "Success");
-    if (result._tag !== "Success") return false;
-    const receipt = result.value;
-    setReceipts((current) => [receipt, ...current.filter((r) => r.sendId !== sendId)].slice(0, 10));
-    void readReceipts();
-    useWorkstreamDrafts.setState((s) => ({
-      pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
-        [w.name]: null,
-      }),
-    }));
-    setLostAttachments(false);
-    if (receipt.status === "refused") return false;
-    if (receipt.threadId && receipt.environmentId) {
-      const ref = scopeThreadRef(receipt.environmentId, receipt.threadId);
-      useWorkstreamDrafts.setState({ highlight: { key: threadKey(ref), sendId } });
-      if (receipt.status === "started") {
-        setStartedHere(receipt.sendId);
-        setJustStarted((current) => new Set([...current, receipt.threadId!]));
-        if (target.type === "new")
-          useWorkstreamDrafts.setState((s) => ({
-            sendTargets: dictionary<(typeof s.sendTargets)[string]>(s.sendTargets, {
-              [w.name]: {
-                type: "thread",
-                threadId: receipt.threadId!,
-                loadedModel: message.modelSelection,
-                loadedRuntimeMode: message.runtimeMode,
-              },
-            }),
-          }));
+    sendsInFlight.add(sendId);
+    try {
+      if (!(await refresh())) {
+        setPending(null);
+        return false;
       }
+      const fallback =
+        target.type === "thread"
+          ? null
+          : (projects.find((p) => p.environmentId === machine && p.isScratch) ??
+            (await scratch.openScratchProject(machine)));
+      const result = await send({
+        environmentId: machine,
+        input: {
+          name: w.name,
+          sendId,
+          target: sendTarget,
+          message: {
+            text: message.text,
+            attachments: message.attachments,
+            ...(message.context ? { context: message.context } : {}),
+          },
+          ...(modelSelection ? { modelSelection } : {}),
+          ...(runtimeMode ? { runtimeMode } : {}),
+          projectId: mainProjectId ?? draft.projectId,
+          ...(fallback ? { scratchProjectId: fallback.id } : {}),
+        },
+      });
+      setPending(null);
+      setError(result._tag !== "Success");
+      if (result._tag !== "Success") return false;
+      const receipt = result.value;
+      setReceipts((current) =>
+        [receipt, ...current.filter((r) => r.sendId !== sendId)].slice(0, 10),
+      );
+      void readReceipts();
+      useWorkstreamDrafts.setState((s) => ({
+        pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
+          [w.name]: null,
+        }),
+      }));
+      setLostAttachments(false);
+      if (receipt.status === "refused") return false;
+      if (receipt.threadId && receipt.environmentId) {
+        const ref = scopeThreadRef(receipt.environmentId, receipt.threadId);
+        useWorkstreamDrafts.setState({ highlight: { key: threadKey(ref), sendId } });
+        if (receipt.status === "started") {
+          setStartedHere(receipt.sendId);
+          setJustStarted((current) => new Set([...current, receipt.threadId!]));
+          if (target.type === "new")
+            useWorkstreamDrafts.setState((s) => ({
+              sendTargets: dictionary<(typeof s.sendTargets)[string]>(s.sendTargets, {
+                [w.name]: {
+                  type: "thread",
+                  threadId: receipt.threadId!,
+                  loadedModel: message.modelSelection,
+                  loadedRuntimeMode: message.runtimeMode,
+                },
+              }),
+            }));
+        }
+      }
+      return true;
+    } finally {
+      sendsInFlight.delete(sendId);
     }
-    return true;
   };
   const visibleReceipts = receipts.filter(
     (r) => !(view.dismissedSends[w.name] ?? []).includes(r.sendId),
@@ -674,6 +690,7 @@ export function WorkstreamChat({
                       [w.name]: identity,
                     }),
                   }));
+                  sendsInFlight.add(identity.sendId);
                   setPending({ sendId: identity.sendId, ...message });
                 }}
               />

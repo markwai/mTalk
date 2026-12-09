@@ -110,7 +110,11 @@ const fixture = Effect.gen(function* () {
     const guard = yield* Effect.serviceOption(WorkstreamDispatchGuard);
     if (command.type === "message.dispatch" || command.type === "thread.runtime-mode.set") {
       beforeDispatch?.();
-      const reason = Option.getOrUndefined(guard)?.check(shells.get(command.threadId) ?? null);
+      const active = Option.getOrUndefined(guard);
+      const reason =
+        active?.commandId === command.commandId
+          ? active.check(shells.get(command.threadId) ?? null)
+          : undefined;
       if (reason)
         return yield* new OrchestratorCommandRejectedError({
           commandId: command.commandId,
@@ -157,11 +161,8 @@ const fixture = Effect.gen(function* () {
     Layer.mock(Organizer.WorkstreamOrganizer)({
       withSendLock: lock.withLock,
       withNameLock: nameLock.withLock,
-      rename: (from, to, merge) =>
-        [...new Set(merge ? [from, to] : [from])].sort().reduceRight(
-          (effect, name) => nameLock.withLock(name, effect),
-          Effect.sync(() => db.rename(from, to, merge)),
-        ),
+      withNameLocks: Organizer.sortedLocks(nameLock),
+      rename: (from, to, merge) => Effect.sync(() => db.rename(from, to, merge)),
       receipt: (id) => Effect.sync(() => db.receipt(id)),
       sends: (name) => Effect.sync(() => db.sends(name)),
       saveReceipt: (receipt) =>
@@ -262,8 +263,8 @@ const fixture = Effect.gen(function* () {
     launchStarted: Deferred.await(launchStarted),
     releaseLaunch: Deferred.succeed(launchRelease, undefined),
     rename: (from: string, to: string) =>
-      nameLock.withLock(
-        from,
+      Organizer.sortedLocks(nameLock)(
+        [from, to],
         Effect.sync(() => db.rename(from, to)),
       ),
     send: (request = input) => chat.send(request).pipe(Effect.provide(services)),
