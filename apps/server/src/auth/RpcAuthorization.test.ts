@@ -1,5 +1,6 @@
 import {
   AuthEnvironmentMaintainScope,
+  UsageLimitSourceId,
   AuthDiagnosticsReadScope,
   AuthFilesystemReadScope,
   AuthProvidersManageScope,
@@ -1075,4 +1076,60 @@ it.effect("requires provider management for /logout through Workstream launch", 
     yield* manager[WS_METHODS.mtalkWorkstreamsLaunch](input);
     expect(launched).toBe(1);
   }).pipe(Effect.scoped),
+);
+
+it.effect("requires both provider and settings permissions for hub account commands", () =>
+  Effect.gen(function* () {
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RPC_REQUIRED_SCOPES,
+          typeof WS_METHODS.mtalkHubAccountsCommand
+        > => tag !== WS_METHODS.mtalkHubAccountsCommand,
+      ),
+    );
+    const sourceId = UsageLimitSourceId.make("hub");
+    let handled = 0;
+    const handler = group.toLayerHandler(WS_METHODS.mtalkHubAccountsCommand, () =>
+      Effect.sync(() => {
+        handled += 1;
+        return {
+          snapshot: {
+            sourceId,
+            hubRevision: "revision",
+            label: "Hub",
+            targetedRecovery: true,
+            accounts: [],
+            pending: [],
+            waitingElsewhere: [],
+          },
+        };
+      }),
+    );
+    const input = {
+      sourceId,
+      hubRevision: "revision",
+      action: "start",
+      provider: "claude",
+    } as const;
+    for (const scopes of [[AuthProvidersManageScope], [AuthSettingsWriteScope]] as const) {
+      const client = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(Layer.mergeAll(handler, RpcAuthorization.layer(scopes))),
+      );
+      yield* client[WS_METHODS.mtalkHubAccountsCommand](input).pipe(Effect.flip);
+    }
+    expect(handled).toBe(0);
+    const owner = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          handler,
+          RpcAuthorization.layer([AuthProvidersManageScope, AuthSettingsWriteScope]),
+        ),
+      ),
+    );
+    yield* owner[WS_METHODS.mtalkHubAccountsCommand](input);
+    expect(handled).toBe(1);
+  }),
 );

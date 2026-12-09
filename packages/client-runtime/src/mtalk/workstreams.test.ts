@@ -21,6 +21,7 @@ import {
   threadStep,
   threadTone,
   prTone,
+  laneMove,
   coveredActivity,
   briefTrigger,
   shouldPlace,
@@ -271,6 +272,8 @@ describe("list and lanes", () => {
     expect(threadStep({ ...t, stepHint: "babysit" })).toBe(4);
     expect(threadTone({ ...t, waiting: true, failed: true, working: true })).toBe("you");
     expect(threadTone({ ...t, snoozed: true, reply: true })).toBe("idle");
+    expect(threadTone({ ...t, interrupted: true })).toBe("blocked");
+    expect(prTone(pr({ isDraft: true, checksState: "failing" }), [t])).toBe("idle");
     expect(prTone(pr({ reviewDecision: "changes-requested" }), [{ ...t, waiting: true }])).toBe(
       "you",
     );
@@ -294,8 +297,88 @@ describe("list and lanes", () => {
       now,
     ).workstreams[0]!;
     expect(unknown.section).not.toBe("settled");
-    expect(unknown.lanes).toHaveLength(0);
+    expect(unknown.lanes).toHaveLength(1);
+    expect(unknown.lanes[0]?.threads).toEqual([
+      { ...settled, pullRequests: [pr({}, { snapshot: null })] },
+    ]);
     expect(unknown.prs).toHaveLength(1);
+    expect(unknown.lanes[0]?.pr).toMatchObject({
+      number: 1,
+      url: "https://github.com/acme/app/pull/1",
+      snapshot: null,
+    });
+    expect([unknown.lanes[0]?.move, unknown.lanes[0]?.nextStep.kind]).toEqual(["done", "done"]);
+    const unloaded = pr(
+      {},
+      { number: 2, url: "https://github.com/acme/app/pull/2", snapshot: null },
+    );
+    const third = pr({}, { number: 3, url: "https://github.com/acme/app/pull/3", snapshot: null });
+    const cases: readonly [
+      string,
+      readonly WorkstreamThread[],
+      readonly [number, readonly string[], string][],
+    ][] = [
+      [
+        "loaded and unloaded",
+        [{ ...t, pullRequests: [pr(), unloaded] }],
+        [
+          [1, ["a"], "reviewers"],
+          [2, [], "parked"],
+        ],
+      ],
+      [
+        "two unloaded",
+        [{ ...t, pullRequests: [unloaded, third] }],
+        [
+          [2, ["a"], "parked"],
+          [3, [], "parked"],
+        ],
+      ],
+      [
+        "shared unloaded",
+        [
+          { ...t, pullRequests: [unloaded] },
+          { ...t, threadId: ThreadId.make("b"), pullRequests: [unloaded] },
+        ],
+        [[2, ["a", "b"], "parked"]],
+      ],
+      [
+        "settled unloaded",
+        [{ ...settled, pullRequests: [unloaded, third] }],
+        [
+          [2, ["a"], "done"],
+          [3, [], "done"],
+        ],
+      ],
+      [
+        "unloaded before terminal",
+        [{ ...t, pullRequests: [pr({ state: "merged" }), unloaded] }],
+        [
+          [1, [], "done"],
+          [2, ["a"], "parked"],
+        ],
+      ],
+    ];
+    for (const [name, threads, expected] of cases) {
+      const lanes = groupWorkstreams(threads, accounts, now).workstreams[0]!.lanes;
+      expect(
+        lanes
+          .map((l) => [l.pr?.number, l.threads.map((t) => t.threadId), l.move])
+          .toSorted((a, b) => Number(a[0]) - Number(b[0])),
+        name,
+      ).toEqual(expected);
+      expect(
+        lanes
+          .flatMap((l) => l.threads)
+          .map((t) => t.threadId)
+          .toSorted(),
+        name,
+      ).toEqual(threads.map((t) => t.threadId).toSorted());
+      expect(lanes.find((l) => l.pr?.number === 2)?.pr, name).toMatchObject({
+        url: unloaded.url,
+        snapshot: null,
+      });
+    }
   });
   it("keeps needs-you global but excludes personal, hidden, nested, scheduled and snoozed rows", () => {
     const t = thread("a", { waiting: true });
@@ -306,6 +389,7 @@ describe("list and lanes", () => {
         { ...t, excluded: true },
         { ...t, scheduled: true },
         { ...t, snoozed: true },
+        { ...t, settledAt: t.updatedAt },
       ],
       accounts,
       now,
@@ -670,6 +754,376 @@ describe("reviewPhase", () => {
   const phase = (r: ReturnType<typeof review>, snap = {}, threads = [idle]) =>
     reviewPhase(pr({ review: r, ...snap }), threads);
 
+  it("groups every lane by whose move while preserving sidebar urgency", () => {
+    const cases: readonly [
+      string,
+      Partial<WorkstreamThread>,
+      ThreadPullRequestLink | null,
+      string,
+      string,
+    ][] = [
+      ["question", { waiting: true, working: true }, null, "you", "answer"],
+      ["reply", { reply: true }, null, "you", "reply"],
+      ["failed", { failed: true }, null, "you", "restart"],
+      ["stopped", { interrupted: true }, null, "you", "restart"],
+      ["working", { working: true }, null, "agents", "working"],
+      ["idle", {}, null, "parked", "idle"],
+      ["snoozed", { snoozed: true, reply: true }, null, "parked", "snoozed"],
+      ["settled", { settledAt: idle.updatedAt }, null, "done", "done"],
+      [
+        "ready",
+        {},
+        pr({ review: review({ hostDecision: "approved", mergeState: "clean" }) }),
+        "you",
+        "ready",
+      ],
+      [
+        "no reviewers",
+        {},
+        pr({ review: review({ requested: [], requestedCount: 0 }) }),
+        "you",
+        "no-reviewers",
+      ],
+      ["blocker unattended", {}, pr({ checksState: "failing" }), "you", "babysit"],
+      ["blocker working", { working: true }, pr({ checksState: "failing" }), "agents", "working"],
+      ["queued", {}, pr({ review: review({ autoMergeEnabled: true }) }), "agents", "queued"],
+      ["review", {}, pr({ review: review() }), "reviewers", "waiting"],
+      [
+        "checks with agent",
+        { working: true },
+        pr({ checksState: "pending", review: review({ requiredChecksState: "pending" }) }),
+        "agents",
+        "working",
+      ],
+      [
+        "stacked",
+        {},
+        pr(
+          { review: review() },
+          {
+            number: 2,
+            stack: {
+              kind: "native",
+              id: "s",
+              number: 9,
+              url: "https://github.com/acme/app/stack/9",
+              base: "main",
+              layers: [
+                { number: 1, headBranch: "a", state: "open" },
+                { number: 2, headBranch: "b", state: "open" },
+              ],
+            },
+          },
+        ),
+        "reviewers",
+        "stacked",
+      ],
+      ["draft", {}, pr({ isDraft: true }), "parked", "draft"],
+      ["draft checks", {}, pr({ isDraft: true, checksState: "failing" }), "parked", "draft"],
+      ["merged unsettled", {}, pr({ state: "merged" }), "you", "settle"],
+      ["closed unsettled", {}, pr({ state: "closed" }), "you", "settle"],
+      ["merged settled", { settledAt: idle.updatedAt }, pr({ state: "merged" }), "done", "done"],
+    ];
+    for (const [name, flags, link, move, kind] of cases) {
+      const t = thread(name, { ...flags, tags: ["ws:Feature"], pullRequests: link ? [link] : [] });
+      const lane = groupWorkstreams([t], accounts, now).workstreams[0]!.lanes[0]!;
+      expect([lane.move, lane.nextStep.kind], name).toEqual([move, kind]);
+      expect(laneMove(lane), name).toBe(move);
+    }
+    const waiting = pr({ review: review() });
+    const ready = pr(
+      { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+      { number: 2 },
+    );
+    const mixed = groupWorkstreams(
+      [
+        thread("review", { tags: ["ws:Mixed"], pullRequests: [waiting] }),
+        thread("ready", { tags: ["ws:Mixed"], pullRequests: [ready] }),
+        thread("idle", { tags: ["ws:ReviewIdle"] }),
+        thread("review idle", { tags: ["ws:ReviewIdle"], pullRequests: [waiting] }),
+        thread("settled", { tags: ["ws:ReviewIdle"], settledAt: idle.updatedAt }),
+      ],
+      accounts,
+      now,
+    ).workstreams;
+    expect(mixed.find((w) => w.name === "Mixed")).toMatchObject({
+      section: "working",
+      inReview: [expect.anything()],
+    });
+    expect(mixed.find((w) => w.name === "ReviewIdle")).toMatchObject({
+      section: "review",
+      tone: "review",
+    });
+    const many = groupWorkstreams(
+      [
+        thread("both", { tags: ["ws:Many"], pullRequests: [waiting, ready] }),
+        thread("unknown", {
+          tags: ["ws:Many"],
+          pullRequests: [pr({}, { snapshot: null, number: 3 })],
+        }),
+        thread("done", { tags: ["ws:Many"], settledAt: idle.updatedAt }),
+      ],
+      accounts,
+      now,
+    ).workstreams[0]!;
+    expect(many.lanes.flatMap((l) => l.threads.map((t) => t.threadId)).toSorted()).toEqual([
+      "both",
+      "done",
+      "unknown",
+    ]);
+    const watched = pr(
+      { checksState: "failing" },
+      {
+        watch: {
+          startedAt: idle.updatedAt,
+          headSha: null,
+          failedChecks: [],
+          passed: false,
+          passedChecks: [],
+          remarksThrough: idle.updatedAt,
+          remarkIds: [],
+          conflicting: false,
+          wakes: 0,
+        },
+      },
+    );
+    const member = (id: string, patch: Partial<WorkstreamThread> = {}) =>
+      thread(id, { tags: ["ws:Feature"], ...patch });
+    const merged = pr({ state: "merged" });
+    const open = pr({ review: review() }, { number: 2 });
+    const regressions: readonly [
+      string,
+      readonly WorkstreamThread[],
+      readonly [number | null, string, string][],
+      string,
+      string?,
+    ][] = [
+      [
+        "scheduled reply",
+        [
+          member("review", { pullRequests: [waiting] }),
+          thread("scheduled", { scheduled: true, reply: true, pullRequests: [waiting] }),
+        ],
+        [[1, "reviewers", "waiting"]],
+        "review",
+      ],
+      [
+        "settled with automation",
+        [
+          member("settled", { settledAt: idle.updatedAt, pullRequests: [merged] }),
+          thread("scheduled", { scheduled: true, working: true, pullRequests: [merged] }),
+        ],
+        [[1, "done", "done"]],
+        "settled",
+      ],
+      [
+        "watched blocker",
+        [member("watching", { pullRequests: [watched] })],
+        [[1, "agents", "working"]],
+        "working",
+      ],
+      [
+        "settled stopped",
+        [
+          member("settled", {
+            settledAt: idle.updatedAt,
+            interrupted: true,
+            reply: true,
+            failed: true,
+            working: true,
+            waiting: true,
+            pullRequests: [waiting],
+          }),
+        ],
+        [[1, "reviewers", "waiting"]],
+        "review",
+      ],
+      [
+        "two PRs",
+        [member("both", { pullRequests: [merged, open] })],
+        [
+          [1, "done", "done"],
+          [2, "reviewers", "waiting"],
+        ],
+        "review",
+      ],
+      [
+        "merged snoozed",
+        [member("snoozed", { snoozed: true, pullRequests: [merged] })],
+        [[1, "parked", "snoozed"]],
+        "working",
+      ],
+      [
+        "merged working",
+        [member("working", { working: true, pullRequests: [merged] })],
+        [[1, "agents", "working"]],
+        "working",
+      ],
+      [
+        "merged waiting",
+        [member("waiting", { waiting: true, pullRequests: [merged] })],
+        [[1, "you", "answer"]],
+        "working",
+      ],
+      [
+        "closed reply",
+        [member("reply", { reply: true, pullRequests: [pr({ state: "closed" })] })],
+        [[1, "you", "reply"]],
+        "working",
+      ],
+      [
+        "merged failed",
+        [member("failed", { failed: true, pullRequests: [merged] })],
+        [[1, "you", "restart"]],
+        "working",
+      ],
+      [
+        "merged interrupted",
+        [member("stopped", { interrupted: true, pullRequests: [merged] })],
+        [[1, "you", "restart"]],
+        "working",
+      ],
+      [
+        "stack reply",
+        [member("reply", { reply: true, pullRequests: [waiting, open] })],
+        [
+          [1, "you", "reply"],
+          [2, "reviewers", "waiting"],
+        ],
+        "working",
+      ],
+      [
+        "stack ready",
+        [
+          member("reply", {
+            reply: true,
+            pullRequests: [
+              waiting,
+              pr(
+                { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+                { number: 2 },
+              ),
+            ],
+          }),
+        ],
+        [
+          [1, "you", "reply"],
+          [2, "you", "ready"],
+        ],
+        "working",
+      ],
+      [
+        "unloaded external waiting",
+        [
+          member("settled", {
+            settledAt: idle.updatedAt,
+            pullRequests: [pr({}, { snapshot: null, number: 4 })],
+          }),
+          thread("outside", {
+            waiting: true,
+            pullRequests: [pr({}, { snapshot: null, number: 4 })],
+          }),
+        ],
+        [[4, "you", "answer"]],
+        "working",
+      ],
+      [
+        "unloaded external working",
+        [
+          member("settled", {
+            settledAt: idle.updatedAt,
+            pullRequests: [pr({}, { snapshot: null, number: 4 })],
+          }),
+          thread("outside", {
+            working: true,
+            pullRequests: [pr({}, { snapshot: null, number: 4 })],
+          }),
+        ],
+        [[4, "agents", "working"]],
+        "working",
+      ],
+      [
+        "merged external idle",
+        [
+          member("settled", { settledAt: idle.updatedAt, pullRequests: [merged] }),
+          thread("outside", { pullRequests: [merged] }),
+        ],
+        [[1, "done", "done"]],
+        "settled",
+      ],
+      [
+        "merged external waiting",
+        [
+          member("settled", { settledAt: idle.updatedAt, pullRequests: [merged] }),
+          thread("outside", { waiting: true, pullRequests: [merged] }),
+        ],
+        [[1, "you", "answer"]],
+        "settled",
+      ],
+      [
+        "review interrupted",
+        [member("stopped", { interrupted: true, pullRequests: [waiting] })],
+        [[1, "you", "restart"]],
+        "working",
+        "blocked",
+      ],
+      [
+        "review and draft checks",
+        [
+          member("review", { pullRequests: [waiting] }),
+          member("draft", {
+            pullRequests: [pr({ isDraft: true, checksState: "failing" }, { number: 2 })],
+          }),
+        ],
+        [
+          [1, "reviewers", "waiting"],
+          [2, "parked", "draft"],
+        ],
+        "review",
+      ],
+    ];
+    for (const [name, threads, expected, section, tone] of regressions) {
+      const workstream = groupWorkstreams(threads, accounts, now).workstreams[0]!;
+      expect(workstream.section, name).toBe(section);
+      if (tone) expect(workstream.tone, name).toBe(tone);
+      expect(
+        workstream.inReview.map((l) => l.pr?.number),
+        name,
+      ).toEqual(expected.filter(([, move]) => move === "reviewers").map(([number]) => number));
+      for (const [number, move, kind] of expected) {
+        const lane = workstream.lanes.find((l) => (l.pr?.number ?? null) === number)!;
+        expect([lane.move, lane.nextStep.kind], name).toEqual([move, kind]);
+        expect(laneMove(lane), name).toBe(move);
+      }
+    }
+    const stackWatch = groupWorkstreams(
+      [
+        member("watch", {
+          pullRequests: [waiting, pr({ review: review() }, { number: 2, watch: watched.watch })],
+        }),
+      ],
+      accounts,
+      now,
+    ).workstreams[0]!;
+    expect(stackWatch.lanes.find((l) => l.pr?.number === 2)?.phase).toMatchObject({
+      kind: "waiting",
+      watched: true,
+    });
+    const stackWatchReply = groupWorkstreams(
+      [
+        member("watch", {
+          reply: true,
+          pullRequests: [waiting, pr({ review: review() }, { number: 2, watch: watched.watch })],
+        }),
+      ],
+      accounts,
+      now,
+    ).workstreams[0]!;
+    expect(stackWatchReply.lanes.find((l) => l.pr?.number === 2)?.phase).toMatchObject({
+      kind: "waiting",
+      watched: true,
+    });
+  });
   it("reads a stale automated lock on an old commit as a re-review, not a blocker", () => {
     // HammingHQ/signalspace#16244: re-requested lock, optional check failing.
     const p = phase(
@@ -806,6 +1260,13 @@ describe("reviewPhase", () => {
       quiet.workstreams.find((w) => w.name === "Alpha")?.inReview.map((l) => l.pr?.number),
     ).toEqual([2]);
     expect(quiet.ungroupedInReview.map((l) => l.pr.number)).toEqual([3]);
+    expect(
+      groupWorkstreams(
+        [thread("interrupted", { interrupted: true, pullRequests: [waiting] })],
+        accounts,
+        now,
+      ).ungroupedInReview,
+    ).toEqual([]);
     // A stale lock is not something agents can fix, so no babysit offer.
     expect(
       unattendedPrs([{ ...done, settledAt: null, pullRequests: [waiting] }], accounts),
@@ -822,6 +1283,8 @@ describe("reviewPhase", () => {
     // The brief follows the page: Beta's agent owns the PR, so Alpha's brief says agents.
     const alpha = busy.workstreams.find((w) => w.name === "Alpha")!;
     expect(coveredActivity(alpha.threads, alpha.prs, alpha.lanes).prs[0]?.phase).toBe("agents");
+    expect(alpha.lanes[0]?.move).toBe("agents");
+    expect(laneMove(alpha.lanes[0]!)).toBe("agents");
     // A fresh blocker on settled work comes back to Working instead of hiding in Not active.
     const blocked = groupWorkstreams(
       [{ ...done, pullRequests: [pr({ review: review({ requiredChecksState: "failing" }) })] }],

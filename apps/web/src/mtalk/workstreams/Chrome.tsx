@@ -9,7 +9,7 @@ import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, part, plural, useGT } from "gt-react";
 import { useState } from "react";
 import { SquarePenIcon } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -25,7 +25,7 @@ import {
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import type { ThreadPullRequestLink } from "@t3tools/contracts";
-import { reviewLabel, WaitAge } from "./ReviewStatus";
+import { nextStepLabel, reviewLabel, WaitAge } from "./ReviewStatus";
 function setSidebarView(sidebarView: "threads" | "workstreams") {
   useUiStateStore.setState({ sidebarView });
   persistState(useUiStateStore.getState());
@@ -49,15 +49,16 @@ export function StateDot({ tone }: { tone: Tone }) {
 }
 function ReviewLines({
   lanes,
+  now,
 }: {
   lanes: readonly {
     key: string;
     pr: ThreadPullRequestLink | null;
     phase: ReviewPhase | null;
   }[];
+  now: number;
 }) {
   const gt = useGT();
-  const { now } = useWorkstreams();
   return (
     <>
       {lanes.slice(0, 2).map((l) => (
@@ -75,6 +76,16 @@ function ReviewLines({
       ) : null}
     </>
   );
+}
+function IdleHint({ workstream }: { workstream: Workstream }) {
+  const gt = useGT();
+  const count = workstream.lanes
+    .filter((l) => l.move === "parked")
+    .flatMap((l) => l.threads)
+    .filter((t) => !t.scheduled && !t.settledAt).length;
+  return count ? (
+    <div className="pl-4 text-xs text-muted-foreground">{gt`${plural({ count }, { one: part`+${{ count }} idle thread`, other: part`+${{ count }} idle threads` })}`}</div>
+  ) : null;
 }
 function WorkstreamNull() {
   return (
@@ -169,9 +180,6 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
     ["inactive", gt`Not active`],
     ["settled", gt`Settled`],
   ] as const;
-  const ungroupedInReview = data.ungroupedInReview.filter((l) =>
-    `#${l.pr.number} ${l.title}`.toLowerCase().includes(query.toLowerCase()),
-  );
   const oldestWait = (lanes: Workstream["inReview"]) =>
     Math.min(
       ...lanes.map((l) =>
@@ -183,7 +191,7 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
   const rowsFor = (key: (typeof sections)[number][0]) =>
     key === "review"
       ? filtered
-          .filter((w) => w.inReview.length > 0)
+          .filter((w) => w.section === key)
           .toSorted((a, b) => oldestWait(a.inReview) - oldestWait(b.inReview))
       : filtered.filter((w) => w.section === key);
 
@@ -232,64 +240,69 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
         {sections.map(([key, label]) => (
           <details key={key} open={key !== "settled"}>
             <summary className="cursor-pointer py-2 text-xs text-muted-foreground">
-              {label} ·{" "}
-              {rowsFor(key).length + (key === "review" && ungroupedInReview.length ? 1 : 0)}
+              {label} · {rowsFor(key).length}
             </summary>
-            {rowsFor(key).map((w) => (
-              <Link
-                key={w.name}
-                to="/workstreams/$workstream"
-                params={{ workstream: w.name }}
-                onClick={close}
-                className="block rounded-md px-2 py-2 hover:bg-sidebar-row-hover data-[active=true]:bg-sidebar-row-active"
-                activeProps={{ className: "bg-sidebar-row-active" }}
-                data-active={
-                  w.threads
-                    .concat(w.automation)
-                    .some((t) =>
-                      isThreadRoutePathname(pathname, scopeThreadRef(t.environmentId, t.threadId)),
-                    ) || undefined
-                }
-              >
-                <div
-                  className={`flex items-center gap-2 text-sm ${key === "review" && w.section !== "review" ? "text-muted-foreground" : ""}`}
+            {rowsFor(key).map((w) => {
+              const top =
+                w.lanes.find((l) => l.move === "you") ??
+                w.lanes.find((l) => l.move === "agents") ??
+                w.lanes[0];
+              return (
+                <Link
+                  key={w.name}
+                  to="/workstreams/$workstream"
+                  params={{ workstream: w.name }}
+                  onClick={close}
+                  className="block rounded-md px-2 py-2 hover:bg-sidebar-row-hover data-[active=true]:bg-sidebar-row-active"
+                  activeProps={{ className: "bg-sidebar-row-active" }}
+                  data-active={
+                    w.threads
+                      .concat(w.automation)
+                      .some((t) =>
+                        isThreadRoutePathname(
+                          pathname,
+                          scopeThreadRef(t.environmentId, t.threadId),
+                        ),
+                      ) || undefined
+                  }
                 >
-                  <StateDot tone={key === "review" ? "review" : w.tone} />
-                  <span className="flex-1 truncate">{w.name}</span>
-                  {key === "working" && w.inReview.length ? (
-                    <span className="rounded-md bg-info/10 px-1 text-3xs text-info">
-                      {gt`${{ count: w.inReview.length }} in review`}
+                  <div className="flex items-center gap-2 text-sm">
+                    <StateDot
+                      tone={
+                        key === "review"
+                          ? "review"
+                          : top?.move === "you"
+                            ? top.tone === "blocked"
+                              ? "blocked"
+                              : "you"
+                            : top?.move === "agents" && w.tone !== "blocked"
+                              ? "moving"
+                              : w.tone
+                      }
+                    />
+                    <span className="flex-1 truncate">{w.name}</span>
+                    {key === "working" && w.inReview.length ? (
+                      <span className="rounded-md bg-info/10 px-1 text-3xs text-info">
+                        {gt`${{ count: w.inReview.length }} in review`}
+                      </span>
+                    ) : null}
+                    <span className="text-xs text-muted-foreground">
+                      <RelativeAge time={w.updatedAt} />
                     </span>
-                  ) : null}
-                  <span className="text-xs text-muted-foreground">
-                    <RelativeAge time={w.updatedAt} />
-                  </span>
-                </div>
-                {key === "review" ? (
-                  <ReviewLines lanes={w.inReview} />
-                ) : (
-                  <div className="truncate pl-4 text-xs text-muted-foreground">
-                    {w.lanes[0]?.title ?? gt`Nothing waiting on you`}
                   </div>
-                )}
-              </Link>
-            ))}
-            {key === "review" && ungroupedInReview.length ? (
-              <Link
-                to="/workstreams/ungrouped"
-                onClick={close}
-                className="block rounded-md px-2 py-2 hover:bg-sidebar-row-hover"
-                activeProps={{ className: "bg-sidebar-row-active" }}
-              >
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <StateDot tone="review" />
-                  <span className="flex-1 truncate">
-                    <T>Ungrouped</T>
-                  </span>
-                </div>
-                <ReviewLines lanes={ungroupedInReview} />
-              </Link>
-            ) : null}
+                  {key === "review" ? (
+                    <>
+                      <ReviewLines lanes={w.inReview} now={data.now} />
+                      <IdleHint workstream={w} />
+                    </>
+                  ) : (
+                    <div className="truncate pl-4 text-xs text-muted-foreground">
+                      {top ? nextStepLabel(top, gt, true) : gt`Nothing waiting on you`}
+                    </div>
+                  )}
+                </Link>
+              );
+            })}
             {key === "settled" ? (
               <p className="p-2 text-xs text-muted-foreground">
                 <T>Older settled threads are in Threads → Settled.</T>
@@ -302,7 +315,14 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
           onClick={close}
           className="mt-2 rounded-md px-2 py-2 text-sm hover:bg-sidebar-row-hover"
         >
-          <T>Ungrouped threads</T> · {data.ungrouped.length}
+          <span className="flex flex-wrap items-center gap-2">
+            <span>
+              <T>Ungrouped threads</T> · {data.ungrouped.length}
+            </span>
+            {data.ungroupedInReview.length ? (
+              <span className="rounded-md bg-info/10 px-1 text-3xs text-info">{gt`${{ count: data.ungroupedInReview.length }} in review`}</span>
+            ) : null}
+          </span>
           <p className="text-xs text-muted-foreground">{gt`${{ work: data.ungrouped.filter((t) => !t.personal).length }} work · ${{ personal: data.ungrouped.filter((t) => t.personal).length }} personal chats`}</p>
         </Link>
       </SidebarGroup>

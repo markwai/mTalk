@@ -1,8 +1,14 @@
+import { makeHubAccounts } from "./HubAccounts.ts";
 import { readOwnAgyUsage } from "../mtalk/usage/ownAgyUsage.ts";
 import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   HttpQuotaResponse,
   UsageLimitSourceError,
+  type HubAccountsInput,
+  type HubAccountsSnapshot,
+  type HubAccountsCommand,
+  type HubAccountsResult,
+  type HubAccountsError,
   type UsageLimitSourceConsumeResetCreditInput,
   type ProviderConsumeResetCreditResult,
   type ProviderDriverKind,
@@ -67,6 +73,12 @@ const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResp
 export class UsageLimitSources extends Context.Service<
   UsageLimitSources,
   {
+    readonly hubAccountsList: (
+      input: HubAccountsInput,
+    ) => Effect.Effect<HubAccountsSnapshot, HubAccountsError>;
+    readonly hubAccountsCommand: (
+      input: HubAccountsCommand,
+    ) => Effect.Effect<HubAccountsResult, HubAccountsError>;
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
@@ -276,6 +288,20 @@ export const make = Effect.gen(function* () {
     return result;
   }, refreshLock.withPermits(1));
 
+  const hubAccounts = yield* makeHubAccounts({
+    api,
+    lock: refreshLock,
+    changed: Effect.fn("UsageLimitSources.hubAccountsChanged")(function* (id, config) {
+      const snapshot = yield* readSource(id, config);
+      const previous = yield* Ref.get(stateRef);
+      yield* publish(
+        previous.some((source) => source.id === id)
+          ? previous.map((source) => (source.id === id ? snapshot : source))
+          : [...previous, snapshot],
+      );
+    }),
+  });
+
   const cooldownResetAt = Effect.fn("UsageLimitSources.cooldownResetAt")(
     function* (endpoint: string, driver: ProviderDriverKind, model: string | null) {
       const settings = yield* settingsService.getSettings;
@@ -314,7 +340,19 @@ export const make = Effect.gen(function* () {
       ),
   );
 
+  const initialSettings = yield* settingsService.getSettings.pipe(
+    Effect.orElseSucceed(() => undefined),
+  );
+  let previousSources = new Map(Object.entries(initialSettings?.usageLimitSources ?? {}));
   yield* settingsService.streamChanges.pipe(
+    Stream.tap((settings) =>
+      Effect.sync(() => {
+        for (const [id, config] of Object.entries(settings.usageLimitSources))
+          if (config.kind === "cliproxy" && !Equal.equals(previousSources.get(id), config))
+            api.clearRefused(config.url);
+        previousSources = new Map(Object.entries(settings.usageLimitSources));
+      }),
+    ),
     Stream.map(
       (settings) => [settings.usageLimitSources, settings.mtalkUsageOwnAgySignIn] as const,
     ),
@@ -349,6 +387,8 @@ export const make = Effect.gen(function* () {
   yield* refresh.pipe(Effect.forkScoped);
 
   return {
+    hubAccountsList: hubAccounts.list,
+    hubAccountsCommand: hubAccounts.command,
     current: Ref.get(stateRef),
     consumeResetCredit,
     cooldownResetAt,

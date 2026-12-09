@@ -66,6 +66,20 @@ export function usageCommandError(
   if (
     failure &&
     typeof failure === "object" &&
+    "_tag" in failure &&
+    failure._tag === "HubAccountsError" &&
+    "retryAfterSeconds" in failure &&
+    typeof failure.retryAfterSeconds === "number"
+  ) {
+    const minutes = Math.ceil(failure.retryAfterSeconds / 60);
+    const time = resolve(msg`${{ minutes }} min`);
+    return resolve(
+      msg`Wait for the cancelled sign-in for this account to time out (about ${{ time }}).`,
+    );
+  }
+  if (
+    failure &&
+    typeof failure === "object" &&
     "reason" in failure &&
     failure.reason === "ownership-unverified" &&
     "port" in failure &&
