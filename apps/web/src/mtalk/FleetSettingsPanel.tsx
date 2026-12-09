@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
 import type { FleetListReposResult, FleetStatusResult } from "@t3tools/contracts";
 import { T, Var, useGT } from "gt-react";
@@ -361,6 +362,22 @@ export function FleetSettingsPanel() {
           <Button size="sm" variant="outline" onClick={() => setShowImport((prev) => !prev)}>
             <UploadIcon className="mr-1.5 size-3.5" />
             <T>Import repos.json</T>
+          </Button>
+        </div>
+
+        <div>
+          <Button
+            size="sm"
+            variant="link"
+            render={
+              <Link
+                to="/settings/projects"
+                hash="projects-missing"
+                search={{ project: undefined, machine: undefined, checkout: undefined }}
+              />
+            }
+          >
+            <T>See which machines have each project</T>
           </Button>
         </div>
 

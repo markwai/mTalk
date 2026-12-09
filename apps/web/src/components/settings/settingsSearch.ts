@@ -308,6 +308,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("model workspace environments projects inheritance checkout")],
   },
   {
+    id: "projects-missing",
+    title: msg("Projects missing on a machine"),
+    to: "/settings/projects",
+    searchTerms: [msg("machines repository parity clone add missing checkouts")],
+  },
+  {
     id: "project-overview",
     title: msg("Project overview"),
     to: "/settings/projects",
