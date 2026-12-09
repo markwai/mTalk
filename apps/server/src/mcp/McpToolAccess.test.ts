@@ -28,6 +28,8 @@ import { liveThreadShell } from "./McpToolAccess.testkit.ts";
 const supervisedThreadId = ThreadId.make("thread:supervised");
 const planThreadId = ThreadId.make("thread:plan");
 const fullAccessThreadId = ThreadId.make("thread:full-access");
+const linkedThreadId = ThreadId.make("thread:linked-add");
+const readOnlyLinkedThreadId = ThreadId.make("thread:read-only-linked-add");
 const endedThreadId = ThreadId.make("thread:ended");
 const backgroundThreadId = ThreadId.make("thread:background");
 const oldProviderThreadId = ThreadId.make("thread:old-provider-background");
@@ -42,6 +44,20 @@ const backgroundShell = (threadId: ThreadId, providerInstanceId: ProviderInstanc
 });
 
 const shells = new Map([
+  [
+    linkedThreadId,
+    {
+      ...liveThreadShell(linkedThreadId, { runtimeMode: "approval-required" }),
+      linkOrigin: { sessionId: "link-add", label: "Peer", access: "approval-required" as const },
+    },
+  ],
+  [
+    readOnlyLinkedThreadId,
+    {
+      ...liveThreadShell(readOnlyLinkedThreadId, { runtimeMode: "approval-required" }),
+      linkOrigin: { sessionId: "link-read-only", label: "Peer", access: "read-only" as const },
+    },
+  ],
   [supervisedThreadId, liveThreadShell(supervisedThreadId, { runtimeMode: "approval-required" })],
   [
     planThreadId,
@@ -137,6 +153,7 @@ const ProbeToolkit = Toolkit.make(
     }),
   }),
   Tool.make("writes_environment", probe),
+  Tool.make("adds_project", probe),
   Tool.make("writes_owner_work", probe),
 );
 const ran = Effect.succeed({ ran: "ran" });
@@ -156,6 +173,7 @@ const probeHandlers: McpToolAccess.Handlers<typeof ProbeToolkit.tools> = {
     "stamped",
   ),
   writes_environment: McpToolAccess.writesEnvironment(() => ran),
+  adds_project: McpToolAccess.writesEnvironment(() => ran, { linkedCallers: "allowed" }),
   writes_owner_work: McpToolAccess.writesOwnerWork("drive owner work", () => ran),
 };
 const layerProbeHandlers = McpToolAccess.toLayer(ProbeToolkit, probeHandlers);
@@ -272,6 +290,13 @@ it.effect.each([
   ["writes_threads", readOnlyClient, { threadId: supervisedThreadId }, "capability_denied"],
   ["starts_threads", readOnlyClient, {}, "capability_denied"],
   ["writes_environment", readOnlyClient, {}, "capability_denied"],
+  ["adds_project", linkedClient, {}, "ran"],
+  ["adds_project", threadCaller(linkedThreadId), {}, "ran"],
+  ["adds_project", threadCaller(readOnlyLinkedThreadId), {}, "capability_denied"],
+  ["adds_project", readOnlyClient, {}, "capability_denied"],
+  ["adds_project", supervisedClient, {}, "capability_denied"],
+  ["adds_project", fullAccessClient, {}, "ran"],
+  ["writes_environment", linkedClient, {}, "capability_denied"],
 
   ["reads_as_caller", ended, {}, "ran"],
   ["acts_as_caller", supervised, {}, "ran"],

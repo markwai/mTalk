@@ -586,3 +586,23 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   repository identity of origin, and the view adds no RPC, polling or wire contracts.
 - **Still works when:** parity model tests and targeted Settings checks pass; a real client shows
   missing machines and can clone, cancel and retry while staying in Settings.
+
+### Project parity catalog and agent clones
+
+- **What it does:** the fleet catalog replaces presence on every sync, preserves every checkout,
+  separates non-GitHub hosts, and reports machine reachability and last sync. GitHub keeps its
+  `owner/repo` keys; existing fleet-index databases migrate in place. Agent repository adds use
+  the UI's tracked clone and Add project folder, wait by default, and allow limited linked callers.
+- **Upstream files touched:** `apps/server/src/ws.ts` calls the extracted
+  `apps/server/src/project/ProjectCloneStart.ts` with the same registration and enrichment hooks;
+  `apps/server/src/mcp/McpToolAccess.ts` lets the existing add-only linked-caller exception pass
+  below full access, while read-only clients and other environment writes stay refused;
+  `apps/server/src/mcp/McpToolAccess.test.ts` proves that boundary. `packages/contracts/src/mtalk/fleet.ts`
+  adds optional machines and wait fields. `evals/mcp-tool-use/run.ts`, its README and fleet cases
+  expose and exercise the real fleet tools. Fork implementation lives in `apps/server/src/mtalk/fleet/`.
+- **On conflict:** keep clone behavior upstream owns in one shared start function used by WebSocket
+  and fleet callers. Preserve GitHub key compatibility, per-project presence, optional wire fields,
+  and the add-only access exception. Never migrate the main state database for this index.
+- **Still works when:** targeted `Fleet.test.ts`, `McpToolAccess.test.ts` and
+  `ProjectCloneTracker.test.ts` pass; the three `mtalk-fleet` eval cases cover catalog freshness and
+  waiting versus background clones.

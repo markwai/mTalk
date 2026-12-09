@@ -46,7 +46,7 @@ export type FleetRepoOverride = typeof FleetRepoOverride.Type;
 export const FleetConfig = Schema.Struct({
   /** Maximum mirrored row bytes, excluding local rows and SQLite WAL/free space. */
   maxMirrorBytes: NonNegativeInt,
-  /** Default parent folder when cloning Fleet Catalog repositories on this machine (e.g. `~/Documents`). */
+  /** Parent folder override when configured; otherwise clones use the Add project base directory. */
   defaultCloneRoot: TrimmedNonEmptyString,
   /** Background peer pull cadence in seconds on the search host. */
   syncIntervalSeconds: NonNegativeInt,
@@ -156,7 +156,7 @@ export const FleetRepoPresence = Schema.Struct({
 export type FleetRepoPresence = typeof FleetRepoPresence.Type;
 
 export const FleetRepoEntry = Schema.Struct({
-  /** Canonical normalized repo identifier, e.g. `github.com/owner/repo`. */
+  /** Catalog key: `owner/repo` for GitHub, `host/owner/repo` for other forges. */
   repository: TrimmedNonEmptyString,
   remoteUrl: Schema.NullOr(Schema.String),
   title: Schema.String,
@@ -171,6 +171,16 @@ export type FleetRepoEntry = typeof FleetRepoEntry.Type;
 export const FleetListReposResult = Schema.Struct({
   defaultCloneRoot: Schema.String,
   repos: Schema.Array(FleetRepoEntry),
+  machines: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        environmentId: EnvironmentId,
+        label: Schema.String,
+        reachable: Schema.Boolean,
+        lastSyncedAt: Schema.NullOr(Schema.String),
+      }),
+    ),
+  ),
   searchHost: Schema.optionalKey(FleetSearchHostReach),
 });
 export type FleetListReposResult = typeof FleetListReposResult.Type;
@@ -200,7 +210,8 @@ export const FleetImportReposJsonResult = Schema.Struct({
 export type FleetImportReposJsonResult = typeof FleetImportReposJsonResult.Type;
 
 export const FleetEnsureRepoInput = Schema.Struct({
-  /** Canonical `host/owner/repo` identifier from the Fleet Repo Catalog (or git URL). */
+  wait: Schema.optionalKey(Schema.Boolean),
+  /** Catalog key (`owner/repo` for GitHub, otherwise `host/owner/repo`) or git URL. */
   repository: TrimmedNonEmptyString,
   remoteUrl: Schema.optionalKey(TrimmedNonEmptyString),
   destinationPath: Schema.optionalKey(TrimmedNonEmptyString),
@@ -209,7 +220,7 @@ export const FleetEnsureRepoInput = Schema.Struct({
 export type FleetEnsureRepoInput = typeof FleetEnsureRepoInput.Type;
 
 export const FleetEnsureRepoResult = Schema.Struct({
-  status: Schema.Literals(["already_present", "cloned"]),
+  status: Schema.Literals(["already_present", "cloned", "cloning"]),
   repository: Schema.String,
   projectId: ProjectId,
   workspaceRoot: Schema.String,
