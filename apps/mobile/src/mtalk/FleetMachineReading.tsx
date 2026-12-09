@@ -7,7 +7,6 @@ import {
 import type { EnvironmentId, HostResourcesSnapshot } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
-import { useState } from "react";
 
 import { AppText as Text } from "../components/ui/AppText";
 import { environmentPresentations } from "../state/presentation";
@@ -34,33 +33,16 @@ export function FleetMachineReading({
   const gt = useGT();
   const presentation = useAtomValue(environmentPresentations.presentationAtom(environmentId));
   const connected = presentation?.connection.phase === "connected";
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const config = presentation?.serverConfig;
   const result = useAtomValue(
     active && connected
       ? serverEnvironment.liveHostResources({ environmentId, input: {} })
       : IDLE_HOST_RESOURCES_ATOM,
   );
-  const sample = result._tag === "Success" ? result.value : null;
-  const [tracked, setTracked] = useState<{
-    readonly environmentId: EnvironmentId;
-    readonly last: HostResourcesSnapshot | null;
-    readonly stale: HostResourcesSnapshot | null;
-  }>({ environmentId, last: null, stale: null });
-
-  const sameEnv = tracked.environmentId === environmentId;
-  const last = sameEnv ? tracked.last : null;
-  const stale = sameEnv ? tracked.stale : null;
-  const nextLast = connected && sample !== null ? sample : last;
-  const sampleToStale = sample ?? nextLast;
-  const nextStale = !connected && sampleToStale !== null ? sampleToStale : stale;
-
-  if (!sameEnv || nextLast !== last || nextStale !== stale) {
-    setTracked({ environmentId, last: nextLast, stale: nextStale });
-  }
-
   if (!connected) return null;
 
-  const snapshot = sample !== null && sample !== nextStale ? sample : null;
+  // Leaving the query drops its cached sample (`idleTtlMs: 0`), so a reconnect reads afresh.
+  const snapshot = result._tag === "Success" ? result.value : null;
   const reading = deriveFleetMachineReading({
     connected,
     snapshot,

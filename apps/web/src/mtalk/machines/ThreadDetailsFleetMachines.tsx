@@ -19,10 +19,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { use } from "react";
 
 import { HiddenThreadContext } from "../../components/chat/backgroundThread";
-import {
-  useDocumentVisible,
-  useLiveHostResources,
-} from "../../components/chat/useLiveHostResources";
+import { useDocumentVisible, useLiveHostResources } from "./useLiveHostResources";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../components/ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -139,7 +136,7 @@ export function ThreadDetailsFleetMachines({
                 </span>
               </>
             ) : (
-              <span className="col-[2/-1] flex justify-end gap-0.5">
+              <span className="col-[2/-1] flex flex-wrap justify-end gap-0.5">
                 {machines.map((machine) => {
                   const connected = machine.presentation.connection.phase === "connected";
                   const supportsHostPressure =
@@ -220,6 +217,7 @@ function MachineRow({
         <TooltipTrigger
           render={
             <div
+              role="group"
               tabIndex={0}
               aria-label={gt`${{ name: label }}: ${{ status: statusText }}`}
               className={cn(
@@ -312,6 +310,7 @@ function MachineRow({
       <TooltipTrigger
         render={
           <div
+            role="group"
             tabIndex={0}
             aria-label={ariaLabel}
             className={cn(
