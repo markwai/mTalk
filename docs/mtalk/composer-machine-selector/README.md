@@ -32,6 +32,8 @@ Changing a thread's model mid-thread is a pick in the composer that takes effect
 
 A review council (five models) checked the case table against the code before sign-off. Its main corrections: waiting in the queue cannot reuse the existing pending-move state, which freezes the queue and is cancelled by any newer message; link-on-send needs permissions on both machines and a reachable address; an uncertain move must keep the message rather than return it.
 
+Since [fleet auto-link](../fleet-autolink/README.md) (2026-12-09), Macs in the same fleet link to each other on their own with full access, so they show as linked machines (A4, A6). "Links on send" (D2, A5, B9) now only matters for machines outside the fleet, and for a new fleet Mac in the few minutes before its first sync.
+
 ## 4. Decision: what users will hit
 
 Columns: # | Action / case | What happens | When | Who chose | Type | Why
