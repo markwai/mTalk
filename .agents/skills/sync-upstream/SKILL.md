@@ -82,6 +82,9 @@ it; never discard it.
 
 - `vp run check:mtalk` must pass.
 - `vp run check:changed`. Compare failures with `main` before the merge; report only new ones.
+  It diffs against whichever remote main is closest, which during a sync is `upstream/main`, so it
+  skips tests beside files the fork never edited. Run the full `vp test run` once as well (mTalk has
+  no CI behind `origin/main`) and fix what the fork made wrong, not only what the merge broke.
 - Run every test file next to a conflicted file, and each changelog entry's "Still works when"
   check that can run from the command line.
 - Checks that need the app (sidebar order, fleet Connect, multi-window) are listed for the user as
@@ -102,6 +105,14 @@ do not re-review it. Fix real findings, then re-run the checks.
 - Report: what came in, how each conflict was resolved, what the reviewer found, what is unverified.
 - Leave the work on the sync branch. Merging to `main`, pushing, and publishing builds
   (`vp run release:mac`, `vp run update:ios`) each need the user's say-so.
+- Before landing, merge `origin/main` into the sync branch: other sessions keep shipping fork work
+  while a sync runs. Its conflicts follow the same intent rule, with the fork feature as the thing
+  to re-apply on upstream's newer code. Translation catalogs: when both sides added a key, keep the
+  real translation over an English placeholder (`i18n:check` only compares keys, so it won't
+  notice). Land quickly once green, or `origin/main` moves again.
+- `vp run update:mac` quits `/Applications/mTalk.app`, which hosts this session, and deletes the old
+  app before copying the new one. Start it detached from the session (its own session ID, output to a
+  log file) as the very last step, never as a child of this shell.
 
 ## Rules
 
