@@ -1,3 +1,4 @@
+import { hideLeadSetup } from "../mtalk/workstreams/chatTimeline";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -507,7 +508,10 @@ type ChatViewProps =
       onDiffPanelOpen?: () => void;
       reserveTitleBarControlInset?: boolean;
       forceExpandedMobileComposer?: boolean;
-      embedded?: never;
+      embedded?: SideChatParentPanel;
+      composerTop?: ReactNode;
+      redirectSendPreview?: Parameters<typeof useComposerSend>[0]["redirectSendPreview"];
+      redirectSend?: Parameters<typeof useComposerSend>[0]["redirectSend"];
       routeKind: "draft";
       draftId: DraftId;
     };
@@ -591,6 +595,7 @@ export default function ChatView(props: ChatViewProps) {
     embedded: parentPanel,
   } = props;
   const embedded = parentPanel !== undefined;
+  const redirectSend = routeKind === "draft" ? props.redirectSend : undefined;
   const panelHostShell = useQuietThreadShell(parentPanel?.hostRef ?? null);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -709,11 +714,21 @@ export default function ChatView(props: ChatViewProps) {
     activeProviderThread,
   );
   const rawServerVisibleTurnItems = useQuietThreadVisibleTurnItems(routeThreadDetailRef);
-  const serverVisibleTurnItems =
-    routeKind === "server" && props.filterTimelineItems
-      ? props.filterTimelineItems(rawServerVisibleTurnItems)
-      : rawServerVisibleTurnItems;
   const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
+  const filterTimelineItems: Extract<
+    ChatViewProps,
+    { routeKind: "server" }
+  >["filterTimelineItems"] =
+    routeKind === "server"
+      ? (props.filterTimelineItems ??
+        (workstreamsEnabled &&
+        serverThreadShell?.source.tags?.some((tag) => tag.startsWith("ws-lead:"))
+          ? hideLeadSetup
+          : undefined))
+      : undefined;
+  const serverVisibleTurnItems = filterTimelineItems
+    ? filterTimelineItems(rawServerVisibleTurnItems)
+    : rawServerVisibleTurnItems;
   const serverThreadHistory = useThreadHistory(routeThreadDetailRef);
   const hasDeferredTurnWork = serverVisibleTurnItems.some(
     (row) => row.item.deferredWork?.deferredTurn === true,
@@ -1941,14 +1956,16 @@ export default function ChatView(props: ChatViewProps) {
   const [dockedDraftHeroThreadKey, setDockedDraftHeroThreadKey] = useState<string | null>(null);
   const draftHeroDockRequested =
     activeThreadKey !== null && dockedDraftHeroThreadKey === activeThreadKey;
-  const isDraftHeroState = resolveDraftHeroState({
-    isLocalDraftThread,
-    hasTimelineEntries: draftTimelineEntries.length > 0,
-    isWorking,
-    draftHeroDockRequested,
-    backgroundSubmissionPending,
-    hasWorktreeSetupCard: worktreeSetup !== null,
-  });
+  const isDraftHeroState =
+    !redirectSend &&
+    resolveDraftHeroState({
+      isLocalDraftThread,
+      hasTimelineEntries: draftTimelineEntries.length > 0,
+      isWorking,
+      draftHeroDockRequested,
+      backgroundSubmissionPending,
+      hasWorktreeSetupCard: worktreeSetup !== null,
+    });
   const {
     transitionGroupRef: draftHeroTransitionGroupRef,
     composerAnchorRef: draftHeroComposerAnchorRef,
@@ -2904,6 +2921,7 @@ export default function ChatView(props: ChatViewProps) {
     providerStatuses,
   );
   const compactThreadUnavailable =
+    Boolean(redirectSend) ||
     !canOperateThread ||
     !activeThread ||
     !activeThreadHasCompactableConversation ||
@@ -2920,7 +2938,9 @@ export default function ChatView(props: ChatViewProps) {
   // A typed /compact queues behind a running turn, so only the immediate compaction waits for idle.
   const compactDisabled = compactThreadUnavailable || isWorking || missingWorkspace !== null;
   const freshSessionAvailable =
-    activeMessageCount > 0 && serverConfig?.environment.capabilities.freshContext === true;
+    !redirectSend &&
+    activeMessageCount > 0 &&
+    serverConfig?.environment.capabilities.freshContext === true;
   const freshSessionArmed = useFreshSessionArmed(routeThreadKey);
   const freshSessionPending = freshSessionAvailable && freshSessionArmed;
   // The context window is the current conversation's, so neither a handoff destination nor
@@ -3499,7 +3519,9 @@ export default function ChatView(props: ChatViewProps) {
     setKeepFullHistory,
     anchorNewTurn,
     acknowledgeActiveThreadWoke,
-    onSideChat: sideChat.available ? sendSideChatStable : undefined,
+    redirectSend,
+    redirectSendPreview: routeKind === "draft" ? props.redirectSendPreview : undefined,
+    onSideChat: !redirectSend && sideChat.available ? sendSideChatStable : undefined,
     sideChatDisabledReason,
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
@@ -4155,9 +4177,7 @@ export default function ChatView(props: ChatViewProps) {
                       timelineFooter
                     )
                   }
-                  filterTimelineItems={
-                    routeKind === "server" ? props.filterTimelineItems : undefined
-                  }
+                  filterTimelineItems={filterTimelineItems}
                   footerStatus={
                     shownThreadSyncPhase === null ? null : (
                       <ThreadSyncStatus phase={shownThreadSyncPhase} />
@@ -4276,7 +4296,7 @@ export default function ChatView(props: ChatViewProps) {
                         : undefined
                     }
                   >
-                    {routeKind === "server" ? props.composerTop : null}
+                    {props.composerTop}
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
@@ -4315,6 +4335,7 @@ export default function ChatView(props: ChatViewProps) {
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
                                 supportsMultipleModels={
+                                  !redirectSend &&
                                   serverConfig?.environment.capabilities
                                     .requiredWorktreeBootstrap === true
                                 }
@@ -4379,7 +4400,7 @@ export default function ChatView(props: ChatViewProps) {
                                 resumeCompactionTokens={resumeCompactionTokens}
                                 keepFullHistory={keepFullHistory}
                                 onToggleKeepFullHistory={toggleKeepFullHistoryStable}
-                                sideChatAvailable={sideChat.available}
+                                sideChatAvailable={!redirectSend && sideChat.available}
                                 sideChatDisabledReason={sideChatDisabledReason}
                                 onFreshSession={
                                   freshSessionCommandAvailable ? armFreshSessionStable : undefined
@@ -4430,7 +4451,7 @@ export default function ChatView(props: ChatViewProps) {
                                 permissionsShownInStrip={
                                   showComposerContextStrip && !isServerThread
                                 }
-                                machineControl={composerMachineControl}
+                                machineControl={redirectSend ? null : composerMachineControl}
                                 promptRef={promptRef}
                                 composerImagesRef={composerImagesRef}
                                 composerFilesRef={composerFilesRef}
@@ -4489,7 +4510,7 @@ export default function ChatView(props: ChatViewProps) {
                             data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                             className="relative z-0"
                           >
-                            {showComposerContextStrip && (
+                            {showComposerContextStrip && !redirectSend && (
                               <div className="pointer-events-auto">
                                 <BranchToolbar
                                   forceNewWorktree={multipleModelSelections !== null}
@@ -4765,7 +4786,7 @@ export default function ChatView(props: ChatViewProps) {
           pullRequestAvailable={pullRequestSurfaceAvailable}
           pullRequestsAvailable={linkedItemsSurfaceAvailable}
           deviceAvailable={activeThreadRef !== null}
-          sideChatAvailable={sideChat.available}
+          sideChatAvailable={!redirectSend && sideChat.available}
           sideChatDisabledReason={sideChatDisabledReason}
         >
           {rightPanelContent}

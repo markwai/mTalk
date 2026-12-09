@@ -1,33 +1,41 @@
 import { useAtomValue } from "@effect/atom-react";
 import { liveShellEnvironmentIdsAtom } from "../../state/shell";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { pruneWorkstreamTabs, recoverFirstLaunch } from "./chatState.logic";
+import { pruneWorkstreamTabs } from "./chatState.logic";
 import { dictionary } from "./dictionary";
-import { hideLeadSetup } from "./chatTimeline";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useEffect, useState, useRef, type ReactNode } from "react";
-import { WorkstreamFullThreadContext } from "./chatContext";
+import { WorkstreamFullThreadContext, WorkstreamThreadOpenContext } from "./chatContext";
 import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useGT, T } from "gt-react";
-import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type {
+  ScopedThreadRef,
+  WorkstreamSendReceipt,
+  WorkstreamSendTarget,
+} from "@t3tools/contracts";
 import { threadKey, type Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import ChatView from "../../components/ChatView";
 import WorkflowThreadPane from "../../components/workflows/WorkflowThreadPane";
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { BackgroundThreadContext } from "../../components/chat/backgroundThread";
 import { Button } from "../../components/ui/button";
-import { Textarea } from "../../components/ui/textarea";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectPopup,
+  SelectItem,
+} from "../../components/ui/select";
+import { useProjects } from "../../state/entities";
+import { WorkstreamReceiptCard } from "./SentCard";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkstreamAvailability } from "./availability";
-import { environmentServerConfigsAtom } from "../../state/server";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { resolveProjectDefaultProviderModelSelection } from "../../providerInstances";
-import { newMessageId, newThreadId } from "../../lib/utils";
+import { newDraftId, newThreadId, newMessageId } from "../../lib/utils";
 import { useWorkstreams } from "./hooks";
 import { commands } from "./state";
 import { WorkstreamChatLayout } from "./ChatLayout";
@@ -46,16 +54,8 @@ export function WorkstreamChat({
   const data = useWorkstreams();
   const gt = useGT();
   const navigate = useNavigate();
-  const [createdLead, setCreatedLead] = useState<ScopedThreadRef | null>(null);
-  const lead = w.lead ?? createdLead;
+  const lead = w.lead;
   const [sendVersion, setSendVersion] = useState(0);
-  const leadRun = lead
-    ? data.shells.find((s) => s.environmentId === lead.environmentId && s.id === lead.threadId)
-        ?.latestRun
-    : null;
-  const completionKey = leadRun?.completedAt
-    ? `${lead?.environmentId}:${lead?.threadId}:${leadRun.runId}:${leadRun.completedAt}`
-    : null;
   const ids = useConnectedEnvironmentIds();
   const permitted = useEnvironmentsWithScope(
     ids.map((environmentId) => ({ environmentId })),
@@ -115,27 +115,129 @@ export function WorkstreamChat({
     );
     select(threadKey(ref));
   };
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const scratch = useScratchProject();
-  const snapshot = useAtomCommand(commands.snapshot, { reportFailure: false });
-  const launch = useAtomCommand(commands.launch, { reportFailure: false });
-  const first = useRef<{
-    threadId: ReturnType<typeof newThreadId>;
-    messageId: ReturnType<typeof newMessageId>;
+  const [receipts, setReceipts] = useState<readonly WorkstreamSendReceipt[]>([]);
+  const [pending, setPending] = useState<{
+    sendId: string;
+    text: string;
+    previews: readonly string[];
   } | null>(null);
-  const drafts = useWorkstreamDrafts();
-  const text = drafts.chat[w.name] ?? "";
-  const setText = (text: string) =>
-    useWorkstreamDrafts.setState((s) => ({ chat: dictionary(s.chat, { [w.name]: text }) }));
-  const refresh = useStableCallback(async (requestedThreadId?: ThreadId) => {
-    const threadId = requestedThreadId ?? lead?.threadId;
-    if (!machine || !threadId) return false;
+  const [showMore, setShowMore] = useState(false);
+  const [startedHere, setStartedHere] = useState<string | null>(null);
+  const scratch = useScratchProject();
+  const projects = useProjects();
+  const snapshot = useAtomCommand(commands.snapshot, { reportFailure: false });
+  const send = useAtomCommand(commands.send, { reportFailure: false });
+  const sends = useAtomCommand(commands.sends, { reportFailure: false });
+  const digest = useAtomCommand(commands.digest, { reportFailure: false });
+  const [answer, setAnswer] = useState("");
+  const leadDone = lead
+    ? data.shells.find((s) => s.environmentId === lead.environmentId && s.id === lead.threadId)
+        ?.latestRun?.completedAt
+    : null;
+  const readAnswer = useStableCallback(async () => {
+    if (!lead) return;
+    const result = await digest({
+      environmentId: lead.environmentId,
+      input: { threadIds: [lead.threadId] },
+    });
+    if (result._tag === "Success") setAnswer(result.value[0]?.lastAssistant ?? "");
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- read the workstream chat's finished answer from its machine when its run completes
+  useEffect(() => {
+    if (leadDone) void readAnswer();
+  }, [leadDone, readAnswer]);
+  const retry = useRef<{ key: string; sendId: string } | null>(null);
+  const draftId = view.chatDrafts[w.name];
+  const draft = useComposerDraftStore((s) => (draftId ? s.getDraftThread(draftId) : null));
+  const localProjects = w.threads.flatMap((t) => {
+    const shell = data.shells.find((s) => s.environmentId === machine && s.id === t.threadId);
+    return t.environmentId === machine && shell ? [shell.projectId] : [];
+  });
+  const mainProjectId = localProjects.toSorted(
+    (a, b) =>
+      localProjects.filter((id) => id === b).length - localProjects.filter((id) => id === a).length,
+  )[0];
+  const draftReady =
+    draft?.environmentId === machine && (!mainProjectId || draft?.projectId === mainProjectId);
+  const initializeDraft = useStableCallback(async () => {
+    if (!machine || !access.canOperate || draftReady) return;
+    const project =
+      projects.find((p) => p.environmentId === machine && p.id === mainProjectId) ??
+      (await scratch.openScratchProject(machine));
+    if (!project) return;
+    const store = useComposerDraftStore.getState();
+    const id = useWorkstreamDrafts.getState().chatDrafts[w.name] ?? newDraftId();
+    store.setLogicalProjectDraftThreadId(
+      `workstream:${machine}:${w.name}`,
+      scopeProjectRef(machine, project.id),
+      id,
+      {
+        threadId: store.getDraftThread(id)?.threadId ?? newThreadId(),
+        environmentSelection: "manual",
+        envMode: "local",
+        runtimeMode: "full-access",
+      },
+    );
+    const oldText = useWorkstreamDrafts.getState().chat[w.name];
+    if (oldText && !store.getComposerDraft(id)?.prompt) store.setPrompt(id, oldText);
+    useWorkstreamDrafts.setState((s) => ({
+      chatDrafts: dictionary(s.chatDrafts, { [w.name]: id }),
+      chat: dictionary(s.chat, { [w.name]: "" }),
+    }));
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- bind the persisted local composer to the server's project catalog, without creating a server thread
+  useEffect(() => {
+    if (!machine || !access.canOperate || draftReady) return;
+    void initializeDraft();
+  }, [machine, access.canOperate, draftReady, initializeDraft]);
+  const savedTarget = view.sendTargets[w.name] ?? { type: "auto" as const };
+  const eligible = w.threads.filter(
+    (t) => t.environmentId === machine && !t.settledAt && !t.snoozed && !t.waiting,
+  );
+  const target =
+    savedTarget.type === "thread" && !eligible.some((t) => t.threadId === savedTarget.threadId)
+      ? { type: "auto" as const }
+      : savedTarget;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- authoritative member state invalidates a persisted delivery target
+  useEffect(() => {
+    if (savedTarget.type === "thread" && target.type === "auto")
+      useWorkstreamDrafts.setState((s) => ({
+        sendTargets: dictionary<WorkstreamSendTarget>(s.sendTargets, { [w.name]: target }),
+      }));
+  }, [savedTarget, target, w.name]);
+  const readReceipts = useStableCallback(async () => {
+    if (!machine) return;
+    const result = await sends({ environmentId: machine, input: { name: w.name } });
+    if (result._tag === "Success")
+      setReceipts((current) =>
+        [
+          ...new Map(
+            [...result.value, ...current.filter((r) => r.name === w.name)].map((r) => [
+              r.sendId,
+              r,
+            ]),
+          ).values(),
+        ]
+          .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, 10),
+      );
+  });
+  const activity = w.threads
+    .map((t) => `${threadKey(t)}:${t.updatedAt}:${t.messageCount}`)
+    .join("|");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh durable receipts when server member activity changes, with no polling
+  useEffect(() => {
+    void readReceipts();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- member activity, identity and machine changes invalidate the server receipts read by this stable callback
+  }, [machine, w.name, activity, readReceipts]);
+  const refresh = useStableCallback(async () => {
+    if (!machine) return false;
     const result = await snapshot({
       environmentId: machine,
       input: {
         name: w.name,
-        leadThreadId: threadId,
+        ...(lead ? { leadThreadId: lead.threadId } : {}),
         goal: data.goals[w.name] ?? data.briefs[w.name]?.goal ?? "",
         members: w.threads.slice(0, 300).map((t) => {
           const d = data.digests.find((d) => threadKey(d) === threadKey(t));
@@ -148,15 +250,21 @@ export function WorkstreamChat({
               data.shells.find((s) => s.environmentId === t.environmentId && s.id === t.threadId)
                 ?.projectId ?? null,
             machine: env?.entry.target.label ?? "",
+            updatedAt: t.updatedAt,
+            reply: t.reply,
+            branch: t.branch,
+            prs: t.pullRequests.map((p) => p.number),
             state: t.settledAt
               ? "settled"
-              : t.waiting
-                ? "awaiting approval or question"
-                : t.failed
-                  ? "failed"
-                  : t.working
-                    ? "working"
-                    : "idle",
+              : t.snoozed
+                ? "snoozed"
+                : t.waiting
+                  ? "awaiting approval or question"
+                  : t.failed
+                    ? "failed"
+                    : t.working
+                      ? "working"
+                      : "idle",
             lastUser: d?.lastUser ?? "",
             lastAssistant: d?.lastAssistant ?? "",
             reachable:
@@ -187,81 +295,192 @@ export function WorkstreamChat({
     setError(result._tag !== "Success");
     return result._tag === "Success";
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- launched members and changing requests refresh the lead's durable snapshot during a run
-  useEffect(() => {
-    if (lead) void refresh(lead.threadId);
-  }, [lead, refresh]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a partially successful launch can expose the lead before its first user send succeeds
-  useEffect(() => {
-    if (busy || !lead || !text) return;
-    recoverFirstLaunch(text, lead, {
-      draft: (ref) => useComposerDraftStore.getState().getComposerDraft(ref)?.prompt ?? "",
-      restore: (ref, prompt) => useComposerDraftStore.getState().setPrompt(ref, prompt),
-      clear: () =>
-        useWorkstreamDrafts.setState((s) => ({ chat: dictionary(s.chat, { [w.name]: "" }) })),
+  const redirectSend: NonNullable<
+    Parameters<
+      typeof import("../../components/chat/useComposerSend").useComposerSend
+    >[0]["redirectSend"]
+  > = async (message) => {
+    if (!machine || !access.canOperate || !draft) return false;
+    const key = JSON.stringify({
+      text: message.text,
+      attachments: message.attachments,
+      context: message.context,
+      modelSelection: message.modelSelection,
+      target,
     });
-  }, [busy, lead, text, w.name]);
-  const start = async () => {
-    if (!machine || !access.canOperate || !text.trim() || busy) return;
-    setBusy(true);
-    const project = await scratch.openScratchProject(machine);
-    const config = appAtomRegistry.get(environmentServerConfigsAtom).get(machine);
-    const modelSelection =
-      config?.settings.defaultModelSelection ??
-      (config
-        ? resolveProjectDefaultProviderModelSelection(
-            config.providers,
-            config.settings,
-            project?.id ?? null,
-          )
-        : null);
-    if (!project || !modelSelection) {
-      setError(true);
-      setBusy(false);
-      return;
+    const sendId = retry.current?.key === key ? retry.current.sendId : newMessageId();
+    retry.current = { key, sendId };
+    setPending({ sendId, text: message.text, previews: message.previews });
+    setSendVersion((v) => v + 1);
+    if (!(await refresh())) {
+      setPending(null);
+      return false;
     }
-    const identity = first.current ?? { threadId: newThreadId(), messageId: newMessageId() };
-    first.current = identity;
-    if (!(await refresh(identity.threadId))) {
-      setBusy(false);
-      return;
-    }
-    setSendVersion((version) => version + 1);
-    const result = await launch({
+    const fallback =
+      target.type === "thread"
+        ? null
+        : (projects.find((p) => p.environmentId === machine && p.isScratch) ??
+          (await scratch.openScratchProject(machine)));
+    const result = await send({
       environmentId: machine,
-      input: { name: w.name, ...identity, projectId: project.id, modelSelection, text },
+      input: {
+        name: w.name,
+        sendId,
+        target,
+        message: {
+          text: message.text,
+          attachments: message.attachments,
+          ...(message.context ? { context: message.context } : {}),
+        },
+        modelSelection: message.modelSelection,
+        projectId: mainProjectId ?? draft.projectId,
+        ...(fallback ? { scratchProjectId: fallback.id } : {}),
+      },
     });
+    setPending(null);
     setError(result._tag !== "Success");
-    if (result._tag === "Success") {
-      setCreatedLead(scopeThreadRef(machine, result.value.threadId));
-      setText("");
+    if (result._tag !== "Success") return false;
+    const receipt = result.value;
+    setReceipts((current) => [receipt, ...current.filter((r) => r.sendId !== sendId)].slice(0, 10));
+    void readReceipts();
+    if (receipt.status === "refused") {
+      retry.current = null;
+      return false;
     }
-    setBusy(false);
+    retry.current = null;
+    if (receipt.threadId && receipt.environmentId) {
+      const ref = scopeThreadRef(receipt.environmentId, receipt.threadId);
+      useWorkstreamDrafts.setState({ highlight: { key: threadKey(ref), sendId } });
+      if (receipt.status === "started") setStartedHere(receipt.sendId);
+    }
+    return true;
   };
+  const visibleReceipts = receipts.filter(
+    (r) => !(view.dismissedSends[w.name] ?? []).includes(r.sendId),
+  );
   const returns = (
-    <div className="max-h-64 shrink-0 space-y-2 overflow-auto">
-      {error ? (
-        <div role="alert" className="p-3 text-sm text-destructive">
-          <T>
-            Couldn't refresh or send. Your message is still here. Check the machine connection and
-            try again.
-          </T>
-          {text && !lead ? (
-            <>
-              <p className="whitespace-pre-wrap">{text}</p>
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  void start();
-                }}
-              >
-                <T>Retry</T>
-              </Button>
-            </>
-          ) : null}
-        </div>
-      ) : null}
+    <div className="space-y-2">
+      <div className="max-h-72 space-y-2 overflow-auto">
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            <T>
+              Couldn't refresh or send. Your message is still here. Check the machine connection and
+              try again.
+            </T>
+          </p>
+        ) : null}
+        {pending ? (
+          <section className="rounded-lg border bg-card p-3 text-sm">
+            <strong>
+              <T>Routing…</T>
+            </strong>
+            <p className="whitespace-pre-wrap">{pending.text}</p>
+            <div className="flex gap-2">
+              {pending.previews.map((src) => (
+                <img
+                  key={src}
+                  src={src}
+                  alt={gt`Attached image`}
+                  className="size-12 rounded object-cover"
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+        {(showMore ? visibleReceipts : visibleReceipts.slice(0, 3)).map((receipt) => (
+          <WorkstreamReceiptCard
+            key={receipt.sendId}
+            receipt={receipt}
+            answer={receipt === visibleReceipts.find((r) => r.status === "answered") ? answer : ""}
+            live={receipt === receipts.find((r) => r.threadId === receipt.threadId)}
+            autoOpen={receipt.sendId === startedHere}
+            dismiss={() =>
+              useWorkstreamDrafts.setState((s) => ({
+                dismissedSends: dictionary<readonly string[]>(s.dismissedSends, {
+                  [w.name]: [...(s.dismissedSends[w.name] ?? []), receipt.sendId].slice(-100),
+                }),
+              }))
+            }
+          />
+        ))}
+        {!showMore && visibleReceipts.length > 3 ? (
+          <Button size="sm" variant="ghost" onClick={() => setShowMore(true)}>
+            <T>Show more</T>
+          </Button>
+        ) : null}
+      </div>
+      <WorkstreamThreadOpenContext.Consumer>
+        {(beside) => (
+          <Select<string>
+            value={target.type === "thread" ? target.threadId : target.type}
+            onValueChange={(value) => {
+              if (!value) return;
+              const member = w.threads.find((t) => t.threadId === value);
+              if (member && (member.environmentId !== machine || member.waiting)) {
+                (beside ?? open)(scopeThreadRef(member.environmentId, member.threadId));
+                return;
+              }
+              const next = member
+                ? { type: "thread" as const, threadId: member.threadId }
+                : value === "new"
+                  ? { type: "new" as const }
+                  : { type: "auto" as const };
+              useWorkstreamDrafts.setState((s) => ({
+                sendTargets: dictionary(s.sendTargets, { [w.name]: next }),
+              }));
+              const shell = member
+                ? data.shells.find((s) => s.environmentId === machine && s.id === member.threadId)
+                : null;
+              if (draftId && shell?.modelSelection)
+                useComposerDraftStore.getState().setModelSelection(draftId, shell.modelSelection, {
+                  explicit: true,
+                  replaceOptions: true,
+                });
+            }}
+          >
+            <SelectTrigger size="xs" variant="ghost" aria-label={gt`Send to`}>
+              <SelectValue>
+                {target.type === "thread"
+                  ? gt`Send to: ${{ title: w.threads.find((t) => t.threadId === target.threadId)?.title ?? gt`Thread` }}`
+                  : target.type === "new"
+                    ? gt`Send to: New thread`
+                    : gt`Send to: Auto`}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup>
+              <SelectItem value="auto">
+                <T>Auto · picks a thread for you</T>
+              </SelectItem>
+              {w.threads
+                .filter((t) => !t.settledAt && !t.snoozed)
+                .map((t) => (
+                  <SelectItem key={threadKey(t)} value={t.threadId}>
+                    {t.title} ·{" "}
+                    {t.environmentId !== machine
+                      ? gt`On ${{ machine: data.environments.presentationById.get(t.environmentId)?.entry.target.label ?? "Mac" }} · Open`
+                      : t.waiting
+                        ? gt`Answer · Open`
+                        : t.working
+                          ? gt`Working`
+                          : t.failed
+                            ? gt`Failed`
+                            : t.reply
+                              ? data.now - Date.parse(t.updatedAt) < 60_000
+                                ? gt`Replied just now`
+                                : gt`Replied ${{ minutes: Math.floor((data.now - Date.parse(t.updatedAt)) / 60000) }}m ago`
+                              : gt`Idle`}
+                  </SelectItem>
+                ))}
+              <SelectItem value="new">
+                {w.threads.find((t) => t.environmentId === machine && t.defaultBranch)
+                  ?.defaultBranch
+                  ? gt`New thread · new worktree from ${{ branch: w.threads.find((t) => t.environmentId === machine && t.defaultBranch)!.defaultBranch }}`
+                  : gt`New thread · new worktree`}
+              </SelectItem>
+            </SelectPopup>
+          </Select>
+        )}
+      </WorkstreamThreadOpenContext.Consumer>
     </div>
   );
   const openFullThread = (ref: ScopedThreadRef) => {
@@ -279,69 +498,44 @@ export function WorkstreamChat({
   const openFull = () => {
     if (lead) openFullThread(lead);
   };
-  const chat = lead ? (
-    <WorkstreamFullThreadContext value={openFull}>
-      <div data-side-chat-pane className="flex min-h-0 flex-1 flex-col">
-        <BackgroundThreadContext value>
-          <ComposerHandleContext value={null}>
-            <ChatView
-              environmentId={lead.environmentId}
-              threadId={lead.threadId}
-              routeKind="server"
-              embedded={{ hostRef: lead, openToolDiff: openFull, runShellCommand: openFull }}
-              beforeSend={() => {
-                setSendVersion((version) => version + 1);
-                return refresh();
-              }}
-              composerTop={returns}
-              filterTimelineItems={hideLeadSetup}
-            />
-          </ComposerHandleContext>
-        </BackgroundThreadContext>
+  const chat =
+    draft && machine && draftId ? (
+      <WorkstreamFullThreadContext value={openFull}>
+        <div data-side-chat-pane className="flex min-h-0 flex-1 flex-col">
+          <BackgroundThreadContext value>
+            <ComposerHandleContext value={null}>
+              <ChatView
+                environmentId={machine}
+                threadId={draft.threadId}
+                draftId={draftId}
+                routeKind="draft"
+                embedded={{
+                  hostRef: scopeThreadRef(machine, draft.threadId),
+                  openToolDiff: openFull,
+                  runShellCommand: openFull,
+                }}
+                composerTop={returns}
+                redirectSend={redirectSend}
+                redirectSendPreview={(message) =>
+                  setPending(message ? { sendId: "", ...message } : null)
+                }
+              />
+            </ComposerHandleContext>
+          </BackgroundThreadContext>
+        </div>
+      </WorkstreamFullThreadContext>
+    ) : (
+      <div className="p-4 text-sm text-muted-foreground">
+        <T>Preparing composer…</T>
       </div>
-    </WorkstreamFullThreadContext>
-  ) : (
-    <div className="flex min-h-0 flex-1 flex-col justify-end">
-      <div data-chat-composer-overlay="true" className="shrink-0 p-4">
-        {returns}
-        <form
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void start();
-          }}
-        >
-          <Textarea
-            aria-label={gt`Message workstream`}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void start();
-              }
-            }}
-            placeholder={gt`Talk to this workstream. It forwards your words to a member or starts a new thread.`}
-          />
-          <div className="flex justify-between">
-            <p className="text-xs text-muted-foreground">
-              <T>Default model · Full access · Scratch folder</T>
-            </p>
-            <Button type="submit" disabled={busy || !machine || !access.canOperate || !text.trim()}>
-              <T>Send</T>
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
+    );
   return (
     <WorkstreamChatLayout
       chat={chat}
       overview={overview}
-      completionKey={completionKey}
       sendVersion={sendVersion}
       openLead={lead ? openFull : undefined}
+      openHistory={lead ? openFull : undefined}
       tabs={tabs.map((t) => ({
         ...t,
         title: data.threads.find((m) => threadKey(m) === threadKey(t))?.title ?? gt`Thread`,

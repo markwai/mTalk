@@ -18,6 +18,7 @@ export function WorkstreamChatLayout({
   completionKey = null,
   sendVersion = 0,
   openLead,
+  openHistory,
 }: {
   chat: ReactNode;
   overview: ReactNode;
@@ -30,6 +31,7 @@ export function WorkstreamChatLayout({
   completionKey?: string | null;
   sendVersion?: number;
   openLead?: (() => void) | undefined;
+  openHistory?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const [panelVisible, setPanelVisible] = useState(false);
@@ -171,8 +173,10 @@ export function WorkstreamChatLayout({
                     <Button
                       size="sm"
                       variant="ghost"
-                      aria-expanded={height === "expanded"}
-                      onClick={() => setHeight(height === "expanded" ? "bar" : "expanded")}
+                      aria-expanded={openHistory ? undefined : height === "expanded"}
+                      onClick={
+                        openHistory ?? (() => setHeight(height === "expanded" ? "bar" : "expanded"))
+                      }
                     >
                       {height === "expanded" ? <T>Collapse history</T> : <T>Expand history</T>}
                     </Button>

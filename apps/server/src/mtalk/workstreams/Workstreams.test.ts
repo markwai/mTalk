@@ -413,6 +413,9 @@ it.effect(
   () =>
     Effect.gen(function* () {
       let calls = 0;
+      let routeReply = '{"target":"member","why":"It just replied"}';
+      const routeEntered = yield* Deferred.make<void>();
+      let routingAvailable = true;
       let firstPlacementPrompt = "";
       let firstBriefPrompt = "";
       let fail = false;
@@ -430,6 +433,18 @@ it.effect(
         "WorkstreamTest",
         Effect.fn(function* (request) {
           calls++;
+          if (request.prompt.startsWith("Route Mark")) {
+            if (stall) {
+              yield* Deferred.succeed(routeEntered, undefined);
+              return yield* Effect.never;
+            }
+            if (fail)
+              return yield* new TextGenerationError({
+                operation: "generateWorkstreamJson",
+                detail: "test failure",
+              });
+            return yield* decodeJsonReply(request, "WorkstreamTest", routeReply);
+          }
           if (request.prompt.startsWith("Group") && !firstPlacementPrompt)
             firstPlacementPrompt = request.prompt;
           if (!request.prompt.startsWith("Group") && !firstBriefPrompt)
@@ -473,9 +488,11 @@ it.effect(
       );
       const snapshot = provider(0);
       const registry = {
-        listInstances: Effect.succeed([
-          { snapshot: { getSnapshot: Effect.succeed(snapshot) } } as ProviderInstance,
-        ]),
+        listInstances: Effect.sync(() =>
+          routingAvailable
+            ? [{ snapshot: { getSnapshot: Effect.succeed(snapshot) } } as ProviderInstance]
+            : [],
+        ),
         listUnavailable: Effect.succeed([]),
         getInstance: () => Effect.undefined,
         streamChanges: Stream.empty,
@@ -741,6 +758,49 @@ it.effect(
       fail = false;
       yield* service.place(slowInput);
       expect(calls).toBe(afterTimeout);
+      const routingSnapshot = {
+        name: "Feature",
+        goal: "Improve acme/app",
+        members: [
+          {
+            environmentId: env,
+            threadId: ThreadId.make("member"),
+            projectId: null,
+            title: "Layout",
+            machine: "Mac",
+            state: "idle",
+            reply: true,
+            lastUser: "Make idle rows clearer",
+            lastAssistant: "The idle hint is ready",
+            reachable: true,
+          },
+        ],
+      };
+      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
+        target: "member",
+      });
+      routeReply = '{"target":"unknown","why":"Not a member"}';
+      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
+        target: "new",
+      });
+      fail = true;
+      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
+        target: "new",
+      });
+      fail = false;
+      routingAvailable = false;
+      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
+        target: "new",
+      });
+      routingAvailable = true;
+      expect(
+        yield* service.route({ ...routingSnapshot, members: [] }, "New task", env),
+      ).toMatchObject({ target: "new" });
+      stall = true;
+      const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
+      yield* Deferred.await(routeEntered);
+      yield* TestClock.adjust("20 seconds");
+      expect(yield* Fiber.join(routing)).toMatchObject({ target: "new" });
     }).pipe(Effect.scoped, Effect.provide(base)),
 );
 

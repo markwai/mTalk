@@ -512,13 +512,11 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
         ) {
           const caller = yield* readCaller();
           if (caller.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
-            if (name !== "t3_thread_send")
-              return yield* new OrchestratorMcpFailure({
-                code: "capability_denied",
-                message:
-                  "Only Mark may change queued messages, interrupt threads, or answer member requests.",
-              });
-            params = { ...params, mode: "queue" };
+            return yield* new OrchestratorMcpFailure({
+              code: "capability_denied",
+              message:
+                "Workstream chats answer here. Only Mark may send to members, change queued messages, interrupt threads, or answer requests.",
+            });
           }
         }
         const target = PeerForwarding.remoteTarget(scope, environmentId);

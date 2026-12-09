@@ -168,6 +168,9 @@ export function OrganizeDialog({
           };
           return {
             chat: relocate(s.chat),
+            chatDrafts: relocate(s.chatDrafts),
+            sendTargets: relocate(s.sendTargets),
+            dismissedSends: relocate(s.dismissedSends),
             dismissedUpdates: relocate(s.dismissedUpdates),
             tabs: relocate(s.tabs),
             panel: relocate(s.panel),

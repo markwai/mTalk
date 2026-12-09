@@ -543,7 +543,7 @@ it.effect("refuses to build a thread-bound tool that outside clients would be of
 );
 
 it.effect(
-  "forces Workstream sends to queue before linked forwarding, and leaves ordinary callers' mode alone",
+  "denies Workstream sends before linked forwarding, and leaves ordinary callers' mode alone",
   () => {
     const toolkit = Toolkit.make(
       Tool.make("t3_thread_send", {
@@ -588,7 +588,12 @@ it.effect(
               }),
             ),
           );
-        expect(result).toEqual({ mode: isLead ? "queue" : "steer" });
+        if (isLead)
+          expect(result).toMatchObject({
+            code: "capability_denied",
+            message: expect.stringContaining("Only Mark"),
+          });
+        else expect(result).toEqual({ mode: "steer" });
       }
     }).pipe(
       Effect.provide(

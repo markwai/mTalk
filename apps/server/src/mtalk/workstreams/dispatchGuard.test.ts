@@ -63,7 +63,7 @@ it.layer(layer)("workstream dispatch guard", (it) => {
         });
         assert.deepEqual((yield* projections.getThreadShell(threadId))?.tags, ["ws:Goal"]);
         const check = (shell: Parameters<typeof workstreamTargetRefusal>[0]) =>
-          workstreamTargetRefusal(shell, "Goal", false);
+          workstreamTargetRefusal(shell, "Goal");
         assert.isUndefined(check(yield* projections.getThreadShell(threadId)));
         // Another device settles after preflight, before dispatch obtains the target lock.
         yield* orchestrator.dispatch({

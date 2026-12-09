@@ -9,18 +9,25 @@ import {
   WorkstreamSnapshot,
   WorkstreamBrief,
   WorkstreamPlacement,
+  WorkstreamSendReceipt,
   type WorkstreamActivity,
 } from "@t3tools/contracts";
 
 const decodePlacement = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamPlacement));
 const decodeBrief = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamBrief));
 const decodeSnapshot = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamSnapshot));
+const decodeSendDecision = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ target: Schema.String, why: Schema.String })),
+);
+const decodeReceipt = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamSendReceipt));
 export class WorkstreamDb {
   readonly #db: NodeSqlite.DatabaseSync;
   constructor(path: string) {
     if (path !== ":memory:") NodeFS.mkdirSync(NodePath.dirname(path), { recursive: true });
     this.#db = new NodeSqlite.DatabaseSync(path);
     this.#db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS chat_send_decisions (send_id TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS chat_sends (send_id TEXT PRIMARY KEY, name TEXT NOT NULL, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS chat_leads (name TEXT PRIMARY KEY, thread_id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS chat_snapshots (name TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS placements (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -72,6 +79,34 @@ export class WorkstreamDb {
         "INSERT INTO chat_snapshots VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
       )
       .run(value.name, JSON.stringify(value));
+  }
+  sendDecision(sendId: string): { target: string; why: string } | null {
+    const row = this.#db
+      .prepare("SELECT value FROM chat_send_decisions WHERE send_id=?")
+      .get(sendId);
+    return row ? decodeSendDecision(row.value) : null;
+  }
+  saveSendDecision(sendId: string, decision: { target: string; why: string }) {
+    this.#db
+      .prepare("INSERT OR IGNORE INTO chat_send_decisions VALUES (?,?)")
+      .run(sendId, JSON.stringify(decision));
+  }
+  receipt(sendId: string): WorkstreamSendReceipt | null {
+    const row = this.#db.prepare("SELECT value FROM chat_sends WHERE send_id=?").get(sendId);
+    return row ? decodeReceipt(row.value) : null;
+  }
+  saveReceipt(receipt: WorkstreamSendReceipt) {
+    this.#db
+      .prepare("INSERT OR IGNORE INTO chat_sends VALUES (?,?,?)")
+      .run(receipt.sendId, receipt.name, JSON.stringify(receipt));
+  }
+  sends(name: string): readonly WorkstreamSendReceipt[] {
+    return this.#db
+      .prepare(
+        "SELECT value FROM chat_sends WHERE name=? ORDER BY json_extract(value,'$.createdAt') DESC, rowid DESC LIMIT 10",
+      )
+      .all(name)
+      .map((row) => decodeReceipt(row.value));
   }
   close() {
     this.#db.close();
@@ -130,6 +165,9 @@ export class WorkstreamDb {
         }
         this.#db.prepare("DELETE FROM chat_leads WHERE name=?").run(from);
       }
+      this.#db
+        .prepare("UPDATE chat_sends SET name=?, value=json_set(value,'$.name',?) WHERE name=?")
+        .run(to, to, from);
       const snapshot = this.snapshot(from);
       if (snapshot && !merge) this.saveSnapshot({ ...snapshot, name: to });
       this.#db.prepare("DELETE FROM chat_snapshots WHERE name=?").run(from);

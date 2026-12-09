@@ -16,17 +16,3 @@ export function pruneWorkstreamTabs(
     return members.some((member) => threadKey(member) === threadKey(tab) && !member.archivedAt);
   });
 }
-
-export function recoverFirstLaunch(
-  text: string,
-  lead: ScopedThreadRef,
-  options: {
-    draft: (ref: ScopedThreadRef) => string;
-    restore: (ref: ScopedThreadRef, text: string) => void;
-    clear: () => void;
-  },
-) {
-  const prior = options.draft(lead);
-  options.restore(lead, prior ? `${prior}\n\n${text}` : text);
-  options.clear();
-}

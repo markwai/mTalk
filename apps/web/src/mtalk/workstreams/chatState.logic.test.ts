@@ -1,6 +1,6 @@
 import { it, expect } from "vite-plus/test";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { pruneWorkstreamTabs, recoverFirstLaunch } from "./chatState.logic";
+import { pruneWorkstreamTabs } from "./chatState.logic";
 import { dictionary } from "./dictionary";
 import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
 
@@ -33,19 +33,7 @@ it("prunes unknown and authoritative missing, archived or removed members, prese
     ]),
   ).toEqual(tabs.slice(4));
 });
-it("recovers the exact first message into the exposed lead composer before clearing the workstream draft", () => {
-  const lead = { environmentId: EnvironmentId.make("local"), threadId: ThreadId.make("lead") };
-  const events: string[] = [];
-  recoverFirstLaunch("  Original\nwords  ", lead, {
-    draft: () => "another draft",
-    restore: (ref, text) => {
-      expect(ref).toBe(lead);
-      events.push(text);
-    },
-    clear: () => events.push("cleared"),
-  });
-  expect(events).toEqual(["another draft\n\n  Original\nwords  ", "cleared"]);
-});
+
 it.each(["toString", "constructor"])(
   "keeps every name-keyed draft dictionary null-prototype for %s",
   (name) => {

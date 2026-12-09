@@ -1,4 +1,5 @@
-import { PLACEMENT_INSTRUCTIONS, BRIEF_INSTRUCTIONS } from "./prompts.ts";
+import { PLACEMENT_INSTRUCTIONS, BRIEF_INSTRUCTIONS, workstreamRoutePrompt } from "./prompts.ts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Cache from "effect/Cache";
 import * as Option from "effect/Option";
 import * as Context from "effect/Context";
@@ -11,6 +12,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import {
   WorkstreamError,
+  type WorkstreamSendReceipt,
+  type WorkstreamSnapshot,
   ProjectId,
   type WorkstreamBriefWriteResult,
   type WorkstreamBriefReadResult,
@@ -90,6 +93,29 @@ const briefPr = (activity: WorkstreamActivity) => (p: ThreadPullRequestLink) => 
 export class WorkstreamOrganizer extends Context.Service<
   WorkstreamOrganizer,
   {
+    readonly withSendLock: <A, E, R>(
+      sendId: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>;
+    readonly sendDecision: (
+      sendId: string,
+    ) => Effect.Effect<{ target: string; why: string } | null, WorkstreamError>;
+    readonly saveSendDecision: (
+      sendId: string,
+      decision: { target: string; why: string },
+    ) => Effect.Effect<void, WorkstreamError>;
+    readonly receipt: (
+      sendId: string,
+    ) => Effect.Effect<WorkstreamSendReceipt | null, WorkstreamError>;
+    readonly saveReceipt: (receipt: WorkstreamSendReceipt) => Effect.Effect<void, WorkstreamError>;
+    readonly sends: (
+      name: string,
+    ) => Effect.Effect<readonly WorkstreamSendReceipt[], WorkstreamError>;
+    readonly route: (
+      snapshot: WorkstreamSnapshot,
+      text: string,
+      environmentId: string,
+    ) => Effect.Effect<{ target: string; why: string }, WorkstreamError>;
     readonly claimLead: (
       name: string,
       requested: import("@t3tools/contracts").ThreadId,
@@ -134,6 +160,7 @@ export class WorkstreamOrganizer extends Context.Service<
 >()("t3/mtalk/workstreams/WorkstreamOrganizer") {}
 
 export const make = Effect.gen(function* () {
+  const sendLock = yield* KeyedLock.make<string>();
   const config = yield* ServerConfig.ServerConfig;
   const path = yield* Path.Path;
   const registry = yield* ProviderRegistry.ProviderInstanceRegistry;
@@ -390,10 +417,79 @@ export const make = Effect.gen(function* () {
       return { brief, written: true };
     }).pipe(Effect.ensuring(store(() => db.release(input.name, token, true)).pipe(Effect.orDie)));
   });
+  const route = Effect.fn("Workstreams.route")(function* (
+    snapshot: WorkstreamSnapshot,
+    text: string,
+    local: string,
+  ) {
+    const fallback = {
+      target: "new",
+      why: "Auto couldn't pick a thread, so this started a new one",
+    };
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const members = snapshot.members
+      .filter(
+        (m) =>
+          m.environmentId === local &&
+          m.reachable &&
+          !/settled|archived|snoozed|awaiting|waiting|plan|deleted/.test(m.state),
+      )
+      .toSorted(
+        (a, b) =>
+          Number(b.state === "working" || b.reply) - Number(a.state === "working" || a.reply) ||
+          (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
+      );
+    if (!members.length) return fallback;
+    return yield* Effect.gen(function* () {
+      const choice = yield* modelStatus();
+      if (choice.state !== "ready" || !choice.selection) return fallback;
+      const candidates = members.map((m) => ({
+        key: m.threadId,
+        title: m.title.slice(0, 160),
+        state: m.state,
+        minutesSinceActivity: m.updatedAt
+          ? Math.max(0, Math.floor((now - Date.parse(m.updatedAt)) / 60_000))
+          : null,
+        replied: m.reply ?? false,
+        lastUser: m.lastUser.slice(0, 2000),
+        lastAssistant: m.lastAssistant.slice(0, 4000),
+        ...(m.branch !== undefined ? { branch: m.branch } : {}),
+        ...(m.prs ? { prs: m.prs } : {}),
+      }));
+      const result = yield* generator.generateWorkstreamJson({
+        cwd: path.dirname(config.dbPath),
+        modelSelection: choice.selection,
+        outputSchema: Schema.Struct({ target: Schema.String, why: Schema.String }),
+        prompt: workstreamRoutePrompt({ goal: snapshot.goal.slice(0, 2000), text, candidates }),
+      });
+      return result.target === "new" ||
+        result.target === "answer" ||
+        members.some((m) => m.threadId === result.target)
+        ? {
+            target: result.target,
+            why: result.why.trim().slice(0, 160) || "This continues its recent work",
+          }
+        : fallback;
+    }).pipe(
+      Effect.timeout("20 seconds"),
+      Effect.orElseSucceed(() => fallback),
+    );
+  });
   const environmentId = (yield* identity.getDescriptor).environmentId;
   // Capture SQL in the service layer, not in transports.
 
   return WorkstreamOrganizer.of({
+    withSendLock: sendLock.withLock,
+    sendDecision: Effect.fn("Workstreams.sendDecision")((id) => store(() => db.sendDecision(id))),
+    saveSendDecision: Effect.fn("Workstreams.saveSendDecision")((id, decision) =>
+      store(() => db.saveSendDecision(id, decision)),
+    ),
+    receipt: Effect.fn("Workstreams.receipt")((id) => store(() => db.receipt(id))),
+    saveReceipt: Effect.fn("Workstreams.saveReceipt")((receipt) =>
+      store(() => db.saveReceipt(receipt)),
+    ),
+    sends: Effect.fn("Workstreams.sends")((name) => store(() => db.sends(name))),
+    route,
     lead: Effect.fn("WorkstreamOrganizer.lead")((name) => store(() => db.lead(name))),
     replaceLead: Effect.fn("WorkstreamOrganizer.replaceLead")((name, dead, requested) =>
       store(() => db.replaceLead(name, dead, requested)),

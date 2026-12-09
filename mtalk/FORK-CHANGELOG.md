@@ -587,16 +587,30 @@ Last synced with upstream: `c91e94830d` (2026-12-08), merged to `main` as `9723b
 
 ### Workstream chat (v3)
 
-- **What it does:** each workstream page is a chat with a lead thread (tagged `ws-lead:<name>`) that forwards Mark's exact messages into member threads or starts new ones as Mark synchronously on the lead’s own Mac, shows Sent-to cards, member questions, approvals and dismissible updates, and opens members beside the chat. The Threads view gains a workstream row-layout item, a Select bar and a Cmd+K gather row.
+- **What it does:** each workstream page starts with the normal local draft composer, including images, files, context and the model picker. Send to Auto uses one cheap-model routing call; choosing a thread sends directly, queued as Mark. New work starts a tagged thread in a worktree from the default branch. Durable receipts sync across devices, survive renames and merges, and highlight the destination. The lazily created lead answers workstream-wide questions and cannot send to members. Legacy Sent-to cards remain readable, and Updates omit replies already shown under Your move.
 - **Upstream files touched:**
-  - `apps/server/src/auth/RpcAuthorization.ts` (+7/−0): Snapshot and launch authorization; forward/ack outbox RPC entries are retired.
+  - `evals/package.json` (+1/−0): Register the routing eval runner.
+  - `evals/README.md` (+1/−0): Index the routing quality eval.
+  - `apps/web/src/i18n/translations/zh.json` (+1450/−861): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/sv.json` (+1683/−1042): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/ru.json` (+1669/−1019): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/pt-BR.json` (+1764/−1116): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/pl.json` (+1768/−1107): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/ko.json` (+1752/−1104): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/ja.json` (+1737/−1089): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/fr.json` (+1670/−1013): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/es.json` (+1777/−1115): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/en.json` (+1796/−1165): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/de.json` (+1805/−1138): Translate the routing picker and receipt copy.
+  - `apps/web/src/components/chat/useComposerSend.ts` (+374/−61): Redirect prepared composer snapshots with uploads, context, model selection and guarded restoration.
+  - `apps/server/src/auth/RpcAuthorization.ts` (+38/−0): Authorize send and receipt reads; apply provider sign-out checks to the nested message.
   - `apps/server/src/mcp/toolkits/attachment/handlers.ts` (+2/−1): Attachment sends from a Workstream lead queue instead of steering.
   - `apps/server/src/mcp/toolkits/core.test.ts`: Regression test for that queue mode.
   - `apps/server/src/mcp/McpHttpServer.ts` (+6/−0): Register the fork-owned caller-only Workstream toolkit.
-  - `apps/server/src/mcp/OrchestratorMcpService.ts` (+3/−1): Force agent sends from lead threads to queue.
-  - `apps/server/src/observability/RpcInstrumentation.ts` (+4/−0): Classify the new RPCs for existing local instrumentation.
+  - `apps/server/src/mcp/OrchestratorMcpService.ts` (+18/−40): Deny messages sent by answer-only workstream leads.
+  - `apps/server/src/observability/RpcInstrumentation.ts` (+47/−0): Classify send and receipt reads for existing local instrumentation.
   - `apps/web/src/components/ChatMarkdown.tsx` (+7/−1): File-link actions reach the full embedded thread.
-  - `apps/web/src/components/ChatView.tsx` (+48/−4): Optional composer and conversation slots, setup filtering, guarded beforeSend and lead-only cards.
+  - `apps/web/src/components/ChatView.tsx` (+199/−35): Embed a local draft, expose the send redirect and receipt slot, and hide thread-only controls.
   - `apps/web/src/components/CommandPalette.tsx` (+12/−7): Separate fork hooks for workstream navigation and lead hiding/Gather insertion.
   - `apps/web/src/components/Sidebar.tsx` (+36/−7): Hide leads; add the fork Select control and select-mode/search-row handling.
   - `apps/web/src/components/Sidebar.browser.test.tsx` (+45/−0): Check that navigation clears the previous row's active state.
@@ -612,15 +626,15 @@ Last synced with upstream: `c91e94830d` (2026-12-08), merged to `main` as `9723b
   - `apps/web/src/threadSelectionStore.test.ts` (+53/−16): Cover ordinary modifier selection and explicit Select mode separately.
   - `apps/web/src/threadSelectionStore.ts` (+42/−10): Explicit Select mode starts empty; ordinary modifier selection retains the open-thread seed.
   - `packages/client-runtime/src/threadRowLayout.ts` (+3/−1): Add the user-arrangeable workstream layout token.
-  - `packages/contracts/src/clientRpcPermissions.ts` (+4/−0): Client permission declarations for the new RPCs.
+  - `packages/contracts/src/clientRpcPermissions.ts` (+57/−0): Client permission declarations for send and receipt reads.
   - `packages/shared/package.json` (+4/−0): Export the fork-owned Workstream chat helpers.
   - `packages/shared/src/t3McpToolPresentation.ts` (+9/−0): Recognize read, forward and start MCP tool IDs.
   - `packages/shared/src/toolOutput.test.ts` (+54/−0): Compacted, failed, agent-written and long forward output cases.
   - `packages/shared/src/toolOutput.ts` (+49/−1): Preserve forward metadata and extract Sent-to references.
-  - `apps/server/src/auth/RpcAuthorization.test.ts` (+47/−0): Cover launch sign-out authorization.
+  - `apps/server/src/auth/RpcAuthorization.test.ts` (+113/−0): Cover sign-out authorization through the one-call send contract.
   - `apps/server/src/mcp/McpInvocationContext.ts` (+4/−0): Hide Workstream tools from outside clients and subagents.
-  - `apps/server/src/mcp/McpToolAccess.ts` (+15/−0): Force lead sends to queue and refuse queue writes, interrupts and request responses before linked forwarding.
-  - `apps/server/src/mcp/McpToolAccess.test.ts` (+63/−0): Prove caller-side queue forcing without changing ordinary callers.
+  - `apps/server/src/mcp/McpToolAccess.ts` (+32/−0): Deny lead sends before local or peer forwarding.
+  - `apps/server/src/mcp/McpToolAccess.test.ts` (+68/−0): Prove caller-side queue forcing without changing ordinary callers.
   - `apps/server/src/mcp/toolkits/thread/handlers.ts` (+6/−0): Refuse lead answers or declines of member requests.
   - `apps/web/src/components/ChatView.beforeSend.browser.test.tsx` (+109/−0): Real embedded-composer click and double-Enter proof.
   - `apps/web/src/components/chat/ThreadTimeline.tsx` (+8/−1): Optional fork-owned setup filter.

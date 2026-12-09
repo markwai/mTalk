@@ -3959,9 +3959,12 @@ const make = Effect.gen(function* () {
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
 
-      const mode = parent?.thread.tags?.some((tag) => tag.startsWith("ws-lead:"))
-        ? "queue"
-        : (input.mode ?? "auto");
+      if (parent?.thread.tags?.some((tag) => tag.startsWith("ws-lead:")))
+        return yield* new OrchestratorMcpFailure({
+          code: "capability_denied",
+          message: "Workstream chats answer here. Only Mark may send to member threads.",
+        });
+      const mode = input.mode ?? "auto";
       const key = yield* requestKey(input.clientRequestId);
       const messageId = stableOperationMessageId({
         scope,
