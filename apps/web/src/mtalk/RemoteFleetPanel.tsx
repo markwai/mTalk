@@ -1,5 +1,6 @@
 import { needsFleetConnection } from "@t3tools/client-runtime/mtalk/usage/fleet";
 import { FleetUsage } from "./usage/FleetUsage";
+import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   MtalkProfileStartDeviceAuthResult,
@@ -28,16 +29,21 @@ import {
   LogOutIcon,
   RefreshCwIcon,
   Settings2Icon,
+  Trash2Icon,
   UnplugIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { Switch } from "../components/ui/switch";
 import { toastManager } from "../components/ui/toast";
+import { requestConfirmDialog } from "../confirmDialog";
 import { connectPairing as connectPairingAtom } from "../connection/onboarding";
-import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
-import { peerLinkEnvironment } from "../state/peerLinks";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { useEnvironment, useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
+import { serverEnvironment } from "../state/server";
+import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { mtalkRemoteEnvironment } from "./remoteState";
 
@@ -100,6 +106,8 @@ function failCommand(cause: unknown): never {
 export function RemoteFleetPanel() {
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const primaryEnvironment = useEnvironment(primaryEnvironmentId);
+  const canWriteSettings = useEnvironmentScope(primaryEnvironmentId, AuthSettingsWriteScope);
   const { environments: connectedEnvironments } = useEnvironments();
 
   const fetchTunnelStatus = useAtomCommand(mtalkRemoteEnvironment.tunnelStatusCommand, {
@@ -130,6 +138,12 @@ export function RemoteFleetPanel() {
   const signOutProfile = useAtomCommand(mtalkRemoteEnvironment.profileSignOut, {
     reportFailure: false,
   });
+  const removeFleetEnvironment = useAtomCommand(mtalkRemoteEnvironment.profileRemoveEnvironment, {
+    reportFailure: false,
+  });
+  const rejoinFleet = useAtomCommand(mtalkRemoteEnvironment.profileRejoinFleet, {
+    reportFailure: false,
+  });
   const mintRemotePairing = useAtomCommand(mtalkRemoteEnvironment.profileMintRemotePairing, {
     reportFailure: false,
   });
@@ -139,7 +153,9 @@ export function RemoteFleetPanel() {
   const applyUpdate = useAtomCommand(mtalkRemoteEnvironment.updateApply, {
     reportFailure: false,
   });
-  const linkPeerEnvironment = useAtomCommand(peerLinkEnvironment.link, { reportFailure: false });
+  const updateServerSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    reportFailure: false,
+  });
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
 
   const [tunnel, setTunnel] = useState<MtalkTunnelStatus | null>(null);
@@ -168,6 +184,9 @@ export function RemoteFleetPanel() {
   const [deviceAuth, setDeviceAuth] = useState<MtalkProfileStartDeviceAuthResult | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
+  const [removingEnvId, setRemovingEnvId] = useState<string | null>(null);
+  const [rejoining, setRejoining] = useState(false);
+  const [fleetLinksBusy, setFleetLinksBusy] = useState(false);
   const [connectingEnvId, setConnectingEnvId] = useState<string | null>(null);
   const [connectingAll, setConnectingAll] = useState(false);
 
@@ -433,12 +452,20 @@ export function RemoteFleetPanel() {
     setAuthBusy(false);
   };
 
+  const refreshSharedProfile = () => {
+    if (!primaryEnvironmentId) return;
+    appAtomRegistry.refresh(
+      mtalkRemoteEnvironment.profileStatus({ environmentId: primaryEnvironmentId, input: {} }),
+    );
+  };
+
   const handleSyncNow = async () => {
     setSyncBusy(true);
     try {
       const res = await syncProfileNow({ environmentId: primaryEnvironmentId, input: {} });
       if (res._tag === "Success") {
         setProfile(res.value);
+        refreshSharedProfile();
         toastManager.add({
           type: "success",
           title: gt`Fleet synced with GitHub`,
@@ -459,12 +486,100 @@ export function RemoteFleetPanel() {
   };
 
   const handleSignOut = async () => {
+    const confirmed =
+      (await requestConfirmDialog(
+        gt`Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.`,
+        { variant: "destructive" },
+      )) ?? false;
+    if (!confirmed) return;
     const res = await signOutProfile({ environmentId: primaryEnvironmentId, input: {} });
     if (res._tag === "Success") {
       setProfile(res.value);
       setDeviceAuth(null);
-      toastManager.add({ type: "success", title: gt`Signed out of GitHub Fleet` });
+      refreshSharedProfile();
+      toastManager.add({
+        type: "success",
+        title: gt`Removed from fleet and signed out of GitHub`,
+      });
     }
+  };
+
+  const handleRemoveFleetMac = async (environmentId: EnvironmentId, label: string) => {
+    const isSelf = environmentId === primaryEnvironmentId;
+    const confirmed =
+      (await requestConfirmDialog(
+        isSelf
+          ? gt`Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.`
+          : gt`Remove ${{ label }} from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync.`,
+        { variant: "destructive" },
+      )) ?? false;
+    if (!confirmed) return;
+    setRemovingEnvId(environmentId);
+    try {
+      const res = await removeFleetEnvironment({
+        environmentId: primaryEnvironmentId,
+        input: { environmentId },
+      });
+      if (res._tag === "Failure") {
+        failCommand(res.cause);
+      }
+      setProfile(res.value);
+      refreshSharedProfile();
+      toastManager.add({
+        type: "success",
+        title: isSelf
+          ? gt`Removed this Mac from the fleet`
+          : gt`Removed ${{ label }} from the fleet`,
+      });
+      setRefreshTick((tick) => tick + 1);
+    } catch (err) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not remove ${{ label }}`,
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+    setRemovingEnvId(null);
+  };
+
+  const handleRejoinFleet = async () => {
+    setRejoining(true);
+    try {
+      const res = await rejoinFleet({ environmentId: primaryEnvironmentId, input: {} });
+      if (res._tag === "Failure") {
+        failCommand(res.cause);
+      }
+      setProfile(res.value);
+      refreshSharedProfile();
+      toastManager.add({ type: "success", title: gt`Rejoined the fleet` });
+      setRefreshTick((tick) => tick + 1);
+    } catch (err) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not rejoin the fleet`,
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+    setRejoining(false);
+  };
+
+  const linkedEnvironmentsEnabled =
+    primaryEnvironment?.serverConfig?.settings.linkedEnvironmentsEnabled ?? true;
+
+  const handleToggleFleetLinks = async (checked: boolean) => {
+    setFleetLinksBusy(true);
+    const res = await updateServerSettings({
+      environmentId: primaryEnvironmentId,
+      input: { patch: { linkedEnvironmentsEnabled: checked } },
+    });
+    if (res._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not update fleet links setting`,
+        description: String(res.cause),
+      });
+    }
+    setFleetLinksBusy(false);
   };
 
   const handleSelectRepo = async (fullName: string) => {
@@ -507,29 +622,6 @@ export function RemoteFleetPanel() {
       if (connected._tag === "Failure") {
         lastError = String(connected.cause);
         continue;
-      }
-      const peerMinted = await mintRemotePairing({
-        environmentId: primaryEnvironmentId,
-        input: {
-          targetBaseUrl: ep.url,
-          expectedEnvironmentId: env.environmentId,
-          clientLabel: gt`mTalk Peer Link`,
-          purpose: "peer-link",
-        },
-      });
-      if (peerMinted._tag === "Success") {
-        const alternateUrls = ordered.filter((item) => item.url !== ep.url).map((item) => item.url);
-        await linkPeerEnvironment({
-          environmentId: primaryEnvironmentId,
-          input: {
-            url: ep.url,
-            ...(alternateUrls.length > 0 ? { alternateUrls } : {}),
-            pairingCode: peerMinted.value.pairingCode,
-            access: "full-access",
-            expectedEnvironmentId: env.environmentId,
-            expectedLabel: env.label,
-          },
-        });
       }
       return { ok: true, error: null };
     }
@@ -1105,6 +1197,51 @@ export function RemoteFleetPanel() {
           </div>
         ) : null}
 
+        {/* D3: Per-Mac Fleet links switch */}
+        <div
+          id="fleet-links-toggle"
+          className="flex items-center justify-between gap-4 rounded-lg border border-border bg-background/60 px-3.5 py-2.5"
+        >
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="text-xs font-semibold text-foreground">
+              <T>Fleet links on this Mac</T>
+            </p>
+            <p className="text-2xs text-muted-foreground">
+              <T>
+                Let fleet Macs link here automatically and let agents here work on other fleet Macs.
+                While off, nothing new starts over a link; running tasks finish.
+              </T>
+            </p>
+          </div>
+          <Switch
+            className="shrink-0"
+            checked={linkedEnvironmentsEnabled}
+            disabled={!canWriteSettings || fleetLinksBusy}
+            onCheckedChange={(checked) => void handleToggleFleetLinks(Boolean(checked))}
+            aria-label={gt`Fleet links on this Mac`}
+          />
+        </div>
+
+        {/* Removed-from-fleet notice with Rejoin (row 4.5) */}
+        {profile?.signedIn && profile.removedFromFleet ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/5 px-3.5 py-2.5">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-semibold text-foreground">
+                <T>This Mac was removed from the fleet</T>
+              </p>
+              <p className="text-2xs text-muted-foreground">
+                <T>
+                  It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to
+                  clear its removal marker and relink automatically.
+                </T>
+              </p>
+            </div>
+            <Button size="xs" disabled={rejoining} onClick={() => void handleRejoinFleet()}>
+              {rejoining ? <T>Joining…</T> : <T>Join fleet</T>}
+            </Button>
+          </div>
+        ) : null}
+
         {/* STEP 3 / Fleet Devices List */}
         {profile?.signedIn && profile.configRepo ? (
           <div className="rounded-lg border border-border bg-background/60 p-3.5 space-y-2.5">
@@ -1174,12 +1311,17 @@ export function RemoteFleetPanel() {
             ) : (
               <div className="space-y-1.5">
                 {remoteDiscovered.map((env) => {
+                  const isSelf = env.environmentId === primaryEnvironmentId;
                   const alreadySaved = !needsFleetConnection(
                     env.environmentId,
                     connectedEnvironments,
                   );
                   const bestEndpoint = sortPublishedEndpoints(env.endpoints)[0];
                   const remoteUpdate = updateChecks[env.environmentId] ?? null;
+                  const autoLinkStatus =
+                    profile.autoLinkStatuses?.find(
+                      (entry) => entry.environmentId === env.environmentId,
+                    ) ?? null;
                   return (
                     <div
                       key={env.environmentId}
@@ -1189,7 +1331,7 @@ export function RemoteFleetPanel() {
                         <p className="truncate text-xs font-medium text-foreground">
                           {env.label}{" "}
                           <span className="font-normal text-muted-foreground">
-                            ({env.platform})
+                            ({env.platform}){isSelf ? ` · ${gt`This Mac`}` : ""}
                           </span>
                         </p>
                         <p className="truncate font-mono text-2xs text-muted-foreground">
@@ -1200,6 +1342,17 @@ export function RemoteFleetPanel() {
                             ? ` · ${remoteUpdate.current.releaseTag}`
                             : ""}
                         </p>
+                        {!isSelf && autoLinkStatus?.reason ? (
+                          <p
+                            className={`text-2xs ${
+                              autoLinkStatus.state === "error"
+                                ? "text-destructive"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {autoLinkStatus.reason}
+                          </p>
+                        ) : null}
                         <FleetUsage
                           environmentId={env.environmentId}
                           writerId={primaryEnvironmentId}
@@ -1244,6 +1397,22 @@ export function RemoteFleetPanel() {
                             )}
                           </Button>
                         )}
+
+                        <Button
+                          size="xs"
+                          variant="destructive-outline"
+                          disabled={removingEnvId === env.environmentId}
+                          onClick={() => void handleRemoveFleetMac(env.environmentId, env.label)}
+                        >
+                          <Trash2Icon className="size-3.5" />
+                          {removingEnvId === env.environmentId ? (
+                            <T>Removing…</T>
+                          ) : isSelf ? (
+                            <T>Remove this Mac from fleet</T>
+                          ) : (
+                            <T>Remove</T>
+                          )}
+                        </Button>
                       </div>
                     </div>
                   );
@@ -1251,12 +1420,20 @@ export function RemoteFleetPanel() {
               </div>
             )}
 
-            <p className="text-2xs text-muted-foreground">
-              <T>
-                On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all
-                Macs.
-              </T>
-            </p>
+            <div className="space-y-1 text-2xs text-muted-foreground">
+              <p>
+                <T>
+                  On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all
+                  Macs.
+                </T>
+              </p>
+              <p>
+                <T>
+                  Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk
+                  GitHub app on GitHub and sign in again on your remaining Macs and phone.
+                </T>
+              </p>
+            </div>
           </div>
         ) : null}
       </div>

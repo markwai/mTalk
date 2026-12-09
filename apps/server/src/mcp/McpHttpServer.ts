@@ -322,7 +322,8 @@ const withLinkLabel = (
 const linkedEnvironmentsOff = HttpServerResponse.jsonUnsafe(
   {
     error: "linked_environments_off",
-    message: "Linked environments is off on this machine. Turn it on in its Settings → Labs.",
+    message:
+      'Linked environments is off on this machine. Turn on "Fleet links on this Mac" in Settings → Environments.',
   },
   { status: 403, headers: { "cache-control": "no-store" } },
 );

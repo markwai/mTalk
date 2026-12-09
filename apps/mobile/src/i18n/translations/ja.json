@@ -274,9 +274,10 @@
     " の更新が必要な可能性があります。"
   ],
   "7e59fcb08a09e02e": [["via"], " でリンクされた環境がオフになっています"],
-  "568fddcf0fabb55d": [
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
     ["via"],
-    " の設定 → Labs でオンにすると、リンク先のマシンのスレッドを読み取れます。"
+    "'s Settings → Environments to read threads on the machines it links to."
   ],
   "8c390d604223f58f": [["via"], " は ", ["label"], " にリンクされていません"],
   "3a6f11d4be6c0bfe": [
@@ -5526,6 +5527,16 @@
   "6cd96f5df77bdddd": "ペース以下",
   "2e9a6585b67178ab": [["label"], ": 残り ", ["remaining"], "%"],
   "ed3d33ec5b19a162": [["duration"], "後に+", ["percent"], "%"],
+  "dd0d13afb0d894f2": [["label"], " は ", ["time"], " にリセット、以降未取得"],
+  "37666f923f5c0a7b": [["time"], " 時点"],
+  "0124224f61475edb": [["time"], " 時点", " · ", ["mac"], " は未接続"],
+  "d5841ca951e154b3": [
+    ["time"],
+    " 時点",
+    " · ",
+    ["mac"],
+    " は確認を一時停止中（ロック中、バッテリー駆動、またはアイドル）"
+  ],
   "0bb31efa69b62247": "環境の表示",
   "f79fceddc0490be3": "スレッド、ステータス、チェックポイント、構成を読み取ります。",
   "d4d523fadb7d9297": "タスクの操作",
@@ -6104,12 +6115,14 @@
     " が最初からミラーを始めます。"
   ],
   "79f17d010439a5a9": "検索ホストにする",
-  "b7b7a86613f67b05": "検索ホストを解除しますか？",
-  "d368731dda36a2e2": [
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
     ["host"],
-    " はほかの Mac のミラーを停止し、ミラーした内容を削除します。以後、フリート検索には各 Mac が自分で索引付けした内容だけが表示されます。"
+    " stops mirroring the other Macs and drops what it mirrored."
   ],
-  "eae8a3dcb21d4805": "検索ホストを解除",
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6131,6 +6144,7 @@
   "e107903826a07521": "未同期",
   "419309f8a00fca56": ["同期 ", ["synced"]],
   "193f3869a9bd6057": ["同期 ", ["synced"], " · ", ["since"], " までさかのぼってミラー"],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "検索ホスト",
   "6e7873c9631c9b20": [
     "検索ホスト: ",
@@ -6186,6 +6200,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "削除",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6206,6 +6223,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "接続中…",
   "54696ff0d5fe1b8e": "接続",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6228,6 +6246,7 @@
   ],
   "78a1a02732fc74e8": "サインアウト",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "箇条書き",
   "f92b4a0c6d770bb0": "ネストされた箇条書き",
   "28ea3e1a9f9cf7ad": ["リスト項目 ", ["n"]],
@@ -6597,7 +6616,6 @@
     " を使用してください。"
   ],
   "25ea9413fd563724": "環境とのペアリングに失敗しました。",
-  "795f6b613f378165": "削除",
   "c90db88f9421b5ae": [["account"], " を開く"],
   "744985ab3a0d1e4e": "キャンセル",
   "819a868b666b7c22": "このデバイスから削除しますか？",
@@ -6735,7 +6753,6 @@
   "8ad66136ad90dd4a": "なし",
   "f3eaa973466fdb02": [["app"], " を開く"],
   "f26da703ea1d3843": "利用できるサブスクリプションの上限はありません。",
-  "37666f923f5c0a7b": [["time"], " 時点"],
   "49cdbde045bf626b": ["タップして ", ["app"], " で接続"],
   "d42409c87096a45e": [["provider"], "。", ["detail"], "。"],
   "a59773556d560c4a": [
@@ -7176,6 +7193,7 @@
     ]
   ],
   "b76bd86598f18228": "到達可能",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "まだ接続されている環境はありません。",
   "28494052dfb4647a": [
     {
@@ -10191,8 +10209,6 @@
   "305873990baf4738": "サイドバーのスレッドをプロジェクトフォルダーにまとめます。ピン留めしたスレッドは上部に残り、スヌーズ中と対応済みはフォルダーの下に表示されます。",
   "2f50aa20dc2b1bf0": "スレッドグループ",
   "af6b4f3907152a1f": "マシンの関連するスレッドを、ほかのプロジェクトやマシンのスレッドと一緒にスレッド一覧でまとめます。そのマシンのエージェントはグループを読み取り、変更できます。マシンごとにオンにしてください。グループの作成と編集は Web またはデスクトップで行います。",
-  "1c1929d5704758d3": "リンクされた環境",
-  "b6fc9ad9c3d3d879": "マシン上のエージェントがあなたの他のマシンで作業し、他のマシンのエージェントがそのマシンで作業できるようにします。デフォルトでオンです。オフの間はリンク経由で新しい処理は開始されませんが、実行中のタスクは完了します。",
   "eaa192350a5a77de": "高速ワークツリーチェックアウト",
   "2647dcfe9ba03e6e": "Mac では、すべてのファイルを書き込む代わりに、mTalk ホームフォルダーにキャッシュしたチェックアウトから新しいワークツリーを複製します。できない場合は Git の通常のチェックアウトを使います。オフにするとキャッシュは削除されます。",
   "053874d81eaeaa89": "使用量の上限",
@@ -12600,6 +12616,14 @@
     },
     " はこのデバイスから接続されていません。"
   ],
+  "d73d4211ed1e5b67": [
+    "使用量ホスト ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " は最近確認していないため、他の Mac の新しい値を表示しています。"
+  ],
   "4e685a40d8f77f0b": [
     "使用量ホスト ",
     {
@@ -13118,22 +13142,5 @@
   "729aee320c60dae6": "すべて非表示",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "チャット内のツール呼び出し",
-  "8d545d54c0a9e950": "エージェントが実行するコマンド、編集、検索を非表示にします。「成功したものを非表示」では失敗は表示されます。Zen では最終的な回答だけを表示します。承認、質問、エラーは常に表示されます。",
-  "dd0d13afb0d894f2": [["label"], " は ", ["time"], " にリセット、以降未取得"],
-  "0124224f61475edb": [["time"], " 時点", " · ", ["mac"], " は未接続"],
-  "d5841ca951e154b3": [
-    ["time"],
-    " 時点",
-    " · ",
-    ["mac"],
-    " は確認を一時停止中（ロック中、バッテリー駆動、またはアイドル）"
-  ],
-  "d73d4211ed1e5b67": [
-    "使用量ホスト ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " は最近確認していないため、他の Mac の新しい値を表示しています。"
-  ]
+  "8d545d54c0a9e950": "エージェントが実行するコマンド、編集、検索を非表示にします。「成功したものを非表示」では失敗は表示されます。Zen では最終的な回答だけを表示します。承認、質問、エラーは常に表示されます。"
 }

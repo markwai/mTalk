@@ -67,15 +67,16 @@ vi.mock("../state/use-atom-command", () => ({
 
 import { FleetSearchHostSummary, FleetSearchHostToggle } from "./FleetSearchHost";
 
-const choice = (environmentId: string | null) => ({
+const choice = (environmentId: string | null, automatic?: boolean) => ({
   version: 1,
   environmentId,
   label: environmentId === null ? null : `${environmentId} Mac`,
   savedAt: "2026-12-08T00:00:00.000Z",
+  ...(automatic ? { automatic: true } : {}),
 });
-const mac = (phase: string, host: string | null) => ({
+const mac = (phase: string, host: string | null, automatic?: boolean) => ({
   connection: { phase },
-  serverConfig: { mtalkSearchHost: choice(host) },
+  serverConfig: { mtalkSearchHost: choice(host, automatic) },
 });
 const peer = (environmentId: string, overrides: Record<string, unknown> = {}) => ({
   environmentId,
@@ -166,22 +167,24 @@ it("shows each mirrored Mac's last sync and reach, and confirms clearing", async
     `mirrored back to ${new Date("2026-11-01T00:00:00.000Z").toLocaleDateString()}`,
   );
 
-  await act(async () => button(view.container, "Clear search host")?.click());
+  await act(async () => button(view.container, "Use automatic")?.click());
   expect(state.calls.some((call) => call.command === "clear")).toBe(false);
-  expect(state.confirms[0]).toMatchObject({ confirmText: "Clear search host", destructive: true });
+  expect(state.confirms[0]).toMatchObject({ confirmText: "Use automatic" });
   await act(async () => state.confirms[0]?.onConfirm());
   expect(state.calls.find((call) => call.command === "clear")?.value).toEqual({
     environmentId: "laptop",
     input: undefined,
   });
 
-  // A new host hides the old host's mirror until its own status arrives.
+  // A new automatic host shows (automatic) and hides the Use automatic button.
   state.status = { isSearchHost: false, peers: [] };
   state.presentations = new Map([
-    ["laptop", mac("connected", "other")],
-    ["other", mac("connected", "other")],
+    ["laptop", mac("connected", "other", true)],
+    ["other", mac("connected", "other", true)],
   ]);
   await view.rerender(<FleetSearchHostSummary />);
+  expect(view.container.textContent).toContain("Search host: other Mac (automatic)");
+  expect(button(view.container, "Use automatic")).toBeUndefined();
   expect(view.container.textContent).not.toContain("laptop Mac: 42 rows");
   expect(state.calls.filter((call) => call.command === "status").at(-1)?.value).toEqual({
     environmentId: "other",

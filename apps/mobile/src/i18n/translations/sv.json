@@ -270,10 +270,10 @@
   "19f516bedbfd712b": ["Det gick inte att läsa den här tråden via ", ["via"]],
   "7f700cec3baf64a3": [["via"], " kan behöva uppdateras innan den kan läsa länkade trådar."],
   "7e59fcb08a09e02e": ["Länkade miljöer är avstängt på ", ["via"]],
-  "568fddcf0fabb55d": [
-    "Slå på det i Inställningar → Labs på ",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
     ["via"],
-    " för att läsa trådar på maskinerna den länkar till."
+    "'s Settings → Environments to read threads on the machines it links to."
   ],
   "8c390d604223f58f": [["via"], " är inte längre länkad till ", ["label"]],
   "3a6f11d4be6c0bfe": [
@@ -5812,6 +5812,16 @@
   "6cd96f5df77bdddd": "under takten",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], " % kvar"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% om ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
+  "37666f923f5c0a7b": ["Per ", ["time"]],
+  "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
+  "d5841ca951e154b3": [
+    "Per ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " har pausat kontrollerna (låst, på batteri eller inaktiv)"
+  ],
   "0bb31efa69b62247": "Visa miljö",
   "f79fceddc0490be3": "Läsa trådar, status, kontrollpunkter och konfiguration.",
   "d4d523fadb7d9297": "Hantera uppgifter",
@@ -6400,12 +6410,14 @@
     " börjar spegla dem från början."
   ],
   "79f17d010439a5a9": "Gör till sökvärd",
-  "b7b7a86613f67b05": "Ta bort sökvärden?",
-  "d368731dda36a2e2": [
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
     ["host"],
-    " slutar spegla de andra Macarna och tar bort det som speglats. Flottsökningen visar då bara det varje Mac har indexerat själv."
+    " stops mirroring the other Macs and drops what it mirrored."
   ],
-  "eae8a3dcb21d4805": "Ta bort sökvärd",
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6429,6 +6441,7 @@
   "e107903826a07521": "Aldrig synkad",
   "419309f8a00fca56": ["Synkad ", ["synced"]],
   "193f3869a9bd6057": ["Synkad ", ["synced"], " · speglat tillbaka till ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "Sökvärd",
   "6e7873c9631c9b20": [
     "Sökvärd: ",
@@ -6484,6 +6497,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "Ta bort",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6504,6 +6520,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "Ansluter…",
   "54696ff0d5fe1b8e": "Anslut",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6526,6 +6543,7 @@
   ],
   "78a1a02732fc74e8": "Logga ut",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "Punkt",
   "f92b4a0c6d770bb0": "Nästlad punkt",
   "28ea3e1a9f9cf7ad": ["Listobjekt ", ["n"]],
@@ -6982,7 +7000,6 @@
     " för att avregistrera den där."
   ],
   "25ea9413fd563724": "Kunde inte parkoppla med miljön.",
-  "795f6b613f378165": "Ta bort",
   "c90db88f9421b5ae": ["Öppna ", ["account"]],
   "744985ab3a0d1e4e": "Avbryt",
   "819a868b666b7c22": "Ta bort från den här enheten?",
@@ -7126,7 +7143,6 @@
   "8ad66136ad90dd4a": "Saknas",
   "f3eaa973466fdb02": ["Öppna ", ["app"]],
   "f26da703ea1d3843": "Inga prenumerationsgränser tillgängliga.",
-  "37666f923f5c0a7b": ["Per ", ["time"]],
   "49cdbde045bf626b": ["Tryck för att ansluta i ", ["app"]],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -7585,6 +7601,7 @@
     ]
   ],
   "b76bd86598f18228": "Nåbar",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "Inga miljöer anslutna än.",
   "28494052dfb4647a": [
     "Tryck på ",
@@ -10754,8 +10771,6 @@
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "2f50aa20dc2b1bf0": "Trådgrupper",
   "af6b4f3907152a1f": "Håll en dators relaterade trådar samlade i trådlistan, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. Skapa och redigera grupper på webben eller datorn.",
-  "1c1929d5704758d3": "Länkade miljöer",
-  "b6fc9ad9c3d3d879": "Låt agenter på en dator arbeta på dina andra datorer, och deras på den. På som standard. När det är av startar inget nytt via en länk; pågående uppgifter slutförs.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
   "2647dcfe9ba03e6e": "På en Mac klonas nya worktrees från en utcheckning som cachas i mTalk-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "053874d81eaeaa89": "Användningsgränser",
@@ -13218,6 +13233,14 @@
     },
     " är inte ansluten från den här enheten."
   ],
+  "d73d4211ed1e5b67": [
+    "Användningsvärden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " har inte kontrollerat nyligen, så nyare värden från andra Mac visas."
+  ],
   "4e685a40d8f77f0b": [
     "Användningsvärden ",
     {
@@ -13745,22 +13768,5 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
-  "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
-  "d5841ca951e154b3": [
-    "Per ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " har pausat kontrollerna (låst, på batteri eller inaktiv)"
-  ],
-  "d73d4211ed1e5b67": [
-    "Användningsvärden ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " har inte kontrollerat nyligen, så nyare värden från andra Mac visas."
-  ]
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

@@ -244,7 +244,11 @@
   "19f516bedbfd712b": [["via"], "을(를) 통해 이 스레드를 읽지 못했습니다"],
   "7f700cec3baf64a3": ["연결된 스레드를 읽으려면 ", ["via"], "을(를) 업데이트해야 할 수 있습니다."],
   "7e59fcb08a09e02e": [["via"], "에서 연결된 환경이 꺼져 있습니다"],
-  "568fddcf0fabb55d": [["via"], "의 설정 → Labs에서 켜면 연결된 기기의 스레드를 읽을 수 있습니다."],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], "이(가) 더 이상 ", ["label"], "에 연결되어 있지 않습니다"],
   "3a6f11d4be6c0bfe": [
     "여기에서 스레드를 읽으려면 ",
@@ -5425,6 +5429,16 @@
   "6cd96f5df77bdddd": "속도 여유",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% 남음"],
   "ed3d33ec5b19a162": [["duration"], " 후 +", ["percent"], "%"],
+  "dd0d13afb0d894f2": [["label"], " ", ["time"], "에 초기화됨, 이후 읽지 않음"],
+  "37666f923f5c0a7b": [["time"], " 기준"],
+  "0124224f61475edb": [["time"], " 기준", " · ", ["mac"], " 연결 안 됨"],
+  "d5841ca951e154b3": [
+    ["time"],
+    " 기준",
+    " · ",
+    ["mac"],
+    " 확인 일시 중지됨(잠김, 배터리 사용 중 또는 유휴 상태)"
+  ],
   "0bb31efa69b62247": "환경 보기",
   "f79fceddc0490be3": "스레드, 상태, 체크포인트, 구성을 읽습니다.",
   "d4d523fadb7d9297": "작업 운영",
@@ -8691,10 +8705,11 @@
   "3c508acf751e65ff": "변경 후 기록된 내용",
   "d3d4906c67de01ee": "파일 탐색기",
   "3a046338454e5d36": "파일",
-  "f228c4999fe197a4": [
-    "검색 호스트를 해제할까요? ",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "8ade96131db0caf5": [
+    "Use the automatic search host? If another Mac is chosen, ",
     ["host"],
-    "은(는) 다른 Mac의 미러링을 중지하고 미러링한 내용을 삭제합니다. 이후 플릿 검색에는 각 Mac이 직접 색인한 내용만 표시됩니다."
+    " stops mirroring the other Macs and drops what it mirrored."
   ],
   "a7c73e2d7141807e": [
     "검색 호스트를 변경할까요? ",
@@ -8740,8 +8755,9 @@
     "이(가) 이 기기에서 연결되지 않았습니다. 연결될 때까지 플릿 검색에는 이 Mac의 색인만 표시됩니다."
   ],
   "25e3e067aeee37b9": "검색 호스트를 선택하려면 연결된 Mac에서 GitHub에 로그인하세요.",
+  "41c6d3ee349648fe": "Search host (automatic)",
   "82a4150fcce91c7c": "검색 호스트로 지정",
-  "3b2b5e3714b720a2": "검색 호스트 해제",
+  "89c133b9421d4e2d": "Use automatic",
   "712c3bfc26feaee1": [
     {
       "i": 1,
@@ -8914,10 +8930,22 @@
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
-  "a6487a1c5737a863": "Signed out of GitHub Fleet",
+  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
+  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
+  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
+  "6a2fc01e2da20953": [
+    "Remove ",
+    ["label"],
+    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
+  ],
+  "a565bb14fc659479": "Removed this Mac from the fleet",
+  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
+  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
+  "326b6374b14171ef": "Rejoined the fleet",
+  "198498b7cfbdf767": "Could not rejoin the fleet",
+  "9883da8cda4e5a19": "Could not update fleet links setting",
   "4cd73ea58480e55a": "Selected config repository",
   "8619349a112de4e3": "mTalk Desktop",
-  "45712926cb2e7556": "mTalk Peer Link",
   "6e7b13e85e075f50": [["label"], "에 연결됨"],
   "b7637d8c892a1582": ["Could not connect to ", ["label"]],
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
@@ -8930,7 +8958,9 @@
   "2c8cee1ea2e04fdf": "Iv23...",
   "cf9b3f2f9b4b818a": "Code copied",
   "fbc74cf210629550": "Paste Cloudflare API token",
+  "e5c19108b5fbb34b": "Fleet links on this Mac",
   "f9f3f5a213e56730": "사용 안 함",
+  "5b7851c25acdca4e": "This Mac",
   "9c75ae23f1b323d3": "No endpoints",
   "37b0efe0fd4ad862": "Your mTalk Fleet",
   "9fab8e180f5f18e6": "Guided Fleet Setup",
@@ -9063,6 +9093,12 @@
   "c404674ac931b4cd": "연결하는 중…",
   "54a30779cf6fe4bf": "Connect Tunnel",
   "c1721cdac3a360db": "Use API token",
+  "3d291fc1679cc142": "Fleet links on this Mac",
+  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
+  "0637a117f285fe37": "This Mac was removed from the fleet",
+  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
+  "ca0801059c6c9172": "Joining…",
+  "e8f579df424e4e63": "Join fleet",
   "4f72af171206c3f1": "플릿의 Mac",
   "3d1aa7cb13dfa072": [
     "Last synced: ",
@@ -9084,7 +9120,11 @@
   "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
   "6b1da89bf7daab6e": "업데이트",
   "90f46dbf8782cfde": "연결",
+  "235f25266f14adb6": "Removing…",
+  "809d555061380068": "Remove this Mac from fleet",
+  "111a44209dc6e701": "제거",
   "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
+  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "fa19d6dfe885a810": "보통",
   "82489df317cb56f7": "넓게",
   "238e97d628be7d44": "전체",
@@ -16637,9 +16677,10 @@
   "e39e295ef3422539": "주소",
   "cad025754d337625": "링크한 날짜",
   "1348ec7fbac528d1": "마지막 연결",
-  "d9a46f4bf2c1570d": [
+  "18aebc8e2a7d376f": [
+    "To link from ",
     ["label"],
-    "에서 링크하려면 해당 머신의 실험 기능 설정에서 연결된 환경을 켜세요."
+    ", turn on Fleet links on this Mac in Settings → Environments."
   ],
   "c1bca9ffd214ed5b": ["이 앱은 ", ["label"], "의 링크를 읽을 권한이 없습니다."],
   "33eebd6e0005965c": [["label"], "의 링크를 불러올 수 없습니다: ", ["error"]],
@@ -16656,6 +16697,7 @@
     ]
   ],
   "5cba764120fbe2b0": "원격 환경을 불러오지 못했습니다",
+  "ce5be1dde602b583": "Linked via fleet",
   "fef2638aa5e797f4": "전체 오류 표시",
   "66900542779613c5": ["\"", ["font"], "\"은(는) 고정폭 글꼴이 아닙니다"],
   "dda62607690bac8e": "코드와 터미널에는 고정폭 글꼴이 필요하므로 현재 글꼴을 유지했습니다.",
@@ -16952,7 +16994,6 @@
   "3c308ae0ad70a2b1": "스레드를 마우스 오른쪽 버튼으로 클릭하면 별도 창으로 열 수 있습니다.",
   "d5955ff43dc976f4": "스레드 팝아웃 창",
   "8d64869059ad6f90": "게스트 링크",
-  "1c1929d5704758d3": "연결된 환경",
   "ad9aba10a0837534": "이 서버 mTalk 홈의 workflows 폴더에 있는 파일로 여러 단계의 워크플로를 실행합니다. 명령 팔레트에서 엽니다. 꺼져 있는 동안에는 그 폴더의 어떤 것도 실행되지 않으며, 실행은 다시 켤 때까지 기다립니다.",
   "b43641ed4dc3539a": "워크플로",
   "1740c3938dd7faa9": "각 워크플로가 기록에 보관하는 건너뛴 실행 수입니다. 오래된 건너뛴 실행은 삭제되며, 무언가를 수행한 실행은 항상 보관됩니다.",
@@ -16976,16 +17017,6 @@
       "c": "공유 및 액세스"
     },
     "에서 이 머신을 연결하세요. 끄면 모든 게스트 링크가 중지됩니다."
-  ],
-  "b549ec3f9b40ee13": [
-    "이곳의 에이전트가 다른 머신에서, 다른 머신의 에이전트가 이곳에서 작업하도록 허용합니다. 기본적으로 켜져 있으며, 머신은",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "연결"
-    },
-    "에서 연결하세요. 꺼져 있으면 링크를 통해 새 작업이 시작되지 않으며, 실행 중인 작업은 끝까지 진행됩니다."
   ],
   "7a6d8583ef46648e": [
     "기기 패널이",
@@ -17394,7 +17425,6 @@
   "ef0e6fc93fbefb08": ["프로젝트에 ", ["name"], " 추가"],
   "6d08f0285e2bbf34": "폴더 추가",
   "b7820a37d8ff1918": "이 폴더 안의 저장소는 그곳에 생기는 즉시 프로젝트에 포함됩니다. 다른 위치의 저장소를 가져오려면 폴더를 추가하세요.",
-  "111a44209dc6e701": "제거",
   "daafb41c2b3c066f": "작업 영역 파일에 있음",
   "2c5c798252f91fdc": "추가",
   "7e4d1ce9725c2327": "이 프로젝트의 컴퓨터 어디에 있든 저장소나 폴더를 추적합니다.",
@@ -20605,7 +20635,7 @@
   "c5fe746ec731243f": "접근성 a11y 화면 낭독기 nvda jaws voiceover orca 내레이터 음성 알림 소리 내어 읽기 메시지 활동 단계",
   "6a6e92b79568d715": "접근성 a11y 화면 낭독기 nvda jaws voiceover orca 내레이터 창 제목 탭 제목 alt tab 작업 표시줄 스레드 상태 순서 작업 중 승인",
   "88a0f175a2ee5030": "베타 공유 게스트 초대 링크 팀원 지켜보기 T3 Connect 터널",
-  "5100b41c18d510a4": "베타 다른 머신 연결 vps 피어 에이전트 원격 작업 위임",
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "250a9fc4b7e8bbda": "베타 워크플로 workflow 지속 실행 자동화 단계 일정 webhook 폴더",
   "ad9c3407cab83d7a": "워크플로 기록 보관 삭제 오래된 건너뛴 실행 webhook workflow history retention skipped runs",
   "7e4e0b984dd8e00d": "베타 탭 자동 완성 다음 메시지 예측 Claude Codex 고스트 텍스트",
@@ -20752,6 +20782,7 @@
   "918229b38ab2c831": "미리보기 터널",
   "f3ad6fb1c4a347e5": "localhost 루프백 포트 포워딩 이 기기에서 열기 브라우저 탭 스트리밍 보안 port forwarding",
   "c9830652a255727f": "연결 서버 백엔드 로컬 원격 액세스 관리 권한 범위 페어링 링크 QR 코드 인증된 클라이언트 세션 취소 엔드포인트",
+  "1c1929d5704758d3": "연결된 환경",
   "7a08bf5ecf7df3eb": "다른 머신 연결 피어 vps 에이전트 원격 작업 넘기기 페어링 코드",
   "b1aab0016113493f": "추가 페어링 백엔드 호스트 코드 ssh 구성 에이전트 터널 저장됨 mtalk",
   "4bfcc5874edbfbc4": "부하 분산",
@@ -22292,6 +22323,14 @@
     },
     "에 이 기기에서 연결되어 있지 않습니다."
   ],
+  "d73d4211ed1e5b67": [
+    "사용량 호스트 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "이(가) 최근에 확인하지 않아 다른 Mac의 최신 값을 표시합니다."
+  ],
   "4e685a40d8f77f0b": [
     "사용량 호스트 ",
     {
@@ -22709,23 +22748,5 @@
   "8a7fde7c3ead39fc": "검토 가이드 준비됨",
   "6d7f7e9d1c304fbf": "검토 가이드 실패",
   "3c0251c48f1b09b1": "가이드 열기",
-  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다",
-  "dd0d13afb0d894f2": [["label"], " ", ["time"], "에 초기화됨, 이후 읽지 않음"],
-  "37666f923f5c0a7b": [["time"], " 기준"],
-  "0124224f61475edb": [["time"], " 기준", " · ", ["mac"], " 연결 안 됨"],
-  "d5841ca951e154b3": [
-    ["time"],
-    " 기준",
-    " · ",
-    ["mac"],
-    " 확인 일시 중지됨(잠김, 배터리 사용 중 또는 유휴 상태)"
-  ],
-  "d73d4211ed1e5b67": [
-    "사용량 호스트 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "이(가) 최근에 확인하지 않아 다른 Mac의 최신 값을 표시합니다."
-  ]
+  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다"
 }

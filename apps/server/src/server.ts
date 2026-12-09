@@ -221,6 +221,7 @@ import * as FleetFeedHttp from "./mtalk/fleet/FleetFeedHttp.ts";
 import * as FleetService from "./mtalk/fleet/FleetService.ts";
 import * as CloudflareTunnelService from "./mtalk/remote/CloudflareTunnelService.ts";
 import * as FleetAuthHttp from "./mtalk/remote/FleetAuthHttp.ts";
+import * as FleetAutoLinkReconciler from "./mtalk/remote/FleetAutoLinkReconciler.ts";
 import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
 import * as MtalkUpdateService from "./mtalk/remote/MtalkUpdateService.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
@@ -1035,8 +1036,8 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(MtalkAppBackend.layer),
       Layer.provideMerge(
         Layer.mergeAll(
-          // The search host reads its peers and feed credentials from the fleet profile.
-          FleetService.layer.pipe(
+          // The search host and auto-link reconciler read their peers and credentials from the fleet profile.
+          Layer.merge(FleetService.layer, FleetAutoLinkReconciler.layer).pipe(
             Layer.provideMerge(
               FleetProfileService.layer.pipe(Layer.provideMerge(CloudflareTunnelService.layer)),
             ),

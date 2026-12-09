@@ -288,10 +288,10 @@
     " może wymagać aktualizacji, zanim będzie mógł czytać powiązane wątki."
   ],
   "7e59fcb08a09e02e": ["Powiązane środowiska są wyłączone na ", ["via"]],
-  "568fddcf0fabb55d": [
-    "Włącz je w Ustawienia → Laboratorium na ",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
     ["via"],
-    ", aby czytać wątki na maszynach, z którymi się łączy."
+    "'s Settings → Environments to read threads on the machines it links to."
   ],
   "8c390d604223f58f": [["via"], " nie jest już połączony z ", ["label"]],
   "3a6f11d4be6c0bfe": [
@@ -6495,6 +6495,16 @@
   "6cd96f5df77bdddd": "poniżej tempa",
   "2e9a6585b67178ab": [["label"], ": zostało ", ["remaining"], "%"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% za ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " zresetowano o ", ["time"], ", od tego czasu nieodczytane"],
+  "37666f923f5c0a7b": ["Według stanu na ", ["time"]],
+  "0124224f61475edb": ["Według stanu na ", ["time"], " · ", ["mac"], " nie jest połączony"],
+  "d5841ca951e154b3": [
+    "Według stanu na ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " wstrzymał sprawdzanie (zablokowany, na baterii lub bezczynny)"
+  ],
   "0bb31efa69b62247": "Wyświetlanie środowiska",
   "f79fceddc0490be3": "Odczyt wątków, statusu, checkpointów i konfiguracji.",
   "d4d523fadb7d9297": "Obsługa zadań",
@@ -7103,12 +7113,14 @@
     " zaczyna je kopiować od początku."
   ],
   "79f17d010439a5a9": "Ustaw jako host wyszukiwania",
-  "b7b7a86613f67b05": "Usunąć host wyszukiwania?",
-  "d368731dda36a2e2": [
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
     ["host"],
-    " przestaje kopiować inne Maki i usuwa skopiowane dane. Wyszukiwanie we flocie pokaże wtedy tylko to, co każdy Mac zindeksował sam."
+    " stops mirroring the other Macs and drops what it mirrored."
   ],
-  "eae8a3dcb21d4805": "Usuń host wyszukiwania",
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -7136,6 +7148,7 @@
   "e107903826a07521": "Nigdy nie synchronizowano",
   "419309f8a00fca56": ["Synchronizacja ", ["synced"]],
   "193f3869a9bd6057": ["Synchronizacja ", ["synced"], " · kopia od ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "Host wyszukiwania",
   "6e7873c9631c9b20": [
     "Host wyszukiwania: ",
@@ -7196,6 +7209,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "Usuń",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -7216,6 +7232,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "Łączenie…",
   "54696ff0d5fe1b8e": "Połącz",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -7238,6 +7255,7 @@
   ],
   "78a1a02732fc74e8": "Wyloguj się",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "Punkt listy",
   "f92b4a0c6d770bb0": "Zagnieżdżony punkt listy",
   "28ea3e1a9f9cf7ad": ["Element listy ", ["n"]],
@@ -7874,7 +7892,6 @@
     "."
   ],
   "25ea9413fd563724": "Nie udało się sparować ze środowiskiem.",
-  "795f6b613f378165": "Usuń",
   "c90db88f9421b5ae": ["Otwórz ", ["account"]],
   "744985ab3a0d1e4e": "Anuluj",
   "819a868b666b7c22": "Usunąć z tego urządzenia?",
@@ -8050,7 +8067,6 @@
   "8ad66136ad90dd4a": "N/D",
   "f3eaa973466fdb02": ["Otwórz ", ["app"]],
   "f26da703ea1d3843": "Brak dostępnych limitów subskrypcji.",
-  "37666f923f5c0a7b": ["Według stanu na ", ["time"]],
   "49cdbde045bf626b": ["Dotknij, aby połączyć w ", ["app"]],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -8513,6 +8529,7 @@
     ]
   ],
   "b76bd86598f18228": "Osiągalna",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "Nie połączono jeszcze żadnych środowisk.",
   "28494052dfb4647a": [
     "Dotknij ",
@@ -11861,8 +11878,6 @@
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "2f50aa20dc2b1bf0": "Grupy wątków",
   "af6b4f3907152a1f": "Trzymaj powiązane wątki komputera razem na liście wątków, z wątkami z innych projektów i komputerów. Jego agenci mogą odczytywać i zmieniać grupy. Włącz to dla każdego komputera. Grupy twórz i edytuj w wersji internetowej lub na komputerze.",
-  "1c1929d5704758d3": "Powiązane środowiska",
-  "b6fc9ad9c3d3d879": "Pozwól agentom na maszynie pracować na Twoich innych maszynach, a ich agentom na niej. Domyślnie włączone. Gdy wyłączone, nic nowego nie startuje przez łącze; działające zadania się kończą.",
   "eaa192350a5a77de": "Szybki checkout worktree",
   "2647dcfe9ba03e6e": "Na Macu klonuj nowe worktree z checkoutu zapisanego w pamięci podręcznej w folderze domowym mTalk zamiast zapisywać każdy plik. Używa normalnego checkoutu Gita, gdy się nie da. Wyłączenie usuwa pamięć podręczną.",
   "053874d81eaeaa89": "Limity użycia",
@@ -14436,6 +14451,14 @@
     },
     " nie jest połączony z tego urządzenia."
   ],
+  "d73d4211ed1e5b67": [
+    "Host użycia ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dawno nie sprawdzał, więc pokazujemy nowsze odczyty z innych Maców."
+  ],
   "4e685a40d8f77f0b": [
     "Host użycia ",
     {
@@ -14977,22 +15000,5 @@
   "729aee320c60dae6": "Ukryj wszystko",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Wywołania narzędzi na czacie",
-  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne.",
-  "dd0d13afb0d894f2": [["label"], " zresetowano o ", ["time"], ", od tego czasu nieodczytane"],
-  "0124224f61475edb": ["Według stanu na ", ["time"], " · ", ["mac"], " nie jest połączony"],
-  "d5841ca951e154b3": [
-    "Według stanu na ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " wstrzymał sprawdzanie (zablokowany, na baterii lub bezczynny)"
-  ],
-  "d73d4211ed1e5b67": [
-    "Host użycia ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " dawno nie sprawdzał, więc pokazujemy nowsze odczyty z innych Maców."
-  ]
+  "8d545d54c0a9e950": "Ukrywa polecenia, edycje i wyszukiwania uruchamiane przez agentów. Ukryj udane zachowuje niepowodzenia. Zen pokazuje tylko końcowe odpowiedzi. Zatwierdzenia, pytania i błędy są zawsze widoczne."
 }
