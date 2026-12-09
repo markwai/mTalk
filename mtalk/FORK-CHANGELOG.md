@@ -15,7 +15,7 @@ Each entry has:
 - **On conflict**: the rule the sync follows without asking.
 - **Still works when**: the check that proves the feature survived a merge.
 
-Last synced with upstream: `c91e94830d` (2026-12-08), merged to `main` as `9723b14abb`.
+Last synced with upstream: `763633210e` (2026-12-09).
 
 ---
 
@@ -28,7 +28,8 @@ Last synced with upstream: `c91e94830d` (2026-12-08), merged to `main` as `9723b
   `T3Clerk` module; mTalk's mobile app is `apps/mobile`).
 - **Upstream files touched:** about 390 files deleted (`infra/relay`, `infra/task-cache`,
   `apps/marketing`, `.github/workflows`, Clerk components in `apps/web` and `apps/desktop`), plus
-  the dependency lists in `package.json` files and `pnpm-workspace.yaml`.
+  the dependency lists in `package.json` files and `pnpm-workspace.yaml`, and `AGENTS.md`'s client
+  lists (they name `apps/mobile-nitro` as stripped, not as a client).
 - **On conflict:** the deletion always wins. `scripts/mtalk/strip.ts` re-deletes anything upstream
   re-adds. A new upstream feature that needs the relay or Clerk is not adopted; record it in
   `mtalk/HUMAN-DECISIONS.md`.
@@ -71,8 +72,13 @@ Last synced with upstream: `c91e94830d` (2026-12-08), merged to `main` as `9723b
   default home and automatic seed source also use `~/.mtalk`; its live-home guard keeps an
   explicit `~/.mtalk` selection on the isolated dev database. Obsolete workflow-only helpers
   and tests are removed by `strip.ts` alongside their workflows.
+  Desktop's custom frontend (View → Use Custom Frontend…) keeps its Vite plugin keys in
+  `~/.mtalk/frontend-keys` (`apps/web/vite/desktopFrontend.ts`), and its trust page
+  (`apps/desktop/src/window/DesktopFrontendPages.ts`, `DesktopFrontendPicker.ts`) has no T3 Tools
+  liability line and links its guide to mTalk's `docs/user/custom-frontends.md`.
 - **Still works when:** `vp run check:mtalk` passes (its `upstream-brand` rule fails on any
-  "T3 Code" in product source or translation catalogs, and `upstream-device-path` on `.t3/device`)
+  "T3 Code" in product source or translation catalogs, `upstream-device-path` on `.t3/device`, and
+  `upstream-home-path` on `homedir(), ".t3"` outside dev scripts)
   and no new `~/.t3`, `t3code://` or `3773` appears in the merge diff outside vendored references.
 
 ### SSH setup never installs upstream's CLI

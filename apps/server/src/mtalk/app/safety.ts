@@ -104,6 +104,7 @@ const confirmSettings = new Set([
   "guestSharingEnabled",
   "linkedEnvironmentsEnabled",
   "workflowsEnabled",
+  "threadGroupsEnabled",
   "mcpGatewayEnabled",
   "environmentName",
   "promptSuggestionsEnabled",

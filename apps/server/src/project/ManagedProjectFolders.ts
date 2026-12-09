@@ -22,6 +22,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Result from "effect/Result";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
@@ -170,6 +171,8 @@ export class ManagedProjectFolders extends Context.Service<
   {
     readonly scratchRoot: Effect.Effect<Option.Option<string>>;
     readonly subscribeScratchRootChanges: Effect.Effect<Stream.Stream<string>, never, Scope.Scope>;
+    /** Like scratchRoot, but waits out failed Git checks until Git answers. */
+    readonly settledScratchRoot: Effect.Effect<Option.Option<string>>;
     readonly ensureScratchProject: Effect.Effect<{ readonly projectId: ProjectId }, ScratchError>;
     readonly isScratchProject: (projectId: ProjectId) => Effect.Effect<boolean>;
     readonly folderForThread: (input: {
@@ -275,6 +278,12 @@ function describeCommitFailure(stderr: string): string {
     .filter(Boolean);
   return lines.at(-1) ?? "Git could not make the first commit.";
 }
+
+const settledProbeRetry = Schedule.exponential("1 second").pipe(
+  Schedule.modifyDelay(({ duration }) =>
+    Effect.succeed(Duration.min(duration, Duration.minutes(1))),
+  ),
+);
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
@@ -526,12 +535,18 @@ const make = Effect.gen(function* () {
     ),
     Effect.onInterrupt(() => invalidate),
   );
-  const scratchRoot = scratchProbe.pipe(
-    Effect.flatMap((probed) =>
-      Result.isSuccess(probed)
-        ? scratchProjectRoot(probed.success).pipe(Effect.asSome)
-        : Effect.succeedNone,
-    ),
+  const rootFromProbe = (probed: Result.Result<string, ScratchUnavailableError>) =>
+    Result.isSuccess(probed)
+      ? scratchProjectRoot(probed.success).pipe(Effect.asSome)
+      : Effect.succeedNone;
+  const scratchRoot = scratchProbe.pipe(Effect.flatMap(rootFromProbe));
+  const settledScratchRoot = scratchProbe.pipe(
+    Effect.repeat({
+      while: (result) => Result.isFailure(result) && result.failure.transientPath !== undefined,
+      schedule: settledProbeRetry,
+    }),
+    Effect.onInterrupt(() => invalidate),
+    Effect.flatMap(rootFromProbe),
   );
 
   const makeScratchFolder = (folder: string) =>
@@ -754,6 +769,7 @@ const make = Effect.gen(function* () {
   return ManagedProjectFolders.of({
     scratchRoot,
     subscribeScratchRootChanges,
+    settledScratchRoot,
     ensureScratchProject,
     isScratchProject,
     folderForThread,

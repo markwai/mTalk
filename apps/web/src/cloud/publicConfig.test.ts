@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { hasCloudPublicConfig } from "./publicConfig.ts";
+import { hasCloudPublicConfig, resolveCloudPublicConfig } from "./publicConfig.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -8,6 +8,21 @@ afterEach(() => {
 });
 
 describe("hasCloudPublicConfig", () => {
+  it("never enables Connect, even when the desktop bundles a Connect deployment", () => {
+    const connectConfig = {
+      clerkPublishableKey: `pk_live_${btoa("clerk.example.com$")}`,
+      clerkJwtTemplate: "desktop",
+      relayUrl: "https://relay.example.com",
+    };
+    vi.stubGlobal("window", { desktopBridge: { connectConfig } });
+    expect(resolveCloudPublicConfig()).toMatchObject({
+      clerkPublishableKey: null,
+      clerkJwtTemplate: null,
+      relayUrl: null,
+    });
+    expect(hasCloudPublicConfig()).toBe(false);
+  });
+
   it("rejects an insecure relay URL", () => {
     vi.stubEnv("VITE_CLERK_PUBLISHABLE_KEY", "pk_test_example");
     vi.stubEnv("VITE_CLERK_JWT_TEMPLATE", "t3-relay");
