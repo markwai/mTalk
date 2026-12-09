@@ -55,6 +55,59 @@ export type PullRequestChecksState = typeof PullRequestChecksState.Type;
 export const PullRequestMergeability = Schema.Literals(["mergeable", "conflicting", "unknown"]);
 export type PullRequestMergeability = typeof PullRequestMergeability.Type;
 
+/** Cap commented teammates only; requested reviewers and verdicts drive review classification. */
+export const PULL_REQUEST_REVIEW_SUMMARY_LIMIT = 12;
+
+/** GitHub's own verdict on whether the merge button would work; `unknown` while it computes. */
+export const PullRequestMergeState = Schema.Literals([
+  "clean",
+  "unstable",
+  "has-hooks",
+  "behind",
+  "blocked",
+  "dirty",
+  "draft",
+  "unknown",
+]);
+export type PullRequestMergeState = typeof PullRequestMergeState.Type;
+
+/**
+ * Where review stands, capped for the thread-shell wire budget. Only teammates (writers on the
+ * repository, excluding the author) are named; everyone else is a count. Lists are sorted by login
+ * so unchanged reads compare equal.
+ */
+export const PullRequestReviewSummary = Schema.Struct({
+  /** The host's own decision, before any fallback; null when the repository requires no review. */
+  hostDecision: Schema.NullOr(PullRequestReviewDecision),
+  mergeState: PullRequestMergeState,
+  /** Outstanding requests; people drop off once they review, and return when re-requested. */
+  requested: Schema.Array(
+    Schema.Struct({
+      login: TrimmedNonEmptyString,
+      kind: Schema.Literals(["user", "team", "bot"]),
+    }),
+  ),
+  requestedCount: NonNegativeInt,
+  /** Each teammate's standing verdict; a dismissed one is kept so it reads as "re-review". */
+  verdicts: Schema.Array(
+    Schema.Struct({
+      login: TrimmedNonEmptyString,
+      state: Schema.Literals(["approved", "changes-requested", "dismissed"]),
+      onHead: Schema.Boolean,
+    }),
+  ),
+  /** Teammates whose latest review only commented. */
+  commented: Schema.Array(TrimmedNonEmptyString),
+  otherReviewerCount: NonNegativeInt,
+  /** The latest review request or ready-for-review, else the pull request's creation. */
+  waitingSince: IsoDateTime,
+  /** Null when no required check was read (none required, over the read limit, or unsupported). */
+  requiredChecksState: Schema.NullOr(PullRequestChecksState),
+  autoMergeEnabled: Schema.Boolean,
+  inMergeQueue: Schema.Boolean,
+});
+export type PullRequestReviewSummary = typeof PullRequestReviewSummary.Type;
+
 /** `fast-forward` refuses unless the head contains the base, where `rebase` rewrites the branch onto it. */
 export const PullRequestMergeMethod = Schema.Literals([
   "merge",
@@ -549,6 +602,8 @@ export const PullRequestSummary = Schema.Struct({
   /** Absent means the read did not report auto-merge state, not that it is off. */
   autoMergeEnabled: Schema.optional(Schema.Boolean),
   autoMergeMethod: Schema.optional(PullRequestMergeMethod),
+  /** Absent where the host or read does not report reviewers. */
+  review: Schema.optional(PullRequestReviewSummary),
 });
 export type PullRequestSummary = typeof PullRequestSummary.Type;
 

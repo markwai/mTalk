@@ -20,6 +20,8 @@ import {
   type WorkstreamPlacement,
   type WorkstreamBriefWriteInput,
   type WorkstreamBrief,
+  type WorkstreamActivity,
+  type ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import {
   placementPrepass,
@@ -31,6 +33,7 @@ import {
   placementEligible,
   visiblePrs,
   ownedPr,
+  prKey,
 } from "@t3tools/shared/mtalk/workstreamPlacement";
 import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
 import * as ProviderRegistry from "../../provider/ProviderInstanceRegistry.ts";
@@ -65,6 +68,25 @@ const BriefOutput = Schema.Struct({
     }),
   ),
 });
+/** Only bounded fields reach the model; reviewer names stay out of the prompt. */
+const briefPr = (activity: WorkstreamActivity) => (p: ThreadPullRequestLink) => {
+  const s = p.snapshot;
+  return {
+    number: p.number,
+    phase: activity.prs.find((a) => a.key === prKey(p))?.phase,
+    ...(s
+      ? {
+          title: s.title.slice(0, 120),
+          state: s.state,
+          draft: s.isDraft,
+          review: s.reviewDecision ?? null,
+          checks: s.checksState ?? null,
+          mergeability: s.mergeability ?? null,
+        }
+      : {}),
+  };
+};
+
 export class WorkstreamOrganizer extends Context.Service<
   WorkstreamOrganizer,
   {
@@ -339,7 +361,7 @@ export const make = Effect.gen(function* () {
           cwd: path.dirname(config.dbPath),
           modelSelection: choice.selection!,
           outputSchema: BriefOutput,
-          prompt: `${BRIEF_INSTRUCTIONS} Workstream: ${yield* json(input.name)}. Threads: ${yield* json(digests.map((d, i) => ({ key: String(i + 1), title: d.title, state: d.state, firstUser: d.firstUser, lastUser: d.lastUser, ownerMessages: d.ownerMessages, lastAssistant: d.lastAssistant })))}. Unavailable thread context (do not infer contents): ${yield* json((input.unavailable ?? []).map((t) => ({ title: t.title })))}. PRs: ${yield* json(input.prs.map((p) => ({ number: p.number, snapshot: p.snapshot })))}`,
+          prompt: `${BRIEF_INSTRUCTIONS} Workstream: ${yield* json(input.name)}. Threads: ${yield* json(digests.map((d, i) => ({ key: String(i + 1), title: d.title, state: d.state, firstUser: d.firstUser, lastUser: d.lastUser, ownerMessages: d.ownerMessages, lastAssistant: d.lastAssistant })))}. Unavailable thread context (do not infer contents): ${yield* json((input.unavailable ?? []).map((t) => ({ title: t.title })))}. PRs: ${yield* json(input.prs.slice(0, 40).map(briefPr(input.activity)))}`,
         })
         .pipe(
           Effect.timeout("3 minutes"),

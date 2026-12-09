@@ -2121,6 +2121,9 @@ export const make = Effect.gen(function* () {
     ...(changeRequest.changedFiles === undefined
       ? {}
       : { changedFiles: changeRequest.changedFiles }),
+    ...("review" in changeRequest && changeRequest.review !== undefined
+      ? { review: changeRequest.review }
+      : {}),
     ...(changeRequest.reviewDecision === undefined
       ? {}
       : { reviewDecision: changeRequest.reviewDecision }),

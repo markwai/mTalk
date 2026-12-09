@@ -1089,6 +1089,340 @@ layer("GitHubPullRequestApi.layer", (it) => {
     }),
   );
 
+  it.effect("reads required checks only for failing summary rollups in a second batch", () =>
+    Effect.gen(function* () {
+      const summaryNode = (number: number, failing: boolean) =>
+        coreResponse({
+          number,
+          reviewRequests: { totalCount: 0, nodes: [] },
+          latestReviews: { nodes: [] },
+          latestOpinionatedReviews: { nodes: [] },
+          timelineItems: { nodes: [] },
+          isInMergeQueue: false,
+          commits: {
+            nodes: [{ commit: { statusCheckRollup: { state: failing ? "FAILURE" : "SUCCESS" } } }],
+          },
+        }).data.repository.pullRequest;
+      mockedExecute.mockReturnValueOnce(
+        Effect.succeed(
+          output(
+            encodeJson({
+              data: {
+                _0_repository: { pullRequest: summaryNode(16244, true) },
+                _1_repository: { pullRequest: summaryNode(16245, false) },
+              },
+            }),
+          ),
+        ),
+      );
+      mockedExecute.mockReturnValueOnce(
+        Effect.succeed(
+          output(
+            encodeJson({
+              data: {
+                _0_repository: {
+                  pullRequest: {
+                    headRefOid: "abc123",
+                    commits: {
+                      nodes: [
+                        {
+                          commit: {
+                            statusCheckRollup: {
+                              contexts: {
+                                pageInfo: { hasNextPage: false, endCursor: null },
+                                nodes: [
+                                  checkRun({
+                                    name: "optional",
+                                    conclusion: "FAILURE",
+                                    isRequired: false,
+                                  }),
+                                  {
+                                    __typename: "StatusContext",
+                                    context: "ci",
+                                    state: "SUCCESS",
+                                    targetUrl: null,
+                                    createdAt: "2026-07-01T00:00:00Z",
+                                    description: null,
+                                    isRequired: true,
+                                  },
+                                ],
+                              },
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            }),
+          ),
+        ),
+      );
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+      const reads = yield* Effect.forEach(
+        [16244, 16245],
+        (number) => cli.getPullRequestSummary({ ...pullRequestInput, number }),
+        { concurrency: "unbounded" },
+      ).pipe(Effect.forkChild);
+      yield* TestClock.adjust("20 millis");
+      const [failing, passing] = yield* Fiber.join(reads);
+      expect(failing?.checksState).toBe("failing");
+      expect(failing?.review?.requiredChecksState).toBe("passing");
+      expect(passing?.review?.requiredChecksState).toBe("passing");
+      expect(mockedExecute).toHaveBeenCalledTimes(2);
+      expect(queryAt(1)).toContain("isRequired(pullRequestNumber:");
+      expect(varsAt(1)).toMatchObject({ _0_number: 16244, _0_required: true });
+      expect(varsAt(1)).not.toHaveProperty("_1_number");
+    }),
+  );
+
+  it.effect.each(["failing", "passing", "pending"] as const)(
+    "reads required checks past a hundred and deduplicates reruns (%s)",
+    (expected) =>
+      Effect.gen(function* () {
+        const summary = coreResponse({
+          reviewRequests: { totalCount: 0, nodes: [] },
+          latestReviews: { nodes: [] },
+          latestOpinionatedReviews: { nodes: [] },
+          timelineItems: { nodes: [] },
+          isInMergeQueue: false,
+          commits: { nodes: [{ commit: { statusCheckRollup: { state: "FAILURE" } } }] },
+        }).data.repository.pullRequest;
+        mockedExecute.mockReturnValueOnce(
+          Effect.succeed(output(encodeJson({ data: { _0_repository: { pullRequest: summary } } }))),
+        );
+        mockedExecute.mockReturnValueOnce(
+          Effect.succeed(
+            output(
+              encodeJson({
+                data: {
+                  _0_repository: {
+                    pullRequest: {
+                      headRefOid: "abc123",
+                      commits: {
+                        nodes: [
+                          {
+                            commit: {
+                              statusCheckRollup: {
+                                contexts: {
+                                  pageInfo: { hasNextPage: true, endCursor: "c1" },
+                                  nodes: [
+                                    ...Array.from({ length: 99 }, (_, index) =>
+                                      checkRun({
+                                        name: `optional-${index}`,
+                                        conclusion: "SUCCESS",
+                                        isRequired: false,
+                                      }),
+                                    ),
+                                    checkRun({
+                                      name: "ci",
+                                      isRequired: true,
+                                      conclusion: expected === "passing" ? "FAILURE" : "SUCCESS",
+                                      completedAt: "2026-07-01T00:00:00Z",
+                                    }),
+                                  ],
+                                },
+                              },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              }),
+            ),
+          ),
+        );
+        mockedExecute.mockReturnValueOnce(
+          Effect.succeed(
+            output(
+              checkContextsPage(
+                [
+                  checkRun({
+                    name: "ci",
+                    isRequired: true,
+                    status: expected === "pending" ? "IN_PROGRESS" : "COMPLETED",
+                    conclusion:
+                      expected === "failing"
+                        ? "FAILURE"
+                        : expected === "passing"
+                          ? "SUCCESS"
+                          : null,
+                    startedAt: "2026-07-02T00:00:00Z",
+                    completedAt: expected === "pending" ? null : "2026-07-02T00:00:00Z",
+                  }),
+                  checkRun({ name: "Devin Review", conclusion: "FAILURE", isRequired: false }),
+                ],
+                null,
+              ),
+            ),
+          ),
+        );
+        const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+        const read = yield* cli.getPullRequestSummary(pullRequestInput).pipe(Effect.forkChild);
+        yield* TestClock.adjust("20 millis");
+        const result = yield* Fiber.join(read);
+        expect(result?.review?.requiredChecksState).toBe(expected);
+        expect(result?.checksState).toBe("failing");
+        expect(mockedExecute).toHaveBeenCalledTimes(3);
+        expect(queryAt(1)).toContain("completedAt");
+        expect(variablesOf("CheckContexts").at(-1)).toMatchObject({
+          number: 7,
+          after: "c1",
+          required: true,
+        });
+      }),
+  );
+
+  it.effect.each(["read-error", "page-error", "head-before", "head-during"])(
+    "keeps the summary with unknown required checks on %s",
+    (scenario) =>
+      Effect.gen(function* () {
+        const summary = coreResponse({
+          reviewRequests: { totalCount: 0, nodes: [] },
+          latestReviews: { nodes: [] },
+          latestOpinionatedReviews: { nodes: [] },
+          timelineItems: { nodes: [] },
+          isInMergeQueue: false,
+          commits: { nodes: [{ commit: { statusCheckRollup: { state: "FAILURE" } } }] },
+        }).data.repository.pullRequest;
+        mockedExecute.mockReturnValueOnce(
+          Effect.succeed(output(encodeJson({ data: { _0_repository: { pullRequest: summary } } }))),
+        );
+        const unavailable = () =>
+          Effect.succeed(
+            output(
+              encodeJson({
+                errors: [{ message: "Required checks temporarily unavailable", type: "INTERNAL" }],
+              }),
+            ),
+          );
+        mockedExecute.mockReturnValueOnce(
+          scenario === "read-error"
+            ? unavailable()
+            : Effect.succeed(
+                output(
+                  encodeJson({
+                    data: {
+                      _0_repository: {
+                        pullRequest: {
+                          headRefOid: scenario === "head-before" ? "new-head" : "abc123",
+                          commits: {
+                            nodes: [
+                              {
+                                commit: {
+                                  statusCheckRollup: {
+                                    contexts: {
+                                      nodes: [],
+                                      pageInfo: { hasNextPage: true, endCursor: "c1" },
+                                    },
+                                  },
+                                },
+                              },
+                            ],
+                          },
+                        },
+                      },
+                    },
+                  }),
+                ),
+              ),
+        );
+        if (scenario === "page-error" || scenario === "head-during") {
+          mockedExecute.mockReturnValueOnce(
+            scenario === "page-error"
+              ? unavailable()
+              : Effect.succeed(output(checkContextsPage([], null, "new-head"))),
+          );
+        }
+        const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+        const read = yield* cli.getPullRequestSummary(pullRequestInput).pipe(Effect.forkChild);
+        yield* TestClock.adjust("20 millis");
+        const result = yield* Fiber.join(read);
+        expect(result?.review?.requiredChecksState).toBeNull();
+        expect(result?.checksState).toBe("failing");
+        expect(result?.number).toBe(7);
+        expect(mockedExecute).toHaveBeenCalledTimes(
+          scenario === "page-error" || scenario === "head-during" ? 3 : 2,
+        );
+      }),
+  );
+
+  it.effect("retries only an invisible-team summary without review data", () =>
+    Effect.gen(function* () {
+      const node = coreResponse({ latestReviews: { nodes: [] }, reviewRequests: undefined }).data
+        .repository.pullRequest;
+      mockedExecute.mockReturnValueOnce(
+        Effect.succeed(
+          output(
+            encodeJson({
+              data: { _0_repository: { pullRequest: null }, _1_repository: { pullRequest: node } },
+              errors: [
+                { ...refusedReviewer, path: ["_0_repository", ...refusedReviewer.path.slice(1)] },
+              ],
+            }),
+          ),
+        ),
+      );
+      mockedExecute.mockReturnValueOnce(
+        Effect.succeed(
+          output(
+            encodeJson({
+              data: { _0_repository: { pullRequest: node } },
+            }),
+          ),
+        ),
+      );
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+      const reads = yield* Effect.forEach(
+        [16246, 16247],
+        (number) => cli.getPullRequestSummary({ ...pullRequestInput, number }),
+        { concurrency: "unbounded" },
+      ).pipe(Effect.forkChild);
+      yield* TestClock.adjust("20 millis");
+      const summaries = yield* Fiber.join(reads);
+      expect(summaries).toHaveLength(2);
+      expect(summaries[0]?.review).toBeUndefined();
+      expect(mockedExecute).toHaveBeenCalledTimes(2);
+      expect(varsAt(0)).toMatchObject({ _0_review: true, _1_review: true });
+      expect(varsAt(1)).toMatchObject({ _0_number: 16246, _0_review: false });
+      expect(varsAt(1)).not.toHaveProperty("_1_number");
+    }),
+  );
+
+  it.effect("omits review fields and required-check reads off github.com", () =>
+    Effect.gen(function* () {
+      mockedExecute.mockReturnValueOnce(
+        Effect.succeed(
+          output(
+            encodeJson({
+              data: {
+                _0_repository: {
+                  pullRequest: coreResponse({
+                    latestReviews: { nodes: [] },
+                    reviewRequests: undefined,
+                  }).data.repository.pullRequest,
+                },
+              },
+            }),
+          ),
+        ),
+      );
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+      const read = yield* cli
+        .getPullRequestSummary({ ...pullRequestInput, host: "github.enterprise-review.test" })
+        .pipe(Effect.forkChild);
+      yield* TestClock.adjust("10 millis");
+      expect((yield* Fiber.join(read)).review).toBeUndefined();
+      expect(varsAt(0)).toMatchObject({ _0_review: false, _0_stacks: false });
+      expect(queryAt(0)).toContain("reviewRequests(first:20)@include(if:$_0_review)");
+      expect(queryAt(0)).toContain("authorAssociation@include(if:$_0_review)");
+      expect(mockedExecute).toHaveBeenCalledOnce();
+    }),
+  );
+
   it.effect(
     "fails only the pull request GitHub cannot find, and answers the rest of its batch",
     () =>

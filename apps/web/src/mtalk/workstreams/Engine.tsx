@@ -360,7 +360,7 @@ export function WorkstreamEngine() {
           .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .slice(0, 12);
         if (!briefDigestsReady(w.threads, current, ids)) continue;
-        const activity = coveredActivity(w.threads, w.prs);
+        const activity = coveredActivity(w.threads, w.prs, w.lanes);
         const key = `brief:${w.name}`;
         const signature = JSON.stringify(activity);
         if (seen.get(key)?.signature !== signature) seen.set(key, { signature, at: now });
