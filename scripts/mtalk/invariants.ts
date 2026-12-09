@@ -227,6 +227,21 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
     }
   }
 
+  // Dev scripts may read T3 Code's home to copy test data; product code must never use it.
+  const upstreamHomePath = /homedir\(\)\s*,\s*["'`]\.t3["'`]/;
+  for (const rel of sourceFiles.filter((f) => !f.includes("/scripts/"))) {
+    const full = NodePath.join(rootDir, rel);
+    if (!NodeFS.existsSync(full)) continue;
+    const match = upstreamHomePath.exec(NodeFS.readFileSync(full, "utf8"));
+    if (match) {
+      violations.push({
+        rule: "upstream-home-path",
+        file: rel,
+        detail: `Uses T3 Code's home (${match[0]}); use ~/.mtalk`,
+      });
+    }
+  }
+
   const upstreamDevicePath = /\.t3(?:\/device\b|["'`]\s*,\s*["'`]device["'`])/;
   for (const rel of sourceFiles) {
     const full = NodePath.join(rootDir, rel);

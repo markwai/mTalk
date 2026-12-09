@@ -54,7 +54,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       const path = yield* Path.Path;
       const { root, runtimeDir, executable, link, provide } = yield* setup;
 
-      const older = path.join(runtimeDir, "versions/0.0.1/t3");
+      const older = path.join(runtimeDir, "versions/0.0.0/t3");
       yield* fs.makeDirectory(path.dirname(link), { recursive: true });
       yield* fs.symlink(older, link);
       const installed = yield* provide(installCli());
@@ -118,7 +118,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
 
       // Only `<version>/t3` is ours, not another program inside a version.
       yield* fs.remove(link);
-      yield* fs.symlink(path.join(runtimeDir, "versions/0.0.1/node"), link);
+      yield* fs.symlink(path.join(runtimeDir, "versions/0.0.0/node"), link);
       const sibling = yield* provide(installCli()).pipe(Effect.flip);
       assert.include(sibling.message, "Another t3 is already at");
       // This home's desktop launcher is replaced, as install.sh does.
@@ -138,7 +138,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       yield* fs.symlink(path.join(root, ".t3"), alias);
       yield* fs.writeFileString(
         link,
-        posixLauncherScript(path.join(alias, "runtime/versions/0.0.1/t3")),
+        posixLauncherScript(path.join(alias, "runtime/versions/0.0.0/t3")),
       );
       yield* provide(installCli());
       assert.equal(yield* fs.readFileString(link), posixLauncherScript(executable));
@@ -169,7 +169,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       assert.include(foreignShim.message, "Another t3 is already at");
       assert.equal(yield* fs.readFileString(shim), desktopShim);
       // A user's wrapper that also runs a managed t3.exe is still theirs.
-      const wrapper = `@echo off\r\nset FOO=1\r\n"${path.join(runtimeDir, "versions/0.0.1/t3.exe")}" %*`;
+      const wrapper = `@echo off\r\nset FOO=1\r\n"${path.join(runtimeDir, "versions/0.0.0/t3.exe")}" %*`;
       yield* fs.writeFileString(shim, wrapper);
       yield* windows(installCli()).pipe(Effect.flip);
       assert.equal(yield* fs.readFileString(shim), wrapper);
@@ -182,7 +182,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       yield* fs.remove(shim);
       yield* fs.writeFileString(
         shim,
-        `@echo off\r\n"${path.join(runtimeDir, "versions/0.0.1/t3.exe")}" %*`,
+        `@echo off\r\n"${path.join(runtimeDir, "versions/0.0.0/t3.exe")}" %*`,
       );
       const windowsInstalled = yield* windows(installCli());
       assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${executable}" %*`);

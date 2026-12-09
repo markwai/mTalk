@@ -72,8 +72,13 @@ Last synced with upstream: `763633210e` (2026-12-09).
   default home and automatic seed source also use `~/.mtalk`; its live-home guard keeps an
   explicit `~/.mtalk` selection on the isolated dev database. Obsolete workflow-only helpers
   and tests are removed by `strip.ts` alongside their workflows.
+  Desktop's custom frontend (View → Use Custom Frontend…) keeps its Vite plugin keys in
+  `~/.mtalk/frontend-keys` (`apps/web/vite/desktopFrontend.ts`), and its trust page
+  (`apps/desktop/src/window/DesktopFrontendPages.ts`, `DesktopFrontendPicker.ts`) has no T3 Tools
+  liability line and links its guide to mTalk's `docs/user/custom-frontends.md`.
 - **Still works when:** `vp run check:mtalk` passes (its `upstream-brand` rule fails on any
-  "T3 Code" in product source or translation catalogs, and `upstream-device-path` on `.t3/device`)
+  "T3 Code" in product source or translation catalogs, `upstream-device-path` on `.t3/device`, and
+  `upstream-home-path` on `homedir(), ".t3"` outside dev scripts)
   and no new `~/.t3`, `t3code://` or `3773` appears in the merge diff outside vendored references.
 
 ### SSH setup never installs upstream's CLI

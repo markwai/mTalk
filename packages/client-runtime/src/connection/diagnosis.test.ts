@@ -228,7 +228,7 @@ describe("presentConnectionDiagnosis", () => {
       "direct",
     );
     expect(forbidden?.headline).toBe("This device does not have permission to access Mac mini");
-    expect(forbidden?.steps.join(" ")).not.toContain("Make sure T3 Code is running");
+    expect(forbidden?.steps.join(" ")).not.toContain("Make sure mTalk is running");
     expect(forbidden?.steps.join(" ")).toContain("permissions");
 
     const legacy = diagnose(
