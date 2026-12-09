@@ -229,16 +229,14 @@ function readLogTail(path: string): string {
 }
 
 /**
- * Replaces the app bundle. Shared word for word by `scripts/update-mtalk-mac.sh` and
- * `scripts/mtalk/install-mac-release.sh` (a test checks). Reads SOURCE_APP, REOPEN
- * (always | if-running | never) and optional UPDATE_TMP_DIR and APP_PATH. Shell `${` is written
- * `$\{` here, since a template literal can't hold it.
+ * Shared word for word by both Mac install scripts (a test checks). Callers set SOURCE_APP,
+ * APP_PATH, REOPEN and UPDATE_TMP_DIR first, so an exported variable can't pick what it deletes.
+ * Shell `${` is written `$\{`, since a template literal can't hold it.
  */
 export const APP_SWAP_SCRIPT =
   String.raw`# --- mTalk app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
-APP_PATH="$\{APP_PATH:-/Applications/mTalk.app}"
-REOPEN="$\{REOPEN:-if-running}"
 WAS_RUNNING=0
+INSTALLED=0
 STAGE_DIR=""
 OLD_APP=""
 mtalk_gui_pid() {
@@ -255,9 +253,11 @@ mtalk_swap_cleanup() {
     mv "$OLD_APP" "$APP_PATH" || result=1
   fi
   if [ -n "$STAGE_DIR" ]; then rm -rf "$STAGE_DIR" || true; fi
-  if [ -n "$\{UPDATE_TMP_DIR:-}" ]; then rm -rf "$UPDATE_TMP_DIR" || true; fi
-  if [ "$result" -ne 0 ]; then
-    echo "mTalk update failed (exit $result)." >&2
+  if [ -n "$UPDATE_TMP_DIR" ]; then rm -rf "$UPDATE_TMP_DIR" || true; fi
+  if [ "$result" -ne 0 ] && [ "$INSTALLED" -eq 1 ]; then
+    echo "The new mTalk is installed, but a step after that failed (exit $result)." >&2
+  elif [ "$result" -ne 0 ]; then
+    echo "mTalk update failed (exit $result); the installed app is unchanged." >&2
     # Reopen only what this script quit; a refusal before that leaves things as they were.
     if [ -d "$APP_PATH" ] && [ "$WAS_RUNNING" -eq 1 ]; then mtalk_reopen || true; fi
   fi
@@ -291,6 +291,7 @@ fi
 echo "==> Installing $APP_PATH..."
 if [ -e "$APP_PATH" ]; then mv "$APP_PATH" "$OLD_APP"; fi
 mv "$STAGED_APP" "$APP_PATH"
+INSTALLED=1
 rm -rf "$OLD_APP" || true
 SERVICE_RESTART_FAILED=0
 SERVICE="gui/$(id -u)/com.markwai.mtalk.service"
@@ -299,7 +300,7 @@ if launchctl print "$SERVICE" >/dev/null 2>&1; then
   launchctl kickstart -k "$SERVICE" || SERVICE_RESTART_FAILED=1
 fi
 if [ "$REOPEN" = always ] || { [ "$REOPEN" = if-running ] && [ "$WAS_RUNNING" -eq 1 ]; }; then
-  mtalk_reopen
+  mtalk_reopen || echo "Couldn't reopen mTalk; open it from Applications." >&2
 fi
 if [ "$SERVICE_RESTART_FAILED" -ne 0 ]; then
   echo "mTalk updated, but the background service could not restart." >&2
@@ -308,6 +309,27 @@ fi
 echo "==> Updated $APP_PATH."
 # --- end mTalk app swap ---
 `.replaceAll("$\\{", "${");
+
+/** The detached script the in-app and CLI updaters run; it logs to `SWAP_LOG_PATH`. */
+export function renderAppSwapHelper(input: {
+  readonly targetTag: string;
+  readonly sourceApp: string;
+  readonly tmpDir: string;
+  readonly reopen: "always" | "if-running";
+}): string {
+  return [
+    "#!/bin/sh",
+    "set -eu",
+    `exec >${shellSingleQuote(SWAP_LOG_PATH)} 2>&1`,
+    `echo "==> $(date) installing "${shellSingleQuote(input.targetTag)}`,
+    "sleep 0.8",
+    `SOURCE_APP=${shellSingleQuote(input.sourceApp)}`,
+    `UPDATE_TMP_DIR=${shellSingleQuote(input.tmpDir)}`,
+    `APP_PATH=${shellSingleQuote(MAC_APP_PATH)}`,
+    `REOPEN=${input.reopen}`,
+    APP_SWAP_SCRIPT,
+  ].join("\n");
+}
 
 function shellSingleQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
@@ -418,17 +440,12 @@ function make(): MtalkUpdateServiceShape {
             }
 
             const swapScriptPath = NodePath.join(tmpDir, "swap-mtalk.sh");
-            const scriptContent = [
-              "#!/bin/sh",
-              "set -eu",
-              `exec >>${shellSingleQuote(SWAP_LOG_PATH)} 2>&1`,
-              'echo "==> $(date) installing ' + targetTag + '"',
-              "sleep 0.8",
-              `SOURCE_APP=${shellSingleQuote(extractedApp)}`,
-              `UPDATE_TMP_DIR=${shellSingleQuote(tmpDir)}`,
-              `REOPEN=${options?.reopen ?? "always"}`,
-              APP_SWAP_SCRIPT,
-            ].join("\n");
+            const scriptContent = renderAppSwapHelper({
+              targetTag,
+              sourceApp: extractedApp,
+              tmpDir,
+              reopen: options?.reopen ?? "always",
+            });
             NodeFS.writeFileSync(swapScriptPath, scriptContent, { mode: 0o700 });
 
             // Its own session, so it outlives the app it replaces and the terminal that ran it.
@@ -446,7 +463,7 @@ function make(): MtalkUpdateServiceShape {
             });
             if (code !== 0) {
               throw new Error(
-                `The update to ${targetTag} failed:\n${readLogTail(SWAP_LOG_PATH)}\nFull log: ${SWAP_LOG_PATH}`,
+                `The update to ${targetTag} did not finish cleanly:\n${readLogTail(SWAP_LOG_PATH)}\nFull log: ${SWAP_LOG_PATH}`,
               );
             }
           } catch (err) {

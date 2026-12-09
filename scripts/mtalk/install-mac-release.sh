@@ -41,12 +41,12 @@ fi
 
 UPDATE_TMP_DIR="$TMP_DIR"
 SOURCE_APP="$EXTRACTED_APP"
+APP_PATH=/Applications/mTalk.app
 REOPEN=always
 if [ "${MTALK_RELAUNCH:-1}" != "1" ]; then REOPEN=never; fi
 # --- mTalk app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
-APP_PATH="${APP_PATH:-/Applications/mTalk.app}"
-REOPEN="${REOPEN:-if-running}"
 WAS_RUNNING=0
+INSTALLED=0
 STAGE_DIR=""
 OLD_APP=""
 mtalk_gui_pid() {
@@ -63,9 +63,11 @@ mtalk_swap_cleanup() {
     mv "$OLD_APP" "$APP_PATH" || result=1
   fi
   if [ -n "$STAGE_DIR" ]; then rm -rf "$STAGE_DIR" || true; fi
-  if [ -n "${UPDATE_TMP_DIR:-}" ]; then rm -rf "$UPDATE_TMP_DIR" || true; fi
-  if [ "$result" -ne 0 ]; then
-    echo "mTalk update failed (exit $result)." >&2
+  if [ -n "$UPDATE_TMP_DIR" ]; then rm -rf "$UPDATE_TMP_DIR" || true; fi
+  if [ "$result" -ne 0 ] && [ "$INSTALLED" -eq 1 ]; then
+    echo "The new mTalk is installed, but a step after that failed (exit $result)." >&2
+  elif [ "$result" -ne 0 ]; then
+    echo "mTalk update failed (exit $result); the installed app is unchanged." >&2
     # Reopen only what this script quit; a refusal before that leaves things as they were.
     if [ -d "$APP_PATH" ] && [ "$WAS_RUNNING" -eq 1 ]; then mtalk_reopen || true; fi
   fi
@@ -99,6 +101,7 @@ fi
 echo "==> Installing $APP_PATH..."
 if [ -e "$APP_PATH" ]; then mv "$APP_PATH" "$OLD_APP"; fi
 mv "$STAGED_APP" "$APP_PATH"
+INSTALLED=1
 rm -rf "$OLD_APP" || true
 SERVICE_RESTART_FAILED=0
 SERVICE="gui/$(id -u)/com.markwai.mtalk.service"
@@ -107,7 +110,7 @@ if launchctl print "$SERVICE" >/dev/null 2>&1; then
   launchctl kickstart -k "$SERVICE" || SERVICE_RESTART_FAILED=1
 fi
 if [ "$REOPEN" = always ] || { [ "$REOPEN" = if-running ] && [ "$WAS_RUNNING" -eq 1 ]; }; then
-  mtalk_reopen
+  mtalk_reopen || echo "Couldn't reopen mTalk; open it from Applications." >&2
 fi
 if [ "$SERVICE_RESTART_FAILED" -ne 0 ]; then
   echo "mTalk updated, but the background service could not restart." >&2

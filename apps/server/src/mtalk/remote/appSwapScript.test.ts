@@ -7,7 +7,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { APP_SWAP_SCRIPT } from "./MtalkUpdateService.ts";
+import { APP_SWAP_SCRIPT, renderAppSwapHelper } from "./MtalkUpdateService.ts";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../../../../..");
 
@@ -55,21 +55,34 @@ function runSwap(options: {
       : "";
     const log = NodePath.join(root, "calls.log");
     NodeFS.writeFileSync(log, "");
-    const result = NodeChildProcess.spawnSync("/bin/sh", ["-c", `set -eu\n${APP_SWAP_SCRIPT}`], {
-      encoding: "utf8",
-      env: {
-        PATH: `${bin}:/usr/bin:/bin`,
-        HOME: root,
-        APP_PATH: appPath,
-        SOURCE_APP: sourceApp,
-        REOPEN: options.reopen,
-        STUB_LOG: log,
-        STUB_GUI_PID: guiPid,
-        STUB_DESKTOP: options.desktop === false ? "0" : "1",
-        STUB_SERVICE_PRINT: "0",
-        STUB_FAIL_INSTALL: options.failInstall ? "1" : "0",
+    // An exported variable of the same name must never pick what the swap replaces or deletes.
+    const victim = NodePath.join(root, "project");
+    NodeFS.mkdirSync(victim);
+    NodeFS.writeFileSync(NodePath.join(victim, "README"), "keep");
+    const inputs = [
+      `SOURCE_APP='${sourceApp}'`,
+      `APP_PATH='${appPath}'`,
+      `REOPEN=${options.reopen}`,
+      "UPDATE_TMP_DIR=''",
+    ].join("\n");
+    const result = NodeChildProcess.spawnSync(
+      "/bin/sh",
+      ["-c", `set -eu\n${inputs}\n${APP_SWAP_SCRIPT}`],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: `${bin}:/usr/bin:/bin`,
+          HOME: root,
+          APP_PATH: victim,
+          UPDATE_TMP_DIR: victim,
+          STUB_LOG: log,
+          STUB_GUI_PID: guiPid,
+          STUB_DESKTOP: options.desktop === false ? "0" : "1",
+          STUB_SERVICE_PRINT: "0",
+          STUB_FAIL_INSTALL: options.failInstall ? "1" : "0",
+        },
       },
-    });
+    );
     if (guiPid) {
       try {
         process.kill(Number(guiPid), "SIGKILL");
@@ -83,6 +96,7 @@ function runSwap(options: {
       version: NodeFS.existsSync(appPath)
         ? NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")
         : null,
+      victimIntact: NodeFS.existsSync(NodePath.join(victim, "README")),
       calls: NodeFS.readFileSync(log, "utf8").trim().split("\n").filter(Boolean),
       leftovers: NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
         (name) => name !== "mTalk.app",
@@ -99,6 +113,7 @@ it("quits only the open app, swaps the bundle, restarts the service and reopens"
   expect(run.version).toBe("new");
   expect(run.calls).toEqual(["osascript", "launchctl print", "launchctl kickstart", "open"]);
   expect(run.leftovers).toEqual([]);
+  expect(run.victimIntact).toBe(true);
 });
 
 it("leaves a closed app closed unless told to reopen it", () => {
@@ -122,10 +137,19 @@ it("refuses to touch the app from outside the desktop session", () => {
   expect(run.calls).toEqual([]);
 });
 
-it("ships the same swap in both install scripts", () => {
-  for (const script of ["scripts/update-mtalk-mac.sh", "scripts/mtalk/install-mac-release.sh"]) {
-    expect(NodeFS.readFileSync(NodePath.join(REPO_ROOT, script), "utf8")).toContain(
-      APP_SWAP_SCRIPT,
-    );
+it("ships the same swap in every caller, each setting its own inputs to the real app", () => {
+  const callers = [
+    renderAppSwapHelper({ targetTag: "t", sourceApp: "/s", tmpDir: "/t", reopen: "always" }),
+    ...["scripts/update-mtalk-mac.sh", "scripts/mtalk/install-mac-release.sh"].map((script) =>
+      NodeFS.readFileSync(NodePath.join(REPO_ROOT, script), "utf8"),
+    ),
+  ];
+  for (const caller of callers) {
+    expect(caller).toContain(APP_SWAP_SCRIPT);
+    const before = caller.slice(0, caller.indexOf(APP_SWAP_SCRIPT));
+    expect(before).toMatch(/^APP_PATH='?\/Applications\/mTalk\.app'?$/m);
+    for (const input of ["SOURCE_APP", "REOPEN", "UPDATE_TMP_DIR"]) {
+      expect(before).toMatch(new RegExp(`^${input}=`, "m"));
+    }
   }
 });
