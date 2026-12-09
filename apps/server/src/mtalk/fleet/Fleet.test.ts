@@ -18,8 +18,12 @@ import {
   type FleetFeedThread,
   type FleetFeedItem,
   type FleetFeedQuery,
+  FleetUsageReading,
   type PeerLink,
+  ProviderDriverKind,
+  UsageLimitSourceId,
 } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "@effect/vitest";
 
 import { FleetIndexDb, buildSafeFtsQuery } from "./FleetIndexDb.ts";
@@ -57,6 +61,7 @@ import * as PeerLinks from "../../peer/PeerLinks.ts";
 import * as FleetProfileService from "../remote/FleetProfileService.ts";
 import * as FleetService from "./FleetService.ts";
 
+const encodeUsageWire = Schema.encodeSync(Schema.toCodecJson(FleetUsageReading));
 const peerEnv = EnvironmentId.make("peer");
 const localEnv = EnvironmentId.make("local");
 const timestamp = (n: number) =>
@@ -2812,13 +2817,43 @@ it.effect(
               authorization: new Headers(init?.headers).get("authorization"),
             });
             if (requests.length === 2) return new Response("expired", { status: 401 });
-            return Response.json({
-              environmentId: peerEnv,
-              label: "Peer",
-              readAt: timestamp(1),
-              sources: [],
-              providers: [],
-            });
+            // Encoded like the peer's route, with the undefined optionals live hub reads carry.
+            return Response.json(
+              encodeUsageWire({
+                environmentId: peerEnv,
+                label: "Peer",
+                readAt: timestamp(1),
+                sources: [
+                  {
+                    id: UsageLimitSourceId.make("hub"),
+                    kind: "cliproxy",
+                    label: "Hub",
+                    checkedAt: timestamp(1),
+                    accounts: [
+                      {
+                        id: "codex",
+                        driver: ProviderDriverKind.make("codex"),
+                        plan: undefined,
+                        usageLimits: { checkedAt: timestamp(1), windows: [] },
+                      },
+                    ],
+                    hubAccountStates: [
+                      {
+                        id: "codex",
+                        driver: "codex",
+                        disabled: false,
+                        priority: 0,
+                        unavailable: false,
+                        status: undefined,
+                        statusMessage: undefined,
+                        windows: [],
+                      },
+                    ],
+                  },
+                ],
+                providers: [],
+              }),
+            );
           },
         });
         const peer = publishedPeer(peerEnv);
@@ -2831,6 +2866,8 @@ it.effect(
           ],
         });
         expect(reading.environmentId).toBe(peerEnv);
+        expect(reading.sources[0]?.accounts).toHaveLength(1);
+        expect(reading.sources[0]?.hubAccountStates).toHaveLength(1);
         yield* service.readPeerUsage(peer);
         expect(probes).toEqual(["https://peer.example", "https://peer.example"]);
         expect(requests.map((request) => request.authorization)).toEqual([

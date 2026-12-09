@@ -73,7 +73,8 @@ import {
 } from "./FleetRepository.ts";
 import { scanLocalState } from "./FleetIndexer.ts";
 
-const decodeUsageReading = Schema.decodeUnknownEffect(FleetUsageReading);
+// The usage route encodes with toCodecJson, which writes absent optionals as null.
+const decodeUsageReading = Schema.decodeUnknownEffect(Schema.toCodecJson(FleetUsageReading));
 const decodeFeedPayload = Schema.decodeUnknownEffect(FleetFeedPayload);
 const decodeSearchResult = Schema.decodeUnknownEffect(Schema.toCodecJson(FleetSearchResult));
 const decodeReposResult = Schema.decodeUnknownEffect(Schema.toCodecJson(FleetListReposResult));

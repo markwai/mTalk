@@ -52,7 +52,6 @@ it.effect(
         slashCommands: [],
         skills: [],
         usageLimits: { checkedAt, windows: [] },
-        message: undefined,
       });
       let native = [provider("codex", DateTime.formatIso(now))];
       const reading = (): FleetUsageReading => ({

@@ -197,11 +197,12 @@ const make = Effect.gen(function* () {
             : nowIso,
         machines: nextMachines,
       };
-      if (encode(previous) !== encode(next)) {
+      const encoded = encode(next);
+      if (encode(previous) !== encoded) {
         yield* fs.makeDirectory(config.stateDir, { recursive: true });
-        yield* fs.writeFileString(`${cachePath}.tmp`, encode(next), { mode: 0o600 });
+        yield* fs.writeFileString(`${cachePath}.tmp`, encoded, { mode: 0o600 });
         yield* fs.rename(`${cachePath}.tmp`, cachePath);
-        yield* SubscriptionRef.set(state, toJsonSnapshot(encode(next)));
+        yield* SubscriptionRef.set(state, toJsonSnapshot(encoded));
       }
       lastGatherAt = yield* Effect.map(DateTime.now, DateTime.toEpochMillis);
     },
