@@ -457,10 +457,11 @@ export function groupWorkstreams(
           const actionThreads = [...linked, ...own.filter((t) => !memberKeys.has(threadKey(t)))];
           const actionKeys = new Set(actionThreads.map(threadKey));
           // A member placed under another PR of the stack keeps its work and watch here, but its
-          // question or reply belongs to the row it sits in.
-          const deciders = own.filter(
-            (t) =>
-              actionKeys.has(threadKey(t)) || !(t.waiting || t.reply || t.failed || t.interrupted),
+          // question, reply or failure belongs to the row it sits in.
+          const deciders = own.map((t) =>
+            actionKeys.has(threadKey(t))
+              ? t
+              : { ...t, waiting: false, reply: false, failed: false, interrupted: false },
           );
           const phase = reviewPhase(p, deciders);
           const tone = p.snapshot

@@ -1109,6 +1109,20 @@ describe("reviewPhase", () => {
       kind: "waiting",
       watched: true,
     });
+    const stackWatchReply = groupWorkstreams(
+      [
+        member("watch", {
+          reply: true,
+          pullRequests: [waiting, pr({ review: review() }, { number: 2, watch: watched.watch })],
+        }),
+      ],
+      accounts,
+      now,
+    ).workstreams[0]!;
+    expect(stackWatchReply.lanes.find((l) => l.pr?.number === 2)?.phase).toMatchObject({
+      kind: "waiting",
+      watched: true,
+    });
   });
   it("reads a stale automated lock on an old commit as a re-review, not a blocker", () => {
     // HammingHQ/signalspace#16244: re-requested lock, optional check failing.
