@@ -139,9 +139,11 @@ export function reviewPhase(
     (l, i, layers) => l.state === "open" && i < layers.findIndex((x) => x.number === p.number),
   );
   if (below) return { kind: "stacked", below: below.number };
+  // A host approval with no human verdict behind it came from a bot, which never counts.
   if (
     (r.mergeState === "clean" || r.mergeState === "unstable" || r.mergeState === "has-hooks") &&
-    (r.hostDecision === "approved" || r.hostDecision === null)
+    (r.hostDecision === null ||
+      (r.hostDecision === "approved" && r.verdicts.some((v) => v.state === "approved")))
   )
     return { kind: "ready" };
   const requestedUsers = r.requested.filter((q) => q.kind === "user").map((q) => q.login);

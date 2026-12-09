@@ -1466,18 +1466,31 @@ describe("pull request review summary", () => {
       opener: { nodes: [{ author: opener }] },
       latest: { nodes: [{ createdAt, author: latest }] },
     });
-    const contexts = (nodes: ReadonlyArray<object>, hasNextPage = false) => ({
+    const suite = (conclusion: string, updatedAt: string, status = "COMPLETED") => ({
+      status,
+      conclusion: status === "COMPLETED" ? conclusion : null,
+      updatedAt,
+    });
+    const commits = (
+      suites: ReadonlyArray<object>,
+      { state = "SUCCESS", hasNextPage = false } = {},
+    ) => ({
       nodes: [
         {
           commit: {
-            statusCheckRollup: { state: "SUCCESS", contexts: { pageInfo: { hasNextPage }, nodes } },
+            statusCheckRollup: { state },
+            checkSuites: { pageInfo: { hasNextPage }, nodes: suites },
+            status: { contexts: [{ createdAt: "2026-07-05T01:30:00Z" }] },
           },
         },
       ],
     });
-    const checks = [
-      { __typename: "CheckRun", completedAt: "2026-07-05T01:00:00Z" },
-      { __typename: "StatusContext", createdAt: "2026-07-05T02:00:00Z" },
+    // A queued suite from an app that never runs, and a workflow that skipped after merge.
+    const suites = [
+      suite("SUCCESS", "2026-07-05T02:00:00Z"),
+      suite("FAILURE", "2026-07-05T01:00:00Z"),
+      suite("", "2026-07-04T23:00:00Z", "QUEUED"),
+      suite("SKIPPED", "2026-07-06T00:00:00Z"),
     ];
     const pr = decodeSummaryResult({
       repository: {
@@ -1525,7 +1538,7 @@ describe("pull request review summary", () => {
               thread(user("mark"), user("mark"), "2026-07-05T06:00:00Z"),
             ],
           },
-          commits: contexts(checks),
+          commits: commits(suites),
         }),
       },
     }).repository!.pullRequest!;
@@ -1538,24 +1551,9 @@ describe("pull request review summary", () => {
 
     const settled = (commits: object) =>
       toPullRequestSummary({ ...pr, commits } as typeof pr).review!.checksSettledAt;
-    expect(
-      settled(contexts([...checks, { __typename: "CheckRun", completedAt: null }])),
-    ).toBeNull();
-    expect(settled(contexts(checks, true))).toBeNull();
-    expect(
-      settled({
-        nodes: [
-          {
-            commit: {
-              statusCheckRollup: {
-                ...contexts(checks).nodes[0]!.commit.statusCheckRollup,
-                state: "PENDING",
-              },
-            },
-          },
-        ],
-      }),
-    ).toBeNull();
+    expect(settled(commits([]))).toBe("2026-07-05T01:30:00Z");
+    expect(settled(commits(suites, { hasNextPage: true }))).toBeNull();
+    expect(settled(commits(suites, { state: "PENDING" }))).toBeNull();
     expect(settled({ nodes: [{ commit: { statusCheckRollup: null } }] })).toBeNull();
 
     const withThreads = toPullRequestSummary({

@@ -1130,19 +1130,22 @@ const latestOf = (times: ReadonlyArray<string | null>) =>
     null,
   );
 
+// Skipped and neutral suites can settle long after the run, as when a workflow skips on merge.
+const UNTIMED_CONCLUSIONS = new Set(["SKIPPED", "NEUTRAL", "STALE"]);
+
 function checksSettledAt(pr: SummarizedPullRequest): string | null {
-  const rollup = nodesOf(pr.commits)[0]?.commit.statusCheckRollup;
-  const contexts = rollup?.contexts;
-  if (!contexts || contexts.pageInfo.hasNextPage) return null;
-  if (rollup.state === "PENDING" || rollup.state === "EXPECTED") return null;
-  const times = nodesOf(contexts).map((check) =>
-    check.__typename === "CheckRun"
-      ? trimmed(check.completedAt)
-      : check.__typename === "StatusContext"
-        ? trimmed(check.createdAt)
+  const commit = nodesOf(pr.commits)[0]?.commit;
+  const state = commit?.statusCheckRollup?.state;
+  if (!commit?.checkSuites || commit.checkSuites.pageInfo.hasNextPage) return null;
+  if (!state || state === "PENDING" || state === "EXPECTED") return null;
+  return latestOf([
+    ...nodesOf(commit.checkSuites).map((suite) =>
+      suite.status === "COMPLETED" && !UNTIMED_CONCLUSIONS.has(suite.conclusion ?? "")
+        ? trimmed(suite.updatedAt)
         : null,
-  );
-  return times.length > 0 && times.every((at) => at !== null) ? latestOf(times) : null;
+    ),
+    ...(commit.status?.contexts ?? []).map((context) => trimmed(context.createdAt)),
+  ]);
 }
 
 function openThreads(

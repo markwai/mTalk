@@ -123,19 +123,22 @@ query PullRequestSummary(
           commit {
             statusCheckRollup {
               state
-              contexts(first: 100) @include(if: $review) {
-                pageInfo {
-                  hasNextPage
-                }
-                nodes {
-                  __typename
-                  ... on CheckRun {
-                    completedAt
-                  }
-                  ... on StatusContext {
-                    createdAt
-                  }
-                }
+            }
+            # When checks last finished. Suites, not check runs: a repository can run hundreds of
+            # checks per commit but has one suite per app or workflow.
+            checkSuites(first: 50) @include(if: $review) {
+              pageInfo {
+                hasNextPage
+              }
+              nodes {
+                status
+                conclusion
+                updatedAt
+              }
+            }
+            status @include(if: $review) {
+              contexts {
+                createdAt
               }
             }
           }

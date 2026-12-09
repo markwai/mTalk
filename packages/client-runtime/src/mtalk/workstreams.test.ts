@@ -751,6 +751,7 @@ describe("reviewPhase", () => {
     inMergeQueue: false,
     ...patch,
   });
+  const humanApproval = [{ login: "akb", state: "approved" as const, onHead: true }];
   const idle = thread("a", { settledAt: "2026-12-07T10:00:00Z" });
   const phase = (r: ReturnType<typeof review>, snap = {}, threads = [idle]) =>
     reviewPhase(pr({ review: r, ...snap }), threads);
@@ -774,7 +775,13 @@ describe("reviewPhase", () => {
       [
         "ready",
         {},
-        pr({ review: review({ hostDecision: "approved", mergeState: "clean" }) }),
+        pr({
+          review: review({
+            hostDecision: "approved",
+            mergeState: "clean",
+            verdicts: humanApproval,
+          }),
+        }),
         "you",
         "ready",
       ],
@@ -833,7 +840,9 @@ describe("reviewPhase", () => {
     }
     const waiting = pr({ review: review() });
     const ready = pr(
-      { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+      {
+        review: review({ hostDecision: "approved", mergeState: "clean", verdicts: humanApproval }),
+      },
       { number: 2 },
     );
     const mixed = groupWorkstreams(
@@ -1001,7 +1010,13 @@ describe("reviewPhase", () => {
             pullRequests: [
               waiting,
               pr(
-                { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+                {
+                  review: review({
+                    hostDecision: "approved",
+                    mergeState: "clean",
+                    verdicts: humanApproval,
+                  }),
+                },
                 { number: 2 },
               ),
             ],
@@ -1149,12 +1164,23 @@ describe("reviewPhase", () => {
   });
   it("covers every phase a PR can sit in after babysit", () => {
     expect(phase(review({ requested: [], requestedCount: 0 }))).toEqual({ kind: "no-reviewers" });
-    expect(phase(review({ hostDecision: "approved", mergeState: "clean" }))).toEqual({
+    expect(
+      phase(review({ hostDecision: "approved", mergeState: "clean", verdicts: humanApproval })),
+    ).toEqual({
       kind: "ready",
     });
     expect(phase(review({ hostDecision: null, mergeState: "unstable", requested: [] }))).toEqual({
       kind: "ready",
     });
+    // A bot's approval satisfies the host but is no review: still waiting, or nobody asked.
+    expect(phase(review({ hostDecision: "approved", mergeState: "clean" }))).toMatchObject({
+      kind: "waiting",
+      notStarted: people,
+      approved: [],
+    });
+    expect(phase(review({ hostDecision: "approved", mergeState: "clean", requested: [] }))).toEqual(
+      { kind: "no-reviewers" },
+    );
     expect(phase(review({ autoMergeEnabled: true }))).toEqual({
       kind: "queued",
       mergeQueue: false,
@@ -1235,7 +1261,9 @@ describe("reviewPhase", () => {
       verdicts: [{ login: "esibley", state: "changes-requested", onHead: false }],
     });
     const done = thread("a", { tags: ["ws:Alpha"], settledAt: "2026-12-07T10:00:00Z" });
-    const ready = pr({ review: review({ hostDecision: "approved", mergeState: "clean" }) });
+    const ready = pr({
+      review: review({ hostDecision: "approved", mergeState: "clean", verdicts: humanApproval }),
+    });
     const waiting = pr({ review: stale, reviewDecision: "changes-requested" }, { number: 2 });
     const quiet = groupWorkstreams(
       [
@@ -1246,7 +1274,13 @@ describe("reviewPhase", () => {
           snoozed: true,
           pullRequests: [
             pr(
-              { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+              {
+                review: review({
+                  hostDecision: "approved",
+                  mergeState: "clean",
+                  verdicts: humanApproval,
+                }),
+              },
               { number: 4 },
             ),
           ],
@@ -1305,13 +1339,18 @@ describe("reviewPhase", () => {
     ) => reviewStatus(pr({ checksState: "passing", review: review({ ...facts, ...r }), ...snap }));
     const requested = { kind: "requested", at: "2026-12-07T09:00:00Z" };
     const passed = { kind: "checks-passed", at: "2026-12-07T08:00:00Z" };
-    // The signalspace#16360 shape: six people asked, only bots reviewed (counted as others).
+    // The signalspace#16360 shape: six people asked, only bots reviewed (counted as others), and
+    // a bot's approval made the host call it approved and mergeable.
     const six = ["a", "b", "c", "d", "e", "f"].map((login) => ({ login, kind: "user" as const }));
-    expect(status({ requested: six, requestedCount: 6, otherReviewerCount: 3 })).toEqual([
-      { kind: "not-started" },
-      requested,
-      passed,
-    ]);
+    expect(
+      status({
+        requested: six,
+        requestedCount: 6,
+        otherReviewerCount: 3,
+        hostDecision: "approved",
+        mergeState: "clean",
+      }),
+    ).toEqual([{ kind: "not-started" }, requested, passed]);
     expect(
       status({
         verdicts: [
