@@ -38,6 +38,7 @@ type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
 const state = vi.hoisted(() => ({
   sessions: new Map<EnvironmentId, Atom.Writable<SessionResult>>(),
   projects: [] as Project[],
+  environments: [] as typeof environments,
   update:
     vi.fn<
       (request: {
@@ -74,9 +75,9 @@ vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
 });
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
-  useEnvironments: (() => ({ environments })) as never,
+  useEnvironments: (() => ({ environments: state.environments })) as never,
   readEnvironment: ((id: EnvironmentId) =>
-    environments.find((environment) => environment.environmentId === id) ?? null) as never,
+    state.environments.find((environment) => environment.environmentId === id) ?? null) as never,
   usePrimaryEnvironmentId: () => primaryId,
 }));
 vi.mock(import("~/state/entities"), async (original) => ({
@@ -169,6 +170,7 @@ const environments = [primaryId, remoteId].map((environmentId) => ({
 const session = (scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState => ({
   authenticated: true,
   scopes,
+  permissions: scopes,
   auth: {
     policy: "remote-reachable",
     bootstrapMethods: ["one-time-token"],
@@ -189,6 +191,7 @@ function deferred<T>() {
 
 function setup() {
   vi.clearAllMocks();
+  state.environments = environments;
   state.fleet.mockResolvedValue({ _tag: "Success", value: { repos: [], machines: [] } });
   state.sessions.clear();
   for (const id of [primaryId, remoteId])
@@ -422,11 +425,21 @@ describe("project settings permissions", () => {
       </RegistryContext.Provider>,
     );
     const remove = screen.getByRole("button", { name: "Remove project", exact: true });
+    const chooseFolder = screen.getByRole("button", { name: "Choose another folder…" });
     await expect.element(remove).toBeEnabled();
+    await expect.element(chooseFolder).toBeDisabled();
     await grant(primaryId, AsyncResult.success(session([AuthSourceControlWriteScope])));
     await expect.element(remove).toBeDisabled();
+    await expect.element(chooseFolder).toBeDisabled();
     await grant(primaryId, writable());
     await expect.element(remove).toBeEnabled();
+    await expect.element(chooseFolder).toBeDisabled();
+    await grant(
+      primaryId,
+      AsyncResult.success(session([AuthSourceControlWriteScope, AuthOrchestrationOperateScope])),
+    );
+    await expect.element(remove).toBeEnabled();
+    await expect.element(chooseFolder).toBeEnabled();
   });
 
   it("disables shared edits when any member lacks project access", async () => {
@@ -773,6 +786,38 @@ describe("project settings scope", () => {
     await expect.element(page.getByTestId("project-actions")).toBeInTheDocument();
   });
 
+  it("waits for the primary connection before requesting the fleet catalog", async () => {
+    setup();
+    state.environments = environments.map((environment) =>
+      environment.environmentId === primaryId
+        ? { ...environment, connection: { phase: "connecting" } }
+        : environment,
+    );
+    state.fleet.mockResolvedValue({
+      _tag: "Success",
+      value: {
+        repos: [],
+        machines: [{ environmentId: "unpaired-build", label: "Build Mac" }],
+      },
+    });
+    const view = () => (
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <SettingsScopeProvider search={{}} onChange={() => {}}>
+          <ProjectsSettings />
+        </SettingsScopeProvider>
+      </RegistryContext.Provider>
+    );
+    await using screen = await render(view());
+    expect(state.fleet).not.toHaveBeenCalled();
+
+    state.environments = environments;
+    await screen.rerender(view());
+    await expect
+      .element(screen.getByText("Not paired with this device: Build Mac.", { exact: false }))
+      .toBeVisible();
+    expect(state.fleet).toHaveBeenCalledExactlyOnceWith({ environmentId: primaryId, input: {} });
+  });
+
   it.each(["machines", "absent", "failure"] as const)(
     "shows unpaired fleet machines only when the catalog supplies them (%s)",
     async (kind) => {
@@ -828,6 +873,9 @@ describe("project settings scope", () => {
     ];
     await using _screen = await mountSettings({});
     await expect.element(page.getByRole("button", { name: /^No project/ })).toBeVisible();
+    await expect
+      .element(page.getByText("No projects are missing on the shown machines."))
+      .not.toBeInTheDocument();
     await page.getByRole("button", { name: /^Missing on a machine/ }).click();
     await expect.element(page.getByRole("button", { name: /^No project/ })).not.toBeInTheDocument();
     await expect
