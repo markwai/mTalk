@@ -1464,9 +1464,23 @@ export const CloudSpeechCredentials = Schema.Struct({
 
 /** Display preferences only; hub routing priority is independent. Pattern kinds are reserved for later. */
 export const UsageAccountOrderEntry = Schema.Struct({
-  provider: TrimmedNonEmptyString,
-  match: Schema.Literals(["exact", "wildcard", "regex"]),
-  value: TrimmedNonEmptyString,
+  provider: TrimmedNonEmptyString.pipe(
+    Schema.annotateKey({
+      description: 'Provider driver id: "claudeAgent", "codex" or "antigravity".',
+    }),
+  ),
+  match: Schema.Literals(["exact", "wildcard", "regex"]).pipe(
+    Schema.annotateKey({
+      description:
+        'Only "exact" entries apply today; "wildcard" and "regex" are reserved and ignored.',
+    }),
+  ),
+  value: TrimmedNonEmptyString.pipe(
+    Schema.annotateKey({
+      description:
+        'Usage account key, e.g. "claudeAgent:alice@example.com" or "codex:alice@example.com:<workspaceId>". Earlier entries are listed first.',
+    }),
+  ),
 });
 export type UsageAccountOrderEntry = typeof UsageAccountOrderEntry.Type;
 export const UsageAccountOrder = Schema.Array(UsageAccountOrderEntry);

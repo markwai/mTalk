@@ -232,7 +232,7 @@ export function sortUsageAccountRows(
     .map(({ row }) => row);
 }
 
-/** Preserve unseen accounts and reserved patterns after the visible ranked block. */
+/** Visible accounts swap among their own saved slots, so unseen accounts and patterns keep their place. */
 export function replaceUsageAccountOrder(
   order: UsageAccountOrder,
   provider: UsageAccountRow["driver"],
@@ -240,16 +240,19 @@ export function replaceUsageAccountOrder(
   rankedCount = rows.length,
 ): UsageAccountOrder {
   const visible = new Set(rows.map((row) => row.key));
-  return [
-    ...order.filter((entry) => entry.provider !== provider),
-    ...rows
-      .slice(0, rankedCount)
-      .map((row) => ({ provider, match: "exact" as const, value: row.key })),
-    ...order.filter(
-      (entry) =>
-        entry.provider === provider && (entry.match !== "exact" || !visible.has(entry.value)),
-    ),
-  ];
+  const ranked = rows
+    .slice(0, rankedCount)
+    .map((row) => ({ provider, match: "exact" as const, value: row.key }));
+  let filled = 0;
+  const kept = order.flatMap((entry) => {
+    if (entry.provider !== provider || entry.match !== "exact" || !visible.has(entry.value)) {
+      return [entry];
+    }
+    const slot = ranked[filled];
+    filled += 1;
+    return slot ? [slot] : [];
+  });
+  return [...kept, ...ranked.slice(filled)];
 }
 
 export function moveUsageAccountOrder(
@@ -269,7 +272,9 @@ export function moveUsageAccountOrder(
   const next = [...rows];
   next.splice(from, 1);
   next.splice(to, 0, row);
-  return replaceUsageAccountOrder(order, row.driver, next, Math.max(to + 1, rankedCount));
+  // A row entering the ranked block grows it; otherwise the last ranked row would fall out.
+  const ranked = Math.max(to + 1, rankedCount + (from < rankedCount ? 0 : 1));
+  return replaceUsageAccountOrder(order, row.driver, next, ranked);
 }
 
 export function usageRowLimits(row: UsageAccountRow, now: number): ServerProviderUsageLimits {

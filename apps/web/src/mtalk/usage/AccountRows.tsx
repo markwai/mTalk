@@ -252,12 +252,13 @@ export function UsageAccountRows({
   const [pending, setPending] = useState<{
     environmentId: typeof environmentId;
     order: UsageAccountOrder;
+    base: string;
   } | null>(null);
-  const acknowledged =
-    pending !== null && JSON.stringify(pending.order) === JSON.stringify(savedOrder);
-  const order =
-    pending?.environmentId === environmentId && !acknowledged ? pending.order : savedOrder;
-  if (pending && (pending.environmentId !== environmentId || acknowledged)) setPending(null);
+  const saved = JSON.stringify(savedOrder);
+  // Any change to the saved order ends the optimistic view: ours echoed, or another writer won.
+  const settled = pending !== null && saved !== pending.base;
+  const order = pending?.environmentId === environmentId && !settled ? pending.order : savedOrder;
+  if (pending && (pending.environmentId !== environmentId || settled)) setPending(null);
   const groups = collectUsageAccountGroups(presentations, now, order);
   const m = useMessages();
   const gt = useGT();
@@ -269,14 +270,14 @@ export function UsageAccountRows({
     if (!environmentId || !canEdit || saving.current) return;
     saving.current = true;
     setBusy(true);
-    setPending({ environmentId, order: next });
+    setPending({ environmentId, order: next, base: saved });
     setError(null);
     const result = await update({
       environmentId,
       input: { patch: { usageAccountOrder: next } },
     });
     const failure = usageCommandError(result, m);
-    if (failure) setPending(null);
+    if (result._tag !== "Success") setPending(null);
     setError(failure);
     saving.current = false;
     setBusy(false);

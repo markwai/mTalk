@@ -897,10 +897,37 @@ it("keeps Alice's ranked accounts ahead of team accounts even when blocked, with
       .slice(4)
       .map((row) => row.name),
   ).toEqual(["team1", "team3", "team2", "team"]);
-  const within = moveUsageAccountOrder(pinned, floating, 2, 1);
-  expect(within.filter((entry) => entry.provider === "claudeAgent")).toHaveLength(4);
-  const tail = moveUsageAccountOrder(pinned, floating, 7, 5);
-  expect(tail.filter((entry) => entry.provider === "claudeAgent")).toHaveLength(6);
+  const names = (saved: UsageAccountOrder) =>
+    saved.map((entry) => entry.value.replace(/^claudeAgent:|@example\.com$/g, ""));
+  expect(names(moveUsageAccountOrder(pinned, floating, 2, 1))).toEqual([
+    "alice1",
+    "alice3",
+    "alice2",
+    "alice4",
+  ]);
+  expect(names(moveUsageAccountOrder(pinned, floating, 7, 5))).toEqual([
+    "alice1",
+    "alice2",
+    "alice3",
+    "alice4",
+    "team3",
+    "team",
+  ]);
+  // A floating row moved into the ranked block must not push the last pinned row out.
+  expect(names(moveUsageAccountOrder(pinned, floating, 4, 3))).toEqual([
+    "alice1",
+    "alice2",
+    "alice3",
+    "team3",
+    "alice4",
+  ]);
+  expect(names(moveUsageAccountOrder(pinned, floating, 6, 1))).toEqual([
+    "alice1",
+    "team1",
+    "alice2",
+    "alice3",
+    "alice4",
+  ]);
   const hidden = {
     provider: "claudeAgent",
     match: "exact" as const,
@@ -916,7 +943,16 @@ it("keeps Alice's ranked accounts ahead of team accounts even when blocked, with
     floating,
     4,
   );
-  expect(preserved).toEqual([other, ...order, hidden, ...patterns]);
+  expect(preserved).toEqual([other, hidden, ...patterns, ...order]);
+  // An unseen ranked account keeps its slot when visible accounts are reordered around it.
+  const [first, second, ...rest] = order;
+  expect(names(moveUsageAccountOrder([first!, hidden, second!, ...rest], floating, 2, 1))).toEqual([
+    "alice1",
+    "sleeping-mac-account",
+    "alice3",
+    "alice2",
+    "alice4",
+  ]);
   const codex = { ...rows[0]!, key: "codex:alice", driver: "codex" as const };
   expect(sortUsageAccountRows([codex, rows[0]!], [other], now).map((row) => row.driver)).toEqual([
     "claudeAgent",
