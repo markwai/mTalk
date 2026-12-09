@@ -57,7 +57,7 @@ it("counts down like the sidebar", () => {
   expect(compactCountdown(at(36), now)).toBe("36m");
   expect(compactCountdown(at(125), now)).toBe("2h05");
   expect(compactCountdown(at(76 * 60), now)).toBe("3d4h");
-  expect(compactCountdown(at(-5), now)).toBe("0m");
+  expect(compactCountdown(at(-5), now)).toBeNull();
 });
 
 it("orders a section's columns shortest window first", () => {

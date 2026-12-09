@@ -25485,5 +25485,23 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "dd0d13afb0d894f2": [["label"], " zresetowano o ", ["time"], ", od tego czasu nieodczytane"],
+  "37666f923f5c0a7b": ["Według stanu na ", ["time"]],
+  "0124224f61475edb": ["Według stanu na ", ["time"], " · ", ["mac"], " nie jest połączony"],
+  "d5841ca951e154b3": [
+    "Według stanu na ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " wstrzymał sprawdzanie (zablokowany, na baterii lub bezczynny)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Host użycia ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dawno nie sprawdzał, więc pokazujemy nowsze odczyty z innych Maców."
+  ]
 }

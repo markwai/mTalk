@@ -6,7 +6,7 @@ export function UsageHostNotice({
   reason,
 }: {
   readonly choice: UsageHostChoice | null;
-  readonly reason: "unreachable" | "unreadable" | null;
+  readonly reason: "unreachable" | "unreadable" | "stale" | null;
 }) {
   if (!choice?.environmentId) return null;
   const mac = choice.label ?? choice.environmentId;
@@ -15,6 +15,11 @@ export function UsageHostNotice({
       {reason === "unreachable" ? (
         <T>
           Usage host <Var>{mac}</Var> is not connected from this device.
+        </T>
+      ) : reason === "stale" ? (
+        <T>
+          Usage host <Var>{mac}</Var> has not checked recently, so newer readings from other Macs
+          are shown.
         </T>
       ) : reason === "unreadable" ? (
         <T>

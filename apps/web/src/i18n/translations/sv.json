@@ -23673,5 +23673,23 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
+  "37666f923f5c0a7b": ["Per ", ["time"]],
+  "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
+  "d5841ca951e154b3": [
+    "Per ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " har pausat kontrollerna (låst, på batteri eller inaktiv)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Användningsvärden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " har inte kontrollerat nyligen, så nyare värden från andra Mac visas."
+  ]
 }

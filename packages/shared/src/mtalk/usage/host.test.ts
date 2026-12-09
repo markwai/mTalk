@@ -108,6 +108,20 @@ describe("usage host selection", () => {
     expect(collectLimitAccounts(all)).toEqual([]);
     expect(selectUsageHost(all).reason).toBe("unreadable");
   });
+  it("stops hiding other Macs once the host's hub reading falls behind theirs", () => {
+    const all = new Map(fleet());
+    const newer = "2026-12-04T00:16:00.000Z";
+    all.set(second, {
+      ...all.get(second)!,
+      serverConfig: {
+        providers: [],
+        mtalkUsageHost: choice,
+        usageLimitSources: sources(second).map((source) => ({ ...source, checkedAt: newer })),
+      },
+    });
+    expect(selectUsageHost(all).reason).toBe("stale");
+    expect(collectLimitAccounts(all).some((row) => row.email === "birch@example.com")).toBe(true);
+  });
   it.each([undefined, null, { ...choice, version: 2 }])(
     "merges every Mac for unset or unknown data %j",
     (host) => {

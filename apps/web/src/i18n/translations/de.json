@@ -23925,5 +23925,23 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "dd0d13afb0d894f2": [["label"], " zurückgesetzt um ", ["time"], ", seitdem nicht gelesen"],
+  "37666f923f5c0a7b": ["Stand ", ["time"]],
+  "0124224f61475edb": ["Stand ", ["time"], " · ", ["mac"], " ist nicht verbunden"],
+  "d5841ca951e154b3": [
+    "Stand ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " hat die Prüfung pausiert (gesperrt, im Akkubetrieb oder inaktiv)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Nutzungshost ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat länger nicht geprüft, daher werden neuere Werte anderer Macs angezeigt."
+  ]
 }

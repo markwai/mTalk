@@ -23847,5 +23847,23 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "dd0d13afb0d894f2": [["label"], " redefinido às ", ["time"], ", sem leitura desde então"],
+  "37666f923f5c0a7b": ["Em ", ["time"]],
+  "0124224f61475edb": ["Em ", ["time"], " · ", ["mac"], " não está conectado"],
+  "d5841ca951e154b3": [
+    "Em ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " pausou as verificações (bloqueado, na bateria ou ocioso)"
+  ],
+  "d73d4211ed1e5b67": [
+    "O host de uso ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " não verificou recentemente, então leituras mais novas de outros Macs são exibidas."
+  ]
 }

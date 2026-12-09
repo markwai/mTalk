@@ -74,7 +74,9 @@ function baseLabel(window: ServerProviderUsageWindow) {
 export function compactCountdown(window: ServerProviderUsageWindow, now: number) {
   const countdown = resetCountdown(window, now);
   if (countdown === null) return null;
-  if (countdown.kind !== "in") return "0m";
+  // A reset that already passed has no countdown; the row says it was not read since.
+  if (countdown.kind === "now") return null;
+  if (countdown.kind === "momentarily") return "0m";
   const minutes = Math.floor(countdown.ms / 60_000);
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);

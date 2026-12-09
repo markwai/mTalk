@@ -13918,5 +13918,22 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "dd0d13afb0d894f2": [["label"], " zurückgesetzt um ", ["time"], ", seitdem nicht gelesen"],
+  "0124224f61475edb": ["Stand ", ["time"], " · ", ["mac"], " ist nicht verbunden"],
+  "d5841ca951e154b3": [
+    "Stand ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " hat die Prüfung pausiert (gesperrt, im Akkubetrieb oder inaktiv)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Nutzungshost ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat länger nicht geprüft, daher werden neuere Werte anderer Macs angezeigt."
+  ]
 }
