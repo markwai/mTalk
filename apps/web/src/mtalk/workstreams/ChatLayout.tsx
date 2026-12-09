@@ -164,18 +164,18 @@ export function WorkstreamChatLayout({
                 {tabs.map((t) => (
                   <div
                     key={threadKey(t)}
-                    className="flex shrink-0 items-center rounded-md border pr-0.5 has-[[aria-selected=true]]:bg-secondary"
+                    className="flex shrink-0 items-center rounded-md border pr-0.5 hover:bg-accent/60 has-[[aria-selected=true]]:bg-accent"
                   >
                     <button
                       role="tab"
                       aria-selected={threadKey(active) === threadKey(t)}
                       onClick={() => select(threadKey(t))}
-                      className="max-w-44 truncate rounded-md py-1 pr-1 pl-2.5 text-sm text-muted-foreground aria-selected:text-foreground"
+                      className="max-w-44 truncate rounded-md py-1 pr-1 pl-2.5 text-sm text-muted-foreground hover:text-foreground aria-selected:text-foreground"
                     >
                       {t.title}
                     </button>
                     <Button
-                      variant="ghost"
+                      variant="ghost-muted"
                       size="icon-xs"
                       aria-label={gt`Close ${{ title: t.title }}`}
                       onClick={() => close(threadKey(t))}
