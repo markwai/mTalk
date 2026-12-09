@@ -1,6 +1,6 @@
 # Project parity: which machine has which project
 
-Status: **approved 2026-12-08; building.** The owner chose the existing Settings → Projects page
+Status: **approved and built 2026-12-08.** The owner chose the existing Settings → Projects page
 and its phone screen as the basis, swapping machine columns past three, and the recommended option
 for every decision under [Decisions](#decisions).
 
@@ -507,7 +507,7 @@ shrinking.
 | D3  | Adding from the phone                           | Add on the list row (when one machine lacks it) and in Checkouts. No ignored-file copy                                              | Add only in Checkouts, keeping list rows plain; or read-only on the phone                                                                                      |
 | D4  | After Add                                       | Stay in Settings and watch the state change                                                                                         | Jump to a new thread in the cloned project, as Run on does today                                                                                               |
 | D5  | Different paths on different machines           | Shown in Checkouts and on hover, never flagged                                                                                      | Flag rows whose folder differs from the fleet catalog's expected folder                                                                                        |
-| D6  | Agents working through a limited link           | May add a repository on that machine, like `t3_project_create`                                                                      | Stay refused; only full-access links can                                                                                                                       |
+| D6  | Agents working through a limited link           | Same rule as `t3_project_create`: a full-access link may add a repository; a limited link is refused (see the C6 note)              | Allow limited links too, which would also open the project and attachment tools to them                                                                        |
 | D7  | Bulk add                                        | Later: "Add all N…" on the "Not on <machine>" group, with a confirm list                                                            | In v1                                                                                                                                                          |
 | D8  | Offline machines                                | Shown from their last-known list, dimmed, on every client. On the phone this is new: mobile Settings ignores offline machines today | Keep the phone to connected machines only; desktop shows "?" until the machine reconnects                                                                      |
 | D9  | Default folder for agent clones (`ensure_repo`) | Keep the catalog and per-machine overrides, then fall back to the machine's Add project base directory, so the UI and agents agree  | Keep the separate fleet `defaultCloneRoot` (`~/Documents`)                                                                                                     |
@@ -517,15 +517,26 @@ Decided without asking, because either choice is small and easy to change: the f
 "All"; presence is judged by repository even when a checkout is kept separate; "No project" folders
 are listed with no parity.
 
+## Built and proved (2026-12-08)
+
+All six PR plan items landed together on `feat/project-parity`. Proved live on two local servers
+standing in for two machines, in the browser and on the iPhone Duo simulator (folded):
+
+- Desktop: machine columns, Add with the dialog staying in Settings, a finished clone turning the
+  cell to a check, cloning with Cancel, Failed with Retry and Git's message in Checkouts, the
+  "Not on <machine>" group, the Machines swap at narrow width, an offline machine, and the
+  catalog-card and command-palette entries opening the list filtered to missing.
+- Phone: the list with its filter, the Machines row with five saved machines (three offline), a
+  project's page with every machine in Checkouts, and Add from Checkouts returning to Settings.
+- Server: a removed project leaves the catalog after a sync, a second checkout is kept, and the
+  catalog's "Clone here" goes through the tracked clone. The three fleet eval cases pass 9/9 on Sol.
+
 ## Not verified
 
-- Nothing was run except rendering the two static mockups. Claims about behavior come from reading
-  the code on `sync/upstream-2026-12-08` at `90e20faf7a`.
-- Which projects are missing on which machine in the mockups is invented, to show each state. The
-  screenshot only suggests that `markwai/agent-config` and `markwai/mTalk` are on both machines:
-  a group gets an `owner/repo` name when it has more than one checkout.
-- The desktop project page and the phone project page were drawn from the code, not from a capture.
-  Their untouched sections may differ in detail from the real screens.
+- An agent adding a repository on another machine over a real link. The forwarding is covered by
+  an in-process MCP test only.
+- The fleet evals on Claude models (no Anthropic key in this checkout).
+- Android, and the iPad split view.
 - The live phone capture is an iPhone Duo, folded. The ordinary-phone layout in the mockup is an
   approximation of where the same controls sit.
 - The Import card in the owner's screenshot names the machine "M2 MacBook Pro" while the scratch
@@ -542,8 +553,6 @@ are listed with no parity.
   refused every linked caller. It now follows the same rule as `t3_project_create`, so D6 is
   applied as "like `t3_project_create`": full-access links may add, limited links stay refused.
   Loosening the shared rule would also open project and attachment tools to limited links.
-- Whether the mobile clone destination screen behaves well when opened from Settings rather than
-  from a thread or a prompt link.
 - Whether the owner's machines are all linked to each other and set to `mirror`; PR 5 and 6 only
   help agents on Macs that are.
 - Upstream discussions were searched by keyword through the API; a discussion using other words
