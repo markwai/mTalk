@@ -115,7 +115,7 @@ export function ProjectParityCell({
               <Button
                 size="xs"
                 variant="ghost"
-                disabled={!canRetry || !source?.repositoryIdentity}
+                disabled={!canRetry || !canRemove || !source?.repositoryIdentity}
                 onClick={() => add(machine.environmentId)}
               >
                 <T>Choose another folder…</T>

@@ -233,7 +233,10 @@ const withServices = <A, E, R>(program: Effect.Effect<A, E, R>) =>
     Effect.scoped,
   );
 
-const registerProject = Effect.fn("test.registerProject")(function* (id: string) {
+const registerProject = Effect.fn("test.registerProject")(function* (
+  id: string,
+  workspaceRoot = `/code/${id}`,
+) {
   const store = yield* ProjectStore.ProjectStoreV2;
   const projectId = ProjectId.make(id);
   yield* store.apply({
@@ -250,7 +253,7 @@ const registerProject = Effect.fn("test.registerProject")(function* (id: string)
     payload: {
       projectId,
       title: id,
-      workspaceRoot: `/code/${id}`,
+      workspaceRoot,
       defaultModelSelection: null,
       scripts: [],
       createdAt: timestamp(0),
@@ -2210,6 +2213,77 @@ describe("project parity catalog", () => {
           status: "already_present",
           projectId: failed,
         });
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo never retries over another repository in a failed clone's folder", () =>
+    withServices(
+      Effect.gen(function* () {
+        const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-occupied-"));
+        NodeFS.mkdirSync(NodePath.join(root, ".git"));
+        try {
+          yield* registerProject("app", root);
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) => Effect.succeed(failedClone(id)),
+                retry: () => Effect.die("Retrying would discard the other repository"),
+              }),
+            ),
+          );
+          const failure = yield* fleet
+            .ensureRepo({ repository: "acme/app", destinationPath: root })
+            .pipe(Effect.flip);
+          expect(failure.message).toBe("The destination contains a different repository.");
+          expect(NodeFS.existsSync(NodePath.join(root, ".git"))).toBe(true);
+        } finally {
+          NodeFS.rmSync(root, { recursive: true, force: true });
+        }
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo counts a finished clone as present while its identity loads", () =>
+    withServices(
+      Effect.gen(function* () {
+        const projectId = yield* registerProject("app");
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) => Effect.succeed({ ...failedClone(id), phase: "done", error: null }),
+            }),
+          ),
+        );
+        expect(yield* fleet.ensureRepo({ repository: "acme/app" })).toMatchObject({
+          status: "already_present",
+          projectId,
+        });
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo fails when a retried clone disappears before it reports", () =>
+    withServices(
+      Effect.gen(function* () {
+        yield* registerProject("app");
+        let retried = false;
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) => Effect.succeed(retried ? null : failedClone(id)),
+              retry: () =>
+                Effect.sync(() => {
+                  retried = true;
+                  return false;
+                }),
+            }),
+          ),
+        );
+        const failure = yield* fleet
+          .ensureRepo({ repository: "acme/app", wait: false })
+          .pipe(Effect.flip);
+        expect(failure.message).toBe("The repository clone was removed before it finished.");
       }),
     ),
   );

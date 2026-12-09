@@ -964,21 +964,25 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       let unfinished: (typeof existingProjects)[number] | undefined;
       for (const project of existingProjects) {
         const tracked = yield* cloneTracker.get(project.projectId);
-        const unfinishedClone: boolean =
-          tracked != null &&
-          tracked.phase !== "done" &&
-          normalizeRepoIdentifier(tracked.remoteUrl) === normalized;
-        if (unfinishedClone && tracked?.phase === "running") {
+        const clonedThisRepo: boolean =
+          tracked != null && normalizeRepoIdentifier(tracked.remoteUrl) === normalized;
+        if (clonedThisRepo && tracked?.phase === "running") {
           unfinished = project;
           continue;
         }
         // A failed clone's folder may since hold a working checkout; retrying would discard it.
+        // A done clone counts as present while its repository identity is still loading.
         const identity: RepositoryIdentity | null = yield* repoResolver
-          .resolve(project.workspaceRoot, { refresh: unfinishedClone })
+          .resolve(project.workspaceRoot, { refresh: clonedThisRepo })
           .pipe(Effect.orElseSucceed(() => null));
-        const projectRepo: string | null = fleetRepositoryIdentity(identity).repository;
-        if (unfinishedClone && projectRepo !== normalized) {
-          unfinished ??= project;
+        const projectRepo: string | null =
+          clonedThisRepo && tracked?.phase === "done"
+            ? normalized
+            : fleetRepositoryIdentity(identity).repository;
+        if (clonedThisRepo && projectRepo !== normalized) {
+          // Retry discards the folder, so never retry over a repository someone put there.
+          if (!NodeFS.existsSync(NodePath.join(project.workspaceRoot, ".git")))
+            unfinished ??= project;
           continue;
         }
         if (projectRepo === normalized) {
@@ -990,7 +994,10 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
             workspaceRoot: project.workspaceRoot,
             title: project.title,
             remoteUrl:
-              fleetRepositoryIdentity(identity).remoteUrl ?? catalogEntry?.remoteUrl ?? null,
+              fleetRepositoryIdentity(identity).remoteUrl ??
+              (tracked ? withoutRemoteUrlCredentials(tracked.remoteUrl) : null) ??
+              catalogEntry?.remoteUrl ??
+              null,
             nowIso,
           });
           return {
@@ -1013,12 +1020,17 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         }
         if (input.wait !== false) yield* waitForClone(project.projectId);
         const tracked = yield* cloneTracker.get(project.projectId);
-        if (tracked?.phase === "failed" || tracked?.phase === "cancelled") {
+        if (!tracked) {
+          return yield* new FleetError({
+            message: "The repository clone was removed before it finished.",
+          });
+        }
+        if (tracked.phase === "failed" || tracked.phase === "cancelled") {
           return yield* new FleetError({
             message: tracked.error || "The repository clone needs retrying.",
           });
         }
-        if (tracked?.phase === "done") {
+        if (tracked.phase === "done") {
           db.recordRepoPresence({
             repository: normalized,
             environmentId,
@@ -1030,8 +1042,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           });
         }
         return {
-          status:
-            tracked?.phase === "running" ? ("cloning" as const) : ("already_present" as const),
+          status: tracked.phase === "running" ? ("cloning" as const) : ("already_present" as const),
           repository: normalized,
           projectId: project.projectId,
           workspaceRoot: project.workspaceRoot,

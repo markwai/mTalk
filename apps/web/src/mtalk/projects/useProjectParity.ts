@@ -34,9 +34,13 @@ export function useProjectParity(includeCatalog = false) {
     reportFailure: false,
   });
   const [catalog, setCatalog] = useState<FleetListReposResult | null>(null);
+  const primaryConnected = environments.some(
+    (environment) =>
+      environment.environmentId === primaryId && environment.connection.phase === "connected",
+  );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches known fleet machines once when the Projects list opens
   useEffect(() => {
-    if (!includeCatalog || !primaryId) return;
+    if (!includeCatalog || !primaryId || !primaryConnected) return;
     let cancelled = false;
     void fetchRepos({ environmentId: primaryId, input: {} })
       .then((result) => {
@@ -46,7 +50,7 @@ export function useProjectParity(includeCatalog = false) {
     return () => {
       cancelled = true;
     };
-  }, [includeCatalog, primaryId, fetchRepos]);
+  }, [includeCatalog, primaryId, primaryConnected, fetchRepos]);
   const machines = environments
     .filter((environment) => environment.entry.enabled)
     .toSorted((a, b) =>
