@@ -1,6 +1,6 @@
 # Fleet machines: CPU, memory and disk for every machine
 
-Status: **Built; app proof pending** (plan signed off 2026-12-08: D1 in the card, D2 colour on strain, D3 dimmed status, D4 mobile in this build).
+Status: **Landed on `main` 2026-12-08. Web proven in the real app; the mobile line has not yet been seen on a device** (plan signed off 2026-12-08: D1 in the card, D2 colour on strain, D3 dimmed status, D4 mobile in this build).
 
 ## Upstream Prior Art
 
@@ -38,8 +38,9 @@ Web and desktop: a collapsible Machines section in the header card, fork-only co
 
 ## Local proof
 
-- Web: isolated `.mtalk` dev server, real client pass with at least two environments (one connected, one not), screenshots of expanded, collapsed, strained (stubbed pressure), no-accounts, and hidden-tab pause (no `server.getHostResources` requests while hidden or collapsed).
-- Mobile: device or simulator pass of the Connections screen with one connected and one not-connected machine.
+- Web (done, real client on an isolated dev server with two paired servers): section with and without usage accounts, one and two machines, tooltip, 15 s cadence, collapse with no reads and remembered choice, labelled dots, not-connected line, and a stop / restart cycle showing "–" then fresh numbers.
+- Web, not shown live: strain colours (unit tests only; no strained machine was available), hidden-tab pause, the scroll cap with many machines, a machine switched off in Settings, and the auto-pick draft.
+- Mobile (not done): no device pass; agent device access was off. Mark approved landing without it on 2026-12-08. Typecheck, lint and the existing Connections screen test pass.
 - Unit tests only for new pure logic that clears the keep bar in `docs/internals/15_testing.md`.
 - Left to staging: nothing.
 
