@@ -2378,6 +2378,13 @@ describe("project parity catalog", () => {
             .ensureRepo({ repository: "acme/app", wait: false })
             .pipe(Effect.exit);
           expect(exit._tag).toBe("Failure");
+          if (phase === "running") {
+            const failure = yield* fleet
+              .ensureRepo({ repository: "acme/app", wait: false })
+              .pipe(Effect.flip);
+            expect(failure.message).toContain("Removing that project deletes /code/original");
+            expect(failure.message).not.toContain("add the repository again");
+          }
         }),
       ),
   );

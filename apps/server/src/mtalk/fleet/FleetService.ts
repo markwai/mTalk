@@ -1041,7 +1041,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         // A moved project no longer points at the folder the tracker clones into.
         if (previous && !sameFolder(previous.destinationPath, project.workspaceRoot)) {
           return yield* new FleetError({
-            message: `An earlier clone went to ${previous.destinationPath}, but its project now points at ${project.workspaceRoot}, so it can't be used or retried. Remove that project and add the repository again.`,
+            message: `An earlier clone went to ${previous.destinationPath}, but its project now points at ${project.workspaceRoot}, so it can't be used or retried. Removing that project deletes ${previous.destinationPath} unless the clone finished, so let the clone settle and move anything you want to keep out of it before removing the project.`,
           });
         }
         if (previous?.phase === "failed" || previous?.phase === "cancelled") {
