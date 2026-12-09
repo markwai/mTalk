@@ -338,14 +338,17 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   };
 
   const path = yield* Path.Path;
-  // The server stores an explicit home's state in userdata, which for ~/.mtalk is the live
-  // install. Left implicit, dev state goes to ~/.mtalk/dev.
-  const isLiveHome = resolvedBaseDir === path.join(yield* HostProcess.HomeDirectory, ".mtalk");
+  // The server stores an explicit home's state in userdata, which for ~/.mtalk is mTalk's live
+  // install and for ~/.t3 the separate upstream install. Left implicit, dev state goes to
+  // ~/.mtalk/dev. MTALK_HOME outranks T3CODE_HOME in the server, so it never passes through.
+  const userHome = yield* HostProcess.HomeDirectory;
+  const isLiveHome = [".mtalk", ".t3"].some((dir) => resolvedBaseDir === path.join(userHome, dir));
   if (configuredBaseDir !== undefined && !isLiveHome) {
     output.T3CODE_HOME = resolvedBaseDir;
   } else {
     delete output.T3CODE_HOME;
   }
+  delete output.MTALK_HOME;
 
   // Managed T3 service shells leak launcher variables that make dev servers fail version checks.
   // Dev-runner servers are never launcher-managed (serviceLauncherClient.ts resolveStartup).

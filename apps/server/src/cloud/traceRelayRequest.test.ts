@@ -12,7 +12,6 @@ const AUTHENTICATION = { startTime: 1_000n, endTime: 2_000n };
 describe("relay request tracing boundary", () => {
   it.effect("keeps handler spans local when relay tracing is disabled", () =>
     Effect.gen(function* () {
-      const productSpans: Array<string> = [];
       const localSpans: Array<string> = [];
       const collect = (into: Array<string>) =>
         Tracer.make({
@@ -39,7 +38,6 @@ describe("relay request tracing boundary", () => {
         Effect.withTracer(collect(localSpans)),
       );
 
-      expect(productSpans).toEqual([]);
       expect(localSpans).toEqual([
         "environment.orchestration.threadSnapshot",
         "ServerSecretStore.get",

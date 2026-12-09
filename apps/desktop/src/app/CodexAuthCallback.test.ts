@@ -72,7 +72,7 @@ describe("desktop Codex callback helper", () => {
     await responseChecked;
     expect(received).toBe(expected);
   });
-  it("returns hosted web to the exact instance and environment without putting the code in its query", async () => {
+  it("returns to the exact local instance and environment without putting the code in its query", async () => {
     const authorizationUrl = request(await freePort());
     const expected = callback(authorizationUrl);
     const input = {

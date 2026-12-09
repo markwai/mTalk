@@ -64,7 +64,10 @@ Last synced with upstream: `c91e94830d` (2026-12-08).
   device hosts keep their files in `$HOME/.mtalk/device`, never `$HOME/.t3/device` (a host set up
   before 2026-12-08 re-provisions once; stop any old hub left under `~/.t3/device/hosts` by hand). Upstream tests
   that assert the old brand, `~/.t3`, the `t3` CLI or a stripped feature are rewritten to assert
-  mTalk's behavior (2026-12-08), so a failing test means a real regression. The dev runner's
+  mTalk's behavior (2026-12-08), so a failing test means a real regression.
+  Dev tooling (`scripts/dev-runner.ts`, `apps/server/scripts/migrate-dev-db.ts`) defaults to
+  `~/.mtalk`, seeds from `~/.mtalk/userdata`, drops an inherited `MTALK_HOME`, and refuses to run
+  against either live home (`~/.mtalk` or `~/.t3`). The dev runner's
   default home and automatic seed source also use `~/.mtalk`; its live-home guard keeps an
   explicit `~/.mtalk` selection on the isolated dev database. Obsolete workflow-only helpers
   and tests are removed by `strip.ts` alongside their workflows.

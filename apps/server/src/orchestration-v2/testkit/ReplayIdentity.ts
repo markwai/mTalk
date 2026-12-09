@@ -1,6 +1,8 @@
 import type { ProviderReplayTranscript } from "@t3tools/contracts";
 import * as Predicate from "effect/Predicate";
 
+// Fixtures were recorded by upstream T3 Code: apply the rebrand to every recorded outbound string,
+// so any frame where the product itself still says "T3 Code" fails the replay match.
 function materializeIdentity(value: unknown): unknown {
   if (typeof value === "string") return value.replaceAll("T3 Code", "mTalk");
   if (Array.isArray(value)) return value.map(materializeIdentity);
