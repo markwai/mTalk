@@ -1,6 +1,10 @@
-import { workstreamSendIdentity } from "./chatState.logic";
-import { it, expect } from "vite-plus/test";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  workstreamSendPayload,
+  recoveredWorkstreamSend,
+  workstreamReceiptAnswer,
+} from "./chatState.logic";
+import { it, expect, vi } from "vite-plus/test";
+import { EnvironmentId, ThreadId, ProviderInstanceId, RunId, MessageId } from "@t3tools/contracts";
 import { pruneWorkstreamTabs } from "./chatState.logic";
 import { dictionary } from "./dictionary";
 import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
@@ -63,13 +67,133 @@ it("keeps a tab the user opened this session even when the thread isn't a member
   ).toEqual([tab]);
 });
 
-it("reuses a persisted unresolved send after reload and replaces it only for changed content", () => {
-  const message = { text: "Send once", attachments: [{ id: "image" }], target: { type: "auto" } };
-  const first = workstreamSendIdentity(null, message, () => "first");
-  const reloaded = JSON.parse(JSON.stringify(first));
-  expect(workstreamSendIdentity(reloaded, message, () => "duplicate")).toEqual(first);
+it("keeps unresolved retries stable across reuploads, reloads and loaded thread settings", () => {
+  const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "model" };
+  const message = {
+    text: "Send once",
+    attachments: [
+      { type: "image" as const, name: "image.png", mimeType: "image/png", sizeBytes: 100 },
+    ],
+    target: { type: "auto" as const },
+    modelSelection,
+    runtimeMode: "full-access" as const,
+    pending: null,
+  };
+  const first = workstreamSendPayload(message, () => "first");
+  expect(first.runtimeMode).toBe("full-access");
+  const reloaded = JSON.parse(JSON.stringify(first.identity));
+  const reuploaded = {
+    ...message,
+    attachments: message.attachments.map((attachment) => ({ ...attachment, id: "reuploaded-id" })),
+    pending: reloaded,
+  };
+  expect(workstreamSendPayload(reuploaded, () => "duplicate").identity).toEqual(first.identity);
   expect(
-    workstreamSendIdentity(reloaded, { ...message, text: "Another send" }, () => "second").sendId,
+    workstreamSendPayload({ ...message, pending: reloaded, text: "Another send" }, () => "second")
+      .identity.sendId,
   ).toBe("second");
-  expect(workstreamSendIdentity(null, message, () => "after-receipt").sendId).toBe("after-receipt");
+  const recovered = recoveredWorkstreamSend(reloaded);
+  expect(
+    workstreamSendPayload({ ...message, attachments: [], pending: recovered }, () => "duplicate")
+      .identity.sendId,
+  ).toBe("first");
+  expect(
+    workstreamSendPayload({ ...message, pending: recovered }, () => "duplicate").identity.sendId,
+  ).toBe("first");
+  const thread = {
+    type: "thread" as const,
+    threadId: ThreadId.make("member"),
+    loadedModel: modelSelection,
+    loadedRuntimeMode: "full-access" as const,
+  };
+  const unchanged = workstreamSendPayload({ ...message, target: thread }, () => "thread");
+  expect(unchanged.modelSelection).toBeUndefined();
+  expect(unchanged.runtimeMode).toBeUndefined();
+  const changed = workstreamSendPayload(
+    {
+      ...message,
+      target: thread,
+      modelSelection: { ...modelSelection, model: "changed" },
+      runtimeMode: "approval-required",
+    },
+    () => "changed",
+  );
+  expect(changed.modelSelection?.model).toBe("changed");
+  expect(changed.runtimeMode).toBe("approval-required");
+  expect(
+    workstreamSendPayload(
+      {
+        ...message,
+        target: thread,
+        leadThreadId: thread.threadId,
+        runtimeMode: "approval-required",
+      },
+      () => "lead",
+    ).runtimeMode,
+  ).toBeUndefined();
+  expect(
+    workstreamSendPayload(
+      { ...message, target: { type: "new" }, runtimeMode: "approval-required" },
+      () => "new",
+    ).runtimeMode,
+  ).toBe("approval-required");
+});
+
+it("persists pending sends rather than dropping them in partialize", async () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    },
+  });
+  const { useWorkstreamDrafts } = await import("./actionState");
+  const state = useWorkstreamDrafts.getState();
+  const pendingSends = {
+    Goal: { key: "stable", sendId: "same-send", text: "Retry", attachmentCount: 0 },
+  };
+  expect(
+    useWorkstreamDrafts.persist.getOptions().partialize?.({ ...state, pendingSends }),
+  ).toMatchObject({ pendingSends });
+  vi.unstubAllGlobals();
+});
+
+it("shows only a receipt's own successful answer and hides it when a newer run arrives", () => {
+  const run = {
+    id: RunId.make("answer"),
+    userMessageId: MessageId.make("ws:send:answer"),
+    status: "completed" as const,
+    ordinal: 1,
+  };
+  const projection = {
+    runs: [run],
+    messages: [
+      { runId: run.id, role: "assistant" as const, streaming: false, text: "This send's answer" },
+    ],
+  };
+  expect(workstreamReceiptAnswer(projection, run.userMessageId)).toBe("This send's answer");
+  expect(workstreamReceiptAnswer(projection, "older-send")).toBe("");
+  expect(workstreamReceiptAnswer(projection, undefined)).toBe("");
+  for (const status of ["failed", "running", "queued", "completed"] as const) {
+    const newer = {
+      ...run,
+      id: RunId.make("newer"),
+      userMessageId: MessageId.make("ws:send:newer"),
+      status,
+      ordinal: 2,
+    };
+    expect(workstreamReceiptAnswer({ ...projection, runs: [run, newer] }, run.userMessageId)).toBe(
+      "",
+    );
+    expect(
+      workstreamReceiptAnswer({ ...projection, runs: [run, newer] }, newer.userMessageId),
+    ).toBe("");
+  }
+  expect(
+    workstreamReceiptAnswer(
+      { ...projection, runs: [{ ...run, status: "failed" }] },
+      run.userMessageId,
+    ),
+  ).toBe("");
 });

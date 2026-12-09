@@ -621,10 +621,12 @@ it.effect(
         "delegate_task",
         "create_threads",
         "schedule_task",
+        "run_scheduled_task_now",
+        "t3_thread_transfer",
       ]) {
         const toolkit = Toolkit.make(
           Tool.make(name, {
-            parameters: Schema.Struct({ threadId: ThreadId }),
+            parameters: Schema.Struct({ threadId: ThreadId, action: Schema.String }),
             success: Schema.Struct({ mode: Schema.String }),
             failure: OrchestratorMcpFailure,
             failureMode: "return",
@@ -643,7 +645,7 @@ it.effect(
         const result = yield* Effect.gen(function* () {
           const built = yield* toolkit;
           const { result } = yield* built
-            .handle(name, { threadId: supervisedThreadId })
+            .handle(name, { threadId: supervisedThreadId, action: "merge_back" })
             .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption));
           return result;
         }).pipe(

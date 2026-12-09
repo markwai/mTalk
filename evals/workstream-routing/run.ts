@@ -3,10 +3,15 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as Schema from "effect/Schema";
-import { workstreamRoutePrompt } from "../../apps/server/src/mtalk/workstreams/prompts.ts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  workstreamRoutePrompt,
+  routeCandidates,
+} from "../../apps/server/src/mtalk/workstreams/prompts.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { cases } from "./cases.ts";
 import { grade } from "./grade.ts";
@@ -46,6 +51,32 @@ const rows: {
   tokens: number;
 }[] = [];
 for (const entry of cases.filter((c) => !values.case || values.case.includes(c.id))) {
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  const { members, candidates } = routeCandidates(
+    {
+      name: "Eval",
+      goal: "Improve acme/app",
+      members: entry.candidates.map((candidate) => ({
+        environmentId: EnvironmentId.make("local"),
+        threadId: ThreadId.make(candidate.key),
+        projectId: null,
+        machine: "Local",
+        reachable: true,
+        title: candidate.title,
+        state: candidate.state,
+        lastUser: candidate.lastUser,
+        lastAssistant: candidate.lastAssistant,
+        updatedAt: DateTime.formatIso(
+          DateTime.makeUnsafe(now - (candidate.minutesSinceActivity ?? 0) * 60_000),
+        ),
+        reply: candidate.replied,
+        ...(candidate.branch !== undefined ? { branch: candidate.branch } : {}),
+        ...(candidate.prs ? { prs: candidate.prs } : {}),
+      })),
+    },
+    "local",
+    now,
+  );
   for (let sample = 0; sample < Number(values.samples); sample++) {
     const result = await Effect.runPromise(
       Effect.gen(function* () {
@@ -57,10 +88,7 @@ for (const entry of cases.filter((c) => !values.case || values.case.includes(c.i
             input: workstreamRoutePrompt({
               goal: "Improve acme/app",
               text: entry.text,
-              candidates: entry.candidates.map((candidate, index) => ({
-                ...candidate,
-                key: String(index + 1),
-              })),
+              candidates,
             }),
             reasoning: { effort: "low" },
           }),
@@ -84,7 +112,7 @@ for (const entry of cases.filter((c) => !values.case || values.case.includes(c.i
         text,
         entry.expected === "new" || entry.expected === "answer"
           ? entry.expected
-          : String(entry.candidates.findIndex((candidate) => candidate.key === entry.expected) + 1),
+          : String(members.findIndex((candidate) => candidate.threadId === entry.expected) + 1),
       ),
       tokens: result.usage?.total_tokens ?? 0,
     });

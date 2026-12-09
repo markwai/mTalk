@@ -1,4 +1,9 @@
-import { PLACEMENT_INSTRUCTIONS, BRIEF_INSTRUCTIONS, workstreamRoutePrompt } from "./prompts.ts";
+import {
+  PLACEMENT_INSTRUCTIONS,
+  BRIEF_INSTRUCTIONS,
+  workstreamRoutePrompt,
+  routeCandidates,
+} from "./prompts.ts";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Cache from "effect/Cache";
 import * as Option from "effect/Option";
@@ -93,6 +98,10 @@ const briefPr = (activity: WorkstreamActivity) => (p: ThreadPullRequestLink) => 
 export class WorkstreamOrganizer extends Context.Service<
   WorkstreamOrganizer,
   {
+    readonly withNameLock: <A, E, R>(
+      name: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>;
     readonly withSendLock: <A, E, R>(
       sendId: string,
       effect: Effect.Effect<A, E, R>,
@@ -161,6 +170,7 @@ export class WorkstreamOrganizer extends Context.Service<
 
 export const make = Effect.gen(function* () {
   const sendLock = yield* KeyedLock.make<string>();
+  const nameLock = yield* KeyedLock.make<string>();
   const config = yield* ServerConfig.ServerConfig;
   const path = yield* Path.Path;
   const registry = yield* ProviderRegistry.ProviderInstanceRegistry;
@@ -427,36 +437,10 @@ export const make = Effect.gen(function* () {
       why: "Auto couldn't pick a thread, so this started a new one",
     };
     const now = DateTime.toEpochMillis(yield* DateTime.now);
-    const members = snapshot.members
-      .filter(
-        (m) =>
-          m.environmentId === local &&
-          m.reachable &&
-          !/settled|archived|snoozed|awaiting|waiting|plan|deleted/.test(m.state),
-      )
-      .toSorted(
-        (a, b) =>
-          Number(b.state === "working" || b.reply) - Number(a.state === "working" || a.reply) ||
-          (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
-      )
-      .slice(0, 20);
+    const { members, candidates } = routeCandidates(snapshot, local, now);
     return yield* Effect.gen(function* () {
       const choice = yield* modelStatus();
       if (choice.state !== "ready" || !choice.selection) return fallback;
-      const candidates = members.map((m, index) => ({
-        key: String(index + 1),
-        title: m.title.slice(0, 160),
-        state: m.state,
-        minutesSinceActivity:
-          m.updatedAt && Number.isFinite(Date.parse(m.updatedAt))
-            ? Math.max(0, Math.floor((now - Date.parse(m.updatedAt)) / 60_000))
-            : null,
-        replied: m.reply ?? false,
-        lastUser: m.lastUser.slice(0, 1000),
-        lastAssistant: m.lastAssistant.slice(0, 1200),
-        ...(m.branch !== undefined ? { branch: m.branch?.slice(0, 80) ?? null } : {}),
-        ...(m.prs ? { prs: m.prs.slice(0, 10) } : {}),
-      }));
       const result = yield* generator.generateWorkstreamJson({
         cwd: path.dirname(config.dbPath),
         modelSelection: choice.selection,
@@ -486,6 +470,7 @@ export const make = Effect.gen(function* () {
   // Capture SQL in the service layer, not in transports.
 
   return WorkstreamOrganizer.of({
+    withNameLock: nameLock.withLock,
     withSendLock: sendLock.withLock,
     sendDecision: Effect.fn("Workstreams.sendDecision")((id) => store(() => db.sendDecision(id))),
     saveSendDecision: Effect.fn("Workstreams.saveSendDecision")((id, decision) =>
@@ -510,7 +495,10 @@ export const make = Effect.gen(function* () {
     chatRead: Effect.fn("WorkstreamOrganizer.chatRead")((name) => store(() => db.snapshot(name))),
     status,
     rename: Effect.fn("WorkstreamOrganizer.rename")((from, to, merge) =>
-      store(() => db.rename(from, to, merge)),
+      [...new Set(merge ? [from, to] : [from])].sort().reduceRight(
+        (effect, name) => nameLock.withLock(name, effect),
+        store(() => db.rename(from, to, merge)),
+      ),
     ),
     forget: Effect.fn("WorkstreamOrganizer.forget")((threads) => store(() => db.forget(threads))),
     place,

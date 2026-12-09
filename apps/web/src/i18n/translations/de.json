@@ -23815,7 +23815,8 @@
   "d919e993fe8f4827": "Das Composer-Projekt konnte nicht geöffnet werden.",
   "6430894448fc780e": "Composer wird vorbereitet…",
   "6b6100678b3fbe8b": "Alle ausblenden",
-  "0570276d70b3b001": "Geantwortet",
   "467acaea17067f16": "Neuer Thread · neuer Worktree",
-  "3a3852c2173654c4": ["Anhänge: ", ["count"]]
+  "3a3852c2173654c4": ["Anhänge: ", ["count"]],
+  "c4edac8515496581": "Anhänge konnten nach dem Neuladen nicht wiederhergestellt werden. Füge sie vor dem erneuten Senden wieder hinzu.",
+  "2732d4869befee21": ["Geantwortet ", ["age"], " ", ["suffix"]]
 }

@@ -261,6 +261,7 @@ export const WorkstreamSend = Schema.Struct({
 export type WorkstreamSend = typeof WorkstreamSend.Type;
 export const WorkstreamSendReceipt = Schema.Struct({
   sendId: Schema.String,
+  messageId: Schema.optionalKey(Schema.String),
   name: ExistingWorkstreamName,
   text: Schema.String,
   attachmentCount: NonNegativeInt,

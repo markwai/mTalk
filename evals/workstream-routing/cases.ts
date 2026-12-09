@@ -111,4 +111,45 @@ export const cases = [
       }),
     ],
   },
+  {
+    id: "new-work-beside-active-thread",
+    source: "2026-12-08 live run: CI request routed to an active, unrelated settings thread",
+    text: "Set up a GitHub Actions workflow that runs the linter on every push.",
+    expected: "new",
+    candidates: [
+      candidate("settings", {
+        title: "Add Settings Dark Mode Toggle",
+        state: "working",
+        minutesSinceActivity: 0,
+        lastUser: "Also wire the toggle into the theme store. And add a test for it.",
+        lastAssistant:
+          "Step 14: the next part of the change reads the module, compares it with the previous step and writes down what moved. vp test run src/step12.test.ts. Running vp lint and the test suite.",
+      }),
+      candidate("docs", {
+        title: "Document Settings Page",
+        state: "working",
+        minutesSinceActivity: 1,
+        lastUser: "Add a README section about the settings page.",
+      }),
+      candidate("sidebar", {
+        title: "Sidebar idle hint",
+        replied: true,
+        minutesSinceActivity: 40,
+        lastAssistant: "This checkout only has src/sidebar.ts. Where is the sidebar UI?",
+      }),
+      candidate("billing", {
+        title: "Billing CSV export",
+        replied: true,
+        minutesSinceActivity: 37,
+        lastAssistant: "first fixture turn complete",
+      }),
+      candidate("changelog", {
+        title: "Add Settings Page Changelog Entry",
+        replied: true,
+        minutesSinceActivity: 2,
+        lastUser: "Add a CHANGELOG entry for the settings page.",
+        lastAssistant: "Added the CHANGELOG entry.",
+      }),
+    ],
+  },
 ] as const;

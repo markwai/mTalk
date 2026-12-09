@@ -1,3 +1,4 @@
+import { modelSelectionsEqual } from "@t3tools/shared/model";
 import type { ScopedThreadRef, EnvironmentId } from "@t3tools/contracts";
 import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
 
@@ -17,11 +18,97 @@ export function pruneWorkstreamTabs(
   });
 }
 
-export function workstreamSendIdentity(
-  pending: { key: string; sendId: string } | null | undefined,
-  message: unknown,
+export type PendingWorkstreamSend = {
+  key: string;
+  sendId: string;
+  text: string;
+  attachmentCount: number;
+  originalKey?: string;
+};
+
+type SendTarget = import("@t3tools/contracts").WorkstreamSendTarget & {
+  loadedModel?: import("@t3tools/contracts").ModelSelection;
+  loadedRuntimeMode?: import("@t3tools/contracts").RuntimeMode;
+};
+
+export function workstreamSendPayload(
+  input: {
+    pending: PendingWorkstreamSend | null | undefined;
+    target: SendTarget;
+    text: string;
+    attachments: readonly Pick<
+      | import("../../composerDraftStore").ComposerImageAttachment
+      | import("../../composerDraftStore").ComposerFileAttachment,
+      "name" | "sizeBytes" | "mimeType" | "type"
+    >[];
+    modelSelection: import("@t3tools/contracts").ModelSelection;
+    draftModel?: import("@t3tools/contracts").ModelSelection;
+    runtimeMode: import("@t3tools/contracts").RuntimeMode;
+    leadThreadId?: import("@t3tools/contracts").ThreadId;
+  },
   newId: () => string,
 ) {
-  const key = JSON.stringify(message);
-  return pending?.key === key ? pending : { key, sendId: newId() };
+  const { target } = input;
+  const modelSelection =
+    target.type === "thread" &&
+    target.loadedModel &&
+    modelSelectionsEqual(input.draftModel ?? input.modelSelection, target.loadedModel)
+      ? undefined
+      : input.modelSelection;
+  // Auto still sends the mode: the server applies it only to threads it creates.
+  const runtimeMode =
+    target.type === "thread" &&
+    (target.threadId === input.leadThreadId || input.runtimeMode === target.loadedRuntimeMode)
+      ? undefined
+      : input.runtimeMode;
+  const wireTarget =
+    target.type === "thread"
+      ? { type: target.type, threadId: target.threadId }
+      : { type: target.type };
+  const key = JSON.stringify({
+    text: input.text,
+    target: wireTarget,
+    attachments: input.attachments.map(({ name, sizeBytes, mimeType, type }) => ({
+      name,
+      sizeBytes,
+      mimeType,
+      type,
+    })),
+  });
+  const identity =
+    input.pending?.key === key || input.pending?.originalKey === key
+      ? input.pending
+      : { key, sendId: newId(), text: input.text, attachmentCount: input.attachments.length };
+  return { identity, target: wireTarget, modelSelection, runtimeMode };
+}
+
+export function recoveredWorkstreamSend(pending: PendingWorkstreamSend) {
+  const key = JSON.parse(pending.key);
+  return {
+    ...pending,
+    originalKey: pending.originalKey ?? pending.key,
+    key: JSON.stringify({ ...key, attachments: [] }),
+  };
+}
+
+export function workstreamReceiptAnswer(
+  projection: {
+    runs: readonly Pick<
+      import("@t3tools/contracts").OrchestrationV2Run,
+      "id" | "userMessageId" | "status" | "ordinal"
+    >[];
+    messages: readonly Pick<
+      import("@t3tools/contracts").OrchestrationV2ConversationMessage,
+      "runId" | "role" | "streaming" | "text"
+    >[];
+  },
+  messageId: string | undefined,
+) {
+  const run = projection.runs.find((r) => r.userMessageId === messageId);
+  return run?.status === "completed" &&
+    !projection.runs.some((other) => other.ordinal > run.ordinal)
+    ? (projection.messages
+        .filter((m) => m.runId === run.id && m.role === "assistant" && !m.streaming)
+        .at(-1)?.text ?? "")
+    : "";
 }

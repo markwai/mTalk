@@ -23737,7 +23737,8 @@
   "d919e993fe8f4827": "Não foi possível abrir o projeto do editor.",
   "6430894448fc780e": "Preparando o editor…",
   "6b6100678b3fbe8b": "Dispensar tudo",
-  "0570276d70b3b001": "Respondeu",
   "467acaea17067f16": "Nova conversa · nova árvore de trabalho",
-  "3a3852c2173654c4": ["Anexos: ", ["count"]]
+  "3a3852c2173654c4": ["Anexos: ", ["count"]],
+  "c4edac8515496581": "Não foi possível recuperar os anexos após recarregar. Anexe-os novamente antes de tentar de novo.",
+  "2732d4869befee21": ["Respondeu ", ["age"], " ", ["suffix"]]
 }

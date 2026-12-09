@@ -23563,7 +23563,8 @@
   "d919e993fe8f4827": "Kunde inte öppna skrivarens projekt.",
   "6430894448fc780e": "Förbereder skrivfältet…",
   "6b6100678b3fbe8b": "Avvisa alla",
-  "0570276d70b3b001": "Svarade",
   "467acaea17067f16": "Ny tråd · nytt arbetsträd",
-  "3a3852c2173654c4": ["Bilagor: ", ["count"]]
+  "3a3852c2173654c4": ["Bilagor: ", ["count"]],
+  "c4edac8515496581": "Bilagorna kunde inte återställas efter omladdningen. Bifoga dem igen innan du försöker på nytt.",
+  "2732d4869befee21": ["Svarade ", ["age"], " ", ["suffix"]]
 }

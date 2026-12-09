@@ -15,7 +15,7 @@ export const useWorkstreamDrafts = create(
         loadedRuntimeMode?: import("@t3tools/contracts").RuntimeMode;
       }
     >;
-    pendingSends: Record<string, { key: string; sendId: string } | null>;
+    pendingSends: Record<string, import("./chatState.logic").PendingWorkstreamSend | null>;
     dismissedSends: Record<string, readonly string[]>;
     highlight: { key: string; sendId: string } | null;
     dismissedUpdates: Record<string, readonly string[]>;

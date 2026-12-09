@@ -1,3 +1,4 @@
+import { HANDOFF_TOOLS, INPUT_TARGET_ACTIONS, RESULT_TARGET_ACTIONS } from "./handoffTools.ts";
 import {
   type EnvironmentId,
   type OrchestrationV2LinkOrigin,
@@ -521,15 +522,10 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
     handlers[name] = (params: object) =>
       Effect.gen(function* () {
         if (
-          [
-            "t3_thread_send",
-            "t3_thread_send_attachments",
-            "t3_thread_launch",
-            "delegate_task",
-            "create_threads",
-            "schedule_task",
-          ].includes(name) ||
-          (name === "t3_pending_request" && "action" in params && params.action === "respond") ||
+          HANDOFF_TOOLS.has(name) ||
+          ("action" in params &&
+            (INPUT_TARGET_ACTIONS[name]?.has(String(params.action)) ||
+              RESULT_TARGET_ACTIONS[name]?.has(String(params.action)))) ||
           name === "t3_thread_interrupt" ||
           (name === "t3_queue" &&
             "action" in params &&

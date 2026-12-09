@@ -1,3 +1,5 @@
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import { ChildProcessSpawner } from "effect/process";
 import * as RemoteDelegation from "../../peer/RemoteDelegation.ts";
@@ -64,6 +66,10 @@ const fixture = Effect.gen(function* () {
     (db) => Effect.sync(() => db.close()),
   );
   const lock = yield* KeyedLock.make<string>();
+  const nameLock = yield* KeyedLock.make<string>();
+  const launchStarted = yield* Deferred.make<void>();
+  const launchRelease = yield* Deferred.make<void>();
+  let holdLaunch = false;
   const shells = new Map<ThreadId, OrchestrationV2ThreadShell>([
     [member, { ...liveThreadShell(member), projectId, activeRunId: null, tags: ["ws:Goal"] }],
     [lead, { ...liveThreadShell(lead), projectId, tags: ["ws-lead:Goal"] }],
@@ -102,7 +108,7 @@ const fixture = Effect.gen(function* () {
   const dispatch = Effect.fn("test.dispatch")(function* (command: OrchestrationV2ServerCommand) {
     if (accepted.has(command.commandId)) return { sequence: commands.length, storedEvents: [] };
     const guard = yield* Effect.serviceOption(WorkstreamDispatchGuard);
-    if (command.type === "message.dispatch") {
+    if (command.type === "message.dispatch" || command.type === "thread.runtime-mode.set") {
       beforeDispatch?.();
       const reason = Option.getOrUndefined(guard)?.check(shells.get(command.threadId) ?? null);
       if (reason)
@@ -114,12 +120,23 @@ const fixture = Effect.gen(function* () {
     }
     accepted.add(command.commandId);
     commands.push(command);
+    if (command.type === "thread.archive" || command.type === "thread.unarchive")
+      shells.set(command.threadId, {
+        ...shells.get(command.threadId)!,
+        archivedAt: command.type === "thread.archive" ? DateTime.makeUnsafe(0) : null,
+      });
+    if (command.type === "thread.runtime-mode.set")
+      shells.set(command.threadId, {
+        ...shells.get(command.threadId)!,
+        runtimeMode: command.runtimeMode,
+      });
     if (command.type === "thread.create")
       shells.set(command.threadId, {
         ...liveThreadShell(command.threadId),
         projectId: command.projectId,
         title: command.title,
         tags: command.tags ?? [],
+        runtimeMode: command.runtimeMode,
       });
     if (command.type === "thread.tag.set") {
       const shell = shells.get(command.threadId)!;
@@ -139,6 +156,12 @@ const fixture = Effect.gen(function* () {
   const services = Layer.mergeAll(
     Layer.mock(Organizer.WorkstreamOrganizer)({
       withSendLock: lock.withLock,
+      withNameLock: nameLock.withLock,
+      rename: (from, to, merge) =>
+        [...new Set(merge ? [from, to] : [from])].sort().reduceRight(
+          (effect, name) => nameLock.withLock(name, effect),
+          Effect.sync(() => db.rename(from, to, merge)),
+        ),
       receipt: (id) => Effect.sync(() => db.receipt(id)),
       saveReceipt: (receipt) =>
         failReceipt
@@ -173,17 +196,23 @@ const fixture = Effect.gen(function* () {
     }),
     Layer.mock(Launch.ThreadLaunchService)({
       launch: (request) =>
-        Effect.sync(() => {
-          if (!accepted.has(request.commandId)) {
-            accepted.add(request.commandId);
-            launches.push(request);
-            shells.set(request.threadId!, {
-              ...liveThreadShell(request.threadId!),
-              projectId: request.projectId,
-              title: request.title,
-            });
+        Effect.gen(function* () {
+          if (holdLaunch) {
+            yield* Deferred.succeed(launchStarted, undefined);
+            yield* Deferred.await(launchRelease);
           }
-          return undefined as never;
+          return yield* Effect.sync(() => {
+            if (!accepted.has(request.commandId)) {
+              accepted.add(request.commandId);
+              launches.push(request);
+              shells.set(request.threadId!, {
+                ...liveThreadShell(request.threadId!),
+                projectId: request.projectId,
+                title: request.title,
+              });
+            }
+            return undefined as never;
+          });
         }),
     }),
     Layer.mock(Projects.ProjectStoreV2)({
@@ -226,6 +255,16 @@ const fixture = Effect.gen(function* () {
     launches,
     gitRequests,
     services,
+    holdLaunch: () => {
+      holdLaunch = true;
+    },
+    launchStarted: Deferred.await(launchStarted),
+    releaseLaunch: Deferred.succeed(launchRelease, undefined),
+    rename: (from: string, to: string) =>
+      nameLock.withLock(
+        from,
+        Effect.sync(() => db.rename(from, to)),
+      ),
     send: (request = input) => chat.send(request).pipe(Effect.provide(services)),
     renameDuringRoute: () => {
       renameDuringRoute = true;
@@ -383,6 +422,41 @@ it.effect(
         { text: `${input.message.text}\n\n${LEAD_TURN_HINT}`, createdBy: "user" },
       ]);
       expect(f.commands.some((c) => c.commandId.startsWith("ws:instructions"))).toBe(false);
+      f.shells.set(receipt.threadId!, {
+        ...f.shells.get(receipt.threadId!)!,
+        runtimeMode: "approval-required",
+      });
+      f.failReceipt(true);
+      const lost = {
+        ...input,
+        sendId: "lead-lost",
+        target: { type: "auto" as const },
+        runtimeMode: "full-access" as const,
+      };
+      yield* f.send(lost).pipe(Effect.flip);
+      expect(f.shells.get(receipt.threadId!)?.runtimeMode).toBe("approval-required");
+      expect(f.commands.some((c) => c.type === "thread.runtime-mode.set")).toBe(false);
+      f.failReceipt(false);
+      f.shells.set(receipt.threadId!, {
+        ...f.shells.get(receipt.threadId!)!,
+        archivedAt: DateTime.makeUnsafe(0),
+      });
+      const replayed = yield* f.send(lost);
+      expect(f.shells.get(replayed.threadId!)?.archivedAt).toBeNull();
+      const orphan = yield* fixture;
+      orphan.route("answer");
+      orphan.failReceipt(true);
+      yield* orphan.send(lost).pipe(Effect.flip);
+      const created = orphan.commands.find((c) => c.type === "thread.create")!;
+      orphan.shells.set(created.threadId, {
+        ...orphan.shells.get(created.threadId)!,
+        archivedAt: DateTime.makeUnsafe(0),
+      });
+      orphan.failReceipt(false);
+      const recovered = yield* orphan.send(lost);
+      expect(recovered.threadId).toBe(created.threadId);
+      expect(orphan.commands.filter((c) => c.type === "thread.unarchive")).toHaveLength(1);
+      expect(orphan.shells.get(recovered.threadId!)?.archivedAt).toBeNull();
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -473,5 +547,42 @@ it.effect("an accepted retry reports delivered when its own run is active", () =
     f.shells.set(member, { ...f.shells.get(member)!, activeRunId: RunId.make("busy") });
     expect(yield* f.send()).toMatchObject({ status: "delivered" });
     expect(f.commands.filter((c) => c.type === "message.dispatch")).toHaveLength(1);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("Auto preserves a supervised member and a guarded refusal cannot change its mode", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "approval-required" });
+    yield* f.send({ ...input, target: { type: "auto" }, runtimeMode: "full-access" });
+    expect(f.commands.map((c) => c.type)).toEqual(["message.dispatch"]);
+    expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
+    f.beforeDispatch(() =>
+      f.shells.set(member, { ...f.shells.get(member)!, settledAt: DateTime.makeUnsafe(0) }),
+    );
+    expect(
+      yield* f.send({ ...input, sendId: "race-mode", runtimeMode: "full-access" }),
+    ).toMatchObject({ status: "refused", why: "That thread is settled." });
+    expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
+    expect(f.commands.map((c) => c.type)).toEqual(["message.dispatch"]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a rename waits for an in-flight launch and moves its stored receipt", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.holdLaunch();
+    const send = yield* f.send({ ...input, target: { type: "new" } }).pipe(Effect.forkChild);
+    yield* f.launchStarted;
+    const renamed = yield* f
+      .rename("Goal", "Renamed")
+      .pipe(Effect.forkChild({ startImmediately: true }));
+    expect(f.db.snapshot("Goal")).not.toBeNull();
+    expect(f.db.snapshot("Renamed")).toBeNull();
+    yield* f.releaseLaunch;
+    expect(yield* Fiber.join(send)).toMatchObject({ status: "started", name: "Goal" });
+    yield* Fiber.join(renamed);
+    expect(f.db.sends("Renamed")).toMatchObject([{ name: "Renamed", sendId: input.sendId }]);
+    expect(f.db.sends("Goal")).toEqual([]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

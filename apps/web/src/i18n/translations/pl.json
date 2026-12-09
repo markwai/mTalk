@@ -25375,7 +25375,8 @@
   "d919e993fe8f4827": "Nie udało się otworzyć projektu edytora.",
   "6430894448fc780e": "Przygotowywanie edytora…",
   "6b6100678b3fbe8b": "Odrzuć wszystkie",
-  "0570276d70b3b001": "Odpowiedź",
   "467acaea17067f16": "Nowy wątek · nowe drzewo robocze",
-  "3a3852c2173654c4": ["Załączniki: ", ["count"]]
+  "3a3852c2173654c4": ["Załączniki: ", ["count"]],
+  "c4edac8515496581": "Nie udało się odzyskać załączników po ponownym wczytaniu. Dodaj je ponownie przed kolejną próbą.",
+  "2732d4869befee21": ["Odpowiedź ", ["age"], " ", ["suffix"]]
 }

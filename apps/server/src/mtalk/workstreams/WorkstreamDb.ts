@@ -37,6 +37,9 @@ export class WorkstreamDb {
       CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, attempted_at REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS placement_failures (id INTEGER PRIMARY KEY CHECK(id=1), failures INTEGER NOT NULL, retry_at REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS leases (key TEXT PRIMARY KEY, token TEXT NOT NULL, expires REAL NOT NULL);`);
+    const columns = this.#db.prepare("PRAGMA table_info(chat_sends)").all();
+    if (!columns.some((column) => column.name === "message_id"))
+      this.#db.exec("ALTER TABLE chat_sends ADD COLUMN message_id TEXT");
     this.#db.exec(`
       INSERT OR IGNORE INTO goals SELECT name,json_extract(value,'$.goal') FROM briefs WHERE json_extract(value,'$.writtenAt')=0;
       DELETE FROM briefs WHERE json_extract(value,'$.writtenAt')=0;
@@ -98,11 +101,12 @@ export class WorkstreamDb {
   }
   saveReceipt(receipt: WorkstreamSendReceipt) {
     this.#db
-      .prepare("INSERT OR IGNORE INTO chat_sends VALUES (?,?,?)")
+      .prepare("INSERT OR IGNORE INTO chat_sends (send_id,name,value,message_id) VALUES (?,?,?,?)")
       .run(
         receipt.sendId,
         receipt.name,
         JSON.stringify({ ...receipt, text: receipt.text.slice(0, 1000) }),
+        receipt.messageId ?? null,
       );
     this.#db
       .prepare(

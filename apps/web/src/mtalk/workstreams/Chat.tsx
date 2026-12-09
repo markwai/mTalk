@@ -1,14 +1,18 @@
-import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import { liveShellEnvironmentIdsAtom } from "../../state/shell";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { RelativeAge } from "./RelativeAge";
-import { pruneWorkstreamTabs, workstreamSendIdentity } from "./chatState.logic";
+import { ReplyAge } from "./RelativeAge";
+import {
+  pruneWorkstreamTabs,
+  workstreamSendPayload,
+  recoveredWorkstreamSend,
+  type PendingWorkstreamSend,
+} from "./chatState.logic";
 import { dictionary } from "./dictionary";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentsWithScope } from "../../state/session";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 import { WorkstreamFullThreadContext, WorkstreamThreadOpenContext } from "./chatContext";
 import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -125,41 +129,16 @@ export function WorkstreamChat({
     previews: readonly string[];
   } | null>(null);
   const [showMore, setShowMore] = useState(false);
+  const [justStarted, setJustStarted] = useState(() => new Set<string>());
   const [startedHere, setStartedHere] = useState<string | null>(null);
   const scratch = useScratchProject();
   const projects = useProjects();
   const snapshot = useAtomCommand(commands.snapshot, { reportFailure: false });
   const send = useAtomCommand(commands.send, { reportFailure: false });
   const sends = useAtomCommand(commands.sends, { reportFailure: false });
-  const digest = useAtomCommand(commands.digest, { reportFailure: false });
-  const [answer, setAnswer] = useState<{ sendId: string; text: string } | null>(null);
   const leadShell = lead
     ? data.shells.find((s) => s.environmentId === lead.environmentId && s.id === lead.threadId)
     : null;
-  const leadDone = leadShell?.latestRun?.completedAt;
-  const leadEnvironmentId = lead?.environmentId;
-  const leadThreadId = lead?.threadId;
-  const newestAnswered = receipts.find((r) => r.status === "answered");
-  const answeredId = newestAnswered?.sendId;
-  const answerReady = !!(
-    newestAnswered &&
-    leadDone &&
-    Date.parse(leadDone) > Date.parse(newestAnswered.createdAt)
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetch the completed lead answer for the newest receipt and discard stale responses
-  useEffect(() => {
-    if (!leadEnvironmentId || !leadThreadId || !leadDone || !answeredId || !answerReady) return;
-    let active = true;
-    void digest({ environmentId: leadEnvironmentId, input: { threadIds: [leadThreadId] } }).then(
-      (result) => {
-        if (active && result._tag === "Success")
-          setAnswer({ sendId: answeredId, text: result.value[0]?.lastAssistant ?? "" });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [leadEnvironmentId, leadThreadId, leadDone, answeredId, answerReady, digest]);
   const draftId = view.chatDrafts[w.name];
   const draft = useComposerDraftStore((s) => (draftId ? s.getDraftThread(draftId) : null));
   const localProjects = w.threads.flatMap((t) => {
@@ -170,8 +149,7 @@ export function WorkstreamChat({
     (a, b) =>
       localProjects.filter((id) => id === b).length - localProjects.filter((id) => id === a).length,
   )[0];
-  const draftReady =
-    draft?.environmentId === machine && (!mainProjectId || draft?.projectId === mainProjectId);
+  const draftReady = !!draft && draft.environmentId === machine;
   const [projectFailed, setProjectFailed] = useState(false);
   const initializeDraft = useStableCallback(async () => {
     if (!machine || !access.canOperate || draftReady) return;
@@ -210,7 +188,9 @@ export function WorkstreamChat({
     (t) => t.environmentId === machine && !t.settledAt && !t.snoozed && !t.waiting,
   );
   const target =
-    savedTarget.type === "thread" && !eligible.some((t) => t.threadId === savedTarget.threadId)
+    savedTarget.type === "thread" &&
+    !justStarted.has(savedTarget.threadId) &&
+    !eligible.some((t) => t.threadId === savedTarget.threadId)
       ? { type: "auto" as const }
       : savedTarget;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- authoritative member state invalidates a persisted delivery target
@@ -221,24 +201,61 @@ export function WorkstreamChat({
       loaded.has(machine) &&
       savedTarget.type === "thread" &&
       target.type === "auto" &&
-      // A thread just started may not be a member yet; reset only once its shell proves it ineligible.
-      data.shells.some((s) => s.environmentId === machine && s.id === savedTarget.threadId)
+      !justStarted.has(savedTarget.threadId) &&
+      (!w.threads.some((t) => t.environmentId === machine && t.threadId === savedTarget.threadId) ||
+        w.threads.some(
+          (t) =>
+            t.environmentId === machine &&
+            t.threadId === savedTarget.threadId &&
+            (t.settledAt || t.snoozed),
+        ))
     )
       useWorkstreamDrafts.setState((s) => ({
         sendTargets: dictionary<WorkstreamSendTarget>(s.sendTargets, { [w.name]: target }),
       }));
-  }, [data.environments.isReady, data.shells, machine, loaded, savedTarget, target, w.name]);
+  }, [
+    data.environments.isReady,
+    machine,
+    loaded,
+    savedTarget,
+    target,
+    w.name,
+    w.threads,
+    justStarted,
+  ]);
+  const [recoverSendId] = useState(
+    () => useWorkstreamDrafts.getState().pendingSends[w.name]?.sendId,
+  );
+  const recovered = useRef(false);
+  const [lostAttachments, setLostAttachments] = useState(false);
   const readReceipts = useStableCallback(async () => {
     if (!machine) return;
     const result = await sends({ environmentId: machine, input: { name: w.name } });
     if (result._tag === "Success") {
-      const pending = useWorkstreamDrafts.getState().pendingSends[w.name];
-      if (pending && result.value.some((r) => r.sendId === pending.sendId))
-        useWorkstreamDrafts.setState((s) => ({
-          pendingSends: dictionary<{ key: string; sendId: string } | null>(s.pendingSends, {
-            [w.name]: null,
-          }),
-        }));
+      if (draftId && !recovered.current) {
+        recovered.current = true;
+        const unresolved = useWorkstreamDrafts.getState().pendingSends[w.name];
+        if (unresolved && unresolved.sendId === recoverSendId) {
+          if (result.value.some((r) => r.sendId === unresolved.sendId)) {
+            useWorkstreamDrafts.setState((s) => ({
+              pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
+                [w.name]: null,
+              }),
+            }));
+          } else {
+            setLostAttachments(unresolved.attachmentCount > 0);
+            const store = useComposerDraftStore.getState();
+            if (!store.getComposerDraft(draftId)?.prompt) {
+              store.setPrompt(draftId, unresolved.text ?? "");
+              useWorkstreamDrafts.setState((s) => ({
+                pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
+                  [w.name]: recoveredWorkstreamSend(unresolved),
+                }),
+              }));
+            }
+          }
+        }
+      }
       setReceipts((current) =>
         [
           ...new Map(
@@ -260,7 +277,7 @@ export function WorkstreamChat({
   useEffect(() => {
     void readReceipts();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- member activity, identity and machine changes invalidate the server receipts read by this stable callback
-  }, [machine, w.name, activity, readReceipts]);
+  }, [machine, w.name, activity, draftId, readReceipts]);
   const refresh = useStableCallback(async () => {
     if (!machine) return false;
     const result = await snapshot({
@@ -336,33 +353,27 @@ export function WorkstreamChat({
           message.modelSelection.instanceId
         ]
       : undefined;
-    const modelSelection =
-      target.type === "thread" &&
-      target.loadedModel &&
-      modelSelectionsEqual(draftModel ?? message.modelSelection, target.loadedModel)
-        ? undefined
-        : message.modelSelection;
-    const runtimeMode =
-      target.type === "thread" &&
-      "loadedRuntimeMode" in target &&
-      message.runtimeMode === target.loadedRuntimeMode
-        ? undefined
-        : message.runtimeMode;
-    const identity = workstreamSendIdentity(
-      useWorkstreamDrafts.getState().pendingSends[w.name],
+    const {
+      identity,
+      target: sendTarget,
+      modelSelection,
+      runtimeMode,
+    } = workstreamSendPayload(
       {
-        text: message.text,
-        attachments: message.attachments,
-        context: message.context,
-        modelSelection,
-        runtimeMode,
+        pending: useWorkstreamDrafts.getState().pendingSends[w.name],
         target,
+        text: message.text,
+        attachments: message.composerAttachments,
+        modelSelection: message.modelSelection,
+        ...(draftModel ? { draftModel } : {}),
+        runtimeMode: message.runtimeMode,
+        ...(lead ? { leadThreadId: lead.threadId } : {}),
       },
       newMessageId,
     );
     const { sendId } = identity;
     useWorkstreamDrafts.setState((s) => ({
-      pendingSends: dictionary<{ key: string; sendId: string } | null>(s.pendingSends, {
+      pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
         [w.name]: identity,
       }),
     }));
@@ -381,7 +392,7 @@ export function WorkstreamChat({
       input: {
         name: w.name,
         sendId,
-        target,
+        target: sendTarget,
         message: {
           text: message.text,
           attachments: message.attachments,
@@ -400,7 +411,7 @@ export function WorkstreamChat({
     setReceipts((current) => [receipt, ...current.filter((r) => r.sendId !== sendId)].slice(0, 10));
     void readReceipts();
     useWorkstreamDrafts.setState((s) => ({
-      pendingSends: dictionary<{ key: string; sendId: string } | null>(s.pendingSends, {
+      pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
         [w.name]: null,
       }),
     }));
@@ -410,16 +421,18 @@ export function WorkstreamChat({
       useWorkstreamDrafts.setState({ highlight: { key: threadKey(ref), sendId } });
       if (receipt.status === "started") {
         setStartedHere(receipt.sendId);
-        useWorkstreamDrafts.setState((s) => ({
-          sendTargets: dictionary<(typeof s.sendTargets)[string]>(s.sendTargets, {
-            [w.name]: {
-              type: "thread",
-              threadId: receipt.threadId!,
-              loadedModel: message.modelSelection,
-              loadedRuntimeMode: message.runtimeMode,
-            },
-          }),
-        }));
+        setJustStarted((current) => new Set([...current, receipt.threadId!]));
+        if (target.type === "new")
+          useWorkstreamDrafts.setState((s) => ({
+            sendTargets: dictionary<(typeof s.sendTargets)[string]>(s.sendTargets, {
+              [w.name]: {
+                type: "thread",
+                threadId: receipt.threadId!,
+                loadedModel: message.modelSelection,
+                loadedRuntimeMode: message.runtimeMode,
+              },
+            }),
+          }));
       }
     }
     return true;
@@ -430,6 +443,13 @@ export function WorkstreamChat({
   const returns = (
     <div className="space-y-2">
       <div className="max-h-72 space-y-2 overflow-auto">
+        {lostAttachments ? (
+          <p className="text-xs text-muted-foreground">
+            <T>
+              Attachments could not be recovered after reload. Attach them again before retrying.
+            </T>
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="text-sm text-destructive">
             <T>
@@ -460,11 +480,6 @@ export function WorkstreamChat({
           <WorkstreamReceiptCard
             key={receipt.sendId}
             receipt={receipt}
-            answer={
-              receipt.sendId === answeredId && answerReady && answer?.sendId === answeredId
-                ? answer.text
-                : ""
-            }
             live={receipt === receipts.find((r) => r.threadId === receipt.threadId)}
             autoOpen={receipt.sendId === startedHere}
             dismiss={() =>
@@ -482,7 +497,7 @@ export function WorkstreamChat({
           </Button>
         ) : null}
       </div>
-      {visibleReceipts.length ? (
+      {visibleReceipts.length > 1 ? (
         <Button
           size="sm"
           variant="ghost"
@@ -577,9 +592,7 @@ export function WorkstreamChat({
                         data.now - Date.parse(t.updatedAt) < 60_000 ? (
                           gt`Replied just now`
                         ) : (
-                          <>
-                            <T>Replied</T> <RelativeAge time={t.updatedAt} />
-                          </>
+                          <ReplyAge time={t.updatedAt} />
                         )
                       ) : (
                         gt`Idle`
@@ -639,13 +652,13 @@ export function WorkstreamChat({
       </WorkstreamFullThreadContext>
     ) : (
       <div className="p-4 text-sm text-muted-foreground">
-        {returns}
         <p>
           {!machine
             ? gt`No machine is available.`
             : (access.reason ??
               (projectFailed ? gt`Couldn't open the composer project.` : gt`Preparing composer…`))}
         </p>
+        {returns}
       </div>
     );
   return (

@@ -23841,7 +23841,8 @@
   "d919e993fe8f4827": "Impossible d’ouvrir le projet de l’éditeur.",
   "6430894448fc780e": "Préparation de l’éditeur…",
   "6b6100678b3fbe8b": "Tout masquer",
-  "0570276d70b3b001": "A répondu",
   "467acaea17067f16": "Nouveau fil · nouvel arbre de travail",
-  "3a3852c2173654c4": ["Pièces jointes : ", ["count"]]
+  "3a3852c2173654c4": ["Pièces jointes : ", ["count"]],
+  "c4edac8515496581": "Les pièces jointes n’ont pas pu être récupérées après le rechargement. Ajoutez-les à nouveau avant de réessayer.",
+  "2732d4869befee21": ["Réponse ", ["age"], " ", ["suffix"]]
 }

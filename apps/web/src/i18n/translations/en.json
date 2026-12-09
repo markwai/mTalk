@@ -23418,7 +23418,8 @@
   "d919e993fe8f4827": "Couldn't open the composer project.",
   "6430894448fc780e": "Preparing composer…",
   "6b6100678b3fbe8b": "Dismiss all",
-  "0570276d70b3b001": "Replied",
   "467acaea17067f16": "New thread · new worktree",
-  "3a3852c2173654c4": ["Attachments: ", ["count"]]
+  "3a3852c2173654c4": ["Attachments: ", ["count"]],
+  "c4edac8515496581": "Attachments could not be recovered after reload. Attach them again before retrying.",
+  "2732d4869befee21": ["Replied ", ["age"], " ", ["suffix"]]
 }

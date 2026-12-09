@@ -23735,7 +23735,8 @@
   "d919e993fe8f4827": "No se pudo abrir el proyecto del editor.",
   "6430894448fc780e": "Preparando el editor…",
   "6b6100678b3fbe8b": "Descartar todo",
-  "0570276d70b3b001": "Respondió",
   "467acaea17067f16": "Nuevo hilo · nuevo árbol de trabajo",
-  "3a3852c2173654c4": ["Adjuntos: ", ["count"]]
+  "3a3852c2173654c4": ["Adjuntos: ", ["count"]],
+  "c4edac8515496581": "No se pudieron recuperar los archivos adjuntos después de recargar. Vuelve a adjuntarlos antes de reintentar.",
+  "2732d4869befee21": ["Respondió ", ["age"], " ", ["suffix"]]
 }

@@ -1,3 +1,4 @@
+import { workstreamReceiptAnswer } from "./chatState.logic";
 import { use, useEffect, useRef } from "react";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { WorkstreamSend } from "@t3tools/shared/mtalk/workstreamChat";
@@ -14,13 +15,11 @@ export function WorkstreamSentCard({
   sent,
   receipt,
   dismiss,
-  answer = "",
   live = true,
 }: {
   sent: WorkstreamSend;
   receipt?: import("@t3tools/contracts").WorkstreamSendReceipt;
   dismiss?: () => void;
-  answer?: string;
   live?: boolean;
 }) {
   const ctx = use(TimelineRowCtx);
@@ -40,12 +39,16 @@ export function WorkstreamSentCard({
     open(ref);
   }, [sent.started, sent.status, open, ref]);
   const messageId = sent.forwardId ? `ws:forward:${sent.forwardId}` : sent.messageId;
-  const run =
-    projection?.projection.runs.find((r) => r.userMessageId === messageId) ?? shell?.latestRun;
+  const matchedRun = projection?.projection.runs.find((r) => r.userMessageId === messageId);
+  const run = projection && messageId ? matchedRun : live ? shell?.latestRun : undefined;
+  const answer =
+    receipt?.status === "answered" && projection
+      ? workstreamReceiptAnswer(projection.projection, messageId)
+      : "";
   const state =
     sent.status === "refused"
       ? gt`Couldn't send: ${{ reason: sent.reason ?? "Unknown reason" }}`
-      : !live
+      : !live && (!projection || !messageId)
         ? gt`Sent`
         : run?.status === "failed" || run?.status === "cancelled" || run?.status === "interrupted"
           ? gt`Failed`
@@ -55,7 +58,7 @@ export function WorkstreamSentCard({
               ? gt`Working`
               : run?.status === "queued"
                 ? gt`Queued`
-                : shell?.runtime?.status === "running"
+                : live && (!projection || !messageId) && shell?.runtime?.status === "running"
                   ? gt`Working`
                   : gt`Sent`;
   const title = shell?.title ?? receipt?.title ?? sent.threadId;
@@ -133,11 +136,9 @@ export function WorkstreamReceiptCard({
   receipt,
   dismiss,
   autoOpen = false,
-  answer = "",
   live = true,
 }: {
   autoOpen?: boolean;
-  answer?: string;
   live?: boolean;
   receipt: import("@t3tools/contracts").WorkstreamSendReceipt;
   dismiss: () => void;
@@ -146,9 +147,9 @@ export function WorkstreamReceiptCard({
     <WorkstreamSentCard
       receipt={receipt}
       dismiss={dismiss}
-      answer={answer}
       live={live}
       sent={{
+        ...(receipt.messageId ? { messageId: receipt.messageId } : {}),
         started: autoOpen,
         text: receipt.text,
         threadId: receipt.threadId ?? "",

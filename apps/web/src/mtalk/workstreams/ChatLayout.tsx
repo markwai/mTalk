@@ -30,6 +30,7 @@ export function WorkstreamChatLayout({
   const gt = useGT();
   const [panelVisible, setPanelVisible] = useState(false);
   const [chatElement, setChatElement] = useState<HTMLDivElement | null>(null);
+  const [hasComposer, setHasComposer] = useState(false);
   const [composerHeight, setComposerHeight] = useState(160);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ChatView's absolute composer can grow with drafts, attachments, and banners, and may mount after its thread loads
   useLayoutEffect(() => {
@@ -41,6 +42,7 @@ export function WorkstreamChatLayout({
       if (next === overlay) return;
       stopResize?.();
       overlay = next;
+      setHasComposer(!!overlay);
       if (overlay) {
         setComposerHeight(Math.ceil(overlay.getBoundingClientRect().height));
         stopResize = observeResize(overlay, () => {
@@ -106,7 +108,9 @@ export function WorkstreamChatLayout({
               className="z-10 flex shrink-0 flex-col border-t bg-background"
             >
               {openLead || active ? (
-                <div className="flex shrink-0 items-center justify-end gap-1 border-b px-2 py-1">
+                <div
+                  className={`flex shrink-0 items-center justify-end gap-1 border-b px-2 py-1 ${!openLead ? "@min-[1080px]:hidden" : ""}`}
+                >
                   {active ? (
                     <div className="mr-auto @min-[1080px]:hidden">
                       <Button size="sm" variant="ghost" onClick={() => setPanelVisible(true)}>
@@ -123,7 +127,7 @@ export function WorkstreamChatLayout({
               ) : null}
               <div
                 ref={setChatElement}
-                className="flex min-h-0 flex-col overflow-hidden h-(--workstream-composer-height) [&_[data-workspace-area=conversation]]:invisible [&_[data-scroll-to-end]]:hidden"
+                className={`flex min-h-0 flex-col ${hasComposer ? "overflow-hidden h-(--workstream-composer-height)" : "max-h-96 overflow-auto"} [&_[data-workspace-area=conversation]]:invisible [&_[data-scroll-to-end]]:hidden`}
               >
                 {chat}
               </div>
