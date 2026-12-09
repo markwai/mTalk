@@ -531,8 +531,10 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
             "action" in params &&
             !["list", "read"].includes(String(params.action)))
         ) {
-          // A lead always has a readable caller; anyone else keeps the tool's own checks.
-          const caller = yield* readCaller().pipe(Effect.orElseSucceed(() => null));
+          // Every thread session has orchestration, so a lead is always checked; a credential
+          // without it keeps the tool's own checks.
+          const scope = yield* McpInvocationContext.McpInvocationContext;
+          const caller = scope.capabilities.has("orchestration") ? yield* readCaller() : null;
           if (caller?.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
             return yield* new OrchestratorMcpFailure({
               code: "capability_denied",

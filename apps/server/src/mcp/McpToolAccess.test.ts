@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { HANDOFF_TOOLS, RESULT_TARGET_ACTIONS } from "./handoffTools.ts";
+import { HANDOFF_TOOLS, INPUT_TARGET_ACTIONS, RESULT_TARGET_ACTIONS } from "./handoffTools.ts";
 import {
   EnvironmentId,
   OrchestratorMcpEnvironmentTarget,
@@ -615,12 +615,15 @@ it.effect(
   "denies every lead escape hatch even when the tool has no linked-environment parameter",
   () =>
     Effect.gen(function* () {
-      // Every tool in the shared handoff lists, so a tool added to them later is covered too.
-      for (const name of new Set([
-        ...HANDOFF_TOOLS,
-        ...Object.keys(RESULT_TARGET_ACTIONS),
-        "t3_thread_transfer",
-      ])) {
+      // Every tool and action in the shared handoff lists, so a later addition is covered too.
+      for (const [name, action] of [
+        ...[...HANDOFF_TOOLS].map((tool) => [tool, "send"] as const),
+        ...Object.entries({ ...INPUT_TARGET_ACTIONS, ...RESULT_TARGET_ACTIONS }).flatMap(
+          ([tool, actions]) => [...actions].map((a) => [tool, a] as const),
+        ),
+        ["t3_thread_interrupt", "interrupt"] as const,
+        ["t3_queue", "remove"] as const,
+      ]) {
         const toolkit = Toolkit.make(
           Tool.make(name, {
             parameters: Schema.Struct({ threadId: ThreadId, action: Schema.String }),
@@ -642,7 +645,7 @@ it.effect(
         const result = yield* Effect.gen(function* () {
           const built = yield* toolkit;
           const { result } = yield* built
-            .handle(name, { threadId: supervisedThreadId, action: "merge_back" })
+            .handle(name, { threadId: supervisedThreadId, action })
             .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption));
           return result;
         }).pipe(
