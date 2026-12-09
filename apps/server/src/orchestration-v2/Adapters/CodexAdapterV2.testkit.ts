@@ -1,3 +1,4 @@
+import { materializeReplayIdentity } from "../testkit/ReplayIdentity.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { CodexSettings, type ProviderReplayTranscript } from "@t3tools/contracts";
@@ -161,7 +162,7 @@ export const CodexOrchestratorReplayHarness: OrchestratorV2ProviderReplayHarness
 > = {
   driver: CodexAdapterV2.CODEX_DRIVER_KIND,
   decodeTranscript: (transcript) =>
-    decodeCodexAppServerReplayTranscript(transcript).pipe(
+    decodeCodexAppServerReplayTranscript(materializeReplayIdentity(transcript)).pipe(
       Effect.mapError(
         (cause) =>
           new CodexReplayTranscriptDecodeError({

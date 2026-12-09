@@ -10,7 +10,7 @@ import { traceAuthenticatedRelayRequest, traceLocalHandlerWork } from "./traceRe
 const AUTHENTICATION = { startTime: 1_000n, endTime: 2_000n };
 
 describe("relay request tracing boundary", () => {
-  it.effect("exports a T3 Connect handler span but not its local work", () =>
+  it.effect("keeps handler spans local when relay tracing is disabled", () =>
     Effect.gen(function* () {
       const productSpans: Array<string> = [];
       const localSpans: Array<string> = [];
@@ -35,16 +35,16 @@ describe("relay request tracing boundary", () => {
 
       yield* traceAuthenticatedRelayRequest(handler(), AUTHENTICATION).pipe(
         Effect.provideService(HttpServerRequest.HttpServerRequest, request),
-        Effect.provideService(RelayClientTracer, Option.some(collect(productSpans))),
+        Effect.provideService(RelayClientTracer, Option.none()),
         Effect.withTracer(collect(localSpans)),
       );
 
-      expect(productSpans).toEqual([
-        "environment.relay.request",
-        "EnvironmentAuth.authenticateHttpRequest",
+      expect(productSpans).toEqual([]);
+      expect(localSpans).toEqual([
         "environment.orchestration.threadSnapshot",
+        "ServerSecretStore.get",
+        "sql.execute",
       ]);
-      expect(localSpans).toEqual(["ServerSecretStore.get", "sql.execute"]);
     }),
   );
 });

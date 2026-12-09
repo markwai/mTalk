@@ -1,3 +1,4 @@
+import { materializeReplayIdentity } from "../testkit/ReplayIdentity.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Connection, type DuplexTransport } from "@muse-code/sdk";
 import {
@@ -467,7 +468,7 @@ export const MuseOrchestratorReplayHarness: OrchestratorV2ProviderReplayHarness<
 > = {
   driver: ProviderDriverKind.make(MUSE_PROVIDER_KIND),
   decodeTranscript: (transcript: ProviderReplayTranscript) =>
-    decodeMuseReplayTranscript(transcript).pipe(
+    decodeMuseReplayTranscript(materializeReplayIdentity(transcript)).pipe(
       Effect.mapError(
         (cause) => new MuseReplayTranscriptDecodeError({ scenario: transcript.scenario, cause }),
       ),

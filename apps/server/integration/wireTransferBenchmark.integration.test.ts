@@ -1445,6 +1445,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          subscribeScratchRootChanges: Effect.succeed(Stream.empty),
           namedProjectsRoot: terminalCwd,
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({

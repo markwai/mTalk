@@ -1,3 +1,4 @@
+import { materializeReplayIdentity } from "../testkit/ReplayIdentity.ts";
 import {
   MessageId,
   type ModelSelection,
@@ -78,7 +79,7 @@ export function decodeAcpReplayTranscript(
   const candidate = options.retargetProvider
     ? { ...transcript, provider: expectedProvider }
     : transcript;
-  return decodeAcpReplayTranscriptSchema(candidate).pipe(
+  return decodeAcpReplayTranscriptSchema(materializeReplayIdentity(candidate)).pipe(
     Effect.filterOrFail(
       (decoded) => decoded.provider === expectedProvider,
       () =>
