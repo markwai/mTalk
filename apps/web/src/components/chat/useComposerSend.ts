@@ -315,6 +315,28 @@ interface ComposerSendInput {
   readonly anchorNewTurn: TimelineFollow["anchorNewTurn"];
   readonly acknowledgeActiveThreadWoke: () => void;
   /** Resolves true once the side chat started and got the message. */
+  readonly redirectSendPreview?:
+    | ((
+        message: {
+          text: string;
+          previews: readonly string[];
+          composerAttachments: readonly (ComposerImageAttachment | ComposerFileAttachment)[];
+        } | null,
+      ) => void)
+    | undefined;
+  readonly redirectSend?:
+    | ((message: {
+        text: string;
+        attachments: readonly import("@t3tools/contracts").ChatAttachment[];
+        context?: import("@t3tools/contracts").OrchestrationMessageContext;
+        modelSelection: import("@t3tools/contracts").ModelSelection;
+        previews: readonly string[];
+        /** The composer's own text, before context markers or the attachment-only prompt. */
+        composerText: string;
+        composerAttachments: readonly (ComposerImageAttachment | ComposerFileAttachment)[];
+        runtimeMode: RuntimeMode;
+      }) => Promise<boolean>)
+    | undefined;
   readonly onSideChat?: ((message: SideChatMessage | undefined) => Promise<boolean>) | undefined;
   /** Refuses `/side` with this reason and keeps the draft. */
   readonly sideChatDisabledReason: string | null;
@@ -417,6 +439,8 @@ export function useComposerSend(input: ComposerSendInput) {
     anchorNewTurn,
     acknowledgeActiveThreadWoke,
     onSideChat,
+    redirectSend,
+    redirectSendPreview,
     sideChatDisabledReason,
     handleNewThreadInActiveProject,
     persistThreadSettingsForNextTurn,
@@ -679,6 +703,104 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return true;
     };
+    if (redirectSend && sendCtx) {
+      if (
+        !sendCtx.providerAvailable ||
+        /^\/(?:compact|side|clear)(?:\s|$)/.test(promptAtSend.trim())
+      )
+        return;
+      const replyTo =
+        useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
+      const prompt = withReplyReference(promptAtSend, replyTo);
+      const { sendableTerminalContexts, hasSendableContent } = deriveComposerSendState({
+        prompt,
+        imageCount: sendCtx.images.length + sendCtx.files.length,
+        terminalContexts: sendCtx.terminalContexts,
+        elementContextCount:
+          (replyTo ? 1 : 0) +
+          sendCtx.previewAnnotations.length +
+          sendCtx.reviewComments.length +
+          sendCtx.threadContexts.length +
+          sendCtx.environmentContexts.length,
+      });
+      if (!hasSendableContent || warnStrandedThreadContext(prompt, sendCtx.threadContexts)) return;
+      const snapshot = snapshotComposerSend({
+        ...sendCtx,
+        prompt,
+        sendableTerminalContexts,
+        replyTo,
+      });
+      const capabilities = liveAttachmentCapabilities(environmentId, snapshot.files);
+      if (capabilities.fileBlockReason) {
+        setThreadError(activeThread.id, capabilities.fileBlockReason);
+        return;
+      }
+      const modelSelection = sendCtx.selectedModelSelection;
+      sendInFlightRef.current = true;
+      if (capabilities.supportsAttachmentUploads) startDraftAttachmentUploads(snapshot.attachments);
+      // The host persists the unresolved send here, before the draft clears.
+      redirectSendPreview?.({
+        text: snapshot.messageText,
+        previews: snapshot.images.map((image) => image.previewUrl),
+        composerAttachments: snapshot.attachments,
+      });
+      clearComposerDraftContent(composerDraftTarget);
+      if (isCurrentRouteThread()) {
+        promptRef.current = "";
+        composerRef.current?.resetCursorState();
+      }
+      const result = await settlePromise(async () => {
+        const attachments = await prepareTurnAttachments({
+          environmentId,
+          attachments: snapshot.attachments,
+          usesAttachmentUploads: capabilities.supportsAttachmentUploads,
+          draftTarget: composerDraftTarget,
+        });
+        const attachmentIds = boundAttachmentIds(attachments, snapshot.attachments);
+        return redirectSend({
+          ...withMessageContext({
+            text: snapshot.messageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+            context: buildMessageContext({
+              ...snapshot,
+              attachments: snapshot.attachments.map((attachment, index) => ({
+                attachment,
+                attachmentId: attachmentIds[index]!,
+              })),
+            }),
+          }),
+          attachments,
+          composerText: snapshot.messageText,
+          composerAttachments: snapshot.attachments,
+          modelSelection,
+          runtimeMode,
+          previews: snapshot.images.map((image) => image.previewUrl),
+        });
+      }).finally(() => {
+        sendInFlightRef.current = false;
+      });
+      const ok = result._tag === "Success" && result.value;
+      if (ok && capabilities.supportsAttachmentUploads)
+        releaseDraftAttachments(snapshot.attachments);
+      if (!ok) restoreComposerDraft(composerDraftTarget, { ...snapshot, draftText: promptAtSend });
+      redirectSendPreview?.(null);
+      if (result._tag === "Failure") {
+        const error = squashAtomCommandFailure(result);
+        setThreadError(
+          activeThread.id,
+          error instanceof Error ? error.message : m(msg("Could not send message.")),
+        );
+      }
+      for (const image of snapshot.images)
+        if (image.previewUrl.startsWith("blob:")) URL.revokeObjectURL(image.previewUrl);
+      if (!ok && isCurrentRouteThread()) {
+        const prompt =
+          useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.prompt ??
+          promptAtSend;
+        promptRef.current = prompt;
+        composerRef.current?.resetCursorState({ prompt });
+      }
+      return;
+    }
     if (onSideChat && sendCtx && sideChatCommand && sideChatDisabledReason === null) {
       const replyTo =
         useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;

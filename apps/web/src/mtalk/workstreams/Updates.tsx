@@ -11,7 +11,9 @@ export function WorkstreamUpdates({
   name,
   threads,
   digests,
+  carded,
 }: {
+  carded: ReadonlySet<string>;
   name: string;
   threads: readonly WorkstreamThread[];
   digests: readonly WorkstreamDigest[];
@@ -23,6 +25,7 @@ export function WorkstreamUpdates({
   const key = (t: WorkstreamThread) => `${threadKey(t)}:${t.updatedAt}`;
   const returns = threads.filter(
     (t) =>
+      !carded.has(threadKey(t)) &&
       !t.working &&
       !t.waiting &&
       !t.settledAt &&
