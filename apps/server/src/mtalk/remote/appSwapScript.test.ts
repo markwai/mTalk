@@ -151,5 +151,10 @@ it("ships the same swap in every caller, each setting its own inputs to the real
     for (const input of ["SOURCE_APP", "REOPEN", "UPDATE_TMP_DIR"]) {
       expect(before).toMatch(new RegExp(`^${input}=`, "m"));
     }
+    // Reading the input itself (`${APP_PATH:-…}`) would let an exported variable choose it.
+    for (const input of ["APP_PATH", "SOURCE_APP", "REOPEN", "UPDATE_TMP_DIR"]) {
+      expect(before).not.toMatch(new RegExp(`\\$\\{?${input}\\b`));
+      expect(APP_SWAP_SCRIPT).not.toMatch(new RegExp(`\\$\\{${input}:`));
+    }
   }
 });
