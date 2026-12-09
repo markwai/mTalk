@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -63,8 +64,32 @@ it.layer(layer)("workstream dispatch guard", (it) => {
         });
         assert.deepEqual((yield* projections.getThreadShell(threadId))?.tags, ["ws:Goal"]);
         const check = (shell: Parameters<typeof workstreamTargetRefusal>[0]) =>
-          workstreamTargetRefusal(shell, "Goal", false);
+          workstreamTargetRefusal(shell, "Goal", 0);
         assert.isUndefined(check(yield* projections.getThreadShell(threadId)));
+        const shell = (yield* projections.getThreadShell(threadId))!;
+        assert.equal(
+          workstreamTargetRefusal(
+            { ...shell, snoozedUntil: DateTime.makeUnsafe("2030-01-01T00:00:00Z") },
+            "Goal",
+            0,
+          ),
+          "That thread is snoozed.",
+        );
+        assert.isUndefined(
+          workstreamTargetRefusal(
+            { ...shell, snoozedUntil: DateTime.makeUnsafe("1970-01-01T00:00:00Z") },
+            "Goal",
+            1,
+          ),
+        );
+        assert.strictEqual(
+          workstreamTargetRefusal({ ...shell, archivedAt: DateTime.makeUnsafe(0) }, "Goal", 0),
+          "That thread is archived.",
+        );
+        assert.strictEqual(
+          workstreamTargetRefusal({ ...shell, pendingRuntimeRequest: {} as never }, "Goal", 0),
+          "That thread is awaiting an approval or question.",
+        );
         // Another device settles after preflight, before dispatch obtains the target lock.
         yield* orchestrator.dispatch({
           type: "thread.settle",

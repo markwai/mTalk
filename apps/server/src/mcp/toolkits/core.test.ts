@@ -1116,7 +1116,7 @@ const sendTargetId = ThreadId.make("send-target-thread");
 
 it.effect.each([
   { caller: [] as string[], mode: "auto" },
-  { caller: ["ws-lead:Garden"], mode: "queue" },
+  { caller: ["ws-lead:Garden"], mode: "denied" },
 ])("t3_thread_send_attachments from tags $caller uses $mode", ({ caller, mode }) => {
   const stored = ChatImageAttachment.make({
     type: "image",
@@ -1128,7 +1128,7 @@ it.effect.each([
   const modes: string[] = [];
   return Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
-    yield* server
+    const result = yield* server
       .callTool({
         name: "t3_thread_send_attachments",
         arguments: { threadId: sendTargetId, message: "See the file.", attachments: [stored] },
@@ -1137,7 +1137,8 @@ it.effect.each([
         Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
         Effect.provideService(McpSchema.McpServerClient, client),
       );
-    expect(modes).toEqual([mode]);
+    expect(modes).toEqual(mode === "denied" ? [] : [mode]);
+    if (mode === "denied") expect(result).toMatchObject({ isError: true });
   }).pipe(
     Effect.provide(
       McpHttpServer.layerAttachmentToolkit.pipe(
