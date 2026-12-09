@@ -10252,16 +10252,6 @@
   "a7e28cc09bb85621": "Ta bort utcheckning",
   "006696ad3b4cd3fd": "Ta bort projekt",
   "ece74a6a5db59887": ["Kunde inte ta bort ”", ["project"], "”"],
-  "6b790262919a7486": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " utcheckning"],
-        "other": [["count"], " utcheckningar"]
-      }
-    ]
-  ],
   "8ba15fd303692673": "Spara projektnamn",
   "5e8486b4fd70d886": "Organisera",
   "afe1ac560807e2bf": "Fäst",
@@ -10296,7 +10286,6 @@
   ],
   "d179fae673996bf1": "Tar bort projektposten och dess trådar. Filer på disken berörs inte.",
   "f6847180c0cc3391": ["Ta bort utcheckningen ", ["path"]],
-  "82c158f932fbb0db": "Välj ett projekt med filtret ovan för att hantera dess namn, utcheckningar och borttagning.",
   "fa38c677c3af4f00": "Projektet har ingen utcheckning i de valda anslutna miljöerna. Ändra filtret ovan.",
   "4614a422f1430cd7": "Namn",
   "89c5ab924f851b78": "Ta bort utcheckning",
@@ -12995,6 +12984,93 @@
   "140d294a5acdf408": "Your mTalk App",
   "d1d28fd5d1249473": "Fråga mTalk",
   "5ce496b0ac3b18c0": "Inställningschatt",
+  "322e0258b1d6b049": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " arbetskopia"],
+        "other": [["count"], " arbetskopior"]
+      }
+    ],
+    " · ",
+    [
+      "missing",
+      "plural",
+      {
+        "one": ["saknas på ", ["missing"], " maskin"],
+        "other": ["saknas på ", ["missing"], " maskiner"]
+      }
+    ]
+  ],
+  "6b790262919a7486": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " utcheckning"],
+        "other": [["count"], " utcheckningar"]
+      }
+    ]
+  ],
+  "87452ca88a2b658f": ["På ", ["machine"], " · offline, senast kända läge"],
+  "a833a6c23d7c8e90": ["Saknas på ", ["machine"], " · offline, senast kända läge"],
+  "9678dbe1bc0d4cb1": ["Klonar… · ", ["machine"]],
+  "21d5bc7c0f5169c7": ["Klonar ", ["percent"], "% · ", ["machine"]],
+  "6130508866a0f53a": ["Kunde inte lägga till på ", ["machine"]],
+  "2c0619d2b8edb8b4": "Ingen Git-fjärradress · kan inte klonas",
+  "05216c3e89162c2b": "Kodförrådet finns där",
+  "1fb31aae35b629f4": "Kan inte lägga till från den här enheten",
+  "c35dbba3b342ab3b": ["Finns inte på ", ["machine"]],
+  "a0c49f7de70029f7": "Välj ett projekt för att hantera dess namn, arbetskopior och borttagning.",
+  "d0ce484f794ecea0": ["Alla ", ["count"]],
+  "5b58fa3c0a4a729c": ["Saknas på en maskin ", ["count"]],
+  "20a8b2334440245d": ["Ersätt ", ["machine"]],
+  "c5dcf7a5f83a2671": "Välj maskiner",
+  "a2ba193e74ee5e1b": "den här maskinen",
+  "ebc24f494f76d897": "Saknas på valda maskiner",
+  "8c2590b6101212b3": "Inga projekt saknas på de visade maskinerna.",
+  "8a911530c3f27d8c": "Inga projekt ännu.",
+  "573fc9808abed4c2": [
+    "Saknas på ",
+    ["count"],
+    " av ",
+    ["total"],
+    " maskiner · ",
+    ["offline"],
+    " offline, senast kända läge"
+  ],
+  "3a4f0d38a64957fc": [
+    "Saknas på ",
+    ["machine"],
+    " · ",
+    ["offline"],
+    " offline, senast kända läge"
+  ],
+  "3ea6f71c1196775e": ["Saknas på ", ["count"], " av ", ["total"], " maskiner"],
+  "d6e182257887ae0f": "På båda maskinerna",
+  "277a96da5f7f2c03": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["På alla ", ["count"], " maskiner"]
+      }
+    ]
+  ],
+  "81af66aefaa13a99": "Lägg till på den här maskinen",
+  "f59291457362e7d0": "Lägg till",
+  "6a59578d19c67cc9": "Inga framsteg på ett tag",
+  "f1824d093fb46598": [
+    "Logga in under Inställningar → Versionshantering på ",
+    ["machine"],
+    ", eller använd SSH och försök igen."
+  ],
+  "9bf153093c8b3e70": "Försök igen",
+  "1cfb1c09a5b1898a": "Publicera kodförrådet eller lägg till mappen manuellt på den andra maskinen.",
+  "a4a0d41b7b8aefed": "Lägg till ett projekt på den maskinen och välj undermappen.",
+  "236ce07462b60377": "Ändra enhetens åtkomst under Inställningar → Delning och åtkomst på den maskinen.",
+  "4ac40c983e78ed7b": "När du lägger till klonas arkivet där med den maskinens egen Git-inloggning.",
   "85003b82bafd73a6": ["Kontrollerat för ", ["age"], " sedan"],
   "921e608e5fef7ef6": "Fel",
   "15166c1be00d83be": "Inte tillgänglig",

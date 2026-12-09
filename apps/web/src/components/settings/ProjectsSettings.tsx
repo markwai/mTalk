@@ -69,7 +69,7 @@ export function ProjectsSettings() {
       ) : (
         <SettingsPageContainer className="gap-6">
           <ProjectActionsSettings />
-          <SettingsScopeNotice inline target="project">
+          <SettingsScopeNotice inline target="project" projectParity>
             {gt`Choose a project to manage its name, icon, checkouts and actions.`}
           </SettingsScopeNotice>
         </SettingsPageContainer>

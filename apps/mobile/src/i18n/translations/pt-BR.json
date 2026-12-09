@@ -10346,16 +10346,6 @@
   "a7e28cc09bb85621": "Remover checkout",
   "006696ad3b4cd3fd": "Remover projeto",
   "ece74a6a5db59887": ["Falha ao remover \"", ["project"], "\""],
-  "6b790262919a7486": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " checkout"],
-        "other": [["count"], " checkouts"]
-      }
-    ]
-  ],
   "8ba15fd303692673": "Salvar nome do projeto",
   "5e8486b4fd70d886": "Organizar",
   "afe1ac560807e2bf": "Fixar",
@@ -10386,7 +10376,6 @@
   ],
   "d179fae673996bf1": "Exclui a entrada do projeto e as threads dela. Os arquivos no disco não são afetados.",
   "f6847180c0cc3391": ["Remover o checkout ", ["path"]],
-  "82c158f932fbb0db": "Escolha um projeto com o filtro acima para gerenciar o nome, os checkouts e a remoção dele.",
   "fa38c677c3af4f00": "Este projeto não tem checkout nos ambientes conectados selecionados. Altere o filtro acima.",
   "4614a422f1430cd7": "Nome",
   "89c5ab924f851b78": "Remover checkout",
@@ -13132,6 +13121,93 @@
   "140d294a5acdf408": "Your mTalk App",
   "d1d28fd5d1249473": "Perguntar ao mTalk",
   "5ce496b0ac3b18c0": "Chat de configurações",
+  "322e0258b1d6b049": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " checkout"],
+        "other": [["count"], " checkouts"]
+      }
+    ],
+    " · ",
+    [
+      "missing",
+      "plural",
+      {
+        "one": ["ausente em ", ["missing"], " máquina"],
+        "other": ["ausente em ", ["missing"], " máquinas"]
+      }
+    ]
+  ],
+  "6b790262919a7486": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " checkout"],
+        "other": [["count"], " checkouts"]
+      }
+    ]
+  ],
+  "87452ca88a2b658f": ["Em ", ["machine"], " · offline, último estado conhecido"],
+  "a833a6c23d7c8e90": ["Ausente em ", ["machine"], " · offline, último estado conhecido"],
+  "9678dbe1bc0d4cb1": ["Clonando… · ", ["machine"]],
+  "21d5bc7c0f5169c7": ["Clonando ", ["percent"], "% · ", ["machine"]],
+  "6130508866a0f53a": ["Não foi possível adicionar a ", ["machine"]],
+  "2c0619d2b8edb8b4": "Sem remoto Git · não pode ser clonado",
+  "05216c3e89162c2b": "O repositório está lá",
+  "1fb31aae35b629f4": "Não é possível adicionar deste dispositivo",
+  "c35dbba3b342ab3b": ["Não está em ", ["machine"]],
+  "a0c49f7de70029f7": "Escolha um projeto para gerenciar seu nome, checkouts e remoção.",
+  "d0ce484f794ecea0": ["Todos ", ["count"]],
+  "5b58fa3c0a4a729c": ["Ausentes em uma máquina ", ["count"]],
+  "20a8b2334440245d": ["Substituir ", ["machine"]],
+  "c5dcf7a5f83a2671": "Escolher máquinas",
+  "a2ba193e74ee5e1b": "esta máquina",
+  "ebc24f494f76d897": "Ausente nas máquinas selecionadas",
+  "8c2590b6101212b3": "Não faltam projetos nas máquinas mostradas.",
+  "8a911530c3f27d8c": "Ainda não há projetos.",
+  "573fc9808abed4c2": [
+    "Ausente em ",
+    ["count"],
+    " de ",
+    ["total"],
+    " máquinas · ",
+    ["offline"],
+    " offline, último estado conhecido"
+  ],
+  "3a4f0d38a64957fc": [
+    "Ausente em ",
+    ["machine"],
+    " · ",
+    ["offline"],
+    " offline, último estado conhecido"
+  ],
+  "3ea6f71c1196775e": ["Ausente em ", ["count"], " de ", ["total"], " máquinas"],
+  "d6e182257887ae0f": "Nas duas máquinas",
+  "277a96da5f7f2c03": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Nas ", ["count"], " máquinas"]
+      }
+    ]
+  ],
+  "81af66aefaa13a99": "Adicionar a esta máquina",
+  "f59291457362e7d0": "Adicionar",
+  "6a59578d19c67cc9": "Sem progresso há algum tempo",
+  "f1824d093fb46598": [
+    "Entre em Configurações → Controle de versão em ",
+    ["machine"],
+    ", ou use SSH e tente novamente."
+  ],
+  "9bf153093c8b3e70": "Tentar novamente",
+  "1cfb1c09a5b1898a": "Publique o repositório ou adicione a pasta manualmente na outra máquina.",
+  "a4a0d41b7b8aefed": "Adicione um projeto nessa máquina e escolha a subpasta.",
+  "236ce07462b60377": "Altere o acesso deste dispositivo em Configurações → Compartilhamento e acesso nessa máquina.",
+  "4ac40c983e78ed7b": "Ao adicionar, o repositório é clonado nessa máquina com as credenciais Git dela.",
   "85003b82bafd73a6": ["Verificado há ", ["age"]],
   "921e608e5fef7ef6": "Erro",
   "15166c1be00d83be": "Indisponível",

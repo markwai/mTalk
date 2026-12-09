@@ -1,6 +1,7 @@
 import "~/index.css";
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
+import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -11,6 +12,7 @@ const fixture = vi.hoisted(() => ({
   route: {} as unknown,
   repos: [] as Array<string>,
   failSyncOn: null as string | null,
+  failUpdateConfig: false,
   calls: [] as Array<{ command: string; value: { environmentId: string } }>,
   toasts: [] as Array<{ type: string; title: string; description?: string }>,
 }));
@@ -84,6 +86,9 @@ vi.mock(import("../state/use-atom-command"), async () => ({
         };
       }
       if (command === "status") return { _tag: "Failure", cause: new Error("unused") };
+      if (command === "update-config" && fixture.failUpdateConfig) {
+        return { _tag: "Failure", cause: Cause.fail(new Error("Expected string")) };
+      }
       return { _tag: "Success", value: {} };
     };
     commands.set(command, run as never);
@@ -101,6 +106,7 @@ function reset(route: unknown) {
   fixture.route = route;
   fixture.repos = [];
   fixture.failSyncOn = null;
+  fixture.failUpdateConfig = false;
   fixture.calls.length = 0;
   fixture.toasts.length = 0;
 }
@@ -158,4 +164,41 @@ it("says when the search host did not sync instead of reporting zero peers", asy
     type: "success",
     description: "3 local threads updated · 2 peers synced",
   });
+});
+
+it("omits an untouched clone folder and sends null to clear an edited override", async () => {
+  reset(hostRoute);
+  await using _screen = await mount();
+  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  expect(fixture.calls.find((call) => call.command === "update-config")?.value).toMatchObject({
+    input: {},
+  });
+  expect(fixture.calls.find((call) => call.command === "update-config")?.value).not.toHaveProperty(
+    "input.defaultCloneRoot",
+  );
+  await page.getByRole("textbox", { name: "Default Clone Root" }).fill("~/Pinned");
+  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  expect(
+    fixture.calls.filter((call) => call.command === "update-config").at(-1)?.value,
+  ).toHaveProperty("input.defaultCloneRoot", "~/Pinned");
+  await page.getByRole("textbox", { name: "Default Clone Root" }).fill("");
+  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  expect(
+    fixture.calls.filter((call) => call.command === "update-config").at(-1)?.value,
+  ).toHaveProperty("input.defaultCloneRoot", null);
+});
+
+it("reports a rejected save instead of claiming the settings were saved", async () => {
+  reset(hostRoute);
+  fixture.failUpdateConfig = true;
+  await using _screen = await mount();
+  await page.getByRole("textbox", { name: "Default Clone Root" }).fill("");
+  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  await vi.waitFor(() => expect(fixture.toasts).toHaveLength(1));
+  expect(fixture.toasts[0]).toMatchObject({
+    type: "error",
+    title: "Failed to save fleet settings",
+    description: "Expected string",
+  });
+  expect(fixture.toasts.some((toast) => toast.title === "Fleet settings saved")).toBe(false);
 });

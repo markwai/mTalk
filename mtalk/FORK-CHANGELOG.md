@@ -757,3 +757,74 @@ Last synced with upstream: `c91e94830d` (2026-12-08).
 - **Still works when:** `packages/contracts/src/settings.test.ts` (`composer context strip default`),
   `apps/desktop/src/settings/DesktopClientSettings.test.ts`, and
   `apps/web/src/components/ChatView.machinePick.browser.test.tsx` pass.
+
+### Project parity in Settings (web and desktop)
+
+- **What it does:** Projects shows repository presence across saved machines, up to three machine
+  columns with a remembered swap menu, a missing filter, and a scoped missing group. Checkouts
+  lists missing machines and repository checkouts outside the current sidebar group. Add reuses
+  tracked cloning while Settings stays open, with progress, file-copy errors, cancel and retry.
+- **Upstream files touched:** `packages/client-runtime/package.json` exports the pure fork model;
+  `apps/web/src/components/settings/ProjectsSettings.tsx` enables the chooser hook in
+  `SettingsScopeNotice.tsx`; `ProjectSettingsPanel.tsx` adds the checkout rows;
+  `AddProjectToMachineDialog.tsx` adds the stay-on-page option and omits ignored-file listing for
+  offline sources; `apps/web/src/lib/addProjectToMachine.ts` exposes existing file-copy state;
+  `apps/web/src/components/settings/settingsSearch.ts`, `SettingsSidebarNav.tsx`, and
+  `apps/web/src/components/CommandPaletteSettingsItems.tsx` expose the missing-filter entry;
+  `apps/web/src/i18n/translations/*.json` contain the copy.
+  `ProjectSettingsPanel.logic.test.ts` aligns two existing expectations with mTalk branding.
+  `AddProjectToMachineDialog.browser.test.tsx` covers staying in Settings and offline sources;
+  `ProjectSettingsPanel.browser.test.tsx` supplies full environment fixtures and covers unpaired
+  machines and filtering scratch rows.
+  Fork-only implementation: `packages/client-runtime/src/mtalk/projectParity*` and
+  `apps/web/src/mtalk/projects/`; `FleetSettingsPanel.tsx` links to the list and saves the clone folder only when edited.
+- **On conflict:** keep the upstream chooser and checkout controls, reapply the small fork hooks,
+  and retain the dialog option without changing existing Run on navigation. Presence uses the
+  repository identity of origin. The web list reads the primary catalog once to name unpaired Macs;
+  presence has no polling.
+- **Still works when:** parity model tests and targeted Settings checks pass; a real client shows
+  missing machines and can clone, cancel and retry while staying in Settings.
+
+### Project parity catalog and agent clones
+
+- **What it does:** the fleet catalog replaces presence on every sync, preserves every checkout,
+  separates non-GitHub hosts, and reports machine reachability and last sync. GitHub keeps its
+  `owner/repo` keys; existing fleet-index databases migrate in place. Agent repository adds use
+  the UI's tracked clone and Add project folder, wait by default, and accept linked callers under
+  the same full-access rule as `t3_project_create`.
+- **Upstream files touched:** `apps/server/src/ws.ts` calls the extracted
+  `apps/server/src/project/ProjectCloneStart.ts` with the same registration and enrichment hooks;
+  `packages/contracts/src/mtalk/fleet.ts`
+  adds optional machines and wait fields, and nullable clone-root patches to clear an override.
+  `evals/mcp-tool-use/run.ts`, its README and fleet cases
+  expose and exercise the real fleet tools. Fork implementation lives in `apps/server/src/mtalk/fleet/`.
+- **On conflict:** keep clone behavior upstream owns in one shared start function used by WebSocket
+  and fleet callers. Preserve GitHub key compatibility, per-project presence and optional wire fields. Never migrate the main state database for this index.
+- **Still works when:** targeted `Fleet.test.ts` and `ProjectCloneTracker.test.ts` pass; the three `mtalk-fleet` eval cases cover catalog freshness and
+  waiting versus background clones.
+
+### Project parity in Settings (mobile)
+
+- **What it does:** Settings → Code → Projects lists projects and missing machines, keeps offline
+  last-known presence, and offers Add, clone progress, Cancel and Retry. A remembered machine picker
+  swaps the three machines judged by the list; Checkouts still shows every saved machine. Scratch
+  folders stay in their own No project group without parity.
+- **Upstream files touched:**
+  `apps/mobile/src/features/settings/SettingsProjectOverviewRouteScreen.tsx` mounts the fork list,
+  adds All projects, a parity checkout count and extra machine rows, and permits cached-only project
+  pages. `apps/mobile/src/features/projects/AddProjectDestinationRoute.tsx` and
+  `AddProjectScreen.tsx` accept an opt-in return-to-Settings flag; the existing
+  `AddProjectScreen.test.ts` proves that path never opens a draft.
+  `apps/mobile/src/persistence/mobile-preferences.ts` stores the shown machine IDs per device.
+  Clone streams retain upstream's shared idle lifetime for all mobile consumers.
+  `apps/mobile/src/i18n/translations/*.json` contain the localized copy.
+  Fork-only implementation: `apps/mobile/src/mtalk/projects/`. The existing pure
+  `packages/client-runtime/src/mtalk/projectParity.ts` now chooses the latest settled clone record
+  so a successful retry into another folder supersedes an earlier failure; its regression test
+  covers that case.
+- **On conflict:** preserve upstream project editing and filter menus; reapply the small fork
+  hooks. Keep return-to-Settings opt-in so existing clone and handoff navigation stays intact.
+  Reuse project snapshots and clone streams, with no new request, timer, contract or mobile file copy.
+- **Still works when:** mobile and shared parity tests pass, the mobile catalogs validate, and a
+  real phone and iPad can browse all machines, add a missing checkout and stay in Settings while
+  cloning, cancelling and retrying.

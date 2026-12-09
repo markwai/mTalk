@@ -1,3 +1,9 @@
+import { ProjectParityList } from "../../mtalk/projects/ProjectParityList";
+import {
+  ProjectParityCheckouts,
+  ProjectParityCheckoutCount,
+} from "../../mtalk/projects/ProjectParityCheckouts";
+import { useProjectParity, type MobileProjectParity } from "../../mtalk/projects/useProjectParity";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { T, useGT, plural, part } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -53,6 +59,7 @@ import { m } from "../../i18n/messages";
 export function SettingsProjectOverviewRouteScreen() {
   const gt = useGT();
   const environmentMenu = useSettingsEnvironmentMenu();
+  const parity = useProjectParity();
   const insets = useSafeAreaInsets();
   const [isRemoving, setIsRemoving] = useState(false);
   const removalPending = useRef(false);
@@ -69,6 +76,7 @@ export function SettingsProjectOverviewRouteScreen() {
   const {
     availableTargets,
     selectedTargets,
+    selectedIds,
     projectGroups,
     selectedProjectKey,
     selectProject,
@@ -84,10 +92,16 @@ export function SettingsProjectOverviewRouteScreen() {
   };
   const group = projectGroups.find((entry) => entry.key === selectedProjectKey);
   const selectedEnvironmentIds = new Set(selectedTargets.map((entry) => entry.environmentId));
-  const members =
+  const scopedMembers =
     group?.members
       .map((entry) => entry.project)
       .filter((project) => selectedEnvironmentIds.has(project.environmentId)) ?? [];
+
+  // With no machine picked, a project known only from offline machines still opens.
+  const members =
+    scopedMembers.length > 0 || selectedIds !== null
+      ? scopedMembers
+      : (group?.members.map((entry) => entry.project) ?? []);
 
   return (
     <SettingsScreen title={gt`Projects`} menus={[environmentMenu]}>
@@ -99,9 +113,7 @@ export function SettingsProjectOverviewRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {selectedProjectKey === null ? (
-          <Text className="px-2 text-base text-foreground-muted">
-            <T>Choose a project with the filter above to manage its name, checkouts and removal.</T>
-          </Text>
+          <ProjectParityList parity={parity} />
         ) : !group || members.length === 0 ? (
           <Text className="px-2 text-base text-foreground-muted">
             <T>
@@ -111,6 +123,8 @@ export function SettingsProjectOverviewRouteScreen() {
           </Text>
         ) : (
           <ProjectOverviewContent
+            parity={parity}
+            onAllProjects={() => selectProject(null)}
             key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}
             members={members}
             group={group}
@@ -131,6 +145,8 @@ export function SettingsProjectOverviewRouteScreen() {
 }
 
 function ProjectOverviewContent(props: {
+  readonly parity: MobileProjectParity;
+  readonly onAllProjects: () => void;
   readonly members: readonly EnvironmentProject[];
   /** Pin and archive belong to the whole project, even when the filter picks one machine. */
   readonly group: ProjectGroup;
@@ -156,6 +172,9 @@ function ProjectOverviewContent(props: {
   const [isSaving, setIsSaving] = useState(false);
   const threads = useThreadShells();
   const allMembers = props.group.members.map((member) => member.project);
+  const checkoutMembers = allMembers.filter((member) =>
+    props.connectedTargets.some((target) => target.environmentId === member.environmentId),
+  );
   // Your mTalk App is reserved: no rename, archive or removal (A12).
   const reserved = allMembers.some(isMtalkAppProject);
   const removableEnvironments = useEnvironmentsWithScope(allMembers, AuthOrchestrationOperateScope);
@@ -324,6 +343,12 @@ function ProjectOverviewContent(props: {
 
   return (
     <>
+      <Button
+        label={gt`All projects`}
+        icon="chevron.left"
+        tone="text"
+        onPress={props.onAllProjects}
+      />
       <View className="flex-row items-center gap-4 px-2">
         <ProjectFavicon
           environmentId={representative.environmentId}
@@ -337,15 +362,12 @@ function ProjectOverviewContent(props: {
           <Text className="text-xl font-t3-semibold text-foreground" numberOfLines={2}>
             {displayName}
           </Text>
-          <Text className="text-sm text-foreground-muted">
-            {gt`${plural(
-              { count: props.members.length },
-              {
-                one: part`${{ count: props.members.length }} checkout`,
-                other: part`${{ count: props.members.length }} checkouts`,
-              },
-            )}`}
-          </Text>
+          <ProjectParityCheckoutCount
+            count={allMembers.length}
+            missing={
+              props.parity.rows.find((row) => row.group.key === props.group.key)?.missingCount ?? 0
+            }
+          />
         </View>
       </View>
 
@@ -405,8 +427,8 @@ function ProjectOverviewContent(props: {
       ) : null}
 
       <SettingsSection title={gt`Checkouts`}>
-        {props.members.map((member, index) => {
-          const environment = props.environments.find(
+        {checkoutMembers.map((member, index) => {
+          const environment = props.connectedTargets.find(
             (entry) => entry.environmentId === member.environmentId,
           );
           return (
@@ -441,6 +463,11 @@ function ProjectOverviewContent(props: {
             </View>
           );
         })}
+        <ProjectParityCheckouts
+          parity={props.parity}
+          projectKey={props.group.key}
+          members={checkoutMembers}
+        />
       </SettingsSection>
       {props.members.map((member) => {
         const environment = props.environments.find(

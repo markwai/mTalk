@@ -1,3 +1,4 @@
+import { ProjectParityList } from "../../mtalk/projects/ProjectParityList";
 import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
@@ -37,10 +38,12 @@ export function SettingsScopeNotice({
   targetId,
   eligibleEnvironmentIds,
   inline = false,
+  projectParity = false,
 }: {
   children: string;
   /** Renders inside a section instead of as its own page. */
   inline?: boolean;
+  projectParity?: boolean;
   target: "environment" | "all" | "project" | "checkout";
   targetId?: string;
   eligibleEnvironmentIds?: readonly EnvironmentId[];
@@ -182,5 +185,9 @@ export function SettingsScopeNotice({
       </div>
     </div>
   );
+  if (target === "project" && projectParity && !targetId) {
+    const parity = <ProjectParityList description={children} />;
+    return inline ? parity : <SettingsPageContainer>{parity}</SettingsPageContainer>;
+  }
   return inline ? notice : <SettingsPageContainer>{notice}</SettingsPageContainer>;
 }

@@ -10172,16 +10172,6 @@
   "a7e28cc09bb85621": "Remove checkout",
   "006696ad3b4cd3fd": "Remove project",
   "ece74a6a5db59887": ["Failed to remove \"", ["project"], "\""],
-  "6b790262919a7486": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " checkout"],
-        "other": [["count"], " checkouts"]
-      }
-    ]
-  ],
   "8ba15fd303692673": "Save project name",
   "5e8486b4fd70d886": "Organize",
   "afe1ac560807e2bf": "Pin",
@@ -10211,7 +10201,6 @@
   ],
   "d179fae673996bf1": "Deletes the project entry and its threads. Files on disk are not touched.",
   "f6847180c0cc3391": ["Remove checkout ", ["path"]],
-  "82c158f932fbb0db": "Choose a project with the filter above to manage its name, checkouts and removal.",
   "fa38c677c3af4f00": "This project has no checkout on the selected connected environments. Change the filter above.",
   "4614a422f1430cd7": "Name",
   "89c5ab924f851b78": "Remove checkout",
@@ -12926,6 +12915,87 @@
   "140d294a5acdf408": "Your mTalk App",
   "d1d28fd5d1249473": "Ask mTalk",
   "5ce496b0ac3b18c0": "Settings chat",
+  "322e0258b1d6b049": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " checkout"],
+        "other": [["count"], " checkouts"]
+      }
+    ],
+    " · ",
+    [
+      "missing",
+      "plural",
+      {
+        "one": ["not on ", ["missing"], " machine"],
+        "other": ["not on ", ["missing"], " machines"]
+      }
+    ]
+  ],
+  "6b790262919a7486": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " checkout"],
+        "other": [["count"], " checkouts"]
+      }
+    ]
+  ],
+  "87452ca88a2b658f": ["On ", ["machine"], " · offline, last known"],
+  "a833a6c23d7c8e90": ["Not on ", ["machine"], " · offline, last known"],
+  "9678dbe1bc0d4cb1": ["Cloning… · ", ["machine"]],
+  "21d5bc7c0f5169c7": ["Cloning ", ["percent"], "% · ", ["machine"]],
+  "6130508866a0f53a": ["Couldn't add to ", ["machine"]],
+  "2c0619d2b8edb8b4": "No Git remote · can't be cloned",
+  "05216c3e89162c2b": "Repository is there",
+  "1fb31aae35b629f4": "Can't add from this device",
+  "c35dbba3b342ab3b": ["Not on ", ["machine"]],
+  "a0c49f7de70029f7": "Choose a project to manage its name, checkouts and removal.",
+  "d0ce484f794ecea0": ["All ", ["count"]],
+  "5b58fa3c0a4a729c": ["Missing on a machine ", ["count"]],
+  "20a8b2334440245d": ["Replace ", ["machine"]],
+  "c5dcf7a5f83a2671": "Choose machines",
+  "a2ba193e74ee5e1b": "this machine",
+  "ebc24f494f76d897": "Not on selected machines",
+  "8c2590b6101212b3": "No projects missing on the shown machines.",
+  "8a911530c3f27d8c": "No projects yet.",
+  "573fc9808abed4c2": [
+    "Not on ",
+    ["count"],
+    " of ",
+    ["total"],
+    " machines · ",
+    ["offline"],
+    " offline, last known"
+  ],
+  "3a4f0d38a64957fc": ["Not on ", ["machine"], " · ", ["offline"], " offline, last known"],
+  "3ea6f71c1196775e": ["Not on ", ["count"], " of ", ["total"], " machines"],
+  "d6e182257887ae0f": "On both machines",
+  "277a96da5f7f2c03": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["On all ", ["count"], " machines"]
+      }
+    ]
+  ],
+  "81af66aefaa13a99": "Add to this machine",
+  "f59291457362e7d0": "Add",
+  "6a59578d19c67cc9": "No progress for a while",
+  "f1824d093fb46598": [
+    "Sign in under Settings → Source control on ",
+    ["machine"],
+    ", or use SSH, then Retry."
+  ],
+  "9bf153093c8b3e70": "Retry",
+  "1cfb1c09a5b1898a": "Publish the repository or add the folder by hand on the other machine.",
+  "a4a0d41b7b8aefed": "Add project on that machine and pick the subfolder.",
+  "236ce07462b60377": "Change this device's access under Settings → Sharing & access on that machine.",
+  "4ac40c983e78ed7b": "Adding clones the repository there with that machine's own Git sign-in.",
   "85003b82bafd73a6": ["Checked ", ["age"], " ago"],
   "921e608e5fef7ef6": "Error",
   "15166c1be00d83be": "Unavailable",

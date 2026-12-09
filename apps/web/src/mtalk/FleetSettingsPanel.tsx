@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import type { FleetListReposResult, FleetStatusResult } from "@t3tools/contracts";
 import { T, Var, useGT } from "gt-react";
@@ -53,6 +55,7 @@ export function FleetSettingsPanel() {
 
   const [maxMirrorMb, setMaxMirrorMb] = useState("100");
   const [defaultCloneRoot, setDefaultCloneRoot] = useState("~/Documents");
+  const [cloneRootEdited, setCloneRootEdited] = useState(false);
   const [syncIntervalSec, setSyncIntervalSec] = useState("60");
 
   const [newRepo, setNewRepo] = useState("");
@@ -78,6 +81,7 @@ export function FleetSettingsPanel() {
           setStatus(s.value);
           setMaxMirrorMb(String(Math.round(s.value.config.maxMirrorBytes / (1024 * 1024))));
           setDefaultCloneRoot(s.value.config.defaultCloneRoot);
+          setCloneRootEdited(false);
           setSyncIntervalSec(String(s.value.config.syncIntervalSeconds));
         }
         if (r._tag === "Success") setRepoList(r.value);
@@ -93,31 +97,37 @@ export function FleetSettingsPanel() {
   if (!primaryEnvironmentId) return null;
   const isSearchHost = status?.isSearchHost === true;
 
+  const showSaveError = (err: unknown) =>
+    toastManager.add({
+      type: "error",
+      title: gt`Failed to save fleet settings`,
+      description: err instanceof Error ? err.message : String(err),
+    });
+
   const handleSaveConfig = async () => {
     setSaving(true);
     try {
       const mb = Math.max(5, Number.parseInt(maxMirrorMb, 10) || 100);
       const interval = Math.max(15, Number.parseInt(syncIntervalSec, 10) || 60);
-      await updateConfig({
+      const res = await updateConfig({
         environmentId: primaryEnvironmentId,
         input: {
-          defaultCloneRoot: defaultCloneRoot.trim() || "~/Documents",
+          ...(cloneRootEdited ? { defaultCloneRoot: defaultCloneRoot.trim() || null } : {}),
           ...(isSearchHost
             ? { maxMirrorBytes: mb * 1024 * 1024, syncIntervalSeconds: interval }
             : {}),
         },
       });
-      toastManager.add({ type: "success", title: gt`Fleet settings saved` });
-      triggerRefresh();
+      if (res._tag === "Failure") {
+        showSaveError(squashAtomCommandFailure(res));
+      } else {
+        toastManager.add({ type: "success", title: gt`Fleet settings saved` });
+        triggerRefresh();
+      }
     } catch (err) {
-      toastManager.add({
-        type: "error",
-        title: gt`Failed to save fleet settings`,
-        description: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setSaving(false);
+      showSaveError(err);
     }
+    setSaving(false);
   };
 
   const handleSyncNow = async () => {
@@ -159,9 +169,8 @@ export function FleetSettingsPanel() {
         title: gt`Fleet sync failed`,
         description: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setSyncing(false);
     }
+    setSyncing(false);
   };
 
   const handleAddRepo = async () => {
@@ -248,9 +257,8 @@ export function FleetSettingsPanel() {
         title: gt`Failed to clone ${{ repository }}`,
         description: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      setCloningRepo(null);
     }
+    setCloningRepo(null);
   };
 
   return (
@@ -286,7 +294,10 @@ export function FleetSettingsPanel() {
             <Input
               size="sm"
               value={defaultCloneRoot}
-              onChange={(e) => setDefaultCloneRoot(e.target.value)}
+              onChange={(e) => {
+                setDefaultCloneRoot(e.target.value);
+                setCloneRootEdited(true);
+              }}
               placeholder="~/Documents"
             />
           </label>
@@ -361,6 +372,22 @@ export function FleetSettingsPanel() {
           <Button size="sm" variant="outline" onClick={() => setShowImport((prev) => !prev)}>
             <UploadIcon className="mr-1.5 size-3.5" />
             <T>Import repos.json</T>
+          </Button>
+        </div>
+
+        <div>
+          <Button
+            size="sm"
+            variant="link"
+            render={
+              <Link
+                to="/settings/projects"
+                hash="projects-missing"
+                search={{ project: undefined, machine: undefined, checkout: undefined }}
+              />
+            }
+          >
+            <T>See which machines have each project</T>
           </Button>
         </div>
 

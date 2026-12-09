@@ -10398,16 +10398,6 @@
   "a7e28cc09bb85621": "Supprimer le checkout",
   "006696ad3b4cd3fd": "Retirer le projet",
   "ece74a6a5db59887": ["Échec de la suppression de « ", ["project"], " »"],
-  "6b790262919a7486": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " checkout"],
-        "other": [["count"], " checkouts"]
-      }
-    ]
-  ],
   "8ba15fd303692673": "Enregistrer le nom du projet",
   "5e8486b4fd70d886": "Organiser",
   "afe1ac560807e2bf": "Épingler",
@@ -10438,7 +10428,6 @@
   ],
   "d179fae673996bf1": "Supprime l’entrée du projet et ses fils. Les fichiers sur le disque ne sont pas touchés.",
   "f6847180c0cc3391": ["Supprimer le checkout ", ["path"]],
-  "82c158f932fbb0db": "Choisissez un projet avec le filtre ci-dessus pour gérer son nom, ses checkouts et sa suppression.",
   "fa38c677c3af4f00": "Ce projet n’a aucun checkout dans les environnements connectés sélectionnés. Modifiez le filtre ci-dessus.",
   "4614a422f1430cd7": "Nom",
   "89c5ab924f851b78": "Supprimer le checkout",
@@ -13185,6 +13174,93 @@
   "140d294a5acdf408": "Your mTalk App",
   "d1d28fd5d1249473": "Demander à mTalk",
   "5ce496b0ac3b18c0": "Chat des paramètres",
+  "322e0258b1d6b049": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " copie de travail"],
+        "other": [["count"], " copies de travail"]
+      }
+    ],
+    " · ",
+    [
+      "missing",
+      "plural",
+      {
+        "one": ["absent de ", ["missing"], " machine"],
+        "other": ["absent de ", ["missing"], " machines"]
+      }
+    ]
+  ],
+  "6b790262919a7486": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " checkout"],
+        "other": [["count"], " checkouts"]
+      }
+    ]
+  ],
+  "87452ca88a2b658f": ["Sur ", ["machine"], " · hors ligne, dernier état connu"],
+  "a833a6c23d7c8e90": ["Absent de ", ["machine"], " · hors ligne, dernier état connu"],
+  "9678dbe1bc0d4cb1": ["Clonage… · ", ["machine"]],
+  "21d5bc7c0f5169c7": ["Clonage à ", ["percent"], "% · ", ["machine"]],
+  "6130508866a0f53a": ["Impossible d’ajouter à ", ["machine"]],
+  "2c0619d2b8edb8b4": "Aucun dépôt distant Git · clonage impossible",
+  "05216c3e89162c2b": "Le dépôt est présent",
+  "1fb31aae35b629f4": "Impossible d’ajouter depuis cet appareil",
+  "c35dbba3b342ab3b": ["Absent de ", ["machine"]],
+  "a0c49f7de70029f7": "Choisissez un projet pour gérer son nom, ses copies de travail et sa suppression.",
+  "d0ce484f794ecea0": ["Tous ", ["count"]],
+  "5b58fa3c0a4a729c": ["Absents d’une machine ", ["count"]],
+  "20a8b2334440245d": ["Remplacer ", ["machine"]],
+  "c5dcf7a5f83a2671": "Choisir les machines",
+  "a2ba193e74ee5e1b": "cette machine",
+  "ebc24f494f76d897": "Absent des machines sélectionnées",
+  "8c2590b6101212b3": "Aucun projet ne manque sur les machines affichées.",
+  "8a911530c3f27d8c": "Aucun projet pour le moment.",
+  "573fc9808abed4c2": [
+    "Absent de ",
+    ["count"],
+    " machines sur ",
+    ["total"],
+    " · ",
+    ["offline"],
+    " hors ligne, dernier état connu"
+  ],
+  "3a4f0d38a64957fc": [
+    "Absent de ",
+    ["machine"],
+    " · ",
+    ["offline"],
+    " hors ligne, dernier état connu"
+  ],
+  "3ea6f71c1196775e": ["Absent de ", ["count"], " machines sur ", ["total"]],
+  "d6e182257887ae0f": "Sur les deux machines",
+  "277a96da5f7f2c03": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Sur les ", ["count"], " machines"]
+      }
+    ]
+  ],
+  "81af66aefaa13a99": "Ajouter à cette machine",
+  "f59291457362e7d0": "Ajouter",
+  "6a59578d19c67cc9": "Aucune progression depuis un moment",
+  "f1824d093fb46598": [
+    "Connectez-vous dans Réglages → Gestion de versions sur ",
+    ["machine"],
+    ", ou utilisez SSH, puis réessayez."
+  ],
+  "9bf153093c8b3e70": "Réessayer",
+  "1cfb1c09a5b1898a": "Publiez le dépôt ou ajoutez le dossier manuellement sur l’autre machine.",
+  "a4a0d41b7b8aefed": "Ajoutez un projet sur cette machine et choisissez le sous-dossier.",
+  "236ce07462b60377": "Modifiez l’accès de cet appareil dans Réglages → Partage et accès sur cette machine.",
+  "4ac40c983e78ed7b": "L’ajout clone le dépôt sur cette machine avec ses propres identifiants Git.",
   "85003b82bafd73a6": ["Vérifié il y a ", ["age"]],
   "921e608e5fef7ef6": "Erreur",
   "15166c1be00d83be": "Indisponible",

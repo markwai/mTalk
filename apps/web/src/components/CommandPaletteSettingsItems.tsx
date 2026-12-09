@@ -43,6 +43,9 @@ export function useCommandPaletteSettingsItems(
     run: async () => {
       await navigate({
         to: item.to,
+        ...(item.id === "projects-missing"
+          ? { search: { project: undefined, machine: undefined, checkout: undefined } }
+          : {}),
         hash: item.targetId ?? item.id,
         replace: pathname === item.to,
         hashScrollIntoView: false,

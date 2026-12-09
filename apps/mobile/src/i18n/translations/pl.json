@@ -11357,18 +11357,6 @@
   "a7e28cc09bb85621": "Usuń checkout",
   "006696ad3b4cd3fd": "Usuń projekt",
   "ece74a6a5db59887": ["Nie udało się usunąć „", ["project"], "”"],
-  "6b790262919a7486": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " checkouty"],
-        "many": [["count"], " checkoutów"],
-        "one": [["count"], " checkout"],
-        "other": [["count"], " checkoutów"]
-      }
-    ]
-  ],
   "8ba15fd303692673": "Zapisz nazwę projektu",
   "5e8486b4fd70d886": "Organizuj",
   "afe1ac560807e2bf": "Przypnij",
@@ -11408,7 +11396,6 @@
   ],
   "d179fae673996bf1": "Usuwa wpis projektu i jego wątki. Pliki na dysku pozostają nietknięte.",
   "f6847180c0cc3391": ["Usuń checkout ", ["path"]],
-  "82c158f932fbb0db": "Wybierz projekt filtrem powyżej, aby zarządzać jego nazwą, checkoutami i usuwaniem.",
   "fa38c677c3af4f00": "Ten projekt nie ma checkoutu na wybranych połączonych środowiskach. Zmień filtr powyżej.",
   "4614a422f1430cd7": "Nazwa",
   "89c5ab924f851b78": "Usuń checkout",
@@ -14217,6 +14204,91 @@
   "140d294a5acdf408": "Your mTalk App",
   "d1d28fd5d1249473": "Zapytaj mTalk",
   "5ce496b0ac3b18c0": "Czat ustawień",
+  "322e0258b1d6b049": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kopia robocza"],
+        "other": [["count"], " kopii roboczych"],
+        "few": [["count"], " kopie robocze"],
+        "many": [["count"], " kopii roboczych"]
+      }
+    ],
+    " · ",
+    [
+      "missing",
+      "plural",
+      {
+        "one": ["brak na ", ["missing"], " maszynie"],
+        "other": ["brak na ", ["missing"], " maszynach"]
+      }
+    ]
+  ],
+  "6b790262919a7486": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " checkouty"],
+        "many": [["count"], " checkoutów"],
+        "one": [["count"], " checkout"],
+        "other": [["count"], " checkoutów"]
+      }
+    ]
+  ],
+  "87452ca88a2b658f": ["Na ", ["machine"], " · offline, ostatni znany stan"],
+  "a833a6c23d7c8e90": ["Brak na ", ["machine"], " · offline, ostatni znany stan"],
+  "9678dbe1bc0d4cb1": ["Klonowanie… · ", ["machine"]],
+  "21d5bc7c0f5169c7": ["Klonowanie ", ["percent"], "% · ", ["machine"]],
+  "6130508866a0f53a": ["Nie udało się dodać na ", ["machine"]],
+  "2c0619d2b8edb8b4": "Brak zdalnego repozytorium Git · nie można sklonować",
+  "05216c3e89162c2b": "Repozytorium jest na miejscu",
+  "1fb31aae35b629f4": "Nie można dodać z tego urządzenia",
+  "c35dbba3b342ab3b": ["Brak na ", ["machine"]],
+  "a0c49f7de70029f7": "Wybierz projekt, aby zarządzać jego nazwą, kopiami roboczymi i usuwaniem.",
+  "d0ce484f794ecea0": ["Wszystkie ", ["count"]],
+  "5b58fa3c0a4a729c": ["Brak na maszynie ", ["count"]],
+  "20a8b2334440245d": ["Zastąp ", ["machine"]],
+  "c5dcf7a5f83a2671": "Wybierz maszyny",
+  "a2ba193e74ee5e1b": "tej maszynie",
+  "ebc24f494f76d897": "Brak na wybranych maszynach",
+  "8c2590b6101212b3": "Na widocznych maszynach nie brakuje żadnych projektów.",
+  "8a911530c3f27d8c": "Nie ma jeszcze projektów.",
+  "573fc9808abed4c2": [
+    "Brak na ",
+    ["count"],
+    " z ",
+    ["total"],
+    " maszyn · ",
+    ["offline"],
+    " offline, ostatni znany stan"
+  ],
+  "3a4f0d38a64957fc": ["Brak na ", ["machine"], " · ", ["offline"], " offline, ostatni znany stan"],
+  "3ea6f71c1196775e": ["Brak na ", ["count"], " z ", ["total"], " maszyn"],
+  "d6e182257887ae0f": "Na obu maszynach",
+  "277a96da5f7f2c03": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Na wszystkich ", ["count"], " maszynach"]
+      }
+    ]
+  ],
+  "81af66aefaa13a99": "Dodaj na tę maszynę",
+  "f59291457362e7d0": "Dodaj",
+  "6a59578d19c67cc9": "Od pewnego czasu brak postępu",
+  "f1824d093fb46598": [
+    "Zaloguj się w Ustawienia → Kontrola wersji na ",
+    ["machine"],
+    " lub użyj SSH, a następnie spróbuj ponownie."
+  ],
+  "9bf153093c8b3e70": "Ponów",
+  "1cfb1c09a5b1898a": "Opublikuj repozytorium lub ręcznie dodaj folder na drugiej maszynie.",
+  "a4a0d41b7b8aefed": "Dodaj projekt na tej maszynie i wybierz podfolder.",
+  "236ce07462b60377": "Zmień dostęp tego urządzenia w Ustawienia → Udostępnianie i dostęp na tej maszynie.",
+  "4ac40c983e78ed7b": "Dodanie sklonuje repozytorium na tej maszynie przy użyciu jej własnych danych logowania Git.",
   "85003b82bafd73a6": ["Sprawdzono ", ["age"], " temu"],
   "921e608e5fef7ef6": "Błąd",
   "15166c1be00d83be": "Niedostępne",

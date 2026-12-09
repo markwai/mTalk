@@ -11,6 +11,9 @@ import {
   EnvironmentId,
   EventId,
   ProjectId,
+  SourceControlRepositoryError,
+  SourceControlProviderKind,
+  type ProjectCloneSnapshot,
   ThreadId,
   type FleetFeedThread,
   type FleetFeedItem,
@@ -28,6 +31,22 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import * as Stream from "effect/Stream";
+import { McpSchema, McpServer } from "effect/ai";
+import * as FleetMcpToolkit from "./FleetMcpToolkit.ts";
+import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
+import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
+import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
+import * as PeerForwarding from "../../peer/PeerForwarding.ts";
+import * as ProjectService from "../../project/ProjectService.ts";
+import * as ProjectCloneTracker from "../../project/ProjectCloneTracker.ts";
+import * as ProjectEnrichmentService from "../../project/ProjectEnrichmentService.ts";
+import * as VcsStatusBroadcaster from "../../vcs/VcsStatusBroadcaster.ts";
+import * as SourceControlRepositoryService from "../../sourceControl/SourceControlRepositoryService.ts";
+import * as ServerSettings from "../../serverSettings.ts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import * as TestClock from "effect/testing/TestClock";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
@@ -117,6 +136,33 @@ const resetFleetView = () => {
 resetFleetView();
 const serviceDependencies = Layer.mergeAll(
   ProjectStore.layer,
+  Layer.mock(ProjectService.ProjectService)({
+    create: () => Effect.die("Unexpected project creation"),
+    update: () => Effect.die("Unexpected project update"),
+  }),
+  Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({ get: () => Effect.succeed(null) }),
+  Layer.mock(ProjectEnrichmentService.ProjectEnrichmentService)({
+    invalidate: () => Effect.void,
+    request: () => Effect.void,
+  }),
+  Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
+    refreshStatus: () =>
+      Effect.succeed({
+        isRepo: false,
+        hasPrimaryRemote: false,
+        isDefaultRef: false,
+        refName: null,
+        hasWorkingTreeChanges: false,
+        workingTree: { files: [], insertions: 0, deletions: 0 },
+        hasUpstream: false,
+        aheadCount: 0,
+        behindCount: 0,
+        pr: null,
+      }),
+  }),
+  Layer.mock(ServerSettings.ServerSettingsService)({
+    getSettings: Effect.succeed({ ...DEFAULT_SERVER_SETTINGS, addProjectBaseDirectory: "~/Code" }),
+  }),
   Layer.mock(ServerEnvironment.ServerEnvironment)({
     getDescriptor: Effect.succeed({
       environmentId: localEnv,
@@ -186,6 +232,50 @@ const withServices = <A, E, R>(program: Effect.Effect<A, E, R>) =>
     Effect.provide(serviceDependencies),
     Effect.scoped,
   );
+
+const registerProject = Effect.fn("test.registerProject")(function* (
+  id: string,
+  workspaceRoot = `/code/${id}`,
+) {
+  const store = yield* ProjectStore.ProjectStoreV2;
+  const projectId = ProjectId.make(id);
+  yield* store.apply({
+    sequence: 0,
+    eventId: EventId.make(`created:${id}`),
+    aggregateKind: "project",
+    aggregateId: projectId,
+    occurredAt: timestamp(0),
+    commandId: null,
+    causationEventId: null,
+    correlationId: null,
+    metadata: {},
+    type: "project.created",
+    payload: {
+      projectId,
+      title: id,
+      workspaceRoot,
+      defaultModelSelection: null,
+      scripts: [],
+      createdAt: timestamp(0),
+      updatedAt: timestamp(0),
+    },
+  });
+  return projectId;
+});
+const failedClone = (projectId: ProjectId): ProjectCloneSnapshot => ({
+  projectId,
+  remoteUrl: "https://github.com/acme/app.git",
+  destinationPath: `/code/${projectId}`,
+  repository: null,
+  phase: "failed",
+  stage: "connecting",
+  percent: null,
+  detail: null,
+  error: "fatal: authentication failed",
+  startedAt: timestamp(0),
+  endedAt: timestamp(1),
+  sequence: 1,
+});
 
 describe("fleet regression proof", () => {
   it.each([false, true])(
@@ -414,10 +504,10 @@ describe("fleet regression proof", () => {
         },
       });
       const snapshot = yield* scanLocalState({ since: null });
-      expect(snapshot.repos.map((repo) => repo.repository)).toEqual(["github.com/markwai/mtalk"]);
+      expect(snapshot.repos.map((repo) => repo.repository)).toEqual(["markwai/mtalk"]);
 
       expect(fleetRepositoryIdentity(identity)).toEqual({
-        repository: "github.com/markwai/mtalk",
+        repository: "markwai/mtalk",
         remoteUrl: "https://github.com/markwai/mTalk.git",
       });
       expect(normalizeRepoIdentifier("https://gitlab.com/markwai/mTalk.git")).toBe(
@@ -934,7 +1024,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
 
       // Mirror sees spoke's repo in Fleet Repo Catalog
       const catalog = mirrorDb.listRepos();
-      expect(catalog.map((r) => r.repository)).toContain("github.com/acme/billing-service");
+      expect(catalog.map((r) => r.repository)).toContain("acme/billing-service");
       expect(catalog[0]?.presentOn[0]?.machineLabel).toBe("Always-On Mini");
 
       // 2. Spoke goes to sleep (unreachable)
@@ -1007,13 +1097,22 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
   });
 
   it("parses repos.json format, normalizes repo identifiers, and resolves clone paths", () => {
-    expect(normalizeRepoIdentifier("git@github.com:Acme/My-Repo.git")).toBe(
-      "github.com/acme/my-repo",
-    );
-    expect(normalizeRepoIdentifier("https://github.com/Acme/My-Repo.git")).toBe(
-      "github.com/acme/my-repo",
-    );
-    expect(normalizeRepoIdentifier("Acme/My-Repo")).toBe("github.com/acme/my-repo");
+    expect(normalizeRepoIdentifier("github.com/Acme/My-Repo")).toBe("acme/my-repo");
+    expect(
+      resolveCloneDestination({
+        repository: "acme/app",
+        addProjectBaseDirectory: "Code",
+        config: {
+          maxMirrorBytes: 0,
+          defaultCloneRoot: "",
+          syncIntervalSeconds: 60,
+          repoOverrides: [],
+        },
+      }),
+    ).toBe(NodePath.join(NodeOS.homedir(), "Code", "app"));
+    expect(normalizeRepoIdentifier("git@github.com:Acme/My-Repo.git")).toBe("acme/my-repo");
+    expect(normalizeRepoIdentifier("https://github.com/Acme/My-Repo.git")).toBe("acme/my-repo");
+    expect(normalizeRepoIdentifier("Acme/My-Repo")).toBe("acme/my-repo");
     expect(normalizeRepoIdentifier("dev.azure.com/org/my%20proj/repo")).toBe(
       "dev.azure.com/org/my%20proj/repo",
     );
@@ -1049,7 +1148,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
       }),
     );
     expect(parsedMap.repos).toHaveLength(2);
-    expect(parsedMap.repos[0]?.repository).toBe("github.com/acme/core-api");
+    expect(parsedMap.repos[0]?.repository).toBe("acme/core-api");
     expect(parsedMap.repos[1]?.path).toBe("~/.dotfiles");
 
     const destDefault = resolveCloneDestination({
@@ -1177,7 +1276,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
         INSERT INTO fleet_repos VALUES
           ('pingdotgg/t3code', 'https://github.com/pingdotgg/t3code.git', 'mTalk', 'main', NULL, NULL, 0, '2026-12-07T00:00:00.000Z'),
           ('acme/manual', 'https://github.com/acme/manual.git', 'Manual', 'main', 'custom-dir', NULL, 0, '2026-12-07T00:00:00.000Z'),
-          ('github.com/example/name-only-saved', NULL, 'Name Only', NULL, NULL, NULL, 0, '2026-12-07T00:00:00.000Z');
+          ('example/name-only-saved', NULL, 'Name Only', NULL, NULL, NULL, 0, '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_repo_presence VALUES
           ('pingdotgg/t3code', 'local', 'proj-mtalk', '/Users/dev/mTalk', '2026-12-07T00:00:00.000Z');
         INSERT INTO fleet_threads VALUES
@@ -1201,8 +1300,8 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
         // Auto-discovered upstream fork key is cleared; manual override and name-only save are preserved.
         const reposAfterMig = db.listRepos();
         expect(reposAfterMig.map((r) => r.repository)).toEqual([
-          "github.com/acme/manual",
-          "github.com/example/name-only-saved",
+          "acme/manual",
+          "example/name-only-saved",
         ]);
         expect(reposAfterMig[0]?.dir).toBe("custom-dir");
 
@@ -1217,7 +1316,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
           items: [],
           repos: [
             {
-              repository: "github.com/markwai/mtalk",
+              repository: "markwai/mtalk",
               remoteUrl: "https://github.com/markwai/mtalk.git",
               title: "mTalk",
               defaultBranch: "main",
@@ -1231,13 +1330,11 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
         });
         const repos = db.listRepos();
         expect(repos.map((r) => r.repository)).toEqual([
-          "github.com/acme/manual",
-          "github.com/example/name-only-saved",
-          "github.com/markwai/mtalk",
+          "acme/manual",
+          "example/name-only-saved",
+          "markwai/mtalk",
         ]);
-        expect(
-          repos.find((r) => r.repository === "github.com/markwai/mtalk")?.presentOn,
-        ).toHaveLength(1);
+        expect(repos.find((r) => r.repository === "markwai/mtalk")?.presentOn).toHaveLength(1);
         const exported = db.exportLocalFeed({
           localEnvironmentId: localEnv,
           localLabel: "This Mac",
@@ -1245,14 +1342,14 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
           limit: 50,
           generatedAt: "2026-12-07T01:00:00.000Z",
         });
-        expect(exported.threads[0]?.repository).toBe("github.com/markwai/mtalk");
+        expect(exported.threads[0]?.repository).toBe("markwai/mtalk");
         const ftsHits = db.search({ query: "markwai reconcile" }, localEnv);
         expect(ftsHits).toHaveLength(1);
-        expect(ftsHits[0]?.repository).toBe("github.com/markwai/mtalk");
+        expect(ftsHits[0]?.repository).toBe("markwai/mtalk");
         const titleHits = db.search({ query: "markwai main" }, localEnv);
         expect(titleHits).toHaveLength(1);
         expect(titleHits[0]?.source).toBe("title");
-        expect(titleHits[0]?.repository).toBe("github.com/markwai/mtalk");
+        expect(titleHits[0]?.repository).toBe("markwai/mtalk");
       } finally {
         db.close();
       }
@@ -1293,7 +1390,7 @@ describe("mTalk FleetIndexDb & Mirror Sync", () => {
         threadId: tId,
         projectId: pId,
         projectTitle: "LateProj",
-        repository: "github.com/acme/late",
+        repository: "acme/late",
         title: "QuantumWidget Title",
         branch: "main",
         archived: false,
@@ -1634,6 +1731,13 @@ describe("search host credentials and routing", () => {
                       skip: false,
                       presentOn: [
                         {
+                          environmentId: localEnv,
+                          machineLabel: "Local",
+                          projectId: ProjectId.make("removed-local"),
+                          workspaceRoot: "/code/removed",
+                          reachable: true,
+                        },
+                        {
                           environmentId: peerEnv,
                           machineLabel: "Peer",
                           projectId: ProjectId.make("peer-project"),
@@ -1676,9 +1780,12 @@ describe("search host credentials and routing", () => {
 
           const repos = yield* service.listRepos();
           expect(repos.searchHost?.reachable).toBe(true);
-          expect(repos.repos.map((entry) => entry.repository)).toContain(
-            "github.com/example/shared",
-          );
+          expect(repos.repos.map((entry) => entry.repository)).toContain("example/shared");
+          expect(
+            repos.repos
+              .find((entry) => entry.repository === "example/shared")
+              ?.presentOn.map((presence) => presence.environmentId),
+          ).toEqual([peerEnv]);
 
           // Asking for this Mac's own rows never leaves this Mac.
           asked.length = 0;
@@ -1770,7 +1877,7 @@ describe("dropping a Mac", () => {
         nextCursor: timestamp(1),
         threads: [],
         items: [],
-        repos: [repo("github.com/example/only-peer"), repo("github.com/example/pinned", "pinned")],
+        repos: [repo("example/only-peer"), repo("example/pinned", "pinned")],
       });
       db.ingestFeed({
         environmentId: localEnv,
@@ -1780,7 +1887,7 @@ describe("dropping a Mac", () => {
         nextCursor: timestamp(1),
         threads: [],
         items: [],
-        repos: [repo("github.com/example/shared")],
+        repos: [repo("example/shared")],
       });
       db.ingestFeed({
         environmentId: peerEnv,
@@ -1790,12 +1897,12 @@ describe("dropping a Mac", () => {
         nextCursor: timestamp(2),
         threads: [],
         items: [],
-        repos: [repo("github.com/example/shared")],
+        repos: [repo("example/shared")],
       });
       db.dropPeer(peerEnv);
       expect(db.listRepos().map((entry) => entry.repository)).toEqual([
-        "github.com/example/pinned",
-        "github.com/example/shared",
+        "example/pinned",
+        "example/shared",
       ]);
     } finally {
       db.close();
@@ -1807,7 +1914,7 @@ describe("dropping a Mac", () => {
     try {
       db.upsertCatalogRepo({ repository: "example/saved" }, timestamp(1));
       db.dropPeer(EnvironmentId.make("unrelated"));
-      expect(db.listRepos().map((entry) => entry.repository)).toEqual(["github.com/example/saved"]);
+      expect(db.listRepos().map((entry) => entry.repository)).toEqual(["example/saved"]);
 
       db.ingestFeed({
         environmentId: peerEnv,
@@ -1817,7 +1924,7 @@ describe("dropping a Mac", () => {
         nextCursor: timestamp(2),
         threads: [],
         items: [],
-        repos: ["github.com/example/saved", "github.com/example/discovered"].map((repository) => ({
+        repos: ["example/saved", "example/discovered"].map((repository) => ({
           repository,
           remoteUrl: null,
           title: repository,
@@ -1830,7 +1937,7 @@ describe("dropping a Mac", () => {
         })),
       });
       db.dropPeer(peerEnv);
-      expect(db.listRepos().map((entry) => entry.repository)).toEqual(["github.com/example/saved"]);
+      expect(db.listRepos().map((entry) => entry.repository)).toEqual(["example/saved"]);
     } finally {
       db.close();
     }
@@ -1845,11 +1952,11 @@ describe("dropping a Mac", () => {
       raw.exec(`
         ALTER TABLE fleet_repos DROP COLUMN manual;
         INSERT INTO fleet_repos (repository, title, dir, skip, updated_at) VALUES
-          ('github.com/example/pinned', 'pinned', 'pinned', 0, '${timestamp(1)}'),
-          ('github.com/example/name-only-saved', 'name-only-saved', NULL, 0, '${timestamp(1)}');
+          ('example/pinned', 'pinned', 'pinned', 0, '${timestamp(1)}'),
+          ('example/name-only-saved', 'name-only-saved', NULL, 0, '${timestamp(1)}');
         INSERT INTO fleet_repo_presence VALUES
-          ('github.com/example/pinned', 'peer', 'p1', '/peer/pinned', '${timestamp(1)}'),
-          ('github.com/example/name-only-saved', 'peer', 'p2', '/peer/name-only', '${timestamp(1)}');
+          ('example/pinned', 'peer', 'p1', '/peer/pinned', '${timestamp(1)}'),
+          ('example/name-only-saved', 'peer', 'p2', '/peer/name-only', '${timestamp(1)}');
       `);
       raw.close();
       const db = new FleetIndexDb(dbPath);
@@ -1864,7 +1971,7 @@ describe("dropping a Mac", () => {
           items: [],
           repos: [
             {
-              repository: "github.com/example/post-upgrade-discovered",
+              repository: "example/post-upgrade-discovered",
               remoteUrl: null,
               title: "discovered",
               defaultBranch: null,
@@ -1878,8 +1985,8 @@ describe("dropping a Mac", () => {
         });
         db.dropPeer(peerEnv);
         expect(db.listRepos().map((entry) => entry.repository)).toEqual([
-          "github.com/example/name-only-saved",
-          "github.com/example/pinned",
+          "example/name-only-saved",
+          "example/pinned",
         ]);
       } finally {
         db.close();
@@ -1908,4 +2015,772 @@ describe("mirror reach", () => {
       db.close();
     }
   });
+});
+
+describe("project parity catalog", () => {
+  it("replaces each machine's full presence snapshot, retains second checkouts, and separates hosts", () => {
+    const db = new FleetIndexDb(":memory:");
+    const repo = (repository: string, projectId: string) => ({
+      repository,
+      projectId: ProjectId.make(projectId),
+      workspaceRoot: `/code/${projectId}`,
+      remoteUrl: null,
+      title: projectId,
+      defaultBranch: null,
+      dir: null,
+      path: null,
+      skip: false,
+    });
+    const sync = (environmentId: EnvironmentId, repos: ReturnType<typeof repo>[]) =>
+      db.ingestFeed({
+        environmentId,
+        label: environmentId,
+        isLocal: environmentId === localEnv,
+        syncedAt: timestamp(1),
+        nextCursor: null,
+        threads: [],
+        items: [],
+        repos,
+      });
+    try {
+      db.upsertCatalogRepo({ repository: "acme/app", dir: "app-override" }, timestamp(0));
+      sync(localEnv, [
+        repo("github.com/acme/app", "checkout-a"),
+        repo("acme/app", "checkout-b"),
+        repo("gitlab.com/acme/app", "gitlab"),
+      ]);
+      sync(peerEnv, [repo("acme/app", "peer-checkout")]);
+      const github = db.listRepos().find((entry) => entry.repository === "acme/app");
+      expect(github?.dir).toBe("app-override");
+      expect(github?.presentOn.map((presence) => presence.projectId).sort()).toEqual([
+        "checkout-a",
+        "checkout-b",
+        "peer-checkout",
+      ]);
+      expect(
+        db.listRepos().find((entry) => entry.repository === "gitlab.com/acme/app")?.presentOn,
+      ).toHaveLength(1);
+      const feed = db.exportLocalFeed({
+        localEnvironmentId: localEnv,
+        localLabel: "Local",
+        since: null,
+        generatedAt: timestamp(1),
+        limit: 500,
+      });
+      expect(
+        feed.repos
+          .filter((entry) => entry.repository === "acme/app")
+          .map((entry) => entry.projectId)
+          .sort(),
+      ).toEqual(["checkout-a", "checkout-b"]);
+      sync(localEnv, [repo("acme/app", "checkout-b")]);
+      expect(
+        db
+          .listRepos()
+          .find((entry) => entry.repository === "acme/app")
+          ?.presentOn.map((presence) => presence.projectId)
+          .sort(),
+      ).toEqual(["checkout-b", "peer-checkout"]);
+      sync(localEnv, []);
+      expect(
+        db
+          .listRepos()
+          .find((entry) => entry.repository === "acme/app")
+          ?.presentOn.map((presence) => presence.environmentId),
+      ).toEqual([peerEnv]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("migrates an existing index in place without losing saved GitHub overrides or presence", () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-parity-"));
+    const dbPath = NodePath.join(root, "fleet-index.sqlite");
+    try {
+      new FleetIndexDb(dbPath).close();
+      const legacy = new NodeSqlite.DatabaseSync(dbPath);
+      legacy.exec(`
+        DELETE FROM fleet_config WHERE key = 'project_parity_v1';
+        DROP TABLE fleet_repo_presence;
+        CREATE TABLE fleet_repo_presence (
+          repository TEXT NOT NULL, environment_id TEXT NOT NULL, project_id TEXT NOT NULL,
+          workspace_root TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(repository, environment_id)
+        );
+        INSERT INTO fleet_repos VALUES ('github.com/bad repo', NULL, 'Invalid', NULL, NULL, NULL, 0, '${timestamp(1)}', 1);
+        INSERT INTO fleet_repos VALUES ('github.com/acme/app', 'https://github.com/acme/app.git', 'App', NULL, 'chosen', NULL, 0, '${timestamp(1)}', 1);
+        INSERT INTO fleet_repo_presence VALUES ('github.com/acme/app', 'local', 'checkout-a', '/code/a', '${timestamp(1)}');
+      `);
+      legacy.close();
+      const db = new FleetIndexDb(dbPath);
+      try {
+        expect(db.listRepos().map((repo) => repo.repository)).toEqual([
+          "acme/app",
+          "github.com/bad repo",
+        ]);
+        db.recordRepoPresence({
+          repository: "acme/app",
+          environmentId: localEnv,
+          projectId: ProjectId.make("checkout-b"),
+          workspaceRoot: "/code/b",
+          title: "App",
+          nowIso: timestamp(2),
+        });
+        expect(db.listRepos().filter((repo) => repo.repository === "acme/app")).toMatchObject([
+          {
+            repository: "acme/app",
+            dir: "chosen",
+            presentOn: [{ projectId: "checkout-a" }, { projectId: "checkout-b" }],
+          },
+        ]);
+      } finally {
+        db.close();
+      }
+      const reopened = new FleetIndexDb(dbPath);
+      try {
+        expect(
+          reopened.listRepos().find((repo) => repo.repository === "acme/app")?.presentOn,
+        ).toHaveLength(2);
+      } finally {
+        reopened.close();
+      }
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.effect("ensureRepo prefers a later working checkout over a failed clone", () =>
+    withServices(
+      Effect.gen(function* () {
+        const failed = yield* registerProject("a-failed");
+        const working = yield* registerProject("z-working");
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) => Effect.succeed(id === failed ? failedClone(id) : null),
+              retry: () => Effect.die("A working checkout must win"),
+            }),
+          ),
+          Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+            resolve: (root) =>
+              Effect.succeed(
+                root === "/code/z-working"
+                  ? {
+                      canonicalKey: "github.com/acme/app",
+                      rootPath: root,
+                      locator: {
+                        source: "git-remote",
+                        remoteName: "origin",
+                        remoteUrl: "https://github.com/acme/app.git",
+                      },
+                    }
+                  : null,
+              ),
+          }),
+        );
+        expect(yield* fleet.ensureRepo({ repository: "acme/app" })).toMatchObject({
+          status: "already_present",
+          projectId: working,
+        });
+      }),
+    ),
+  );
+
+  it.effect.each(["acme/app", "other/repo"])(
+    "ensureRepo neither retries nor reports present over a %s checkout in a failed clone's folder",
+    (folderRepository) =>
+      withServices(
+        Effect.gen(function* () {
+          const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-occupied-"));
+          NodeFS.mkdirSync(NodePath.join(root, ".git"));
+          try {
+            yield* registerProject("app", root);
+            const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+              Effect.provide(
+                Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                  get: (id) => Effect.succeed({ ...failedClone(id), destinationPath: root }),
+                  retry: () => Effect.die("Retrying would discard the folder"),
+                }),
+              ),
+              Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+                resolve: (rootPath) =>
+                  Effect.succeed({
+                    canonicalKey: `github.com/${folderRepository}`,
+                    rootPath,
+                    locator: {
+                      source: "git-remote",
+                      remoteName: "origin",
+                      remoteUrl: `https://github.com/${folderRepository}.git`,
+                    },
+                  }),
+              }),
+            );
+            const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+            expect(failure.message).toContain("now holds a Git repository");
+            expect(failure.message).toContain("fatal: authentication failed");
+            expect(NodeFS.existsSync(NodePath.join(root, ".git"))).toBe(true);
+          } finally {
+            NodeFS.rmSync(root, { recursive: true, force: true });
+          }
+        }),
+      ),
+  );
+
+  it.effect("ensureRepo never retries over a repository at a moved project's clone folder", () =>
+    withServices(
+      Effect.gen(function* () {
+        const moved = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-moved-"));
+        const original = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-original-"));
+        NodeFS.mkdirSync(NodePath.join(original, ".git"));
+        NodeFS.mkdirSync(NodePath.join(moved, ".git"));
+        try {
+          yield* registerProject("app", moved);
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) => Effect.succeed({ ...failedClone(id), destinationPath: original }),
+                retry: () => Effect.die("Retrying would discard the original folder"),
+              }),
+            ),
+          );
+          const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+          expect(failure.message).toContain(`${original} now holds a Git repository`);
+          expect(failure.message).toContain("deletes the folder");
+          expect(NodeFS.existsSync(NodePath.join(original, ".git"))).toBe(true);
+        } finally {
+          NodeFS.rmSync(moved, { recursive: true, force: true });
+          NodeFS.rmSync(original, { recursive: true, force: true });
+        }
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo rechecks the folder when a running clone has failed by retry time", () =>
+    withServices(
+      Effect.gen(function* () {
+        const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-race-"));
+        NodeFS.mkdirSync(NodePath.join(root, ".git"));
+        try {
+          yield* registerProject("app", root);
+          let reads = 0;
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) =>
+                  Effect.sync(() => ({
+                    ...failedClone(id),
+                    destinationPath: root,
+                    phase: reads++ === 0 ? ("running" as const) : ("failed" as const),
+                  })),
+                retry: () => Effect.die("Retrying would discard the failed checkout"),
+              }),
+            ),
+          );
+          const failure = yield* fleet
+            .ensureRepo({ repository: "acme/app", wait: false })
+            .pipe(Effect.flip);
+          expect(failure.message).toContain(`${root} now holds a Git repository`);
+          expect(NodeFS.existsSync(NodePath.join(root, ".git"))).toBe(true);
+        } finally {
+          NodeFS.rmSync(root, { recursive: true, force: true });
+        }
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo does not retry a moved project's clone into its old folder", () =>
+    withServices(
+      Effect.gen(function* () {
+        yield* registerProject("app", "/code/moved");
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) =>
+                Effect.succeed({ ...failedClone(id), destinationPath: "/code/original" }),
+              retry: () => Effect.die("Retrying would clone into the old folder"),
+            }),
+          ),
+        );
+        const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+        expect(failure.message).toContain("can't be used or retried");
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo does not warn about deleting a moved project's new checkout", () =>
+    withServices(
+      Effect.gen(function* () {
+        const moved = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-moved-good-"));
+        NodeFS.mkdirSync(NodePath.join(moved, ".git"));
+        try {
+          yield* registerProject("app", moved);
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) =>
+                  Effect.succeed({ ...failedClone(id), destinationPath: "/code/original" }),
+                retry: () => Effect.die("Retrying would clone into the old folder"),
+              }),
+            ),
+          );
+          const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+          expect(failure.message).toContain("can't be used or retried");
+          expect(failure.message).not.toContain(`${moved} now holds`);
+        } finally {
+          NodeFS.rmSync(moved, { recursive: true, force: true });
+        }
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo counts a finished clone as present while its identity loads", () =>
+    withServices(
+      Effect.gen(function* () {
+        const projectId = yield* registerProject("app");
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) => Effect.succeed({ ...failedClone(id), phase: "done", error: null }),
+            }),
+          ),
+        );
+        expect(yield* fleet.ensureRepo({ repository: "acme/app" })).toMatchObject({
+          status: "already_present",
+          projectId,
+        });
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo lets a finished clone's resolved identity decide", () =>
+    withServices(
+      Effect.gen(function* () {
+        yield* registerProject("app");
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) => Effect.succeed({ ...failedClone(id), phase: "done", error: null }),
+              start: () => Effect.die("started a fresh clone"),
+            }),
+          ),
+          Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+            resolve: (rootPath) =>
+              Effect.succeed({
+                canonicalKey: "github.com/other/repo",
+                rootPath,
+                locator: {
+                  source: "git-remote",
+                  remoteName: "origin",
+                  remoteUrl: "https://github.com/other/repo.git",
+                },
+              }),
+          }),
+        );
+        const exit = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.exit);
+        expect(exit._tag).toBe("Failure");
+      }),
+    ),
+  );
+
+  it.effect.each(["running", "done"] as const)(
+    "ensureRepo does not claim a moved project from its %s clone",
+    (phase) =>
+      withServices(
+        Effect.gen(function* () {
+          yield* registerProject("app", "/code/moved");
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) =>
+                  Effect.succeed({
+                    ...failedClone(id),
+                    phase,
+                    error: null,
+                    destinationPath: "/code/original",
+                  }),
+                start: () => Effect.die("started a fresh clone"),
+              }),
+            ),
+          );
+          const exit = yield* fleet
+            .ensureRepo({ repository: "acme/app", wait: false })
+            .pipe(Effect.exit);
+          expect(exit._tag).toBe("Failure");
+          if (phase === "running") {
+            const failure = yield* fleet
+              .ensureRepo({ repository: "acme/app", wait: false })
+              .pipe(Effect.flip);
+            expect(failure.message).toContain("Removing that project deletes /code/original");
+            expect(failure.message).not.toContain("add the repository again");
+          }
+        }),
+      ),
+  );
+
+  it.effect("ensureRepo fails when a retried clone disappears before it reports", () =>
+    withServices(
+      Effect.gen(function* () {
+        yield* registerProject("app");
+        let retried = false;
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) => Effect.succeed(retried ? null : failedClone(id)),
+              retry: () =>
+                Effect.sync(() => {
+                  retried = true;
+                  return false;
+                }),
+            }),
+          ),
+        );
+        const failure = yield* fleet
+          .ensureRepo({ repository: "acme/app", wait: false })
+          .pipe(Effect.flip);
+        expect(failure.message).toBe("The repository clone was removed before it finished.");
+      }),
+    ),
+  );
+
+  it.effect.each(["running", "failed", "cancelled"] as const)(
+    "ensureRepo attaches to %s clones, retries when needed and records completed presence",
+    (phase) =>
+      withServices(
+        Effect.gen(function* () {
+          const projectId = yield* registerProject("app");
+          let snapshot: ProjectCloneSnapshot = { ...failedClone(projectId), phase };
+          let retries = 0;
+          let fail = false;
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: () => Effect.succeed(snapshot),
+                retry: () =>
+                  Effect.sync(() => {
+                    retries++;
+                    snapshot = { ...snapshot, phase: "running", error: null };
+                    return true;
+                  }),
+                stream: Stream.fromEffect(
+                  Effect.sync(() => {
+                    snapshot = {
+                      ...snapshot,
+                      phase: fail ? "failed" : "done",
+                      error: fail ? "fatal: authentication failed" : null,
+                    };
+                    return [snapshot];
+                  }),
+                ),
+              }),
+            ),
+          );
+          yield* fleet.listRepos();
+          expect(yield* fleet.ensureRepo({ repository: "acme/app", wait: false })).toMatchObject({
+            status: "cloning",
+            projectId,
+          });
+          expect(retries).toBe(phase === "running" ? 0 : 1);
+          expect(yield* fleet.ensureRepo({ repository: "acme/app" })).toMatchObject({
+            status: "already_present",
+            projectId,
+          });
+          expect((yield* fleet.listRepos()).repos[0]?.presentOn).toMatchObject([{ projectId }]);
+          snapshot = failedClone(projectId);
+          fail = true;
+          const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+          expect(failure.message).toContain("fatal: authentication failed");
+          expect(retries).toBe(phase === "running" ? 1 : 2);
+        }),
+      ),
+  );
+
+  it.effect("ensureRepo reports the detail when a tracked clone cannot start", () =>
+    withServices(
+      Effect.gen(function* () {
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: () => Effect.succeed(null),
+              start: () =>
+                Effect.fail(
+                  new SourceControlRepositoryError({
+                    provider: SourceControlProviderKind.make("git"),
+                    operation: "clone",
+                    detail: "fatal: destination is not empty",
+                  }),
+                ),
+            }),
+          ),
+        );
+        const error = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+        expect(error.message).toContain("fatal: destination is not empty");
+      }),
+    ),
+  );
+
+  it.effect("overlapping syncs finish pulling and ingesting before the next pull starts", () =>
+    withServices(
+      Effect.gen(function* () {
+        const requested = Promise.withResolvers<void>();
+        const response = Promise.withResolvers<void>();
+        const secondStarted = yield* Deferred.make<void>();
+        const events: string[] = [];
+        let pulls = 0;
+        const fleet = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: answering(async () => {
+            const pull = ++pulls;
+            events.push(`start:${pull}`);
+            if (pull === 1) {
+              requested.resolve();
+              await response.promise;
+            }
+            events.push(`end:${pull}`);
+            return peerPage([], []);
+          }),
+        });
+        const first = yield* fleet.syncNow().pipe(Effect.forkChild);
+        yield* Effect.promise(() => requested.promise);
+        const second = yield* Effect.gen(function* () {
+          yield* Deferred.succeed(secondStarted, undefined);
+          return yield* fleet.syncNow();
+        }).pipe(Effect.forkChild);
+        yield* Deferred.await(secondStarted);
+        yield* TestClock.adjust(0);
+        response.resolve();
+        yield* Fiber.join(first);
+        yield* Fiber.join(second);
+        expect(events).toEqual(["start:1", "end:1", "start:2", "end:2"]);
+      }),
+    ),
+  );
+
+  it.effect.each([true, false])("ensureRepo uses the tracked clone and respects wait=%s", (wait) =>
+    withServices(
+      Effect.gen(function* () {
+        const started = yield* Deferred.make<void>();
+        const complete = yield* Deferred.make<void>();
+        const created: ProjectId[] = [];
+        const project = (projectId: ProjectId) => ({
+          id: projectId,
+          title: "App",
+          workspaceRoot: "/code/app",
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: timestamp(0),
+          updatedAt: timestamp(0),
+          deletedAt: null,
+        });
+        const tracker = yield* ProjectCloneTracker.make.pipe(
+          Effect.provide(
+            Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
+              prepareClone: (input) =>
+                Effect.succeed({
+                  destinationPath: input.destinationPath,
+                  remoteUrl: input.remoteUrl!,
+                  cloneUrl: input.remoteUrl!,
+                  repository: null,
+                }),
+              cloneRepository: (input, options) =>
+                Effect.gen(function* () {
+                  expect(created).toHaveLength(1);
+                  expect(options?.timeoutMs).toBeNull();
+                  yield* options!.onProgress!({
+                    stage: "receiving",
+                    percent: 40,
+                    detail: "Receiving",
+                  });
+                  yield* Deferred.succeed(started, undefined);
+                  yield* Deferred.await(complete);
+                  return {
+                    cwd: input.destinationPath,
+                    remoteUrl: input.remoteUrl!,
+                    repository: null,
+                  };
+                }),
+              discardClone: () => Effect.void,
+            }),
+          ),
+        );
+        yield* Effect.gen(function* () {
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false });
+          yield* fleet.updateConfig({ syncIntervalSeconds: 120 });
+          expect((yield* fleet.status()).config.defaultCloneRoot).toBe("~/Code");
+          yield* fleet.updateConfig({ defaultCloneRoot: "~/Pinned" });
+          expect((yield* fleet.status()).config.defaultCloneRoot).toBe("~/Pinned");
+          yield* fleet.updateConfig({ defaultCloneRoot: null });
+          const catalog = yield* fleet.listRepos();
+          expect(catalog.defaultCloneRoot).toBe("~/Code");
+          expect(catalog.machines).toMatchObject([
+            {
+              environmentId: localEnv,
+              label: "Local",
+              reachable: true,
+              lastSyncedAt: expect.any(String),
+            },
+          ]);
+          const resultFiber = yield* fleet
+            .ensureRepo({
+              repository: "acme/app",
+              destinationPath: "/code/app",
+              remoteUrl: "https://user:secret@github.com/acme/app.git?token=secret",
+              ...(wait ? {} : { wait: false }),
+            })
+            .pipe(Effect.forkChild);
+          yield* Deferred.await(started);
+          const projectId = created[0]!;
+          expect(yield* tracker.get(projectId)).toMatchObject({ phase: "running", percent: 40 });
+          const guard = yield* ProjectCloneTracker.rejectCommandsDuringClone(tracker, {
+            type: "thread.create",
+            projectId,
+          }).pipe(Effect.flip);
+          expect(guard.message).toBe("The repository is still being cloned.");
+          if (wait) {
+            expect(resultFiber.pollUnsafe()).toBeUndefined();
+            yield* Deferred.succeed(complete, undefined);
+            expect(yield* Fiber.join(resultFiber)).toMatchObject({
+              status: "cloned",
+              repository: "acme/app",
+              projectId,
+            });
+            const repos = (yield* fleet.listRepos()).repos;
+            expect(repos[0]?.presentOn).toMatchObject([{ projectId }]);
+            expect(repos[0]?.remoteUrl).toBe("https://github.com/acme/app.git");
+          } else {
+            expect(yield* Fiber.join(resultFiber)).toMatchObject({
+              status: "cloning",
+              repository: "acme/app",
+              projectId,
+            });
+            yield* Deferred.succeed(complete, undefined);
+            yield* tracker.stream.pipe(
+              Stream.filter((clones) => clones[0]?.phase === "done"),
+              Stream.runHead,
+            );
+          }
+        }).pipe(
+          Effect.provideService(ProjectCloneTracker.ProjectCloneTracker, tracker),
+          Effect.provide(
+            Layer.mock(ProjectService.ProjectService)({
+              create: (input) =>
+                Effect.sync(() => {
+                  created.push(input.projectId);
+                  return project(input.projectId);
+                }),
+              update: (input) => Effect.succeed(project(input.projectId)),
+            }),
+          ),
+        );
+      }),
+    ),
+  );
+});
+
+it.effect.each(
+  [false, true].flatMap((remote) =>
+    (["full-access", "approval-required", "auto-accept-edits", "read-only"] as const).map(
+      (access) => ({ remote, access }),
+    ),
+  ),
+)("fleet MCP enforces access before local adds or forwarding (%j)", ({ remote, access }) => {
+  const ensured: unknown[] = [];
+  const forwarded: unknown[] = [];
+  const result = {
+    status: "cloning" as const,
+    repository: "acme/app",
+    projectId: ProjectId.make("project-app"),
+    workspaceRoot: "/code/app",
+    title: "App",
+  };
+  const serverLayer = McpHttpServer.toolkitRegistration(
+    FleetMcpToolkit.FleetToolkit,
+    FleetMcpToolkit.handlersLayer,
+  ).pipe(
+    Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+    Layer.provide(Layer.mock(ThreadManagement.ThreadManagementService)({})),
+    Layer.provide(
+      Layer.mock(FleetService.FleetService)({
+        ensureRepo: (input) =>
+          Effect.sync(() => {
+            ensured.push(input);
+            return result;
+          }),
+      }),
+    ),
+    Layer.provide(
+      Layer.mock(PeerForwarding.PeerForwarding)({
+        call: (_scope, tool, environmentId, args) =>
+          Effect.sync(() => {
+            forwarded.push({ tool: tool.name, environmentId, args });
+            return result as never;
+          }),
+      }),
+    ),
+  );
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const response = yield* server.callTool({
+      name: "mtalk_fleet_ensure_repo",
+      arguments: {
+        repository: "acme/app",
+        wait: false,
+        ...(remote ? { environmentId: peerEnv } : {}),
+      },
+    });
+    if (access !== "full-access") {
+      expect(response.isError).toBe(true);
+      expect(response.content).toMatchObject([
+        { type: "text", text: expect.stringContaining("capability_denied") },
+      ]);
+      expect(ensured).toEqual([]);
+      expect(forwarded).toEqual([]);
+      return;
+    }
+    expect(response.isError).not.toBe(true);
+    expect(response.content).toMatchObject([
+      { type: "text", text: expect.stringContaining('"cloning"') },
+    ]);
+    if (remote) {
+      expect(forwarded).toMatchObject([
+        {
+          tool: "mtalk_fleet_ensure_repo",
+          environmentId: peerEnv,
+          args: { repository: "acme/app", wait: false },
+        },
+      ]);
+      expect(ensured).toEqual([]);
+    } else {
+      expect(ensured).toEqual([{ repository: "acme/app", wait: false }]);
+    }
+  }).pipe(
+    Effect.provide(serverLayer),
+    Effect.provideService(McpInvocationContext.McpInvocationContext, {
+      environmentId: localEnv,
+      requestNamespace: "test:fleet",
+      thread: undefined,
+      client: {
+        sessionId: "fleet-link",
+        label: "Peer",
+        access,
+        linked: true,
+      },
+      capabilities: new Set(["orchestration"] as const),
+      issuedAt: 0,
+    }),
+    Effect.provideService(
+      McpSchema.McpServerClient,
+      McpSchema.McpServerClient.of({
+        clientId: 1,
+        protocolVersion: "2025-06-18",
+        clientCapabilities: {},
+        clientInfo: { name: "fleet-test", version: "1" },
+        initializePayload: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "fleet-test", version: "1" },
+        },
+        getClient: Effect.die("unused"),
+      }),
+    ),
+  );
 });
