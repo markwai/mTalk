@@ -5,6 +5,7 @@ import { ReplyAge } from "./RelativeAge";
 import {
   pruneWorkstreamTabs,
   workstreamSendPayload,
+  workstreamSendIdentity,
   recoveredWorkstreamSend,
   type PendingWorkstreamSend,
 } from "./chatState.logic";
@@ -187,9 +188,20 @@ export function WorkstreamChat({
   const eligible = w.threads.filter(
     (t) => t.environmentId === machine && !t.settledAt && !t.snoozed && !t.waiting,
   );
+  // A thread started here may not be a member yet; once it is, it resets like any other.
+  const awaitingMember =
+    savedTarget.type === "thread" &&
+    justStarted.has(savedTarget.threadId) &&
+    !w.threads.some((t) => t.environmentId === machine && t.threadId === savedTarget.threadId);
+  const arrived = [...justStarted].filter((id) =>
+    w.threads.some((t) => t.environmentId === machine && t.threadId === id),
+  );
+  // Once a started thread shows up as a member, it resets like any other (even if it later leaves).
+  if (arrived.length)
+    setJustStarted((current) => new Set([...current].filter((id) => !arrived.includes(id))));
   const target =
     savedTarget.type === "thread" &&
-    !justStarted.has(savedTarget.threadId) &&
+    !awaitingMember &&
     !eligible.some((t) => t.threadId === savedTarget.threadId)
       ? { type: "auto" as const }
       : savedTarget;
@@ -201,7 +213,6 @@ export function WorkstreamChat({
       loaded.has(machine) &&
       savedTarget.type === "thread" &&
       target.type === "auto" &&
-      !justStarted.has(savedTarget.threadId) &&
       (!w.threads.some((t) => t.environmentId === machine && t.threadId === savedTarget.threadId) ||
         w.threads.some(
           (t) =>
@@ -213,16 +224,7 @@ export function WorkstreamChat({
       useWorkstreamDrafts.setState((s) => ({
         sendTargets: dictionary<WorkstreamSendTarget>(s.sendTargets, { [w.name]: target }),
       }));
-  }, [
-    data.environments.isReady,
-    machine,
-    loaded,
-    savedTarget,
-    target,
-    w.name,
-    w.threads,
-    justStarted,
-  ]);
+  }, [data.environments.isReady, machine, loaded, savedTarget, target, w.name, w.threads]);
   const [recoverSendId] = useState(
     () => useWorkstreamDrafts.getState().pendingSends[w.name]?.sendId,
   );
@@ -236,16 +238,29 @@ export function WorkstreamChat({
         recovered.current = true;
         const unresolved = useWorkstreamDrafts.getState().pendingSends[w.name];
         if (unresolved && unresolved.sendId === recoverSendId) {
-          if (result.value.some((r) => r.sendId === unresolved.sendId)) {
+          const receipt = result.value.find((r) => r.sendId === unresolved.sendId);
+          if (receipt && receipt.status !== "refused") {
+            useWorkstreamDrafts.setState((s) => ({
+              pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
+                [w.name]: null,
+              }),
+            }));
+          } else if (receipt) {
+            // Refused: give the full text back (the receipt keeps only a preview); a retry is a new send.
+            const store = useComposerDraftStore.getState();
+            if (!store.getComposerDraft(draftId)?.prompt) {
+              setLostAttachments(unresolved.attachmentCount > 0);
+              store.setPrompt(draftId, unresolved.text ?? "");
+            }
             useWorkstreamDrafts.setState((s) => ({
               pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
                 [w.name]: null,
               }),
             }));
           } else {
-            setLostAttachments(unresolved.attachmentCount > 0);
             const store = useComposerDraftStore.getState();
             if (!store.getComposerDraft(draftId)?.prompt) {
+              setLostAttachments(unresolved.attachmentCount > 0);
               store.setPrompt(draftId, unresolved.text ?? "");
               useWorkstreamDrafts.setState((s) => ({
                 pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
@@ -415,6 +430,7 @@ export function WorkstreamChat({
         [w.name]: null,
       }),
     }));
+    setLostAttachments(false);
     if (receipt.status === "refused") return false;
     if (receipt.threadId && receipt.environmentId) {
       const ref = scopeThreadRef(receipt.environmentId, receipt.threadId);
@@ -642,9 +658,24 @@ export function WorkstreamChat({
                 }}
                 composerTop={returns}
                 redirectSend={redirectSend}
-                redirectSendPreview={(message) =>
-                  setPending(message ? { sendId: "", ...message } : null)
-                }
+                redirectSendPreview={(message) => {
+                  if (!message) return setPending(null);
+                  const identity = workstreamSendIdentity(
+                    {
+                      pending: useWorkstreamDrafts.getState().pendingSends[w.name],
+                      target,
+                      text: message.text,
+                      attachments: message.composerAttachments,
+                    },
+                    newMessageId,
+                  );
+                  useWorkstreamDrafts.setState((s) => ({
+                    pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
+                      [w.name]: identity,
+                    }),
+                  }));
+                  setPending({ sendId: identity.sendId, ...message });
+                }}
               />
             </ComposerHandleContext>
           </BackgroundThreadContext>

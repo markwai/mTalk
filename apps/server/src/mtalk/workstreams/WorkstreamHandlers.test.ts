@@ -163,6 +163,7 @@ const fixture = Effect.gen(function* () {
           Effect.sync(() => db.rename(from, to, merge)),
         ),
       receipt: (id) => Effect.sync(() => db.receipt(id)),
+      sends: (name) => Effect.sync(() => db.sends(name)),
       saveReceipt: (receipt) =>
         failReceipt
           ? Effect.fail(new WorkstreamError({ stage: "store" }))
@@ -568,7 +569,23 @@ it.effect("Auto preserves a supervised member and a guarded refusal cannot chang
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("a rename waits for an in-flight launch and moves its stored receipt", () =>
+it.effect("a message refused after its mode change puts the thread's mode back", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "approval-required" });
+    let calls = 0;
+    f.beforeDispatch(() => {
+      if (++calls === 2)
+        f.shells.set(member, { ...f.shells.get(member)!, settledAt: DateTime.makeUnsafe(0) });
+    });
+    expect(
+      yield* f.send({ ...input, sendId: "mode-then-settle", runtimeMode: "full-access" }),
+    ).toMatchObject({ status: "refused", why: "That thread is settled." });
+    expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a rename waits for an in-flight launch, moves its receipt and retags its thread", () =>
   Effect.gen(function* () {
     const f = yield* fixture;
     f.holdLaunch();
@@ -584,5 +601,10 @@ it.effect("a rename waits for an in-flight launch and moves its stored receipt",
     yield* Fiber.join(renamed);
     expect(f.db.sends("Renamed")).toMatchObject([{ name: "Renamed", sendId: input.sendId }]);
     expect(f.db.sends("Goal")).toEqual([]);
+    const started = f.db.sends("Renamed")[0]!.threadId!;
+    expect(f.shells.get(started)?.tags).toContain("ws:Goal");
+    yield* Chat.retagStartedAfterRename("Goal", "Renamed", "op").pipe(Effect.provide(f.services));
+    expect(f.shells.get(started)?.tags).toContain("ws:Renamed");
+    expect(f.shells.get(started)?.tags).not.toContain("ws:Goal");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

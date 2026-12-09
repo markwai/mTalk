@@ -8,6 +8,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Organizer from "./WorkstreamOrganizer.ts";
+import { retagStartedAfterRename } from "./WorkstreamChat.ts";
 
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import { newCommandId } from "../../mcp/threadAccess.ts";
@@ -78,6 +79,7 @@ export const handlers = Effect.gen(function* () {
           }
         }
         yield* call((s) => s.rename(input.from, input.to, input.merge));
+        yield* retagStartedAfterRename(input.from, input.to, operation);
       },
       Effect.mapError((cause) => new WorkstreamError({ stage: "rename", cause })),
     ),

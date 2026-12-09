@@ -31,16 +31,43 @@ type SendTarget = import("@t3tools/contracts").WorkstreamSendTarget & {
   loadedRuntimeMode?: import("@t3tools/contracts").RuntimeMode;
 };
 
-export function workstreamSendPayload(
+type SendAttachment = Pick<
+  | import("../../composerDraftStore").ComposerImageAttachment
+  | import("../../composerDraftStore").ComposerFileAttachment,
+  "name" | "sizeBytes" | "mimeType" | "type"
+>;
+
+const wireSendTarget = (target: SendTarget) =>
+  target.type === "thread"
+    ? { type: target.type, threadId: target.threadId }
+    : { type: target.type };
+
+export function workstreamSendIdentity(
   input: {
     pending: PendingWorkstreamSend | null | undefined;
     target: SendTarget;
     text: string;
-    attachments: readonly Pick<
-      | import("../../composerDraftStore").ComposerImageAttachment
-      | import("../../composerDraftStore").ComposerFileAttachment,
-      "name" | "sizeBytes" | "mimeType" | "type"
-    >[];
+    attachments: readonly SendAttachment[];
+  },
+  newId: () => string,
+): PendingWorkstreamSend {
+  const key = JSON.stringify({
+    text: input.text,
+    target: wireSendTarget(input.target),
+    attachments: input.attachments.map(({ name, sizeBytes, mimeType, type }) => ({
+      name,
+      sizeBytes,
+      mimeType,
+      type,
+    })),
+  });
+  return input.pending?.key === key || input.pending?.originalKey === key
+    ? input.pending
+    : { key, sendId: newId(), text: input.text, attachmentCount: input.attachments.length };
+}
+
+export function workstreamSendPayload(
+  input: Parameters<typeof workstreamSendIdentity>[0] & {
     modelSelection: import("@t3tools/contracts").ModelSelection;
     draftModel?: import("@t3tools/contracts").ModelSelection;
     runtimeMode: import("@t3tools/contracts").RuntimeMode;
@@ -61,25 +88,12 @@ export function workstreamSendPayload(
     (target.threadId === input.leadThreadId || input.runtimeMode === target.loadedRuntimeMode)
       ? undefined
       : input.runtimeMode;
-  const wireTarget =
-    target.type === "thread"
-      ? { type: target.type, threadId: target.threadId }
-      : { type: target.type };
-  const key = JSON.stringify({
-    text: input.text,
-    target: wireTarget,
-    attachments: input.attachments.map(({ name, sizeBytes, mimeType, type }) => ({
-      name,
-      sizeBytes,
-      mimeType,
-      type,
-    })),
-  });
-  const identity =
-    input.pending?.key === key || input.pending?.originalKey === key
-      ? input.pending
-      : { key, sendId: newId(), text: input.text, attachmentCount: input.attachments.length };
-  return { identity, target: wireTarget, modelSelection, runtimeMode };
+  return {
+    identity: workstreamSendIdentity(input, newId),
+    target: wireSendTarget(target),
+    modelSelection,
+    runtimeMode,
+  };
 }
 
 export function recoveredWorkstreamSend(pending: PendingWorkstreamSend) {

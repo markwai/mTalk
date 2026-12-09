@@ -353,6 +353,7 @@ export const make = Effect.gen(function* () {
             const shell = yield* threads.getThreadShell(targetId);
             const accepted = yield* threads.hasReceipt(commandId);
             let refusal = accepted ? undefined : check(shell);
+            let modeChanged = false;
             if (!accepted && !refusal) {
               if (
                 input.target.type === "thread" &&
@@ -382,7 +383,7 @@ export const make = Effect.gen(function* () {
                   )
                     refusal = changed.failure.cause;
                   else return yield* changed.failure;
-                }
+                } else modeChanged = true;
               }
               if (!refusal) {
                 const delivered = yield* Intake.dispatchCommand(
@@ -411,6 +412,14 @@ export const make = Effect.gen(function* () {
                     refusal = delivered.failure.cause;
                   else return yield* delivered.failure;
                 }
+                // The message was refused after the mode changed: put the thread's mode back.
+                if (refusal && modeChanged && shell?.runtimeMode)
+                  yield* threads.dispatch({
+                    type: "thread.runtime-mode.set",
+                    commandId: CommandId.make(`${id}:mode-revert`),
+                    threadId: targetId,
+                    runtimeMode: shell.runtimeMode,
+                  });
               }
             }
             const replayRun = accepted
@@ -450,3 +459,32 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(WorkstreamChat, make);
+
+// A send that held the name lock during a rename may have tagged its new thread with the old name.
+export const retagStartedAfterRename = Effect.fn("Workstreams.retagStartedAfterRename")(function* (
+  from: string,
+  to: string,
+  operation: string,
+) {
+  const organizer = yield* Effect.serviceOption(Organizer.WorkstreamOrganizer);
+  const threads = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
+  if (Option.isNone(organizer) || Option.isNone(threads)) return;
+  for (const receipt of yield* organizer.value.sends(to)) {
+    if (receipt.status !== "started" || !receipt.threadId) continue;
+    const shell = yield* threads.value
+      .getThreadShell(receipt.threadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (!shell?.tags?.includes(`ws:${from}`)) continue;
+    for (const [tag, tagged] of [
+      [`ws:${to}`, true],
+      [`ws:${from}`, false],
+    ] as const)
+      yield* threads.value.dispatch({
+        type: "thread.tag.set",
+        commandId: CommandId.make(`ws:retag:${operation}:${shell.id}:${tag}:${tagged}`),
+        threadId: shell.id,
+        tag,
+        tagged,
+      });
+  }
+});

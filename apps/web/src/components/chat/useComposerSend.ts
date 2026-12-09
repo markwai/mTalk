@@ -315,7 +315,13 @@ interface ComposerSendInput {
   readonly acknowledgeActiveThreadWoke: () => void;
   /** Resolves true once the side chat started and got the message. */
   readonly redirectSendPreview?:
-    | ((message: { text: string; previews: readonly string[] } | null) => void)
+    | ((
+        message: {
+          text: string;
+          previews: readonly string[];
+          composerAttachments: readonly (ComposerImageAttachment | ComposerFileAttachment)[];
+        } | null,
+      ) => void)
     | undefined;
   readonly redirectSend?:
     | ((message: {
@@ -729,15 +735,17 @@ export function useComposerSend(input: ComposerSendInput) {
       const modelSelection = sendCtx.selectedModelSelection;
       sendInFlightRef.current = true;
       if (capabilities.supportsAttachmentUploads) startDraftAttachmentUploads(snapshot.attachments);
+      // The host persists the unresolved send here, before the draft clears.
+      redirectSendPreview?.({
+        text: snapshot.messageText,
+        previews: snapshot.images.map((image) => image.previewUrl),
+        composerAttachments: snapshot.attachments,
+      });
       clearComposerDraftContent(composerDraftTarget);
       if (isCurrentRouteThread()) {
         promptRef.current = "";
         composerRef.current?.resetCursorState();
       }
-      redirectSendPreview?.({
-        text: snapshot.messageText,
-        previews: snapshot.images.map((image) => image.previewUrl),
-      });
       const result = await settlePromise(async () => {
         const attachments = await prepareTurnAttachments({
           environmentId,
