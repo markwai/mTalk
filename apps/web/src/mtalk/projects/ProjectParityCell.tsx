@@ -193,7 +193,11 @@ export function ProjectParityCell({
       <Button
         size="xs"
         variant="outline"
-        aria-label={gt`Add ${{ project: group.displayName }} to ${{ machine: machine.label }}`}
+        aria-label={
+          detailed
+            ? undefined
+            : gt`Add ${{ project: group.displayName }} to ${{ machine: machine.label }}`
+        }
         onClick={() => add(machine.environmentId)}
       >
         <PlusIcon />

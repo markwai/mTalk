@@ -20,6 +20,7 @@ import {
   type FleetConfig,
   type FleetFeedQuery,
   type FleetConfigPatch,
+  type RepositoryIdentity,
   type FleetEnsureRepoInput,
   type FleetEnsureRepoResult,
   type FleetImportReposJsonInput,
@@ -963,18 +964,23 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       let unfinished: (typeof existingProjects)[number] | undefined;
       for (const project of existingProjects) {
         const tracked = yield* cloneTracker.get(project.projectId);
-        if (
-          tracked &&
+        const unfinishedClone: boolean =
+          tracked != null &&
           tracked.phase !== "done" &&
-          normalizeRepoIdentifier(tracked.remoteUrl) === normalized
-        ) {
-          if (unfinished === undefined || tracked.phase === "running") unfinished = project;
+          normalizeRepoIdentifier(tracked.remoteUrl) === normalized;
+        if (unfinishedClone && tracked?.phase === "running") {
+          unfinished = project;
           continue;
         }
-        const identity = yield* repoResolver
-          .resolve(project.workspaceRoot)
+        // A failed clone's folder may since hold a working checkout; retrying would discard it.
+        const identity: RepositoryIdentity | null = yield* repoResolver
+          .resolve(project.workspaceRoot, { refresh: unfinishedClone })
           .pipe(Effect.orElseSucceed(() => null));
-        const projectRepo = fleetRepositoryIdentity(identity).repository;
+        const projectRepo: string | null = fleetRepositoryIdentity(identity).repository;
+        if (unfinishedClone && projectRepo !== normalized) {
+          unfinished ??= project;
+          continue;
+        }
         if (projectRepo === normalized) {
           const nowIso = yield* nowIsoEffect;
           db.recordRepoPresence({

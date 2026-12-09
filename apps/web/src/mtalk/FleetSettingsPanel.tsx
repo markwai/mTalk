@@ -101,7 +101,7 @@ export function FleetSettingsPanel() {
     try {
       const mb = Math.max(5, Number.parseInt(maxMirrorMb, 10) || 100);
       const interval = Math.max(15, Number.parseInt(syncIntervalSec, 10) || 60);
-      await updateConfig({
+      const res = await updateConfig({
         environmentId: primaryEnvironmentId,
         input: {
           ...(cloneRootEdited ? { defaultCloneRoot: defaultCloneRoot.trim() || null } : {}),
@@ -110,6 +110,7 @@ export function FleetSettingsPanel() {
             : {}),
         },
       });
+      if (res._tag === "Failure") throw new Error(String(res.cause));
       toastManager.add({ type: "success", title: gt`Fleet settings saved` });
       triggerRefresh();
     } catch (err) {

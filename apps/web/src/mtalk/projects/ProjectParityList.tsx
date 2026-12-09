@@ -219,7 +219,7 @@ export function ProjectParityList({ description }: { description: string }) {
             {renderRows(notOnMachine)}
           </>
         ) : null}
-        {visibleRows.filter((row) => !row.group.isScratch).length === 0 ? (
+        {missingOnly && visibleRows.filter((row) => !row.group.isScratch).length === 0 ? (
           <p className="px-4 py-3 text-sm text-muted-foreground">
             <T>No projects are missing on the shown machines.</T>
           </p>
@@ -228,7 +228,10 @@ export function ProjectParityList({ description }: { description: string }) {
       {unpairedMachines.length > 0 ? (
         <p className="px-3 text-sm text-muted-foreground sm:px-4">
           {gt`Not paired with this device: ${{ machines: unpairedMachines.map((machine) => machine.label).join(", ") }}. `}
-          <Link to="/settings/connections">
+          <Link
+            to="/settings/connections"
+            className="underline underline-offset-2 hover:text-foreground"
+          >
             <T>Pair in Settings → Environments</T>
           </Link>
         </p>

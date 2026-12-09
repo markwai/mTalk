@@ -2182,6 +2182,38 @@ describe("project parity catalog", () => {
     ),
   );
 
+  it.effect("ensureRepo keeps a checkout made by hand in a failed clone's folder", () =>
+    withServices(
+      Effect.gen(function* () {
+        const failed = yield* registerProject("app");
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) => Effect.succeed(failedClone(id)),
+              retry: () => Effect.die("Retrying would discard the working checkout"),
+            }),
+          ),
+          Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+            resolve: (root) =>
+              Effect.succeed({
+                canonicalKey: "github.com/acme/app",
+                rootPath: root,
+                locator: {
+                  source: "git-remote",
+                  remoteName: "origin",
+                  remoteUrl: "https://github.com/acme/app.git",
+                },
+              }),
+          }),
+        );
+        expect(yield* fleet.ensureRepo({ repository: "acme/app" })).toMatchObject({
+          status: "already_present",
+          projectId: failed,
+        });
+      }),
+    ),
+  );
+
   it.effect.each(["running", "failed", "cancelled"] as const)(
     "ensureRepo attaches to %s clones, retries when needed and records completed presence",
     (phase) =>
