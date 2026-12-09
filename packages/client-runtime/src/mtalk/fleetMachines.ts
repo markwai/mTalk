@@ -135,7 +135,7 @@ export function formatCompactBytes(bytes: number): string {
 export type StrainTone = "warn" | "out" | null;
 export type MachineDotTone = "ok" | "warn" | "out" | "off";
 
-export function strainToneOf(level: HostPressureLevel | undefined): StrainTone {
+function strainToneOf(level: HostPressureLevel | undefined): StrainTone {
   return level === "severe" ? "out" : level === "elevated" ? "warn" : null;
 }
 
