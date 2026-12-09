@@ -1,7 +1,12 @@
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { compactCountdown, labelWindows } from "./threadDetailsAccountUsage.logic";
+import {
+  compactCountdown,
+  decidingWindow,
+  labelWindows,
+  sectionColumns,
+} from "./threadDetailsAccountUsage.logic";
 
 const window = (
   label: string,
@@ -53,4 +58,29 @@ it("counts down like the sidebar", () => {
   expect(compactCountdown(at(125), now)).toBe("2h05");
   expect(compactCountdown(at(76 * 60), now)).toBe("3d4h");
   expect(compactCountdown(at(-5), now)).toBe("0m");
+});
+
+it("orders a section's columns shortest window first", () => {
+  const lines = [
+    labelWindows([window("Weekly", "weekly", 10080), window("Weekly · Fable", "weekly", 10080)]),
+    labelWindows([window("Session", "session", 300), window("Weekly", "weekly", 10080)]),
+  ].flatMap((groups) => groups.map((group) => group.windows));
+  expect(sectionColumns(lines)).toEqual(["5h", "wk", "Fable"]);
+});
+
+it("shows when a used-up line serves again, else its busiest window", () => {
+  const at = (label: string, usedPercent: number, hours: number) => ({
+    ...window(label, "weekly"),
+    usedPercent,
+    resetsAt: new Date(Date.UTC(2026, 11, 8, hours)).toISOString(),
+  });
+  expect(decidingWindow([at("a", 100, 1), at("b", 100, 9), at("c", 40, 2)])).toMatchObject({
+    window: { label: "b" },
+    blocked: true,
+  });
+  expect(decidingWindow([at("a", 30, 1), at("b", 70, 9)])).toMatchObject({
+    window: { label: "b" },
+    blocked: false,
+  });
+  expect(decidingWindow([])).toBeNull();
 });

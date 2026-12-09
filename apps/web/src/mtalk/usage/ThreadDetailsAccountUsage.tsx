@@ -11,8 +11,9 @@ import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, TimerResetIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
+import type { CSSProperties, ReactNode } from "react";
 
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../components/ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
@@ -21,24 +22,35 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
 import { environmentPresentations } from "../../state/presentation";
 import { PROVIDER_NAMES } from "./AccountRows";
-import { compactCountdown, isSpendWindow, labelWindows } from "./threadDetailsAccountUsage.logic";
+import {
+  compactCountdown,
+  decidingWindow,
+  isSpendWindow,
+  labelWindows,
+  sectionColumns,
+  usageTone,
+  type WindowGroup,
+} from "./threadDetailsAccountUsage.logic";
 
 const DRIVERS = ["claudeAgent", "codex", "antigravity"] as const;
 const COLLAPSED_KEY = "mtalk:thread-details-usage-collapsed";
 const Collapsed = Schema.Array(Schema.String);
+/** Name, one cell per column (`--cols`), then the reset; the section header shares it to align. */
+const GRID = "grid grid-cols-[minmax(0,1fr)_repeat(var(--cols),2.75em)_3.3em] items-center gap-x-1";
 
 interface Account {
   readonly row: UsageAccountRow;
   readonly email: string | undefined;
   readonly quotas: readonly ServerProviderUsageWindow[];
   readonly spend: readonly ServerProviderUsageWindow[];
+  readonly groups: readonly WindowGroup[];
   readonly problem: boolean;
 }
 
 /**
- * Every account's limits, in the compact layout of the macOS sidebar's quota section: a
- * collapsible section per provider whose title keeps each account's peak use in view, then one
- * dense row per account with a line per limit (label, bar, % used, time to reset).
+ * Every account's limits as a table, one line per account (per model pool for Antigravity): a
+ * cell per limit whose tint fills to its % used, then when the deciding limit resets. Each
+ * provider section collapses to one dot per account.
  */
 export function ThreadDetailsAccountUsage() {
   const [collapsed, setCollapsed] = useLocalStorage<readonly string[], readonly string[]>(
@@ -63,6 +75,7 @@ export function ThreadDetailsAccountUsage() {
           email: driver === "antigravity" ? undefined : (row.state?.email ?? row.account?.email),
           quotas,
           spend: windows.filter(isSpendWindow),
+          groups: labelWindows(quotas),
           problem:
             usageRowStatus(row) !== null ||
             quotas.length === 0 ||
@@ -79,11 +92,11 @@ export function ThreadDetailsAccountUsage() {
 
   return (
     <div
-      className="dropdown-glass isolate overflow-hidden rounded-2xl px-3 pt-1 pb-2"
+      className="dropdown-glass isolate overflow-hidden rounded-2xl px-2 pt-0.5 pb-1.5"
       data-thread-details-account-usage
     >
       {/* Capped so Thread details below keeps room however many accounts there are. */}
-      <div className="@container max-h-[min(26rem,45dvh)] overflow-y-auto">
+      <div className="max-h-[min(26rem,45dvh)] overflow-y-auto">
         {sections.map(({ driver, accounts }) => (
           <ProviderSection
             key={driver}
@@ -111,6 +124,9 @@ function nextReset(account: Account, now: number) {
   return resets.length > 0 ? Math.min(...resets) : Number.POSITIVE_INFINITY;
 }
 
+const TONE_FILL = { ok: "bg-success/30", warn: "bg-warning/45", out: "bg-error/55" } as const;
+const TONE_DOT = { ok: "bg-success", warn: "bg-warning", out: "bg-error" } as const;
+
 function ProviderSection({
   name,
   accounts,
@@ -125,57 +141,92 @@ function ProviderSection({
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const gt = useGT();
-  // One figure per row, in row order, so each can be matched to its account (0 without a reading,
-  // as in the sidebar).
-  const peaks = accounts.map(({ quotas }) =>
-    String(Math.floor(Math.max(0, ...quotas.map((w) => w.usedPercent)))),
+  const columns = sectionColumns(
+    accounts.flatMap(({ groups }) => groups.map((group) => group.windows)),
   );
+  const peaks = accounts.map(({ quotas }) => Math.max(0, ...quotas.map((w) => w.usedPercent)));
   const localParts = accounts.map(({ email, row }) => (email ? email.split("@")[0] : row.name));
   const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
-      <h3 className="mt-2 mb-1">
+      <h3 className="mt-1">
         <CollapsibleTrigger
           render={
             <button
               type="button"
-              className="flex w-full cursor-pointer items-baseline gap-1.5 rounded-sm text-2xs font-semibold tracking-wider text-muted-foreground uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              style={{ "--cols": columns.length } as CSSProperties}
+              className={cn(
+                GRID,
+                "h-6 w-full cursor-pointer rounded-sm px-1 text-3xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              )}
             />
           }
         >
-          <Chevron className="size-3 shrink-0 self-center" aria-hidden />
-          <span className="flex-1 text-start">{name}</span>
-          <span className="font-normal tracking-normal normal-case tabular-nums">
-            {gt`${{ peaks: peaks.join(" · ") }}% used`}
+          <span className="flex min-w-0 items-center gap-1 text-2xs font-semibold tracking-wider uppercase">
+            <Chevron className="size-3 shrink-0" aria-hidden />
+            <span className="truncate">{name}</span>
+          </span>
+          {open ? (
+            <>
+              {columns.map((column) => (
+                <span key={column} aria-hidden className="truncate text-end">
+                  {column}
+                </span>
+              ))}
+              <TimerResetIcon aria-hidden className="size-3 justify-self-end" />
+            </>
+          ) : (
+            <span aria-hidden className="col-[2/-1] flex justify-end gap-0.5">
+              {accounts.map((account, index) => (
+                <span
+                  key={account.row.key}
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    usageRowStatus(account.row) !== null || account.quotas.length === 0
+                      ? "border border-destructive"
+                      : TONE_DOT[usageTone(peaks[index]!)],
+                  )}
+                />
+              ))}
+            </span>
+          )}
+          <span className="sr-only">
+            {gt`${{ peaks: peaks.map((peak) => Math.floor(peak)).join(" · ") }}% used`}
           </span>
         </CollapsibleTrigger>
       </h3>
       <CollapsiblePanel animate={false}>
-        {accounts.map((account, index) => (
-          <AccountRow
-            key={account.row.key}
-            account={account}
-            now={now}
-            // Two accounts with the same local part (mark@a, mark@b) show their whole address.
-            fullEmail={localParts.filter((part) => part === localParts[index]).length > 1}
-          />
-        ))}
+        <div style={{ "--cols": columns.length } as CSSProperties}>
+          {accounts.map((account, index) => (
+            <AccountLines
+              key={account.row.key}
+              account={account}
+              columns={columns}
+              now={now}
+              // Two accounts with the same local part (mark@a, mark@b) show their whole address.
+              fullEmail={localParts.filter((part) => part === localParts[index]).length > 1}
+            />
+          ))}
+        </div>
       </CollapsiblePanel>
     </Collapsible>
   );
 }
 
-function AccountRow({
+function AccountLines({
   account,
+  columns,
   now,
   fullEmail,
 }: {
   readonly account: Account;
+  readonly columns: readonly string[];
   readonly now: number;
   readonly fullEmail: boolean;
 }) {
   const gt = useGT();
-  const { row, email, quotas, spend } = account;
+  const m = useMessages();
+  const { row, email, quotas, spend, groups } = account;
   const status = usageRowStatus(row);
   const shown = [email ? (fullEmail ? email : email.split("@")[0]) : row.name, row.secondaryLabel]
     .filter(Boolean)
@@ -194,6 +245,10 @@ function AccountRow({
       : quotas.length === 0
         ? gt`No reading`
         : null;
+  const summary = (window: ServerProviderUsageWindow) => {
+    const used = Math.round(window.usedPercent);
+    return gt`${{ label: window.label }}: ${{ used }}% used, ${{ left: 100 - used }}% left`;
+  };
   const plan = row.account?.plan ?? row.state?.plan;
   const details = [
     plan,
@@ -202,110 +257,138 @@ function AccountRow({
     ),
     row.sourceLabel,
   ].filter((detail): detail is string => Boolean(detail));
-  return (
-    <div className="border-t border-border/65 py-0.75 text-2xs">
-      <div className="@min-[240px]:grid @min-[240px]:grid-cols-[6.9em_minmax(0,1fr)] @min-[240px]:items-start @min-[240px]:gap-x-1.5">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span
-                tabIndex={0}
-                aria-label={[fullName, ...details].join(", ")}
-                className={cn(
-                  "block truncate text-xs leading-5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  status !== null ? "text-destructive" : "text-foreground",
-                )}
-              />
-            }
-          >
-            {shown}
-          </TooltipTrigger>
-          <TooltipPopup side="left" sideOffset={16}>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-foreground">{fullName}</span>
-              {details.map((detail) => (
-                <span key={detail} className="text-muted-foreground">
-                  {detail}
-                </span>
-              ))}
-            </div>
-          </TooltipPopup>
-        </Tooltip>
-        <div>
-          {labelWindows(quotas).map(({ heading, windows }) => (
-            <div key={heading ?? ""}>
-              {heading ? (
-                <div className="truncate text-3xs text-muted-foreground">{heading}</div>
-              ) : null}
-              {windows.map(({ window, label }) => (
-                <LimitBar key={window.id} window={window} label={label} now={now} />
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-      {message ? (
-        <span
-          className={cn(
-            "line-clamp-2 text-3xs break-words",
-            status !== null ? "text-destructive" : "text-muted-foreground",
-          )}
-        >
-          {message}
+  const tooltip = (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-foreground">{fullName}</span>
+      {message ? <span className="max-w-64 text-destructive">{message}</span> : null}
+      {quotas.map((window) => (
+        <span key={window.id} className="text-muted-foreground">
+          {[summary(window), formatResetsIn(window, now, m)].filter(Boolean).join(" · ")}
         </span>
-      ) : null}
+      ))}
+      {details.map((detail) => (
+        <span key={detail} className="text-muted-foreground">
+          {detail}
+        </span>
+      ))}
+      <span className="text-muted-foreground">{gt`Open usage`}</span>
     </div>
   );
+
+  if (message) {
+    return (
+      <Line name={shown} label={[fullName, message].join(", ")} tooltip={tooltip} error>
+        <span className="col-[2/-1] truncate text-3xs text-destructive">{message}</span>
+      </Line>
+    );
+  }
+  return groups.map(({ heading, windows }, index) => {
+    const deciding = decidingWindow(windows.map(({ window }) => window));
+    const resets = deciding ? formatResetsIn(deciding.window, now, m) : null;
+    return (
+      <Line
+        key={heading ?? ""}
+        name={index === 0 ? [shown, heading].filter(Boolean).join(" · ") : (heading ?? "")}
+        sub={index > 0}
+        label={[
+          [fullName, heading].filter(Boolean).join(" · "),
+          ...windows.map(({ window }) => summary(window)),
+          resets,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        tooltip={tooltip}
+      >
+        {columns.map((column) => {
+          const window = windows.find((labelled) => labelled.label === column)?.window;
+          return window ? (
+            <Cell key={column} window={window} lit={window === deciding?.window} />
+          ) : (
+            <span key={column} />
+          );
+        })}
+        <span
+          className={cn(
+            "text-end text-3xs whitespace-nowrap tabular-nums",
+            deciding?.blocked ? "font-medium text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {deciding ? compactCountdown(deciding.window, now) : null}
+        </span>
+      </Line>
+    );
+  });
 }
 
-function LimitBar({
-  window,
+function Line({
+  name,
   label,
-  now,
+  tooltip,
+  sub = false,
+  error = false,
+  children,
 }: {
-  readonly window: ServerProviderUsageWindow;
+  readonly name: string;
   readonly label: string;
-  readonly now: number;
+  readonly tooltip: ReactNode;
+  readonly sub?: boolean;
+  readonly error?: boolean;
+  readonly children: ReactNode;
 }) {
-  const gt = useGT();
-  const m = useMessages();
-  const used = Math.round(window.usedPercent);
-  const fill = Math.max(0, Math.min(100, window.usedPercent));
-  const resets = formatResetsIn(window, now, m);
-  const summary = gt`${{ label: window.label }}: ${{ used }}% used, ${{ left: 100 - used }}% left`;
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Link
             to="/usage"
-            aria-label={[summary, resets].filter(Boolean).join(", ")}
-            className="grid min-h-[1.4em] grid-cols-[3.2em_minmax(2em,1fr)_2.7em_3.3em] items-center gap-x-1.25 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            aria-label={label}
+            className={cn(
+              GRID,
+              "h-5 rounded-sm px-1 text-2xs outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            )}
           />
         }
       >
-        <span className="truncate text-muted-foreground">{label}</span>
-        <span className="h-[5px] overflow-hidden rounded-xs bg-muted-foreground/30 dark:bg-muted-foreground/20">
-          <span
-            className={cn(
-              "block h-full rounded-xs",
-              fill < 60 ? "bg-success" : fill < 85 ? "bg-warning" : "bg-error",
-            )}
-            style={{ width: `${fill}%` }}
-          />
+        <span
+          className={cn(
+            "truncate text-xs",
+            error ? "text-destructive" : sub ? "ps-3 text-muted-foreground" : "text-foreground",
+          )}
+        >
+          {name}
         </span>
-        <span className="text-end text-foreground tabular-nums">{used}%</span>
-        <span className="text-end text-3xs whitespace-nowrap text-muted-foreground tabular-nums">
-          {compactCountdown(window, now) ?? ""}
-        </span>
+        {children}
       </TooltipTrigger>
       <TooltipPopup side="left" sideOffset={16}>
-        <div className="flex flex-col gap-0.5">
-          <span className="text-foreground">{summary}</span>
-          {resets ? <span className="text-muted-foreground">{resets}</span> : null}
-          <span className="text-muted-foreground">{gt`Open usage`}</span>
-        </div>
+        {tooltip}
       </TooltipPopup>
     </Tooltip>
+  );
+}
+
+function Cell({
+  window,
+  lit,
+}: {
+  readonly window: ServerProviderUsageWindow;
+  readonly lit: boolean;
+}) {
+  const fill = Math.max(0, Math.min(100, window.usedPercent));
+  return (
+    <span className="relative h-3.5 overflow-hidden rounded-xs bg-muted-foreground/15 text-end leading-3.5 tabular-nums">
+      <span
+        aria-hidden
+        className={cn("absolute inset-y-0 start-0", TONE_FILL[usageTone(fill)])}
+        style={{ width: `${fill}%` }}
+      />
+      <span
+        className={cn(
+          "relative pe-0.5",
+          lit ? "font-semibold text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {Math.round(window.usedPercent)}
+      </span>
+    </span>
   );
 }

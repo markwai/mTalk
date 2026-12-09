@@ -81,3 +81,40 @@ export function compactCountdown(window: ServerProviderUsageWindow, now: number)
   if (hours < 24) return `${hours}h${String(minutes % 60).padStart(2, "0")}`;
   return `${Math.floor(hours / 24)}d${hours % 24}h`;
 }
+
+const KIND_MINUTES = {
+  session: 300,
+  weekly: 10_080,
+  monthly: 43_200,
+  other: Number.POSITIVE_INFINITY,
+};
+
+/** A section's columns: every short label its accounts use, shortest window first (5h, wk, Fable). */
+export function sectionColumns(lines: readonly (readonly LabelledWindow[])[]) {
+  const minutes = new Map<string, number>();
+  for (const { window, label } of lines.flat()) {
+    if (!minutes.has(label)) {
+      minutes.set(label, window.windowDurationMins ?? KIND_MINUTES[window.kind]);
+    }
+  }
+  return [...minutes].toSorted((a, b) => a[1] - b[1]).map(([label]) => label);
+}
+
+/**
+ * The window that decides when a line can serve: while any window is used up, the one that frees
+ * last; otherwise the most used one.
+ */
+export function decidingWindow(windows: readonly ServerProviderUsageWindow[]) {
+  const spent = windows.filter((window) => window.usedPercent >= 100);
+  if (spent.length > 0) {
+    const resetAt = (window: ServerProviderUsageWindow) =>
+      window.resetsAt ? Date.parse(window.resetsAt) : Number.POSITIVE_INFINITY;
+    return { window: spent.toSorted((a, b) => resetAt(b) - resetAt(a))[0]!, blocked: true };
+  }
+  const window = windows.toSorted((a, b) => b.usedPercent - a.usedPercent)[0];
+  return window ? { window, blocked: false } : null;
+}
+
+export function usageTone(usedPercent: number) {
+  return usedPercent < 60 ? "ok" : usedPercent < 85 ? "warn" : "out";
+}
