@@ -2324,6 +2324,36 @@ describe("project parity catalog", () => {
     ),
   );
 
+  it.effect("ensureRepo lets a finished clone's resolved identity decide", () =>
+    withServices(
+      Effect.gen(function* () {
+        yield* registerProject("app");
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) => Effect.succeed({ ...failedClone(id), phase: "done", error: null }),
+              start: () => Effect.die("started a fresh clone"),
+            }),
+          ),
+          Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+            resolve: (rootPath) =>
+              Effect.succeed({
+                canonicalKey: "github.com/other/repo",
+                rootPath,
+                locator: {
+                  source: "git-remote",
+                  remoteName: "origin",
+                  remoteUrl: "https://github.com/other/repo.git",
+                },
+              }),
+          }),
+        );
+        const exit = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.exit);
+        expect(exit._tag).toBe("Failure");
+      }),
+    ),
+  );
+
   it.effect("ensureRepo fails when a retried clone disappears before it reports", () =>
     withServices(
       Effect.gen(function* () {

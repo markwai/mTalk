@@ -953,7 +953,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     );
   const occupiedError = (folder: string, gitError: string | null | undefined) =>
     new FleetError({
-      message: `An earlier clone did not finish, and ${folder} now holds a Git repository. Retrying the clone or removing that project deletes the folder, so move anything you want to keep out of it first.${gitError ? ` Git said: ${gitError}` : ""}`,
+      message: `An earlier clone did not finish, and ${folder} now holds a Git repository. Retrying the clone or removing that project deletes the folder, so move the checkout somewhere else first and add it as a project from there.${gitError ? ` Git said: ${gitError}` : ""}`,
     });
 
   const ensureRepo: FleetServiceShape["ensureRepo"] = Effect.fn("FleetService.ensureRepo")(
