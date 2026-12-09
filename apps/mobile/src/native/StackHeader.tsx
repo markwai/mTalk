@@ -24,7 +24,8 @@ export type AppNativeStackNavigationOptions = Omit<
   NativeStackNavigationOptions,
   "headerTintColor" | "unstable_headerLeftItems" | "unstable_headerRightItems"
 > & {
-  readonly nativeContentInsetHorizontally?: boolean;
+  /** "exceptRail" spans a folded Duo's vertical bar; the bar's buttons float over the page. */
+  readonly nativeContentInsetHorizontally?: boolean | "exceptRail";
   readonly headerTintColor?: string | ColorValue;
   readonly unstable_headerCenterItems?: unknown;
   readonly unstable_headerLeftItems?: unknown;

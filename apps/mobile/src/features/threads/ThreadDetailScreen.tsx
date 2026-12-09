@@ -144,7 +144,12 @@ import {
   useWorkspaceSettledContentWidth,
 } from "../layout/workspace-content-width";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
-import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import {
+  useDeviceType,
+  useFoldedDuoRailEdge,
+  useNativeColumnLayoutMetrics,
+  useNativeLayoutMetrics,
+} from "../../native/native-layout-metrics";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
@@ -569,7 +574,17 @@ function ThreadDetailBody(
   const [screenMetrics, setScreenMetrics] = useState<NativeLayoutMetrics | null>(null);
   const columnMetrics = useNativeColumnLayoutMetrics();
   const nativeMetrics = usesNativeWorkspaceColumns ? columnMetrics : screenMetrics;
-  const controlInsets = deriveBottomControlInsets(nativeMetrics);
+  const railEdge = useFoldedDuoRailEdge();
+  const railWidth = useNativeLayoutMetrics()?.safeArea[railEdge === "none" ? "right" : railEdge];
+  const spannedControlInsets = deriveBottomControlInsets(nativeMetrics);
+  // The rail's keyboard dismiss sits level with the composer, over Send.
+  const controlInsets =
+    railEdge !== "none" && isKeyboardVisible && railWidth !== undefined
+      ? {
+          ...spannedControlInsets,
+          [railEdge]: Math.max(spannedControlInsets[railEdge], railWidth),
+        }
+      : spannedControlInsets;
   const selectedThreadKey = scopedThreadKey(props.environmentId, props.selectedThread.id);
   const childThreadInputs = useChildThreadInputs({
     environmentId: props.environmentId,

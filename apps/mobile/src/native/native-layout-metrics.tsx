@@ -99,6 +99,15 @@ export function useDeviceType() {
 }
 
 /**
+ * The edge a folded Duo draws its vertical bar on. Pages that span it lose the workspace tabs, so
+ * they carry their own way to search and start a task.
+ */
+export function useFoldedDuoRailEdge(): "none" | "left" | "right" {
+  const metrics = use(NativeLayoutContext);
+  return metrics?.horizontalSizeClass === "compact" ? metrics.verticalBarEdge : "none";
+}
+
+/**
  * Where the Duo's floating bottom controls end in this column. Its tab bar floats below the safe
  * area, and the controls beside it sit on the same line.
  */

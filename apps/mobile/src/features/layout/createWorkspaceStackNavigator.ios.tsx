@@ -514,6 +514,11 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const baseRoute = { key: `${props.state.key}:workspace`, name: "Workspace" };
   const visibleRoute = projection.detail.at(-1) ?? primaryRoute;
   const workspacePage = !workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen);
+  const topDetailSpansRail =
+    metrics?.horizontalSizeClass === "compact" &&
+    topDetailKey !== undefined &&
+    (descriptors[topDetailKey]?.options as AppNativeStackNavigationOptions | undefined)
+      ?.nativeContentInsetHorizontally === "exceptRail";
   const baseDescriptor: Descriptor = {
     ...primaryDescriptor,
     navigation: props.descriptors[visibleRoute.key]!.navigation,
@@ -528,7 +533,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
           projection.detail.length > 0 &&
           !primaryVisible &&
           !layout.usesSplitView &&
-          (metrics?.verticalBarEdge ?? "none") === "none"
+          ((metrics?.verticalBarEdge ?? "none") === "none" || topDetailSpansRail)
         }
       >
         {(slotWorkspace, headerOnly) => {
