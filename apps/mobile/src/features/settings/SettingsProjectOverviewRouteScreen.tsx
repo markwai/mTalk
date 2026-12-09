@@ -76,6 +76,7 @@ export function SettingsProjectOverviewRouteScreen() {
   const {
     availableTargets,
     selectedTargets,
+    selectedIds,
     projectGroups,
     selectedProjectKey,
     selectProject,
@@ -96,8 +97,11 @@ export function SettingsProjectOverviewRouteScreen() {
       .map((entry) => entry.project)
       .filter((project) => selectedEnvironmentIds.has(project.environmentId)) ?? [];
 
+  // With no machine picked, a project known only from offline machines still opens.
   const members =
-    scopedMembers.length > 0 ? scopedMembers : (group?.members.map((entry) => entry.project) ?? []);
+    scopedMembers.length > 0 || selectedIds !== null
+      ? scopedMembers
+      : (group?.members.map((entry) => entry.project) ?? []);
 
   return (
     <SettingsScreen title={gt`Projects`} menus={[environmentMenu]}>

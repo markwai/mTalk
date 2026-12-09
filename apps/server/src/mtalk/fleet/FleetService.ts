@@ -954,24 +954,17 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
 
       // 1. Check if any local registered project already matches this repository.
       const existingProjects = yield* projectStore.list().pipe(Effect.orElseSucceed(() => []));
+      // A working checkout wins over an earlier clone attempt that is still running or failed.
+      let unfinished: (typeof existingProjects)[number] | undefined;
       for (const project of existingProjects) {
         const tracked = yield* cloneTracker.get(project.projectId);
-        if (tracked && normalizeRepoIdentifier(tracked.remoteUrl) === normalized) {
-          if (tracked.phase !== "done" && input.wait !== false)
-            yield* waitForClone(project.projectId);
-          if (tracked.phase === "failed" || tracked.phase === "cancelled") {
-            return yield* new FleetError({ message: "The repository clone needs retrying." });
-          }
-          return {
-            status:
-              tracked.phase === "running" && input.wait === false
-                ? ("cloning" as const)
-                : ("already_present" as const),
-            repository: normalized,
-            projectId: project.projectId,
-            workspaceRoot: project.workspaceRoot,
-            title: project.title,
-          };
+        if (
+          tracked &&
+          tracked.phase !== "done" &&
+          normalizeRepoIdentifier(tracked.remoteUrl) === normalized
+        ) {
+          if (unfinished === undefined || tracked.phase === "running") unfinished = project;
+          continue;
         }
         const identity = yield* repoResolver
           .resolve(project.workspaceRoot)
@@ -997,6 +990,23 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
             title: project.title,
           };
         }
+      }
+
+      if (unfinished !== undefined) {
+        const project = unfinished;
+        if (input.wait !== false) yield* waitForClone(project.projectId);
+        const tracked = yield* cloneTracker.get(project.projectId);
+        if (tracked?.phase === "failed" || tracked?.phase === "cancelled") {
+          return yield* new FleetError({ message: "The repository clone needs retrying." });
+        }
+        return {
+          status:
+            tracked?.phase === "running" ? ("cloning" as const) : ("already_present" as const),
+          repository: normalized,
+          projectId: project.projectId,
+          workspaceRoot: project.workspaceRoot,
+          title: project.title,
+        };
       }
 
       // 2. Resolve destination path from explicit arg -> machine override -> catalog -> defaultCloneRoot.

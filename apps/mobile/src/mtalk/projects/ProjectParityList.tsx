@@ -19,7 +19,7 @@ import type { MobileParityRow, MobileProjectParity } from "./useProjectParity";
 
 export function ProjectParityList({ parity }: { readonly parity: MobileProjectParity }) {
   const gt = useGT();
-  const { selectProject, selectedIds } = useSettingsEnvironmentFilter();
+  const { selectProject, selectedIds, selectAll } = useSettingsEnvironmentFilter();
   const [filter, setFilter] = useState<"all" | "missing">("all");
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
@@ -60,7 +60,10 @@ export function ProjectParityList({ parity }: { readonly parity: MobileProjectPa
       row={row}
       shown={shown}
       machines={parity.machines}
-      onPress={() => selectProject(row.group.key)}
+      onPress={() => {
+        if (!onSelected(row)) selectAll();
+        selectProject(row.group.key);
+      }}
     />
   );
   return (

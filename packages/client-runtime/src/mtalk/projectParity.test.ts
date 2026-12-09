@@ -208,6 +208,13 @@ describe("project parity", () => {
         [failed, completed],
       ).rows[0]?.states.get(second)?.kind,
     ).toBe("present");
+    expect(
+      buildProjectParity(
+        [group([project("a"), project("new", second)])],
+        [machine()],
+        [failed],
+      ).rows[0]?.states.get(second)?.kind,
+    ).toBe("present");
   });
 
   it("matches a clone by scoped project id when its remote spelling is different", () => {

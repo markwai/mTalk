@@ -155,25 +155,27 @@ export function buildProjectParity<T extends ProjectParityGroup>(
               ? { kind: "unknown" }
               : !machine.connected
                 ? { kind: "offline", projects: checkouts }
-                : clone && clone.snapshot.phase !== "done"
-                  ? { kind: clone.snapshot.phase === "running" ? "cloning" : "failed", clone }
+                : clone?.snapshot.phase === "running"
+                  ? { kind: "cloning", clone }
                   : clone?.copyingFiles
                     ? { kind: "copying", clone }
                     : checkouts.length > 0
                       ? { kind: "present", projects: checkouts, ...(clone ? { clone } : {}) }
-                      : {
-                          kind: "missing",
-                          reason:
-                            subdirectory && matching.length > 0
-                              ? "repository-there"
-                              : remoteUrls.size === 0
-                                ? "no-remote"
-                                : !machine.canClone
-                                  ? "not-allowed"
-                                  : !machine.supportsClone
-                                    ? "too-old"
-                                    : "can-add",
-                        };
+                      : clone && clone.snapshot.phase !== "done"
+                        ? { kind: "failed", clone }
+                        : {
+                            kind: "missing",
+                            reason:
+                              subdirectory && matching.length > 0
+                                ? "repository-there"
+                                : remoteUrls.size === 0
+                                  ? "no-remote"
+                                  : !machine.canClone
+                                    ? "not-allowed"
+                                    : !machine.supportsClone
+                                      ? "too-old"
+                                      : "can-add",
+                          };
           return [machine.environmentId, state];
         }),
       );
