@@ -1,6 +1,7 @@
 import "~/index.css";
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
+import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -86,7 +87,7 @@ vi.mock(import("../state/use-atom-command"), async () => ({
       }
       if (command === "status") return { _tag: "Failure", cause: new Error("unused") };
       if (command === "update-config" && fixture.failUpdateConfig) {
-        return { _tag: "Failure", cause: new Error("Expected string") };
+        return { _tag: "Failure", cause: Cause.fail(new Error("Expected string")) };
       }
       return { _tag: "Success", value: {} };
     };
@@ -197,6 +198,7 @@ it("reports a rejected save instead of claiming the settings were saved", async 
   expect(fixture.toasts[0]).toMatchObject({
     type: "error",
     title: "Failed to save fleet settings",
+    description: "Expected string",
   });
   expect(fixture.toasts.some((toast) => toast.title === "Fleet settings saved")).toBe(false);
 });

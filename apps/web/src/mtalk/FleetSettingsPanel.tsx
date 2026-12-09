@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import type { FleetListReposResult, FleetStatusResult } from "@t3tools/contracts";
 import { T, Var, useGT } from "gt-react";
@@ -110,7 +111,7 @@ export function FleetSettingsPanel() {
             : {}),
         },
       });
-      if (res._tag === "Failure") throw new Error(String(res.cause));
+      if (res._tag === "Failure") throw squashAtomCommandFailure(res);
       toastManager.add({ type: "success", title: gt`Fleet settings saved` });
       triggerRefresh();
     } catch (err) {

@@ -982,9 +982,10 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         const identity: RepositoryIdentity | null = yield* repoResolver
           .resolve(project.workspaceRoot)
           .pipe(Effect.orElseSucceed(() => null));
-        const projectRepo: string | null = clonedThisRepo
-          ? normalized
-          : fleetRepositoryIdentity(identity).repository;
+        const projectRepo: string | null =
+          clonedThisRepo && identity === null
+            ? normalized
+            : fleetRepositoryIdentity(identity).repository;
         if (projectRepo === normalized) {
           const nowIso = yield* nowIsoEffect;
           db.recordRepoPresence({
