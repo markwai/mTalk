@@ -32,7 +32,11 @@ export function useProjectParity() {
   const { environments } = useEnvironments();
   const machines = environments
     .filter((machine) => machine.entry.enabled)
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort(
+      (a, b) =>
+        Number(b.connection.phase === "connected") - Number(a.connection.phase === "connected") ||
+        a.label.localeCompare(b.label),
+    );
   // Unmounting the atom's consumers releases the clone streams when the page is covered or closed.
   const states = useAtomValue(
     machineStates(focused ? machines.map((machine) => machine.environmentId).join("\n") : ""),
