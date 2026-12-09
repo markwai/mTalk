@@ -15,6 +15,8 @@ import { newCommandId } from "../../mcp/threadAccess.ts";
 import * as WorkstreamChat from "./WorkstreamChat.ts";
 
 const isWorkstreamError = Schema.is(WorkstreamError);
+const toRenameError = (cause: unknown) =>
+  isWorkstreamError(cause) ? cause : new WorkstreamError({ stage: "rename", cause });
 
 export const handlers = Effect.gen(function* () {
   const service = yield* Effect.serviceOption(Organizer.WorkstreamOrganizer);
@@ -85,23 +87,21 @@ export const handlers = Effect.gen(function* () {
       threadIds: Parameters<Organizer.WorkstreamOrganizer["Service"]["digest"]>[0];
     }) => call((s) => s.digest(input.threadIds)),
     [W.mtalkWorkstreamsStatus]: () => call((s) => s.status()),
-    [W.mtalkWorkstreamsRename]: Effect.fn("Workstreams.rename")(
-      function* (input: { from: string; to: string; merge: boolean; operationId?: CommandId }) {
-        const operation = input.operationId ?? (yield* newCommandId());
-        // Hold both names for the whole rename so an in-flight send finishes first.
-        return yield* call((s) =>
-          s.withNameLocks(
-            [input.from, input.to],
-            renameLocked(input, operation).pipe(
-              Effect.mapError((cause) => new WorkstreamError({ stage: "rename", cause })),
-            ),
-          ),
-        );
-      },
-      Effect.mapError((cause) =>
-        isWorkstreamError(cause) ? cause : new WorkstreamError({ stage: "rename", cause }),
-      ),
-    ),
+    [W.mtalkWorkstreamsRename]: Effect.fn("Workstreams.rename")(function* (input: {
+      from: string;
+      to: string;
+      merge: boolean;
+      operationId?: CommandId;
+    }) {
+      const operation = input.operationId ?? (yield* newCommandId());
+      // Hold both names for the whole rename so an in-flight send finishes first.
+      return yield* call((s) =>
+        s.withNameLocks(
+          [input.from, input.to],
+          renameLocked(input, operation).pipe(Effect.mapError(toRenameError)),
+        ),
+      );
+    }, Effect.mapError(toRenameError)),
     [W.mtalkWorkstreamsForget]: (input: {
       threads: Parameters<Organizer.WorkstreamOrganizer["Service"]["forget"]>[0];
     }) => call((s) => s.forget(input.threads)),
