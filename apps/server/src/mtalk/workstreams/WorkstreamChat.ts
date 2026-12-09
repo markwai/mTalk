@@ -422,7 +422,15 @@ export const make = Effect.gen(function* () {
                       threadId: targetId,
                       runtimeMode: shell.runtimeMode,
                     })
-                    .pipe(Effect.ignore);
+                    .pipe(
+                      Effect.tapError((cause) =>
+                        Effect.logWarning(
+                          "Could not restore the thread's mode after a refused send",
+                          cause,
+                        ),
+                      ),
+                      Effect.ignore,
+                    );
               }
             }
             const replayRun = accepted
@@ -471,7 +479,7 @@ export const retagStartedAfterRename = Effect.fn("Workstreams.retagStartedAfterR
 ) {
   const organizer = yield* Effect.serviceOption(Organizer.WorkstreamOrganizer);
   const threads = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
-  if (from === to || Option.isNone(organizer) || Option.isNone(threads)) return;
+  if (Option.isNone(organizer) || Option.isNone(threads)) return;
   // Every retained receipt: 50 per name, so up to 100 right after a merge.
   for (const receipt of yield* organizer.value.sends(to, 1000)) {
     if (receipt.status !== "started" || !receipt.threadId) continue;

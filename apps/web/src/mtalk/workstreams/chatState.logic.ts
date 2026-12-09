@@ -140,6 +140,8 @@ export function recoverPendingSend(input: {
   receipts: readonly { sendId: string; status: string }[];
   inFlight: boolean;
   composerText: string;
+  /** Attachments still in the composer, which a reload may have kept. */
+  composerAttachmentCount?: number;
 }):
   | { action: "skip" }
   | { action: "clear"; restoreText?: string; lostAttachments: boolean }
@@ -153,7 +155,8 @@ export function recoverPendingSend(input: {
   if (input.inFlight) return { action: "skip" };
   const receipt = input.receipts.find((r) => r.sendId === pending.sendId);
   const restore = !composerText && pending.text ? { restoreText: pending.text } : {};
-  const lostAttachments = !composerText && pending.attachmentCount > 0;
+  const lostAttachments =
+    !composerText && pending.attachmentCount > 0 && !input.composerAttachmentCount;
   if (receipt && receipt.status !== "refused") return { action: "clear", lostAttachments: false };
   // Refused: the receipt keeps only a preview, so give the full text back; a retry is a new send.
   if (receipt) return { action: "clear", ...restore, lostAttachments };

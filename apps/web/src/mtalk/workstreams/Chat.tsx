@@ -256,6 +256,9 @@ export function WorkstreamChat({
             receipts: result.value,
             inFlight: sendsInFlight.has(unresolved.sendId),
             composerText: store.getComposerDraft(draftId)?.prompt ?? "",
+            composerAttachmentCount:
+              (store.getComposerDraft(draftId)?.images.length ?? 0) +
+              (store.getComposerDraft(draftId)?.files.length ?? 0),
           });
           if (decision.action !== "skip") {
             if (decision.restoreText !== undefined) store.setPrompt(draftId, decision.restoreText);

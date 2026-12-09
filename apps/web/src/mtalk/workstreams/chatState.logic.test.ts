@@ -227,6 +227,10 @@ it("recovers an unresolved send after a reload without delivering it twice", () 
   expect(recoverPendingSend({ ...base, composerText: "Something else" })).toEqual({
     action: "skip",
   });
+  expect(recoverPendingSend({ ...base, composerAttachmentCount: 1 })).toMatchObject({
+    action: "keep",
+    lostAttachments: false,
+  });
 });
 
 it("gives an image-only send the same identity before upload and at dispatch", () => {
