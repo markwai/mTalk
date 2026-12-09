@@ -25,7 +25,17 @@ const workstreamsAtom = Atom.family((enabled: boolean) =>
     const shells = get(
       enabled ? workstreamShellsAtom : environmentThreadShells.quietThreadShellsAtom,
     );
-    if (!enabled) return { shells, threads: [], workstreams: [], ungrouped: [], needsYou: [] };
+    if (!enabled)
+      return {
+        shells,
+        threads: [],
+        workstreams: [],
+        ungrouped: [],
+        needsYou: [],
+        needsYouPrs: [],
+        needsYouCount: 0,
+        ungroupedInReview: [],
+      };
     const projects = get(environmentProjects.projectsAtom);
     const hidden = get(environmentThreadShells.hiddenThreadKeysAtom);
     const evidence = get(evidenceAtom);

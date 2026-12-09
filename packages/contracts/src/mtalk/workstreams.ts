@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { EnvironmentId, ThreadId, NonNegativeInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
-import { MessageId, ProjectId } from "../baseSchemas.ts";
+import { MessageId, PositiveInt, ProjectId } from "../baseSchemas.ts";
 import { ModelSelection } from "../modelSelection.ts";
 import { ThreadPullRequestLink } from "../threadPullRequest.ts";
 
@@ -98,6 +98,15 @@ export const WorkstreamPlacement = Schema.Struct({
   messageCount: NonNegativeInt,
 });
 export type WorkstreamPlacement = typeof WorkstreamPlacement.Type;
+export const WorkstreamPrPhase = Schema.Literals([
+  "agents",
+  "ready",
+  "no-reviewers",
+  "queued",
+  "stacked",
+  "waiting",
+]);
+export type WorkstreamPrPhase = typeof WorkstreamPrPhase.Type;
 export const WorkstreamActivity = Schema.Struct({
   threads: Schema.Array(
     Schema.Struct({
@@ -114,6 +123,8 @@ export const WorkstreamActivity = Schema.Struct({
       review: Schema.optionalKey(Schema.NullOr(Schema.String)),
       checks: Schema.optionalKey(Schema.NullOr(Schema.String)),
       draft: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+      /** Absent when the syncing server reads no reviewers, so older briefs still compare equal. */
+      phase: Schema.optionalKey(WorkstreamPrPhase),
     }),
   ),
 });
@@ -198,6 +209,24 @@ export const WorkstreamSnapshot = Schema.Struct({
       lastAssistant: Schema.String,
       reachable: Schema.Boolean,
     }),
+  ),
+  /** Absent from clients that predate review phases. */
+  prs: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        number: PositiveInt,
+        title: Schema.String.check(Schema.isMaxLength(120)),
+        status: Schema.Literals([
+          ...WorkstreamPrPhase.literals,
+          "you",
+          "blocked",
+          "moving",
+          "review",
+          "idle",
+          "done",
+        ]),
+      }),
+    ).check(Schema.isMaxLength(40)),
   ),
 });
 export type WorkstreamSnapshot = typeof WorkstreamSnapshot.Type;

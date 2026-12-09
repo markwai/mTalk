@@ -13,10 +13,13 @@ import { T, useGT } from "gt-react";
 import { useState, type ReactNode } from "react";
 import type { WorkstreamThread, ThreadPullRequestLink } from "@t3tools/contracts";
 import {
+  prKey,
   threadKey,
   readWorkstreamTag,
+  type ReviewPhase,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
+import { reviewLabel, ReviewerChips } from "./ReviewStatus";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
@@ -60,33 +63,41 @@ export function ThreadLink({
     </Link>
   );
 }
-export function PrState({ pr }: { pr: ThreadPullRequestLink }) {
+export function PrState({
+  pr,
+  phase = null,
+}: {
+  pr: ThreadPullRequestLink;
+  phase?: ReviewPhase | null;
+}) {
   const gt = useGT();
   const s = pr.snapshot;
-  const labels = !s
-    ? [gt`Not loaded yet`]
-    : [
-        s.state === "merged"
-          ? gt`Merged`
-          : s.state === "closed"
-            ? gt`Closed without merging`
-            : s.isDraft
-              ? gt`Draft`
-              : gt`Open`,
-        s.reviewDecision === "approved"
-          ? gt`Approved`
-          : s.reviewDecision === "changes-requested"
-            ? gt`Changes requested`
-            : "",
-        s.checksState === "failing"
-          ? gt`Failing checks`
-          : s.checksState === "pending"
-            ? gt`Checks running`
-            : s.checksState === "passing"
-              ? gt`Checks passed`
+  const labels = phase
+    ? [reviewLabel(phase, gt)]
+    : !s
+      ? [gt`Not loaded yet`]
+      : [
+          s.state === "merged"
+            ? gt`Merged`
+            : s.state === "closed"
+              ? gt`Closed without merging`
+              : s.isDraft
+                ? gt`Draft`
+                : gt`Open`,
+          s.reviewDecision === "approved"
+            ? gt`Approved`
+            : s.reviewDecision === "changes-requested"
+              ? gt`Changes requested`
               : "",
-        s.mergeability === "conflicting" ? gt`Conflicts` : "",
-      ];
+          s.checksState === "failing"
+            ? gt`Failing checks`
+            : s.checksState === "pending"
+              ? gt`Checks running`
+              : s.checksState === "passing"
+                ? gt`Checks passed`
+                : "",
+          s.mergeability === "conflicting" ? gt`Conflicts` : "",
+        ];
   return (
     <span className="text-xs text-muted-foreground">{labels.filter(Boolean).join(" · ")}</span>
   );
@@ -94,9 +105,11 @@ export function PrState({ pr }: { pr: ThreadPullRequestLink }) {
 function PrRows({
   prs,
   automation = [],
+  lanes = [],
 }: {
   prs: readonly ThreadPullRequestLink[];
   automation?: readonly WorkstreamThread[];
+  lanes?: readonly { key: string; pr: ThreadPullRequestLink | null; phase: ReviewPhase | null }[];
 }) {
   const { now } = useWorkstreams();
   const gt = useGT();
@@ -115,7 +128,7 @@ function PrRows({
           >
             #{p.number} · {p.snapshot?.title ?? p.repository}
           </a>
-          <PrState pr={p} />
+          <PrState pr={p} phase={lanes.find((l) => l.key === prKey(p))?.phase ?? null} />
           {automation
             .filter((t) =>
               t.pullRequests.some(
@@ -135,8 +148,36 @@ function PrRows({
     </div>
   );
 }
+function ReviewPrs({
+  lanes,
+}: {
+  lanes: readonly { key: string; pr: ThreadPullRequestLink; phase: ReviewPhase | null }[];
+}) {
+  const { now } = useWorkstreams();
+  return (
+    <div className="divide-y">
+      {lanes.map((l) => (
+        <div key={l.key} className="space-y-1 py-2">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <a
+              href={l.pr.url}
+              target="_blank"
+              rel="noreferrer"
+              className="min-w-0 flex-1 text-sm hover:underline"
+            >
+              #{l.pr.number} · {l.pr.snapshot?.title ?? l.pr.repository}
+            </a>
+            <PrState pr={l.pr} phase={l.phase} />
+          </div>
+          {l.phase ? <ReviewerChips phase={l.phase} now={now} /> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
 function Lanes({ workstream }: { workstream: Workstream }) {
   const gt = useGT();
+  const { now } = useWorkstreams();
   const [all, setAll] = useState(false);
   const steps = [
     gt`Investigate`,
@@ -144,12 +185,14 @@ function Lanes({ workstream }: { workstream: Workstream }) {
     gt`Architect`,
     gt`Full send`,
     gt`Babysit`,
+    gt({ context: "workstream step: waiting on human reviewers" })`Review`,
     gt`Follow-ups`,
   ];
   const laneColors = {
     you: "text-warning",
     blocked: "text-destructive",
     moving: "text-success",
+    review: "text-info",
     idle: "text-info",
     done: "text-muted-foreground",
   };
@@ -157,12 +200,13 @@ function Lanes({ workstream }: { workstream: Workstream }) {
     you: gt`Waiting on you`,
     blocked: gt`Blocked`,
     moving: gt`Moving`,
+    review: gt`With reviewers`,
     idle: gt`Idle`,
     done: gt`Done`,
   };
   return (
     <Panel title={gt`Where it is`}>
-      <div className="grid grid-cols-6 gap-2 text-center text-3xs text-muted-foreground">
+      <div className="grid grid-cols-7 gap-2 text-center text-3xs text-muted-foreground">
         {steps.map((s) => (
           <span key={s} className="truncate" aria-label={s}>
             {s}
@@ -180,14 +224,14 @@ function Lanes({ workstream }: { workstream: Workstream }) {
                   href={lane.pr.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs text-muted-foreground"
+                  className="shrink-0 text-xs whitespace-nowrap text-muted-foreground"
                 >
                   #{lane.pr.number}
                 </a>
               ) : null}
             </div>
             <div
-              className="my-2 grid grid-cols-6"
+              className="my-2 grid grid-cols-7"
               role="img"
               aria-label={`${lane.title}: ${steps[lane.step]}, ${tones[lane.tone]}`}
             >
@@ -205,6 +249,14 @@ function Lanes({ workstream }: { workstream: Workstream }) {
                 </div>
               ))}
             </div>
+            {lane.phase ? (
+              <div className="mt-4 space-y-1">
+                {lane.phase.kind === "waiting" && lane.phase.waitingSince ? null : (
+                  <p className="text-xs text-muted-foreground">{reviewLabel(lane.phase, gt)}</p>
+                )}
+                <ReviewerChips phase={lane.phase} now={now} />
+              </div>
+            ) : null}
           </div>
         ))}
       </div>
@@ -404,6 +456,11 @@ export function WorkstreamPage({
             </Panel>
           ) : ungrouped ? (
             <>
+              {data.ungroupedInReview.length ? (
+                <Panel title={gt`PRs in review`}>
+                  <ReviewPrs lanes={data.ungroupedInReview} />
+                </Panel>
+              ) : null}
               <Panel title={gt`Work`}>
                 <ThreadRows selectable threads={data.ungrouped.filter((t) => !t.personal)} />
               </Panel>
@@ -416,6 +473,11 @@ export function WorkstreamPage({
               <Panel title={gt`Threads waiting on you`}>
                 <Moves threads={data.needsYou} />
               </Panel>
+              {data.needsYouPrs.length ? (
+                <Panel title={gt`PRs ready for you`}>
+                  <PrRows prs={data.needsYouPrs.map((l) => l.pr)} lanes={data.needsYouPrs} />
+                </Panel>
+              ) : null}
               <Panel title={gt`Your PRs nobody is working on`}>
                 <BabysitPrs />
               </Panel>
@@ -443,7 +505,7 @@ function WorkstreamOverview({ workstream: w }: { workstream: Workstream }) {
       </Panel>
       {w.prs.length ? (
         <Panel title={gt`PRs`}>
-          <PrRows prs={w.prs} automation={w.automation} />
+          <PrRows prs={w.prs} automation={w.automation} lanes={w.lanes} />
         </Panel>
       ) : null}
       <Panel title={gt`Threads`}>

@@ -16,6 +16,8 @@ import {
   toLabelCandidates,
   toPullRequestActivityPage,
   toPullRequestCore,
+  toPullRequestSummary,
+  toSummaryRequiredChecksState,
   toPullRequestFilesViewedPage,
   toPullRequestRows,
   toReviewerCandidates,
@@ -24,7 +26,7 @@ import {
   toReviewThreadPage,
   toViewerPermissions,
 } from "./gitHubPullRequestJson.ts";
-import { PullRequestWatchFingerprint } from "./pullRequestBatches.graphql.ts";
+import { PullRequestSummary, PullRequestWatchFingerprint } from "./pullRequestBatches.graphql.ts";
 import {
   LabelCandidates,
   PullRequestActivity,
@@ -34,6 +36,8 @@ import {
   ViewerPermissions,
 } from "./pullRequestReads.graphql.ts";
 import { ReviewThreadComments, ReviewThreads } from "./pullRequestReviews.graphql.ts";
+
+const decodeSummaryResult = Schema.decodeUnknownSync(PullRequestSummary.result);
 
 const through =
   <S extends Schema.Codec<unknown, unknown>, A>(schema: S, map: (result: S["Type"]) => A | null) =>
@@ -2029,5 +2033,201 @@ describe("pull request watch fingerprints", () => {
     // GitHub's totalCount counts every timeline item, whatever itemTypes asks for.
     const queued = fingerprint({ ...base, timelineItems: 4 });
     expect(queued.status).toBe(before.status);
+  });
+});
+
+describe("pull request review summary", () => {
+  it("keeps a stale teammate verdict, outstanding requests and optional failing checks", () => {
+    const raw = row({
+      number: 16244,
+      additions: 10,
+      deletions: 2,
+      changedFiles: 1,
+      closedAt: null,
+      author: user("mark", { name: null, avatarUrl: "https://example.com/mark.png" }),
+      mergeStateStatus: "BLOCKED",
+      headRefOid: "new-head",
+      autoMergeRequest: null,
+      isInMergeQueue: false,
+      reviewRequests: {
+        totalCount: 6,
+        nodes: [
+          ...["zoe", "amy", "esibleyhamming"].map((login) => ({ requestedReviewer: user(login) })),
+          { requestedReviewer: { __typename: "Team", combinedSlug: "HammingHQ/eng" } },
+          { requestedReviewer: { __typename: "Bot", login: "review-bot" } },
+          { requestedReviewer: { __typename: "Mannequin", login: "former-teammate" } },
+        ],
+      },
+      latestOpinionatedReviews: {
+        nodes: [
+          {
+            state: "CHANGES_REQUESTED",
+            isMinimized: false,
+            author: user("esibleyhamming"),
+            commit: { oid: "old-head" },
+          },
+          {
+            state: "APPROVED",
+            isMinimized: false,
+            author: user("zoe"),
+            commit: { oid: "new-head" },
+          },
+          ...["bot1", "bot5"].map((login) => ({
+            state: "CHANGES_REQUESTED",
+            isMinimized: false,
+            author: { __typename: "Bot", login },
+            commit: { oid: "new-head" },
+          })),
+          {
+            state: "APPROVED",
+            isMinimized: false,
+            author: user("mark"),
+            commit: { oid: "new-head" },
+          },
+          {
+            state: "CHANGES_REQUESTED",
+            isMinimized: true,
+            author: user("hidden"),
+            commit: { oid: "new-head" },
+          },
+        ],
+      },
+      latestReviews: {
+        nodes: [
+          ...["amy", "zoe", "hidden-dismissal"].map((login) => ({
+            state: "DISMISSED",
+            isMinimized: login === "hidden-dismissal",
+            authorAssociation: "MEMBER",
+            author: user(login),
+          })),
+          ...["bot1", "bot2", "bot3", "bot4", "bot1"].map((login) => ({
+            state: "COMMENTED",
+            isMinimized: false,
+            authorAssociation: "MEMBER",
+            author: { __typename: "Bot", login },
+          })),
+          ...["amy", "colleague", "mark"].map((login) => ({
+            state: "COMMENTED",
+            isMinimized: false,
+            authorAssociation: "COLLABORATOR",
+            author: user(login),
+          })),
+        ],
+      },
+      timelineItems: {
+        nodes: [{ __typename: "ReviewRequestedEvent", createdAt: "2026-07-02T00:00:00Z" }],
+      },
+      commits: { nodes: [{ commit: { statusCheckRollup: { state: "FAILURE" } } }] },
+    });
+    const pr = decodeSummaryResult({
+      repository: { pullRequest: raw },
+    }).repository!.pullRequest!;
+    const required = toSummaryRequiredChecksState;
+    const optionalFail = {
+      __typename: "CheckRun",
+      status: "COMPLETED",
+      conclusion: "FAILURE",
+      isRequired: false,
+    };
+    const passingRequired = { __typename: "StatusContext", state: "SUCCESS", isRequired: true };
+    const requiredChecksState = required([optionalFail, passingRequired]);
+    expect(requiredChecksState).toBe("passing");
+    expect(required([optionalFail])).toBe("passing");
+    expect(required([{ ...optionalFail, isRequired: true }])).toBe("failing");
+    expect(required([{ ...passingRequired, state: "PENDING" }])).toBe("pending");
+    expect(required([{ state: "SUCCESS" }])).toBeNull();
+    const summary = toPullRequestSummary(pr, requiredChecksState);
+    expect(summary.checksState).toBe("failing");
+    expect(summary.review).toEqual({
+      hostDecision: null,
+      mergeState: "blocked",
+      requested: [
+        { login: "HammingHQ/eng", kind: "team" },
+        { login: "amy", kind: "user" },
+        { login: "esibleyhamming", kind: "user" },
+        { login: "former-teammate", kind: "user" },
+        { login: "review-bot", kind: "bot" },
+        { login: "zoe", kind: "user" },
+      ],
+      requestedCount: 6,
+      verdicts: [
+        { login: "amy", state: "dismissed", onHead: false },
+        { login: "esibleyhamming", state: "changes-requested", onHead: false },
+        { login: "zoe", state: "approved", onHead: true },
+      ],
+      commented: ["colleague"],
+      otherReviewerCount: 5,
+      waitingSince: "2026-07-02T00:00:00Z",
+      requiredChecksState: "passing",
+      autoMergeEnabled: false,
+      inMergeQueue: false,
+    });
+    expect(toPullRequestSummary({ ...pr, timelineItems: { nodes: [] } }).review?.waitingSince).toBe(
+      pr.createdAt,
+    );
+    expect(toPullRequestSummary({ ...pr, mergeStateStatus: "UNKNOWN" }).review?.mergeState).toBe(
+      "unknown",
+    );
+    const { mergeStateStatus: _mergeStateStatus, ...withoutReview } = pr;
+    expect(toPullRequestSummary(withoutReview).review).toBeUndefined();
+  });
+
+  it("keeps all requested reviewers and verdicts beyond twelve, trimming empty logins", () => {
+    const logins = Array.from({ length: 13 }, (_, index) => `a${String(index).padStart(2, "0")}`);
+    const commenters = Array.from(
+      { length: 13 },
+      (_, index) => `b${String(index).padStart(2, "0")}`,
+    );
+    const pr = decodeSummaryResult({
+      repository: {
+        pullRequest: row({
+          additions: 0,
+          deletions: 0,
+          changedFiles: 0,
+          closedAt: null,
+          mergeStateStatus: "CLEAN",
+          headRefOid: "head",
+          autoMergeRequest: null,
+          isInMergeQueue: false,
+          reviewRequests: {
+            totalCount: 17,
+            nodes: [
+              ...[...logins, " z-reviewer ", " "].map((login) => ({
+                requestedReviewer: user(login),
+              })),
+              { requestedReviewer: { __typename: "Team", combinedSlug: " team/eng " } },
+              { requestedReviewer: { __typename: "Team", combinedSlug: " " } },
+            ],
+          },
+          latestOpinionatedReviews: {
+            nodes: [...logins, " z-reviewer ", " "].map((login) => ({
+              state: login.trim() === "z-reviewer" ? "CHANGES_REQUESTED" : "APPROVED",
+              isMinimized: false,
+              author: user(login),
+              commit: { oid: "head" },
+            })),
+          },
+          latestReviews: {
+            nodes: [...commenters, " Z-commenter ", " "].map((login) => ({
+              state: "COMMENTED",
+              isMinimized: false,
+              authorAssociation: "MEMBER",
+              author: user(login),
+            })),
+          },
+        }),
+      },
+    }).repository!.pullRequest!;
+    const review = toPullRequestSummary(pr).review!;
+    expect(review.requested).toEqual([
+      ...logins.map((login) => ({ login, kind: "user" })),
+      { login: "team/eng", kind: "team" },
+      { login: "z-reviewer", kind: "user" },
+    ]);
+    expect(review.verdicts).toEqual([
+      ...logins.map((login) => ({ login, state: "approved", onHead: true })),
+      { login: "z-reviewer", state: "changes-requested", onHead: true },
+    ]);
+    expect(review.commented).toEqual(["Z-commenter", ...commenters.slice(0, 11)]);
   });
 });

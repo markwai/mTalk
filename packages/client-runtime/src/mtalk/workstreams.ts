@@ -1,5 +1,6 @@
 import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
 import type {
+  WorkstreamPrPhase,
   WorkstreamActivity,
   WorkstreamBrief,
   WorkstreamThread,
@@ -7,6 +8,7 @@ import type {
 } from "@t3tools/contracts";
 
 export {
+  prKey,
   threadKey,
   readWorkstreamTag,
   validWorkstreamName,
@@ -28,8 +30,15 @@ import {
 
 import { comparePullRequestSummaries } from "../state/pullRequests.ts";
 
-export type Tone = "you" | "blocked" | "moving" | "idle" | "done";
-const toneOrder: Record<Tone, number> = { you: 0, blocked: 1, moving: 2, idle: 3, done: 4 };
+export type Tone = "you" | "blocked" | "moving" | "review" | "idle" | "done";
+const toneOrder: Record<Tone, number> = {
+  you: 0,
+  blocked: 1,
+  moving: 2,
+  review: 3,
+  idle: 4,
+  done: 5,
+};
 export function threadTone(t: WorkstreamThread): Tone {
   if (t.snoozed) return "idle";
   if (t.waiting || t.reply) return "you";
@@ -37,21 +46,180 @@ export function threadTone(t: WorkstreamThread): Tone {
   if (t.working) return "moving";
   return t.settledAt ? "done" : "idle";
 }
+
+/** Where an open pull request stands once its agents are done; null while agents still own it. */
+export type ReviewPhase =
+  | { readonly kind: "ready" }
+  | { readonly kind: "no-reviewers" }
+  | { readonly kind: "queued"; readonly mergeQueue: boolean }
+  | { readonly kind: "stacked"; readonly below: number }
+  | {
+      readonly kind: "waiting";
+      readonly approved: readonly string[];
+      readonly rereview: readonly string[];
+      readonly commented: readonly string[];
+      readonly notStarted: readonly string[];
+      readonly teams: readonly string[];
+      /** Outstanding requests, including any past the listed names. */
+      readonly pending: number;
+      readonly others: number;
+      readonly waitingSince: string | null;
+      readonly watched: boolean;
+      readonly optionalFailing: boolean;
+      readonly checksRunning: boolean;
+    };
+
+/** Why agents still own an open pull request, or null when nothing on the host blocks it. */
+function prBlocker(p: ThreadPullRequestLink) {
+  const s = p.snapshot;
+  if (!s || s.state !== "open") return null;
+  const r = s.review;
+  if (s.mergeability === "conflicting" || r?.mergeState === "dirty") return "conflicts" as const;
+  if (s.rebaseRequired) return "rebase" as const;
+  // Unknown requiredness on a failing rollup stays with agents rather than claiming review.
+  if (
+    r
+      ? r.requiredChecksState === "failing" ||
+        (r.requiredChecksState === null && s.checksState === "failing")
+      : s.checksState === "failing"
+  )
+    return "checks" as const;
+  if (
+    r
+      ? r.verdicts.some(
+          (v) =>
+            v.state === "changes-requested" &&
+            v.onHead &&
+            !r.requested.some((q) => q.login === v.login),
+        )
+      : s.reviewDecision === "changes-requested"
+  )
+    return "changes" as const;
+  if (
+    r &&
+    r.hostDecision !== "review-required" &&
+    r.hostDecision !== "changes-requested" &&
+    r.mergeState === "behind"
+  )
+    return "behind" as const;
+  return null;
+}
+
+export function reviewPhase(
+  p: ThreadPullRequestLink,
+  threads: readonly WorkstreamThread[],
+): ReviewPhase | null {
+  const s = p.snapshot;
+  if (!s || s.state !== "open" || s.isDraft) return null;
+  if (threads.some((t) => !t.scheduled && threadTone(t) !== "idle" && threadTone(t) !== "done"))
+    return null;
+  if (prBlocker(p)) return null;
+  const r = s.review;
+  const watched = threads.some((t) => visiblePrs(t).some((q) => prKey(q) === prKey(p) && q.watch));
+  if (!r) {
+    if (s.reviewDecision === "approved" && s.mergeability === "mergeable") return { kind: "ready" };
+    return {
+      kind: "waiting",
+      approved: [],
+      rereview: [],
+      commented: [],
+      notStarted: [],
+      teams: [],
+      pending: 0,
+      others: 0,
+      waitingSince: null,
+      watched,
+      optionalFailing: false,
+      checksRunning: s.checksState === "pending",
+    };
+  }
+  if (r.autoMergeEnabled || r.inMergeQueue) return { kind: "queued", mergeQueue: r.inMergeQueue };
+  const below = p.stack?.layers.findLast(
+    (l, i, layers) => l.state === "open" && i < layers.findIndex((x) => x.number === p.number),
+  );
+  if (below) return { kind: "stacked", below: below.number };
+  if (
+    (r.mergeState === "clean" || r.mergeState === "unstable" || r.mergeState === "has-hooks") &&
+    (r.hostDecision === "approved" || r.hostDecision === null)
+  )
+    return { kind: "ready" };
+  const requestedUsers = r.requested.filter((q) => q.kind === "user").map((q) => q.login);
+  const rereview = r.verdicts
+    .filter(
+      (v) =>
+        v.state === "dismissed" ||
+        requestedUsers.includes(v.login) ||
+        (v.state === "changes-requested" && !v.onHead),
+    )
+    .map((v) => v.login);
+  const approved = r.verdicts
+    .filter((v) => v.state === "approved" && !rereview.includes(v.login))
+    .map((v) => v.login);
+  const started = new Set([...approved, ...rereview]);
+  const commented = r.commented.filter((l) => !started.has(l) && !requestedUsers.includes(l));
+  const notStarted = requestedUsers.filter((l) => !started.has(l));
+  const teams = r.requested.filter((q) => q.kind === "team").map((q) => q.login);
+  if (
+    !approved.length &&
+    !rereview.length &&
+    !commented.length &&
+    !notStarted.length &&
+    !teams.length
+  )
+    return { kind: "no-reviewers" };
+  return {
+    kind: "waiting",
+    approved,
+    rereview,
+    commented,
+    notStarted,
+    teams,
+    pending: Math.max(
+      notStarted.length + teams.length,
+      r.requestedCount - r.requested.filter((q) => rereview.includes(q.login)).length,
+    ),
+    others: r.otherReviewerCount,
+    waitingSince: r.waitingSince,
+    watched,
+    optionalFailing: s.checksState === "failing",
+    checksRunning: r.requiredChecksState === "pending",
+  };
+}
+
+/** Weekdays between two instants in local time, so a Friday request reads as one day old on Monday. */
+export function workingDaysSince(since: string, now: number) {
+  // @effect-diagnostics-next-line globalDate:off -- the device's local calendar, outside any Effect.
+  const start = new Date(since);
+  start.setHours(0, 0, 0, 0);
+  // @effect-diagnostics-next-line globalDate:off -- the device's local calendar, outside any Effect.
+  const end = new Date(now).setHours(0, 0, 0, 0);
+  let days = 0;
+  for (let t = start.getTime(); t < end;) {
+    // @effect-diagnostics-next-line globalDate:off -- the device's local calendar, outside any Effect.
+    const day = new Date(t);
+    day.setDate(day.getDate() + 1);
+    t = day.getTime();
+    if (day.getDay() !== 0 && day.getDay() !== 6) days++;
+  }
+  return days;
+}
+
+export function isLocalToday(since: string, now: number) {
+  // @effect-diagnostics-next-line globalDate:off -- the device's local calendar, outside any Effect.
+  return new Date(since).toDateString() === new Date(now).toDateString();
+}
+
 export function prTone(p: ThreadPullRequestLink, threads: readonly WorkstreamThread[]): Tone {
   const s = p.snapshot;
-  if (
-    threads.some((t) => threadTone(t) === "you") ||
-    (s?.state === "open" && s.reviewDecision === "approved" && s.mergeability === "mergeable")
-  )
-    return "you";
-  if (
-    s?.state === "open" &&
-    (s.reviewDecision === "changes-requested" ||
-      s?.checksState === "failing" ||
-      s?.mergeability === "conflicting" ||
-      s?.rebaseRequired ||
-      threads.some((t) => threadTone(t) === "blocked"))
-  )
+  if (threads.some((t) => threadTone(t) === "you")) return "you";
+  const phase = reviewPhase(p, threads);
+  if (phase)
+    return phase.kind === "ready" || phase.kind === "no-reviewers"
+      ? "you"
+      : phase.kind === "queued"
+        ? "moving"
+        : "review";
+  if (s?.state === "open" && (prBlocker(p) || threads.some((t) => threadTone(t) === "blocked")))
     return "blocked";
   if (
     s?.state === "open" &&
@@ -95,7 +263,14 @@ function informativePrs(links: readonly ThreadPullRequestLink[]) {
       ...chosen,
       source: prior?.source === "created" || p.source === "created" ? "created" : chosen.source,
       snapshot: snapshot
-        ? { ...snapshot, author: snapshot.author ?? a?.author ?? b?.author ?? null }
+        ? {
+            ...snapshot,
+            author: snapshot.author ?? a?.author ?? b?.author ?? null,
+            // An older server's newer read carries no reviewers; keep the ones another read found.
+            ...((snapshot.review ?? a?.review ?? b?.review)
+              ? { review: snapshot.review ?? a?.review ?? b?.review }
+              : {}),
+          }
         : null,
     });
   }
@@ -110,6 +285,9 @@ export function groupWorkstreams(
     (t) => workstreamLeadName(t.tags) && t.messageCount > 0 && !t.tags.includes("ws-lead-archived"),
   );
   const visible = threads.filter((t) => !t.excluded && !t.scheduled && !workstreamLeadName(t.tags));
+  // A PR's phase counts every thread linked to it, wherever those threads are grouped.
+  const linkedTo = (p: ThreadPullRequestLink) =>
+    visible.filter((t) => visiblePrs(t).some((q) => prKey(q) === prKey(p)));
   const groups = new Map<string, WorkstreamThread[]>();
   const ungrouped: WorkstreamThread[] = [];
   for (const t of visible) {
@@ -145,16 +323,16 @@ export function groupWorkstreams(
             const linked = [...members, ...automation].filter((t) =>
               visiblePrs(t).some((q) => prKey(p) === prKey(q)),
             );
+            const own = linkedTo(p);
+            const phase = reviewPhase(p, own);
             return {
               key: prKey(p),
               title: p.snapshot!.title,
               pr: p,
+              phase,
               threads: linked,
-              step: p.snapshot!.state === "merged" ? 5 : p.snapshot!.isDraft ? 3 : 4,
-              tone: prTone(
-                p,
-                linked.filter((t) => !t.scheduled),
-              ),
+              step: p.snapshot!.state === "merged" ? 6 : p.snapshot!.isDraft ? 3 : phase ? 5 : 4,
+              tone: prTone(p, own),
             };
           }),
         ...members
@@ -171,6 +349,7 @@ export function groupWorkstreams(
             key: threadKey(t),
             title: t.title,
             pr: null,
+            phase: null,
             threads: [t],
             step: threadStep(t),
             tone: threadTone(t),
@@ -182,16 +361,36 @@ export function groupWorkstreams(
         ...members.map((t) => Date.parse(t.updatedAt)),
         ...prs.map((p) => Date.parse(p.snapshot?.updatedAt ?? p.linkedAt)),
       );
+      const inReview = lanes.filter((l) => l.phase && l.tone === "review");
       const section = !members.length
         ? "inactive"
         : members.every((t) => t.settledAt) &&
             prs.every((p) => p.snapshot && p.snapshot.state !== "open")
           ? "settled"
-          : members.every((t) => t.settledAt) ||
-              ((tone === "idle" || tone === "done") && now - updatedAt >= 2 * 86400_000)
-            ? "inactive"
-            : "working";
-      return { name, threads: members, lead, automation, prs, lanes, tone, updatedAt, section };
+          : tone === "review"
+            ? "review"
+            : (
+                  tone === "idle" || tone === "done"
+                    ? members.every((t) => t.settledAt) || now - updatedAt >= 2 * 86400_000
+                    : // A blocker on settled work stays in Working until it has been quiet two days.
+                      tone === "blocked" &&
+                      members.every((t) => t.settledAt) &&
+                      now - updatedAt >= 2 * 86400_000
+                )
+              ? "inactive"
+              : "working";
+      return {
+        name,
+        threads: members,
+        lead,
+        automation,
+        prs,
+        lanes,
+        inReview,
+        tone,
+        updatedAt,
+        section,
+      };
     })
     .sort(
       (a, b) =>
@@ -199,16 +398,51 @@ export function groupWorkstreams(
         b.updatedAt - a.updatedAt ||
         a.name.localeCompare(b.name),
     );
+  const ungroupedLanes = informativePrs(
+    ungrouped.filter((t) => !t.personal && !t.snoozed).flatMap(visiblePrs),
+  )
+    .filter((p) => ownedPr(p, accounts))
+    .filter((p) => !workstreams.some((w) => w.prs.some((q) => prKey(q) === prKey(p))))
+    .map((p) => {
+      const linked = linkedTo(p);
+      return {
+        key: prKey(p),
+        title: p.snapshot!.title,
+        pr: p,
+        phase: reviewPhase(p, linked),
+        threads: linked,
+        tone: prTone(p, linked),
+      };
+    });
+  const seen = new Set<string>();
+  const prLanes = [
+    ...workstreams.flatMap((w) =>
+      w.lanes.flatMap((l) => (l.pr ? [{ ...l, workstream: w.name as string | null }] : [])),
+    ),
+    ...ungroupedLanes.map((l) => ({ ...l, workstream: null })),
+  ].filter((l) => !seen.has(l.key) && !!seen.add(l.key));
+  const needsYouPrs = prLanes.filter(
+    (l) =>
+      (l.phase?.kind === "ready" || l.phase?.kind === "no-reviewers") &&
+      l.pr !== null &&
+      linkedTo(l.pr).some((t) => !t.snoozed),
+  );
+  const needsYou = visible.filter((t) => !t.personal && !t.snoozed && t.waiting);
   return {
     workstreams,
     ungrouped,
-    needsYou: visible.filter((t) => !t.personal && !t.snoozed && t.waiting),
+    needsYou,
+    needsYouPrs,
+    needsYouCount: needsYou.length + needsYouPrs.length,
+    ungroupedInReview: ungroupedLanes.filter((l) => l.phase && l.tone === "review"),
   };
 }
 export type Workstream = ReturnType<typeof groupWorkstreams>["workstreams"][number];
+/** Pass the workstream's lanes so the brief sees the same cross-workstream phase as the page. */
 export function coveredActivity(
   threads: readonly WorkstreamThread[],
   prs: readonly ThreadPullRequestLink[],
+  lanes?: readonly { readonly key: string; readonly phase: ReviewPhase | null }[],
 ): WorkstreamActivity {
   return {
     threads: threads
@@ -220,18 +454,37 @@ export function coveredActivity(
       }))
       .sort((a, b) => a.key.localeCompare(b.key)),
     prs: prs
-      .map((p) => ({
-        key: prKey(p),
-        state: p.snapshot?.state ?? "unknown",
-        review: p.snapshot?.reviewDecision ?? null,
-        checks: p.snapshot?.checksState ?? null,
-        draft: p.snapshot?.isDraft ?? null,
-      }))
+      .map((p) => {
+        // "agents" keeps "no reviewer data" distinct from "agents still own it".
+        const phase: WorkstreamPrPhase | undefined = p.snapshot?.review
+          ? ((lanes
+              ? lanes.find((l) => l.key === prKey(p))?.phase
+              : reviewPhase(
+                  p,
+                  threads.filter((t) => visiblePrs(t).some((q) => prKey(q) === prKey(p))),
+                )
+            )?.kind ?? "agents")
+          : undefined;
+        return {
+          key: prKey(p),
+          state: p.snapshot?.state ?? "unknown",
+          review: p.snapshot?.reviewDecision ?? null,
+          checks: p.snapshot?.checksState ?? null,
+          draft: p.snapshot?.isDraft ?? null,
+          ...(phase ? { phase } : {}),
+        };
+      })
       .sort((a, b) => a.key.localeCompare(b.key)),
   };
 }
+/** A brief written before phases existed still covers activity that only gained a phase. */
 export function sameActivity(a: WorkstreamActivity, b: WorkstreamActivity) {
-  return JSON.stringify(a) === JSON.stringify(b);
+  const phased = new Set(a.prs.filter((p) => p.phase !== undefined).map((p) => p.key));
+  const strip = (x: WorkstreamActivity) => ({
+    ...x,
+    prs: x.prs.map(({ phase, ...p }) => (phased.has(p.key) ? { ...p, phase } : p)),
+  });
+  return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }
 export function briefTrigger(input: {
   enabled: boolean;
@@ -259,6 +512,7 @@ export function briefTrigger(input: {
         !before ||
         p.state !== before.state ||
         p.review !== before.review ||
+        (p.phase !== undefined && before.phase !== undefined && p.phase !== before.phase) ||
         (p.checks === "failing" && before.checks !== "failing")
       );
     }) ||
@@ -294,9 +548,6 @@ export function unattendedPrs(threads: readonly WorkstreamThread[], accounts: re
       ownedPr(p, accounts) &&
       p.snapshot?.state === "open" &&
       !watched.has(prKey(p)) &&
-      (p.snapshot.reviewDecision === "changes-requested" ||
-        p.snapshot.checksState === "failing" ||
-        p.snapshot.mergeability === "conflicting" ||
-        p.snapshot.rebaseRequired),
+      prBlocker(p) !== null,
   );
 }
