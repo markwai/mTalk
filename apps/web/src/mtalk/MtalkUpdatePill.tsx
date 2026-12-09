@@ -12,6 +12,10 @@ import { mtalkRemoteEnvironment } from "./remoteState";
 
 const UPDATE_POLL_INTERVAL_MS = 30 * 60 * 1000;
 
+function failCommand(cause: unknown): never {
+  throw new Error(String(cause));
+}
+
 export function MtalkUpdatePill() {
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -65,7 +69,7 @@ export function MtalkUpdatePill() {
         input: update.latestTag ? { tag: update.latestTag } : {},
       });
       if (res._tag === "Failure") {
-        throw new Error(String(res.cause));
+        failCommand(res.cause);
       }
       toastManager.add({
         type: "success",

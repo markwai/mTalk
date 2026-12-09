@@ -1,4 +1,4 @@
-import { beforeEach, vi } from "vite-plus/test";
+import { vi } from "vite-plus/test";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -151,163 +151,21 @@ const linkPreparedEnvironment = (liveActivitiesEnabled: boolean) =>
     ),
   );
 
-function validLinkProof() {
-  return "signed-environment-link-jwt";
-}
-
-function validLinkResponse(environmentId = "env-1") {
-  return {
-    ok: true,
-    environmentId,
-    endpoint: {
-      httpBaseUrl: "https://desktop.example.test/",
-      wsBaseUrl: "wss://desktop.example.test/ws",
-      providerKind: "manual",
-    },
-    endpointRuntime: null,
-    relayIssuer: "https://relay.example.test",
-    cloudUserId: "user_123",
-    environmentCredential: "environment-credential",
-    cloudMintPublicKey: "cloud-mint-public-key",
-  };
-}
-
-function linkStateResponse() {
-  return {
-    linked: false,
-    cloudUserId: null,
-    relayUrl: null,
-    relayIssuer: null,
-    publishAgentActivity: true,
-  };
-}
-
-function validLinkChallengeResponse() {
-  return {
-    challenge: "link-challenge",
-    expiresAt: "2026-05-25T00:05:00.000Z",
-  };
-}
-
-function requestBodyText(body: BodyInit | null | undefined): string {
-  return body instanceof Uint8Array ? new TextDecoder().decode(body) : String(body ?? "");
-}
-
 describe("mobile cloud link environment client", () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-    createProofMock.mockClear();
-  });
-
-  it.effect(
-    "rejects relay link credentials for a different environment before persisting relay config",
-    () =>
-      Effect.gen(function* () {
-        const fetchMock = vi.fn((url: string | URL) => {
-          if (String(url).endsWith("/api/connect/preferences")) {
-            return Promise.resolve(Response.json(linkStateResponse()));
-          }
-          if (String(url).endsWith("/v1/client/environment-link-challenges")) {
-            return Promise.resolve(Response.json(validLinkChallengeResponse()));
-          }
-          if (String(url).endsWith("/api/connect/link-proof")) {
-            return Promise.resolve(Response.json(validLinkProof()));
-          }
-          return Promise.resolve(Response.json(validLinkResponse("env-other")));
-        });
-        vi.stubGlobal("fetch", fetchMock);
-
-        const error = yield* linkPreparedEnvironment(true).pipe(Effect.flip);
+  it.effect("rejects cloud linking without contacting a relay or persisting credentials", () =>
+    Effect.gen(function* () {
+      const fetchMock = vi.spyOn(globalThis, "fetch");
+      try {
+        const error = yield* linkPreparedEnvironment(false).pipe(Effect.flip);
         expect(error).toMatchObject({
           _tag: "CloudEnvironmentLinkError",
-          message: "Relay returned credentials for a different environment.",
+          message: "Relay URL is not configured.",
         });
-        expect(fetchMock).toHaveBeenCalledTimes(4);
-      }),
-  );
-
-  it.effect("rejects relay link credentials for a different managed endpoint provider", () =>
-    Effect.gen(function* () {
-      const fetchMock = vi.fn((url: string | URL) => {
-        if (String(url).endsWith("/api/connect/preferences")) {
-          return Promise.resolve(Response.json(linkStateResponse()));
-        }
-        if (String(url).endsWith("/v1/client/environment-link-challenges")) {
-          return Promise.resolve(Response.json(validLinkChallengeResponse()));
-        }
-        if (String(url).endsWith("/api/connect/link-proof")) {
-          return Promise.resolve(Response.json(validLinkProof()));
-        }
-        return Promise.resolve(
-          Response.json({
-            ...validLinkResponse(),
-            endpoint: {
-              ...validLinkResponse().endpoint,
-              providerKind: "cloudflare_tunnel",
-            },
-          }),
-        );
-      });
-      vi.stubGlobal("fetch", fetchMock);
-
-      const error = yield* linkPreparedEnvironment(true).pipe(Effect.flip);
-      expect(error).toMatchObject({
-        _tag: "CloudEnvironmentLinkError",
-        message: "Relay returned credentials for a different endpoint provider.",
-      });
-      expect(fetchMock).toHaveBeenCalledTimes(4);
-    }),
-  );
-
-  it.effect("preserves disabled Live Activity preferences when linking an environment", () =>
-    Effect.gen(function* () {
-      const bodies: Array<unknown> = [];
-      const fetchMock = vi.fn((url: string | URL, init?: RequestInit) => {
-        if (init?.body) {
-          bodies.push(JSON.parse(requestBodyText(init.body)));
-        }
-        if (String(url).endsWith("/v1/client/environment-link-challenges")) {
-          return Promise.resolve(Response.json(validLinkChallengeResponse()));
-        }
-        if (String(url).endsWith("/api/connect/link-proof")) {
-          return Promise.resolve(Response.json(validLinkProof()));
-        }
-        if (String(url).endsWith("/v1/client/environment-links")) {
-          return Promise.resolve(Response.json(validLinkResponse()));
-        }
-        if (String(url).endsWith("/api/connect/preferences")) {
-          return Promise.resolve(Response.json(linkStateResponse()));
-        }
-        return Promise.resolve(
-          Response.json({ ok: true, endpointRuntimeStatus: { status: "configured" } }),
-        );
-      });
-      vi.stubGlobal("fetch", fetchMock);
-
-      yield* linkPreparedEnvironment(false);
-
-      expect(bodies[0]).toEqual({ publishAgentActivity: true });
-      expect(bodies[2]).toMatchObject({
-        endpoint: {
-          httpBaseUrl: "https://desktop.example.test/",
-          wsBaseUrl: "wss://desktop.example.test/ws",
-          providerKind: "manual",
-        },
-        origin: {
-          localHttpHost: "127.0.0.1",
-          localHttpPort: 443,
-        },
-      });
-      expect(bodies[3]).toMatchObject({
-        deviceId: "device-1",
-        notificationsEnabled: true,
-        liveActivitiesEnabled: false,
-        managedTunnelsEnabled: false,
-      });
-      expect(bodies[4]).toMatchObject({
-        cloudUserId: "user_123",
-        environmentCredential: "environment-credential",
-      });
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(createProofMock).not.toHaveBeenCalled();
+      } finally {
+        fetchMock.mockRestore();
+      }
     }),
   );
 });

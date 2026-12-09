@@ -10,6 +10,16 @@ import * as path from "node:path";
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 
 const STRIP_PATHS = [
+  ".github/scripts/asc-next-build-number.mjs",
+  ".github/scripts/asc-next-build-number.test.mjs",
+  ".github/scripts/check-nightly-release.cjs",
+  ".github/scripts/check-nightly-release.test.cjs",
+  ".github/scripts/thread-transfer-report.cjs",
+  ".github/scripts/thread-transfer-report.test.cjs",
+  ".github/scripts/relay-state-output.test.cjs",
+  ".github/scripts/vercel-deployment-output.test.cjs",
+  ".github/scripts/workflow-credentials.test.cjs",
+
   "infra/relay",
   "infra/task-cache",
   "apps/marketing",
