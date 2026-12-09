@@ -78,6 +78,7 @@ export class PinnedRuntimeInstallError extends Schema.TaggedError<PinnedRuntimeI
   "PinnedRuntimeInstallError",
   {
     step: Schema.String,
+    reason: Schema.optional(Schema.String),
     exitCode: Schema.optional(Schema.Number),
     stdoutLength: Schema.optional(Schema.Number),
     stderrLength: Schema.optional(Schema.Number),
@@ -87,6 +88,7 @@ export class PinnedRuntimeInstallError extends Schema.TaggedError<PinnedRuntimeI
   },
 ) {
   override get message(): string {
+    if (this.reason !== undefined) return this.reason;
     return this.exitCode === undefined
       ? `Pinned runtime install failed while ${this.step}.`
       : `Pinned runtime install failed while ${this.step} (exit code ${this.exitCode}).`;
@@ -519,6 +521,13 @@ export const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInst
 const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(function* (
   input: PinnedRuntimeInstallInput,
 ) {
+  if (!input.releaseBaseUrl?.trim()) {
+    return yield* new PinnedRuntimeInstallError({
+      step: "selecting an mTalk runtime mirror",
+      reason:
+        "mTalk refuses upstream CLI archives. Set T3CODE_RELEASE_BASE_URL to an explicit mTalk CLI archive mirror before installing the background service. Use `mtalk update` to update /Applications/mTalk.app from markwai/mTalk releases.",
+    });
+  }
   const { fs } = input;
   const paths = pinnedRuntimePaths(input.path, input.baseDir, input.version, input.platform);
   const [versionDirExists, entryExists, sentinel] = yield* Effect.all([

@@ -19,6 +19,34 @@ Last synced with upstream: `763633210e` (2026-12-09).
 
 ---
 
+## mtalk update updates the app; upstream CLI archives need a mirror
+
+- **What it does:** `mtalk update [tag] [--yes] [--allow-downgrade]` updates
+  `/Applications/mTalk.app` from `markwai/mTalk` releases using the existing SHA256SUMS verifier.
+  It reports the build tag/commit, confirms restarts, refuses unattended replacement without
+  `--yes`, and guards downgrades by fleet tag or release publication time. CLI updates reopen
+  only an already open app; in-app updates still always reopen. All three Mac installers stage
+  beside the target, quit only the bundle's GUI PID, rename the old app aside with failure
+  rollback, install the staged bundle, and restart an installed `com.markwai.mtalk.service`.
+  Pinned CLI runtime installation refuses without an explicit `T3CODE_RELEASE_BASE_URL` mirror,
+  even for cached runtimes, so service installation cannot silently acquire upstream code.
+  Running the service from the app's server is step 2, still pending.
+- **Upstream files touched:** `apps/server/src/binCli.ts` registers the fork command instead of
+  `cli/update.ts` (that module remains for imported helpers); `cloud/pinnedRuntime.ts` adds the
+  mirror guard; `cloud/bootService.ts` preserves its refusal message; `serverOwnership.ts` points
+  recovery at mTalk. `knip.jsonc` permits the deliberately unregistered upstream command.
+  Existing pinned-runtime, boot-service and legacy updater tests use explicit
+  mirrors where needed. Fork implementation: `src/mtalk/remote/updateCommand.ts`,
+  `MtalkUpdateService.ts`, `scripts/update-mtalk-mac.sh`, `scripts/mtalk/install-mac-release.sh`.
+- **On conflict:** preserve the fork command registration and the mirror guard before runtime
+  filesystem/network work. Never fall back to upstream releases or process-pattern kills.
+  Keep the standalone `curl | sh` release installer self-contained and its swap behavior aligned
+  with the source installer and detached in-app helper. Leave `repointLaunchers` alone while
+  `cloud/selfUpdate.ts` remains stubbed.
+- **Still works when:** focused updater decision, release metadata, pinned-runtime and boot-service
+  tests pass, server typecheck passes, shell syntax checks pass, and `check:mtalk` has no violations.
+  Actual app replacement and launchd restart require an owner-run update, never a test on live state.
+
 ## Personal usage account order
 
 - **Behavior:** Usage Limits and the thread details card share the owner's per-provider account order, saved on the usage host. Web supports drag and keyboard moves; mobile uses row menu moves. Reset clears one provider. Hub routing priority is unchanged.

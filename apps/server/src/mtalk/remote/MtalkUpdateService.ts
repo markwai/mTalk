@@ -106,10 +106,7 @@ export function readBundledBuildInfo(): BundledMtalkBuildInfo {
     }
   }
 
-  const releaseRepo =
-    (typeof raw?.releaseRepo === "string" && raw.releaseRepo.trim()) ||
-    process.env.MTALK_RELEASE_REPO?.trim() ||
-    DEFAULT_MTALK_RELEASE_REPO;
+  const releaseRepo = DEFAULT_MTALK_RELEASE_REPO;
 
   const githubClientId =
     process.env.MTALK_GITHUB_CLIENT_ID?.trim() ||
@@ -169,6 +166,9 @@ async function fetchGitHubRelease(
       Accept: "application/vnd.github+json",
       "User-Agent": "mTalk-Updater",
       "X-GitHub-Api-Version": "2022-11-28",
+      ...(process.env.GH_TOKEN || process.env.GITHUB_TOKEN
+        ? { Authorization: `Bearer ${process.env.GH_TOKEN || process.env.GITHUB_TOKEN}` }
+        : {}),
     },
   });
   if (response.status === 404) {
@@ -240,9 +240,10 @@ async function downloadToFile(url: string, destPath: string): Promise<string> {
 }
 
 export interface MtalkUpdateServiceShape {
-  readonly check: () => Effect.Effect<MtalkUpdateCheckResult, MtalkRemoteError>;
+  readonly check: (tag?: string) => Effect.Effect<MtalkUpdateCheckResult, MtalkRemoteError>;
   readonly apply: (
     input: MtalkUpdateApplyInput,
+    options?: { readonly reopen?: "always" | "if-running" },
   ) => Effect.Effect<MtalkUpdateApplyResult, MtalkRemoteError>;
 }
 
@@ -253,11 +254,11 @@ export class MtalkUpdateService extends Context.Service<
 
 function make(): MtalkUpdateServiceShape {
   const check: MtalkUpdateServiceShape["check"] = Effect.fn("MtalkUpdateService.check")(
-    function* () {
+    function* (tag) {
       const current = readBundledBuildInfo();
       const checkedAt = DateTime.formatIso(yield* DateTime.now);
       const release = yield* Effect.tryPromise({
-        try: () => fetchGitHubRelease(current.releaseRepo),
+        try: () => fetchGitHubRelease(current.releaseRepo, tag),
         catch: (cause) =>
           new MtalkRemoteError({
             message: cause instanceof Error ? cause.message : String(cause),
@@ -268,7 +269,7 @@ function make(): MtalkUpdateServiceShape {
   );
 
   const apply: MtalkUpdateServiceShape["apply"] = Effect.fn("MtalkUpdateService.apply")(
-    function* (input) {
+    function* (input, options) {
       const current = readBundledBuildInfo();
       if (!current.canSelfUpdate) {
         return yield* new MtalkRemoteError({
@@ -333,20 +334,59 @@ function make(): MtalkUpdateServiceShape {
               "#!/bin/sh",
               "set -eu",
               "sleep 0.8",
-              `osascript -e 'tell application id "com.markwai.mtalk" to quit' >/dev/null 2>&1 || true`,
-              "i=0",
-              'while [ "$i" -lt 32 ]; do',
-              '  pgrep -f "/Applications/mTalk.app/Contents/MacOS/mTalk" >/dev/null 2>&1 || break',
-              "  sleep 0.25",
-              "  i=$((i + 1))",
-              "done",
-              'pkill -f "/Applications/mTalk.app/Contents/MacOS/mTalk" >/dev/null 2>&1 || true',
-              "sleep 0.5",
-              `rm -rf ${shellSingleQuote(MAC_APP_PATH)}`,
-              `ditto ${shellSingleQuote(extractedApp)} ${shellSingleQuote(MAC_APP_PATH)}`,
-              `xattr -cr ${shellSingleQuote(MAC_APP_PATH)}`,
-              `env -u ELECTRON_RUN_AS_NODE open -a ${shellSingleQuote(MAC_APP_PATH)}`,
-              `rm -rf ${shellSingleQuote(tmpDir)}`,
+              `SOURCE_APP=${shellSingleQuote(extractedApp)}`,
+              `UPDATE_TMP_DIR=${shellSingleQuote(tmpDir)}`,
+              `ALWAYS_REOPEN=${options?.reopen === "if-running" ? "0" : "1"}`,
+              "APP_PATH=/Applications/mTalk.app",
+              'STAGE_DIR="$(mktemp -d /Applications/.mtalk-update.XXXXXX)"',
+              'STAGED_APP="$STAGE_DIR/mTalk.app"',
+              'OLD_APP="$STAGE_DIR/previous.app"',
+              "cleanup() {",
+              "  result=$?",
+              "  trap - EXIT",
+              '  if [ ! -e "$APP_PATH" ] && [ -d "$OLD_APP" ]; then',
+              '    mv "$OLD_APP" "$APP_PATH" || exit 1',
+              "  fi",
+              '  rm -rf "$STAGE_DIR"',
+              '  if [ -n "${UPDATE_TMP_DIR:-}" ]; then rm -rf "$UPDATE_TMP_DIR"; fi',
+              '  exit "$result"',
+              "}",
+              "trap cleanup EXIT",
+              "# Copy and clear quarantine before interrupting the running app.",
+              'ditto "$SOURCE_APP" "$STAGED_APP"',
+              'xattr -cr "$STAGED_APP"',
+              "GUI_PID=\"$(lsappinfo info -only pid -app com.markwai.mtalk 2>/dev/null | sed -n 's/.*=[[:space:]]*\\([0-9][0-9]*\\).*/\\1/p' || true)\"",
+              "WAS_RUNNING=0",
+              'case "$GUI_PID" in',
+              "  ''|*[!0-9]*|0) ;;",
+              "  *)",
+              "    WAS_RUNNING=1",
+              "    osascript -e 'tell application id \"com.markwai.mtalk\" to quit' >/dev/null 2>&1 || true",
+              "    i=0",
+              '    while kill -0 "$GUI_PID" 2>/dev/null && [ "$i" -lt 32 ]; do',
+              "      sleep 0.25",
+              "      i=$((i + 1))",
+              "    done",
+              '    if kill -0 "$GUI_PID" 2>/dev/null; then',
+              '      kill -KILL "$GUI_PID" 2>/dev/null || true',
+              "    fi",
+              "    ;;",
+              "esac",
+              'if [ -e "$APP_PATH" ]; then mv "$APP_PATH" "$OLD_APP"; fi',
+              'mv "$STAGED_APP" "$APP_PATH"',
+              'rm -rf "$OLD_APP"',
+              "SERVICE_RESTART_FAILED=0",
+              'SERVICE="gui/$(id -u)/com.markwai.mtalk.service"',
+              'if launchctl print "$SERVICE" >/dev/null 2>&1; then',
+              '  launchctl kickstart -k "$SERVICE" || SERVICE_RESTART_FAILED=1',
+              "fi",
+              'if [ "$WAS_RUNNING" -eq 1 ] || [ "${ALWAYS_REOPEN:-0}" -eq 1 ]; then',
+              '  env -u ELECTRON_RUN_AS_NODE open -a "$APP_PATH"',
+              "fi",
+              'if [ "$SERVICE_RESTART_FAILED" -ne 0 ]; then',
+              '  echo "mTalk updated, but the background service could not restart." >&2',
+              "  exit 1",
+              "fi",
               "",
             ].join("\n");
             NodeFS.writeFileSync(swapScriptPath, scriptContent, { mode: 0o700 });
