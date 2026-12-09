@@ -23,7 +23,7 @@ import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadDetailsChatWidth } from "../../mtalk/ThreadDetailsChatWidth";
-import { ThreadDetailsAccountUsage } from "../../mtalk/usage/ThreadDetailsAccountUsage";
+import { ThreadDetailsFleetHeader } from "../../mtalk/machines/ThreadDetailsFleetHeader";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
@@ -168,7 +168,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       threadRef={{ environmentId: props.environmentId, threadId: props.threadId }}
       anchor={props.anchor}
       handle={props.handle}
-      header={<ThreadDetailsAccountUsage />}
+      header={
+        <ThreadDetailsFleetHeader
+          activeEnvironmentId={props.autoEnvironmentLabel ? null : props.environmentId}
+        />
+      }
       contentKey={`${order.join()}:${THREAD_DETAILS_ITEMS.filter((item) => visible[item.id])
         .map((item) => item.id)
         .join()}`}

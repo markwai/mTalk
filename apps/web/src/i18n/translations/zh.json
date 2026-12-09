@@ -8447,8 +8447,8 @@
     }
   ],
   "3fb9fd19e6c72d3d": "休眠 · 已缓存",
-  "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
+  "b294dea06bacbabe": "Fleet settings saved",
   "6aebf59f533e2194": "Fleet sync failed",
   "c20f3fc7b694f572": "此 Mac 无法更新其索引。",
   "674f85989c60da33": ["搜索主机 ", ["host"], " 未同步"],
@@ -21593,6 +21593,60 @@
   "cc17a2a2649a715e": ["在 ", ["machine"], " 上询问 mTalk"],
   "b1202a3bdf1d67ea": "询问 mTalk：新建设置聊天",
   "140d294a5acdf408": "Your mTalk App",
+  "ca4c9a2f87404e30": "机器",
+  "d860528c72854631": "CPU",
+  "462982e2d4a3ab5d": "内存",
+  "e2e2877158a7ac41": "磁盘",
+  "aee41b01f98f5640": "可用",
+  "724bb29fab3af2be": [["name"], "：", ["status"]],
+  "6b5e64af269accac": "任务正在等待磁盘读写，智能体运行较慢。",
+  "f5bd437b03b566dd": "任务正在等待空闲 CPU，智能体运行较慢。",
+  "2b8c433d84bc2d84": ["磁盘空间即将耗尽 · mTalk 数据和工作树所在卷剩余 ", ["free"]],
+  "a280360b58365037": "mTalk 数据和工作树所在卷的磁盘空间即将耗尽。",
+  "71dd44c8299978ed": ["磁盘空间不足 · mTalk 数据和工作树所在卷剩余 ", ["free"]],
+  "1db4a52828c32f44": "mTalk 数据和工作树所在卷的磁盘空间不足。",
+  "f12b1228f909e389": "CPU 不可用",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "9b1681b19080b539": "内存不可用",
+  "9d5e1d0c4b4b9289": ["内存 ", ["percent"], "%"],
+  "2dc2023f684ecebb": "磁盘不可用",
+  "d6613591bafa760a": ["磁盘 ", ["percent"], "%，可用 ", ["free"]],
+  "093c616d90b19acb": [
+    "CPU ",
+    ["percent"],
+    "%（共 ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 核 CPU"],
+        "other": [["count"], " 核 CPU"]
+      }
+    ],
+    "）"
+  ],
+  "474e69384934debf": [
+    "CPU –（共 ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 核 CPU"],
+        "other": [["count"], " 核 CPU"]
+      }
+    ],
+    "）"
+  ],
+  "ff188f4315664b4a": "CPU –",
+  "eed8d97ed616160f": ["内存 ", ["used"], " / ", ["total"]],
+  "3cf64242144fed4c": "内存 –",
+  "fb5ee977586e11e4": ["磁盘可用 ", ["free"], " / ", ["total"]],
+  "3d7a01eaf4bd5f4c": "磁盘 –",
+  "3770956c3b1b62ac": [["free"], " 可用 / ", ["total"]],
+  "9c3cdb5bdfb023b9": [["name"], "：正常"],
+  "30e95fbb11c2d21a": [["name"], "：负载偏高"],
+  "462d37b8df06c864": [["name"], "：负载严重"],
+  "a3ea1b54b8843bd8": [["name"], "：无负载数据"],
   "7716ee97bb5d9e24": ["克隆中 ", ["percent"], "%"],
   "f1824d093fb46598": ["在 ", ["machine"], " 的“设置 → 源代码管理”中登录，或使用 SSH，然后重试。"],
   "c5e0686d75f4e849": ["取消将", ["project"], "添加到", ["machine"]],

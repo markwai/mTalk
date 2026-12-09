@@ -9254,8 +9254,8 @@
     }
   ],
   "3fb9fd19e6c72d3d": "En reposo · en caché",
-  "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
+  "b294dea06bacbabe": "Fleet settings saved",
   "6aebf59f533e2194": "Fleet sync failed",
   "c20f3fc7b694f572": "Este Mac no pudo actualizar su índice.",
   "674f85989c60da33": ["El host de búsqueda ", ["host"], " no se sincronizó"],
@@ -23192,6 +23192,66 @@
   "cc17a2a2649a715e": ["Preguntar a mTalk en ", ["machine"]],
   "b1202a3bdf1d67ea": "Preguntar a mTalk: nuevo chat de ajustes",
   "140d294a5acdf408": "Your mTalk App",
+  "ca4c9a2f87404e30": "Máquinas",
+  "d860528c72854631": "CPU",
+  "462982e2d4a3ab5d": "Mem",
+  "e2e2877158a7ac41": "Disco",
+  "aee41b01f98f5640": "Libre",
+  "724bb29fab3af2be": [["name"], ": ", ["status"]],
+  "6b5e64af269accac": "Las tareas esperan lecturas y escrituras en disco, por lo que los agentes van lentos.",
+  "f5bd437b03b566dd": "Las tareas esperan una CPU libre, por lo que los agentes van lentos.",
+  "2b8c433d84bc2d84": [
+    "Casi sin espacio en disco · ",
+    ["free"],
+    " libres donde mTalk guarda sus datos y worktrees."
+  ],
+  "a280360b58365037": "Casi sin espacio en disco donde mTalk guarda sus datos y worktrees.",
+  "71dd44c8299978ed": [
+    "Poco espacio en disco · ",
+    ["free"],
+    " libres donde mTalk guarda sus datos y worktrees."
+  ],
+  "1db4a52828c32f44": "Poco espacio en disco donde mTalk guarda sus datos y worktrees.",
+  "f12b1228f909e389": "CPU no disponible",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "9b1681b19080b539": "Memoria no disponible",
+  "9d5e1d0c4b4b9289": ["Memoria ", ["percent"], "%"],
+  "2dc2023f684ecebb": "Disco no disponible",
+  "d6613591bafa760a": ["Disco ", ["percent"], "%, ", ["free"], " libres"],
+  "093c616d90b19acb": [
+    "CPU ",
+    ["percent"],
+    "% de ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "474e69384934debf": [
+    "CPU – de ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPUs"]
+      }
+    ]
+  ],
+  "ff188f4315664b4a": "CPU –",
+  "eed8d97ed616160f": ["Memoria ", ["used"], " / ", ["total"]],
+  "3cf64242144fed4c": "Memoria –",
+  "fb5ee977586e11e4": ["Disco ", ["free"], " libres de ", ["total"]],
+  "3d7a01eaf4bd5f4c": "Disco –",
+  "3770956c3b1b62ac": [["free"], " libres / ", ["total"]],
+  "9c3cdb5bdfb023b9": [["name"], ": normal"],
+  "30e95fbb11c2d21a": [["name"], ": carga elevada"],
+  "462d37b8df06c864": [["name"], ": carga severa"],
+  "a3ea1b54b8843bd8": [["name"], ": sin lectura de presión"],
   "7716ee97bb5d9e24": ["Clonando ", ["percent"], "%"],
   "f1824d093fb46598": [
     "Inicia sesión en Ajustes → Control de código en ",

@@ -9319,8 +9319,8 @@
     }
   ],
   "3fb9fd19e6c72d3d": "En veille · en cache",
-  "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
+  "b294dea06bacbabe": "Fleet settings saved",
   "6aebf59f533e2194": "Fleet sync failed",
   "c20f3fc7b694f572": "Ce Mac n’a pas pu mettre à jour son index.",
   "674f85989c60da33": ["L’hôte de recherche ", ["host"], " ne s’est pas synchronisé"],
@@ -23315,6 +23315,66 @@
   "cc17a2a2649a715e": ["Demander à mTalk sur ", ["machine"]],
   "b1202a3bdf1d67ea": "Demander à mTalk : nouveau chat des paramètres",
   "140d294a5acdf408": "Your mTalk App",
+  "ca4c9a2f87404e30": "Machines",
+  "d860528c72854631": "CPU",
+  "462982e2d4a3ab5d": "Mém",
+  "e2e2877158a7ac41": "Disque",
+  "aee41b01f98f5640": "Libre",
+  "724bb29fab3af2be": [["name"], " : ", ["status"]],
+  "6b5e64af269accac": "Les tâches attendent les lectures et écritures disque, ce qui ralentit les agents.",
+  "f5bd437b03b566dd": "Les tâches attendent un CPU libre, ce qui ralentit les agents.",
+  "2b8c433d84bc2d84": [
+    "Espace disque presque saturé · ",
+    ["free"],
+    " libres là où mTalk stocke ses données et worktrees."
+  ],
+  "a280360b58365037": "Espace disque presque saturé là où mTalk stocke ses données et worktrees.",
+  "71dd44c8299978ed": [
+    "Espace disque faible · ",
+    ["free"],
+    " libres là où mTalk stocke ses données et worktrees."
+  ],
+  "1db4a52828c32f44": "Espace disque faible là où mTalk stocke ses données et worktrees.",
+  "f12b1228f909e389": "CPU indisponible",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], " %"],
+  "9b1681b19080b539": "Mémoire indisponible",
+  "9d5e1d0c4b4b9289": ["Mémoire ", ["percent"], " %"],
+  "2dc2023f684ecebb": "Disque indisponible",
+  "d6613591bafa760a": ["Disque ", ["percent"], " %, ", ["free"], " libres"],
+  "093c616d90b19acb": [
+    "CPU ",
+    ["percent"],
+    " % sur ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPU"]
+      }
+    ]
+  ],
+  "474e69384934debf": [
+    "CPU – sur ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPU"]
+      }
+    ]
+  ],
+  "ff188f4315664b4a": "CPU –",
+  "eed8d97ed616160f": ["Mémoire ", ["used"], " / ", ["total"]],
+  "3cf64242144fed4c": "Mémoire –",
+  "fb5ee977586e11e4": ["Disque ", ["free"], " libres sur ", ["total"]],
+  "3d7a01eaf4bd5f4c": "Disque –",
+  "3770956c3b1b62ac": [["free"], " libres / ", ["total"]],
+  "9c3cdb5bdfb023b9": [["name"], " : calme"],
+  "30e95fbb11c2d21a": [["name"], " : charge élevée"],
+  "462d37b8df06c864": [["name"], " : charge critique"],
+  "a3ea1b54b8843bd8": [["name"], " : aucune mesure de pression"],
   "7716ee97bb5d9e24": ["Clonage ", ["percent"], "%"],
   "f1824d093fb46598": [
     "Connectez-vous dans Réglages → Gestion de versions sur ",

@@ -8660,8 +8660,8 @@
     "에서 색인됨"
   ],
   "3fb9fd19e6c72d3d": "잠자기 · 캐시됨",
-  "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
+  "b294dea06bacbabe": "Fleet settings saved",
   "6aebf59f533e2194": "Fleet sync failed",
   "c20f3fc7b694f572": "이 Mac이 색인을 업데이트하지 못했습니다.",
   "674f85989c60da33": ["검색 호스트 ", ["host"], "이(가) 동기화되지 않음"],
@@ -22021,6 +22021,63 @@
   "cc17a2a2649a715e": [["machine"], "에서 mTalk에 묻기"],
   "b1202a3bdf1d67ea": "mTalk에 묻기: 새 설정 채팅",
   "140d294a5acdf408": "Your mTalk App",
+  "ca4c9a2f87404e30": "머신",
+  "d860528c72854631": "CPU",
+  "462982e2d4a3ab5d": "메모리",
+  "e2e2877158a7ac41": "디스크",
+  "aee41b01f98f5640": "여유",
+  "724bb29fab3af2be": [["name"], ": ", ["status"]],
+  "6b5e64af269accac": "작업이 디스크 읽기/쓰기를 기다리고 있어 에이전트가 느리게 실행됩니다.",
+  "f5bd437b03b566dd": "작업이 여유 CPU를 기다리고 있어 에이전트가 느리게 실행됩니다.",
+  "2b8c433d84bc2d84": [
+    "디스크 공간이 거의 없습니다 · mTalk 데이터 및 워크트리 위치 여유 ",
+    ["free"]
+  ],
+  "a280360b58365037": "mTalk 데이터 및 워크트리 위치의 디스크 공간이 거의 없습니다.",
+  "71dd44c8299978ed": ["디스크 공간이 부족합니다 · mTalk 데이터 및 워크트리 위치 여유 ", ["free"]],
+  "1db4a52828c32f44": "mTalk 데이터 및 워크트리 위치의 디스크 공간이 부족합니다.",
+  "f12b1228f909e389": "CPU 사용 불가",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "9b1681b19080b539": "메모리 사용 불가",
+  "9d5e1d0c4b4b9289": ["메모리 ", ["percent"], "%"],
+  "2dc2023f684ecebb": "디스크 사용 불가",
+  "d6613591bafa760a": ["디스크 ", ["percent"], "%, ", ["free"], " 여유"],
+  "093c616d90b19acb": [
+    "CPU ",
+    ["percent"],
+    "% (",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPU"]
+      }
+    ],
+    ")"
+  ],
+  "474e69384934debf": [
+    "CPU – (",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " CPU"],
+        "other": [["count"], " CPU"]
+      }
+    ],
+    ")"
+  ],
+  "ff188f4315664b4a": "CPU –",
+  "eed8d97ed616160f": ["메모리 ", ["used"], " / ", ["total"]],
+  "3cf64242144fed4c": "메모리 –",
+  "fb5ee977586e11e4": ["디스크 ", ["free"], " 여유 / ", ["total"]],
+  "3d7a01eaf4bd5f4c": "디스크 –",
+  "3770956c3b1b62ac": [["free"], " 여유 / ", ["total"]],
+  "9c3cdb5bdfb023b9": [["name"], ": 여유"],
+  "30e95fbb11c2d21a": [["name"], ": 부하 높음"],
+  "462d37b8df06c864": [["name"], ": 심각한 부하"],
+  "a3ea1b54b8843bd8": [["name"], ": 부하 정보 없음"],
   "7716ee97bb5d9e24": ["복제 중 ", ["percent"], "%"],
   "f1824d093fb46598": [
     ["machine"],

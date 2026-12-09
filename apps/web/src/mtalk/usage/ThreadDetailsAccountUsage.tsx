@@ -47,17 +47,15 @@ interface Account {
   readonly problem: boolean;
 }
 
-/**
- * Every account's limits as a table, one line per account (per model pool for Antigravity): a
- * cell per limit whose tint fills to its % used, then when the deciding limit resets. Each
- * provider section collapses to one dot per account.
- */
-export function ThreadDetailsAccountUsage() {
-  const [collapsed, setCollapsed] = useLocalStorage<readonly string[], readonly string[]>(
-    COLLAPSED_KEY,
-    [],
-    Collapsed,
-  );
+export interface AccountUsageSectionData {
+  readonly driver: (typeof DRIVERS)[number];
+  readonly accounts: readonly Account[];
+}
+
+export function useThreadDetailsAccountUsage(): {
+  readonly sections: readonly AccountUsageSectionData[];
+  readonly now: number;
+} {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
@@ -91,30 +89,44 @@ export function ThreadDetailsAccountUsage() {
       );
     return accounts.length > 0 ? [{ driver, accounts }] : [];
   });
+  return { sections, now };
+}
+
+/**
+ * Every account's limits as a table, one line per account (per model pool for Antigravity): a
+ * cell per limit whose tint fills to its % used, then when the deciding limit resets. Each
+ * provider section collapses to one dot per account.
+ */
+export function ThreadDetailsAccountUsageSections({
+  sections,
+  now,
+}: {
+  readonly sections: readonly AccountUsageSectionData[];
+  readonly now: number;
+}) {
+  const [collapsed, setCollapsed] = useLocalStorage<readonly string[], readonly string[]>(
+    COLLAPSED_KEY,
+    [],
+    Collapsed,
+  );
   if (sections.length === 0) return null;
 
   return (
-    <div
-      className="dropdown-glass isolate overflow-hidden rounded-2xl px-2 pt-0.5 pb-1.5"
-      data-thread-details-account-usage
-    >
-      {/* Capped so Thread details below keeps room however many accounts there are. */}
-      <div className="max-h-[min(26rem,45dvh)] overflow-y-auto">
-        {sections.map(({ driver, accounts }) => (
-          <ProviderSection
-            key={driver}
-            name={PROVIDER_NAMES[driver]}
-            accounts={accounts}
-            now={now}
-            open={!collapsed.includes(driver)}
-            onOpenChange={(open) =>
-              setCollapsed((current) =>
-                open ? current.filter((id) => id !== driver) : [...current, driver],
-              )
-            }
-          />
-        ))}
-      </div>
+    <div data-thread-details-account-usage>
+      {sections.map(({ driver, accounts }) => (
+        <ProviderSection
+          key={driver}
+          name={PROVIDER_NAMES[driver]}
+          accounts={accounts}
+          now={now}
+          open={!collapsed.includes(driver)}
+          onOpenChange={(open) =>
+            setCollapsed((current) =>
+              open ? current.filter((id) => id !== driver) : [...current, driver],
+            )
+          }
+        />
+      ))}
     </div>
   );
 }

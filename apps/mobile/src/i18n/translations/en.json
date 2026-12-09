@@ -6223,6 +6223,12 @@
       }
     ]
   ],
+  "ff188f4315664b4a": "CPU –",
+  "4a597557f4e2eb2c": ["CPU ", ["percent"], "%"],
+  "47037ee1b60a2eaa": "Mem –",
+  "cf32f47ceff3737a": ["Mem ", ["percent"], "%"],
+  "3d7a01eaf4bd5f4c": "Disk –",
+  "76e2fbdd0af19a6b": [["free"], " free"],
   "6ee7e8115ea3c968": "Change the search host?",
   "c45d599e03d272bf": [
     ["host"],
@@ -13024,7 +13030,6 @@
   "564c1e888336c98c": "Add Claude account",
   "335b7b0a7fd097e5": "Add Codex account",
   "e07f9354e39abd91": ["A ", ["provider"], " sign-in is waiting in ", ["hub"], "."],
-  "efe494823426a7f9": "Sign in again",
   "b95f8cd60503ad77": ["Sign in again for ", ["name"]],
   "e0ba31a8b02bd1a8": "Turn on",
   "45cb3e35e8555473": ["Turn on ", ["name"]],
