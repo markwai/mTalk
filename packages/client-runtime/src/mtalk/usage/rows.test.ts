@@ -1015,6 +1015,12 @@ it("keeps Alice's ranked accounts ahead of team accounts even when blocked, with
     "alice2",
     "alice4",
   ]);
+  // Rows that join the ranked block stay ahead of unseen accounts they were never moved past.
+  expect(names(moveUsageAccountOrder([first!, hidden], floating, 4, 0))).toEqual([
+    "team3",
+    "alice1",
+    "sleeping-mac-account",
+  ]);
   const codex = { ...rows[0]!, key: "codex:alice", driver: "codex" as const };
   expect(sortUsageAccountRows([codex, rows[0]!], [other], now).map((row) => row.driver)).toEqual([
     "claudeAgent",

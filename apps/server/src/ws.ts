@@ -4953,6 +4953,8 @@ export const layer = Layer.unwrap(
     const updateServiceOption = yield* Effect.serviceOption(MtalkUpdateService.MtalkUpdateService);
     const workstreamOption = yield* Effect.serviceOption(WorkstreamOrganizer.WorkstreamOrganizer);
     const usageGatheringOption = yield* Effect.serviceOption(UsageGathering.UsageGathering);
+    // layerWsRpc is built per connection, so every optional service it reads with
+    // serviceOption must be forwarded here or it silently disappears.
     const mtalkServicesLayer = Layer.mergeAll(
       Option.isSome(usageGatheringOption)
         ? Layer.succeed(UsageGathering.UsageGathering, usageGatheringOption.value)

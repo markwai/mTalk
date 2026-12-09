@@ -297,15 +297,22 @@ export function replaceUsageAccountOrder(
     .slice(0, rankedCount)
     .map((row) => ({ provider, match: "exact" as const, value: row.key }));
   let filled = 0;
-  const kept = order.flatMap((entry) => {
+  let afterLastSlot = -1;
+  const kept: UsageAccountOrder[number][] = [];
+  for (const entry of order) {
     if (entry.provider !== provider || entry.match !== "exact" || !visible.has(entry.value)) {
-      return [entry];
+      kept.push(entry);
+      continue;
     }
     const slot = ranked[filled];
     filled += 1;
-    return slot ? [slot] : [];
-  });
-  return [...kept, ...ranked.slice(filled)];
+    if (!slot) continue;
+    kept.push(slot);
+    afterLastSlot = kept.length;
+  }
+  // Newly ranked rows follow the last visible slot, so they never jump past unseen accounts.
+  kept.splice(afterLastSlot < 0 ? kept.length : afterLastSlot, 0, ...ranked.slice(filled));
+  return kept;
 }
 
 export function moveUsageAccountOrder(
