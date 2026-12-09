@@ -35,7 +35,7 @@ export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
   const [busy, setBusy] = useState(false);
   const attempted = useRef(false);
   const brief = data.briefs[workstream.name];
-  const activity = coveredActivity(workstream.threads, workstream.prs);
+  const activity = coveredActivity(workstream.threads, workstream.prs, workstream.lanes);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening a workstream requests a read when its cached brief is stale
   useEffect(() => {
     useWorkstreamState.setState((s) => {

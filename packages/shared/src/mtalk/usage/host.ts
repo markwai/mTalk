@@ -15,11 +15,20 @@ export function latestUsageHost(
     }
   >,
 ): UsageHostChoice | null {
+  return latestHostChoice(presentations, "mtalkUsageHost");
+}
+
+/** The newest fleet-wide host choice (usage or search) any connected Mac has reported. */
+export function latestHostChoice<K extends "mtalkUsageHost" | "mtalkSearchHost">(
+  presentations: ReadonlyMap<
+    EnvironmentId,
+    { readonly serverConfig: { readonly [key in K]?: unknown } | null }
+  >,
+  key: K,
+): UsageHostChoice | null {
   let latest: UsageHostChoice | null = null;
   for (const presentation of presentations.values()) {
-    const choice = Option.getOrNull(
-      decodeUsageHostChoice(presentation.serverConfig?.mtalkUsageHost),
-    );
+    const choice = Option.getOrNull(decodeUsageHostChoice(presentation.serverConfig?.[key]));
     if (
       choice &&
       (!latest ||

@@ -8,6 +8,7 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
@@ -27,10 +28,9 @@ const jsonError = (status: number, error: string, message: string) =>
   HttpServerResponse.jsonUnsafe({ error, message }, { status, headers: NO_STORE });
 
 /**
- * Fork-only direct GitHub-verified pairing exchange (`POST /api/mtalk/fleet-auth/exchange`).
- * Verifies the caller's GitHub OAuth token against `api.github.com/user` matching this
- * server's configured `ownerGithubId`, then mints a short-lived one-time pairing code
- * that the client immediately exchanges via `/oauth/token` for a standard DPoP session.
+ * Fork-only `POST /api/mtalk/fleet-auth/exchange`: once the caller's GitHub token matches this
+ * server's owner, mints a one-time pairing code (exchanged via `/oauth/token`), or for purpose
+ * `feed` a read-only token that only the fleet feed route accepts.
  */
 const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceShape) =>
   HttpRouter.add(
@@ -44,7 +44,16 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
       }
       const parsed = yield* decodeRequest(rawBody.value).pipe(Effect.option);
       if (parsed._tag === "None") {
-        return jsonError(400, "invalid_request", "Missing or invalid githubAccessToken.");
+        const token = Predicate.hasProperty(rawBody.value, "githubAccessToken")
+          ? rawBody.value.githubAccessToken
+          : undefined;
+        return jsonError(
+          400,
+          "invalid_request",
+          typeof token === "string" && token.trim().length > 0
+            ? "Invalid fleet auth request."
+            : "Missing or invalid githubAccessToken.",
+        );
       }
 
       const verified = yield* profile.verifyOwnerToken(parsed.value.githubAccessToken);
@@ -55,6 +64,23 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
       const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const environmentId = yield* serverEnvironment.getEnvironmentId;
+
+      if (parsed.value.purpose === "feed") {
+        const feed = yield* profile.issueFeedToken(verified.fence).pipe(Effect.option);
+        if (feed._tag === "None") {
+          return jsonError(403, "owner_changed", FleetProfileService.OWNER_AUTH_CHANGED_MESSAGE);
+        }
+        const feedPayload = yield* encodeResponse({
+          environmentId,
+          label: `mTalk Fleet Feed (${verified.ownerLogin})`,
+          pairingCode: feed.value.token,
+          expiresAt: feed.value.expiresAt,
+        }).pipe(Effect.option);
+        if (feedPayload._tag === "None") {
+          return jsonError(500, "encode_failed", "Failed to encode feed credential.");
+        }
+        return HttpServerResponse.jsonUnsafe(feedPayload.value, { status: 200, headers: NO_STORE });
+      }
 
       const issued =
         parsed.value.purpose === "peer-link"

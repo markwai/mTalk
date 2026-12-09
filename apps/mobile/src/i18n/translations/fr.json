@@ -6177,12 +6177,100 @@
   "be0b1613de92e6ea": [["count"], " min"],
   "2623428ac6566efa": [["count"], " h"],
   "0494da6b334ce1dc": [["count"], " j"],
-  "8e03e2854fe73342": [["machine"], " is asleep"],
-  "c8d763c8a6882bee": ["Last synced ", ["syncedAgo"], "\n\n", ["title"], "\n", ["snippet"]],
-  "c08c18635fb77cf6": [["machine"], " · asleep (", ["syncedAgo"], ")"],
-  "175006143a98f087": "tool call",
-  "2a7dee8e5c0b7d03": "archived",
-  "bb1983aecc496dc0": "Other Macs & Fleet Mirror",
+  "6ee7e8115ea3c968": "Changer d’hôte de recherche ?",
+  "c45d599e03d272bf": [
+    ["host"],
+    " cesse de mettre en miroir les autres Mac et supprime ce qu’il avait copié. ",
+    ["target"],
+    " les met en miroir depuis le début."
+  ],
+  "79f17d010439a5a9": "Définir comme hôte de recherche",
+  "b7b7a86613f67b05": "Retirer l’hôte de recherche ?",
+  "d368731dda36a2e2": [
+    ["host"],
+    " cesse de mettre en miroir les autres Mac et supprime ce qu’il avait copié. La recherche de la flotte n’affichera que ce que chaque Mac a indexé lui-même."
+  ],
+  "eae8a3dcb21d4805": "Retirer l’hôte de recherche",
+  "4493c5d8db8854c5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["mac"], " : ", ["count"], " ligne · actif"],
+        "other": [["mac"], " : ", ["count"], " lignes · actif"]
+      }
+    ]
+  ],
+  "45ebf141bddc40ca": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["mac"], " : ", ["count"], " ligne · en veille"],
+        "other": [["mac"], " : ", ["count"], " lignes · en veille"]
+      }
+    ]
+  ],
+  "e107903826a07521": "Jamais synchronisé",
+  "419309f8a00fca56": ["Synchronisé ", ["synced"]],
+  "193f3869a9bd6057": ["Synchronisé ", ["synced"], " · miroir depuis le ", ["since"]],
+  "45d7da3c3cd7b7bd": "Hôte de recherche",
+  "6e7873c9631c9b20": [
+    "Hôte de recherche : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "9df230d51daed0c1": "La recherche de flotte, Mac en veille compris, passe par ce Mac.",
+  "8f3ec02a7e9b8153": "Non connecté depuis cet appareil. La recherche de flotte n’affiche que ce que possède le Mac connecté.",
+  "74a7389c92685c9d": "jamais",
+  "8e03e2854fe73342": [["machine"], " est en veille"],
+  "f85b877364ca247e": [
+    "Le fil s’ouvrira quand ce Mac se réveillera. Dernière synchronisation ",
+    ["syncedAgo"],
+    "\n\n",
+    ["title"],
+    "\n",
+    ["snippet"]
+  ],
+  "6133e38db2669f3c": [["machine"], " n’est pas connecté depuis cet appareil"],
+  "2ab4b0582d0e6115": [
+    "Connectez-le dans Environnements pour ouvrir ce fil.\n\n",
+    ["title"],
+    "\n",
+    ["snippet"]
+  ],
+  "e36e6f5a7af9948d": ["Reconnexion à ", ["machine"]],
+  "404e55c84d432ac7": [
+    "Réessayez une fois la connexion rétablie.\n\n",
+    ["title"],
+    "\n",
+    ["snippet"]
+  ],
+  "c08c18635fb77cf6": [["machine"], " · en veille (", ["syncedAgo"], ")"],
+  "7a67f52543f8a7df": [["machine"], " · reconnexion"],
+  "06af9bedf6addac8": [["machine"], " · non connecté (", ["syncedAgo"], ")"],
+  "2e31b5a257ee7a88": [["project"], " · appel d’outil archivé"],
+  "fd529cb1c3115709": [["project"], " · appel d’outil"],
+  "e033003f2f83ae38": [["project"], " · archivé"],
+  "a9b9bd0f7e032ca2": "Autres Mac",
+  "4547384fe488ba52": [
+    "L’hôte de recherche ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n’est pas connecté. Seul le Mac de cet appareil est affiché ; les Mac en veille apparaissent dès que l’hôte de recherche est joignable."
+  ],
+  "43d7f8064441a530": [
+    "Les Mac en veille sont mis en miroir depuis le ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",

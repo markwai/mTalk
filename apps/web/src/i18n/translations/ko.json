@@ -8337,11 +8337,93 @@
   "3c508acf751e65ff": "변경 후 기록된 내용",
   "d3d4906c67de01ee": "파일 탐색기",
   "3a046338454e5d36": "파일",
+  "f228c4999fe197a4": [
+    "검색 호스트를 해제할까요? ",
+    ["host"],
+    "은(는) 다른 Mac의 미러링을 중지하고 미러링한 내용을 삭제합니다. 이후 플릿 검색에는 각 Mac이 직접 색인한 내용만 표시됩니다."
+  ],
+  "a7c73e2d7141807e": [
+    "검색 호스트를 변경할까요? ",
+    ["host"],
+    "은(는) 다른 Mac의 미러링을 중지하고 미러링한 내용을 삭제합니다. ",
+    ["target"],
+    "이(가) 처음부터 미러링을 시작합니다."
+  ],
+  "74a7389c92685c9d": "없음",
+  "f7ab993ecac6e2c8": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 행 · 동기화 ", ["synced"], " · ", ["since"], "까지"]
+      }
+    ]
+  ],
+  "a168f20cfaec44ac": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 행 · 동기화 ", ["synced"]]
+      }
+    ]
+  ],
+  "45d7da3c3cd7b7bd": "검색 호스트",
+  "d59579cf2c52545d": "깨어 있는 Mac 한 대가 다른 모든 Mac을 미러링하므로 잠자기 중에도 스레드를 찾을 수 있습니다. 다른 Mac은 자신의 스레드만 색인합니다.",
+  "95a5ffff149d2095": "검색 호스트가 없습니다. 플릿 검색에는 각 Mac이 직접 색인한 내용만 표시됩니다.",
+  "19d84d8cf067e007": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "이(가) 이 기기의 플릿 검색에 응답합니다."
+  ],
+  "145da0d85dadaf68": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "이(가) 이 기기에서 연결되지 않았습니다. 연결될 때까지 플릿 검색에는 이 Mac의 색인만 표시됩니다."
+  ],
+  "25e3e067aeee37b9": "검색 호스트를 선택하려면 연결된 Mac에서 GitHub에 로그인하세요.",
+  "82a4150fcce91c7c": "검색 호스트로 지정",
+  "3b2b5e3714b720a2": "검색 호스트 해제",
+  "712c3bfc26feaee1": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "에 미러링됨"
+  ],
+  "1a768f5d913fa207": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "에서 색인됨"
+  ],
+  "3fb9fd19e6c72d3d": "잠자기 · 캐시됨",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "이 Mac이 색인을 업데이트하지 못했습니다.",
+  "674f85989c60da33": ["검색 호스트 ", ["host"], "이(가) 동기화되지 않음"],
+  "c94d47a6466b74ef": [
+    "로컬 스레드 ",
+    ["threads"],
+    "개를 업데이트했습니다. 다른 Mac은 검색 호스트가 연결되면 동기화됩니다."
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    "로컬 스레드 ",
+    ["threads"],
+    "개 업데이트 · Mac ",
+    ["peers"],
+    "대 동기화 · ",
+    ["failed"],
+    "대 연결 불가"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -8352,8 +8434,6 @@
   "7947813cb701607b": ["Failed to clone ", ["repository"]],
   "8f761dd2e82d6d3d": "Syncing…",
   "a093297f47342f14": "Sync Now",
-  "dfb49fe819d21272": "Mirror (pull & index peers)",
-  "278711fee0d6fead": "Spoke (local index + serve feed)",
   "5bfc102ad9398f6b": [
     "Index size: ",
     ["size"],
@@ -8366,7 +8446,6 @@
     " repos"
   ],
   "553ce5a2085f0739": "Save Fleet Config",
-  "c73a1948a406f423": [["threads"], " threads · ", ["items"], " items · synced ", ["when"]],
   "52aca8b45c2e65ec": "Optional machine key in roots",
   "ad925d343f4dafe5": "{\"roots\": {\"mac\": \"~/Documents\"}, \"repos\": [{\"repo\": \"owner/repo\"}]}",
   "2397bb67f038befd": "owner/repo",
@@ -8375,17 +8454,21 @@
   "8d083ecc75082ac8": "Not cloned on any indexed Mac yet",
   "e6c41e1fbbe549e4": "Cloning…",
   "897bd183292fee75": "Clone here",
-  "dd436dad7c39abd7": "Fleet Mirror Search & Repo Catalog",
-  "bb390408746101bb": "Keep a compact local FTS5 mirror of threads, tool calls, and archived chats from linked Macs (even when peers are asleep), plus a shared repo catalog for one-click clone.",
-  "f49bb83b202dd421": "Machine Role",
+  "aa0fc05d6beef61d": "플릿 검색 및 저장소 카탈로그",
+  "2d7d61876ed0bc56": "각 Mac은 자신의 스레드, 도구 호출, 보관된 채팅을 색인합니다. 검색 호스트는 다른 Mac도 미러링해 잠자기 중에도 찾을 수 있게 하고, 원클릭 클론을 위한 공유 저장소 카탈로그를 유지합니다.",
   "a0943919f8aa9e0a": "Default Clone Root",
   "2444023d0613a36a": "Index Cap (MB)",
   "139ad1bd5970f96a": "Sync Interval (s)",
+  "b7658bb3d4d0a807": [
+    "미러 한도와 동기화 간격은 검색 호스트 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "에서 설정합니다."
+  ],
+  "375f1434fa9b9b56": "미러 한도와 동기화 간격은 이 Mac이 검색 호스트가 되면 적용됩니다.",
   "b77230c585903a72": "Loading fleet status…",
-  "3a00339601d38770": "Indexed Fleet Machines",
-  "9fbaaca157bae13f": "This Mac",
-  "ce96fc01807cae19": "Online",
-  "3fb9fd19e6c72d3d": "Asleep · cached",
   "54cd1b34560af1bd": "Fleet Repo Catalog",
   "c7e6a708043a3428": "Import repos.json",
   "a1e397d5b6c1877e": "Paste a repos.json manifest containing roots and repos.",
@@ -8393,6 +8476,37 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
+  "b17deb8eb1c52783": "다른 Mac, 도구 및 보관됨",
+  "b97d1c63cbf6d487": [["machine"], " · 잠자기, 동기화 ", ["syncedAgo"]],
+  "b72b5657b1539536": [["machine"], " · 이 기기에서 연결 안 됨"],
+  "7a67f52543f8a7df": [["machine"], " · 다시 연결 중"],
+  "e30dad470993226d": [["machine"], "이(가) 잠자기 상태입니다(동기화 ", ["syncedAgo"], ")"],
+  "7065023694b7d79d": ["해당 Mac이 깨어나면 스레드가 열립니다. ", ["title"], ": ", ["snippet"]],
+  "6133e38db2669f3c": [["machine"], "이(가) 이 기기에서 연결되지 않았습니다"],
+  "88d02e52a3df70b1": [
+    "이 스레드를 열려면 설정 → 환경에서 연결하세요. ",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "e36e6f5a7af9948d": [["machine"], "에 다시 연결 중"],
+  "9766cbd1f2a73d25": ["다시 연결되면 다시 시도하세요. ", ["title"], ": ", ["snippet"]],
+  "85b15d9defcf31cc": [
+    "검색 호스트 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "이(가) 연결되지 않았습니다. 이 Mac의 색인만 표시합니다."
+  ],
+  "43d7f8064441a530": [
+    "잠자기 중인 Mac은 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "까지 거슬러 올라가 미러링되어 있습니다."
+  ],
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "업데이트를 확인할 수 없습니다",
@@ -8629,11 +8743,21 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "기본값으로 설정",
   "6d49999f19231b80": "재설정",
-  "2d5829a7008b8312": ["Asleep · synced ", ["syncedAgo"]],
-  "ee8f0b386a3ac6b4": "tool",
-  "2a7dee8e5c0b7d03": "archived",
-  "e30dad470993226d": [["machine"], " is asleep (synced ", ["syncedAgo"], ")"],
-  "eeac94e4d8fd2e3a": "Fleet Mirror (Other Macs, Tools & Archived)",
+  "792c8682c9b615f9": ["검색 호스트 ", ["host"], "이(가) 연결되지 않음"],
+  "d09fe10f1ddc68d8": "이 Mac의 색인만 표시합니다. 잠자기 중인 Mac은 검색 호스트에 연결되면 표시됩니다.",
+  "b629bfe449a2064e": "설정 → 환경에서 연결하거나 다른 검색 호스트를 선택하세요.",
+  "314c051e2e5bc95d": "다른 Mac에 일치하는 항목 없음",
+  "db188581fe1e48eb": [
+    "잠자기 중인 Mac은 ",
+    ["since"],
+    "까지 거슬러 올라가 미러링되어 있습니다. 그보다 오래된 스레드는 찾지 못할 수 있습니다."
+  ],
+  "2d5829a7008b8312": ["잠자기 · 동기화 ", ["syncedAgo"]],
+  "97da374696a1e070": ["여기서 연결 안 됨 · 동기화 ", ["syncedAgo"]],
+  "315d92d074aac7ec": ["다시 연결 중 · 동기화 ", ["syncedAgo"]],
+  "ee8f0b386a3ac6b4": "도구",
+  "2a7dee8e5c0b7d03": "보관됨",
+  "6efacefe45a02b14": ["다른 Mac, 도구 및 보관됨 · ", ["since"], "까지 거슬러 미러링"],
   "3c52020b8cfcb384": [["repository"], " 복제"],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
@@ -21458,6 +21582,7 @@
   "df90d4d6a10d90a4": "워크스트림 패널",
   "c45458479459e3f9": "채팅",
   "29f0824614831f53": "개요",
+  "53ae11ac35051433": ["+", ["count"], "개 더"],
   "26ee4a4085cd0dc7": [
     "분류 일시 중지: ",
     ["model"],
@@ -21466,11 +21591,24 @@
     "까지 사용할 수 없습니다"
   ],
   "e1179904a53b88f2": "복구 시점",
-  "c53b41e0581db76b": "워크스트림 검색",
+  "5664e5b41918f53b": "검토 중",
   "403854ff7df0940a": "비활성",
   "8e4718c779c60cce": "정리됨",
+  "c53b41e0581db76b": "워크스트림 검색",
+  "7e9597ce9230a6f0": [["count"], "개 검토 중"],
   "dcb47916fc66aaf5": "응답을 기다리는 항목 없음",
   "1b82ee50bfc5832c": ["업무 ", ["work"], "개 · 개인 채팅 ", ["personal"], "개"],
+  "cd5ecc149906cb2e": "병합 준비됨",
+  "0b660b4c9402a2cf": "요청된 검토자 없음",
+  "0f5c1ca5849caee7": "병합 대기열에 있음",
+  "92617445df45747f": "자동 병합 켜짐",
+  "f38f5c24204e0fb4": ["#", ["number"], " 대기 중"],
+  "6ff04b00e923f0d0": [["count"], "개 중 0개 시작됨"],
+  "f74db8433b1cf6bc": [["count"], "개 시작 안 됨"],
+  "360aa953c41c21a4": [["who"], "님이 승인함"],
+  "1f2b932725379ad1": ["재검토: ", ["who"]],
+  "a49b4013066ddbec": [["who"], "님이 댓글 남김"],
+  "9041f14c70ef94a2": [["first"], " +", ["more"]],
   "b52843cd3703a342": "분류와 요약에는 Luna, Haiku 또는 Hydrogen이 필요합니다. 워크스트림 채팅은 기본 모델을 사용합니다. 설정 → 공급자에서 Codex, Claude 또는 Antigravity에 로그인하세요.",
   "f6ce0f90b214fab8": "제공업체 열기",
   "1e51c0120ff54600": "이 기기에서는 Workstreams를 볼 수 있지만 정렬할 수는 없습니다.",
@@ -21478,6 +21616,7 @@
   "7de6cc7b1fe0d9e6": "스레드",
   "2984f2fc750478b4": "Workstreams",
   "1b7c524fccf06537": "확인 필요",
+  "ee5862946af429e7": "그룹 없음",
   "14d958ce0d50c36e": "오래전에 종료한 스레드는 스레드 → 종료됨에 있습니다.",
   "d33d071043767913": "그룹 없는 스레드",
   "d1ac8ccdea822f1b": "이 기기는 오프라인입니다.",
@@ -21527,9 +21666,11 @@
   "fa438143f76c22de": "설계",
   "a3a075fbbf61f6a1": "Full send",
   "6c4a34c51a168be1": "후속 관리",
+  "22e6ffe9aa573226": "검토",
   "26ea1bc60a71e117": "응답 대기 중",
   "e2409a74e480d0c1": "차단됨",
   "b3dc390d839a1f4c": "진행 중",
+  "c95f5f4e9035abc4": "검토자 확인 중",
   "03f186db30198eb6": "현재 진행 상황",
   "2a112a081c1c3825": "직접 제외함",
   "e998557d4b12c5ed": "직접 추가함",
@@ -21545,9 +21686,11 @@
   "85dcd234b10e9c44": "그룹 없는 스레드",
   "4b4347a583a51a97": "확인 필요",
   "ceaec96a56cc63d1": "워크스트림을 사용할 수 없음",
+  "95274b42c3600a54": "검토 중인 PR",
   "53f9c8e2d790a3a5": "업무",
   "6138b17d974a8183": "개인 채팅",
   "89e43f557592c0f2": "응답을 기다리는 스레드",
+  "417a5fccc06adf24": "준비된 PR",
   "76c43c3acf810ba7": "아무도 작업하지 않는 내 PR",
   "0a51ade0993d6dd6": "작업을 이어가려면",
   "957f336e59850b94": "PR",
@@ -21568,6 +21711,25 @@
   "9f52a8341455d57e": "답변으로 이 스레드를 재개하지 못했습니다. 스레드를 열어 요청을 확인하세요.",
   "153dca26049e2574": "완료",
   "8dd1af28f77c440a": "답장",
+  "dc99f24f1759171b": [["days"], "일 대기 중"],
+  "43168526686b741f": "대기 1일 미만",
+  "4890cf2c6c3c77f5": "오늘",
+  "e65359479943b29d": "오늘부터 대기 중",
+  "fb51d6adb0479fd6": ["+", ["count"], "명 추가 요청"],
+  "9614b182c83b450d": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["+", ["count"], "명의 다른 검토자"]
+      }
+    ]
+  ],
+  "db6bcc769cdb55d0": "Babysitter 감시 중",
+  "bb3147a91d706763": "선택 검사 실패",
+  "2d661966bbae68a1": [["who"], " · 재검토"],
+  "411d0f82efd9ce17": [["who"], "님은 아직 시작하지 않음"],
+  "013b8051c71b375d": ["팀 ", ["who"], "은(는) 아직 시작하지 않음"],
   "2cab53348a6dc220": "스레드 선택",
   "3d4100a88648be13": [["count"], "개 선택됨"],
   "60206b214ef7df04": "워크스트림으로 이동…",

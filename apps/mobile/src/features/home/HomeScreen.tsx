@@ -853,6 +853,7 @@ export function HomeScreen(props: HomeScreenProps) {
                       <FleetSearchSection
                         query={props.searchQuery}
                         environmentIds={searchEnvironmentIds}
+                        selectedEnvironmentId={props.selectedEnvironmentId}
                         onSelectThread={(environmentId, threadId) => {
                           const target = props.threads.find(
                             (candidate) =>

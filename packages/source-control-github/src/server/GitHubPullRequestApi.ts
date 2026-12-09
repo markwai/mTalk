@@ -100,6 +100,7 @@ import {
   toPullRequestPreview,
   toPullRequestRows,
   toPullRequestSummary,
+  toSummaryRequiredChecksState,
   toPullRequestWatchFingerprint,
   toReviewDismissalsPage,
   toReviewerCandidates,
@@ -474,6 +475,7 @@ export interface GitHubPullRequestStat {
 
 /** Four parallel batches of 25 took ~2.1s; one batch of 100 took ~5.2s. */
 const STAT_ALIASES_PER_REQUEST = 25;
+const SUMMARY_ALIASES_PER_REQUEST = 10;
 // Cache checks stagger reads across scheduler ticks; allow time to batch.
 const SUMMARY_BATCH_WINDOW = "10 millis";
 
@@ -1575,12 +1577,14 @@ export const make = Effect.gen(function* () {
    * mixing two revisions' checks.
    */
   const readAllCheckContexts = Effect.fn("GitHubPullRequestApi.readAllCheckContexts")(function* (
-    input: Parameters<GitHubPullRequestApi["Service"]["getPullRequestDetail"]>[0],
+    input: Parameters<GitHubPullRequestApi["Service"]["getPullRequestDetail"]>[0] & {
+      readonly operation?: string;
+    },
     allowReserve: boolean,
     first: NonNullable<ReturnType<typeof toPullRequestCheckContextsPage>>,
   ) {
     const { owner, name } = parseRepositorySelector(input.repository);
-    const target = { ...input, operation: "getPullRequestDetail", allowReserve };
+    const target = { ...input, operation: input.operation ?? "getPullRequestDetail", allowReserve };
     const contexts = [...first.contexts];
     let after = first.nextCursor;
     for (let page = 1; after !== null && page < CHECK_CONTEXT_PAGES; page++) {
@@ -1597,7 +1601,7 @@ export const make = Effect.gen(function* () {
       if (next === null || next.headSha !== first.headSha) {
         return yield* readError(
           input.cwd,
-          "getPullRequestDetail",
+          target.operation,
           new Error("Pull request head changed while reading checks."),
         );
       }
@@ -1905,7 +1909,13 @@ export const make = Effect.gen(function* () {
     batchKey: GitHubGraphQlClient.batchKey,
   }).pipe(
     RequestResolver.setDelay(SUMMARY_BATCH_WINDOW),
-    RequestResolver.batchN(STAT_ALIASES_PER_REQUEST),
+    RequestResolver.batchN(SUMMARY_ALIASES_PER_REQUEST),
+  );
+  const summaryRequiredChecksResolver = GraphQLResolver.aliased(client.PullRequestCheckContexts, {
+    batchKey: GitHubGraphQlClient.batchKey,
+  }).pipe(
+    RequestResolver.setDelay(SUMMARY_BATCH_WINDOW),
+    RequestResolver.batchN(SUMMARY_ALIASES_PER_REQUEST),
   );
   const getPullRequestSummary: GitHubPullRequestApi["Service"]["getPullRequestSummary"] = Effect.fn(
     "GitHubPullRequestApi.getPullRequestSummary",
@@ -1918,10 +1928,13 @@ export const make = Effect.gen(function* () {
           operation: "getPullRequestSummary",
         });
       }
-      const result = yield* GraphQLResolver.request(
-        { ...lookup, stacks: input.host.toLowerCase() === "github.com" },
-        summaryResolver,
-      );
+      const github = input.host.toLowerCase() === "github.com";
+      const read = (requestedReviewers: number) =>
+        GraphQLResolver.request(
+          { ...lookup, stacks: github, review: github && requestedReviewers > 0 },
+          summaryResolver,
+        );
+      const result = yield* readRequestedReviewers(input, 20, read);
       const pullRequest = result.repository?.pullRequest;
       if (pullRequest == null) {
         return yield* new GitHubRequestPolicy.GitHubApiNotFoundError({
@@ -1929,7 +1942,36 @@ export const make = Effect.gen(function* () {
           operation: "getPullRequestSummary",
         });
       }
-      return toPullRequestSummary(pullRequest);
+      const summary = toPullRequestSummary(pullRequest);
+      if (
+        summary.review === undefined ||
+        summary.checksState !== "failing" ||
+        pullRequest.headRefOid === undefined ||
+        !asksRequired(input.host)
+      ) {
+        return summary;
+      }
+      const requiredChecksState = yield* GraphQLResolver.request(
+        { ...lookup, required: true, after: null },
+        summaryRequiredChecksResolver,
+      ).pipe(
+        Effect.flatMap(
+          Effect.fnUntraced(function* (result) {
+            const first = toPullRequestCheckContextsPage(result);
+            if (first === null || first.headSha !== pullRequest.headRefOid) return null;
+            if (first.nextCursor === null) return toSummaryRequiredChecksState(first.contexts);
+            const allowReserve = yield* SourceControlRateLimit.Interactive;
+            const all = yield* readAllCheckContexts(
+              { ...input, operation: "getPullRequestSummary" },
+              allowReserve,
+              first,
+            );
+            return all.truncated ? null : toSummaryRequiredChecksState(all.contexts);
+          }),
+        ),
+        Effect.orElseSucceed(() => null),
+      );
+      return toPullRequestSummary(pullRequest, requiredChecksState);
     },
     (effect, input) =>
       effect.pipe((effect) =>

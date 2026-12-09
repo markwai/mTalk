@@ -1,5 +1,6 @@
 import { WorkstreamSelect } from "../mtalk/workstreams/SelectBar";
 import { WorkstreamSwitch, WorkstreamSidebar } from "../mtalk/workstreams/Chrome";
+import { FleetSidebarResults } from "../mtalk/FleetSidebarResults";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
@@ -3647,6 +3648,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     : gt`No threads found`}
               </p>
             )
+          ) : null}
+          {isSearchingThreads ? (
+            <FleetSidebarResults
+              query={threadSearchQuery}
+              shownThreadKeys={
+                new Set(threadSearchResults.map((thread) => `${thread.environmentId}:${thread.id}`))
+              }
+            />
           ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
           {!isSearchingThreads &&

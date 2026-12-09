@@ -8431,11 +8431,93 @@
   "3c508acf751e65ff": "記録された変更後の内容",
   "d3d4906c67de01ee": "エクスプローラー",
   "3a046338454e5d36": "ファイル",
+  "f228c4999fe197a4": [
+    "検索ホストを解除しますか？",
+    ["host"],
+    " はほかの Mac のミラーを停止し、ミラーした内容を削除します。以後、フリート検索には各 Mac が自分で索引付けした内容だけが表示されます。"
+  ],
+  "a7c73e2d7141807e": [
+    "検索ホストを変更しますか？",
+    ["host"],
+    " はほかの Mac のミラーを停止し、ミラーした内容を削除します。",
+    ["target"],
+    " が最初からミラーを始めます。"
+  ],
+  "74a7389c92685c9d": "未同期",
+  "f7ab993ecac6e2c8": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 行 · 同期 ", ["synced"], " · ", ["since"], " まで遡る"]
+      }
+    ]
+  ],
+  "a168f20cfaec44ac": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 行 · 同期 ", ["synced"]]
+      }
+    ]
+  ],
+  "45d7da3c3cd7b7bd": "検索ホスト",
+  "d59579cf2c52545d": "スリープしない1台のMacが他のすべてのMacをミラーするので、スリープ中でもスレッドを見つけられます。他のMacは自分のスレッドだけをインデックスします。",
+  "95a5ffff149d2095": "検索ホストがありません。フリート検索には各Macが自分でインデックスした内容だけが表示されます。",
+  "19d84d8cf067e007": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "がこのデバイスのフリート検索に応答します。"
+  ],
+  "145da0d85dadaf68": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " はこのデバイスから接続されていません。接続されるまで、フリート検索にはこのMacのインデックスだけが表示されます。"
+  ],
+  "25e3e067aeee37b9": "検索ホストを選ぶには、接続中のMacでGitHubにサインインしてください。",
+  "82a4150fcce91c7c": "検索ホストにする",
+  "3b2b5e3714b720a2": "検索ホストを解除",
+  "712c3bfc26feaee1": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " にミラー"
+  ],
+  "1a768f5d913fa207": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " でインデックス"
+  ],
+  "3fb9fd19e6c72d3d": "スリープ中 · キャッシュ",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "この Mac は索引を更新できませんでした。",
+  "674f85989c60da33": ["検索ホスト ", ["host"], " は同期されませんでした"],
+  "c94d47a6466b74ef": [
+    "ローカルのスレッド ",
+    ["threads"],
+    " 件を更新しました。ほかの Mac は検索ホストに接続すると同期されます。"
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    "ローカルのスレッド ",
+    ["threads"],
+    " 件を更新 · ",
+    ["peers"],
+    " 台の Mac を同期 · ",
+    ["failed"],
+    " 台に接続できません"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -8446,8 +8528,6 @@
   "7947813cb701607b": ["Failed to clone ", ["repository"]],
   "8f761dd2e82d6d3d": "Syncing…",
   "a093297f47342f14": "Sync Now",
-  "dfb49fe819d21272": "Mirror (pull & index peers)",
-  "278711fee0d6fead": "Spoke (local index + serve feed)",
   "5bfc102ad9398f6b": [
     "Index size: ",
     ["size"],
@@ -8460,7 +8540,6 @@
     " repos"
   ],
   "553ce5a2085f0739": "Save Fleet Config",
-  "c73a1948a406f423": [["threads"], " threads · ", ["items"], " items · synced ", ["when"]],
   "52aca8b45c2e65ec": "Optional machine key in roots",
   "ad925d343f4dafe5": "{\"roots\": {\"mac\": \"~/Documents\"}, \"repos\": [{\"repo\": \"owner/repo\"}]}",
   "2397bb67f038befd": "owner/repo",
@@ -8469,17 +8548,21 @@
   "8d083ecc75082ac8": "Not cloned on any indexed Mac yet",
   "e6c41e1fbbe549e4": "Cloning…",
   "897bd183292fee75": "Clone here",
-  "dd436dad7c39abd7": "Fleet Mirror Search & Repo Catalog",
-  "bb390408746101bb": "Keep a compact local FTS5 mirror of threads, tool calls, and archived chats from linked Macs (even when peers are asleep), plus a shared repo catalog for one-click clone.",
-  "f49bb83b202dd421": "Machine Role",
+  "aa0fc05d6beef61d": "フリート検索とリポジトリカタログ",
+  "2d7d61876ed0bc56": "各Macは自分のスレッド、ツール呼び出し、アーカイブ済みチャットをインデックスします。検索ホストは他のMacもミラーしてスリープ中でも見つけられるようにし、ワンクリックでクローンできる共有リポジトリカタログを保持します。",
   "a0943919f8aa9e0a": "Default Clone Root",
   "2444023d0613a36a": "Index Cap (MB)",
   "139ad1bd5970f96a": "Sync Interval (s)",
+  "b7658bb3d4d0a807": [
+    "ミラーの上限と同期間隔は検索ホスト ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " で設定します。"
+  ],
+  "375f1434fa9b9b56": "ミラーの上限と同期間隔は、この Mac が検索ホストになると適用されます。",
   "b77230c585903a72": "Loading fleet status…",
-  "3a00339601d38770": "Indexed Fleet Machines",
-  "9fbaaca157bae13f": "This Mac",
-  "ce96fc01807cae19": "Online",
-  "3fb9fd19e6c72d3d": "Asleep · cached",
   "54cd1b34560af1bd": "Fleet Repo Catalog",
   "c7e6a708043a3428": "Import repos.json",
   "a1e397d5b6c1877e": "Paste a repos.json manifest containing roots and repos.",
@@ -8487,6 +8570,42 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
+  "b17deb8eb1c52783": "他のMac、ツール、アーカイブ",
+  "b97d1c63cbf6d487": [["machine"], " · スリープ中、同期 ", ["syncedAgo"]],
+  "b72b5657b1539536": [["machine"], " · この端末から未接続"],
+  "7a67f52543f8a7df": [["machine"], " · 再接続中"],
+  "e30dad470993226d": [["machine"], " はスリープ中です（同期 ", ["syncedAgo"], "）"],
+  "7065023694b7d79d": [
+    "そのMacがスリープから復帰するとスレッドが開きます。",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "6133e38db2669f3c": [["machine"], " はこのデバイスから接続されていません"],
+  "88d02e52a3df70b1": [
+    "このスレッドを開くには 設定 → 環境 で接続してください。",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "e36e6f5a7af9948d": [["machine"], " に再接続中"],
+  "9766cbd1f2a73d25": ["再接続したらもう一度お試しください。", ["title"], ": ", ["snippet"]],
+  "85b15d9defcf31cc": [
+    "検索ホスト ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " は接続されていません。この Mac のインデックスのみを表示しています。"
+  ],
+  "43d7f8064441a530": [
+    "スリープ中の Mac は ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " までさかのぼってミラーされています。"
+  ],
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "更新を確認できませんでした",
@@ -8723,11 +8842,21 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "デフォルトに設定",
   "6d49999f19231b80": "リセット",
-  "2d5829a7008b8312": ["Asleep · synced ", ["syncedAgo"]],
-  "ee8f0b386a3ac6b4": "tool",
-  "2a7dee8e5c0b7d03": "archived",
-  "e30dad470993226d": [["machine"], " is asleep (synced ", ["syncedAgo"], ")"],
-  "eeac94e4d8fd2e3a": "Fleet Mirror (Other Macs, Tools & Archived)",
+  "792c8682c9b615f9": ["検索ホスト ", ["host"], " は接続されていません"],
+  "d09fe10f1ddc68d8": "このMacのインデックスだけを表示しています。スリープ中のMacは検索ホストに接続できると表示されます。",
+  "b629bfe449a2064e": "設定 → 環境 で接続するか、そこで別の検索ホストを選んでください。",
+  "314c051e2e5bc95d": "ほかの Mac に一致するものはありません",
+  "db188581fe1e48eb": [
+    "スリープ中の Mac は ",
+    ["since"],
+    " までさかのぼってミラーされています。それより古いスレッドは見つからない場合があります。"
+  ],
+  "2d5829a7008b8312": ["スリープ中 · 同期 ", ["syncedAgo"]],
+  "97da374696a1e070": ["ここでは未接続 · 同期 ", ["syncedAgo"]],
+  "315d92d074aac7ec": ["再接続中 · 同期 ", ["syncedAgo"]],
+  "ee8f0b386a3ac6b4": "ツール",
+  "2a7dee8e5c0b7d03": "アーカイブ済み",
+  "6efacefe45a02b14": ["ほかの Mac、ツール、アーカイブ · ", ["since"], " までさかのぼってミラー"],
   "3c52020b8cfcb384": [["repository"], " をクローン"],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
@@ -21602,13 +21731,27 @@
   "df90d4d6a10d90a4": "ワークストリームパネル",
   "c45458479459e3f9": "チャット",
   "29f0824614831f53": "概要",
+  "53ae11ac35051433": ["+", ["count"], "件"],
   "26ee4a4085cd0dc7": ["分類を一時停止中：", ["model"], " は ", ["time"], " まで利用できません"],
   "e1179904a53b88f2": "復旧するまで",
-  "c53b41e0581db76b": "ワークストリームを検索",
+  "5664e5b41918f53b": "レビュー中",
   "403854ff7df0940a": "非アクティブ",
   "8e4718c779c60cce": "対応済み",
+  "c53b41e0581db76b": "ワークストリームを検索",
+  "7e9597ce9230a6f0": [["count"], "件レビュー中"],
   "dcb47916fc66aaf5": "あなたの対応待ちはありません",
   "1b82ee50bfc5832c": ["仕事 ", ["work"], " 件 · 個人チャット ", ["personal"], " 件"],
+  "cd5ecc149906cb2e": "マージ可能",
+  "0b660b4c9402a2cf": "レビュー依頼なし",
+  "0f5c1ca5849caee7": "マージキュー内",
+  "92617445df45747f": "自動マージ有効",
+  "f38f5c24204e0fb4": ["#", ["number"], " 待ち"],
+  "6ff04b00e923f0d0": [["count"], "件中0件開始"],
+  "f74db8433b1cf6bc": [["count"], "件未開始"],
+  "360aa953c41c21a4": [["who"], "が承認"],
+  "1f2b932725379ad1": ["再レビュー: ", ["who"]],
+  "a49b4013066ddbec": [["who"], "がコメント"],
+  "9041f14c70ef94a2": [["first"], " +", ["more"]],
   "b52843cd3703a342": "分類と要約には Luna、Haiku、Hydrogen のいずれかが必要です。ワークストリームチャットは既定のモデルを使用します。設定 → プロバイダーで Codex、Claude、Antigravity のいずれかにサインインしてください。",
   "f6ce0f90b214fab8": "プロバイダーを開く",
   "1e51c0120ff54600": "このデバイスでは Workstreams を表示できますが、並べ替えはできません。",
@@ -21616,6 +21759,7 @@
   "7de6cc7b1fe0d9e6": "スレッド",
   "2984f2fc750478b4": "Workstreams",
   "1b7c524fccf06537": "要対応",
+  "ee5862946af429e7": "未分類",
   "14d958ce0d50c36e": "古い終了済みスレッドは「スレッド → 終了済み」にあります。",
   "d33d071043767913": "未分類のスレッド",
   "d1ac8ccdea822f1b": "このマシンはオフラインです。",
@@ -21664,9 +21808,11 @@
   "fa438143f76c22de": "設計",
   "a3a075fbbf61f6a1": "Full send",
   "6c4a34c51a168be1": "フォロー",
+  "22e6ffe9aa573226": "レビュー",
   "26ea1bc60a71e117": "あなたの対応待ち",
   "e2409a74e480d0c1": "ブロック中",
   "b3dc390d839a1f4c": "進行中",
+  "c95f5f4e9035abc4": "レビュー担当者対応中",
   "03f186db30198eb6": "現在の状況",
   "2a112a081c1c3825": "あなたが除外しました",
   "e998557d4b12c5ed": "あなたが追加",
@@ -21682,9 +21828,11 @@
   "85dcd234b10e9c44": "未分類のスレッド",
   "4b4347a583a51a97": "要対応",
   "ceaec96a56cc63d1": "ワークストリームを利用できません",
+  "95274b42c3600a54": "レビュー中のPR",
   "53f9c8e2d790a3a5": "仕事",
   "6138b17d974a8183": "個人チャット",
   "89e43f557592c0f2": "あなたの対応を待つスレッド",
+  "417a5fccc06adf24": "対応可能なPR",
   "76c43c3acf810ba7": "誰も対応していないあなたの PR",
   "0a51ade0993d6dd6": "作業を再開するには",
   "957f336e59850b94": "PR",
@@ -21705,6 +21853,25 @@
   "9f52a8341455d57e": "回答でスレッドを再開できませんでした。スレッドを開いてリクエストを確認してください。",
   "153dca26049e2574": "完了",
   "8dd1af28f77c440a": "返信",
+  "dc99f24f1759171b": [["days"], "日待機中"],
+  "43168526686b741f": "待機1日未満",
+  "4890cf2c6c3c77f5": "今日",
+  "e65359479943b29d": "今日から待機中",
+  "fb51d6adb0479fd6": ["+", ["count"], "件の依頼"],
+  "9614b182c83b450d": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["+", ["count"], "人の他のレビュアー"]
+      }
+    ]
+  ],
+  "db6bcc769cdb55d0": "Babysitter監視中",
+  "bb3147a91d706763": "任意チェック失敗",
+  "2d661966bbae68a1": [["who"], " · 再レビュー"],
+  "411d0f82efd9ce17": [["who"], "は未着手"],
+  "013b8051c71b375d": ["チーム ", ["who"], " は未着手"],
   "2cab53348a6dc220": "スレッドの選択",
   "3d4100a88648be13": [["count"], " 件選択中"],
   "60206b214ef7df04": "ワークストリームに移動…",

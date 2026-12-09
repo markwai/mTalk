@@ -1001,13 +1001,17 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(MtalkAppBackend.layer),
       Layer.provideMerge(
         Layer.mergeAll(
-          FleetService.layer,
+          // The search host reads its peers and feed credentials from the fleet profile.
+          FleetService.layer.pipe(
+            Layer.provideMerge(
+              FleetProfileService.layer.pipe(Layer.provideMerge(CloudflareTunnelService.layer)),
+            ),
+          ),
           WorkstreamOrganizer.layer.pipe(
             Layer.provide(
               TextGeneration.layer.pipe(Layer.provide(layerSourceControlProviderRegistry)),
             ),
           ),
-          FleetProfileService.layer.pipe(Layer.provideMerge(CloudflareTunnelService.layer)),
           MtalkUpdateService.layer,
         ),
       ),

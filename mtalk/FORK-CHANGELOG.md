@@ -94,13 +94,41 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 
 ### Fleet search and repo catalog
 
-- **What it does:** searches threads across every Mac from a local mirror, lists the repos each Mac
-  has, and clones one on demand. Agents reach it through the `mtalk_fleet_*` MCP tools.
+- **What it does:** searches threads across every Mac, lists the repos each Mac has, and clones one
+  on demand. One Mac, the search host named in `search-host.json` in `mtalk-config`, mirrors every
+  other fleet Mac's feed with a read-only feed token from the GitHub-verified exchange, so its hits
+  survive those Macs sleeping; other Macs index only themselves and keep any mirror until a sync has
+  read `search-host.json` from the current config repo. Credentials go only to an address whose
+  `/.well-known/t3/environment` names the expected Mac, never follow a redirect, and are never sent
+  automatically over plain-http LAN. A Mac too old for the `feed` purpose is pulled over an
+  existing peer link. Feed tokens end on sign-out, owner change and "revoke all others". Web
+  (command palette, sidebar search) and mobile ask the search host and their own Mac and merge the
+  hits, and say when the host is offline, how far back its mirror reaches, and whether a hit's Mac
+  is asleep, reconnecting or not connected here. Agents reach it through the `mtalk_fleet_*` MCP
+  tools; on a Mac that is not the search host, `mtalk_fleet_search` and `mtalk_fleet_repos` ask the
+  host over the read-only `/api/mtalk/fleet/{search,repos}` routes and merge its answer with local
+  rows, falling back to local rows when it is away.
 - **Upstream files touched:** the same server and contract registration files as above, plus
   `apps/server/src/mcp/McpHttpServer.ts`, `apps/web/src/components/CommandPalette.tsx`,
-  `apps/mobile/src/features/home/HomeScreen.tsx`. Fork-only: `apps/server/src/mtalk/fleet/`.
-- **On conflict:** take upstream and re-add the registration lines and the command palette entry.
-- **Still works when:** the command palette's fleet search returns a thread from another Mac.
+  `apps/web/src/components/Sidebar.tsx` (fleet results under thread search),
+  `apps/mobile/src/features/home/HomeScreen.tsx` (fleet search, with the selected Mac),
+  `apps/mobile/vite.config.ts` (fleet test registration), and the web and mobile
+  `src/i18n/translations/*.json` catalogs. Search host hooks: `apps/server/src/server.ts`
+  (FleetService is built on FleetProfileService), `ws.ts` (set/clear handlers and the
+  `mtalkSearchHost` config default), `packages/contracts/src/server.ts` (optional `mtalkSearchHost`
+  config and settings-event field), `rpc.ts`, `clientRpcPermissions.ts`,
+  `observability/RpcInstrumentation.ts`, and
+  `packages/client-runtime/src/state/serverConfigProjection.ts` (apply search host updates).
+  Fork-only: `apps/server/src/mtalk/fleet/`, `apps/server/src/mtalk/remote/feedTokens.ts`,
+  `packages/client-runtime/src/mtalk/fleet.ts`, `apps/web/src/mtalk/FleetSearchHostSection.tsx`,
+  `apps/web/src/mtalk/useFleetSearch.ts`, `apps/web/src/mtalk/FleetSidebarResults.tsx`,
+  `apps/mobile/src/mtalk/FleetSearchHost.tsx`.
+- **On conflict:** take upstream and re-add the registration lines, the command palette entry, the
+  sidebar's `FleetSidebarResults` line, the `mtalkSearchHost` lines beside the usage host ones, and
+  regenerate the catalogs with `vp run i18n:generate`.
+- **Still works when:** Settings → Environments shows the search host, and with that Mac connected
+  the command palette and sidebar search return a thread from another, asleep Mac; an agent on a
+  Mac that is not the host gets the same hit from `mtalk_fleet_search`.
 
 ### App updates from GitHub Releases
 
@@ -408,6 +436,22 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **On conflict:** keep forwards as verified copies of the user's own message (never free text as the user), lead exclusion from grouping and Threads, and the composerTop/beforeSend hooks optional so upstream ChatView callers are unchanged.
 - **Still works when:** the workstream unit and browser tests, package typechecks and `vp run check:mtalk` pass.
 
+### Workstreams: In review
+
+- **What it does:** PRs whose agents are done and that wait on people get an **In review** sidebar section and a Review lane step that name which teammates were asked, who approved, commented or must re-review, and how long it has waited. Ready-to-merge and no-reviewer PRs count toward Needs you; briefs and the workstream lead read the same phase. Bots and other non-teammates are only counted.
+- **Upstream files touched:**
+  - `packages/source-control-github/src/server/pullRequestBatches.graphql` (+58/−1) and generated `pullRequestBatches.graphql.ts`, `schema/github.graphql.ts`: github.com-gated review fields on the batched summary (`latestOpinionatedReviews(writersOnly)`, `reviewRequests`, review timeline, `mergeStateStatus`, auto-merge, merge queue).
+  - `packages/source-control-github/src/server/gitHubPullRequestJson.ts` (+134/−2): map those fields into `review`; required checks resolved from the existing check-context pager with rerun dedupe.
+  - `packages/source-control-github/src/server/GitHubPullRequestApi.ts` (+51/−9): page required checks only for failing rollups, degrade to null on errors, retry an invisible-team FORBIDDEN without review fields; summary batch size 10.
+  - `packages/contracts/src/pullRequest.ts` (+55/−0), `packages/contracts/src/threadPullRequest.ts` (+3/−0): optional `review` (`PullRequestReviewSummary`, `PullRequestMergeState`) on summaries and thread snapshots.
+  - `packages/source-control-core/src/server/PullRequestProvider.ts` (+2/−0), `apps/server/src/pullRequest/PullRequestService.ts` (+3/−0): pass `review` through.
+  - `apps/server/src/orchestration-v2/PullRequestSyncReactor.ts` (+32/−15): copy/compare `review`, keep the last review and known merge state when a read lacks them, and keep open PRs on settled-only threads syncing every 15 minutes.
+  - Tests: `GitHubPullRequestApi.test.ts`, `gitHubPullRequestJson.test.ts`, `PullRequestSyncReactor.test.ts`.
+  - `apps/web/src/i18n/translations/*.json`: generated and translated web copy.
+- **Fork-only implementation:** `reviewPhase`/`prBlocker` and sections in `packages/client-runtime/src/mtalk/workstreams.ts`; `apps/web/src/mtalk/workstreams/{ReviewStatus,Chrome,Page,Chat,Brief,Engine,hooks}`; `WorkstreamPrPhase` and snapshot `prs` in `packages/contracts/src/mtalk/workstreams.ts`; brief/lead text in `apps/server/src/mtalk/workstreams/{WorkstreamOrganizer,prompts,chatRules}.ts`; design in `docs/mtalk/workstreams/README.md` ("In review").
+- **On conflict:** keep `review` optional and absent off github.com; keep teammate verdicts from `latestOpinionatedReviews` (not `latestReviews`, which drops re-requested reviewers' standing verdicts); keep unknown required-check state on a failing rollup a blocker; keep the settled-open slow sync.
+- **Still works when:** the four targeted suites above plus `packages/client-runtime/src/mtalk/workstreams.test.ts` and `apps/server/src/mtalk/workstreams/` pass, package typechecks pass, and a dev server reading a real PR shows its reviewers under In review.
+
 ### Your mTalk App — config service and generated workspace (Phase 1, server)
 
 - **What it does:** creates the reserved Your mTalk App project under the configured mTalk home (inside the state directory for isolated dev instances),
@@ -504,3 +548,18 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   `chatRouteCommands`, `useHandleNewThread` and `settings-search` cases,
   `apps/server/src/mtalk/app/App.test.ts` and `apps/mobile/src/mtalk/app/MtalkApp.test.tsx` pass, with web and mobile
   typecheck, `gt generate --check` and `vp run check:mtalk`.
+
+### Composer context strip on by default
+
+- **What it does:** keeps the branch and worktree context strip visible below the composer after a
+  git-repo thread starts by default (`persistComposerContextStrip` defaults to `true`), while
+  keeping the **Settings → Appearance → Advanced → Composer context** switch as an opt-out.
+- **Upstream files touched:** `packages/contracts/src/settings.ts`,
+  `packages/contracts/src/settings.test.ts`,
+  `apps/desktop/src/settings/DesktopClientSettings.test.ts`,
+  `apps/web/src/components/ChatView.machinePick.browser.test.tsx`, `docs/user/appearance.md`.
+- **On conflict:** keep `persistComposerContextStrip`'s decoding default at `true` and keep the
+  updated `docs/user/appearance.md` wording.
+- **Still works when:** `packages/contracts/src/settings.test.ts` (`composer context strip default`),
+  `apps/desktop/src/settings/DesktopClientSettings.test.ts`, and
+  `apps/web/src/components/ChatView.machinePick.browser.test.tsx` pass.

@@ -8955,11 +8955,93 @@
   "3c508acf751e65ff": "Conteúdo gravado depois",
   "d3d4906c67de01ee": "Explorador de Arquivos",
   "3a046338454e5d36": "Arquivos",
+  "f228c4999fe197a4": [
+    "Remover o host de pesquisa? ",
+    ["host"],
+    " para de espelhar os outros Macs e descarta o que espelhou. A busca na frota mostrará só o que cada Mac indexou sozinho."
+  ],
+  "a7c73e2d7141807e": [
+    "Trocar o host de pesquisa? ",
+    ["host"],
+    " para de espelhar os outros Macs e descarta o que espelhou. ",
+    ["target"],
+    " começa a espelhá-los do zero."
+  ],
+  "74a7389c92685c9d": "nunca",
+  "f7ab993ecac6e2c8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linha · sincronizado ", ["synced"], " · desde ", ["since"]],
+        "other": [["count"], " linhas · sincronizado ", ["synced"], " · desde ", ["since"]]
+      }
+    ]
+  ],
+  "a168f20cfaec44ac": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " linha · sincronizado ", ["synced"]],
+        "other": [["count"], " linhas · sincronizado ", ["synced"]]
+      }
+    ]
+  ],
+  "45d7da3c3cd7b7bd": "Host de pesquisa",
+  "d59579cf2c52545d": "Um Mac que fica acordado espelha todos os outros Macs, para que seus tópicos possam ser encontrados enquanto dormem. Os outros Macs indexam apenas seus próprios tópicos.",
+  "95a5ffff149d2095": "Sem host de pesquisa. A pesquisa da frota mostra apenas o que cada Mac indexou.",
+  "19d84d8cf067e007": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " responde à pesquisa da frota para este dispositivo."
+  ],
+  "145da0d85dadaf68": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " não está conectado deste dispositivo. Até lá, a pesquisa da frota mostra apenas o índice deste Mac."
+  ],
+  "25e3e067aeee37b9": "Entre no GitHub em um Mac conectado para escolher o host de pesquisa.",
+  "82a4150fcce91c7c": "Tornar host de pesquisa",
+  "3b2b5e3714b720a2": "Remover host de pesquisa",
+  "712c3bfc26feaee1": [
+    "Espelhado em ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1a768f5d913fa207": [
+    "Indexado em ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3fb9fd19e6c72d3d": "Em repouso · em cache",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "Este Mac não conseguiu atualizar o índice.",
+  "674f85989c60da33": ["O host de pesquisa ", ["host"], " não sincronizou"],
+  "c94d47a6466b74ef": [
+    ["threads"],
+    " threads locais atualizadas. Os outros Macs sincronizam quando o host de pesquisa estiver conectado."
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    ["threads"],
+    " threads locais atualizadas · ",
+    ["peers"],
+    " Macs sincronizados · ",
+    ["failed"],
+    " inacessíveis"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -8970,8 +9052,6 @@
   "7947813cb701607b": ["Failed to clone ", ["repository"]],
   "8f761dd2e82d6d3d": "Syncing…",
   "a093297f47342f14": "Sync Now",
-  "dfb49fe819d21272": "Mirror (pull & index peers)",
-  "278711fee0d6fead": "Spoke (local index + serve feed)",
   "5bfc102ad9398f6b": [
     "Index size: ",
     ["size"],
@@ -8984,7 +9064,6 @@
     " repos"
   ],
   "553ce5a2085f0739": "Save Fleet Config",
-  "c73a1948a406f423": [["threads"], " threads · ", ["items"], " items · synced ", ["when"]],
   "52aca8b45c2e65ec": "Optional machine key in roots",
   "ad925d343f4dafe5": "{\"roots\": {\"mac\": \"~/Documents\"}, \"repos\": [{\"repo\": \"owner/repo\"}]}",
   "2397bb67f038befd": "owner/repo",
@@ -8993,17 +9072,21 @@
   "8d083ecc75082ac8": "Not cloned on any indexed Mac yet",
   "e6c41e1fbbe549e4": "Cloning…",
   "897bd183292fee75": "Clone here",
-  "dd436dad7c39abd7": "Fleet Mirror Search & Repo Catalog",
-  "bb390408746101bb": "Keep a compact local FTS5 mirror of threads, tool calls, and archived chats from linked Macs (even when peers are asleep), plus a shared repo catalog for one-click clone.",
-  "f49bb83b202dd421": "Machine Role",
+  "aa0fc05d6beef61d": "Pesquisa da frota e catálogo de repositórios",
+  "2d7d61876ed0bc56": "Cada Mac indexa seus próprios tópicos, chamadas de ferramentas e chats arquivados. O host de pesquisa também espelha os outros Macs para encontrá-los enquanto dormem e mantém um catálogo de repositórios compartilhado para clonar com um clique.",
   "a0943919f8aa9e0a": "Default Clone Root",
   "2444023d0613a36a": "Index Cap (MB)",
   "139ad1bd5970f96a": "Sync Interval (s)",
+  "b7658bb3d4d0a807": [
+    "O limite do espelho e o intervalo de sincronização são definidos no host de pesquisa, ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "375f1434fa9b9b56": "O limite do espelho e o intervalo de sincronização valem quando este Mac é o host de pesquisa.",
   "b77230c585903a72": "Loading fleet status…",
-  "3a00339601d38770": "Indexed Fleet Machines",
-  "9fbaaca157bae13f": "This Mac",
-  "ce96fc01807cae19": "Online",
-  "3fb9fd19e6c72d3d": "Asleep · cached",
   "54cd1b34560af1bd": "Fleet Repo Catalog",
   "c7e6a708043a3428": "Import repos.json",
   "a1e397d5b6c1877e": "Paste a repos.json manifest containing roots and repos.",
@@ -9011,6 +9094,37 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
+  "b17deb8eb1c52783": "Outros Macs, ferramentas e arquivados",
+  "b97d1c63cbf6d487": [["machine"], " · em repouso, sincronizado ", ["syncedAgo"]],
+  "b72b5657b1539536": [["machine"], " · não conectado aqui"],
+  "7a67f52543f8a7df": [["machine"], " · reconectando"],
+  "e30dad470993226d": [["machine"], " está em repouso (sincronizado ", ["syncedAgo"], ")"],
+  "7065023694b7d79d": ["O tópico abre quando esse Mac acordar. ", ["title"], ": ", ["snippet"]],
+  "6133e38db2669f3c": [["machine"], " não está conectado deste dispositivo"],
+  "88d02e52a3df70b1": [
+    "Conecte-o em Configurações → Ambientes para abrir este tópico. ",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "e36e6f5a7af9948d": ["Reconectando a ", ["machine"]],
+  "9766cbd1f2a73d25": ["Tente de novo quando reconectar. ", ["title"], ": ", ["snippet"]],
+  "85b15d9defcf31cc": [
+    "O host de pesquisa ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " não está conectado. Mostrando só o índice deste Mac."
+  ],
+  "43d7f8064441a530": [
+    "Macs em repouso estão espelhados desde ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "Não foi possível verificar atualizações",
@@ -9247,11 +9361,21 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "Definir como padrão",
   "6d49999f19231b80": "Redefinir",
-  "2d5829a7008b8312": ["Asleep · synced ", ["syncedAgo"]],
-  "ee8f0b386a3ac6b4": "tool",
-  "2a7dee8e5c0b7d03": "archived",
-  "e30dad470993226d": [["machine"], " is asleep (synced ", ["syncedAgo"], ")"],
-  "eeac94e4d8fd2e3a": "Fleet Mirror (Other Macs, Tools & Archived)",
+  "792c8682c9b615f9": ["O host de pesquisa ", ["host"], " não está conectado"],
+  "d09fe10f1ddc68d8": "Mostrando apenas o índice deste Mac. Macs dormindo aparecem quando o host de pesquisa estiver acessível.",
+  "b629bfe449a2064e": "Conecte-o em Configurações → Ambientes ou escolha outro host de pesquisa lá.",
+  "314c051e2e5bc95d": "Nenhum resultado em outros Macs",
+  "db188581fe1e48eb": [
+    "Macs em repouso estão espelhados desde ",
+    ["since"],
+    "; threads mais antigas podem não ser encontradas."
+  ],
+  "2d5829a7008b8312": ["Em repouso · sincronizado ", ["syncedAgo"]],
+  "97da374696a1e070": ["Não conectado aqui · sincronizado ", ["syncedAgo"]],
+  "315d92d074aac7ec": ["Reconectando · sincronizado ", ["syncedAgo"]],
+  "ee8f0b386a3ac6b4": "ferramenta",
+  "2a7dee8e5c0b7d03": "arquivado",
+  "6efacefe45a02b14": ["Outros Macs, ferramentas e arquivados · espelhado desde ", ["since"]],
   "3c52020b8cfcb384": ["Clonar ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
@@ -22601,13 +22725,27 @@
   "df90d4d6a10d90a4": "Painéis da frente",
   "c45458479459e3f9": "Chat",
   "29f0824614831f53": "Visão geral",
+  "53ae11ac35051433": ["+", ["count"], " mais"],
   "26ee4a4085cd0dc7": ["Organização pausada: ", ["model"], " está indisponível até ", ["time"]],
   "e1179904a53b88f2": "se recuperar",
-  "c53b41e0581db76b": "Buscar fluxos de trabalho",
+  "5664e5b41918f53b": "Em revisão",
   "403854ff7df0940a": "Sem atividade",
   "8e4718c779c60cce": "Concluída",
+  "c53b41e0581db76b": "Buscar fluxos de trabalho",
+  "7e9597ce9230a6f0": [["count"], " em revisão"],
   "dcb47916fc66aaf5": "Nada aguardando você",
   "1b82ee50bfc5832c": [["work"], " de trabalho · ", ["personal"], " chats pessoais"],
+  "cd5ecc149906cb2e": "Pronto para mesclar",
+  "0b660b4c9402a2cf": "Nenhum revisor solicitado",
+  "0f5c1ca5849caee7": "Na fila de merge",
+  "92617445df45747f": "Merge automático ativado",
+  "f38f5c24204e0fb4": ["Aguarda #", ["number"]],
+  "6ff04b00e923f0d0": ["0 de ", ["count"], " iniciadas"],
+  "f74db8433b1cf6bc": [["count"], " não iniciadas"],
+  "360aa953c41c21a4": [["who"], " aprovou"],
+  "1f2b932725379ad1": ["Nova revisão: ", ["who"]],
+  "a49b4013066ddbec": [["who"], " comentou"],
+  "9041f14c70ef94a2": [["first"], " +", ["more"]],
   "b52843cd3703a342": "A organização e os resumos precisam de Luna, Haiku ou Hydrogen. O chat da frente usa seu modelo padrão. Entre no Codex, Claude ou Antigravity em Configurações → Provedores.",
   "f6ce0f90b214fab8": "Abrir Provedores",
   "1e51c0120ff54600": "Este dispositivo pode ver os workstreams, mas não organizá-los.",
@@ -22615,6 +22753,7 @@
   "7de6cc7b1fe0d9e6": "Threads",
   "2984f2fc750478b4": "Workstreams",
   "1b7c524fccf06537": "Precisam de você",
+  "ee5862946af429e7": "Não agrupadas",
   "14d958ce0d50c36e": "As conversas finalizadas mais antigas estão em Conversas → Finalizadas.",
   "d33d071043767913": "Conversas não agrupadas",
   "d1ac8ccdea822f1b": "Esta máquina está offline.",
@@ -22658,9 +22797,11 @@
   "fa438143f76c22de": "Projetar",
   "a3a075fbbf61f6a1": "Full send",
   "6c4a34c51a168be1": "Acompanhamento",
+  "22e6ffe9aa573226": "Revisão",
   "26ea1bc60a71e117": "Aguardando você",
   "e2409a74e480d0c1": "Bloqueado",
   "b3dc390d839a1f4c": "Em andamento",
+  "c95f5f4e9035abc4": "Com revisores",
   "03f186db30198eb6": "Estado atual",
   "2a112a081c1c3825": "Você removeu",
   "e998557d4b12c5ed": "Você adicionou",
@@ -22676,9 +22817,11 @@
   "85dcd234b10e9c44": "Conversas não agrupadas",
   "4b4347a583a51a97": "Precisam de você",
   "ceaec96a56cc63d1": "Fluxo de trabalho indisponível",
+  "95274b42c3600a54": "PRs em revisão",
   "53f9c8e2d790a3a5": "Trabalho",
   "6138b17d974a8183": "Chats pessoais",
   "89e43f557592c0f2": "Conversas aguardando você",
+  "417a5fccc06adf24": "PRs prontos para você",
   "76c43c3acf810ba7": "Suas PRs nas quais ninguém está trabalhando",
   "0a51ade0993d6dd6": "Para retomar",
   "957f336e59850b94": "PRs",
@@ -22699,6 +22842,27 @@
   "9f52a8341455d57e": "A resposta não conseguiu retomar esta conversa. Abra-a para verificar a solicitação.",
   "153dca26049e2574": "Concluído",
   "8dd1af28f77c440a": "Responder",
+  "dc99f24f1759171b": [["days"], " d aguardando"],
+  "43168526686b741f": "menos de 1 d aguardando",
+  "4890cf2c6c3c77f5": "hoje",
+  "e65359479943b29d": "aguardando desde hoje",
+  "fb51d6adb0479fd6": ["+", ["count"], " mais solicitados"],
+  "9614b182c83b450d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["+", ["count"], " outro revisor"],
+        "many": ["+", ["count"], " outros revisores"],
+        "other": ["+", ["count"], " outros revisores"]
+      }
+    ]
+  ],
+  "db6bcc769cdb55d0": "Babysitter observando",
+  "bb3147a91d706763": "Check opcional falhando",
+  "2d661966bbae68a1": [["who"], " · nova revisão"],
+  "411d0f82efd9ce17": [["who"], " não começou"],
+  "013b8051c71b375d": ["A equipe ", ["who"], " não começou"],
   "2cab53348a6dc220": "Seleção de conversas",
   "3d4100a88648be13": [["count"], " selecionadas"],
   "60206b214ef7df04": "Mover para uma frente…",

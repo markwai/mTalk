@@ -20,6 +20,7 @@ import {
   type PullRequestRef,
   type PullRequestStack,
   type PullRequestSummary,
+  type PullRequestReviewSummary,
   type ThreadPullRequestKey,
   type ThreadPullRequestLink,
   type ThreadPullRequestSnapshot,
@@ -666,6 +667,84 @@ describe("PullRequestSyncReactor", () => {
         }).pipe(Effect.provide(fixture.layer));
       }),
     ),
+  );
+
+  it.effect(
+    "syncs changed review data, holds unknown merge state and preserves omitted review",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(NOW));
+        const review: PullRequestReviewSummary = {
+          hostDecision: null,
+          mergeState: "blocked",
+          requested: [{ login: "teammate", kind: "user" }],
+          requestedCount: 1,
+          verdicts: [],
+          commented: [],
+          otherReviewerCount: 0,
+          waitingSince: NOW,
+          requiredChecksState: "passing",
+          autoMergeEnabled: false,
+          inMergeQueue: false,
+        };
+        let nextReview: PullRequestReviewSummary | undefined = review;
+        let updatedAt = "2026-08-27T00:00:00.000Z";
+        const fixture = yield* makeHarness({
+          snapshot: makeSnapshot([makeThread("one", { pullRequests: [makeLink(42)] })]),
+          summary: (input) =>
+            Effect.succeed(
+              makeSummary(input, {
+                updatedAt,
+                ...(nextReview === undefined ? {} : { review: nextReview }),
+              }),
+            ),
+        });
+        yield* Effect.gen(function* () {
+          const reactor = yield* startAndSweep(fixture);
+          assert.deepStrictEqual(
+            (yield* Ref.get(fixture.syncCommands))[0]?.snapshot?.review,
+            review,
+          );
+          yield* applyRecordedSyncs(fixture);
+          const refresh = () =>
+            reactor
+              .requestSync({ host: "github.com", repository: "owner/repository", number: 42 })
+              .pipe(
+                Effect.andThen(Queue.take(fixture.snapshotReads)),
+                Effect.andThen(reactor.drain),
+              );
+          yield* refresh();
+          assert.strictEqual((yield* Ref.get(fixture.syncCommands)).length, 1);
+          nextReview = { ...review, mergeState: "unknown" };
+          yield* refresh();
+          assert.strictEqual((yield* Ref.get(fixture.syncCommands)).length, 1);
+          nextReview = undefined;
+          yield* refresh();
+          assert.strictEqual((yield* Ref.get(fixture.syncCommands)).length, 1);
+          nextReview = { ...review, commented: ["teammate"] };
+          yield* refresh();
+          const commands = yield* Ref.get(fixture.syncCommands);
+          assert.strictEqual(commands.length, 2);
+          assert.deepStrictEqual(commands[1]?.snapshot?.review?.commented, ["teammate"]);
+          yield* applyRecordedSyncs(fixture);
+          // Another field changes on a read without reviewers: the written snapshot keeps them.
+          updatedAt = "2026-08-28T00:00:00.000Z";
+          nextReview = undefined;
+          yield* refresh();
+          assert.deepStrictEqual(
+            (yield* Ref.get(fixture.syncCommands)).at(-1)?.snapshot?.review?.commented,
+            ["teammate"],
+          );
+          yield* applyRecordedSyncs(fixture);
+          updatedAt = NOW;
+          nextReview = { ...review, mergeState: "unknown" };
+          yield* refresh();
+          assert.strictEqual(
+            (yield* Ref.get(fixture.syncCommands)).at(-1)?.snapshot?.review?.mergeState,
+            "blocked",
+          );
+        }).pipe(Effect.provide(fixture.layer));
+      }),
   );
 
   it.effect("snapshots an unsynced link once and writes it to the thread", () =>
@@ -1495,7 +1574,7 @@ describe("PullRequestSyncReactor", () => {
     }),
   );
 
-  it.effect("reads a settled thread's links once when it settles, then until unsettled", () =>
+  it.effect("syncs settled open PRs slowly and refreshes on settlement", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(Date.parse(NOW));
       const fixture = yield* makeHarness({
@@ -1514,7 +1593,10 @@ describe("PullRequestSyncReactor", () => {
 
       yield* Effect.gen(function* () {
         const reactor = yield* startAndSweep(fixture);
-        assert.deepStrictEqual(yield* Ref.get(fixture.summaryCalls), []);
+        assert.deepStrictEqual(
+          (yield* Ref.getAndSet(fixture.summaryCalls, [])).map((call) => call.number),
+          [5],
+        );
 
         const threadId = ThreadId.make("settled");
         const at = DateTime.makeUnsafe(NOW);
@@ -1554,8 +1636,13 @@ describe("PullRequestSyncReactor", () => {
           (yield* Ref.getAndSet(fixture.summaryCalls, [])).map((call) => call.number).toSorted(),
           [5, 6],
         );
-        for (let index = 0; index < 15; index += 1) yield* sweepAgain(fixture, reactor);
+        for (let index = 0; index < 14; index += 1) yield* sweepAgain(fixture, reactor);
         assert.deepStrictEqual(yield* Ref.get(fixture.summaryCalls), []);
+        yield* sweepAgain(fixture, reactor);
+        assert.deepStrictEqual(
+          (yield* Ref.getAndSet(fixture.summaryCalls, [])).map((call) => call.number),
+          [5],
+        );
 
         yield* Ref.update(fixture.snapshots, (snapshot) => ({
           ...snapshot,
@@ -1568,7 +1655,7 @@ describe("PullRequestSyncReactor", () => {
         yield* sweepAgain(fixture, reactor);
         assert.deepStrictEqual(
           (yield* Ref.get(fixture.summaryCalls)).map((call) => call.number).toSorted(),
-          [5, 6, 7],
+          [6, 7],
         );
       }).pipe(Effect.provide(fixture.layer));
     }),

@@ -1,93 +1,156 @@
-import type { EnvironmentId, FleetSearchMatch, ThreadId } from "@t3tools/contracts";
-import { T, useGT } from "gt-react-native";
+import { useAtomValue } from "@effect/atom-react";
+import {
+  fleetHitState,
+  fleetSearchKey,
+  fleetSearchRequests,
+  fleetSearchRoute,
+  showFleetSearchSection,
+  summarizeFleetSearch,
+  type FleetSearchRequest,
+} from "@t3tools/client-runtime/mtalk/fleet";
+import type { EnvironmentId, FleetSearchResult, ThreadId } from "@t3tools/contracts";
+import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 
+import { relativeTime } from "../lib/time";
+import { environmentPresentations } from "../state/presentation";
 import { useAtomCommand } from "../state/use-atom-command";
 import { mtalkFleetEnvironment } from "./fleetState";
 
-function formatSyncAge(iso: string | null): string {
-  if (!iso) return "never";
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return iso;
-  const mins = Math.max(0, Math.round((Date.now() - ms) / 60_000));
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.round(hrs / 24)}d ago`;
+interface MatchesState {
+  readonly key: string;
+  readonly requests: ReadonlyArray<FleetSearchRequest>;
+  readonly results: ReadonlyArray<FleetSearchResult | null>;
 }
 
 export function FleetSearchSection(props: {
   readonly query: string;
   readonly environmentIds: ReadonlyArray<EnvironmentId>;
+  /** The Mac the thread list is filtered to; fleet hits from other Macs are left out. */
+  readonly selectedEnvironmentId: EnvironmentId | null;
   readonly onSelectThread?: (environmentId: EnvironmentId, threadId: ThreadId) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const trimmed = props.query.trim();
-  const primaryEnvId = props.environmentIds[0];
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const localEnvironmentId = props.environmentIds[0] ?? null;
+  // The search host holds asleep Macs' rows; without it the first connected Mac answers alone.
+  const route = fleetSearchRoute(presentations, localEnvironmentId);
+  const filter = props.selectedEnvironmentId;
+  const key = fleetSearchKey(fleetSearchRequests(route, localEnvironmentId, filter), trimmed);
   const searchFleet = useAtomCommand(mtalkFleetEnvironment.searchCommand, { reportFailure: false });
-  const [matchesState, setMatchesState] = useState<{
-    readonly query: string;
-    readonly items: ReadonlyArray<FleetSearchMatch>;
-  }>({ query: "", items: [] });
+  const [matchesState, setMatchesState] = useState<MatchesState>({
+    key: "",
+    requests: [],
+    results: [],
+  });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounced RPC search against Fleet FTS5 mirror
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounced RPC search on the search host and this device's Mac
   useEffect(() => {
-    if (!primaryEnvId || trimmed.length < 2) return;
+    const [pending, query] = JSON.parse(key) as [ReadonlyArray<FleetSearchRequest>, string];
+    if (pending.length === 0 || query.length < 2) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      void searchFleet({
-        environmentId: primaryEnvId,
-        input: {
-          query: trimmed,
-          limit: 12,
-          includeArchived: true,
-          includeLocal: true,
-        },
-      })
-        .then((res) => {
-          if (!cancelled && res._tag === "Success") {
-            const filtered = res.value.matches.filter(
-              (m) =>
-                !m.reachable ||
-                m.archived ||
-                m.source === "tool" ||
-                m.environmentId !== primaryEnvId,
-            );
-            setMatchesState({ query: trimmed, items: filtered });
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setMatchesState({ query: trimmed, items: [] });
-        });
+      void Promise.all(
+        pending.map((request) =>
+          searchFleet({
+            environmentId: request.environmentId,
+            input: {
+              query,
+              limit: 12,
+              includeArchived: true,
+              includeLocal: true,
+              ...(request.scope ? { environmentId: request.scope } : {}),
+            },
+          })
+            .then((result) => (result._tag === "Success" ? result.value : null))
+            .catch(() => null),
+        ),
+      ).then((results) => {
+        if (!cancelled) setMatchesState({ key, requests: pending, results });
+      });
     }, 180);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [primaryEnvId, trimmed, searchFleet]);
+  }, [key, searchFleet]);
 
-  const matches = matchesState.query === trimmed ? matchesState.items : [];
-  if (trimmed.length < 2 || matches.length === 0) return null;
+  const summary =
+    matchesState.key === key
+      ? summarizeFleetSearch(route, matchesState.requests, matchesState.results)
+      : null;
+  // Upstream search already lists live threads on Macs this device is connected to.
+  const matches = (summary?.matches ?? []).filter(
+    (m) =>
+      (filter === null || m.environmentId === filter) &&
+      (m.archived || m.source === "tool" || fleetHitState(m, presentations) !== "open"),
+  );
+  const hostOffline = summary?.hostOffline ?? false;
+  const mirrorReachAt = summary?.mirrorReachAt ?? null;
+  if (
+    !showFleetSearchSection({
+      query: trimmed,
+      hitCount: matches.length,
+      hostOffline,
+      mirrorReachAt,
+    })
+  ) {
+    return null;
+  }
+  const hostLabel = summary?.hostLabel ?? "";
+  const reachSince = mirrorReachAt ? new Date(mirrorReachAt).toLocaleDateString() : null;
 
   return (
     <View className="mt-4 px-4 pb-6">
-      <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        <T>Other Macs &amp; Fleet Mirror</T>
+      <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-foreground-muted">
+        <T>Other Macs</T>
       </Text>
+      {hostOffline ? (
+        <Text className="mb-2 text-xs text-warning-foreground">
+          <T>
+            Search host <Var>{hostLabel}</Var> is not connected. Showing only this device&apos;s
+            Mac; asleep Macs appear once the search host is reachable.
+          </T>
+        </Text>
+      ) : reachSince ? (
+        <Text className="mb-2 text-xs text-foreground-muted">
+          <T>
+            Asleep Macs are mirrored back to <Var>{reachSince}</Var>.
+          </T>
+        </Text>
+      ) : null}
       <View className="gap-2">
         {matches.map((match) => {
-          const syncedAgo = formatSyncAge(match.lastSyncedAt);
+          const syncedAgo = match.lastSyncedAt
+            ? relativeTime(match.lastSyncedAt, undefined, messages)
+            : gt`never`;
+          const state = fleetHitState(match, presentations);
           return (
             <Pressable
               key={`${match.environmentId}:${match.threadId}:${match.source}`}
               className="rounded-xl border border-border/60 bg-card/60 px-3.5 py-2.5"
               onPress={() => {
-                if (!match.reachable) {
+                if (state === "asleep") {
                   Alert.alert(
                     gt`${{ machine: match.machineLabel }} is asleep`,
-                    gt`Last synced ${{ syncedAgo }}\n\n${{ title: match.title }}\n${{ snippet: match.snippet }}`,
+                    gt`The thread opens once that Mac wakes. Last synced ${{ syncedAgo }}\n\n${{ title: match.title }}\n${{ snippet: match.snippet }}`,
+                  );
+                  return;
+                }
+                if (state === "unconnected") {
+                  Alert.alert(
+                    gt`${{ machine: match.machineLabel }} is not connected from this device`,
+                    gt`Connect it under Environments to open this thread.\n\n${{ title: match.title }}\n${{ snippet: match.snippet }}`,
+                  );
+                  return;
+                }
+                if (state === "reconnecting") {
+                  Alert.alert(
+                    gt`Reconnecting to ${{ machine: match.machineLabel }}`,
+                    gt`Try again once it reconnects.\n\n${{ title: match.title }}\n${{ snippet: match.snippet }}`,
                   );
                   return;
                 }
@@ -100,27 +163,31 @@ export function FleetSearchSection(props: {
                 </Text>
                 <Text
                   className={
-                    match.reachable
-                      ? "text-2xs font-medium text-muted-foreground"
-                      : "text-2xs font-medium text-warning"
+                    state === "open"
+                      ? "text-2xs font-medium text-foreground-muted"
+                      : "text-2xs font-medium text-warning-foreground"
                   }
                 >
-                  {match.reachable
+                  {state === "open"
                     ? match.machineLabel
-                    : gt`${{ machine: match.machineLabel }} · asleep (${{ syncedAgo }})`}
+                    : state === "asleep"
+                      ? gt`${{ machine: match.machineLabel }} · asleep (${{ syncedAgo }})`
+                      : state === "reconnecting"
+                        ? gt`${{ machine: match.machineLabel }} · reconnecting`
+                        : gt`${{ machine: match.machineLabel }} · not connected (${{ syncedAgo }})`}
                 </Text>
               </View>
-              <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={1}>
-                {[
-                  match.projectTitle,
-                  match.source === "tool" ? gt`tool call` : null,
-                  match.archived ? gt`archived` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+              <Text className="mt-0.5 text-xs text-foreground-muted" numberOfLines={1}>
+                {match.source === "tool" && match.archived
+                  ? gt`${{ project: match.projectTitle }} · archived tool call`
+                  : match.source === "tool"
+                    ? gt`${{ project: match.projectTitle }} · tool call`
+                    : match.archived
+                      ? gt`${{ project: match.projectTitle }} · archived`
+                      : match.projectTitle}
               </Text>
               {match.snippet ? (
-                <Text className="mt-1 text-xs text-foreground/80" numberOfLines={2}>
+                <Text className="mt-1 text-xs text-foreground/80" numberOfLines={3}>
                   {match.snippet}
                 </Text>
               ) : null}

@@ -14,6 +14,7 @@ import {
   PullRequestChecksState,
   PullRequestMergeability,
   PullRequestReviewDecision,
+  PullRequestReviewSummary,
   PullRequestState,
 } from "./pullRequest.ts";
 
@@ -56,6 +57,8 @@ export const ThreadPullRequestSnapshot = Schema.Struct({
   checksState: Schema.optional(Schema.NullOr(PullRequestChecksState)),
   mergeability: Schema.optional(PullRequestMergeability),
   rebaseRequired: Schema.optional(Schema.Boolean),
+  /** Absent where the host or the syncing server does not read reviewers. */
+  review: Schema.optional(PullRequestReviewSummary),
 });
 export type ThreadPullRequestSnapshot = typeof ThreadPullRequestSnapshot.Type;
 

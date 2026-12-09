@@ -25,6 +25,8 @@ import type {
   PullRequestReactionContent,
   PullRequestReviewCommentDraft,
   PullRequestReviewDecision,
+  PullRequestReviewSummary,
+  PullRequestMergeState,
   PullRequestReviewPosition,
   PullRequestReviewThread,
   PullRequestReviewVerdict,
@@ -36,6 +38,7 @@ import type {
   PullRequestState,
   PullRequestThreadComment,
 } from "@t3tools/contracts";
+import { PULL_REQUEST_REVIEW_SUMMARY_LIMIT } from "@t3tools/contracts";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
 import {
@@ -998,11 +1001,138 @@ export interface GitHubPullRequestSummary {
   readonly reviewDecision: PullRequestReviewDecision | null;
   readonly checksState: PullRequestChecksState | null;
   readonly mergeability: PullRequestMergeability;
+  readonly review?: PullRequestReviewSummary;
   /** Null means no stack; absent means not requested. */
   readonly stack?: PullRequestStackMembership | null;
 }
 
-export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullRequestSummary {
+function toMergeState(value: string): PullRequestMergeState {
+  switch (value) {
+    case "CLEAN":
+      return "clean";
+    case "UNSTABLE":
+      return "unstable";
+    case "HAS_HOOKS":
+      return "has-hooks";
+    case "BEHIND":
+      return "behind";
+    case "BLOCKED":
+      return "blocked";
+    case "DIRTY":
+      return "dirty";
+    case "DRAFT":
+      return "draft";
+    default:
+      return "unknown";
+  }
+}
+
+const compareLogins = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+
+function toReviewSummary(
+  pr: SummarizedPullRequest,
+  requiredChecksState: PullRequestChecksState | null,
+): PullRequestReviewSummary | undefined {
+  if (
+    pr.mergeStateStatus === undefined ||
+    pr.createdAt === undefined ||
+    pr.headRefOid === undefined ||
+    pr.reviewRequests == null ||
+    pr.autoMergeRequest === undefined ||
+    pr.isInMergeQueue === undefined
+  )
+    return undefined;
+  const author = trimmed(pr.author?.login)?.toLowerCase();
+  const others = new Set<string>();
+  const requested = nodesOf(pr.reviewRequests)
+    .flatMap<PullRequestReviewSummary["requested"][number]>(({ requestedReviewer: reviewer }) => {
+      if (reviewer == null) return [];
+      if (reviewer.__typename === "Team") {
+        const login = trimmed(reviewer.combinedSlug);
+        return login === null ? [] : [{ login, kind: "team" as const }];
+      }
+      if ("login" in reviewer) {
+        const login = trimmed(reviewer.login);
+        return login === null
+          ? []
+          : [
+              {
+                login,
+                kind: reviewer.__typename === "Bot" ? ("bot" as const) : ("user" as const),
+              },
+            ];
+      }
+      return [];
+    })
+    .sort((left, right) => compareLogins(left.login, right.login));
+  const verdicts = nodesOf(pr.latestOpinionatedReviews).flatMap((review) => {
+    const login = trimmed(review.author?.login);
+    if (login === null || login.toLowerCase() === author) return [];
+    if (review.author?.__typename === "Bot") {
+      others.add(login.toLowerCase());
+      return [];
+    }
+    if (review.isMinimized) return [];
+    const state =
+      review.state === "APPROVED"
+        ? ("approved" as const)
+        : review.state === "CHANGES_REQUESTED"
+          ? ("changes-requested" as const)
+          : review.state === "DISMISSED"
+            ? ("dismissed" as const)
+            : null;
+    return state === null ? [] : [{ login, state, onHead: review.commit?.oid === pr.headRefOid }];
+  });
+  const verdictLogins = new Set(verdicts.map(({ login }) => login.toLowerCase()));
+  const commented = new Set<string>();
+  for (const review of nodesOf(pr.latestReviews)) {
+    const login = trimmed(review.author?.login);
+    if (login === null || login.toLowerCase() === author) continue;
+    const teammate =
+      review.author?.__typename !== "Bot" &&
+      ["OWNER", "MEMBER", "COLLABORATOR"].includes(review.authorAssociation ?? "");
+    if (!teammate) others.add(login.toLowerCase());
+    else if (!review.isMinimized && !verdictLogins.has(login.toLowerCase())) {
+      if (review.state === "DISMISSED") {
+        verdicts.push({ login, state: "dismissed", onHead: false });
+        verdictLogins.add(login.toLowerCase());
+        commented.delete(login);
+      } else if (review.state === "COMMENTED") commented.add(login);
+    }
+  }
+  const waitingSince =
+    nodesOf(pr.timelineItems)
+      .flatMap((event) => ("createdAt" in event ? [event.createdAt] : []))
+      .toSorted()
+      .at(-1) ?? pr.createdAt;
+  return {
+    hostDecision: toReviewDecision(pr.reviewDecision),
+    mergeState: toMergeState(pr.mergeStateStatus),
+    requested,
+    requestedCount: pr.reviewRequests.totalCount,
+    verdicts: verdicts.sort((left, right) => compareLogins(left.login, right.login)),
+    commented: [...commented].sort(compareLogins).slice(0, PULL_REQUEST_REVIEW_SUMMARY_LIMIT),
+    otherReviewerCount: others.size,
+    waitingSince,
+    requiredChecksState,
+    autoMergeEnabled: pr.autoMergeRequest !== null,
+    inMergeQueue: pr.isInMergeQueue,
+  };
+}
+
+export function toSummaryRequiredChecksState(
+  contexts: ReadonlyArray<GitHubCheckContext>,
+): PullRequestChecksState | null {
+  if (contexts.some((check) => typeof check.isRequired !== "boolean")) return null;
+  return rollupChecksState(contexts.filter((check) => check.isRequired)) ?? "passing";
+}
+
+export function toPullRequestSummary(
+  pr: SummarizedPullRequest,
+  requiredChecksState: PullRequestChecksState | null = null,
+): GitHubPullRequestSummary {
+  const checksState = rollupChecksState(rollupStates(pr.commits));
+  const review = toReviewSummary(pr, checksState === "failing" ? requiredChecksState : checksState);
   return {
     number: pr.number,
     title: pr.title,
@@ -1019,7 +1149,8 @@ export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullReque
     deletions: pr.deletions,
     changedFiles: pr.changedFiles,
     reviewDecision: toReviewDecisionWithReviews(pr.reviewDecision, nodesOf(pr.latestReviews)),
-    checksState: rollupChecksState(rollupStates(pr.commits)),
+    checksState,
+    ...(review === undefined ? {} : { review }),
     mergeability: toMergeability(pr.mergeable),
     ...(pr.stack === undefined ? {} : { stack: toStackMembership(pr) ?? null }),
   };
@@ -1311,6 +1442,7 @@ export function toPullRequestCheckContextsPage(result: PullRequestCheckContexts.
   const pr = result.repository?.pullRequest;
   if (pr == null) return null;
   const contexts = nodesOf(pr.commits)[0]?.commit.statusCheckRollup?.contexts;
+  if (contexts == null) return null;
   return {
     headSha: pr.headRefOid,
     contexts: toCheckContexts(nodesOf(contexts)),

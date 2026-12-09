@@ -9,7 +9,6 @@ import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 
 const isRepoWriteError = Schema.is(GitHubRepoWriteError);
-const filePath = "usage-host.json";
 type Repo = { readonly accessToken: string; readonly owner: string; readonly repo: string };
 
 export function usageHostRecord(
@@ -26,15 +25,40 @@ function decode(content: string): UsageHostChoice | null {
     return null;
   }
 }
-export async function readUsageHost(input: Repo, fetchImpl: typeof fetch = fetch) {
-  const file = await readGitHubRepoFile({ ...input, filePath }, fetchImpl);
+// The usage host and the search host are both fleet-wide choices, each in its own file so a
+// sync of one never rewrites the other.
+const hostFiles = {
+  usage: { filePath: "usage-host.json", message: "chore(mtalk): save usage host" },
+  search: { filePath: "search-host.json", message: "chore(mtalk): save search host" },
+} as const;
+export type HostFileKind = keyof typeof hostFiles;
+
+export async function readHostFile(
+  kind: HostFileKind,
+  input: Repo,
+  fetchImpl: typeof fetch = fetch,
+) {
+  const file = await readGitHubRepoFile(
+    { ...input, filePath: hostFiles[kind].filePath },
+    fetchImpl,
+  );
   return file ? decode(file.content) : null;
 }
-export async function saveUsageHost(
+export const readUsageHost = (input: Repo, fetchImpl: typeof fetch = fetch) =>
+  readHostFile("usage", input, fetchImpl);
+export const saveUsageHost = (
+  input: Repo,
+  choice: UsageHostChoice,
+  fetchImpl: typeof fetch = fetch,
+) => saveHostFile("usage", input, choice, fetchImpl);
+
+export async function saveHostFile(
+  kind: HostFileKind,
   input: Repo,
   choice: UsageHostChoice,
   fetchImpl: typeof fetch = fetch,
 ): Promise<UsageHostChoice> {
+  const { filePath, message } = hostFiles[kind];
   for (let attempt = 0; attempt < 2; attempt++) {
     const file = await readGitHubRepoFile({ ...input, filePath }, fetchImpl);
     const previous = file ? decode(file.content) : null;
@@ -52,7 +76,7 @@ export async function saveUsageHost(
           filePath,
           sha: file?.sha ?? null,
           content: `${JSON.stringify(next, null, 2)}\n`,
-          message: "chore(mtalk): save usage host",
+          message,
         },
         fetchImpl,
       );
@@ -67,5 +91,5 @@ export async function saveUsageHost(
       throw error;
     }
   }
-  throw new Error("Usage host save failed.");
+  throw new Error(`Saving ${filePath} failed.`);
 }

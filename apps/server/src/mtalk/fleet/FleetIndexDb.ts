@@ -40,7 +40,6 @@ export const DEFAULT_SYNC_INTERVAL_SECONDS = 60;
 export const DEFAULT_CLONE_ROOT = "~/Documents";
 
 export const DEFAULT_FLEET_CONFIG: FleetConfig = {
-  mirrorRole: "mirror",
   maxMirrorBytes: DEFAULT_MAX_MIRROR_BYTES,
   defaultCloneRoot: DEFAULT_CLONE_ROOT,
   syncIntervalSeconds: DEFAULT_SYNC_INTERVAL_SECONDS,
@@ -207,7 +206,8 @@ export class FleetIndexDb {
         dir TEXT,
         path TEXT,
         skip INTEGER NOT NULL DEFAULT 0,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        manual INTEGER NOT NULL DEFAULT 0
       );
 
       CREATE TABLE IF NOT EXISTS fleet_repo_presence (
@@ -219,6 +219,24 @@ export class FleetIndexDb {
         PRIMARY KEY (repository, environment_id)
       );
     `);
+    const repoColumns = this.#db.prepare("PRAGMA table_info(fleet_repos)").all() as Array<{
+      name: string;
+    }>;
+    if (!repoColumns.some((column) => column.name === "manual")) {
+      // Legacy rows didn't record provenance; conservatively keep all existing entries as manual
+      // so name-only hand-saved repos survive dropping a peer after upgrade.
+      this.#db.exec("BEGIN IMMEDIATE");
+      try {
+        this.#db.exec(`
+          ALTER TABLE fleet_repos ADD COLUMN manual INTEGER NOT NULL DEFAULT 0;
+          UPDATE fleet_repos SET manual = 1;
+        `);
+        this.#db.exec("COMMIT");
+      } catch (error) {
+        this.#db.exec("ROLLBACK");
+        throw error;
+      }
+    }
     const columns = this.#db.prepare("PRAGMA table_info(fleet_threads)").all();
     if (!columns.some((c) => c.name === "workstream_lead"))
       this.#db.exec(
@@ -230,10 +248,19 @@ export class FleetIndexDb {
       try {
         // Old shared cursors may have skipped remote rows; keep the local cursor to avoid a full replay.
         this.#db.exec("UPDATE fleet_peers SET cursor_updated_at = NULL WHERE is_local = 0");
-        // Drop old presence and auto-discovered repo rows (which keyed forks to upstream); the next
-        // local scan and peer pulls rebuild them with origin-first host/owner/repo keys.
+        // Drop old auto-discovered repo rows (which had presence rows and no manual fields, and
+        // may have keyed forks to upstream) while preserving manual overrides and presence-free
+        // name-only catalog saves. The next local scan and peer pulls rebuild discovered rows.
+        this.#db.exec(`
+          DELETE FROM fleet_repos
+          WHERE dir IS NULL
+            AND path IS NULL
+            AND skip = 0
+            AND EXISTS (
+              SELECT 1 FROM fleet_repo_presence p WHERE p.repository = fleet_repos.repository
+            )
+        `);
         this.#db.exec("DELETE FROM fleet_repo_presence");
-        this.#db.exec("DELETE FROM fleet_repos WHERE dir IS NULL AND path IS NULL AND skip = 0");
         const manualRepos = this.#db.prepare("SELECT * FROM fleet_repos").all() as Array<{
           repository: string;
           remote_url: string | null;
@@ -286,9 +313,9 @@ export class FleetIndexDb {
       .get() as { value_json?: string } | undefined;
     if (!row?.value_json) return { ...DEFAULT_FLEET_CONFIG };
     try {
+      // Older rows also carry `mirrorRole`; the search host replaced it, so it is ignored.
       const parsed = JSON.parse(row.value_json) as Partial<FleetConfig>;
       return {
-        mirrorRole: parsed.mirrorRole === "spoke" ? "spoke" : "mirror",
         maxMirrorBytes:
           typeof parsed.maxMirrorBytes === "number" && parsed.maxMirrorBytes >= 0
             ? parsed.maxMirrorBytes
@@ -311,7 +338,6 @@ export class FleetIndexDb {
   updateConfig(patch: FleetConfigPatch): FleetConfig {
     const current = this.getConfig();
     const next: FleetConfig = {
-      mirrorRole: patch.mirrorRole ?? current.mirrorRole,
       maxMirrorBytes: patch.maxMirrorBytes ?? current.maxMirrorBytes,
       defaultCloneRoot: patch.defaultCloneRoot ?? current.defaultCloneRoot,
       syncIntervalSeconds: patch.syncIntervalSeconds ?? current.syncIntervalSeconds,
@@ -396,6 +422,25 @@ export class FleetIndexDb {
     return row.updated_at ?? "1970-01-01T00:00:00.000Z";
   }
 
+  /**
+   * How far back the mirror reaches: the latest of each mirrored Mac's oldest kept row, so a small
+   * Mac with old rows never hides a larger one whose older rows were evicted. Eviction drops rows
+   * by `updated_at`, and `fleet_items_updated_idx` makes each per-Mac minimum an index seek.
+   */
+  getMirrorReachAt(environmentId?: string): string | null {
+    const row = this.#db
+      .prepare(
+        `SELECT MAX(oldest) AS reach FROM (
+           SELECT (SELECT MIN(i.updated_at) FROM fleet_items i
+                   WHERE i.environment_id = p.environment_id) AS oldest
+           FROM fleet_peers p
+           WHERE p.is_local = 0 AND (?1 IS NULL OR p.environment_id = ?1)
+         )`,
+      )
+      .get(environmentId ?? null) as { reach: string | null } | undefined;
+    return row?.reach ?? null;
+  }
+
   upsertPeer(input: {
     readonly environmentId: string;
     readonly label: string;
@@ -427,6 +472,61 @@ export class FleetIndexDb {
         input.lastError ?? null,
         input.cursorUpdatedAt ?? null,
       );
+  }
+
+  listMirroredPeerIds(): ReadonlyArray<string> {
+    return (
+      this.#db.prepare("SELECT environment_id FROM fleet_peers WHERE is_local = 0").all() as Array<{
+        environment_id: string;
+      }>
+    ).map((row) => row.environment_id);
+  }
+
+  /** Removes everything mirrored from one Mac, cursors included, so a later pull starts over. */
+  dropPeer(environmentId: string): void {
+    this.#db.exec("BEGIN IMMEDIATE");
+    try {
+      const droppedRepos = (
+        this.#db
+          .prepare("SELECT repository FROM fleet_repo_presence WHERE environment_id = ?")
+          .all(environmentId) as Array<{ repository: string }>
+      ).map((row) => row.repository);
+      this.#db
+        .prepare(
+          `DELETE FROM fleet_items_fts WHERE rowid IN (
+             SELECT fts_rowid FROM fleet_fts_map WHERE environment_id = ?)`,
+        )
+        .run(environmentId);
+      for (const table of [
+        "fleet_fts_map",
+        "fleet_items",
+        "fleet_threads",
+        "fleet_repo_presence",
+        "fleet_feed_cursors",
+        "fleet_peers",
+      ]) {
+        this.#db.prepare(`DELETE FROM ${table} WHERE environment_id = ?`).run(environmentId);
+      }
+      // Auto-discovered repos only existed because some Mac had them cloned.
+      this.#db
+        .prepare(
+          `DELETE FROM fleet_repos
+           WHERE repository IN (${droppedRepos.map(() => "?").join(", ") || "NULL"})
+             AND manual = 0 AND dir IS NULL AND path IS NULL AND skip = 0
+             AND repository NOT IN (SELECT repository FROM fleet_repo_presence)`,
+        )
+        .run(...droppedRepos);
+      this.#db.exec("COMMIT");
+    } catch (error) {
+      this.#db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  dropMirroredPeers(): number {
+    const ids = this.listMirroredPeerIds();
+    for (const environmentId of ids) this.dropPeer(environmentId);
+    return ids.length;
   }
 
   markPeerUnreachable(environmentId: string, label: string, errorMessage: string): void {
@@ -739,7 +839,11 @@ export class FleetIndexDb {
     }
   }
 
-  upsertCatalogRepo(input: FleetUpsertRepoInput, nowIso: string): void {
+  /**
+   * Saves a catalog entry. `manual` (the default) marks it saved by a person, so it outlives every
+   * Mac that has it cloned; discovery passes false and never clears an earlier manual save.
+   */
+  upsertCatalogRepo(input: FleetUpsertRepoInput, nowIso: string, manual = true): void {
     const normalized = normalizeRepoIdentifier(input.repository);
     if (!normalized) {
       throw new Error(`Invalid repository identifier: "${input.repository}"`);
@@ -748,8 +852,8 @@ export class FleetIndexDb {
     this.#db
       .prepare(
         `INSERT INTO fleet_repos (
-           repository, remote_url, title, default_branch, dir, path, skip, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           repository, remote_url, title, default_branch, dir, path, skip, updated_at, manual
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(repository) DO UPDATE SET
            remote_url = COALESCE(excluded.remote_url, fleet_repos.remote_url),
            title = COALESCE(NULLIF(excluded.title, ''), fleet_repos.title),
@@ -757,7 +861,8 @@ export class FleetIndexDb {
            dir = COALESCE(excluded.dir, fleet_repos.dir),
            path = COALESCE(excluded.path, fleet_repos.path),
            skip = excluded.skip,
-           updated_at = excluded.updated_at`,
+           updated_at = excluded.updated_at,
+           manual = MAX(fleet_repos.manual, excluded.manual)`,
       )
       .run(
         normalized,
@@ -768,6 +873,7 @@ export class FleetIndexDb {
         input.path ?? null,
         input.skip ? 1 : 0,
         nowIso,
+        manual ? 1 : 0,
       );
   }
 
@@ -789,6 +895,7 @@ export class FleetIndexDb {
         title: input.title,
       },
       input.nowIso,
+      false,
     );
     this.#db
       .prepare(

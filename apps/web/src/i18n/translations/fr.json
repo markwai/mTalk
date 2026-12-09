@@ -8974,11 +8974,93 @@
   "3c508acf751e65ff": "Contenu enregistré après",
   "d3d4906c67de01ee": "Explorateur de fichiers",
   "3a046338454e5d36": "Fichiers",
+  "f228c4999fe197a4": [
+    "Retirer l’hôte de recherche ? ",
+    ["host"],
+    " cesse de mettre en miroir les autres Mac et supprime ce qu’il avait copié. La recherche de la flotte n’affichera que ce que chaque Mac a indexé lui-même."
+  ],
+  "a7c73e2d7141807e": [
+    "Changer d’hôte de recherche ? ",
+    ["host"],
+    " cesse de mettre en miroir les autres Mac et supprime ce qu’il avait copié. ",
+    ["target"],
+    " les met en miroir depuis le début."
+  ],
+  "74a7389c92685c9d": "jamais",
+  "f7ab993ecac6e2c8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ligne · synchronisé ", ["synced"], " · depuis le ", ["since"]],
+        "other": [["count"], " lignes · synchronisé ", ["synced"], " · depuis le ", ["since"]]
+      }
+    ]
+  ],
+  "a168f20cfaec44ac": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ligne · synchronisé ", ["synced"]],
+        "other": [["count"], " lignes · synchronisé ", ["synced"]]
+      }
+    ]
+  ],
+  "45d7da3c3cd7b7bd": "Hôte de recherche",
+  "d59579cf2c52545d": "Un Mac qui reste éveillé copie tous les autres Mac, pour retrouver leurs fils même en veille. Les autres Mac n’indexent que leurs propres fils.",
+  "95a5ffff149d2095": "Aucun hôte de recherche. La recherche de flotte n’affiche que ce que chaque Mac a indexé lui-même.",
+  "19d84d8cf067e007": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " répond à la recherche de flotte pour cet appareil."
+  ],
+  "145da0d85dadaf68": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n’est pas connecté depuis cet appareil. D’ici là, la recherche de flotte n’affiche que l’index de ce Mac."
+  ],
+  "25e3e067aeee37b9": "Connectez-vous à GitHub sur un Mac connecté pour choisir l’hôte de recherche.",
+  "82a4150fcce91c7c": "Définir comme hôte de recherche",
+  "3b2b5e3714b720a2": "Retirer l’hôte de recherche",
+  "712c3bfc26feaee1": [
+    "Copié sur ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "1a768f5d913fa207": [
+    "Indexé sur ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3fb9fd19e6c72d3d": "En veille · en cache",
   "b294dea06bacbabe": "Fleet settings saved",
   "e198dbd11c14bf96": "Failed to save fleet settings",
-  "b3d885cfdce0b36f": "Fleet index synced",
-  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "6aebf59f533e2194": "Fleet sync failed",
+  "c20f3fc7b694f572": "Ce Mac n’a pas pu mettre à jour son index.",
+  "674f85989c60da33": ["L’hôte de recherche ", ["host"], " ne s’est pas synchronisé"],
+  "c94d47a6466b74ef": [
+    ["threads"],
+    " fils locaux mis à jour. Les autres Mac se synchronisent une fois l’hôte de recherche connecté."
+  ],
+  "b3d885cfdce0b36f": "Fleet index synced",
+  "7ee403d4beb66d47": [
+    ["threads"],
+    " fils locaux mis à jour · ",
+    ["peers"],
+    " Mac synchronisés · ",
+    ["failed"],
+    " injoignables"
+  ],
+  "0b6e31ff434590a1": [["threads"], " local threads updated · ", ["peers"], " peers synced"],
   "92064af905aefab2": ["Added ", ["repo"], " to Fleet Repo Catalog"],
   "ec6962c7e9684625": "Could not add repository",
   "7ee5781c067d1ad6": ["Imported ", ["count"], " repositories"],
@@ -8989,8 +9071,6 @@
   "7947813cb701607b": ["Failed to clone ", ["repository"]],
   "8f761dd2e82d6d3d": "Syncing…",
   "a093297f47342f14": "Sync Now",
-  "dfb49fe819d21272": "Mirror (pull & index peers)",
-  "278711fee0d6fead": "Spoke (local index + serve feed)",
   "5bfc102ad9398f6b": [
     "Index size: ",
     ["size"],
@@ -9003,7 +9083,6 @@
     " repos"
   ],
   "553ce5a2085f0739": "Save Fleet Config",
-  "c73a1948a406f423": [["threads"], " threads · ", ["items"], " items · synced ", ["when"]],
   "52aca8b45c2e65ec": "Optional machine key in roots",
   "ad925d343f4dafe5": "{\"roots\": {\"mac\": \"~/Documents\"}, \"repos\": [{\"repo\": \"owner/repo\"}]}",
   "2397bb67f038befd": "owner/repo",
@@ -9012,17 +9091,21 @@
   "8d083ecc75082ac8": "Not cloned on any indexed Mac yet",
   "e6c41e1fbbe549e4": "Cloning…",
   "897bd183292fee75": "Clone here",
-  "dd436dad7c39abd7": "Fleet Mirror Search & Repo Catalog",
-  "bb390408746101bb": "Keep a compact local FTS5 mirror of threads, tool calls, and archived chats from linked Macs (even when peers are asleep), plus a shared repo catalog for one-click clone.",
-  "f49bb83b202dd421": "Machine Role",
+  "aa0fc05d6beef61d": "Recherche de flotte et catalogue de dépôts",
+  "2d7d61876ed0bc56": "Chaque Mac indexe ses propres fils, appels d’outils et discussions archivées. L’hôte de recherche copie aussi les autres Mac pour les retrouver en veille et tient un catalogue de dépôts partagé pour cloner en un clic.",
   "a0943919f8aa9e0a": "Default Clone Root",
   "2444023d0613a36a": "Index Cap (MB)",
   "139ad1bd5970f96a": "Sync Interval (s)",
+  "b7658bb3d4d0a807": [
+    "La limite du miroir et l’intervalle de synchronisation se règlent sur l’hôte de recherche, ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "375f1434fa9b9b56": "La limite du miroir et l’intervalle de synchronisation s’appliquent quand ce Mac est l’hôte de recherche.",
   "b77230c585903a72": "Loading fleet status…",
-  "3a00339601d38770": "Indexed Fleet Machines",
-  "9fbaaca157bae13f": "This Mac",
-  "ce96fc01807cae19": "Online",
-  "3fb9fd19e6c72d3d": "Asleep · cached",
   "54cd1b34560af1bd": "Fleet Repo Catalog",
   "c7e6a708043a3428": "Import repos.json",
   "a1e397d5b6c1877e": "Paste a repos.json manifest containing roots and repos.",
@@ -9030,6 +9113,42 @@
   "b66deaac2f0f3c95": "Add Repo",
   "c14ffd4164cc8070": "Cloned here",
   "189d70638d8dbeb5": "No catalog repositories yet. Click Sync Now to index local git projects or import repos.json.",
+  "b17deb8eb1c52783": "Autres Mac, outils et archives",
+  "b97d1c63cbf6d487": [["machine"], " · en veille, synchronisé ", ["syncedAgo"]],
+  "b72b5657b1539536": [["machine"], " · non connecté ici"],
+  "7a67f52543f8a7df": [["machine"], " · reconnexion"],
+  "e30dad470993226d": [["machine"], " est en veille (synchronisé ", ["syncedAgo"], ")"],
+  "7065023694b7d79d": [
+    "Le fil s’ouvrira quand ce Mac se réveillera. ",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "6133e38db2669f3c": [["machine"], " n’est pas connecté depuis cet appareil"],
+  "88d02e52a3df70b1": [
+    "Connectez-le dans Paramètres → Environnements pour ouvrir ce fil. ",
+    ["title"],
+    ": ",
+    ["snippet"]
+  ],
+  "e36e6f5a7af9948d": ["Reconnexion à ", ["machine"]],
+  "9766cbd1f2a73d25": ["Réessayez une fois la connexion rétablie. ", ["title"], " : ", ["snippet"]],
+  "85b15d9defcf31cc": [
+    "L’hôte de recherche ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n’est pas connecté. Seul l’index de ce Mac est affiché."
+  ],
+  "43d7f8064441a530": [
+    "Les Mac en veille sont mis en miroir depuis le ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "Impossible de rechercher des mises à jour",
@@ -9266,11 +9385,21 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "Définir par défaut",
   "6d49999f19231b80": "Réinitialiser",
-  "2d5829a7008b8312": ["Asleep · synced ", ["syncedAgo"]],
-  "ee8f0b386a3ac6b4": "tool",
-  "2a7dee8e5c0b7d03": "archived",
-  "e30dad470993226d": [["machine"], " is asleep (synced ", ["syncedAgo"], ")"],
-  "eeac94e4d8fd2e3a": "Fleet Mirror (Other Macs, Tools & Archived)",
+  "792c8682c9b615f9": ["L’hôte de recherche ", ["host"], " n’est pas connecté"],
+  "d09fe10f1ddc68d8": "Seul l’index de ce Mac est affiché. Les Mac en veille apparaissent dès que l’hôte de recherche est joignable.",
+  "b629bfe449a2064e": "Connectez-le dans Paramètres → Environnements, ou choisissez-y un autre hôte de recherche.",
+  "314c051e2e5bc95d": "Aucun résultat sur les autres Mac",
+  "db188581fe1e48eb": [
+    "Les Mac en veille sont copiés jusqu’au ",
+    ["since"],
+    " en remontant ; les fils plus anciens peuvent ne pas être trouvés."
+  ],
+  "2d5829a7008b8312": ["En veille · synchronisé ", ["syncedAgo"]],
+  "97da374696a1e070": ["Non connecté ici · synchronisé ", ["syncedAgo"]],
+  "315d92d074aac7ec": ["Reconnexion · synchronisé ", ["syncedAgo"]],
+  "ee8f0b386a3ac6b4": "outil",
+  "2a7dee8e5c0b7d03": "archivé",
+  "6efacefe45a02b14": ["Autres Mac, outils et archives · miroir depuis le ", ["since"]],
   "3c52020b8cfcb384": ["Cloner ", ["repository"]],
   "2aabfae63ec92ee4": ["Not on this Mac yet (on ", ["machines"], ") · Clone & register"],
   "686e46da91179737": "Not on this Mac yet · Clone from Fleet Repo Catalog",
@@ -22700,13 +22829,27 @@
   "df90d4d6a10d90a4": "Panneaux du chantier",
   "c45458479459e3f9": "Chat",
   "29f0824614831f53": "Vue d’ensemble",
+  "53ae11ac35051433": ["+", ["count"], " de plus"],
   "26ee4a4085cd0dc7": ["Tri en pause : ", ["model"], " est indisponible jusqu’à ", ["time"]],
   "e1179904a53b88f2": "son rétablissement",
-  "c53b41e0581db76b": "Rechercher des flux de travail",
+  "5664e5b41918f53b": "En revue",
   "403854ff7df0940a": "Inactif",
   "8e4718c779c60cce": "Clos",
+  "c53b41e0581db76b": "Rechercher des flux de travail",
+  "7e9597ce9230a6f0": [["count"], " en revue"],
   "dcb47916fc66aaf5": "Rien ne requiert votre attention",
   "1b82ee50bfc5832c": [["work"], " professionnels · ", ["personal"], " discussions personnelles"],
+  "cd5ecc149906cb2e": "Prêt à fusionner",
+  "0b660b4c9402a2cf": "Aucun relecteur demandé",
+  "0f5c1ca5849caee7": "Dans la file de fusion",
+  "92617445df45747f": "Fusion auto activée",
+  "f38f5c24204e0fb4": ["Attend #", ["number"]],
+  "6ff04b00e923f0d0": ["0 sur ", ["count"], " commencées"],
+  "f74db8433b1cf6bc": [["count"], " non commencées"],
+  "360aa953c41c21a4": [["who"], " a approuvé"],
+  "1f2b932725379ad1": ["Nouvelle revue : ", ["who"]],
+  "a49b4013066ddbec": [["who"], " a commenté"],
+  "9041f14c70ef94a2": [["first"], " +", ["more"]],
   "b52843cd3703a342": "Le tri et les synthèses nécessitent Luna, Haiku ou Hydrogen. Le chat du chantier utilise votre modèle par défaut. Connectez-vous à Codex, Claude ou Antigravity dans Paramètres → Fournisseurs.",
   "f6ce0f90b214fab8": "Ouvrir Fournisseurs",
   "1e51c0120ff54600": "Cet appareil peut afficher les workstreams, mais pas les trier.",
@@ -22714,6 +22857,7 @@
   "7de6cc7b1fe0d9e6": "Conversations",
   "2984f2fc750478b4": "Workstreams",
   "1b7c524fccf06537": "Vous attendent",
+  "ee5862946af429e7": "Non groupés",
   "14d958ce0d50c36e": "Les anciens fils terminés sont dans Fils → Terminés.",
   "d33d071043767913": "Fils non groupés",
   "d1ac8ccdea822f1b": "Cette machine est hors ligne.",
@@ -22757,9 +22901,11 @@
   "fa438143f76c22de": "Concevoir",
   "a3a075fbbf61f6a1": "Full send",
   "6c4a34c51a168be1": "Suivi",
+  "22e6ffe9aa573226": "Revue",
   "26ea1bc60a71e117": "En attente de vous",
   "e2409a74e480d0c1": "Bloqué",
   "b3dc390d839a1f4c": "En cours",
+  "c95f5f4e9035abc4": "Chez les relecteurs",
   "03f186db30198eb6": "État actuel",
   "2a112a081c1c3825": "Vous l’avez retiré",
   "e998557d4b12c5ed": "Ajouté par vous",
@@ -22775,9 +22921,11 @@
   "85dcd234b10e9c44": "Fils non groupés",
   "4b4347a583a51a97": "Vous attendent",
   "ceaec96a56cc63d1": "Flux de travail indisponible",
+  "95274b42c3600a54": "PR en revue",
   "53f9c8e2d790a3a5": "Travail",
   "6138b17d974a8183": "Discussions personnelles",
   "89e43f557592c0f2": "Fils en attente de vous",
+  "417a5fccc06adf24": "PR prêtes pour vous",
   "76c43c3acf810ba7": "Vos PR sur lesquelles personne ne travaille",
   "0a51ade0993d6dd6": "Pour reprendre",
   "957f336e59850b94": "PR",
@@ -22798,6 +22946,27 @@
   "9f52a8341455d57e": "La réponse n’a pas pu reprendre ce fil. Ouvrez-le pour vérifier la demande.",
   "153dca26049e2574": "Terminé",
   "8dd1af28f77c440a": "Répondre",
+  "dc99f24f1759171b": [["days"], " j d’attente"],
+  "43168526686b741f": "moins d’1 j d’attente",
+  "4890cf2c6c3c77f5": "aujourd’hui",
+  "e65359479943b29d": "en attente depuis aujourd’hui",
+  "fb51d6adb0479fd6": ["+", ["count"], " autres demandés"],
+  "9614b182c83b450d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["+", ["count"], " autre relecteur"],
+        "many": ["+", ["count"], " autres relecteurs"],
+        "other": ["+", ["count"], " autres relecteurs"]
+      }
+    ]
+  ],
+  "db6bcc769cdb55d0": "Babysitter surveille",
+  "bb3147a91d706763": "Check facultatif en échec",
+  "2d661966bbae68a1": [["who"], " · nouvelle revue"],
+  "411d0f82efd9ce17": [["who"], " n’a pas commencé"],
+  "013b8051c71b375d": ["L’équipe ", ["who"], " n’a pas commencé"],
   "2cab53348a6dc220": "Sélection de fils",
   "3d4100a88648be13": [["count"], " sélectionnés"],
   "60206b214ef7df04": "Déplacer vers un chantier…",

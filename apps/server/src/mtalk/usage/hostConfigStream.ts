@@ -1,21 +1,27 @@
-import type { ServerSettings, UsageHostChoice } from "@t3tools/contracts";
+import type { FleetSearchHostChoice, ServerSettings, UsageHostChoice } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
 export interface UsageHostReport {
   readonly mtalkUsageHost: UsageHostChoice | null;
   readonly mtalkUsageHostWritable: boolean;
+  readonly mtalkSearchHost: FleetSearchHostChoice | null;
 }
 
 export function usageHostConfigUpdates<E, R>(
   changes: Stream.Stream<UsageHostReport>,
-  initial: { readonly mtalkUsageHost?: unknown; readonly mtalkUsageHostWritable?: boolean },
+  initial: {
+    readonly mtalkUsageHost?: unknown;
+    readonly mtalkUsageHostWritable?: boolean;
+    readonly mtalkSearchHost?: unknown;
+  },
   settings: Effect.Effect<ServerSettings, E, R>,
 ) {
   return Stream.concat(
     Stream.succeed({
       mtalkUsageHost: initial.mtalkUsageHost ?? null,
       mtalkUsageHostWritable: initial.mtalkUsageHostWritable ?? false,
+      mtalkSearchHost: initial.mtalkSearchHost ?? null,
     }),
     changes,
   ).pipe(
