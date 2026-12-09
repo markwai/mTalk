@@ -198,6 +198,18 @@ describe("project parity", () => {
     },
   );
 
+  it("lets a later successful clone in another folder supersede a historical failure", () => {
+    const failed = clone("failed", { projectId: ProjectId.make("old"), sequence: 5 });
+    const completed = clone("done", { projectId: ProjectId.make("new"), sequence: 10 });
+    expect(
+      buildProjectParity(
+        [group([project("a"), project("new", second)])],
+        [machine()],
+        [failed, completed],
+      ).rows[0]?.states.get(second)?.kind,
+    ).toBe("present");
+  });
+
   it("matches a clone by scoped project id when its remote spelling is different", () => {
     const temporary = project("cloned", second, null);
     const record = clone("running", { remoteUrl: "https://alias.example.net/team/repo" });

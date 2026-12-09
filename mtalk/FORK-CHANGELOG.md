@@ -603,3 +603,30 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   and fleet callers. Preserve GitHub key compatibility, per-project presence and optional wire fields. Never migrate the main state database for this index.
 - **Still works when:** targeted `Fleet.test.ts` and `ProjectCloneTracker.test.ts` pass; the three `mtalk-fleet` eval cases cover catalog freshness and
   waiting versus background clones.
+
+### Project parity in Settings (mobile)
+
+- **What it does:** Settings → Code → Projects lists projects and missing machines, keeps offline
+  last-known presence, and offers Add, clone progress, Cancel and Retry. A remembered machine picker
+  swaps the three machines judged by the list; Checkouts still shows every saved machine. Scratch
+  folders stay in their own No project group without parity.
+- **Upstream files touched:**
+  `apps/mobile/src/features/settings/SettingsProjectOverviewRouteScreen.tsx` mounts the fork list,
+  adds All projects, a parity checkout count and extra machine rows, and permits cached-only project
+  pages. `apps/mobile/src/features/projects/AddProjectDestinationRoute.tsx` and
+  `AddProjectScreen.tsx` accept an opt-in return-to-Settings flag; the existing
+  `AddProjectScreen.test.ts` proves that path never opens a draft.
+  `apps/mobile/src/persistence/mobile-preferences.ts` stores the shown machine IDs per device.
+  `apps/mobile/src/state/sourceControl.ts` ends a shared mobile clone stream as soon as its last
+  consumer leaves, overriding the default five-minute idle retention.
+  `apps/mobile/src/i18n/translations/*.json` contain the localized copy.
+  Fork-only implementation: `apps/mobile/src/mtalk/projects/`. The existing pure
+  `packages/client-runtime/src/mtalk/projectParity.ts` now chooses the latest settled clone record
+  so a successful retry into another folder supersedes an earlier failure; its regression test
+  covers that case.
+- **On conflict:** preserve upstream project editing and filter menus; reapply the small fork
+  hooks. Keep return-to-Settings opt-in so existing clone and handoff navigation stays intact.
+  Reuse project snapshots and clone streams, with no new request, timer, contract or mobile file copy.
+- **Still works when:** mobile and shared parity tests pass, the mobile catalogs validate, and a
+  real phone and iPad can browse all machines, add a missing checkout and stay in Settings while
+  cloning, cancelling and retrying.

@@ -1613,6 +1613,7 @@ export function AddProjectDestinationScreen(props: {
   readonly remoteUrl?: string | string[];
   readonly repositoryTitle?: string | string[];
   readonly repositoryName?: string | string[];
+  readonly returnToSettings?: boolean;
   readonly prompt?: string | string[];
   readonly handoff?:
     | (ScopedThreadRef & {
@@ -1728,6 +1729,7 @@ export function AddProjectDestinationScreen(props: {
     setIsSubmitting(true);
     if (
       !handoff &&
+      !props.returnToSettings &&
       (await openExistingProject(await resolveHomePath(resolved.path), originRoute, {
         remoteUrl,
         prompt: prompt ?? null,
@@ -1752,6 +1754,11 @@ export function AddProjectDestinationScreen(props: {
     } else {
       void suggestAppAccessForRemote(checkAppAccess, environment.environmentId, remoteUrl);
       const { projectId } = startResult.value;
+      if (props.returnToSettings) {
+        if (navigation.isFocused()) navigation.goBack();
+        setIsSubmitting(false);
+        return;
+      }
       if (handoff) {
         const clone = await waitForHandoffClone(environment.environmentId, projectId);
         if (clone?.phase === "done") {
