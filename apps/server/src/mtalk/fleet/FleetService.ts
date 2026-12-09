@@ -951,6 +951,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     [workspaceRoot, destinationPath ?? workspaceRoot].find((folder) =>
       NodeFS.existsSync(NodePath.join(folder, ".git")),
     );
+  const sameFolder = (a: string, b: string) => NodePath.resolve(a) === NodePath.resolve(b);
   const occupiedError = (folder: string, gitError: string | null | undefined) =>
     new FleetError({
       message: `An earlier clone did not finish, and ${folder} now holds a Git repository. Retrying the clone or removing that project deletes the folder, so move the checkout somewhere else first and add it as a project from there.${gitError ? ` Git said: ${gitError}` : ""}`,
@@ -993,7 +994,10 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           .resolve(project.workspaceRoot)
           .pipe(Effect.orElseSucceed(() => null));
         const projectRepo: string | null =
-          clonedThisRepo && identity === null
+          tracked != null &&
+          clonedThisRepo &&
+          identity === null &&
+          sameFolder(tracked.destinationPath, project.workspaceRoot)
             ? normalized
             : fleetRepositoryIdentity(identity).repository;
         if (projectRepo === normalized) {
@@ -1033,13 +1037,14 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           // Read again: a clone that was running when the scan started may have failed since.
           const folder = gitFolder(project.workspaceRoot, previous.destinationPath);
           if (folder !== undefined) return yield* occupiedError(folder, previous.error);
-          if (
-            NodePath.resolve(previous.destinationPath) !== NodePath.resolve(project.workspaceRoot)
-          ) {
-            return yield* new FleetError({
-              message: `An earlier clone went to ${previous.destinationPath}, but its project now points at ${project.workspaceRoot}, so it can't be retried. Remove that project and add the repository again.`,
-            });
-          }
+        }
+        // A moved project no longer points at the folder the tracker clones into.
+        if (previous && !sameFolder(previous.destinationPath, project.workspaceRoot)) {
+          return yield* new FleetError({
+            message: `An earlier clone went to ${previous.destinationPath}, but its project now points at ${project.workspaceRoot}, so it can't be used or retried. Remove that project and add the repository again.`,
+          });
+        }
+        if (previous?.phase === "failed" || previous?.phase === "cancelled") {
           yield* cloneTracker
             .retry(project.projectId)
             .pipe(Effect.mapError((cause) => new FleetError({ message: cause.message, cause })));

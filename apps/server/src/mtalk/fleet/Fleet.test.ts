@@ -2300,7 +2300,7 @@ describe("project parity catalog", () => {
           ),
         );
         const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
-        expect(failure.message).toContain("can't be retried");
+        expect(failure.message).toContain("can't be used or retried");
       }),
     ),
   );
@@ -2352,6 +2352,34 @@ describe("project parity catalog", () => {
         expect(exit._tag).toBe("Failure");
       }),
     ),
+  );
+
+  it.effect.each(["running", "done"] as const)(
+    "ensureRepo does not claim a moved project from its %s clone",
+    (phase) =>
+      withServices(
+        Effect.gen(function* () {
+          yield* registerProject("app", "/code/moved");
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) =>
+                  Effect.succeed({
+                    ...failedClone(id),
+                    phase,
+                    error: null,
+                    destinationPath: "/code/original",
+                  }),
+                start: () => Effect.die("started a fresh clone"),
+              }),
+            ),
+          );
+          const exit = yield* fleet
+            .ensureRepo({ repository: "acme/app", wait: false })
+            .pipe(Effect.exit);
+          expect(exit._tag).toBe("Failure");
+        }),
+      ),
   );
 
   it.effect("ensureRepo fails when a retried clone disappears before it reports", () =>
