@@ -25,40 +25,62 @@ if [ -d "/opt/homebrew/bin" ]; then
 fi
 
 CLEAN_PREBUILD="${MTALK_IOS_PREBUILD:-0}"
+TESTFLIGHT="${MTALK_IOS_TESTFLIGHT:-0}"
 DEVICE_QUERY="${MTALK_IOS_DEVICE:-}"
 
 for arg in "$@"; do
   case "$arg" in
     --clean|--prebuild) CLEAN_PREBUILD=1 ;;
+    --testflight) TESTFLIGHT=1 ;;
     *) DEVICE_QUERY="$arg" ;;
   esac
 done
 
-# Resolve Apple Developer Team ID from env or Keychain Apple Development certificate.
+# Resolve Apple Developer Team ID from env or Keychain signing certificate.
 TEAM_ID="${MTALK_IOS_TEAM_ID:-}"
 if [ -z "$TEAM_ID" ]; then
-  TEAM_ID="$(
-    security find-certificate -c "Apple Development:" -p 2>/dev/null \
-      | openssl x509 -noout -subject 2>/dev/null \
-      | sed -n 's/.*OU=\([^,\/]*\).*/\1/p' \
-      | head -n 1 \
-      | tr -d '[:space:]'
-  )"
+  for cert_prefix in "Apple Development:" "Apple Distribution:"; do
+    TEAM_ID="$(
+      security find-certificate -c "$cert_prefix" -p 2>/dev/null \
+        | openssl x509 -noout -subject 2>/dev/null \
+        | sed -n 's/.*OU=\([^,\/]*\).*/\1/p' \
+        | head -n 1 \
+        | tr -d '[:space:]'
+    )"
+    if [ -n "$TEAM_ID" ]; then
+      break
+    fi
+  done
 fi
 
 if [ -z "$TEAM_ID" ]; then
-  echo "Could not detect an Apple Development Team ID from Keychain." >&2
+  echo "Could not detect an Apple Developer Team ID from Keychain." >&2
   echo "Sign in to Xcode with your Apple Developer account or set MTALK_IOS_TEAM_ID=<TEAM_ID>." >&2
   exit 1
 fi
 
-# Resolve target physical iOS device via devicectl JSON output.
-DEVICE_JSON="$(mktemp)"
-trap 'rm -f "$DEVICE_JSON"' EXIT
-xcrun devicectl list devices --json-output "$DEVICE_JSON" >/dev/null
+TMP_FILES=()
+cleanup() {
+  if [ "${#TMP_FILES[@]}" -gt 0 ]; then
+    rm -rf "${TMP_FILES[@]}"
+  fi
+}
+trap cleanup EXIT
 
-DEVICE_INFO="$(
-  python3 - "$DEVICE_JSON" "$DEVICE_QUERY" <<'PY'
+DEVICE_UDID=""
+DEVICE_NAME=""
+DEVICE_TRANSPORT=""
+
+if [ "$TESTFLIGHT" = "1" ]; then
+  echo "==> Target: TestFlight (internal), Team: $TEAM_ID"
+else
+  # Resolve target physical iOS device via devicectl JSON output.
+  DEVICE_JSON="$(mktemp)"
+  TMP_FILES+=("$DEVICE_JSON")
+  xcrun devicectl list devices --json-output "$DEVICE_JSON" >/dev/null
+
+  DEVICE_INFO="$(
+    python3 - "$DEVICE_JSON" "$DEVICE_QUERY" <<'PY'
 import json, sys
 
 data = json.load(open(sys.argv[1]))
@@ -117,10 +139,11 @@ else:
 
 print(f"{chosen['udid']}\t{chosen['name']}\t{chosen['transport']}")
 PY
-)"
+  )"
 
-IFS=$'\t' read -r DEVICE_UDID DEVICE_NAME DEVICE_TRANSPORT <<<"$DEVICE_INFO"
-echo "==> Target iOS device: $DEVICE_NAME ($DEVICE_UDID via $DEVICE_TRANSPORT), Team: $TEAM_ID"
+  IFS=$'\t' read -r DEVICE_UDID DEVICE_NAME DEVICE_TRANSPORT <<<"$DEVICE_INFO"
+  echo "==> Target iOS device: $DEVICE_NAME ($DEVICE_UDID via $DEVICE_TRANSPORT), Team: $TEAM_ID"
+fi
 
 # EXConstants regenerates app.config during every Xcode build, including incremental builds.
 export MTALK_MOBILE_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
@@ -137,7 +160,7 @@ if [ "$CLEAN_PREBUILD" = "1" ] || [ ! -d "$MOBILE_DIR/ios/mTalk.xcworkspace" ]; 
   APP_VARIANT=production EXPO_NO_GIT_STATUS=1 npx expo prebuild --clean --platform ios
 fi
 
-# Ensure Automatic signing + Team ID are configured on all mTalk targets (idempotent).
+# Ensure Automatic signing, Team ID, and extension SKIP_INSTALL on all mTalk targets (idempotent).
 python3 - "$MOBILE_DIR/ios/mTalk.xcodeproj/project.pbxproj" "$TEAM_ID" <<'PY'
 import re, sys
 
@@ -162,11 +185,113 @@ def patch_block(match: re.Match[str]) -> str:
             "CODE_SIGN_STYLE = Automatic;\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.markwai.mtalk",
             1,
         )
+    if "PRODUCT_BUNDLE_IDENTIFIER = com.markwai.mtalk." in block and "SKIP_INSTALL =" not in block:
+        block = block.replace(
+            "PRODUCT_BUNDLE_IDENTIFIER = com.markwai.mtalk.",
+            "SKIP_INSTALL = YES;\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.markwai.mtalk.",
+            1,
+        )
     return block
 
 updated = re.sub(r"buildSettings = \{[^}]*\};", patch_block, text, flags=re.S)
 open(pbx_path, "w").write(updated)
 PY
+
+if [ "$TESTFLIGHT" = "1" ]; then
+  XCODE_AUTH_ARGS=()
+  if [ -n "${MTALK_ASC_KEY_ID:-}" ] || [ -n "${MTALK_ASC_ISSUER_ID:-}" ] || [ -n "${MTALK_ASC_KEY_PATH:-}" ]; then
+    ASC_KEY_ID="${MTALK_ASC_KEY_ID:-}"
+    ASC_ISSUER_ID="${MTALK_ASC_ISSUER_ID:-}"
+    ASC_KEY_PATH="${MTALK_ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8}"
+    if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ ! -f "$ASC_KEY_PATH" ]; then
+      echo "Incomplete App Store Connect API key config." >&2
+      echo "Set MTALK_ASC_KEY_ID, MTALK_ASC_ISSUER_ID, and ensure $ASC_KEY_PATH exists (or set MTALK_ASC_KEY_PATH)." >&2
+      exit 1
+    fi
+    XCODE_AUTH_ARGS=(
+      -authenticationKeyPath "$ASC_KEY_PATH"
+      -authenticationKeyID "$ASC_KEY_ID"
+      -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+    )
+  fi
+
+  APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MOBILE_DIR/ios/mTalk/Info.plist" 2>/dev/null || echo "0.0.1")"
+  BUILD_NUMBER="${MTALK_IOS_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M%S)}"
+
+  for plist in \
+    "$MOBILE_DIR/ios/mTalk/Info.plist" \
+    "$MOBILE_DIR/ios/ExpoWidgetsTarget/Info.plist"
+  do
+    if [ -f "$plist" ]; then
+      /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VERSION" "$plist"
+      /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$plist"
+    fi
+  done
+
+  ARCHIVE_PATH="$MOBILE_DIR/ios/build/mTalk.xcarchive"
+  rm -rf "$ARCHIVE_PATH"
+
+  echo "==> Archiving mTalk iOS Release v$APP_VERSION ($BUILD_NUMBER) @ ${MTALK_MOBILE_COMMIT:0:10}..."
+  APP_VARIANT=production xcodebuild \
+    -workspace "$MOBILE_DIR/ios/mTalk.xcworkspace" \
+    -scheme mTalk \
+    -configuration Release \
+    -destination "generic/platform=iOS" \
+    -derivedDataPath "$MOBILE_DIR/ios/build" \
+    -archivePath "$ARCHIVE_PATH" \
+    -allowProvisioningUpdates \
+    ${XCODE_AUTH_ARGS[@]+"${XCODE_AUTH_ARGS[@]}"} \
+    MARKETING_VERSION="$APP_VERSION" \
+    CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+    archive
+
+  ARCHIVED_APP="$ARCHIVE_PATH/Products/Applications/mTalk.app"
+  if [ ! -d "$ARCHIVED_APP" ]; then
+    echo "Expected archived app at $ARCHIVED_APP" >&2
+    exit 1
+  fi
+
+  node "$REPO_ROOT/scripts/mtalk/mobile-build-info.ts" --verify "$ARCHIVED_APP/EXConstants.bundle/app.config"
+
+  EXPORT_DIR="$(mktemp -d /tmp/mtalk-export.XXXXXX)"
+  EXPORT_OPTIONS_PLIST="$EXPORT_DIR/ExportOptions.plist"
+  TMP_FILES+=("$EXPORT_DIR")
+
+  cat >"$EXPORT_OPTIONS_PLIST" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>method</key>
+  <string>app-store-connect</string>
+  <key>destination</key>
+  <string>upload</string>
+  <key>teamID</key>
+  <string>$TEAM_ID</string>
+  <key>signingStyle</key>
+  <string>automatic</string>
+  <key>uploadSymbols</key>
+  <true/>
+  <key>manageAppVersionAndBuildNumber</key>
+  <false/>
+  <key>testFlightInternalTestingOnly</key>
+  <true/>
+</dict>
+</plist>
+EOF
+
+  echo "==> Uploading mTalk v$APP_VERSION ($BUILD_NUMBER) to TestFlight..."
+  xcodebuild -exportArchive \
+    -archivePath "$ARCHIVE_PATH" \
+    -exportOptionsPlist "$EXPORT_OPTIONS_PLIST" \
+    -exportPath "$EXPORT_DIR" \
+    -allowProvisioningUpdates \
+    ${XCODE_AUTH_ARGS[@]+"${XCODE_AUTH_ARGS[@]}"}
+
+  echo "==> Uploaded mTalk v$APP_VERSION ($BUILD_NUMBER) @ ${MTALK_MOBILE_COMMIT:0:10} to TestFlight."
+  echo "==> Apple typically finishes processing in 2-5 minutes and notifies TestFlight automatically."
+  exit 0
+fi
 
 echo "==> Building signed mTalk iOS Release app..."
 APP_VARIANT=production xcodebuild \
