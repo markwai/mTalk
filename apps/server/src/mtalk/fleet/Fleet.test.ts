@@ -2185,63 +2185,44 @@ describe("project parity catalog", () => {
     ),
   );
 
-  it.effect("ensureRepo keeps a checkout made by hand in a failed clone's folder", () =>
-    withServices(
-      Effect.gen(function* () {
-        const failed = yield* registerProject("app");
-        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
-          Effect.provide(
-            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
-              get: (id) => Effect.succeed(failedClone(id)),
-              retry: () => Effect.die("Retrying would discard the working checkout"),
-            }),
-          ),
-          Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, {
-            resolve: (root) =>
-              Effect.succeed({
-                canonicalKey: "github.com/acme/app",
-                rootPath: root,
-                locator: {
-                  source: "git-remote",
-                  remoteName: "origin",
-                  remoteUrl: "https://github.com/acme/app.git",
-                },
+  it.effect.each(["acme/app", "other/repo"])(
+    "ensureRepo neither retries nor reports present over a %s checkout in a failed clone's folder",
+    (folderRepository) =>
+      withServices(
+        Effect.gen(function* () {
+          const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-occupied-"));
+          NodeFS.mkdirSync(NodePath.join(root, ".git"));
+          try {
+            yield* registerProject("app", root);
+            const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+              Effect.provide(
+                Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                  get: (id) => Effect.succeed(failedClone(id)),
+                  retry: () => Effect.die("Retrying would discard the folder"),
+                }),
+              ),
+              Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+                resolve: (rootPath) =>
+                  Effect.succeed({
+                    canonicalKey: `github.com/${folderRepository}`,
+                    rootPath,
+                    locator: {
+                      source: "git-remote",
+                      remoteName: "origin",
+                      remoteUrl: `https://github.com/${folderRepository}.git`,
+                    },
+                  }),
               }),
-          }),
-        );
-        expect(yield* fleet.ensureRepo({ repository: "acme/app" })).toMatchObject({
-          status: "already_present",
-          projectId: failed,
-        });
-      }),
-    ),
-  );
-
-  it.effect("ensureRepo never retries over another repository in a failed clone's folder", () =>
-    withServices(
-      Effect.gen(function* () {
-        const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-occupied-"));
-        NodeFS.mkdirSync(NodePath.join(root, ".git"));
-        try {
-          yield* registerProject("app", root);
-          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
-            Effect.provide(
-              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
-                get: (id) => Effect.succeed(failedClone(id)),
-                retry: () => Effect.die("Retrying would discard the other repository"),
-              }),
-            ),
-          );
-          const failure = yield* fleet
-            .ensureRepo({ repository: "acme/app", destinationPath: root })
-            .pipe(Effect.flip);
-          expect(failure.message).toBe("The destination contains a different repository.");
-          expect(NodeFS.existsSync(NodePath.join(root, ".git"))).toBe(true);
-        } finally {
-          NodeFS.rmSync(root, { recursive: true, force: true });
-        }
-      }),
-    ),
+            );
+            const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+            expect(failure.message).toContain("now holds a Git repository");
+            expect(failure.message).toContain("fatal: authentication failed");
+            expect(NodeFS.existsSync(NodePath.join(root, ".git"))).toBe(true);
+          } finally {
+            NodeFS.rmSync(root, { recursive: true, force: true });
+          }
+        }),
+      ),
   );
 
   it.effect("ensureRepo counts a finished clone as present while its identity loads", () =>

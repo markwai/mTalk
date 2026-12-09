@@ -962,6 +962,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       const existingProjects = yield* projectStore.list().pipe(Effect.orElseSucceed(() => []));
       // A working checkout wins over an earlier clone attempt that is still running or failed.
       let unfinished: (typeof existingProjects)[number] | undefined;
+      let occupied: (typeof existingProjects)[number] | undefined;
       for (const project of existingProjects) {
         const tracked = yield* cloneTracker.get(project.projectId);
         const clonedThisRepo: boolean =
@@ -970,21 +971,20 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           unfinished = project;
           continue;
         }
-        // A failed clone's folder may since hold a working checkout; retrying would discard it.
-        // A done clone counts as present while its repository identity is still loading.
-        const identity: RepositoryIdentity | null = yield* repoResolver
-          .resolve(project.workspaceRoot, { refresh: clonedThisRepo })
-          .pipe(Effect.orElseSucceed(() => null));
-        const projectRepo: string | null =
-          clonedThisRepo && tracked?.phase === "done"
-            ? normalized
-            : fleetRepositoryIdentity(identity).repository;
-        if (clonedThisRepo && projectRepo !== normalized) {
-          // Retry discards the folder, so never retry over a repository someone put there.
-          if (!NodeFS.existsSync(NodePath.join(project.workspaceRoot, ".git")))
-            unfinished ??= project;
+        if (clonedThisRepo && tracked?.phase !== "done") {
+          // Retry discards the folder, and a .git there may be a hand-made checkout or a clone
+          // whose checkout failed. Neither is safe to delete or to call present.
+          if (NodeFS.existsSync(NodePath.join(project.workspaceRoot, ".git"))) occupied ??= project;
+          else unfinished ??= project;
           continue;
         }
+        // A done clone counts as present while its repository identity is still loading.
+        const identity: RepositoryIdentity | null = yield* repoResolver
+          .resolve(project.workspaceRoot)
+          .pipe(Effect.orElseSucceed(() => null));
+        const projectRepo: string | null = clonedThisRepo
+          ? normalized
+          : fleetRepositoryIdentity(identity).repository;
         if (projectRepo === normalized) {
           const nowIso = yield* nowIsoEffect;
           db.recordRepoPresence({
@@ -1008,6 +1008,13 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
             title: project.title,
           };
         }
+      }
+
+      if (unfinished === undefined && occupied !== undefined) {
+        const tracked = yield* cloneTracker.get(occupied.projectId);
+        return yield* new FleetError({
+          message: `The earlier clone into ${occupied.workspaceRoot} did not finish, and that folder now holds a Git repository. Check it and use it, or remove the project there and add the repository again.${tracked?.error ? ` Git said: ${tracked.error}` : ""}`,
+        });
       }
 
       if (unfinished !== undefined) {
