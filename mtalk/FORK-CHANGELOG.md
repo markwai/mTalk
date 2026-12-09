@@ -624,7 +624,8 @@ Last synced with upstream: `c91e94830d` (2026-12-08).
   expose the fork's contracts and scope checks; `apps/server/src/{server,ws,binCli}.ts` mount the
   service, startup workspace/project, RPCs and CLI; `auth/RpcAuthorization.ts` declares readable RPCs;
   `observability/RpcInstrumentation.ts` categorizes the methods without exporting telemetry.
-  `project/ProjectService.ts` protects the stable reserved id. `mcp/McpHttpServer.ts` registers the
+  `project/ProjectService.ts` protects the stable reserved id. `feedback/FeedbackReport.ts` lists the
+  `mtalk settings …` and `mtalk docs` commands as feedback subjects. `mcp/McpHttpServer.ts` registers the
   five tools; `mcp/McpToolAccess.ts` applies the existing write checks only to a mixed tool's write
   action, so read-only linked callers can still list changes. `provider/agentContextBudget.json`
   records the measured tool cost. `apps/server/vite.config.ts` bundles the current curated guides;
