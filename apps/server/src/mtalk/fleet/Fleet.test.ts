@@ -2209,7 +2209,7 @@ describe("project parity catalog", () => {
 });
 
 it.effect.each([false, true])(
-  "fleet MCP accepts limited linked adds and forwards wait (remote=%s)",
+  "fleet MCP accepts full-access linked adds and forwards wait (remote=%s)",
   (remote) => {
     const ensured: unknown[] = [];
     const forwarded: unknown[] = [];
@@ -2280,7 +2280,7 @@ it.effect.each([false, true])(
         client: {
           sessionId: "fleet-link",
           label: "Peer",
-          access: remote ? "full-access" : "approval-required",
+          access: "full-access",
           linked: !remote,
         },
         capabilities: new Set(["orchestration"] as const),

@@ -537,8 +537,11 @@ are listed with no parity.
   for every forge (GitLab and Bitbucket SSH aliases have special cases server-side). The view also
   matches by the project id it started, which covers clones started from the view.
 - How an archived project appears in the client's project list.
-- C6 was read from the access rules, not reproduced. With a full-access link the call is forwarded
-  today.
+- C6, corrected while building: `t3_project_create` and `t3_project_clone` also need a full-access
+  link; a limited link is refused for them too. What was different is that `mtalk_fleet_ensure_repo`
+  refused every linked caller. It now follows the same rule as `t3_project_create`, so D6 is
+  applied as "like `t3_project_create`": full-access links may add, limited links stay refused.
+  Loosening the shared rule would also open project and attachment tools to limited links.
 - Whether the mobile clone destination screen behaves well when opened from Settings rather than
   from a thread or a prompt link.
 - Whether the owner's machines are all linked to each other and set to `mirror`; PR 5 and 6 only

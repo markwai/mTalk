@@ -391,16 +391,7 @@ export const writesEnvironment = <P, A, E, R>(
         : assertNotLinked(caller, changesEnvironment),
     ),
     Effect.tap((caller) =>
-      options?.linkedCallers === "allowed" && callerLinkOrigin(caller) !== undefined
-        ? callerLinkOrigin(caller)?.access === "read-only"
-          ? Effect.fail(
-              new OrchestratorMcpFailure({
-                code: "capability_denied",
-                message: "A read-only link cannot add projects.",
-              }),
-            )
-          : Effect.void
-        : assertFullAccessNamingLink(caller, fullAccessRequired, changesEnvironment),
+      assertFullAccessNamingLink(caller, fullAccessRequired, changesEnvironment),
     ),
   );
   return declare(

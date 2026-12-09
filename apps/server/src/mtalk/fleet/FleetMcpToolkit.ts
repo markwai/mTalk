@@ -73,7 +73,7 @@ const FleetReposTool = Tool.make("mtalk_fleet_repos", {
 
 const FleetEnsureRepoTool = Tool.make("mtalk_fleet_ensure_repo", {
   description:
-    "Ensure a repository is registered on this machine or a linked machine via environmentId. If missing, start the same tracked clone as the UI, with progress, thread guard, cancel and retry. Waits for completion by default; wait:false returns cloning with projectId for tracking. Uses an explicit destination, repo/catalog overrides, then the machine's Add project base directory. Linked callers may add repositories.",
+    "Ensure a repository is registered on this machine or a linked machine via environmentId. If missing, start the same tracked clone as the UI, with progress, thread guard, cancel and retry. Waits for completion by default; wait:false returns cloning with projectId for tracking. Uses an explicit destination, repo/catalog overrides, then the machine's Add project base directory. A linked caller needs full access, as for t3_project_create.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     repository: TrimmedNonEmptyString,
