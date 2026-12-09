@@ -24,6 +24,14 @@ class MtalkUpdateCommandError extends Schema.TaggedError<MtalkUpdateCommandError
   }
 }
 
+const FLEET_TAG = /^fleet-\d{8}-\d{6}$/;
+
+/** A published release's date is needed only when tags can't be compared directly. */
+function needsCurrentReleaseDate(currentTag: string | null, targetTag: string): boolean {
+  if (!currentTag || currentTag === targetTag || currentTag.startsWith("local-")) return false;
+  return !FLEET_TAG.test(currentTag) || !FLEET_TAG.test(targetTag);
+}
+
 export function decideMtalkUpdate(input: {
   readonly current: MtalkBuildInfo;
   readonly targetTag?: string;
@@ -38,16 +46,18 @@ export function decideMtalkUpdate(input: {
   }
   if (input.targetTag === undefined) return { kind: "check" } as const;
   if (input.targetTag === input.current.releaseTag) return { kind: "current" } as const;
-  const fleetTag = /^fleet-\d{8}-\d{6}$/;
+  const currentTag = input.current.releaseTag;
+  // Local builds were never published; their build stamp stands in for a release date.
+  const currentDate = currentTag?.startsWith("local-")
+    ? input.current.builtAt
+    : input.currentPublishedAt;
   const older =
-    input.current.releaseTag &&
-    fleetTag.test(input.current.releaseTag) &&
-    fleetTag.test(input.targetTag)
-      ? input.targetTag < input.current.releaseTag
+    currentTag && FLEET_TAG.test(currentTag) && FLEET_TAG.test(input.targetTag)
+      ? input.targetTag < currentTag
       : Boolean(
-          input.currentPublishedAt &&
+          currentDate &&
           input.targetPublishedAt &&
-          Date.parse(input.targetPublishedAt) < Date.parse(input.currentPublishedAt),
+          Date.parse(input.targetPublishedAt) < Date.parse(currentDate),
         );
   if (older && !input.allowDowngrade) {
     return {
@@ -92,18 +102,13 @@ export const updateCommand = Command.make("update", {
       yield* Console.log(
         `${current.releaseTag ?? "local build"} (${current.commit ?? "unknown commit"}) → ${target.latestTag}`,
       );
-      let currentPublishedAt: string | null = null;
-      if (
-        current.releaseTag &&
-        current.releaseTag !== target.latestTag &&
-        (!/^fleet-\d{8}-\d{6}$/.test(current.releaseTag) ||
-          !/^fleet-\d{8}-\d{6}$/.test(target.latestTag))
-      ) {
-        // Local builds have no release publication date; use their build stamp.
-        currentPublishedAt = current.releaseTag.startsWith("local-")
-          ? current.builtAt
-          : (yield* service.check(current.releaseTag)).latestPublishedAt;
-      }
+      // A deleted release has no date; the downgrade check then can't tell, so it lets it through.
+      const currentPublishedAt = needsCurrentReleaseDate(current.releaseTag, target.latestTag)
+        ? yield* service.check(current.releaseTag!).pipe(
+            Effect.map((release) => release.latestPublishedAt),
+            Effect.orElseSucceed(() => null),
+          )
+        : null;
       const decision = decideMtalkUpdate({
         ...options,
         targetTag: target.latestTag,
@@ -140,8 +145,17 @@ export const updateCommand = Command.make("update", {
           return;
         }
       }
-      const result = yield* service.apply({ tag: target.latestTag }, { reopen: "if-running" });
+      const result = yield* service.apply(
+        { tag: target.latestTag },
+        { reopen: "if-running", wait: true },
+      );
       yield* Console.log(result.message);
-    }).pipe(Effect.provide(MtalkUpdateService.layer)),
+    }).pipe(
+      Effect.catchTags({
+        MtalkRemoteError: (error) =>
+          Effect.fail(new MtalkUpdateCommandError({ reason: error.message })),
+      }),
+      Effect.provide(MtalkUpdateService.layer),
+    ),
   ),
 );

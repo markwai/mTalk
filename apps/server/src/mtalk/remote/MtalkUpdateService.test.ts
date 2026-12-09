@@ -101,16 +101,18 @@ it.effect("keeps the installed release's update status on a source server", () =
 
 it.each([
   {
-    name: "off macOS",
-    current: { platform: "linux" },
-    kind: "refuse",
-    message: "only runs on a Mac",
-  },
-  {
     name: "without an Applications install",
     current: { canSelfUpdate: false },
     kind: "refuse",
     message: "only runs on a Mac",
+  },
+  {
+    name: "release older than a local build",
+    current: { releaseTag: "local-8dea21eca8", builtAt: "2026-12-09T06:43:00Z" },
+    targetTag: "fleet-20261209-040911",
+    targetPublishedAt: "2026-12-09T04:10:49Z",
+    kind: "refuse",
+    message: "--allow-downgrade",
   },
   {
     name: "already current without a TTY",

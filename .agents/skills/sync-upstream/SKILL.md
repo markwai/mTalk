@@ -169,9 +169,9 @@ do not re-review it. Fix real findings, then re-run the checks.
   to re-apply on upstream's newer code. Translation catalogs: when both sides added a key, keep the
   real translation over an English placeholder (`i18n:check` only compares keys, so it won't
   notice). Land quickly once green, or `origin/main` moves again.
-- `vp run update:mac` quits `/Applications/mTalk.app`, which hosts this session, and deletes the old
-  app before copying the new one. Start it detached from the session (its own session ID, output to a
-  log file) as the very last step, never as a child of this shell. Run it after core workflows pass.
+- `vp run update:mac` quits `/Applications/mTalk.app`, which hosts this session, then swaps in the
+  new build. Start it detached from the session (its own session ID, output to a log file) as the
+  very last step, never as a child of this shell. Run it after core workflows pass.
 
 ## 6. After landing: core workflows on main
 
