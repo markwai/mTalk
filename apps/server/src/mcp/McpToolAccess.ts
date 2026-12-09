@@ -531,8 +531,9 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
             "action" in params &&
             !["list", "read"].includes(String(params.action)))
         ) {
-          const caller = yield* readCaller();
-          if (caller.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
+          // A lead always has a readable caller; anyone else keeps the tool's own checks.
+          const caller = yield* readCaller().pipe(Effect.orElseSucceed(() => null));
+          if (caller?.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
             return yield* new OrchestratorMcpFailure({
               code: "capability_denied",
               message:
