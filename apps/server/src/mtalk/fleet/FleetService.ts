@@ -945,6 +945,17 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     }
   });
 
+  // Retry and project removal discard the clone's destination (a moved project may no longer
+  // point there). A .git in either folder may be a hand-made or failed checkout; never discard it.
+  const gitFolder = (workspaceRoot: string, destinationPath: string | undefined) =>
+    [workspaceRoot, destinationPath ?? workspaceRoot].find((folder) =>
+      NodeFS.existsSync(NodePath.join(folder, ".git")),
+    );
+  const occupiedError = (folder: string, gitError: string | null | undefined) =>
+    new FleetError({
+      message: `An earlier clone did not finish, and ${folder} now holds a Git repository. Retrying the clone or removing that project deletes the folder, so move anything you want to keep out of it first.${gitError ? ` Git said: ${gitError}` : ""}`,
+    });
+
   const ensureRepo: FleetServiceShape["ensureRepo"] = Effect.fn("FleetService.ensureRepo")(
     function* (input: FleetEnsureRepoInput) {
       const normalized = normalizeRepoIdentifier(input.repository);
@@ -972,14 +983,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           continue;
         }
         if (clonedThisRepo && tracked?.phase !== "done") {
-          // Retry discards the clone's destination (a moved project may no longer point there), and
-          // a .git in either folder may be a hand-made checkout or a failed checkout. Neither is
-          // safe to delete or to call present.
-          const folders = [
-            project.workspaceRoot,
-            tracked?.destinationPath ?? project.workspaceRoot,
-          ];
-          const folder = folders.find((path) => NodeFS.existsSync(NodePath.join(path, ".git")));
+          const folder = gitFolder(project.workspaceRoot, tracked?.destinationPath);
           if (folder !== undefined) occupied ??= { projectId: project.projectId, folder };
           else unfinished ??= project;
           continue;
@@ -1019,15 +1023,23 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
 
       if (unfinished === undefined && occupied !== undefined) {
         const tracked = yield* cloneTracker.get(occupied.projectId);
-        return yield* new FleetError({
-          message: `An earlier clone did not finish, and ${occupied.folder} now holds a Git repository. Retrying the clone or removing that project deletes the folder, so move anything you want to keep out of it first.${tracked?.error ? ` Git said: ${tracked.error}` : ""}`,
-        });
+        return yield* occupiedError(occupied.folder, tracked?.error);
       }
 
       if (unfinished !== undefined) {
         const project = unfinished;
         const previous = yield* cloneTracker.get(project.projectId);
         if (previous?.phase === "failed" || previous?.phase === "cancelled") {
+          // Read again: a clone that was running when the scan started may have failed since.
+          const folder = gitFolder(project.workspaceRoot, previous.destinationPath);
+          if (folder !== undefined) return yield* occupiedError(folder, previous.error);
+          if (
+            NodePath.resolve(previous.destinationPath) !== NodePath.resolve(project.workspaceRoot)
+          ) {
+            return yield* new FleetError({
+              message: `An earlier clone went to ${previous.destinationPath}, but its project now points at ${project.workspaceRoot}, so it can't be retried. Remove that project and add the repository again.`,
+            });
+          }
           yield* cloneTracker
             .retry(project.projectId)
             .pipe(Effect.mapError((cause) => new FleetError({ message: cause.message, cause })));

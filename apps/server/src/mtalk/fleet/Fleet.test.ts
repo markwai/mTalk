@@ -2253,6 +2253,58 @@ describe("project parity catalog", () => {
     ),
   );
 
+  it.effect("ensureRepo rechecks the folder when a running clone has failed by retry time", () =>
+    withServices(
+      Effect.gen(function* () {
+        const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-race-"));
+        NodeFS.mkdirSync(NodePath.join(root, ".git"));
+        try {
+          yield* registerProject("app", root);
+          let reads = 0;
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) =>
+                  Effect.sync(() => ({
+                    ...failedClone(id),
+                    destinationPath: root,
+                    phase: reads++ === 0 ? ("running" as const) : ("failed" as const),
+                  })),
+                retry: () => Effect.die("Retrying would discard the failed checkout"),
+              }),
+            ),
+          );
+          const failure = yield* fleet
+            .ensureRepo({ repository: "acme/app", wait: false })
+            .pipe(Effect.flip);
+          expect(failure.message).toContain(`${root} now holds a Git repository`);
+          expect(NodeFS.existsSync(NodePath.join(root, ".git"))).toBe(true);
+        } finally {
+          NodeFS.rmSync(root, { recursive: true, force: true });
+        }
+      }),
+    ),
+  );
+
+  it.effect("ensureRepo does not retry a moved project's clone into its old folder", () =>
+    withServices(
+      Effect.gen(function* () {
+        yield* registerProject("app", "/code/moved");
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) =>
+                Effect.succeed({ ...failedClone(id), destinationPath: "/code/original" }),
+              retry: () => Effect.die("Retrying would clone into the old folder"),
+            }),
+          ),
+        );
+        const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+        expect(failure.message).toContain("can't be retried");
+      }),
+    ),
+  );
+
   it.effect("ensureRepo counts a finished clone as present while its identity loads", () =>
     withServices(
       Effect.gen(function* () {
