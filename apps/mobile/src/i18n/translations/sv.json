@@ -13745,5 +13745,22 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
+  "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
+  "d5841ca951e154b3": [
+    "Per ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " har pausat kontrollerna (låst, på batteri eller inaktiv)"
+  ],
+  "d73d4211ed1e5b67": [
+    "Användningsvärden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " har inte kontrollerat nyligen, så nyare värden från andra Mac visas."
+  ]
 }

@@ -1,12 +1,13 @@
 import { mFallback, msg, type M } from "gt-i18n";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
-import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
+import { selectUsageHost, STALE_READING_MS } from "@t3tools/shared/mtalk/usage/host";
 import {
   ProviderDriverKind,
   type EnvironmentId,
   type UsageLimitSourceId,
   type UsageHubAccountState,
   type ServerProviderUsageLimits,
+  type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 import {
   collectLimitAccounts,
@@ -15,6 +16,7 @@ import {
   type LimitPace,
   hubAccountReadingKey,
   hubAccountName,
+  isPastReset,
   limitAccountKeyResolver,
   type LimitAccount,
 } from "@t3tools/shared/usageLimits";
@@ -33,6 +35,10 @@ export interface UsageAccountRow {
   readonly account: LimitAccount | undefined;
   readonly state: UsageHubAccountState | undefined;
   readonly checkedAt: string;
+  /** The Mac whose reading is shown, when one is known. */
+  readonly readBy?: { readonly environmentId: EnvironmentId; readonly label: string } | undefined;
+  /** When that Mac last polled its hub; a hub keeps its own older reading time per account. */
+  readonly polledAt?: string | undefined;
   readonly sourceLabel: string;
   readonly name: string;
   readonly secondaryLabel?: string | undefined;
@@ -46,6 +52,15 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
   const rows = new Map<string, UsageAccountRow>();
   const hubs = new Map<string, Map<string, NonNullable<UsageAccountRow["hub"]>>>();
   const resolveKey = limitAccountKeyResolver(presentations);
+  // The merge keeps the freshest reading but lists every Mac that reported the account.
+  const nativeReader = (account: LimitAccount) =>
+    account.environments.find(({ environmentId }) =>
+      presentations
+        .get(environmentId)
+        ?.serverConfig?.providers.some(
+          (provider) => provider.usageLimits?.checkedAt === account.limits.checkedAt,
+        ),
+    );
   const readingKey = (account: LimitAccount) =>
     account.driver === "antigravity"
       ? account.key
@@ -90,6 +105,12 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
           state,
           driver: state.driver,
           checkedAt: source.checkedAt,
+          ...(account && nativeReader(account)
+            ? { readBy: nativeReader(account) }
+            : {
+                readBy: { environmentId, label: presentation.entry.target.label },
+                polledAt: source.checkedAt,
+              }),
           sourceLabel: `${presentation.entry.target.label} · ${source.label}`,
           name: state.email ?? hubAccountName(state),
         });
@@ -122,6 +143,9 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
           : (account.email ?? account.displayName ?? account.driver),
       sourceLabel: account.sourceLabel ?? mac,
       checkedAt: account.limits.checkedAt,
+      readBy:
+        nativeReader(account) ??
+        (account.environments.length === 1 ? account.environments[0] : undefined),
     });
   }
   const rank = { claudeAgent: 0, codex: 1, antigravity: 2 };
@@ -162,26 +186,31 @@ export function collectUsageAccountRows(input: Presentations): readonly UsageAcc
 
 export function usageRowLimits(row: UsageAccountRow, now: number): ServerProviderUsageLimits {
   if (row.state?.disabled) return { checkedAt: row.checkedAt, windows: [] };
-  const limits = row.account?.limits ?? {
+  const read = row.account?.limits ?? {
     checkedAt: row.state?.observedAt ?? row.checkedAt,
-    windows: !row.state?.observedAt
-      ? []
-      : (row.state.windows ?? []).filter(
-          (window) => !window.resetsAt || Date.parse(window.resetsAt) > now,
-        ),
+    windows: row.state?.observedAt ? (row.state.windows ?? []) : [],
   };
-  const account: LimitAccount = row.account ?? {
-    key: row.key,
-    driver: ProviderDriverKind.make(row.driver),
-    displayName: row.name,
-    email: row.state?.email,
-    plan: row.state?.plan,
-    accentColor: undefined,
-    environments: [],
-    sourceLabel: row.sourceLabel,
-    redeem: null,
-    limits,
+  // A limit past its reset has refilled even though nobody has read it since; estimate it empty.
+  const limits = {
+    ...read,
+    windows: read.windows.map((window) =>
+      isPastReset(window, now) ? { ...window, usedPercent: 0 } : window,
+    ),
   };
+  const account: LimitAccount = row.account
+    ? { ...row.account, limits }
+    : {
+        key: row.key,
+        driver: ProviderDriverKind.make(row.driver),
+        displayName: row.name,
+        email: row.state?.email,
+        plan: row.state?.plan,
+        accentColor: undefined,
+        environments: [],
+        sourceLabel: row.sourceLabel,
+        redeem: null,
+        limits,
+      };
   const adjusted =
     collectLimitPools([account], now)[0]?.windows.flatMap((window) => window.members) ?? [];
   return {
@@ -278,4 +307,52 @@ export function usageRowMessage(state: UsageHubAccountState | undefined, shown =
       ? [...new Set([raw, state?.errorText].filter((text) => text))].join("\n\n")
       : state?.errorText;
   return { message, fullError };
+}
+
+/** How a row's limits are shown: past-reset limits lose their countdown and pace. */
+export function usageRowDisplayWindow(window: ServerProviderUsageWindow, now: number) {
+  return isPastReset(window, now)
+    ? { ...window, resetsAt: undefined, windowDurationMins: undefined }
+    : window;
+}
+
+/** Limits shown as refilled because their reset passed after the last reading. */
+export function usageRowResetNote(
+  limits: ServerProviderUsageLimits,
+  now: number,
+  formatTime: (iso: string) => string,
+  resolve: M = mFallback,
+): string | null {
+  const notes = limits.windows.flatMap((window) =>
+    window.resetsAt && isPastReset(window, now)
+      ? [
+          resolve(
+            msg`${{ label: window.label }} reset at ${{ time: formatTime(window.resetsAt) }}, not read since`,
+          ),
+        ]
+      : [],
+  );
+  return notes.length > 0 ? notes.join(" · ") : null;
+}
+
+/** Why a row's reading is old, or null while it is fresh. */
+export function usageRowStaleNote(
+  row: UsageAccountRow,
+  checkedAt: string,
+  presentations: Presentations,
+  now: number,
+  formatTime: (iso: string) => string,
+  resolve: M = mFallback,
+): string | null {
+  if (!(now - Date.parse(checkedAt) > STALE_READING_MS)) return null;
+  const time = formatTime(checkedAt);
+  if (!row.readBy) return resolve(msg`As of ${{ time }}`);
+  const mac = row.readBy.label;
+  const connection = presentations.get(row.readBy.environmentId)?.connection;
+  if (connection && connection.phase !== "connected")
+    return resolve(msg`As of ${{ time }} · ${{ mac }} is not connected`);
+  // Only a hub poll time shows the Mac stopped; an old reading alone can be a failed read.
+  return row.polledAt && now - Date.parse(row.polledAt) > STALE_READING_MS
+    ? resolve(msg`As of ${{ time }} · ${{ mac }} paused checking (locked, on battery or idle)`)
+    : resolve(msg`As of ${{ time }}`);
 }

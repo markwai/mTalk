@@ -4,7 +4,10 @@ import { relativeTime } from "../../lib/time";
 import {
   collectUsageAccountGroups,
   usagePoolSummary,
+  usageRowDisplayWindow,
   usageRowLimits,
+  usageRowResetNote,
+  usageRowStaleNote,
   usageRowStatus,
   usageRowMessage,
   formatUsageNumber,
@@ -26,8 +29,19 @@ function ReadingAge({ checkedAt }: { readonly checkedAt: string }) {
   const age = relativeTime(checkedAt, now, m);
   return gt`Checked ${{ age }} ago`;
 }
-function AccountRow({ row, now }: { readonly row: UsageAccountRow; readonly now: number }) {
+type Presentations = Parameters<typeof collectUsageAccountGroups>[0];
+
+function AccountRow({
+  row,
+  presentations,
+  now,
+}: {
+  readonly row: UsageAccountRow;
+  readonly presentations: Presentations;
+  readonly now: number;
+}) {
   const gt = useGT();
+  const m = useMessages();
   const locale = useLocale();
   const formatTime = useMessageTimeFormatter();
   const [errorOpen, setErrorOpen] = useState(false);
@@ -43,6 +57,16 @@ function AccountRow({ row, now }: { readonly row: UsageAccountRow; readonly now:
   const plan = row.account?.plan ?? state?.plan;
   const limits = usageRowLimits(row, rowNow);
   const status = usageRowStatus(row);
+  const formatReadTime = (iso: string) => formatTime(iso, rowNow);
+  const staleNote = usageRowStaleNote(
+    row,
+    limits.checkedAt,
+    presentations,
+    rowNow,
+    formatReadTime,
+    m,
+  );
+  const resetNote = usageRowResetNote(limits, rowNow, formatReadTime, m);
   const statusLabel =
     status === "off"
       ? gt`Off`
@@ -86,12 +110,13 @@ function AccountRow({ row, now }: { readonly row: UsageAccountRow; readonly now:
           {status === "off" ? statusLabel : message || statusLabel}
         </Text>
       ) : null}
-      <View className="gap-3">
+      <View className={staleNote ? "gap-3 opacity-60" : "gap-3"}>
         {limits.windows.map((window) => (
           <View key={window.id}>
-            <WindowRow window={window} color={null} now={rowNow} />
+            <WindowRow window={usageRowDisplayWindow(window, rowNow)} color={null} now={rowNow} />
           </View>
         ))}
+        {resetNote ? <Text className="text-3xs text-foreground-muted">{resetNote}</Text> : null}
       </View>
       {limits.resetCredits && row.account?.redeem && !state?.disabled ? (
         <ResetCredits
@@ -104,6 +129,7 @@ function AccountRow({ row, now }: { readonly row: UsageAccountRow; readonly now:
       <Text className="text-3xs text-foreground-muted">
         {row.sourceLabel} · <ReadingAge checkedAt={limits.checkedAt} />
       </Text>
+      {staleNote ? <Text className="text-3xs text-warning-foreground">{staleNote}</Text> : null}
       {state?.cooldownUntil && Date.parse(state.cooldownUntil) > rowNow ? (
         <Text className="text-xs text-danger-foreground">{gt`Cooling down until ${{ time: formatTime(state.cooldownUntil, rowNow) }}`}</Text>
       ) : null}
@@ -138,7 +164,7 @@ export function UsageAccountRows({
   now,
   wide = false,
 }: {
-  readonly presentations: Parameters<typeof collectUsageAccountGroups>[0];
+  readonly presentations: Presentations;
   readonly now: number;
   readonly wide?: boolean;
 }) {
@@ -162,7 +188,7 @@ export function UsageAccountRows({
       <View className={wide ? "flex-row flex-wrap gap-3" : "gap-3"}>
         {rows.map((row) => (
           <View key={row.key} className={wide ? "min-w-[320px] flex-1 basis-[45%]" : undefined}>
-            <AccountRow row={row} now={now} />
+            <AccountRow row={row} presentations={presentations} now={now} />
           </View>
         ))}
       </View>

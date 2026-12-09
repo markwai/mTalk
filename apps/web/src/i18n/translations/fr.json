@@ -24011,5 +24011,23 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "dd0d13afb0d894f2": [["label"], " réinitialisé à ", ["time"], ", non relu depuis"],
+  "37666f923f5c0a7b": ["À ", ["time"]],
+  "0124224f61475edb": ["À ", ["time"], " · ", ["mac"], " n’est pas connecté"],
+  "d5841ca951e154b3": [
+    "À ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " a suspendu les vérifications (verrouillé, sur batterie ou inactif)"
+  ],
+  "d73d4211ed1e5b67": [
+    "L’hôte d’utilisation ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n’a pas vérifié récemment ; les relevés plus récents d’autres Mac sont affichés."
+  ]
 }

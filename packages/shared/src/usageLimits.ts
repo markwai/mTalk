@@ -767,13 +767,9 @@ function poolMember(account: LimitAccount, reported: ServerProviderUsageWindow, 
   const cutoff = Math.max(now, Date.parse(account.limits.checkedAt));
   let resetsAt: string | undefined;
   let refillPercent = 0;
-  // A stale or missing clock cannot tell us when blocked quota becomes usable.
-  if (
-    weeklyReset !== null &&
-    sessionReset !== null &&
-    weeklyReset > cutoff &&
-    sessionReset > cutoff
-  ) {
+  // A missing clock cannot tell us when blocked quota becomes usable. A session that already
+  // reset is full again, so the weekly reset frees all of it.
+  if (weeklyReset !== null && sessionReset !== null && weeklyReset > cutoff) {
     if (sessionReset <= weeklyReset) {
       resetsAt = spentWeekly.resetsAt;
       refillPercent = 100;
@@ -959,6 +955,12 @@ export function resetCountdown(
   if (resetsAt <= now) return { kind: "now" };
   if (resetsAt - now < MINUTE) return { kind: "momentarily" };
   return { kind: "in", ms: resetsAt - now };
+}
+
+/** A limit whose reset time has passed: its quota has refilled, whatever the last reading said. */
+export function isPastReset(window: ServerProviderUsageWindow, now: number): boolean {
+  const resetsAt = resetMillis(window);
+  return resetsAt !== null && resetsAt <= now;
 }
 
 export const USAGE_LIMITS_COMMAND = {
