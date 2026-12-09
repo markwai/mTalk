@@ -14436,21 +14436,6 @@
     },
     " nie jest połączony z tego urządzenia."
   ],
-  "4e685a40d8f77f0b": [
-    "Host użycia ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " nie ma kont huba możliwych do odczytu."
-  ],
-  "6b89e29009af4218": [
-    "Odczyt z ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "1642687e3e11a1b4": "Wyszukiwanie hubów…",
   "78c569fedb7aa961": "Usunąć źródło użycia?",
   "e2f9d96f5fc65723": "Zapisane połączenie i jego dane uwierzytelniające zostaną usunięte z tego środowiska.",
@@ -14987,12 +14972,29 @@
     ["mac"],
     " wstrzymał sprawdzanie (zablokowany, na baterii lub bezczynny)"
   ],
-  "d73d4211ed1e5b67": [
+  "b60b78635bffafaa": [
+    "Według stanu na ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " nieosiągalny od ",
+    ["since"]
+  ],
+  "80dc9f43cb069120": ["Konto na ", ["macs"]],
+  "8a69b50605f341b7": "Preferowany kolektor; gdy jest niedostępny, zastępują go inne połączone Maki.",
+  "a4865eb9cdfdeced": [
+    "Preferowany host użycia: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "467835d8037c5995": [
     "Host użycia ",
     {
       "i": 1,
       "v": "v"
     },
-    " dawno nie sprawdzał, więc pokazujemy nowsze odczyty z innych Maców."
+    " nie ma jeszcze zebranej migawki. Wyświetlane są bezpośrednie odczyty."
   ]
 }

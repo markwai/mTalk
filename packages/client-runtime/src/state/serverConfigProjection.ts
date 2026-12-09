@@ -235,6 +235,15 @@ export function applyServerConfigProjection(
           source: "live",
         };
       });
+    case "mtalkFleetUsageUpdated":
+      return Option.map(current, (projection) => ({
+        config: {
+          ...projection.config,
+          mtalkFleetUsage: reuseUnchanged(projection.config.mtalkFleetUsage, event.payload),
+        },
+        latestEvent: event,
+        source: "live",
+      }));
     case "settingsUpdated":
       return Option.map(current, (projection) => {
         const settings = reuseUnchanged(projection.config.settings, event.payload.settings);

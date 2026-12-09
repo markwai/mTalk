@@ -2796,3 +2796,57 @@ it.effect.each(
     ),
   );
 });
+
+it.effect(
+  "usage pulls use only Cloudflare HTTPS with verified identity and a reminted feed token",
+  () =>
+    withServices(
+      Effect.gen(function* () {
+        const requests: { url: string; authorization: string | null }[] = [];
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: async (url, init) => {
+            requests.push({
+              url: String(url),
+              authorization: new Headers(init?.headers).get("authorization"),
+            });
+            if (requests.length === 2) return new Response("expired", { status: 401 });
+            return Response.json({
+              environmentId: peerEnv,
+              label: "Peer",
+              readAt: timestamp(1),
+              sources: [],
+              providers: [],
+            });
+          },
+        });
+        const peer = publishedPeer(peerEnv);
+        const reading = yield* service.readPeerUsage({
+          ...peer,
+          endpoints: [
+            { kind: "tailscale", url: "https://peer.tailnet.ts.net" },
+            { kind: "lan", url: "http://127.0.0.1:4773" },
+            ...peer.endpoints,
+          ],
+        });
+        expect(reading.environmentId).toBe(peerEnv);
+        yield* service.readPeerUsage(peer);
+        expect(probes).toEqual(["https://peer.example", "https://peer.example"]);
+        expect(requests.map((request) => request.authorization)).toEqual([
+          "Bearer feed-token-1",
+          "Bearer feed-token-1",
+          "Bearer feed-token-2",
+        ]);
+        expect(
+          requests.every(
+            (request) => request.url === "https://peer.example/api/mtalk/fleet/usage?maxAge=300000",
+          ),
+        ).toBe(true);
+        const count = requests.length;
+        answeringAs.set("peer.example", EnvironmentId.make("impostor"));
+        expect((yield* service.readPeerUsage(peer).pipe(Effect.result))._tag).toBe("Failure");
+        expect(requests).toHaveLength(count);
+      }),
+    ),
+);

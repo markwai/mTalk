@@ -185,7 +185,7 @@ describe("subscription widget snapshots", () => {
   });
 });
 
-it("widget retains host readings until expiry when offline, falls back to retained readings if the host has none, and resumes connected fallback", () => {
+it("widget merges all direct and gathered accounts regardless of host preference, retaining its existing expiry", () => {
   const cedar = EnvironmentId.make("cedar");
   const birch = EnvironmentId.make("birch");
   const choice = {
@@ -225,9 +225,41 @@ it("widget retains host readings until expiry when offline, falls back to retain
     [cedar, mac("cedar@example.com", 20)],
     [birch, mac("birch@example.com", 70)],
   ]);
+  const own = mac("cedar@example.com", 20);
+  const gathered = buildSubscriptionUsageSnapshot(
+    new Map([
+      [
+        cedar,
+        {
+          ...own,
+          serverConfig: {
+            ...own.serverConfig,
+            mtalkFleetUsage: {
+              version: 1,
+              gatheredAt: checkedAt,
+              machines: [
+                {
+                  environmentId: birch,
+                  label: "Birch Mac",
+                  readAt: checkedAt,
+                  providers: [],
+                  sources: mac("birch@example.com", 70).serverConfig.usageLimitSources,
+                  lastReachedAt: checkedAt,
+                  unreachableSince: checkedAt,
+                },
+              ],
+            },
+          },
+        },
+      ],
+    ]),
+    deepLink,
+  );
+  expect(gathered.providers[0]?.windows[0]?.remaining).toBe(55);
+  expect(gathered.providers[0]?.windows[0]?.accounts).toHaveLength(2);
   const hostSnapshot = buildSubscriptionUsageSnapshot(fleet, deepLink);
-  expect(hostSnapshot.providers[0]?.windows[0]?.remaining).toBe(80);
-  expect(hostSnapshot.providers[0]?.windows[0]?.accounts).toHaveLength(1);
+  expect(hostSnapshot.providers[0]?.windows[0]?.remaining).toBe(55);
+  expect(hostSnapshot.providers[0]?.windows[0]?.accounts).toHaveLength(2);
   expect(JSON.stringify(hostSnapshot)).not.toContain("Read by");
   fleet.delete(cedar);
   expect(buildSubscriptionUsageSnapshot(fleet, deepLink).providers[0]?.windows[0]?.remaining).toBe(
@@ -237,18 +269,18 @@ it("widget retains host readings until expiry when offline, falls back to retain
   for (const [id, presentation] of fleet)
     fleet.set(id, { ...presentation, connection: { phase: "disconnected" } });
   const retained = buildSubscriptionUsageSnapshot(fleet, deepLink);
-  expect(retained.providers[0]?.windows[0]?.remaining).toBe(80);
-  expect(retained.providers[0]?.windows[0]?.accounts).toHaveLength(1);
+  expect(retained.providers[0]?.windows[0]?.remaining).toBe(55);
+  expect(retained.providers[0]?.windows[0]?.accounts).toHaveLength(2);
   expect(retained.providers[0]?.expiresAt).toBe(now + 15 * 60_000);
   expect(selectUsageHost(fleet).reason).toBeNull();
   const timeline = subscriptionUsageTimeline(retained, now + 14 * 60_000);
-  expect(timeline[0]?.props.providers[0]?.windows[0]?.remaining).toBe(80);
+  expect(timeline[0]?.props.providers[0]?.windows[0]?.remaining).toBe(55);
   expect(timeline.at(-1)?.props.providers[0]?.windows).toEqual([]);
   fleet.set(cedar, {
     ...fleet.get(cedar)!,
     serverConfig: { ...fleet.get(cedar)!.serverConfig, usageLimitSources: [] },
   });
-  expect(selectUsageHost(fleet).reason).toBe("unreadable");
+  expect(selectUsageHost(fleet).reason).toBeNull();
   expect(buildSubscriptionUsageSnapshot(fleet, deepLink).providers[0]?.windows[0]?.remaining).toBe(
     30,
   );

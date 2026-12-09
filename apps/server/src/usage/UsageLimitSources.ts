@@ -81,6 +81,7 @@ export class UsageLimitSources extends Context.Service<
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
+    readonly refreshIfOlderThan: (maxAgeMs: number) => Effect.Effect<void>;
     /** When a cooling-down hub pool at this endpoint next has an account for the model. */
     readonly cooldownResetAt: (
       endpoint: string,
@@ -295,7 +296,8 @@ export const make = Effect.gen(function* () {
 
   // Serialize refreshes so slow old-settings reads cannot resurrect removed sources after newer refreshes.
   const refreshLock = yield* Semaphore.make(1);
-  const refresh = Effect.gen(function* () {
+  let lastRefreshAt = Number.NEGATIVE_INFINITY;
+  const readSources = Effect.gen(function* () {
     const settings = yield* settingsService.getSettings.pipe(
       Effect.orElseSucceed((): ServerSettings | null => null),
     );
@@ -310,7 +312,17 @@ export const make = Effect.gen(function* () {
       { concurrency: "unbounded" },
     );
     yield* publish(keepLastGoodReadings(yield* Ref.get(stateRef), snapshots));
-  }).pipe(refreshLock.withPermits(1), Effect.ignoreCause({ log: true }));
+    lastRefreshAt = yield* Effect.map(DateTime.now, DateTime.toEpochMillis);
+  });
+  const refresh = readSources.pipe(refreshLock.withPermits(1), Effect.ignoreCause({ log: true }));
+  const refreshIfOlderThan = Effect.fn("UsageLimitSources.refreshIfOlderThan")(
+    function* (maxAgeMs: number) {
+      const now = yield* Effect.map(DateTime.now, DateTime.toEpochMillis);
+      if (now - lastRefreshAt >= Math.max(60_000, maxAgeMs)) yield* readSources;
+    },
+    refreshLock.withPermits(1),
+    Effect.ignoreCause({ log: true }),
+  );
 
   // Shares the refresh lock so a stale in-flight read cannot overwrite a redemption.
   const consumeResetCredit = Effect.fn("UsageLimitSources.consumeResetCredit")(function* (
@@ -434,16 +446,17 @@ export const make = Effect.gen(function* () {
       Effect.flatMap((wait) => Effect.sleep(Duration.isPositive(wait) ? wait : "60 seconds")),
       Effect.andThen(interval),
       Effect.flatMap((current) =>
-        Duration.isPositive(current)
-          ? backgroundPolicy.shouldRunScopeWork({ type: "provider-status" })
-          : Effect.succeed(false),
+        Effect.gen(function* () {
+          if (
+            Duration.isPositive(current) &&
+            (yield* backgroundPolicy.shouldRunScopeWork({ type: "provider-status" }))
+          )
+            yield* refreshIfOlderThan(Duration.toMillis(current));
+        }),
       ),
-      Effect.flatMap((shouldRun) => (shouldRun ? refresh : Effect.void)),
       Effect.ignoreCause({ log: true }),
     ),
   ).pipe(Effect.forkScoped);
-
-  yield* refresh.pipe(Effect.forkScoped);
 
   return {
     hubAccountsList: hubAccounts.list,
@@ -452,6 +465,7 @@ export const make = Effect.gen(function* () {
     consumeResetCredit,
     cooldownResetAt,
     refresh,
+    refreshIfOlderThan,
     get streamChanges() {
       return Stream.unwrap(
         Effect.gen(function* () {
@@ -577,9 +591,25 @@ export const layerResetFallback = Layer.effect(
         const atEndpoint = Effect.map(sources.current, (current) =>
           current.filter((source) => source.origin === endpoint),
         );
-        if ((yield* atEndpoint).length === 0) return null;
-        // The pool usually ran out after the last poll, so the cached accounts still show room.
-        yield* sources.refresh.pipe(Effect.timeout("5 seconds"), Effect.ignore);
+        if ((yield* atEndpoint).length === 0) {
+          const configured = yield* settings.getSettings.pipe(
+            Effect.map((current) =>
+              Object.values(current.usageLimitSources).some((source) => {
+                if (!source.enabled || source.kind !== "cliproxy") return false;
+                return URL.parse(source.url)?.origin === endpoint;
+              }),
+            ),
+            Effect.orElseSucceed(() => false),
+          );
+          if (!configured) return null;
+          yield* sources
+            .refreshIfOlderThan(60_000)
+            .pipe(Effect.timeout("5 seconds"), Effect.ignore);
+          if ((yield* atEndpoint).length === 0) return null;
+        } else {
+          // The pool usually ran out after the last poll, so the cached accounts still show room.
+          yield* sources.refresh.pipe(Effect.timeout("5 seconds"), Effect.ignore);
+        }
         // Spent usage windows name the real reset; short throttles show only as hub cooldowns.
         return (
           hubPoolResetAt(

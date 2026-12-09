@@ -448,7 +448,7 @@ it.each(["codex", "claudeAgent"] as const)(
   },
 );
 
-it("host filtering also removes non-host detailed error rows while keeping the freshest direct reading", () => {
+it("host choice preserves every Mac's detailed rows and the freshest direct reading", () => {
   const cedar = EnvironmentId.make("cedar");
   const birch = EnvironmentId.make("birch");
   const choice = {
@@ -511,9 +511,10 @@ it("host filtering also removes non-host detailed error rows while keeping the f
     ],
   ]);
   const rows = collectUsageAccountRows(fleet);
-  expect(rows).toHaveLength(1);
-  expect(rows[0]?.name).toBe("account@example.com");
-  expect(rows[0]?.account?.limits.windows?.[0]?.usedPercent).toBe(80);
+  expect(rows).toHaveLength(2);
+  expect(rows[0]?.name).toBe("off@example.com");
+  expect(rows[1]?.name).toBe("account@example.com");
+  expect(rows[1]?.account?.limits.windows?.[0]?.usedPercent).toBe(80);
 });
 
 it("groups cards independently of pools, omitting totals for one reading or only off/error accounts", () => {
@@ -783,4 +784,65 @@ it("names the Mac whose reading is shown and blames it only when its hub polls s
   expect(note(at(30))).toBe(
     `As of ${time(at(120))} · desk paused checking (locked, on battery or idle)`,
   );
+});
+
+it("shows all account holders and a gathered Mac's unreachable time even for a recent reading", () => {
+  const host = EnvironmentId.make("host");
+  const peer = EnvironmentId.make("peer");
+  const now = DateTime.toEpochMillis(DateTime.makeUnsafe(source.checkedAt)) + 2 * 60_000;
+  const since = DateTime.formatIso(DateTime.makeUnsafe(now - 30_000));
+  const fleet: LimitPresentations = new Map([
+    [
+      host,
+      {
+        connection: { phase: "connected" },
+        entry: { target: { label: "Host Mac" } },
+        serverConfig: {
+          providers: [],
+          usageLimitSources: [
+            {
+              ...source,
+              checkedAt: "2026-12-04T11:00:00Z",
+              accounts: source.accounts.map((account) => ({
+                ...account,
+                usageLimits: { ...account.usageLimits, checkedAt: "2026-12-04T11:00:00Z" },
+              })),
+            },
+          ],
+          mtalkFleetUsage: {
+            version: 1,
+            gatheredAt: since,
+            machines: [
+              {
+                environmentId: peer,
+                label: "Peer Mac",
+                readAt: source.checkedAt,
+                providers: [],
+                sources: [source],
+                lastReachedAt: source.checkedAt,
+                unreachableSince: since,
+              },
+            ],
+          },
+        },
+      },
+    ],
+  ]);
+  const row = collectUsageAccountRows(fleet)[0]!;
+  expect(row.holders?.map((holder) => holder.label).sort()).toEqual(["Host Mac", "Peer Mac"]);
+  const text = usageRowStaleNote(row, row.account!.limits.checkedAt, fleet, now, (iso) => iso);
+  expect(text).toContain(`Peer Mac unreachable since ${since}`);
+  expect(row.hub).toBeUndefined();
+
+  const directlyConnected = new Map(fleet);
+  directlyConnected.set(peer, {
+    entry: { target: { label: "Peer Mac" } },
+    connection: { phase: "connected" },
+    serverConfig: { providers: [], usageLimitSources: [source] },
+  });
+  const directRow = collectUsageAccountRows(directlyConnected)[0]!;
+  expect(directRow.reachability).toBeUndefined();
+  expect(
+    usageRowStaleNote(directRow, source.checkedAt, directlyConnected, now, (iso) => iso),
+  ).toBeNull();
 });

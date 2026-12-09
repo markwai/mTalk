@@ -95,6 +95,9 @@ export function FleetUsageHost() {
         {": "}
         {choice.label ?? choice.environmentId}
       </Text>
+      <Text className="text-xs text-foreground-muted">
+        <T>Preferred gatherer; other connected Macs take over when unavailable.</T>
+      </Text>
       {writerId ? <ClearUsageHost environmentId={writerId} /> : null}
     </View>
   );

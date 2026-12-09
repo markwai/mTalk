@@ -46,6 +46,11 @@ export function FleetUsage({
         {connected ? <T>Connected from this device</T> : <T>Not connected from this device</T>}
       </p>
       {host ? (
+        <p className="text-2xs text-muted-foreground">
+          <T>Preferred gatherer; other connected Macs take over when unavailable.</T>
+        </p>
+      ) : null}
+      {host ? (
         <span className="inline-flex rounded-full border border-border px-2 py-0.5 text-2xs">
           <T>Usage host</T>
         </span>

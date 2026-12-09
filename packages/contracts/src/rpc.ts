@@ -2594,6 +2594,7 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
     /** Opt-in protects older clients that reject unknown theme event types. */
     environmentThemes: Schema.optional(Schema.Boolean),
     usageLimitSources: Schema.optional(Schema.Boolean),
+    mtalkFleetUsage: Schema.optional(Schema.Boolean),
     hostPressure: Schema.optional(Schema.Boolean),
     /** Advertise client handling before the server offers /usage-limits, or older clients send it as a prompt. */
     usageLimitsCommand: Schema.optional(Schema.Boolean),
@@ -2775,6 +2776,12 @@ const WsSubscribeResourceTelemetryRpc = Rpc.make(WS_METHODS.subscribeResourceTel
   success: ResourceTelemetrySnapshot,
   error: EnvironmentAuthorizationError,
   stream: true,
+});
+
+const WsMtalkUsageGatherRpc = Rpc.make(WS_METHODS.mtalkUsageGather, {
+  payload: Schema.Void,
+  success: Schema.Void,
+  error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
 const WsMtalkUsageHostSetRpc = Rpc.make(WS_METHODS.mtalkUsageHostSet, {
@@ -3258,6 +3265,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribeThreadRpc,
   WsOrchestrationV2SubscribeCommandOutputRpc,
   WsOrchestrationV2SubscribePromptSuggestionRpc,
+  WsMtalkUsageGatherRpc,
   WsMtalkUsageHostSetRpc,
   WsMtalkUsageHostClearRpc,
   WsMtalkSearchHostSetRpc,

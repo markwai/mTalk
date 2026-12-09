@@ -1133,6 +1133,8 @@ export const ServerConfig = Schema.Struct({
   ),
   mtalkHubAccounts: Schema.optionalKey(Schema.Boolean),
   mtalkUsageDetection: Schema.optionalKey(Schema.Boolean),
+  mtalkFleetUsage: Schema.optionalKey(Schema.Unknown),
+  mtalkUsageGathering: Schema.optionalKey(Schema.Boolean),
   mtalkUsageHost: Schema.optionalKey(Schema.Unknown),
   mtalkUsageHostWritable: Schema.optionalKey(Schema.Boolean),
   mtalkSearchHost: Schema.optionalKey(Schema.Unknown),
@@ -1402,7 +1404,14 @@ export const ServerConfigStreamCheckStampsUpdatedEvent = Schema.Struct({
 export type ServerConfigStreamCheckStampsUpdatedEvent =
   typeof ServerConfigStreamCheckStampsUpdatedEvent.Type;
 
+const ServerConfigStreamFleetUsageUpdatedEvent = Schema.Struct({
+  version: Schema.Literal(1),
+  type: Schema.Literal("mtalkFleetUsageUpdated"),
+  payload: Schema.Unknown,
+});
+
 export const ServerConfigStreamEvent = Schema.Union([
+  ServerConfigStreamFleetUsageUpdatedEvent,
   ServerConfigStreamSnapshotEvent,
   ServerConfigStreamCompactSnapshotEvent,
   ServerConfigStreamKeybindingsUpdatedEvent,

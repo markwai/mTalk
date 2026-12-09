@@ -664,6 +664,7 @@ export interface ServerConfigSubscriptionOptions {
   readonly sparseSettings?: boolean;
   readonly environmentThemes?: boolean | ((target: ConnectionTarget) => boolean);
   readonly usageLimitSources?: boolean;
+  readonly mtalkFleetUsage?: boolean;
   readonly hostPressure?: boolean;
   readonly usageLimitsCommand?: boolean;
   readonly providerCatalogsOnDemand?: boolean;
@@ -882,6 +883,7 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
         : {}),
       ...(environmentThemes ? { environmentThemes: true } : {}),
       ...(subscription.usageLimitSources === true ? { usageLimitSources: true } : {}),
+      ...(subscription.mtalkFleetUsage === true ? { mtalkFleetUsage: true } : {}),
       ...(subscription.hostPressure === true ? { hostPressure: true } : {}),
       ...(subscription.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
       ...(subscription.providerCatalogsOnDemand === true ? { providerCatalogsOnDemand: true } : {}),
@@ -1264,6 +1266,7 @@ export function createServerEnvironmentAtoms<R, E>(
     readonly sparseSettings?: boolean;
     readonly environmentThemes?: ServerConfigSubscriptionOptions["environmentThemes"];
     readonly usageLimitSources?: boolean;
+    readonly mtalkFleetUsage?: boolean;
     readonly hostPressure?: boolean;
     readonly usageLimitsCommand?: boolean;
     readonly providerCatalogsOnDemand?: boolean;
@@ -1302,6 +1305,7 @@ export function createServerEnvironmentAtoms<R, E>(
               ? { environmentThemes: options.environmentThemes }
               : {}),
             ...(options.usageLimitSources === true ? { usageLimitSources: true } : {}),
+            ...(options.mtalkFleetUsage === true ? { mtalkFleetUsage: true } : {}),
             ...(options.hostPressure === true ? { hostPressure: true } : {}),
             ...(options.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
             ...(options.providerCatalogsOnDemand === true

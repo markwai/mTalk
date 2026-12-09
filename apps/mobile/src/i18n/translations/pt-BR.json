@@ -13355,21 +13355,6 @@
     },
     " não está conectado deste dispositivo."
   ],
-  "4e685a40d8f77f0b": [
-    "O host de uso ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " não tem contas de hub legíveis."
-  ],
-  "6b89e29009af4218": [
-    "Lido por ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "1642687e3e11a1b4": "Procurando hubs…",
   "78c569fedb7aa961": "Remover fonte de uso?",
   "e2f9d96f5fc65723": "A conexão salva e suas credenciais serão removidas deste ambiente.",
@@ -13892,12 +13877,22 @@
     ["mac"],
     " pausou as verificações (bloqueado, na bateria ou ocioso)"
   ],
-  "d73d4211ed1e5b67": [
+  "b60b78635bffafaa": ["Em ", ["time"], " · ", ["mac"], " inacessível desde ", ["since"]],
+  "80dc9f43cb069120": ["Conta em ", ["macs"]],
+  "8a69b50605f341b7": "Coletor preferido; outros Macs conectados assumem quando ele está indisponível.",
+  "a4865eb9cdfdeced": [
+    "Host de uso preferido: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "467835d8037c5995": [
     "O host de uso ",
     {
       "i": 1,
       "v": "v"
     },
-    " não verificou recentemente, então leituras mais novas de outros Macs são exibidas."
+    " ainda não tem um instantâneo coletado. As leituras diretas são exibidas."
   ]
 }

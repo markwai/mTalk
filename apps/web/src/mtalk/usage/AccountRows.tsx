@@ -163,6 +163,9 @@ function AccountRow({
           <p className="text-3xs text-muted-foreground">
             {row.sourceLabel} · <ReadingAge checkedAt={limits.checkedAt} />
           </p>
+          {row.holders?.length ? (
+            <p className="text-3xs text-muted-foreground">{gt`Account on ${{ macs: row.holders.map((holder) => holder.label).join(", ") }}`}</p>
+          ) : null}
           {staleNote ? <p className="text-3xs text-warning">{staleNote}</p> : null}
         </div>
         <div className={staleNote ? "space-y-3 opacity-60" : "space-y-3"}>

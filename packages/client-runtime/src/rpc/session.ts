@@ -184,6 +184,7 @@ export interface RpcSessionOptions {
   readonly sparseSettings?: boolean;
   readonly environmentThemes?: boolean | ((target: ConnectionTarget) => boolean);
   readonly usageLimitSources?: boolean;
+  readonly mtalkFleetUsage?: boolean;
   readonly hostPressure?: boolean;
   readonly usageLimitsCommand?: boolean;
   readonly providerCatalogsOnDemand?: boolean;
@@ -322,6 +323,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
       ...(options.sparseSettings === true ? { sparseSettings: true } : {}),
       ...(environmentThemes ? { environmentThemes: true } : {}),
       ...(options.usageLimitSources === true ? { usageLimitSources: true } : {}),
+      ...(options.mtalkFleetUsage === true ? { mtalkFleetUsage: true } : {}),
       ...(options.hostPressure === true ? { hostPressure: true } : {}),
       ...(options.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),
       ...(options.providerCatalogsOnDemand === true ? { providerCatalogsOnDemand: true } : {}),

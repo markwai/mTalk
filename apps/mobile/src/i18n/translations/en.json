@@ -13143,21 +13143,6 @@
     },
     " is not connected from this device."
   ],
-  "4e685a40d8f77f0b": [
-    "Usage host ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " has no readable hub accounts."
-  ],
-  "6b89e29009af4218": [
-    "Read by ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "1642687e3e11a1b4": "Looking for hubs…",
   "78c569fedb7aa961": "Remove usage source?",
   "e2f9d96f5fc65723": "The saved connection and its credentials are removed from this environment.",
@@ -13680,12 +13665,22 @@
     ["mac"],
     " paused checking (locked, on battery or idle)"
   ],
-  "d73d4211ed1e5b67": [
+  "b60b78635bffafaa": ["As of ", ["time"], " · ", ["mac"], " unreachable since ", ["since"]],
+  "80dc9f43cb069120": ["Account on ", ["macs"]],
+  "8a69b50605f341b7": "Preferred gatherer; other connected Macs take over when unavailable.",
+  "a4865eb9cdfdeced": [
+    "Preferred usage host: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "467835d8037c5995": [
     "Usage host ",
     {
       "i": 1,
       "v": "v"
     },
-    " has not checked recently, so newer readings from other Macs are shown."
+    " has no gathered snapshot yet. Direct readings are shown."
   ]
 }

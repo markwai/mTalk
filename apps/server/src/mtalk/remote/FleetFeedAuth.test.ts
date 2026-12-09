@@ -4,6 +4,7 @@ import {
   EnvironmentId,
   MTALK_FLEET_AUTH_EXCHANGE_ROUTE,
   MTALK_FLEET_FEED_ROUTE,
+  MTALK_FLEET_USAGE_ROUTE,
   MTALK_FLEET_REPOS_ROUTE,
   MTALK_FLEET_SEARCH_ROUTE,
   type FleetFeedPayload,
@@ -24,6 +25,7 @@ import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as FleetFeedHttp from "../fleet/FleetFeedHttp.ts";
 import * as FleetService from "../fleet/FleetService.ts";
+import * as UsageGathering from "../usage/UsageGathering.ts";
 import * as FleetAuthHttp from "./FleetAuthHttp.ts";
 import * as FleetProfileService from "./FleetProfileService.ts";
 import { FeedTokenStore } from "./feedTokens.ts";
@@ -152,6 +154,18 @@ function makeApp(
   const app = Layer.mergeAll(FleetAuthHttp.layer, FleetFeedHttp.layer, authProbeRoutes).pipe(
     Layer.provide(profile),
     Layer.provide(fleet),
+    Layer.provide(
+      Layer.mock(UsageGathering.UsageGathering)({
+        local: () =>
+          Effect.succeed({
+            environmentId: peer,
+            label: "Peer",
+            readAt: feed.generatedAt,
+            providers: [],
+            sources: [],
+          }),
+      }),
+    ),
     Layer.provideMerge(
       Layer.mock(ServerEnvironment.ServerEnvironment)({ getEnvironmentId: Effect.succeed(peer) }),
     ),
@@ -189,6 +203,7 @@ const read = (
   );
 const readOnlyRoutes = [
   MTALK_FLEET_FEED_ROUTE,
+  MTALK_FLEET_USAGE_ROUTE,
   `${MTALK_FLEET_SEARCH_ROUTE}?query=deploy&limit=5&includeArchived=false`,
   MTALK_FLEET_REPOS_ROUTE,
 ];
@@ -268,8 +283,10 @@ describe("read-only fleet feed credential", () => {
         const feedToken = await mintFeedToken(handler);
         for (const route of readOnlyRoutes) {
           const viaLink = await read(handler, route, link.token);
-          expect(viaLink.status, route).toBe(linkedEnvironmentsEnabled ? 200 : 403);
-          if (!linkedEnvironmentsEnabled) {
+          expect(viaLink.status, route).toBe(
+            route === MTALK_FLEET_USAGE_ROUTE ? 401 : linkedEnvironmentsEnabled ? 200 : 403,
+          );
+          if (!linkedEnvironmentsEnabled && route !== MTALK_FLEET_USAGE_ROUTE) {
             expect(await viaLink.json()).toEqual({ error: "linked_environments_off" });
           }
           expect((await read(handler, route, feedToken)).status, route).toBe(200);

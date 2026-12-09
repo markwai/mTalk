@@ -7,7 +7,7 @@ export function UsageHostNotice({
   reason,
 }: {
   readonly choice: UsageHostChoice | null;
-  readonly reason: "unreachable" | "unreadable" | "stale" | null;
+  readonly reason: "unreachable" | "stale" | null;
 }) {
   if (!choice?.environmentId) return null;
   const mac = choice.label ?? choice.environmentId;
@@ -19,16 +19,11 @@ export function UsageHostNotice({
         </T>
       ) : reason === "stale" ? (
         <T>
-          Usage host <Var>{mac}</Var> has not checked recently, so newer readings from other Macs
-          are shown.
-        </T>
-      ) : reason === "unreadable" ? (
-        <T>
-          Usage host <Var>{mac}</Var> has no readable hub accounts.
+          Usage host <Var>{mac}</Var> has no gathered snapshot yet. Direct readings are shown.
         </T>
       ) : (
         <T>
-          Read by <Var>{mac}</Var>
+          Preferred usage host: <Var>{mac}</Var>
         </T>
       )}
     </Text>

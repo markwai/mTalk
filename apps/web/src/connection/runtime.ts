@@ -27,6 +27,7 @@ export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
   sparseSettings: true,
   environmentThemes: shouldSubscribeEnvironmentThemes,
   usageLimitSources: true,
+  mtalkFleetUsage: true,
   hostPressure: true,
   usageLimitsCommand: true,
   providerCatalogsOnDemand: true,

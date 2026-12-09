@@ -1,322 +1,152 @@
-import { collectLimitNotices } from "../../usageLimitsCopy.ts";
 import {
   EnvironmentId,
   ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
   UsageLimitSourceId,
-  type UsageHostChoice,
+  type FleetUsageSnapshot,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import * as DateTime from "effect/DateTime";
+import { expect, it } from "vite-plus/test";
 import { collectLimitAccounts, type LimitPresentations } from "../../usageLimits.ts";
 import { latestUsageHost, selectUsageHost } from "./host.ts";
-const checkedAt = "2026-12-04T00:00:00.000Z";
-const first = EnvironmentId.make("cedar");
-const second = EnvironmentId.make("birch");
-const choice: UsageHostChoice = {
-  version: 1,
-  environmentId: first,
-  label: "Cedar Mac",
-  savedAt: checkedAt,
-};
-function sources(name: string): UsageLimitSourceSnapshot[] {
-  const usageLimits = {
-    checkedAt,
-    windows: [{ id: "weekly", kind: "weekly" as const, label: "Weekly", usedPercent: 30 }],
-  };
-  return [
+const at = DateTime.formatIso(DateTime.makeUnsafe("2026-12-08T12:00:00Z"));
+const later = DateTime.formatIso(DateTime.makeUnsafe("2026-12-08T12:06:00Z"));
+const host = EnvironmentId.make("host");
+const peer = EnvironmentId.make("peer");
+const choice = { version: 1 as const, environmentId: host, label: "Host Mac", savedAt: at };
+const source = (
+  checkedAt = at,
+  email = "account@example.com",
+  usedPercent = 42,
+): UsageLimitSourceSnapshot => ({
+  id: UsageLimitSourceId.make("hub"),
+  kind: "cliproxy",
+  label: "Hub",
+  checkedAt,
+  accounts: [
     {
-      id: UsageLimitSourceId.make("hub"),
-      label: "Local hub",
-      kind: "cliproxy",
-      checkedAt,
-      accounts: [
-        {
-          id: name,
-          driver: ProviderDriverKind.make("codex"),
-          email: `${name}@example.com`,
-          usageLimits,
+      id: "account",
+      driver: ProviderDriverKind.make("codex"),
+      email,
+      usageLimits: {
+        checkedAt,
+        windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent }],
+      },
+    },
+  ],
+});
+const snapshot: FleetUsageSnapshot = {
+  version: 1,
+  gatheredAt: at,
+  machines: [
+    {
+      environmentId: peer,
+      label: "Peer Mac",
+      readAt: at,
+      sources: [source()],
+      providers: [],
+      lastReachedAt: at,
+      unreachableSince: later,
+    },
+  ],
+};
+function fleet(): LimitPresentations {
+  return new Map([
+    [
+      host,
+      {
+        entry: { target: { label: "Host Mac" } },
+        connection: { phase: "connected" },
+        serverConfig: {
+          providers: [],
+          mtalkUsageHost: choice,
+          mtalkUsageGathering: true,
+          mtalkFleetUsage: snapshot,
         },
+      },
+    ],
+  ]);
+}
+it("adds persisted readings from a sleeping Mac even when the viewer only connects to its host", () => {
+  const selected = selectUsageHost(fleet());
+  expect(selected.reason).toBeNull();
+  expect(collectLimitAccounts(selected.presentations).map((account) => account.email)).toEqual([
+    "account@example.com",
+  ]);
+  expect(selected.presentations.get(peer)?.serverConfig?.mtalkUsageReachability).toEqual({
+    lastReachedAt: at,
+    unreachableSince: later,
+  });
+  expect(collectLimitAccounts(selected.presentations)[0]?.redeem).toBeNull();
+  expect(
+    selectUsageHost(selected.presentations).presentations.get(peer)?.serverConfig
+      ?.usageLimitSources,
+  ).toEqual([source()]);
+});
+it("keeps a fresher direct reading of the same account and never filters a different account", () => {
+  const all = new Map(fleet());
+  all.set(peer, {
+    entry: { target: { label: "Peer Mac" } },
+    connection: { phase: "connected" },
+    serverConfig: {
+      providers: [],
+      usageLimitSources: [
+        source(later, "account@example.com", 24),
+        { ...source(later, "other@example.com"), id: UsageLimitSourceId.make("other") },
       ],
     },
-    {
-      id: UsageLimitSourceId.make("agy"),
-      label: "agy",
-      kind: "agy",
-      checkedAt,
-      accounts: [],
-      ownAgyUsage: usageLimits,
+  });
+  const accounts = collectLimitAccounts(all);
+  expect(accounts.map((account) => account.email)).toEqual([
+    "account@example.com",
+    "other@example.com",
+  ]);
+  expect(accounts[0]?.limits.windows[0]?.usedPercent).toBe(24);
+});
+it("lets a newer host reading beat an older direct one", () => {
+  const all = new Map(fleet());
+  all.set(peer, {
+    entry: { target: { label: "Peer Mac" } },
+    connection: { phase: "connected" },
+    serverConfig: {
+      providers: [],
+      usageLimitSources: [source("2026-12-08T11:00:00Z", "account@example.com", 10)],
     },
-    { id: UsageLimitSourceId.make("http"), label: "Quota", kind: "http", checkedAt, accounts: [] },
-  ];
-}
-function fleet(...args: readonly unknown[]): LimitPresentations {
-  const host = args.length === 0 ? choice : args[0];
-  return new Map(
-    [first, second].map((id) => [
-      id,
-      {
-        entry: { target: { label: `${id} Mac` } },
-        connection: { phase: "connected" },
-        serverConfig: { providers: [], usageLimitSources: sources(id), mtalkUsageHost: host },
-      },
-    ]),
-  );
-}
-describe("usage host selection", () => {
-  it("filters hubs and own agy at the shared merge while retaining HTTP sources", () => {
-    const view = selectUsageHost(fleet());
-    expect(view.reason).toBeNull();
-    expect(collectLimitAccounts(fleet()).map((row) => row.email ?? row.displayName)).toEqual([
-      "cedar@example.com",
-      "cedar Mac",
-    ]);
-    expect(
-      view.presentations.get(second)?.serverConfig?.usageLimitSources?.map((source) => source.kind),
-    ).toEqual(["agy", "http"]);
-    expect(fleet().get(second)?.serverConfig?.usageLimitSources).toHaveLength(3);
   });
-  it("falls back for an unreachable, never paired, or retired host", () => {
-    const all = new Map(fleet());
-    all.delete(first);
-    expect(selectUsageHost(all).reason).toBe("unreachable");
-    expect(collectLimitAccounts(all).map((row) => row.email ?? row.displayName)).toEqual([
-      "birch@example.com",
-      "birch Mac",
-    ]);
-    const disconnected = new Map(fleet());
-    disconnected.set(first, {
-      ...disconnected.get(first)!,
-      connection: { phase: "disconnected" },
-    });
-    expect(selectUsageHost(disconnected).reason).toBe("unreachable");
-    expect(collectLimitAccounts(disconnected).map((row) => row.email ?? row.displayName)).toEqual([
-      "birch@example.com",
-      "birch Mac",
-    ]);
+  expect(collectLimitAccounts(all)[0]?.limits.windows[0]?.usedPercent).toBe(42);
+});
+it("manual selection ignores host snapshots, and old Macs keep the freshest-wins merge", () => {
+  expect(collectLimitAccounts(selectUsageHost(fleet(), true).presentations)).toEqual([]);
+  const all = new Map(fleet());
+  all.set(host, {
+    ...all.get(host)!,
+    serverConfig: { providers: [], mtalkUsageHost: choice, usageLimitSources: [source()] },
   });
-  it("falls back when the host has no readable hub account, including an empty fallback", () => {
-    const all = new Map(fleet());
-    all.set(first, {
-      ...all.get(first)!,
-      serverConfig: { providers: [], mtalkUsageHost: choice, usageLimitSources: [] },
-    });
-    expect(selectUsageHost(all).reason).toBe("unreadable");
-    expect(collectLimitAccounts(all).some((row) => row.email === "birch@example.com")).toBe(true);
-    all.delete(second);
-    expect(collectLimitAccounts(all)).toEqual([]);
-    expect(selectUsageHost(all).reason).toBe("unreadable");
+  all.set(peer, {
+    entry: { target: { label: "Peer Mac" } },
+    connection: { phase: "connected" },
+    serverConfig: { providers: [], usageLimitSources: [source(later, "account@example.com", 12)] },
   });
-  it("stops hiding other Macs once the host's hub reading falls behind theirs", () => {
-    const all = new Map(fleet());
-    const newer = "2026-12-04T00:16:00.000Z";
-    all.set(second, {
-      ...all.get(second)!,
-      serverConfig: {
-        providers: [],
-        mtalkUsageHost: choice,
-        usageLimitSources: sources(second).map((source) => ({ ...source, checkedAt: newer })),
-      },
-    });
-    expect(selectUsageHost(all).reason).toBe("stale");
-    expect(collectLimitAccounts(all).some((row) => row.email === "birch@example.com")).toBe(true);
+  expect(collectLimitAccounts(all)[0]?.limits.windows[0]?.usedPercent).toBe(12);
+});
+it("a newer dated clear beats a retained host choice", () => {
+  const all = new Map(fleet());
+  const clear = { ...choice, environmentId: null, label: null, savedAt: later };
+  all.set(peer, {
+    entry: { target: { label: "Peer Mac" } },
+    serverConfig: { providers: [], mtalkUsageHost: clear },
   });
-  it.each([undefined, null, { ...choice, version: 2 }])(
-    "merges every Mac for unset or unknown data %j",
-    (host) => {
-      expect(selectUsageHost(fleet(host)).reason).toBeNull();
-      expect(collectLimitAccounts(fleet(host))).toHaveLength(4);
-    },
-  );
-  it("manual environment selection overrides the host for that view", () => {
-    const view = selectUsageHost(new Map([...fleet()].filter(([id]) => id === second)), true);
-    expect(view.choice).toBeNull();
-    expect(collectLimitAccounts(view.presentations)).toHaveLength(2);
-  });
-  it("newest save wins disagreements, including an explicit clear", () => {
-    const all = new Map(fleet());
-    const newest = {
-      ...choice,
-      environmentId: null,
-      label: null,
-      savedAt: "2026-12-04T00:01:00.000Z",
-    };
-    all.set(second, {
-      ...all.get(second)!,
-      serverConfig: { ...all.get(second)!.serverConfig!, mtalkUsageHost: newest },
-    });
-    expect(latestUsageHost(all)).toEqual(newest);
-    expect(collectLimitAccounts(all)).toHaveLength(4);
-    const picked = {
-      ...choice,
-      environmentId: second,
-      label: "Birch Mac",
-      savedAt: "2026-12-04T00:02:00.000Z",
-    };
-    all.set(second, {
-      ...all.get(second)!,
-      serverConfig: { ...all.get(second)!.serverConfig!, mtalkUsageHost: picked },
-    });
-    expect(latestUsageHost(all)).toEqual(picked);
-    expect(collectLimitAccounts(all).map((row) => row.email ?? row.displayName)).toEqual([
-      "birch@example.com",
-      "birch Mac",
-    ]);
-  });
+  expect(latestUsageHost(all)).toEqual(clear);
 });
 
-it("uses the host retained readings when nothing is connected, then switches to connected fallback when a Mac returns", () => {
-  const all = new Map(
-    [...fleet()].map(([id, presentation]) => [
-      id,
-      { ...presentation, connection: { phase: "disconnected" } },
-    ]),
-  );
-  expect(latestUsageHost(all)).toEqual(choice);
-  expect(selectUsageHost(all).reason).toBeNull();
-  expect(collectLimitAccounts(all).map((row) => row.email ?? row.displayName)).toEqual([
-    "cedar@example.com",
-    "cedar Mac",
-  ]);
-  all.set(second, {
-    ...all.get(second)!,
-    connection: { phase: "connected" },
-    serverConfig: { ...all.get(second)!.serverConfig!, mtalkUsageHost: undefined },
-  });
-  expect(latestUsageHost(all)).toEqual(choice);
-  expect(selectUsageHost(all).reason).toBe("unreachable");
-  expect(collectLimitAccounts(all).map((row) => row.email ?? row.displayName)).toEqual([
-    "birch@example.com",
-    "birch Mac",
-  ]);
-});
-it.each([null, choice])(
-  "manual selection preserves disconnected Macs' retained readings regardless of the fleet host: %j",
-  (configuredHost) => {
-    const all = new Map(
-      [...fleet(configuredHost)].map(([id, presentation]) => [
-        id,
-        { ...presentation, connection: { phase: "disconnected" } },
-      ]),
-    );
-    const selected = selectUsageHost(all, true);
-    expect(selected.reason).toBeNull();
-    expect(collectLimitAccounts(selected.presentations)).toHaveLength(4);
-  },
-);
-it.each(["invalid", "+999999-01-01T00:00:00Z"])(
-  "ignores an invalid savedAt without letting it beat valid choices: %s",
+it.each(["invalid", "+999999-01-01T00:00:00.000Z"])(
+  "ignores invalid savedAt %s when electing a host",
   (savedAt) => {
-    const invalid = { ...choice, savedAt };
-    expect(latestUsageHost(fleet(invalid))).toBeNull();
     const all = new Map(fleet());
-    all.set(second, {
-      ...all.get(second)!,
-      serverConfig: { ...all.get(second)!.serverConfig!, mtalkUsageHost: invalid },
+    all.set(peer, {
+      entry: { target: { label: "Peer Mac" } },
+      serverConfig: { providers: [], mtalkUsageHost: { ...choice, environmentId: peer, savedAt } },
     });
     expect(latestUsageHost(all)).toEqual(choice);
   },
 );
-
-it.each(["connected", "disconnected"])(
-  "host filtering keeps private Antigravity rows and notices suppressed on a %s non-host Mac",
-  (phase) => {
-    const third = EnvironmentId.make("aspen");
-    for (const unavailable of [false, true]) {
-      const all = new Map(fleet());
-      const privateLimits = {
-        checkedAt,
-        windows: unavailable
-          ? []
-          : [{ id: "weekly", kind: "weekly" as const, label: "Weekly", usedPercent: 99 }],
-        ...(unavailable
-          ? {
-              unavailable: {
-                reason: "unsupported" as const,
-                message: "Sign in with Google to see Antigravity limits.",
-              },
-            }
-          : {}),
-      };
-      const provider: ServerProvider = {
-        instanceId: ProviderInstanceId.make("agy"),
-        driver: ProviderDriverKind.make("antigravity"),
-        enabled: true,
-        installed: true,
-        version: null,
-        status: "ready",
-        auth: { status: "authenticated" },
-        checkedAt,
-        models: [],
-        slashCommands: [],
-        skills: [],
-        usageLimits: privateLimits,
-      };
-      all.set(second, {
-        ...all.get(second)!,
-        connection: { phase },
-        serverConfig: {
-          ...all.get(second)!.serverConfig!,
-          providers: [provider],
-          usageLimitSources: [{ ...sources("birch")[1]!, error: "Non-host agy error" }],
-        },
-      });
-      if (phase === "disconnected") {
-        all.set(first, {
-          ...all.get(first)!,
-          serverConfig: { providers: [], usageLimitSources: [], mtalkUsageHost: choice },
-        });
-        all.set(third, {
-          entry: { target: { label: "Aspen Mac" } },
-          connection: { phase: "connected" },
-          serverConfig: { providers: [], usageLimitSources: sources("aspen") },
-        });
-      }
-      const selected = selectUsageHost(all);
-      expect(selected.reason).toBe(phase === "connected" ? null : "unreadable");
-      expect(
-        collectLimitAccounts(selected.presentations).some(
-          (account) =>
-            account.driver === "antigravity" &&
-            account.environments.some((entry) => entry.environmentId === second),
-        ),
-      ).toBe(false);
-      expect(
-        collectLimitNotices(selected.presentations).filter(
-          (notice) =>
-            notice.includes("birch") ||
-            notice.includes("Non-host agy error") ||
-            notice.includes("Sign in with Google"),
-        ),
-      ).toEqual([]);
-    }
-  },
-);
-
-it("with nothing connected and no retained host accounts, falls back over retained readings or shows the existing empty state", () => {
-  const all = new Map(
-    [...fleet()].map(([id, presentation]) => [
-      id,
-      { ...presentation, connection: { phase: "disconnected" } },
-    ]),
-  );
-  all.set(first, {
-    ...all.get(first)!,
-    serverConfig: { providers: [], mtalkUsageHost: choice, usageLimitSources: [] },
-  });
-  expect(selectUsageHost(all).reason).toBe("unreadable");
-  expect(collectLimitAccounts(all).map((row) => row.email ?? row.displayName)).toEqual([
-    "birch@example.com",
-    "birch Mac",
-  ]);
-  all.delete(first);
-  expect(selectUsageHost(all).reason).toBe("unreadable");
-  expect(collectLimitAccounts(all)).toHaveLength(2);
-  all.set(second, {
-    ...all.get(second)!,
-    serverConfig: { providers: [], mtalkUsageHost: choice, usageLimitSources: [] },
-  });
-  expect(selectUsageHost(all).reason).toBe("unreadable");
-  expect(collectLimitAccounts(all)).toEqual([]);
-});

@@ -257,6 +257,11 @@ it.effect("reads a management key from its secret provider", () => {
   });
   return Effect.gen(function* () {
     const sources = yield* UsageLimitSources.make;
+    yield* sources.refreshIfOlderThan(5 * 60_000);
+    yield* Effect.all(
+      [sources.refreshIfOlderThan(5 * 60_000), sources.refreshIfOlderThan(5 * 60_000)],
+      { concurrency: 2 },
+    );
     const snapshots = yield* sources.streamChanges.pipe(
       Stream.filter((next) => next.length > 0),
       Stream.runHead,
@@ -270,9 +275,12 @@ it.effect("reads a management key from its secret provider", () => {
       },
     ]);
     expect(authorizations).toEqual(["Bearer resolved-key"]);
+    yield* TestClock.adjust("1 minute");
+    expect(authorizations).toEqual(["Bearer resolved-key", "Bearer resolved-key"]);
   }).pipe(
     Effect.provide([
       ServerSettings.layerTest({
+        backgroundActivity: { profile: "performance", overrides: {} },
         usageLimitSources: {
           [UsageLimitSourceId.make("resolved-hub")]: {
             kind: "cliproxy",
@@ -289,7 +297,7 @@ it.effect("reads a management key from its secret provider", () => {
         },
       }),
       Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-        shouldRunScopeWork: () => Effect.succeed(false),
+        shouldRunScopeWork: () => Effect.succeed(true),
       }),
       Layer.succeed(SecretResolver.SecretResolver, {
         label: (provider) => Effect.succeed(provider),
@@ -862,7 +870,8 @@ it.effect(
         Stream.runForEach((snapshot) => Queue.offer(emissions, snapshot)),
         Effect.forkScoped,
       );
-      // Wait for the startup refresh to settle before exercising subsequent refreshes and settings edits.
+      // Read on demand before exercising subsequent refreshes and settings edits.
+      yield* sources.refresh;
       const initial = yield* Queue.take(emissions);
       expect(initial[0]?.accounts[0]?.usageLimits.windows[0]?.usedPercent).toBe(35);
       const initialCheckedAt = initial[0]!.checkedAt;
@@ -1009,6 +1018,7 @@ it.effect(
         Effect.forkScoped,
       );
 
+      yield* sources.refresh.pipe(Effect.forkScoped);
       yield* Deferred.await(allInitialReadsStarted);
       // Publish the new source while the watcher's initial getSettings is still in flight.
       initialPhase = false;
@@ -1082,6 +1092,7 @@ it.effect(
         Stream.runForEach((snapshot) => Queue.offer(emissions, snapshot)),
         Effect.forkScoped,
       );
+      yield* sources.refresh;
       const initial = yield* Queue.take(emissions);
       expect(initial[0]?.error).toBe("Could not read the management key from its secret provider.");
       expect(pollCount).toBe(0);
@@ -1179,3 +1190,57 @@ it.effect("editing a hub source clears its refused management key", () => {
     ]),
   );
 });
+
+it.effect("loads a configured hub once on an unviewed Mac before finding its reset", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW);
+    let current: ReadonlyArray<UsageLimitSourceSnapshot> = [];
+    const reads: number[] = [];
+    const lookup = (endpoint: string) =>
+      UsageLimitSources.UsageLimitResetFallback.pipe(
+        Effect.flatMap((reset) =>
+          reset.resetAt(ProviderDriverKind.make("claudeAgent"), endpoint, null),
+        ),
+        Effect.provide(
+          UsageLimitSources.layerResetFallback.pipe(
+            Layer.provide(
+              Layer.mock(UsageLimitSources.UsageLimitSources)({
+                current: Effect.sync(() => current),
+                refreshIfOlderThan: (age) =>
+                  Effect.sync(() => {
+                    reads.push(age);
+                    current = [
+                      { ...hub([{ windows: [spent("five_hour", 2)] }]), origin: "http://hub.test" },
+                    ];
+                  }),
+                cooldownResetAt: () => Effect.succeed(null),
+              }),
+            ),
+            Layer.provide(
+              ServerSettings.layerTest({
+                usageLimitSources: {
+                  [UsageLimitSourceId.make("hub")]: {
+                    kind: "cliproxy",
+                    url: "http://hub.test/management.html",
+                    enabled: true,
+                    managementKey: "",
+                  },
+                  [UsageLimitSourceId.make("disabled")]: {
+                    kind: "cliproxy",
+                    url: "http://disabled.test",
+                    enabled: false,
+                    managementKey: "",
+                  },
+                },
+              }),
+            ),
+          ),
+        ),
+      );
+    expect(yield* lookup("http://other.test")).toBeNull();
+    expect(yield* lookup("http://disabled.test")).toBeNull();
+    expect(reads).toEqual([]);
+    expect(yield* lookup("http://hub.test")).toBe(at(2));
+    expect(reads).toEqual([60_000]);
+  }),
+);

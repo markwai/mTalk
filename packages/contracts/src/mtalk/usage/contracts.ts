@@ -31,6 +31,7 @@ export const UsageHubAccountState = Schema.Struct({
 export type UsageHubAccountState = typeof UsageHubAccountState.Type;
 
 export const MTALK_USAGE_WS_METHODS = {
+  mtalkUsageGather: "mtalk.usage.gather",
   mtalkHubAccountsList: "mtalk.usage.hubAccounts.list",
   mtalkHubAccountsCommand: "mtalk.usage.hubAccounts.command",
   mtalkUsageDetect: "mtalk.usage.detect",

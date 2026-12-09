@@ -8,6 +8,7 @@ import * as MtalkAppConfig from "./mtalk/app/MtalkConfigService.ts";
 import * as WorkstreamOrganizer from "./mtalk/workstreams/WorkstreamOrganizer.ts";
 import * as WorkstreamRpc from "./mtalk/workstreams/rpc.ts";
 import { readAboutBuildInfo } from "./mtalk/remote/MtalkUpdateService.ts";
+import * as UsageGathering from "./mtalk/usage/UsageGathering.ts";
 import { usageHostConfigUpdates } from "./mtalk/usage/hostConfigStream.ts";
 import { makeUsageDetection } from "./mtalk/usage/usageDetection.ts";
 import {
@@ -561,6 +562,8 @@ const withLateConfigDiscovery = <E, R>(
             return [{ ...current, ...event.payload }, [event]];
           case "providerStatuses":
             return [{ ...current, providers: event.payload.providers }, [event]];
+          case "mtalkFleetUsageUpdated":
+            return [{ ...current, mtalkFleetUsage: event.payload }, [event]];
           case "settingsUpdatedWithLabel": {
             const updated = { ...current, ...event.event.payload };
             if (event.label === current.environment.label) return [updated, [event.event]];
@@ -2129,6 +2132,7 @@ export const layerWsRpc = (
             );
       const usage = yield* UsageService.UsageService;
       const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
+      const usageGathering = yield* Effect.serviceOption(UsageGathering.UsageGathering);
       const usageDetection = yield* makeUsageDetection;
       const worktreeSetupTracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
       const projectCloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
@@ -2651,6 +2655,10 @@ export const layerWsRpc = (
           secretRequestReferences: true,
           mtalkBuild,
           mtalkUsageDetection: true,
+          mtalkUsageGathering: Option.isSome(usageGathering),
+          mtalkFleetUsage: Option.isSome(usageGathering)
+            ? yield* usageGathering.value.current
+            : undefined,
           mtalkHubAccounts: true,
           ...(yield* withProfile((profile) => profile.usageHostState).pipe(
             Effect.orElseSucceed(() => ({
@@ -3453,7 +3461,11 @@ export const layerWsRpc = (
             if (input.limitsOnly === true) {
               yield* Effect.all(
                 [
-                  input.instanceId === undefined ? usageLimitSources.refresh : Effect.void,
+                  input.instanceId === undefined
+                    ? input.fresh === true
+                      ? usageLimitSources.refresh
+                      : usageLimitSources.refreshIfOlderThan(5 * 60_000)
+                    : Effect.void,
                   providerRegistry.refreshUsageLimits(input.instanceId, {
                     fresh: input.fresh === true,
                   }),
@@ -3761,6 +3773,10 @@ export const layerWsRpc = (
         [WS_METHODS.mtalkFleetStatus]: () => withFleet((fleet) => fleet.status()),
         [WS_METHODS.mtalkFleetUpdateConfig]: (input) =>
           withFleet((fleet) => fleet.updateConfig(input)),
+        [WS_METHODS.mtalkUsageGather]: () =>
+          Option.isSome(usageGathering)
+            ? usageGathering.value.gather
+            : Effect.fail(new FleetError({ message: "Usage gathering unavailable." })),
         [WS_METHODS.mtalkFleetSyncNow]: () => withFleet((fleet) => fleet.syncNow()),
         [WS_METHODS.mtalkFleetListRepos]: () => withFleet((fleet) => fleet.listRepos()),
         [WS_METHODS.mtalkFleetUpsertRepo]: (input) => withFleet((fleet) => fleet.upsertRepo(input)),
@@ -4717,6 +4733,21 @@ export const layerWsRpc = (
                 })),
               );
 
+              const usageGatheringUpdates =
+                Option.isNone(usageGathering) || input.mtalkFleetUsage !== true
+                  ? Stream.empty
+                  : Stream.concat(
+                      Stream.succeed(config.mtalkFleetUsage),
+                      usageGathering.value.changes,
+                    ).pipe(
+                      Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+                      Stream.drop(1),
+                      Stream.map((snapshot) => ({
+                        version: 1 as const,
+                        type: "mtalkFleetUsageUpdated" as const,
+                        payload: snapshot,
+                      })),
+                    );
               const hostUpdates = Option.match(profileServiceOption, {
                 onNone: () => Stream.empty,
                 onSome: (profile) =>
@@ -4731,7 +4762,7 @@ export const layerWsRpc = (
                   ),
               });
               const liveUpdates = Stream.merge(
-                Stream.merge(keybindingsUpdates, hostUpdates),
+                Stream.merge(Stream.merge(keybindingsUpdates, hostUpdates), usageGatheringUpdates),
                 Stream.merge(
                   providerStatuses,
                   Stream.merge(
