@@ -17,6 +17,8 @@ import { cn } from "~/lib/utils";
 import type { EnvironmentPresentation } from "~/state/environments";
 import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
 import { peerLinkEnvironment } from "~/state/peerLinks";
+import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
+import { Badge } from "../ui/badge";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useClientSettings } from "../../hooks/useSettings";
 import { accessConfig } from "../auth/ConnectAgentSurface";
@@ -636,7 +638,7 @@ function linksNote(node: FleetEnvironmentNode, gt: GT): string | null {
   }
   switch (node.outgoing) {
     case "off":
-      return gt`To link from ${{ label: node.label }}, turn on Linked environments in its Labs settings.`;
+      return gt`To link from ${{ label: node.label }}, turn on Fleet links on this Mac in Settings → Environments.`;
     case "unknown":
       return gt`This app may not read the links ${{ label: node.label }} holds.`;
     case "error":
@@ -850,6 +852,8 @@ function LinkDetails({
   const canUnlink = useAtomValue(
     peerLinkEnvironment.unlink.permissionAtom(edge.sourceEnvironmentId),
   );
+  const fleetIds = useFleetEnvironmentIds();
+  const isFleetLink = fleetIds.has(edge.sourceEnvironmentId) && fleetIds.has(link.environmentId);
   const { busy, forget } = useForgetPeerLink(edge.sourceEnvironmentId, link);
   const access = accessConfig[link.access];
   const when = (value: DateTime.Utc) =>
@@ -882,12 +886,17 @@ function LinkDetails({
           </button>
         </h3>
         <div className="flex items-center gap-2">
-          {onLinkBack ? (
+          {isFleetLink ? (
+            <Badge variant="outline" size="sm">
+              <T>Linked via fleet</T>
+            </Badge>
+          ) : null}
+          {onLinkBack && !isFleetLink ? (
             <Button size="xs" variant="outline" onClick={onLinkBack}>
               {gt({ context: "button: also link the second machine to the first one" })`Link back…`}
             </Button>
           ) : null}
-          {canUnlink ? (
+          {canUnlink && !isFleetLink ? (
             <Button
               size="xs"
               variant="destructive-outline"

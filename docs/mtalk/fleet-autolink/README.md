@@ -1,6 +1,6 @@
 # Fleet Auto-Link
 
-> **Status:** Signed off 2026-12-08. Not built. Two landings: L1 token check, L2 everything else.
+> **Status:** Shipped 2026-12-09 (L1 + L2). Two landings: L1 token check, L2 everything else.
 
 ## 1. Problem & Goal
 
@@ -123,3 +123,27 @@ mTalk lands directly on `main` (no PRs).
 
 - `requireDeviceApproval` is saved and shown but never enforced (`apps/server/src/mtalk/remote/FleetProfileService.ts:84`). Follow-up: enforce or remove.
 - `docs/mtalk/remote-environments/SETUP.md` says Connect all establishes peer links; rewritten in L2.
+
+## 9. Implementation
+
+### L1 — Token audience, full exchange fence, and single-flight refresh
+
+- `packages/shared/src/mtalk/githubApp.ts`: `fetchGitHubUser` reads `X-OAuth-Client-Id` from the existing GitHub `/user` response; `refreshGitHubDeviceTokens` adds a bounded timeout.
+- `apps/server/src/mtalk/remote/FleetProfileService.ts`: `verifyOwnerToken` compares `X-OAuth-Client-Id` to the Mac's configured `githubClientId` and refuses mismatches/PATs with HTTP 403 (`github_app_mismatch`); `checkAuthFence` exposes the owner/generation fence; `getValidAccessToken` serializes refreshes through a `Semaphore(1)` with a generation/token-version guard so concurrent callers trigger one refresh and sign-out never resurrects tokens.
+- `apps/server/src/mtalk/remote/FleetAuthHttp.ts`: checks `profile.checkAuthFence(verified.fence)` before and after minting `peer-link` and `client` pairing codes, revoking the minted link if the fence broke concurrently.
+
+### L2 — Auto-link reconciler, fleet link UIs, removal, and automatic search host
+
+- **Contracts & client-runtime:**
+  - `packages/contracts/src/mtalk/remote.ts`, `packages/contracts/src/mtalk/usage/host.ts`, `packages/contracts/src/rpc.ts`, `packages/contracts/src/clientRpcPermissions.ts`, `packages/client-runtime/src/mtalk/remote.ts`: added `autoLink` on `MtalkPublishedEnvironment`, `MtalkRemovedEnvironment`, `MtalkFleetAutoLinkStatus`, `removedFromFleet` / `autoLinkStatuses` on `MtalkProfileStatus`, optional `access` on fleet exchange requests (preserving fenced links), `automatic` flag on `UsageHostChoice` / `FleetSearchHostChoice`, and `mtalk.profile.removeEnvironment` / `mtalk.profile.rejoinFleet` RPCs.
+- **Config repo & host file helpers:**
+  - `packages/shared/src/mtalk/githubApp.ts`: 409/422 SHA-refresh retry on all writes/deletes; `removed/<id>.json` marker write/clear/list with marker precedence over `environments/<id>.json`; `removeEnvironmentFromRepo` (marker first, then delete); deterministic `pickAutomaticSearchHost`.
+  - `apps/server/src/mtalk/usage/hostFile.ts`: `automatic` flag support and conditional `shouldReplace` so concurrent automatic writes never clobber an explicit user pick.
+- **Server reconciler, removal & CLI:**
+  - `apps/server/src/mtalk/remote/FleetAutoLinkReconciler.ts`: fork-only reconciler (no hooks in `apps/server/src/peer/*`) running on server start, fleet changes, every sync, and when `linkedEnvironmentsEnabled` turns on; performs one authenticated `POST /mcp` probe per existing link (relinking on 401), unlinks before relinking, preserves fenced link access levels, and skips offline / plain-http LAN Macs.
+  - `apps/server/src/mtalk/remote/FleetProfileService.ts`: marker-checked sync (never republishes a marked Mac, deletes resurrected files), D6 revoke-all-on-removal (inbound peer-link sessions, unspent `peer-link:` pairing links, feed tokens, fence bump), D1 sign-out removal, rejoin marker clear, and D5 automatic search host pick / re-pick / "Use automatic".
+  - `apps/server/src/mtalk/remote/cli.ts`: `mtalk profile remove [--environment-id <id>]`, `mtalk profile join`, D1 removal on `mtalk profile logout`, and marker clear + `autoLink: true` on `mtalk profile login`.
+- **Web, Desktop & Mobile UIs:**
+  - `apps/web/src/mtalk/RemoteFleetPanel.tsx`: removed silent link step from Connect / Connect all, added D3 "Fleet links on this Mac" switch, Remove / Remove this Mac / Join fleet actions, D1 sign-out confirmation, D2 stolen-Mac guidance, and per-Mac auto-link skip/error reasons.
+  - `apps/web/src/mtalk/FleetSearchHostSection.tsx` & `apps/mobile/src/mtalk/FleetSearchHost.tsx`: shows `<Mac> (automatic)` and replaces "Clear search host" with "Use automatic".
+  - `apps/web/src/components/settings/{LabsSettingsPanel,settingsSearch,LinkedEnvironmentsSettings,EnvironmentsMapDetails,LinkSeveralEnvironments}.*` and `apps/mobile/src/{mtalk/GitHubFleetSection,features/settings/ThreadSettingsSections,features/connection/LinkedEnvironmentsSection,features/connection/LinkSeveralEnvironments}.tsx`: removed Labs toggle in mTalk, redirected off-state errors to Settings → Environments, added "Linked via fleet" and hid Forget/Unlink/Link back for fleet Macs, excluded fleet Macs from "Link several", and added phone-direct Remove (D4) and stolen-Mac guidance (D2).

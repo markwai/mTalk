@@ -23,6 +23,7 @@ import { peerLinkEnvironment, useLinkableMachines, useLinkBackOffers } from "~/s
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentsWithScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -88,10 +89,15 @@ export function LinkSeveralEnvironmentsDialog({
     (environment) => environment.environmentId === environmentId,
   )?.label;
   const known = useLinkableMachines(environmentId, open);
+  const fleetIds = useFleetEnvironmentIds();
+  const isSourceInFleet = fleetIds.has(environmentId);
+  const nonFleet = known.filter(
+    (machine) => !(isSourceInFleet && fleetIds.has(machine.environmentId)),
+  );
   const machines =
     presetOnly && preset !== undefined
-      ? known.filter((machine) => preset.includes(machine.environmentId))
-      : known;
+      ? nonFleet.filter((machine) => preset.includes(machine.environmentId))
+      : nonFleet;
   // The same shared list `useLinkableMachines` reads `linked` from.
   const links = useEnvironmentQuery(
     open ? peerLinkEnvironment.list({ environmentId, input: {} }) : null,

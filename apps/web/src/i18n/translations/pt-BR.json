@@ -272,10 +272,10 @@
     " precise de uma atualização para ler threads vinculadas."
   ],
   "7e59fcb08a09e02e": ["Ambientes vinculados está desativado em ", ["via"]],
-  "568fddcf0fabb55d": [
-    "Ative em Configurações → Labs de ",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
     ["via"],
-    " para ler threads das máquinas vinculadas a ele."
+    "'s Settings → Environments to read threads on the machines it links to."
   ],
   "8c390d604223f58f": [["via"], " não está mais vinculado a ", ["label"]],
   "3a6f11d4be6c0bfe": [
@@ -5853,6 +5853,16 @@
   "6cd96f5df77bdddd": "abaixo do ritmo",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% restante"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% em ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " redefinido às ", ["time"], ", sem leitura desde então"],
+  "37666f923f5c0a7b": ["Em ", ["time"]],
+  "0124224f61475edb": ["Em ", ["time"], " · ", ["mac"], " não está conectado"],
+  "d5841ca951e154b3": [
+    "Em ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " pausou as verificações (bloqueado, na bateria ou ocioso)"
+  ],
   "0bb31efa69b62247": "Ver ambiente",
   "f79fceddc0490be3": "Ler threads, status, checkpoints e configuração.",
   "d4d523fadb7d9297": "Operar tarefas",
@@ -9331,10 +9341,11 @@
   "3c508acf751e65ff": "Conteúdo gravado depois",
   "d3d4906c67de01ee": "Explorador de Arquivos",
   "3a046338454e5d36": "Arquivos",
-  "f228c4999fe197a4": [
-    "Remover o host de pesquisa? ",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "8ade96131db0caf5": [
+    "Use the automatic search host? If another Mac is chosen, ",
     ["host"],
-    " para de espelhar os outros Macs e descarta o que espelhou. A busca na frota mostrará só o que cada Mac indexou sozinho."
+    " stops mirroring the other Macs and drops what it mirrored."
   ],
   "a7c73e2d7141807e": [
     "Trocar o host de pesquisa? ",
@@ -9382,8 +9393,9 @@
     " não está conectado deste dispositivo. Até lá, a pesquisa da frota mostra apenas o índice deste Mac."
   ],
   "25e3e067aeee37b9": "Entre no GitHub em um Mac conectado para escolher o host de pesquisa.",
+  "41c6d3ee349648fe": "Search host (automatic)",
   "82a4150fcce91c7c": "Tornar host de pesquisa",
-  "3b2b5e3714b720a2": "Remover host de pesquisa",
+  "89c133b9421d4e2d": "Use automatic",
   "712c3bfc26feaee1": [
     "Espelhado em ",
     {
@@ -9554,10 +9566,22 @@
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
-  "a6487a1c5737a863": "Signed out of GitHub Fleet",
+  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
+  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
+  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
+  "6a2fc01e2da20953": [
+    "Remove ",
+    ["label"],
+    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
+  ],
+  "a565bb14fc659479": "Removed this Mac from the fleet",
+  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
+  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
+  "326b6374b14171ef": "Rejoined the fleet",
+  "198498b7cfbdf767": "Could not rejoin the fleet",
+  "9883da8cda4e5a19": "Could not update fleet links setting",
   "4cd73ea58480e55a": "Selected config repository",
   "8619349a112de4e3": "mTalk Desktop",
-  "45712926cb2e7556": "mTalk Peer Link",
   "6e7b13e85e075f50": ["Conectado a ", ["label"]],
   "b7637d8c892a1582": ["Could not connect to ", ["label"]],
   "dfa1cca5d4b0dd82": "Make sure the machine is online and signed into the same GitHub account.",
@@ -9570,7 +9594,9 @@
   "2c8cee1ea2e04fdf": "Iv23...",
   "cf9b3f2f9b4b818a": "Code copied",
   "fbc74cf210629550": "Paste Cloudflare API token",
+  "e5c19108b5fbb34b": "Fleet links on this Mac",
   "f9f3f5a213e56730": "Nunca",
+  "5b7851c25acdca4e": "This Mac",
   "9c75ae23f1b323d3": "No endpoints",
   "37b0efe0fd4ad862": "Your mTalk Fleet",
   "9fab8e180f5f18e6": "Guided Fleet Setup",
@@ -9703,6 +9729,12 @@
   "c404674ac931b4cd": "Conectando…",
   "54a30779cf6fe4bf": "Connect Tunnel",
   "c1721cdac3a360db": "Use API token",
+  "3d291fc1679cc142": "Fleet links on this Mac",
+  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
+  "0637a117f285fe37": "This Mac was removed from the fleet",
+  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
+  "ca0801059c6c9172": "Joining…",
+  "e8f579df424e4e63": "Join fleet",
   "4f72af171206c3f1": "Macs da sua frota",
   "3d1aa7cb13dfa072": [
     "Last synced: ",
@@ -9724,7 +9756,11 @@
   "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
   "6b1da89bf7daab6e": "Atualizar",
   "90f46dbf8782cfde": "Conectar",
+  "235f25266f14adb6": "Removing…",
+  "809d555061380068": "Remove this Mac from fleet",
+  "111a44209dc6e701": "Remover",
   "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
+  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "fa19d6dfe885a810": "Confortável",
   "82489df317cb56f7": "Larga",
   "238e97d628be7d44": "Total",
@@ -12178,6 +12214,7 @@
   "9bdfe3b2dfeb36f3": "Reconectando ao ambiente. Tente novamente quando estiver conectado.",
   "13e193600720c760": "Chat paralelo não iniciado",
   "730c223883093527": "A thread anexada está em outra máquina",
+  "12fe2e1e946de12f": "Não foi possível enviar a mensagem.",
   "ea46833a09cc8dd7": "Remova os anexos e o contexto e envie novamente.",
   "d55b31cfbd775004": "Não foi possível iniciar um chat paralelo.",
   "1bd98f59414358a4": "Atualize este servidor antes de iniciar vários modelos.",
@@ -17633,10 +17670,10 @@
   "e39e295ef3422539": "Endereços",
   "cad025754d337625": "Vinculado",
   "1348ec7fbac528d1": "Último contato",
-  "d9a46f4bf2c1570d": [
-    "Para vincular a partir de ",
+  "18aebc8e2a7d376f": [
+    "To link from ",
     ["label"],
-    ", ative Ambientes vinculados nos ajustes de Labs dessa máquina."
+    ", turn on Fleet links on this Mac in Settings → Environments."
   ],
   "c1bca9ffd214ed5b": ["Este app não tem permissão para ler os vínculos de ", ["label"], "."],
   "33eebd6e0005965c": ["Não foi possível carregar os vínculos de ", ["label"], ": ", ["error"]],
@@ -17654,6 +17691,7 @@
     ]
   ],
   "5cba764120fbe2b0": "Não foi possível carregar os ambientes remotos",
+  "ce5be1dde602b583": "Linked via fleet",
   "fef2638aa5e797f4": "Mostrar erro completo",
   "66900542779613c5": ["\"", ["font"], "\" não é monoespaçada"],
   "dda62607690bac8e": "O código e o terminal precisam de uma fonte de largura fixa, então a fonte atual foi mantida.",
@@ -17946,7 +17984,6 @@
   "3c308ae0ad70a2b1": "Clique com o botão direito em uma thread para abri-la em sua própria janela.",
   "d5955ff43dc976f4": "Janelas destacadas de thread",
   "8d64869059ad6f90": "Links de convidado",
-  "1c1929d5704758d3": "Ambientes vinculados",
   "ad9aba10a0837534": "Execute workflows de várias etapas a partir de arquivos na pasta workflows da pasta mTalk deste servidor. Abra-os pela paleta de comandos. Enquanto estiver desativado, nada dessa pasta é executado; as execuções aguardam até que seja ativado novamente.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Quantas execuções ignoradas cada workflow mantém no histórico. Execuções ignoradas mais antigas são excluídas; execuções que fizeram algo são sempre mantidas.",
@@ -17970,16 +18007,6 @@
       "c": "Compartilhamento"
     },
     ". Desativar encerra todos os links de convidado."
-  ],
-  "b549ec3f9b40ee13": [
-    "Permite que os agentes daqui trabalhem nas suas outras máquinas, e os delas aqui. Ativado por padrão; vincule máquinas em",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Conexões"
-    },
-    ". Enquanto desativado, nada novo começa por um vínculo; as tarefas em execução terminam."
   ],
   "7a6d8583ef46648e": [
     "Permite que o painel Dispositivo reserve simuladores e emuladores do seu próprio pool",
@@ -18401,7 +18428,6 @@
   "ef0e6fc93fbefb08": ["Adicionar ", ["name"], " ao projeto"],
   "6d08f0285e2bbf34": "Adicionar pasta",
   "b7820a37d8ff1918": "Os repositórios dentro desta pasta fazem parte do projeto assim que estão lá. Adicione uma pasta para trazer um de outro lugar.",
-  "111a44209dc6e701": "Remover",
   "daafb41c2b3c066f": "No arquivo de workspace",
   "2c5c798252f91fdc": "Adicionar",
   "7e4d1ce9725c2327": "Rastreie um repositório ou uma pasta em qualquer lugar da máquina deste projeto.",
@@ -21690,7 +21716,7 @@
   "c5fe746ec731243f": "acessibilidade a11y leitor de tela nvda jaws voiceover orca narrador fala anunciar ler em voz alta mensagens atividade etapas",
   "6a6e92b79568d715": "acessibilidade a11y leitor de tela nvda jaws voiceover orca narrador título da janela título da aba alt tab barra de tarefas status da thread ordem trabalhando aprovação",
   "88a0f175a2ee5030": "beta compartilhar convidado convite link colega acompanhar t3 connect túnel",
-  "5100b41c18d510a4": "beta vincular outra máquina vps par agentes trabalham lá delegar",
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "250a9fc4b7e8bbda": "beta workflow execuções duráveis automação etapas agendamento webhook pasta",
   "ad9c3407cab83d7a": "workflow histórico retenção excluir antigas execuções ignoradas webhook history retention skipped runs",
   "7e4e0b984dd8e00d": "beta tab autocompletar prever próxima mensagem claude codex texto fantasma",
@@ -21837,6 +21863,7 @@
   "918229b38ab2c831": "Túnel de pré-visualização",
   "f3ad6fb1c4a347e5": "localhost loopback encaminhamento de portas abrir neste dispositivo abas navegador transmitir segurança port forwarding",
   "c9830652a255727f": "conexões servidor backend local remoto acesso administrativo permissões escopo links de pareamento código qr clientes autorizados sessões revogar endpoint",
+  "1c1929d5704758d3": "Ambientes vinculados",
   "7a08bf5ecf7df3eb": "vincular par outra máquina vps agentes trabalham lá transferir código de pareamento",
   "b1aab0016113493f": "adicionar parear backend host código ssh config agente túnel salvo mtalk",
   "4bfcc5874edbfbc4": "Balanceamento de carga",
@@ -23488,6 +23515,14 @@
     },
     " não está conectado deste dispositivo."
   ],
+  "d73d4211ed1e5b67": [
+    "O host de uso ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " não verificou recentemente, então leituras mais novas de outros Macs são exibidas."
+  ],
   "4e685a40d8f77f0b": [
     "O host de uso ",
     {
@@ -23523,17 +23558,27 @@
   "fc7078196d0bb164": "Alterações posteriores",
   "f049a7ca2f1b73aa": "Parte do contexto está indisponível. A atualização usa as conversas disponíveis.",
   "d9d84aa7a0a9bc8e": "Não foi possível atualizar · Tentar novamente",
-  "76c1674500820e19": "Enviar mensagem à frente",
-  "b7326de0fe9b21ed": "Fale com este fluxo de trabalho. Ele encaminha suas palavras a um membro ou inicia uma nova thread.",
+  "93578cfe5d20a3bc": "Enviar para",
+  "596b38c2805d5eea": ["Enviar para: ", ["title"]],
+  "5a436fcb8cbcf874": "Enviar para: Nova conversa",
+  "44550bc155701fc3": "Enviar para: Auto",
+  "8d81ee48e9646bb0": ["Em ", ["machine"], " · Abrir"],
+  "ab7b34934fb1e897": "Responder · Abrir",
+  "1020382de8eae1b5": "Respondeu agora",
+  "c07d238c71006bf3": "Nenhuma máquina disponível.",
+  "d919e993fe8f4827": "Não foi possível abrir o projeto do editor.",
+  "6430894448fc780e": "Preparando o editor…",
+  "c4edac8515496581": "Não foi possível recuperar os anexos após recarregar. Anexe-os novamente antes de tentar de novo.",
   "2754dc753fea2d3f": "Não foi possível atualizar ou enviar. Sua mensagem continua aqui. Confira a conexão com a máquina e tente novamente.",
-  "d8583c58f2958931": "Modelo padrão · Acesso completo · Pasta temporária",
+  "7c045ce5d700a836": "Escolhendo destino…",
+  "58a56cb3f0905132": "Mostrar mais",
+  "6b6100678b3fbe8b": "Dispensar tudo",
+  "b43671ea2958dedb": "Auto · escolhe uma conversa para você",
+  "467acaea17067f16": "Nova conversa · nova árvore de trabalho",
   "ed686cadc48fdc2f": "Visão geral do fluxo de trabalho",
   "97b6613a1433e7ae": "Chat da frente",
-  "b515eb25220c6468": "Dispensar resposta",
   "4342faa54021db6c": "Thread de membro",
   "df90d4d6a10d90a4": "Painéis da frente",
-  "aced1c62d3f115c8": "Recolher histórico",
-  "99fe243f1f1ca582": "Expandir histórico",
   "5db03421972e0118": "Voltar ao fluxo de trabalho",
   "53ae11ac35051433": ["+", ["count"], " mais"],
   "ce890f68539f2ecf": [
@@ -23693,6 +23738,7 @@
   "9b20df3e21a3d401": "Renomear",
   "2d4f77c0b2e47381": "Não encontrado entre as conversas carregadas.",
   "6b3b8f1683f53377": "A conversa foi aberta, mas não foi possível adicioná-la ao fluxo de trabalho.",
+  "2732d4869befee21": ["Respondeu ", ["age"], " ", ["suffix"]],
   "7947c4157ecd8e42": "Não é mais possível responder · Abrir conversa",
   "1015aa641f016f8c": "Plano pronto · Abrir conversa",
   "a6d2ad59d3caf16a": "Mensagem de convidado · Abrir conversa",
@@ -23742,9 +23788,13 @@
   "60206b214ef7df04": "Mover para uma frente…",
   "4dc2eb1065b3038b": ["Não foi possível enviar: ", ["reason"]],
   "5fd3e9d8430ef53c": "Na fila",
+  "c753b395e506abbe": ["Iniciado: ", ["title"]],
+  "2a26335c48e055e5": "Respondido aqui",
   "4aa21a5ca1af5b03": ["Enviado para ", ["title"]],
   "a2fb46d364d13cc7": "Enviado como você escreveu",
   "0e6e74bc27e11313": "Escrito pelo fluxo de trabalho",
+  "3a3852c2173654c4": ["Anexos: ", ["count"]],
+  "76dffe07406d969f": "Na fila após o turno atual",
   "32722a4a110dd535": "Melhor palpite",
   "1a53c1391b2ee2ed": "Workstreams",
   "f76808db77c3da90": "Agrupe conversas relacionadas e escreva resumos usando Luna, Haiku ou Hydrogen neste dispositivo.",
@@ -23907,23 +23957,5 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "dd0d13afb0d894f2": [["label"], " redefinido às ", ["time"], ", sem leitura desde então"],
-  "37666f923f5c0a7b": ["Em ", ["time"]],
-  "0124224f61475edb": ["Em ", ["time"], " · ", ["mac"], " não está conectado"],
-  "d5841ca951e154b3": [
-    "Em ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " pausou as verificações (bloqueado, na bateria ou ocioso)"
-  ],
-  "d73d4211ed1e5b67": [
-    "O host de uso ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " não verificou recentemente, então leituras mais novas de outros Macs são exibidas."
-  ]
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
 }

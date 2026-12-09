@@ -162,7 +162,7 @@ export function linkedThreadFailure(
       return {
         title: resolve(msg`Linked environments is off on ${{ via }}`),
         detail: resolve(
-          msg`Turn it on in ${{ via }}'s Settings → Labs to read threads on the machines it links to.`,
+          msg`Turn on "Fleet links on this Mac" in ${{ via }}'s Settings → Environments to read threads on the machines it links to.`,
         ),
         retryable,
       };

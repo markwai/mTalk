@@ -2,13 +2,16 @@ import { EnvironmentId } from "@t3tools/contracts";
 import {
   buildCreateConfigRepoUrl,
   buildGitHubAppInstallUrl,
+  clearRemovalMarkerInRepo,
   discoverInstalledConfigRepos,
   exchangeGitHubTokenForRemotePairing,
   fetchGitHubUser,
   FleetExchangeError,
   listPublishedEnvironmentsInRepo,
+  pickAutomaticSearchHost,
   pollGitHubDeviceFlow,
   refreshGitHubDeviceTokens,
+  removeEnvironmentFromRepo,
   sortPublishedEndpoints,
   startGitHubDeviceFlow,
   upsertProfileAndEnvironmentInRepo,
@@ -443,6 +446,178 @@ describe("mTalk Remote Environments", () => {
         login: "alice",
         oauthClientId: null,
       });
+    });
+
+    it("retries 409/422 config repo writes, writes removal marker before delete, and enforces marker precedence (rows 4.4, 4.9)", async () => {
+      const files = new Map<string, { sha: string; content: string }>();
+      const writeOrder: string[] = [];
+      let seq = 0;
+      let conflictOnce = true;
+
+      const mockFetch: typeof fetch = async (input, init) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        if (url.endsWith("/contents/environments") && method === "GET") {
+          return jsonResponse(
+            [...files.keys()]
+              .filter((k) => k.startsWith("environments/"))
+              .map((path) => ({ type: "file", name: path.slice("environments/".length), path })),
+          );
+        }
+        if (url.endsWith("/contents/removed") && method === "GET") {
+          return jsonResponse(
+            [...files.keys()]
+              .filter((k) => k.startsWith("removed/"))
+              .map((path) => ({ type: "file", name: path.slice("removed/".length), path })),
+          );
+        }
+        const match = /\/contents\/(.+)$/.exec(url);
+        if (!match) return jsonResponse({}, 404);
+        const filePath = decodeURIComponent(match[1]!);
+        if (method === "GET") {
+          const existing = files.get(filePath);
+          if (!existing) return jsonResponse({ message: "Not Found" }, 404);
+          return jsonResponse({
+            type: "file",
+            sha: existing.sha,
+            encoding: "base64",
+            content: Buffer.from(existing.content, "utf8").toString("base64"),
+          });
+        }
+        if (method === "PUT") {
+          if (conflictOnce && filePath.startsWith("environments/")) {
+            conflictOnce = false;
+            return jsonResponse({ message: "sha mismatch" }, 409);
+          }
+          const body = JSON.parse(String(init?.body ?? "{}")) as { content: string };
+          const sha = `sha-${++seq}`;
+          files.set(filePath, {
+            sha,
+            content: Buffer.from(body.content, "base64").toString("utf8"),
+          });
+          writeOrder.push(`PUT:${filePath}`);
+          return jsonResponse({ content: { sha } });
+        }
+        if (method === "DELETE") {
+          files.delete(filePath);
+          writeOrder.push(`DELETE:${filePath}`);
+          return jsonResponse({});
+        }
+        return jsonResponse({}, 404);
+      };
+
+      const macA = EnvironmentId.make("env-a");
+      const envDoc = {
+        version: 1 as const,
+        environmentId: macA,
+        label: "Mac A",
+        platform: "darwin",
+        endpoints: [{ kind: "cloudflare" as const, url: "https://a.example.com" }],
+        updatedAt: "2026-12-08T00:00:00Z",
+        autoLink: true,
+      };
+      await upsertProfileAndEnvironmentInRepo(
+        {
+          accessToken: "tok",
+          owner: "alice",
+          repo: "mtalk-config",
+          profileDoc: {
+            version: 1,
+            ownerGithubId: 1,
+            ownerLogin: "alice",
+            updatedAt: "2026-12-08T00:00:00Z",
+          },
+          environmentDoc: envDoc,
+        },
+        mockFetch,
+      );
+      expect(files.has("environments/env-a.json")).toBe(true);
+
+      writeOrder.length = 0;
+      await removeEnvironmentFromRepo(
+        {
+          accessToken: "tok",
+          owner: "alice",
+          repo: "mtalk-config",
+          marker: {
+            version: 1,
+            environmentId: macA,
+            label: "Mac A",
+            removedAt: "2026-12-08T01:00:00Z",
+          },
+        },
+        mockFetch,
+      );
+      // Marker written BEFORE environment file is deleted.
+      expect(writeOrder).toEqual(["PUT:removed/env-a.json", "DELETE:environments/env-a.json"]);
+
+      // Even if an old build resurrects environments/env-a.json, marker takes precedence.
+      files.set("environments/env-a.json", { sha: "old-build", content: JSON.stringify(envDoc) });
+      expect(
+        await listPublishedEnvironmentsInRepo(
+          { accessToken: "tok", owner: "alice", repo: "mtalk-config" },
+          mockFetch,
+        ),
+      ).toEqual([]);
+
+      // Clearing the marker restores visibility.
+      await clearRemovalMarkerInRepo(
+        { accessToken: "tok", owner: "alice", repo: "mtalk-config", environmentId: macA },
+        mockFetch,
+      );
+      expect(
+        (
+          await listPublishedEnvironmentsInRepo(
+            { accessToken: "tok", owner: "alice", repo: "mtalk-config" },
+            mockFetch,
+          )
+        ).map((e) => e.environmentId),
+      ).toEqual([macA]);
+    });
+
+    it("picks the lowest eligible environment ID for automatic search host (D5, rows 5.1-5.2)", () => {
+      const pick = pickAutomaticSearchHost([
+        // Old build (no autoLink: true) -> ineligible even with lowest ID.
+        {
+          version: 1,
+          environmentId: EnvironmentId.make("env-0-old"),
+          label: "Old Mac",
+          platform: "darwin",
+          endpoints: [{ kind: "cloudflare", url: "https://old.example.com" }],
+          updatedAt: "2026-12-08T00:00:00Z",
+        },
+        // Plain-http LAN only -> ineligible.
+        {
+          version: 1,
+          environmentId: EnvironmentId.make("env-1-lan"),
+          label: "LAN Mac",
+          platform: "darwin",
+          endpoints: [{ kind: "lan", url: "http://192.168.1.5:4773" }],
+          updatedAt: "2026-12-08T00:00:00Z",
+          autoLink: true,
+        },
+        // Eligible (Tailscale http is credential-safe).
+        {
+          version: 1,
+          environmentId: EnvironmentId.make("env-2-ts"),
+          label: "Tailscale Mac",
+          platform: "darwin",
+          endpoints: [{ kind: "tailscale", url: "http://mac.tail123.ts.net:4773" }],
+          updatedAt: "2026-12-08T00:00:00Z",
+          autoLink: true,
+        },
+        // Eligible (Cloudflare https), higher ID than env-2-ts.
+        {
+          version: 1,
+          environmentId: EnvironmentId.make("env-3-cf"),
+          label: "Cloudflare Mac",
+          platform: "darwin",
+          endpoints: [{ kind: "cloudflare", url: "https://cf.example.com" }],
+          updatedAt: "2026-12-08T00:00:00Z",
+          autoLink: true,
+        },
+      ]);
+      expect(pick?.environmentId).toBe(EnvironmentId.make("env-2-ts"));
     });
   });
 });

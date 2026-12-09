@@ -85,7 +85,8 @@ export function useDraftTerminalLabels(): ReadonlyMap<string, string> {
   const draftRefsKey = useComposerDraftStore((store) => {
     const refs: Array<[EnvironmentId, ThreadId]> = [];
     for (const session of Object.values(store.draftThreadsByThreadKey)) {
-      if (session.promotedTo == null) refs.push([session.environmentId, session.threadId]);
+      if (session.promotedTo == null && !session.logicalProjectKey?.startsWith("workstream:"))
+        refs.push([session.environmentId, session.threadId]);
     }
     if (refs.length === 0) return "";
     refs.sort((left, right) =>
@@ -312,7 +313,8 @@ export function useSidebarDrafts(
     useShallow((store) => {
       const listed: [string, DraftSessionState][] = [];
       for (const [draftKey, session] of Object.entries(store.draftThreadsByThreadKey)) {
-        if (session.promotedTo != null) continue;
+        if (session.promotedTo != null || session.logicalProjectKey?.startsWith("workstream:"))
+          continue;
         if (
           scopedProjectKeys !== null &&
           !scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)

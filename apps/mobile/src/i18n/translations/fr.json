@@ -280,10 +280,10 @@
     " a peut-être besoin d’une mise à jour pour lire les fils associés."
   ],
   "7e59fcb08a09e02e": ["Les environnements associés sont désactivés sur ", ["via"]],
-  "568fddcf0fabb55d": [
-    "Activez-les dans Paramètres → Labs de ",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
     ["via"],
-    " pour lire les fils des machines qui lui sont associées."
+    "'s Settings → Environments to read threads on the machines it links to."
   ],
   "8c390d604223f58f": [["via"], " n’est plus associé à ", ["label"]],
   "3a6f11d4be6c0bfe": [
@@ -5876,6 +5876,16 @@
   "6cd96f5df77bdddd": "en dessous du rythme",
   "2e9a6585b67178ab": [["label"], " : ", ["remaining"], " % restant"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% dans ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " réinitialisé à ", ["time"], ", non relu depuis"],
+  "37666f923f5c0a7b": ["À ", ["time"]],
+  "0124224f61475edb": ["À ", ["time"], " · ", ["mac"], " n’est pas connecté"],
+  "d5841ca951e154b3": [
+    "À ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " a suspendu les vérifications (verrouillé, sur batterie ou inactif)"
+  ],
   "0bb31efa69b62247": "Voir l’environnement",
   "f79fceddc0490be3": "Lire les fils, le statut, les points de contrôle et la configuration.",
   "d4d523fadb7d9297": "Gérer les tâches",
@@ -6484,12 +6494,14 @@
     " les met en miroir depuis le début."
   ],
   "79f17d010439a5a9": "Définir comme hôte de recherche",
-  "b7b7a86613f67b05": "Retirer l’hôte de recherche ?",
-  "d368731dda36a2e2": [
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
     ["host"],
-    " cesse de mettre en miroir les autres Mac et supprime ce qu’il avait copié. La recherche de la flotte n’affichera que ce que chaque Mac a indexé lui-même."
+    " stops mirroring the other Macs and drops what it mirrored."
   ],
-  "eae8a3dcb21d4805": "Retirer l’hôte de recherche",
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6513,6 +6525,7 @@
   "e107903826a07521": "Jamais synchronisé",
   "419309f8a00fca56": ["Synchronisé ", ["synced"]],
   "193f3869a9bd6057": ["Synchronisé ", ["synced"], " · miroir depuis le ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "Hôte de recherche",
   "6e7873c9631c9b20": [
     "Hôte de recherche : ",
@@ -6573,6 +6586,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "Supprimer",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6593,6 +6609,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "Connexion…",
   "54696ff0d5fe1b8e": "Se connecter",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6615,6 +6632,7 @@
   ],
   "78a1a02732fc74e8": "Se déconnecter",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "Puce",
   "f92b4a0c6d770bb0": "Puce imbriquée",
   "28ea3e1a9f9cf7ad": ["Élément de liste ", ["n"]],
@@ -7071,7 +7089,6 @@
     "."
   ],
   "25ea9413fd563724": "Échec de l’appairage avec l’environnement.",
-  "795f6b613f378165": "Supprimer",
   "c90db88f9421b5ae": ["Ouvrir ", ["account"]],
   "744985ab3a0d1e4e": "Annuler",
   "819a868b666b7c22": "Retirer de cet appareil ?",
@@ -7219,7 +7236,6 @@
   "8ad66136ad90dd4a": "N/D",
   "f3eaa973466fdb02": ["Ouvrir ", ["app"]],
   "f26da703ea1d3843": "Aucune limite d’abonnement disponible.",
-  "37666f923f5c0a7b": ["À ", ["time"]],
   "49cdbde045bf626b": ["Touchez pour vous connecter dans ", ["app"]],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -7690,6 +7706,7 @@
     ]
   ],
   "b76bd86598f18228": "Joignable",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "Aucun environnement connecté pour l’instant.",
   "28494052dfb4647a": [
     "Touchez ",
@@ -10900,8 +10917,6 @@
   "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
   "2f50aa20dc2b1bf0": "Groupes de fils",
   "af6b4f3907152a1f": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Créez et modifiez les groupes sur le Web ou sur ordinateur.",
-  "1c1929d5704758d3": "Environnements associés",
-  "b6fc9ad9c3d3d879": "Permet aux agents d’une machine de travailler sur vos autres machines, et aux leurs de travailler sur celle-ci. Activée par défaut. Tant qu’elle est désactivée, rien de nouveau ne démarre via une association ; les tâches en cours se terminent.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
   "2647dcfe9ba03e6e": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier mTalk home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "053874d81eaeaa89": "Limites d’utilisation",
@@ -13408,6 +13423,14 @@
     },
     " n’est pas connecté depuis cet appareil."
   ],
+  "d73d4211ed1e5b67": [
+    "L’hôte d’utilisation ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n’a pas vérifié récemment ; les relevés plus récents d’autres Mac sont affichés."
+  ],
   "4e685a40d8f77f0b": [
     "L’hôte d’utilisation ",
     {
@@ -13943,22 +13966,5 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
-  "dd0d13afb0d894f2": [["label"], " réinitialisé à ", ["time"], ", non relu depuis"],
-  "0124224f61475edb": ["À ", ["time"], " · ", ["mac"], " n’est pas connecté"],
-  "d5841ca951e154b3": [
-    "À ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " a suspendu les vérifications (verrouillé, sur batterie ou inactif)"
-  ],
-  "d73d4211ed1e5b67": [
-    "L’hôte d’utilisation ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " n’a pas vérifié récemment ; les relevés plus récents d’autres Mac sont affichés."
-  ]
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
 }

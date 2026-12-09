@@ -91,7 +91,7 @@ const makeAuthExchangeRoute = (profile: FleetProfileService.FleetProfileServiceS
           ? yield* environmentAuth
               .issuePairingCredential({
                 purpose: "peer-link",
-                access: "full-access",
+                access: parsed.value.access ?? "full-access",
                 label: parsed.value.clientLabel ?? `mTalk Fleet Peer (${verified.ownerLogin})`,
               })
               .pipe(Effect.option)

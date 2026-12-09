@@ -199,8 +199,8 @@ it("shows what the connected search host mirrored from each Mac, with errors", a
     .toBeVisible();
 
   using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
-  await page.getByRole("button", { name: "Clear search host" }).click();
-  expect(await answerConfirm(true)).toMatchObject({ variant: "destructive" });
+  await page.getByRole("button", { name: "Use automatic" }).click();
+  expect(await answerConfirm(true)).toMatchObject({ variant: "default" });
   await vi.waitFor(() =>
     expect(fixture.calls.find((call) => call.command === "clear")?.value).toEqual({
       environmentId: "laptop",
@@ -209,7 +209,7 @@ it("shows what the connected search host mirrored from each Mac, with errors", a
   );
 });
 
-it("clears a search host even when the fleet list is empty", async () => {
+it("switches to automatic search host even when the fleet list is empty and shows (automatic) label", async () => {
   reset(
     { environmentId: "laptop", host: fixture.choice("host"), hostStatus: "offline" },
     { localLabel: "laptop Mac", isSearchHost: false, peers: [] },
@@ -222,9 +222,29 @@ it("clears a search host even when the fleet list is empty", async () => {
   );
 
   using _host = { [Symbol.dispose]: subscribeConfirmDialogHost(() => {}) };
-  await page.getByRole("button", { name: "Clear search host" }).click();
-  expect(await answerConfirm(true)).toMatchObject({ variant: "destructive" });
+  await page.getByRole("button", { name: "Use automatic" }).click();
+  expect(await answerConfirm(true)).toMatchObject({ variant: "default" });
   await vi.waitFor(() => expect(fixture.calls.some((call) => call.command === "clear")).toBe(true));
+});
+
+it("shows (automatic) label and hides Use automatic when search host is automatic", async () => {
+  reset(
+    {
+      environmentId: "host",
+      host: { ...fixture.choice("host"), automatic: true },
+      hostStatus: "connected",
+    },
+    { localLabel: "host Mac", isSearchHost: true, peers: [] },
+  );
+  await using _autoScreen = await render(
+    <RegistryContext.Provider value={AtomRegistry.make()}>
+      <FleetSearchHostSection refreshTick={1} />
+    </RegistryContext.Provider>,
+  );
+  await expect
+    .element(page.getByText("host Mac (automatic) answers fleet search for this device."))
+    .toBeVisible();
+  expect(page.getByRole("button", { name: "Use automatic" }).query()).toBeNull();
 });
 
 it("shows why saving a new search host failed", async () => {
@@ -243,5 +263,5 @@ it("shows why saving a new search host failed", async () => {
   await expect
     .element(page.getByRole("alert"))
     .toHaveTextContent("Sync the fleet before choosing this Mac.");
-  expect(page.getByRole("button", { name: "Clear search host" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Use automatic" }).query()).toBeNull();
 });

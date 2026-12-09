@@ -29,6 +29,7 @@ import { ServerEnvironment } from "../../environment/ServerEnvironment.ts";
 import { CloudflareTunnelService } from "../remote/CloudflareTunnelService.ts";
 import * as FleetProfile from "../remote/FleetProfileService.ts";
 import { MAX_LIVE_TOKENS } from "../remote/feedTokens.ts";
+import * as PeerLinks from "../../peer/PeerLinks.ts";
 import { upsertProfileAndEnvironmentInRepo } from "@t3tools/shared/mtalk/githubApp";
 import { usageHostRecord } from "./hostFile.ts";
 import { usageHostConfigUpdates } from "./hostConfigStream.ts";
@@ -104,7 +105,17 @@ function repoNetwork() {
         const sha = String(++sequence);
         files.set(path, { content: Buffer.from(body.content, "base64").toString("utf8"), sha });
         response = json({ content: { sha } });
-      } else if (path.endsWith("/contents/environments")) {
+      } else if (init?.method === "DELETE") {
+        const body = JSON.parse(String(init.body));
+        const current = files.get(path);
+        if (!current) response = new Response("", { status: 404 });
+        else if (current.sha !== body.sha) response = new Response("conflict", { status: 409 });
+        else {
+          files.delete(path);
+          response = json({});
+        }
+      } else if (path.endsWith("/contents/environments") || path.endsWith("/contents/removed")) {
+        const dirName = path.endsWith("/contents/removed") ? "removed" : "environments";
         const prefix = `${path}/`;
         response = json(
           [...files.keys()]
@@ -112,7 +123,7 @@ function repoNetwork() {
             .map((key) => ({
               type: "file",
               name: key.slice(prefix.length),
-              path: `environments/${key.slice(prefix.length)}`,
+              path: `${dirName}/${key.slice(prefix.length)}`,
             })),
         );
       } else {
@@ -164,6 +175,12 @@ function repoNetwork() {
       const stored = files.get(`mtalk-config/contents/${file}`);
       return stored ? JSON.parse(stored.content) : null;
     },
+    writeFile: (file: string, value: unknown) =>
+      files.set(`mtalk-config/contents/${file}`, {
+        content: JSON.stringify(value),
+        sha: String(++sequence),
+      }),
+    deleteFile: (file: string) => files.delete(`mtalk-config/contents/${file}`),
     hold: (suffix: string) => {
       const held = {
         suffix,
@@ -179,7 +196,9 @@ function repoNetwork() {
   };
 }
 
-const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* () {
+const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* (options?: {
+  readonly tunnelUrl?: string | null;
+}) {
   const network = repoNetwork();
   vi.stubGlobal("fetch", network.network);
   const config = yield* ServerConfig.ServerConfig;
@@ -198,9 +217,31 @@ const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* () {
       }),
   });
   const revocations = yield* Ref.make(0);
+  const activeSessions: Array<{
+    readonly sessionId: string;
+    readonly subject: string;
+    readonly client: { readonly label?: string };
+  }> = [];
+  const revokedSessionIds: string[] = [];
+  const unlinkedPeers: string[] = [];
   const dependencies = Layer.mergeAll(
     Layer.mock(EnvironmentAuth.EnvironmentAuth)({
       otherSessionRevocationCount: Ref.get(revocations),
+      listSessions: () => Effect.succeed(activeSessions as never),
+      revokeSession: (sessionId) =>
+        Effect.sync(() => {
+          revokedSessionIds.push(sessionId);
+          return true;
+        }),
+      listPairingLinks: () => Effect.succeed([]),
+      revokePairingLink: () => Effect.succeed(true),
+    }),
+    Layer.mock(PeerLinks.PeerLinks)({
+      unlink: (environmentId) =>
+        Effect.sync(() => {
+          unlinkedPeers.push(environmentId);
+          return { removed: true, endedThere: true };
+        }),
     }),
     Layer.succeed(ServerConfig.ServerConfig, config),
     Layer.succeed(ServerSecretStore, secretStore),
@@ -213,7 +254,7 @@ const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* () {
       resolve: () => Effect.succeed([]),
     }),
     Layer.succeed(CloudflareTunnelService, {
-      getPublicUrl: () => Effect.succeed(null),
+      getPublicUrl: () => Effect.succeed(options?.tunnelUrl ?? null),
       status: () => Effect.die("unused"),
       configure: () => Effect.die("unused"),
       disconnect: () => Effect.die("unused"),
@@ -250,6 +291,9 @@ const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* () {
     signIn,
     issue,
     secrets,
+    activeSessions,
+    revokedSessionIds,
+    unlinkedPeers,
     revokeAllOthers: Ref.update(revocations, (count) => count + 1),
   };
 });
@@ -350,6 +394,7 @@ it.effect(
 
         const cleared = yield* f.service.setSearchHost(null);
         expect(cleared.environmentId).toBeNull();
+        expect(cleared.automatic).toBe(true);
         expect(f.read("search-host.json")).toEqual(cleared);
         expect((yield* f.service.searchHostView).searchHost?.environmentId).toBeNull();
         yield* f.service.setSearchHost(birch).pipe(Effect.flip);
@@ -787,6 +832,137 @@ it.effect("single-flights concurrent GitHub token refreshes and never resurrects
       heldSignOut.release();
       yield* Fiber.join(racingSync);
       expect(f.secrets.has(FleetProfile.MTALK_GITHUB_AUTH_SECRET_NAME)).toBe(false);
+    }),
+  ),
+);
+
+it.effect(
+  "removal writes marker first, revokes inbound peer-link sessions and feed tokens (D6), blocks resurrection, and sign-out removes (D1)",
+  () =>
+    provided(
+      Effect.gen(function* () {
+        const f = yield* fixture({ tunnelUrl: "https://cedar.example.com" });
+        f.writeFile("environments/birch.json", {
+          version: 1,
+          environmentId: birch,
+          label: "Birch Mac",
+          platform: "darwin",
+          endpoints: [{ kind: "cloudflare", url: "https://birch.example.com" }],
+          updatedAt: "2026-12-08T00:00:00.000Z",
+          autoLink: true,
+        });
+        yield* f.signIn;
+
+        // D5: birch < cedar lexicographically, so birch was automatically picked as search host!
+        expect((yield* f.service.searchHostView).searchHost).toMatchObject({
+          environmentId: birch,
+          automatic: true,
+        });
+
+        // Simulate an inbound fleet peer-link session (and a non-peer browser session) + feed token.
+        f.activeSessions.push(
+          {
+            sessionId: "sess-peer-1",
+            subject: "mcp-client",
+            client: { label: "mTalk · Birch Mac" },
+          },
+          { sessionId: "sess-browser", subject: "browser", client: { label: "Chrome" } },
+        );
+        const feedToken = yield* f.issue;
+        expect(yield* f.service.verifyFeedToken(feedToken.token)).toBe(true);
+
+        // Another device writes a removal marker for birch (row 4.2 / 4.3).
+        f.writeFile("removed/birch.json", {
+          version: 1,
+          environmentId: birch,
+          label: "Birch Mac",
+          removedAt: "2026-12-08T01:00:00.000Z",
+        });
+        yield* f.service.syncNow();
+
+        // D6: inbound peer-link session revoked, browser session untouched, feed token invalidated,
+        // outbound link to birch unlinked.
+        expect(f.revokedSessionIds).toEqual(["sess-peer-1"]);
+        expect(yield* f.service.verifyFeedToken(feedToken.token)).toBe(false);
+        expect(f.unlinkedPeers).toContain(birch);
+        // D5 (row 5.2): automatic search host re-picked to cedar since birch was removed!
+        expect((yield* f.service.searchHostView).searchHost).toMatchObject({
+          environmentId: cedar,
+          automatic: true,
+        });
+
+        // Next sync with the same marker does NOT revoke again.
+        const freshFeed = yield* f.issue;
+        yield* f.service.syncNow();
+        expect(yield* f.service.verifyFeedToken(freshFeed.token)).toBe(true);
+        expect(f.revokedSessionIds).toEqual(["sess-peer-1"]);
+
+        // Row 4.1 & 4.4: removing this Mac writes marker, deletes file, and deletes resurrected files.
+        const removedSelf = yield* f.service.removeEnvironment(cedar);
+        expect(removedSelf.removedFromFleet).toBe(true);
+        expect(f.read("removed/cedar.json")).toMatchObject({ environmentId: cedar });
+        expect(f.read("environments/cedar.json")).toBeNull();
+        // Resurrect file externally -> next sync deletes it and never republishes.
+        f.writeFile("environments/cedar.json", {
+          version: 1,
+          environmentId: cedar,
+          label: "Cedar Mac",
+          platform: "darwin",
+          endpoints: [{ kind: "cloudflare", url: "https://cedar.example.com" }],
+          updatedAt: "2026-12-08T02:00:00.000Z",
+        });
+        yield* f.service.syncNow();
+        expect(f.read("environments/cedar.json")).toBeNull();
+
+        // Row 4.5: rejoinFleet clears the marker and republishes.
+        const rejoined = yield* f.service.rejoinFleet();
+        expect(rejoined.removedFromFleet).toBe(false);
+        expect(f.read("removed/cedar.json")).toBeNull();
+        expect(f.read("environments/cedar.json")).toMatchObject({
+          environmentId: cedar,
+          autoLink: true,
+        });
+
+        // Row 4.6 (D1): sign-out removes this Mac from the fleet.
+        yield* f.service.signOut();
+        expect(f.read("removed/cedar.json")).toMatchObject({ environmentId: cedar });
+        expect(f.read("environments/cedar.json")).toBeNull();
+
+        // Signing back in clears the marker automatically (row 4.5).
+        yield* f.signIn;
+        expect(f.read("removed/cedar.json")).toBeNull();
+        expect(f.read("environments/cedar.json")).toMatchObject({ environmentId: cedar });
+      }),
+    ),
+);
+
+it.effect("Use automatic switches an explicit search host back to automatic (row 5.3, 5.5)", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture({ tunnelUrl: "https://cedar.example.com" });
+      f.writeFile("environments/birch.json", {
+        version: 1,
+        environmentId: birch,
+        label: "Birch Mac",
+        platform: "darwin",
+        endpoints: [{ kind: "cloudflare", url: "https://birch.example.com" }],
+        updatedAt: "2026-12-08T00:00:00.000Z",
+        autoLink: true,
+      });
+      yield* f.signIn;
+      expect((yield* f.service.searchHostView).searchHost).toMatchObject({
+        environmentId: birch,
+        automatic: true,
+      });
+      // Explicit pick to cedar is preserved across syncs (row 5.5).
+      const explicit = yield* f.service.setSearchHost(cedar);
+      expect(explicit.environmentId).toBe(cedar);
+      expect(explicit.automatic).toBeUndefined();
+      yield* f.service.syncNow();
+      expect((yield* f.service.searchHostView).searchHost?.environmentId).toBe(cedar);
+      // "Use automatic" (setSearchHost(null)) switches back to birch (automatic).
+      const auto = yield* f.service.setSearchHost(null);
+      expect(auto).toMatchObject({ environmentId: birch, automatic: true });
     }),
   ),
 );

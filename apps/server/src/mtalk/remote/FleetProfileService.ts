@@ -8,6 +8,7 @@ import {
   MtalkRemoteError,
   type MtalkConfigRepoRef,
   type MtalkFleetAuthExchangeResponse,
+  type MtalkFleetAutoLinkStatus,
   type MtalkProfileConfigureInput,
   type MtalkProfileMintRemotePairingInput,
   type MtalkProfilePollDeviceAuthInput,
@@ -19,14 +20,19 @@ import {
   type MtalkPublishedEnvironment,
 } from "@t3tools/contracts";
 import {
+  clearRemovalMarkerInRepo,
   DEFAULT_MTALK_CONFIG_REPO_NAME,
+  deletePublishedEnvironmentInRepo,
   discoverInstalledConfigRepos,
   exchangeGitHubTokenForRemotePairing,
   FleetExchangeError,
   fetchGitHubUser,
-  listPublishedEnvironmentsInRepo,
+  isEligibleAutomaticSearchHost,
+  listFleetRepoDirectory,
+  pickAutomaticSearchHost,
   pollGitHubDeviceFlow,
   refreshGitHubDeviceTokens,
+  removeEnvironmentFromRepo,
   startGitHubDeviceFlow,
   upsertProfileAndEnvironmentInRepo,
   type GitHubAuthTokens,
@@ -63,6 +69,8 @@ import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as DirectEndpoints from "../../environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import * as PeerLinks from "../../peer/PeerLinks.ts";
+import { PEER_LINK_PAIRING_SUBJECT_PREFIX } from "../../persistence/AuthPairingLinks.ts";
 import * as CloudflareTunnelService from "./CloudflareTunnelService.ts";
 import { readBundledBuildInfo } from "./MtalkUpdateService.ts";
 import { FeedTokenStore } from "./feedTokens.ts";
@@ -91,6 +99,10 @@ interface PersistedMtalkProfileState {
    * existed has a `lastSyncedAt` but never read it, so mirrors stay until this matches.
    */
   readonly searchHostSyncedFor: string | null;
+  /** True when this Mac has a removal marker in the config repo and must not publish or link. */
+  readonly removedFromFleet: boolean;
+  /** Last processed removal marker timestamps keyed by environmentId, for one-shot D6 revocation. */
+  readonly processedRemovals: Readonly<Record<string, string>>;
 }
 
 const DEFAULT_PROFILE_STATE = (): PersistedMtalkProfileState => ({
@@ -108,6 +120,8 @@ const DEFAULT_PROFILE_STATE = (): PersistedMtalkProfileState => ({
   lastSyncError: null,
   environments: [],
   searchHostSyncedFor: null,
+  removedFromFleet: false,
+  processedRemovals: {},
 });
 
 function readProfileStateSync(profilePath: string): PersistedMtalkProfileState {
@@ -138,6 +152,15 @@ function readProfileStateSync(profilePath: string): PersistedMtalkProfileState {
       environments: Array.isArray(raw.environments) ? raw.environments : [],
       searchHostSyncedFor:
         typeof raw.searchHostSyncedFor === "string" ? raw.searchHostSyncedFor : null,
+      removedFromFleet: raw.removedFromFleet === true,
+      processedRemovals:
+        raw.processedRemovals && typeof raw.processedRemovals === "object"
+          ? Object.fromEntries(
+              Object.entries(raw.processedRemovals).filter(
+                (entry): entry is [string, string] => typeof entry[1] === "string",
+              ),
+            )
+          : {},
     };
   } catch {
     return defaults;
@@ -279,6 +302,14 @@ export interface FleetProfileServiceShape {
   ) => Effect.Effect<MtalkProfileStatus, MtalkRemoteError>;
   readonly syncNow: () => Effect.Effect<MtalkProfileStatus, MtalkRemoteError>;
   readonly signOut: () => Effect.Effect<MtalkProfileStatus, MtalkRemoteError>;
+  readonly removeEnvironment: (
+    environmentId: EnvironmentId,
+  ) => Effect.Effect<MtalkProfileStatus, MtalkRemoteError>;
+  readonly rejoinFleet: () => Effect.Effect<MtalkProfileStatus, MtalkRemoteError>;
+  readonly fleetChanges: Stream.Stream<MtalkProfileStatus>;
+  readonly reportAutoLinkStatuses: (
+    statuses: ReadonlyArray<MtalkFleetAutoLinkStatus>,
+  ) => Effect.Effect<void>;
   readonly mintRemotePairing: (
     input: MtalkProfileMintRemotePairingInput,
   ) => Effect.Effect<MtalkFleetAuthExchangeResponse, MtalkRemoteError>;
@@ -309,12 +340,15 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
   const directEndpoints = yield* DirectEndpoints.DirectEndpoints;
   const tunnelService = yield* CloudflareTunnelService.CloudflareTunnelService;
   const environmentAuth = yield* Effect.serviceOption(EnvironmentAuth.EnvironmentAuth);
+  const peerLinks = yield* Effect.serviceOption(PeerLinks.PeerLinks);
 
   const localEnvironmentId = yield* serverEnvironment.getEnvironmentId;
   const profilePath = NodePath.join(serverConfig.stateDir, MTALK_PROFILE_FILENAME);
   const stateRef = yield* SubscriptionRef.make<PersistedMtalkProfileState>(
     readProfileStateSync(profilePath),
   );
+  // Kept outside stateRef so reconciler status updates never re-trigger fleetChanges.
+  let autoLinkStatuses: ReadonlyArray<MtalkFleetAutoLinkStatus> = [];
   const feedTokens = new FeedTokenStore();
   const refreshLock = yield* Semaphore.make(1);
   let authGeneration = 0;
@@ -429,25 +463,69 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     lastSyncError: state.lastSyncError,
     localEnvironmentId,
     environments: state.environments,
+    removedFromFleet: state.removedFromFleet,
+    autoLinkStatuses,
   });
+
+  /**
+   * D6 revocation: ends every fleet feed token, bumps the exchange fence, and revokes every
+   * inbound peer-link session (including links made before this build) plus unspent peer-link
+   * pairing codes.
+   */
+  const revokeInboundFleetCredentials = Effect.fn(
+    "FleetProfileService.revokeInboundFleetCredentials",
+  )(function* () {
+    endAuthGeneration();
+    if (Option.isNone(environmentAuth)) return;
+    const auth = environmentAuth.value;
+    const activeSessions = yield* auth
+      .listSessions()
+      .pipe(Effect.catchCause(() => Effect.succeed([])));
+    for (const session of activeSessions) {
+      if (
+        session.subject === "mcp-client" &&
+        typeof session.client.label === "string" &&
+        session.client.label.startsWith(PeerLinks.LINK_CLIENT_NAME_PREFIX)
+      ) {
+        yield* auth.revokeSession(session.sessionId).pipe(Effect.ignoreCause({ log: false }));
+      }
+    }
+    const activeLinks = yield* auth
+      .listPairingLinks()
+      .pipe(Effect.catchCause(() => Effect.succeed([])));
+    for (const link of activeLinks) {
+      if (link.subject.startsWith(PEER_LINK_PAIRING_SUBJECT_PREFIX)) {
+        yield* auth.revokePairingLink(link.id).pipe(Effect.ignoreCause({ log: false }));
+      }
+    }
+  });
+
+  const unlinkOutboundPeers = (environmentIds: ReadonlyArray<EnvironmentId>) =>
+    Option.match(peerLinks, {
+      onNone: () => Effect.void,
+      onSome: (links) =>
+        Effect.forEach(
+          environmentIds.filter((id) => id !== localEnvironmentId),
+          (environmentId) => links.unlink(environmentId).pipe(Effect.ignoreCause({ log: false })),
+          { discard: true },
+        ),
+    });
 
   const usageHostReport = (
     state: PersistedMtalkProfileState,
     hasToken: boolean,
   ): UsageHostReport => {
-    const writable =
+    const active =
       hasToken &&
       state.ownerGithubId !== null &&
       state.configRepo !== null &&
-      state.lastSyncError === null;
+      !state.removedFromFleet;
+    const writable = active && state.lastSyncError === null;
     return {
       mtalkUsageHost: writable ? state.usageHost : null,
       mtalkUsageHostWritable: writable,
       // Routing needs the search host even while a sync is failing, so it is not gated on writable.
-      mtalkSearchHost:
-        hasToken && state.ownerGithubId !== null && state.configRepo !== null
-          ? state.searchHost
-          : null,
+      mtalkSearchHost: active ? state.searchHost : null,
     };
   };
 
@@ -485,6 +563,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       const localEndpoints = yield* collectLocalEndpoints();
       const platform = yield* HostProcess.Platform;
       const nowIso = DateTime.formatIso(yield* DateTime.now);
+      const syncAuthGeneration = authGeneration;
       const synced = yield* Effect.tryPromise({
         try: async () => {
           const repos = await discoverInstalledConfigRepos(accessToken);
@@ -502,38 +581,111 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
             NodeOS.hostname()
               .replace(/\.local$/i, "")
               .trim() || "mTalk Mac";
-
-          await upsertProfileAndEnvironmentInRepo({
-            accessToken,
-            owner: selectedRepo.owner,
-            repo: selectedRepo.repo,
-            profileDoc: {
-              version: 1,
-              ownerGithubId: state.ownerGithubId!,
-              ownerLogin: state.ownerLogin!,
-              updatedAt: nowIso,
-            },
-            environmentDoc: {
-              version: 1,
-              environmentId: localEnvironmentId,
-              label,
-              platform,
-              endpoints: localEndpoints,
-              updatedAt: nowIso,
-            },
-          });
-
-          const environments = await listPublishedEnvironmentsInRepo({
-            accessToken,
-            owner: selectedRepo.owner,
-            repo: selectedRepo.repo,
-          });
           const repoRef = { accessToken, owner: selectedRepo.owner, repo: selectedRepo.repo };
-          const [usageHost, searchHost] = await Promise.all([
+
+          // Read removal markers before publishing so a removed Mac never resurrects itself.
+          const beforePublish = await listFleetRepoDirectory(repoRef);
+          let localRemoved =
+            state.removedFromFleet ||
+            beforePublish.removed.some((entry) => entry.environmentId === localEnvironmentId);
+
+          if (localRemoved) {
+            if (beforePublish.rawEnvironmentIds.has(localEnvironmentId)) {
+              await deletePublishedEnvironmentInRepo({
+                ...repoRef,
+                environmentId: localEnvironmentId,
+                label,
+              });
+            }
+          } else {
+            await upsertProfileAndEnvironmentInRepo({
+              ...repoRef,
+              profileDoc: {
+                version: 1,
+                ownerGithubId: state.ownerGithubId!,
+                ownerLogin: state.ownerLogin!,
+                updatedAt: nowIso,
+              },
+              environmentDoc: {
+                version: 1,
+                environmentId: localEnvironmentId,
+                label,
+                platform,
+                endpoints: localEndpoints,
+                updatedAt: nowIso,
+                autoLink: true,
+              },
+            });
+          }
+
+          let directory = await listFleetRepoDirectory(repoRef);
+          if (
+            !localRemoved &&
+            directory.removed.some((entry) => entry.environmentId === localEnvironmentId)
+          ) {
+            // Another device wrote a removal marker while our upsert was in flight.
+            localRemoved = true;
+            if (directory.rawEnvironmentIds.has(localEnvironmentId)) {
+              await deletePublishedEnvironmentInRepo({
+                ...repoRef,
+                environmentId: localEnvironmentId,
+                label,
+              });
+              directory = await listFleetRepoDirectory(repoRef);
+            }
+          }
+
+          const [usageHost, initialSearchHost] = await Promise.all([
             readHostFile("usage", repoRef),
             readHostFile("search", repoRef),
           ]);
-          return { repos, selectedRepo, environments, usageHost, searchHost, error: null };
+          let searchHost = initialSearchHost;
+
+          const needsAutomaticSearchHost = (current: FleetSearchHostChoice | null) =>
+            current === null ||
+            current.environmentId === null ||
+            (current.automatic === true &&
+              !directory.environments.some(
+                (entry) =>
+                  entry.environmentId === current.environmentId &&
+                  isEligibleAutomaticSearchHost(entry),
+              ));
+
+          if (!localRemoved && needsAutomaticSearchHost(searchHost)) {
+            const autoPick = pickAutomaticSearchHost(directory.environments);
+            if (autoPick !== null) {
+              searchHost = await saveHostFile(
+                "search",
+                repoRef,
+                usageHostRecord(autoPick.environmentId, autoPick.label, nowIso, true),
+                fetch,
+                { shouldReplace: needsAutomaticSearchHost },
+              );
+            } else if (
+              searchHost !== null &&
+              searchHost.automatic === true &&
+              searchHost.environmentId !== null
+            ) {
+              searchHost = await saveHostFile(
+                "search",
+                repoRef,
+                usageHostRecord(null, null, nowIso, true),
+                fetch,
+                { shouldReplace: needsAutomaticSearchHost },
+              );
+            }
+          }
+
+          return {
+            repos,
+            selectedRepo,
+            environments: directory.environments,
+            removed: directory.removed,
+            localRemoved,
+            usageHost,
+            searchHost,
+            error: null,
+          };
         },
         catch: (cause) =>
           new MtalkRemoteError({
@@ -548,21 +700,77 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         ),
       );
 
+      // If sign-out or another account sign-in ran while sync was waiting on GitHub, drop stale data.
+      const currentAfterGitHub = yield* SubscriptionRef.get(stateRef);
+      if (
+        authGeneration !== syncAuthGeneration ||
+        currentAfterGitHub.ownerGithubId !== state.ownerGithubId
+      ) {
+        const stillSignedIn =
+          currentAfterGitHub.ownerGithubId !== null && (yield* readStoredTokens()) !== null;
+        return toStatus(currentAfterGitHub, stillSignedIn);
+      }
+
+      const sameRepo = state.configRepo?.fullName === synced.selectedRepo?.fullName;
+      const prevProcessed = sameRepo ? state.processedRemovals : {};
+      const removedEntries = synced.removed ?? [];
+      const newlyRemovedIds = removedEntries
+        .filter((entry) => prevProcessed[entry.environmentId] !== entry.removedAt)
+        .map((entry) => entry.environmentId);
+      const localRemoved = synced.localRemoved === true;
+
+      if (newlyRemovedIds.length > 0 || (localRemoved && !state.removedFromFleet)) {
+        yield* revokeInboundFleetCredentials();
+        if (localRemoved) {
+          yield* unlinkOutboundPeers([
+            ...state.environments.map((entry) => entry.environmentId),
+            ...synced.environments.map((entry) => entry.environmentId),
+          ]);
+        } else {
+          yield* unlinkOutboundPeers(newlyRemovedIds);
+        }
+      }
+
+      const nextProcessedRemovals = Object.fromEntries(
+        removedEntries.map((entry) => [entry.environmentId, entry.removedAt]),
+      );
+
+      const postRevokeGeneration = authGeneration;
       const next = yield* persistState((prev) => {
-        const sameRepo = prev.configRepo?.fullName === synced.selectedRepo?.fullName;
+        if (authGeneration !== postRevokeGeneration || prev.ownerGithubId !== state.ownerGithubId) {
+          return prev;
+        }
+        const prevSameRepo = prev.configRepo?.fullName === synced.selectedRepo?.fullName;
+        if (synced.selectedRepo === null) {
+          return {
+            ...prev,
+            availableRepos: synced.repos,
+            configRepo: null,
+            lastSyncError: synced.error,
+          };
+        }
         return {
           ...prev,
           availableRepos: synced.repos,
           configRepo: synced.selectedRepo,
           environments: synced.environments,
-          usageHost: newerHostChoice(sameRepo ? prev.usageHost : null, synced.usageHost ?? null),
-          searchHost: newerHostChoice(sameRepo ? prev.searchHost : null, synced.searchHost ?? null),
-          searchHostSyncedFor: synced.selectedRepo?.fullName ?? prev.searchHostSyncedFor,
+          usageHost: newerHostChoice(
+            prevSameRepo ? prev.usageHost : null,
+            synced.usageHost ?? null,
+          ),
+          searchHost: newerHostChoice(
+            prevSameRepo ? prev.searchHost : null,
+            synced.searchHost ?? null,
+          ),
+          searchHostSyncedFor: synced.selectedRepo.fullName,
+          removedFromFleet: prev.removedFromFleet || localRemoved,
+          processedRemovals: nextProcessedRemovals,
           lastSyncedAt: synced.error ? prev.lastSyncedAt : nowIso,
           lastSyncError: synced.error,
         };
       });
-      return toStatus(next, true);
+      const stillSignedIn = next.ownerGithubId !== null && (yield* readStoredTokens()) !== null;
+      return toStatus(next, stillSignedIn);
     },
   );
 
@@ -645,8 +853,26 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       githubClientId: clientId,
       ownerGithubId: user.id,
       ownerLogin: user.login,
+      removedFromFleet: false,
       lastSyncError: null,
     }));
+
+    // Signing in again on a previously removed Mac clears its removal marker (row 4.5).
+    yield* Effect.tryPromise({
+      try: async () => {
+        const repos = await discoverInstalledConfigRepos(pollResult.tokens.accessToken);
+        const latest = state.configRepo;
+        const selectedRepo = pickDefaultConfigRepo(repos, latest);
+        if (!selectedRepo) return;
+        await clearRemovalMarkerInRepo({
+          accessToken: pollResult.tokens.accessToken,
+          owner: selectedRepo.owner,
+          repo: selectedRepo.repo,
+          environmentId: localEnvironmentId,
+        });
+      },
+      catch: () => undefined,
+    }).pipe(Effect.ignore);
 
     const syncedStatus = yield* syncNow().pipe(Effect.catch(() => status()));
     return {
@@ -712,11 +938,19 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     const environment = state.environments.find((entry) => entry.environmentId === environmentId);
     if (environmentId !== null && !environment)
       return yield* new MtalkRemoteError({ message: "Sync the fleet before choosing this Mac." });
-    const choice = usageHostRecord(
-      environmentId,
-      environment?.label ?? null,
-      DateTime.formatIso(yield* DateTime.now),
-    );
+    const nowIso = DateTime.formatIso(yield* DateTime.now);
+    const choice =
+      kind === "search" && environmentId === null
+        ? (() => {
+            const autoPick = pickAutomaticSearchHost(state.environments);
+            return usageHostRecord(
+              autoPick?.environmentId ?? null,
+              autoPick?.label ?? null,
+              nowIso,
+              true,
+            );
+          })()
+        : usageHostRecord(environmentId, environment?.label ?? null, nowIso);
     const saved = yield* Effect.tryPromise({
       try: () =>
         saveHostFile(
@@ -737,10 +971,168 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     return saved;
   });
 
+  const removeEnvironment: FleetProfileServiceShape["removeEnvironment"] = Effect.fn(
+    "FleetProfileService.removeEnvironment",
+  )(function* (environmentId) {
+    const accessToken = yield* getValidAccessToken();
+    const state = yield* SubscriptionRef.get(stateRef);
+    if (!accessToken || !state.configRepo) {
+      return yield* new MtalkRemoteError({
+        message: "Sign in to GitHub and select a config repository first.",
+      });
+    }
+    const target = state.environments.find((entry) => entry.environmentId === environmentId);
+    const nowIso = DateTime.formatIso(yield* DateTime.now);
+    const label =
+      target?.label ??
+      (environmentId === localEnvironmentId
+        ? NodeOS.hostname()
+            .replace(/\.local$/i, "")
+            .trim() || "mTalk Mac"
+        : null);
+    yield* Effect.tryPromise({
+      try: () =>
+        removeEnvironmentFromRepo({
+          accessToken,
+          owner: state.configRepo!.owner,
+          repo: state.configRepo!.repo,
+          marker: {
+            version: 1,
+            environmentId,
+            label,
+            removedAt: nowIso,
+            removedBy: localEnvironmentId,
+          },
+        }),
+      catch: (cause) =>
+        new MtalkRemoteError({
+          message: cause instanceof Error ? cause.message : String(cause),
+        }),
+    });
+
+    const isSelf = environmentId === localEnvironmentId;
+    yield* revokeInboundFleetCredentials();
+    if (isSelf) {
+      yield* unlinkOutboundPeers(state.environments.map((entry) => entry.environmentId));
+      const next = yield* persistState((prev) => ({
+        ...prev,
+        removedFromFleet: true,
+        environments: prev.environments.filter((entry) => entry.environmentId !== environmentId),
+        processedRemovals: { ...prev.processedRemovals, [environmentId]: nowIso },
+        lastSyncError: null,
+      }));
+      return toStatus(next, true);
+    }
+
+    yield* unlinkOutboundPeers([environmentId]);
+    yield* persistState((prev) => ({
+      ...prev,
+      environments: prev.environments.filter((entry) => entry.environmentId !== environmentId),
+      processedRemovals: { ...prev.processedRemovals, [environmentId]: nowIso },
+      lastSyncError: null,
+    }));
+    // Re-sync so automatic search host re-picks immediately if the removed Mac was the host.
+    return yield* syncNow().pipe(Effect.catch(() => status()));
+  });
+
+  const rejoinFleet: FleetProfileServiceShape["rejoinFleet"] = Effect.fn(
+    "FleetProfileService.rejoinFleet",
+  )(function* () {
+    const accessToken = yield* getValidAccessToken();
+    const state = yield* SubscriptionRef.get(stateRef);
+    if (!accessToken || !state.configRepo) {
+      return yield* new MtalkRemoteError({
+        message: "Sign in to GitHub and select a config repository first.",
+      });
+    }
+    yield* Effect.tryPromise({
+      try: () =>
+        clearRemovalMarkerInRepo({
+          accessToken,
+          owner: state.configRepo!.owner,
+          repo: state.configRepo!.repo,
+          environmentId: localEnvironmentId,
+        }),
+      catch: (cause) =>
+        new MtalkRemoteError({
+          message: cause instanceof Error ? cause.message : String(cause),
+        }),
+    });
+    yield* persistState((prev) => {
+      const nextProcessed = { ...prev.processedRemovals };
+      delete nextProcessed[localEnvironmentId];
+      return {
+        ...prev,
+        removedFromFleet: false,
+        processedRemovals: nextProcessed,
+        lastSyncError: null,
+      };
+    });
+    return yield* syncNow();
+  });
+
   const signOut: FleetProfileServiceShape["signOut"] = Effect.fn("FleetProfileService.signOut")(
     function* () {
+      const state = yield* SubscriptionRef.get(stateRef);
+      // D1: sign-out removes this Mac from the fleet before clearing local credentials.
+      // Never block sign-out on an in-flight token refresh: use the current token if available.
+      if (state.configRepo !== null && !state.removedFromFleet) {
+        const stored = yield* readStoredTokens();
+        const now = yield* Clock.currentTimeMillis;
+        const accessToken =
+          stored === null
+            ? null
+            : stored.expiresAtEpochMs === null ||
+                stored.expiresAtEpochMs - now >= TOKEN_REFRESH_MARGIN_MS
+              ? stored.accessToken
+              : yield* refreshLock
+                  .withPermitsIfAvailable(1)(
+                    Effect.gen(function* () {
+                      if (!stored.refreshToken || !state.githubClientId) return stored.accessToken;
+                      const refreshed = yield* Effect.tryPromise({
+                        try: () =>
+                          refreshGitHubDeviceTokens({
+                            clientId: state.githubClientId!,
+                            refreshToken: stored.refreshToken!,
+                          }),
+                        catch: () => null,
+                      });
+                      return refreshed?.accessToken ?? stored.accessToken;
+                    }),
+                  )
+                  .pipe(
+                    Effect.map(Option.getOrNull),
+                    Effect.orElseSucceed(() => null),
+                  );
+        if (accessToken) {
+          const nowIso = DateTime.formatIso(yield* DateTime.now);
+          const label =
+            NodeOS.hostname()
+              .replace(/\.local$/i, "")
+              .trim() || "mTalk Mac";
+          yield* Effect.tryPromise({
+            try: () =>
+              removeEnvironmentFromRepo({
+                accessToken,
+                owner: state.configRepo!.owner,
+                repo: state.configRepo!.repo,
+                marker: {
+                  version: 1,
+                  environmentId: localEnvironmentId,
+                  label,
+                  removedAt: nowIso,
+                  removedBy: localEnvironmentId,
+                },
+              }),
+            catch: () => undefined,
+          }).pipe(Effect.ignore);
+        }
+      }
+      yield* unlinkOutboundPeers(state.environments.map((entry) => entry.environmentId));
+      yield* revokeInboundFleetCredentials();
       yield* secretStore.remove(MTALK_GITHUB_AUTH_SECRET_NAME).pipe(Effect.ignore);
       tokenVersion += 1;
+      autoLinkStatuses = [];
       const next = yield* persistState((prev) => ({
         ...prev,
         usageHost: null,
@@ -753,6 +1145,8 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         lastSyncError: null,
         environments: [],
         searchHostSyncedFor: null,
+        removedFromFleet: false,
+        processedRemovals: {},
       }));
       endAuthGeneration();
       return toStatus(next, false);
@@ -775,6 +1169,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
           githubAccessToken: accessToken,
           ...(input.clientLabel ? { clientLabel: input.clientLabel } : {}),
           ...(input.purpose ? { purpose: input.purpose } : {}),
+          ...(input.access ? { access: input.access } : {}),
           ...(input.expectedEnvironmentId
             ? { expectedEnvironmentId: input.expectedEnvironmentId }
             : {}),
@@ -902,6 +1297,20 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     configure,
     syncNow,
     signOut,
+    removeEnvironment,
+    rejoinFleet,
+    fleetChanges: SubscriptionRef.changes(stateRef).pipe(
+      Stream.mapEffect((state) =>
+        readStoredTokens().pipe(Effect.map((tokens) => toStatus(state, tokens !== null))),
+      ),
+    ),
+    reportAutoLinkStatuses: Effect.fn("FleetProfileService.reportAutoLinkStatuses")(
+      function* (statuses) {
+        yield* Effect.sync(() => {
+          autoLinkStatuses = [...statuses];
+        });
+      },
+    ),
     mintRemotePairing,
     verifyOwnerToken,
     checkAuthFence: fenceHolds,
@@ -944,7 +1353,11 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     searchHostView: Effect.gen(function* () {
       const state = yield* SubscriptionRef.get(stateRef);
       const tokens = yield* readStoredTokens();
-      const signedIn = tokens !== null && state.ownerGithubId !== null && state.configRepo !== null;
+      const signedIn =
+        tokens !== null &&
+        state.ownerGithubId !== null &&
+        state.configRepo !== null &&
+        !state.removedFromFleet;
       const fleetKnown = signedIn && state.lastSyncedAt !== null;
       return {
         localEnvironmentId,

@@ -1,3 +1,4 @@
+import { useWorkstreamDrafts } from "./actionState";
 import { useWorkstreamThreadOpen } from "./chatContext";
 import { WorkstreamSelect } from "./SelectBar";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
@@ -17,7 +18,7 @@ import {
 } from "./Actions";
 import { Link, Navigate } from "@tanstack/react-router";
 import { T, part, plural, useGT } from "gt-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { WorkstreamThread, ThreadPullRequestLink } from "@t3tools/contracts";
 import {
   prKey,
@@ -287,9 +288,16 @@ function LaneRow({
     done: "border-l-border",
   };
   const next = lane.nextStep.kind;
+  const highlighted = useWorkstreamDrafts(
+    (st) => !!st.highlight && lane.threads.some((t) => threadKey(t) === st.highlight?.key),
+  );
   const showNextStep = next !== "waiting" && next !== "babysit" && next !== "idle";
   return (
-    <article className={`min-w-0 rounded-lg border border-l-2 bg-card p-3 ${borders[lane.move]}`}>
+    <article
+      data-thread-key={lane.threads.map(threadKey).join(" ")}
+      data-highlighted={highlighted ? "true" : undefined}
+      className={`min-w-0 rounded-lg border border-l-2 bg-card p-3 transition-shadow duration-1000 motion-reduce:transition-none data-[highlighted=true]:ring-2 data-[highlighted=true]:ring-primary ${borders[lane.move]}`}
+    >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 flex-1 text-sm">
           <Tooltip>
@@ -373,6 +381,21 @@ function LaneRow({
       ) : null}
       <LaneThreads lane={lane} name={workstream.name} now={now} machineLabel={machineLabel} />
     </article>
+  );
+}
+function cardedThreadKeys(workstream: Workstream) {
+  return new Set(
+    workstream.lanes
+      .filter((l) => l.move === "you")
+      .flatMap((l) => l.actionThreads)
+      .filter(
+        (t) =>
+          !t.scheduled &&
+          !t.settledAt &&
+          !t.snoozed &&
+          (t.waiting || t.reply || t.failed || t.interrupted),
+      )
+      .map(threadKey),
   );
 }
 function MoveGroups({ workstream }: { workstream: Workstream }) {
@@ -683,11 +706,29 @@ export function WorkstreamPage({
 
 function WorkstreamOverview({ workstream: w }: { workstream: Workstream }) {
   const { digests } = useWorkstreams();
+  const highlight = useWorkstreamDrafts((s) => s.highlight);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reveal the destination of a send from this device, then let its ring fade after a few seconds
+  useEffect(() => {
+    if (!highlight) return;
+    document
+      .querySelector(`article[data-thread-key~="${CSS.escape(highlight.key)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+    const timer = setTimeout(() => {
+      if (useWorkstreamDrafts.getState().highlight?.sendId === highlight.sendId)
+        useWorkstreamDrafts.setState({ highlight: null });
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [highlight]);
   return (
     <div className="mx-auto w-full max-w-4xl space-y-4 p-4">
       <WorkstreamAvailability />
       <WorkstreamBrief key={w.name} workstream={w} />
-      <WorkstreamUpdates name={w.name} threads={w.threads} digests={digests} />
+      <WorkstreamUpdates
+        name={w.name}
+        threads={w.threads}
+        digests={digests}
+        carded={cardedThreadKeys(w)}
+      />
       <MoveGroups workstream={w} />
     </div>
   );
