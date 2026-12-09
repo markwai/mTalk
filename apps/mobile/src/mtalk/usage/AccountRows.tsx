@@ -1,5 +1,6 @@
+import type { UsageAccountOrder } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { replaceUsageAccountOrder } from "@t3tools/client-runtime/mtalk/usage/rows";
+import { moveUsageAccountOrder } from "@t3tools/client-runtime/mtalk/usage/rows";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { usageAccountOrderAtom } from "./state";
 import { serverEnvironment } from "../../state/server";
@@ -22,7 +23,7 @@ import {
   type UsageAccountRow,
 } from "@t3tools/client-runtime/mtalk/usage/rows";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -181,110 +182,134 @@ export function UsageAccountRows({
   readonly now: number;
   readonly wide?: boolean;
 }) {
-  const { environmentId, order, canEdit } = useAtomValue(usageAccountOrderAtom);
+  const {
+    environmentId,
+    order: savedOrder,
+    canEdit,
+    hasUsageHost,
+  } = useAtomValue(usageAccountOrderAtom);
+  const [pending, setPending] = useState<{
+    environmentId: typeof environmentId;
+    order: UsageAccountOrder;
+  } | null>(null);
+  const acknowledged =
+    pending !== null && JSON.stringify(pending.order) === JSON.stringify(savedOrder);
+  const order =
+    pending?.environmentId === environmentId && !acknowledged ? pending.order : savedOrder;
+  if (pending && (pending.environmentId !== environmentId || acknowledged)) setPending(null);
   const groups = collectUsageAccountGroups(presentations, now, order);
   const m = useMessages();
   const gt = useGT();
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const save = async (driver: UsageAccountRow["driver"], rows: readonly UsageAccountRow[]) => {
-    if (!environmentId || !canEdit || busy) return;
+  const save = async (next: UsageAccountOrder) => {
+    if (!environmentId || !canEdit || saving.current) return;
+    saving.current = true;
     setBusy(true);
+    setPending({ environmentId, order: next });
     setError(null);
     const result = await update({
       environmentId,
-      input: {
-        patch: { usageAccountOrder: replaceUsageAccountOrder(order, driver, rows) },
-      },
+      input: { patch: { usageAccountOrder: next } },
     });
-    setError(usageCommandError(result, m));
+    const failure = usageCommandError(result, m);
+    if (failure) setPending(null);
+    setError(failure);
+    saving.current = false;
     setBusy(false);
   };
-  const move = (rows: readonly UsageAccountRow[], from: number, to: number) => {
-    const next = [...rows];
-    const row = next.splice(from, 1)[0];
-    if (!row || to < 0 || to >= rows.length) return;
-    next.splice(to, 0, row);
-    void save(row.driver, next);
-  };
-  return groups.map(({ driver, rows, totals }) => (
-    <View key={driver} className="gap-3">
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <Text className="text-base font-t3-medium text-foreground">{PROVIDER_NAMES[driver]}</Text>
-        <Button
-          tone="text"
-          size="compact"
-          label={gt`Reset order`}
-          disabled={!canEdit || busy || !order.some((entry) => entry.provider === driver)}
-          onPress={() => void save(driver, [])}
-        />
-      </View>
+  const move = (rows: readonly UsageAccountRow[], from: number, to: number) =>
+    void save(moveUsageAccountOrder(order, rows, from, to));
+  return (
+    <>
+      {!hasUsageHost ? (
+        <Text className="text-xs text-foreground-muted">{gt`Choose a usage host in Settings to save an account order.`}</Text>
+      ) : null}
       {error ? (
         <Text accessibilityRole="alert" className="text-xs text-danger-foreground">
           {error}
         </Text>
       ) : null}
-      {totals.length ? (
-        <View className="gap-1">
-          {totals.map((window) => (
-            <Text
-              key={`${window.kind}:${window.id}`}
-              className="text-xs tabular-nums text-foreground-muted"
-            >
-              {usagePoolSummary(window, now, m)}
+      {groups.map(({ driver, rows, totals }) => (
+        <View key={driver} className="gap-3">
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <Text className="text-base font-t3-medium text-foreground">
+              {PROVIDER_NAMES[driver]}
             </Text>
-          ))}
-        </View>
-      ) : null}
-      <View className={wide ? "flex-row flex-wrap gap-3" : "gap-3"}>
-        {rows.map((row, index) => (
-          <View key={row.key} className={wide ? "min-w-[320px] flex-1 basis-[45%]" : undefined}>
-            <AccountRow
-              row={row}
-              presentations={presentations}
-              now={now}
-              orderMenu={
-                canEdit ? (
-                  <Menu
-                    accessibilityLabel={gt`Reorder ${{ item: row.name }}`}
-                    actions={[
-                      {
-                        id: "up",
-                        title: gt`Move up`,
-                        image: "arrow.up",
-                        attributes: { disabled: busy || index === 0 },
-                      },
-                      {
-                        id: "down",
-                        title: gt`Move down`,
-                        image: "arrow.down",
-                        attributes: { disabled: busy || index === rows.length - 1 },
-                      },
-                    ]}
-                    onPressAction={({ nativeEvent }) =>
-                      move(rows, index, index + (nativeEvent.event === "up" ? -1 : 1))
-                    }
-                  >
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={gt`Reorder ${{ item: row.name }}`}
-                      disabled={busy}
-                      className="min-h-11 min-w-11 items-center justify-center"
-                    >
-                      <SymbolView
-                        name="ellipsis"
-                        size={18}
-                        tintColorClassName="accent-foreground-muted"
-                      />
-                    </Pressable>
-                  </Menu>
-                ) : null
-              }
-            />
+            {canEdit ? (
+              <Button
+                tone="text"
+                size="compact"
+                label={gt`Reset order`}
+                disabled={!canEdit || busy || !order.some((entry) => entry.provider === driver)}
+                onPress={() => void save(order.filter((entry) => entry.provider !== driver))}
+              />
+            ) : null}
           </View>
-        ))}
-      </View>
-    </View>
-  ));
+          {totals.length ? (
+            <View className="gap-1">
+              {totals.map((window) => (
+                <Text
+                  key={`${window.kind}:${window.id}`}
+                  className="text-xs tabular-nums text-foreground-muted"
+                >
+                  {usagePoolSummary(window, now, m)}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+          <View className={wide ? "flex-row flex-wrap gap-3" : "gap-3"}>
+            {rows.map((row, index) => (
+              <View key={row.key} className={wide ? "min-w-[320px] flex-1 basis-[45%]" : undefined}>
+                <AccountRow
+                  row={row}
+                  presentations={presentations}
+                  now={now}
+                  orderMenu={
+                    canEdit ? (
+                      <Menu
+                        accessibilityLabel={gt`Reorder ${{ item: row.name }}`}
+                        actions={[
+                          {
+                            id: "up",
+                            title: gt`Move up`,
+                            image: "arrow.up",
+                            attributes: { disabled: busy || index === 0 },
+                          },
+                          {
+                            id: "down",
+                            title: gt`Move down`,
+                            image: "arrow.down",
+                            attributes: { disabled: busy || index === rows.length - 1 },
+                          },
+                        ]}
+                        onPressAction={({ nativeEvent }) =>
+                          move(rows, index, index + (nativeEvent.event === "up" ? -1 : 1))
+                        }
+                      >
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={gt`Reorder ${{ item: row.name }}`}
+                          disabled={busy}
+                          className="min-h-11 min-w-11 items-center justify-center"
+                        >
+                          <SymbolView
+                            name="ellipsis"
+                            size={18}
+                            tintColorClassName="accent-foreground-muted"
+                          />
+                        </Pressable>
+                      </Menu>
+                    ) : null
+                  }
+                />
+              </View>
+            ))}
+          </View>
+        </View>
+      ))}
+    </>
+  );
 }

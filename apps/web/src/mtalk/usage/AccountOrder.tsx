@@ -39,13 +39,14 @@ export function OrderedAccount(props: {
   readonly row: UsageAccountRow;
   readonly index: number;
   readonly count: number;
+  readonly canEdit: boolean;
   readonly disabled: boolean;
   readonly onMove: (from: number, to: number) => void;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
   const { listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id: props.row.key, disabled: props.disabled });
+    useSortable({ id: props.row.key, disabled: !props.canEdit || props.disabled });
   const name = [props.row.name, props.row.secondaryLabel].filter(Boolean).join(" · ");
   return (
     <div
@@ -53,38 +54,45 @@ export function OrderedAccount(props: {
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={isDragging ? "relative z-10 rounded-xl bg-background shadow-md" : undefined}
     >
-      <div className="flex items-center justify-end gap-1 pb-1">
-        <span
-          ref={setActivatorNodeRef}
-          {...listeners}
-          aria-hidden
-          className={
-            props.disabled
-              ? "hidden"
-              : "flex size-6 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
-          }
-        >
-          <GripVerticalIcon className="size-3.5" />
-        </span>
-        <Button
-          size="icon-xs"
-          variant="ghost-muted"
-          disabled={props.disabled || props.index === 0}
-          aria-label={gt`Move ${{ name }} up`}
-          onClick={() => props.onMove(props.index, props.index - 1)}
-        >
-          <ArrowUpIcon />
-        </Button>
-        <Button
-          size="icon-xs"
-          variant="ghost-muted"
-          disabled={props.disabled || props.index === props.count - 1}
-          aria-label={gt`Move ${{ name }} down`}
-          onClick={() => props.onMove(props.index, props.index + 1)}
-        >
-          <ArrowDownIcon />
-        </Button>
-      </div>
+      {props.canEdit ? (
+        <div className="flex items-center justify-end gap-1 pb-1">
+          <span
+            ref={setActivatorNodeRef}
+            {...listeners}
+            aria-hidden
+            className={
+              props.disabled
+                ? "hidden"
+                : "flex size-6 cursor-grab touch-none items-center justify-center text-muted-foreground active:cursor-grabbing"
+            }
+          >
+            <GripVerticalIcon className="size-3.5" />
+          </span>
+          <Button
+            size="icon-xs"
+            variant="ghost-muted"
+            aria-disabled={props.disabled || props.index === 0}
+            aria-label={gt`Move ${{ name }} up`}
+            onClick={() => {
+              if (!props.disabled && props.index > 0) props.onMove(props.index, props.index - 1);
+            }}
+          >
+            <ArrowUpIcon />
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost-muted"
+            aria-disabled={props.disabled || props.index === props.count - 1}
+            aria-label={gt`Move ${{ name }} down`}
+            onClick={() => {
+              if (!props.disabled && props.index < props.count - 1)
+                props.onMove(props.index, props.index + 1);
+            }}
+          >
+            <ArrowDownIcon />
+          </Button>
+        </div>
+      ) : null}
       {props.children}
     </div>
   );

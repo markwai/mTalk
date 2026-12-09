@@ -232,16 +232,44 @@ export function sortUsageAccountRows(
     .map(({ row }) => row);
 }
 
-/** Replacing a section leaves every other provider's saved entries intact. */
+/** Preserve unseen accounts and reserved patterns after the visible ranked block. */
 export function replaceUsageAccountOrder(
   order: UsageAccountOrder,
   provider: UsageAccountRow["driver"],
   rows: readonly UsageAccountRow[],
+  rankedCount = rows.length,
 ): UsageAccountOrder {
+  const visible = new Set(rows.map((row) => row.key));
   return [
     ...order.filter((entry) => entry.provider !== provider),
-    ...rows.map((row) => ({ provider, match: "exact" as const, value: row.key })),
+    ...rows
+      .slice(0, rankedCount)
+      .map((row) => ({ provider, match: "exact" as const, value: row.key })),
+    ...order.filter(
+      (entry) =>
+        entry.provider === provider && (entry.match !== "exact" || !visible.has(entry.value)),
+    ),
   ];
+}
+
+export function moveUsageAccountOrder(
+  order: UsageAccountOrder,
+  rows: readonly UsageAccountRow[],
+  from: number,
+  to: number,
+): UsageAccountOrder {
+  const row = rows[from];
+  if (!row || to < 0 || to >= rows.length || from === to) return order;
+  const rankedCount = rows.filter((row) =>
+    order.some(
+      (entry) =>
+        entry.provider === row.driver && entry.match === "exact" && entry.value === row.key,
+    ),
+  ).length;
+  const next = [...rows];
+  next.splice(from, 1);
+  next.splice(to, 0, row);
+  return replaceUsageAccountOrder(order, row.driver, next, Math.max(to + 1, rankedCount));
 }
 
 export function usageRowLimits(row: UsageAccountRow, now: number): ServerProviderUsageLimits {

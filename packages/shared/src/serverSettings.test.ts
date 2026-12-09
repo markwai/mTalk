@@ -712,7 +712,7 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
 });
 
 it("replaces and clears the saved usage account order without retaining old entries", () => {
-  const entry = { provider: "claudeAgent", match: "exact" as const, value: "claudeAgent:markw90" };
+  const entry = { provider: "claudeAgent", match: "exact" as const, value: "claudeAgent:alice1" };
   const first = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
     usageAccountOrder: [entry, { ...entry, value: "claudeAgent:dev" }],
   });

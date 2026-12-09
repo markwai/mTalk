@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { arrayMove } from "@dnd-kit/sortable";
-import { useState } from "react";
-import { replaceUsageAccountOrder } from "@t3tools/client-runtime/mtalk/usage/rows";
+import { useRef, useState } from "react";
+import { moveUsageAccountOrder } from "@t3tools/client-runtime/mtalk/usage/rows";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { usageAccountOrderAtom } from "./state";
 import { serverEnvironment } from "../../state/server";
@@ -9,7 +8,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { AccountOrderSection, OrderedAccount } from "./AccountOrder";
 import { HubAccountsButton } from "./HubAccounts";
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { ProviderDriverKind, type ServerProviderUsageWindow } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  type ServerProviderUsageWindow,
+  type UsageAccountOrder,
+} from "@t3tools/contracts";
 import {
   collectUsageAccountGroups,
   usagePoolSummary,
@@ -240,69 +243,102 @@ export function UsageAccountRows({
   readonly presentations: Presentations;
   readonly now: number;
 }) {
-  const { environmentId, order, canEdit } = useAtomValue(usageAccountOrderAtom);
+  const {
+    environmentId,
+    order: savedOrder,
+    canEdit,
+    hasUsageHost,
+  } = useAtomValue(usageAccountOrderAtom);
+  const [pending, setPending] = useState<{
+    environmentId: typeof environmentId;
+    order: UsageAccountOrder;
+  } | null>(null);
+  const acknowledged =
+    pending !== null && JSON.stringify(pending.order) === JSON.stringify(savedOrder);
+  const order =
+    pending?.environmentId === environmentId && !acknowledged ? pending.order : savedOrder;
+  if (pending && (pending.environmentId !== environmentId || acknowledged)) setPending(null);
   const groups = collectUsageAccountGroups(presentations, now, order);
   const m = useMessages();
   const gt = useGT();
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
-  const save = async (driver: UsageAccountRow["driver"], rows: readonly UsageAccountRow[]) => {
-    if (!environmentId || !canEdit || busy) return;
+  const save = async (next: UsageAccountOrder) => {
+    if (!environmentId || !canEdit || saving.current) return;
+    saving.current = true;
     setBusy(true);
+    setPending({ environmentId, order: next });
     setError(null);
     const result = await update({
       environmentId,
-      input: {
-        patch: { usageAccountOrder: replaceUsageAccountOrder(order, driver, rows) },
-      },
+      input: { patch: { usageAccountOrder: next } },
     });
-    setError(usageCommandError(result, m));
+    const failure = usageCommandError(result, m);
+    if (failure) setPending(null);
+    setError(failure);
+    saving.current = false;
     setBusy(false);
   };
-  return groups.map(({ driver, rows, totals }) => (
-    <section key={driver} className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-medium">{PROVIDER_NAMES[driver]}</h2>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={!canEdit || busy || !order.some((entry) => entry.provider === driver)}
-          onClick={() => void save(driver, [])}
-        >
-          {gt`Reset order`}
-        </Button>
-      </div>
+  const move = (rows: readonly UsageAccountRow[], from: number, to: number) =>
+    void save(moveUsageAccountOrder(order, rows, from, to));
+  return (
+    <>
+      {!hasUsageHost ? (
+        <p className="text-xs text-muted-foreground">{gt`Choose a usage host in Settings to save an account order.`}</p>
+      ) : null}
       {error ? (
         <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       ) : null}
-      {totals.length ? (
-        <div className="space-y-1 text-xs text-muted-foreground tabular-nums">
-          {totals.map((window) => (
-            <p key={`${window.kind}:${window.id}`}>{usagePoolSummary(window, now, m)}</p>
-          ))}
-        </div>
-      ) : null}
-      <AccountOrderSection
-        rows={rows}
-        disabled={!canEdit || busy}
-        onMove={(from, to) => void save(driver, arrayMove([...rows], from, to))}
-      >
-        {rows.map((row, index) => (
-          <OrderedAccount
-            key={row.key}
-            row={row}
-            index={index}
-            count={rows.length}
+      {groups.map(({ driver, rows, totals }) => (
+        <section key={driver} className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-medium">{PROVIDER_NAMES[driver]}</h2>
+            {canEdit ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-disabled={busy || !order.some((entry) => entry.provider === driver)}
+                onClick={() => {
+                  if (!busy && order.some((entry) => entry.provider === driver))
+                    void save(order.filter((entry) => entry.provider !== driver));
+                }}
+              >
+                {gt`Reset order`}
+              </Button>
+            ) : null}
+          </div>
+          {totals.length ? (
+            <div className="space-y-1 text-xs text-muted-foreground tabular-nums">
+              {totals.map((window) => (
+                <p key={`${window.kind}:${window.id}`}>{usagePoolSummary(window, now, m)}</p>
+              ))}
+            </div>
+          ) : null}
+          <AccountOrderSection
+            rows={rows}
             disabled={!canEdit || busy}
-            onMove={(from, to) => void save(driver, arrayMove([...rows], from, to))}
+            onMove={(from, to) => move(rows, from, to)}
           >
-            <AccountRow row={row} presentations={presentations} now={now} />
-          </OrderedAccount>
-        ))}
-      </AccountOrderSection>
-    </section>
-  ));
+            {rows.map((row, index) => (
+              <OrderedAccount
+                key={row.key}
+                row={row}
+                index={index}
+                count={rows.length}
+                canEdit={canEdit}
+                disabled={busy}
+                onMove={(from, to) => move(rows, from, to)}
+              >
+                <AccountRow row={row} presentations={presentations} now={now} />
+              </OrderedAccount>
+            ))}
+          </AccountOrderSection>
+        </section>
+      ))}
+    </>
+  );
 }

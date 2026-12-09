@@ -42,27 +42,40 @@ export function createUsageSourceAtoms<R, E>(
   };
 }
 
-/** Every client uses the selected usage host's settings, including during a reading fallback. */
+type OrderPresentations = ReadonlyMap<
+  EnvironmentId,
+  {
+    readonly entry: { readonly enabled: boolean; readonly unsupportedReason?: unknown };
+    readonly connection: { readonly phase: string };
+    readonly serverConfig: {
+      readonly mtalkUsageHost?: unknown;
+      readonly environment: { readonly capabilities: { readonly usageAccountOrder?: boolean } };
+    } | null;
+  }
+>;
+
+function usageAccountOrderHost(presentations: OrderPresentations) {
+  const chosen = latestUsageHost(presentations)?.environmentId ?? null;
+  const fallback =
+    [...presentations]
+      .filter(([, { entry }]) => entry.enabled && entry.unsupportedReason === undefined)
+      .map(([id]) => id)
+      .sort()[0] ?? null;
+  return { environmentId: chosen ?? fallback, hasUsageHost: chosen !== null };
+}
+
+/** Reading failover never changes the owner of the saved order. */
 export function createUsageAccountOrderAtom(input: {
-  readonly presentations: Atom.Atom<
-    ReadonlyMap<
-      EnvironmentId,
-      {
-        readonly connection: { readonly phase: string };
-        readonly serverConfig: { readonly mtalkUsageHost?: unknown } | null;
-      }
-    >
-  >;
+  readonly presentations: Atom.Atom<OrderPresentations>;
   readonly settings: (id: EnvironmentId) => Atom.Atom<ServerSettings | null>;
-  readonly permission: (id: EnvironmentId) => Atom.Atom<boolean>;
   readonly session: (
     id: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<AuthSessionState, unknown>>;
 }) {
   return Atom.make((get) => {
     const presentations = get(input.presentations);
-    const environmentId =
-      latestUsageHost(presentations)?.environmentId ?? [...presentations.keys()].sort()[0] ?? null;
+    const { environmentId, hasUsageHost } = usageAccountOrderHost(presentations);
+    const presentation = environmentId ? presentations.get(environmentId) : null;
     const settings = environmentId ? get(input.settings(environmentId)) : null;
     const sessionResult = environmentId ? get(input.session(environmentId)) : null;
     const session =
@@ -71,14 +84,17 @@ export function createUsageAccountOrderAtom(input: {
         : null;
     return {
       environmentId,
+      hasUsageHost,
       order: settings?.usageAccountOrder ?? [],
       canEdit:
-        environmentId !== null &&
+        hasUsageHost &&
         settings !== null &&
         session !== null &&
         sessionGrantsScope(session, AuthSettingsWriteScope) &&
-        presentations.get(environmentId)?.connection.phase === "connected" &&
-        get(input.permission(environmentId)),
+        presentation?.entry.enabled === true &&
+        presentation.entry.unsupportedReason === undefined &&
+        presentation.connection.phase === "connected" &&
+        presentation.serverConfig?.environment.capabilities.usageAccountOrder === true,
     };
   });
 }

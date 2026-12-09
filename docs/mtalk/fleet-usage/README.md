@@ -36,8 +36,8 @@ then the soonest future quota reset, hub priority descending, name and stable ac
 changes the hub's routing priority.
 
 The list lives in the selected usage host's `settings.json`, through the existing settings RPC and
-config tools. Reading fallback still uses that host's preference. With no usage host selected, all
-clients choose the first paired environment by stable ID; choose a usage host to pin the owner.
+config tools. Reading fallback still uses that host's preference. With no usage host selected, clients
+may read from the first enabled environment by stable ID, but editing is unavailable until a host is chosen.
 Offline hosts keep their last known preference and cannot be edited until reconnected.
 
 Entries are `{ provider, match, value }`: phase 1 writes `match: "exact"` and the existing merged row
@@ -45,8 +45,9 @@ key as `value`, preserving provider/email/workspace distinctions. `wildcard` and
 but inactive, reserving the same list shape for phase 2 without adding a pattern editor now.
 Web reuses dnd-kit handles, with Move up/down buttons for keyboard access. Mobile reuses the native
 row menu's Move up/down pattern rather than introducing another drag implementation. Reordering
-replaces that provider's entries with the exact visible order; Reset order clears its entries.
-Entries for other providers are preserved.
+ranks only the prefix through the moved account or the previous ranked block, whichever is longer.
+The remaining accounts keep floating by availability and reset. Hidden accounts, reserved patterns
+and other providers' entries are preserved; Reset order clears the provider's entries.
 
 Upstream search on 2026-12-08 found no matching account preference implementation. Related prior art:
 [issue #36178](https://github.com/pingdotgg/t3code/issues/36178) reports accounts swapping on refresh;

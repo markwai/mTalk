@@ -5,6 +5,7 @@ import {
   ProviderInstanceId,
   UsageLimitSourceId,
   type ServerProvider,
+  type UsageAccountOrder,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import {
@@ -19,6 +20,7 @@ import {
   collectUsageAccountRows,
   sortUsageAccountRows,
   replaceUsageAccountOrder,
+  moveUsageAccountOrder,
   type UsageAccountRow,
   collectUsageAccountGroups,
   isUsageCardDriver,
@@ -788,7 +790,7 @@ it("names the Mac whose reading is shown and blames it only when its hub polls s
   );
 });
 
-it("keeps Mark's ranked accounts ahead of dev accounts even when blocked, with available and soonest-reset ties", () => {
+it("keeps Alice's ranked accounts ahead of team accounts even when blocked, with available and soonest-reset ties", () => {
   const now = Date.parse("2026-12-04T12:00:00Z");
   const makeRow = (
     name: string,
@@ -822,49 +824,100 @@ it("keeps Mark's ranked accounts ahead of dev accounts even when blocked, with a
     },
   });
   const rows = [
-    makeRow("dev", 4, 100),
-    makeRow("dev1", 3),
-    makeRow("dev2", 2),
-    makeRow("dev3", 2, 25, 5),
-    makeRow("markw90", 5, 100),
-    makeRow("markstevenwai", 1),
-    makeRow("mark.wai", 2),
-    makeRow("markswai", 3),
+    makeRow("team", 4, 100),
+    makeRow("team1", 3),
+    makeRow("team2", 2),
+    makeRow("team3", 2, 25, 5),
+    makeRow("alice1", 5, 100),
+    makeRow("alice2", 1),
+    makeRow("alice3", 2),
+    makeRow("alice4", 3),
   ];
   const order = rows
-    .filter((row) => row.name.startsWith("mark"))
+    .filter((row) => row.name.startsWith("alice"))
     .map((row) => ({
       provider: row.driver,
       match: "exact" as const,
       value: row.key,
     }));
-  const other = { provider: "codex", match: "exact" as const, value: "codex:mark" };
+  const other = { provider: "codex", match: "exact" as const, value: "codex:alice" };
   const saved = [other, ...order, order[0]!];
   expect(sortUsageAccountRows(rows.toReversed(), saved, now).map((row) => row.name)).toEqual([
-    "markw90",
-    "markstevenwai",
-    "mark.wai",
-    "markswai",
-    "dev3",
-    "dev2",
-    "dev1",
-    "dev",
+    "alice1",
+    "alice2",
+    "alice3",
+    "alice4",
+    "team3",
+    "team2",
+    "team1",
+    "team",
   ]);
   expect(sortUsageAccountRows(rows, [], now).map((row) => row.name)).toEqual([
-    "markstevenwai",
-    "dev3",
-    "dev2",
-    "mark.wai",
-    "dev1",
-    "markswai",
-    "dev",
-    "markw90",
+    "alice2",
+    "team3",
+    "alice3",
+    "team2",
+    "alice4",
+    "team1",
+    "team",
+    "alice1",
   ]);
-  expect(replaceUsageAccountOrder(saved, "claudeAgent", [])).toEqual([other]);
+  expect(saved.filter((entry) => entry.provider !== "claudeAgent")).toEqual([other]);
   const moved = replaceUsageAccountOrder(saved, "claudeAgent", rows.toReversed());
   expect(moved[0]).toEqual(other);
   expect(sortUsageAccountRows(rows, moved, now)).toEqual(rows.toReversed());
-  const codex = { ...rows[0]!, key: "codex:mark", driver: "codex" as const };
+  // Build a four-account pinned prefix through the same moves as the clients.
+  let floating = sortUsageAccountRows(rows, [], now);
+  let pinned: UsageAccountOrder = [];
+  for (const [to, name] of ["alice1", "alice2", "alice3", "alice4"].entries()) {
+    pinned = [
+      ...moveUsageAccountOrder(
+        pinned,
+        floating,
+        floating.findIndex((row) => row.name === name),
+        to,
+      ),
+    ];
+    floating = sortUsageAccountRows(rows, pinned, now);
+  }
+  expect(pinned.map((entry) => entry.value)).toEqual(order.map((entry) => entry.value));
+  expect(floating.map((row) => row.name)).toEqual([
+    "alice1",
+    "alice2",
+    "alice3",
+    "alice4",
+    "team3",
+    "team2",
+    "team1",
+    "team",
+  ]);
+  const tailChanged = rows.map((row) => (row.name === "team1" ? makeRow("team1", 0.5) : row));
+  expect(
+    sortUsageAccountRows(tailChanged, pinned, now)
+      .slice(4)
+      .map((row) => row.name),
+  ).toEqual(["team1", "team3", "team2", "team"]);
+  const within = moveUsageAccountOrder(pinned, floating, 2, 1);
+  expect(within.filter((entry) => entry.provider === "claudeAgent")).toHaveLength(4);
+  const tail = moveUsageAccountOrder(pinned, floating, 7, 5);
+  expect(tail.filter((entry) => entry.provider === "claudeAgent")).toHaveLength(6);
+  const hidden = {
+    provider: "claudeAgent",
+    match: "exact" as const,
+    value: "sleeping-mac-account",
+  };
+  const patterns = [
+    { provider: "claudeAgent", match: "wildcard" as const, value: "alice*" },
+    { provider: "claudeAgent", match: "regex" as const, value: "^team" },
+  ];
+  const preserved = replaceUsageAccountOrder(
+    [other, hidden, ...patterns, ...order],
+    "claudeAgent",
+    floating,
+    4,
+  );
+  expect(preserved).toEqual([other, ...order, hidden, ...patterns]);
+  const codex = { ...rows[0]!, key: "codex:alice", driver: "codex" as const };
   expect(sortUsageAccountRows([codex, rows[0]!], [other], now).map((row) => row.driver)).toEqual([
     "claudeAgent",
     "codex",

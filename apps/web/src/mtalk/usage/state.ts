@@ -20,6 +20,5 @@ export const usageHostWriterAtom = Atom.make((get) =>
 export const usageAccountOrderAtom = createUsageAccountOrderAtom({
   presentations: environmentPresentations.presentationsAtom,
   settings: serverEnvironment.settingsValueAtom,
-  permission: serverEnvironment.updateSettings.permissionAtom,
   session: environmentSession.sessionStateAtom,
 });
