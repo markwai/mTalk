@@ -324,6 +324,7 @@ interface ComposerSendInput {
         context?: import("@t3tools/contracts").OrchestrationMessageContext;
         modelSelection: import("@t3tools/contracts").ModelSelection;
         previews: readonly string[];
+        runtimeMode: RuntimeMode;
       }) => Promise<boolean>)
     | undefined;
   readonly onSideChat?: ((message: SideChatMessage | undefined) => Promise<boolean>) | undefined;
@@ -693,7 +694,10 @@ export function useComposerSend(input: ComposerSendInput) {
       return true;
     };
     if (redirectSend && sendCtx) {
-      if (!sendCtx.providerAvailable || /^\/(?:compact|side|clear)(?:\s|$)/.test(promptAtSend))
+      if (
+        !sendCtx.providerAvailable ||
+        /^\/(?:compact|side|clear)(?:\s|$)/.test(promptAtSend.trim())
+      )
         return;
       const replyTo =
         useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
@@ -754,6 +758,7 @@ export function useComposerSend(input: ComposerSendInput) {
           }),
           attachments,
           modelSelection,
+          runtimeMode,
           previews: snapshot.images.map((image) => image.previewUrl),
         });
       }).finally(() => {
@@ -762,9 +767,7 @@ export function useComposerSend(input: ComposerSendInput) {
       const ok = result._tag === "Success" && result.value;
       if (ok && capabilities.supportsAttachmentUploads)
         releaseDraftAttachments(snapshot.attachments);
-      const currentDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
-      if (!ok && !composerDraftHasUserContent(currentDraft))
-        restoreComposerDraft(composerDraftTarget, { ...snapshot, draftText: promptAtSend });
+      if (!ok) restoreComposerDraft(composerDraftTarget, { ...snapshot, draftText: promptAtSend });
       redirectSendPreview?.(null);
       if (result._tag === "Failure") {
         const error = squashAtomCommandFailure(result);

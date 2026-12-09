@@ -609,3 +609,54 @@ it.effect(
     );
   },
 );
+
+it.effect(
+  "denies every lead escape hatch even when the tool has no linked-environment parameter",
+  () =>
+    Effect.gen(function* () {
+      for (const name of [
+        "t3_thread_send",
+        "t3_thread_send_attachments",
+        "t3_thread_launch",
+        "delegate_task",
+        "create_threads",
+        "schedule_task",
+      ]) {
+        const toolkit = Toolkit.make(
+          Tool.make(name, {
+            parameters: Schema.Struct({ threadId: ThreadId }),
+            success: Schema.Struct({ mode: Schema.String }),
+            failure: OrchestratorMcpFailure,
+            failureMode: "return",
+            dependencies: [
+              McpInvocationContext.McpInvocationContext,
+              ThreadManagement.ThreadManagementService,
+            ],
+          }),
+        );
+        const layer = McpToolAccess.toLayer(toolkit, {
+          [name]: McpToolAccess.writesThreads(
+            () => [supervisedThreadId],
+            () => Effect.succeed({ mode: "should not run" }),
+          ),
+        });
+        const result = yield* Effect.gen(function* () {
+          const built = yield* toolkit;
+          const { result } = yield* built
+            .handle(name, { threadId: supervisedThreadId })
+            .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption));
+          return result;
+        }).pipe(
+          Effect.provide(McpToolAccess.HandlersLayer.layer(layer)),
+          Effect.provideService(McpInvocationContext.McpInvocationContext, fullAccess),
+          Effect.provide(
+            Layer.mock(ThreadManagement.ThreadManagementService)({
+              getThreadShell: (id) =>
+                Effect.succeed({ ...liveThreadShell(id), tags: ["ws-lead:Goal"] }),
+            }),
+          ),
+        );
+        expect(result).toMatchObject({ code: "capability_denied" });
+      }
+    }),
+);

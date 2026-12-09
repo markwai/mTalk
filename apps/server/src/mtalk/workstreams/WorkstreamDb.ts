@@ -28,6 +28,7 @@ export class WorkstreamDb {
     this.#db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS chat_send_decisions (send_id TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS chat_sends (send_id TEXT PRIMARY KEY, name TEXT NOT NULL, value TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS chat_sends_name ON chat_sends(name);
       CREATE TABLE IF NOT EXISTS chat_leads (name TEXT PRIMARY KEY, thread_id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS chat_snapshots (name TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS placements (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -98,7 +99,16 @@ export class WorkstreamDb {
   saveReceipt(receipt: WorkstreamSendReceipt) {
     this.#db
       .prepare("INSERT OR IGNORE INTO chat_sends VALUES (?,?,?)")
-      .run(receipt.sendId, receipt.name, JSON.stringify(receipt));
+      .run(
+        receipt.sendId,
+        receipt.name,
+        JSON.stringify({ ...receipt, text: receipt.text.slice(0, 1000) }),
+      );
+    this.#db
+      .prepare(
+        "DELETE FROM chat_sends WHERE name=? AND send_id NOT IN (SELECT send_id FROM chat_sends WHERE name=? ORDER BY json_extract(value,'$.createdAt') DESC, rowid DESC LIMIT 50)",
+      )
+      .run(receipt.name, receipt.name);
   }
   sends(name: string): readonly WorkstreamSendReceipt[] {
     return this.#db

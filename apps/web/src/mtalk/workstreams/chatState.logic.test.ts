@@ -1,3 +1,4 @@
+import { workstreamSendIdentity } from "./chatState.logic";
 import { it, expect } from "vite-plus/test";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { pruneWorkstreamTabs } from "./chatState.logic";
@@ -60,4 +61,15 @@ it("keeps a tab the user opened this session even when the thread isn't a member
   expect(
     pruneWorkstreamTabs([tab], machines, new Set([local]), [], new Set([threadKey(tab)])),
   ).toEqual([tab]);
+});
+
+it("reuses a persisted unresolved send after reload and replaces it only for changed content", () => {
+  const message = { text: "Send once", attachments: [{ id: "image" }], target: { type: "auto" } };
+  const first = workstreamSendIdentity(null, message, () => "first");
+  const reloaded = JSON.parse(JSON.stringify(first));
+  expect(workstreamSendIdentity(reloaded, message, () => "duplicate")).toEqual(first);
+  expect(
+    workstreamSendIdentity(reloaded, { ...message, text: "Another send" }, () => "second").sendId,
+  ).toBe("second");
+  expect(workstreamSendIdentity(null, message, () => "after-receipt").sendId).toBe("after-receipt");
 });

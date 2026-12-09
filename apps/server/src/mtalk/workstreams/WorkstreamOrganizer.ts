@@ -438,40 +438,47 @@ export const make = Effect.gen(function* () {
         (a, b) =>
           Number(b.state === "working" || b.reply) - Number(a.state === "working" || a.reply) ||
           (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
-      );
-    if (!members.length) return fallback;
+      )
+      .slice(0, 20);
     return yield* Effect.gen(function* () {
       const choice = yield* modelStatus();
       if (choice.state !== "ready" || !choice.selection) return fallback;
-      const candidates = members.map((m) => ({
-        key: m.threadId,
+      const candidates = members.map((m, index) => ({
+        key: String(index + 1),
         title: m.title.slice(0, 160),
         state: m.state,
-        minutesSinceActivity: m.updatedAt
-          ? Math.max(0, Math.floor((now - Date.parse(m.updatedAt)) / 60_000))
-          : null,
+        minutesSinceActivity:
+          m.updatedAt && Number.isFinite(Date.parse(m.updatedAt))
+            ? Math.max(0, Math.floor((now - Date.parse(m.updatedAt)) / 60_000))
+            : null,
         replied: m.reply ?? false,
-        lastUser: m.lastUser.slice(0, 2000),
-        lastAssistant: m.lastAssistant.slice(0, 4000),
-        ...(m.branch !== undefined ? { branch: m.branch } : {}),
-        ...(m.prs ? { prs: m.prs } : {}),
+        lastUser: m.lastUser.slice(0, 1000),
+        lastAssistant: m.lastAssistant.slice(0, 1200),
+        ...(m.branch !== undefined ? { branch: m.branch?.slice(0, 80) ?? null } : {}),
+        ...(m.prs ? { prs: m.prs.slice(0, 10) } : {}),
       }));
       const result = yield* generator.generateWorkstreamJson({
         cwd: path.dirname(config.dbPath),
         modelSelection: choice.selection,
         outputSchema: Schema.Struct({ target: Schema.String, why: Schema.String }),
-        prompt: workstreamRoutePrompt({ goal: snapshot.goal.slice(0, 2000), text, candidates }),
+        prompt: workstreamRoutePrompt({
+          goal: snapshot.goal.slice(0, 2000),
+          text: text.slice(0, 2000),
+          candidates,
+        }),
       });
       return result.target === "new" ||
         result.target === "answer" ||
-        members.some((m) => m.threadId === result.target)
+        candidates.some((m) => m.key === result.target)
         ? {
-            target: result.target,
+            target:
+              members[candidates.findIndex((m) => m.key === result.target)]?.threadId ??
+              result.target,
             why: result.why.trim().slice(0, 160) || "This continues its recent work",
           }
         : fallback;
     }).pipe(
-      Effect.timeout("20 seconds"),
+      Effect.timeout("15 seconds"),
       Effect.orElseSucceed(() => fallback),
     );
   });

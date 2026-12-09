@@ -6,10 +6,7 @@ import * as NodeUtil from "node:util";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as Schema from "effect/Schema";
-import {
-  ROUTE_INSTRUCTIONS,
-  workstreamRoutePrompt,
-} from "../../apps/server/src/mtalk/workstreams/prompts.ts";
+import { workstreamRoutePrompt } from "../../apps/server/src/mtalk/workstreams/prompts.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { cases } from "./cases.ts";
 import { grade } from "./grade.ts";
@@ -57,11 +54,13 @@ for (const entry of cases.filter((c) => !values.case || values.case.includes(c.i
           HttpClientRequest.setHeaders(proxy.headers),
           HttpClientRequest.bodyJson({
             model: values.model,
-            instructions: ROUTE_INSTRUCTIONS,
             input: workstreamRoutePrompt({
               goal: "Improve acme/app",
               text: entry.text,
-              candidates: entry.candidates,
+              candidates: entry.candidates.map((candidate, index) => ({
+                ...candidate,
+                key: String(index + 1),
+              })),
             }),
             reasoning: { effort: "low" },
           }),
@@ -81,7 +80,12 @@ for (const entry of cases.filter((c) => !values.case || values.case.includes(c.i
       sample,
       expected: entry.expected,
       text,
-      pass: grade(text, entry.expected),
+      pass: grade(
+        text,
+        entry.expected === "new" || entry.expected === "answer"
+          ? entry.expected
+          : String(entry.candidates.findIndex((candidate) => candidate.key === entry.expected) + 1),
+      ),
       tokens: result.usage?.total_tokens ?? 0,
     });
   }

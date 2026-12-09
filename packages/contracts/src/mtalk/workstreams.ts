@@ -1,7 +1,8 @@
 import * as Schema from "effect/Schema";
 import { EnvironmentId, ThreadId, NonNegativeInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
 import { PositiveInt, ProjectId } from "../baseSchemas.ts";
-import { ChatAttachment } from "../chatAttachment.ts";
+import { RuntimeMode } from "../providerPolicy.ts";
+import { ChatAttachment, PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "../chatAttachment.ts";
 import { OrchestrationMessageContext } from "../composerContext.ts";
 import { ModelSelection } from "../modelSelection.ts";
 import { ThreadPullRequestLink } from "../threadPullRequest.ts";
@@ -248,11 +249,12 @@ export const WorkstreamSend = Schema.Struct({
   sendId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
   target: WorkstreamSendTarget,
   message: Schema.Struct({
-    text: Schema.String,
+    text: Schema.String.check(Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_INPUT_CHARS)),
     attachments: Schema.Array(ChatAttachment),
     context: Schema.optionalKey(OrchestrationMessageContext),
   }),
   modelSelection: Schema.optionalKey(ModelSelection),
+  runtimeMode: Schema.optionalKey(RuntimeMode),
   projectId: Schema.optionalKey(ProjectId),
   scratchProjectId: Schema.optionalKey(ProjectId),
 });

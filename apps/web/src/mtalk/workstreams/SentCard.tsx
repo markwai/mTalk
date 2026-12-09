@@ -111,17 +111,17 @@ export function WorkstreamSentCard({
           <T>Best guess</T>
         </p>
       ) : null}
-      <p className="whitespace-pre-wrap wrap-anywhere">{sent.text}</p>
+      <p className="line-clamp-2 whitespace-pre-wrap wrap-anywhere">{sent.text}</p>
       {receipt?.attachmentCount ? (
         <p className="text-xs text-muted-foreground">
-          {gt`${{ count: receipt.attachmentCount }} attached`}
+          {gt`Attachments: ${{ count: receipt.attachmentCount }}`}
         </p>
       ) : null}
       {receipt?.status === "refused" ? null : (
         <p className="text-xs text-muted-foreground">{state}</p>
       )}
       {answer ? (
-        <div className="max-h-64 overflow-auto border-l-2 pl-3">
+        <div className="line-clamp-4 border-l-2 pl-3">
           <ChatMarkdown text={answer} cwd={undefined} threadRef={ref ?? undefined} />
         </div>
       ) : null}

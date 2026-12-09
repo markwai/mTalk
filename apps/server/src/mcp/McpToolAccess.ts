@@ -502,8 +502,33 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
     handlers[name] = ({ environmentId, ...params }: { readonly environmentId?: EnvironmentId }) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
+        const target = PeerForwarding.remoteTarget(scope, environmentId);
+        if (target === undefined) return yield* here(params);
+        if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;
+        yield* (remote as RemoteCheck<typeof params>)(params);
+        if (Option.isNone(forwarding)) return yield* linksUnavailable;
+        const result = yield* forwarding.value.call(scope, tool, target, {
+          ...params,
+          environmentId,
+        });
+        return forwarded === undefined ? result : yield* forwarded(params, target, result);
+      });
+  }
+  for (const name of Object.keys(handlers)) {
+    const checkedHere = handlers[name] as (
+      params: object,
+    ) => Effect.Effect<unknown, Tool.Failure<Tools[keyof Tools]>>;
+    handlers[name] = (params: object) =>
+      Effect.gen(function* () {
         if (
-          name === "t3_thread_send" ||
+          [
+            "t3_thread_send",
+            "t3_thread_send_attachments",
+            "t3_thread_launch",
+            "delegate_task",
+            "create_threads",
+            "schedule_task",
+          ].includes(name) ||
           (name === "t3_pending_request" && "action" in params && params.action === "respond") ||
           name === "t3_thread_interrupt" ||
           (name === "t3_queue" &&
@@ -519,16 +544,7 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
             });
           }
         }
-        const target = PeerForwarding.remoteTarget(scope, environmentId);
-        if (target === undefined) return yield* here(params);
-        if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;
-        yield* (remote as RemoteCheck<typeof params>)(params);
-        if (Option.isNone(forwarding)) return yield* linksUnavailable;
-        const result = yield* forwarding.value.call(scope, tool, target, {
-          ...params,
-          environmentId,
-        });
-        return forwarded === undefined ? result : yield* forwarded(params, target, result);
+        return yield* checkedHere(params);
       });
   }
   // The MCP result of a declared failure is its message, so its code is noted here for analytics.

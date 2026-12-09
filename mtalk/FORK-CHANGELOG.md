@@ -591,67 +591,67 @@ Last synced with upstream: `c91e94830d` (2026-12-08), merged to `main` as `9723b
 - **Upstream files touched:**
   - `evals/package.json` (+1/−0): Register the routing eval runner.
   - `evals/README.md` (+1/−0): Index the routing quality eval.
-  - `apps/web/src/i18n/translations/zh.json` (+1450/−861): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/sv.json` (+1683/−1042): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/ru.json` (+1669/−1019): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/pt-BR.json` (+1764/−1116): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/pl.json` (+1768/−1107): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/ko.json` (+1752/−1104): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/ja.json` (+1737/−1089): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/fr.json` (+1670/−1013): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/es.json` (+1777/−1115): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/en.json` (+1796/−1165): Translate the routing picker and receipt copy.
-  - `apps/web/src/i18n/translations/de.json` (+1805/−1138): Translate the routing picker and receipt copy.
-  - `apps/web/src/components/chat/useComposerSend.ts` (+374/−61): Redirect prepared composer snapshots with uploads, context, model selection and guarded restoration.
+  - `apps/web/src/i18n/translations/zh.json` (+1454/−861): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/sv.json` (+1687/−1042): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/ru.json` (+1673/−1019): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/pt-BR.json` (+1768/−1116): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/pl.json` (+1772/−1107): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/ko.json` (+1756/−1104): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/ja.json` (+1741/−1089): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/fr.json` (+1674/−1013): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/es.json` (+1781/−1115): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/en.json` (+1800/−1165): Translate the routing picker and receipt copy.
+  - `apps/web/src/i18n/translations/de.json` (+1809/−1138): Translate the routing picker and receipt copy.
+  - `apps/web/src/components/chat/useComposerSend.ts` (+377/−61): Redirect prepared composer snapshots with uploads, context, model selection and guarded restoration.
   - `apps/server/src/auth/RpcAuthorization.ts` (+38/−0): Authorize send and receipt reads; apply provider sign-out checks to the nested message.
-  - `apps/server/src/mcp/toolkits/attachment/handlers.ts` (+2/−1): Attachment sends from a Workstream lead queue instead of steering.
-  - `apps/server/src/mcp/toolkits/core.test.ts`: Regression test for that queue mode.
-  - `apps/server/src/mcp/McpHttpServer.ts` (+6/−0): Register the fork-owned caller-only Workstream toolkit.
+  - `apps/server/src/mcp/toolkits/attachment/handlers.ts` (+2/−1): Use ordinary attachment-send behavior; answer-only leads are denied before this handler.
+  - `apps/server/src/mcp/toolkits/core.test.ts` (+64/−0): Regression test for lead attachment-send denial.
+  - `apps/server/src/mcp/McpHttpServer.ts` (+18/−8): Register the fork-owned caller-only Workstream toolkit.
   - `apps/server/src/mcp/OrchestratorMcpService.ts` (+18/−40): Deny messages sent by answer-only workstream leads.
   - `apps/server/src/observability/RpcInstrumentation.ts` (+47/−0): Classify send and receipt reads for existing local instrumentation.
   - `apps/web/src/components/ChatMarkdown.tsx` (+7/−1): File-link actions reach the full embedded thread.
-  - `apps/web/src/components/ChatView.tsx` (+199/−35): Embed a local draft, expose the send redirect and receipt slot, and hide thread-only controls.
-  - `apps/web/src/components/CommandPalette.tsx` (+12/−7): Separate fork hooks for workstream navigation and lead hiding/Gather insertion.
-  - `apps/web/src/components/Sidebar.tsx` (+36/−7): Hide leads; add the fork Select control and select-mode/search-row handling.
-  - `apps/web/src/components/Sidebar.browser.test.tsx` (+45/−0): Check that navigation clears the previous row's active state.
+  - `apps/web/src/components/ChatView.tsx` (+180/−34): Embed a local draft, expose the send redirect and receipt slot, and hide thread-only controls.
+  - `apps/web/src/components/CommandPalette.tsx` (+31/−3): Separate fork hooks for workstream navigation and lead hiding/Gather insertion.
+  - `apps/web/src/components/Sidebar.tsx` (+212/−444): Hide leads; add the fork Select control and select-mode/search-row handling.
+  - `apps/web/src/components/Sidebar.browser.test.tsx` (+93/−1): Check that navigation clears the previous row's active state.
   - `apps/web/src/components/ThreadContextChip.tsx` (+14/−0): Fork-owned page callback intercepts thread links.
   - `apps/web/src/components/chat/MarkdownThreadLink.tsx` (+15/−11): Linked-machine links use the page callback.
-  - `apps/web/src/components/chat/MessagesTimeline.logic.ts` (+29/−1): Dedicated Sent-to row, run association and stable identity.
+  - `apps/web/src/components/chat/MessagesTimeline.logic.ts` (+30/−2): Dedicated Sent-to row, run association and stable identity.
   - `apps/web/src/components/chat/MessagesTimeline.tsx` (+2/−0): Render the fork-owned Sent-to card.
   - `apps/web/src/components/chat/useThreadLifecycle.tsx` (+6/−0): Related-thread/subagent links open page-owned tabs.
   - `apps/web/src/components/settings/SidebarRowLayoutRow.tsx` (+1/−0): Icon for the shared workstream layout item.
-  - `apps/web/src/components/sidebar/SidebarThreadRow.tsx` (+31/−1): Render the layout item and pass search-row click events.
+  - `apps/web/src/components/sidebar/SidebarThreadRow.tsx` (+71/−120): Render the layout item and pass search-row click events.
   - `apps/web/src/lib/openPullRequestLink.ts` (+3/−0): Reach the full embedded thread before opening its PR panel.
   - `apps/web/src/session-logic.ts` (+28/−0): Project completed forward/send tools into Sent-to timeline entries.
-  - `apps/web/src/threadSelectionStore.test.ts` (+53/−16): Cover ordinary modifier selection and explicit Select mode separately.
+  - `apps/web/src/threadSelectionStore.test.ts` (+59/−10): Cover ordinary modifier selection and explicit Select mode separately.
   - `apps/web/src/threadSelectionStore.ts` (+42/−10): Explicit Select mode starts empty; ordinary modifier selection retains the open-thread seed.
-  - `packages/client-runtime/src/threadRowLayout.ts` (+3/−1): Add the user-arrangeable workstream layout token.
+  - `packages/client-runtime/src/threadRowLayout.ts` (+7/−5): Add the user-arrangeable workstream layout token.
   - `packages/contracts/src/clientRpcPermissions.ts` (+57/−0): Client permission declarations for send and receipt reads.
-  - `packages/shared/package.json` (+4/−0): Export the fork-owned Workstream chat helpers.
+  - `packages/shared/package.json` (+20/−0): Export the fork-owned Workstream chat helpers.
   - `packages/shared/src/t3McpToolPresentation.ts` (+9/−0): Recognize read, forward and start MCP tool IDs.
-  - `packages/shared/src/toolOutput.test.ts` (+54/−0): Compacted, failed, agent-written and long forward output cases.
+  - `packages/shared/src/toolOutput.test.ts` (+57/−0): Compacted, failed, agent-written and long forward output cases.
   - `packages/shared/src/toolOutput.ts` (+49/−1): Preserve forward metadata and extract Sent-to references.
   - `apps/server/src/auth/RpcAuthorization.test.ts` (+113/−0): Cover sign-out authorization through the one-call send contract.
-  - `apps/server/src/mcp/McpInvocationContext.ts` (+4/−0): Hide Workstream tools from outside clients and subagents.
-  - `apps/server/src/mcp/McpToolAccess.ts` (+32/−0): Deny lead sends before local or peer forwarding.
-  - `apps/server/src/mcp/McpToolAccess.test.ts` (+68/−0): Prove caller-side queue forcing without changing ordinary callers.
-  - `apps/server/src/mcp/toolkits/thread/handlers.ts` (+6/−0): Refuse lead answers or declines of member requests.
-  - `apps/web/src/components/ChatView.beforeSend.browser.test.tsx` (+109/−0): Real embedded-composer click and double-Enter proof.
+  - `apps/server/src/mcp/McpInvocationContext.ts` (+7/−12): Hide Workstream tools from outside clients and subagents.
+  - `apps/server/src/mcp/McpToolAccess.ts` (+48/−0): Deny lead sends before local or peer forwarding.
+  - `apps/server/src/mcp/McpToolAccess.test.ts` (+119/−0): Prove lead sends and delegation escape hatches are denied without changing ordinary callers.
+  - `apps/server/src/mcp/toolkits/thread/handlers.ts` (+6/−44): Refuse lead answers or declines of member requests.
   - `apps/web/src/components/chat/ThreadTimeline.tsx` (+8/−1): Optional fork-owned setup filter.
   - `apps/web/src/components/sidebar/SidebarThreadHeader.tsx` (+3/−0): Optional small Select control beside search.
   - `apps/web/src/hooks/useIncrementalTimelineEntries.ts` (+1/−0): Invalidate card projections when Workstreams toggles.
   - `apps/web/src/session-logic.test.ts` (+55/−0): Keep ordinary sends grouped when Workstreams is off.
   - `apps/web/src/i18n/translations/*.json`: generated web copy.
+  - `apps/web/src/components/sidebar/SidebarDraftBlock.tsx` (+4/−2): Exclude workstream composer sessions from the Threads draft list.
 - **Fork-only implementation:** `apps/server/src/mtalk/workstreams/` (WorkstreamMcpToolkit, chatRules), `apps/web/src/mtalk/workstreams/` (Chat, ChatLayout, SentCard, ReturnLine, Updates, chatTimeline, SelectBar, RowLabel, gather, gatherPalette), `packages/shared/src/mtalk/workstreamChat.ts`.
-- **Delivery:** forwarding and starting verify original user messages from the active lead run and deliver exact text and local attachments synchronously on the server with `queue_after_active` and stable command receipts. A fork-only guard checks live membership, settlement, archive/deletion and pending requests under the orchestrator's dispatch lock. Starts validate local projects, tag at creation, and send the user message first. Other Macs are named with an Open link for direct messaging. No outbox, client delivery loop, expiry, acknowledgements or polling remains; legacy outbox tables stay unused. Sent cards read tool results and the live target. Lead queue writes, interrupts and responses are refused before peer forwarding.
+- **Delivery:** workstream sends deliver exact user text and local attachments through the server router with `queue_after_active` and stable command receipts. A fork-only guard checks live membership, settlement, archive/deletion and pending requests under the orchestrator's dispatch lock. Starts validate local projects and finish tagging and receipt persistence without interruption. Other Macs are named with an Open link for direct messaging. No outbox, client delivery loop, expiry, acknowledgements or polling remains; legacy outbox tables stay unused. Sent cards read tool results and the live target. Lead sends, launches, delegation, scheduling, queue writes, interrupts and responses are refused before local handling or peer forwarding.
 - **Additional upstream hooks:** `apps/server/src/orchestration-v2/Orchestrator.ts` invokes the fork guard under the command lock and carries initial tags from `packages/contracts/src/orchestrationV2.ts`. Keep both hooks together. Mobile catalogs include the Workstream layout label; title remains the first fallback item.
 - **Ship-pass recovery:** rename checks the complete member list before moving chat records, offline members remain failures, and no-lead/no-organizer renames only change tags. Partial first-launch text moves into the lead composer. Authoritative stale tabs are pruned; name-keyed drafts keep null prototypes.
-- **On conflict:** keep forwards as verified copies of the user's own message (never free text as the user), lead exclusion from grouping and Threads, and the composerTop/beforeSend hooks optional so upstream ChatView callers are unchanged.
+- **On conflict:** keep routed sends as copies of the user's own message, lead exclusion from grouping and Threads, and the composerTop/redirectSend hooks optional so upstream ChatView callers are unchanged.
 - **Still works when:** the workstream unit and browser tests, package typechecks and `vp run check:mtalk` pass.
 
 ### Workstreams: In review
 
-- **What it does:** PRs whose agents are done and that wait on people get an **In review** sidebar section and a Review lane step that name which teammates were asked, who approved, commented or must re-review, and how long it has waited. Ready-to-merge and no-reviewer PRs count toward Needs you; briefs and the workstream lead read the same phase. Bots and other non-teammates are only counted. Each workstream sits in exactly one sidebar section: it moves to In review only when everything open in it waits on reviewers (Working rows keep an "N in review" chip; In review rows note "+N idle" threads). The workstream page groups its PRs and threads by whose move it is (Your move, Agents working, Waiting on reviewers, Parked, Done), and the lead chat is a command bar docked under that page whose latest reply peeks above it.
+- **What it does:** PRs whose agents are done and that wait on people get an **In review** sidebar section and a Review lane step that name which teammates were asked, who approved, commented or must re-review, and how long it has waited. Ready-to-merge and no-reviewer PRs count toward Needs you; briefs and the workstream lead read the same phase. Bots and other non-teammates are only counted. Each workstream sits in exactly one sidebar section: it moves to In review only when everything open in it waits on reviewers (Working rows keep an "N in review" chip; In review rows note "+N idle" threads). The workstream page groups its PRs and threads by whose move it is (Your move, Agents working, Waiting on reviewers, Parked, Done), and a workstream composer with compact synced receipts stays docked below the page. Open thread reaches the answer-only lead conversation.
 - **Upstream files touched:**
   - `packages/source-control-github/src/server/pullRequestBatches.graphql` (+58/−1) and generated `pullRequestBatches.graphql.ts`, `schema/github.graphql.ts`: github.com-gated review fields on the batched summary (`latestOpinionatedReviews(writersOnly)`, `reviewRequests`, review timeline, `mergeStateStatus`, auto-merge, merge queue).
   - `packages/source-control-github/src/server/gitHubPullRequestJson.ts` (+134/−2): map those fields into `review`; required checks resolved from the existing check-context pager with rerun dedupe.

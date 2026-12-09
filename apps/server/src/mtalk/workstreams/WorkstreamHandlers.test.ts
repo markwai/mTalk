@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import { ChildProcessSpawner } from "effect/process";
 import * as RemoteDelegation from "../../peer/RemoteDelegation.ts";
 import { expect, it } from "@effect/vitest";
@@ -55,7 +56,7 @@ const input: WorkstreamSend = {
   message: { text: "  Original\nwords  ", attachments: [] },
   modelSelection: selection,
   projectId,
-  scratchProjectId: projectId,
+  scratchProjectId: ProjectId.make("scratch"),
 };
 const fixture = Effect.gen(function* () {
   const db = yield* Effect.acquireRelease(
@@ -74,8 +75,12 @@ const fixture = Effect.gen(function* () {
   let failReceipt = false;
   let origin = true;
   let defaultBranch: string | null = "main";
+  let providerDefault: string | null = "main";
+  const gitRequests: string[][] = [];
   let localBranches = ["main"];
   let configuredBranch = "main";
+  let renameDuringRoute = false;
+  let replayActive = false;
   let beforeDispatch: (() => void) | undefined;
   db.saveSnapshot({
     name: "Goal",
@@ -96,10 +101,10 @@ const fixture = Effect.gen(function* () {
   });
   const dispatch = Effect.fn("test.dispatch")(function* (command: OrchestrationV2ServerCommand) {
     if (accepted.has(command.commandId)) return { sequence: commands.length, storedEvents: [] };
-    const guard = yield* WorkstreamDispatchGuard;
+    const guard = yield* Effect.serviceOption(WorkstreamDispatchGuard);
     if (command.type === "message.dispatch") {
       beforeDispatch?.();
-      const reason = guard?.check(shells.get(command.threadId) ?? null);
+      const reason = Option.getOrUndefined(guard)?.check(shells.get(command.threadId) ?? null);
       if (reason)
         return yield* new OrchestratorCommandRejectedError({
           commandId: command.commandId,
@@ -127,6 +132,10 @@ const fixture = Effect.gen(function* () {
     }
     return { sequence: commands.length, storedEvents: [] };
   });
+  const fakedMessageId = () => {
+    const messages = commands.filter((c) => c.type === "message.dispatch");
+    return messages[messages.length - 1]?.messageId;
+  };
   const services = Layer.mergeAll(
     Layer.mock(Organizer.WorkstreamOrganizer)({
       withSendLock: lock.withLock,
@@ -141,10 +150,24 @@ const fixture = Effect.gen(function* () {
       lead: (name) => Effect.sync(() => db.lead(name)),
       claimLead: (name, id) => Effect.sync(() => db.claimLead(name, id)),
       replaceLead: (name, dead, id) => Effect.sync(() => db.replaceLead(name, dead, id)),
-      route: () => Effect.sync(() => ({ target, why: "It just replied about this" })),
+      route: () =>
+        Effect.sync(() => {
+          if (renameDuringRoute) db.rename("Goal", "Renamed");
+          return { target, why: "It just replied about this" };
+        }),
     }),
     Layer.mock(Threads.ThreadManagementService)({
       getThreadShell: (id) => Effect.sync(() => shells.get(id) ?? null),
+      getThreadRecords: () =>
+        Effect.succeed({
+          runs: [
+            {
+              id: RunId.make(replayActive ? "busy" : "queued-send"),
+              userMessageId: fakedMessageId(),
+              status: replayActive ? "running" : "queued",
+            },
+          ],
+        } as never),
       hasReceipt: (id) => Effect.sync(() => accepted.has(id)),
       dispatch,
     }),
@@ -174,16 +197,20 @@ const fixture = Effect.gen(function* () {
       resolveDefaultBranchName: () => Effect.sync(() => defaultBranch),
       listLocalBranchNames: () => Effect.sync(() => localBranches),
       execute: (request) =>
-        Effect.sync(() => ({
-          exitCode: ChildProcessSpawner.ExitCode(request.args[0] === "remote" && !origin ? 1 : 0),
-          stdout: request.args[0] === "config" ? configuredBranch : "origin",
-          stderr: "",
-          stdoutTruncated: false,
-          stderrTruncated: false,
-        })),
+        Effect.sync(() => {
+          gitRequests.push([...request.args]);
+          return {
+            exitCode: ChildProcessSpawner.ExitCode(request.args[0] === "remote" && !origin ? 1 : 0),
+            stdout: request.args[0] === "config" ? configuredBranch : "origin",
+            stderr: "",
+            stdoutTruncated: false,
+            stderrTruncated: false,
+          };
+        }),
     }),
     Layer.mock(SourceControl.SourceControlProviderRegistry)({
-      resolve: () => Effect.succeed({ getDefaultBranch: () => Effect.succeed("main") } as never),
+      resolve: () =>
+        Effect.succeed({ getDefaultBranch: () => Effect.succeed(providerDefault) } as never),
     }),
     Layer.mock(DocumentText.DocumentText)({}),
     Settings.layerTest(),
@@ -197,8 +224,15 @@ const fixture = Effect.gen(function* () {
     shells,
     commands,
     launches,
+    gitRequests,
     services,
     send: (request = input) => chat.send(request).pipe(Effect.provide(services)),
+    renameDuringRoute: () => {
+      renameDuringRoute = true;
+    },
+    replayActive: () => {
+      replayActive = true;
+    },
     failReceipt: (value: boolean) => {
       failReceipt = value;
     },
@@ -207,9 +241,11 @@ const fixture = Effect.gen(function* () {
       defaultBranch: string | null;
       branches: string[];
       configured: string;
+      providerDefault?: string | null;
     }) => {
       origin = value.origin;
       defaultBranch = value.defaultBranch;
+      providerDefault = value.providerDefault === undefined ? "main" : value.providerDefault;
       localBranches = value.branches;
       configuredBranch = value.configured;
     },
@@ -266,6 +302,7 @@ it.effect("the dispatch lock refuses settlement or a proposed plan after target 
   Effect.gen(function* () {
     for (const [patch, why] of [
       [{ settledAt: DateTime.makeUnsafe(0) }, "That thread is settled."],
+      [{ snoozedUntil: DateTime.makeUnsafe("2030-01-01T00:00:00Z") }, "That thread is snoozed."],
       [{ hasActionableProposedPlan: true }, "That thread is awaiting your answer to its plan."],
     ] as const) {
       const f = yield* fixture;
@@ -307,6 +344,28 @@ it.effect(
         { status: "started", why: expect.stringContaining("project folder") },
       );
       expect(f.launches[2]?.workspaceStrategy).toEqual({ type: "root" });
+      f.workspace({
+        origin: true,
+        defaultBranch: null,
+        providerDefault: null,
+        branches: [],
+        configured: "",
+      });
+      yield* f.send({ ...input, sendId: "remote-head-unset", target: { type: "new" } });
+      expect(f.launches[3]?.workspaceStrategy).toMatchObject({
+        type: "worktree",
+        baseRef: "origin/main",
+      });
+      const requestsBeforeScratch = f.gitRequests.length;
+      const scratchReceipt = yield* f.send({
+        ...input,
+        projectId: input.scratchProjectId!,
+        sendId: "scratch",
+        target: { type: "new" },
+      });
+      expect(f.launches[4]?.workspaceStrategy).toEqual({ type: "root" });
+      expect(scratchReceipt.why).toContain("scratch project");
+      expect(f.gitRequests.length).toBe(requestsBeforeScratch);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -367,5 +426,52 @@ it.effect("a lead cannot send messages before local or linked forwarding", () =>
       });
     }
     expect(f.commands).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "honors supervised new-thread sends and changes an existing target mode before dispatch",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      f.db.saveSnapshot({ name: "Goal", goal: "", members: [] });
+      yield* f.send({ ...input, runtimeMode: "approval-required" });
+      expect(f.commands.slice(0, 2).map((c) => c.type)).toEqual([
+        "thread.runtime-mode.set",
+        "message.dispatch",
+      ]);
+      expect(f.commands[0]).toMatchObject({ runtimeMode: "approval-required" });
+      yield* f.send({
+        ...input,
+        sendId: "supervised-new",
+        runtimeMode: "approval-required",
+        target: { type: "new" },
+      });
+      expect(f.launches[0]).toMatchObject({ runtimeMode: "approval-required" });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+it.effect("refuses a send renamed during routing before it creates, tags or dispatches", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.route("new");
+    f.renameDuringRoute();
+    expect(yield* f.send({ ...input, target: { type: "auto" } })).toMatchObject({
+      status: "refused",
+      why: "This workstream was renamed. Send again.",
+    });
+    expect(f.commands).toEqual([]);
+    expect(f.launches).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+it.effect("an accepted retry reports delivered when its own run is active", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.failReceipt(true);
+    yield* f.send().pipe(Effect.flip);
+    f.failReceipt(false);
+    f.replayActive();
+    f.shells.set(member, { ...f.shells.get(member)!, activeRunId: RunId.make("busy") });
+    expect(yield* f.send()).toMatchObject({ status: "delivered" });
+    expect(f.commands.filter((c) => c.type === "message.dispatch")).toHaveLength(1);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

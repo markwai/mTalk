@@ -16,3 +16,12 @@ export function pruneWorkstreamTabs(
     return members.some((member) => threadKey(member) === threadKey(tab) && !member.archivedAt);
   });
 }
+
+export function workstreamSendIdentity(
+  pending: { key: string; sendId: string } | null | undefined,
+  message: unknown,
+  newId: () => string,
+) {
+  const key = JSON.stringify(message);
+  return pending?.key === key ? pending : { key, sendId: newId() };
+}

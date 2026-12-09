@@ -8,7 +8,14 @@ export const useWorkstreamDrafts = create(
     panel: Record<string, string>;
     chat: Record<string, string>;
     chatDrafts: Record<string, import("../../composerDraftStore").DraftId>;
-    sendTargets: Record<string, import("@t3tools/contracts").WorkstreamSendTarget>;
+    sendTargets: Record<
+      string,
+      import("@t3tools/contracts").WorkstreamSendTarget & {
+        loadedModel?: import("@t3tools/contracts").ModelSelection;
+        loadedRuntimeMode?: import("@t3tools/contracts").RuntimeMode;
+      }
+    >;
+    pendingSends: Record<string, { key: string; sendId: string } | null>;
     dismissedSends: Record<string, readonly string[]>;
     highlight: { key: string; sendId: string } | null;
     dismissedUpdates: Record<string, readonly string[]>;
@@ -20,6 +27,7 @@ export const useWorkstreamDrafts = create(
       chat: Object.create(null),
       chatDrafts: Object.create(null),
       sendTargets: Object.create(null),
+      pendingSends: Object.create(null),
       dismissedSends: Object.create(null),
       highlight: null,
       dismissedUpdates: Object.create(null),
@@ -37,6 +45,7 @@ export const useWorkstreamDrafts = create(
           chat: dictionary(s?.chat ?? {}),
           chatDrafts: dictionary(s?.chatDrafts ?? {}),
           sendTargets: dictionary(s?.sendTargets ?? {}),
+          pendingSends: dictionary(s?.pendingSends ?? {}),
           dismissedSends: dictionary(s?.dismissedSends ?? {}),
           highlight: null,
           dismissedUpdates: dictionary(s?.dismissedUpdates ?? {}),

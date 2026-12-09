@@ -296,7 +296,7 @@ function LaneRow({
     <article
       data-thread-key={lane.threads.map(threadKey).join(" ")}
       data-highlighted={highlighted ? "true" : undefined}
-      className={`min-w-0 rounded-lg border border-l-2 bg-card p-3 transition-shadow duration-1000 data-[highlighted=true]:ring-2 data-[highlighted=true]:ring-primary ${borders[lane.move]}`}
+      className={`min-w-0 rounded-lg border border-l-2 bg-card p-3 transition-shadow duration-1000 motion-reduce:transition-none data-[highlighted=true]:ring-2 data-[highlighted=true]:ring-primary ${borders[lane.move]}`}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="min-w-0 flex-1 text-sm">

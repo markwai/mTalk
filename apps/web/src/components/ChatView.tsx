@@ -495,10 +495,7 @@ type ChatViewProps =
       embedded?: SideChatParentPanel;
       composerTop?: ReactNode;
       conversationBottom?: ReactNode;
-      filterTimelineItems?: <T extends ReturnType<typeof useQuietThreadVisibleTurnItems>[number]>(
-        items: readonly T[],
-      ) => readonly T[];
-      beforeSend?: () => Promise<boolean>;
+
       routeKind: "server";
       draftId?: never;
     }
@@ -715,16 +712,11 @@ export default function ChatView(props: ChatViewProps) {
   );
   const rawServerVisibleTurnItems = useQuietThreadVisibleTurnItems(routeThreadDetailRef);
   const workstreamsEnabled = useClientSettings((s) => s.workstreamsEnabled);
-  const filterTimelineItems: Extract<
-    ChatViewProps,
-    { routeKind: "server" }
-  >["filterTimelineItems"] =
-    routeKind === "server"
-      ? (props.filterTimelineItems ??
-        (workstreamsEnabled &&
-        serverThreadShell?.source.tags?.some((tag) => tag.startsWith("ws-lead:"))
-          ? hideLeadSetup
-          : undefined))
+  const filterTimelineItems =
+    routeKind === "server" &&
+    workstreamsEnabled &&
+    serverThreadShell?.source.tags?.some((tag) => tag.startsWith("ws-lead:"))
+      ? hideLeadSetup
       : undefined;
   const serverVisibleTurnItems = filterTimelineItems
     ? filterTimelineItems(rawServerVisibleTurnItems)
@@ -3538,21 +3530,7 @@ export default function ChatView(props: ChatViewProps) {
     });
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
-  const beforeSendRunning = useRef(false);
-  const onComposerSendStable = useStableCallback(async (...args: Parameters<typeof onSend>) => {
-    args[0]?.preventDefault();
-    const beforeSend = routeKind === "server" ? props.beforeSend : undefined;
-    if (!beforeSend) return onSend(...args);
-    if (beforeSendRunning.current) return;
-    beforeSendRunning.current = true;
-    const send = async () => {
-      if (!(await beforeSend())) return;
-      return onSend(...args);
-    };
-    return send().finally(() => {
-      beforeSendRunning.current = false;
-    });
-  });
+  const onComposerSendStable = useStableCallback(onSend);
   const sendPreviewAnnotation = (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,

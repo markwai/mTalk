@@ -23287,10 +23287,7 @@
   "4540a47da5b1ff41": "Remove account?",
   "e03440a26752d7a1": "Turn off account?",
   "ed686cadc48fdc2f": "Workstream overview",
-  "b515eb25220c6468": "Dismiss reply",
   "4342faa54021db6c": "Member thread",
-  "aced1c62d3f115c8": "Collapse history",
-  "99fe243f1f1ca582": "Expand history",
   "5db03421972e0118": "Back to workstream",
   "ce890f68539f2ecf": [
     [
@@ -23411,15 +23408,17 @@
   "8d81ee48e9646bb0": ["On ", ["machine"], " · Open"],
   "ab7b34934fb1e897": "Answer · Open",
   "1020382de8eae1b5": "Replied just now",
-  "07079c3471ca75ee": ["Replied ", ["minutes"], "m ago"],
-  "06077af2454dac48": ["New thread · new worktree from ", ["branch"]],
-  "a3dc53133c6d9dac": "New thread · new worktree",
   "7c045ce5d700a836": "Routing…",
   "58a56cb3f0905132": "Show more",
   "b43671ea2958dedb": "Auto · picks a thread for you",
-  "13a63eddcac7d38c": "Preparing composer…",
   "c753b395e506abbe": ["Started ", ["title"]],
   "2a26335c48e055e5": "Answered here",
-  "6fad8e44a97f2efb": [["count"], " attached"],
-  "76dffe07406d969f": "Queued behind its current turn"
+  "76dffe07406d969f": "Queued behind its current turn",
+  "c07d238c71006bf3": "No machine is available.",
+  "d919e993fe8f4827": "Couldn't open the composer project.",
+  "6430894448fc780e": "Preparing composer…",
+  "6b6100678b3fbe8b": "Dismiss all",
+  "0570276d70b3b001": "Replied",
+  "467acaea17067f16": "New thread · new worktree",
+  "3a3852c2173654c4": ["Attachments: ", ["count"]]
 }
