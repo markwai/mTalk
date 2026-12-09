@@ -415,12 +415,14 @@ export const make = Effect.gen(function* () {
                 }
                 // The message was refused after the mode changed: put the thread's mode back.
                 if (refusal && modeChanged && shell?.runtimeMode)
-                  yield* threads.dispatch({
-                    type: "thread.runtime-mode.set",
-                    commandId: CommandId.make(`${id}:mode-revert`),
-                    threadId: targetId,
-                    runtimeMode: shell.runtimeMode,
-                  });
+                  yield* threads
+                    .dispatch({
+                      type: "thread.runtime-mode.set",
+                      commandId: CommandId.make(`${id}:mode-revert`),
+                      threadId: targetId,
+                      runtimeMode: shell.runtimeMode,
+                    })
+                    .pipe(Effect.ignore);
               }
             }
             const replayRun = accepted
@@ -470,7 +472,8 @@ export const retagStartedAfterRename = Effect.fn("Workstreams.retagStartedAfterR
   const organizer = yield* Effect.serviceOption(Organizer.WorkstreamOrganizer);
   const threads = yield* Effect.serviceOption(ThreadManagement.ThreadManagementService);
   if (Option.isNone(organizer) || Option.isNone(threads)) return;
-  for (const receipt of yield* organizer.value.sends(to)) {
+  // Every retained receipt (pruned to 50 per name), not just the page's latest ten.
+  for (const receipt of yield* organizer.value.sends(to, 50)) {
     if (receipt.status !== "started" || !receipt.threadId) continue;
     const shell = yield* threads.value
       .getThreadShell(receipt.threadId)

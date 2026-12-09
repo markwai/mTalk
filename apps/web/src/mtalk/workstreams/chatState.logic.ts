@@ -131,3 +131,31 @@ export function workstreamReceiptAnswer(
         .at(-1)?.text ?? "")
     : "";
 }
+
+/** What to do on mount with a send left unresolved by a reload: clear it, restore its text, or keep its identity. */
+export function recoverPendingSend(input: {
+  pending: PendingWorkstreamSend;
+  receipts: readonly { sendId: string; status: string }[];
+  inFlight: boolean;
+  composerText: string;
+}):
+  | { action: "skip" }
+  | { action: "clear"; restoreText?: string; lostAttachments: boolean }
+  | {
+      action: "keep";
+      pending: PendingWorkstreamSend;
+      restoreText?: string;
+      lostAttachments: boolean;
+    } {
+  const { pending, composerText } = input;
+  if (input.inFlight) return { action: "skip" };
+  const receipt = input.receipts.find((r) => r.sendId === pending.sendId);
+  const restore = !composerText && pending.text ? { restoreText: pending.text } : {};
+  const lostAttachments = !composerText && pending.attachmentCount > 0;
+  if (receipt && receipt.status !== "refused") return { action: "clear", lostAttachments: false };
+  // Refused: the receipt keeps only a preview, so give the full text back; a retry is a new send.
+  if (receipt) return { action: "clear", ...restore, lostAttachments };
+  // Unknown outcome: keep the identity so a retry cannot deliver twice, unless Mark has moved on.
+  if (composerText && composerText !== pending.text) return { action: "skip" };
+  return { action: "keep", pending: recoveredWorkstreamSend(pending), ...restore, lostAttachments };
+}

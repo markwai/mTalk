@@ -7,12 +7,14 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Organizer from "./WorkstreamOrganizer.ts";
-import { retagStartedAfterRename } from "./WorkstreamChat.ts";
 
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import { newCommandId } from "../../mcp/threadAccess.ts";
 import * as WorkstreamChat from "./WorkstreamChat.ts";
+
+const isWorkstreamError = Schema.is(WorkstreamError);
 
 export const handlers = Effect.gen(function* () {
   const service = yield* Effect.serviceOption(Organizer.WorkstreamOrganizer);
@@ -66,7 +68,7 @@ export const handlers = Effect.gen(function* () {
       }
     }
     yield* call((s) => s.rename(input.from, input.to, input.merge));
-    yield* retagStartedAfterRename(input.from, input.to, operation);
+    yield* WorkstreamChat.retagStartedAfterRename(input.from, input.to, operation);
   });
   return {
     [W.mtalkWorkstreamsSnapshot]: (input: WorkstreamSnapshot) => call((s) => s.snapshot(input)),
@@ -95,7 +97,9 @@ export const handlers = Effect.gen(function* () {
           ),
         );
       },
-      Effect.mapError((cause) => new WorkstreamError({ stage: "rename", cause })),
+      Effect.mapError((cause) =>
+        isWorkstreamError(cause) ? cause : new WorkstreamError({ stage: "rename", cause }),
+      ),
     ),
     [W.mtalkWorkstreamsForget]: (input: {
       threads: Parameters<Organizer.WorkstreamOrganizer["Service"]["forget"]>[0];

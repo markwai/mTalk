@@ -2,6 +2,8 @@ import {
   workstreamSendPayload,
   recoveredWorkstreamSend,
   workstreamReceiptAnswer,
+  recoverPendingSend,
+  workstreamSendIdentity,
 } from "./chatState.logic";
 import { it, expect, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId, ProviderInstanceId, RunId, MessageId } from "@t3tools/contracts";
@@ -196,4 +198,49 @@ it("shows only a receipt's own successful answer and hides it when a newer run a
       run.userMessageId,
     ),
   ).toBe("");
+});
+
+it("recovers an unresolved send after a reload without delivering it twice", () => {
+  const pending = {
+    key: JSON.stringify({ text: "Ship it", target: { type: "auto" }, attachments: [] }),
+    sendId: "s1",
+    text: "Ship it",
+    attachmentCount: 1,
+  };
+  const base = { pending, receipts: [], inFlight: false, composerText: "" };
+  expect(recoverPendingSend({ ...base, inFlight: true })).toEqual({ action: "skip" });
+  expect(
+    recoverPendingSend({ ...base, receipts: [{ sendId: "s1", status: "delivered" }] }),
+  ).toEqual({ action: "clear", lostAttachments: false });
+  expect(recoverPendingSend({ ...base, receipts: [{ sendId: "s1", status: "refused" }] })).toEqual({
+    action: "clear",
+    restoreText: "Ship it",
+    lostAttachments: true,
+  });
+  const kept = recoverPendingSend(base);
+  expect(kept).toMatchObject({ action: "keep", restoreText: "Ship it", lostAttachments: true });
+  expect(kept.action === "keep" && kept.pending.sendId).toBe("s1");
+  expect(recoverPendingSend({ ...base, composerText: "Ship it" })).toMatchObject({
+    action: "keep",
+    lostAttachments: false,
+  });
+  expect(recoverPendingSend({ ...base, composerText: "Something else" })).toEqual({
+    action: "skip",
+  });
+});
+
+it("gives an image-only send the same identity before upload and at dispatch", () => {
+  const attachments = [
+    { type: "image" as const, name: "shot.png", mimeType: "image/png", sizeBytes: 10 },
+  ];
+  const preview = workstreamSendIdentity(
+    { pending: null, target: { type: "auto" }, text: "", attachments },
+    () => "first",
+  );
+  expect(
+    workstreamSendIdentity(
+      { pending: preview, target: { type: "auto" }, text: "", attachments },
+      () => "second",
+    ).sendId,
+  ).toBe("first");
 });

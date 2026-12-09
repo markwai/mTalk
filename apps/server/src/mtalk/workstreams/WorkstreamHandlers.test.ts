@@ -7,6 +7,7 @@ import { expect, it } from "@effect/vitest";
 import { NodeServices } from "@effect/platform-node";
 import {
   CommandId,
+  WS_METHODS,
   EnvironmentId,
   ProviderInstanceId,
   ProjectId,
@@ -25,6 +26,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Stream from "effect/Stream";
 import * as Sink from "effect/Sink";
 import * as Chat from "./WorkstreamChat.ts";
+import * as Rpc from "./rpc.ts";
 import * as Organizer from "./WorkstreamOrganizer.ts";
 import { WorkstreamDb } from "./WorkstreamDb.ts";
 import { WorkstreamDispatchGuard } from "./dispatchGuard.ts";
@@ -164,7 +166,7 @@ const fixture = Effect.gen(function* () {
       withNameLocks: Organizer.sortedLocks(nameLock),
       rename: (from, to, merge) => Effect.sync(() => db.rename(from, to, merge)),
       receipt: (id) => Effect.sync(() => db.receipt(id)),
-      sends: (name) => Effect.sync(() => db.sends(name)),
+      sends: (name, limit) => Effect.sync(() => db.sends(name, limit)),
       saveReceipt: (receipt) =>
         failReceipt
           ? Effect.fail(new WorkstreamError({ stage: "store" }))
@@ -592,19 +594,36 @@ it.effect("a rename waits for an in-flight launch, moves its receipt and retags 
     f.holdLaunch();
     const send = yield* f.send({ ...input, target: { type: "new" } }).pipe(Effect.forkChild);
     yield* f.launchStarted;
-    const renamed = yield* f
-      .rename("Goal", "Renamed")
-      .pipe(Effect.forkChild({ startImmediately: true }));
+    // Ten newer receipts push the launch's receipt past the page's latest-ten window.
+    for (let i = 0; i < 10; i++)
+      f.db.saveReceipt({
+        sendId: `newer-${i}`,
+        name: "Goal",
+        text: "newer",
+        attachmentCount: 0,
+        status: "delivered",
+        auto: false,
+        why: "You chose it",
+        createdAt: `2999-01-01T00:00:0${i}.000Z`,
+      });
+    const rpc = yield* Rpc.handlers.pipe(Effect.provide(f.services));
+    const renamed = yield* rpc[WS_METHODS.mtalkWorkstreamsRename]({
+      from: "Goal",
+      to: "Renamed",
+      merge: false,
+      operationId: CommandId.make("op"),
+    }).pipe(Effect.provide(f.services), Effect.forkChild({ startImmediately: true }));
+    // Give an unlocked rename every chance to finish before the launch does.
+    for (let i = 0; i < 50; i++) yield* Effect.yieldNow;
     expect(f.db.snapshot("Goal")).not.toBeNull();
     expect(f.db.snapshot("Renamed")).toBeNull();
     yield* f.releaseLaunch;
     expect(yield* Fiber.join(send)).toMatchObject({ status: "started", name: "Goal" });
     yield* Fiber.join(renamed);
-    expect(f.db.sends("Renamed")).toMatchObject([{ name: "Renamed", sendId: input.sendId }]);
     expect(f.db.sends("Goal")).toEqual([]);
-    const started = f.db.sends("Renamed")[0]!.threadId!;
-    expect(f.shells.get(started)?.tags).toContain("ws:Goal");
-    yield* Chat.retagStartedAfterRename("Goal", "Renamed", "op").pipe(Effect.provide(f.services));
+    const launched = f.db.sends("Renamed", 50).find((r) => r.sendId === input.sendId);
+    expect(launched).toMatchObject({ name: "Renamed", status: "started" });
+    const started = launched!.threadId!;
     expect(f.shells.get(started)?.tags).toContain("ws:Renamed");
     expect(f.shells.get(started)?.tags).not.toContain("ws:Goal");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

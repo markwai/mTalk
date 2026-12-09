@@ -330,6 +330,8 @@ interface ComposerSendInput {
         context?: import("@t3tools/contracts").OrchestrationMessageContext;
         modelSelection: import("@t3tools/contracts").ModelSelection;
         previews: readonly string[];
+        /** The composer's own text, before context markers or the attachment-only prompt. */
+        composerText: string;
         composerAttachments: readonly (ComposerImageAttachment | ComposerFileAttachment)[];
         runtimeMode: RuntimeMode;
       }) => Promise<boolean>)
@@ -766,6 +768,7 @@ export function useComposerSend(input: ComposerSendInput) {
             }),
           }),
           attachments,
+          composerText: snapshot.messageText,
           composerAttachments: snapshot.attachments,
           modelSelection,
           runtimeMode,

@@ -114,12 +114,12 @@ export class WorkstreamDb {
       )
       .run(receipt.name, receipt.name);
   }
-  sends(name: string): readonly WorkstreamSendReceipt[] {
+  sends(name: string, limit = 10): readonly WorkstreamSendReceipt[] {
     return this.#db
       .prepare(
-        "SELECT value FROM chat_sends WHERE name=? ORDER BY json_extract(value,'$.createdAt') DESC, rowid DESC LIMIT 10",
+        "SELECT value FROM chat_sends WHERE name=? ORDER BY json_extract(value,'$.createdAt') DESC, rowid DESC LIMIT ?",
       )
-      .all(name)
+      .all(name, limit)
       .map((row) => decodeReceipt(row.value));
   }
   close() {

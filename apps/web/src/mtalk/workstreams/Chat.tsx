@@ -6,7 +6,7 @@ import {
   pruneWorkstreamTabs,
   workstreamSendPayload,
   workstreamSendIdentity,
-  recoveredWorkstreamSend,
+  recoverPendingSend,
   type PendingWorkstreamSend,
 } from "./chatState.logic";
 import { dictionary } from "./dictionary";
@@ -53,6 +53,15 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 
 // Sends still awaiting their response in this page session; a remount must not "recover" them.
 const sendsInFlight = new Set<string>();
+// Module-level so the component stays free of try/finally, which React Compiler skips.
+async function trackInFlight<T>(sendId: string, run: () => Promise<T>) {
+  sendsInFlight.add(sendId);
+  try {
+    return await run();
+  } finally {
+    sendsInFlight.delete(sendId);
+  }
+}
 
 export function WorkstreamChat({
   workstream: w,
@@ -240,43 +249,22 @@ export function WorkstreamChat({
       if (draftId && !recovered.current) {
         recovered.current = true;
         const unresolved = useWorkstreamDrafts.getState().pendingSends[w.name];
-        if (
-          unresolved &&
-          unresolved.sendId === recoverSendId &&
-          !sendsInFlight.has(unresolved.sendId)
-        ) {
-          const receipt = result.value.find((r) => r.sendId === unresolved.sendId);
-          if (receipt && receipt.status !== "refused") {
+        if (unresolved && unresolved.sendId === recoverSendId) {
+          const store = useComposerDraftStore.getState();
+          const decision = recoverPendingSend({
+            pending: unresolved,
+            receipts: result.value,
+            inFlight: sendsInFlight.has(unresolved.sendId),
+            composerText: store.getComposerDraft(draftId)?.prompt ?? "",
+          });
+          if (decision.action !== "skip") {
+            if (decision.restoreText !== undefined) store.setPrompt(draftId, decision.restoreText);
+            if (decision.lostAttachments) setLostAttachments(true);
             useWorkstreamDrafts.setState((s) => ({
               pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
-                [w.name]: null,
+                [w.name]: decision.action === "keep" ? decision.pending : null,
               }),
             }));
-          } else if (receipt) {
-            // Refused: give the full text back (the receipt keeps only a preview); a retry is a new send.
-            const store = useComposerDraftStore.getState();
-            if (!store.getComposerDraft(draftId)?.prompt) {
-              setLostAttachments(unresolved.attachmentCount > 0);
-              store.setPrompt(draftId, unresolved.text ?? "");
-            }
-            useWorkstreamDrafts.setState((s) => ({
-              pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
-                [w.name]: null,
-              }),
-            }));
-          } else {
-            const store = useComposerDraftStore.getState();
-            const current = store.getComposerDraft(draftId)?.prompt ?? "";
-            // An earlier failed send may already have restored this text; recover its identity too.
-            if (!current || current === unresolved.text) {
-              setLostAttachments(unresolved.attachmentCount > 0);
-              if (!current) store.setPrompt(draftId, unresolved.text ?? "");
-              useWorkstreamDrafts.setState((s) => ({
-                pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
-                  [w.name]: recoveredWorkstreamSend(unresolved),
-                }),
-              }));
-            }
           }
         }
       }
@@ -386,7 +374,7 @@ export function WorkstreamChat({
       {
         pending: useWorkstreamDrafts.getState().pendingSends[w.name],
         target,
-        text: message.text,
+        text: message.composerText,
         attachments: message.composerAttachments,
         modelSelection: message.modelSelection,
         ...(draftModel ? { draftModel } : {}),
@@ -401,9 +389,8 @@ export function WorkstreamChat({
         [w.name]: identity,
       }),
     }));
-    setPending({ sendId, text: message.text, previews: message.previews });
-    sendsInFlight.add(sendId);
-    try {
+    setPending({ sendId, text: message.composerText, previews: message.previews });
+    return trackInFlight(sendId, async () => {
       if (!(await refresh())) {
         setPending(null);
         return false;
@@ -465,9 +452,7 @@ export function WorkstreamChat({
         }
       }
       return true;
-    } finally {
-      sendsInFlight.delete(sendId);
-    }
+    });
   };
   const visibleReceipts = receipts.filter(
     (r) => !(view.dismissedSends[w.name] ?? []).includes(r.sendId),
@@ -675,7 +660,11 @@ export function WorkstreamChat({
                 composerTop={returns}
                 redirectSend={redirectSend}
                 redirectSendPreview={(message) => {
-                  if (!message) return setPending(null);
+                  if (!message) {
+                    const pendingSend = useWorkstreamDrafts.getState().pendingSends[w.name];
+                    if (pendingSend) sendsInFlight.delete(pendingSend.sendId);
+                    return setPending(null);
+                  }
                   const identity = workstreamSendIdentity(
                     {
                       pending: useWorkstreamDrafts.getState().pendingSends[w.name],

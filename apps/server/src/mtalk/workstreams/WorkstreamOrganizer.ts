@@ -123,6 +123,7 @@ export class WorkstreamOrganizer extends Context.Service<
     readonly saveReceipt: (receipt: WorkstreamSendReceipt) => Effect.Effect<void, WorkstreamError>;
     readonly sends: (
       name: string,
+      limit?: number,
     ) => Effect.Effect<readonly WorkstreamSendReceipt[], WorkstreamError>;
     readonly route: (
       snapshot: WorkstreamSnapshot,
@@ -496,7 +497,7 @@ export const make = Effect.gen(function* () {
     saveReceipt: Effect.fn("Workstreams.saveReceipt")((receipt) =>
       store(() => db.saveReceipt(receipt)),
     ),
-    sends: Effect.fn("Workstreams.sends")((name) => store(() => db.sends(name))),
+    sends: Effect.fn("Workstreams.sends")((name, limit) => store(() => db.sends(name, limit))),
     route,
     lead: Effect.fn("WorkstreamOrganizer.lead")((name) => store(() => db.lead(name))),
     replaceLead: Effect.fn("WorkstreamOrganizer.replaceLead")((name, dead, requested) =>
