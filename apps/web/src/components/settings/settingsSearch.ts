@@ -311,6 +311,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "projects-missing",
     title: msg("Projects missing on a machine"),
     to: "/settings/projects",
+    scope: "connections",
     searchTerms: [msg("machines repository parity clone add missing checkouts")],
   },
   {
