@@ -1,7 +1,7 @@
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
-import { StackActions, useNavigation } from "@react-navigation/native";
+import { CommonActions, StackActions, useNavigation } from "@react-navigation/native";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -60,12 +60,22 @@ export function ThreadHeader(props: {
           accessibilityLabel: gt`Search threads`,
           icon: "magnifyingglass",
           onPress: () => {
-            // The list focuses an active search itself once it is back on screen.
-            workspaceTabs?.dispatch({ type: "select", tab: "threads" });
-            workspaceTabs?.dispatch({ type: "search", tab: "threads" });
+            const atList = navigation.getState()?.routes[0]?.name === "Home";
             navigation.dispatch(
-              navigation.canGoBack() ? StackActions.popToTop() : StackActions.replace("Home"),
+              atList
+                ? StackActions.popToTop()
+                : CommonActions.reset({ index: 0, routes: [{ name: "Home" }] }),
             );
+            // A draft that is sending refuses to leave; its tab and search stay as they are.
+            if (navigation.isFocused()) return;
+            workspaceTabs?.dispatch({
+              type: "scroll",
+              tab: "threads",
+              offset: workspaceTabs.getScrollOffset("threads"),
+            });
+            workspaceTabs?.dispatch({ type: "select", tab: "threads" });
+            // The list focuses an active search itself once it is back on screen.
+            workspaceTabs?.dispatch({ type: "search", tab: "threads" });
           },
         },
         ...(props.draft
