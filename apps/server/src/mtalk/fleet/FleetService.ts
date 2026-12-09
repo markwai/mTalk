@@ -948,7 +948,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
   // Retry and project removal discard the clone's destination (a moved project may no longer
   // point there). A .git in either folder may be a hand-made or failed checkout; never discard it.
   const gitFolder = (workspaceRoot: string, destinationPath: string | undefined) =>
-    [workspaceRoot, destinationPath ?? workspaceRoot].find((folder) =>
+    [destinationPath ?? workspaceRoot, workspaceRoot].find((folder) =>
       NodeFS.existsSync(NodePath.join(folder, ".git")),
     );
   const sameFolder = (a: string, b: string) => NodePath.resolve(a) === NodePath.resolve(b);

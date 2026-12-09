@@ -2231,6 +2231,7 @@ describe("project parity catalog", () => {
         const moved = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-moved-"));
         const original = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "fleet-original-"));
         NodeFS.mkdirSync(NodePath.join(original, ".git"));
+        NodeFS.mkdirSync(NodePath.join(moved, ".git"));
         try {
           yield* registerProject("app", moved);
           const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
