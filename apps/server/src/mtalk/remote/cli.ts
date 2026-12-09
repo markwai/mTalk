@@ -8,11 +8,14 @@ import { EnvironmentId, MtalkRemoteError } from "@t3tools/contracts";
 import {
   buildCreateConfigRepoUrl,
   buildGitHubAppInstallUrl,
+  clearRemovalMarkerInRepo,
   DEFAULT_MTALK_CONFIG_REPO_NAME,
   discoverInstalledConfigRepos,
   fetchGitHubUser,
   listPublishedEnvironmentsInRepo,
   pollGitHubDeviceFlow,
+  refreshGitHubDeviceTokens,
+  removeEnvironmentFromRepo,
   startGitHubDeviceFlow,
   upsertProfileAndEnvironmentInRepo,
   type GitHubAuthTokens,
@@ -71,6 +74,34 @@ function writeSecretJsonSync(stateDir: string, secretName: string, value: unknow
 function removeSecretFileSync(stateDir: string, secretName: string): void {
   const targetPath = NodePath.join(stateDir, "secrets", `${secretName}.bin`);
   if (NodeFS.existsSync(targetPath)) NodeFS.unlinkSync(targetPath);
+}
+
+function readSecretJsonSync<T>(stateDir: string, secretName: string): T | null {
+  try {
+    const targetPath = NodePath.join(stateDir, "secrets", `${secretName}.bin`);
+    if (!NodeFS.existsSync(targetPath)) return null;
+    return JSON.parse(NodeFS.readFileSync(targetPath, "utf8")) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveCliAccessToken(
+  stateDir: string,
+  githubClientId: string | null,
+  nowMs: number,
+): Promise<string | null> {
+  const stored = readSecretJsonSync<GitHubAuthTokens>(stateDir, MTALK_GITHUB_AUTH_SECRET_NAME);
+  if (!stored?.accessToken) return null;
+  const needsRefresh =
+    stored.expiresAtEpochMs !== null && stored.expiresAtEpochMs - nowMs < 5 * 60 * 1000;
+  if (!needsRefresh || !stored.refreshToken || !githubClientId) return stored.accessToken;
+  const refreshed = await refreshGitHubDeviceTokens({
+    clientId: githubClientId,
+    refreshToken: stored.refreshToken,
+  });
+  writeSecretJsonSync(stateDir, MTALK_GITHUB_AUTH_SECRET_NAME, refreshed);
+  return refreshed.accessToken;
 }
 
 const resolveStateDirFromFlag = (baseDirOpt: Option.Option<string>) =>
@@ -329,6 +360,14 @@ const profileLoginCommand = Command.make("login", {
         if (environmentId) {
           const platform = yield* HostProcess.Platform;
           yield* tryRemote(() =>
+            clearRemovalMarkerInRepo({
+              accessToken: authTokens.accessToken,
+              owner: selectedRepo.owner,
+              repo: selectedRepo.repo,
+              environmentId,
+            }),
+          ).pipe(Effect.ignore);
+          yield* tryRemote(() =>
             upsertProfileAndEnvironmentInRepo({
               accessToken: authTokens.accessToken,
               owner: selectedRepo.owner,
@@ -346,6 +385,7 @@ const profileLoginCommand = Command.make("login", {
                 platform,
                 endpoints,
                 updatedAt: nowIso,
+                autoLink: true,
               },
             }),
           );
@@ -371,6 +411,7 @@ const profileLoginCommand = Command.make("login", {
         configRepo: selectedRepo,
         availableRepos: repos,
         requireDeviceApproval: existing.requireDeviceApproval === true,
+        removedFromFleet: false,
         lastSyncedAt: selectedRepo ? nowIso : null,
         lastSyncError: selectedRepo
           ? null
@@ -403,6 +444,7 @@ const profileStatusCommand = Command.make("status", {
       const raw = readJsonFileSync<{
         ownerLogin?: string | null;
         ownerGithubId?: number | null;
+        removedFromFleet?: boolean;
         configRepo?: { fullName?: string } | null;
         lastSyncedAt?: string | null;
         environments?: ReadonlyArray<{ label: string; endpoints: ReadonlyArray<{ url: string }> }>;
@@ -415,6 +457,9 @@ const profileStatusCommand = Command.make("status", {
         `User:        ${raw.ownerLogin ? `@${raw.ownerLogin} (${raw.ownerGithubId})` : "(signed out)"}`,
       );
       yield* Console.log(`Config Repo: ${raw.configRepo?.fullName ?? "(none)"}`);
+      if (raw.removedFromFleet) {
+        yield* Console.log("Fleet State: removed from fleet (run `mtalk profile join` to rejoin)");
+      }
       yield* Console.log(`Last Sync:   ${raw.lastSyncedAt ?? "never"}`);
       for (const env of raw.environments ?? []) {
         yield* Console.log(
@@ -425,22 +470,191 @@ const profileStatusCommand = Command.make("status", {
   ),
 );
 
-const profileLogoutCommand = Command.make("logout", {
+const profileRemoveCommand = Command.make("remove", {
   baseDir: baseDirFlag,
+  environmentId: Flag.String("environment-id").pipe(
+    Flag.optional,
+    Flag.withDescription("Environment ID to remove from the fleet (defaults to this machine)."),
+  ),
 }).pipe(
-  Command.withDescription("Sign out of your GitHub fleet profile on this machine."),
+  Command.withDescription("Remove this machine (or another Mac) from your GitHub fleet."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
       const stateDir = yield* resolveStateDirFromFlag(flags.baseDir);
       const profilePath = NodePath.join(stateDir, "mtalk-profile.json");
+      const raw = readJsonFileSync<{
+        githubClientId?: string | null;
+        configRepo?: { owner?: string; repo?: string; fullName?: string } | null;
+        environments?: ReadonlyArray<{ environmentId: string; label?: string }>;
+      } | null>(profilePath, null);
+      if (!raw?.configRepo?.owner || !raw.configRepo.repo) {
+        yield* Console.error("Not signed in to a GitHub fleet config repository.");
+        return;
+      }
+      const envIdPath = NodePath.join(stateDir, "environment-id");
+      const localEnvId = NodeFS.existsSync(envIdPath)
+        ? NodeFS.readFileSync(envIdPath, "utf8").trim()
+        : "";
+      const targetEnvId = Option.getOrUndefined(flags.environmentId)?.trim() || localEnvId;
+      if (!targetEnvId) {
+        yield* Console.error("Could not determine environment ID. Pass --environment-id <id>.");
+        return;
+      }
+      const nowMs = yield* Clock.currentTimeMillis;
+      const accessToken = yield* tryRemote(() =>
+        resolveCliAccessToken(stateDir, raw.githubClientId ?? null, nowMs),
+      );
+      if (!accessToken) {
+        yield* Console.error(
+          "Missing stored GitHub access token. Run `mtalk profile login` first.",
+        );
+        return;
+      }
+      const nowIso = DateTime.formatIso(yield* DateTime.now);
+      const targetEntry = raw.environments?.find((entry) => entry.environmentId === targetEnvId);
+      const label =
+        targetEntry?.label ??
+        (targetEnvId === localEnvId ? NodeOS.hostname().replace(/\.local$/i, "") || "mTalk" : null);
+      yield* tryRemote(() =>
+        removeEnvironmentFromRepo({
+          accessToken,
+          owner: raw.configRepo!.owner!,
+          repo: raw.configRepo!.repo!,
+          marker: {
+            version: 1,
+            environmentId: EnvironmentId.make(targetEnvId),
+            label,
+            removedAt: nowIso,
+            ...(localEnvId ? { removedBy: localEnvId } : {}),
+          },
+        }),
+      );
+      writeJsonFileSync(profilePath, {
+        ...raw,
+        removedFromFleet:
+          targetEnvId === localEnvId
+            ? true
+            : (raw as Record<string, unknown>).removedFromFleet === true,
+        environments: (raw.environments ?? []).filter(
+          (entry) => entry.environmentId !== targetEnvId,
+        ),
+      });
+      yield* Console.log(
+        `Removed ${label ?? targetEnvId} (${targetEnvId}) from ${raw.configRepo.fullName ?? `${raw.configRepo.owner}/${raw.configRepo.repo}`}.`,
+      );
+    }),
+  ),
+);
+
+const profileJoinCommand = Command.make("join", {
+  baseDir: baseDirFlag,
+}).pipe(
+  Command.withDescription("Clear this machine's removal marker and rejoin the GitHub fleet."),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const stateDir = yield* resolveStateDirFromFlag(flags.baseDir);
+      const profilePath = NodePath.join(stateDir, "mtalk-profile.json");
+      const raw = readJsonFileSync<{
+        githubClientId?: string | null;
+        ownerGithubId?: number | null;
+        ownerLogin?: string | null;
+        configRepo?: { owner?: string; repo?: string; fullName?: string } | null;
+      } | null>(profilePath, null);
+      if (!raw?.configRepo?.owner || !raw.configRepo.repo) {
+        yield* Console.error("Not signed in to a GitHub fleet config repository.");
+        return;
+      }
+      const envIdPath = NodePath.join(stateDir, "environment-id");
+      const localEnvId = NodeFS.existsSync(envIdPath)
+        ? NodeFS.readFileSync(envIdPath, "utf8").trim()
+        : "";
+      if (!localEnvId) {
+        yield* Console.error("No local environment ID found yet. Start mTalk first.");
+        return;
+      }
+      const nowMs = yield* Clock.currentTimeMillis;
+      const accessToken = yield* tryRemote(() =>
+        resolveCliAccessToken(stateDir, raw.githubClientId ?? null, nowMs),
+      );
+      if (!accessToken) {
+        yield* Console.error(
+          "Missing stored GitHub access token. Run `mtalk profile login` first.",
+        );
+        return;
+      }
+      yield* tryRemote(() =>
+        clearRemovalMarkerInRepo({
+          accessToken,
+          owner: raw.configRepo!.owner!,
+          repo: raw.configRepo!.repo!,
+          environmentId: localEnvId,
+        }),
+      );
+      writeJsonFileSync(profilePath, {
+        ...raw,
+        removedFromFleet: false,
+      });
+      yield* Console.log(
+        `Cleared removal marker for ${localEnvId}. Restart or sync mTalk to republish and relink.`,
+      );
+    }),
+  ),
+);
+
+const profileLogoutCommand = Command.make("logout", {
+  baseDir: baseDirFlag,
+}).pipe(
+  Command.withDescription("Remove this machine from the fleet and sign out of GitHub."),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const stateDir = yield* resolveStateDirFromFlag(flags.baseDir);
+      const profilePath = NodePath.join(stateDir, "mtalk-profile.json");
+      const raw = readJsonFileSync<{
+        githubClientId?: string | null;
+        removedFromFleet?: boolean;
+        configRepo?: { owner?: string; repo?: string } | null;
+      } | null>(profilePath, null);
+      const envIdPath = NodePath.join(stateDir, "environment-id");
+      const localEnvId = NodeFS.existsSync(envIdPath)
+        ? NodeFS.readFileSync(envIdPath, "utf8").trim()
+        : "";
+      if (raw?.configRepo?.owner && raw.configRepo.repo && localEnvId && !raw.removedFromFleet) {
+        const nowMs = yield* Clock.currentTimeMillis;
+        const accessToken = yield* tryRemote(() =>
+          resolveCliAccessToken(stateDir, raw.githubClientId ?? null, nowMs),
+        ).pipe(Effect.orElseSucceed(() => null));
+        if (accessToken) {
+          const nowIso = DateTime.formatIso(yield* DateTime.now);
+          yield* tryRemote(() =>
+            removeEnvironmentFromRepo({
+              accessToken,
+              owner: raw.configRepo!.owner!,
+              repo: raw.configRepo!.repo!,
+              marker: {
+                version: 1,
+                environmentId: EnvironmentId.make(localEnvId),
+                label: NodeOS.hostname().replace(/\.local$/i, "") || "mTalk",
+                removedAt: nowIso,
+                removedBy: localEnvId,
+              },
+            }),
+          ).pipe(Effect.ignore);
+        }
+      }
       removeSecretFileSync(stateDir, MTALK_GITHUB_AUTH_SECRET_NAME);
       if (NodeFS.existsSync(profilePath)) NodeFS.unlinkSync(profilePath);
-      yield* Console.log("Signed out of GitHub fleet profile.");
+      yield* Console.log("Removed this machine from the fleet and signed out of GitHub.");
     }),
   ),
 );
 
 export const profileCommand = Command.make("profile").pipe(
   Command.withDescription("Manage your GitHub App fleet profile and private mtalk-config sync."),
-  Command.withSubcommands([profileLoginCommand, profileStatusCommand, profileLogoutCommand]),
+  Command.withSubcommands([
+    profileLoginCommand,
+    profileStatusCommand,
+    profileRemoveCommand,
+    profileJoinCommand,
+    profileLogoutCommand,
+  ]),
 );

@@ -57,6 +57,14 @@ export function createMtalkRemoteEnvironmentAtoms<R, E>(
       label: "mtalk:profile:sign-out",
       tag: WS_METHODS.mtalkProfileSignOut,
     }),
+    profileRemoveEnvironment: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:profile:remove-environment",
+      tag: WS_METHODS.mtalkProfileRemoveEnvironment,
+    }),
+    profileRejoinFleet: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:profile:rejoin-fleet",
+      tag: WS_METHODS.mtalkProfileRejoinFleet,
+    }),
     profileMintRemotePairing: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:profile:mint-remote-pairing",
       tag: WS_METHODS.mtalkProfileMintRemotePairing,

@@ -280,10 +280,10 @@
     " braucht möglicherweise ein Update, bevor es verknüpfte Threads lesen kann."
   ],
   "7e59fcb08a09e02e": ["Verknüpfte Umgebungen ist auf ", ["via"], " deaktiviert"],
-  "568fddcf0fabb55d": [
-    "Aktiviere es in den Einstellungen → Labs von ",
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
     ["via"],
-    ", um Threads auf den damit verknüpften Rechnern zu lesen."
+    "'s Settings → Environments to read threads on the machines it links to."
   ],
   "8c390d604223f58f": [["via"], " ist nicht mehr mit ", ["label"], " verknüpft"],
   "3a6f11d4be6c0bfe": [
@@ -5899,6 +5899,16 @@
   "6cd96f5df77bdddd": "unter dem Tempo",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], " % übrig"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% in ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " zurückgesetzt um ", ["time"], ", seitdem nicht gelesen"],
+  "37666f923f5c0a7b": ["Stand ", ["time"]],
+  "0124224f61475edb": ["Stand ", ["time"], " · ", ["mac"], " ist nicht verbunden"],
+  "d5841ca951e154b3": [
+    "Stand ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " hat die Prüfung pausiert (gesperrt, im Akkubetrieb oder inaktiv)"
+  ],
   "0bb31efa69b62247": "Umgebung ansehen",
   "f79fceddc0490be3": "Threads, Status, Checkpoints und Konfiguration lesen.",
   "d4d523fadb7d9297": "Aufgaben steuern",
@@ -6497,12 +6507,14 @@
     " spiegelt sie von Anfang an neu."
   ],
   "79f17d010439a5a9": "Zum Suchhost machen",
-  "b7b7a86613f67b05": "Suchhost entfernen?",
-  "d368731dda36a2e2": [
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
     ["host"],
-    " spiegelt die anderen Macs nicht mehr und verwirft, was gespiegelt wurde. Die Fleet-Suche zeigt dann nur, was jeder Mac selbst indiziert hat."
+    " stops mirroring the other Macs and drops what it mirrored."
   ],
-  "eae8a3dcb21d4805": "Suchhost entfernen",
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6526,6 +6538,7 @@
   "e107903826a07521": "Nie synchronisiert",
   "419309f8a00fca56": ["Synchronisiert ", ["synced"]],
   "193f3869a9bd6057": ["Synchronisiert ", ["synced"], " · gespiegelt zurück bis ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "Suchhost",
   "6e7873c9631c9b20": [
     "Suchhost: ",
@@ -6586,6 +6599,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "Entfernen",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6606,6 +6622,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "Wird verbunden…",
   "54696ff0d5fe1b8e": "Verbinden",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6628,6 +6645,7 @@
   ],
   "78a1a02732fc74e8": "Abmelden",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "Aufzählungspunkt",
   "f92b4a0c6d770bb0": "Verschachtelter Aufzählungspunkt",
   "28ea3e1a9f9cf7ad": ["Listenelement ", ["n"]],
@@ -7084,7 +7102,6 @@
     "."
   ],
   "25ea9413fd563724": "Kopplung mit der Umgebung fehlgeschlagen.",
-  "795f6b613f378165": "Entfernen",
   "c90db88f9421b5ae": [["account"], " öffnen"],
   "744985ab3a0d1e4e": "Abbrechen",
   "819a868b666b7c22": "Von diesem Gerät entfernen?",
@@ -7234,7 +7251,6 @@
   "8ad66136ad90dd4a": "k. A.",
   "f3eaa973466fdb02": [["app"], " öffnen"],
   "f26da703ea1d3843": "Keine Abonnementlimits verfügbar.",
-  "37666f923f5c0a7b": ["Stand ", ["time"]],
   "49cdbde045bf626b": ["Tippen, um in ", ["app"], " zu verbinden"],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -7703,6 +7719,7 @@
     ]
   ],
   "b76bd86598f18228": "Erreichbar",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "Noch keine Umgebungen verbunden.",
   "28494052dfb4647a": [
     "Tippe auf ",
@@ -10861,8 +10878,6 @@
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
   "af6b4f3907152a1f": "Hält zusammengehörige Threads eines Rechners in der Thread-Liste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Schalte es für jeden Rechner ein. Gruppen erstellst und bearbeitest du im Web oder auf dem Desktop.",
-  "1c1929d5704758d3": "Verknüpfte Umgebungen",
-  "b6fc9ad9c3d3d879": "Lass Agenten auf einem Rechner auf deinen anderen Rechnern arbeiten und deren Agenten auf ihm. Standardmäßig an. Solange es aus ist, startet nichts Neues über eine Verknüpfung; laufende Aufgaben werden beendet.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "2647dcfe9ba03e6e": "Auf einem Mac neue Worktrees aus einem im mTalk-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "053874d81eaeaa89": "Nutzungslimits",
@@ -13390,6 +13405,14 @@
     },
     " ist von diesem Gerät nicht verbunden."
   ],
+  "d73d4211ed1e5b67": [
+    "Nutzungshost ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat länger nicht geprüft, daher werden neuere Werte anderer Macs angezeigt."
+  ],
   "4e685a40d8f77f0b": [
     "Nutzungshost ",
     {
@@ -13924,22 +13947,5 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "dd0d13afb0d894f2": [["label"], " zurückgesetzt um ", ["time"], ", seitdem nicht gelesen"],
-  "0124224f61475edb": ["Stand ", ["time"], " · ", ["mac"], " ist nicht verbunden"],
-  "d5841ca951e154b3": [
-    "Stand ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " hat die Prüfung pausiert (gesperrt, im Akkubetrieb oder inaktiv)"
-  ],
-  "d73d4211ed1e5b67": [
-    "Nutzungshost ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " hat länger nicht geprüft, daher werden neuere Werte anderer Macs angezeigt."
-  ]
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
 }

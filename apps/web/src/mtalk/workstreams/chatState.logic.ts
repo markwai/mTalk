@@ -1,3 +1,4 @@
+import { modelSelectionsEqual } from "@t3tools/shared/model";
 import type { ScopedThreadRef, EnvironmentId } from "@t3tools/contracts";
 import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
 
@@ -17,16 +18,149 @@ export function pruneWorkstreamTabs(
   });
 }
 
-export function recoverFirstLaunch(
-  text: string,
-  lead: ScopedThreadRef,
-  options: {
-    draft: (ref: ScopedThreadRef) => string;
-    restore: (ref: ScopedThreadRef, text: string) => void;
-    clear: () => void;
+export type PendingWorkstreamSend = {
+  key: string;
+  sendId: string;
+  text: string;
+  attachmentCount: number;
+  originalKey?: string;
+};
+
+type SendTarget = import("@t3tools/contracts").WorkstreamSendTarget & {
+  loadedModel?: import("@t3tools/contracts").ModelSelection;
+  loadedRuntimeMode?: import("@t3tools/contracts").RuntimeMode;
+};
+
+type SendAttachment = Pick<
+  | import("../../composerDraftStore").ComposerImageAttachment
+  | import("../../composerDraftStore").ComposerFileAttachment,
+  "name" | "sizeBytes" | "mimeType" | "type"
+>;
+
+const wireSendTarget = (target: SendTarget) =>
+  target.type === "thread"
+    ? { type: target.type, threadId: target.threadId }
+    : { type: target.type };
+
+export function workstreamSendIdentity(
+  input: {
+    pending: PendingWorkstreamSend | null | undefined;
+    target: SendTarget;
+    text: string;
+    attachments: readonly SendAttachment[];
   },
+  newId: () => string,
+): PendingWorkstreamSend {
+  const key = JSON.stringify({
+    text: input.text,
+    target: wireSendTarget(input.target),
+    attachments: input.attachments.map(({ name, sizeBytes, mimeType, type }) => ({
+      name,
+      sizeBytes,
+      mimeType,
+      type,
+    })),
+  });
+  return input.pending?.key === key || input.pending?.originalKey === key
+    ? input.pending
+    : { key, sendId: newId(), text: input.text, attachmentCount: input.attachments.length };
+}
+
+export function workstreamSendPayload(
+  input: Parameters<typeof workstreamSendIdentity>[0] & {
+    modelSelection: import("@t3tools/contracts").ModelSelection;
+    draftModel?: import("@t3tools/contracts").ModelSelection;
+    runtimeMode: import("@t3tools/contracts").RuntimeMode;
+    leadThreadId?: import("@t3tools/contracts").ThreadId;
+    /** The identity this same send got before its upload; dispatch must reuse it, whatever its text. */
+    previewIdentity?: PendingWorkstreamSend;
+  },
+  newId: () => string,
 ) {
-  const prior = options.draft(lead);
-  options.restore(lead, prior ? `${prior}\n\n${text}` : text);
-  options.clear();
+  const { target } = input;
+  const modelSelection =
+    target.type === "thread" &&
+    target.loadedModel &&
+    modelSelectionsEqual(input.draftModel ?? input.modelSelection, target.loadedModel)
+      ? undefined
+      : input.modelSelection;
+  // Auto still sends the mode: the server applies it only to threads it creates.
+  const runtimeMode =
+    target.type === "thread" &&
+    (target.threadId === input.leadThreadId || input.runtimeMode === target.loadedRuntimeMode)
+      ? undefined
+      : input.runtimeMode;
+  return {
+    identity: input.previewIdentity ?? workstreamSendIdentity(input, newId),
+    target: wireSendTarget(target),
+    modelSelection,
+    runtimeMode,
+  };
+}
+
+export function recoveredWorkstreamSend(pending: PendingWorkstreamSend) {
+  let key: Record<string, unknown>;
+  try {
+    key = JSON.parse(pending.key);
+  } catch {
+    return pending;
+  }
+  return {
+    ...pending,
+    originalKey: pending.originalKey ?? pending.key,
+    key: JSON.stringify({ ...key, attachments: [] }),
+  };
+}
+
+export function workstreamReceiptAnswer(
+  projection: {
+    runs: readonly Pick<
+      import("@t3tools/contracts").OrchestrationV2Run,
+      "id" | "userMessageId" | "status" | "ordinal"
+    >[];
+    messages: readonly Pick<
+      import("@t3tools/contracts").OrchestrationV2ConversationMessage,
+      "runId" | "role" | "streaming" | "text"
+    >[];
+  },
+  messageId: string | undefined,
+) {
+  const run = projection.runs.find((r) => r.userMessageId === messageId);
+  return run?.status === "completed" &&
+    !projection.runs.some((other) => other.ordinal > run.ordinal)
+    ? (projection.messages
+        .filter((m) => m.runId === run.id && m.role === "assistant" && !m.streaming)
+        .at(-1)?.text ?? "")
+    : "";
+}
+
+/** What to do on mount with a send left unresolved by a reload: clear it, restore its text, or keep its identity. */
+export function recoverPendingSend(input: {
+  pending: PendingWorkstreamSend;
+  receipts: readonly { sendId: string; status: string }[];
+  inFlight: boolean;
+  composerText: string;
+  /** Attachments still in the composer, which a reload may have kept. */
+  composerAttachmentCount?: number;
+}):
+  | { action: "skip" }
+  | { action: "clear"; restoreText?: string; lostAttachments: boolean }
+  | {
+      action: "keep";
+      pending: PendingWorkstreamSend;
+      restoreText?: string;
+      lostAttachments: boolean;
+    } {
+  const { pending, composerText } = input;
+  if (input.inFlight) return { action: "skip" };
+  const receipt = input.receipts.find((r) => r.sendId === pending.sendId);
+  const restore = !composerText && pending.text ? { restoreText: pending.text } : {};
+  const lostAttachments =
+    !composerText && pending.attachmentCount > 0 && !input.composerAttachmentCount;
+  if (receipt && receipt.status !== "refused") return { action: "clear", lostAttachments: false };
+  // Refused: the receipt keeps only a preview, so give the full text back; a retry is a new send.
+  if (receipt) return { action: "clear", ...restore, lostAttachments };
+  // Unknown outcome: keep the identity so a retry cannot deliver twice, unless Mark has moved on.
+  if (composerText && composerText !== pending.text) return { action: "skip" };
+  return { action: "keep", pending: recoveredWorkstreamSend(pending), ...restore, lostAttachments };
 }

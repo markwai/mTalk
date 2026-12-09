@@ -244,7 +244,11 @@
   "19f516bedbfd712b": [["via"], "을(를) 통해 이 스레드를 읽지 못했습니다"],
   "7f700cec3baf64a3": ["연결된 스레드를 읽으려면 ", ["via"], "을(를) 업데이트해야 할 수 있습니다."],
   "7e59fcb08a09e02e": [["via"], "에서 연결된 환경이 꺼져 있습니다"],
-  "568fddcf0fabb55d": [["via"], "의 설정 → Labs에서 켜면 연결된 기기의 스레드를 읽을 수 있습니다."],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], "이(가) 더 이상 ", ["label"], "에 연결되어 있지 않습니다"],
   "3a6f11d4be6c0bfe": [
     "여기에서 스레드를 읽으려면 ",
@@ -5425,6 +5429,16 @@
   "6cd96f5df77bdddd": "속도 여유",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% 남음"],
   "ed3d33ec5b19a162": [["duration"], " 후 +", ["percent"], "%"],
+  "dd0d13afb0d894f2": [["label"], " ", ["time"], "에 초기화됨, 이후 읽지 않음"],
+  "37666f923f5c0a7b": [["time"], " 기준"],
+  "0124224f61475edb": [["time"], " 기준", " · ", ["mac"], " 연결 안 됨"],
+  "d5841ca951e154b3": [
+    ["time"],
+    " 기준",
+    " · ",
+    ["mac"],
+    " 확인 일시 중지됨(잠김, 배터리 사용 중 또는 유휴 상태)"
+  ],
   "0bb31efa69b62247": "환경 보기",
   "f79fceddc0490be3": "스레드, 상태, 체크포인트, 구성을 읽습니다.",
   "d4d523fadb7d9297": "작업 운영",
@@ -5993,12 +6007,14 @@
     "이(가) 처음부터 미러링을 시작합니다."
   ],
   "79f17d010439a5a9": "검색 호스트로 설정",
-  "b7b7a86613f67b05": "검색 호스트를 해제할까요?",
-  "d368731dda36a2e2": [
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
     ["host"],
-    "은(는) 다른 Mac의 미러링을 중지하고 미러링한 내용을 삭제합니다. 이후 플릿 검색에는 각 Mac이 직접 색인한 내용만 표시됩니다."
+    " stops mirroring the other Macs and drops what it mirrored."
   ],
-  "eae8a3dcb21d4805": "검색 호스트 해제",
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6020,6 +6036,7 @@
   "e107903826a07521": "동기화한 적 없음",
   "419309f8a00fca56": ["동기화 ", ["synced"]],
   "193f3869a9bd6057": ["동기화 ", ["synced"], " · ", ["since"], "까지 거슬러 미러링"],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "검색 호스트",
   "6e7873c9631c9b20": [
     "검색 호스트: ",
@@ -6070,6 +6087,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "제거",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6090,6 +6110,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "연결 중…",
   "54696ff0d5fe1b8e": "연결",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6112,6 +6133,7 @@
   ],
   "78a1a02732fc74e8": "로그아웃",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "글머리 기호",
   "f92b4a0c6d770bb0": "중첩된 글머리 기호",
   "28ea3e1a9f9cf7ad": ["목록 항목 ", ["n"]],
@@ -6481,7 +6503,6 @@
     "을(를) 사용하세요."
   ],
   "25ea9413fd563724": "환경과 페어링하지 못했습니다.",
-  "795f6b613f378165": "제거",
   "c90db88f9421b5ae": [["account"], " 열기"],
   "744985ab3a0d1e4e": "취소",
   "819a868b666b7c22": "이 기기에서 제거할까요?",
@@ -6620,7 +6641,6 @@
   "8ad66136ad90dd4a": "해당 없음",
   "f3eaa973466fdb02": [["app"], " 열기"],
   "f26da703ea1d3843": "사용 가능한 구독 한도가 없습니다.",
-  "37666f923f5c0a7b": [["time"], " 기준"],
   "49cdbde045bf626b": [["app"], "에서 탭하여 연결"],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -7059,6 +7079,7 @@
     ]
   ],
   "b76bd86598f18228": "연결 가능",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "아직 연결된 환경이 없습니다.",
   "28494052dfb4647a": [
     {
@@ -10123,8 +10144,6 @@
   "305873990baf4738": "사이드바 스레드를 프로젝트 폴더로 묶습니다. 고정된 스레드는 맨 위에, 다시 알림과 정리됨은 폴더 아래에 유지됩니다.",
   "2f50aa20dc2b1bf0": "스레드 그룹",
   "af6b4f3907152a1f": "머신의 관련된 스레드를 다른 프로젝트와 머신의 스레드와 함께 스레드 목록에서 묶습니다. 해당 머신의 에이전트가 그룹을 읽고 변경할 수 있습니다. 머신마다 켜세요. 그룹은 웹이나 데스크톱에서 만들고 편집하세요.",
-  "1c1929d5704758d3": "연결된 환경",
-  "b6fc9ad9c3d3d879": "한 머신의 에이전트가 다른 머신에서, 다른 머신의 에이전트가 이 머신에서 작업하도록 허용합니다. 기본적으로 켜져 있습니다. 꺼져 있으면 링크를 통해 새 작업이 시작되지 않으며, 실행 중인 작업은 끝까지 진행됩니다.",
   "eaa192350a5a77de": "빠른 워크트리 체크아웃",
   "2647dcfe9ba03e6e": "Mac에서 모든 파일을 쓰는 대신 mTalk 홈 폴더에 캐시된 체크아웃에서 새 워크트리를 복제합니다. 불가능하면 Git의 일반 체크아웃을 사용합니다. 끄면 캐시가 삭제됩니다.",
   "053874d81eaeaa89": "사용량 한도",
@@ -12510,6 +12529,14 @@
     },
     "에 이 기기에서 연결되어 있지 않습니다."
   ],
+  "d73d4211ed1e5b67": [
+    "사용량 호스트 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "이(가) 최근에 확인하지 않아 다른 Mac의 최신 값을 표시합니다."
+  ],
   "4e685a40d8f77f0b": [
     "사용량 호스트 ",
     {
@@ -13028,22 +13055,5 @@
   "729aee320c60dae6": "모두 숨기기",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "채팅의 도구 호출",
-  "8d545d54c0a9e950": "에이전트가 실행하는 명령, 편집, 검색을 숨깁니다. 성공한 항목 숨기기는 실패를 남겨 둡니다. Zen은 최종 답변만 표시합니다. 승인, 질문, 오류는 항상 표시됩니다.",
-  "dd0d13afb0d894f2": [["label"], " ", ["time"], "에 초기화됨, 이후 읽지 않음"],
-  "0124224f61475edb": [["time"], " 기준", " · ", ["mac"], " 연결 안 됨"],
-  "d5841ca951e154b3": [
-    ["time"],
-    " 기준",
-    " · ",
-    ["mac"],
-    " 확인 일시 중지됨(잠김, 배터리 사용 중 또는 유휴 상태)"
-  ],
-  "d73d4211ed1e5b67": [
-    "사용량 호스트 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "이(가) 최근에 확인하지 않아 다른 Mac의 최신 값을 표시합니다."
-  ]
+  "8d545d54c0a9e950": "에이전트가 실행하는 명령, 편집, 검색을 숨깁니다. 성공한 항목 숨기기는 실패를 남겨 둡니다. Zen은 최종 답변만 표시합니다. 승인, 질문, 오류는 항상 표시됩니다."
 }

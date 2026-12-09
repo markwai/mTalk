@@ -16,6 +16,7 @@ import {
   listPublishedEnvironmentsInRepo,
   pollGitHubDeviceFlow,
   refreshGitHubDeviceTokens,
+  removeEnvironmentFromRepo,
   startGitHubDeviceFlow,
   type GitHubAuthTokens,
   type GitHubDeviceCodeResponse,
@@ -27,6 +28,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking, Pressable, View } from "react-native";
 
 import { AppText as Text, AppTextInput } from "../components/ui/AppText";
+import { confirm } from "../components/ui/Dialog";
 import { buildPairingUrl } from "../features/connection/pairing";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { useAppForeground } from "../lib/appState";
@@ -98,6 +100,7 @@ export function GitHubFleetSection(props: {
   const [deviceAuth, setDeviceAuth] = useState<GitHubDeviceCodeResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [connectingEnvId, setConnectingEnvId] = useState<string | null>(null);
+  const [removingEnvId, setRemovingEnvId] = useState<string | null>(null);
   const [connectingAll, setConnectingAll] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [pollingNow, setPollingNow] = useState(false);
@@ -298,6 +301,51 @@ export function GitHubFleetSection(props: {
     setProfile(null);
     setDeviceAuth(null);
     setStatusError(null);
+  };
+
+  const handleRemoveEnvironment = (env: MtalkPublishedEnvironment) => {
+    if (!profile?.configRepo || !tokens) return;
+    const repo = profile.configRepo;
+    confirm({
+      title: gt`Remove ${{ label: env.label }} from fleet?`,
+      message: gt`Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.`,
+      confirmText: gt`Remove`,
+      destructive: true,
+      onConfirm: () => {
+        setRemovingEnvId(env.environmentId);
+        setStatusError(null);
+        void (async () => {
+          const fresh = await ensureFreshAccessToken(profile.githubClientId, tokens);
+          await removeEnvironmentFromRepo({
+            accessToken: fresh.accessToken,
+            owner: repo.owner,
+            repo: repo.repo,
+            marker: {
+              version: 1,
+              environmentId: env.environmentId,
+              label: env.label,
+              removedAt: new Date().toISOString(),
+              removedBy: "mobile",
+            },
+          });
+          const nextProfile: CachedMobileProfile = {
+            ...profile,
+            environments: profile.environments.filter(
+              (entry) => entry.environmentId !== env.environmentId,
+            ),
+            lastSyncedAt: new Date().toISOString(),
+          };
+          await SecureStore.setItemAsync(STORAGE_KEY_PROFILE, JSON.stringify(nextProfile));
+          setProfile(nextProfile);
+        })()
+          .catch((err: unknown) => {
+            setStatusError(err instanceof Error ? err.message : String(err));
+          })
+          .finally(() => {
+            setRemovingEnvId(null);
+          });
+      },
+    });
   };
 
   const handleConnectEnvironment = async (
@@ -569,30 +617,53 @@ export function GitHubFleetSection(props: {
                           label={env.label}
                         />
                       </View>
-                      {isSaved ? null : (
-                        <Pressable
-                          disabled={connectingAll || connectingEnvId === env.environmentId}
-                          onPress={() => void handleConnectEnvironment(env)}
-                          style={{
-                            backgroundColor: primaryBtnBg,
-                            opacity:
-                              connectingAll || connectingEnvId === env.environmentId ? 0.5 : 1,
-                          }}
-                          className="rounded-full px-4 py-2"
-                        >
-                          <Text
-                            style={{ color: primaryBtnText }}
-                            className="text-xs font-t3-semibold"
+                      <View className="flex-row items-center gap-2">
+                        {isSaved ? null : (
+                          <Pressable
+                            disabled={connectingAll || connectingEnvId === env.environmentId}
+                            onPress={() => void handleConnectEnvironment(env)}
+                            style={{
+                              backgroundColor: primaryBtnBg,
+                              opacity:
+                                connectingAll || connectingEnvId === env.environmentId ? 0.5 : 1,
+                            }}
+                            className="rounded-full px-4 py-2"
                           >
-                            {connectingEnvId === env.environmentId ? gt`Connecting…` : gt`Connect`}
-                          </Text>
-                        </Pressable>
-                      )}
+                            <Text
+                              style={{ color: primaryBtnText }}
+                              className="text-xs font-t3-semibold"
+                            >
+                              {connectingEnvId === env.environmentId
+                                ? gt`Connecting…`
+                                : gt`Connect`}
+                            </Text>
+                          </Pressable>
+                        )}
+                        {profile.configRepo ? (
+                          <Pressable
+                            disabled={removingEnvId === env.environmentId}
+                            onPress={() => handleRemoveEnvironment(env)}
+                            style={{ opacity: removingEnvId === env.environmentId ? 0.5 : 1 }}
+                            className="rounded-full border border-border-subtle px-3 py-2"
+                          >
+                            <Text className="text-xs font-t3-medium text-danger-foreground">
+                              {removingEnvId === env.environmentId ? gt`Removing…` : gt`Remove`}
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
                     </View>
                   );
                 })}
               </View>
             )}
+
+            <Text className="text-xs leading-normal text-foreground-muted">
+              <T>
+                Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and
+                sign in again on your remaining Macs and phone.
+              </T>
+            </Text>
           </>
         )}
 

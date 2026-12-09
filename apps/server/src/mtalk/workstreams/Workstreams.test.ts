@@ -413,6 +413,10 @@ it.effect(
   () =>
     Effect.gen(function* () {
       let calls = 0;
+      let routeReply = '{"target":"1","why":"It just replied"}';
+      const routeEntered = yield* Deferred.make<void>();
+      let routingAvailable = true;
+      let lastRoutePrompt = "";
       let firstPlacementPrompt = "";
       let firstBriefPrompt = "";
       let fail = false;
@@ -430,6 +434,19 @@ it.effect(
         "WorkstreamTest",
         Effect.fn(function* (request) {
           calls++;
+          if (request.prompt.startsWith("Route Mark")) {
+            if (stall) {
+              yield* Deferred.succeed(routeEntered, undefined);
+              return yield* Effect.never;
+            }
+            if (fail)
+              return yield* new TextGenerationError({
+                operation: "generateWorkstreamJson",
+                detail: "test failure",
+              });
+            lastRoutePrompt = request.prompt;
+            return yield* decodeJsonReply(request, "WorkstreamTest", routeReply);
+          }
           if (request.prompt.startsWith("Group") && !firstPlacementPrompt)
             firstPlacementPrompt = request.prompt;
           if (!request.prompt.startsWith("Group") && !firstBriefPrompt)
@@ -473,9 +490,11 @@ it.effect(
       );
       const snapshot = provider(0);
       const registry = {
-        listInstances: Effect.succeed([
-          { snapshot: { getSnapshot: Effect.succeed(snapshot) } } as ProviderInstance,
-        ]),
+        listInstances: Effect.sync(() =>
+          routingAvailable
+            ? [{ snapshot: { getSnapshot: Effect.succeed(snapshot) } } as ProviderInstance]
+            : [],
+        ),
         listUnavailable: Effect.succeed([]),
         getInstance: () => Effect.undefined,
         streamChanges: Stream.empty,
@@ -741,6 +760,123 @@ it.effect(
       fail = false;
       yield* service.place(slowInput);
       expect(calls).toBe(afterTimeout);
+      const routingSnapshot = {
+        name: "Feature",
+        goal: "Improve acme/app",
+        members: [
+          {
+            environmentId: env,
+            threadId: ThreadId.make("member"),
+            projectId: null,
+            title: "Layout",
+            machine: "Mac",
+            state: "idle",
+            reply: true,
+            lastUser: "Make idle rows clearer",
+            lastAssistant: "The idle hint is ready",
+            reachable: true,
+          },
+        ],
+      };
+      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
+        target: "member",
+      });
+      const member = routingSnapshot.members[0]!;
+      const mixed = {
+        ...routingSnapshot,
+        members: [
+          ...["settled", "snoozed", "awaiting approval", "archived"].map((state) => ({
+            ...member,
+            threadId: ThreadId.make(state),
+            title: `Excluded ${state}`,
+            state,
+          })),
+          {
+            ...member,
+            threadId: ThreadId.make("remote"),
+            title: "Remote task",
+            environmentId: EnvironmentId.make("other"),
+          },
+          {
+            ...member,
+            threadId: ThreadId.make("offline"),
+            title: "Offline task",
+            reachable: false,
+          },
+          {
+            ...member,
+            threadId: ThreadId.make("failed"),
+            title: "Failed task",
+            state: "failed",
+            reply: false,
+          },
+          member,
+        ],
+      };
+      expect(yield* service.route(mixed, "Ship it", env)).toMatchObject({ target: "member" });
+      expect(lastRoutePrompt).toContain('"key":"1"');
+      expect(lastRoutePrompt).toContain('"key":"2"');
+      expect(lastRoutePrompt).toContain('"state":"failed"');
+      expect(lastRoutePrompt).not.toContain('"state":"settled"');
+      expect(lastRoutePrompt).not.toContain('"state":"snoozed"');
+      expect(lastRoutePrompt).not.toContain("awaiting approval");
+      expect(lastRoutePrompt).not.toContain('"key":"remote"');
+      expect(lastRoutePrompt).not.toContain('"key":"offline"');
+      expect(lastRoutePrompt).not.toContain('"key":"member"');
+      expect(lastRoutePrompt).not.toContain("Excluded");
+      expect(lastRoutePrompt).not.toContain("Remote task");
+      expect(lastRoutePrompt).not.toContain("Offline task");
+      yield* service.route(
+        {
+          ...routingSnapshot,
+          members: Array.from({ length: 25 }, (_, index) => ({
+            ...member,
+            threadId: ThreadId.make(`bounded-${index}`),
+            lastUser: "u".repeat(1500),
+            lastAssistant: "a".repeat(2000),
+            branch: "b".repeat(100),
+            prs: Array.from({ length: 15 }, (_, index) => index + 1),
+            updatedAt: "invalid date",
+          })),
+        },
+        "m".repeat(3000),
+        env,
+      );
+      expect(lastRoutePrompt).toContain('"key":"20"');
+      expect(lastRoutePrompt).not.toContain('"key":"21"');
+      expect(lastRoutePrompt).toContain('"text":"' + "m".repeat(2000) + '"');
+      expect(lastRoutePrompt).toContain('"lastUser":"' + "u".repeat(1000) + '"');
+      expect(lastRoutePrompt).toContain('"lastAssistant":"' + "a".repeat(1200) + '"');
+      expect(lastRoutePrompt).toContain('"branch":"' + "b".repeat(80) + '"');
+      expect(lastRoutePrompt).toContain('"prs":[1,2,3,4,5,6,7,8,9,10]');
+      expect(lastRoutePrompt).toContain('"minutesSinceActivity":null');
+      routeReply = '{"target":"unknown","why":"Not a member"}';
+      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
+        target: "new",
+      });
+      fail = true;
+      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
+        target: "new",
+      });
+      fail = false;
+      routingAvailable = false;
+      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
+        target: "new",
+      });
+      routingAvailable = true;
+      expect(
+        yield* service.route({ ...routingSnapshot, members: [] }, "New task", env),
+      ).toMatchObject({ target: "new" });
+      routeReply = '{"target":"answer","why":"A workstream-wide question"}';
+      expect(
+        yield* service.route({ ...routingSnapshot, members: [] }, "Overall status?", env),
+      ).toMatchObject({ target: "answer" });
+      expect(lastRoutePrompt).toContain('"candidates":[]');
+      stall = true;
+      const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
+      yield* Deferred.await(routeEntered);
+      yield* TestClock.adjust("15 seconds");
+      expect(yield* Fiber.join(routing)).toMatchObject({ target: "new" });
     }).pipe(Effect.scoped, Effect.provide(base)),
 );
 

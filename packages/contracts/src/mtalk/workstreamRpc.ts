@@ -17,7 +17,8 @@ import {
   WorkstreamBriefWriteResult,
   WorkstreamRef,
   WorkstreamSnapshot,
-  WorkstreamLaunch,
+  WorkstreamSend,
+  WorkstreamSendReceipt,
 } from "./workstreams.ts";
 const error = Schema.Union([WorkstreamError, EnvironmentAuthorizationError]);
 export const workstreamRpcs = [
@@ -26,9 +27,14 @@ export const workstreamRpcs = [
     success: Schema.Void,
     error,
   }),
-  Rpc.make(W.mtalkWorkstreamsLaunch, {
-    payload: WorkstreamLaunch,
-    success: Schema.Struct({ threadId: ThreadId }),
+  Rpc.make(W.mtalkWorkstreamsSends, {
+    payload: Schema.Struct({ name: ExistingWorkstreamName }),
+    success: Schema.Array(WorkstreamSendReceipt),
+    error,
+  }),
+  Rpc.make(W.mtalkWorkstreamsSend, {
+    payload: WorkstreamSend,
+    success: WorkstreamSendReceipt,
     error,
   }),
   Rpc.make(W.mtalkWorkstreamsRename, {

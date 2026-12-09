@@ -1,3 +1,4 @@
+import { HANDOFF_TOOLS, INPUT_TARGET_ACTIONS, RESULT_TARGET_ACTIONS } from "./handoffTools.ts";
 import {
   type EnvironmentId,
   type OrchestrationV2LinkOrigin,
@@ -502,25 +503,6 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
     handlers[name] = ({ environmentId, ...params }: { readonly environmentId?: EnvironmentId }) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
-        if (
-          name === "t3_thread_send" ||
-          (name === "t3_pending_request" && "action" in params && params.action === "respond") ||
-          name === "t3_thread_interrupt" ||
-          (name === "t3_queue" &&
-            "action" in params &&
-            !["list", "read"].includes(String(params.action)))
-        ) {
-          const caller = yield* readCaller();
-          if (caller.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
-            if (name !== "t3_thread_send")
-              return yield* new OrchestratorMcpFailure({
-                code: "capability_denied",
-                message:
-                  "Only Mark may change queued messages, interrupt threads, or answer member requests.",
-              });
-            params = { ...params, mode: "queue" };
-          }
-        }
         const target = PeerForwarding.remoteTarget(scope, environmentId);
         if (target === undefined) return yield* here(params);
         if (scope.linkedEnvironments === false) return yield* PeerForwarding.linkedEnvironmentsOff;
@@ -531,6 +513,37 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
           environmentId,
         });
         return forwarded === undefined ? result : yield* forwarded(params, target, result);
+      });
+  }
+  for (const name of Object.keys(handlers)) {
+    const checkedHere = handlers[name] as (
+      params: object,
+    ) => Effect.Effect<unknown, Tool.Failure<Tools[keyof Tools]>>;
+    handlers[name] = (params: object) =>
+      Effect.gen(function* () {
+        if (
+          HANDOFF_TOOLS.has(name) ||
+          ("action" in params &&
+            (INPUT_TARGET_ACTIONS[name]?.has(String(params.action)) ||
+              RESULT_TARGET_ACTIONS[name]?.has(String(params.action)))) ||
+          name === "t3_thread_interrupt" ||
+          (name === "t3_queue" &&
+            "action" in params &&
+            !["list", "read"].includes(String(params.action)))
+        ) {
+          // Every thread session has orchestration, so a lead is always checked; a credential
+          // without it keeps the tool's own checks.
+          const scope = yield* McpInvocationContext.McpInvocationContext;
+          const caller = scope.capabilities.has("orchestration") ? yield* readCaller() : null;
+          if (caller?.caller?.tags?.some((tag) => tag.startsWith("ws-lead:"))) {
+            return yield* new OrchestratorMcpFailure({
+              code: "capability_denied",
+              message:
+                "Workstream chats answer here. Only Mark may send to members, change queued messages, interrupt threads, or answer requests.",
+            });
+          }
+        }
+        return yield* checkedHere(params);
       });
   }
   // The MCP result of a declared failure is its message, so its code is noted here for analytics.

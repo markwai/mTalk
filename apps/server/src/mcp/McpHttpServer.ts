@@ -1,3 +1,4 @@
+import { HANDOFF_TOOLS, INPUT_TARGET_ACTIONS, RESULT_TARGET_ACTIONS } from "./handoffTools.ts";
 import * as MtalkAppMcp from "../mtalk/app/AppMcpToolkit.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -322,7 +323,8 @@ const withLinkLabel = (
 const linkedEnvironmentsOff = HttpServerResponse.jsonUnsafe(
   {
     error: "linked_environments_off",
-    message: "Linked environments is off on this machine. Turn it on in its Settings → Labs.",
+    message:
+      'Linked environments is off on this machine. Turn on "Fleet links on this Mac" in Settings → Environments.',
   },
   { status: 403, headers: { "cache-control": "no-store" } },
 );
@@ -1080,31 +1082,6 @@ const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(funct
         : "HTML preview failed.",
   );
 });
-
-/**
- * Tools that hand work to another thread's agent: they create it, message it,
- * steer it, or move context into it. Their events name the receiving agent too.
- */
-const HANDOFF_TOOLS: ReadonlySet<string> = new Set([
-  "delegate_task",
-  "create_threads",
-  "t3_thread_launch",
-  "t3_thread_send",
-  "t3_thread_send_attachments",
-  "schedule_task",
-  "run_scheduled_task_now",
-]);
-
-/** Tool actions that hand work over with only a `{ sequence }` result; the input names the thread. */
-const INPUT_TARGET_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
-  t3_queue: new Set(["edit", "promote_to_steer"]),
-  t3_pending_request: new Set(["respond"]),
-};
-
-/** Tool actions that hand work over and name the receiving thread in their result. */
-const RESULT_TARGET_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
-  t3_thread_transfer: new Set(["fork", "merge_back"]),
-};
 
 const hasAction = (
   actions: Readonly<Record<string, ReadonlySet<string>>>,

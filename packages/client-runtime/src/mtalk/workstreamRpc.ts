@@ -11,9 +11,13 @@ export function createWorkstreamCommands<R, E>(
       label: "workstreams:snapshot",
       tag: WS_METHODS.mtalkWorkstreamsSnapshot,
     }),
-    launch: createEnvironmentRpcCommand(runtime, {
-      label: "workstreams:launch",
-      tag: WS_METHODS.mtalkWorkstreamsLaunch,
+    send: createEnvironmentRpcCommand(runtime, {
+      label: "workstreams:send",
+      tag: WS_METHODS.mtalkWorkstreamsSend,
+    }),
+    sends: createEnvironmentRpcCommand(runtime, {
+      label: "workstreams:sends",
+      tag: WS_METHODS.mtalkWorkstreamsSends,
     }),
     rename: createEnvironmentRpcCommand(runtime, {
       label: "workstreams:rename",

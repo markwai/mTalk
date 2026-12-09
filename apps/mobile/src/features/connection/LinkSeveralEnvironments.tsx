@@ -17,11 +17,12 @@ import {
 } from "@t3tools/contracts";
 import * as Result from "effect/Result";
 import { T, useGT, useMessages, plural, part, n } from "gt-react-native";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -49,7 +50,12 @@ export function LinkSeveralEnvironmentsAction(props: {
   const [open, setOpen] = useState(false);
   const config = useEnvironmentServerConfig(props.environmentId);
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(props.environmentId));
-  const otherMachines = useEnvironments().environments.length - 1;
+  const fleetIds = useFleetEnvironmentIds(props.environmentId);
+  const otherMachines = useEnvironments().environments.filter(
+    (env) =>
+      env.environmentId !== props.environmentId &&
+      !(fleetIds.has(props.environmentId) && fleetIds.has(env.environmentId)),
+  ).length;
   if (!canLink || !offersLinkedEnvironments(config) || otherMachines < 2) return null;
   return (
     <View className="mt-3">
@@ -76,21 +82,18 @@ function LinkSeveralSheet(props: {
   const gt = useGT();
   const m = useMessages();
   const insets = useSafeAreaInsets();
-  const machines = useLinkableMachines(props.environmentId, true);
+  const knownMachines = useLinkableMachines(props.environmentId, true);
+  const fleetIds = useFleetEnvironmentIds(props.environmentId);
+  const isSourceInFleet = fleetIds.has(props.environmentId);
+  const machines = knownMachines.filter(
+    (machine) => !(isSourceInFleet && fleetIds.has(machine.environmentId)),
+  );
   // The same shared list `useLinkableMachines` reads `linked` from.
   const links = useEnvironmentQuery(
     peerLinkEnvironment.list({ environmentId: props.environmentId, input: {} }),
   );
   const linksState = linkListState(links);
-  const machineIds = machines.map((machine) => machine.environmentId).join("\n");
-  const scoped = useMemo(
-    () =>
-      machineIds
-        .split("\n")
-        .filter((id) => id.length > 0)
-        .map((id) => ({ environmentId: id as EnvironmentId })),
-    [machineIds],
-  );
+  const scoped = machines.map((machine) => ({ environmentId: machine.environmentId }));
   const writable = useEnvironmentsWithScope(scoped, AuthAccessWriteScope);
   const [selected, setSelected] = useState(NO_MACHINES);
   const [access, setAccess] = useState<AuthMcpClientAccess>("approval-required");

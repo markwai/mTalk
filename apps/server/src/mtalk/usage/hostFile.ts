@@ -15,8 +15,15 @@ export function usageHostRecord(
   environmentId: UsageHostChoice["environmentId"],
   label: string | null,
   savedAt: string,
+  automatic?: boolean,
 ): UsageHostChoice {
-  return { version: 1, environmentId, label, savedAt };
+  return {
+    version: 1,
+    environmentId,
+    label,
+    savedAt,
+    ...(automatic === true ? { automatic: true } : {}),
+  };
 }
 function decode(content: string): UsageHostChoice | null {
   try {
@@ -57,11 +64,15 @@ export async function saveHostFile(
   input: Repo,
   choice: UsageHostChoice,
   fetchImpl: typeof fetch = fetch,
+  options?: { readonly shouldReplace?: (previous: UsageHostChoice | null) => boolean },
 ): Promise<UsageHostChoice> {
   const { filePath, message } = hostFiles[kind];
   for (let attempt = 0; attempt < 2; attempt++) {
     const file = await readGitHubRepoFile({ ...input, filePath }, fetchImpl);
     const previous = file ? decode(file.content) : null;
+    if (options?.shouldReplace && !options.shouldReplace(previous) && previous !== null) {
+      return previous;
+    }
     // A successful retry is a later save even if the writer's clock is behind.
     const savedAt = DateTime.formatIso(
       DateTime.makeUnsafe(

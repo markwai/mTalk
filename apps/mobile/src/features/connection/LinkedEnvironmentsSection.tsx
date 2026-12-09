@@ -9,6 +9,7 @@ import { useCallback, useContext, useState } from "react";
 import { AppState, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { useFleetEnvironmentIds } from "../../mtalk/useFleetEnvironmentIds";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { peerLinkEnvironment } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
@@ -20,6 +21,7 @@ export function LinkedEnvironmentsSection(props: {
   readonly environmentLabel: string;
 }) {
   const gt = useGT();
+  const fleetIds = useFleetEnvironmentIds(props.environmentId);
   const config = useEnvironmentServerConfig(props.environmentId);
   const canRead = useEnvironmentScope(props.environmentId, AuthAccessReadScope);
   const supported = canRead && offersLinkedEnvironments(config);
@@ -83,9 +85,15 @@ export function LinkedEnvironmentsSection(props: {
                         },
                       )}`
                     : gt`Reachable`;
+          const isFleetLink = fleetIds.has(props.environmentId) && fleetIds.has(link.environmentId);
           return (
             <View key={link.environmentId} className="gap-0.5 p-4">
-              <Text className="text-base font-t3-bold text-foreground">{link.label}</Text>
+              <View className="flex-row items-center justify-between gap-2">
+                <Text className="flex-1 text-base font-t3-bold text-foreground">{link.label}</Text>
+                {isFleetLink ? (
+                  <Text className="text-xs text-foreground-muted">{gt`Linked via fleet`}</Text>
+                ) : null}
+              </View>
               <Text
                 className={
                   health.kind === "reachable" && health.expiresInDays === null

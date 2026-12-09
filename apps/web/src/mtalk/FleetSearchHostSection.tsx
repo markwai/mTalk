@@ -83,6 +83,8 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
 
   const hostId = route.host?.environmentId ?? null;
   const hostLabel = route.host?.label ?? hostId ?? "";
+  const isAutomatic = route.host?.automatic === true;
+  const hostDisplayLabel = isAutomatic ? gt`${{ host: hostLabel }} (automatic)` : hostLabel;
   const choose = async (environmentId: EnvironmentId | null, targetLabel = "") => {
     if (!writerId) return;
     // The current host drops everything it mirrored, so leaving it is confirmed first.
@@ -90,9 +92,9 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
       const confirmed =
         (await requestConfirmDialog(
           environmentId === null
-            ? gt`Clear the search host? ${{ host: hostLabel }} stops mirroring the other Macs and drops what it mirrored. Fleet search then shows only what each Mac has indexed itself.`
+            ? gt`Use the automatic search host? If another Mac is chosen, ${{ host: hostLabel }} stops mirroring the other Macs and drops what it mirrored.`
             : gt`Change the search host? ${{ host: hostLabel }} stops mirroring the other Macs and drops what it mirrored. ${{ target: targetLabel }} starts mirroring them from the beginning.`,
-          { variant: environmentId === null ? "destructive" : "default" },
+          { variant: "default" },
         )) ?? false;
       if (!confirmed) return;
     }
@@ -136,15 +138,15 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
         ) : route.hostStatus === "connected" ? (
           <span className="text-foreground">
             <T>
-              <Var>{hostLabel}</Var> answers fleet search for this device.
+              <Var>{hostDisplayLabel}</Var> answers fleet search for this device.
             </T>
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 text-warning">
             <CloudOffIcon className="size-3.5" />
             <T>
-              <Var>{hostLabel}</Var> is not connected from this device. Fleet search shows only this
-              Mac&apos;s index until it is.
+              <Var>{hostDisplayLabel}</Var> is not connected from this device. Fleet search shows
+              only this Mac&apos;s index until it is.
             </T>
           </span>
         )}
@@ -170,7 +172,7 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
               <span className="font-medium text-foreground">{mac.label}</span>
               {mac.environmentId === hostId ? (
                 <Badge variant="info" size="sm">
-                  <T>Search host</T>
+                  {isAutomatic ? <T>Search host (automatic)</T> : <T>Search host</T>}
                 </Badge>
               ) : (
                 <Button
@@ -184,9 +186,9 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
               )}
             </div>
           ))}
-          {hostId ? (
+          {hostId && !isAutomatic ? (
             <Button size="xs" variant="outline" disabled={busy} onClick={() => void choose(null)}>
-              <T>Clear search host</T>
+              <T>Use automatic</T>
             </Button>
           ) : null}
         </div>
@@ -222,7 +224,7 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
                       <span className="font-medium text-foreground">{peer.label}</span>
                       {peer.environmentId === hostId ? (
                         <Badge variant="info" size="sm">
-                          <T>Search host</T>
+                          {isAutomatic ? <T>Search host (automatic)</T> : <T>Search host</T>}
                         </Badge>
                       ) : null}
                       {!peer.isLocal && !peer.reachable ? (

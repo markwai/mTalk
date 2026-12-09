@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest";
+import { HANDOFF_TOOLS, INPUT_TARGET_ACTIONS, RESULT_TARGET_ACTIONS } from "./handoffTools.ts";
 import {
   EnvironmentId,
   OrchestratorMcpEnvironmentTarget,
@@ -543,7 +544,7 @@ it.effect("refuses to build a thread-bound tool that outside clients would be of
 );
 
 it.effect(
-  "forces Workstream sends to queue before linked forwarding, and leaves ordinary callers' mode alone",
+  "denies Workstream sends before linked forwarding, and leaves ordinary callers' mode alone",
   () => {
     const toolkit = Toolkit.make(
       Tool.make("t3_thread_send", {
@@ -588,7 +589,12 @@ it.effect(
               }),
             ),
           );
-        expect(result).toEqual({ mode: isLead ? "queue" : "steer" });
+        if (isLead)
+          expect(result).toMatchObject({
+            code: "capability_denied",
+            message: expect.stringContaining("Only Mark"),
+          });
+        else expect(result).toEqual({ mode: "steer" });
       }
     }).pipe(
       Effect.provide(
@@ -603,4 +609,56 @@ it.effect(
       ),
     );
   },
+);
+
+it.effect(
+  "denies every lead escape hatch even when the tool has no linked-environment parameter",
+  () =>
+    Effect.gen(function* () {
+      // Every tool and action in the shared handoff lists, so a later addition is covered too.
+      for (const [name, action] of [
+        ...[...HANDOFF_TOOLS].map((tool) => [tool, "send"] as const),
+        ...Object.entries({ ...INPUT_TARGET_ACTIONS, ...RESULT_TARGET_ACTIONS }).flatMap(
+          ([tool, actions]) => [...actions].map((a) => [tool, a] as const),
+        ),
+        ["t3_thread_interrupt", "interrupt"] as const,
+        ["t3_queue", "remove"] as const,
+      ]) {
+        const toolkit = Toolkit.make(
+          Tool.make(name, {
+            parameters: Schema.Struct({ threadId: ThreadId, action: Schema.String }),
+            success: Schema.Struct({ mode: Schema.String }),
+            failure: OrchestratorMcpFailure,
+            failureMode: "return",
+            dependencies: [
+              McpInvocationContext.McpInvocationContext,
+              ThreadManagement.ThreadManagementService,
+            ],
+          }),
+        );
+        const layer = McpToolAccess.toLayer(toolkit, {
+          [name]: McpToolAccess.writesThreads(
+            () => [supervisedThreadId],
+            () => Effect.succeed({ mode: "should not run" }),
+          ),
+        });
+        const result = yield* Effect.gen(function* () {
+          const built = yield* toolkit;
+          const { result } = yield* built
+            .handle(name, { threadId: supervisedThreadId, action })
+            .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption));
+          return result;
+        }).pipe(
+          Effect.provide(McpToolAccess.HandlersLayer.layer(layer)),
+          Effect.provideService(McpInvocationContext.McpInvocationContext, fullAccess),
+          Effect.provide(
+            Layer.mock(ThreadManagement.ThreadManagementService)({
+              getThreadShell: (id) =>
+                Effect.succeed({ ...liveThreadShell(id), tags: ["ws-lead:Goal"] }),
+            }),
+          ),
+        );
+        expect(result).toMatchObject({ code: "capability_denied" });
+      }
+    }),
 );

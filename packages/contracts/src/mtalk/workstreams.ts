@@ -1,6 +1,9 @@
 import * as Schema from "effect/Schema";
 import { EnvironmentId, ThreadId, NonNegativeInt, TrimmedNonEmptyString } from "../baseSchemas.ts";
-import { MessageId, PositiveInt, ProjectId } from "../baseSchemas.ts";
+import { PositiveInt, ProjectId } from "../baseSchemas.ts";
+import { RuntimeMode } from "../providerPolicy.ts";
+import { ChatAttachment, PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "../chatAttachment.ts";
+import { OrchestrationMessageContext } from "../composerContext.ts";
 import { ModelSelection } from "../modelSelection.ts";
 import { ThreadPullRequestLink } from "../threadPullRequest.ts";
 
@@ -12,7 +15,8 @@ export const WORKSTREAM_MODELS = [
 
 export const MTALK_WORKSTREAM_WS_METHODS = {
   mtalkWorkstreamsSnapshot: "mtalk.workstreams.snapshot",
-  mtalkWorkstreamsLaunch: "mtalk.workstreams.launch",
+  mtalkWorkstreamsSend: "mtalk.workstreams.send",
+  mtalkWorkstreamsSends: "mtalk.workstreams.sends",
   mtalkWorkstreamsEvidence: "mtalk.workstreams.evidence",
   mtalkWorkstreamsDigest: "mtalk.workstreams.digest",
   mtalkWorkstreamsStatus: "mtalk.workstreams.status",
@@ -196,7 +200,7 @@ export type WorkstreamBriefReadResult = typeof WorkstreamBriefReadResult.Type;
 
 export const WorkstreamSnapshot = Schema.Struct({
   name: ExistingWorkstreamName,
-  leadThreadId: ThreadId,
+  leadThreadId: Schema.optionalKey(ThreadId),
   goal: Schema.String,
   members: Schema.Array(
     Schema.Struct({
@@ -208,6 +212,10 @@ export const WorkstreamSnapshot = Schema.Struct({
       lastUser: Schema.String,
       lastAssistant: Schema.String,
       reachable: Schema.Boolean,
+      updatedAt: Schema.optionalKey(Schema.String),
+      reply: Schema.optionalKey(Schema.Boolean),
+      branch: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      prs: Schema.optionalKey(Schema.Array(PositiveInt)),
     }),
   ),
   /** Absent from clients that predate review phases. */
@@ -230,12 +238,39 @@ export const WorkstreamSnapshot = Schema.Struct({
   ),
 });
 export type WorkstreamSnapshot = typeof WorkstreamSnapshot.Type;
-export const WorkstreamLaunch = Schema.Struct({
+export const WorkstreamSendTarget = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("auto") }),
+  Schema.Struct({ type: Schema.Literal("thread"), threadId: ThreadId }),
+  Schema.Struct({ type: Schema.Literal("new") }),
+]);
+export type WorkstreamSendTarget = typeof WorkstreamSendTarget.Type;
+export const WorkstreamSend = Schema.Struct({
   name: ExistingWorkstreamName,
-  threadId: ThreadId,
-  messageId: MessageId,
-  projectId: ProjectId,
-  modelSelection: ModelSelection,
-  text: Schema.String,
+  sendId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+  target: WorkstreamSendTarget,
+  message: Schema.Struct({
+    text: Schema.String.check(Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_INPUT_CHARS)),
+    attachments: Schema.Array(ChatAttachment),
+    context: Schema.optionalKey(OrchestrationMessageContext),
+  }),
+  modelSelection: Schema.optionalKey(ModelSelection),
+  runtimeMode: Schema.optionalKey(RuntimeMode),
+  projectId: Schema.optionalKey(ProjectId),
+  scratchProjectId: Schema.optionalKey(ProjectId),
 });
-export type WorkstreamLaunch = typeof WorkstreamLaunch.Type;
+export type WorkstreamSend = typeof WorkstreamSend.Type;
+export const WorkstreamSendReceipt = Schema.Struct({
+  sendId: Schema.String,
+  messageId: Schema.optionalKey(Schema.String),
+  name: ExistingWorkstreamName,
+  text: Schema.String,
+  attachmentCount: NonNegativeInt,
+  status: Schema.Literals(["delivered", "queued", "started", "answered", "refused"]),
+  environmentId: Schema.optionalKey(EnvironmentId),
+  threadId: Schema.optionalKey(ThreadId),
+  title: Schema.optionalKey(Schema.String),
+  why: Schema.String,
+  auto: Schema.Boolean,
+  createdAt: Schema.String,
+});
+export type WorkstreamSendReceipt = typeof WorkstreamSendReceipt.Type;

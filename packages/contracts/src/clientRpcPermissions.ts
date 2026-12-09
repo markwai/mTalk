@@ -20,7 +20,8 @@ import { WS_METHODS } from "./rpc.ts";
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkWorkstreamsSnapshot]: AuthOrchestrationOperateScope,
-  [WS_METHODS.mtalkWorkstreamsLaunch]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsSend]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsSends]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsEvidence]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsDigest]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsStatus]: AuthOrchestrationReadScope,
@@ -148,6 +149,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkSearchHostClear]: AuthAccessWriteScope,
   [WS_METHODS.mtalkProfileSyncNow]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkProfileSignOut]: AuthAccessWriteScope,
+  [WS_METHODS.mtalkProfileRemoveEnvironment]: AuthAccessWriteScope,
+  [WS_METHODS.mtalkProfileRejoinFleet]: AuthAccessWriteScope,
   [WS_METHODS.mtalkProfileMintRemotePairing]: AuthAccessWriteScope,
   [WS_METHODS.mtalkUpdateApply]: AuthAccessWriteScope,
 } as const;

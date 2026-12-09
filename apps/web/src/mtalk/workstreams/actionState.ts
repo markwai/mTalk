@@ -7,6 +7,17 @@ export const useWorkstreamDrafts = create(
     tabs: Record<string, readonly ScopedThreadRef[]>;
     panel: Record<string, string>;
     chat: Record<string, string>;
+    chatDrafts: Record<string, import("../../composerDraftStore").DraftId>;
+    sendTargets: Record<
+      string,
+      import("@t3tools/contracts").WorkstreamSendTarget & {
+        loadedModel?: import("@t3tools/contracts").ModelSelection;
+        loadedRuntimeMode?: import("@t3tools/contracts").RuntimeMode;
+      }
+    >;
+    pendingSends: Record<string, import("./chatState.logic").PendingWorkstreamSend | null>;
+    dismissedSends: Record<string, readonly string[]>;
+    highlight: { key: string; sendId: string } | null;
     dismissedUpdates: Record<string, readonly string[]>;
     assignments: Record<string, { name: string; environmentId: EnvironmentId; threadId: ThreadId }>;
   }>(
@@ -14,12 +25,17 @@ export const useWorkstreamDrafts = create(
       tabs: Object.create(null),
       panel: Object.create(null),
       chat: Object.create(null),
+      chatDrafts: Object.create(null),
+      sendTargets: Object.create(null),
+      pendingSends: Object.create(null),
+      dismissedSends: Object.create(null),
+      highlight: null,
       dismissedUpdates: Object.create(null),
       assignments: Object.create(null),
     }),
     {
       name: "mtalk:workstream-drafts:v1",
-      partialize: (s) => ({ ...s, assignments: Object.create(null) }),
+      partialize: (s) => ({ ...s, highlight: null, assignments: Object.create(null) }),
       merge: (saved, current) => {
         const s = saved as Partial<typeof current> | undefined;
         return {
@@ -27,6 +43,11 @@ export const useWorkstreamDrafts = create(
           tabs: dictionary(s?.tabs ?? {}),
           panel: dictionary(s?.panel ?? {}),
           chat: dictionary(s?.chat ?? {}),
+          chatDrafts: dictionary(s?.chatDrafts ?? {}),
+          sendTargets: dictionary(s?.sendTargets ?? {}),
+          pendingSends: dictionary(s?.pendingSends ?? {}),
+          dismissedSends: dictionary(s?.dismissedSends ?? {}),
+          highlight: null,
           dismissedUpdates: dictionary(s?.dismissedUpdates ?? {}),
           assignments: Object.create(null),
         };

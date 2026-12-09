@@ -1,4 +1,10 @@
-import { PLACEMENT_INSTRUCTIONS, BRIEF_INSTRUCTIONS } from "./prompts.ts";
+import {
+  PLACEMENT_INSTRUCTIONS,
+  BRIEF_INSTRUCTIONS,
+  workstreamRoutePrompt,
+  routeCandidates,
+} from "./prompts.ts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Cache from "effect/Cache";
 import * as Option from "effect/Option";
 import * as Context from "effect/Context";
@@ -11,6 +17,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
 import {
   WorkstreamError,
+  type WorkstreamSendReceipt,
+  type WorkstreamSnapshot,
   ProjectId,
   type WorkstreamBriefWriteResult,
   type WorkstreamBriefReadResult,
@@ -90,6 +98,38 @@ const briefPr = (activity: WorkstreamActivity) => (p: ThreadPullRequestLink) => 
 export class WorkstreamOrganizer extends Context.Service<
   WorkstreamOrganizer,
   {
+    readonly withNameLock: <A, E, R>(
+      name: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>;
+    readonly withNameLocks: <A, E, R>(
+      names: readonly string[],
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>;
+    readonly withSendLock: <A, E, R>(
+      sendId: string,
+      effect: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>;
+    readonly sendDecision: (
+      sendId: string,
+    ) => Effect.Effect<{ target: string; why: string } | null, WorkstreamError>;
+    readonly saveSendDecision: (
+      sendId: string,
+      decision: { target: string; why: string },
+    ) => Effect.Effect<void, WorkstreamError>;
+    readonly receipt: (
+      sendId: string,
+    ) => Effect.Effect<WorkstreamSendReceipt | null, WorkstreamError>;
+    readonly saveReceipt: (receipt: WorkstreamSendReceipt) => Effect.Effect<void, WorkstreamError>;
+    readonly sends: (
+      name: string,
+      limit?: number,
+    ) => Effect.Effect<readonly WorkstreamSendReceipt[], WorkstreamError>;
+    readonly route: (
+      snapshot: WorkstreamSnapshot,
+      text: string,
+      environmentId: string,
+    ) => Effect.Effect<{ target: string; why: string }, WorkstreamError>;
     readonly claimLead: (
       name: string,
       requested: import("@t3tools/contracts").ThreadId,
@@ -133,7 +173,20 @@ export class WorkstreamOrganizer extends Context.Service<
   }
 >()("t3/mtalk/workstreams/WorkstreamOrganizer") {}
 
+/** Takes each name's lock in sorted order, so two multi-name holders cannot deadlock. */
+export const sortedLocks =
+  (lock: {
+    readonly withLock: <B, F, S>(
+      key: string,
+      effect: Effect.Effect<B, F, S>,
+    ) => Effect.Effect<B, F, S>;
+  }) =>
+  <A, E, R>(names: readonly string[], effect: Effect.Effect<A, E, R>) =>
+    [...new Set(names)].sort().reduceRight((inner, name) => lock.withLock(name, inner), effect);
+
 export const make = Effect.gen(function* () {
+  const sendLock = yield* KeyedLock.make<string>();
+  const nameLock = yield* KeyedLock.make<string>();
   const config = yield* ServerConfig.ServerConfig;
   const path = yield* Path.Path;
   const registry = yield* ProviderRegistry.ProviderInstanceRegistry;
@@ -390,10 +443,62 @@ export const make = Effect.gen(function* () {
       return { brief, written: true };
     }).pipe(Effect.ensuring(store(() => db.release(input.name, token, true)).pipe(Effect.orDie)));
   });
+  const route = Effect.fn("Workstreams.route")(function* (
+    snapshot: WorkstreamSnapshot,
+    text: string,
+    local: string,
+  ) {
+    const fallback = {
+      target: "new",
+      why: "Auto couldn't pick a thread, so this started a new one",
+    };
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const { members, candidates } = routeCandidates(snapshot, local, now);
+    return yield* Effect.gen(function* () {
+      const choice = yield* modelStatus();
+      if (choice.state !== "ready" || !choice.selection) return fallback;
+      const result = yield* generator.generateWorkstreamJson({
+        cwd: path.dirname(config.dbPath),
+        modelSelection: choice.selection,
+        outputSchema: Schema.Struct({ target: Schema.String, why: Schema.String }),
+        prompt: workstreamRoutePrompt({
+          goal: snapshot.goal.slice(0, 2000),
+          text: text.slice(0, 2000),
+          candidates,
+        }),
+      });
+      return result.target === "new" ||
+        result.target === "answer" ||
+        candidates.some((m) => m.key === result.target)
+        ? {
+            target:
+              members[candidates.findIndex((m) => m.key === result.target)]?.threadId ??
+              result.target,
+            why: result.why.trim().slice(0, 160) || "This continues its recent work",
+          }
+        : fallback;
+    }).pipe(
+      Effect.timeout("15 seconds"),
+      Effect.orElseSucceed(() => fallback),
+    );
+  });
   const environmentId = (yield* identity.getDescriptor).environmentId;
   // Capture SQL in the service layer, not in transports.
 
   return WorkstreamOrganizer.of({
+    withNameLock: nameLock.withLock,
+    withNameLocks: sortedLocks(nameLock),
+    withSendLock: sendLock.withLock,
+    sendDecision: Effect.fn("Workstreams.sendDecision")((id) => store(() => db.sendDecision(id))),
+    saveSendDecision: Effect.fn("Workstreams.saveSendDecision")((id, decision) =>
+      store(() => db.saveSendDecision(id, decision)),
+    ),
+    receipt: Effect.fn("Workstreams.receipt")((id) => store(() => db.receipt(id))),
+    saveReceipt: Effect.fn("Workstreams.saveReceipt")((receipt) =>
+      store(() => db.saveReceipt(receipt)),
+    ),
+    sends: Effect.fn("Workstreams.sends")((name, limit) => store(() => db.sends(name, limit))),
+    route,
     lead: Effect.fn("WorkstreamOrganizer.lead")((name) => store(() => db.lead(name))),
     replaceLead: Effect.fn("WorkstreamOrganizer.replaceLead")((name, dead, requested) =>
       store(() => db.replaceLead(name, dead, requested)),
@@ -406,6 +511,7 @@ export const make = Effect.gen(function* () {
     ),
     chatRead: Effect.fn("WorkstreamOrganizer.chatRead")((name) => store(() => db.snapshot(name))),
     status,
+    // Callers hold both names' locks (withNameLocks) around the whole rename.
     rename: Effect.fn("WorkstreamOrganizer.rename")((from, to, merge) =>
       store(() => db.rename(from, to, merge)),
     ),

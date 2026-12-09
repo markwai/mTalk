@@ -123,6 +123,7 @@ import {
   MtalkProfileMintRemotePairingInput,
   MtalkProfilePollDeviceAuthInput,
   MtalkProfilePollDeviceAuthResult,
+  MtalkProfileRemoveEnvironmentInput,
   MtalkProfileStartDeviceAuthInput,
   MtalkProfileStartDeviceAuthResult,
   MtalkProfileStatus,
@@ -2960,6 +2961,18 @@ const WsMtalkProfileSignOutRpc = Rpc.make(WS_METHODS.mtalkProfileSignOut, {
   error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
 });
 
+const WsMtalkProfileRemoveEnvironmentRpc = Rpc.make(WS_METHODS.mtalkProfileRemoveEnvironment, {
+  payload: MtalkProfileRemoveEnvironmentInput,
+  success: MtalkProfileStatus,
+  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+});
+
+const WsMtalkProfileRejoinFleetRpc = Rpc.make(WS_METHODS.mtalkProfileRejoinFleet, {
+  payload: Schema.Struct({}),
+  success: MtalkProfileStatus,
+  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+});
+
 const WsMtalkProfileMintRemotePairingRpc = Rpc.make(WS_METHODS.mtalkProfileMintRemotePairing, {
   payload: MtalkProfileMintRemotePairingInput,
   success: MtalkFleetAuthExchangeResponse,
@@ -3292,6 +3305,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsMtalkProfileConfigureRpc,
   WsMtalkProfileSyncNowRpc,
   WsMtalkProfileSignOutRpc,
+  WsMtalkProfileRemoveEnvironmentRpc,
+  WsMtalkProfileRejoinFleetRpc,
   WsMtalkProfileMintRemotePairingRpc,
   WsMtalkUpdateCheckRpc,
   WsMtalkUpdateApplyRpc,
