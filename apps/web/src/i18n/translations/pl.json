@@ -6190,6 +6190,21 @@
   ],
   "a860c4345ebe7222": "Ten hub jest już dodany",
   "73be143d5107a033": "Na tym porcie nie znaleziono huba z kluczem zarządzania w standardowej lokalizacji.",
+  "3d799f1cb8173d21": [["minutes"], " min"],
+  "3e1d836b900ce190": [
+    "Poczekaj, aż anulowane logowanie do tego konta wygaśnie (około ",
+    ["time"],
+    ")."
+  ],
+  "d4c8d6035c7d244a": ["Usunąć ", ["name"], " z ", ["hub"], "?"],
+  "ad0bd1137897497a": ["Wyłączyć ", ["name"], " w ", ["hub"], "?"],
+  "453b1b57bc436297": [
+    "Nowe żądania ",
+    ["provider"],
+    " przez ten hub nie powiodą się, dopóki nie dodasz innego konta."
+  ],
+  "2d5d9e64f883589c": ["Usuń mimo to: czas oczekiwania wróci do ", ["reset"]],
+  "a6ef9390819c1e70": "Usuń czas oczekiwania",
   "3511278d5dd9baa7": "powyżej tempa",
   "0917c826a5fdee5a": "w tempie",
   "6cd96f5df77bdddd": "poniżej tempa",
@@ -19103,18 +19118,18 @@
   "9c44d877725e13a7": "Połącz się ze swoim serwerem z telefonu lub tabletu.",
   "a70037f5ab490816": ["Link ", ["store"]],
   "cdcdc54a444a3636": "Zeskanuj aparatem telefonu.",
-  "4f34d72313728fa2": [
-    "We do not recommend managing multiple ",
+  "6d13d3dab3ba8798": [
+    "Aby używać puli kont ",
     {
       "i": 1,
       "v": "v"
     },
-    " accounts in mTalk.",
+    ", dodaj hub w Źródłach użycia i otwórz Konta.",
     " ",
     {
       "t": "a",
       "i": 2,
-      "c": "More info"
+      "c": "Więcej informacji"
     }
   ],
   "3fd7bfe21c3a7668": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while mTalk is open.",
@@ -24246,6 +24261,7 @@
   "a5a194329ff11ad4": [["requests"], " żądań"],
   "c3620fb6a54d6321": [["failures"], " nieudanych"],
   "d33ab425ff18035f": ["Przerwa do ", ["time"]],
+  "1d1ff1445a04f5c0": ["Zarządzaj w ", ["hub"], " na ", ["mac"]],
   "6fe98493d2697fb2": "Pełny błąd",
   "376623eb0aa062f3": "Wykryto na tym Macu",
   "3bccd13defab6f9a": "Nie znaleziono hubów na tym Macu",
@@ -24261,6 +24277,31 @@
   "bba2028df2049381": "Brak skonfigurowanych źródeł użycia",
   "52157f25f5f28f68": "Ustaw jako host użycia",
   "9bd5e4d1f397b4c6": "Bez hosta użycia",
+  "c7030296f01d2d14": ["Zaloguj się jako ", ["account"], "."],
+  "433f2748fe544122": ["Oczekiwanie na logowanie ", ["provider"], ". Wygasa o ", ["time"], "."],
+  "871145a56d744670": "Link logowania",
+  "6935c2db23e386b8": "Wklej końcowy adres z przeglądarki",
+  "f10249027e25d81c": ["Konta w ", ["hub"]],
+  "90fb644851d46fb2": "Konta huba",
+  "e07f9354e39abd91": ["Logowanie do ", ["provider"], " czeka w ", ["hub"], "."],
+  "01fc9f76f59fca54": "Konta",
+  "c1b00df2e8be727a": "Zaloguj się na konto wybrane na tym hubie.",
+  "f7d2b442af8877ab": "Zaloguj się na nowe konto. Jeśli przeglądarka jest już zalogowana na konto z tego huba, użyj okna prywatnego.",
+  "5732d63754698c23": "Nie udało się skopiować. Zaznacz i skopiuj link logowania.",
+  "ba58f96850068f18": "Anuluj logowanie",
+  "4ab1a127afeba0f9": "Zarządzaj kontami używanymi przez ten hub do obsługi żądań.",
+  "f4c9ed38c1d2b868": "Ładowanie kont…",
+  "82c52733fc5f40dc": "Tylko odczyt. Zarządzanie kontami wymaga uprawnień do zarządzania dostawcami i zapisu ustawień.",
+  "70403e6595fa2855": "Dodaj konto Claude",
+  "8d833728048acd45": "Dodaj konto Codex",
+  "7545d3b2e504c7ff": "Ten hub nie ma jeszcze kont.",
+  "d02d3885b7326a98": "Włączone",
+  "9f84e9e4766dd3b5": "Ustawione w konfiguracji huba",
+  "4a35b53ac244b6f8": "Nie jest zarządzane z mTalk",
+  "32111e0efc4c768e": "Zaloguj się ponownie",
+  "a780192787ba0339": "Wyłącz",
+  "4540a47da5b1ff41": "Usunąć konto?",
+  "e03440a26752d7a1": "Wyłączyć konto?",
   "dc51cb3e36e48473": [["peaks"], "% wykorzystane"],
   "146520b52fc8d0d7": "Brak odczytu",
   "7b00a33b128fa34d": [["label"], ": ", ["used"], "% wykorzystane, ", ["left"], "% pozostało"],
@@ -24701,5 +24742,14 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
+  "4bc1088051f7fd0b": [
+    "Workstream: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "350ad576e78c9061": "Workstream: brak"
 }

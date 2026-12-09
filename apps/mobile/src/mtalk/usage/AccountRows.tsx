@@ -1,3 +1,4 @@
+import { HubAccountsButton } from "./HubAccounts";
 import { useNowMinuteMs } from "../../lib/clock";
 import { relativeTime } from "../../lib/time";
 import {
@@ -105,6 +106,15 @@ function AccountRow({ row, now }: { readonly row: UsageAccountRow; readonly now:
       </Text>
       {state?.cooldownUntil && Date.parse(state.cooldownUntil) > rowNow ? (
         <Text className="text-xs text-danger-foreground">{gt`Cooling down until ${{ time: formatTime(state.cooldownUntil, rowNow) }}`}</Text>
+      ) : null}
+      {row.hub &&
+      (shownStatus !== null ||
+        (state?.cooldownUntil && Date.parse(state.cooldownUntil) > rowNow)) ? (
+        <HubAccountsButton
+          environmentId={row.hub.environmentId}
+          sourceId={row.hub.sourceId}
+          label={gt`Manage in ${{ hub: row.hub.label }} on ${{ mac: row.hub.mac }}`}
+        />
       ) : null}
       {fullError ? (
         <Button

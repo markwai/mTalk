@@ -1,3 +1,4 @@
+import { HubAccountsButton } from "./HubAccounts";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { ProviderDriverKind, type ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
@@ -168,6 +169,17 @@ function AccountRow({ row, now }: { readonly row: UsageAccountRow; readonly now:
       ) : null}
       {state?.cooldownUntil && Date.parse(state.cooldownUntil) > rowNow ? (
         <p className="mt-1 text-xs text-destructive">{gt`Cooling down until ${{ time: formatUpcomingTimestamp(state.cooldownUntil, timestampFormat, rowNow, undefined, m) }}`}</p>
+      ) : null}
+      {row.hub ? (
+        <HubAccountsButton
+          showButton={
+            shownStatus !== null ||
+            !!(state?.cooldownUntil && Date.parse(state.cooldownUntil) > rowNow)
+          }
+          environmentId={row.hub.environmentId}
+          sourceId={row.hub.sourceId}
+          label={gt`Manage in ${{ hub: row.hub.label }} on ${{ mac: row.hub.mac }}`}
+        />
       ) : null}
       {fullError ? (
         <Collapsible>

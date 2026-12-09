@@ -188,6 +188,22 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
 - **On conflict:** take upstream; re-point to `InlineTerminal` only where it is a drop-in.
 - **Still works when:** a provider's sign-in terminal opens in Settings → Providers.
 
+### Sidebar rows: machine and workstream as icons
+
+- **What it does:** thread rows show the machine as its icon (named on hover) by default, and a
+  thread's workstream as a generated circular monogram that names the workstream on hover and links
+  to it. The thread hover card lists the workstream, or None.
+- **Upstream files touched:** `packages/client-runtime/src/threadRowLayout.ts`
+  (`DEFAULT_STORED_LAYOUT` uses `environment:compact`), `apps/web/src/components/ProjectMonogram.tsx`
+  (`round` prop), `apps/web/src/components/sidebar/SidebarThreadRow.tsx` (workstream icon and
+  hover-card line), tests in `threadRowLayout.test.ts` and `Sidebar.browser.test.tsx`, and the three
+  "Workstream:" strings in `apps/web/src/i18n/translations/*.json` (regenerate on conflict).
+- **Fork-only implementation:** `apps/web/src/mtalk/workstreams/RowLabel.tsx`.
+- **On conflict:** take upstream, then keep `environment:compact` in `DEFAULT_STORED_LAYOUT`, the
+  `round` prop, and the `workstreamName` wiring in `SidebarThreadRow.tsx`.
+- **Still works when:** `threadRowLayout.test.ts` and the "workstream as a linked icon" test in
+  `Sidebar.browser.test.tsx` pass.
+
 ## Tooling (fork-only, no upstream conflicts expected)
 
 - `vp run update:mac`, `vp run update:ios`, `vp run release:mac`: build, sign, install and publish.

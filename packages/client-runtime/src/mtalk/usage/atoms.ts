@@ -7,6 +7,14 @@ export function createUsageSourceAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
   return {
+    accounts: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:usage:accounts:list",
+      tag: WS_METHODS.mtalkHubAccountsList,
+    }),
+    accountCommand: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:usage:accounts:command",
+      tag: WS_METHODS.mtalkHubAccountsCommand,
+    }),
     setHost: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:usage:host:set",
       tag: WS_METHODS.mtalkUsageHostSet,

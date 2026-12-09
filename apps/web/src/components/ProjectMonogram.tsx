@@ -8,10 +8,12 @@ export function ProjectMonogram({
   text,
   color,
   className,
+  round = false,
 }: {
   readonly text: string;
   readonly color: ProjectIconColor;
   readonly className?: string | undefined;
+  readonly round?: boolean;
 }) {
   // Wrap the tile to avoid menu/button SVG margin trimming.
   return (
@@ -23,7 +25,8 @@ export function ProjectMonogram({
       <svg
         viewBox="0 0 16 16"
         className={cn(
-          "size-full overflow-hidden rounded-[25%] font-mono select-none",
+          "size-full overflow-hidden font-mono select-none",
+          round ? "rounded-full" : "rounded-[25%]",
           projectIconColorClassName(color),
         )}
         style={{
