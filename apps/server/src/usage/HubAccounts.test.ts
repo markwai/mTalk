@@ -815,3 +815,28 @@ it.effect.each(["8.0.48", "v8.0.61"])(
     }).pipe(Effect.provide(f.layers));
   },
 );
+
+it.effect.each([
+  { v8: true, path: "/v8/management/routing/cooldown/reset" },
+  { v8: false, path: "/v0/management/reset-quota" },
+])(
+  "clears a cooldown with the account's auth index and refreshes usage (v8: $v8)",
+  ({ v8, path }) => {
+    const f = fixture({ v8 });
+    return Effect.gen(function* () {
+      const { hub } = yield* f.service;
+      const view = yield* hub.list({ sourceId });
+      yield* hub.command({
+        sourceId,
+        hubRevision: view.hubRevision,
+        action: "clearCooldown",
+        accountId: view.accounts[0]!.id,
+        revision: view.accounts[0]!.revision,
+      });
+      expect(f.calls.filter((call) => call.method === "POST")).toEqual([
+        { method: "POST", path, body: { auth_index: "idx" } },
+      ]);
+      expect(f.changes).toBe(1);
+    }).pipe(Effect.provide(f.layers));
+  },
+);
