@@ -285,6 +285,33 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
     }),
   );
 
+  it.effect("refuses to rebuild the separate upstream home however it is reached", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const sourceDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-source-" });
+      const source = yield* createFixtureSource(sourceDir);
+      const sharedHome = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-shared-" });
+      const t3Home = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-t3-" });
+      yield* fs.makeDirectory(path.join(t3Home, "userdata"), { recursive: true });
+      const elsewhere = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-link-" });
+      const homeLink = path.join(elsewhere, "home-link");
+      yield* fs.symlink(t3Home, homeLink);
+      const viaUserdata = path.join(elsewhere, "via-userdata");
+      yield* fs.makeDirectory(viaUserdata);
+      yield* fs.symlink(path.join(t3Home, "userdata"), path.join(viaUserdata, "userdata"));
+
+      for (const baseDir of [t3Home, `${t3Home}/`, homeLink, viaUserdata]) {
+        const error = yield* runMigrateDevDb(
+          { baseDir, source, projects: 5, threadsPerProject: 10 },
+          { sharedHome, t3Home },
+        ).pipe(Effect.flip);
+        assert.equal(error._tag, "MigrateDevDbSharedHomeError", baseDir);
+      }
+      assert.deepEqual(yield* fs.readDirectory(path.join(t3Home, "userdata")), []);
+    }),
+  );
+
   it.effect("refuses to rebuild the shared home", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -130,6 +130,8 @@ export interface RunMigrateDevDbInput {
 export interface RunMigrateDevDbOptions {
   /** Test override for the directory writes must never target. */
   readonly sharedHome?: string | undefined;
+  /** Test override for the separate upstream install's home, which writes must never target. */
+  readonly t3Home?: string | undefined;
 }
 
 interface KeptProject {
@@ -367,13 +369,10 @@ export class MigrateDevDbResumableWorkError extends Schema.TaggedError<MigrateDe
   }
 }
 
-/**
- * Drops, in place, every thread family a server started on `databasePath` would resume, and fails
- * if any remain. A database seeded by an older checkout can miss a recovery kind added since.
- */
-export const dropResumableFamilies = Effect.fn("dropResumableDevDbFamilies")(function* (
+/** Fails when `databasePath` names a live database, however it is spelled or linked. */
+const refuseLiveDatabase = Effect.fn("refuseLiveDevDbTarget")(function* (
   databasePath: string,
-  options: RunMigrateDevDbOptions = {},
+  options: RunMigrateDevDbOptions,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -398,7 +397,8 @@ export const dropResumableFamilies = Effect.fn("dropResumableDevDbFamilies")(fun
     );
   const sharedHome = path.resolve(options.sharedHome ?? path.join(NodeOS.homedir(), ".mtalk"));
   // ~/.t3 belongs to the separate upstream install; never rewrite it either.
-  const liveDatabases = [sharedHome, path.join(NodeOS.homedir(), ".t3")].map((home) =>
+  const t3Home = path.resolve(options.t3Home ?? path.join(NodeOS.homedir(), ".t3"));
+  const liveDatabases = [sharedHome, t3Home].map((home) =>
     path.join(home, "userdata", "statev2.sqlite"),
   );
   const target = yield* resolve(databasePath);
@@ -417,6 +417,18 @@ export const dropResumableFamilies = Effect.fn("dropResumableDevDbFamilies")(fun
   ) {
     return yield* new MigrateDevDbSharedHomeError();
   }
+  return target;
+});
+
+/**
+ * Drops, in place, every thread family a server started on `databasePath` would resume, and fails
+ * if any remain. A database seeded by an older checkout can miss a recovery kind added since.
+ */
+export const dropResumableFamilies = Effect.fn("dropResumableDevDbFamilies")(function* (
+  databasePath: string,
+  options: RunMigrateDevDbOptions = {},
+) {
+  const target = yield* refuseLiveDatabase(databasePath, options);
   // Beside the real file, where a running server keeps its runtime state.
   yield* ensureNotInUse(target);
   return yield* Effect.gen(function* () {
@@ -644,15 +656,23 @@ export const runMigrateDevDb = Effect.fn("runMigrateDevDb")(function* (
   if (!(yield* fs.exists(sourcePath))) {
     return yield* new MigrateDevDbSourceMissingError({ sourcePath });
   }
-  const t3Home = path.join(NodeOS.homedir(), ".t3");
+  const t3Home = path.resolve(options.t3Home ?? path.join(NodeOS.homedir(), ".t3"));
+  const platform = yield* HostProcess.Platform;
+  const comparable = (resolved: string) =>
+    platform === "linux" ? resolved : resolved.toLowerCase();
   const [canonicalBaseDir, canonicalSharedHome, canonicalT3Home] = yield* Effect.all([
     fs.realPath(baseDir).pipe(Effect.orElseSucceed(() => baseDir)),
     fs.realPath(sharedHome).pipe(Effect.orElseSucceed(() => sharedHome)),
     fs.realPath(t3Home).pipe(Effect.orElseSucceed(() => t3Home)),
   ]);
-  if (canonicalBaseDir === canonicalSharedHome || canonicalBaseDir === canonicalT3Home) {
+  if (
+    comparable(canonicalBaseDir) === comparable(canonicalSharedHome) ||
+    comparable(canonicalBaseDir) === comparable(canonicalT3Home)
+  ) {
     return yield* new MigrateDevDbSharedHomeError();
   }
+  // A userdata symlink or another spelling can still lead into a live home.
+  yield* refuseLiveDatabase(databasePath, options);
   // The seed deletes or writes each of these paths; reject sources resolving to any of them.
   const canonicalSourcePath = yield* fs
     .realPath(sourcePath)
@@ -785,7 +805,7 @@ export const migrateDevDbCommand = Command.make(
     ),
     baseDir: Flag.String("base-dir").pipe(
       Flag.optional,
-      Flag.withDescription("Isolated .t3 directory. Defaults to the current worktree's .t3."),
+      Flag.withDescription("Isolated mTalk home. Defaults to the current worktree's .mtalk."),
     ),
     source: Flag.String("source").pipe(
       Flag.optional,

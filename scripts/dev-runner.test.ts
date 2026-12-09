@@ -222,6 +222,9 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         // ~/.t3 belongs to the separate T3 Code install.
         assert.equal(yield* homeFor("~/.t3"), undefined);
         assert.equal(yield* homeFor("/home/dev/.t3/"), undefined);
+        assert.equal(yield* homeFor("~/.t3/"), undefined);
+        assert.equal(yield* homeFor("~/.mtalk/"), undefined);
+        if (process.platform !== "linux") assert.equal(yield* homeFor("~/.T3"), undefined);
         // The server reads MTALK_HOME before T3CODE_HOME, so an inherited one would win.
         const env = yield* createDevRunnerEnv({
           mode: "dev",

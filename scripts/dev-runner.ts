@@ -286,13 +286,32 @@ const resolveBaseDir = Effect.fn("dev-runner.resolveBaseDir")(function* (
     return yield* HostProcess.HomeDirectory;
   }
   if (configured?.startsWith("~/") || configured?.startsWith("~\\")) {
-    return path.join(yield* HostProcess.HomeDirectory, configured.slice(2));
+    return path.resolve(yield* HostProcess.HomeDirectory, configured.slice(2));
   }
   if (configured) {
     return path.resolve(configured);
   }
 
   return yield* DEFAULT_T3_HOME;
+});
+
+// Another letter case (APFS, NTFS) or a symlink can name a live home, so compare where paths lead.
+const isSameDirectory = Effect.fn("dev-runner.isSameDirectory")(function* (
+  left: string,
+  right: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const comparable = (dir: string) =>
+    process.platform === "linux" ? path.resolve(dir) : path.resolve(dir).toLowerCase();
+  if (comparable(left) === comparable(right)) return true;
+  const identity = (dir: string) =>
+    fs.stat(dir).pipe(
+      Effect.map((info) => Option.map(info.ino, (ino) => `${info.dev}:${ino}`)),
+      Effect.orElseSucceed(() => Option.none<string>()),
+    );
+  const [a, b] = [yield* identity(left), yield* identity(right)];
+  return Option.isSome(a) && Option.isSome(b) && a.value === b.value;
 });
 
 interface CreateDevRunnerEnvInput {
@@ -342,10 +361,18 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   // install and for ~/.t3 the separate upstream install. Left implicit, dev state goes to
   // ~/.mtalk/dev. MTALK_HOME outranks T3CODE_HOME in the server, so it never passes through.
   const userHome = yield* HostProcess.HomeDirectory;
-  const isLiveHome = [".mtalk", ".t3"].some((dir) => resolvedBaseDir === path.join(userHome, dir));
+  const liveHomeMatches = yield* Effect.forEach([".mtalk", ".t3"], (dir) =>
+    isSameDirectory(resolvedBaseDir, path.join(userHome, dir)),
+  );
+  const isLiveHome = liveHomeMatches.some(Boolean);
   if (configuredBaseDir !== undefined && !isLiveHome) {
     output.T3CODE_HOME = resolvedBaseDir;
   } else {
+    if (configuredBaseDir !== undefined) {
+      yield* Effect.logWarning(
+        `Ignoring home ${configuredBaseDir}: it is a live install. Dev state goes to ~/.mtalk/dev.`,
+      );
+    }
     delete output.T3CODE_HOME;
   }
   delete output.MTALK_HOME;
