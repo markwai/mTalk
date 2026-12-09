@@ -548,3 +548,18 @@ Last synced with upstream: `a542d25f85` (2026-12-04).
   `chatRouteCommands`, `useHandleNewThread` and `settings-search` cases,
   `apps/server/src/mtalk/app/App.test.ts` and `apps/mobile/src/mtalk/app/MtalkApp.test.tsx` pass, with web and mobile
   typecheck, `gt generate --check` and `vp run check:mtalk`.
+
+### Composer context strip on by default
+
+- **What it does:** keeps the branch and worktree context strip visible below the composer after a
+  git-repo thread starts by default (`persistComposerContextStrip` defaults to `true`), while
+  keeping the **Settings → Appearance → Advanced → Composer context** switch as an opt-out.
+- **Upstream files touched:** `packages/contracts/src/settings.ts`,
+  `packages/contracts/src/settings.test.ts`,
+  `apps/desktop/src/settings/DesktopClientSettings.test.ts`,
+  `apps/web/src/components/ChatView.machinePick.browser.test.tsx`, `docs/user/appearance.md`.
+- **On conflict:** keep `persistComposerContextStrip`'s decoding default at `true` and keep the
+  updated `docs/user/appearance.md` wording.
+- **Still works when:** `packages/contracts/src/settings.test.ts` (`composer context strip default`),
+  `apps/desktop/src/settings/DesktopClientSettings.test.ts`, and
+  `apps/web/src/components/ChatView.machinePick.browser.test.tsx` pass.
