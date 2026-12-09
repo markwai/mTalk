@@ -54,6 +54,7 @@ export function FleetSettingsPanel() {
 
   const [maxMirrorMb, setMaxMirrorMb] = useState("100");
   const [defaultCloneRoot, setDefaultCloneRoot] = useState("~/Documents");
+  const [cloneRootEdited, setCloneRootEdited] = useState(false);
   const [syncIntervalSec, setSyncIntervalSec] = useState("60");
 
   const [newRepo, setNewRepo] = useState("");
@@ -79,6 +80,7 @@ export function FleetSettingsPanel() {
           setStatus(s.value);
           setMaxMirrorMb(String(Math.round(s.value.config.maxMirrorBytes / (1024 * 1024))));
           setDefaultCloneRoot(s.value.config.defaultCloneRoot);
+          setCloneRootEdited(false);
           setSyncIntervalSec(String(s.value.config.syncIntervalSeconds));
         }
         if (r._tag === "Success") setRepoList(r.value);
@@ -102,7 +104,7 @@ export function FleetSettingsPanel() {
       await updateConfig({
         environmentId: primaryEnvironmentId,
         input: {
-          defaultCloneRoot: defaultCloneRoot.trim() || "~/Documents",
+          ...(cloneRootEdited ? { defaultCloneRoot: defaultCloneRoot.trim() || null } : {}),
           ...(isSearchHost
             ? { maxMirrorBytes: mb * 1024 * 1024, syncIntervalSeconds: interval }
             : {}),
@@ -287,7 +289,10 @@ export function FleetSettingsPanel() {
             <Input
               size="sm"
               value={defaultCloneRoot}
-              onChange={(e) => setDefaultCloneRoot(e.target.value)}
+              onChange={(e) => {
+                setDefaultCloneRoot(e.target.value);
+                setCloneRootEdited(true);
+              }}
               placeholder="~/Documents"
             />
           </label>

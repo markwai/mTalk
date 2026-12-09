@@ -1,3 +1,7 @@
+import { useEffect, useState } from "react";
+import type { FleetListReposResult } from "@t3tools/contracts";
+import { mtalkFleetEnvironment } from "../fleetState";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import { useProjectFileCopies } from "../../lib/addProjectToMachine";
@@ -22,10 +26,27 @@ const machineState = environmentAtomList("project-parity-machines", (id) =>
   })),
 );
 
-export function useProjectParity() {
+export function useProjectParity(includeCatalog = false) {
   const groups = useSettingsProjectGroups();
   const { environments } = useEnvironments();
   const primaryId = usePrimaryEnvironmentId();
+  const fetchRepos = useAtomCommand(mtalkFleetEnvironment.listReposCommand, {
+    reportFailure: false,
+  });
+  const [catalog, setCatalog] = useState<FleetListReposResult | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches known fleet machines once when the Projects list opens
+  useEffect(() => {
+    if (!includeCatalog || !primaryId) return;
+    let cancelled = false;
+    void fetchRepos({ environmentId: primaryId, input: {} })
+      .then((result) => {
+        if (!cancelled && result._tag === "Success") setCatalog(result.value);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [includeCatalog, primaryId, fetchRepos]);
   const machines = environments
     .filter((environment) => environment.entry.enabled)
     .toSorted((a, b) =>
@@ -41,13 +62,32 @@ export function useProjectParity() {
   const copies = useProjectFileCopies();
   const model = buildProjectParity(
     groups,
-    machines.map((machine, index) => ({
-      environmentId: machine.environmentId,
-      connected: machine.connection.phase === "connected",
-      hasSnapshot: states[index]?.hasSnapshot ?? false,
-      canClone: states[index]?.canClone ?? false,
-      supportsClone: machine.serverConfig?.environment.capabilities?.projectCloneTracking === true,
-    })),
+    [
+      ...machines.map((machine, index) => ({
+        environmentId: machine.environmentId,
+        connected: machine.connection.phase === "connected",
+        hasSnapshot: states[index]?.hasSnapshot ?? false,
+        canClone: states[index]?.canClone ?? false,
+        supportsClone: machine.serverConfig
+          ? machine.serverConfig.environment.capabilities?.projectCloneTracking === true
+          : undefined,
+      })),
+      ...(catalog?.machines ?? [])
+        .filter(
+          (machine) =>
+            !environments.some(
+              (environment) => environment.environmentId === machine.environmentId,
+            ),
+        )
+        .map((machine) => ({
+          environmentId: machine.environmentId,
+          connected: false,
+          hasSnapshot: false,
+          canClone: false,
+          supportsClone: false,
+          paired: false,
+        })),
+    ],
     machines.flatMap((machine, index) =>
       (states[index]?.clones ?? []).map((snapshot) => ({
         environmentId: machine.environmentId,
@@ -62,5 +102,11 @@ export function useProjectParity() {
       })),
     ),
   );
-  return { ...model, machines };
+  return {
+    ...model,
+    machines,
+    unpairedMachines: model.unpairedMachines.flatMap((machine) =>
+      (catalog?.machines ?? []).filter((entry) => entry.environmentId === machine.environmentId),
+    ),
+  };
 }

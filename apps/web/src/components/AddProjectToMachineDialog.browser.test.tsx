@@ -5,6 +5,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../test/render";
 
+const sourceState = vi.hoisted(() => ({ offline: false, list: vi.fn() }));
+const newThread = vi.hoisted(() => vi.fn());
 const clone = vi.hoisted(() => vi.fn());
 const snapshots = vi.hoisted(() => vi.fn<() => ReadonlyArray<ProjectCloneSnapshot>>());
 
@@ -54,9 +56,10 @@ vi.mock(import("../state/environments"), async (original) => ({
   ...(await original()),
   useEnvironments: (() => ({
     environments: [
-      { environmentId: EnvironmentId.make("environment-2") },
+      { environmentId: EnvironmentId.make("environment-2"), connection: { phase: "connected" } },
       {
         environmentId: EnvironmentId.make("environment-3"),
+        connection: { phase: sourceState.offline ? "disconnected" : "connected" },
         serverConfig: {
           environment: {
             platform: { machine: "linux" },
@@ -75,12 +78,18 @@ vi.mock(import("../state/projects"), async (original) => {
   );
   return {
     ...actual,
-    projectEnvironment: { ...actual.projectEnvironment, listIgnoredFiles: () => listing },
+    projectEnvironment: {
+      ...actual.projectEnvironment,
+      listIgnoredFiles: () => {
+        sourceState.list();
+        return listing;
+      },
+    },
   };
 });
 vi.mock(import("../hooks/useHandleNewThread"), async (original) => ({
   ...(await original()),
-  useNewThreadHandler: (() => () => undefined) as never,
+  useNewThreadHandler: (() => newThread) as never,
 }));
 vi.mock(import("../hooks/useAddProjectTargets"), async (original) => ({
   ...(await original()),
@@ -134,6 +143,51 @@ function CloneDialogWithToasts() {
 }
 
 describe("AddProjectToMachineDialog", () => {
+  it("stays on the current page and closes after starting a parity clone", async () => {
+    project.setup(PROJECT);
+    snapshots.mockReturnValue([]);
+    clone.mockResolvedValueOnce(ProjectId.make("parity-clone"));
+    newThread.mockClear();
+    await using screen = await render(<AddProjectToMachineDialogHost />, {
+      router: "/settings/projects",
+    });
+    using navigate = vi.spyOn(screen.router!, "navigate");
+    await act(() =>
+      openAddProjectToMachine({
+        projectRef,
+        targetEnvironmentId: EnvironmentId.make("environment-2"),
+        stayOnCurrentPage: true,
+      }),
+    );
+    await screen.getByRole("textbox", { name: /^Folder on/ }).fill("/checkout");
+    await userEvent.keyboard("{Enter}");
+    await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
+    expect(newThread).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(screen.router!.state.location.pathname).toBe("/settings/projects");
+  });
+
+  it("does not list ignored files from an offline source", async () => {
+    project.setup({
+      ...PROJECT,
+      environmentId: searchableProjectRef.environmentId,
+      id: searchableProjectRef.projectId,
+    });
+    sourceState.list.mockClear();
+    sourceState.offline = true;
+    try {
+      await using screen = await render(<AddProjectToMachineDialogHost />);
+      await act(() =>
+        openAddProjectToMachine({ projectRef: searchableProjectRef, targetEnvironmentId: null }),
+      );
+      await expect.element(screen.getByRole("dialog")).toBeVisible();
+      expect(sourceState.list).not.toHaveBeenCalled();
+      await expect.element(screen.getByRole("checkbox", { name: /\.env/ })).not.toBeInTheDocument();
+    } finally {
+      sourceState.offline = false;
+    }
+  });
+
   it("keeps the replacement open after the dismissed clone finishes starting", async () => {
     project.setup(PROJECT);
     const reply = Promise.withResolvers<ProjectId>();

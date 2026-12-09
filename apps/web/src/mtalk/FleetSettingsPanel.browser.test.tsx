@@ -159,3 +159,25 @@ it("says when the search host did not sync instead of reporting zero peers", asy
     description: "3 local threads updated · 2 peers synced",
   });
 });
+
+it("omits an untouched clone folder and sends null to clear an edited override", async () => {
+  reset(hostRoute);
+  await using _screen = await mount();
+  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  expect(fixture.calls.find((call) => call.command === "update-config")?.value).toMatchObject({
+    input: {},
+  });
+  expect(fixture.calls.find((call) => call.command === "update-config")?.value).not.toHaveProperty(
+    "input.defaultCloneRoot",
+  );
+  await page.getByRole("textbox", { name: "Default Clone Root" }).fill("~/Pinned");
+  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  expect(
+    fixture.calls.filter((call) => call.command === "update-config").at(-1)?.value,
+  ).toHaveProperty("input.defaultCloneRoot", "~/Pinned");
+  await page.getByRole("textbox", { name: "Default Clone Root" }).fill("");
+  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  expect(
+    fixture.calls.filter((call) => call.command === "update-config").at(-1)?.value,
+  ).toHaveProperty("input.defaultCloneRoot", null);
+});

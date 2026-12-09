@@ -323,7 +323,8 @@ export class FleetIndexDb {
           .prepare("SELECT repository FROM fleet_repos WHERE repository LIKE 'github.com/%'")
           .all() as Array<{ repository: string }>;
         for (const { repository } of githubRepos) {
-          const key = normalizeRepoIdentifier(repository)!;
+          const key = normalizeRepoIdentifier(repository);
+          if (!key) continue;
           this.#db
             .prepare(`
             INSERT INTO fleet_repos SELECT ?1, remote_url, title, default_branch, dir, path, skip, updated_at, manual
@@ -418,9 +419,11 @@ export class FleetIndexDb {
     };
     const { defaultCloneRoot: _defaultCloneRoot, ...withoutRoot } = next;
     const persisted =
-      patch.defaultCloneRoot !== undefined || this.cloneRootOverride() !== null
-        ? next
-        : withoutRoot;
+      patch.defaultCloneRoot === null
+        ? withoutRoot
+        : patch.defaultCloneRoot !== undefined || this.cloneRootOverride() !== null
+          ? next
+          : withoutRoot;
     this.#db
       .prepare(
         `INSERT INTO fleet_config (key, value_json) VALUES ('config', ?)

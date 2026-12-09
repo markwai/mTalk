@@ -54,7 +54,7 @@ function MachineCheckout({
       : [];
   const present =
     state.kind === "present" || (state.kind === "offline" && state.projects.length > 0);
-  if (present && extra.length === 0 && !copy && state.kind !== "offline") return null;
+  if (present && extra.length === 0 && !copy) return null;
   const description = present
     ? (extra.length > 0 ? extra : state.projects)
         .map((project) => project.workspaceRoot)

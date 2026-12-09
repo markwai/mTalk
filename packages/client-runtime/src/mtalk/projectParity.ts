@@ -20,7 +20,7 @@ export interface ProjectParityMachine {
   readonly connected: boolean;
   readonly hasSnapshot: boolean;
   readonly canClone: boolean;
-  readonly supportsClone: boolean;
+  readonly supportsClone: boolean | undefined;
   readonly paired?: boolean;
 }
 export interface ProjectParityClone {
@@ -149,9 +149,17 @@ export function buildProjectParity<T extends ProjectParityGroup>(
             matchingClones.find((record) => record.snapshot.phase === "running") ??
             matchingClones.find((record) => record.copyingFiles) ??
             matchingClones[0];
+          if (clone?.snapshot.phase === "done" && !subdirectory) {
+            const completed = projects.find(
+              (project) =>
+                project.environmentId === machine.environmentId &&
+                project.id === clone.snapshot.projectId,
+            );
+            if (completed && !checkouts.includes(completed)) checkouts.push(completed);
+          }
           const state: ProjectParityState = group.isScratch
             ? { kind: "scratch" }
-            : !machine.hasSnapshot
+            : !machine.hasSnapshot || (machine.connected && machine.supportsClone === undefined)
               ? { kind: "unknown" }
               : !machine.connected
                 ? { kind: "offline", projects: checkouts }

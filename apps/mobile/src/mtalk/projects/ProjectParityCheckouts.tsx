@@ -59,9 +59,6 @@ export function ProjectParityCheckouts({
         }
       >
         <Text className="text-base font-t3-medium text-foreground">{machine.label}</Text>
-        {state.kind === "missing" ? (
-          <Text className="text-sm text-foreground-muted">{gt`Not on this machine`}</Text>
-        ) : null}
         <Text className="text-sm text-foreground-muted">
           {parityStateLabel(state, machine.label, gt)}
         </Text>

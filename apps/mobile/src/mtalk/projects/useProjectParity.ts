@@ -21,8 +21,15 @@ const machineStates = Atom.family((key: string) =>
           get(environmentSession.sessionStateAtom(id)),
           AuthOrchestrationOperateScope,
         ),
-      clones: get(environmentProjectCloneListAtom(id)),
     })),
+  ),
+);
+
+const cloneStates = Atom.family((key: string) =>
+  Atom.make((get) =>
+    (key ? (key.split("\n") as EnvironmentId[]) : []).map((id) =>
+      get(environmentProjectCloneListAtom(id)),
+    ),
   ),
 );
 
@@ -37,10 +44,9 @@ export function useProjectParity() {
         Number(b.connection.phase === "connected") - Number(a.connection.phase === "connected") ||
         a.label.localeCompare(b.label),
     );
-  // Unmounting the atom's consumers releases the clone streams when the page is covered or closed.
-  const states = useAtomValue(
-    machineStates(focused ? machines.map((machine) => machine.environmentId).join("\n") : ""),
-  );
+  const key = machines.map((machine) => machine.environmentId).join("\n");
+  const states = useAtomValue(machineStates(key));
+  const clones = useAtomValue(cloneStates(focused ? key : ""));
   const model = buildProjectParity(
     projectGroups.map((group) => ({
       ...group,
@@ -53,10 +59,12 @@ export function useProjectParity() {
       connected: machine.connection.phase === "connected",
       hasSnapshot: states[index]?.hasSnapshot ?? false,
       canClone: states[index]?.canClone ?? false,
-      supportsClone: machine.serverConfig?.environment.capabilities.projectCloneTracking === true,
+      supportsClone: machine.serverConfig
+        ? machine.serverConfig.environment.capabilities.projectCloneTracking === true
+        : undefined,
     })),
     machines.flatMap((machine, index) =>
-      (states[index]?.clones ?? []).map((snapshot) => ({
+      (clones[index] ?? []).map((snapshot) => ({
         environmentId: machine.environmentId,
         snapshot,
       })),

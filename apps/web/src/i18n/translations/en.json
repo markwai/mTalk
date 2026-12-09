@@ -22342,6 +22342,8 @@
     ["machine"],
     ", or use SSH, then Retry."
   ],
+  "c5e0686d75f4e849": ["Cancel adding ", ["project"], " to ", ["machine"]],
+  "e4772de861088402": ["Retry adding ", ["project"], " to ", ["machine"]],
   "9bf153093c8b3e70": "Retry",
   "8f241a04b4d76b4d": "Present · offline, last known",
   "61ed2e9b4fafb5e5": "Missing · offline, last known",
@@ -22353,6 +22355,7 @@
   "1cfb1c09a5b1898a": "Publish the repository or add the folder by hand on the other machine.",
   "a4a0d41b7b8aefed": "Add project on that machine and pick the subfolder.",
   "236ce07462b60377": "Change this device's access under Settings → Sharing & access on that machine.",
+  "0653f5125d15bab2": ["Add ", ["project"], " to ", ["machine"]],
   "f0bf23ae5b327044": "Add to this machine…",
   "f59291457362e7d0": "Add",
   "e2bb3b43072f2845": "Missing",
@@ -22364,8 +22367,10 @@
   "5b58fa3c0a4a729c": ["Missing on a machine ", ["count"]],
   "20a8b2334440245d": ["Replace ", ["machine"]],
   "c35dbba3b342ab3b": ["Not on ", ["machine"]],
+  "36b1875738e342d4": ["Not paired with this device: ", ["machines"], ". "],
   "de7d61eac62ac0f4": "offline",
   "5c6552ed91f683b8": "No projects are missing on the shown machines.",
+  "59b9abb6d469c1a4": "Pair in Settings → Environments",
   "4f034ece7efed4f8": ["Checked ", ["age"]],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " credits"],
@@ -22582,6 +22587,15 @@
   "2d661966bbae68a1": [["who"], " · re-review"],
   "411d0f82efd9ce17": [["who"], " has not started"],
   "013b8051c71b375d": ["Team ", ["who"], " has not started"],
+  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
+  "4bc1088051f7fd0b": [
+    "Workstream: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "350ad576e78c9061": "Workstream: None",
   "2cab53348a6dc220": "Thread selection",
   "3d4100a88648be13": [["count"], " selected"],
   "60206b214ef7df04": "Move to workstream…",
@@ -22751,14 +22765,5 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide",
-  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
-  "4bc1088051f7fd0b": [
-    "Workstream: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "350ad576e78c9061": "Workstream: None"
+  "f105ebba00bd4f07": "Could not start a review guide"
 }

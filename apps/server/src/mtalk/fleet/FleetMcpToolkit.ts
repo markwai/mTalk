@@ -145,7 +145,7 @@ export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {
           .pipe(
             Effect.mapError(
               (err) =>
-                new OrchestratorMcpFailure({ code: "invalid_request", message: err.message }),
+                new OrchestratorMcpFailure({ code: "orchestration_error", message: err.message }),
             ),
           );
       }),

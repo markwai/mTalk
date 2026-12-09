@@ -26,7 +26,7 @@ export function ProjectParityList({ parity }: { readonly parity: MobileProjectPa
   const saved = AsyncResult.isSuccess(preferences)
     ? (preferences.value.projectParityMachines ?? [])
     : [];
-  const shown = shownParityMachines(parity.machines, saved);
+  const shown = shownParityMachines(parity.machines, saved, selectedIds);
   const projects = parity.rows.filter((row) => !row.group.isScratch);
   const missing = (row: MobileParityRow) => parityRowSummary(row.states, shown).missing.length > 0;
   const visible = projects.filter((row) => filter === "all" || missing(row));
@@ -188,7 +188,7 @@ function ProjectRow({
         accessibilityRole="button"
         onPress={onPress}
         accessibilityLabel={group.isScratch ? scratchLabel : group.label}
-        accessibilityHint={line}
+        accessibilityValue={{ text: line }}
         className="min-h-12 min-w-0 flex-1 flex-row items-center gap-3 py-1 active:opacity-70"
       >
         <ProjectFavicon

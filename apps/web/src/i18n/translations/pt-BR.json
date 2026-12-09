@@ -22655,6 +22655,8 @@
     ["machine"],
     ", ou use SSH e tente novamente."
   ],
+  "c5e0686d75f4e849": ["Cancelar adição de ", ["project"], " a ", ["machine"]],
+  "e4772de861088402": ["Tentar adicionar ", ["project"], " a ", ["machine"], " novamente"],
   "9bf153093c8b3e70": "Tentar novamente",
   "8f241a04b4d76b4d": "Presente · offline, último estado conhecido",
   "61ed2e9b4fafb5e5": "Ausente · offline, último estado conhecido",
@@ -22666,6 +22668,7 @@
   "1cfb1c09a5b1898a": "Publique o repositório ou adicione a pasta manualmente na outra máquina.",
   "a4a0d41b7b8aefed": "Adicione um projeto nessa máquina e escolha a subpasta.",
   "236ce07462b60377": "Altere o acesso deste dispositivo em Configurações → Compartilhamento e acesso nessa máquina.",
+  "0653f5125d15bab2": ["Adicionar ", ["project"], " a ", ["machine"]],
   "f0bf23ae5b327044": "Adicionar a esta máquina…",
   "f59291457362e7d0": "Adicionar",
   "e2bb3b43072f2845": "Ausente",
@@ -22677,8 +22680,10 @@
   "5b58fa3c0a4a729c": ["Ausentes em uma máquina ", ["count"]],
   "20a8b2334440245d": ["Substituir ", ["machine"]],
   "c35dbba3b342ab3b": ["Não está em ", ["machine"]],
+  "36b1875738e342d4": ["Não pareados com este dispositivo: ", ["machines"], ". "],
   "de7d61eac62ac0f4": "offline",
   "5c6552ed91f683b8": "Não há projetos ausentes nas máquinas exibidas.",
+  "59b9abb6d469c1a4": "Parear em Configurações → Ambientes",
   "4f034ece7efed4f8": ["Verificado ", ["age"]],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " créditos"],
@@ -22896,6 +22901,15 @@
   "2d661966bbae68a1": [["who"], " · nova revisão"],
   "411d0f82efd9ce17": [["who"], " não começou"],
   "013b8051c71b375d": ["A equipe ", ["who"], " não começou"],
+  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
+  "4bc1088051f7fd0b": [
+    "Workstream: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "350ad576e78c9061": "Workstream: nenhum",
   "2cab53348a6dc220": "Seleção de conversas",
   "3d4100a88648be13": [["count"], " selecionadas"],
   "60206b214ef7df04": "Mover para uma frente…",
@@ -23066,14 +23080,5 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
-  "4bc1088051f7fd0b": [
-    "Workstream: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "350ad576e78c9061": "Workstream: nenhum"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
 }

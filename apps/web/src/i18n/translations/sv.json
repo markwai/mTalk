@@ -22501,6 +22501,8 @@
     ["machine"],
     ", eller använd SSH och försök igen."
   ],
+  "c5e0686d75f4e849": ["Avbryt tillägg av ", ["project"], " på ", ["machine"]],
+  "e4772de861088402": ["Försök lägga till ", ["project"], " på ", ["machine"], " igen"],
   "9bf153093c8b3e70": "Försök igen",
   "8f241a04b4d76b4d": "Finns · offline, senast kända status",
   "61ed2e9b4fafb5e5": "Saknas · offline, senast kända status",
@@ -22512,6 +22514,7 @@
   "1cfb1c09a5b1898a": "Publicera kodförrådet eller lägg till mappen manuellt på den andra maskinen.",
   "a4a0d41b7b8aefed": "Lägg till ett projekt på den maskinen och välj undermappen.",
   "236ce07462b60377": "Ändra enhetens åtkomst under Inställningar → Delning och åtkomst på den maskinen.",
+  "0653f5125d15bab2": ["Lägg till ", ["project"], " på ", ["machine"]],
   "f0bf23ae5b327044": "Lägg till på den här maskinen…",
   "f59291457362e7d0": "Lägg till",
   "e2bb3b43072f2845": "Saknas",
@@ -22523,8 +22526,10 @@
   "5b58fa3c0a4a729c": ["Saknas på en maskin ", ["count"]],
   "20a8b2334440245d": ["Ersätt ", ["machine"]],
   "c35dbba3b342ab3b": ["Finns inte på ", ["machine"]],
+  "36b1875738e342d4": ["Inte parkopplade med den här enheten: ", ["machines"], ". "],
   "de7d61eac62ac0f4": "offline",
   "5c6552ed91f683b8": "Inga projekt saknas på de visade maskinerna.",
+  "59b9abb6d469c1a4": "Parkoppla i Inställningar → Miljöer",
   "4f034ece7efed4f8": ["Kontrollerat ", ["age"]],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " krediter"],
@@ -22741,6 +22746,15 @@
   "2d661966bbae68a1": [["who"], " · ny granskning"],
   "411d0f82efd9ce17": [["who"], " har inte börjat"],
   "013b8051c71b375d": ["Teamet ", ["who"], " har inte börjat"],
+  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
+  "4bc1088051f7fd0b": [
+    "Workstream: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "350ad576e78c9061": "Workstream: inget",
   "2cab53348a6dc220": "Trådval",
   "3d4100a88648be13": [["count"], " valda"],
   "60206b214ef7df04": "Flytta till arbetsström…",
@@ -22910,14 +22924,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
-  "4bc1088051f7fd0b": [
-    "Workstream: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "350ad576e78c9061": "Workstream: inget"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }

@@ -22713,6 +22713,8 @@
     ["machine"],
     " anmelden oder SSH verwenden und erneut versuchen."
   ],
+  "c5e0686d75f4e849": ["Hinzufügen von ", ["project"], " zu ", ["machine"], " abbrechen"],
+  "e4772de861088402": [["project"], " erneut zu ", ["machine"], " hinzufügen"],
   "9bf153093c8b3e70": "Erneut versuchen",
   "8f241a04b4d76b4d": "Vorhanden · offline, zuletzt bekannt",
   "61ed2e9b4fafb5e5": "Fehlt · offline, zuletzt bekannt",
@@ -22724,6 +22726,7 @@
   "1cfb1c09a5b1898a": "Repository veröffentlichen oder den Ordner auf der anderen Maschine manuell hinzufügen.",
   "a4a0d41b7b8aefed": "Auf dieser Maschine ein Projekt hinzufügen und den Unterordner auswählen.",
   "236ce07462b60377": "Den Zugriff dieses Geräts unter Einstellungen → Freigabe und Zugriff auf dieser Maschine ändern.",
+  "0653f5125d15bab2": [["project"], " zu ", ["machine"], " hinzufügen"],
   "f0bf23ae5b327044": "Zu dieser Maschine hinzufügen…",
   "f59291457362e7d0": "Hinzufügen",
   "e2bb3b43072f2845": "Fehlt",
@@ -22735,8 +22738,10 @@
   "5b58fa3c0a4a729c": ["Fehlt auf einer Maschine ", ["count"]],
   "20a8b2334440245d": [["machine"], " ersetzen"],
   "c35dbba3b342ab3b": ["Nicht auf ", ["machine"]],
+  "36b1875738e342d4": ["Nicht mit diesem Gerät gekoppelt: ", ["machines"], ". "],
   "de7d61eac62ac0f4": "offline",
   "5c6552ed91f683b8": "Auf den angezeigten Maschinen fehlen keine Projekte.",
+  "59b9abb6d469c1a4": "Unter Einstellungen → Umgebungen koppeln",
   "4f034ece7efed4f8": ["Geprüft ", ["age"]],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " Credits"],
@@ -22964,6 +22969,15 @@
   "2d661966bbae68a1": [["who"], " · erneutes Review"],
   "411d0f82efd9ce17": [["who"], " hat noch nicht begonnen"],
   "013b8051c71b375d": ["Team ", ["who"], " hat noch nicht begonnen"],
+  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
+  "4bc1088051f7fd0b": [
+    "Workstream: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "350ad576e78c9061": "Workstream: Keiner",
   "2cab53348a6dc220": "Thread-Auswahl",
   "3d4100a88648be13": [["count"], " ausgewählt"],
   "60206b214ef7df04": "In Workstream verschieben…",
@@ -23132,14 +23146,5 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
-  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
-  "4bc1088051f7fd0b": [
-    "Workstream: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "350ad576e78c9061": "Workstream: Keiner"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
 }

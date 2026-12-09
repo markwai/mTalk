@@ -24249,6 +24249,8 @@
     ["machine"],
     " lub użyj SSH, a następnie spróbuj ponownie."
   ],
+  "c5e0686d75f4e849": ["Anuluj dodawanie ", ["project"], " do ", ["machine"]],
+  "e4772de861088402": ["Ponów dodawanie ", ["project"], " do ", ["machine"]],
   "9bf153093c8b3e70": "Ponów",
   "8f241a04b4d76b4d": "Obecny · offline, ostatni znany stan",
   "61ed2e9b4fafb5e5": "Brak · offline, ostatni znany stan",
@@ -24260,6 +24262,7 @@
   "1cfb1c09a5b1898a": "Opublikuj repozytorium lub ręcznie dodaj folder na drugiej maszynie.",
   "a4a0d41b7b8aefed": "Dodaj projekt na tej maszynie i wybierz podfolder.",
   "236ce07462b60377": "Zmień dostęp tego urządzenia w Ustawienia → Udostępnianie i dostęp na tej maszynie.",
+  "0653f5125d15bab2": ["Dodaj ", ["project"], " do ", ["machine"]],
   "f0bf23ae5b327044": "Dodaj na tej maszynie…",
   "f59291457362e7d0": "Dodaj",
   "e2bb3b43072f2845": "Brak",
@@ -24271,8 +24274,10 @@
   "5b58fa3c0a4a729c": ["Brak na maszynie ", ["count"]],
   "20a8b2334440245d": ["Zastąp ", ["machine"]],
   "c35dbba3b342ab3b": ["Brak na ", ["machine"]],
+  "36b1875738e342d4": ["Niesparowane z tym urządzeniem: ", ["machines"], ". "],
   "de7d61eac62ac0f4": "offline",
   "5c6552ed91f683b8": "Na pokazanych maszynach nie brakuje żadnych projektów.",
+  "59b9abb6d469c1a4": "Sparuj w Ustawienia → Środowiska",
   "4f034ece7efed4f8": ["Sprawdzono ", ["age"]],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " kredytów"],
@@ -24491,6 +24496,15 @@
   "2d661966bbae68a1": [["who"], " · ponowny przegląd"],
   "411d0f82efd9ce17": ["Nie rozpoczęto: ", ["who"]],
   "013b8051c71b375d": ["Zespół ", ["who"], " nie rozpoczął"],
+  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
+  "4bc1088051f7fd0b": [
+    "Workstream: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "350ad576e78c9061": "Workstream: brak",
   "2cab53348a6dc220": "Wybór wątków",
   "3d4100a88648be13": [["count"], " wybranych"],
   "60206b214ef7df04": "Przenieś do strumienia…",
@@ -24670,14 +24684,5 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
-  "4bc1088051f7fd0b": [
-    "Workstream: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "350ad576e78c9061": "Workstream: brak"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
 }

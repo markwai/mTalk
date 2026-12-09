@@ -442,10 +442,10 @@ The same capability stays reachable without the UI, through the existing tools:
 Upstream-owned files that change get an entry in `mtalk/FORK-CHANGELOG.md`. All user-facing copy goes
 through the web and mobile translation catalogs.
 
-**Performance.** The view adds no request and no timer: it is derived from project lists and clone
-streams the app already subscribes to (web subscribes to every machine's clone stream today,
-`apps/web/src/components/ProjectCloneToastCoordinator.tsx:37`). Mobile subscribes per machine only
-while the screen is open. The derivation is one pass over a few hundred projects at most; the list
+**Performance.** The web list makes one fleet catalog request when opened to name unpaired Macs,
+with no polling. Presence is derived from project lists and clone streams the app already subscribes to (web subscribes to every machine's clone stream today,
+`apps/web/src/components/ProjectCloneToastCoordinator.tsx:37`). Mobile subscribes per machine while
+the screen is open; the streams are released as other consumers' are. The derivation is one pass over a few hundred projects at most; the list
 is under a few hundred rows and is not virtualized, as today. Server side, PR 5 adds one delete per
 peer sync; the peer feed's repository list is already sent whole each minute (about 200 bytes per
 repository).

@@ -11,6 +11,9 @@ import {
   EnvironmentId,
   EventId,
   ProjectId,
+  SourceControlRepositoryError,
+  SourceControlProviderKind,
+  type ProjectCloneSnapshot,
   ThreadId,
   type FleetFeedThread,
   type FleetFeedItem,
@@ -229,6 +232,47 @@ const withServices = <A, E, R>(program: Effect.Effect<A, E, R>) =>
     Effect.provide(serviceDependencies),
     Effect.scoped,
   );
+
+const registerProject = Effect.fn("test.registerProject")(function* (id: string) {
+  const store = yield* ProjectStore.ProjectStoreV2;
+  const projectId = ProjectId.make(id);
+  yield* store.apply({
+    sequence: 0,
+    eventId: EventId.make(`created:${id}`),
+    aggregateKind: "project",
+    aggregateId: projectId,
+    occurredAt: timestamp(0),
+    commandId: null,
+    causationEventId: null,
+    correlationId: null,
+    metadata: {},
+    type: "project.created",
+    payload: {
+      projectId,
+      title: id,
+      workspaceRoot: `/code/${id}`,
+      defaultModelSelection: null,
+      scripts: [],
+      createdAt: timestamp(0),
+      updatedAt: timestamp(0),
+    },
+  });
+  return projectId;
+});
+const failedClone = (projectId: ProjectId): ProjectCloneSnapshot => ({
+  projectId,
+  remoteUrl: "https://github.com/acme/app.git",
+  destinationPath: `/code/${projectId}`,
+  repository: null,
+  phase: "failed",
+  stage: "connecting",
+  percent: null,
+  detail: null,
+  error: "fatal: authentication failed",
+  startedAt: timestamp(0),
+  endedAt: timestamp(1),
+  sequence: 1,
+});
 
 describe("fleet regression proof", () => {
   it.each([false, true])(
@@ -2059,12 +2103,17 @@ describe("project parity catalog", () => {
           repository TEXT NOT NULL, environment_id TEXT NOT NULL, project_id TEXT NOT NULL,
           workspace_root TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(repository, environment_id)
         );
+        INSERT INTO fleet_repos VALUES ('github.com/bad repo', NULL, 'Invalid', NULL, NULL, NULL, 0, '${timestamp(1)}', 1);
         INSERT INTO fleet_repos VALUES ('github.com/acme/app', 'https://github.com/acme/app.git', 'App', NULL, 'chosen', NULL, 0, '${timestamp(1)}', 1);
         INSERT INTO fleet_repo_presence VALUES ('github.com/acme/app', 'local', 'checkout-a', '/code/a', '${timestamp(1)}');
       `);
       legacy.close();
       const db = new FleetIndexDb(dbPath);
       try {
+        expect(db.listRepos().map((repo) => repo.repository)).toEqual([
+          "acme/app",
+          "github.com/bad repo",
+        ]);
         db.recordRepoPresence({
           repository: "acme/app",
           environmentId: localEnv,
@@ -2073,7 +2122,7 @@ describe("project parity catalog", () => {
           title: "App",
           nowIso: timestamp(2),
         });
-        expect(db.listRepos()).toMatchObject([
+        expect(db.listRepos().filter((repo) => repo.repository === "acme/app")).toMatchObject([
           {
             repository: "acme/app",
             dir: "chosen",
@@ -2085,7 +2134,9 @@ describe("project parity catalog", () => {
       }
       const reopened = new FleetIndexDb(dbPath);
       try {
-        expect(reopened.listRepos()[0]?.presentOn).toHaveLength(2);
+        expect(
+          reopened.listRepos().find((repo) => repo.repository === "acme/app")?.presentOn,
+        ).toHaveLength(2);
       } finally {
         reopened.close();
       }
@@ -2093,6 +2144,157 @@ describe("project parity catalog", () => {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it.effect("ensureRepo prefers a later working checkout over a failed clone", () =>
+    withServices(
+      Effect.gen(function* () {
+        const failed = yield* registerProject("a-failed");
+        const working = yield* registerProject("z-working");
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: (id) => Effect.succeed(id === failed ? failedClone(id) : null),
+              retry: () => Effect.die("A working checkout must win"),
+            }),
+          ),
+          Effect.provideService(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+            resolve: (root) =>
+              Effect.succeed(
+                root === "/code/z-working"
+                  ? {
+                      canonicalKey: "github.com/acme/app",
+                      rootPath: root,
+                      locator: {
+                        source: "git-remote",
+                        remoteName: "origin",
+                        remoteUrl: "https://github.com/acme/app.git",
+                      },
+                    }
+                  : null,
+              ),
+          }),
+        );
+        expect(yield* fleet.ensureRepo({ repository: "acme/app" })).toMatchObject({
+          status: "already_present",
+          projectId: working,
+        });
+      }),
+    ),
+  );
+
+  it.effect.each(["running", "failed", "cancelled"] as const)(
+    "ensureRepo attaches to %s clones, retries when needed and records completed presence",
+    (phase) =>
+      withServices(
+        Effect.gen(function* () {
+          const projectId = yield* registerProject("app");
+          let snapshot: ProjectCloneSnapshot = { ...failedClone(projectId), phase };
+          let retries = 0;
+          let fail = false;
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+            Effect.provide(
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: () => Effect.succeed(snapshot),
+                retry: () =>
+                  Effect.sync(() => {
+                    retries++;
+                    snapshot = { ...snapshot, phase: "running", error: null };
+                    return true;
+                  }),
+                stream: Stream.fromEffect(
+                  Effect.sync(() => {
+                    snapshot = {
+                      ...snapshot,
+                      phase: fail ? "failed" : "done",
+                      error: fail ? "fatal: authentication failed" : null,
+                    };
+                    return [snapshot];
+                  }),
+                ),
+              }),
+            ),
+          );
+          yield* fleet.listRepos();
+          expect(yield* fleet.ensureRepo({ repository: "acme/app", wait: false })).toMatchObject({
+            status: "cloning",
+            projectId,
+          });
+          expect(retries).toBe(phase === "running" ? 0 : 1);
+          expect(yield* fleet.ensureRepo({ repository: "acme/app" })).toMatchObject({
+            status: "already_present",
+            projectId,
+          });
+          expect((yield* fleet.listRepos()).repos[0]?.presentOn).toMatchObject([{ projectId }]);
+          snapshot = failedClone(projectId);
+          fail = true;
+          const failure = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+          expect(failure.message).toContain("fatal: authentication failed");
+          expect(retries).toBe(phase === "running" ? 1 : 2);
+        }),
+      ),
+  );
+
+  it.effect("ensureRepo reports the detail when a tracked clone cannot start", () =>
+    withServices(
+      Effect.gen(function* () {
+        const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false }).pipe(
+          Effect.provide(
+            Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+              get: () => Effect.succeed(null),
+              start: () =>
+                Effect.fail(
+                  new SourceControlRepositoryError({
+                    provider: SourceControlProviderKind.make("git"),
+                    operation: "clone",
+                    detail: "fatal: destination is not empty",
+                  }),
+                ),
+            }),
+          ),
+        );
+        const error = yield* fleet.ensureRepo({ repository: "acme/app" }).pipe(Effect.flip);
+        expect(error.message).toContain("fatal: destination is not empty");
+      }),
+    ),
+  );
+
+  it.effect("overlapping syncs finish pulling and ingesting before the next pull starts", () =>
+    withServices(
+      Effect.gen(function* () {
+        const requested = Promise.withResolvers<void>();
+        const response = Promise.withResolvers<void>();
+        const secondStarted = yield* Deferred.make<void>();
+        const events: string[] = [];
+        let pulls = 0;
+        const fleet = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: answering(async () => {
+            const pull = ++pulls;
+            events.push(`start:${pull}`);
+            if (pull === 1) {
+              requested.resolve();
+              await response.promise;
+            }
+            events.push(`end:${pull}`);
+            return peerPage([], []);
+          }),
+        });
+        const first = yield* fleet.syncNow().pipe(Effect.forkChild);
+        yield* Effect.promise(() => requested.promise);
+        const second = yield* Effect.gen(function* () {
+          yield* Deferred.succeed(secondStarted, undefined);
+          return yield* fleet.syncNow();
+        }).pipe(Effect.forkChild);
+        yield* Deferred.await(secondStarted);
+        yield* TestClock.adjust(0);
+        response.resolve();
+        yield* Fiber.join(first);
+        yield* Fiber.join(second);
+        expect(events).toEqual(["start:1", "end:1", "start:2", "end:2"]);
+      }),
+    ),
+  );
 
   it.effect.each([true, false])("ensureRepo uses the tracked clone and respects wait=%s", (wait) =>
     withServices(
@@ -2144,6 +2346,10 @@ describe("project parity catalog", () => {
         yield* Effect.gen(function* () {
           const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false });
           yield* fleet.updateConfig({ syncIntervalSeconds: 120 });
+          expect((yield* fleet.status()).config.defaultCloneRoot).toBe("~/Code");
+          yield* fleet.updateConfig({ defaultCloneRoot: "~/Pinned" });
+          expect((yield* fleet.status()).config.defaultCloneRoot).toBe("~/Pinned");
+          yield* fleet.updateConfig({ defaultCloneRoot: null });
           const catalog = yield* fleet.listRepos();
           expect(catalog.defaultCloneRoot).toBe("~/Code");
           expect(catalog.machines).toMatchObject([
@@ -2158,6 +2364,7 @@ describe("project parity catalog", () => {
             .ensureRepo({
               repository: "acme/app",
               destinationPath: "/code/app",
+              remoteUrl: "https://user:secret@github.com/acme/app.git?token=secret",
               ...(wait ? {} : { wait: false }),
             })
             .pipe(Effect.forkChild);
@@ -2177,7 +2384,9 @@ describe("project parity catalog", () => {
               repository: "acme/app",
               projectId,
             });
-            expect((yield* fleet.listRepos()).repos[0]?.presentOn).toMatchObject([{ projectId }]);
+            const repos = (yield* fleet.listRepos()).repos;
+            expect(repos[0]?.presentOn).toMatchObject([{ projectId }]);
+            expect(repos[0]?.remoteUrl).toBe("https://github.com/acme/app.git");
           } else {
             expect(yield* Fiber.join(resultFiber)).toMatchObject({
               status: "cloning",
@@ -2208,99 +2417,111 @@ describe("project parity catalog", () => {
   );
 });
 
-it.effect.each([false, true])(
-  "fleet MCP accepts full-access linked adds and forwards wait (remote=%s)",
-  (remote) => {
-    const ensured: unknown[] = [];
-    const forwarded: unknown[] = [];
-    const result = {
-      status: "cloning" as const,
-      repository: "acme/app",
-      projectId: ProjectId.make("project-app"),
-      workspaceRoot: "/code/app",
-      title: "App",
-    };
-    const serverLayer = McpHttpServer.toolkitRegistration(
-      FleetMcpToolkit.FleetToolkit,
-      FleetMcpToolkit.handlersLayer,
-    ).pipe(
-      Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-      Layer.provide(Layer.mock(ThreadManagement.ThreadManagementService)({})),
-      Layer.provide(
-        Layer.mock(FleetService.FleetService)({
-          ensureRepo: (input) =>
-            Effect.sync(() => {
-              ensured.push(input);
-              return result;
-            }),
-        }),
-      ),
-      Layer.provide(
-        Layer.mock(PeerForwarding.PeerForwarding)({
-          call: (_scope, tool, environmentId, args) =>
-            Effect.sync(() => {
-              forwarded.push({ tool: tool.name, environmentId, args });
-              return result as never;
-            }),
-        }),
-      ),
-    );
-    return Effect.gen(function* () {
-      const server = yield* McpServer.McpServer;
-      const response = yield* server.callTool({
-        name: "mtalk_fleet_ensure_repo",
-        arguments: {
-          repository: "acme/app",
-          wait: false,
-          ...(remote ? { environmentId: peerEnv } : {}),
-        },
-      });
-      expect(response.isError).not.toBe(true);
-      expect(response.content).toMatchObject([
-        { type: "text", text: expect.stringContaining('"cloning"') },
-      ]);
-      if (remote) {
-        expect(forwarded).toMatchObject([
-          {
-            tool: "mtalk_fleet_ensure_repo",
-            environmentId: peerEnv,
-            args: { repository: "acme/app", wait: false },
-          },
-        ]);
-        expect(ensured).toEqual([]);
-      } else {
-        expect(ensured).toEqual([{ repository: "acme/app", wait: false }]);
-      }
-    }).pipe(
-      Effect.provide(serverLayer),
-      Effect.provideService(McpInvocationContext.McpInvocationContext, {
-        environmentId: localEnv,
-        requestNamespace: "test:fleet",
-        thread: undefined,
-        client: {
-          sessionId: "fleet-link",
-          label: "Peer",
-          access: "full-access",
-          linked: !remote,
-        },
-        capabilities: new Set(["orchestration"] as const),
-        issuedAt: 0,
+it.effect.each(
+  [false, true].flatMap((remote) =>
+    (["full-access", "approval-required", "auto-accept-edits", "read-only"] as const).map(
+      (access) => ({ remote, access }),
+    ),
+  ),
+)("fleet MCP enforces access before local adds or forwarding (%j)", ({ remote, access }) => {
+  const ensured: unknown[] = [];
+  const forwarded: unknown[] = [];
+  const result = {
+    status: "cloning" as const,
+    repository: "acme/app",
+    projectId: ProjectId.make("project-app"),
+    workspaceRoot: "/code/app",
+    title: "App",
+  };
+  const serverLayer = McpHttpServer.toolkitRegistration(
+    FleetMcpToolkit.FleetToolkit,
+    FleetMcpToolkit.handlersLayer,
+  ).pipe(
+    Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+    Layer.provide(Layer.mock(ThreadManagement.ThreadManagementService)({})),
+    Layer.provide(
+      Layer.mock(FleetService.FleetService)({
+        ensureRepo: (input) =>
+          Effect.sync(() => {
+            ensured.push(input);
+            return result;
+          }),
       }),
-      Effect.provideService(
-        McpSchema.McpServerClient,
-        McpSchema.McpServerClient.of({
-          clientId: 1,
+    ),
+    Layer.provide(
+      Layer.mock(PeerForwarding.PeerForwarding)({
+        call: (_scope, tool, environmentId, args) =>
+          Effect.sync(() => {
+            forwarded.push({ tool: tool.name, environmentId, args });
+            return result as never;
+          }),
+      }),
+    ),
+  );
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const response = yield* server.callTool({
+      name: "mtalk_fleet_ensure_repo",
+      arguments: {
+        repository: "acme/app",
+        wait: false,
+        ...(remote ? { environmentId: peerEnv } : {}),
+      },
+    });
+    if (access !== "full-access") {
+      expect(response.isError).toBe(true);
+      expect(response.content).toMatchObject([
+        { type: "text", text: expect.stringContaining("capability_denied") },
+      ]);
+      expect(ensured).toEqual([]);
+      expect(forwarded).toEqual([]);
+      return;
+    }
+    expect(response.isError).not.toBe(true);
+    expect(response.content).toMatchObject([
+      { type: "text", text: expect.stringContaining('"cloning"') },
+    ]);
+    if (remote) {
+      expect(forwarded).toMatchObject([
+        {
+          tool: "mtalk_fleet_ensure_repo",
+          environmentId: peerEnv,
+          args: { repository: "acme/app", wait: false },
+        },
+      ]);
+      expect(ensured).toEqual([]);
+    } else {
+      expect(ensured).toEqual([{ repository: "acme/app", wait: false }]);
+    }
+  }).pipe(
+    Effect.provide(serverLayer),
+    Effect.provideService(McpInvocationContext.McpInvocationContext, {
+      environmentId: localEnv,
+      requestNamespace: "test:fleet",
+      thread: undefined,
+      client: {
+        sessionId: "fleet-link",
+        label: "Peer",
+        access,
+        linked: true,
+      },
+      capabilities: new Set(["orchestration"] as const),
+      issuedAt: 0,
+    }),
+    Effect.provideService(
+      McpSchema.McpServerClient,
+      McpSchema.McpServerClient.of({
+        clientId: 1,
+        protocolVersion: "2025-06-18",
+        clientCapabilities: {},
+        clientInfo: { name: "fleet-test", version: "1" },
+        initializePayload: {
           protocolVersion: "2025-06-18",
-          clientCapabilities: {},
+          capabilities: {},
           clientInfo: { name: "fleet-test", version: "1" },
-          initializePayload: {
-            protocolVersion: "2025-06-18",
-            capabilities: {},
-            clientInfo: { name: "fleet-test", version: "1" },
-          },
-          getClient: Effect.die("unused"),
-        }),
-      ),
-    );
-  },
-);
+        },
+        getClient: Effect.die("unused"),
+      }),
+    ),
+  );
+});

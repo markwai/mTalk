@@ -56,7 +56,7 @@ export type FleetConfig = typeof FleetConfig.Type;
 
 export const FleetConfigPatch = Schema.Struct({
   maxMirrorBytes: Schema.optionalKey(NonNegativeInt),
-  defaultCloneRoot: Schema.optionalKey(TrimmedNonEmptyString),
+  defaultCloneRoot: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
   syncIntervalSeconds: Schema.optionalKey(NonNegativeInt),
   repoOverrides: Schema.optionalKey(Schema.Array(FleetRepoOverride)),
 });

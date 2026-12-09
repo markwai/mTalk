@@ -1,3 +1,5 @@
+import { buildProjectGroups } from "../state/projectGrouping.ts";
+import type { EnvironmentProject } from "../state/models.ts";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -14,9 +16,14 @@ function project(
   environmentId = first,
   key: string | null = "example.org/team/repo",
   path = "/work/repo",
-): ParityProject {
+): EnvironmentProject {
   return {
     id: ProjectId.make(id),
+    title: id,
+    defaultModelSelection: null,
+    scripts: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
     environmentId,
     workspaceRoot: path,
     repositoryIdentity: key
@@ -161,6 +168,13 @@ describe("project parity", () => {
         second,
       ),
     ).toEqual({ kind: "unknown" });
+    expect(
+      buildProjectParity(
+        groups,
+        [machine(second, { supportsClone: undefined })],
+        [],
+      ).rows[0]?.states.get(second),
+    ).toEqual({ kind: "unknown" });
     const unpaired = buildProjectParity(groups, [machine(second, { paired: false })], []);
     expect(unpaired.rows[0]?.states.size).toBe(0);
     expect(unpaired.unpairedMachines).toHaveLength(1);
@@ -177,9 +191,17 @@ describe("project parity", () => {
         [record],
       );
       expect(result.rows[0]?.states.get(second)?.kind).toBe(
-        phase === "running" ? "cloning" : phase === "done" ? "missing" : "failed",
+        phase === "running" ? "cloning" : phase === "done" ? "present" : "failed",
       );
       expect(result.rows).toHaveLength(1);
+      if (phase === "done") {
+        expect(result.rows[0]?.states.get(second)).toMatchObject({ projects: [temporary] });
+        expect(
+          buildProjectParity([group([project("a")])], [machine()], [record]).rows[0]?.states.get(
+            second,
+          ),
+        ).toEqual({ kind: "missing", reason: "can-add" });
+      }
       const standalone = buildProjectParity(
         [group([temporary], "temporary")],
         [machine()],
@@ -229,13 +251,21 @@ describe("project parity", () => {
         [completed, stillRunning],
       ).rows[0]?.states.get(second)?.kind,
     ).toBe("cloning");
+    const groups = buildProjectGroups({
+      projects: [project("a"), temporary],
+      settings: { sidebarProjectGroupingMode: "repository", sidebarProjectGroupingOverrides: {} },
+    }).map((entry) => ({
+      projectKey: entry.key,
+      memberProjects: entry.members.map((member) => member.project),
+    }));
+    const result = buildProjectParity(groups, [machine()], [record]);
     expect(
-      buildProjectParity(
-        [group([project("a"), temporary])],
-        [machine()],
-        [record],
-      ).rows[0]?.states.get(second)?.kind,
+      result.rows.find((row) => row.group.memberProjects.includes(temporary))?.states.get(second)
+        ?.kind,
     ).toBe("cloning");
+    expect(
+      result.rows.find((row) => !row.group.memberProjects.includes(temporary))?.states.get(second),
+    ).toEqual({ kind: "missing", reason: "can-add" });
     expect(
       buildProjectParity(
         [group([project("a")])],

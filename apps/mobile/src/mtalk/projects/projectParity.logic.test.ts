@@ -13,6 +13,14 @@ it("remembers three unique machines and fills removed choices from the saved fle
     machines[1],
     machines[0],
   ]);
+  expect(shownParityMachines(machines, [], new Set([machines[3]!.environmentId]))).toEqual([
+    machines[0],
+    machines[1],
+    machines[3],
+  ]);
+  expect(shownParityMachines(machines, [], new Set([machines[2]!.environmentId]))).toEqual(
+    machines.slice(0, 3),
+  );
 });
 
 it("judges missing and the row's Add action only on the shown machines", () => {

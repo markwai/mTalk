@@ -7,11 +7,17 @@ import type { EnvironmentId } from "@t3tools/contracts";
 export function shownParityMachines<T extends { readonly environmentId: EnvironmentId }>(
   machines: readonly T[],
   saved: readonly string[],
+  selectedIds: ReadonlySet<EnvironmentId> | null = null,
 ) {
   const orderedIds = [...new Set([...saved, ...machines.map((machine) => machine.environmentId)])];
-  return orderedIds
+  const shown = orderedIds
     .flatMap((id) => machines.filter((machine) => machine.environmentId === id))
     .slice(0, 3);
+  const selected =
+    selectedIds?.size === 1
+      ? machines.find((machine) => selectedIds.has(machine.environmentId))
+      : undefined;
+  return selected && !shown.includes(selected) ? [...shown.slice(0, -1), selected] : shown;
 }
 
 export function parityRowSummary<T extends { readonly environmentId: EnvironmentId }>(

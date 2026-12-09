@@ -11,6 +11,8 @@ import { dismissProjectFileCopy, useProjectFileCopy } from "../../lib/addProject
 import { useRemoveClonedProject } from "../../hooks/useRemoveClonedProject";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import type { EnvironmentPresentation } from "../../state/environments";
+import { useEnvironmentScope } from "../../state/session";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -38,6 +40,7 @@ export function ProjectParityCell({
   const canRetry = useAtomValue(
     sourceControlEnvironment.retryProjectClone.permissionAtom(machine.environmentId),
   );
+  const canRemove = useEnvironmentScope(machine.environmentId, AuthOrchestrationOperateScope);
   const cancel = useAtomCommand(sourceControlEnvironment.cancelProjectClone);
   const retry = useAtomCommand(sourceControlEnvironment.retryProjectClone);
   const remove = useRemoveClonedProject();
@@ -93,6 +96,11 @@ export function ProjectParityCell({
             size="xs"
             variant="ghost"
             disabled={running ? !canCancel : !canRetry}
+            aria-label={
+              running
+                ? gt`Cancel adding ${{ project: group.displayName }} to ${{ machine: machine.label }}`
+                : gt`Retry adding ${{ project: group.displayName }} to ${{ machine: machine.label }}`
+            }
             onClick={() =>
               void (running ? cancel : retry)({
                 environmentId: machine.environmentId,
@@ -115,7 +123,7 @@ export function ProjectParityCell({
               <Button
                 size="xs"
                 variant="ghost"
-                disabled={!canRetry}
+                disabled={!canRemove}
                 onClick={() =>
                   void remove(scopeProjectRef(machine.environmentId, snapshot.projectId))
                 }
@@ -182,10 +190,37 @@ export function ProjectParityCell({
             : label;
   if (state.kind === "missing" && state.reason === "can-add")
     return (
-      <Button size="xs" variant="outline" onClick={() => add(machine.environmentId)}>
+      <Button
+        size="xs"
+        variant="outline"
+        aria-label={gt`Add ${{ project: group.displayName }} to ${{ machine: machine.label }}`}
+        onClick={() => add(machine.environmentId)}
+      >
         <PlusIcon />
         {detailed ? gt`Add to this machine…` : gt({ context: "verb, clones a project" })`Add`}
       </Button>
+    );
+  const content = (
+    <>
+      {state.kind === "present" || (state.kind === "offline" && state.projects.length > 0) ? (
+        <>
+          <CheckIcon aria-hidden className="size-4 shrink-0" />
+          <span className={detailed ? "" : "sr-only"}>{label}</span>
+          {state.projects.length > 1 ? state.projects.length : null}
+        </>
+      ) : state.kind === "unknown" ? (
+        <span aria-label={label}>?</span>
+      ) : (
+        <span className="break-words">{state.kind === "offline" ? gt`Missing` : label}</span>
+      )}
+    </>
+  );
+  if (detailed)
+    return (
+      <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1">{content}</span>
+        {help !== label ? <span className="break-words">{help}</span> : null}
+      </div>
     );
   return (
     <SharedTooltipTrigger
@@ -198,19 +233,9 @@ export function ProjectParityCell({
           }
         />
       }
-      label={`${label}\n${help}`}
+      label={help === label ? label : `${label}\n${help}`}
     >
-      {state.kind === "present" || (state.kind === "offline" && state.projects.length > 0) ? (
-        <>
-          <CheckIcon aria-hidden className="size-4 shrink-0" />
-          <span className={detailed ? "" : "sr-only"}>{label}</span>
-          {state.projects.length > 1 ? state.projects.length : null}
-        </>
-      ) : state.kind === "unknown" ? (
-        <span aria-label={label}>?</span>
-      ) : (
-        <span className="break-words">{state.kind === "offline" ? gt`Missing` : label}</span>
-      )}
+      {content}
     </SharedTooltipTrigger>
   );
 }

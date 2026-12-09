@@ -1,5 +1,5 @@
 import { parityStateIsMissing } from "@t3tools/client-runtime/mtalk/projectParity";
-import { useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
@@ -23,7 +23,7 @@ const PROJECT_PARITY_MISSING_HASH = "projects-missing";
 
 export function ProjectParityList({ description }: { description: string }) {
   const gt = useGT();
-  const { rows, machines } = useProjectParity();
+  const { rows, machines, unpairedMachines } = useProjectParity(true);
   const { search, selectScope } = useSettingsScope();
   const hash = useLocation({ select: (location) => location.hash });
   const [filter, setFilter] = useState(hash === PROJECT_PARITY_MISSING_HASH ? "missing" : "all");
@@ -63,7 +63,7 @@ export function ProjectParityList({ description }: { description: string }) {
     shown.some((machine) => parityStateIsMissing(row.states.get(machine.environmentId)!));
   const projectRows = rows.filter((row) => !row.group.isScratch);
   const missingCount = projectRows.filter(missing).length;
-  const visibleRows = rows.filter((row) => row.group.isScratch || !missingOnly || missing(row));
+  const visibleRows = rows.filter((row) => !missingOnly || (!row.group.isScratch && missing(row)));
   const onMachine = search.machine
     ? visibleRows.filter(
         (row) =>
@@ -219,12 +219,20 @@ export function ProjectParityList({ description }: { description: string }) {
             {renderRows(notOnMachine)}
           </>
         ) : null}
-        {visibleRows.length === 0 ? (
+        {visibleRows.filter((row) => !row.group.isScratch).length === 0 ? (
           <p className="px-4 py-3 text-sm text-muted-foreground">
             <T>No projects are missing on the shown machines.</T>
           </p>
         ) : null}
       </SettingsGroup>
+      {unpairedMachines.length > 0 ? (
+        <p className="px-3 text-sm text-muted-foreground sm:px-4">
+          {gt`Not paired with this device: ${{ machines: unpairedMachines.map((machine) => machine.label).join(", ") }}. `}
+          <Link to="/settings/connections">
+            <T>Pair in Settings → Environments</T>
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }

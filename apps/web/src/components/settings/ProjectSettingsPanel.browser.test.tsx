@@ -7,6 +7,7 @@ import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
+  AuthSourceControlWriteScope,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   MTALK_APP_PROJECT_ID,
@@ -55,6 +56,7 @@ const state = vi.hoisted(() => ({
   releaseUploads: vi.fn(),
   clearDraft: vi.fn(),
   toast: vi.fn(),
+  fleet: vi.fn(),
 }));
 
 // Session grants come from the server; each test drives them through these atoms.
@@ -100,7 +102,7 @@ vi.mock(import("~/state/projects"), async (original) => {
 });
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
-  useAtomCommand: ((command: "update" | "delete") => state[command]) as never,
+  useAtomCommand: ((command: "update" | "delete") => state[command] ?? state.fleet) as never,
 }));
 vi.mock(import("~/hooks/useSettings"), async (original) => ({
   ...(await original()),
@@ -135,6 +137,8 @@ vi.mock(import("../files/projectFilesQueryState"), async (original) => ({
   getProjectFileQueryAtom: () => missingProjectFile,
 }));
 
+import { ProjectParityCell } from "../../mtalk/projects/ProjectParityCell";
+import { readEnvironment } from "../../state/environments";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -154,6 +158,7 @@ const instanceId = ProviderInstanceId.make("codex");
 const environments = [primaryId, remoteId].map((environmentId) => ({
   environmentId,
   label: environmentId,
+  entry: { enabled: true },
   connection: { phase: "connected" },
   serverConfig: {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
@@ -184,6 +189,7 @@ function deferred<T>() {
 
 function setup() {
   vi.clearAllMocks();
+  state.fleet.mockResolvedValue({ _tag: "Success", value: { repos: [], machines: [] } });
   state.sessions.clear();
   for (const id of [primaryId, remoteId])
     state.sessions.set(id, Atom.make<SessionResult>(writable()).pipe(Atom.keepAlive));
@@ -376,6 +382,53 @@ describe("Your mTalk App", () => {
 });
 
 describe("project settings permissions", () => {
+  it("uses the project grant for failed-clone removal even when retry has a different grant", async () => {
+    setup();
+    const group = buildSidebarProjectSnapshots({
+      projects: state.projects,
+      settings: DEFAULT_CLIENT_SETTINGS,
+      primaryEnvironmentId: primaryId,
+      resolveEnvironmentLabel: (id) => id,
+    })[0]!;
+    const machine = readEnvironment(primaryId)!;
+    await using screen = await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <ProjectParityCell
+          group={group}
+          machine={machine}
+          machines={[machine]}
+          detailed
+          state={{
+            kind: "failed",
+            clone: {
+              environmentId: primaryId,
+              snapshot: {
+                projectId: state.projects[0]!.id,
+                remoteUrl: "https://github.com/example/shared-repo.git",
+                destinationPath: "/work/primary",
+                repository: null,
+                phase: "failed",
+                stage: "connecting",
+                percent: null,
+                detail: null,
+                error: "Authentication failed",
+                sequence: 1,
+                startedAt: "2026-01-01T00:00:00.000Z",
+                endedAt: "2026-01-01T00:00:01.000Z",
+              },
+            },
+          }}
+        />
+      </RegistryContext.Provider>,
+    );
+    const remove = screen.getByRole("button", { name: "Remove project", exact: true });
+    await expect.element(remove).toBeEnabled();
+    await grant(primaryId, AsyncResult.success(session([AuthSourceControlWriteScope])));
+    await expect.element(remove).toBeDisabled();
+    await grant(primaryId, writable());
+    await expect.element(remove).toBeEnabled();
+  });
+
   it("disables shared edits when any member lacks project access", async () => {
     setup();
     await grant(remoteId, AsyncResult.success(session([AuthSettingsWriteScope])));
@@ -720,7 +773,69 @@ describe("project settings scope", () => {
     await expect.element(page.getByTestId("project-actions")).toBeInTheDocument();
   });
 
-  it("lists only the selected environment's projects and keeps it when one is opened", async () => {
+  it.each(["machines", "absent", "failure"] as const)(
+    "shows unpaired fleet machines only when the catalog supplies them (%s)",
+    async (kind) => {
+      setup();
+      state.fleet.mockResolvedValue(
+        kind === "failure"
+          ? { _tag: "Failure" }
+          : {
+              _tag: "Success",
+              value: {
+                repos: [],
+                ...(kind === "machines"
+                  ? {
+                      machines: [
+                        { environmentId: primaryId, label: "Already paired" },
+                        { environmentId: "unpaired-build", label: "Build Mac" },
+                      ],
+                    }
+                  : {}),
+              },
+            },
+      );
+      await using screen = await mountSettings({});
+      await vi.waitFor(() => expect(state.fleet).toHaveBeenCalledTimes(1));
+      if (kind === "machines") {
+        await expect
+          .element(page.getByText("Not paired with this device: Build Mac.", { exact: false }))
+          .toBeVisible();
+        await expect
+          .element(page.getByRole("link", { name: "Pair in Settings → Environments" }))
+          .toHaveAttribute("href", "/settings/connections");
+        await expect
+          .element(page.getByText("Already paired", { exact: false }))
+          .not.toBeInTheDocument();
+      } else {
+        await expect
+          .element(page.getByRole("link", { name: "Pair in Settings → Environments" }))
+          .not.toBeInTheDocument();
+      }
+      await screen.rerender(
+        <RegistryContext.Provider value={appAtomRegistry}>
+          <RouterProvider router={screen.router} />
+        </RegistryContext.Provider>,
+      );
+      expect(state.fleet).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("excludes No project rows from the missing filter and shows the project empty state", async () => {
+    setup();
+    state.projects = [
+      { ...state.projects[0]!, title: "No project", isScratch: true, repositoryIdentity: null },
+    ];
+    await using _screen = await mountSettings({});
+    await expect.element(page.getByRole("button", { name: /^No project/ })).toBeVisible();
+    await page.getByRole("button", { name: /^Missing on a machine/ }).click();
+    await expect.element(page.getByRole("button", { name: /^No project/ })).not.toBeInTheDocument();
+    await expect
+      .element(page.getByText("No projects are missing on the shown machines."))
+      .toBeVisible();
+  });
+
+  it("groups projects missing on the selected environment and keeps the scope when opening a present one", async () => {
     setup();
     const [primaryProject, remoteProject] = state.projects;
     state.projects = [
@@ -734,9 +849,8 @@ describe("project settings scope", () => {
     await using screen = await mountSettings({ machine: primaryId });
 
     await expect.element(page.getByRole("button", { name: /^Shared repo/ })).toBeVisible();
-    await expect
-      .element(page.getByRole("button", { name: /^Remote only/ }))
-      .not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: /^Remote only/ })).toBeVisible();
+    await expect.element(page.getByText("Not on primary", { exact: true })).toBeVisible();
 
     await userEvent.click(page.getByRole("button", { name: /^Shared repo/ }));
     await vi.waitFor(() =>

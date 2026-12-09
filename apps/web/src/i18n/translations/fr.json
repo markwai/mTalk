@@ -22759,6 +22759,8 @@
     ["machine"],
     ", ou utilisez SSH, puis réessayez."
   ],
+  "c5e0686d75f4e849": ["Annuler l’ajout de ", ["project"], " sur ", ["machine"]],
+  "e4772de861088402": ["Réessayer d’ajouter ", ["project"], " sur ", ["machine"]],
   "9bf153093c8b3e70": "Réessayer",
   "8f241a04b4d76b4d": "Présent · hors ligne, dernier état connu",
   "61ed2e9b4fafb5e5": "Absent · hors ligne, dernier état connu",
@@ -22770,6 +22772,7 @@
   "1cfb1c09a5b1898a": "Publiez le dépôt ou ajoutez le dossier manuellement sur l’autre machine.",
   "a4a0d41b7b8aefed": "Ajoutez un projet sur cette machine et choisissez le sous-dossier.",
   "236ce07462b60377": "Modifiez l’accès de cet appareil dans Réglages → Partage et accès sur cette machine.",
+  "0653f5125d15bab2": ["Ajouter ", ["project"], " sur ", ["machine"]],
   "f0bf23ae5b327044": "Ajouter à cette machine…",
   "f59291457362e7d0": "Ajouter",
   "e2bb3b43072f2845": "Absent",
@@ -22781,8 +22784,10 @@
   "5b58fa3c0a4a729c": ["Absents d’une machine ", ["count"]],
   "20a8b2334440245d": ["Remplacer ", ["machine"]],
   "c35dbba3b342ab3b": ["Absent de ", ["machine"]],
+  "36b1875738e342d4": ["Non associés à cet appareil : ", ["machines"], ". "],
   "de7d61eac62ac0f4": "hors ligne",
   "5c6552ed91f683b8": "Aucun projet ne manque sur les machines affichées.",
+  "59b9abb6d469c1a4": "Associer dans Réglages → Environnements",
   "4f034ece7efed4f8": ["Vérifié ", ["age"]],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " crédits"],
@@ -23000,6 +23005,15 @@
   "2d661966bbae68a1": [["who"], " · nouvelle revue"],
   "411d0f82efd9ce17": [["who"], " n’a pas commencé"],
   "013b8051c71b375d": ["L’équipe ", ["who"], " n’a pas commencé"],
+  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
+  "4bc1088051f7fd0b": [
+    "Workstream: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "350ad576e78c9061": "Workstream: aucun",
   "2cab53348a6dc220": "Sélection de fils",
   "3d4100a88648be13": [["count"], " sélectionnés"],
   "60206b214ef7df04": "Déplacer vers un chantier…",
@@ -23170,14 +23184,5 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
-  "ab4c853d2a15f83c": ["Workstream: ", ["name"]],
-  "4bc1088051f7fd0b": [
-    "Workstream: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "350ad576e78c9061": "Workstream: aucun"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
 }

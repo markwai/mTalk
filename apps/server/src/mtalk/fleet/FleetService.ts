@@ -32,6 +32,7 @@ import {
   type FleetUpsertRepoInput,
   type MtalkPublishedEnvironment,
 } from "@t3tools/contracts";
+import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import { carriesLinkCredentials } from "@t3tools/shared/hostClassification";
 import {
   isRedirectResponse,
@@ -47,6 +48,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as ServerSettings from "../../serverSettings.ts";
@@ -328,6 +330,8 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     })),
   );
 
+  const indexLock = yield* Semaphore.make(1);
+  const syncLock = yield* Semaphore.make(1);
   const indexLocalNow = Effect.fn("FleetService.indexLocalNow")(function* () {
     const { environmentId, label } = yield* getLocalIdentity;
     const since = db.getPeerCursor(environmentId);
@@ -357,7 +361,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       );
     }
     return stats;
-  });
+  }, indexLock.withPermits(1));
 
   // Feed tokens are per Mac and live in memory; a restart of either side mints a new one.
   const feedTokens = new Map<string, string>();
@@ -614,7 +618,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
 
     db.enforceDiskBudget(config.maxMirrorBytes);
     return { syncedPeers, failedPeers };
-  });
+  }, syncLock.withPermits(1));
 
   // A search host that just failed is not asked again for a while, so searches stay quick.
   const hostBackoff = new Map<string, { readonly untilMs: number; readonly error: string }>();
@@ -932,9 +936,10 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     if (Option.isNone(snapshot) || snapshot.value?.phase !== "done") {
       return yield* new FleetError({
         message:
-          Option.isSome(snapshot) && snapshot.value?.phase === "cancelled"
+          (Option.isSome(snapshot) ? snapshot.value?.error : null) ||
+          (Option.isSome(snapshot) && snapshot.value?.phase === "cancelled"
             ? "The repository clone was cancelled."
-            : "The repository clone failed. Check its progress for details, then retry.",
+            : "The repository clone failed."),
       });
     }
   });
@@ -994,10 +999,29 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
 
       if (unfinished !== undefined) {
         const project = unfinished;
+        const previous = yield* cloneTracker.get(project.projectId);
+        if (previous?.phase === "failed" || previous?.phase === "cancelled") {
+          yield* cloneTracker
+            .retry(project.projectId)
+            .pipe(Effect.mapError((cause) => new FleetError({ message: cause.message, cause })));
+        }
         if (input.wait !== false) yield* waitForClone(project.projectId);
         const tracked = yield* cloneTracker.get(project.projectId);
         if (tracked?.phase === "failed" || tracked?.phase === "cancelled") {
-          return yield* new FleetError({ message: "The repository clone needs retrying." });
+          return yield* new FleetError({
+            message: tracked.error || "The repository clone needs retrying.",
+          });
+        }
+        if (tracked?.phase === "done") {
+          db.recordRepoPresence({
+            repository: normalized,
+            environmentId,
+            projectId: project.projectId,
+            workspaceRoot: project.workspaceRoot,
+            title: project.title,
+            remoteUrl: withoutRemoteUrlCredentials(tracked.remoteUrl),
+            nowIso: yield* nowIsoEffect,
+          });
         }
         return {
           status:
@@ -1062,7 +1086,11 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           createdAt: yield* nowIsoEffect,
         }).pipe(
           Effect.mapError(
-            (cause) => new FleetError({ message: "Failed to start the repository clone.", cause }),
+            (cause) =>
+              new FleetError({
+                message: `Failed to start the repository clone: ${cause.message}`,
+                cause,
+              }),
           ),
         );
         projectId = result.projectId;
@@ -1086,7 +1114,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         projectId,
         workspaceRoot: destinationPath,
         title,
-        remoteUrl,
+        remoteUrl: withoutRemoteUrlCredentials(remoteUrl),
         nowIso,
       });
 
