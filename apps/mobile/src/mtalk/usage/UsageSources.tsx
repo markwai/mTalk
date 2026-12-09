@@ -106,7 +106,9 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
         </Text>
         {Object.entries(settings.usageLimitSources).map(([id, source]) => (
           <View key={id} className="flex-row items-center justify-between gap-2">
-            <Text className="text-sm text-foreground-muted">{source.label ?? source.url}</Text>
+            <Text className="min-w-0 flex-1 text-sm text-foreground-muted">
+              {source.label ?? source.url}
+            </Text>
             {source.kind === "cliproxy" ? (
               <HubAccountsButton
                 environmentId={environmentId}

@@ -12665,13 +12665,13 @@
   "e3149348ae6d1a75": "Anmeldung abbrechen",
   "876845af7eedf2a0": "Konto entfernen?",
   "dc3538d9ffd6a1f1": "Konto ausschalten?",
+  "688280f8a1e75025": "Ausschalten",
   "f10249027e25d81c": ["Konten in ", ["hub"]],
   "564c1e888336c98c": "Claude-Konto hinzufügen",
   "335b7b0a7fd097e5": "Codex-Konto hinzufügen",
   "e07f9354e39abd91": ["Eine ", ["provider"], "-Anmeldung wartet in ", ["hub"], "."],
   "efe494823426a7f9": "Erneut anmelden",
   "e0ba31a8b02bd1a8": "Einschalten",
-  "688280f8a1e75025": "Ausschalten",
   "c1b00df2e8be727a": "Melde dich mit dem Konto an, das du auf diesem Hub ausgewählt hast.",
   "f7d2b442af8877ab": "Melde dich mit dem neuen Konto an. Ist dein Browser bereits mit einem Konto dieses Hubs angemeldet, nutze ein privates Fenster.",
   "9b30b6b3bf211947": "Der Link konnte nicht geöffnet oder kopiert werden. Markiere ihn und kopiere ihn in deinen Browser.",
@@ -12681,6 +12681,7 @@
   "8e73b883d41d4102": "Aus",
   "d02d3885b7326a98": "Ein",
   "9f84e9e4766dd3b5": "In der Hub-Konfiguration festgelegt",
+  "4a35b53ac244b6f8": "Nicht über mTalk verwaltet",
   "cf9990d66f9f32b4": [
     "Nutzungshost ",
     {

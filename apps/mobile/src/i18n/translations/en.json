@@ -12421,13 +12421,13 @@
   "e3149348ae6d1a75": "Cancel sign-in",
   "876845af7eedf2a0": "Remove account?",
   "dc3538d9ffd6a1f1": "Turn off account?",
+  "688280f8a1e75025": "Turn off",
   "f10249027e25d81c": ["Accounts in ", ["hub"]],
   "564c1e888336c98c": "Add Claude account",
   "335b7b0a7fd097e5": "Add Codex account",
   "e07f9354e39abd91": ["A ", ["provider"], " sign-in is waiting in ", ["hub"], "."],
   "efe494823426a7f9": "Sign in again",
   "e0ba31a8b02bd1a8": "Turn on",
-  "688280f8a1e75025": "Turn off",
   "c1b00df2e8be727a": "Sign in with the account you selected on this hub.",
   "f7d2b442af8877ab": "Sign in as the new account. If your browser is signed in to one already on this hub, use a private window.",
   "9b30b6b3bf211947": "Could not open or copy the link. Select and copy it into your browser.",
@@ -12437,6 +12437,7 @@
   "8e73b883d41d4102": "Off",
   "d02d3885b7326a98": "On",
   "9f84e9e4766dd3b5": "Set in hub config",
+  "4a35b53ac244b6f8": "Not managed from mTalk",
   "cf9990d66f9f32b4": [
     "Usage host ",
     {

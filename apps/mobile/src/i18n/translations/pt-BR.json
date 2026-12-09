@@ -12630,13 +12630,13 @@
   "e3149348ae6d1a75": "Cancelar login",
   "876845af7eedf2a0": "Remover conta?",
   "dc3538d9ffd6a1f1": "Desativar conta?",
+  "688280f8a1e75025": "Desativar",
   "f10249027e25d81c": ["Contas em ", ["hub"]],
   "564c1e888336c98c": "Adicionar conta Claude",
   "335b7b0a7fd097e5": "Adicionar conta Codex",
   "e07f9354e39abd91": ["Um login do ", ["provider"], " está aguardando em ", ["hub"], "."],
   "efe494823426a7f9": "Entrar novamente",
   "e0ba31a8b02bd1a8": "Ativar",
-  "688280f8a1e75025": "Desativar",
   "c1b00df2e8be727a": "Entre com a conta que você selecionou neste hub.",
   "f7d2b442af8877ab": "Entre com a nova conta. Se o navegador já estiver usando uma conta deste hub, use uma janela privada.",
   "9b30b6b3bf211947": "Não foi possível abrir ou copiar o link. Selecione e copie no navegador.",
@@ -12646,6 +12646,7 @@
   "8e73b883d41d4102": "Desativado",
   "d02d3885b7326a98": "Ativado",
   "9f84e9e4766dd3b5": "Definido na configuração do hub",
+  "4a35b53ac244b6f8": "Não gerenciado pelo mTalk",
   "cf9990d66f9f32b4": [
     "O host de uso ",
     {

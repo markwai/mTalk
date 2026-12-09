@@ -50,8 +50,6 @@ const AuthFile = Schema.Struct({
   source: Schema.optional(Schema.String),
   runtime_only: Schema.optional(Schema.Boolean),
   oauth_provider: Schema.optional(Schema.String),
-  updated_at: Schema.optional(Schema.String),
-  modtime: Schema.optional(Schema.String),
   provider: Schema.String,
   email: Schema.optional(Schema.String),
   disabled: Schema.optional(Schema.Boolean),
@@ -471,8 +469,16 @@ export function safeHubAccountError(payload: unknown, status: number): string {
       return "Sign in with the account you selected on this hub.";
     case "auth file not found":
       return "That account changed on the hub; the list is refreshed.";
+    case "Timeout waiting for OAuth callback":
+      return "The sign-in timed out; start again.";
+    case "Bad request":
+      return "The provider declined sign-in; start again.";
+    case "Failed to exchange authorization code for tokens":
+      return "The provider did not accept the sign-in; start again.";
+    case "State code error":
+      return "That address belongs to another sign-in attempt.";
     case "Authentication failed":
-      return "Sign-in failed; try again.";
+      return "The sign-in failed; start again.";
     case "Failed to save authentication tokens":
       return "The hub could not save the sign-in.";
     case "Credential saved to storage, but runtime did not adopt the new credential version":
@@ -480,14 +486,33 @@ export function safeHubAccountError(payload: unknown, status: number): string {
     case "Credential saved to storage, but was not registered in active runtime":
       return "The saved credential is missing from the running hub.";
     default:
-      return `The hub refused (HTTP ${status})`;
+      return status === 200
+        ? "The sign-in failed; start again."
+        : `The hub refused (HTTP ${status})`;
   }
 }
+
+const refusedKey = (url: string, key: string) => JSON.stringify([url, key]);
 
 export const makeCliproxyApi = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
   const digest = yield* Digest.Digest;
-  const refused = new Map<string, { key: string; message: string }>();
+  const refused = new Map<string, string>();
+  const versions = new Map<string, string>();
+  const hubUrl = (hub: CliproxyHub) => {
+    const base = new URL(hub.url);
+    // Users often paste the hub's web panel URL, which ends in management.html.
+    base.pathname = base.pathname.replace(/(\/management\.html)?\/?$/i, "/");
+    base.search = "";
+    base.hash = "";
+    return base.toString();
+  };
+  const targetedRecovery = (version: string | undefined) => {
+    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version ?? "");
+    if (!match) return false;
+    const [major, minor, patch] = match.slice(1).map(Number);
+    return major! > 8 || (major === 8 && (minor! > 0 || patch! >= 48));
+  };
 
   const management = Effect.fn("CliproxyApi.management")(function* (
     hub: CliproxyHub,
@@ -500,20 +525,18 @@ export const makeCliproxyApi = Effect.gen(function* () {
       readonly probe?: boolean;
     },
   ) {
-    const blocked = refused.get(hub.url);
-    if (blocked?.key === hub.managementKey)
-      return yield* new UsageLimitSourceError({ detail: blocked.message });
     const url = yield* Effect.try({
       try: () => {
-        const base = new URL(hub.url);
-        // Users often paste the hub's web panel URL, which ends in management.html.
-        base.pathname = base.pathname.replace(/(\/management\.html)?\/?$/i, "/");
+        const base = new URL(hubUrl(hub));
         if (!/^https?:$/.test(base.protocol) || base.username || base.password)
           throw new Error("Invalid hub URL");
         return new URL(`${options?.v8 ? "v8" : "v0"}/management/${path}`, base).toString();
       },
       catch: () => new UsageLimitSourceError({ detail: "The hub URL is not valid." }),
     });
+    const cacheKey = refusedKey(hubUrl(hub), hub.managementKey);
+    const blocked = refused.get(cacheKey);
+    if (blocked) return yield* new UsageLimitSourceError({ detail: blocked });
     const request = HttpClientRequest.make(
       options?.method ?? (body === undefined ? "GET" : "POST"),
     )(url).pipe(HttpClientRequest.setHeader("Authorization", `Bearer ${hub.managementKey}`));
@@ -523,9 +546,11 @@ export const makeCliproxyApi = Effect.gen(function* () {
         Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
         Effect.flatMap(
           Effect.fnUntraced(function* (response) {
-            if (response.status === 401 || response.status === 403) {
-              const message = `The hub refused (HTTP ${response.status})`;
-              refused.set(hub.url, { key: hub.managementKey, message });
+            versions.set(hubUrl(hub), response.headers["x-cpa-version"] ?? "");
+            if (response.status === 401) {
+              const message =
+                "The hub refused the management key. Update the key in this hub's settings.";
+              refused.set(cacheKey, message);
               return yield* new UsageLimitSourceError({ detail: message });
             }
             if (options?.probe && response.status === 404) return undefined;
@@ -766,7 +791,11 @@ export const makeCliproxyApi = Effect.gen(function* () {
         () => new UsageLimitSourceError({ detail: "The hub could not list accounts." }),
       ),
     );
-    return { files: files.files, v8: v8 !== undefined };
+    return {
+      files: files.files,
+      v8: v8 !== undefined,
+      targetedRecovery: targetedRecovery(versions.get(hubUrl(hub))),
+    };
   });
   const setDisabled = (hub: CliproxyHub, name: string, disabled: boolean, v8: boolean) =>
     management(

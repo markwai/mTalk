@@ -1,3 +1,4 @@
+import { useMessageTimeFormatter } from "../../features/threads/useMessageTimeFormatter";
 import { useNowMinuteMs } from "../../lib/clock";
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -15,13 +16,16 @@ import {
   hubAccountName,
   hubCooldownLabel,
   hubProviderLabel,
+  hubCooldownCurrent,
+  hubWaitingProviders,
+  type HubAccountAction,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { T, useGT, useMessages } from "gt-react-native";
 import * as Clipboard from "expo-clipboard";
-import { useEffect, useState } from "react";
-import { TextInput, View } from "react-native";
-import { AppText as Text } from "../../components/ui/AppText";
+import { useEffect, useRef, useState } from "react";
+import { View } from "react-native";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
@@ -73,7 +77,15 @@ function PendingSignIn({
 }) {
   const gt = useGT();
   const [pasted, setPasted] = useState("");
+  const formatTime = useMessageTimeFormatter();
   const [linkError, setLinkError] = useState(false);
+  const [copied, setCopied] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears transient clipboard feedback after a successful copy
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
   return (
     <View className="gap-3 rounded-xl bg-grouped-card p-4">
       <Text className="text-sm text-foreground">
@@ -88,7 +100,7 @@ function PendingSignIn({
           </T>
         )}
       </Text>
-      <Text className="text-xs text-foreground-muted">{gt`Waiting for ${{ provider: session.provider === "claude" ? "Claude" : "Codex" }} sign-in. Expires at ${{ time: new Date(session.expiresAt).toLocaleTimeString() }}.`}</Text>
+      <Text className="text-xs text-foreground-muted">{gt`Waiting for ${{ provider: hubProviderLabel(session.provider) }} sign-in. Expires at ${{ time: formatTime(session.expiresAt) }}.`}</Text>
       {session.url ? (
         <>
           <Text selectable numberOfLines={2} className="text-xs text-foreground-muted">
@@ -102,10 +114,15 @@ function PendingSignIn({
               }}
             />
             <Button
-              label={gt`Copy`}
-              onPress={() =>
-                void Clipboard.setStringAsync(session.url!).catch(() => setLinkError(true))
-              }
+              label={copied ? gt`Copied` : gt`Copy`}
+              onPress={async () => {
+                setLinkError(false);
+                setCopied(false);
+                await Clipboard.setStringAsync(session.url!).then(
+                  () => setCopied(true),
+                  () => setLinkError(true),
+                );
+              }}
             />
           </View>
         </>
@@ -115,7 +132,7 @@ function PendingSignIn({
           <T>Could not open or copy the link. Select and copy it into your browser.</T>
         </Text>
       ) : null}
-      <TextInput
+      <AppTextInput
         className="min-h-11 rounded-xl border border-border-subtle px-3 text-foreground"
         accessibilityLabel={gt`Paste the address the browser ended on`}
         placeholder={gt`Paste the address the browser ended on`}
@@ -155,6 +172,8 @@ export function HubAccountsScreen({
   const command = useAtomCommand(usageSourceAtoms.accountCommand, { reportFailure: false });
   const [snapshot, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
+  const pollingRef = useRef(false);
+  const formatTime = useMessageTimeFormatter();
   const [blocked, setBlocked] = useState(false);
   const [pollError, setPollError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -188,13 +207,14 @@ export function HubAccountsScreen({
       else await load();
       if (input.action !== "status" || result.value.message)
         setNotice(result.value.message ?? null);
-    } else if (usageCommandError(result, m)?.includes("That account changed")) {
+    } else if (!polling) {
       const refreshed = await read({ environmentId, input: { sourceId } });
       if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
   const poll = useStableCallback(async () => {
-    if (!snapshot || busy || !canManage) return;
+    if (!snapshot || busy || !canManage || pollingRef.current) return;
+    pollingRef.current = true;
     for (const session of snapshot.pending)
       await run({
         sourceId,
@@ -202,34 +222,29 @@ export function HubAccountsScreen({
         action: "status",
         sessionId: session.id,
       });
+    pollingRef.current = false;
   });
-  const pendingKey = snapshot?.pending.map((entry) => entry.id).join(",") ?? "";
+  const pendingKey = snapshot?.pending.map((entry) => `${entry.id}:${!!entry.url}`).join(",") ?? "";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while the native route is mounted; the Mac never re-sends a refused key, so polling through errors is safe
   useEffect(() => {
     if (!pendingKey || !canManage || blocked) return;
+    void poll();
     const timer = setInterval(() => void poll(), 2000);
     return () => clearInterval(timer);
   }, [pendingKey, canManage, blocked, poll]);
-  const waiting = new Set(
-    [...(snapshot?.pending ?? []), ...(snapshot?.waitingElsewhere ?? [])].map(
-      (session) => session.provider,
-    ),
-  );
-  const act = (input: Omit<HubAccountsCommand, "sourceId" | "hubRevision">) =>
-    snapshot
-      ? run({ ...input, sourceId, hubRevision: snapshot.hubRevision } as HubAccountsCommand)
-      : Promise.resolve();
+  const waiting = hubWaitingProviders(snapshot);
+  const act = (input: HubAccountAction) =>
+    snapshot ? run({ ...input, sourceId, hubRevision: snapshot.hubRevision }) : Promise.resolve();
   const accountAction = (
     account: HubAccount,
     action: "remove" | "clearCooldown" | "setDisabled",
     disabled = false,
   ) =>
     act({
-      action,
       accountId: account.id,
       revision: account.revision,
-      ...(action === "setDisabled" ? { disabled } : {}),
-    } as Omit<HubAccountsCommand, "sourceId" | "hubRevision">);
+      ...(action === "setDisabled" ? { action, disabled } : { action }),
+    });
   const confirm = (account: HubAccount, removing: boolean) => {
     if (!snapshot) return;
     Dialog.alert(
@@ -238,7 +253,7 @@ export function HubAccountsScreen({
       [
         { text: gt`Cancel`, style: "cancel" },
         {
-          text: gt`Confirm`,
+          text: removing ? gt`Remove` : gt`Turn off`,
           style: "destructive",
           onPress: () => void accountAction(account, removing ? "remove" : "setDisabled", true),
         },
@@ -249,6 +264,8 @@ export function HubAccountsScreen({
     <SettingsScreen title={gt`Hub accounts`}>
       <ScreenScrollView
         className="flex-1"
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="gap-4 p-5 pb-12"
       >
@@ -288,12 +305,7 @@ export function HubAccountsScreen({
                     key={provider}
                     label={provider === "claude" ? gt`Add Claude account` : gt`Add Codex account`}
                     disabled={busy || waiting.has(provider)}
-                    onPress={() =>
-                      void act({ action: "start", provider } as Omit<
-                        HubAccountsCommand,
-                        "sourceId" | "hubRevision"
-                      >)
-                    }
+                    onPress={() => void act({ action: "start", provider })}
                   />
                 ))}
               </View>
@@ -305,9 +317,7 @@ export function HubAccountsScreen({
                     session={session}
                     target={snapshot.accounts.find((account) => account.id === session.targetId)}
                     busy={busy}
-                    run={(input) =>
-                      act(input as Omit<HubAccountsCommand, "sourceId" | "hubRevision">)
-                    }
+                    run={(input) => act(input)}
                   />
                 ))
               : null}
@@ -345,15 +355,19 @@ export function HubAccountsScreen({
                 <Text className="text-xs text-foreground-muted">
                   {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
                 </Text>
-                {account.state?.cooldownUntil ? (
-                  <Text className="text-xs text-foreground-muted">{gt`Cooling down until ${{ time: new Date(account.state.cooldownUntil).toLocaleString() }}`}</Text>
+                {hubCooldownCurrent(account, now) ? (
+                  <Text className="text-xs text-foreground-muted">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</Text>
                 ) : null}
                 {account.error ? (
                   <Text className="text-xs text-danger-foreground">{account.error}</Text>
                 ) : null}
                 {!account.configurable ? (
                   <Text className="text-xs text-foreground-muted">
-                    <T>Set in hub config</T>
+                    {account.readOnly === "config" ? (
+                      <T>Set in hub config</T>
+                    ) : (
+                      <T>Not managed from mTalk</T>
+                    )}
                   </Text>
                 ) : canManage && !blocked ? (
                   <View className="flex-row flex-wrap items-center gap-2">
@@ -361,13 +375,13 @@ export function HubAccountsScreen({
                     (account.provider === "claude" || account.provider === "codex") ? (
                       <Button
                         label={gt`Sign in again`}
-                        disabled={busy}
+                        disabled={busy || waiting.has(account.provider)}
                         onPress={() =>
                           void act({
                             action: "start",
-                            provider: account.provider,
+                            provider: account.provider === "claude" ? "claude" : "codex",
                             target: account,
-                          } as Omit<HubAccountsCommand, "sourceId" | "hubRevision">)
+                          })
                         }
                       />
                     ) : null}
@@ -380,13 +394,9 @@ export function HubAccountsScreen({
                           : confirm(account, false)
                       }
                     />
-                    {account.state?.cooldownUntil ? (
+                    {hubCooldownCurrent(account, now) ? (
                       <Button
-                        label={hubCooldownLabel(
-                          account,
-                          (iso) => new Date(iso).toLocaleString(),
-                          m,
-                        )}
+                        label={hubCooldownLabel(account, formatTime, now, m)}
                         disabled={busy}
                         onPress={() => void accountAction(account, "clearCooldown")}
                       />

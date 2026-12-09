@@ -426,12 +426,12 @@ const SETTINGS_SCREENS = {
     linking: "settings/diagnostics",
     options: settingsPage(),
   }),
-  // These params snapshot the tap time, local filters, and freshly aggregated pools.
-  // A linking path would round-trip them as URL query strings and preserve stale values.
   SettingsHubAccounts: createNativeStackScreen({
     screen: HubAccountsScreen,
     options: settingsPage(),
   }),
+  // These params snapshot the tap time, local filters, and freshly aggregated pools.
+  // A linking path would round-trip them as URL query strings and preserve stale values.
   SettingsUsageAccount: createNativeStackScreen({
     screen: UsageLimitAccountScreen,
     options: settingsPage(),

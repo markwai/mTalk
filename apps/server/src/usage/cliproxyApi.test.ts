@@ -1,11 +1,14 @@
+// @effect-diagnostics nodeBuiltinImport:off -- The redirect fixture must exercise real HTTP transport behavior.
+import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 
-import { makeCliproxyApi } from "./cliproxyApi.ts";
+import { makeCliproxyApi, safeHubAccountError } from "./cliproxyApi.ts";
 
 const config = {
   kind: "cliproxy",
@@ -198,7 +201,9 @@ describe("CLIProxyAPI hub failures", () => {
         Effect.provide(NodeCrypto.layer),
       );
       const error = yield* Effect.flip(api.readAccounts(config));
-      expect(error.detail).toContain("401");
+      expect(error.detail).toBe(
+        "The hub refused the management key. Update the key in this hub's settings.",
+      );
       expect(error.detail).not.toContain("management-secret");
     }),
   );
@@ -729,7 +734,11 @@ it.effect("probes v8, uses PATCH and encodes exactly one credential in DELETE", 
   );
   return Effect.gen(function* () {
     const api = yield* makeCliproxyApi;
-    expect(yield* api.accountFiles(config)).toEqual({ files: [], v8: true });
+    expect(yield* api.accountFiles(config)).toEqual({
+      files: [],
+      v8: true,
+      targetedRecovery: false,
+    });
     yield* api.setDisabled(config, "one.json", true, true);
     yield* api.remove(config, "odd &all=true?#.json", true);
     const deletion = new URL(requests[2]!.url);
@@ -742,7 +751,11 @@ it.effect("probes v8, uses PATCH and encodes exactly one credential in DELETE", 
     expect(deletion.searchParams.has("all")).toBe(false);
     expect([...deletion.searchParams.keys()]).toEqual(["name"]);
     v8 = false;
-    expect(yield* api.accountFiles(config)).toEqual({ files: [], v8: false });
+    expect(yield* api.accountFiles(config)).toEqual({
+      files: [],
+      v8: false,
+      targetedRecovery: false,
+    });
     yield* api.remove(config, "one.json", false);
     expect(new URL(requests.at(-1)!.url).pathname).toBe("/v0/management/auth-files");
   }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
@@ -764,10 +777,10 @@ it.effect(
     return Effect.gen(function* () {
       const api = yield* makeCliproxyApi;
       expect((yield* api.accountFiles(config).pipe(Effect.flip)).detail).toBe(
-        "The hub refused (HTTP 401)",
+        "The hub refused the management key. Update the key in this hub's settings.",
       );
       expect((yield* api.accountFiles(config).pipe(Effect.flip)).detail).toBe(
-        "The hub refused (HTTP 401)",
+        "The hub refused the management key. Update the key in this hub's settings.",
       );
       expect(count).toBe(1);
       yield* api.accountFiles({ ...config, managementKey: "changed" }).pipe(Effect.flip);
@@ -795,3 +808,106 @@ it.effect.each([
     );
   }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
 });
+
+it.effect("recovers from 403 and remembers every refused key across normalized hub URLs", () => {
+  let count = 0;
+  let status = 403;
+  const http = HttpClient.make((request) =>
+    Effect.sync(() => {
+      count += 1;
+      return HttpClientResponse.fromWeb(request, Response.json({ files: [] }, { status }));
+    }),
+  );
+  return Effect.gen(function* () {
+    const api = yield* makeCliproxyApi;
+    yield* api.accountFiles(config).pipe(Effect.flip);
+    status = 200;
+    expect((yield* api.accountFiles(config)).files).toEqual([]);
+    status = 401;
+    for (const managementKey of ["bad-a", "bad-b", "bad-a", "bad-b"])
+      yield* api
+        .accountFiles({
+          ...config,
+          managementKey,
+          url: count % 2 ? `${config.url}/management.html?tab=accounts` : `${config.url}/`,
+        })
+        .pipe(Effect.flip);
+    expect(count).toBe(4);
+  }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+});
+
+it.effect.each([
+  ["Timeout waiting for OAuth callback", "The sign-in timed out; start again."],
+  ["Bad request", "The provider declined sign-in; start again."],
+  [
+    "Failed to exchange authorization code for tokens",
+    "The provider did not accept the sign-in; start again.",
+  ],
+  ["State code error", "That address belongs to another sign-in attempt."],
+  ["private unknown error", "The sign-in failed; start again."],
+] as const)("maps sign-in status safely: %s", ([error, expected]) =>
+  Effect.sync(() => {
+    expect(safeHubAccountError({ error }, 200)).toBe(expected);
+  }),
+);
+
+it.live("refuses a real HTTP 307 without sending the callback body to its target", () =>
+  Effect.gen(function* () {
+    let targetRequests = 0;
+    const target = yield* Effect.acquireRelease(
+      Effect.promise(
+        () =>
+          new Promise<NodeHttp.Server>((resolve) => {
+            const server = NodeHttp.createServer((_request, response) => {
+              targetRequests += 1;
+              response.end("{}");
+            });
+            server.listen(0, "127.0.0.1", () => resolve(server));
+          }),
+      ),
+      (server) =>
+        Effect.promise(
+          () =>
+            new Promise<void>((resolve, reject) =>
+              server.close((error) => (error ? reject(error) : resolve())),
+            ),
+        ),
+    );
+    const targetAddress = target.address();
+    if (!targetAddress || typeof targetAddress === "string") throw new Error("Missing test port");
+    const redirect = yield* Effect.acquireRelease(
+      Effect.promise(
+        () =>
+          new Promise<NodeHttp.Server>((resolve) => {
+            const server = NodeHttp.createServer((_request, response) => {
+              response.writeHead(307, {
+                Location: `http://127.0.0.1:${targetAddress.port}/callback`,
+              });
+              response.end();
+            });
+            server.listen(0, "127.0.0.1", () => resolve(server));
+          }),
+      ),
+      (server) =>
+        Effect.promise(
+          () =>
+            new Promise<void>((resolve, reject) =>
+              server.close((error) => (error ? reject(error) : resolve())),
+            ),
+        ),
+    );
+    const address = redirect.address();
+    if (!address || typeof address === "string") throw new Error("Missing test port");
+    const api = yield* makeCliproxyApi;
+    const result = yield* api
+      .submitCallback(
+        { url: `http://127.0.0.1:${address.port}`, managementKey: "test" },
+        "claude",
+        "http://localhost/?state=s&code=private",
+        true,
+      )
+      .pipe(Effect.result);
+    expect(result._tag).toBe("Failure");
+    expect(targetRequests).toBe(0);
+  }).pipe(Effect.provide(Layer.mergeAll(FetchHttpClient.layer, NodeCrypto.layer))),
+);

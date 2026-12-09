@@ -289,6 +289,7 @@ export const make = Effect.gen(function* () {
   }, refreshLock.withPermits(1));
 
   const hubAccounts = yield* makeHubAccounts({
+    api,
     lock: refreshLock,
     changed: Effect.fn("UsageLimitSources.hubAccountsChanged")(function* (id, config) {
       const snapshot = yield* readSource(id, config);

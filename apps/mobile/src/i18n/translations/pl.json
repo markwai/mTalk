@@ -13661,13 +13661,13 @@
   "e3149348ae6d1a75": "Anuluj logowanie",
   "876845af7eedf2a0": "Usunąć konto?",
   "dc3538d9ffd6a1f1": "Wyłączyć konto?",
+  "688280f8a1e75025": "Wyłącz",
   "f10249027e25d81c": ["Konta w ", ["hub"]],
   "564c1e888336c98c": "Dodaj konto Claude",
   "335b7b0a7fd097e5": "Dodaj konto Codex",
   "e07f9354e39abd91": ["Logowanie do ", ["provider"], " czeka w ", ["hub"], "."],
   "efe494823426a7f9": "Zaloguj się ponownie",
   "e0ba31a8b02bd1a8": "Włącz",
-  "688280f8a1e75025": "Wyłącz",
   "c1b00df2e8be727a": "Zaloguj się na konto wybrane na tym hubie.",
   "f7d2b442af8877ab": "Zaloguj się na nowe konto. Jeśli przeglądarka jest już zalogowana na konto z tego huba, użyj okna prywatnego.",
   "9b30b6b3bf211947": "Nie można otworzyć ani skopiować linku. Zaznacz go i skopiuj do przeglądarki.",
@@ -13677,6 +13677,7 @@
   "8e73b883d41d4102": "Wyłączone",
   "d02d3885b7326a98": "Włączone",
   "9f84e9e4766dd3b5": "Ustawione w konfiguracji huba",
+  "4a35b53ac244b6f8": "Nie jest zarządzane z mTalk",
   "cf9990d66f9f32b4": [
     "Host użycia ",
     {

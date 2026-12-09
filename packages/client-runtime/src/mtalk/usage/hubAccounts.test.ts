@@ -1,6 +1,13 @@
 import type { HubAccount, HubAccountsSnapshot } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
-import { hubAccountConfirmation, hubAccountDetails, hubCooldownLabel } from "./hubAccounts.ts";
+import {
+  hubAccountConfirmation,
+  hubAccountDetails,
+  hubCooldownLabel,
+  hubAccountName,
+  hubCooldownCurrent,
+  hubWaitingProviders,
+} from "./hubAccounts.ts";
 
 const account = (overrides: Partial<HubAccount> = {}): HubAccount => ({
   id: "a.json",
@@ -24,7 +31,7 @@ describe("hub account copy", () => {
     const cooling = account({
       id: "b.json",
       email: "b@example.com",
-      state: { cooldownUntil: "2026-12-08T13:00:00Z" } as HubAccount["state"],
+      cooldownUntil: "2026-12-08T13:00:00Z",
     });
     expect(hubAccountConfirmation(snapshot([a, cooling]), a, true, now)).toContain(
       "New Claude requests through this hub will fail until another account is added.",
@@ -37,16 +44,34 @@ describe("hub account copy", () => {
 
   it("says a spent window will cool down again, and skips a missing plan", () => {
     expect(
-      hubCooldownLabel(account({ state: { windows: [] } as unknown as HubAccount["state"] }), at),
+      hubCooldownLabel(
+        account({ state: { windows: [] } as unknown as HubAccount["state"] }),
+        at,
+        0,
+      ),
     ).toBe("Clear cooldown");
     const spent = account({
       state: {
         windows: [{ usedPercent: 100, resetsAt: "2026-12-09T00:00:00Z" }],
       } as unknown as HubAccount["state"],
     });
-    expect(hubCooldownLabel(spent, at)).toBe(
+    expect(hubCooldownLabel(spent, at, 0)).toBe(
       "Clear anyway: it will cool down again until at 2026-12-09T00:00:00Z",
     );
+    expect(hubCooldownLabel(spent, at, Date.parse("2026-12-09T00:00:00Z"))).toBe("Clear cooldown");
     expect(hubAccountDetails(account({ provider: "codex" }))).toBe("Codex");
+    expect(hubAccountName(account({ tag: "workspace" }))).toBe("a@example.com · workspace");
+    expect(
+      hubCooldownCurrent(
+        account({ cooldownUntil: "2026-12-09T00:00:00Z" }),
+        Date.parse("2026-12-09T00:00:00Z"),
+      ),
+    ).toBe(false);
+    expect(
+      hubWaitingProviders({
+        pending: [{ provider: "claude" }],
+        waitingElsewhere: [{ provider: "codex" }],
+      } as unknown as HubAccountsSnapshot),
+    ).toEqual(new Set(["claude", "codex"]));
   });
 });

@@ -18,7 +18,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Settings from "../serverSettings.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
-import { hubAccountState } from "../mtalk/usage/hubAccountState.ts";
+import { cooldownEnd, hubAccountState } from "../mtalk/usage/hubAccountState.ts";
 import { makeCliproxyApi, safeHubAccountError } from "./cliproxyApi.ts";
 
 const credentialKey = (value: unknown) => JSON.stringify(value);
@@ -69,29 +69,14 @@ export function validateHubCallback(raw: string, state: string): string | null {
   return null;
 }
 
-function changedCredential(
-  before: ReadonlyArray<Credential>,
-  after: ReadonlyArray<Credential>,
-  id?: string,
-) {
-  return (
-    after.find((account) => account.id === id) ??
-    after.find(
-      (account) => !before.some((old) => old.id === account.id && old.name === account.name),
-    ) ??
-    after.find((account) => {
-      const old = before.find((old) => old.id === account.id && old.name === account.name);
-      return old && (old.updated_at !== account.updated_at || old.modtime !== account.modtime);
-    })
-  );
-}
-
 /** Shares usage refresh serialization so an older reading cannot overwrite a completed mutation. */
 export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options: {
+  readonly api: Effect.Success<typeof makeCliproxyApi>;
   readonly lock: Semaphore.Semaphore;
   readonly changed: (id: UsageLimitSourceId, config: UsageLimitSourceConfig) => Effect.Effect<void>;
 }) {
-  const api = yield* makeCliproxyApi;
+  const api = options.api;
+  const snapshots = new Map<UsageLimitSourceId, HubAccountsSnapshot>();
   const random = yield* SecureRandom.SecureRandom;
   const hubRevisions = new Map<string, { url: string; key: string; revision: string }>();
   const settings = yield* Settings.ServerSettingsService;
@@ -141,13 +126,25 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
       account.email,
       account.id_token?.chatgpt_account_id,
       account.disabled ?? false,
-      account.updated_at,
-      account.modtime,
-      account.unavailable === true,
-      hubAccountState(account)?.cooldownUntil,
     ]);
   const accountView = (account: Credential, at: number): HubAccount => {
     const state = hubAccountState(account, at);
+    const configurable =
+      !account.runtime_only &&
+      account.source === "file" &&
+      !account.oauth_provider &&
+      [
+        "claude",
+        "codex",
+        "xai",
+        "antigravity",
+        "kimi",
+        "kimi-ai",
+        "devin",
+        "meta",
+        "copilot",
+      ].includes(account.provider);
+    const until = cooldownEnd(account.cooldowns);
     return {
       id: account.id,
       name: account.name ?? account.id,
@@ -156,21 +153,11 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
       workspaceId: account.id_token?.chatgpt_account_id,
       plan: state?.plan,
       disabled: account.disabled ?? false,
-      configurable:
-        !account.runtime_only &&
-        account.source === "file" &&
-        !account.oauth_provider &&
-        [
-          "claude",
-          "codex",
-          "xai",
-          "antigravity",
-          "kimi",
-          "kimi-ai",
-          "devin",
-          "meta",
-          "copilot",
-        ].includes(account.provider),
+      configurable,
+      ...(!configurable
+        ? { readOnly: account.source === "config" ? ("config" as const) : ("unsupported" as const) }
+        : {}),
+      ...(until && Date.parse(until) > at ? { cooldownUntil: until } : {}),
       revision: credentialRevision(account),
       state: state ? { ...state, statusMessage: undefined, errorText: undefined } : undefined,
       ...(account.status === "error" || (account.unavailable === true && !account.disabled)
@@ -185,11 +172,11 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
     showLinks = false,
   ): Effect.fn.Return<HubAccountsSnapshot> {
     const at = yield* now;
-    return {
+    const view: HubAccountsSnapshot = {
       sourceId,
       hubRevision: hub.revision,
       label: hub.config.label ?? new URL(hub.config.url).host,
-      targetedRecovery: files.v8,
+      targetedRecovery: files.targetedRecovery,
       notice: [...finished.values()]
         .filter((entry) => entry.sourceId === sourceId && entry.at > at - 60_000)
         .at(-1)?.message,
@@ -202,7 +189,22 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
           provider: entry.signIn.provider,
           label: entry.label,
         })),
-      accounts: files.files.map((account) => accountView(account, at)),
+      accounts: files.files.map((account) => ({
+        ...accountView(account, at),
+        ...(files.files.some(
+          (other) =>
+            other.id !== account.id &&
+            other.provider === account.provider &&
+            other.email === account.email,
+        )
+          ? {
+              tag:
+                account.id_token?.chatgpt_account_id ??
+                /^claude-([^-]+)-/.exec(account.name ?? account.id)?.[1] ??
+                account.id,
+            }
+          : {}),
+      })),
       pending: [...pending.values()]
         .filter((entry) => entry.signIn.sourceId === sourceId)
         .map((entry) => ({
@@ -210,6 +212,8 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
           ...(!showLinks || entry.cancelling ? { url: undefined } : {}),
         })),
     };
+    snapshots.set(sourceId, view);
+    return view;
   });
   const assertHub = Effect.fn("HubAccounts.assertHub")(function* (
     sourceId: UsageLimitSourceId,
@@ -227,25 +231,20 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
   ) {
     const hub = yield* assertHub(entry.signIn.sourceId, entry.hubRevision);
     let files = yield* readFiles(hub.hub);
-    const account = changedCredential(
-      entry.before,
-      files.files,
-      response.auth_id ?? entry.target?.id,
+    const providerAccounts = files.files.filter(
+      (account) => account.provider === entry.signIn.provider,
     );
+    const id = response.auth_id ?? entry.target?.id;
+    const account =
+      id !== undefined
+        ? providerAccounts.find((account) => account.id === id)
+        : providerAccounts.find((account) => !entry.before.some((old) => old.id === account.id));
     const changed =
-      account &&
-      ((response.status === "ok" && !cancelled) ||
-        response.saved ||
-        !entry.before.some(
-          (old) =>
-            old.id === account.id &&
-            old.name === account.name &&
-            old.updated_at === account.updated_at &&
-            old.modtime === account.modtime,
-        ));
-    let message = cancelled
-      ? "Sign-in cancelled."
-      : "Sign-in completed. The hub's account list is refreshed.";
+      !response.cancelled && (response.saved === true || (response.status === "ok" && !cancelled));
+    let message =
+      cancelled || response.cancelled
+        ? "Sign-in cancelled."
+        : "Sign-in completed; an account already on this hub was refreshed.";
     if (changed && account) {
       if (entry.target?.disabled && account.disabled !== true) {
         if (
@@ -260,19 +259,17 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         files = yield* readFiles(hub.hub);
       }
       const name = account.email ?? account.name ?? account.id;
-      const existed = entry.before.some(
-        (old) => old.id === account.id && old.name === account.name,
-      );
+      const existed = entry.before.some((old) => old.id === account.id);
       message = existed
         ? `${name} was already on this hub; its sign-in was refreshed`
         : `Added ${name}`;
       if (entry.target?.disabled) message += ". It stays off.";
     }
-    if (response.saved && response.adopted === false)
+    if (!response.cancelled && response.saved && response.adopted === false)
       message = KNOWN_ADOPTION_ERRORS.has(response.adoption_error ?? "")
         ? `Saved, but the hub could not load it: ${safeHubAccountError({ error: response.adoption_error }, 200)}`
         : "Saved, but the hub could not load it.";
-    else if (response.status === "error" && !cancelled)
+    else if (!response.saved && response.status === "error" && !cancelled)
       message = safeHubAccountError(response, 200);
     pending.delete(entry.signIn.provider);
     finished.set(entry.signIn.id, { sourceId: entry.signIn.sourceId, message, at: yield* now });
@@ -281,17 +278,6 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
   });
   const poll = Effect.fn("HubAccounts.signInStatus")(function* (entry: Pending, cancel = false) {
     const hub = yield* assertHub(entry.signIn.sourceId, entry.hubRevision);
-    if (cancel && !entry.cancelling) {
-      // Cancel can lose to a save already in progress; keep observing that save to its outcome.
-      const response = yield* api.cancelSignIn(hub.hub, entry.state, entry.v8).pipe(
-        Effect.flatMap(decodeOAuth),
-        Effect.mapError(
-          () => new HubAccountsError({ message: "The hub could not cancel the sign-in." }),
-        ),
-      );
-      entry.cancelling = true;
-      if (response.cancelled) return yield* finish(entry, response, true);
-    }
     const response = yield* api.signInStatus(hub.hub, entry.state, entry.v8).pipe(
       Effect.flatMap(decodeOAuth),
       Effect.mapError(
@@ -302,7 +288,20 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
           }),
       ),
     );
-    if (response.status === "wait") return undefined;
+    if (response.status === "wait") {
+      if (cancel && !entry.cancelling) {
+        // Cancel can lose to a save already in progress; keep observing that save to its outcome.
+        const response = yield* api.cancelSignIn(hub.hub, entry.state, entry.v8).pipe(
+          Effect.flatMap(decodeOAuth),
+          Effect.mapError(
+            () => new HubAccountsError({ message: "The hub could not cancel the sign-in." }),
+          ),
+        );
+        entry.cancelling = true;
+        if (response.cancelled) return yield* finish(entry, response, true);
+      }
+      return undefined;
+    }
     return yield* finish(
       entry,
       response,
@@ -312,9 +311,54 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
   const list = Effect.fn("HubAccounts.list")(function* ({ sourceId }: HubAccountsInput) {
     const hub = yield* getHub(sourceId);
     return yield* snapshot(sourceId, hub, yield* readFiles(hub.hub));
-  }, options.lock.withPermits(1));
+  });
   const command = Effect.fn("HubAccounts.command")(
     function* (input: HubAccountsCommand): Effect.fn.Return<HubAccountsResult, HubAccountsError> {
+      if ("sessionId" in input && input.action !== "callback") {
+        const entry = [...pending.values()].find(
+          (entry) =>
+            entry.signIn.id === input.sessionId && entry.signIn.sourceId === input.sourceId,
+        );
+        let message =
+          finished.get(input.sessionId)?.sourceId === input.sourceId
+            ? finished.get(input.sessionId)?.message
+            : undefined;
+        if (entry) {
+          const result = yield* poll(
+            entry,
+            input.action === "cancel" || Date.parse(entry.signIn.expiresAt) <= (yield* now),
+          ).pipe(Effect.result);
+          if (result._tag === "Failure") {
+            if (input.action !== "cancel") return yield* result.failure;
+            pending.delete(entry.signIn.provider);
+            message = "Cancelled in mTalk; the hub's own sign-in will time out.";
+            finished.set(entry.signIn.id, { sourceId: input.sourceId, message, at: yield* now });
+          } else message = result.success;
+        }
+        const fresh = yield* getHub(input.sourceId).pipe(
+          Effect.flatMap((hub) =>
+            readFiles(hub.hub).pipe(
+              Effect.flatMap((files) => snapshot(input.sourceId, hub, files, true)),
+            ),
+          ),
+          Effect.result,
+        );
+        if (fresh._tag === "Success")
+          return { snapshot: fresh.success, ...(message ? { message } : {}) };
+        if (input.action !== "cancel") return yield* fresh.failure;
+        const previous = snapshots.get(input.sourceId);
+        if (!previous) return yield* fresh.failure;
+        return {
+          snapshot: {
+            ...previous,
+            pending: [...pending.values()]
+              .filter((entry) => entry.signIn.sourceId === input.sourceId)
+              .map((entry) => ({ ...entry.signIn, url: undefined })),
+            notice: message,
+          },
+          ...(message ? { message } : {}),
+        };
+      }
       const hub = yield* assertHub(input.sourceId, input.hubRevision);
       const files = yield* readFiles(hub.hub);
       let message: string | undefined;
@@ -334,7 +378,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         if (
           target &&
           (!actual ||
-            !files.v8 ||
+            !files.targetedRecovery ||
             !accountView(actual, yield* now).configurable ||
             actual.provider !== input.provider)
         )
@@ -342,7 +386,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         yield* assertHub(input.sourceId, input.hubRevision);
         const webui = ["localhost", "127.0.0.1", "[::1]"].includes(new URL(hub.hub.url).hostname);
         const started = yield* api
-          .startSignIn(hub.hub, input.provider, files.v8, webui, actual?.name ?? actual?.id)
+          .startSignIn(hub.hub, input.provider, !!actual, webui, actual?.name ?? actual?.id)
           .pipe(
             Effect.flatMap(decodeOAuth),
             Effect.mapError(
@@ -366,15 +410,15 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
             id: yield* random.uuidV4().pipe(Effect.orDie),
             provider: input.provider,
             sourceId: input.sourceId,
-            expiresAt: DateTime.formatIso(DateTime.makeUnsafe((yield* now) + 300_000)),
+            expiresAt: DateTime.formatIso(DateTime.makeUnsafe((yield* now) + 295_000)),
             url: url.toString(),
             ...(target ? { targetId: target.id } : {}),
           },
           label: hub.config.label ?? new URL(hub.config.url).host,
           state: started.state,
           hubRevision: hub.revision,
-          v8: files.v8,
-          before: files.files,
+          v8: !!actual,
+          before: files.files.filter((account) => account.provider === input.provider),
           target: actual ? accountView(actual, yield* now) : undefined,
           cancelling: false,
         });
@@ -416,10 +460,8 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
                 .pipe(Effect.mapError((error) => new HubAccountsError({ message: error.detail })));
             }
           }
-          message = yield* poll(
-            entry,
-            input.action === "cancel" || Date.parse(entry.signIn.expiresAt) <= (yield* now),
-          );
+          message = yield* poll(entry, Date.parse(entry.signIn.expiresAt) <= (yield* now));
+          if (!message && input.action === "callback") message = "Finishing sign-in…";
         }
       } else {
         const account = files.files.find(
@@ -428,6 +470,15 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         );
         if (!account || !accountView(account, yield* now).configurable)
           return yield* new HubAccountsError({ message: changedMessage });
+        if (
+          (input.action === "remove" || input.action === "setDisabled") &&
+          [...pending.values()].some(
+            (entry) => entry.signIn.sourceId === input.sourceId && entry.target?.id === account.id,
+          )
+        )
+          return yield* new HubAccountsError({
+            message: "Cancel the waiting sign-in for this account first.",
+          });
         yield* assertHub(input.sourceId, input.hubRevision);
         yield* (
           input.action === "setDisabled"
@@ -474,6 +525,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
           pending.size || finished.size ? sweep.pipe(options.lock.withPermits(1)) : Effect.void,
         ),
       ),
+      Effect.ignoreCause({ log: true }),
     ),
   ).pipe(Effect.forkScoped);
   return { list, command };

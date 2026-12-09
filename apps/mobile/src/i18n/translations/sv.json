@@ -12498,13 +12498,13 @@
   "e3149348ae6d1a75": "Avbryt inloggning",
   "876845af7eedf2a0": "Ta bort kontot?",
   "dc3538d9ffd6a1f1": "Stänga av kontot?",
+  "688280f8a1e75025": "Stäng av",
   "f10249027e25d81c": ["Konton i ", ["hub"]],
   "564c1e888336c98c": "Lägg till Claude-konto",
   "335b7b0a7fd097e5": "Lägg till Codex-konto",
   "e07f9354e39abd91": ["En ", ["provider"], "-inloggning väntar i ", ["hub"], "."],
   "efe494823426a7f9": "Logga in igen",
   "e0ba31a8b02bd1a8": "Slå på",
-  "688280f8a1e75025": "Stäng av",
   "c1b00df2e8be727a": "Logga in med kontot du valde i den här hubben.",
   "f7d2b442af8877ab": "Logga in med det nya kontot. Använd ett privat fönster om webbläsaren redan är inloggad med ett konto i den här hubben.",
   "9b30b6b3bf211947": "Det gick inte att öppna eller kopiera länken. Markera den och kopiera den till webbläsaren.",
@@ -12514,6 +12514,7 @@
   "8e73b883d41d4102": "Av",
   "d02d3885b7326a98": "På",
   "9f84e9e4766dd3b5": "Anges i hubbens konfiguration",
+  "4a35b53ac244b6f8": "Hanteras inte från mTalk",
   "cf9990d66f9f32b4": [
     "Användningsvärden ",
     {

@@ -1,8 +1,23 @@
-import type { HubAccount, HubAccountsSnapshot } from "@t3tools/contracts";
+import type { HubAccount, HubAccountsCommand, HubAccountsSnapshot } from "@t3tools/contracts";
 import { mFallback, msg, type M } from "gt-i18n";
 
+type WithoutSource<T> = T extends unknown ? Omit<T, "sourceId" | "hubRevision"> : never;
+export type HubAccountAction = WithoutSource<HubAccountsCommand>;
+
+export function hubWaitingProviders(snapshot: HubAccountsSnapshot | null) {
+  return new Set(
+    [...(snapshot?.pending ?? []), ...(snapshot?.waitingElsewhere ?? [])].map(
+      (session) => session.provider,
+    ),
+  );
+}
+
+export function hubCooldownCurrent(account: HubAccount, now: number) {
+  return !!account.cooldownUntil && Date.parse(account.cooldownUntil) > now;
+}
+
 export function hubAccountName(account: HubAccount) {
-  return [account.email ?? account.name, account.workspaceId?.slice(0, 8)]
+  return [account.email ?? account.name, account.tag ?? account.workspaceId?.slice(0, 8)]
     .filter(Boolean)
     .join(" · ");
 }
@@ -31,7 +46,7 @@ export function hubAccountConfirmation(
       other.provider === account.provider &&
       !other.disabled &&
       !other.error &&
-      (!other.state?.cooldownUntil || Date.parse(other.state.cooldownUntil) <= now),
+      !hubCooldownCurrent(other, now),
   );
   const question = removing
     ? resolve(msg`Remove ${{ name }} from ${{ hub }}?`)
@@ -44,10 +59,14 @@ export function hubAccountConfirmation(
 export function hubCooldownLabel(
   account: HubAccount,
   formatTime: (iso: string) => string,
+  now: number,
   resolve: M = mFallback,
 ) {
   const reset = account.state?.windows
-    .filter((window) => window.usedPercent >= 100)
+    .filter(
+      (window) =>
+        window.usedPercent >= 100 && !!window.resetsAt && Date.parse(window.resetsAt) > now,
+    )
     .map((window) => window.resetsAt)
     .filter((value): value is string => value !== undefined)
     .sort()

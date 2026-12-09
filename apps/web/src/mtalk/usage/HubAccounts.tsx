@@ -1,3 +1,5 @@
+import { usePrimarySettings } from "../../hooks/useSettings";
+import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useAtomValue } from "@effect/atom-react";
 import type {
@@ -14,10 +16,13 @@ import {
   hubAccountName,
   hubCooldownLabel,
   hubProviderLabel,
+  hubCooldownCurrent,
+  hubWaitingProviders,
+  type HubAccountAction,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { T, useGT, useMessages } from "gt-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import {
@@ -42,23 +47,35 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { usageSourceAtoms } from "./state";
 
+function useHubTimeFormatter() {
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const minute = useNowMinute();
+  const m = useMessages();
+  return (iso: string) =>
+    formatUpcomingTimestamp(iso, timestampFormat, Date.parse(`${minute}:00Z`), undefined, m);
+}
+
 export function HubAccountsButton({
   environmentId,
   sourceId,
   label,
+  showButton = true,
 }: {
   readonly environmentId: EnvironmentId;
   readonly sourceId: UsageLimitSourceId;
   readonly label?: string;
+  readonly showButton?: boolean;
 }) {
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const [open, setOpen] = useState(false);
   if (!config?.mtalkHubAccounts) return null;
   return (
     <>
-      <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
-        {label ?? <T>Accounts</T>}
-      </Button>
+      {showButton ? (
+        <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
+          {label ?? <T>Accounts</T>}
+        </Button>
+      ) : null}
       {open ? (
         <Dialog open onOpenChange={setOpen}>
           <DialogPopup className="max-w-2xl">
@@ -87,6 +104,7 @@ function PendingSignIn({
 }) {
   const gt = useGT();
   const [pasted, setPasted] = useState("");
+  const formatTime = useHubTimeFormatter();
   const [copyError, setCopyError] = useState(false);
   return (
     <section className="space-y-3 rounded-xl border p-4">
@@ -102,7 +120,7 @@ function PendingSignIn({
           </T>
         )}
       </p>
-      <p className="text-xs text-muted-foreground">{gt`Waiting for ${{ provider: session.provider === "claude" ? "Claude" : "Codex" }} sign-in. Expires at ${{ time: new Date(session.expiresAt).toLocaleTimeString() }}.`}</p>
+      <p className="text-xs text-muted-foreground">{gt`Waiting for ${{ provider: hubProviderLabel(session.provider) }} sign-in. Expires at ${{ time: formatTime(session.expiresAt) }}.`}</p>
       {session.url ? (
         <>
           <Input aria-label={gt`Sign-in link`} readOnly value={session.url} />
@@ -178,6 +196,8 @@ function HubAccounts({
   const command = useAtomCommand(usageSourceAtoms.accountCommand, { reportFailure: false });
   const [snapshot, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
+  const pollingRef = useRef(false);
+  const formatTime = useHubTimeFormatter();
   const [blocked, setBlocked] = useState(false);
   const [pollError, setPollError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -213,13 +233,14 @@ function HubAccounts({
       else await load();
       if (input.action !== "status" || result.value.message)
         setNotice(result.value.message ?? null);
-    } else if (usageCommandError(result, m)?.includes("That account changed")) {
+    } else if (!polling) {
       const refreshed = await read({ environmentId, input: { sourceId } });
       if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
   const poll = useStableCallback(async () => {
-    if (!snapshot || busy || !canManage) return;
+    if (!snapshot || busy || !canManage || pollingRef.current) return;
+    pollingRef.current = true;
     for (const session of snapshot.pending)
       await run({
         sourceId,
@@ -227,22 +248,20 @@ function HubAccounts({
         action: "status",
         sessionId: session.id,
       });
+    pollingRef.current = false;
   });
-  const pendingKey = snapshot?.pending.map((entry) => entry.id).join(",") ?? "";
+  const pendingKey = snapshot?.pending.map((entry) => `${entry.id}:${!!entry.url}`).join(",") ?? "";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while this screen is visible; the Mac never re-sends a refused key, so polling through errors is safe
   useEffect(() => {
     if (!pendingKey || !canManage || blocked) return;
+    void poll();
     const timer = setInterval(() => void poll(), 2000);
     return () => clearInterval(timer);
   }, [pendingKey, canManage, blocked, poll]);
-  const waiting = new Set(
-    [...(snapshot?.pending ?? []), ...(snapshot?.waitingElsewhere ?? [])].map(
-      (session) => session.provider,
-    ),
-  );
-  const act = (input: Omit<HubAccountsCommand, "sourceId" | "hubRevision">) => {
+  const waiting = hubWaitingProviders(snapshot);
+  const act = (input: HubAccountAction) => {
     if (!snapshot) return Promise.resolve();
-    return run({ ...input, sourceId, hubRevision: snapshot.hubRevision } as HubAccountsCommand);
+    return run({ ...input, sourceId, hubRevision: snapshot.hubRevision });
   };
   const accountAction = (
     account: HubAccount,
@@ -250,11 +269,10 @@ function HubAccounts({
     disabled = false,
   ) =>
     act({
-      action,
       accountId: account.id,
       revision: account.revision,
-      ...(action === "setDisabled" ? { disabled } : {}),
-    } as Omit<HubAccountsCommand, "sourceId" | "hubRevision">);
+      ...(action === "setDisabled" ? { action, disabled } : { action }),
+    });
   return (
     <>
       <DialogHeader>
@@ -262,7 +280,7 @@ function HubAccounts({
           {snapshot ? gt`Accounts in ${{ hub: snapshot.label }}` : gt`Hub accounts`}
         </DialogTitle>
         <DialogDescription>
-          <T>Manage the accounts this Mac's hub uses for requests.</T>
+          <T>Manage the accounts this hub uses for requests.</T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -278,7 +296,7 @@ function HubAccounts({
             </p>
           ) : null}
           {!snapshot && !error ? (
-            <p>
+            <p className="text-sm text-muted-foreground">
               <T>Loading accounts…</T>
             </p>
           ) : null}
@@ -302,12 +320,7 @@ function HubAccounts({
                       key={provider}
                       size="sm"
                       disabled={busy || waiting.has(provider)}
-                      onClick={() =>
-                        void act({ action: "start", provider } as Omit<
-                          HubAccountsCommand,
-                          "sourceId" | "hubRevision"
-                        >)
-                      }
+                      onClick={() => void act({ action: "start", provider })}
                     >
                       {provider === "claude" ? <T>Add Claude account</T> : <T>Add Codex account</T>}
                     </Button>
@@ -321,9 +334,7 @@ function HubAccounts({
                       session={session}
                       target={snapshot.accounts.find((account) => account.id === session.targetId)}
                       busy={busy}
-                      run={(input) =>
-                        act(input as Omit<HubAccountsCommand, "sourceId" | "hubRevision">)
-                      }
+                      run={(input) => act(input)}
                     />
                   ))
                 : null}
@@ -357,20 +368,28 @@ function HubAccounts({
                 </p>
               ) : null}
               {snapshot.accounts.map((account) => (
-                <article key={account.id} className="space-y-2 rounded-xl border p-4">
+                <article
+                  aria-label={hubAccountName(account)}
+                  key={account.id}
+                  className="space-y-2 rounded-xl border p-4"
+                >
                   <p className="break-words text-sm font-medium">{hubAccountName(account)}</p>
                   <p className="text-xs text-muted-foreground">
                     {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
                   </p>
-                  {account.state?.cooldownUntil ? (
-                    <p className="text-xs">{gt`Cooling down until ${{ time: new Date(account.state.cooldownUntil).toLocaleString() }}`}</p>
+                  {hubCooldownCurrent(account, now) ? (
+                    <p className="text-xs">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</p>
                   ) : null}
                   {account.error ? (
                     <p className="text-xs text-destructive">{account.error}</p>
                   ) : null}
                   {!account.configurable ? (
                     <p className="text-xs text-muted-foreground">
-                      <T>Set in hub config</T>
+                      {account.readOnly === "config" ? (
+                        <T>Set in hub config</T>
+                      ) : (
+                        <T>Not managed from mTalk</T>
+                      )}
                     </p>
                   ) : canManage && !blocked ? (
                     <div className="flex flex-wrap gap-2">
@@ -379,13 +398,13 @@ function HubAccounts({
                         <Button
                           size="xs"
                           variant="outline"
-                          disabled={busy}
+                          disabled={busy || waiting.has(account.provider)}
                           onClick={() =>
                             void act({
                               action: "start",
-                              provider: account.provider,
+                              provider: account.provider === "claude" ? "claude" : "codex",
                               target: account,
-                            } as Omit<HubAccountsCommand, "sourceId" | "hubRevision">)
+                            })
                           }
                         >
                           <T>Sign in again</T>
@@ -403,14 +422,14 @@ function HubAccounts({
                       >
                         {account.disabled ? <T>Turn on</T> : <T>Turn off</T>}
                       </Button>
-                      {account.state?.cooldownUntil ? (
+                      {hubCooldownCurrent(account, now) ? (
                         <Button
                           size="xs"
                           variant="outline"
                           disabled={busy}
                           onClick={() => void accountAction(account, "clearCooldown")}
                         >
-                          {hubCooldownLabel(account, (iso) => new Date(iso).toLocaleString(), m)}
+                          {hubCooldownLabel(account, formatTime, now, m)}
                         </Button>
                       ) : null}
                       <Button
@@ -440,7 +459,7 @@ function HubAccounts({
             <AlertDialogTitle>
               {confirm?.removing ? <T>Remove account?</T> : <T>Turn off account?</T>}
             </AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogDescription className="whitespace-pre-line">
               {snapshot && confirm
                 ? hubAccountConfirmation(snapshot, confirm.account, confirm.removing, now, m)
                 : ""}
@@ -462,7 +481,7 @@ function HubAccounts({
                 setConfirm(null);
               }}
             >
-              <T>Confirm</T>
+              {confirm?.removing ? <T>Remove</T> : <T>Turn off</T>}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

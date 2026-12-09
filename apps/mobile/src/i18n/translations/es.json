@@ -12638,13 +12638,13 @@
   "e3149348ae6d1a75": "Cancelar inicio de sesión",
   "876845af7eedf2a0": "¿Eliminar cuenta?",
   "dc3538d9ffd6a1f1": "¿Desactivar cuenta?",
+  "688280f8a1e75025": "Desactivar",
   "f10249027e25d81c": ["Cuentas en ", ["hub"]],
   "564c1e888336c98c": "Añadir cuenta de Claude",
   "335b7b0a7fd097e5": "Añadir cuenta de Codex",
   "e07f9354e39abd91": ["Hay un inicio de sesión de ", ["provider"], " esperando en ", ["hub"], "."],
   "efe494823426a7f9": "Volver a iniciar sesión",
   "e0ba31a8b02bd1a8": "Activar",
-  "688280f8a1e75025": "Desactivar",
   "c1b00df2e8be727a": "Inicia sesión con la cuenta que seleccionaste en este hub.",
   "f7d2b442af8877ab": "Inicia sesión con la cuenta nueva. Si el navegador ya usa una cuenta de este hub, utiliza una ventana privada.",
   "9b30b6b3bf211947": "No se pudo abrir ni copiar el enlace. Selecciónalo y cópialo en el navegador.",
@@ -12654,6 +12654,7 @@
   "8e73b883d41d4102": "Desactivado",
   "d02d3885b7326a98": "Activado",
   "9f84e9e4766dd3b5": "Se configura en el hub",
+  "4a35b53ac244b6f8": "No se gestiona desde mTalk",
   "cf9990d66f9f32b4": [
     "El host de uso ",
     {
