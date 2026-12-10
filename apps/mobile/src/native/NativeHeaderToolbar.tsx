@@ -6,6 +6,7 @@ import type {
 } from "@react-navigation/native-stack";
 import {
   Children,
+  Fragment,
   isValidElement,
   useLayoutEffect,
   useMemo,
@@ -208,16 +209,23 @@ function convertToolbarChild(
 
 function collectToolbarItems(children: ReactNode, register: RegisterHandler): NativeToolbarItem[] {
   const items: NativeToolbarItem[] = [];
-  Children.forEach(children, (child) => {
-    const item = convertToolbarChild(child, register);
-    if (item) {
-      if (item.type === "spacing") {
-        // Native defaults missing spacing-item indices to zero, moving spacers before earlier siblings.
-        (item as { index?: number }).index = items.length;
+  const visit = (nodes: ReactNode) => {
+    Children.forEach(nodes, (child) => {
+      if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) {
+        visit(child.props.children);
+        return;
       }
-      items.push(item);
-    }
-  });
+      const item = convertToolbarChild(child, register);
+      if (item) {
+        if (item.type === "spacing") {
+          // Native defaults missing spacing-item indices to zero, moving spacers before earlier siblings.
+          (item as { index?: number }).index = items.length;
+        }
+        items.push(item);
+      }
+    });
+  };
+  visit(children);
   return items;
 }
 

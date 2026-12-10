@@ -166,3 +166,30 @@ it("isolates toolbar handlers and ignores retained actions after their toolbar u
   second.onPress?.();
   expect(onPress).not.toHaveBeenCalled();
 });
+
+it("flattens fragments inside a toolbar and keeps spacer indices in order", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  root = createRoot(document.createElement("div"));
+  const onPress = vi.fn();
+  act(() =>
+    root!.render(
+      <NativeHeaderToolbar placement="bottom">
+        <>
+          <NativeHeaderToolbar.Button label="Compose" onPress={() => onPress("compose")} />
+          <NativeHeaderToolbar.Spacer width={0} />
+          <NativeHeaderToolbar.Button label="Search" onPress={() => onPress("search")} />
+        </>
+      </NativeHeaderToolbar>,
+    ),
+  );
+
+  expect(harness.renderedItems.map((item) => item.type)).toEqual(["button", "spacing", "button"]);
+  expect((harness.renderedItems[1] as { index?: number }).index).toBe(1);
+  const [compose, , search] = harness.renderedItems;
+  if (compose?.type !== "button" || search?.type !== "button") {
+    throw new Error("Expected compose and search buttons");
+  }
+  compose.onPress?.();
+  search.onPress?.();
+  expect(onPress.mock.calls).toEqual([["compose"], ["search"]]);
+});

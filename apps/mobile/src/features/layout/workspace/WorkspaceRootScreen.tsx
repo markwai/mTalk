@@ -4,7 +4,11 @@ import { SharedSlotTitle } from "./SharedSlotTitle";
 import { WORKSPACE_TAB_LABELS, useEnabledNavigationTabs } from "./navigation-tabs";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { WorkspaceSettingsList } from "../../settings/SettingsRouteScreen";
-import { WorkspaceSectionToolbar, useSectionHeaderCompose } from "./WorkspaceSectionToolbar";
+import {
+  WorkspaceRailTabsProvider,
+  WorkspaceSectionToolbar,
+  useSectionHeaderCompose,
+} from "./WorkspaceSectionToolbar";
 import { Toolbar } from "../../../components/ui/Toolbar";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
@@ -47,6 +51,7 @@ import {
 import { WorkspaceTabDock } from "./WorkspaceTabDock";
 import {
   useCompactWorkspaceTabs,
+  useFoldedDuoRailTabs,
   useSidebarWorkspaceTabs,
   useSystemWorkspaceTabBar,
 } from "./useSystemWorkspaceTabBar";
@@ -100,6 +105,7 @@ function WorkspaceRootContent() {
   const deviceType = useDeviceType();
   const systemTabBar = useSystemWorkspaceTabBar();
   const compactTabs = useCompactWorkspaceTabs();
+  const foldedRailTabs = useFoldedDuoRailTabs();
   const enabled = useEnabledNavigationTabs();
   const sidebarTabs = useSidebarWorkspaceTabs();
   const sidebarPicker = sidebarTabs === "picker" || (deviceType === "pad" && layout.usesSplitView);
@@ -175,7 +181,10 @@ function WorkspaceRootContent() {
               : undefined,
             contentStyle: undefined,
             ...(enabled.length === 0
-              ? { headerSearchBarOptions: undefined, unstable_headerRightItems: () => [] }
+              ? {
+                  headerSearchBarOptions: undefined,
+                  ...(foldedRailTabs ? {} : { unstable_headerRightItems: () => [] }),
+                }
               : {}),
             unstable_headerLeftItems: () => [],
             // Beside a detail column the tab bar names the tab and the detail header the page,
@@ -198,21 +207,25 @@ function WorkspaceRootContent() {
             <PullRequestsScreen />
           ) : state.selectedTab === "issues" ? (
             <IssuesScreen />
+          ) : state.selectedTab === "usage" ? (
+            <WorkspaceRailTabsProvider>
+              <WorkspaceExtraTab tab="usage" headerTrailing={usageComposeButton} />
+            </WorkspaceRailTabsProvider>
           ) : (
-            <WorkspaceExtraTab
-              tab={state.selectedTab}
-              headerTrailing={state.selectedTab === "usage" ? usageComposeButton : undefined}
-            />
+            <WorkspaceExtraTab tab={state.selectedTab} />
           )}
         </SafeAreaInsetsContext>
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />
         ) : null}
-        {enabled.length === 0 && !settingsOpen ? null : settingsOpen ||
-          workspaceUsesColumns(state.selectedTab) ? (
+        {enabled.length === 0 && !settingsOpen ? (
+          foldedRailTabs ? (
+            <WorkspaceSectionToolbar showCompose={false} />
+          ) : null
+        ) : settingsOpen || workspaceUsesColumns(state.selectedTab) ? (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
-        ) : (
-          <WorkspaceSectionToolbar showCompose={state.selectedTab !== "usage"} />
+        ) : state.selectedTab === "usage" ? null : (
+          <WorkspaceSectionToolbar />
         )}
       </View>
     </WorkspaceTabsContext>

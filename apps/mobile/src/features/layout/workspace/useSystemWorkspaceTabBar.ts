@@ -2,7 +2,11 @@ import { isDuoDevice } from "../../../lib/device-type";
 import { Platform } from "react-native";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../native/native-glass";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
-import { useDeviceType, useNativeLayoutMetrics } from "../../../native/native-layout-metrics";
+import {
+  useDeviceType,
+  useFoldedDuoRailEdge,
+  useNativeLayoutMetrics,
+} from "../../../native/native-layout-metrics";
 import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import { workspaceUsesColumns } from "./workspace-tabs-state";
 
@@ -51,16 +55,23 @@ export function useFloatingWorkspaceTabs() {
   );
 }
 
+/** Folded iPhone Duo with a vertical rail places workspace tabs in the upper rail, above actions. */
+export function useFoldedDuoRailTabs() {
+  return useFoldedDuoRailEdge() !== "none";
+}
+
 export function useSystemWorkspaceTabBar() {
   const deviceType = useDeviceType();
   const { layout } = useAdaptiveWorkspaceLayout();
   const sidebarTabs = useSidebarWorkspaceTabs();
   const compactTabs = useCompactWorkspaceTabs();
+  const foldedRailTabs = useFoldedDuoRailTabs();
   return (
     Platform.OS === "ios" &&
     deviceType !== "pad" &&
     layout.variant !== "medium" &&
     sidebarTabs === null &&
-    !compactTabs
+    !compactTabs &&
+    !foldedRailTabs
   );
 }

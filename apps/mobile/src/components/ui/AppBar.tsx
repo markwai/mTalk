@@ -15,6 +15,7 @@ import { isDuoDevice } from "../../lib/device-type";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
 import { useSidebarToggle } from "../../features/layout/useSidebarToggle";
 import { InspectorCloseContext } from "../../features/layout/inspector-bar-store";
+import { WorkspaceRailTabsContext } from "../../features/layout/workspace/WorkspaceSectionToolbar";
 import {
   createNativeMailSearchToolbarItem,
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED,
@@ -54,6 +55,7 @@ export function AppBar(props: AppBarProps) {
   const { layout } = useAdaptiveWorkspaceLayout();
   const sidebarToggle = useSidebarToggle();
   const closeInspector = use(InspectorCloseContext);
+  const workspaceRailTabs = use(WorkspaceRailTabsContext);
   const setOptions = useScreenOptionsWriter();
   const ownsInspectorBar = closeInspector !== null && !props.embedded && !props.sheet;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an inspector pane that stops drawing its bar must not leave it in the out-of-tree inspector bar
@@ -149,6 +151,26 @@ export function AppBar(props: AppBarProps) {
     !compactSearch &&
     NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED &&
     isDuoDevice(deviceType);
+  const railTabsInHeader = workspaceRailTabs?.foldedRail === true && search === undefined;
+  const actionItems = actions.map(({ loading, ...action }) =>
+    loading ? (
+      <Toolbar.Custom key={action.accessibilityLabel}>
+        <View
+          accessibilityLabel={action.accessibilityLabel}
+          className="size-9 items-center justify-center"
+        >
+          <AppActivityIndicator color={action.tintColor} />
+        </View>
+      </Toolbar.Custom>
+    ) : (
+      <ScreenHeaderButton
+        key={action.accessibilityLabel}
+        {...action}
+        icon={iosIcon(action.icon)}
+        separateBackground={action.separateBackground ?? true}
+      />
+    ),
+  );
   if (props.embedded || props.sheet) return null;
   return (
     <>
@@ -247,31 +269,15 @@ export function AppBar(props: AppBarProps) {
           ) : null}
         </Toolbar>
       ) : null}
-      {actions.length ||
-      visibleMenus.length ||
-      props.trailing ||
-      props.confirm ||
-      closeInspector ? (
+      {railTabsInHeader ? (
+        <Toolbar placement="right">{workspaceRailTabs.tabs}</Toolbar>
+      ) : actions.length ||
+        visibleMenus.length ||
+        props.trailing ||
+        props.confirm ||
+        closeInspector ? (
         <Toolbar placement="right">
-          {actions.map(({ loading, ...action }) =>
-            loading ? (
-              <Toolbar.Custom key={action.accessibilityLabel}>
-                <View
-                  accessibilityLabel={action.accessibilityLabel}
-                  className="size-9 items-center justify-center"
-                >
-                  <AppActivityIndicator color={action.tintColor} />
-                </View>
-              </Toolbar.Custom>
-            ) : (
-              <ScreenHeaderButton
-                key={action.accessibilityLabel}
-                {...action}
-                icon={iosIcon(action.icon)}
-                separateBackground={action.separateBackground ?? true}
-              />
-            ),
-          )}
+          {actionItems}
           {visibleMenus.map(createNativeHeaderMenu)}
           {props.trailing}
           {props.confirm?.loading ? (
@@ -309,6 +315,17 @@ export function AppBar(props: AppBarProps) {
       {duoBottomSearch ? (
         <Toolbar placement="bottom">
           <Toolbar.SearchBarSlot />
+        </Toolbar>
+      ) : workspaceRailTabs !== null && search === undefined ? (
+        // Keep the bottom toolbar mounted while in a workspace page so unfolding clears stale items.
+        <Toolbar placement="bottom">
+          {railTabsInHeader ? (
+            <>
+              {props.trailing}
+              {visibleMenus.map(createNativeHeaderMenu)}
+              {actionItems}
+            </>
+          ) : null}
         </Toolbar>
       ) : null}
     </>

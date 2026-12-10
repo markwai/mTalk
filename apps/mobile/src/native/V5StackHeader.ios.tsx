@@ -227,30 +227,23 @@ export function V5StackHeader(props: {
       });
   }
   // UIKit doesn't stack a column's toolbar against the workspace tab bar, which owns the
-  // bottom of the vertical bar and draws over it. Those columns keep the group in their
-  // navigation items. Integrated search stays in the column's horizontal bottom toolbar.
-  if (
-    props.column &&
-    nativeMetrics &&
-    nativeMetrics.verticalBarEdge !== "none" &&
-    (props.column === "detail" ||
-      (nativeMetrics.horizontalSizeClass === "compact" &&
-        !toolbar.some((item) => item.type === "searchBarPlacement")))
-  ) {
+  // bottom of the vertical bar and draws over it. Detail columns keep the group in their
+  // navigation items; the folded Duo primary column hides the system tab bar so its toolbar sits
+  // at the bottom of the vertical rail (or hosts integrated search horizontally).
+  if (props.column === "detail" && nativeMetrics && nativeMetrics.verticalBarEdge !== "none") {
     if (trailing.length && bottom.length)
       trailing.push({ type: "spacer", id: "toolbar-group", sizing: "fixed", width: 8 });
     trailing.push(...bottom);
     bottom.length = 0;
   }
+  const usesVerticalBar =
+    nativeMetrics !== null &&
+    nativeMetrics.verticalBarEdge !== "none" &&
+    (props.column !== "primary" || nativeMetrics.horizontalSizeClass === "compact");
   // The vertical bar has no keyboard accessory row, so it carries its own dismiss. A regular-width
   // primary column draws a horizontal bar beside the detail column's vertical one. The first
   // trailing item sits at the bar's far end; the flexible space keeps it next to the keyboard.
-  if (
-    keyboardVisible &&
-    nativeMetrics &&
-    nativeMetrics.verticalBarEdge !== "none" &&
-    (props.column !== "primary" || nativeMetrics.horizontalSizeClass === "compact")
-  ) {
+  if (keyboardVisible && usesVerticalBar) {
     trailing.unshift(
       {
         type: "item",
@@ -286,23 +279,17 @@ export function V5StackHeader(props: {
     return () => cancelAnimationFrame(frame);
   }, [searchOptions?.autoFocus, autofocusRef]);
   const searchButton = !bottomSearch && searchOptions?.placement === "integratedButton";
-  const itemsWidth =
-    BAR_MARGINS +
-    (props.canGoBack && options.headerBackVisible !== false ? BAR_BUTTON_WIDTH : 0) +
-    (searchButton ? BAR_BUTTON_WIDTH : 0) +
-    [...leading, ...trailing].reduce(
-      (width, item) =>
-        width +
-        (item.type === "spacer"
-          ? item.sizing === "fixed"
-            ? item.width
-            : 0
-          : // The keyboard dismiss rides the vertical bar, not beside the title.
-            item.id === "dismiss-keyboard"
-            ? 0
-            : BAR_BUTTON_WIDTH),
-      0,
-    );
+  const itemsWidth = usesVerticalBar
+    ? BAR_MARGINS
+    : BAR_MARGINS +
+      (props.canGoBack && options.headerBackVisible !== false ? BAR_BUTTON_WIDTH : 0) +
+      (searchButton ? BAR_BUTTON_WIDTH : 0) +
+      [...leading, ...trailing].reduce(
+        (width, item) =>
+          width +
+          (item.type === "spacer" ? (item.sizing === "fixed" ? item.width : 0) : BAR_BUTTON_WIDTH),
+        0,
+      );
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
   const appearance = {

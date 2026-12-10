@@ -301,7 +301,7 @@ export function PullRequestActionToolbar(props: {
     />
   );
   // The vertical bar never overflows into a menu, and with a Live Activity it fits about three
-  // buttons above the workspace tabs: back, the primary action and one menu.
+  // buttons alongside the unfolded rail's workspace tabs: back, the primary action and one menu.
   if (verticalControls)
     return (
       <Toolbar placement="bottom">

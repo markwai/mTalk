@@ -3,6 +3,7 @@ import { useActiveNewTask } from "../../../state/active-new-task";
 import { Toolbar } from "../../../components/ui/Toolbar";
 import { useFocusEffect, useIsFocused, useNavigationState } from "@react-navigation/native";
 import { use, useCallback, useEffect, useRef } from "react";
+import { useKeyboardState } from "react-native-keyboard-controller";
 import { isDuoDevice } from "../../../lib/device-type";
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { createNativeHeaderMenu } from "../../../components/ui/nativeHeaderMenu.ios";
@@ -19,8 +20,12 @@ import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardComma
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../AdaptiveWorkspaceLayout";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
-import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
-import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
+import {
+  useFloatingWorkspaceTabs,
+  useFoldedDuoRailTabs,
+  useSidebarWorkspaceTabs,
+} from "./useSystemWorkspaceTabBar";
+import { useWorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 
@@ -42,6 +47,9 @@ export function WorkspaceToolbar(props: {
   const deviceType = useDeviceType();
   const sidebarTabs = useSidebarWorkspaceTabs();
   const floatingTabs = useFloatingWorkspaceTabs();
+  const foldedRailTabs = useFoldedDuoRailTabs();
+  const keyboardVisible = useKeyboardState((state) => state.isVisible);
+  const tabButtons = useWorkspaceTabToolbarButtons({ reversed: foldedRailTabs });
   const duoSearch = NATIVE_LIQUID_GLASS_SUPPORTED && isDuoDevice(deviceType);
   const bottomSearch = duoSearch && sidebarTabs !== "picker";
   const compose = useWorkspaceCompose();
@@ -173,6 +181,7 @@ export function WorkspaceToolbar(props: {
       accessibilityLabel={searchVisible ? gt`Close search` : searchLabel}
       icon={searchVisible ? "xmark" : "magnifyingglass"}
       onPress={searchVisible ? () => searchRef.current?.cancelSearch() : focusSearch}
+      visibilityPriority={searchVisible ? "high" : undefined}
       separateBackground
     />
   ) : null;
@@ -226,7 +235,13 @@ export function WorkspaceToolbar(props: {
         }}
       />
       {/* UIKit lays trailing items out from the edge inward. */}
-      {workspace.settingsOpen ? (
+      {foldedRailTabs ? (
+        <Toolbar placement="right">
+          {searchVisible ? searchButton : null}
+          {searchVisible && !keyboardVisible ? <Toolbar.Spacer width={0} /> : null}
+          {!searchVisible || !keyboardVisible ? tabButtons : null}
+        </Toolbar>
+      ) : workspace.settingsOpen ? (
         <Toolbar placement="right">
           {searchButton}
           {nativeToolbarCompose && foldedSearch ? <Toolbar.Spacer width={8} /> : null}
@@ -253,8 +268,20 @@ export function WorkspaceToolbar(props: {
         </Toolbar>
       )}
       <Toolbar placement="bottom">
-        {sidebarTabs === "toolbar" ? <WorkspaceTabToolbarButtons /> : null}
+        {sidebarTabs === "toolbar" ? tabButtons : null}
         {bottomSearch && searchVisible ? <Toolbar.SearchBarSlot /> : null}
+        {foldedRailTabs && !searchVisible ? (
+          <>
+            {nativeToolbarCompose ? composeButton : null}
+            {workspace.settingsOpen
+              ? createNativeHeaderMenu(settingsMenu)
+              : selectedTab === "threads" && searchHistory.menu
+                ? createNativeHeaderMenu(searchHistory.menu)
+                : null}
+            {nativeToolbarCompose && foldedSearch ? <Toolbar.Spacer width={0} /> : null}
+            {searchButton}
+          </>
+        ) : null}
         {bottomCompose ? <Toolbar.Spacer width={0} /> : null}
         {bottomCompose ? composeButton : null}
       </Toolbar>

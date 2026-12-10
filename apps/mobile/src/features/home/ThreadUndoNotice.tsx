@@ -74,7 +74,7 @@ export function ThreadUndoNotice(props: {
   const bottom =
     Platform.OS === "ios"
       ? foldedResting
-        ? // Sit level with the rail's tab pill, which floats inside the bottom safe area.
+        ? // Sit level with the rail's bottom controls, which float inside the bottom safe area.
           Math.max(
             rootMetrics.bottomBarInset ?? rootMetrics.safeArea.bottom + 8,
             keyboardHeight + 8,

@@ -1,10 +1,21 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { act } from "react";
+import { act, use } from "react";
 import { createRoot } from "react-dom/client";
 import type { StackHeaderConfigProps } from "react-native-screens";
 import { expect, it, vi } from "vite-plus/test";
+import { HeaderItemsWidthContext } from "./header-items-width";
 
-const bridge = vi.hoisted(() => ({ ios: undefined as StackHeaderConfigProps["ios"] }));
+const bridge = vi.hoisted(() => ({
+  ios: undefined as StackHeaderConfigProps["ios"],
+  itemsWidth: null as number | null,
+  deviceType: "phone" as "phone" | "duo-folded" | "duo-unfolded" | "pad",
+  metrics: null as {
+    width: number;
+    height: number;
+    horizontalSizeClass: "compact" | "regular";
+    verticalBarEdge: "none" | "left" | "right";
+  } | null,
+}));
 
 vi.mock("react-native", () => ({ StyleSheet: { flatten: (style: unknown) => style } }));
 vi.mock("react-native-keyboard-controller", () => ({
@@ -15,13 +26,14 @@ vi.mock("../lib/useMobileNavigationTheme", () => ({
   useMobileNavigationTheme: () => ({ colors: { card: "white" } }),
 }));
 vi.mock("./native-layout-metrics", () => ({
-  useDeviceType: () => "phone",
-  useNativeLayoutMetrics: () => null,
+  useDeviceType: () => bridge.deviceType,
+  useNativeLayoutMetrics: () => bridge.metrics,
 }));
 vi.mock("react-native-screens", () => ({
   Stack: {
     HeaderConfig: ({ ios }: StackHeaderConfigProps) => {
       bridge.ios = ios;
+      bridge.itemsWidth = use(HeaderItemsWidthContext);
       return null;
     },
   },
@@ -33,6 +45,8 @@ it.each(["leadingItems", "trailingItems", "toolbarItems"] as const)(
   "updates native enabled state after permissions change in %s",
   (placement) => {
     bridge.ios = undefined;
+    bridge.deviceType = "phone";
+    bridge.metrics = null;
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const root = createRoot(document.createElement("div"));
     const onPress = () => {};
@@ -74,3 +88,102 @@ it.each(["leadingItems", "trailingItems", "toolbarItems"] as const)(
     }
   },
 );
+
+it("keeps primary toolbar items in the folded Duo vertical bottom bar while folding detail toolbar items into trailing", () => {
+  bridge.ios = undefined;
+  bridge.deviceType = "duo-folded";
+  bridge.metrics = {
+    width: 466,
+    height: 678,
+    horizontalSizeClass: "compact",
+    verticalBarEdge: "right",
+  };
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  const onPress = () => {};
+  const tabs: NativeStackHeaderItem[] = [{ type: "button", label: "Chats", onPress }];
+  const actions: NativeStackHeaderItem[] = [{ type: "button", label: "Compose", onPress }];
+  try {
+    act(() =>
+      root.render(
+        <V5StackHeader
+          canGoBack={false}
+          column="primary"
+          options={{
+            unstable_headerRightItems: () => tabs,
+            unstable_headerToolbarItems: () => actions,
+          }}
+        />,
+      ),
+    );
+    const primaryIos = bridge.ios as StackHeaderConfigProps["ios"];
+    expect(primaryIos?.trailingItems).toHaveLength(1);
+    expect(primaryIos?.toolbarItems).toHaveLength(1);
+
+    act(() =>
+      root.render(
+        <V5StackHeader
+          canGoBack
+          column="detail"
+          options={{
+            unstable_headerRightItems: () => tabs,
+            unstable_headerToolbarItems: () => actions,
+          }}
+        />,
+      ),
+    );
+    const detailIos = bridge.ios as StackHeaderConfigProps["ios"];
+    expect(detailIos?.trailingItems).toHaveLength(3);
+    expect(detailIos?.toolbarItems).toHaveLength(0);
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("does not subtract vertical-rail items from title itemsWidth on folded Duo", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  const onPress = () => {};
+  const fourButtons: NativeStackHeaderItem[] = [
+    { type: "button", label: "Chats", onPress },
+    { type: "button", label: "PRs", onPress },
+    { type: "button", label: "Usage", onPress },
+    { type: "button", label: "Settings", onPress },
+  ];
+  try {
+    bridge.deviceType = "duo-folded";
+    bridge.metrics = {
+      width: 466,
+      height: 678,
+      horizontalSizeClass: "compact",
+      verticalBarEdge: "right",
+    };
+    act(() =>
+      root.render(
+        <V5StackHeader
+          canGoBack={false}
+          column="primary"
+          options={{ unstable_headerRightItems: () => fourButtons }}
+        />,
+      ),
+    );
+    expect(bridge.itemsWidth).toBe(32);
+
+    bridge.deviceType = "phone";
+    bridge.metrics = null;
+    act(() =>
+      root.render(
+        <V5StackHeader
+          canGoBack={false}
+          column="primary"
+          options={{ unstable_headerRightItems: () => fourButtons }}
+        />,
+      ),
+    );
+    expect(bridge.itemsWidth).toBe(32 + 4 * 44);
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
