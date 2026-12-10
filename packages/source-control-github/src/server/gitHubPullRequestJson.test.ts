@@ -1341,6 +1341,7 @@ describe("pull request review summary", () => {
           })),
         ],
       },
+      reviews: { nodes: [{ author: user("zoe") }] },
       timelineItems: {
         nodes: [{ __typename: "ReviewRequestedEvent", createdAt: "2026-07-02T00:00:00Z" }],
       },
@@ -1542,6 +1543,11 @@ describe("pull request review summary", () => {
               }),
             ),
           },
+          reviews: {
+            nodes: ["cubic-dev-ai", "devin-ai-integration", "chatgpt-codex-connector"].map(
+              (login) => ({ author: bot(login) }),
+            ),
+          },
           commits: commits(suites),
         }),
       },
@@ -1564,19 +1570,10 @@ describe("pull request review summary", () => {
     expect(settled(commits(suites, { state: "FAILURE" }))).toBeNull();
     expect(settled({ nodes: [{ commit: { statusCheckRollup: null } }] })).toBeNull();
 
+    // A re-requested reviewer drops out of latestReviews but their threads are still open.
     const reviewed = {
       ...pr,
-      latestReviews: {
-        nodes: [
-          ...pr.latestReviews!.nodes!,
-          {
-            state: "COMMENTED",
-            isMinimized: false,
-            authorAssociation: "MEMBER",
-            author: user("amy"),
-          },
-        ],
-      },
+      reviews: { nodes: [...pr.reviews!.nodes!, { author: user("amy") }] },
     } as typeof pr;
     expect(readsOpenThreads(reviewed)).toBe(true);
     // An unread or failed thread read leaves the count out rather than claiming none.

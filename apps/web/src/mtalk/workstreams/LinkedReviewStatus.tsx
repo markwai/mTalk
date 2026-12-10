@@ -58,5 +58,11 @@ export function LinkedReviewStatus({
     pr.mergeability === "conflicting"
   )
     return null;
-  return <TimedStatus parts={status} />;
+  return (
+    <TimedStatus
+      parts={
+        pr.checksState === "passing" ? status : status.filter((p) => p.kind !== "checks-passed")
+      }
+    />
+  );
 }

@@ -58,6 +58,16 @@ query PullRequestSummary(
           }
         }
       }
+      # Every submitted review, unlike latestReviews, which drops a re-requested reviewer: any
+      # human among them may have opened review threads.
+      reviews(last: 50) @include(if: $review) {
+        nodes {
+          author {
+            __typename
+            login
+          }
+        }
+      }
       timelineItems(last: 1, itemTypes: [REVIEW_REQUESTED_EVENT, READY_FOR_REVIEW_EVENT])
         @include(if: $review) {
         nodes {

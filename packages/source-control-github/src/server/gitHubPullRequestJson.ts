@@ -1165,7 +1165,7 @@ const human = <A extends { readonly __typename: string }>(
 /** Every thread a human opens belongs to one of their reviews, so others' threads need no read. */
 export function readsOpenThreads(pr: SummarizedPullRequest) {
   const author = trimmed(pr.author?.login)?.toLowerCase();
-  return nodesOf(pr.latestReviews).some(
+  return nodesOf(pr.reviews).some(
     (review) => human(review.author) && review.author.login.toLowerCase() !== author,
   );
 }
