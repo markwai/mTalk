@@ -8,11 +8,28 @@ import type {
   WorkstreamEvidence,
   WorkstreamStatus,
   WorkstreamBrief,
+  WorkstreamBuildPlan,
   WorkstreamGoalLine,
   WorkstreamSuggestion,
 } from "@t3tools/contracts";
 import { connectionAtomRuntime } from "../../connection/runtime";
 export const commands = createWorkstreamCommands(connectionAtomRuntime);
+export type BuildDraft = {
+  readonly plan: WorkstreamBuildPlan;
+  readonly name: string;
+  /** Where new threads start: a machine and one of its projects. */
+  readonly projectKey: string;
+  /** What the owner left ticked: thread keys to gather and indexes of threads to start. */
+  readonly gather: ReadonlySet<string>;
+  readonly start: ReadonlySet<number>;
+  /** One id per new thread, so trying again never starts the same thread twice. */
+  readonly sendIds: readonly string[];
+  /**
+   * Set once Create has run. Threads may already have moved or started under this name, so the
+   * plan is frozen until it finishes or the owner discards it.
+   */
+  readonly attempted: boolean;
+};
 export const useWorkstreamState = create<{
   gather: readonly import("@t3tools/contracts").ScopedThreadRef[] | null;
   evidence: readonly WorkstreamEvidence[];
@@ -29,6 +46,8 @@ export const useWorkstreamState = create<{
   /** Groupings the organizer proposes, and what they were written from; null until first read. */
   suggestions: readonly WorkstreamSuggestion[];
   suggestionsCovers: string | null;
+  /** The plan on the Goals page; kept here so leaving the page does not lose its send ids. */
+  buildDraft: BuildDraft | null;
   briefs: Record<string, WorkstreamBrief | null>;
   briefErrors: Record<string, boolean>;
   pendingTags: Record<
@@ -55,6 +74,7 @@ export const useWorkstreamState = create<{
   goalLinesRead: new Set(),
   suggestions: [],
   suggestionsCovers: null,
+  buildDraft: null,
   briefs: Object.create(null),
   briefErrors: Object.create(null),
   pendingTags: Object.create(null),

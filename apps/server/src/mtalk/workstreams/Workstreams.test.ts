@@ -434,7 +434,7 @@ it.effect(
       });
       const suggestPrompts: string[] = [];
       let suggestGate: Deferred.Deferred<void> | undefined;
-      const suggestEntered = yield* Deferred.make<void>();
+      let suggestEntered = yield* Deferred.make<void>();
       let suggestReply: string | null = JSON.stringify({
         workstreams: [
           { name: "payments", goal: " Get\npaid. ", keys: ["1", "2", "9"] },
@@ -1065,6 +1065,87 @@ it.effect(
       expect(
         (yield* Fiber.join(running)).suggestions.map((g) => [g.name, g.threads.length]),
       ).toEqual([["App", 4]]);
+      const ref = (threadId: string) => ({ environmentId: env, threadId: ThreadId.make(threadId) });
+      const long = "A very long project title that goes past forty characters";
+      const more = [
+        loose("s1", "Fix refunds"),
+        loose("s2", "Add invoices"),
+        loose("s3", "Polish the feature"),
+        loose("s4", "Rename a file"),
+        loose("s5", "Fix a typo", "Docs"),
+        loose("s6", "Add a page", "Docs"),
+        loose("s7", "Write a guide", "Docs"),
+        loose("s8", "Add an index", "Docs"),
+        loose("l1", "One", long),
+        loose("l2", "Two", long),
+        loose("p1", "A chat", ""),
+        loose("p2", "Another chat", ""),
+      ];
+      const askWith = (
+        covers: string,
+        threads: typeof more,
+        resolve: Parameters<(typeof rpc)["mtalk.workstreams.suggestions"]>[0]["resolve"] = [],
+      ) =>
+        rpc["mtalk.workstreams.suggestions"]({
+          resolve,
+          covers,
+          threads,
+          existing: [{ name: "Feature", goal: "Ship it" }],
+        }).pipe(
+          Effect.map((r) => ({
+            ...r,
+            groups: r.suggestions.map((g) => [g.name, g.threads.map((t) => t.threadId)]),
+          })),
+        );
+      // Another device's run rewrote the card the owner dismisses: the answer is recorded from
+      // what they were shown, and those threads leave the stored suggestion of that name.
+      expect(
+        (yield* askWith(
+          "",
+          [],
+          [{ id: "stale", suggested: "App", threads: [ref("s1"), ref("s2")] }],
+        )).groups,
+      ).toEqual([["App", ["s3", "s4"]]]);
+      // New threads in a dismissed project are still gathered, a long project title still names
+      // its group, and threads without a project are left to the model.
+      const leftovers = [
+        ["Docs", ["s7", "s8"]],
+        ["A very long project title that goes past", ["l1", "l2"]],
+      ];
+      suggestReply = '{"workstreams":[]}';
+      yield* TestClock.adjust("10 minutes");
+      expect((yield* askWith("f", more)).groups).toEqual([["App", ["s3", "s4"]], ...leftovers]);
+      // One effort spread over two entries still takes one thread of each settled grouping.
+      suggestReply = JSON.stringify({
+        workstreams: [
+          { name: "Invoices", goal: "", keys: ["1", "3"] },
+          { name: "invoices", goal: "", keys: ["2", "4"] },
+        ],
+      });
+      yield* TestClock.adjust("10 minutes");
+      expect((yield* askWith("g", more)).groups).toEqual([
+        ["Invoices", ["s1", "s3"]],
+        ...leftovers,
+      ]);
+      // Accepted under another name, a grouping is settled under the suggested name too.
+      suggestReply = '{"workstreams":[{"name":"feature","goal":"","keys":["3"]}]}';
+      yield* TestClock.adjust("10 minutes");
+      const joined = yield* askWith("h", more);
+      expect(joined.groups).toEqual([["Feature", ["s3"]], ...leftovers]);
+      yield* askWith("", [], [{ id: joined.suggestions[0]!.id, name: "Ledger" }]);
+      yield* TestClock.adjust("10 minutes");
+      expect((yield* askWith("i", more)).groups).toEqual([["App", ["s3", "s4"]], ...leftovers]);
+      // A run cut short still starts the floor, so reconnecting does not buy another model call.
+      suggestGate = yield* Deferred.make<void>();
+      suggestEntered = yield* Deferred.make<void>();
+      yield* TestClock.adjust("10 minutes");
+      const cut = yield* askWith("j", more).pipe(Effect.forkScoped);
+      yield* Deferred.await(suggestEntered);
+      yield* Fiber.interrupt(cut);
+      suggestGate = undefined;
+      const ran = suggestPrompts.length;
+      yield* askWith("j", more);
+      expect(suggestPrompts).toHaveLength(ran);
       // Build: the plan names real threads only, keeps an existing name's spelling and caps new
       // threads; nothing is stored or applied, and a failed model gives no plan.
       const request = {
@@ -1088,6 +1169,23 @@ it.effect(
       expect(buildPrompts[0]).toContain('"workstream":"Billing"');
       buildReply = null;
       expect(yield* rpc["mtalk.workstreams.build"](request)).toEqual({ plan: null });
+      // A name no workstream may have, or a plan that gathers and starts nothing, is no plan.
+      buildReply = '{"name":"ungrouped","goal":"x","keys":["2"],"start":[]}';
+      expect(yield* rpc["mtalk.workstreams.build"](request)).toEqual({ plan: null });
+      buildReply =
+        '{"name":"Feature","goal":"x","keys":["9"],"start":[{"title":"t","prompt":" "}]}';
+      expect(yield* rpc["mtalk.workstreams.build"](request)).toEqual({ plan: null });
+      // Creating from a plan keeps its goal for a workstream that has none; other snapshots do not.
+      const made = { name: "Built", goal: " Ship the built thing ", members: [] };
+      const builtGoal = rpc["mtalk.workstreams.brief.read"]({ name: "Built" }).pipe(
+        Effect.map((r) => r.goal),
+      );
+      yield* rpc["mtalk.workstreams.snapshot"](made);
+      expect(yield* builtGoal).toBeNull();
+      yield* rpc["mtalk.workstreams.snapshot"]({ ...made, adoptGoal: true });
+      expect(yield* builtGoal).toBe("Ship the built thing");
+      yield* rpc["mtalk.workstreams.snapshot"]({ ...made, goal: "Another", adoptGoal: true });
+      expect(yield* builtGoal).toBe("Ship the built thing");
       stall = true;
       const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
       yield* Deferred.await(routeEntered);

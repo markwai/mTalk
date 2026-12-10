@@ -1,0 +1,171 @@
+import "~/index.css";
+import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
+import { render } from "../../../test/render";
+import { makeThreadFixture } from "../../test-fixtures";
+import { BuildWorkstream } from "./BuildWorkstream";
+import { workstreamThread } from "./model";
+import { commands, useWorkstreamState } from "./state";
+
+const mock = vi.hoisted(() => ({
+  data: {} as ReturnType<typeof import("./hooks").useWorkstreams>,
+  projects: [] as unknown[],
+  move: vi.fn(),
+  build: vi.fn(),
+  snapshot: vi.fn(),
+  send: vi.fn(),
+}));
+vi.mock("./hooks", async () => {
+  const { useWorkstreamState } = await import("./state");
+  return {
+    useWorkstreams: () => ({
+      ...mock.data,
+      buildDraft: useWorkstreamState((s) => s.buildDraft),
+    }),
+  };
+});
+vi.mock("./operations", () => ({ useWorkstreamMoves: () => mock.move }));
+vi.mock("../../state/entities", () => ({ useProjects: () => mock.projects }));
+vi.mock("../../state/environments", () => ({
+  useConnectedEnvironmentIds: () => [EnvironmentId.make("machine")],
+}));
+vi.mock("../../state/session", () => ({
+  useEnvironmentsWithScope: () => new Set([EnvironmentId.make("machine")]),
+}));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: unknown) =>
+    command === commands.build
+      ? mock.build
+      : command === commands.snapshot
+        ? mock.snapshot
+        : mock.send,
+}));
+
+const machine = EnvironmentId.make("machine");
+const projectId = ProjectId.make("project");
+const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt" };
+const shell = {
+  ...makeThreadFixture({
+    environmentId: machine,
+    id: ThreadId.make("member"),
+    title: "Member",
+    projectId,
+  }),
+  modelSelection,
+};
+const member = {
+  ...workstreamThread(shell, [], [], [], 0, new Set(), [shell]),
+  automaticEligible: true,
+};
+const ref = { environmentId: machine, threadId: member.threadId };
+const sent = { _tag: "Success", value: { status: "sent", why: "" } };
+
+const setup = () => {
+  useWorkstreamState.setState({ buildDraft: null });
+  mock.data = {
+    organizer: machine,
+    organizerStatus: { state: "ready" },
+    threads: [member],
+    shells: [shell],
+    workstreams: [],
+    digests: [],
+    briefs: {},
+    goals: {},
+    goalLines: new Map([[threadKey(ref), { ...ref, goal: "Fix the docs", covers: "c" }]]),
+    environments: { presentationById: new Map() },
+  } as unknown as typeof mock.data;
+  mock.projects = [
+    {
+      environmentId: machine,
+      id: projectId,
+      title: "App",
+      isScratch: false,
+      defaultModelSelection: null,
+    },
+  ];
+  mock.move.mockReset().mockResolvedValue([]);
+  mock.snapshot.mockReset().mockResolvedValue({ _tag: "Success" });
+  mock.send.mockReset().mockResolvedValue(sent);
+  mock.build.mockReset();
+};
+const plan = (start: readonly { title: string; prompt: string }[]) => ({
+  _tag: "Success",
+  value: { plan: { name: "Docs", goal: "Ship the docs", threads: [ref], start } },
+});
+const ask = async () => {
+  await page.getByRole("textbox", { name: "Describe the work" }).fill("Gather the docs work");
+  await page.getByRole("button", { name: "Plan workstream" }).click();
+};
+
+it("retries a partly failed Create with the same send ids and keeps the plan frozen until then", async () => {
+  setup();
+  mock.build.mockResolvedValue(
+    plan([
+      { title: "Write the guide", prompt: "Write the guide." },
+      { title: "Add an index", prompt: "Add the index." },
+    ]),
+  );
+  mock.send.mockResolvedValueOnce(sent).mockResolvedValueOnce({ _tag: "Failure" });
+  {
+    await using _first = await render(<BuildWorkstream />);
+    await ask();
+    // Nothing moves or starts until the owner creates the plan.
+    const create = page.getByRole("button", { name: "Create and start 2 threads" });
+    await expect.element(create).toBeVisible();
+    expect(mock.move).not.toHaveBeenCalled();
+    await create.click();
+    await expect.element(page.getByRole("alert")).toBeVisible();
+  }
+  // Leaving the page and coming back keeps the plan, its project and its send ids. Threads may
+  // already run under this name, so the plan cannot be renamed or replaced.
+  await using _screen = await render(<BuildWorkstream />);
+  await expect.element(page.getByRole("textbox", { name: "Workstream name" })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Plan again" })).toBeDisabled();
+  await expect.element(page.getByRole("checkbox").first()).toBeDisabled();
+  await page.getByRole("button", { name: "Create and start 2 threads" }).click();
+  await expect.element(page.getByRole("button", { name: "Plan workstream" })).toBeVisible();
+  const ids = mock.send.mock.calls.map(([call]) => call.input.sendId);
+  expect(ids).toHaveLength(4);
+  expect(new Set(ids).size).toBe(2);
+  expect(ids.slice(2)).toEqual(ids.slice(0, 2));
+  expect(mock.send.mock.calls[0]![0].input).toMatchObject({
+    name: "Docs",
+    target: { type: "new" },
+    message: { text: "Write the guide." },
+    projectId,
+    modelSelection,
+  });
+  expect(mock.move).toHaveBeenCalledWith([member], "Docs");
+});
+
+it("keeps the plan's goal on the organizer when Create only gathers threads", async () => {
+  setup();
+  mock.build.mockResolvedValue(plan([]));
+  await using _screen = await render(<BuildWorkstream />);
+  await ask();
+  await page.getByRole("button", { name: "Create workstream" }).click();
+  await expect.element(page.getByRole("button", { name: "Plan workstream" })).toBeVisible();
+  expect(mock.snapshot).toHaveBeenCalledTimes(1);
+  expect(mock.snapshot.mock.calls[0]![0]).toMatchObject({
+    environmentId: machine,
+    input: { name: "Docs", goal: "Ship the docs", adoptGoal: true, members: [ref] },
+  });
+  expect(mock.send).not.toHaveBeenCalled();
+});
+
+it("does not start threads in a project whose model is unknown", async () => {
+  setup();
+  mock.build.mockResolvedValue(plan([{ title: "Write the guide", prompt: "Write the guide." }]));
+  // The only thread there was not started by the owner, and the project has no default.
+  mock.data = { ...mock.data, threads: [{ ...member, scheduled: true }] };
+  await using _screen = await render(<BuildWorkstream />);
+  await ask();
+  await expect
+    .element(page.getByText("No model is known for this project yet.", { exact: false }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Create and start 1 thread" }))
+    .toBeDisabled();
+});

@@ -1,0 +1,127 @@
+import type {
+  EnvironmentId,
+  WorkstreamDigest,
+  WorkstreamGoalLine,
+  WorkstreamSuggestion,
+  WorkstreamSuggestionsInput,
+  WorkstreamSuggestionsResult,
+  WorkstreamThread,
+} from "@t3tools/contracts";
+import {
+  goalLinePlan,
+  suggestible,
+  suggestionPlan,
+  type Workstream,
+} from "@t3tools/client-runtime/mtalk/workstreams";
+import { briefDigestsReady } from "./engineHelpers";
+
+const READ: WorkstreamSuggestionsInput = { resolve: [], covers: "", threads: [], existing: [] };
+
+/**
+ * What to ask the organizer about suggestions now, or null to ask nothing. The first request reads
+ * what is stored. A rewrite waits until every reachable ungrouped thread has its goal line, so one
+ * model run sees them all, and is not repeated for the same threads inside the organizer's floor.
+ */
+export function suggestionRequest(input: {
+  readonly covers: string | null;
+  readonly organizerReady: boolean;
+  readonly connected: readonly EnvironmentId[];
+  readonly ungrouped: readonly WorkstreamThread[];
+  readonly threads: readonly WorkstreamThread[];
+  readonly workstreams: readonly Workstream[];
+  readonly workstreamGoals: Readonly<Record<string, string | null | undefined>>;
+  readonly digests: readonly WorkstreamDigest[];
+  readonly digestMissing: ReadonlySet<string>;
+  readonly digestMachines: ReadonlyMap<EnvironmentId, "ready" | "failed">;
+  readonly goalLines: ReadonlyMap<string, WorkstreamGoalLine>;
+  readonly goalLinesRead: ReadonlySet<string>;
+  readonly goalAttempts: ReadonlyMap<string, { readonly covers: string; readonly at: number }>;
+  readonly attempt: { readonly covers: string; readonly at: number } | null;
+  readonly now: number;
+}): WorkstreamSuggestionsInput | null {
+  if (input.covers === null) return READ;
+  const plan = suggestionPlan(input);
+  if (plan.covers === input.covers || !input.organizerReady) return null;
+  if (input.attempt?.covers === plan.covers && input.now - input.attempt.at < 600_000) return null;
+  // A machine that is offline cannot hold the others' suggestions back.
+  if (!briefDigestsReady(input.ungrouped.filter(suggestible), input, input.connected)) return null;
+  const lines = goalLinePlan({
+    threads: input.threads,
+    digests: input.digests,
+    lines: input.goalLines,
+    read: input.goalLinesRead,
+    attempts: input.goalAttempts,
+    now: input.now,
+  });
+  return lines.read.length || lines.label.length ? null : { resolve: [], ...plan };
+}
+
+type SuggestionStore = {
+  readonly getState: () => {
+    readonly organizer: EnvironmentId | null;
+    readonly suggestions: readonly WorkstreamSuggestion[];
+  };
+  readonly setState: (
+    update: (state: { readonly suggestions: readonly WorkstreamSuggestion[] }) => {
+      readonly suggestions: readonly WorkstreamSuggestion[];
+      readonly suggestionsCovers?: string;
+    },
+  ) => void;
+};
+type ResolveResult =
+  | { readonly _tag: "Success"; readonly value: WorkstreamSuggestionsResult }
+  | { readonly _tag: "Failure" };
+
+/** Answers still on their way to the organizer; an earlier reply must not show them again. */
+const settling = new Set<string>();
+
+/**
+ * Records the owner's answer to a suggestion: accepted as `name`, or dismissed without one. The
+ * row leaves at once and comes back if the organizer did not record the answer.
+ */
+export async function settleSuggestion(
+  shown: Pick<WorkstreamSuggestion, "id" | "name"> & {
+    readonly threads: readonly Pick<WorkstreamThread, "environmentId" | "threadId">[];
+  },
+  name: string | undefined,
+  store: SuggestionStore,
+  resolve: (request: {
+    environmentId: EnvironmentId;
+    input: WorkstreamSuggestionsInput;
+  }) => Promise<ResolveResult>,
+) {
+  const { organizer, suggestions } = store.getState();
+  if (!organizer) return;
+  const mine = suggestions.find((g) => g.id === shown.id);
+  settling.add(shown.id);
+  store.setState((s) => ({ suggestions: s.suggestions.filter((g) => g.id !== shown.id) }));
+  const result = await resolve({
+    environmentId: organizer,
+    input: {
+      ...READ,
+      resolve: [
+        {
+          id: shown.id,
+          suggested: shown.name,
+          threads: shown.threads.map((t) => ({
+            environmentId: t.environmentId,
+            threadId: t.threadId,
+          })),
+          ...(name ? { name } : {}),
+        },
+      ],
+    },
+  }).catch((): ResolveResult => ({ _tag: "Failure" }));
+  settling.delete(shown.id);
+  if (result._tag === "Success")
+    store.setState(() => ({
+      suggestions: result.value.suggestions.filter((g) => !settling.has(g.id)),
+      suggestionsCovers: result.value.covers,
+    }));
+  else if (mine)
+    store.setState((s) => ({
+      suggestions: s.suggestions.some((g) => g.id === mine.id)
+        ? s.suggestions
+        : [...s.suggestions, mine],
+    }));
+}

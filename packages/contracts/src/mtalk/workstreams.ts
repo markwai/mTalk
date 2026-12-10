@@ -137,10 +137,19 @@ export type WorkstreamSuggestion = typeof WorkstreamSuggestion.Type;
 export const WorkstreamSuggestionsInput = Schema.Struct({
   /**
    * Suggestions the owner accepted or dismissed; their groupings are not proposed again. `name` is
-   * the workstream the owner accepted it as, when that differs from the suggested one.
+   * the workstream the owner accepted it as, when that differs from the suggested one. `suggested`
+   * and `threads` are what the owner was looking at, so an answer still counts after another
+   * device's run rewrote the stored suggestion; clients that predate them send only the id.
    */
   resolve: Schema.Array(
-    Schema.Struct({ id: Schema.String, name: Schema.optionalKey(ExistingWorkstreamName) }),
+    Schema.Struct({
+      id: Schema.String,
+      name: Schema.optionalKey(ExistingWorkstreamName),
+      suggested: Schema.optionalKey(ExistingWorkstreamName),
+      threads: Schema.optionalKey(
+        Schema.Array(WorkstreamRef).check(Schema.isMaxLength(WORKSTREAM_SUGGESTION_THREAD_LIMIT)),
+      ),
+    }),
   ).check(Schema.isMaxLength(50)),
   /** Fingerprint of `threads` and `existing`; empty reads the stored suggestions without a model. */
   covers: Schema.String.check(Schema.isMaxLength(64)),
@@ -341,6 +350,15 @@ export const WorkstreamSnapshot = Schema.Struct({
   ),
 });
 export type WorkstreamSnapshot = typeof WorkstreamSnapshot.Type;
+export const WorkstreamSnapshotInput = Schema.Struct({
+  ...WorkstreamSnapshot.fields,
+  /**
+   * Set when the owner made this workstream from a plan: the machine keeps `goal` as the
+   * workstream's goal unless it already has one. Sent to the organizer only, which owns goals.
+   */
+  adoptGoal: Schema.optionalKey(Schema.Boolean),
+});
+export type WorkstreamSnapshotInput = typeof WorkstreamSnapshotInput.Type;
 export const WorkstreamSendTarget = Schema.Union([
   Schema.Struct({ type: Schema.Literal("auto") }),
   Schema.Struct({ type: Schema.Literal("thread"), threadId: ThreadId }),

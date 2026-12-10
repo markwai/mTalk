@@ -25685,5 +25685,6 @@
   "078934222ed4a3b5": "Nie udało się tego zaplanować. Spróbuj ponownie.",
   "a63107b4854b483c": "Istniejące wątki do zebrania",
   "4db7ef57f6497f49": "Nowe wątki do uruchomienia",
-  "63eedc1b20c24777": "Część nie została wykonana. Utwórz ponownie, aby dokończyć resztę."
+  "63eedc1b20c24777": "Część nie została wykonana. Utwórz ponownie, aby dokończyć resztę.",
+  "8ecaf5e0474f6e49": "Dla tego projektu nie jest jeszcze znany żaden model. Wybierz inny projekt albo najpierw uruchom w nim wątek."
 }

@@ -97,6 +97,10 @@ const BriefOutput = Schema.Struct({
     }),
   ),
 });
+/** Accepted and dismissed groupings the organizer remembers; the oldest are forgotten first. */
+const SETTLED_GROUPINGS_KEPT = 500;
+const suggestionId = (name: string, keys: readonly string[]) =>
+  textFingerprint(JSON.stringify([name, keys.toSorted()]));
 /** A model's name for a group: an existing name in its stored spelling, or a short valid new one. */
 const modelName = (raw: string, names: readonly string[]) => {
   const trimmed = raw
@@ -176,6 +180,8 @@ export class WorkstreamOrganizer extends Context.Service<
     ) => Effect.Effect<import("@t3tools/contracts").ThreadId, WorkstreamError>;
     readonly snapshot: (
       input: import("@t3tools/contracts").WorkstreamSnapshot,
+      /** Keep the snapshot's goal as the workstream's goal when it has none. */
+      adoptGoal?: boolean,
     ) => Effect.Effect<void, WorkstreamError>;
     readonly chatRead: (
       name: string,
@@ -546,21 +552,38 @@ export const make = Effect.gen(function* () {
       covers: state.covers,
     });
     const names = input.existing.map((e) => e.name);
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
     const state = yield* store(() =>
       input.resolve.length
-        ? db.updateSuggestionState((s) => ({
-            ...s,
-            suggestions: s.suggestions.filter((g) => !input.resolve.some((r) => r.id === g.id)),
-            resolved: [
-              ...s.resolved,
-              ...s.suggestions.flatMap((g) => {
-                const resolved = input.resolve.find((r) => r.id === g.id);
-                return resolved
-                  ? [{ name: resolved.name ?? g.name, keys: g.threads.map(threadKey) }]
+        ? db.updateSuggestionState((s) => {
+            // The owner answered for what they were shown; the stored suggestion stands in for a
+            // client that sends only its id. A renamed grouping is settled under both names.
+            const records = input.resolve.flatMap((r) => {
+              const shown = s.suggestions.find((g) => g.id === r.id);
+              const suggested = r.suggested ?? shown?.name;
+              const keys = (r.threads ?? shown?.threads ?? []).map(threadKey);
+              return suggested && keys.length
+                ? [...new Set([suggested, r.name ?? suggested])].map((name) => ({ name, keys }))
+                : [];
+            });
+            return {
+              ...s,
+              // Another device's run may have rewritten a suggestion since the owner saw it, so
+              // the threads they answered for also leave any stored suggestion of that name.
+              suggestions: s.suggestions.flatMap((g) => {
+                if (input.resolve.some((r) => r.id === g.id)) return [];
+                const settled = new Set(
+                  records.flatMap((r) => (same(r.name, g.name) ? r.keys : [])),
+                );
+                const threads = g.threads.filter((t) => !settled.has(threadKey(t)));
+                if (threads.length === g.threads.length) return [g];
+                return threads.length
+                  ? [{ ...g, id: suggestionId(g.name, threads.map(threadKey)), threads }]
                   : [];
               }),
-            ].slice(-50),
-          }))
+              resolved: [...s.resolved, ...records].slice(-SETTLED_GROUPINGS_KEPT),
+            };
+          })
         : db.suggestionState(),
     );
     // Too few threads to group needs no model, so it neither waits for the floor nor starts one.
@@ -585,6 +608,8 @@ export const make = Effect.gen(function* () {
         const choice = yield* modelStatus();
         if (!due(before, now) || choice.state !== "ready" || !choice.selection)
           return stored(before);
+        // Counted before the model answers, so an interrupted run still waits out the floor.
+        yield* store(() => db.updateSuggestionState((s) => ({ ...s, ranAt: now })));
         const keyOf = new Map(input.threads.map((t, i) => [threadKey(t), String(i + 1)]));
         const present = (groups: readonly { name: string; keys: readonly string[] }[]) =>
           groups
@@ -595,15 +620,12 @@ export const make = Effect.gen(function* () {
             cwd: path.dirname(config.dbPath),
             modelSelection: choice.selection,
             outputSchema: PlacementOutput,
-            prompt: `${SUGGEST_INSTRUCTIONS} Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Previous: ${yield* json(present(before.suggestions.filter((g) => g.source === "model").map((g) => ({ name: g.name, keys: g.threads.map(threadKey) }))))}. Rejected: ${yield* json(present(before.resolved))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40) })))}`,
+            prompt: `${SUGGEST_INSTRUCTIONS} Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Previous: ${yield* json(present(before.suggestions.filter((g) => g.source === "model").map((g) => ({ name: g.name, keys: g.threads.map(threadKey) }))))}. Rejected: ${yield* json(present(before.resolved).slice(-50))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40) })))}`,
           })
           .pipe(Effect.timeout("90 seconds"), Effect.result);
-        const ranAt = DateTime.toEpochMillis(yield* DateTime.now);
         // A failed run keeps what the owner is looking at and waits out the floor before retrying.
-        if (generated._tag === "Failure")
-          return stored(yield* store(() => db.updateSuggestionState((s) => ({ ...s, ranAt }))));
+        if (generated._tag === "Failure") return stored(yield* store(() => db.suggestionState()));
         type Loose = (typeof input.threads)[number];
-        const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
         // Built at write time from the freshly read record of what the owner settled, so a
         // grouping dismissed while the model ran is still left out.
         const build = (resolved: typeof before.resolved): WorkstreamSuggestion[] => {
@@ -614,6 +636,7 @@ export const make = Effect.gen(function* () {
             source: WorkstreamSuggestion["source"];
             members: Loose[];
           }[] = [];
+          const usedBy = new Map<string, ReadonlySet<number>>();
           const add = (
             name: string,
             goal: string,
@@ -621,9 +644,10 @@ export const make = Effect.gen(function* () {
             candidates: readonly Loose[],
           ) => {
             // The owner's answer holds per thread: a thread is not offered again for a name it was
-            // settled under, and a new effort takes at most one thread from a settled grouping.
+            // settled under, and a new effort takes at most one thread from a settled grouping,
+            // however many entries the model spreads that effort over.
             const apart = source === "model" && !names.includes(name);
-            const used = new Set<number>();
+            const used = new Set(usedBy.get(name.toLowerCase()));
             const members = candidates.filter((t) => {
               const key = threadKey(t);
               if (taken.has(key)) return false;
@@ -637,6 +661,7 @@ export const make = Effect.gen(function* () {
             const group = groups.find((g) => same(g.name, name));
             // A new workstream needs two threads; one thread may join a workstream that exists.
             if (!group && members.length < (names.includes(name) ? 1 : 2)) return;
+            usedBy.set(name.toLowerCase(), used);
             for (const t of members) taken.add(threadKey(t));
             if (group) group.members.push(...members);
             else groups.push({ name, goal, source, members });
@@ -657,12 +682,15 @@ export const make = Effect.gen(function* () {
           // What the model left over is gathered by project, so only true one-offs stay loose.
           const projects = new Map<string, Loose[]>();
           for (const t of input.threads) {
-            const name = taken.has(threadKey(t)) ? null : modelName(t.project, names);
+            // A long project title still names its group, cut to what a new name may be.
+            const name = taken.has(threadKey(t))
+              ? null
+              : (modelName(t.project, names) ?? modelName(t.project.slice(0, 40), names));
             if (name) projects.set(name, [...(projects.get(name) ?? []), t]);
           }
           for (const [name, members] of projects) add(name, "", "project", members);
           return groups.map((g) => ({
-            id: textFingerprint(JSON.stringify([g.name, g.members.map(threadKey).sort()])),
+            id: suggestionId(g.name, g.members.map(threadKey)),
             name: g.name,
             goal: g.goal,
             source: g.source,
@@ -675,9 +703,8 @@ export const make = Effect.gen(function* () {
         return stored(
           yield* store(() =>
             db.updateSuggestionState((s) => ({
+              ...s,
               covers: input.covers,
-              ranAt,
-              resolved: s.resolved,
               suggestions: build(s.resolved),
             })),
           ),
@@ -699,23 +726,27 @@ export const make = Effect.gen(function* () {
       .pipe(Effect.timeout("90 seconds"), Effect.result);
     const name = generated._tag === "Success" ? modelName(generated.success.name, names) : null;
     if (generated._tag === "Failure" || !name) return { plan: null };
+    const threads = [...new Set(generated.success.keys)].flatMap((key) => {
+      const t = input.threads[Number(key) - 1];
+      return t && String(Number(key)) === key
+        ? [{ environmentId: t.environmentId, threadId: t.threadId }]
+        : [];
+    });
+    const start = generated.success.start
+      .map((s) => ({
+        title: s.title.replace(/\s+/g, " ").trim().slice(0, 100),
+        prompt: s.prompt.trim().slice(0, 4000),
+      }))
+      .filter((s) => s.prompt)
+      .slice(0, WORKSTREAM_BUILD_START_LIMIT);
+    // A plan that gathers nothing and starts nothing is no answer.
+    if (!threads.length && !start.length) return { plan: null };
     return {
       plan: {
         name,
         goal: generated.success.goal.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 200),
-        threads: [...new Set(generated.success.keys)].flatMap((key) => {
-          const t = input.threads[Number(key) - 1];
-          return t && String(Number(key)) === key
-            ? [{ environmentId: t.environmentId, threadId: t.threadId }]
-            : [];
-        }),
-        start: generated.success.start
-          .map((s) => ({
-            title: s.title.replace(/\s+/g, " ").trim().slice(0, 100),
-            prompt: s.prompt.trim().slice(0, 4000),
-          }))
-          .filter((s) => s.prompt)
-          .slice(0, WORKSTREAM_BUILD_START_LIMIT),
+        threads,
+        start,
       },
     };
   });
@@ -782,8 +813,13 @@ export const make = Effect.gen(function* () {
     claimLead: Effect.fn("WorkstreamOrganizer.claimLead")((name, requested) =>
       store(() => db.claimLead(name, requested)),
     ),
-    snapshot: Effect.fn("WorkstreamOrganizer.snapshot")((input) =>
-      store(() => db.saveSnapshot(input)),
+    snapshot: Effect.fn("WorkstreamOrganizer.snapshot")((input, adoptGoal) =>
+      store(() => {
+        db.saveSnapshot(input);
+        const goal = input.goal.trim().slice(0, 400);
+        if (adoptGoal && goal && !db.brief(input.name) && db.goal(input.name) === null)
+          db.saveGoal(input.name, goal);
+      }),
     ),
     chatRead: Effect.fn("WorkstreamOrganizer.chatRead")((name) => store(() => db.snapshot(name))),
     status,

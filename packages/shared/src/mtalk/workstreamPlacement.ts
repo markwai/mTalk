@@ -34,7 +34,8 @@ export function validWorkstreamName(name: string) {
     name.length > 0 &&
     name.length <= 60 &&
     !["-", "ungrouped", ".", ".."].includes(name.toLowerCase()) &&
-    !/[\x00-\x1f\x7f/\\?#%]/.test(name)
+    // Every control character a thread tag refuses, so a valid name is always a valid tag.
+    !/[\p{Cc}/\\?#%]/u.test(name)
   );
 }
 export function workstreamTagChanges(

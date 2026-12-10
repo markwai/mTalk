@@ -55,6 +55,15 @@ describe("RPC authorization scopes", () => {
     }
   });
 
+  it("keeps workstream suggestions and plans, which spend the owner's model, behind operate scope", () => {
+    for (const method of [
+      WS_METHODS.mtalkWorkstreamsSuggestions,
+      WS_METHODS.mtalkWorkstreamsBuild,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+    }
+  });
+
   it("lets only a session that operates threads approve sending a feedback report", () => {
     // Guest links have no RPC session, and read-only sessions lack this scope.
     expect(requiredScopeForRpcMethod(WS_METHODS.agentFeedbackAnswerRequest)).toBe(

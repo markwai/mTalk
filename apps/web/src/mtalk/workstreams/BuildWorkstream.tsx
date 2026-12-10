@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   AuthOrchestrationOperateScope,
   WORKSTREAM_SUGGESTION_THREAD_LIMIT,
-  type WorkstreamBuildPlan,
+  type EnvironmentId,
 } from "@t3tools/contracts";
 import {
   readWorkstreamTag,
@@ -28,24 +28,9 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { dictionary } from "./dictionary";
 import { useWorkstreams } from "./hooks";
-import { snapshotMember } from "./model";
+import { snapshotMember, snapshotPrs } from "./model";
 import { useWorkstreamMoves } from "./operations";
-import { commands, useWorkstreamState } from "./state";
-
-type Draft = {
-  readonly plan: WorkstreamBuildPlan;
-  readonly name: string;
-  /** What the owner left ticked: thread keys to gather and indexes of threads to start. */
-  readonly gather: ReadonlySet<string>;
-  readonly start: ReadonlySet<number>;
-  /** One id per new thread, so trying again never starts the same thread twice. */
-  readonly sendIds: readonly string[];
-  /**
-   * Set once Create has run. Threads may already have moved or started under this name, so the
-   * plan is frozen until it finishes or the owner discards it.
-   */
-  readonly attempted: boolean;
-};
+import { commands, useWorkstreamState, type BuildDraft } from "./state";
 
 const toggled = <A,>(set: ReadonlySet<A>, value: A, on: boolean) => {
   const next = new Set(set);
@@ -72,32 +57,43 @@ export function BuildWorkstream() {
   const send = useAtomCommand(commands.send, { reportFailure: false });
   const move = useWorkstreamMoves();
   const [text, setText] = useState("");
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const draft = data.buildDraft;
+  const setDraft = (buildDraft: BuildDraft | null) => useWorkstreamState.setState({ buildDraft });
   const [busy, setBusy] = useState<"plan" | "create" | null>(null);
   const [problem, setProblem] = useState<"plan" | "apply" | null>(null);
   const [refusal, setRefusal] = useState("");
-  const [projectKey, setProjectKey] = useState("");
   const organizer = data.organizer;
-  if (!organizer || !permitted.has(organizer) || data.organizerStatus?.state !== "ready")
-    return null;
+  const ready = data.organizerStatus?.state === "ready";
+  // A plan already on screen stays, with its Discard, while the organizer's model is away.
+  if (!organizer || !permitted.has(organizer) || (!draft && !ready)) return null;
   const available = projects.filter(
     (p) => ids.includes(p.environmentId) && permitted.has(p.environmentId) && !p.isScratch,
   );
   const keyOf = (p: (typeof available)[number]) => `${p.environmentId}:${p.id}`;
-  const project = available.find((p) => keyOf(p) === projectKey);
+  const project = available.find((p) => keyOf(p) === draft?.projectKey);
   const shellOf = (t: { environmentId: string; threadId: string }) =>
     data.shells.find((s) => s.environmentId === t.environmentId && s.id === t.threadId);
   const machineLabel = (environmentId: (typeof ids)[number]) =>
     data.environments.presentationById.get(environmentId)?.entry.target.label ??
     gt`Unknown machine`;
   // A new thread uses the model of the newest thread the owner started in that project.
+  const started = new Map(
+    draft && project
+      ? data.threads
+          .filter((t) => !t.excluded && !t.scheduled && t.environmentId === project.environmentId)
+          .map((t) => [t.threadId, t.updatedAt])
+      : [],
+  );
   const modelSelection = project
-    ? (data.threads
-        .filter((t) => !t.excluded && !t.scheduled && t.environmentId === project.environmentId)
-        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        .map(shellOf)
-        .find((shell) => shell?.projectId === project.id)?.modelSelection ??
-      project.defaultModelSelection)
+    ? (data.shells
+        .filter(
+          (s) =>
+            s.environmentId === project.environmentId &&
+            s.projectId === project.id &&
+            started.has(s.id),
+        )
+        .toSorted((a, b) => started.get(b.id)!.localeCompare(started.get(a.id)!))[0]
+        ?.modelSelection ?? project.defaultModelSelection)
     : null;
   const ask = async () => {
     setBusy("plan");
@@ -154,18 +150,17 @@ export function BuildWorkstream() {
     const preferred = homes.toSorted(
       (a, b) => homes.filter((k) => k === b).length - homes.filter((k) => k === a).length,
     )[0];
-    setProjectKey(
-      (current) =>
-        preferred ??
-        (available.some((p) => keyOf(p) === current)
-          ? current
-          : available[0]
-            ? keyOf(available[0])
-            : ""),
-    );
+    const before = useWorkstreamState.getState().buildDraft?.projectKey;
     setDraft({
       plan: made,
       name: made.name,
+      projectKey:
+        preferred ??
+        (available.some((p) => keyOf(p) === before)
+          ? before!
+          : available[0]
+            ? keyOf(available[0])
+            : ""),
       gather: new Set(made.threads.map(threadKey)),
       start: new Set(made.start.map((_, index) => index)),
       sendIds: made.start.map(() => randomUUID()),
@@ -182,34 +177,37 @@ export function BuildWorkstream() {
     setRefusal("");
     setDraft({ ...draft, attempted: true });
     const gathered = data.threads.filter((t) => draft.gather.has(threadKey(t)));
+    const current = data.workstreams.find((w) => w.name === name);
     // Everything that carries the name after the move, so an existing workstream keeps its members.
     const members = [
-      ...(data.workstreams.find((w) => w.name === name)?.threads ?? []).filter(
-        (t) => !draft.gather.has(threadKey(t)),
-      ),
+      ...(current?.threads ?? []).filter((t) => !draft.gather.has(threadKey(t))),
       ...gathered,
     ];
+    const save = (machine: EnvironmentId, adoptGoal: boolean) =>
+      snapshot({
+        environmentId: machine,
+        input: {
+          name,
+          goal: data.goals[name] ?? data.briefs[name]?.goal ?? draft.plan.goal,
+          members: members.slice(0, 300).map((t) =>
+            snapshotMember(t, {
+              digest: data.digests.find((d) => threadKey(d) === threadKey(t)),
+              projectId: shellOf(t)?.projectId ?? null,
+              machine: machineLabel(t.environmentId),
+              reachable: t.environmentId === machine,
+            }),
+          ),
+          ...(current ? { prs: snapshotPrs(current.lanes) } : {}),
+          ...(adoptGoal ? { adoptGoal } : {}),
+        },
+      });
     let failed = (await move(gathered, name)).length > 0;
+    // The organizer keeps the plan's goal, so it outlives this page and reaches other devices.
+    if (!failed) failed = (await save(organizer, true))._tag !== "Success";
     if (!failed && starting.length) {
-      // The machine that starts the threads reads the workstream from this snapshot.
-      const saved = project
-        ? await snapshot({
-            environmentId: project.environmentId,
-            input: {
-              name,
-              goal: data.briefs[name]?.goal ?? data.goals[name] ?? draft.plan.goal,
-              members: members.slice(0, 300).map((t) =>
-                snapshotMember(t, {
-                  digest: data.digests.find((d) => threadKey(d) === threadKey(t)),
-                  projectId: shellOf(t)?.projectId ?? null,
-                  machine: machineLabel(t.environmentId),
-                  reachable: t.environmentId === project.environmentId,
-                }),
-              ),
-            },
-          })
-        : null;
-      failed = saved?._tag !== "Success";
+      // The machine that starts the threads reads the workstream from its own snapshot.
+      if (project && project.environmentId !== organizer)
+        failed = (await save(project.environmentId, false))._tag !== "Success";
       for (const [index, thread] of draft.plan.start.entries()) {
         if (failed || !project || !draft.start.has(index)) continue;
         const sent = await send({
@@ -248,16 +246,25 @@ export function BuildWorkstream() {
         placeholder={gt`Describe work to gather and carry forward. Existing threads are pulled in and new ones are proposed.`}
         value={text}
         maxLength={4000}
-        disabled={!!busy || draft?.attempted}
+        // Read-only while planning, so the keyboard focus that asked for the plan is not lost.
+        readOnly={busy === "plan"}
+        disabled={busy === "create" || draft?.attempted}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && text.trim()) void ask();
+          if (
+            event.key === "Enter" &&
+            (event.metaKey || event.ctrlKey) &&
+            text.trim() &&
+            !busy &&
+            ready
+          )
+            void ask();
         }}
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          disabled={!!busy || draft?.attempted || !text.trim()}
+          disabled={!!busy || draft?.attempted || !ready || !text.trim()}
           onClick={() => void ask()}
         >
           {busy === "plan" ? gt`Planning…` : draft ? gt`Plan again` : gt`Plan workstream`}
@@ -268,126 +275,136 @@ export function BuildWorkstream() {
           </span>
         ) : null}
       </div>
-      {draft ? (
-        <div className="space-y-3 rounded-md border border-dashed p-3">
-          {draft.plan.goal ? <p className="text-sm font-medium">{draft.plan.goal}</p> : null}
-          <Input
-            aria-label={gt`Workstream name`}
-            value={draft.name}
-            disabled={frozen}
-            maxLength={60}
-            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-          />
-          {draft.plan.threads.length ? (
-            <div className="space-y-1.5">
-              <p className="text-xs text-muted-foreground">
-                <T>Existing threads to gather</T>
-              </p>
-              {draft.plan.threads.map((ref) => {
-                const thread = data.threads.find((t) => threadKey(t) === threadKey(ref));
-                if (!thread) return null;
-                const current = readWorkstreamTag(thread.tags);
-                return (
-                  <label key={threadKey(ref)} className="flex items-start gap-2 text-sm">
+      <div aria-live="polite">
+        {draft ? (
+          <div className="space-y-3 rounded-md border border-dashed p-3">
+            {draft.plan.goal ? <p className="text-sm font-medium">{draft.plan.goal}</p> : null}
+            <Input
+              aria-label={gt`Workstream name`}
+              value={draft.name}
+              disabled={frozen}
+              maxLength={60}
+              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+            />
+            {draft.plan.threads.length ? (
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">
+                  <T>Existing threads to gather</T>
+                </p>
+                {draft.plan.threads.map((ref) => {
+                  const thread = data.threads.find((t) => threadKey(t) === threadKey(ref));
+                  if (!thread) return null;
+                  const current = readWorkstreamTag(thread.tags);
+                  return (
+                    <label key={threadKey(ref)} className="flex items-start gap-2 text-sm">
+                      <Checkbox
+                        disabled={frozen}
+                        checked={draft.gather.has(threadKey(ref))}
+                        onCheckedChange={(checked) =>
+                          setDraft({
+                            ...draft,
+                            gather: toggled(draft.gather, threadKey(ref), checked === true),
+                          })
+                        }
+                      />
+                      <span className="min-w-0">
+                        {data.goalLines.get(threadKey(ref))?.goal ?? thread.title}
+                        <span className="block text-xs text-muted-foreground">
+                          {typeof current === "string"
+                            ? gt`Now in ${{ name: current }}`
+                            : gt`Ungrouped`}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            ) : null}
+            {draft.plan.start.length ? (
+              <div className="space-y-1.5">
+                <p className="text-xs text-muted-foreground">
+                  <T>New threads to start</T>
+                </p>
+                {draft.plan.start.map((thread, index) => (
+                  // oxlint-disable-next-line react/no-array-index-key -- the plan's order is the only identity a proposed thread has
+                  <label key={index} className="flex items-start gap-2 text-sm">
                     <Checkbox
                       disabled={frozen}
-                      checked={draft.gather.has(threadKey(ref))}
+                      checked={draft.start.has(index)}
                       onCheckedChange={(checked) =>
-                        setDraft({
-                          ...draft,
-                          gather: toggled(draft.gather, threadKey(ref), checked === true),
-                        })
+                        setDraft({ ...draft, start: toggled(draft.start, index, checked === true) })
                       }
                     />
                     <span className="min-w-0">
-                      {data.goalLines.get(threadKey(ref))?.goal ?? thread.title}
-                      <span className="block text-xs text-muted-foreground">
-                        {typeof current === "string"
-                          ? gt`Now in ${{ name: current }}`
-                          : gt`Ungrouped`}
+                      {thread.title || thread.prompt.split("\n")[0]}
+                      <span className="block text-xs whitespace-pre-wrap text-muted-foreground">
+                        {thread.prompt}
                       </span>
                     </span>
                   </label>
-                );
-              })}
-            </div>
-          ) : null}
-          {draft.plan.start.length ? (
-            <div className="space-y-1.5">
-              <p className="text-xs text-muted-foreground">
-                <T>New threads to start</T>
-              </p>
-              {draft.plan.start.map((thread, index) => (
-                // oxlint-disable-next-line react/no-array-index-key -- the plan's order is the only identity a proposed thread has
-                <label key={index} className="flex items-start gap-2 text-sm">
-                  <Checkbox
+                ))}
+                {starting.length ? (
+                  <Select
+                    value={draft.projectKey}
                     disabled={frozen}
-                    checked={draft.start.has(index)}
-                    onCheckedChange={(checked) =>
-                      setDraft({ ...draft, start: toggled(draft.start, index, checked === true) })
-                    }
-                  />
-                  <span className="min-w-0">
-                    {thread.title || thread.prompt.split("\n")[0]}
-                    <span className="block text-xs whitespace-pre-wrap text-muted-foreground">
-                      {thread.prompt}
-                    </span>
-                  </span>
-                </label>
-              ))}
-              {starting.length ? (
-                <Select
-                  value={projectKey}
-                  disabled={frozen}
-                  onValueChange={(value) => {
-                    if (value) setProjectKey(value);
-                  }}
-                >
-                  <SelectTrigger aria-label={gt`Machine and project`}>
-                    <SelectValue>
-                      {project
-                        ? `${project.title} · ${machineLabel(project.environmentId)}${modelSelection ? ` · ${modelSelection.model}` : ""}`
-                        : gt`Choose a project`}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectPopup>
-                    {available.map((p) => (
-                      <SelectItem key={keyOf(p)} value={keyOf(p)}>
-                        {p.title} · {machineLabel(p.environmentId)}
-                      </SelectItem>
-                    ))}
-                  </SelectPopup>
-                </Select>
+                    onValueChange={(value) => {
+                      if (value) setDraft({ ...draft, projectKey: value });
+                    }}
+                  >
+                    <SelectTrigger aria-label={gt`Machine and project`}>
+                      <SelectValue>
+                        {project
+                          ? `${project.title} · ${machineLabel(project.environmentId)}${modelSelection ? ` · ${modelSelection.model}` : ""}`
+                          : gt`Choose a project`}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectPopup>
+                      {available.map((p) => (
+                        <SelectItem key={keyOf(p)} value={keyOf(p)}>
+                          {p.title} · {machineLabel(p.environmentId)}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                ) : null}
+                {starting.length && project && !modelSelection ? (
+                  <p className="text-xs text-muted-foreground">
+                    <T>
+                      No model is known for this project yet. Pick another project, or start a
+                      thread there first.
+                    </T>
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                disabled={
+                  !!busy ||
+                  !validWorkstreamName(draft.name) ||
+                  (!draft.gather.size && !starting.length) ||
+                  (starting.length > 0 && (!project || !modelSelection))
+                }
+                onClick={() => void apply()}
+              >
+                {busy === "create"
+                  ? gt`Creating…`
+                  : gt`${plural({ count: starting.length }, { "=0": "Create workstream", one: part`Create and start ${{ count: starting.length }} thread`, other: part`Create and start ${{ count: starting.length }} threads` })}`}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setDraft(null)}>
+                <T>Discard</T>
+              </Button>
+              {problem === "apply" ? (
+                <span role="alert" className="text-xs text-destructive">
+                  <T>Some of this did not go through. Create again to finish the rest.</T>
+                  {refusal ? ` ${refusal}` : null}
+                </span>
               ) : null}
             </div>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              disabled={
-                !!busy ||
-                !validWorkstreamName(draft.name) ||
-                (!draft.gather.size && !starting.length) ||
-                (starting.length > 0 && !project)
-              }
-              onClick={() => void apply()}
-            >
-              {busy === "create"
-                ? gt`Creating…`
-                : gt`${plural({ count: starting.length }, { "=0": "Create workstream", one: part`Create and start ${{ count: starting.length }} thread`, other: part`Create and start ${{ count: starting.length }} threads` })}`}
-            </Button>
-            <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setDraft(null)}>
-              <T>Discard</T>
-            </Button>
-            {problem === "apply" ? (
-              <span role="alert" className="text-xs text-destructive">
-                <T>Some of this did not go through. Create again to finish the rest.</T>
-                {refusal ? ` ${refusal}` : null}
-              </span>
-            ) : null}
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </section>
   );
 }

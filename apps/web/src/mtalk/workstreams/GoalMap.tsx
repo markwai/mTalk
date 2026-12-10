@@ -16,6 +16,7 @@ import { OrganizeDialog } from "./OrganizeDialog";
 import { ThreadLink } from "./Page";
 import { RelativeAge } from "./RelativeAge";
 import { commands, useWorkstreamState } from "./state";
+import { settleSuggestion } from "./suggestions.logic";
 
 // A goal opens when the zoom reaches the level below it.
 const opensAt = { workstream: 2, suggested: 2, thread: 3, subagent: 3 } as const;
@@ -42,36 +43,8 @@ function SuggestionActions({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(0);
   const [editing, setEditing] = useState(false);
-  const settle = (name?: string) => {
-    const state = useWorkstreamState.getState();
-    const mine = state.suggestions.find((g) => g.id === suggestion.id);
-    useWorkstreamState.setState({
-      suggestions: state.suggestions.filter((g) => g.id !== suggestion.id),
-    });
-    if (!state.organizer) return;
-    void resolve({
-      environmentId: state.organizer,
-      input: {
-        resolve: [{ id: suggestion.id, ...(name ? { name } : {}) }],
-        covers: "",
-        threads: [],
-        existing: [],
-      },
-    }).then((result) => {
-      // An answer the organizer did not record is not hidden: the suggestion comes back.
-      if (result._tag === "Success")
-        useWorkstreamState.setState({
-          suggestions: result.value.suggestions,
-          suggestionsCovers: result.value.covers,
-        });
-      else if (mine)
-        useWorkstreamState.setState((s) => ({
-          suggestions: s.suggestions.some((g) => g.id === mine.id)
-            ? s.suggestions
-            : [...s.suggestions, mine],
-        }));
-    });
-  };
+  const settle = (name?: string) =>
+    void settleSuggestion({ ...suggestion, threads }, name, useWorkstreamState, resolve);
   if (!canWrite) return null;
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5">

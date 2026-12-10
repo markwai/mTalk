@@ -14,7 +14,6 @@ import {
   briefTrigger,
   workstreamNames,
   goalLinePlan,
-  suggestionPlan,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentPresentations } from "../../state/presentation";
@@ -37,6 +36,7 @@ import {
   briefDigestsReady,
   placementInputThreads,
 } from "./engineHelpers";
+import { suggestionRequest } from "./suggestions.logic";
 
 export function WorkstreamEngine() {
   const data = useWorkstreams();
@@ -352,47 +352,27 @@ export function WorkstreamEngine() {
     const workstreamGoals: Record<string, string | null | undefined> = Object.create(null);
     for (const w of data.workstreams)
       workstreamGoals[w.name] = data.briefs[w.name]?.goal ?? data.goals[w.name];
-    const plan = suggestionPlan({
+    const request = suggestionRequest({
+      covers: data.suggestionsCovers,
+      organizerReady: data.organizerStatus?.state === "ready",
+      connected: ids,
       ungrouped: data.ungrouped,
-      workstreams: data.workstreams,
-      goalLines: data.goalLines,
-      workstreamGoals,
-    });
-    // Goal lines arrive in batches; grouping waits for the last one rather than running per batch.
-    const lines = goalLinePlan({
       threads: data.threads,
+      workstreams: data.workstreams,
+      workstreamGoals,
       digests: data.digests,
-      lines: data.goalLines,
-      read: data.goalLinesRead,
-      attempts: goalAttempts.current,
+      digestMissing: data.digestMissing,
+      digestMachines: data.digestMachines,
+      goalLines: data.goalLines,
+      goalLinesRead: data.goalLinesRead,
+      goalAttempts: goalAttempts.current,
+      attempt: suggestAttempt.current,
       now: data.now,
     });
-    // A thread whose digest has not arrived cannot have a goal line yet; one run should see them all.
-    const digested = new Set(data.digests.map(threadKey));
-    const unread = data.ungrouped.some(
-      (t) =>
-        !t.settledAt &&
-        !digested.has(threadKey(t)) &&
-        !data.digestMissing.has(threadKey(t)) &&
-        data.digestMachines.get(t.environmentId) !== "failed",
-    );
-    const attempt = suggestAttempt.current;
-    const write =
-      data.suggestionsCovers !== null &&
-      plan.covers !== data.suggestionsCovers &&
-      data.organizerStatus?.state === "ready" &&
-      !unread &&
-      !lines.read.length &&
-      !lines.label.length &&
-      !(attempt?.covers === plan.covers && data.now - attempt.at < 600_000);
-    if (data.suggestionsCovers !== null && !write) return;
+    if (!request) return;
+    const write = request.covers !== "";
     suggestRunning.current = true;
-    void suggest({
-      environmentId: organizer,
-      input: write
-        ? { resolve: [], ...plan }
-        : { resolve: [], covers: "", threads: [], existing: [] },
-    })
+    void suggest({ environmentId: organizer, input: request })
       .then((result) => {
         suggestRunning.current = false;
         if (result._tag !== "Success") {
@@ -400,7 +380,7 @@ export function WorkstreamEngine() {
           return;
         }
         // The organizer refuses to regroup more than once in ten minutes; ask again after that.
-        if (write) suggestAttempt.current = { covers: plan.covers, at: Date.now() };
+        if (write) suggestAttempt.current = { covers: request.covers, at: Date.now() };
         useWorkstreamState.setState({
           suggestions: result.value.suggestions,
           suggestionsCovers: result.value.covers,
@@ -425,6 +405,7 @@ export function WorkstreamEngine() {
     data.goalLinesRead,
     data.suggestionsCovers,
     data.now,
+    ids,
     permitted,
     suggest,
   ]);

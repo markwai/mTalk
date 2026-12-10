@@ -117,6 +117,8 @@ describe("workstream tags", () => {
     for (const value of ["", "-", "a\nb", "x".repeat(61)])
       expect(validWorkstreamName(value)).toBe(false);
     expect(validWorkstreamName("x".repeat(60))).toBe(true);
+    // A control character a thread tag refuses is refused here too.
+    expect(validWorkstreamName("Pay\u0085ments")).toBe(false);
     expect(() => decodeName("x".repeat(61))).toThrow();
     expect(decodeExistingName(" Feature ")).toBe(" Feature ");
     expect(decodeTag("ws~:" + "x".repeat(60))).toHaveLength(64);
@@ -1527,6 +1529,36 @@ it("folds ungrouped threads under a suggestion until too few are left to act on"
   // Only threads the owner has neither placed nor kept out, and only once they state a goal.
   expect(plan.threads.map((t) => t.threadId)).toEqual(["a", "b"]);
   expect(plan.existing).toEqual([{ name: "Billing", goal: "" }]);
+  // A personal chat carries no project, so only its effort can group it.
+  expect(
+    suggestionPlan({
+      ungrouped: [thread("chat", { personal: true, project: "No project" })],
+      workstreams,
+      goalLines: new Map([line("chat", "Plan a trip")]),
+      workstreamGoals: {},
+    }).threads,
+  ).toEqual([{ ...ref("chat"), goal: "Plan a trip", project: "" }]);
+  // Past the cut, activity that only reorders the list changes what is sent but not `covers`.
+  const pad = (n: number) => String((n + 60) % 60).padStart(2, "0");
+  const many = Array.from({ length: 301 }, (_, i) =>
+    thread(`m${i}`, { updatedAt: `2026-12-07T10:${pad(10 - Math.ceil(i / 60))}:${pad(-i % 60)}Z` }),
+  );
+  const manyLines = new Map(many.map((t) => line(t.threadId, "Goal")));
+  const cut = suggestionPlan({
+    ungrouped: many,
+    workstreams,
+    goalLines: manyLines,
+    workstreamGoals: {},
+  });
+  const bumped = suggestionPlan({
+    ungrouped: many.with(300, { ...many[300]!, updatedAt: "2026-12-07T11:00:00Z" }),
+    workstreams,
+    goalLines: manyLines,
+    workstreamGoals: {},
+  });
+  expect(cut.threads).toHaveLength(300);
+  expect(bumped.threads[0]!.threadId).toBe("m300");
+  expect(bumped.covers).toBe(cut.covers);
   expect(
     suggestionPlan({
       ungrouped: loose.toReversed(),

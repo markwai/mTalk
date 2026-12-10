@@ -776,6 +776,12 @@ export function goalLinePlan(input: {
       .slice(0, WORKSTREAM_GOAL_LABEL_LIMIT),
   };
 }
+/** A thread the organizer may suggest a workstream for: open, and neither placed nor kept out. */
+export const suggestible = (t: WorkstreamThread) =>
+  readWorkstreamTag(t.tags) === undefined &&
+  !t.settledAt &&
+  !t.snoozed &&
+  t.automaticEligible !== false;
 /**
  * What the organizer may group: open threads the owner has not placed or kept out, each with a
  * goal line to read. `covers` changes when that set, a goal line or the workstream names change.
@@ -786,33 +792,27 @@ export function suggestionPlan(input: {
   readonly goalLines: ReadonlyMap<string, WorkstreamGoalLine>;
   readonly workstreamGoals: Readonly<Record<string, string | null | undefined>>;
 }): Omit<WorkstreamSuggestionsInput, "resolve"> {
-  const threads = input.ungrouped
-    .filter(
-      (t) =>
-        readWorkstreamTag(t.tags) === undefined &&
-        !t.settledAt &&
-        !t.snoozed &&
-        t.automaticEligible !== false &&
-        input.goalLines.has(threadKey(t)),
-    )
+  const all = input.ungrouped
+    .filter((t) => suggestible(t) && input.goalLines.has(threadKey(t)))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, WORKSTREAM_SUGGESTION_THREAD_LIMIT)
     .map((t) => ({
       environmentId: t.environmentId,
       threadId: t.threadId,
       goal: input.goalLines.get(threadKey(t))!.goal,
-      project: t.project,
+      // A personal chat belongs to no project, so only its effort can group it.
+      project: t.personal ? "" : t.project,
     }));
   const existing = input.workstreams
     .filter((w) => w.section !== "settled")
     .slice(0, 200)
     .map((w) => ({ name: w.name, goal: input.workstreamGoals[w.name]?.trim() ?? "" }));
   return {
-    threads,
+    threads: all.slice(0, WORKSTREAM_SUGGESTION_THREAD_LIMIT),
     existing,
+    // Taken before the cut, so activity that only reorders a long list asks for nothing.
     covers: textFingerprint(
       JSON.stringify([
-        threads.map((t) => `${threadKey(t)}:${t.goal}`).sort(),
+        all.map((t) => `${threadKey(t)}:${t.goal}`).sort(),
         existing.map((e) => e.name).sort(),
       ]),
     ),

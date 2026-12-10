@@ -12,7 +12,7 @@ import type {
   WorkstreamEvidence,
   WorkstreamSnapshot,
 } from "@t3tools/contracts";
-import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
+import { threadKey, type Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
 
 export function workstreamThread(
   t: EnvironmentThreadShell,
@@ -109,6 +109,20 @@ export function workstreamThread(
     latestMessageId: d?.latestMessageId ?? "",
     finished: !!e && !!d && d.finished,
   };
+}
+
+/** A workstream's open pull requests as its snapshot lists them, one per lane. */
+export function snapshotPrs(lanes: Workstream["lanes"]): NonNullable<WorkstreamSnapshot["prs"]> {
+  return lanes
+    .filter(
+      (l, index) => l.pr?.snapshot && lanes.findIndex((other) => other.key === l.key) === index,
+    )
+    .flatMap((l) =>
+      l.pr
+        ? [{ number: l.pr.number, title: l.title.slice(0, 120), status: l.phase?.kind ?? l.tone }]
+        : [],
+    )
+    .slice(0, 40);
 }
 
 /** A member as the machine that routes and starts workstream threads reads it. */

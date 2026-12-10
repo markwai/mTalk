@@ -2,7 +2,7 @@ import {
   CommandId,
   WS_METHODS as W,
   WorkstreamError,
-  type WorkstreamSnapshot,
+  type WorkstreamSnapshotInput,
   type WorkstreamSend,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -74,7 +74,8 @@ export const handlers = Effect.gen(function* () {
     yield* WorkstreamChat.retagStartedAfterRename(input.from, input.to, operation);
   });
   return {
-    [W.mtalkWorkstreamsSnapshot]: (input: WorkstreamSnapshot) => call((s) => s.snapshot(input)),
+    [W.mtalkWorkstreamsSnapshot]: ({ adoptGoal, ...snapshot }: WorkstreamSnapshotInput) =>
+      call((s) => s.snapshot(snapshot, adoptGoal === true)),
     [W.mtalkWorkstreamsSend]: (input: WorkstreamSend) =>
       Option.isSome(chat)
         ? chat.value.send(input)

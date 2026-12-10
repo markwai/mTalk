@@ -48,7 +48,7 @@ import { commands } from "./state";
 import { WorkstreamChatLayout } from "./ChatLayout";
 import { useWorkstreamDrafts } from "./actionState";
 import { useLinkedEnvironments } from "../../state/peerLinks";
-import { snapshotMember } from "./model";
+import { snapshotMember, snapshotPrs } from "./model";
 import { useNavigate } from "@tanstack/react-router";
 import { buildThreadRouteParams } from "../../threadRoutes";
 
@@ -316,23 +316,7 @@ export function WorkstreamChat({
               t.automaticEligible !== false,
           });
         }),
-        prs: w.lanes
-          .filter(
-            (l, index, lanes) =>
-              l.pr?.snapshot && lanes.findIndex((other) => other.key === l.key) === index,
-          )
-          .flatMap((l) =>
-            l.pr
-              ? [
-                  {
-                    number: l.pr.number,
-                    title: l.title.slice(0, 120),
-                    status: l.phase?.kind ?? l.tone,
-                  },
-                ]
-              : [],
-          )
-          .slice(0, 40),
+        prs: snapshotPrs(w.lanes),
       },
     });
     setError(result._tag !== "Success");

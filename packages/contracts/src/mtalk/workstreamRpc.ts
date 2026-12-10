@@ -22,14 +22,14 @@ import {
   WorkstreamBuildInput,
   WorkstreamBuildResult,
   WorkstreamRef,
-  WorkstreamSnapshot,
+  WorkstreamSnapshotInput,
   WorkstreamSend,
   WorkstreamSendReceipt,
 } from "./workstreams.ts";
 const error = Schema.Union([WorkstreamError, EnvironmentAuthorizationError]);
 export const workstreamRpcs = [
   Rpc.make(W.mtalkWorkstreamsSnapshot, {
-    payload: WorkstreamSnapshot,
+    payload: WorkstreamSnapshotInput,
     success: Schema.Void,
     error,
   }),
