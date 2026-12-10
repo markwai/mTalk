@@ -25,7 +25,7 @@ const SuggestionState = Schema.Struct({
   suggestions: Schema.Array(WorkstreamSuggestion),
   resolved: Schema.Array(Schema.Struct({ name: Schema.String, keys: Schema.Array(Schema.String) })),
 });
-export type SuggestionState = typeof SuggestionState.Type;
+type SuggestionState = typeof SuggestionState.Type;
 const decodeSuggestionState = Schema.decodeUnknownSync(Schema.fromJsonString(SuggestionState));
 const decodeBrief = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamBrief));
 const decodeSnapshot = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamSnapshot));
