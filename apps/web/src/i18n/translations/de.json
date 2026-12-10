@@ -24127,10 +24127,10 @@
   "b864aa7d6f1c8f49": "Updates starten die App und einen gegebenenfalls installierten Hintergrunddienst neu und unterbrechen laufende Aufgaben und Terminals.",
   "7cfdf0500df9d425": "Alles aktualisieren",
   "8ecaf5e0474f6e49": "Für dieses Projekt ist noch kein Modell bekannt. Wähle ein anderes Projekt oder starte dort zuerst einen Thread.",
-  "f602cd741f434ff1": "Could not load update log.",
-  "64579675536418bf": "Hide log",
-  "3a374723d809ce08": "View log",
-  "7682ac78ecd597bc": "Loading update log…",
-  "12be78f00db1b0ab": "No update log recorded on this Mac yet.",
-  "d4e1da87ea9f357f": "latest entries"
+  "f602cd741f434ff1": "Aktualisierungsprotokoll konnte nicht geladen werden.",
+  "64579675536418bf": "Protokoll ausblenden",
+  "3a374723d809ce08": "Protokoll anzeigen",
+  "7682ac78ecd597bc": "Aktualisierungsprotokoll wird geladen…",
+  "12be78f00db1b0ab": "Auf diesem Mac wurde noch kein Aktualisierungsprotokoll aufgezeichnet.",
+  "d4e1da87ea9f357f": "neueste Einträge"
 }

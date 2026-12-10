@@ -14,8 +14,9 @@ const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../../../../..");
 // Stand-ins for the macOS commands the swap calls; each logs its call.
 const STUBS: Record<string, string> = {
   sleep: `[ "$STUB_FAST_SLEEP" = 1 ] && exit 0; exec /bin/sleep "$@"`,
-  lsappinfo: `case "$*" in
-  *com.apple.dock*) [ "$STUB_DESKTOP" = 1 ] && echo ' pid = 652 !cgsConnection' ;;
+  lsappinfo: `if [ "$STUB_DESKTOP" != 1 ]; then exit 0; fi
+case "$*" in
+  *com.apple.dock*) echo ' pid = 652 !cgsConnection' ;;
   *com.markwai.mtalk*)
     if [ -f "$STUB_NEW_PID_FILE" ]; then
       new_pid="$(cat "$STUB_NEW_PID_FILE")"
@@ -30,8 +31,10 @@ const STUBS: Record<string, string> = {
       elif [ -f "$STUB_LS_LAG_FILE" ]; then
         rem="$(cat "$STUB_LS_LAG_FILE")"
         if [ "$rem" -gt 0 ]; then
-          echo $((rem - 1)) >"$STUB_LS_LAG_FILE"
+          next=$((rem - 1))
+          echo "$next" >"$STUB_LS_LAG_FILE"
           echo ' pid = '"$STUB_GUI_PID"' !cgsConnection'
+          if [ "$next" -eq 0 ]; then echo ls-cleared >>"$STUB_LOG"; fi
         fi
       fi
     fi
@@ -63,6 +66,7 @@ function runSwap(options: {
   readonly running: boolean;
   readonly reopen: "always" | "if-running" | "never";
   readonly desktop?: boolean;
+  readonly allowNoDesktopSession?: boolean;
   readonly failInstall?: boolean;
   readonly ignoreQuit?: boolean;
   readonly lsLagPolls?: number;
@@ -137,6 +141,7 @@ function runSwap(options: {
           STUB_FAST_SLEEP:
             options.ignoreQuit || options.lsLagPolls || options.openNoopCount ? "1" : "0",
           STUB_DESKTOP: options.desktop === false ? "0" : "1",
+          ...(options.allowNoDesktopSession ? { MTALK_ALLOW_NO_DESKTOP_SESSION: "1" } : {}),
           STUB_SERVICE_PRINT: "0",
           STUB_FAIL_INSTALL: options.failInstall ? "1" : "0",
         },
@@ -185,8 +190,10 @@ it("waits for LaunchServices to clear and retries open until a new pid registers
   const run = runSwap({ running: true, reopen: "always", lsLagPolls: 3, openNoopCount: 2 });
   expect(run.status, run.output).toBe(0);
   expect(run.version).toBe("new");
+  // LaunchServices must clear BEFORE bundle swap / service restart / open runs.
   expect(run.calls).toEqual([
     "osascript",
+    "ls-cleared",
     "launchctl print",
     "launchctl kickstart",
     "open",
@@ -194,6 +201,19 @@ it("waits for LaunchServices to clear and retries open until a new pid registers
     "open",
   ]);
   expect(run.output).toContain("mTalk relaunched (pid");
+});
+
+it("does a single unverified open when MTALK_ALLOW_NO_DESKTOP_SESSION=1 hides the desktop session", () => {
+  const run = runSwap({
+    running: false,
+    reopen: "always",
+    desktop: false,
+    allowNoDesktopSession: true,
+  });
+  expect(run.status, run.output).toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.calls).toEqual(["launchctl print", "launchctl kickstart", "open"]);
+  expect(run.output).toContain("skipping pid check");
 });
 
 it("force-kills an app that ignores quit, waits for exit, and relaunches", () => {

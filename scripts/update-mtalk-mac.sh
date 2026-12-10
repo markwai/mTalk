@@ -61,6 +61,7 @@ if [ "${MTALK_RELAUNCH:-1}" != "1" ]; then REOPEN=never; fi
 # --- mTalk app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
 WAS_RUNNING=0
 INSTALLED=0
+DESKTOP_VISIBLE=1
 STAGE_DIR=""
 OLD_APP=""
 GUI_PID=""
@@ -72,6 +73,11 @@ mtalk_gui_pid() {
 }
 mtalk_reopen() {
   old_pid="${1:-}"
+  if [ "$DESKTOP_VISIBLE" -eq 0 ]; then
+    mtalk_log "==> Launching mTalk (desktop session not visible; skipping pid check)..."
+    env -u ELECTRON_RUN_AS_NODE open -a "$APP_PATH"
+    return $?
+  fi
   attempt=1
   while [ "$attempt" -le 4 ]; do
     if [ "$attempt" -eq 4 ]; then
@@ -117,9 +123,12 @@ mtalk_swap_cleanup() {
 trap mtalk_swap_cleanup EXIT
 trap 'exit 1' INT TERM HUP
 # Outside the desktop session (such as over SSH) the running app is invisible, so it can't be quit.
-if [ -z "$(mtalk_gui_pid com.apple.dock)" ] && [ "${MTALK_ALLOW_NO_DESKTOP_SESSION:-0}" != 1 ]; then
-  mtalk_log "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether mTalk is open. Run it on the Mac itself, or quit mTalk there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1." >&2
-  exit 1
+if [ -z "$(mtalk_gui_pid com.apple.dock)" ]; then
+  if [ "${MTALK_ALLOW_NO_DESKTOP_SESSION:-0}" != 1 ]; then
+    mtalk_log "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether mTalk is open. Run it on the Mac itself, or quit mTalk there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1." >&2
+    exit 1
+  fi
+  DESKTOP_VISIBLE=0
 fi
 STAGE_DIR="$(mktemp -d "$(dirname "$APP_PATH")/.mtalk-update.XXXXXX")"
 STAGED_APP="$STAGE_DIR/mTalk.app"
@@ -131,7 +140,7 @@ GUI_PID="$(mtalk_gui_pid com.markwai.mtalk)"
 if [ -n "$GUI_PID" ] && [ "$GUI_PID" != 0 ]; then
   WAS_RUNNING=1
   mtalk_log "==> Quitting mTalk (pid $GUI_PID)..."
-  osascript -e 'tell application id "com.markwai.mtalk" to quit' >/dev/null 2>&1 || true
+  osascript -e 'ignoring application responses' -e 'tell application id "com.markwai.mtalk" to quit' -e 'end ignoring' >/dev/null 2>&1 || true
   i=0
   while kill -0 "$GUI_PID" 2>/dev/null && [ "$i" -lt 80 ]; do
     sleep 0.25

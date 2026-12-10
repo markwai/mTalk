@@ -1,5 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Mocks lsappinfo preflight checks.
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Mocks lsappinfo preflight and swap spawn checks.
 import * as NodeChildProcess from "node:child_process";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Computes SHA-256 fixtures for download verification tests.
+import * as NodeCrypto from "node:crypto";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Mocks local build metadata reads without touching an installed app.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -11,6 +13,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as TestClock from "effect/testing/TestClock";
 import * as MtalkUpdateService from "./MtalkUpdateService.ts";
 import { decideMtalkUpdate } from "./updateCommand.ts";
 
@@ -24,8 +27,23 @@ vi.mock("node:fs", async (importOriginal) => ({
 
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
+  execFile: vi.fn(),
   execFileSync: vi.fn(),
+  spawn: vi.fn(),
 }));
+
+function mockDesktopSession(stdout: string) {
+  vi.mocked(NodeChildProcess.execFile).mockImplementation(((
+    _file: unknown,
+    _args: unknown,
+    _opts: unknown,
+    callback: unknown,
+  ) => {
+    const cb = typeof _opts === "function" ? _opts : callback;
+    if (typeof cb === "function") cb(null, stdout, "");
+    return {} as NodeChildProcess.ChildProcess;
+  }) as typeof NodeChildProcess.execFile);
+}
 
 it("reports source runs as dev even with an installed app, and reads the running bundle's stamp", () => {
   const installed = {
@@ -213,6 +231,10 @@ it.effect(
         );
         return yield* updater.check();
       }).pipe(Effect.provide(MtalkUpdateService.layer));
+      expect(_fetch).toHaveBeenCalledWith(
+        "https://api.github.com/repos/markwai/mTalk/releases/latest",
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
       expect(result.current.releaseTag).toBe("fleet-old");
       expect(result.updateAvailable).toBe(true);
     }),
@@ -225,7 +247,7 @@ it.effect("refuses apply synchronously when no macOS desktop session is visible"
     vi.mocked(NodeFS.readFileSync).mockReturnValue(
       JSON.stringify({ releaseTag: "fleet-old", arch: "arm64" }),
     );
-    vi.mocked(NodeChildProcess.execFileSync).mockReturnValue("");
+    mockDesktopSession("");
     using _platform = vi.spyOn(HostProcess.Platform, "defaultValue").mockReturnValue("darwin");
     using _fetch = vi.spyOn(globalThis, "fetch");
     const err = yield* Effect.gen(function* () {
@@ -237,35 +259,95 @@ it.effect("refuses apply synchronously when no macOS desktop session is visible"
   }),
 );
 
-it.effect("rejects concurrent apply calls while an update is already in flight", () =>
-  Effect.gen(function* () {
-    vi.mocked(NodeFS.existsSync).mockReturnValue(true);
-    vi.mocked(NodeFS.accessSync).mockImplementation(() => undefined);
-    vi.mocked(NodeFS.readFileSync).mockReturnValue(
-      JSON.stringify({ releaseTag: "fleet-old", arch: "arm64" }),
-    );
-    vi.mocked(NodeChildProcess.execFileSync).mockReturnValue("pid = 652 !cgsConnection");
-    using _platform = vi.spyOn(HostProcess.Platform, "defaultValue").mockReturnValue("darwin");
-    const gate = Promise.withResolvers<Response>();
-    using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => gate.promise);
-    const { secondError, afterFailureError } = yield* Effect.gen(function* () {
-      const updater = yield* MtalkUpdateService.MtalkUpdateService;
-      const firstFiber = yield* Effect.forkChild(updater.apply({ tag: "fleet-new" }));
-      yield* Effect.yieldNow;
-      const secondError = yield* updater.apply({ tag: "fleet-other" }).pipe(Effect.flip);
-      gate.reject(new Error("aborted"));
-      yield* Fiber.await(firstFiber);
-      // Lock must be released after a failed apply so retries can proceed.
-      _fetch.mockRejectedValueOnce(new Error("retry-reached-fetch"));
-      const afterFailureError = yield* updater.apply({ tag: "fleet-retry" }).pipe(Effect.flip);
-      return { secondError, afterFailureError };
-    }).pipe(Effect.provide(MtalkUpdateService.layer));
-    expect(secondError.message).toContain("already in progress");
-    expect(afterFailureError.message).toContain("retry-reached-fetch");
-  }),
+it.effect(
+  "rejects concurrent applies, aborts interrupted downloads without spawning, and expires the post-handoff lock",
+  () =>
+    Effect.gen(function* () {
+      vi.mocked(NodeFS.existsSync).mockReturnValue(true);
+      vi.mocked(NodeFS.accessSync).mockImplementation(() => undefined);
+      vi.mocked(NodeFS.readFileSync).mockReturnValue(
+        JSON.stringify({ releaseTag: "fleet-old", arch: "arm64" }),
+      );
+      mockDesktopSession("pid = 652 !cgsConnection");
+      vi.mocked(NodeChildProcess.execFileSync).mockReturnValue(Buffer.alloc(0));
+      const spawnMock = vi.mocked(NodeChildProcess.spawn);
+      spawnMock.mockReset();
+      spawnMock.mockReturnValue({ unref: vi.fn() } as unknown as NodeChildProcess.ChildProcess);
+      using _platform = vi.spyOn(HostProcess.Platform, "defaultValue").mockReturnValue("darwin");
+
+      const archiveBytes = Buffer.from("fake-tar-gz");
+      const archiveSha = NodeCrypto.createHash("sha256").update(archiveBytes).digest("hex");
+      const releaseJson = JSON.stringify({
+        tag_name: "fleet-new",
+        assets: [
+          {
+            name: "mTalk-darwin-arm64.tar.gz",
+            browser_download_url: "https://example.test/app.tar.gz",
+          },
+          { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
+        ],
+      });
+      const checksumsText = `${archiveSha}  mTalk-darwin-arm64.tar.gz\n`;
+
+      const downloadGate = Promise.withResolvers<Response>();
+      let downloadSignal: AbortSignal | undefined;
+      using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+        const href = String(url);
+        if (href.includes("/releases/")) {
+          return Promise.resolve(new Response(releaseJson, { status: 200 }));
+        }
+        if (href.endsWith("/SHA256SUMS")) {
+          return Promise.resolve(new Response(checksumsText, { status: 200 }));
+        }
+        downloadSignal = init?.signal ?? undefined;
+        return downloadGate.promise;
+      });
+
+      yield* Effect.gen(function* () {
+        const updater = yield* MtalkUpdateService.MtalkUpdateService;
+        const firstFiber = yield* Effect.forkChild(updater.apply({ tag: "fleet-new" }));
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        // Concurrent call while first download is in flight must be rejected.
+        const concurrentErr = yield* updater.apply({ tag: "fleet-other" }).pipe(Effect.flip);
+        expect(concurrentErr.message).toContain("already in progress");
+
+        // Interrupt the first apply mid-download: its fetch signal must abort and it must NEVER spawn.
+        yield* Fiber.interrupt(firstFiber);
+        expect(downloadSignal?.aborted).toBe(true);
+        downloadGate.resolve(new Response(archiveBytes, { status: 200 }));
+        yield* Effect.promise(() => Promise.resolve());
+        expect(spawnMock).not.toHaveBeenCalled();
+
+        // Retry after interruption succeeds and retains the post-handoff lock until expiry.
+        _fetch.mockImplementation((url) => {
+          const href = String(url);
+          if (href.includes("/releases/")) {
+            return Promise.resolve(new Response(releaseJson, { status: 200 }));
+          }
+          if (href.endsWith("/SHA256SUMS")) {
+            return Promise.resolve(new Response(checksumsText, { status: 200 }));
+          }
+          return Promise.resolve(new Response(archiveBytes, { status: 200 }));
+        });
+        const retryResult = yield* updater.apply({ tag: "fleet-new" });
+        expect(retryResult.started).toBe(true);
+        expect(spawnMock).toHaveBeenCalledTimes(1);
+
+        // Immediately after handoff, another apply is still blocked by the safety lock.
+        const postHandoffErr = yield* updater.apply({ tag: "fleet-next" }).pipe(Effect.flip);
+        expect(postHandoffErr.message).toContain("already in progress");
+
+        // After the 2-minute safety window, a new apply is allowed again.
+        yield* TestClock.adjust("2 minutes");
+        const afterExpiry = yield* updater.apply({ tag: "fleet-next" });
+        expect(afterExpiry.started).toBe(true);
+        expect(spawnMock).toHaveBeenCalledTimes(2);
+      }).pipe(Effect.provide(MtalkUpdateService.layer));
+    }),
 );
 
-it("reads, redacts home paths, and bounds the durable swap log snapshot", () => {
+it("reads, redacts home paths with boundary safety, and bounds line and 16 KiB byte caps", () => {
   const home = NodeOS.homedir();
   const logPath = NodePath.join(home, ".mtalk", "userdata", "logs", "mtalk-update.log");
   const buildInfo = {
@@ -277,6 +359,10 @@ it("reads, redacts home paths, and bounds the durable swap log snapshot", () => 
     platform: "darwin",
     canSelfUpdate: true,
   };
+  expect(MtalkUpdateService.redactHomePath("/Users/mark/a /Users/markwai/b", "/Users/mark/")).toBe(
+    "~/a /Users/markwai/b",
+  );
+
   vi.mocked(NodeFS.statSync).mockImplementationOnce(() => {
     throw new Error("ENOENT");
   });
@@ -290,7 +376,7 @@ it("reads, redacts home paths, and bounds the durable swap log snapshot", () => 
   });
 
   const mtime = DateTime.toDateUtc(DateTime.makeUnsafe("2026-12-10T20:00:00.000Z"));
-  vi.mocked(NodeFS.statSync).mockReturnValueOnce({ mtime } as NodeFS.Stats);
+  vi.mocked(NodeFS.statSync).mockReturnValueOnce({ mtime, size: 1024 } as NodeFS.Stats);
   const lines = Array.from({ length: 200 }, (_, i) => `[line ${i + 1}] path=${home}/secret`);
   vi.mocked(NodeFS.readFileSync).mockReturnValueOnce(`${lines.join("\n")}\n`);
   const snapshot = MtalkUpdateService.readSwapLogSnapshot(logPath, buildInfo);
@@ -302,4 +388,69 @@ it("reads, redacts home paths, and bounds the durable swap log snapshot", () => 
   expect(snapshot.content).toContain("~/secret");
   expect(snapshot.content.split("\n")).toHaveLength(150);
   expect(snapshot.content).toContain("[line 200]");
+
+  // <= 150 lines that exceed the 16 KiB wire budget must still be truncated under 16 KiB.
+  const wideLines = Array.from({ length: 40 }, (_, i) => `row-${i}-${"x".repeat(600)}`);
+  vi.mocked(NodeFS.statSync).mockReturnValueOnce({ mtime, size: 25_000 } as NodeFS.Stats);
+  vi.mocked(NodeFS.readFileSync).mockReturnValueOnce(`${wideLines.join("\n")}\n`);
+  const byteCapped = MtalkUpdateService.readSwapLogSnapshot(logPath, buildInfo);
+  expect(byteCapped.truncated).toBe(true);
+  expect(Buffer.byteLength(byteCapped.content, "utf8")).toBeLessThanOrEqual(16 * 1024);
+  expect(byteCapped.content).toContain("row-39-");
+
+  // A single line larger than 16 KiB must still stay within 16 KiB.
+  const hugeLine = `${"a".repeat(20_000)}TAIL_MARKER`;
+  vi.mocked(NodeFS.statSync).mockReturnValueOnce({ mtime, size: 20_100 } as NodeFS.Stats);
+  vi.mocked(NodeFS.readFileSync).mockReturnValueOnce(hugeLine);
+  const singleLineCapped = MtalkUpdateService.readSwapLogSnapshot(logPath, buildInfo);
+  expect(singleLineCapped.truncated).toBe(true);
+  expect(Buffer.byteLength(singleLineCapped.content, "utf8")).toBeLessThanOrEqual(16 * 1024);
+  expect(singleLineCapped.content).toContain("TAIL_MARKER");
+});
+
+it("trims oversized durable swap logs on a line boundary and reads large files from their tail", async () => {
+  const realFs = await vi.importActual<typeof import("node:fs")>("node:fs");
+  vi.mocked(NodeFS.existsSync).mockImplementation((p) => realFs.existsSync(p));
+  vi.mocked(NodeFS.statSync).mockImplementation(((p: NodeFS.PathLike) =>
+    realFs.statSync(p)) as typeof NodeFS.statSync);
+  vi.mocked(NodeFS.readFileSync).mockImplementation(((
+    p: NodeFS.PathOrFileDescriptor,
+    o?: BufferEncoding | NodeFS.ObjectEncodingOptions | null,
+  ) => realFs.readFileSync(p, o as never)) as typeof NodeFS.readFileSync);
+
+  const dir = realFs.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-log-trim-test-"));
+  try {
+    const file = NodePath.join(dir, "mtalk-update.log");
+    const bigLines = Array.from(
+      { length: 2000 },
+      (_, i) => `entry-${String(i).padStart(4, "0")}-${"z".repeat(80)}`,
+    );
+    realFs.writeFileSync(file, `${bigLines.join("\n")}\n`, "utf8");
+    expect(realFs.statSync(file).size).toBeGreaterThan(128 * 1024);
+
+    // Bounded tail read handles files larger than 64 KiB without reading from offset 0.
+    const preTrim = MtalkUpdateService.readSwapLogSnapshot(file, {
+      releaseTag: "fleet-new",
+      commit: null,
+      builtAt: null,
+      releaseRepo: "markwai/mTalk",
+      arch: "arm64",
+      platform: "darwin",
+      canSelfUpdate: true,
+    });
+    expect(preTrim.exists).toBe(true);
+    expect(preTrim.truncated).toBe(true);
+    expect(Buffer.byteLength(preTrim.content, "utf8")).toBeLessThanOrEqual(16 * 1024);
+    expect(preTrim.content).toContain("entry-1999-");
+
+    // prepareSwapLogPath trims >128 KiB down to <=64 KiB starting cleanly on a full line.
+    const resolved = MtalkUpdateService.prepareSwapLogPath(file);
+    expect(resolved).toBe(file);
+    const trimmed = realFs.readFileSync(file, "utf8");
+    expect(Buffer.byteLength(trimmed, "utf8")).toBeLessThanOrEqual(64 * 1024);
+    expect(trimmed.startsWith("entry-")).toBe(true);
+    expect(trimmed).toContain("entry-1999-");
+  } finally {
+    realFs.rmSync(dir, { recursive: true, force: true });
+  }
 });

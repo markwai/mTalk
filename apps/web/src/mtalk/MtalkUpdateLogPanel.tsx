@@ -5,7 +5,7 @@ import {
   type EnvironmentId,
   type MtalkUpdateLogResult,
 } from "@t3tools/contracts";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { FileTextIcon, RefreshCwIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
@@ -132,7 +132,7 @@ export function MtalkUpdateLogBox({ state }: { readonly state: LogViewState }) {
         {state.result.current.releaseTag ? (
           <>
             {" · "}
-            <Var>{state.result.current.releaseTag}</Var>
+            {state.result.current.releaseTag}
           </>
         ) : null}
       </p>

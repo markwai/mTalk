@@ -24041,10 +24041,10 @@
   "b864aa7d6f1c8f49": "As atualizações reiniciam o aplicativo e qualquer serviço em segundo plano instalado, interrompendo tarefas e terminais em execução.",
   "7cfdf0500df9d425": "Atualizar tudo",
   "8ecaf5e0474f6e49": "Ainda não há um modelo conhecido para este projeto. Escolha outro projeto ou inicie uma thread nele primeiro.",
-  "f602cd741f434ff1": "Could not load update log.",
-  "64579675536418bf": "Hide log",
-  "3a374723d809ce08": "View log",
-  "7682ac78ecd597bc": "Loading update log…",
-  "12be78f00db1b0ab": "No update log recorded on this Mac yet.",
-  "d4e1da87ea9f357f": "latest entries"
+  "f602cd741f434ff1": "Não foi possível carregar o registro de atualização.",
+  "64579675536418bf": "Ocultar registro",
+  "3a374723d809ce08": "Ver registro",
+  "7682ac78ecd597bc": "Carregando registro de atualização…",
+  "12be78f00db1b0ab": "Ainda não há registro de atualização neste Mac.",
+  "d4e1da87ea9f357f": "entradas mais recentes"
 }

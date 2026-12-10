@@ -32,10 +32,11 @@ const MTALK_BUILD_INFO_FILENAME = "mtalk-build-info.json";
 const DEFAULT_MTALK_RELEASE_REPO = "markwai/mTalk";
 const MAC_APP_PATH = "/Applications/mTalk.app";
 const METADATA_FETCH_TIMEOUT_MS = 30_000;
-const ARCHIVE_FETCH_TIMEOUT_MS = 5 * 60_000;
+const ARCHIVE_FETCH_TIMEOUT_MS = 10 * 60_000;
 const IN_FLIGHT_RESET_TIMEOUT_MS = 2 * 60_000;
 const MAX_SWAP_LOG_BYTES = 128 * 1024;
 const TRIMMED_SWAP_LOG_BYTES = 64 * 1024;
+const MAX_TAIL_READ_BYTES = 64 * 1024;
 const MAX_READ_LOG_LINES = 150;
 const MAX_READ_LOG_BYTES = 16 * 1024;
 const NO_DESKTOP_SESSION_MESSAGE =
@@ -167,22 +168,40 @@ export function parseSha256Sums(content: string, filename: string): string | nul
   return null;
 }
 
+function combineFetchSignal(timeoutMs: number, signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+function isTimeoutError(cause: unknown): boolean {
+  return cause instanceof Error && cause.name === "TimeoutError";
+}
+
 async function fetchGitHubRelease(
   releaseRepo: string,
   tag?: string,
   fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<GitHubReleaseResponse> {
   const endpoint = tag
     ? `https://api.github.com/repos/${releaseRepo}/releases/tags/${encodeURIComponent(tag)}`
     : `https://api.github.com/repos/${releaseRepo}/releases/latest`;
-  const response = await fetchImpl(endpoint, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "User-Agent": "mTalk-Updater",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    signal: AbortSignal.timeout(METADATA_FETCH_TIMEOUT_MS),
-  });
+  let response: Response;
+  try {
+    response = await fetchImpl(endpoint, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "mTalk-Updater",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
+    });
+  } catch (cause) {
+    if (isTimeoutError(cause)) {
+      throw new Error(`Checking GitHub Releases on ${releaseRepo} timed out.`, { cause });
+    }
+    throw cause;
+  }
   if (response.status === 404) {
     throw new Error(
       tag
@@ -235,17 +254,25 @@ function buildUpdateCheckResult(
 
 export function defaultSwapLogPath(logsDir?: string): string {
   if (logsDir) return NodePath.join(logsDir, "mtalk-update.log");
-  const baseDir = process.env.T3CODE_HOME?.trim() || NodePath.join(NodeOS.homedir(), ".mtalk");
+  const baseDir =
+    process.env.MTALK_HOME?.trim() ||
+    process.env.T3CODE_HOME?.trim() ||
+    NodePath.join(NodeOS.homedir(), ".mtalk");
   return NodePath.join(baseDir, "userdata", "logs", "mtalk-update.log");
 }
 
-function redactHomePath(value: string): string {
-  const home = NodeOS.homedir();
-  if (!home || home === "/") return value;
-  return value.replaceAll(home, "~");
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function prepareSwapLogPath(logPath: string): string {
+export function redactHomePath(value: string, homeDir: string = NodeOS.homedir()): string {
+  const normalized = homeDir.replace(/\/+$/, "");
+  if (!normalized) return value;
+  const pattern = new RegExp(`${escapeRegExp(normalized)}(?=$|[/\\s"':])`, "g");
+  return value.replace(pattern, "~");
+}
+
+export function prepareSwapLogPath(logPath: string): string {
   try {
     NodeFS.mkdirSync(NodePath.dirname(logPath), { recursive: true });
     if (NodeFS.existsSync(logPath)) {
@@ -267,6 +294,32 @@ function prepareSwapLogPath(logPath: string): string {
   }
 }
 
+function readTailText(
+  logPath: string,
+  size: number,
+): { readonly text: string; readonly clipped: boolean } {
+  if (typeof size === "number" && size > MAX_TAIL_READ_BYTES) {
+    const fd = NodeFS.openSync(logPath, "r");
+    try {
+      const buf = Buffer.alloc(MAX_TAIL_READ_BYTES);
+      const bytesRead = NodeFS.readSync(
+        fd,
+        buf,
+        0,
+        MAX_TAIL_READ_BYTES,
+        size - MAX_TAIL_READ_BYTES,
+      );
+      let text = buf.subarray(0, bytesRead).toString("utf8");
+      const firstNewline = text.indexOf("\n");
+      if (firstNewline >= 0) text = text.slice(firstNewline + 1);
+      return { text, clipped: true };
+    } finally {
+      NodeFS.closeSync(fd);
+    }
+  }
+  return { text: NodeFS.readFileSync(logPath, "utf8"), clipped: false };
+}
+
 export function readSwapLogSnapshot(
   logPath: string,
   current: MtalkBuildInfo,
@@ -274,10 +327,10 @@ export function readSwapLogSnapshot(
   const redactedPath = redactHomePath(logPath);
   try {
     const stat = NodeFS.statSync(logPath);
-    const raw = NodeFS.readFileSync(logPath, "utf8");
-    const redacted = redactHomePath(raw).trimEnd();
+    const tail = readTailText(logPath, stat.size);
+    const redacted = redactHomePath(tail.text).trimEnd();
     const lines = redacted ? redacted.split("\n") : [];
-    let truncated = false;
+    let truncated = tail.clipped;
     let selected = lines;
     if (selected.length > MAX_READ_LOG_LINES) {
       selected = selected.slice(-MAX_READ_LOG_LINES);
@@ -326,18 +379,22 @@ export function readSwapLogSnapshot(
   }
 }
 
-function hasMacDesktopSession(): boolean {
-  if (process.env.MTALK_ALLOW_NO_DESKTOP_SESSION === "1") return true;
-  try {
-    const output = NodeChildProcess.execFileSync(
+function checkMacDesktopSession(signal?: AbortSignal): Promise<boolean> {
+  if (process.env.MTALK_ALLOW_NO_DESKTOP_SESSION === "1") return Promise.resolve(true);
+  return new Promise((resolve) => {
+    NodeChildProcess.execFile(
       "lsappinfo",
       ["info", "-only", "pid", "-app", "com.apple.dock"],
-      { encoding: "utf8", timeout: 5_000, stdio: ["ignore", "pipe", "ignore"] },
+      { encoding: "utf8", timeout: 5_000, signal },
+      (error, stdout) => {
+        if (error) {
+          resolve(false);
+          return;
+        }
+        resolve(/\bpid\s*=\s*([1-9][0-9]*)/.test(stdout));
+      },
     );
-    return /\bpid\s*=\s*([1-9][0-9]*)/.test(output);
-  } catch {
-    return false;
-  }
+  });
 }
 
 function readLogTail(path: string): string {
@@ -357,6 +414,7 @@ export const APP_SWAP_SCRIPT =
   String.raw`# --- mTalk app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
 WAS_RUNNING=0
 INSTALLED=0
+DESKTOP_VISIBLE=1
 STAGE_DIR=""
 OLD_APP=""
 GUI_PID=""
@@ -368,6 +426,11 @@ mtalk_gui_pid() {
 }
 mtalk_reopen() {
   old_pid="$\{1:-}"
+  if [ "$DESKTOP_VISIBLE" -eq 0 ]; then
+    mtalk_log "==> Launching mTalk (desktop session not visible; skipping pid check)..."
+    env -u ELECTRON_RUN_AS_NODE open -a "$APP_PATH"
+    return $?
+  fi
   attempt=1
   while [ "$attempt" -le 4 ]; do
     if [ "$attempt" -eq 4 ]; then
@@ -413,9 +476,12 @@ mtalk_swap_cleanup() {
 trap mtalk_swap_cleanup EXIT
 trap 'exit 1' INT TERM HUP
 # Outside the desktop session (such as over SSH) the running app is invisible, so it can't be quit.
-if [ -z "$(mtalk_gui_pid com.apple.dock)" ] && [ "$\{MTALK_ALLOW_NO_DESKTOP_SESSION:-0}" != 1 ]; then
-  mtalk_log "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether mTalk is open. Run it on the Mac itself, or quit mTalk there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1." >&2
-  exit 1
+if [ -z "$(mtalk_gui_pid com.apple.dock)" ]; then
+  if [ "$\{MTALK_ALLOW_NO_DESKTOP_SESSION:-0}" != 1 ]; then
+    mtalk_log "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether mTalk is open. Run it on the Mac itself, or quit mTalk there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1." >&2
+    exit 1
+  fi
+  DESKTOP_VISIBLE=0
 fi
 STAGE_DIR="$(mktemp -d "$(dirname "$APP_PATH")/.mtalk-update.XXXXXX")"
 STAGED_APP="$STAGE_DIR/mTalk.app"
@@ -427,7 +493,7 @@ GUI_PID="$(mtalk_gui_pid com.markwai.mtalk)"
 if [ -n "$GUI_PID" ] && [ "$GUI_PID" != 0 ]; then
   WAS_RUNNING=1
   mtalk_log "==> Quitting mTalk (pid $GUI_PID)..."
-  osascript -e 'tell application id "com.markwai.mtalk" to quit' >/dev/null 2>&1 || true
+  osascript -e 'ignoring application responses' -e 'tell application id "com.markwai.mtalk" to quit' -e 'end ignoring' >/dev/null 2>&1 || true
   i=0
   while kill -0 "$GUI_PID" 2>/dev/null && [ "$i" -lt 80 ]; do
     sleep 0.25
@@ -508,16 +574,32 @@ function shellSingleQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-async function downloadToFile(url: string, destPath: string): Promise<string> {
-  const response = await fetch(url, {
-    headers: { "User-Agent": "mTalk-Updater" },
-    redirect: "follow",
-    signal: AbortSignal.timeout(ARCHIVE_FETCH_TIMEOUT_MS),
-  });
+async function downloadToFile(
+  url: string,
+  destPath: string,
+  archiveName: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { "User-Agent": "mTalk-Updater" },
+      redirect: "follow",
+      signal: combineFetchSignal(ARCHIVE_FETCH_TIMEOUT_MS, signal),
+    });
+  } catch (cause) {
+    if (isTimeoutError(cause)) {
+      throw new Error(`Downloading ${archiveName} timed out.`, { cause });
+    }
+    throw cause;
+  }
   if (!response.ok) {
     throw new Error(`Download failed (${response.status}) for ${url}`);
   }
   const arrayBuffer = await response.arrayBuffer();
+  if (signal?.aborted) {
+    throw new Error("Update cancelled.");
+  }
   const buffer = Buffer.from(arrayBuffer);
   NodeFS.writeFileSync(destPath, buffer);
   return NodeCrypto.createHash("sha256").update(buffer).digest("hex").toLowerCase();
@@ -541,6 +623,7 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
   // Capture the running bundle's stamp once at boot so a disk swap cannot fool an un-restarted server.
   const bootBuildInfo = readBundledBuildInfo();
   const swapLogPath = defaultSwapLogPath(logsDir);
+  let activeSwapLogPath = swapLogPath;
   let activeUpdate: { tag: string; expiresAt: number | null } | null = null;
 
   const currentBuildInfo = (): BundledMtalkBuildInfo => ({
@@ -563,7 +646,7 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
       const current = currentBuildInfo();
       const checkedAt = DateTime.formatIso(yield* DateTime.now);
       const release = yield* Effect.tryPromise({
-        try: () => fetchGitHubRelease(current.releaseRepo, tag),
+        try: (signal) => fetchGitHubRelease(current.releaseRepo, tag, fetch, signal),
         catch: (cause) =>
           new MtalkRemoteError({
             message: cause instanceof Error ? cause.message : String(cause),
@@ -576,7 +659,7 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
   const getLog: MtalkUpdateServiceShape["getLog"] = Effect.fn("MtalkUpdateService.getLog")(
     function* () {
       return yield* Effect.sync(() =>
-        readSwapLogSnapshot(swapLogPath, toPublicBuildInfo(currentBuildInfo())),
+        readSwapLogSnapshot(activeSwapLogPath, toPublicBuildInfo(currentBuildInfo())),
       );
     },
   );
@@ -590,7 +673,11 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
             "In-app self-update is only available for macOS /Applications/mTalk.app installations.",
         });
       }
-      if (!hasMacDesktopSession()) {
+      const desktopOk = yield* Effect.tryPromise({
+        try: (signal) => checkMacDesktopSession(signal),
+        catch: () => new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE }),
+      });
+      if (!desktopOk) {
         return yield* new MtalkRemoteError({ message: NO_DESKTOP_SESSION_MESSAGE });
       }
       const nowMs = yield* Clock.currentTimeMillis;
@@ -609,9 +696,10 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
       activeUpdate = { tag: input.tag ?? "latest", expiresAt: null };
 
       let keepLockForRestart = false;
+      let preparedTmpDir: string | null = null;
       return yield* Effect.gen(function* () {
         const release = yield* Effect.tryPromise({
-          try: () => fetchGitHubRelease(current.releaseRepo, input.tag),
+          try: (signal) => fetchGitHubRelease(current.releaseRepo, input.tag, fetch, signal),
           catch: (cause) =>
             new MtalkRemoteError({
               message: cause instanceof Error ? cause.message : String(cause),
@@ -629,26 +717,37 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
         const targetTag = checkResult.latestTag;
         if (activeUpdate) activeUpdate.tag = targetTag;
 
-        yield* Effect.tryPromise({
-          try: async () => {
+        const prepared = yield* Effect.tryPromise({
+          try: async (signal) => {
             const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-update-"));
             try {
               const checksumsResp = await fetch(checkResult.checksumsUrl!, {
                 headers: { "User-Agent": "mTalk-Updater" },
                 redirect: "follow",
-                signal: AbortSignal.timeout(METADATA_FETCH_TIMEOUT_MS),
+                signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
               });
               if (!checksumsResp.ok) {
                 throw new Error(`Failed to fetch SHA256SUMS (${checksumsResp.status}).`);
               }
               const checksumsText = await checksumsResp.text();
+              if (signal.aborted) {
+                throw new Error("Update cancelled.");
+              }
               const expectedSha = parseSha256Sums(checksumsText, archiveName);
               if (!expectedSha) {
                 throw new Error(`SHA256SUMS did not list ${archiveName}.`);
               }
 
               const archivePath = NodePath.join(tmpDir, archiveName);
-              const actualSha = await downloadToFile(checkResult.assetUrl!, archivePath);
+              const actualSha = await downloadToFile(
+                checkResult.assetUrl!,
+                archivePath,
+                archiveName,
+                signal,
+              );
+              if (signal.aborted) {
+                throw new Error("Update cancelled.");
+              }
               if (actualSha !== expectedSha) {
                 throw new Error(
                   `Checksum mismatch for ${archiveName}. Expected ${expectedSha}, got ${actualSha}.`,
@@ -658,40 +757,14 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
               NodeChildProcess.execFileSync("tar", ["-xzf", archivePath, "-C", tmpDir], {
                 stdio: "ignore",
               });
+              if (signal.aborted) {
+                throw new Error("Update cancelled.");
+              }
               const extractedApp = NodePath.join(tmpDir, "mTalk.app");
               if (!NodeFS.existsSync(NodePath.join(extractedApp, "Contents", "MacOS", "mTalk"))) {
                 throw new Error("Downloaded archive did not contain a valid mTalk.app bundle.");
               }
-
-              const resolvedLogPath = prepareSwapLogPath(swapLogPath);
-              const swapScriptPath = NodePath.join(tmpDir, "swap-mtalk.sh");
-              const scriptContent = renderAppSwapHelper({
-                targetTag,
-                sourceApp: extractedApp,
-                tmpDir,
-                reopen: options?.reopen ?? "always",
-                logPath: resolvedLogPath,
-              });
-              NodeFS.writeFileSync(swapScriptPath, scriptContent, { mode: 0o700 });
-
-              // Its own session, so it outlives the app it replaces and the terminal that ran it.
-              const child = NodeChildProcess.spawn("/bin/sh", [swapScriptPath], {
-                detached: true,
-                stdio: "ignore",
-              });
-              if (!options?.wait) {
-                child.unref();
-                return;
-              }
-              const code = await new Promise<number | null>((resolve) => {
-                child.once("exit", resolve);
-                child.once("error", () => resolve(null));
-              });
-              if (code !== 0) {
-                throw new Error(
-                  `The update to ${targetTag} did not finish cleanly:\n${readLogTail(resolvedLogPath)}\nFull log: ${resolvedLogPath}`,
-                );
-              }
+              return { tmpDir, extractedApp };
             } catch (err) {
               NodeFS.rmSync(tmpDir, { recursive: true, force: true });
               throw err;
@@ -702,12 +775,54 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
               message: cause instanceof Error ? cause.message : String(cause),
             }),
         });
+        preparedTmpDir = prepared.tmpDir;
 
-        if (!options?.wait) {
-          keepLockForRestart = true;
-          const handoffAt = yield* Clock.currentTimeMillis;
-          activeUpdate = { tag: targetTag, expiresAt: handoffAt + IN_FLIGHT_RESET_TIMEOUT_MS };
-        }
+        // Spawn and post-handoff lock retention are atomic so an interrupt cannot clear the lock after spawn.
+        yield* Effect.uninterruptible(
+          Effect.gen(function* () {
+            const resolvedLogPath = prepareSwapLogPath(swapLogPath);
+            activeSwapLogPath = resolvedLogPath;
+            const swapScriptPath = NodePath.join(prepared.tmpDir, "swap-mtalk.sh");
+            const scriptContent = renderAppSwapHelper({
+              targetTag,
+              sourceApp: prepared.extractedApp,
+              tmpDir: prepared.tmpDir,
+              reopen: options?.reopen ?? "always",
+              logPath: resolvedLogPath,
+            });
+            NodeFS.writeFileSync(swapScriptPath, scriptContent, { mode: 0o700 });
+
+            // Its own session, so it outlives the app it replaces and the terminal that ran it.
+            const child = NodeChildProcess.spawn("/bin/sh", [swapScriptPath], {
+              detached: true,
+              stdio: "ignore",
+            });
+            preparedTmpDir = null;
+            if (!options?.wait) {
+              child.unref();
+              keepLockForRestart = true;
+              const handoffAt = yield* Clock.currentTimeMillis;
+              activeUpdate = { tag: targetTag, expiresAt: handoffAt + IN_FLIGHT_RESET_TIMEOUT_MS };
+              return;
+            }
+            const code = yield* Effect.tryPromise({
+              try: () =>
+                new Promise<number | null>((resolve) => {
+                  child.once("exit", resolve);
+                  child.once("error", () => resolve(null));
+                }),
+              catch: (cause) =>
+                new MtalkRemoteError({
+                  message: cause instanceof Error ? cause.message : String(cause),
+                }),
+            });
+            if (code !== 0) {
+              return yield* new MtalkRemoteError({
+                message: `The update to ${targetTag} did not finish cleanly:\n${readLogTail(resolvedLogPath)}\nFull log: ${resolvedLogPath}`,
+              });
+            }
+          }),
+        );
 
         return {
           started: true,
@@ -719,6 +834,10 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
       }).pipe(
         Effect.ensuring(
           Effect.sync(() => {
+            if (preparedTmpDir !== null) {
+              NodeFS.rmSync(preparedTmpDir, { recursive: true, force: true });
+              preparedTmpDir = null;
+            }
             if (!keepLockForRestart) activeUpdate = null;
           }),
         ),

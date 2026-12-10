@@ -114,11 +114,15 @@ Last synced with upstream: `763633210e` (2026-12-09).
   `/Applications/mTalk.app` from `markwai/mTalk` releases (checksum-verified, the same updater as
   Settings → General) and never contacts `pingdotgg/t3code`. It refuses off a Mac with mTalk in
   /Applications, needs `--yes` without a terminal, refuses downgrades without the flag, waits for
-  the swap and reports its real result (log: `$TMPDIR/mtalk-update.log`). The app swap (one block,
-  `APP_SWAP_SCRIPT`, shared word for word by the in-app updater, `vp run update:mac` and the
-  `curl | sh` installer) quits only the app's own window process, renames the old bundle aside and
-  puts it back on failure, restarts an installed `com.markwai.mtalk.service`, and refuses from a
-  shell that can't see the desktop session (SSH) unless `MTALK_ALLOW_NO_DESKTOP_SESSION=1`. The
+  the swap and reports its real result (durable log: `~/.mtalk/userdata/logs/mtalk-update.log`,
+  size-trimmed across runs and readable over `mtalk.update.log` with `diagnostics:read`). The app
+  swap (one block, `APP_SWAP_SCRIPT`, shared word for word by the in-app updater, `vp run update:mac`
+  and the `curl | sh` installer) quits only the app's own window process (waiting up to 20s and for
+  LaunchServices to clear the old PID before swapping), renames the old bundle aside and puts it
+  back on failure, restarts an installed `com.markwai.mtalk.service`, verifies a new PID starts on
+  reopen (retrying up to four times when the desktop session is visible, or doing a single unverified
+  `open -a` when `MTALK_ALLOW_NO_DESKTOP_SESSION=1`), and refuses from a shell that can't see the
+  desktop session (SSH) unless `MTALK_ALLOW_NO_DESKTOP_SESSION=1`. The
   CLI reopens the app only if it was open; the installers reopen unless `MTALK_RELAUNCH=0`.
   Upstream CLI archive installs (`ensurePinnedRuntimeInstalled`) refuse without an explicit
   `T3CODE_RELEASE_BASE_URL` mirror. On macOS, `mtalk service install` instead atomically refreshes a

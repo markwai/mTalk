@@ -23867,10 +23867,10 @@
   "b864aa7d6f1c8f49": "Uppdateringar startar om appen och eventuell installerad bakgrundstjänst och avbryter pågående uppgifter och terminaler.",
   "7cfdf0500df9d425": "Uppdatera allt",
   "8ecaf5e0474f6e49": "Ingen modell är känd för det här projektet ännu. Välj ett annat projekt eller starta en tråd där först.",
-  "f602cd741f434ff1": "Could not load update log.",
-  "64579675536418bf": "Hide log",
-  "3a374723d809ce08": "View log",
-  "7682ac78ecd597bc": "Loading update log…",
-  "12be78f00db1b0ab": "No update log recorded on this Mac yet.",
-  "d4e1da87ea9f357f": "latest entries"
+  "f602cd741f434ff1": "Kunde inte läsa in uppdateringsloggen.",
+  "64579675536418bf": "Dölj logg",
+  "3a374723d809ce08": "Visa logg",
+  "7682ac78ecd597bc": "Läser in uppdateringslogg…",
+  "12be78f00db1b0ab": "Ingen uppdateringslogg har sparats på den här Macen ännu.",
+  "d4e1da87ea9f357f": "senaste posterna"
 }
