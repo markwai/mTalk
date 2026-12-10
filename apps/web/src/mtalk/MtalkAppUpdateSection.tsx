@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { MtalkUpdateCheckResult } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
 import { ArrowDownToLineIcon, ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
@@ -5,7 +6,10 @@ import { useEffect, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { toastManager } from "../components/ui/toast";
-import { usePrimaryEnvironmentId } from "../state/environments";
+import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { useUpdateEverythingRun } from "~/components/sidebar/updateEverythingRun";
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { updateMtalkAppFromSettings, useMtalkAppUpdateBusy } from "./appUpdateRuntime";
 import { useAtomCommand } from "../state/use-atom-command";
 import { mtalkRemoteEnvironment } from "./remoteState";
 
@@ -15,17 +19,16 @@ function failCommand(cause: unknown): never {
 
 export function MtalkAppUpdateSection() {
   const gt = useGT();
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const checkUpdate = useAtomCommand(mtalkRemoteEnvironment.updateCheck, {
-    reportFailure: false,
-  });
-  const applyUpdate = useAtomCommand(mtalkRemoteEnvironment.updateApply, {
-    reportFailure: false,
-  });
-
+  const primaryEnvironmentId = useAtomValue(localEnvironmentIdAtom);
+  const updateRun = useUpdateEverythingRun();
+  const appUpdateBusy = useMtalkAppUpdateBusy();
+  const checkUpdate = useStableCallback(
+    useAtomCommand(mtalkRemoteEnvironment.updateCheck, {
+      reportFailure: false,
+    }),
+  );
   const [updateCheck, setUpdateCheck] = useState<MtalkUpdateCheckResult | null>(null);
   const [checking, setChecking] = useState(false);
-  const [updating, setUpdating] = useState(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads current app build info and checks latest GitHub Release on mount
   useEffect(() => {
@@ -72,28 +75,14 @@ export function MtalkAppUpdateSection() {
   };
 
   const handleApply = async () => {
-    setUpdating(true);
-    try {
-      const res = await applyUpdate({
-        environmentId: primaryEnvironmentId,
-        input: updateCheck?.latestTag ? { tag: updateCheck.latestTag } : {},
-      });
-      if (res._tag === "Failure") {
-        failCommand(res.cause);
-      }
-      toastManager.add({
-        type: "success",
-        title: gt`Updating mTalk`,
-        description: res.value.message,
-      });
-    } catch (err) {
-      setUpdating(false);
-      toastManager.add({
-        type: "error",
-        title: gt`Update failed`,
-        description: err instanceof Error ? err.message : String(err),
-      });
-    }
+    if (!updateCheck?.latestTag) return;
+    const result = await updateMtalkAppFromSettings({
+      environmentId: primaryEnvironmentId,
+      label: gt`This Mac`,
+      tag: updateCheck.latestTag,
+      local: true,
+    });
+    if (result?.check) setUpdateCheck(result.check);
   };
 
   return (
@@ -140,9 +129,16 @@ export function MtalkAppUpdateSection() {
       <div className="flex items-center gap-2">
         {updateCheck?.updateAvailable && updateCheck.latestTag ? (
           updateCheck.current.canSelfUpdate ? (
-            <Button size="xs" disabled={updating} onClick={() => void handleApply()}>
+            <Button
+              size="xs"
+              disabled={
+                appUpdateBusy ||
+                Boolean(updateRun?.machines.some((machine) => machine.result === null))
+              }
+              onClick={() => void handleApply()}
+            >
               <ArrowDownToLineIcon className="size-3.5" />
-              {updating ? (
+              {appUpdateBusy ? (
                 <T>Downloading &amp; restarting…</T>
               ) : (
                 <T>

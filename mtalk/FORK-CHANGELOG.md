@@ -295,14 +295,27 @@ Last synced with upstream: `763633210e` (2026-12-09).
 
 ### App updates from GitHub Releases
 
-- **What it does:** each Mac checks `markwai/mTalk` releases and can update itself; a pill in the
-  sidebar shows when one is ready. Replaces upstream's auto-updater, which is stripped.
-- **Upstream files touched:** `apps/web/src/components/sidebar/SidebarChrome.tsx` (the pill),
-  `components/settings/SettingsPanels.tsx` (update section in General), server registration files
-  above. Fork-only: `MtalkUpdateService.ts`, `scripts/mtalk/*release*.sh`, `scripts/update-mtalk-*.sh`.
-- **On conflict:** take upstream and re-add the pill and the settings section. Never restore
-  upstream's updater (`DesktopUpdate`, `ElectronUpdater`, `app-updates`).
-- **Still works when:** Settings → General shows the mTalk update section and the current commit.
+- **What it does:** Update everything lists connected Macs and provider CLIs, updates providers
+  first, remote apps next, and this Mac last. It warns about interrupted turns and terminals,
+  verifies the installed release after reconnect, and skips this Mac if any earlier step failed.
+  Locally built Macs are eligible too. Settings → General updates this Mac alone. One updater
+  runs in this window; results are not saved across this Mac’s restart.
+- **Upstream files touched:** `apps/web/src/components/sidebar/SidebarChrome.tsx`,
+  `useUpdateEverything.ts`, `updateEverything.logic.ts`, `UpdateEverythingDialog.tsx`, web
+  translations, `updateEverythingRun.tsx`, `SidebarUpdatePill.browser.test.tsx`,
+  `docs/user/updating.md`; existing Settings/server registration files above.
+  Fork-only: `useMtalkAppUpdates.ts`, app update logic/runtime and tests under web `mtalk/`,
+  `RemoteFleetPanel.tsx`, `MtalkUpdateService.ts`, release scripts.
+- **On conflict:** preserve the small app-target/row hooks and primary-last runner. App tags must
+  never enter upstream server semver, retry, or handoff persistence paths. Do not restore the
+  footer pill or fleet update buttons. Keep Settings → General. Never restore upstream's updater:
+  `cloud/selfUpdate.ts`, `desktopUpdate/DesktopAppUpdate.ts`, and `ElectronUpdater.ts` stay stubbed;
+  the server-side fork updater is unchanged.
+- **Still works when:** in either a browser or desktop app, Update everything lists each connected
+  Mac's release tag and restart warning, updates providers and remote Macs before this Mac, and
+  reports rollbacks and provider failures in one final toast. A `local-<sha>` build is an ordinary
+  target; an up-to-date Mac adds no skipped row. A lost apply reply fails with a reminder to check
+  that Mac, rather than waiting for an unconfirmed restart.
 
 ## Interface
 

@@ -7,7 +7,6 @@ import type {
   MtalkProfileStatus,
   MtalkPublishedEnvironment,
   MtalkTunnelStatus,
-  MtalkUpdateCheckResult,
 } from "@t3tools/contracts";
 import { sortPublishedEndpoints } from "@t3tools/client-runtime/mtalk/remote";
 import {
@@ -17,7 +16,6 @@ import {
 } from "@t3tools/shared/mtalk/githubApp";
 import { T, useGT, Var } from "gt-react";
 import {
-  ArrowDownToLineIcon,
   CheckCircle2Icon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -147,12 +145,6 @@ export function RemoteFleetPanel() {
   const mintRemotePairing = useAtomCommand(mtalkRemoteEnvironment.profileMintRemotePairing, {
     reportFailure: false,
   });
-  const checkUpdate = useAtomCommand(mtalkRemoteEnvironment.updateCheck, {
-    reportFailure: false,
-  });
-  const applyUpdate = useAtomCommand(mtalkRemoteEnvironment.updateApply, {
-    reportFailure: false,
-  });
   const updateServerSettings = useAtomCommand(serverEnvironment.updateSettings, {
     reportFailure: false,
   });
@@ -161,11 +153,6 @@ export function RemoteFleetPanel() {
   const [tunnel, setTunnel] = useState<MtalkTunnelStatus | null>(null);
   const [profile, setProfile] = useState<MtalkProfileStatus | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
-
-  // Update check state keyed by environmentId (includes primaryEnvironmentId).
-  const [updateChecks, setUpdateChecks] = useState<Record<string, MtalkUpdateCheckResult>>({});
-  const [checkingUpdates, setCheckingUpdates] = useState(false);
-  const [updatingEnvId, setUpdatingEnvId] = useState<string | null>(null);
 
   // Guided setup form state
   const [showSetupEditor, setShowSetupEditor] = useState(false);
@@ -189,15 +176,6 @@ export function RemoteFleetPanel() {
   const [fleetLinksBusy, setFleetLinksBusy] = useState(false);
   const [connectingEnvId, setConnectingEnvId] = useState<string | null>(null);
   const [connectingAll, setConnectingAll] = useState(false);
-
-  const runUpdateCheckForEnv = async (environmentId: EnvironmentId) => {
-    const res = await checkUpdate({ environmentId, input: {} });
-    if (res._tag === "Success") {
-      setUpdateChecks((prev) => ({ ...prev, [environmentId]: res.value }));
-      return res.value;
-    }
-    return null;
-  };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads tunnel and profile status over RPC on mount and after mutations
   useEffect(() => {
@@ -299,66 +277,11 @@ export function RemoteFleetPanel() {
   if (!primaryEnvironmentId) return null;
 
   const remoteDiscovered = profile?.environments ?? [];
-  const connectedRemoteIds = remoteDiscovered
-    .filter(
-      (env) =>
-        env.environmentId !== primaryEnvironmentId &&
-        connectedEnvironments.some(
-          (entry) =>
-            entry.environmentId === env.environmentId && entry.connection.phase === "connected",
-        ),
-    )
-    .map((env) => env.environmentId);
-
   const step1Done = Boolean(profile?.signedIn && profile?.configRepo);
   const step2Done = Boolean(tunnel?.configured && tunnel?.enabled);
   const allSetupDone = step1Done && step2Done;
   const hasBakedClientId = Boolean(profile?.githubClientId?.trim());
   const previewHostname = previewTunnelHostname(cfDomain, cfSlug);
-
-  const handleCheckRemoteUpdates = async () => {
-    if (connectedRemoteIds.length === 0) return;
-    setCheckingUpdates(true);
-    await (async () => {
-      const results = await Promise.all(connectedRemoteIds.map((id) => runUpdateCheckForEnv(id)));
-      const availableCount = results.filter((r) => r?.updateAvailable).length;
-      toastManager.add({
-        type: "success",
-        title:
-          availableCount > 0
-            ? gt`Update available on ${{ count: availableCount }} remote Mac(s)`
-            : gt`All connected remote Macs are up to date`,
-      });
-    })().finally(() => {
-      setCheckingUpdates(false);
-    });
-  };
-
-  const handleApplyUpdate = async (environmentId: EnvironmentId, label: string, tag?: string) => {
-    setUpdatingEnvId(environmentId);
-    try {
-      const res = await applyUpdate({
-        environmentId,
-        input: tag ? { tag } : {},
-      });
-      if (res._tag === "Failure") {
-        failCommand(res.cause);
-      }
-      toastManager.add({
-        type: "success",
-        title: gt`Updating ${{ label }}`,
-        description: res.value.message,
-      });
-    } catch (err) {
-      toastManager.add({
-        type: "error",
-        title: gt`Update failed on ${{ label }}`,
-        description: err instanceof Error ? err.message : String(err),
-      });
-    }
-
-    setUpdatingEnvId(null);
-  };
 
   const handleConfigureTunnel = async () => {
     setTunnelBusy(true);
@@ -1265,19 +1188,6 @@ export function RemoteFleetPanel() {
               </div>
 
               <div className="flex items-center gap-1.5">
-                {connectedRemoteIds.length > 0 ? (
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    disabled={checkingUpdates}
-                    onClick={() => void handleCheckRemoteUpdates()}
-                  >
-                    <RefreshCwIcon
-                      className={`size-3.5 ${checkingUpdates ? "animate-spin" : ""}`}
-                    />
-                    <T>Check remote updates</T>
-                  </Button>
-                ) : null}
                 {unlinkedCount > 0 ? (
                   <Button
                     size="xs"
@@ -1317,7 +1227,6 @@ export function RemoteFleetPanel() {
                     connectedEnvironments,
                   );
                   const bestEndpoint = sortPublishedEndpoints(env.endpoints)[0];
-                  const remoteUpdate = updateChecks[env.environmentId] ?? null;
                   const autoLinkStatus =
                     profile.autoLinkStatuses?.find(
                       (entry) => entry.environmentId === env.environmentId,
@@ -1338,9 +1247,6 @@ export function RemoteFleetPanel() {
                           {bestEndpoint
                             ? `${bestEndpoint.kind}: ${bestEndpoint.url}`
                             : gt`No endpoints`}
-                          {remoteUpdate?.current.releaseTag
-                            ? ` · ${remoteUpdate.current.releaseTag}`
-                            : ""}
                         </p>
                         {!isSelf && autoLinkStatus?.reason ? (
                           <p
@@ -1360,27 +1266,6 @@ export function RemoteFleetPanel() {
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        {alreadySaved &&
-                        remoteUpdate?.updateAvailable &&
-                        remoteUpdate.current.canSelfUpdate &&
-                        remoteUpdate.latestTag ? (
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            disabled={updatingEnvId === env.environmentId}
-                            onClick={() =>
-                              void handleApplyUpdate(
-                                env.environmentId,
-                                env.label,
-                                remoteUpdate.latestTag ?? undefined,
-                              )
-                            }
-                          >
-                            <ArrowDownToLineIcon className="size-3.5" />
-                            {updatingEnvId === env.environmentId ? <T>Updating…</T> : <T>Update</T>}
-                          </Button>
-                        ) : null}
-
                         {alreadySaved ? null : (
                           <Button
                             size="xs"

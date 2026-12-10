@@ -8637,7 +8637,6 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "无法检查更新",
-  "3ff09b735c18630f": "Updating mTalk",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -8669,15 +8668,9 @@
     }
   ],
   "cb7e37cc5c7f83de": "检查更新",
-  "e2b5b03f1a29fb58": "Updating & restarting…",
-  "db046a8f9e7a298a": "Update mTalk",
   "bee1dc08640d11db": "Signed in with GitHub",
   "f3d67c8ad2c22177": "GitHub sign-in expired",
   "a26678a1e8bab18c": "GitHub sign-in denied",
-  "5ef7e05ef562b406": ["Update available on ", ["count"], " remote Mac(s)"],
-  "d217f3d252b89e9d": "All connected remote Macs are up to date",
-  "bfa80ffc96b45f22": ["Updating ", ["label"]],
-  "3ec6314e2ce9d16b": ["Update failed on ", ["label"]],
   "7454166abdfd4558": "Remote access enabled",
   "3556b6d56b30ffe7": "Cloudflare Tunnel setup failed",
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
@@ -8840,7 +8833,6 @@
       "v": "v"
     }
   ],
-  "fc2d4979a3b765b6": "Check remote updates",
   "144b002c8f9896e9": "Connecting all…",
   "a413eb6529e425f9": [
     "Connect all (",
@@ -8851,7 +8843,6 @@
     ")"
   ],
   "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
-  "6b1da89bf7daab6e": "更新",
   "90f46dbf8782cfde": "连接",
   "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
   "fa19d6dfe885a810": "适中",
@@ -22334,11 +22325,6 @@
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "9b18eb341dd0ce83": "更新会重启应用及已安装的后台服务，中断正在运行的任务和终端。",
-  "3698cf9e8c2cc813": [
-    "将 mTalk 更新到 ",
-    ["tag"],
-    "。这会重启应用及已安装的后台服务，中断正在运行的任务和终端。"
-  ],
   "2e1ecd142fba2473": "已连接到 mTalk 后台服务。请使用 mtalk up --lan 管理共享。",
   "9e116fcf78caf6e2": [["who"], " ", ["age"], "请求更改"],
   "3adbd99b57008446": [["who"], " 请求更改"],
@@ -22393,5 +22379,18 @@
   "078934222ed4a3b5": "无法规划，请重试。",
   "a63107b4854b483c": "要汇集的现有会话",
   "4db7ef57f6497f49": "要启动的新会话",
-  "63eedc1b20c24777": "部分操作未完成。请再次创建以完成其余部分。"
+  "63eedc1b20c24777": "部分操作未完成。请再次创建以完成其余部分。",
+  "3ce7d56cd4d83618": "无法检查更新",
+  "7cac08589ea4b371": ["重启开始后 10 分钟内未以 ", ["tag"], " 版本重新连接"],
+  "36baa30e2cdee77f": "未知构建",
+  "e778dff4aa4239fa": ["重新连接后的版本为 ", ["tag"], "，而非 ", ["expected"]],
+  "7a61816c50d6bddc": "下载和准备未在 30 分钟内完成；更新可能仍在进行中。",
+  "ba669606ba62f471": "由于之前的更新失败，未开始更新",
+  "372031cc16c37dcf": [["machine"], " 已更新至 ", ["tag"]],
+  "7bf50c83a87db019": "部分更新失败",
+  "c363e2b0d865dea1": "更新已完成",
+  "c57cd18dd191ee6f": ["在 ", ["machine"], " 更新期间连接中断。更新仍可能完成，请检查那台 Mac。"],
+  "ee25a7aad06e36d9": "此窗口中已有更新正在运行",
+  "b864aa7d6f1c8f49": "更新会重启应用及已安装的后台服务，中断正在运行的任务和终端。",
+  "7cfdf0500df9d425": "全部更新"
 }

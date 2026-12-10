@@ -55,7 +55,7 @@ Keep this token in your password manager (used once per Mac when provisioning it
 
    _(If `release/mac-arm64/mTalk.app` was just built by `update:mac`, skip rebuilding with `scripts/mtalk/publish-mac-release.sh --skip-build`.)_
 
-2. On every other Mac (no Vite+/Node build tools needed):
+2. For the first install on every other Mac (no Vite+/Node build tools needed):
    ```sh
    curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh
    ```
@@ -169,5 +169,7 @@ git pull --ff-only origin main && vp run update:ios:testflight
 ## Part 5 — Ongoing Fleet Updates
 
 1. **Primary Mac:** `vp run update:mac && scripts/mtalk/publish-mac-release.sh --skip-build`
-2. **Other Macs:** `curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh`
+2. **Connected Macs:** click the **Update** button at the bottom of the sidebar in the desktop app or a browser. Confirm the release tags: providers update first, then remote Macs, then **This Mac** last if every earlier step succeeded. App updates restart the app and any installed background service, interrupting running turns and terminals. Keep the `curl` installer above for first installs or manual recovery.
+   - Locally built Macs can update to a published release too. **Settings → General → Update** updates this Mac alone.
+   - **Settings → General** also shows the current tag and provides **Check for updates**. Only one updater runs at a time in this window.
 3. **iPhone:** `vp run update:ios:testflight` (OTA via TestFlight from anywhere) or `vp run update:ios` (direct install over USB / home Wi-Fi)
