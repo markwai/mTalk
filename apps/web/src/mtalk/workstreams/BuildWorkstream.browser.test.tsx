@@ -117,6 +117,8 @@ it("retries a partly failed Create with the same send ids and keeps the plan fro
     const create = page.getByRole("button", { name: "Create and start 2 threads" });
     await expect.element(create).toBeVisible();
     expect(mock.move).not.toHaveBeenCalled();
+    expect(mock.snapshot).not.toHaveBeenCalled();
+    expect(mock.send).not.toHaveBeenCalled();
     await create.click();
     await expect.element(page.getByRole("alert")).toBeVisible();
     // Threads may already run under this name, so the plan cannot be renamed or replaced, even
@@ -175,6 +177,36 @@ it("leaves a briefed workstream's goal to its brief, as the organizer does", asy
   await page.getByRole("button", { name: "Create workstream" }).click();
   await expect.element(page.getByRole("button", { name: "Plan workstream" })).toBeVisible();
   expect(useWorkstreamState.getState().goals).toEqual({});
+});
+
+it("shows the box only while the organizer can plan, and skips what the owner unticked", async () => {
+  setup();
+  mock.build.mockResolvedValue(
+    plan([
+      { title: "Write the guide", prompt: "Write the guide." },
+      { title: "Add an index", prompt: "Add the index." },
+    ]),
+  );
+  for (const hidden of [
+    { organizer: null },
+    { organizer: EnvironmentId.make("not-permitted") },
+    { organizerStatus: { state: "paused" } },
+  ]) {
+    const ready = mock.data;
+    mock.data = { ...ready, ...hidden } as typeof mock.data;
+    await using screen = await render(<BuildWorkstream />);
+    expect(screen.container.querySelector("textarea")).toBeNull();
+    mock.data = ready;
+  }
+  await using _screen = await render(<BuildWorkstream />);
+  await ask();
+  // The gathered thread and the first new thread are unticked: only the second thread starts.
+  await page.getByRole("checkbox").nth(0).click();
+  await page.getByRole("checkbox").nth(1).click();
+  await page.getByRole("button", { name: "Create and start 1 thread" }).click();
+  await expect.element(page.getByRole("button", { name: "Plan workstream" })).toBeVisible();
+  expect(mock.move).toHaveBeenCalledWith([], "Docs");
+  expect(mock.send.mock.calls.map(([call]) => call.input.message.text)).toEqual(["Add the index."]);
 });
 
 it("says so and changes nothing when the organizer has no usable plan", async () => {
