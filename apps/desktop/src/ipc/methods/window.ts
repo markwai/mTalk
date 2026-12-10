@@ -1,3 +1,4 @@
+import * as DesktopServiceAttach from "../../mtalk/DesktopServiceAttach.ts";
 import {
   ContextMenuItemSchema,
   ContextMenuSource,
@@ -187,9 +188,22 @@ export const getLocalEnvironmentBootstraps = DesktopIpc.makeSyncIpcMethod({
     const pool = yield* DesktopBackendPool.DesktopBackendPool;
     const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
     const instances = yield* pool.list;
-    const bootstraps: DesktopEnvironmentBootstrap[] = [];
+    const attachedOrigin = yield* DesktopServiceAttach.currentOrigin;
+    const bootstraps: DesktopEnvironmentBootstrap[] = Option.isSome(attachedOrigin)
+      ? [
+          {
+            id: PRIMARY_LOCAL_ENVIRONMENT_ID,
+            label: "mTalk",
+            runningDistro: null,
+            httpBaseUrl: attachedOrigin.value.href,
+            wsBaseUrl: toWebSocketBaseUrl(attachedOrigin.value),
+            serviceAttached: true,
+          },
+        ]
+      : [];
     for (const instance of instances) {
       const isPrimary = instance.id === PRIMARY_LOCAL_ENVIRONMENT_ID;
+      if (isPrimary && Option.isSome(attachedOrigin)) continue;
       const config = yield* instance.currentConfig;
       const snapshot = yield* instance.snapshot;
       if (Option.isNone(config) || Option.isSome(config.value.preflightFailure)) {

@@ -148,3 +148,16 @@ describe("DesktopHomeOwner.reclaimHomeFromSshServer", () => {
     ),
   );
 });
+
+describe("DesktopHomeOwner.decideHomeOwner", () => {
+  it.each([
+    { owner: { pid: 1, port: 4773, serviceManaged: true }, installed: true, action: "attach" },
+    { owner: { pid: 1, port: 4773, serviceManaged: true }, installed: false, action: "attach" },
+    { owner: undefined, installed: true, action: "start-service" },
+    { owner: { pid: 1, port: 4773 }, installed: true, action: "refuse" },
+    { owner: { pid: 1, port: 4773 }, installed: false, action: "refuse" },
+    { owner: undefined, installed: false, action: "start-backend" },
+  ])("$action (installed: $installed, owner: $owner)", ({ owner, installed, action }) => {
+    assert.strictEqual(DesktopHomeOwner.decideHomeOwner(owner, installed), action);
+  });
+});

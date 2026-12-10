@@ -9576,7 +9576,6 @@
     }
   ],
   "cb7e37cc5c7f83de": "Nach Updates suchen",
-  "262caef9d1afd61e": ["Update mTalk to ", ["tag"]],
   "e2b5b03f1a29fb58": "Updating & restarting…",
   "db046a8f9e7a298a": "Update mTalk",
   "bee1dc08640d11db": "Signed in with GitHub",
@@ -24040,5 +24039,12 @@
     ", turn on Fleet links on this Mac in Settings → Environments."
   ],
   "ce5be1dde602b583": "Linked via fleet",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
+  "6f74250d27ae8881": "Updates starten die App und den Hintergrunddienst neu und unterbrechen laufende Turns und Terminals.",
+  "535a6f6df336d6bb": [
+    "mTalk auf ",
+    ["tag"],
+    " aktualisieren. Dadurch werden die App und der Hintergrunddienst neu gestartet und laufende Turns und Terminals unterbrochen."
+  ],
+  "d1ac7870ea217011": "Mit dem mTalk-Hintergrunddienst verbunden. Verwalte die Freigabe mit mtalk up --lan oder service.env und starte den Dienst danach neu."
 }

@@ -127,6 +127,14 @@ export function MtalkAppUpdateSection() {
             </>
           ) : null}
         </p>
+        {updateCheck?.current.canSelfUpdate ? (
+          <p className="text-xs text-muted-foreground">
+            <T>
+              Updates restart the app and background service, interrupting running turns and
+              terminals.
+            </T>
+          </p>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-2">

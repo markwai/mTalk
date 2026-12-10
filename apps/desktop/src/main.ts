@@ -1,3 +1,4 @@
+import * as DesktopServiceAttach from "./mtalk/DesktopServiceAttach.ts";
 import * as MacPermissions from "./permissions/MacPermissions.ts";
 import { handleStdioError } from "./app/stdioErrors.ts";
 
@@ -209,6 +210,7 @@ const layerDesktopWslBackend = DesktopWslBackend.layer.pipe(
 
 const layerDesktopLocalEnvironmentAuth = DesktopLocalEnvironmentAuth.layer.pipe(
   Layer.provideMerge(layerDesktopBackend),
+  Layer.provideMerge(DesktopServiceAttach.layer),
 );
 
 const layerDesktopApplication = Layer.mergeAll(

@@ -1,3 +1,4 @@
+import * as DesktopServiceAttach from "../mtalk/DesktopServiceAttach.ts";
 import { bootstrapRemoteBearerSession } from "@t3tools/client-runtime/authorization";
 import type { RemoteEnvironmentRequestError } from "@t3tools/client-runtime/rpc";
 import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";
@@ -79,6 +80,24 @@ export const make = Effect.gen(function* () {
         const cached = yield* Ref.get(tokenRef);
         if (Option.isSome(cached)) {
           return cached.value;
+        }
+
+        const attachedOrigin = yield* DesktopServiceAttach.currentOrigin;
+        if (Option.isSome(attachedOrigin)) {
+          const session = yield* Effect.gen(function* () {
+            const credential = yield* DesktopServiceAttach.createCredential;
+            return yield* bootstrapRemoteBearerSession({
+              httpBaseUrl: attachedOrigin.value.href,
+              credential,
+              clientMetadata: { label: "mTalk Desktop", deviceType: "desktop" },
+            }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient));
+          }).pipe(
+            Effect.mapError(
+              (cause) => new DesktopLocalEnvironmentAuthSessionBootstrapError({ cause }),
+            ),
+          );
+          yield* Ref.set(tokenRef, Option.some(session.access_token));
+          return session.access_token;
         }
 
         const instances = yield* pool.list;

@@ -1,6 +1,5 @@
 {
   "cf35a8ce0f1d250c": "mTalk kunde inte starta",
-  "eb7a98801da6a8d7": "Den här T3-hemkatalogen är inte tillgänglig",
   "0484898551f2854e": "Ange rotadressen till en aktiv mTalk-utvecklingsserver på den här enheten, i ditt lokala nätverk eller i ditt tailnet.",
   "be9c862bf6362cf6": "Ange hela sökvägen till en byggmapp med index.html.",
   "2fcf62b16083c240": "Det gick inte att spara valet av gränssnitt",
@@ -43,39 +42,6 @@
   "b08d148006722102": "mTalk använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",
   "dc8e55a86badbd37": "Faller tillbaka på Windows-backend så att mTalk kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
-  "0132becbe0fb1615": "En annan mTalk-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
-  "b9a33832c5fc48ff": [
-    "mTalks bakgrundstjänst använder den här T3-hemkatalogen (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
-  ],
-  "f342dc981f15e163": [
-    "mTalks bakgrundstjänst använder den här T3-hemkatalogen (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
-  ],
-  "08bcae6bec703320": [
-    "En annan mTalk-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Om en mTalk-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
-  ],
-  "379039ec99363cd2": [
-    "En annan mTalk-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Om en mTalk-app på en annan dator startade den över SSH startar den appen om den: ta bort eller koppla från SSH-miljön där, eller avsluta appen. Stoppa sedan servern och öppna mTalk igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
-  ],
   "90ccaf218f2b1927": "Konfigurera skärminspelning",
   "bec9cd92b8557fb9": "Konfigurera hjälpmedel",
   "b4083a48aa3b4572": "Konfigurera Full skivåtkomst",
@@ -180,5 +146,14 @@
   "699e785bd8e7ccee": "Kopiera e-postadress",
   "7b82ecc522028dbb": "Kopiera bild",
   "a99041bf11de0677": "Skrivbordskonfiguration",
-  "4188ef53a7b02ef1": "Bilder"
+  "4188ef53a7b02ef1": "Bilder",
+  "8550315b75873815": "Den här mTalk-datamappen är inte tillgänglig",
+  "44aef7dd07d5c44e": "En annan mTalk-server använder den här datamappen. Stoppa servern och öppna mTalk igen, eller ange ett separat T3CODE_HOME och parkoppla med den.",
+  "58c0e6cf21c26f65": [
+    "En annan mTalk-server (till exempel `mtalk serve` eller en som startats via SSH) använder den här mTalk-datamappen (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Om en annan mTalk-app startade den via SSH, koppla först från SSH-miljön där. Stoppa sedan servern och öppna mTalk igen. Du kan också ange ett separat T3CODE_HOME och parkoppla med den server som körs."
+  ]
 }

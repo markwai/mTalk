@@ -1,6 +1,7 @@
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Config from "effect/Config";
+import * as Console from "effect/Console";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -12,11 +13,11 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import { CliError } from "effect/cli";
-import { HttpClient } from "effect/http";
 import * as Schema from "effect/Schema";
 
-import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
-
+import { isServerOwnershipHeld } from "../serverOwnership.ts";
+import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
+import { ensureAppRuntime } from "../mtalk/service/appRuntime.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServiceSelectionLock } from "./serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
@@ -27,7 +28,6 @@ import {
   waitForServiceLauncherExit,
 } from "../serviceLauncher.ts";
 import {
-  ensurePinnedRuntimeInstalled,
   launcherOwnsVersionsDir,
   pinnedRuntimeCommand,
   pinnedRuntimePaths,
@@ -824,13 +824,9 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   readonly host?: BootServiceHost;
 }) {
   const hostExecPath = yield* HostProcess.ExecutablePath;
+  const hostArguments = yield* HostProcess.Arguments;
   const platform = yield* HostProcess.Platform;
-  const arch = yield* HostProcess.Architecture;
   const uid = yield* HostProcess.UserId;
-  const httpClient = yield* HttpClient.HttpClient;
-  const releaseBaseUrl = Option.getOrUndefined(
-    yield* Config.String(CLI_RELEASE_BASE_URL_ENV).pipe(Config.option),
-  );
   const homeDir = yield* Config.String(platform === "win32" ? "USERPROFILE" : "HOME").pipe(
     Config.withDefault(""),
   );
@@ -1354,16 +1350,9 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }
     }
 
-    yield* ensurePinnedRuntimeInstalled({
+    yield* ensureAppRuntime({
       baseDir: input.baseDir,
       version: input.cliVersion,
-      fs,
-      path,
-      runner,
-      httpClient,
-      platform,
-      arch,
-      releaseBaseUrl,
       validate: (runtime) =>
         runner
           .run({
@@ -1375,7 +1364,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
             Effect.mapError(
               (cause) =>
                 new PinnedRuntimeInstallError({
-                  step: "verifying the pinned t3 runtime",
+                  step: "verifying the mTalk app runtime",
                   cause,
                 }),
             ),
@@ -1385,7 +1374,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
                 ? Effect.void
                 : Effect.fail(
                     new PinnedRuntimeInstallError({
-                      step: "verifying the pinned t3 runtime",
+                      step: "verifying the mTalk app runtime",
                       exitCode: Number(result.code),
                       stdoutLength: result.stdout.length,
                       stderrLength: result.stderr.length,
@@ -1394,6 +1383,11 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
             }),
           ),
     }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.provideService(HostProcess.ExecutablePath, hostExecPath),
+      Effect.provideService(HostProcess.Arguments, hostArguments),
+      Effect.provideService(HostProcess.Platform, platform),
       Effect.mapError((error) =>
         error._tag === "PinnedRuntimeInstallError"
           ? new BootServiceCommandError({
@@ -1553,6 +1547,24 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
           : Effect.void,
       ),
     );
+    const ownerPath = path.join(input.baseDir, "userdata", "server-runtime.json");
+    const owner = yield* readLiveServerRuntimeState(ownerPath).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.option,
+      Effect.map(Option.flatten),
+    );
+    if (Option.isSome(owner) && !owner.value.serviceManaged && isServerOwnershipHeld(ownerPath)) {
+      const commandLine = yield* runner
+        .run({
+          command: "ps",
+          args: ["-ww", "-o", "args=", "-p", String(owner.value.pid)],
+          timeout: Duration.seconds(5),
+        })
+        .pipe(Effect.option);
+      if (Option.isSome(commandLine) && commandLine.value.stdout.includes("--bootstrap-fd")) {
+        yield* Console.log("The service takes over when you quit mTalk; reopen mTalk to use it.");
+      }
+    }
     return handoff !== undefined ? { ...installedPlan, handedOff: true } : installedPlan;
   });
 

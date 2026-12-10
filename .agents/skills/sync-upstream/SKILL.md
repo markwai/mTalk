@@ -225,6 +225,10 @@ node apps/server/src/bin.ts thread start --base-dir "$H" --provider devReplay --
    - **Mobile:** entries use `test-t3-mobile`. That needs the Device hub and Agent device access on
      (Settings → Integrations → Devices, which takes effect in a new thread). When either is off,
      record the mobile checks as not run and say why.
+   - **macOS background service:** keep app-bundle shim installation and desktop attach ahead of
+     home-owner refusal. Run `bootService.test.ts` and `DesktopHomeOwner.test.ts`; a real install,
+     attach, quit-with-running-turn, reconnect and app update require Mark's live-Mac check.
+     Never install/restart the live service or replace /Applications/mTalk.app for this check.
    - **Second machine:** checks such as Connect on another Mac, or fleet search from an asleep Mac,
      need Mark. List them for him rather than mark them passed.
 

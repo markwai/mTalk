@@ -8669,7 +8669,6 @@
     }
   ],
   "cb7e37cc5c7f83de": "检查更新",
-  "262caef9d1afd61e": ["Update mTalk to ", ["tag"]],
   "e2b5b03f1a29fb58": "Updating & restarting…",
   "db046a8f9e7a298a": "Update mTalk",
   "bee1dc08640d11db": "Signed in with GitHub",
@@ -22316,5 +22315,12 @@
     ", turn on Fleet links on this Mac in Settings → Environments."
   ],
   "ce5be1dde602b583": "Linked via fleet",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
+  "6f74250d27ae8881": "更新会重启应用和后台服务，中断正在运行的轮次和终端。",
+  "535a6f6df336d6bb": [
+    "将 mTalk 更新到 ",
+    ["tag"],
+    "。这会重启应用和后台服务，中断正在运行的轮次和终端。"
+  ],
+  "d1ac7870ea217011": "已连接到 mTalk 后台服务。请使用 mtalk up --lan 或 service.env 配置共享，然后重启服务。"
 }

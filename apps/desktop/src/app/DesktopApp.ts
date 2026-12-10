@@ -1,3 +1,4 @@
+import * as DesktopServiceAttach from "../mtalk/DesktopServiceAttach.ts";
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -6,6 +7,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as NetService from "@t3tools/shared/Net";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -238,6 +240,14 @@ const startLocalBackend = Effect.gen(function* () {
     return yield* new DesktopDevelopmentBackendPortRequiredError();
   }
 
+  if (yield* DesktopServiceAttach.tryAttach()) {
+    yield* DesktopCliShim.install;
+    const origin = Option.getOrThrow(yield* DesktopServiceAttach.currentOrigin);
+    yield* desktopWindow.handleBackendReady(origin);
+    yield* SubscriptionRef.set(state.primaryBackendStartup, { _tag: "Ready" });
+    return true;
+  }
+
   yield* DesktopBackendPool.recoverLocalBackend;
   // A backend started while another server holds this home's lock can only exit with code 78.
   if (
@@ -246,11 +256,11 @@ const startLocalBackend = Effect.gen(function* () {
     !(yield* DesktopHomeOwner.awaitHomeOwnershipRelease())
   ) {
     const owner = yield* DesktopHomeOwner.readLiveHomeOwner();
-    yield* logBootstrapWarning("bootstrap found another server owning the T3 home", {
+    yield* logBootstrapWarning("bootstrap found another server owning the mTalk data folder", {
       owner: Option.getOrNull(owner),
     });
     yield* (yield* ElectronDialog.ElectronDialog).showErrorBox(
-      m(msg("This T3 home is unavailable")),
+      m(msg("This mTalk data folder is unavailable")),
       DesktopHomeOwner.homeOwnedMessage(owner),
     );
     yield* (yield* ElectronApp.ElectronApp).quit;
@@ -351,6 +361,12 @@ const bootstrap = Effect.fn("desktop.bootstrap")(function* (backendStarted: bool
       yield* desktopWindow.createMainIfBackendReady;
     }
     // `t3 <dir>` still reaches the renderer, which opens it on this machine's connected service.
+    yield* startAppActivation;
+    return;
+  }
+
+  if (Option.isSome(yield* DesktopServiceAttach.currentOrigin)) {
+    yield* desktopWindow.ensureMain;
     yield* startAppActivation;
     return;
   }

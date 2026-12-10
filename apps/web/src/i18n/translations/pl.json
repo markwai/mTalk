@@ -10437,7 +10437,6 @@
     }
   ],
   "cb7e37cc5c7f83de": "Sprawdź aktualizacje",
-  "262caef9d1afd61e": ["Update mTalk to ", ["tag"]],
   "e2b5b03f1a29fb58": "Updating & restarting…",
   "db046a8f9e7a298a": "Update mTalk",
   "bee1dc08640d11db": "Signed in with GitHub",
@@ -25599,5 +25598,12 @@
     ", turn on Fleet links on this Mac in Settings → Environments."
   ],
   "ce5be1dde602b583": "Linked via fleet",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
+  "6f74250d27ae8881": "Aktualizacje uruchamiają ponownie aplikację i usługę w tle, przerywając trwające tury i terminale.",
+  "535a6f6df336d6bb": [
+    "Zaktualizuj mTalk do ",
+    ["tag"],
+    ". Spowoduje to ponowne uruchomienie aplikacji i usługi w tle oraz przerwanie trwających tur i terminali."
+  ],
+  "d1ac7870ea217011": "Połączono z usługą mTalk w tle. Skonfiguruj udostępnianie przez mtalk up --lan lub service.env, a następnie uruchom usługę ponownie."
 }

@@ -9550,7 +9550,6 @@
     }
   ],
   "cb7e37cc5c7f83de": "Rechercher des mises à jour",
-  "262caef9d1afd61e": ["Update mTalk to ", ["tag"]],
   "e2b5b03f1a29fb58": "Updating & restarting…",
   "db046a8f9e7a298a": "Update mTalk",
   "bee1dc08640d11db": "Signed in with GitHub",
@@ -24058,5 +24057,12 @@
     ", turn on Fleet links on this Mac in Settings → Environments."
   ],
   "ce5be1dde602b583": "Linked via fleet",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
+  "6f74250d27ae8881": "Les mises à jour redémarrent l’application et le service en arrière-plan, interrompant les tours et terminaux en cours.",
+  "535a6f6df336d6bb": [
+    "Mettre mTalk à jour vers ",
+    ["tag"],
+    ". Cela redémarre l’application et le service en arrière-plan, interrompant les tours et terminaux en cours."
+  ],
+  "d1ac7870ea217011": "Connecté au service mTalk en arrière-plan. Configurez le partage avec mtalk up --lan ou service.env, puis redémarrez le service."
 }

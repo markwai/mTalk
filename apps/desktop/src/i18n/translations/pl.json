@@ -1,6 +1,5 @@
 {
   "cf35a8ce0f1d250c": "Nie udało się uruchomić mTalk",
-  "eb7a98801da6a8d7": "Ten katalog domowy T3 jest niedostępny",
   "0484898551f2854e": "Podaj główny adres URL działającego serwera deweloperskiego mTalk na tym urządzeniu, w sieci LAN lub w sieci Tailscale.",
   "be9c862bf6362cf6": "Podaj pełną ścieżkę do folderu kompilacji z plikiem index.html.",
   "2fcf62b16083c240": "Nie udało się zapisać wyboru interfejsu",
@@ -43,39 +42,6 @@
   "b08d148006722102": "Przy tym uruchomieniu mTalk użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
   "1d2cdba7f33a334f": "Nie udało się uruchomić backendu WSL",
   "dc8e55a86badbd37": "Przechodzimy na backend Windows, aby mTalk mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp.",
-  "0132becbe0fb1615": "Inny serwer mTalk, na przykład usługa w tle, korzysta z tego katalogu danych albo jest dla niego skonfigurowana starsza usługa w tle. Zatrzymaj ten serwer lub wykonaj `t3 update`. Jeśli starszy program uruchamiający nie może się zaktualizować, wykonaj `t3 service uninstall`, a opcjonalnie zainstaluj ponownie poleceniem `t3 service install` z aktualnego interfejsu CLI. Użyj `npx t3@latest`, jeśli polecenie `t3` nie istnieje lub jest nieaktualne, i do każdego polecenia przekaż `--base-dir` z katalogiem domowym T3 usługi. Następnie otwórz mTalk ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem.",
-  "b9a33832c5fc48ff": [
-    "Usługa w tle mTalk korzysta z tego katalogu domowego T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", wersja ",
-    ["version"],
-    "). Zatrzymaj ją poleceniem `t3 service uninstall`, przekazując `--base-dir` z tym katalogiem domowym T3, a następnie otwórz mTalk ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
-  "f342dc981f15e163": [
-    "Usługa w tle mTalk korzysta z tego katalogu domowego T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Zatrzymaj ją poleceniem `t3 service uninstall`, przekazując `--base-dir` z tym katalogiem domowym T3, a następnie otwórz mTalk ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
-  "08bcae6bec703320": [
-    "Inny serwer mTalk (na przykład `t3 serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", wersja ",
-    ["version"],
-    "). Jeśli aplikacja mTalk na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz mTalk ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
-  "379039ec99363cd2": [
-    "Inny serwer mTalk (na przykład `t3 serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego T3 (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Jeśli aplikacja mTalk na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz mTalk ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
-  ],
   "90ccaf218f2b1927": "Skonfiguruj nagrywanie ekranu",
   "bec9cd92b8557fb9": "Skonfiguruj dostępność",
   "b4083a48aa3b4572": "Skonfiguruj pełny dostęp do dysku",
@@ -180,5 +146,14 @@
   "699e785bd8e7ccee": "Kopiuj adres e-mail",
   "7b82ecc522028dbb": "Kopiuj obraz",
   "a99041bf11de0677": "Konfiguracja pulpitu",
-  "4188ef53a7b02ef1": "Obrazy"
+  "4188ef53a7b02ef1": "Obrazy",
+  "8550315b75873815": "Ten folder danych mTalk jest niedostępny",
+  "44aef7dd07d5c44e": "Inny serwer mTalk używa tego folderu danych. Zatrzymaj ten serwer i otwórz mTalk ponownie albo ustaw osobny T3CODE_HOME i sparuj się z serwerem.",
+  "58c0e6cf21c26f65": [
+    "Inny serwer mTalk (np. `mtalk serve` lub uruchomiony przez SSH) używa tego folderu danych mTalk (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Jeśli inna aplikacja mTalk uruchomiła go przez SSH, najpierw odłącz w niej to środowisko SSH. Następnie zatrzymaj serwer i otwórz mTalk ponownie. Możesz też ustawić osobny T3CODE_HOME i sparować się z działającym serwerem."
+  ]
 }

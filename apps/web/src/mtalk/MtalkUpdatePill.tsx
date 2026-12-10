@@ -91,7 +91,7 @@ export function MtalkUpdatePill() {
       size="sm"
       disabled={applying}
       onClick={() => void handleUpdate()}
-      tooltip={gt`Update mTalk to ${{ tag: update.latestTag }}`}
+      tooltip={gt`Update mTalk to ${{ tag: update.latestTag }}. This restarts the app and background service, interrupting running turns and terminals.`}
     >
       {applying ? <Spinner aria-hidden size="md" /> : <ArrowDownToLineIcon className="size-4" />}
       <span className="truncate font-medium text-foreground">

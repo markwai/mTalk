@@ -111,6 +111,7 @@ export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
 export const reconcileService = Effect.fn("cli.service.reconcile")(function* (options?: {
   readonly allowDowngrade?: boolean;
   readonly start?: boolean;
+  readonly refreshRuntime?: boolean;
 }) {
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const service = yield* BootService.BootService;
@@ -122,7 +123,7 @@ export const reconcileService = Effect.fn("cli.service.reconcile")(function* (op
       baseDir,
     });
   }
-  if (status.installed && status.current) {
+  if (status.installed && status.current && options?.refreshRuntime !== true) {
     return { changed: false, status } satisfies ServiceReconcileResult;
   }
   if (status.supported && !status.installed) {
@@ -251,7 +252,10 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
     runServiceCommand(
       flags,
       Effect.gen(function* () {
-        const result = yield* reconcileService({ allowDowngrade: flags.allowDowngrade });
+        const result = yield* reconcileService({
+          allowDowngrade: flags.allowDowngrade,
+          refreshRuntime: true,
+        });
         if (!result.changed) {
           yield* Console.log(
             `mTalk service is already installed with t3@${packageJson.version} (${yield* resolveEntryPath}).`,

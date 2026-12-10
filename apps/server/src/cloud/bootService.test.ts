@@ -112,6 +112,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   const markersAtStop: boolean[] = [];
   const markersAtPreparation: boolean[] = [];
   const commands: string[] = [];
+  const releaseRequests: string[] = [];
   const invocations: ProcessRunner.ProcessRunInput[] = [];
   const timeouts = new Map<string, unknown>();
   const control: {
@@ -304,10 +305,17 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
         Layer.mergeAll(
           Layer.succeed(HostProcess.Platform, platform),
           Layer.succeed(HostProcess.UserId, underSudo ? 0 : 501),
-          Layer.succeed(HostProcess.ExecutablePath, hostExecPath),
+          Layer.succeed(HostProcess.ExecutablePath, "/Applications/mTalk.app/Contents/MacOS/mTalk"),
+          Layer.succeed(HostProcess.Arguments, [
+            hostExecPath,
+            "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
+          ]),
           Layer.succeed(
             HttpClient.HttpClient,
-            HttpClient.make(() => Effect.die("no release download expected")),
+            HttpClient.make((request) => {
+              releaseRequests.push(request.url);
+              return Effect.die("no release download expected");
+            }),
           ),
           ConfigProvider.layer(
             ConfigProvider.fromEnv({
@@ -342,6 +350,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
     );
   const service = yield* makeService();
   return {
+    releaseRequests,
     service,
     makeService,
     fs,
@@ -967,11 +976,34 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
 
   it.effect("installs, reports current state, and uninstalls on macOS", () =>
     Effect.gen(function* () {
-      const { service, fs, statePath, commands, timeouts, runtime, markersAtStop, control } =
-        yield* makeHarness("darwin");
+      const {
+        service,
+        fs,
+        statePath,
+        commands,
+        timeouts,
+        runtime,
+        markersAtStop,
+        control,
+        releaseRequests,
+      } = yield* makeHarness("darwin");
       const path = yield* Path.Path;
       const plan = yield* service.install();
 
+      expect(yield* fs.readFileString(runtime.entryPath)).toContain(
+        "exec '/Applications/mTalk.app/Contents/MacOS/mTalk' '/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs' ",
+      );
+      expect(yield* fs.readFileString(runtime.entryPath)).toContain(
+        "export ELECTRON_RUN_AS_NODE=1",
+      );
+      expect(yield* fs.readFileString(runtime.sentinelPath)).toBe("1.2.3\n");
+      expect(releaseRequests).toEqual([]);
+      yield* fs.writeFileString(runtime.entryPath, "broken old shim");
+      yield* service.install();
+      expect(yield* fs.readFileString(runtime.entryPath)).toContain(
+        "export ELECTRON_RUN_AS_NODE=1",
+      );
+      expect(releaseRequests).toEqual([]);
       expect(
         plan.unitPath.endsWith(
           path.join("Library", "LaunchAgents", "com.markwai.mtalk.service.plist"),
@@ -1000,10 +1032,10 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       });
       const relayMarker = path.join(plan.baseDir, "runtime", DESKTOP_UPDATE_RESTART_MARKER_FILE);
       expect(yield* service.restart).toBe("restarted");
-      expect(markersAtStop).toEqual([true]);
+      expect(markersAtStop).toEqual([true, true]);
       expect(yield* fs.exists(relayMarker)).toBe(false);
       expect(yield* service.uninstall).toBe(true);
-      expect(markersAtStop).toEqual([true, false]);
+      expect(markersAtStop).toEqual([true, true, false]);
       expect(yield* fs.exists(relayMarker)).toBe(false);
       expect((yield* service.status).installed).toBe(false);
       expect(commands.some((command) => command.startsWith("systemctl "))).toBe(false);

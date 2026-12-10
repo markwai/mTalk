@@ -454,7 +454,13 @@ function ConnectionsSettingsContent({
   const canReadRelay = useEnvironmentScope(accessEnvironmentId, AuthRelayReadScope);
   const canMaintain = useEnvironmentScope(accessEnvironmentId, AuthEnvironmentMaintainScope);
   const canManageRelay = useEnvironmentScope(accessEnvironmentId, AuthRelayWriteScope);
-  const canManageLocalBackend = isPrimaryAccess && !isLocalEnvironmentDisabled() && canMaintain;
+  const serviceAttached =
+    isPrimaryAccess &&
+    Boolean(
+      desktopBridge?.getLocalEnvironmentBootstraps().some((backend) => backend.serviceAttached),
+    );
+  const canManageLocalBackend =
+    isPrimaryAccess && !serviceAttached && !isLocalEnvironmentDisabled() && canMaintain;
   const showsAccess = view === "access";
   const authAccessChanges = useEnvironmentQuery(
     showsAccess && canReadAccess && accessEnvironmentId !== null
@@ -1251,13 +1257,15 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     <SettingsRow
       title={searchableSetting("network-access").title}
       description={
-        desktopBridge
-          ? gt`This connection cannot view or change network exposure.`
-          : isLocalBackendNetworkAccessible
-            ? gt`Remote access is already configured. Change network exposure where the server starts.`
-            : currentAuthPolicy === "loopback-browser"
-              ? gt`Only this machine can connect. Restart with a non-loopback host for remote pairing.`
-              : gt`Network exposure information is unavailable.`
+        serviceAttached
+          ? gt`Connected to the mTalk background service. Manage sharing with mtalk up --lan or service.env, then restart the service.`
+          : desktopBridge
+            ? gt`This connection cannot view or change network exposure.`
+            : isLocalBackendNetworkAccessible
+              ? gt`Remote access is already configured. Change network exposure where the server starts.`
+              : currentAuthPolicy === "loopback-browser"
+                ? gt`Only this machine can connect. Restart with a non-loopback host for remote pairing.`
+                : gt`Network exposure information is unavailable.`
       }
       control={
         !desktopBridge &&
@@ -1431,7 +1439,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 {renderTailscaleRow()}
                 {renderWslRow()}
               </>
-            ) : canManageLocalBackend ? (
+            ) : canManageLocalBackend || serviceAttached ? (
               renderDisabledNetworkAccessRow()
             ) : null}
             {canReadRelay || canManageRelay ? (

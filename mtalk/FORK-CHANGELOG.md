@@ -101,7 +101,7 @@ Last synced with upstream: `763633210e` (2026-12-09).
 - **Still works when:** `packages/ssh/src/tunnel.test.ts` passes (default fails without a download;
   an installed runtime still starts without a mirror; a mirror installs).
 
-### `mtalk update` updates the app; upstream CLI archives need a mirror
+### mTalk.app is the CLI, the updater and the background service
 
 - **What it does:** `mtalk update [tag] [--yes] [--allow-downgrade]` replaces
   `/Applications/mTalk.app` from `markwai/mTalk` releases (checksum-verified, the same updater as
@@ -114,20 +114,35 @@ Last synced with upstream: `763633210e` (2026-12-09).
   shell that can't see the desktop session (SSH) unless `MTALK_ALLOW_NO_DESKTOP_SESSION=1`. The
   CLI reopens the app only if it was open; the installers reopen unless `MTALK_RELAUNCH=0`.
   Upstream CLI archive installs (`ensurePinnedRuntimeInstalled`) refuse without an explicit
-  `T3CODE_RELEASE_BASE_URL` mirror, so `mtalk service install` refuses until the service runs the
-  app's own server (planned next).
+  `T3CODE_RELEASE_BASE_URL` mirror. `mtalk service install` instead atomically refreshes a small
+  app-bundle shim, with no archive download. The app attaches to a service that owns this home,
+  or starts an installed service and waits up to 35 seconds before falling back to its own backend.
+  Every attach replaces the previous mTalk Desktop session; Sharing & access explains how to
+  configure the service and disables desktop exposure controls. Both app update entry points warn
+  that updates interrupt running turns and terminals. Quitting the GUI leaves service
+  turns running; agents use the server's headless browser while attached.
 - **Upstream files touched:** `apps/server/src/binCli.ts` (registers the fork command instead of
   `cli/update.ts`, which stays for its imported helpers), `cloud/pinnedRuntime.ts` (mirror guard),
-  `cloud/bootService.ts` and `serverOwnership.ts` (copy), `knip.jsonc`. Fork-only:
-  `src/mtalk/remote/updateCommand.ts`, `MtalkUpdateService.ts`, `scripts/update-mtalk-mac.sh`,
+  `cloud/bootService.ts` (runtime hook, copy), `serverOwnership.ts` (copy), `cli/service.ts`
+  (refresh the shim on every explicit install), `apps/desktop/src/app/DesktopApp.ts`,
+  `backend/DesktopHomeOwner.ts`, `backend/DesktopBackendPool.ts` (copy), `backend/DesktopLocalEnvironmentAuth.ts`, `ipc/methods/window.ts`,
+  `main.ts`, desktop translations, `apps/web/src/components/settings/ConnectionsSettings.tsx`,
+  web translations, `packages/contracts/src/ipc.ts`, `knip.jsonc`. Fork-only:
+  `src/mtalk/remote/updateCommand.ts`, `mtalk/service/appRuntime.ts`,
+  `apps/desktop/src/mtalk/DesktopServiceAttach.ts`, `MtalkUpdateService.ts`, `scripts/update-mtalk-mac.sh`,
   `scripts/mtalk/install-mac-release.sh`.
 - **On conflict:** keep `update` pointing at the fork command and the mirror guard ahead of any
   download or cache check. Never fall back to upstream releases or kill mTalk processes by
   pattern (that matches every `mtalk` CLI run and the service). Leave `repointLaunchers` alone
-  while `cloud/selfUpdate.ts` stays stubbed.
+  while `cloud/selfUpdate.ts` stays stubbed. Keep the runtime hook and the attach branch ahead
+  of home-owner refusal. The shim must retain the `t3` filename expected by `serviceLauncher.ts`.
+  Watch upstream #17586 and #50024; do not restore their upstream archive installs.
 - **Still works when:** `appSwapScript.test.ts` (swap, rollback, reopen, SSH refusal, scripts in
   sync), the update decisions in `MtalkUpdateService.test.ts`, and the no-mirror row in
-  `pinnedRuntime.test.ts` pass. A real swap and service restart need an owner-run update.
+  `pinnedRuntime.test.ts` pass, along with the no-HTTP app-shim install in `bootService.test.ts`
+  and the decision table in `DesktopHomeOwner.test.ts`. Detached swap survival under launchd
+  restart was verified with an isolated throwaway job on this Mac; an actual app swap, service
+  installation, GUI attach and continuing turns still need an owner-run check.
 
 ### Upstream compatibility version
 

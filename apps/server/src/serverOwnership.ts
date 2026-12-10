@@ -59,7 +59,7 @@ export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceEr
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `A mTalk background service set up for ${this.baseDir} may still run a release without the ownership lock. On that Mac, run \`mtalk update\` to update /Applications/mTalk.app and restart the installed service. If the old service still blocks startup, run \`mtalk service uninstall --base-dir ${this.baseDir}\` and leave it uninstalled; service installation currently requires an explicit mTalk CLI archive mirror (T3CODE_RELEASE_BASE_URL). Then retry. No server was stopped.`;
+    return `A mTalk background service set up for ${this.baseDir} may still run a release without the ownership lock. On that Mac, run \`mtalk update\` to update /Applications/mTalk.app and restart the installed service. If the old service still blocks startup, run \`mtalk service uninstall --base-dir ${this.baseDir}\` and reinstall with \`mtalk service install --base-dir ${this.baseDir}\` from the command mTalk.app installs. Then retry. No server was stopped.`;
   }
 }
 

@@ -1,6 +1,5 @@
 {
   "cf35a8ce0f1d250c": "mTalk failed to start",
-  "eb7a98801da6a8d7": "This T3 home is unavailable",
   "0484898551f2854e": "Enter the root URL of a running mTalk development server on this device, your LAN or your tailnet.",
   "be9c862bf6362cf6": "Enter the full path to a build folder containing index.html.",
   "2fcf62b16083c240": "Could not save the frontend preference",
@@ -39,39 +38,6 @@
   "b08d148006722102": "mTalk will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "dc8e55a86badbd37": "Falling back to the Windows backend so mTalk can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "0132becbe0fb1615": "Another mTalk server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "b9a33832c5fc48ff": [
-    "The mTalk background service is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "f342dc981f15e163": [
-    "The mTalk background service is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "08bcae6bec703320": [
-    "Another mTalk server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). If a mTalk app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "379039ec99363cd2": [
-    "Another mTalk server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    "). If a mTalk app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
   "90ccaf218f2b1927": "Set up Screen Recording",
   "bec9cd92b8557fb9": "Set up Accessibility",
   "b4083a48aa3b4572": "Set up Full Disk Access",
@@ -176,5 +142,14 @@
   "699e785bd8e7ccee": "Copy Email Address",
   "7b82ecc522028dbb": "Copy Image",
   "a99041bf11de0677": "Desktop config",
-  "4188ef53a7b02ef1": "Images"
+  "4188ef53a7b02ef1": "Images",
+  "8550315b75873815": "This mTalk data folder is unavailable",
+  "44aef7dd07d5c44e": "Another mTalk server is using this data folder. Stop that server and reopen mTalk, or set a separate T3CODE_HOME and pair with it.",
+  "58c0e6cf21c26f65": [
+    "Another mTalk server (for example `mtalk serve`, or one started over SSH) is using this mTalk data folder (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). If another mTalk app started it over SSH, disconnect that SSH environment there first. Then stop the server and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server."
+  ]
 }

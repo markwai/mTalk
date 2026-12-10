@@ -1,6 +1,5 @@
 {
   "cf35a8ce0f1d250c": "O mTalk não conseguiu iniciar",
-  "eb7a98801da6a8d7": "Este T3 home não está disponível",
   "0484898551f2854e": "Digite a URL raiz de um servidor de desenvolvimento do mTalk ativo neste dispositivo, na sua rede local ou na sua tailnet.",
   "be9c862bf6362cf6": "Digite o caminho completo de uma pasta de compilação com index.html.",
   "2fcf62b16083c240": "Não foi possível salvar a preferência da interface",
@@ -39,39 +38,6 @@
   "b08d148006722102": "O mTalk vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
   "dc8e55a86badbd37": "Usando o backend do Windows para que o mTalk possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
-  "0132becbe0fb1615": "Outro servidor do mTalk, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o T3 home do serviço em cada comando. Depois, reabra o mTalk. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
-  "b9a33832c5fc48ff": [
-    "O serviço em segundo plano do mTalk está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o mTalk. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
-  "f342dc981f15e163": [
-    "O serviço em segundo plano do mTalk está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o mTalk. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
-  "08bcae6bec703320": [
-    "Outro servidor do mTalk (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Se um app do mTalk em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o mTalk. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
-  "379039ec99363cd2": [
-    "Outro servidor do mTalk (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    "). Se um app do mTalk em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o mTalk. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
   "90ccaf218f2b1927": "Configurar Gravação de Tela",
   "bec9cd92b8557fb9": "Configurar Acessibilidade",
   "b4083a48aa3b4572": "Configurar Acesso Total ao Disco",
@@ -179,5 +145,14 @@
   "699e785bd8e7ccee": "Copiar endereço de e-mail",
   "7b82ecc522028dbb": "Copiar imagem",
   "a99041bf11de0677": "Configuração do desktop",
-  "4188ef53a7b02ef1": "Imagens"
+  "4188ef53a7b02ef1": "Imagens",
+  "8550315b75873815": "Esta pasta de dados do mTalk está indisponível",
+  "44aef7dd07d5c44e": "Outro servidor mTalk está usando esta pasta de dados. Pare esse servidor e reabra o mTalk ou defina um T3CODE_HOME separado e faça o pareamento com ele.",
+  "58c0e6cf21c26f65": [
+    "Outro servidor mTalk (por exemplo, `mtalk serve` ou um iniciado por SSH) está usando esta pasta de dados do mTalk (PID ",
+    ["pid"],
+    ", porta ",
+    ["port"],
+    "). Se outro app mTalk o iniciou por SSH, desconecte primeiro esse ambiente SSH naquele app. Depois pare o servidor e reabra o mTalk. Você também pode definir um T3CODE_HOME separado e fazer o pareamento com o servidor em execução."
+  ]
 }

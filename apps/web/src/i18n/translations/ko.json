@@ -8890,7 +8890,6 @@
     }
   ],
   "cb7e37cc5c7f83de": "업데이트 확인",
-  "262caef9d1afd61e": ["Update mTalk to ", ["tag"]],
   "e2b5b03f1a29fb58": "Updating & restarting…",
   "db046a8f9e7a298a": "Update mTalk",
   "bee1dc08640d11db": "Signed in with GitHub",
@@ -22761,5 +22760,12 @@
     ", turn on Fleet links on this Mac in Settings → Environments."
   ],
   "ce5be1dde602b583": "Linked via fleet",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate"
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
+  "6f74250d27ae8881": "업데이트하면 앱과 백그라운드 서비스가 다시 시작되어 실행 중인 턴과 터미널이 중단됩니다.",
+  "535a6f6df336d6bb": [
+    "mTalk을 ",
+    ["tag"],
+    " 버전으로 업데이트합니다. 앱과 백그라운드 서비스가 다시 시작되어 실행 중인 턴과 터미널이 중단됩니다."
+  ],
+  "d1ac7870ea217011": "mTalk 백그라운드 서비스에 연결되었습니다. mtalk up --lan 또는 service.env로 공유를 설정한 다음 서비스를 다시 시작하세요."
 }
