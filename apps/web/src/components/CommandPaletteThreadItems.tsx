@@ -86,7 +86,6 @@ function PaletteThreadPullRequestNumber({ thread }: { thread: SidebarThreadSumma
 }
 
 function useConnectedThreadSearch(query: string) {
-  const gt = useGT();
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const environmentIds: ReadonlyArray<EnvironmentId> = environments
@@ -97,12 +96,8 @@ function useConnectedThreadSearch(query: string) {
     environments.length > 1
       ? Object.fromEntries(
           environmentIds.flatMap((environmentId) => {
-            const location = projectEnvironmentLocationById.get(environmentId);
-            if (!location) return [];
-            const searchable = location.isClientHost
-              ? `${location.label} ${gt({ context: "machine location" })`Local`} ${gt({ context: "short badge on the machine running this app" })`Here`}`
-              : location.label;
-            return [[environmentId, searchable]];
+            const label = projectEnvironmentLocationById.get(environmentId)?.label;
+            return label === undefined || label === null ? [] : [[environmentId, label]];
           }),
         )
       : undefined;
@@ -139,13 +134,8 @@ function useThreadActionItems(input: {
       threads,
       ...(environments.length > 1
         ? {
-            environmentLabelOf: (thread: (typeof threads)[number]) => {
-              const location = projectEnvironmentLocationById.get(thread.environmentId);
-              if (!location) return null;
-              return location.isClientHost
-                ? `${location.label} ${gt({ context: "machine location" })`Local`} ${gt({ context: "short badge on the machine running this app" })`Here`}`
-                : location.label;
-            },
+            environmentLabelOf: (thread: (typeof threads)[number]) =>
+              projectEnvironmentLocationById.get(thread.environmentId)?.label ?? null,
           }
         : {}),
       ...(activeThread ? { activeThread } : {}),

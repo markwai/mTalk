@@ -1258,7 +1258,7 @@ export function RemoteFleetPanel() {
                             </span>
                             <EnvironmentHereBadge
                               environmentId={env.environmentId}
-                              alwaysShowWhenSingle={remoteDiscovered.length > 1}
+                              alwaysShowWhenSingle
                             />
                           </p>
                           <p className="truncate font-mono text-2xs text-muted-foreground">

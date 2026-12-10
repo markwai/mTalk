@@ -61,7 +61,7 @@ import {
 } from "@t3tools/shared/usageFormat";
 import { formatUsageContractMismatch, usageSourceMessages } from "@t3tools/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";
-import { EnvironmentName } from "../EnvironmentName";
+import { EnvironmentHereBadge, EnvironmentName } from "../EnvironmentName";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
@@ -1258,6 +1258,9 @@ function UsageEnvironmentFilter({
     <Menu open={menuOpen} onOpenChange={setMenuOpen}>
       <MenuTrigger render={<InlineButton />} className="group/usage-environment min-w-0 max-w-full">
         <WorkspaceBreadcrumbText>{label}</WorkspaceBreadcrumbText>
+        {selectedEnvironments.length === 1 && !allSelected ? (
+          <EnvironmentHereBadge environmentId={selectedEnvironments[0]!.environmentId} />
+        ) : null}
         <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
           {showUsageStatus && hasIssue ? (
             <CircleAlertIcon

@@ -46,7 +46,7 @@ import {
   UnplugIcon,
   XIcon,
 } from "lucide-react";
-import { EnvironmentName } from "../EnvironmentName";
+import { EnvironmentHereBadge, EnvironmentName } from "../EnvironmentName";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -708,23 +708,30 @@ export function ReadAloudSettingsSection() {
                           label={selectedEnvironment?.label ?? gt`Chosen environment (unavailable)`}
                         />
                       ) : (
-                        <span className="truncate">
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                          <span className="min-w-0 truncate">
+                            {remote ? (
+                              // The environment is muted, as in the transcription picker.
+                              <T>
+                                <Var>{READ_ALOUD_LABELS[settings.provider]}</Var>{" "}
+                                <span className="text-muted-foreground">
+                                  via{" "}
+                                  <Var>
+                                    {selectedEnvironment?.label ?? gt`unavailable environment`}
+                                  </Var>
+                                </span>
+                              </T>
+                            ) : settings.provider === "system" ? (
+                              gt`System voices`
+                            ) : (
+                              gt({ context: "read aloud disabled" })`Off`
+                            )}
+                          </span>
                           {remote ? (
-                            // The environment is muted, as in the transcription picker.
-                            <T>
-                              <Var>{READ_ALOUD_LABELS[settings.provider]}</Var>{" "}
-                              <span className="text-muted-foreground">
-                                via{" "}
-                                <Var>
-                                  {selectedEnvironment?.label ?? gt`unavailable environment`}
-                                </Var>
-                              </span>
-                            </T>
-                          ) : settings.provider === "system" ? (
-                            gt`System voices`
-                          ) : (
-                            gt({ context: "read aloud disabled" })`Off`
-                          )}
+                            <EnvironmentHereBadge
+                              environmentId={selectedEnvironment?.environmentId}
+                            />
+                          ) : null}
                         </span>
                       )}
                     </span>
@@ -772,9 +779,14 @@ export function ReadAloudSettingsSection() {
                   {environments.map((environment) => (
                     <SelectGroup key={environment.environmentId}>
                       <SelectGroupLabel>
-                        <T>
-                          Cloud via <Var>{environment.label}</Var>
-                        </T>
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                          <span className="min-w-0 truncate">
+                            <T>
+                              Cloud via <Var>{environment.label}</Var>
+                            </T>
+                          </span>
+                          <EnvironmentHereBadge environmentId={environment.environmentId} />
+                        </span>
                       </SelectGroupLabel>
                       {CloudSpeechSynthesisProvider.literals.map((provider) => (
                         <SelectItem

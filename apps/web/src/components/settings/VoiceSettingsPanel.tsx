@@ -98,7 +98,7 @@ import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { SpeechProviderIcon as CloudSpeechLogo } from "./SpeechProviderIcon";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { VoiceInputSetup } from "../chat/VoiceInputSetup";
-import { EnvironmentName } from "../EnvironmentName";
+import { EnvironmentHereBadge, EnvironmentName } from "../EnvironmentName";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
@@ -1498,24 +1498,31 @@ export function VoiceSettingsPanel() {
                       !destination.cloudProvider &&
                       destination.environmentId ? (
                         <EnvironmentName
-                          environmentId={destination.environmentId}
+                          environmentId={chosenEnvironment?.environmentId}
                           label={chosenEnvironment?.label ?? gt`Chosen environment (unavailable)`}
                         />
                       ) : (
-                        <span className="truncate">
-                          {destination.device
-                            ? appleSpeechLabel
-                            : destination.cloudProvider
-                              ? CLOUD_SPEECH_LABELS[destination.cloudProvider]
-                              : destination.offerFirstRunSetup
-                                ? gt`Not set`
-                                : gt`Off`}
-                          {destination.cloudProvider && (
-                            <span className="text-muted-foreground">
-                              {" via "}
-                              {chosenEnvironment?.label ?? gt`unavailable environment`}
-                            </span>
-                          )}
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                          <span className="min-w-0 truncate">
+                            {destination.device
+                              ? appleSpeechLabel
+                              : destination.cloudProvider
+                                ? CLOUD_SPEECH_LABELS[destination.cloudProvider]
+                                : destination.offerFirstRunSetup
+                                  ? gt`Not set`
+                                  : gt`Off`}
+                            {destination.cloudProvider && (
+                              <span className="text-muted-foreground">
+                                {" via "}
+                                {chosenEnvironment?.label ?? gt`unavailable environment`}
+                              </span>
+                            )}
+                          </span>
+                          {destination.cloudProvider ? (
+                            <EnvironmentHereBadge
+                              environmentId={chosenEnvironment?.environmentId}
+                            />
+                          ) : null}
                         </span>
                       )}
                     </span>
@@ -1562,9 +1569,14 @@ export function VoiceSettingsPanel() {
                   {cloudGroups.map(({ environment, choices }) => (
                     <SelectGroup key={environment.environmentId}>
                       <SelectGroupLabel>
-                        <T>
-                          Cloud via <Var>{environment.label}</Var>
-                        </T>
+                        <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                          <span className="min-w-0 truncate">
+                            <T>
+                              Cloud via <Var>{environment.label}</Var>
+                            </T>
+                          </span>
+                          <EnvironmentHereBadge environmentId={environment.environmentId} />
+                        </span>
                       </SelectGroupLabel>
                       {choices.map(({ value, provider }) => (
                         <SelectItem

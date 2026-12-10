@@ -1,4 +1,5 @@
 import { parityStateIsMissing } from "@t3tools/client-runtime/mtalk/projectParity";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { Link, useLocation } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
@@ -27,7 +28,7 @@ function ProjectParityMachineHeader({
   label,
   offline,
 }: {
-  readonly environmentId: import("@t3tools/contracts").EnvironmentId;
+  readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly offline: boolean;
 }) {

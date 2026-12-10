@@ -630,7 +630,11 @@ export function UsagePriceOverrides({
                 const result = attempt.results.get(destination.environmentId);
                 return (
                   <div key={destination.environmentId} className="flex justify-between gap-3">
-                    <span className="truncate text-muted-foreground">{destination.label}</span>
+                    <EnvironmentName
+                      environmentId={destination.environmentId}
+                      label={destination.label}
+                      labelClassName="text-muted-foreground"
+                    />
                     <span
                       className={
                         result?.status === "failed"
