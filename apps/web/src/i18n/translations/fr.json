@@ -24100,5 +24100,19 @@
   "2103c3b9542df592": ["en attente de ", ["count"]],
   "cc9ee86a7baf4161": "Personne n'a commencé",
   "8541ee7487bb5c9c": ["demandé ", ["age"]],
-  "9688e05bb0bb7906": ["vérifications réussies ", ["age"]]
+  "9688e05bb0bb7906": ["vérifications réussies ", ["age"]],
+  "9ae56e284156fbb8": ["Ajouter à ", ["name"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil"],
+        "other": [["count"], " fils"]
+      }
+    ]
+  ],
+  "7f1082592a6bbccd": "Certains fils n’ont pas pu être déplacés. Leur machine est peut-être hors ligne.",
+  "e9582dee1da6d8e4": "Suggéré",
+  "144ec2364530113a": "Même projet"
 }

@@ -14,6 +14,7 @@ import {
   briefTrigger,
   workstreamNames,
   goalLinePlan,
+  suggestionPlan,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentPresentations } from "../../state/presentation";
@@ -56,7 +57,11 @@ export function WorkstreamEngine() {
     useAtomCommand(commands.briefWrite, { reportFailure: false }),
   );
   const goals = useStableCallback(useAtomCommand(commands.goals, { reportFailure: false }));
+  const suggest = useStableCallback(useAtomCommand(commands.suggestions, { reportFailure: false }));
   const move = useWorkstreamMoves();
+  const suggestRunning = useRef(false);
+  const suggestAttempt = useRef<{ covers: string; at: number } | null>(null);
+  const suggestOrganizer = useRef<EnvironmentId | null>(null);
   const goalsRunning = useRef(false);
   const goalAttempts = useRef(new Map<string, { covers: string; at: number }>());
   const goalOrganizer = useRef<EnvironmentId | null>(null);
@@ -331,6 +336,85 @@ export function WorkstreamEngine() {
     data.now,
     permitted,
     goals,
+  ]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new goal line among ungrouped threads changes what belongs together; the organizer then rewrites its suggestions
+  useEffect(() => {
+    const organizer = data.organizer;
+    if (!data.enabled || !organizer || !permitted.has(organizer) || suggestRunning.current) return;
+    if (suggestOrganizer.current !== organizer) {
+      // Suggestions live on the organizer, like goal lines.
+      suggestOrganizer.current = organizer;
+      suggestAttempt.current = null;
+      useWorkstreamState.setState({ suggestions: [], suggestionsCovers: null });
+      return;
+    }
+    if (data.now < (retryAt.current.get(`s:${organizer}`) ?? 0)) return;
+    const workstreamGoals: Record<string, string | null | undefined> = Object.create(null);
+    for (const w of data.workstreams)
+      workstreamGoals[w.name] = data.briefs[w.name]?.goal ?? data.goals[w.name];
+    const plan = suggestionPlan({
+      ungrouped: data.ungrouped,
+      workstreams: data.workstreams,
+      goalLines: data.goalLines,
+      workstreamGoals,
+    });
+    // Goal lines arrive in batches; grouping waits for the last one rather than running per batch.
+    const lines = goalLinePlan({
+      threads: data.threads,
+      digests: data.digests,
+      lines: data.goalLines,
+      read: data.goalLinesRead,
+      attempts: goalAttempts.current,
+      now: data.now,
+    });
+    const attempt = suggestAttempt.current;
+    const write =
+      data.suggestionsCovers !== null &&
+      plan.covers !== data.suggestionsCovers &&
+      data.organizerStatus?.state === "ready" &&
+      !lines.read.length &&
+      !lines.label.length &&
+      !(attempt?.covers === plan.covers && data.now - attempt.at < 600_000);
+    if (data.suggestionsCovers !== null && !write) return;
+    suggestRunning.current = true;
+    void suggest({
+      environmentId: organizer,
+      input: write
+        ? { resolve: [], ...plan }
+        : { resolve: [], covers: "", threads: [], existing: [] },
+    })
+      .then((result) => {
+        suggestRunning.current = false;
+        if (result._tag !== "Success") {
+          retryAt.current.set(`s:${organizer}`, Date.now() + 300_000);
+          return;
+        }
+        // The organizer refuses to regroup more than once in ten minutes; ask again after that.
+        if (write) suggestAttempt.current = { covers: plan.covers, at: Date.now() };
+        useWorkstreamState.setState({
+          suggestions: result.value.suggestions,
+          suggestionsCovers: result.value.covers,
+        });
+      })
+      .finally(() => {
+        suggestRunning.current = false;
+      });
+  }, [
+    data.enabled,
+    data.organizer,
+    data.organizerStatus,
+    data.ungrouped,
+    data.workstreams,
+    data.briefs,
+    data.goals,
+    data.threads,
+    data.digests,
+    data.goalLines,
+    data.goalLinesRead,
+    data.suggestionsCovers,
+    data.now,
+    permitted,
+    suggest,
   ]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- live activity schedules placement and briefs with persistent server duplicate refusal
   useEffect(() => {

@@ -48,7 +48,9 @@ Every listed thread gets a goal line: at most twelve words saying what the owner
 
 The Workstreams landing page (Goals in the sidebar) is the goal map: workstreams and ungrouped threads as one list of goals, most urgent first, each with the same card (goal, whose move, next step, children). Its zoom control opens the map to goals, threads or subagents, and any row opens on its own. Finished subagents and settled threads collapse to a count.
 
-Not built yet: the composer as a top-level orchestrator that routes across every thread, re-placing a thread when its goal line changes, and board or cluster layouts. The goal-line prompt has no eval yet.
+Suggested workstreams (2026-12-10) aim to leave almost nothing loose. Automatic placement stays strict, because it moves threads without asking; suggestions are loose, because nothing moves until the owner accepts. Once goal lines are written, the organizer reads every open ungrouped thread's goal line and project in one cheap call and proposes groups by effort, new or joining an existing workstream. Whatever it leaves over is gathered by project without a model, so only a thread alone in its project stays loose. Threads the owner kept out (`ws:-`) are never suggested. A suggestion shows in the goal map as a goal with its threads folded under it and Accept, Edit and Dismiss. Accept writes owner tags; Edit opens the move dialog with the name and threads to change first. Accepted and dismissed groupings are remembered on the organizer and given back to the model as rejected, and a dismissed project group never returns. Suggestions are rewritten when the set of ungrouped threads, a goal line or the workstream names change, at most once in ten minutes, and the model sees the current suggestions so names stay steady.
+
+Not built yet: the composer as a top-level orchestrator that routes across every thread, re-placing a thread when its goal line changes, and board or cluster layouts. The goal-line and suggestion prompts have no eval yet.
 
 ## Briefs and the device switch
 

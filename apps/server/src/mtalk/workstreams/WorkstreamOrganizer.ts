@@ -2,6 +2,7 @@ import {
   PLACEMENT_INSTRUCTIONS,
   BRIEF_INSTRUCTIONS,
   GOAL_INSTRUCTIONS,
+  SUGGEST_INSTRUCTIONS,
   workstreamRoutePrompt,
   routeCandidates,
 } from "./prompts.ts";
@@ -30,6 +31,9 @@ import {
   type WorkstreamBriefWriteInput,
   type WorkstreamGoalsInput,
   type WorkstreamGoalsResult,
+  type WorkstreamSuggestion,
+  type WorkstreamSuggestionsInput,
+  type WorkstreamSuggestionsResult,
   type WorkstreamBrief,
   type WorkstreamActivity,
   type ThreadPullRequestLink,
@@ -45,6 +49,7 @@ import {
   visiblePrs,
   ownedPr,
   prKey,
+  textFingerprint,
 } from "@t3tools/shared/mtalk/workstreamPlacement";
 import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
 import * as ProviderRegistry from "../../provider/ProviderInstanceRegistry.ts";
@@ -82,6 +87,17 @@ const BriefOutput = Schema.Struct({
     }),
   ),
 });
+/** A model's name for a group: an existing name in its stored spelling, or a short valid new one. */
+const modelName = (raw: string, names: readonly string[]) => {
+  const trimmed = raw
+    .replace(/[/\\?#%]/g, " ")
+    .replace(/ +/g, " ")
+    .trim();
+  const existing = names.find((n) => n.toLowerCase() === trimmed.toLowerCase());
+  return validWorkstreamName(trimmed) && (existing || trimmed.length <= 40)
+    ? (existing ?? trimmed)
+    : null;
+};
 /** Only bounded fields reach the model; reviewer names stay out of the prompt. */
 const briefPr = (activity: WorkstreamActivity) => (p: ThreadPullRequestLink) => {
   const s = p.snapshot;
@@ -179,6 +195,9 @@ export class WorkstreamOrganizer extends Context.Service<
     readonly goals: (
       input: WorkstreamGoalsInput,
     ) => Effect.Effect<WorkstreamGoalsResult, WorkstreamError>;
+    readonly suggestions: (
+      input: WorkstreamSuggestionsInput,
+    ) => Effect.Effect<WorkstreamSuggestionsResult, WorkstreamError>;
   }
 >()("t3/mtalk/workstreams/WorkstreamOrganizer") {}
 
@@ -197,6 +216,7 @@ export const make = Effect.gen(function* () {
   const sendLock = yield* KeyedLock.make<string>();
   const nameLock = yield* KeyedLock.make<string>();
   const goalLock = yield* KeyedLock.make<"goals">();
+  const suggestionLock = yield* KeyedLock.make<"suggestions">();
   const config = yield* ServerConfig.ServerConfig;
   const path = yield* Path.Path;
   const registry = yield* ProviderRegistry.ProviderInstanceRegistry;
@@ -351,19 +371,8 @@ export const make = Effect.gen(function* () {
         if (generated._tag === "Success") {
           const answered = batch.map((t, i) => {
             const group = generated.success.workstreams.find((w) => w.keys.includes(String(i + 1)));
-            let name: string | null = null;
-            let goal = "";
-            if (group) {
-              const trimmed = group.name
-                .replace(/[/\\?#%]/g, " ")
-                .replace(/ +/g, " ")
-                .trim();
-              const existing = names.find((n) => n.toLowerCase() === trimmed.toLowerCase());
-              if (validWorkstreamName(trimmed) && (existing || trimmed.length <= 40)) {
-                name = existing ?? trimmed;
-                goal = group.goal.slice(0, 400);
-              }
-            }
+            const name = group ? modelName(group.name, names) : null;
+            const goal = group && name ? group.goal.slice(0, 400) : "";
             return { t, name, goal };
           });
           // A new workstream needs at least two threads; a lone thread waits for a better fit.
@@ -516,6 +525,144 @@ export const make = Effect.gen(function* () {
       }),
     );
   });
+  const suggestions = Effect.fn("WorkstreamOrganizer.suggestions")(function* (
+    input: WorkstreamSuggestionsInput,
+  ) {
+    const stored = (state: ReturnType<WorkstreamDb["suggestionState"]>) => ({
+      suggestions: state.suggestions,
+      covers: state.covers,
+    });
+    const names = input.existing.map((e) => e.name);
+    // Accepted and dismissed suggestions are remembered, so the same grouping is not proposed twice.
+    const settled = (
+      resolved: ReturnType<WorkstreamDb["suggestionState"]>["resolved"],
+      name: string,
+      keys: readonly string[],
+    ) =>
+      resolved.some(
+        (r) =>
+          keys.every((k) => r.keys.includes(k)) &&
+          (r.name.toLowerCase() === name.toLowerCase() || !names.includes(name)),
+      );
+    const state = yield* store(() =>
+      input.resolve.length
+        ? db.updateSuggestionState((s) => ({
+            ...s,
+            suggestions: s.suggestions.filter((g) => !input.resolve.includes(g.id)),
+            resolved: [
+              ...s.resolved,
+              ...s.suggestions
+                .filter((g) => input.resolve.includes(g.id))
+                .map((g) => ({ name: g.name, keys: g.threads.map(threadKey) })),
+            ].slice(-50),
+          }))
+        : db.suggestionState(),
+    );
+    const due = (s: typeof state, now: number) =>
+      input.covers !== "" &&
+      input.covers !== s.covers &&
+      (s.ranAt === null || now - s.ranAt >= 600_000);
+    if (!due(state, DateTime.toEpochMillis(yield* DateTime.now))) return stored(state);
+    // One writer at a time: a second device asking about the same threads finds them written.
+    return yield* suggestionLock.withLock(
+      "suggestions",
+      Effect.gen(function* () {
+        const before = yield* store(() => db.suggestionState());
+        const now = DateTime.toEpochMillis(yield* DateTime.now);
+        const choice = yield* modelStatus();
+        if (!due(before, now) || choice.state !== "ready" || !choice.selection)
+          return stored(before);
+        const keyOf = new Map(input.threads.map((t, i) => [threadKey(t), String(i + 1)]));
+        const present = (groups: readonly { name: string; keys: readonly string[] }[]) =>
+          groups
+            .map((g) => ({ name: g.name, keys: g.keys.flatMap((k) => keyOf.get(k) ?? []) }))
+            .filter((g) => g.keys.length);
+        const generated =
+          input.threads.length < (names.length ? 1 : 2)
+            ? { _tag: "Success" as const, success: { workstreams: [] } }
+            : yield* generator
+                .generateWorkstreamJson({
+                  cwd: path.dirname(config.dbPath),
+                  modelSelection: choice.selection,
+                  outputSchema: PlacementOutput,
+                  prompt: `${SUGGEST_INSTRUCTIONS} Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Previous: ${yield* json(present(before.suggestions.filter((g) => g.source === "model").map((g) => ({ name: g.name, keys: g.threads.map(threadKey) }))))}. Rejected: ${yield* json(present(before.resolved))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40) })))}`,
+                })
+                .pipe(Effect.timeout("90 seconds"), Effect.result);
+        const ranAt = DateTime.toEpochMillis(yield* DateTime.now);
+        // A failed run keeps what the owner is looking at and waits out the floor before retrying.
+        if (generated._tag === "Failure")
+          return stored(yield* store(() => db.updateSuggestionState((s) => ({ ...s, ranAt }))));
+        const taken = new Set<string>();
+        const suggestion = (
+          name: string,
+          goal: string,
+          source: WorkstreamSuggestion["source"],
+          members: readonly (typeof input.threads)[number][],
+        ): WorkstreamSuggestion[] => {
+          // A new workstream needs two threads; one thread may join a workstream that exists.
+          if (members.length < (names.includes(name) ? 1 : 2)) return [];
+          for (const t of members) taken.add(threadKey(t));
+          return [
+            {
+              id: textFingerprint(JSON.stringify([name, members.map(threadKey).sort()])),
+              name,
+              goal,
+              source,
+              threads: members.map((t) => ({
+                environmentId: t.environmentId,
+                threadId: t.threadId,
+              })),
+            },
+          ];
+        };
+        const byEffort = generated.success.workstreams.flatMap((group) => {
+          const name = modelName(group.name, names);
+          const members = [...new Set(group.keys)].flatMap((key) => {
+            const t = input.threads[Number(key) - 1];
+            return t && String(Number(key)) === key && !taken.has(threadKey(t)) ? [t] : [];
+          });
+          return name
+            ? suggestion(
+                name,
+                group.goal.replace(/\s+/g, " ").trim().slice(0, 200),
+                "model",
+                members,
+              )
+            : [];
+        });
+        // What the model left over is gathered by project, so only true one-offs stay loose.
+        const projects = new Map<string, (typeof input.threads)[number][]>();
+        for (const t of input.threads) {
+          const name = taken.has(threadKey(t)) ? null : modelName(t.project, names);
+          if (name) projects.set(name, [...(projects.get(name) ?? []), t]);
+        }
+        const proposed = [
+          ...byEffort,
+          ...[...projects].flatMap(([name, members]) => suggestion(name, "", "project", members)),
+        ];
+        // Re-read at write time: the owner may have settled a suggestion while the model ran.
+        return stored(
+          yield* store(() =>
+            db.updateSuggestionState((s) => ({
+              covers: input.covers,
+              ranAt,
+              resolved: s.resolved,
+              suggestions: proposed.filter(
+                (g) =>
+                  !settled(s.resolved, g.name, g.threads.map(threadKey)) &&
+                  // A dismissed project group stays dismissed however its threads change.
+                  !(
+                    g.source === "project" &&
+                    !names.includes(g.name) &&
+                    s.resolved.some((r) => r.name.toLowerCase() === g.name.toLowerCase())
+                  ),
+              ),
+            })),
+          ),
+        );
+      }),
+    );
+  });
   const route = Effect.fn("Workstreams.route")(function* (
     snapshot: WorkstreamSnapshot,
     text: string,
@@ -593,6 +740,7 @@ export const make = Effect.gen(function* () {
     briefRead,
     briefWrite,
     goals,
+    suggestions,
     evidence: Effect.fn("WorkstreamOrganizer.evidence")(function* (ids) {
       const records = yield* readEvidence(environmentId, ids).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),

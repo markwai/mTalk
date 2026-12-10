@@ -24082,5 +24082,19 @@
   "2103c3b9542df592": ["wartet auf ", ["count"]],
   "cc9ee86a7baf4161": "Noch niemand hat angefangen",
   "8541ee7487bb5c9c": ["angefragt ", ["age"]],
-  "9688e05bb0bb7906": ["Prüfungen bestanden ", ["age"]]
+  "9688e05bb0bb7906": ["Prüfungen bestanden ", ["age"]],
+  "9ae56e284156fbb8": ["Zu ", ["name"], " hinzufügen"],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread"],
+        "other": [["count"], " Threads"]
+      }
+    ]
+  ],
+  "7f1082592a6bbccd": "Einige Threads konnten nicht verschoben werden. Ihr Rechner ist möglicherweise offline.",
+  "e9582dee1da6d8e4": "Vorgeschlagen",
+  "144ec2364530113a": "Gleiches Projekt"
 }

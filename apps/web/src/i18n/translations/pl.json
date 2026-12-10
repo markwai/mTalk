@@ -25645,5 +25645,21 @@
   "2103c3b9542df592": ["czeka na ", ["count"]],
   "cc9ee86a7baf4161": "Nikt jeszcze nie zaczął",
   "8541ee7487bb5c9c": ["poproszono ", ["age"]],
-  "9688e05bb0bb7906": ["kontrole zakończone pomyślnie ", ["age"]]
+  "9688e05bb0bb7906": ["kontrole zakończone pomyślnie ", ["age"]],
+  "9ae56e284156fbb8": ["Dodaj do ", ["name"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wątek"],
+        "few": [["count"], " wątki"],
+        "many": [["count"], " wątków"],
+        "other": [["count"], " wątków"]
+      }
+    ]
+  ],
+  "7f1082592a6bbccd": "Niektórych wątków nie udało się przenieść. Ich komputer może być offline.",
+  "e9582dee1da6d8e4": "Sugerowane",
+  "144ec2364530113a": "Ten sam projekt"
 }

@@ -26,6 +26,7 @@ export const MTALK_WORKSTREAM_WS_METHODS = {
   mtalkWorkstreamsBriefRead: "mtalk.workstreams.brief.read",
   mtalkWorkstreamsBriefWrite: "mtalk.workstreams.brief.write",
   mtalkWorkstreamsGoals: "mtalk.workstreams.goals",
+  mtalkWorkstreamsSuggestions: "mtalk.workstreams.suggestions",
 } as const;
 // Stored identities can predate the 60-character cap on newly assigned names.
 export const ExistingWorkstreamName = Schema.String.check(
@@ -120,6 +121,41 @@ export const WorkstreamGoalsResult = Schema.Struct({
   labeled: Schema.Boolean,
 });
 export type WorkstreamGoalsResult = typeof WorkstreamGoalsResult.Type;
+export const WORKSTREAM_SUGGESTION_THREAD_LIMIT = 300;
+/** A grouping the organizer proposes for ungrouped threads; nothing moves until the owner accepts. */
+export const WorkstreamSuggestion = Schema.Struct({
+  id: Schema.String,
+  /** A new name, or an existing workstream the threads would join. */
+  name: ExistingWorkstreamName,
+  goal: Schema.String,
+  /** `project` gathers what the model left over: threads that only share a project. */
+  source: Schema.Literals(["model", "project"]),
+  threads: Schema.Array(WorkstreamRef),
+});
+export type WorkstreamSuggestion = typeof WorkstreamSuggestion.Type;
+export const WorkstreamSuggestionsInput = Schema.Struct({
+  /** Suggestions the owner accepted or dismissed; their groupings are not proposed again. */
+  resolve: Schema.Array(Schema.String).check(Schema.isMaxLength(50)),
+  /** Fingerprint of `threads` and `existing`; empty reads the stored suggestions without a model. */
+  covers: Schema.String.check(Schema.isMaxLength(64)),
+  threads: Schema.Array(
+    Schema.Struct({
+      ...WorkstreamRef.fields,
+      goal: Schema.String,
+      project: Schema.String,
+    }),
+  ).check(Schema.isMaxLength(WORKSTREAM_SUGGESTION_THREAD_LIMIT)),
+  existing: Schema.Array(
+    Schema.Struct({ name: ExistingWorkstreamName, goal: Schema.String }),
+  ).check(Schema.isMaxLength(200)),
+});
+export type WorkstreamSuggestionsInput = typeof WorkstreamSuggestionsInput.Type;
+export const WorkstreamSuggestionsResult = Schema.Struct({
+  suggestions: Schema.Array(WorkstreamSuggestion),
+  /** What the stored suggestions were written from; differs from the request when none were written. */
+  covers: Schema.String,
+});
+export type WorkstreamSuggestionsResult = typeof WorkstreamSuggestionsResult.Type;
 export const WorkstreamPlacement = Schema.Struct({
   ...WorkstreamRef.fields,
   name: Schema.NullOr(ExistingWorkstreamName),

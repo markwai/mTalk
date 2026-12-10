@@ -24002,5 +24002,19 @@
   "2103c3b9542df592": ["esperando a ", ["count"]],
   "cc9ee86a7baf4161": "Nadie ha empezado",
   "8541ee7487bb5c9c": ["solicitado ", ["age"]],
-  "9688e05bb0bb7906": ["comprobaciones superadas ", ["age"]]
+  "9688e05bb0bb7906": ["comprobaciones superadas ", ["age"]],
+  "9ae56e284156fbb8": ["Añadir a ", ["name"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo"],
+        "other": [["count"], " hilos"]
+      }
+    ]
+  ],
+  "7f1082592a6bbccd": "Algunos hilos no se pudieron mover. Puede que su equipo esté sin conexión.",
+  "e9582dee1da6d8e4": "Sugerido",
+  "144ec2364530113a": "Mismo proyecto"
 }

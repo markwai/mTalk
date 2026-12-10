@@ -23996,5 +23996,19 @@
   "2103c3b9542df592": ["aguardando ", ["count"]],
   "cc9ee86a7baf4161": "Ninguém começou ainda",
   "8541ee7487bb5c9c": ["solicitado ", ["age"]],
-  "9688e05bb0bb7906": ["verificações aprovadas ", ["age"]]
+  "9688e05bb0bb7906": ["verificações aprovadas ", ["age"]],
+  "9ae56e284156fbb8": ["Adicionar a ", ["name"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "7f1082592a6bbccd": "Não foi possível mover algumas threads. A máquina delas pode estar offline.",
+  "e9582dee1da6d8e4": "Sugerido",
+  "144ec2364530113a": "Mesmo projeto"
 }

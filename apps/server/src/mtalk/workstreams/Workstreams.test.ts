@@ -421,6 +421,14 @@ it.effect(
       const goalPrompts: string[] = [];
       let goalReply: string | null =
         '{"goals":[{"key":"1","goal":"  Ship the\\nfeature "},{"key":"2","goal":""}]}';
+      const suggestPrompts: string[] = [];
+      let suggestReply: string | null = JSON.stringify({
+        workstreams: [
+          { name: "payments", goal: " Get\npaid ", keys: ["1", "2", "9"] },
+          { name: "feature", goal: "Ship it", keys: ["3"] },
+          { name: "Alone", goal: "One thread", keys: ["4", "2"] },
+        ],
+      });
       let routeReply = '{"target":"1","why":"It just replied"}';
       const routeEntered = yield* Deferred.make<void>();
       let routingAvailable = true;
@@ -449,6 +457,15 @@ it.effect(
                 detail: "test failure",
               });
             return yield* decodeJsonReply(request, "WorkstreamTest", goalReply);
+          }
+          if (request.prompt.startsWith("Suggest workstreams")) {
+            suggestPrompts.push(request.prompt);
+            if (suggestReply === null)
+              return yield* new TextGenerationError({
+                operation: "generateWorkstreamJson",
+                detail: "test failure",
+              });
+            return yield* decodeJsonReply(request, "WorkstreamTest", suggestReply);
           }
           calls++;
           if (request.prompt.startsWith("Route Mark")) {
@@ -929,6 +946,64 @@ it.effect(
         goals: [{ environmentId: env, threadId: "t3", goal: "Feature", covers: "a" }],
         labeled: true,
       });
+      // Suggestions: proposed once per fingerprint, never applied, and not proposed again once settled.
+      const loose = (threadId: string, goal: string, project = "App") => ({
+        environmentId: env,
+        threadId: ThreadId.make(threadId),
+        goal,
+        project,
+      });
+      const ask = (covers: string, resolve: readonly string[] = []) =>
+        rpc["mtalk.workstreams.suggestions"]({
+          resolve,
+          covers,
+          threads: [
+            loose("s1", "Fix refunds"),
+            loose("s2", "Add invoices"),
+            loose("s3", "Polish the feature"),
+            loose("s4", "Rename a file"),
+            loose("s5", "Fix a typo", "Docs"),
+            loose("s6", "Add a page", "Docs"),
+          ],
+          existing: [{ name: "Feature", goal: "Ship it" }],
+        });
+      expect(yield* ask("")).toEqual({ suggestions: [], covers: "" });
+      const proposed = yield* ask("a");
+      // Unknown keys are dropped, an existing name keeps its spelling and may take one thread, and a
+      // new name needs two threads that no earlier group took. Leftovers gather by project.
+      expect(
+        proposed.suggestions.map((g) => [
+          g.name,
+          g.goal,
+          g.source,
+          g.threads.map((t) => t.threadId),
+        ]),
+      ).toEqual([
+        ["payments", "Get paid", "model", ["s1", "s2"]],
+        ["Feature", "Ship it", "model", ["s3"]],
+        ["Docs", "", "project", ["s5", "s6"]],
+      ]);
+      expect(proposed.covers).toBe("a");
+      expect(yield* ask("a")).toEqual(proposed);
+      expect(suggestPrompts).toHaveLength(1);
+      // Regrouping waits out a ten-minute floor, then tells the model what the owner turned down.
+      const [payments, feature, docs] = proposed.suggestions;
+      expect((yield* ask("b", [payments!.id])).suggestions).toEqual([feature, docs]);
+      expect(suggestPrompts).toHaveLength(1);
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* ask("b")).toEqual({ suggestions: [feature, docs], covers: "b" });
+      expect(suggestPrompts[1]).toContain('Previous: [{"name":"Feature","keys":["3"]}]');
+      expect(suggestPrompts[1]).toContain('Rejected: [{"name":"payments","keys":["1","2"]}]');
+      // A failed run keeps the suggestions the owner is looking at.
+      suggestReply = null;
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* ask("c", [docs!.id])).toEqual({ suggestions: [feature], covers: "b" });
+      // A dismissed project group does not come back; what the model leaves is gathered by project.
+      suggestReply = '{"workstreams":[]}';
+      yield* TestClock.adjust("10 minutes");
+      expect(
+        (yield* ask("d")).suggestions.map((g) => [g.name, g.threads.map((t) => t.threadId)]),
+      ).toEqual([["App", ["s1", "s2", "s3", "s4"]]]);
       stall = true;
       const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
       yield* Deferred.await(routeEntered);

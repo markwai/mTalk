@@ -4,15 +4,21 @@ import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import type { WorkstreamThread } from "@t3tools/contracts";
 import { goalMap, threadKey, type GoalNode } from "@t3tools/client-runtime/mtalk/workstreams";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkstreamDrafts } from "./actionState";
+import { useWorkstreamWriteAccess } from "./availability";
 import { StateDot, WorkstreamTally, threadStateLabel } from "./Chrome";
 import { useWorkstreams } from "./hooks";
+import { useWorkstreamMoves } from "./operations";
+import { OrganizeDialog } from "./OrganizeDialog";
 import { ThreadLink } from "./Page";
 import { RelativeAge } from "./RelativeAge";
+import { commands, useWorkstreamState } from "./state";
 
 // A goal opens when the zoom reaches the level below it.
-const opensAt = { workstream: 2, thread: 3, subagent: 3 } as const;
+const opensAt = { workstream: 2, suggested: 2, thread: 3, subagent: 3 } as const;
 
 type RowContext = {
   depth: number;
@@ -21,6 +27,70 @@ type RowContext = {
   machineLabel: (thread: WorkstreamThread) => string;
   nextStep: (name: string) => string | undefined;
 };
+
+/** Accept moves the threads as the owner would; either way the grouping is not proposed again. */
+function SuggestionActions({
+  suggestion,
+  threads,
+}: {
+  suggestion: NonNullable<GoalNode["suggestion"]>;
+  threads: readonly WorkstreamThread[];
+}) {
+  const move = useWorkstreamMoves();
+  const resolve = useAtomCommand(commands.suggestions, { reportFailure: false });
+  const canWrite = useWorkstreamWriteAccess();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const settle = () => {
+    useWorkstreamState.setState((s) => ({
+      suggestions: s.suggestions.filter((g) => g.id !== suggestion.id),
+    }));
+    const organizer = useWorkstreamState.getState().organizer;
+    if (!organizer) return;
+    void resolve({
+      environmentId: organizer,
+      input: { resolve: [suggestion.id], covers: "", threads: [], existing: [] },
+    });
+  };
+  if (!canWrite) return null;
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+      <Button
+        size="xs"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setFailed(0);
+          void move(threads, suggestion.name)
+            .then((missing) => (missing.length ? setFailed(missing.length) : settle()))
+            .finally(() => setBusy(false));
+        }}
+      >
+        <T>Accept</T>
+      </Button>
+      <Button size="xs" variant="outline" disabled={busy} onClick={() => setEditing(true)}>
+        <T>Edit</T>
+      </Button>
+      <Button size="xs" variant="ghost" disabled={busy} onClick={settle}>
+        <T>Dismiss</T>
+      </Button>
+      {failed ? (
+        <span role="alert" className="text-xs text-destructive">
+          <T>Some threads could not be moved. Their machine may be offline.</T>
+        </span>
+      ) : null}
+      {editing ? (
+        <OrganizeDialog
+          threads={threads}
+          suggested={suggestion.name}
+          moved={settle}
+          close={() => setEditing(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
 
 function GoalRow({ node, context }: { node: GoalNode; context: RowContext }) {
   const gt = useGT();
@@ -37,6 +107,10 @@ function GoalRow({ node, context }: { node: GoalNode; context: RowContext }) {
     </Link>
   ) : node.thread ? (
     <ThreadLink thread={node.thread} />
+  ) : node.suggestion ? (
+    <span className="font-medium text-foreground">
+      {node.suggestion.joins ? gt`Add to ${{ name: node.label }}` : node.label}
+    </span>
   ) : null;
   return (
     <li>
@@ -59,13 +133,26 @@ function GoalRow({ node, context }: { node: GoalNode; context: RowContext }) {
         </span>
         <div className="min-w-0 flex-1">
           <p
-            className={`text-sm wrap-anywhere ${node.level === "workstream" ? "font-medium" : ""}`}
+            className={`text-sm wrap-anywhere ${node.level === "workstream" || node.suggestion ? "font-medium" : ""}`}
           >
             {named ? node.goal : link}
           </p>
           <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {node.suggestion ? (
+              <Badge variant="info" size="sm">
+                <T>Suggested</T>
+              </Badge>
+            ) : null}
             {named ? <span className="min-w-0 truncate">{link}</span> : null}
             {node.workstream ? <WorkstreamTally workstream={node.workstream} /> : null}
+            {node.suggestion?.source === "project" ? (
+              <span>
+                <T>Same project</T>
+              </span>
+            ) : null}
+            {node.suggestion ? (
+              <span>{gt`${plural({ count: node.children.length }, { one: part`${{ count: node.children.length }} thread`, other: part`${{ count: node.children.length }} threads` })}`}</span>
+            ) : null}
             {node.thread ? (
               <span>
                 {context.machineLabel(node.thread)} ·{" "}
@@ -79,6 +166,12 @@ function GoalRow({ node, context }: { node: GoalNode; context: RowContext }) {
             ) : null}
             {next ? <span className="min-w-0 truncate">{gt`Next: ${{ step: next }}`}</span> : null}
           </div>
+          {node.suggestion ? (
+            <SuggestionActions
+              suggestion={node.suggestion}
+              threads={node.children.flatMap((child) => (child.thread ? [child.thread] : []))}
+            />
+          ) : null}
         </div>
         <span className="shrink-0 text-xs text-muted-foreground">
           <RelativeAge time={node.updatedAt} />
@@ -141,6 +234,7 @@ export function GoalMap() {
     subagents,
     runningSubagents,
     unnamedRunning,
+    suggestions: data.suggestions,
   });
   const context: RowContext = {
     depth,

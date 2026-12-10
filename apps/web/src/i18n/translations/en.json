@@ -23677,5 +23677,19 @@
   "2103c3b9542df592": ["waiting on ", ["count"]],
   "cc9ee86a7baf4161": "No one has started",
   "8541ee7487bb5c9c": ["requested ", ["age"]],
-  "9688e05bb0bb7906": ["checks passed ", ["age"]]
+  "9688e05bb0bb7906": ["checks passed ", ["age"]],
+  "9ae56e284156fbb8": ["Add to ", ["name"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "7f1082592a6bbccd": "Some threads could not be moved. Their machine may be offline.",
+  "e9582dee1da6d8e4": "Suggested",
+  "144ec2364530113a": "Same project"
 }

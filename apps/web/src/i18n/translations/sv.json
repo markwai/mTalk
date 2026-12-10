@@ -23822,5 +23822,19 @@
   "2103c3b9542df592": ["väntar på ", ["count"]],
   "cc9ee86a7baf4161": "Ingen har börjat",
   "8541ee7487bb5c9c": ["begärd ", ["age"]],
-  "9688e05bb0bb7906": ["kontroller godkända ", ["age"]]
+  "9688e05bb0bb7906": ["kontroller godkända ", ["age"]],
+  "9ae56e284156fbb8": ["Lägg till i ", ["name"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd"],
+        "other": [["count"], " trådar"]
+      }
+    ]
+  ],
+  "7f1082592a6bbccd": "Vissa trådar kunde inte flyttas. Deras dator kan vara offline.",
+  "e9582dee1da6d8e4": "Föreslagen",
+  "144ec2364530113a": "Samma projekt"
 }
