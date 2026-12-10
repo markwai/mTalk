@@ -672,6 +672,9 @@ it("settles a machine that only has provider updates so the run ends", async () 
   await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
   await expect.poll(() => toast.mock.calls.length).toBe(1);
   expect(isMtalkAppUpdateBusy()).toBe(false);
+  expect(
+    readUpdateEverythingRun()?.machines.find((row) => row.environmentId === linux),
+  ).toMatchObject({ result: "failed", failure: expect.stringContaining("codex failed") });
   setUpdateEverythingRun(() => null);
 });
 
