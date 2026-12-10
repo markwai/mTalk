@@ -4,7 +4,7 @@ T3 Code clients and servers can run on different machines and must share a compa
 
 ## Update everything at once
 
-Click **Update everything** at the bottom of the sidebar (web or desktop) to update connected Macs and their provider CLIs. The confirmation shows release tags and any Macs that need attention.
+Click the **Update** button at the bottom of the sidebar (web or desktop) to update provider CLIs on every connected machine and the mTalk app on connected Macs in one step. The confirmation shows each Mac's release tag and any machines that are skipped.
 
 Providers update first, then remote Macs one at a time, then this Mac last. App updates restart the app and any installed background service, interrupting running turns and terminals. If an earlier step fails, this Mac's app update is not started. Click the running update to see per-machine progress.
 

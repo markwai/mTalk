@@ -179,7 +179,12 @@ function Fleet({ switchTrack = false }: { readonly switchTrack?: boolean }) {
   return (
     <>
       <div aria-label="plan">
-        {JSON.stringify({ rows: updates.rows, restarts: updates.restarts })}
+        {JSON.stringify({
+          rows: updates.rows,
+          restarts: updates.restarts,
+          hasUpdates: updates.hasUpdates,
+          summary: updates.summary,
+        })}
       </div>
       <button
         onClick={() => void updates.run({}).catch((error: unknown) => setFailure(String(error)))}
@@ -615,6 +620,58 @@ it("shows provider failures once and skips this Mac while still reporting succes
       }),
     }),
   );
+  setUpdateEverythingRun(() => null);
+});
+
+it("offers the pill and its label for app updates alone", async () => {
+  setup(["fast", "remote"]);
+  appAtomRegistry.set(
+    mtalkAppChecksAtom,
+    new Map(
+      mocks.environments.map(({ environmentId }) => [
+        environmentId,
+        { status: "success", value: check },
+      ]),
+    ),
+  );
+  await using screen = await render(
+    <Wrapper>
+      <Fleet />
+    </Wrapper>,
+  );
+  const plan = JSON.parse(screen.getByLabelText("plan").element().textContent ?? "{}");
+  expect(plan.hasUpdates).toBe(true);
+  expect(plan.summary).toBe("Update everything");
+});
+
+it("settles a machine that only has provider updates so the run ends", async () => {
+  setup(["fast", "linux"]);
+  const linux = EnvironmentId.make("linux");
+  appAtomRegistry.set(
+    mtalkAppChecksAtom,
+    new Map([[EnvironmentId.make("fast"), { status: "success", value: check }]]),
+  );
+  mocks.providerMachines = [
+    { environmentId: linux, label: "linux", candidates: [{ driver: "codex" }] },
+  ];
+  mocks.providers.mockResolvedValue([
+    {
+      environmentId: linux,
+      machineLabel: "linux",
+      driver: "codex",
+      instanceId: "codex",
+      result: AsyncResult.failure(Cause.fail(new Error("codex failed"))),
+    },
+  ]);
+  using toast = vi.spyOn(toastManager, "add");
+  await using screen = await render(
+    <Wrapper>
+      <Fleet />
+    </Wrapper>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
+  await expect.poll(() => toast.mock.calls.length).toBe(1);
+  expect(isMtalkAppUpdateBusy()).toBe(false);
   setUpdateEverythingRun(() => null);
 });
 

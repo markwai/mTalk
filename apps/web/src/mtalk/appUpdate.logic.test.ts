@@ -363,13 +363,28 @@ describe("app update runner", () => {
     expect(await result).toMatchObject({ started: true, failure: null });
   });
 
+  it("sends one check per reconnect even if the connection reports connected again", async () => {
+    using time = fakeClock();
+    const h = runner();
+    void applyAndWaitForMtalkUpdate(target, h.deps);
+    h.applying.resolve({ started: true, message: "restarting" });
+    await time.advance(0);
+    h.deps.check.mockReturnValue(new Promise(() => {}));
+    h.emit(false);
+    h.emit(true);
+    h.emit(true);
+    await time.advance(0);
+    expect(h.deps.check).toHaveBeenCalledOnce();
+  });
+
   it("starts the ten-minute landing deadline only after apply reports started", async () => {
     using time = fakeClock();
     const h = runner();
     const done = vi.fn();
     const result = applyAndWaitForMtalkUpdate(target, h.deps);
     void result.then(done);
-    await time.advance(APP_LANDING_TIMEOUT_MS + 1);
+    // Apply reports started just inside its own bound; that bound must not then cut the landing short.
+    await time.advance(APP_APPLY_TIMEOUT_MS - 1);
     expect(done).not.toHaveBeenCalled();
     expect(h.deps.nudgeReconnect).not.toHaveBeenCalled();
     h.applying.resolve({ started: true, message: "restarting" });
