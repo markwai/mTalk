@@ -141,19 +141,30 @@ it("puts a suggestion back when the organizer did not record the owner's answer"
   replies[0]!({ _tag: "Failure" });
   await failed;
   expect(state.suggestions).toEqual([two, one]);
-  // A reply to an earlier answer does not show a row whose own answer is still on its way.
-  const first = settleSuggestion(shown(one), "Renamed", store, resolve);
-  const second = settleSuggestion(shown(two), undefined, store, resolve);
-  expect(sent[1]!.resolve[0]!.name).toBe("Renamed");
-  replies[1]!({ _tag: "Success", value: { suggestions: [two], covers: "c" } });
-  await first;
-  expect(state.suggestions).toEqual([]);
-  replies[2]!({ _tag: "Success", value: { suggestions: [], covers: "c" } });
-  await second;
-  expect(state).toMatchObject({ suggestions: [], suggestionsCovers: "c" });
+  // Replies can arrive in either order. The earlier answer's reply still lists the second row,
+  // and must not show it again whether that row's own answer is on its way or already recorded.
+  for (const order of [
+    [1, 2],
+    [4, 3],
+  ]) {
+    state = { organizer: here, suggestions: [one, two] };
+    const first = settleSuggestion(shown(one), "Renamed", store, resolve);
+    const second = settleSuggestion(shown(two), undefined, store, resolve);
+    expect(sent.at(-2)!.resolve[0]!.name).toBe("Renamed");
+    const answers = [
+      { suggestions: [two], covers: "c" },
+      { suggestions: [], covers: "c" },
+    ];
+    for (const index of order) {
+      replies[index]!({ _tag: "Success", value: answers[(index - 1) % 2]! });
+      await (index % 2 ? first : second);
+      expect(state.suggestions).toEqual([]);
+    }
+    expect(state.suggestionsCovers).toBe("c");
+  }
   // With no organizer to tell, the row stays: nothing would remember the answer.
   state = { organizer: null, suggestions: [one] };
   await settleSuggestion(shown(one), undefined, store, resolve);
   expect(state.suggestions).toEqual([one]);
-  expect(sent).toHaveLength(3);
+  expect(sent).toHaveLength(5);
 });

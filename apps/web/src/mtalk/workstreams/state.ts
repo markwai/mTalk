@@ -25,10 +25,12 @@ export type BuildDraft = {
   /** One id per new thread, so trying again never starts the same thread twice. */
   readonly sendIds: readonly string[];
   /**
-   * Set once Create has run. Threads may already have moved or started under this name, so the
-   * plan is frozen until it finishes or the owner discards it.
+   * Past "planned", Create has run: threads may already have moved or started under this name, so
+   * the plan is frozen until it finishes or the owner discards it. `refusal` is why a new thread
+   * was turned down, when the machine said.
    */
-  readonly attempted: boolean;
+  readonly state: "planned" | "creating" | "failed";
+  readonly refusal: string;
 };
 export const useWorkstreamState = create<{
   gather: readonly import("@t3tools/contracts").ScopedThreadRef[] | null;

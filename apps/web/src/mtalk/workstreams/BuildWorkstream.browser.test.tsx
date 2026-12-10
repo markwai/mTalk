@@ -12,6 +12,7 @@ import { commands, useWorkstreamState } from "./state";
 const mock = vi.hoisted(() => ({
   data: {} as ReturnType<typeof import("./hooks").useWorkstreams>,
   projects: [] as unknown[],
+  machines: [] as unknown[],
   move: vi.fn(),
   build: vi.fn(),
   snapshot: vi.fn(),
@@ -29,10 +30,10 @@ vi.mock("./hooks", async () => {
 vi.mock("./operations", () => ({ useWorkstreamMoves: () => mock.move }));
 vi.mock("../../state/entities", () => ({ useProjects: () => mock.projects }));
 vi.mock("../../state/environments", () => ({
-  useConnectedEnvironmentIds: () => [EnvironmentId.make("machine")],
+  useConnectedEnvironmentIds: () => mock.machines,
 }));
 vi.mock("../../state/session", () => ({
-  useEnvironmentsWithScope: () => new Set([EnvironmentId.make("machine")]),
+  useEnvironmentsWithScope: () => new Set(mock.machines),
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: unknown) =>
@@ -64,6 +65,7 @@ const sent = { _tag: "Success", value: { status: "sent", why: "" } };
 
 const setup = () => {
   useWorkstreamState.setState({ buildDraft: null });
+  mock.machines = [machine];
   mock.data = {
     organizer: machine,
     organizerStatus: { state: "ready" },
@@ -117,13 +119,17 @@ it("retries a partly failed Create with the same send ids and keeps the plan fro
     expect(mock.move).not.toHaveBeenCalled();
     await create.click();
     await expect.element(page.getByRole("alert")).toBeVisible();
+    // Threads may already run under this name, so the plan cannot be renamed or replaced, even
+    // with the request still in the box.
+    await expect.element(page.getByRole("textbox", { name: "Describe the work" })).toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Plan again" })).toBeDisabled();
+    await expect.element(page.getByRole("textbox", { name: "Workstream name" })).toBeDisabled();
+    await expect.element(page.getByRole("checkbox").first()).toBeDisabled();
   }
-  // Leaving the page and coming back keeps the plan, its project and its send ids. Threads may
-  // already run under this name, so the plan cannot be renamed or replaced.
+  // Leaving the page and coming back keeps the plan, why it stopped, its project and its send ids.
   await using _screen = await render(<BuildWorkstream />);
+  await expect.element(page.getByRole("alert")).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: "Workstream name" })).toBeDisabled();
-  await expect.element(page.getByRole("button", { name: "Plan again" })).toBeDisabled();
-  await expect.element(page.getByRole("checkbox").first()).toBeDisabled();
   await page.getByRole("button", { name: "Create and start 2 threads" }).click();
   await expect.element(page.getByRole("button", { name: "Plan workstream" })).toBeVisible();
   const ids = mock.send.mock.calls.map(([call]) => call.input.sendId);
@@ -168,4 +174,74 @@ it("does not start threads in a project whose model is unknown", async () => {
   await expect
     .element(page.getByRole("button", { name: "Create and start 1 thread" }))
     .toBeDisabled();
+});
+
+it("ignores a plan answer that arrives after Create has run", async () => {
+  setup();
+  const late = Promise.withResolvers<ReturnType<typeof plan>>();
+  mock.build
+    .mockResolvedValueOnce(plan([{ title: "Write the guide", prompt: "Write the guide." }]))
+    .mockReturnValueOnce(late.promise);
+  mock.send.mockResolvedValue({ _tag: "Failure" });
+  {
+    await using _first = await render(<BuildWorkstream />);
+    await ask();
+    await page.getByRole("button", { name: "Plan again" }).click();
+  }
+  // The second answer is still on its way when the owner comes back and creates the first plan.
+  await using _screen = await render(<BuildWorkstream />);
+  await page.getByRole("button", { name: "Create and start 1 thread" }).click();
+  await expect.element(page.getByRole("alert")).toBeVisible();
+  const attempted = useWorkstreamState.getState().buildDraft;
+  late.resolve({
+    _tag: "Success",
+    value: { plan: { name: "Other", goal: "Something else", threads: [ref], start: [] } },
+  });
+  await late.promise;
+  await Promise.resolve();
+  expect(useWorkstreamState.getState().buildDraft).toBe(attempted);
+  expect(attempted).toMatchObject({ name: "Docs", state: "failed" });
+});
+
+it("saves the workstream on the machine that starts the threads, and holds the plan while it does", async () => {
+  setup();
+  const other = EnvironmentId.make("other");
+  const away = {
+    ...makeThreadFixture({ environmentId: other, id: ThreadId.make("away"), projectId }),
+    modelSelection,
+  };
+  mock.machines = [machine, other];
+  mock.projects = [{ ...(mock.projects[0] as object), environmentId: other }];
+  mock.data = {
+    ...mock.data,
+    threads: [
+      member,
+      { ...workstreamThread(away, [], [], [], 0, new Set(), [away]), automaticEligible: true },
+    ],
+    shells: [shell, away],
+  };
+  mock.build.mockResolvedValue(plan([{ title: "Write the guide", prompt: "Write the guide." }]));
+  const starting = Promise.withResolvers<typeof sent>();
+  mock.send.mockReturnValue(starting.promise);
+  {
+    await using _first = await render(<BuildWorkstream />);
+    await ask();
+    await page.getByRole("button", { name: "Create and start 1 thread" }).click();
+    await expect.poll(() => mock.send.mock.calls.length).toBe(1);
+  }
+  // The organizer keeps the goal; the other machine needs its own copy before it can start a thread.
+  expect(
+    mock.snapshot.mock.calls.map(([call]) => [call.environmentId, call.input.adoptGoal]),
+  ).toEqual([
+    [machine, true],
+    [other, undefined],
+  ]);
+  expect(mock.send.mock.calls[0]![0].environmentId).toBe(other);
+  // Create is still running when the owner comes back: the plan can be neither run again nor
+  // thrown away under it.
+  await using _screen = await render(<BuildWorkstream />);
+  await expect.element(page.getByRole("button", { name: "Creating…" })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Discard" })).toBeDisabled();
+  starting.resolve(sent);
+  await expect.element(page.getByRole("button", { name: "Plan workstream" })).toBeVisible();
 });

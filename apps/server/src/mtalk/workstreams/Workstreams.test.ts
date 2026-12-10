@@ -1146,6 +1146,21 @@ it.effect(
       const ran = suggestPrompts.length;
       yield* askWith("j", more);
       expect(suggestPrompts).toHaveLength(ran);
+      // Fifty-one answers later, the first dismissals still hold.
+      const filler = (i: number) => ({
+        id: `filler-${i}`,
+        suggested: `Filler ${i}`,
+        threads: [ref(`filler-${i}`)],
+      });
+      yield* askWith(
+        "",
+        [],
+        Array.from({ length: 50 }, (_, i) => filler(i)),
+      );
+      yield* askWith("", [], [filler(50)]);
+      suggestReply = '{"workstreams":[]}';
+      yield* TestClock.adjust("10 minutes");
+      expect((yield* askWith("k", more)).groups).toEqual([["App", ["s3", "s4"]], ...leftovers]);
       // Build: the plan names real threads only, keeps an existing name's spelling and caps new
       // threads; nothing is stored or applied, and a failed model gives no plan.
       const request = {
@@ -1186,6 +1201,12 @@ it.effect(
       expect(yield* builtGoal).toBe("Ship the built thing");
       yield* rpc["mtalk.workstreams.snapshot"]({ ...made, goal: "Another", adoptGoal: true });
       expect(yield* builtGoal).toBe("Ship the built thing");
+      // A workstream with a brief already says what it is for.
+      yield* rpc["mtalk.workstreams.brief.write"]({ ...input, name: "Briefed", refresh: true });
+      const briefed = rpc["mtalk.workstreams.brief.read"]({ name: "Briefed" });
+      expect(yield* briefed).toMatchObject({ brief: { goal: "Ship it" }, goal: null });
+      yield* rpc["mtalk.workstreams.snapshot"]({ ...made, name: "Briefed", adoptGoal: true });
+      expect((yield* briefed).goal).toBeNull();
       stall = true;
       const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
       yield* Deferred.await(routeEntered);

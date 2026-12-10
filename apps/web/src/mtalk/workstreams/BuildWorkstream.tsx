@@ -39,6 +39,9 @@ const toggled = <A,>(set: ReadonlySet<A>, value: A, on: boolean) => {
   return next;
 };
 
+/** Counts plan requests, so only the newest answer may become the plan. */
+let planRequests = 0;
+
 /**
  * The owner describes work; the organizer answers with one workstream to make: existing threads to
  * gather and new threads to start. Nothing moves or starts until the owner creates it.
@@ -59,9 +62,8 @@ export function BuildWorkstream() {
   const [text, setText] = useState("");
   const draft = data.buildDraft;
   const setDraft = (buildDraft: BuildDraft | null) => useWorkstreamState.setState({ buildDraft });
-  const [busy, setBusy] = useState<"plan" | "create" | null>(null);
-  const [problem, setProblem] = useState<"plan" | "apply" | null>(null);
-  const [refusal, setRefusal] = useState("");
+  const [planning, setPlanning] = useState(false);
+  const [planFailed, setPlanFailed] = useState(false);
   const organizer = data.organizer;
   const ready = data.organizerStatus?.state === "ready";
   // A plan already on screen stays, with its Discard, while the organizer's model is away.
@@ -96,8 +98,9 @@ export function BuildWorkstream() {
         ?.modelSelection ?? project.defaultModelSelection)
     : null;
   const ask = async () => {
-    setBusy("plan");
-    setProblem(null);
+    const request = ++planRequests;
+    setPlanning(true);
+    setPlanFailed(false);
     const candidates = data.threads
       .filter(
         (t) =>
@@ -133,10 +136,14 @@ export function BuildWorkstream() {
           })),
       },
     });
-    setBusy(null);
+    setPlanning(false);
+    // The plan lives in the store, so an answer can arrive after the page was left and reopened.
+    // One that was overtaken, or that lands once Create has run, must not replace the plan.
+    const standing = useWorkstreamState.getState().buildDraft;
+    if (request !== planRequests || (standing && standing.state !== "planned")) return;
     const made = result._tag === "Success" ? result.value.plan : null;
     if (!made || (!made.threads.length && !made.start.length)) {
-      setProblem("plan");
+      setPlanFailed(true);
       return;
     }
     // New threads start where most of the gathered work already lives.
@@ -150,7 +157,7 @@ export function BuildWorkstream() {
     const preferred = homes.toSorted(
       (a, b) => homes.filter((k) => k === b).length - homes.filter((k) => k === a).length,
     )[0];
-    const before = useWorkstreamState.getState().buildDraft?.projectKey;
+    const before = standing?.projectKey;
     setDraft({
       plan: made,
       name: made.name,
@@ -164,18 +171,26 @@ export function BuildWorkstream() {
       gather: new Set(made.threads.map(threadKey)),
       start: new Set(made.start.map((_, index) => index)),
       sendIds: made.start.map(() => randomUUID()),
-      attempted: false,
+      state: "planned",
+      refusal: "",
     });
   };
   const starting = draft ? draft.plan.start.filter((_, index) => draft.start.has(index)) : [];
-  const frozen = !!busy || !!draft?.attempted;
+  const creating = draft?.state === "creating";
+  const attempted = !!draft && draft.state !== "planned";
+  const frozen = planning || attempted;
   const apply = async () => {
     if (!draft) return;
     const name = draft.name.trim();
-    setBusy("create");
-    setProblem(null);
-    setRefusal("");
-    setDraft({ ...draft, attempted: true });
+    // Create outlives this page, so it only ever updates the plan it was started for.
+    const settle = (next: Pick<BuildDraft, "state" | "refusal"> | null) =>
+      useWorkstreamState.setState((s) =>
+        s.buildDraft?.plan === draft.plan
+          ? { buildDraft: next && { ...s.buildDraft, ...next } }
+          : {},
+      );
+    settle({ state: "creating", refusal: "" });
+    let refusal = "";
     const gathered = data.threads.filter((t) => draft.gather.has(threadKey(t)));
     const current = data.workstreams.find((w) => w.name === name);
     // Everything that carries the name after the move, so an existing workstream keeps its members.
@@ -222,18 +237,20 @@ export function BuildWorkstream() {
           },
         });
         failed = sent._tag !== "Success" || sent.value.status === "refused";
-        if (sent._tag === "Success" && failed) setRefusal(sent.value.why);
+        if (sent._tag === "Success" && failed) refusal = sent.value.why;
       }
     }
-    setBusy(null);
     if (failed) {
-      setProblem("apply");
+      settle({ state: "failed", refusal });
       return;
     }
+    // As on the organizer: the plan's goal stands only where the workstream has none.
     useWorkstreamState.setState((s) => ({
-      goals: dictionary<string | null>(s.goals, { [name]: s.goals[name] ?? draft.plan.goal }),
+      goals: s.briefs[name]
+        ? s.goals
+        : dictionary<string | null>(s.goals, { [name]: s.goals[name] ?? draft.plan.goal }),
     }));
-    setDraft(null);
+    settle(null);
     setText("");
   };
   return (
@@ -247,29 +264,25 @@ export function BuildWorkstream() {
         value={text}
         maxLength={4000}
         // Read-only while planning, so the keyboard focus that asked for the plan is not lost.
-        readOnly={busy === "plan"}
-        disabled={busy === "create" || draft?.attempted}
+        readOnly={planning}
+        disabled={attempted}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (
             event.key === "Enter" &&
             (event.metaKey || event.ctrlKey) &&
             text.trim() &&
-            !busy &&
+            !planning &&
             ready
           )
             void ask();
         }}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          disabled={!!busy || draft?.attempted || !ready || !text.trim()}
-          onClick={() => void ask()}
-        >
-          {busy === "plan" ? gt`Planning…` : draft ? gt`Plan again` : gt`Plan workstream`}
+        <Button size="sm" disabled={frozen || !ready || !text.trim()} onClick={() => void ask()}>
+          {planning ? gt`Planning…` : draft ? gt`Plan again` : gt`Plan workstream`}
         </Button>
-        {problem === "plan" ? (
+        {planFailed ? (
           <span role="alert" className="text-xs text-destructive">
             <T>Could not plan this. Try again.</T>
           </span>
@@ -381,24 +394,30 @@ export function BuildWorkstream() {
               <Button
                 size="sm"
                 disabled={
-                  !!busy ||
+                  planning ||
+                  creating ||
                   !validWorkstreamName(draft.name) ||
                   (!draft.gather.size && !starting.length) ||
                   (starting.length > 0 && (!project || !modelSelection))
                 }
                 onClick={() => void apply()}
               >
-                {busy === "create"
+                {creating
                   ? gt`Creating…`
                   : gt`${plural({ count: starting.length }, { "=0": "Create workstream", one: part`Create and start ${{ count: starting.length }} thread`, other: part`Create and start ${{ count: starting.length }} threads` })}`}
               </Button>
-              <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setDraft(null)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={planning || creating}
+                onClick={() => setDraft(null)}
+              >
                 <T>Discard</T>
               </Button>
-              {problem === "apply" ? (
+              {draft.state === "failed" ? (
                 <span role="alert" className="text-xs text-destructive">
                   <T>Some of this did not go through. Create again to finish the rest.</T>
-                  {refusal ? ` ${refusal}` : null}
+                  {draft.refusal ? ` ${draft.refusal}` : null}
                 </span>
               ) : null}
             </div>

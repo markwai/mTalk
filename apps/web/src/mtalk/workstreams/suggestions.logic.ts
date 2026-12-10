@@ -72,8 +72,12 @@ type ResolveResult =
   | { readonly _tag: "Success"; readonly value: WorkstreamSuggestionsResult }
   | { readonly _tag: "Failure" };
 
-/** Answers still on their way to the organizer; an earlier reply must not show them again. */
+/**
+ * Rows answered while any answer is still on its way. Replies can arrive in either order, and each
+ * lists what the organizer held when it was written, so none of them may show these rows again.
+ */
 const settling = new Set<string>();
+let inFlight = 0;
 
 /**
  * Records the owner's answer to a suggestion: accepted as `name`, or dismissed without one. The
@@ -94,6 +98,7 @@ export async function settleSuggestion(
   if (!organizer) return;
   const mine = suggestions.find((g) => g.id === shown.id);
   settling.add(shown.id);
+  inFlight += 1;
   store.setState((s) => ({ suggestions: s.suggestions.filter((g) => g.id !== shown.id) }));
   const result = await resolve({
     environmentId: organizer,
@@ -112,16 +117,21 @@ export async function settleSuggestion(
       ],
     },
   }).catch((): ResolveResult => ({ _tag: "Failure" }));
-  settling.delete(shown.id);
-  if (result._tag === "Success")
-    store.setState(() => ({
-      suggestions: result.value.suggestions.filter((g) => !settling.has(g.id)),
-      suggestionsCovers: result.value.covers,
-    }));
-  else if (mine)
-    store.setState((s) => ({
-      suggestions: s.suggestions.some((g) => g.id === mine.id)
-        ? s.suggestions
-        : [...s.suggestions, mine],
-    }));
+  inFlight -= 1;
+  if (result._tag === "Failure") settling.delete(shown.id);
+  // Another organizer's suggestions are not this reply's to replace.
+  if (store.getState().organizer === organizer) {
+    if (result._tag === "Success")
+      store.setState(() => ({
+        suggestions: result.value.suggestions.filter((g) => !settling.has(g.id)),
+        suggestionsCovers: result.value.covers,
+      }));
+    else if (mine)
+      store.setState((s) => ({
+        suggestions: s.suggestions.some((g) => g.id === mine.id)
+          ? s.suggestions
+          : [...s.suggestions, mine],
+      }));
+  }
+  if (inFlight === 0) settling.clear();
 }
