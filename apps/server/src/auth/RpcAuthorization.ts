@@ -134,6 +134,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.mtalkWorkstreamsBriefWrite]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkWorkstreamsGoals]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkWorkstreamsSuggestions]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsBuild]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkFleetSearch]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkFleetStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkFleetListRepos]: AuthOrchestrationReadScope,

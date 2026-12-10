@@ -24010,5 +24010,27 @@
   ],
   "7f1082592a6bbccd": "Não foi possível mover algumas threads. A máquina delas pode estar offline.",
   "e9582dee1da6d8e4": "Sugerido",
-  "144ec2364530113a": "Mesmo projeto"
+  "144ec2364530113a": "Mesmo projeto",
+  "3003b34df3925477": "Descreva o trabalho",
+  "39d76f5a08dd7421": "Descreva o trabalho que você quer reunir e continuar. As threads existentes são incluídas e novas são propostas.",
+  "b21aed43654864d9": "Planejando…",
+  "38e2fdb2b5a886e6": "Planejar novamente",
+  "08740fae0a815d59": "Planejar fluxo de trabalho",
+  "27a6e06e182035ad": ["Agora em ", ["name"]],
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Criar fluxo de trabalho",
+        "one": ["Criar e iniciar ", ["count"], " thread"],
+        "other": ["Criar e iniciar ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "ebddf131bfc65586": "Montar um fluxo de trabalho",
+  "078934222ed4a3b5": "Não foi possível planejar. Tente novamente.",
+  "a63107b4854b483c": "Threads existentes para reunir",
+  "4db7ef57f6497f49": "Novas threads para iniciar",
+  "63eedc1b20c24777": "Parte disso não foi concluída. Crie novamente para terminar o restante."
 }

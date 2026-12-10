@@ -48,6 +48,7 @@ import { commands } from "./state";
 import { WorkstreamChatLayout } from "./ChatLayout";
 import { useWorkstreamDrafts } from "./actionState";
 import { useLinkedEnvironments } from "../../state/peerLinks";
+import { snapshotMember } from "./model";
 import { useNavigate } from "@tanstack/react-router";
 import { buildThreadRouteParams } from "../../threadRoutes";
 
@@ -302,38 +303,18 @@ export function WorkstreamChat({
         ...(lead ? { leadThreadId: lead.threadId } : {}),
         goal: data.goals[w.name] ?? data.briefs[w.name]?.goal ?? "",
         members: w.threads.slice(0, 300).map((t) => {
-          const d = data.digests.find((d) => threadKey(d) === threadKey(t));
           const env = data.environments.presentationById.get(t.environmentId);
-          return {
-            environmentId: t.environmentId,
-            threadId: t.threadId,
-            title: t.title,
+          return snapshotMember(t, {
+            digest: data.digests.find((d) => threadKey(d) === threadKey(t)),
             projectId:
               data.shells.find((s) => s.environmentId === t.environmentId && s.id === t.threadId)
                 ?.projectId ?? null,
             machine: env?.entry.target.label ?? "",
-            updatedAt: t.updatedAt,
-            reply: t.reply,
-            branch: t.branch,
-            prs: t.pullRequests.map((p) => p.number),
-            state: t.settledAt
-              ? "settled"
-              : t.snoozed
-                ? "snoozed"
-                : t.waiting
-                  ? "awaiting approval or question"
-                  : t.failed
-                    ? "failed"
-                    : t.working
-                      ? "working"
-                      : "idle",
-            lastUser: d?.lastUser ?? "",
-            lastAssistant: d?.lastAssistant ?? "",
             reachable:
               (t.environmentId === machine || linked.has(t.environmentId)) &&
               env?.connection.phase === "connected" &&
               t.automaticEligible !== false,
-          };
+          });
         }),
         prs: w.lanes
           .filter(

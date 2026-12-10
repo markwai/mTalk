@@ -24114,5 +24114,27 @@
   ],
   "7f1082592a6bbccd": "Certains fils n’ont pas pu être déplacés. Leur machine est peut-être hors ligne.",
   "e9582dee1da6d8e4": "Suggéré",
-  "144ec2364530113a": "Même projet"
+  "144ec2364530113a": "Même projet",
+  "3003b34df3925477": "Décrire le travail",
+  "39d76f5a08dd7421": "Décrivez le travail à rassembler et à poursuivre. Les fils existants sont intégrés et de nouveaux sont proposés.",
+  "b21aed43654864d9": "Planification…",
+  "38e2fdb2b5a886e6": "Planifier à nouveau",
+  "08740fae0a815d59": "Planifier le flux de travail",
+  "27a6e06e182035ad": ["Actuellement dans ", ["name"]],
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Créer le flux de travail",
+        "one": ["Créer et démarrer ", ["count"], " fil"],
+        "other": ["Créer et démarrer ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "ebddf131bfc65586": "Construire un flux de travail",
+  "078934222ed4a3b5": "Impossible de planifier cela. Réessayez.",
+  "a63107b4854b483c": "Fils existants à rassembler",
+  "4db7ef57f6497f49": "Nouveaux fils à démarrer",
+  "63eedc1b20c24777": "Une partie n’a pas abouti. Créez à nouveau pour terminer le reste."
 }

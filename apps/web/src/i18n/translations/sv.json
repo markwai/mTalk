@@ -23836,5 +23836,27 @@
   ],
   "7f1082592a6bbccd": "Vissa trådar kunde inte flyttas. Deras dator kan vara offline.",
   "e9582dee1da6d8e4": "Föreslagen",
-  "144ec2364530113a": "Samma projekt"
+  "144ec2364530113a": "Samma projekt",
+  "3003b34df3925477": "Beskriv arbetet",
+  "39d76f5a08dd7421": "Beskriv arbete som ska samlas och drivas vidare. Befintliga trådar tas med och nya föreslås.",
+  "b21aed43654864d9": "Planerar…",
+  "38e2fdb2b5a886e6": "Planera igen",
+  "08740fae0a815d59": "Planera arbetsflöde",
+  "27a6e06e182035ad": ["Nu i ", ["name"]],
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Skapa arbetsflöde",
+        "one": ["Skapa och starta ", ["count"], " tråd"],
+        "other": ["Skapa och starta ", ["count"], " trådar"]
+      }
+    ]
+  ],
+  "ebddf131bfc65586": "Bygg ett arbetsflöde",
+  "078934222ed4a3b5": "Det gick inte att planera detta. Försök igen.",
+  "a63107b4854b483c": "Befintliga trådar att samla",
+  "4db7ef57f6497f49": "Nya trådar att starta",
+  "63eedc1b20c24777": "En del av detta gick inte igenom. Skapa igen för att slutföra resten."
 }

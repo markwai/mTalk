@@ -421,6 +421,17 @@ it.effect(
       const goalPrompts: string[] = [];
       let goalReply: string | null =
         '{"goals":[{"key":"1","goal":"  Ship the\\nfeature "},{"key":"2","goal":""}]}';
+      const buildPrompts: string[] = [];
+      let buildReply: string | null = JSON.stringify({
+        name: "feature",
+        goal: " Ship the\nfeature. ",
+        keys: ["2", "2", "7", "01"],
+        start: [
+          { title: " Write the\nguide ", prompt: " Write the guide. " },
+          { title: "Empty", prompt: " " },
+          ...Array.from({ length: 6 }, (_, i) => ({ title: `T${i}`, prompt: `P${i}` })),
+        ],
+      });
       const suggestPrompts: string[] = [];
       let suggestGate: Deferred.Deferred<void> | undefined;
       const suggestEntered = yield* Deferred.make<void>();
@@ -459,6 +470,15 @@ it.effect(
                 detail: "test failure",
               });
             return yield* decodeJsonReply(request, "WorkstreamTest", goalReply);
+          }
+          if (request.prompt.startsWith("The owner describes work")) {
+            buildPrompts.push(request.prompt);
+            if (buildReply === null)
+              return yield* new TextGenerationError({
+                operation: "generateWorkstreamJson",
+                detail: "test failure",
+              });
+            return yield* decodeJsonReply(request, "WorkstreamTest", buildReply);
           }
           if (request.prompt.startsWith("Suggest workstreams")) {
             suggestPrompts.push(request.prompt);
@@ -1045,6 +1065,29 @@ it.effect(
       expect(
         (yield* Fiber.join(running)).suggestions.map((g) => [g.name, g.threads.length]),
       ).toEqual([["App", 4]]);
+      // Build: the plan names real threads only, keeps an existing name's spelling and caps new
+      // threads; nothing is stored or applied, and a failed model gives no plan.
+      const request = {
+        text: "Gather the feature work and write a guide",
+        threads: [
+          { ...loose("b1", "Fix refunds"), workstream: "Billing" },
+          loose("b2", "Polish the feature"),
+        ],
+        existing: [{ name: "Feature", goal: "Ship it" }],
+      };
+      const built = yield* rpc["mtalk.workstreams.build"](request);
+      expect(built.plan).toEqual({
+        name: "Feature",
+        goal: "Ship the feature",
+        threads: [{ environmentId: env, threadId: "b2" }],
+        start: [
+          { title: "Write the guide", prompt: "Write the guide." },
+          ...Array.from({ length: 4 }, (_, i) => ({ title: `T${i}`, prompt: `P${i}` })),
+        ],
+      });
+      expect(buildPrompts[0]).toContain('"workstream":"Billing"');
+      buildReply = null;
+      expect(yield* rpc["mtalk.workstreams.build"](request)).toEqual({ plan: null });
       stall = true;
       const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
       yield* Deferred.await(routeEntered);

@@ -5,7 +5,13 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import { isThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import type { WorkstreamThread, WorkstreamDigest, WorkstreamEvidence } from "@t3tools/contracts";
+import type {
+  ProjectId,
+  WorkstreamThread,
+  WorkstreamDigest,
+  WorkstreamEvidence,
+  WorkstreamSnapshot,
+} from "@t3tools/contracts";
 import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
 
 export function workstreamThread(
@@ -102,5 +108,42 @@ export function workstreamThread(
     messageCount: d?.messageCount ?? (t.latestUserMessageAt ? 1 : 0),
     latestMessageId: d?.latestMessageId ?? "",
     finished: !!e && !!d && d.finished,
+  };
+}
+
+/** A member as the machine that routes and starts workstream threads reads it. */
+export function snapshotMember(
+  t: WorkstreamThread,
+  context: {
+    digest: WorkstreamDigest | undefined;
+    projectId: ProjectId | null;
+    machine: string;
+    reachable: boolean;
+  },
+): WorkstreamSnapshot["members"][number] {
+  return {
+    environmentId: t.environmentId,
+    threadId: t.threadId,
+    title: t.title,
+    projectId: context.projectId,
+    machine: context.machine,
+    updatedAt: t.updatedAt,
+    reply: t.reply,
+    branch: t.branch,
+    prs: t.pullRequests.map((p) => p.number),
+    state: t.settledAt
+      ? "settled"
+      : t.snoozed
+        ? "snoozed"
+        : t.waiting
+          ? "awaiting approval or question"
+          : t.failed
+            ? "failed"
+            : t.working
+              ? "working"
+              : "idle",
+    lastUser: context.digest?.lastUser ?? "",
+    lastAssistant: context.digest?.lastAssistant ?? "",
+    reachable: context.reachable,
   };
 }

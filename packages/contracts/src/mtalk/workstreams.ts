@@ -27,6 +27,7 @@ export const MTALK_WORKSTREAM_WS_METHODS = {
   mtalkWorkstreamsBriefWrite: "mtalk.workstreams.brief.write",
   mtalkWorkstreamsGoals: "mtalk.workstreams.goals",
   mtalkWorkstreamsSuggestions: "mtalk.workstreams.suggestions",
+  mtalkWorkstreamsBuild: "mtalk.workstreams.build",
 } as const;
 // Stored identities can predate the 60-character cap on newly assigned names.
 export const ExistingWorkstreamName = Schema.String.check(
@@ -161,6 +162,37 @@ export const WorkstreamSuggestionsResult = Schema.Struct({
   covers: Schema.String,
 });
 export type WorkstreamSuggestionsResult = typeof WorkstreamSuggestionsResult.Type;
+export const WORKSTREAM_BUILD_START_LIMIT = 5;
+/** What the owner asked the Goals page to build, with the open threads it may draw on. */
+export const WorkstreamBuildInput = Schema.Struct({
+  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
+  threads: Schema.Array(
+    Schema.Struct({
+      ...WorkstreamRef.fields,
+      goal: Schema.String,
+      project: Schema.String,
+      /** The workstream the thread is in now, when it has one. */
+      workstream: Schema.optionalKey(ExistingWorkstreamName),
+    }),
+  ).check(Schema.isMaxLength(WORKSTREAM_SUGGESTION_THREAD_LIMIT)),
+  existing: Schema.Array(
+    Schema.Struct({ name: ExistingWorkstreamName, goal: Schema.String }),
+  ).check(Schema.isMaxLength(200)),
+});
+export type WorkstreamBuildInput = typeof WorkstreamBuildInput.Type;
+/** A workstream to make in one step: threads to gather and new threads to start. Nothing is applied. */
+export const WorkstreamBuildPlan = Schema.Struct({
+  name: ExistingWorkstreamName,
+  goal: Schema.String,
+  threads: Schema.Array(WorkstreamRef),
+  start: Schema.Array(Schema.Struct({ title: Schema.String, prompt: Schema.String })),
+});
+export type WorkstreamBuildPlan = typeof WorkstreamBuildPlan.Type;
+export const WorkstreamBuildResult = Schema.Struct({
+  /** Null when no cheap model is available or it gave no usable answer. */
+  plan: Schema.NullOr(WorkstreamBuildPlan),
+});
+export type WorkstreamBuildResult = typeof WorkstreamBuildResult.Type;
 export const WorkstreamPlacement = Schema.Struct({
   ...WorkstreamRef.fields,
   name: Schema.NullOr(ExistingWorkstreamName),

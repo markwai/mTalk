@@ -119,5 +119,8 @@ export const handlers = Effect.gen(function* () {
     [W.mtalkWorkstreamsSuggestions]: (
       input: Parameters<Organizer.WorkstreamOrganizer["Service"]["suggestions"]>[0],
     ) => call((s) => s.suggestions(input)),
+    [W.mtalkWorkstreamsBuild]: (
+      input: Parameters<Organizer.WorkstreamOrganizer["Service"]["build"]>[0],
+    ) => call((s) => s.build(input)),
   };
 });

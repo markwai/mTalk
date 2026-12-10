@@ -24096,5 +24096,27 @@
   ],
   "7f1082592a6bbccd": "Einige Threads konnten nicht verschoben werden. Ihr Rechner ist möglicherweise offline.",
   "e9582dee1da6d8e4": "Vorgeschlagen",
-  "144ec2364530113a": "Gleiches Projekt"
+  "144ec2364530113a": "Gleiches Projekt",
+  "3003b34df3925477": "Arbeit beschreiben",
+  "39d76f5a08dd7421": "Beschreibe Arbeit, die gebündelt und fortgeführt werden soll. Bestehende Threads werden einbezogen und neue vorgeschlagen.",
+  "b21aed43654864d9": "Wird geplant…",
+  "38e2fdb2b5a886e6": "Neu planen",
+  "08740fae0a815d59": "Arbeitsstrang planen",
+  "27a6e06e182035ad": ["Jetzt in ", ["name"]],
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Arbeitsstrang erstellen",
+        "one": ["Erstellen und ", ["count"], " Thread starten"],
+        "other": ["Erstellen und ", ["count"], " Threads starten"]
+      }
+    ]
+  ],
+  "ebddf131bfc65586": "Arbeitsstrang aufbauen",
+  "078934222ed4a3b5": "Das konnte nicht geplant werden. Versuche es erneut.",
+  "a63107b4854b483c": "Bestehende Threads zum Bündeln",
+  "4db7ef57f6497f49": "Neue Threads zum Starten",
+  "63eedc1b20c24777": "Ein Teil davon ist nicht durchgegangen. Erstelle erneut, um den Rest abzuschließen."
 }

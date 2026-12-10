@@ -261,6 +261,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.mtalkWorkstreamsBriefWrite]: "fleet",
   [WS_METHODS.mtalkWorkstreamsGoals]: "fleet",
   [WS_METHODS.mtalkWorkstreamsSuggestions]: "fleet",
+  [WS_METHODS.mtalkWorkstreamsBuild]: "fleet",
   [WS_METHODS.mtalkFleetSearch]: "fleet",
   [WS_METHODS.mtalkFleetStatus]: "fleet",
   [WS_METHODS.mtalkFleetUpdateConfig]: "fleet",

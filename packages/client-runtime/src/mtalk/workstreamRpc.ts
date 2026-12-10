@@ -59,5 +59,9 @@ export function createWorkstreamCommands<R, E>(
       label: "workstreams:suggestions",
       tag: WS_METHODS.mtalkWorkstreamsSuggestions,
     }),
+    build: createEnvironmentRpcCommand(runtime, {
+      label: "workstreams:build",
+      tag: WS_METHODS.mtalkWorkstreamsBuild,
+    }),
   };
 }

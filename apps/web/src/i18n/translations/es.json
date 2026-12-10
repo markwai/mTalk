@@ -24016,5 +24016,27 @@
   ],
   "7f1082592a6bbccd": "Algunos hilos no se pudieron mover. Puede que su equipo esté sin conexión.",
   "e9582dee1da6d8e4": "Sugerido",
-  "144ec2364530113a": "Mismo proyecto"
+  "144ec2364530113a": "Mismo proyecto",
+  "3003b34df3925477": "Describe el trabajo",
+  "39d76f5a08dd7421": "Describe el trabajo que quieres reunir y continuar. Se incorporan los hilos existentes y se proponen otros nuevos.",
+  "b21aed43654864d9": "Planificando…",
+  "38e2fdb2b5a886e6": "Planificar de nuevo",
+  "08740fae0a815d59": "Planificar flujo de trabajo",
+  "27a6e06e182035ad": ["Ahora en ", ["name"]],
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Crear flujo de trabajo",
+        "one": ["Crear e iniciar ", ["count"], " hilo"],
+        "other": ["Crear e iniciar ", ["count"], " hilos"]
+      }
+    ]
+  ],
+  "ebddf131bfc65586": "Crear un flujo de trabajo",
+  "078934222ed4a3b5": "No se pudo planificar. Inténtalo de nuevo.",
+  "a63107b4854b483c": "Hilos existentes para reunir",
+  "4db7ef57f6497f49": "Hilos nuevos para iniciar",
+  "63eedc1b20c24777": "Parte de esto no se completó. Vuelve a crear para terminar el resto."
 }

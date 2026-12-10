@@ -3,6 +3,7 @@ import {
   BRIEF_INSTRUCTIONS,
   GOAL_INSTRUCTIONS,
   SUGGEST_INSTRUCTIONS,
+  BUILD_INSTRUCTIONS,
   workstreamRoutePrompt,
   routeCandidates,
 } from "./prompts.ts";
@@ -34,6 +35,9 @@ import {
   type WorkstreamSuggestion,
   type WorkstreamSuggestionsInput,
   type WorkstreamSuggestionsResult,
+  type WorkstreamBuildInput,
+  type WorkstreamBuildResult,
+  WORKSTREAM_BUILD_START_LIMIT,
   type WorkstreamBrief,
   type WorkstreamActivity,
   type ThreadPullRequestLink,
@@ -75,6 +79,12 @@ const PlacementOutput = Schema.Struct({
 });
 const GoalOutput = Schema.Struct({
   goals: Schema.Array(Schema.Struct({ key: Schema.String, goal: Schema.String })),
+});
+const BuildOutput = Schema.Struct({
+  name: Schema.String,
+  goal: Schema.String,
+  keys: Schema.Array(Schema.String),
+  start: Schema.Array(Schema.Struct({ title: Schema.String, prompt: Schema.String })),
 });
 const BriefOutput = Schema.Struct({
   goal: Schema.String,
@@ -198,6 +208,9 @@ export class WorkstreamOrganizer extends Context.Service<
     readonly suggestions: (
       input: WorkstreamSuggestionsInput,
     ) => Effect.Effect<WorkstreamSuggestionsResult, WorkstreamError>;
+    readonly build: (
+      input: WorkstreamBuildInput,
+    ) => Effect.Effect<WorkstreamBuildResult, WorkstreamError>;
   }
 >()("t3/mtalk/workstreams/WorkstreamOrganizer") {}
 
@@ -672,6 +685,40 @@ export const make = Effect.gen(function* () {
       }),
     );
   });
+  const build = Effect.fn("WorkstreamOrganizer.build")(function* (input: WorkstreamBuildInput) {
+    const choice = yield* modelStatus();
+    if (choice.state !== "ready" || !choice.selection) return { plan: null };
+    const names = input.existing.map((e) => e.name);
+    const generated = yield* generator
+      .generateWorkstreamJson({
+        cwd: path.dirname(config.dbPath),
+        modelSelection: choice.selection,
+        outputSchema: BuildOutput,
+        prompt: `${BUILD_INSTRUCTIONS} Request: ${yield* json(input.text)}. Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40), workstream: t.workstream })))}`,
+      })
+      .pipe(Effect.timeout("90 seconds"), Effect.result);
+    const name = generated._tag === "Success" ? modelName(generated.success.name, names) : null;
+    if (generated._tag === "Failure" || !name) return { plan: null };
+    return {
+      plan: {
+        name,
+        goal: generated.success.goal.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 200),
+        threads: [...new Set(generated.success.keys)].flatMap((key) => {
+          const t = input.threads[Number(key) - 1];
+          return t && String(Number(key)) === key
+            ? [{ environmentId: t.environmentId, threadId: t.threadId }]
+            : [];
+        }),
+        start: generated.success.start
+          .map((s) => ({
+            title: s.title.replace(/\s+/g, " ").trim().slice(0, 100),
+            prompt: s.prompt.trim().slice(0, 4000),
+          }))
+          .filter((s) => s.prompt)
+          .slice(0, WORKSTREAM_BUILD_START_LIMIT),
+      },
+    };
+  });
   const route = Effect.fn("Workstreams.route")(function* (
     snapshot: WorkstreamSnapshot,
     text: string,
@@ -750,6 +797,7 @@ export const make = Effect.gen(function* () {
     briefWrite,
     goals,
     suggestions,
+    build,
     evidence: Effect.fn("WorkstreamOrganizer.evidence")(function* (ids) {
       const records = yield* readEvidence(environmentId, ids).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
