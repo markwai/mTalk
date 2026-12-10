@@ -397,14 +397,26 @@ function withKnownState(
       ? previous.mergeability
       : fields.mergeability;
   const knownMergeState = previous.review?.mergeState;
+  const knownThreads = previous.review?.openThreads;
   return {
     ...next,
     ...(mergeability === undefined ? {} : { mergeability }),
-    ...(review?.mergeState === "unknown" &&
-    knownMergeState !== undefined &&
-    knownMergeState !== "unknown"
-      ? { review: { ...review, mergeState: knownMergeState } }
-      : {}),
+    ...(review === undefined
+      ? {}
+      : {
+          review: {
+            ...review,
+            ...(review.mergeState === "unknown" &&
+            knownMergeState !== undefined &&
+            knownMergeState !== "unknown"
+              ? { mergeState: knownMergeState }
+              : {}),
+            // A failed review-thread read leaves the count out; keep the last one rather than flap.
+            ...(review.openThreads === undefined && knownThreads !== undefined
+              ? { openThreads: knownThreads }
+              : {}),
+          },
+        }),
   };
 }
 

@@ -105,6 +105,11 @@ export function reviewStatusLabel(parts: readonly ReviewStatusPart[], gt: Gt, no
     .join(" · ");
 }
 
+/** The line already says when review was requested, so the wait age would repeat it. */
+export function statusTimed(parts: readonly ReviewStatusPart[] | null) {
+  return !!parts?.some((p) => p.kind === "requested");
+}
+
 /** Nobody has picked it up for two working days, so it reads as a warning. */
 export function reviewStatusStale(parts: readonly ReviewStatusPart[], now: number) {
   const requested = parts.find((p) => p.kind === "requested");
@@ -221,16 +226,20 @@ function Chip({ icon, label, children }: { icon: ReactNode; label: string; child
 export function ReviewerChips({
   phase: given,
   now,
-  timed = false,
+  status = null,
 }: {
   phase: ReviewPhase;
   now: number;
-  /** A status line above already shows the wait and running checks. */
-  timed?: boolean;
+  /** The row's status line; facts it already says are not repeated. */
+  status?: readonly ReviewStatusPart[] | null;
 }) {
   const gt = useGT();
   if (given.kind !== "waiting") return null;
-  const phase = timed ? { ...given, waitingSince: null, checksRunning: false } : given;
+  const phase = {
+    ...given,
+    waitingSince: statusTimed(status) ? null : given.waitingSince,
+    checksRunning: given.checksRunning && !status?.some((p) => p.kind === "checks-running"),
+  };
   const shown = phase.notStarted.length + phase.teams.length;
   const facts = [
     phase.pending > shown ? gt`+${{ count: phase.pending - shown }} more requested` : "",

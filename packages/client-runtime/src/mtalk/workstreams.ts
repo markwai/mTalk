@@ -268,11 +268,8 @@ export function reviewStatus(p: ThreadPullRequestLink): readonly ReviewStatusPar
   }
   const approved = newest(r.verdicts.filter((v) => phase.approved.includes(v.login)));
   return [
-    ...(approved
-      ? [{ kind: "approved" as const, ...approved }]
-      : phase.rereview.length
-        ? [{ kind: "rereview" as const, who: phase.rereview }]
-        : []),
+    ...(approved ? [{ kind: "approved" as const, ...approved }] : []),
+    ...(phase.rereview.length ? [{ kind: "rereview" as const, who: phase.rereview }] : []),
     ...threads,
     ...(approved || phase.rereview.length || threads.length
       ? []

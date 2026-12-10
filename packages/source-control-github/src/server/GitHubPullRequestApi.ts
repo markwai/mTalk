@@ -1964,7 +1964,10 @@ export const make = Effect.gen(function* () {
       }
       // A failed thread read leaves the count out, so the row keeps its earlier labels.
       const threads =
-        pullRequest.mergeStateStatus !== undefined && readsOpenThreads(pullRequest)
+        pullRequest.state === "OPEN" &&
+        !pullRequest.isDraft &&
+        pullRequest.mergeStateStatus !== undefined &&
+        readsOpenThreads(pullRequest)
           ? yield* GraphQLResolver.request(lookup, summaryThreadsResolver).pipe(
               Effect.map((result) => result.repository?.pullRequest?.reviewThreads),
               Effect.orElseSucceed(() => undefined),

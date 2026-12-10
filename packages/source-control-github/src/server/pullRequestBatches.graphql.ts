@@ -121,6 +121,20 @@ export const PullRequestSummaryRepositoryPullRequestReviewsPullRequestReviewConn
 })
 export interface PullRequestSummaryRepositoryPullRequestReviewsPullRequestReviewConnection extends Schema.Struct.Type<typeof PullRequestSummaryRepositoryPullRequestReviewsPullRequestReviewConnection.fields> {}
 
+/** A threaded list of comments for a given pull request. */
+export const PullRequestSummaryRepositoryPullRequestReviewThreadsNodesPullRequestReviewThread = Schema.Struct({
+  /** Whether this thread has been resolved */
+  isResolved: Schema.Boolean
+})
+export interface PullRequestSummaryRepositoryPullRequestReviewThreadsNodesPullRequestReviewThread extends Schema.Struct.Type<typeof PullRequestSummaryRepositoryPullRequestReviewThreadsNodesPullRequestReviewThread.fields> {}
+
+/** Review comment threads for a pull request review. */
+export const PullRequestSummaryRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection = Schema.Struct({
+  /** A list of nodes. */
+  nodes: Schema.NullOr(Schema.Array(Schema.NullOr(PullRequestSummaryRepositoryPullRequestReviewThreadsNodesPullRequestReviewThread)))
+})
+export interface PullRequestSummaryRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection extends Schema.Struct.Type<typeof PullRequestSummaryRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection.fields> {}
+
 /** Represents an 'review_requested' event on a given pull request. */
 export const ReviewRequestedEvent = Schema.Struct({
   __typename: Schema.Literal("ReviewRequestedEvent"),
@@ -319,6 +333,8 @@ export const PullRequestSummaryRepositoryPullRequestPullRequest = Schema.Struct(
   latestOpinionatedReviews: Schema.optionalKey(Schema.NullOr(LatestOpinionatedReviewsPullRequestReviewConnection)),
   /** A list of reviews associated with the pull request. */
   reviews: Schema.optionalKey(Schema.NullOr(PullRequestSummaryRepositoryPullRequestReviewsPullRequestReviewConnection)),
+  /** The list of all review threads for this pull request. */
+  reviewThreads: Schema.optionalKey(PullRequestSummaryRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection),
   /** A list of events, comments, commits, etc. associated with the pull request. */
   timelineItems: Schema.optionalKey(TimelineItemsPullRequestTimelineItemsConnection),
   /** The number of additions in this pull request. */
@@ -371,7 +387,7 @@ export const PullRequestSummary = GraphQL.query("PullRequestSummary", {
       { name: "review", body: "Boolean!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){number title url state isDraft mergeable reviewDecision mergeStateStatus@include(if:$", "review", ")createdAt@include(if:$", "review", ")headRefOid@include(if:$", "review", ")autoMergeRequest@include(if:$", "review", "){enabledAt}isInMergeQueue@include(if:$", "review", ")reviewRequests(first:20)@include(if:$", "review", "){totalCount nodes{requestedReviewer{__typename...on User{login}...on Team{combinedSlug}...on Bot{login}...on Mannequin{login}}}}latestOpinionatedReviews(first:30 writersOnly:true)@include(if:$", "review", "){nodes{state isMinimized submittedAt author{__typename login}commit{oid}}}reviews(last:50)@include(if:$", "review", "){nodes{author{__typename login}}}timelineItems(last:1 itemTypes:[REVIEW_REQUESTED_EVENT READY_FOR_REVIEW_EVENT])@include(if:$", "review", "){nodes{__typename...on ReviewRequestedEvent{createdAt}...on ReadyForReviewEvent{createdAt}}}additions deletions changedFiles updatedAt mergedAt closedAt headRefName baseRefName author{__typename login avatarUrl...on User{name}}latestReviews(first:20){nodes{state isMinimized authorAssociation@include(if:$", "review", ")author{__typename login}}}commits(last:1){nodes{commit{statusCheckRollup{state}checkSuites(first:100)@include(if:$", "review", "){pageInfo{hasNextPage}nodes{status conclusion updatedAt}}status@include(if:$", "review", "){contexts{createdAt}}}}}stack@include(if:$", "stacks", "){number size baseRefName}stackEntry@include(if:$", "stacks", "){position}}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){number title url state isDraft mergeable reviewDecision mergeStateStatus@include(if:$", "review", ")createdAt@include(if:$", "review", ")headRefOid@include(if:$", "review", ")autoMergeRequest@include(if:$", "review", "){enabledAt}isInMergeQueue@include(if:$", "review", ")reviewRequests(first:20)@include(if:$", "review", "){totalCount nodes{requestedReviewer{__typename...on User{login}...on Team{combinedSlug}...on Bot{login}...on Mannequin{login}}}}latestOpinionatedReviews(first:30 writersOnly:true)@include(if:$", "review", "){nodes{state isMinimized submittedAt author{__typename login}commit{oid}}}reviews(last:50)@include(if:$", "review", "){nodes{author{__typename login}}}reviewThreads(last:50)@include(if:$", "review", "){nodes{isResolved}}timelineItems(last:1 itemTypes:[REVIEW_REQUESTED_EVENT READY_FOR_REVIEW_EVENT])@include(if:$", "review", "){nodes{__typename...on ReviewRequestedEvent{createdAt}...on ReadyForReviewEvent{createdAt}}}additions deletions changedFiles updatedAt mergedAt closedAt headRefName baseRefName author{__typename login avatarUrl...on User{name}}latestReviews(first:20){nodes{state isMinimized authorAssociation@include(if:$", "review", ")author{__typename login}}}commits(last:1){nodes{commit{statusCheckRollup{state}checkSuites(first:100)@include(if:$", "review", "){pageInfo{hasNextPage}nodes{status conclusion updatedAt}}status@include(if:$", "review", "){contexts{createdAt}}}}}stack@include(if:$", "stacks", "){number size baseRefName}stackEntry@include(if:$", "stacks", "){position}}}"] }
     ],
     fragments: []
   },
@@ -409,7 +425,7 @@ export const PullRequestReviewCommentConnection = Schema.Struct({
 export interface PullRequestReviewCommentConnection extends Schema.Struct.Type<typeof PullRequestReviewCommentConnection.fields> {}
 
 /** A threaded list of comments for a given pull request. */
-export const PullRequestReviewThread = Schema.Struct({
+export const PullRequestOpenThreadsRepositoryPullRequestReviewThreadsNodesPullRequestReviewThread = Schema.Struct({
   /** Whether this thread has been resolved */
   isResolved: Schema.Boolean,
   /** A list of pull request comments associated with the thread. */
@@ -417,12 +433,12 @@ export const PullRequestReviewThread = Schema.Struct({
   /** A list of pull request comments associated with the thread. */
   latest: PullRequestReviewCommentConnection
 })
-export interface PullRequestReviewThread extends Schema.Struct.Type<typeof PullRequestReviewThread.fields> {}
+export interface PullRequestOpenThreadsRepositoryPullRequestReviewThreadsNodesPullRequestReviewThread extends Schema.Struct.Type<typeof PullRequestOpenThreadsRepositoryPullRequestReviewThreadsNodesPullRequestReviewThread.fields> {}
 
 /** Review comment threads for a pull request review. */
 export const PullRequestOpenThreadsRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection = Schema.Struct({
   /** A list of nodes. */
-  nodes: Schema.NullOr(Schema.Array(Schema.NullOr(PullRequestReviewThread)))
+  nodes: Schema.NullOr(Schema.Array(Schema.NullOr(PullRequestOpenThreadsRepositoryPullRequestReviewThreadsNodesPullRequestReviewThread)))
 })
 export interface PullRequestOpenThreadsRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection extends Schema.Struct.Type<typeof PullRequestOpenThreadsRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection.fields> {}
 

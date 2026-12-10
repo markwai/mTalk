@@ -31,6 +31,7 @@ import {
   reviewLabel,
   reviewStatusLabel,
   reviewStatusStale,
+  statusTimed,
   WaitAge,
 } from "./ReviewStatus";
 function setSidebarView(sidebarView: "threads" | "workstreams") {
@@ -81,7 +82,7 @@ function ReviewLines({
                 ? reviewLabel(l.phase, gt)
                 : ""}
           </span>
-          {!l.status && l.phase?.kind === "waiting" ? (
+          {!statusTimed(l.status) && l.phase?.kind === "waiting" ? (
             <WaitAge since={l.phase.waitingSince} now={now} compact />
           ) : null}
         </div>

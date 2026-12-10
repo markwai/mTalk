@@ -1342,6 +1342,7 @@ describe("pull request review summary", () => {
         ],
       },
       reviews: { nodes: [{ author: user("zoe") }] },
+      reviewThreads: { nodes: [{ isResolved: false }] },
       timelineItems: {
         nodes: [{ __typename: "ReviewRequestedEvent", createdAt: "2026-07-02T00:00:00Z" }],
       },
@@ -1574,8 +1575,16 @@ describe("pull request review summary", () => {
     const reviewed = {
       ...pr,
       reviews: { nodes: [...pr.reviews!.nodes!, { author: user("amy") }] },
+      reviewThreads: { nodes: [{ isResolved: true }, { isResolved: false }] },
     } as typeof pr;
     expect(readsOpenThreads(reviewed)).toBe(true);
+    // With every thread resolved there is nothing to read, and nothing open.
+    const resolved = { ...reviewed, reviewThreads: { nodes: [{ isResolved: true }] } };
+    expect(readsOpenThreads(resolved)).toBe(false);
+    expect(toPullRequestSummary(resolved).review!.openThreads).toEqual({
+      count: 0,
+      lastReplyAt: null,
+    });
     // An unread or failed thread read leaves the count out rather than claiming none.
     expect(toPullRequestSummary(reviewed).review!.openThreads).toBeUndefined();
     const read = threads([

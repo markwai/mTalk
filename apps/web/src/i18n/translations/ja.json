@@ -22927,9 +22927,9 @@
   ],
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "9e116fcf78caf6e2": [["who"], "が", ["age"], "に変更をリクエスト"],
+  "9e116fcf78caf6e2": [["who"], "が変更をリクエスト（", ["age"], "）"],
   "3adbd99b57008446": [["who"], "が変更をリクエスト"],
-  "8b50d2597caf5129": [["who"], "が", ["age"], "に承認"],
+  "8b50d2597caf5129": [["who"], "が承認（", ["age"], "）"],
   "e5f59b1915e2b1a3": [["who"], "が承認"],
   "3b6fcba6437fa03e": [
     [
@@ -22943,6 +22943,6 @@
   "0ca42c0836aa5bd9": ["最終返信 ", ["age"]],
   "2103c3b9542df592": ["残り ", ["count"], " 人待ち"],
   "cc9ee86a7baf4161": "まだ誰も着手していません",
-  "8541ee7487bb5c9c": [["age"], "にリクエスト"],
-  "9688e05bb0bb7906": [["age"], "にチェック成功"]
+  "8541ee7487bb5c9c": ["リクエスト（", ["age"], "）"],
+  "9688e05bb0bb7906": ["チェック成功（", ["age"], "）"]
 }

@@ -68,6 +68,12 @@ query PullRequestSummary(
           }
         }
       }
+      # Flat, so it costs one request per pull request; who opened each thread is a second read.
+      reviewThreads(last: 50) @include(if: $review) {
+        nodes {
+          isResolved
+        }
+      }
       timelineItems(last: 1, itemTypes: [REVIEW_REQUESTED_EVENT, READY_FOR_REVIEW_EVENT])
         @include(if: $review) {
         nodes {
@@ -142,9 +148,10 @@ query PullRequestSummary(
   }
 }
 
-# Open review threads and their latest reply, read only for pull requests a human other than the
-# author has reviewed: every thread a human opens belongs to one of their reviews. Each thread nests
-# two one-comment connections, so a ten-alias batch of this costs about ten rate-limit points.
+# Open review threads and their latest reply, read only for an open, ready pull request with an
+# unresolved thread and a review from a human other than the author: every thread a human opens
+# belongs to one of their reviews. Each thread nests two one-comment connections, so a ten-alias
+# batch of this costs about ten rate-limit points.
 query PullRequestOpenThreads($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {

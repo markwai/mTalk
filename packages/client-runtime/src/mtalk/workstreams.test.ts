@@ -1377,6 +1377,24 @@ describe("reviewPhase", () => {
       { kind: "approved", who: "sumanyu", more: 1, at: "2026-12-07T11:00:00Z" },
       { kind: "waiting-on", count: 2 },
     ]);
+    // One approval does not hide the re-review another reviewer still owes.
+    expect(
+      status({
+        requested: [
+          { login: "dario", kind: "user" },
+          { login: "logan", kind: "user" },
+        ],
+        requestedCount: 2,
+        verdicts: [
+          { login: "akb", state: "approved", onHead: true, at: "2026-12-07T10:00:00Z" },
+          { login: "dario", state: "changes-requested", onHead: false },
+        ],
+      }),
+    ).toEqual([
+      { kind: "approved", who: "akb", more: 0, at: "2026-12-07T10:00:00Z" },
+      { kind: "rereview", who: ["dario"] },
+      { kind: "waiting-on", count: 1 },
+    ]);
     expect(status({ requiredChecksState: "pending" }, { checksState: "pending" })).toEqual([
       { kind: "checks-running" },
       requested,

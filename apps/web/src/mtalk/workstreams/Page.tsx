@@ -175,9 +175,7 @@ function ReviewPrs({
             </a>
             <PrState pr={l.pr} phase={l.phase} />
           </div>
-          {l.phase ? (
-            <ReviewerChips phase={l.phase} now={now} timed={!!reviewStatus(l.pr)} />
-          ) : null}
+          {l.phase ? <ReviewerChips phase={l.phase} now={now} status={reviewStatus(l.pr)} /> : null}
         </div>
       ))}
     </div>
@@ -375,7 +373,7 @@ function LaneRow({
           <ReviewStatusLine parts={lane.status} now={now} />
         </p>
       ) : null}
-      {lane.phase ? <ReviewerChips phase={lane.phase} now={now} timed={!!lane.status} /> : null}
+      {lane.phase ? <ReviewerChips phase={lane.phase} now={now} status={lane.status} /> : null}
       {next === "waiting" &&
       lane.phase?.kind === "waiting" &&
       !lane.phase.waitingSince &&

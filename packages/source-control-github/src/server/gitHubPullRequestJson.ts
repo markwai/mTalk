@@ -1162,11 +1162,17 @@ const human = <A extends { readonly __typename: string }>(
   actor: A | null | undefined,
 ): actor is A => !!actor && actor.__typename !== "Bot";
 
-/** Every thread a human opens belongs to one of their reviews, so others' threads need no read. */
+/**
+ * Whether an unresolved thread could be a human's. Every thread a human opens belongs to one of
+ * their reviews, so without one, or without an unresolved thread, there is nothing to read.
+ */
 export function readsOpenThreads(pr: SummarizedPullRequest) {
   const author = trimmed(pr.author?.login)?.toLowerCase();
-  return nodesOf(pr.reviews).some(
-    (review) => human(review.author) && review.author.login.toLowerCase() !== author,
+  return (
+    nodesOf(pr.reviewThreads).some((thread) => !thread.isResolved) &&
+    [...nodesOf(pr.reviews), ...nodesOf(pr.latestReviews)].some(
+      (review) => human(review.author) && review.author.login.toLowerCase() !== author,
+    )
   );
 }
 
