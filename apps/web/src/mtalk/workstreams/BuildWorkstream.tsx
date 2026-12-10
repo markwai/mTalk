@@ -41,6 +41,11 @@ const toggled = <A,>(set: ReadonlySet<A>, value: A, on: boolean) => {
 
 /** Counts plan requests, so only the newest answer may become the plan. */
 let planRequests = 0;
+const nextPlanRequest = () => {
+  planRequests += 1;
+  return planRequests;
+};
+const newestPlanRequest = () => planRequests;
 
 /**
  * The owner describes work; the organizer answers with one workstream to make: existing threads to
@@ -98,7 +103,7 @@ export function BuildWorkstream() {
         ?.modelSelection ?? project.defaultModelSelection)
     : null;
   const ask = async () => {
-    const request = ++planRequests;
+    const request = nextPlanRequest();
     setPlanning(true);
     setPlanFailed(false);
     const candidates = data.threads
@@ -140,7 +145,7 @@ export function BuildWorkstream() {
     // The plan lives in the store, so an answer can arrive after the page was left and reopened.
     // One that was overtaken, or that lands once Create has run, must not replace the plan.
     const standing = useWorkstreamState.getState().buildDraft;
-    if (request !== planRequests || (standing && standing.state !== "planned")) return;
+    if (request !== newestPlanRequest() || (standing && standing.state !== "planned")) return;
     const made = result._tag === "Success" ? result.value.plan : null;
     if (!made || (!made.threads.length && !made.start.length)) {
       setPlanFailed(true);
