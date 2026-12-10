@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   type ClientSettings,
   type EnvironmentId,
@@ -9,8 +10,10 @@ import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useClientSettings } from "../hooks/useSettings";
 import { getProjectOrderKey } from "@t3tools/client-runtime/state/project-grouping";
 import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { isClientHostEnvironment } from "../state/clientHostEnvironment";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
+import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "./Sidebar.logic";
@@ -21,22 +24,31 @@ import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "./Sideb
 export function useEnvironmentLookups() {
   const gt = useGT();
   const { environments } = useEnvironments();
+  const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
+  const isDesktopRenderer = window.desktopBridge !== undefined;
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
   const projectEnvironmentLocationById = new Map(
     environments.map((environment) => {
-      const isPrimary = environment.entry.target._tag === "PrimaryConnectionTarget";
-      const isLocal = isPrimary || isDesktopLocalConnectionTarget(environment.entry.target);
+      const isClientHost = isClientHostEnvironment(
+        environment.environmentId,
+        hostEnvironmentId,
+        environment.entry.target,
+        isDesktopRenderer,
+      );
+      const isLocal = isClientHost || isDesktopLocalConnectionTarget(environment.entry.target);
       return [
         environment.environmentId,
         {
+          environmentId: environment.environmentId,
           kind: isLocal ? "local" : "remote",
-          label: isPrimary
-            ? gt({ context: "machine location" })`Local`
-            : isLocal
-              ? gt`${{ label: environment.label }} (Local)`
-              : environment.label,
+          label:
+            isClientHost && environments.length <= 1
+              ? gt({ context: "machine location" })`Local`
+              : isLocal && !isClientHost
+                ? gt`${{ label: environment.label }} (Local)`
+                : environment.label,
           machine: resolveEnvironmentMachineKind(environment.serverConfig),
         },
       ] as const;

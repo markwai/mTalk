@@ -90,6 +90,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentHereBadge, EnvironmentName } from "../EnvironmentName";
 import { type ServerClientSessionRecord } from "~/environments/primary";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { useUiStateStore } from "~/uiStateStore";
@@ -229,7 +230,12 @@ function AccessSettings() {
                 const environment = candidates.find(
                   (candidate) => candidate.environmentId === value,
                 );
-                return environment ? settingsScopeEnvironmentLabel(environment, candidates) : null;
+                return environment ? (
+                  <EnvironmentName
+                    environmentId={environment.environmentId}
+                    label={settingsScopeEnvironmentLabel(environment, candidates)}
+                  />
+                ) : null;
               }}
             </SelectValue>
           </SelectTrigger>
@@ -246,9 +252,10 @@ function AccessSettings() {
                     kind={resolveEnvironmentMachineKind(environment.serverConfig)}
                     className="size-3.5 shrink-0"
                   />
-                  <span className="min-w-0 truncate">
-                    {settingsScopeEnvironmentLabel(environment, candidates)}
-                  </span>
+                  <EnvironmentName
+                    environmentId={environment.environmentId}
+                    label={settingsScopeEnvironmentLabel(environment, candidates)}
+                  />
                   {environment.connection.phase !== "connected" ? (
                     <span className="shrink-0 text-xs text-muted-foreground">
                       <T>Offline</T>
@@ -1329,6 +1336,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               accessEnvironment?.label ??
               (desktopBridge ? gt`This machine` : gt`Primary environment`)
             }
+            titleAction={<EnvironmentHereBadge environmentId={accessEnvironmentId} />}
             icon={
               <EnvironmentMachineIcon
                 aria-hidden

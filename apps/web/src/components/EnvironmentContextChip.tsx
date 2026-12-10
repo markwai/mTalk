@@ -5,6 +5,7 @@ import { useGT } from "gt-react";
 import { useEnvironment } from "~/state/environments";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import { useEnvironmentTooltipLabel } from "./EnvironmentName";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 /**
@@ -18,6 +19,10 @@ export function EnvironmentContextChip(props: {
   const gt = useGT();
   const environment = useEnvironment(props.record.environmentId);
   const label = environment?.label.trim() || props.record.label;
+  const tooltipLabel = useEnvironmentTooltipLabel(
+    environment ? props.record.environmentId : null,
+    environment ? gt`mTalk environment` : gt`Machine not in this app`,
+  );
   return (
     <SharedTooltipTrigger
       render={
@@ -33,7 +38,7 @@ export function EnvironmentContextChip(props: {
           <ContextChipLabel>{label}</ContextChipLabel>
         </ContextChip>
       }
-      label={environment ? gt`mTalk environment` : gt`Machine not in this app`}
+      label={tooltipLabel}
     />
   );
 }

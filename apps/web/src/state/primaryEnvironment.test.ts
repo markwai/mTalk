@@ -1,5 +1,6 @@
-import { isClientHostEnvironment } from "./clientHostEnvironment";
+import { isClientHostEnvironment, createClientHostEnvironmentAtoms } from "./clientHostEnvironment";
 import {
+  BearerConnectionTarget,
   PrimaryConnectionTarget,
   SshConnectionTarget,
   RelayConnectionTarget,
@@ -54,7 +55,105 @@ it("recognizes the desktop host service and direct browser loopback, excluding r
   for (const target of [
     new SshConnectionTarget({ environmentId: REMOTE, label: "SSH", connectionId: "ssh-1" }),
     new RelayConnectionTarget({ environmentId: REMOTE, label: "Relay" }),
+    new BearerConnectionTarget({
+      environmentId: REMOTE,
+      label: "Forwarded",
+      connectionId: "bearer-1",
+    }),
   ]) {
     expect(isClientHostEnvironment(REMOTE, "service", target, true)).toBe(false);
+    expect(isClientHostEnvironment(REMOTE, null, target, false)).toBe(false);
   }
+});
+
+describe("showClientHostHereBadgeAtom", () => {
+  const loopbackPrimary = new PrimaryConnectionTarget({
+    environmentId: PRIMARY,
+    label: "MacBook Pro",
+    httpBaseUrl: "http://localhost:4773",
+    wsBaseUrl: "ws://localhost:4773/ws",
+  });
+  const remotePrimary = new PrimaryConnectionTarget({
+    environmentId: PRIMARY,
+    label: "Remote Mac",
+    httpBaseUrl: "https://remote.tailnet.ts.net",
+    wsBaseUrl: "wss://remote.tailnet.ts.net/ws",
+  });
+  const bearerRemote = new BearerConnectionTarget({
+    environmentId: REMOTE,
+    label: "M2 MacBook Pro",
+    connectionId: "bearer-m2",
+  });
+
+  it("hides when only one environment exists and shows on the client host when 2+ exist", () => {
+    const single = createClientHostEnvironmentAtoms({
+      catalogValueAtom: Atom.make({
+        entries: new Map([[PRIMARY, { target: loopbackPrimary }]]),
+      }),
+      hostEnvironmentIdAtom: Atom.make<string | null>(null),
+      isDesktopRenderer: () => false,
+    });
+    const singleRegistry = AtomRegistry.make();
+    expect(singleRegistry.get(single.clientHostEnvironmentAtom(PRIMARY))).toBe(true);
+    expect(singleRegistry.get(single.showClientHostHereBadgeAtom(PRIMARY))).toBe(false);
+
+    const multi = createClientHostEnvironmentAtoms({
+      catalogValueAtom: Atom.make({
+        entries: new Map<
+          EnvironmentId,
+          { readonly target: PrimaryConnectionTarget | BearerConnectionTarget }
+        >([
+          [PRIMARY, { target: loopbackPrimary }],
+          [REMOTE, { target: bearerRemote }],
+        ]),
+      }),
+      hostEnvironmentIdAtom: Atom.make<string | null>(null),
+      isDesktopRenderer: () => false,
+    });
+    const multiRegistry = AtomRegistry.make();
+    expect(multiRegistry.get(multi.showClientHostHereBadgeAtom(PRIMARY))).toBe(true);
+    expect(multiRegistry.get(multi.showClientHostHereBadgeAtom(REMOTE))).toBe(false);
+  });
+
+  it("does not show on a remote web primary and does match desktop hostEnvironmentId", () => {
+    const remoteWeb = createClientHostEnvironmentAtoms({
+      catalogValueAtom: Atom.make({
+        entries: new Map<
+          EnvironmentId,
+          { readonly target: PrimaryConnectionTarget | BearerConnectionTarget }
+        >([
+          [PRIMARY, { target: remotePrimary }],
+          [REMOTE, { target: bearerRemote }],
+        ]),
+      }),
+      hostEnvironmentIdAtom: Atom.make<string | null>(null),
+      isDesktopRenderer: () => false,
+    });
+    const remoteRegistry = AtomRegistry.make();
+    expect(remoteRegistry.get(remoteWeb.showClientHostHereBadgeAtom(PRIMARY))).toBe(false);
+    expect(remoteRegistry.get(remoteWeb.showClientHostHereBadgeAtom(REMOTE))).toBe(false);
+
+    const desktopService = createClientHostEnvironmentAtoms({
+      catalogValueAtom: Atom.make({
+        entries: new Map<EnvironmentId, { readonly target: BearerConnectionTarget }>([
+          [
+            SERVICE,
+            {
+              target: new BearerConnectionTarget({
+                environmentId: SERVICE,
+                label: "MacBook Pro",
+                connectionId: "bearer-self",
+              }),
+            },
+          ],
+          [REMOTE, { target: bearerRemote }],
+        ]),
+      }),
+      hostEnvironmentIdAtom: Atom.make<string | null>(SERVICE),
+      isDesktopRenderer: () => true,
+    });
+    const desktopRegistry = AtomRegistry.make();
+    expect(desktopRegistry.get(desktopService.showClientHostHereBadgeAtom(SERVICE))).toBe(true);
+    expect(desktopRegistry.get(desktopService.showClientHostHereBadgeAtom(REMOTE))).toBe(false);
+  });
 });

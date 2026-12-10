@@ -103,6 +103,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName, useEnvironmentTooltipLabel } from "../EnvironmentName";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
@@ -387,7 +388,11 @@ function SidebarThreadTooltip({
               kind={environmentMachine}
               className="size-3 shrink-0 stroke-muted-foreground"
             />
-            <div className="min-w-0 truncate text-foreground/75">{environmentLabel}</div>
+            <EnvironmentName
+              environmentId={thread.environmentId}
+              label={environmentLabel}
+              labelClassName="text-foreground/75"
+            />
           </div>
         ) : null}
         {workstreamName !== undefined ? <WorkstreamHoverLine name={workstreamName} /> : null}
@@ -1477,18 +1482,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className="size-4 shrink-0"
     />
   ) : null;
+  const environmentTooltipLabel = useEnvironmentTooltipLabel(
+    props.environmentLabel === null ? null : thread.environmentId,
+    props.environmentLabel ?? "",
+  );
   const compactEnvironment =
     props.environmentLabel === null ? null : (
       <SharedTooltipTrigger
         render={
           <span
             role="img"
-            aria-label={props.environmentLabel}
+            aria-label={environmentTooltipLabel}
             className="inline-flex shrink-0 items-center"
           />
         }
         side="top"
-        label={props.environmentLabel}
+        label={environmentTooltipLabel}
       >
         {environmentIcon}
       </SharedTooltipTrigger>
@@ -1630,7 +1639,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
           >
             {environmentIcon}
-            <span className="min-w-0 truncate">{props.environmentLabel}</span>
+            <EnvironmentName environmentId={thread.environmentId} label={props.environmentLabel} />
           </span>
         );
       case "branch":

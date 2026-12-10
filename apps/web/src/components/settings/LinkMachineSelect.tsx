@@ -7,6 +7,7 @@ import { T, useGT } from "gt-react";
 import { useId } from "react";
 
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -56,7 +57,7 @@ function MachineName({ machine }: { readonly machine: LinkableMachine }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <EnvironmentMachineIcon kind={machine.machine} className="size-4 shrink-0 opacity-80" />
-      <span className="min-w-0 truncate">{machine.label}</span>
+      <EnvironmentName environmentId={machine.environmentId} label={machine.label} />
     </span>
   );
 }

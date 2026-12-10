@@ -21,6 +21,7 @@ import { ensureLocalApi } from "../../localApi";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { EnvironmentName } from "../EnvironmentName";
 import { Button } from "../ui/button";
 import { SettingsRow } from "./settingsLayout";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
@@ -67,9 +68,11 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
         description={gt`Device that runs this provider.`}
         control={
           <div className="flex min-w-0 flex-col gap-2 sm:items-end">
-            <span className="text-muted-foreground [overflow-wrap:anywhere]">
-              {props.environmentLabel}
-            </span>
+            <EnvironmentName
+              environmentId={props.environmentId}
+              label={props.environmentLabel}
+              labelClassName="text-muted-foreground"
+            />
             {!props.enabled && !props.readOnly ? (
               <Button size="sm" variant="outline" onClick={props.onEnable}>
                 {gt`Enable ${{ name }}`}

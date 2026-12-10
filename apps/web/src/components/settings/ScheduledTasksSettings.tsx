@@ -84,6 +84,7 @@ import { threadFamilies } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import { ConnectionStatusDot, connectionPhaseDotClassName } from "../ConnectionStatusDot";
 import { AuthOrchestrationOperateScope, clampManagedRuntimeMode } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
@@ -587,6 +588,7 @@ function ScheduledTaskEnvironmentList({
         return (
           <div key={environment.environmentId} className="divide-y divide-border/50">
             <EnvironmentRow
+              environmentId={environment.environmentId}
               kind={resolveEnvironmentMachineKind(environment.serverConfig)}
               label={primary}
               subtitle={
@@ -1740,12 +1742,15 @@ function ScheduledTaskEditorForm({
             >
               <SelectTrigger id="scheduled-task-environment" size="sm">
                 <SelectValue>
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
                     <EnvironmentMachineIcon
                       kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
-                      className="size-4"
+                      className="size-4 shrink-0"
                     />
-                    {environment?.label ?? gt`Unavailable environment`}
+                    <EnvironmentName
+                      environmentId={environment?.environmentId}
+                      label={environment?.label ?? gt`Unavailable environment`}
+                    />
                   </span>
                 </SelectValue>
               </SelectTrigger>
@@ -1764,10 +1769,13 @@ function ScheduledTaskEditorForm({
                       <span className="flex min-w-0 items-center gap-2">
                         <EnvironmentMachineIcon
                           kind={resolveEnvironmentMachineKind(entry.serverConfig)}
-                          className="size-4"
+                          className="size-4 shrink-0"
                         />
                         <span className="min-w-0">
-                          <span className="block truncate">{entry.label}</span>
+                          <EnvironmentName
+                            environmentId={entry.environmentId}
+                            label={entry.label}
+                          />
                           {secondary ? (
                             <span className="block max-w-72 truncate text-xs text-muted-foreground">
                               {secondary}

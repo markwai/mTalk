@@ -56,6 +56,7 @@ import {
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { ensureLocalApi } from "../../localApi";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import { cn } from "../../lib/utils";
 import { resolveAppModelSelectionState } from "../../modelSelection";
 import {
@@ -425,7 +426,11 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
                       className="size-3.5 shrink-0"
                       aria-hidden
                     />
-                    <span className="max-w-40 truncate">{environment.label}</span>
+                    <EnvironmentName
+                      environmentId={environment.environmentId}
+                      label={environment.label}
+                      labelClassName="max-w-40"
+                    />
                     {environment.connection.phase !== "connected" ? (
                       <ConnectionStatusDot
                         dotClassName={connectionPhaseDotClassName(environment.connection.phase)}

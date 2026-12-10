@@ -16,6 +16,11 @@ import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { cn } from "~/lib/utils";
 import { ADD_TO_MACHINE_LABEL_CLASS, type EnvironmentOption } from "./BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import {
+  EnvironmentHereBadge,
+  EnvironmentName,
+  useEnvironmentTooltipLabel,
+} from "./EnvironmentName";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {
@@ -98,6 +103,14 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   );
   const activeEnvironment =
     availableEnvironments.find((env) => env.environmentId === environmentId) ?? null;
+  const activeEnvironmentTooltip = useEnvironmentTooltipLabel(
+    autoEnvironmentLabel ? null : activeEnvironment?.environmentId,
+    autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`,
+  );
+  const lockedEnvironmentTooltip = useEnvironmentTooltipLabel(
+    activeEnvironment?.environmentId,
+    activeEnvironment?.label ?? gt`Run on`,
+  );
 
   const environmentItems = [
     ...(onAutoEnvironment
@@ -139,12 +152,14 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             className={machineIconClass(size)}
           />
           <MachineLabel>{activeEnvironment?.label ?? gt`Run on`}</MachineLabel>
+          <EnvironmentHereBadge
+            environmentId={activeEnvironment?.environmentId}
+            className="@max-md/composer-surface:hidden"
+          />
         </span>
       </span>
     );
-    return (
-      <SharedTooltipTrigger render={lockedRow} label={activeEnvironment?.label ?? gt`Run on`} />
-    );
+    return <SharedTooltipTrigger render={lockedRow} label={lockedEnvironmentTooltip} />;
   }
 
   return (
@@ -176,7 +191,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
         label={
           <>
-            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
+            {activeEnvironmentTooltip}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
@@ -190,8 +205,14 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           />
         )}
         <MachineLabel>
-          <SelectValue />
+          {autoEnvironmentLabel ?? activeEnvironment?.label ?? <SelectValue />}
         </MachineLabel>
+        {autoEnvironmentLabel ? null : (
+          <EnvironmentHereBadge
+            environmentId={activeEnvironment?.environmentId}
+            className="@max-md/composer-surface:hidden"
+          />
+        )}
       </SharedTooltipTrigger>
       <SelectPopup
         alignItemWithTrigger={false}
@@ -241,7 +262,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
                 >
                   <span className="flex w-full min-w-0 items-center gap-1.5">
                     <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{env.label}</span>
+                    <EnvironmentName
+                      environmentId={env.environmentId}
+                      label={env.label}
+                      className="flex-1"
+                    />
                     <ProjectPinButton
                       name={env.label}
                       pinned={env.pinned === true}
@@ -282,6 +307,8 @@ function MachinePickSelect(props: {
   const { control, current } = props;
   const pickedRow = control.rows?.find((row) => row.environmentId === control.picked);
   const shownLabel = control.pickedLabel ?? current?.label ?? gt`Run on`;
+  const shownEnvironmentId = pickedRow?.environmentId ?? current?.environmentId;
+  const shownTooltipLabel = useEnvironmentTooltipLabel(shownEnvironmentId, shownLabel);
   const items = [
     { value: CURRENT_VALUE, label: current?.label ?? gt`This machine` },
     ...(control.rows ?? [])
@@ -333,7 +360,7 @@ function MachinePickSelect(props: {
         label={
           <>
             {control.pickedLabel === null
-              ? shownLabel
+              ? shownTooltipLabel
               : gt`Moves to ${{ machine: control.pickedLabel }} on next send`}
             {props.shortcutLabel ? ` · ${props.shortcutLabel}` : null}
           </>
@@ -345,6 +372,10 @@ function MachinePickSelect(props: {
           className={machineIconClass(props.size)}
         />
         <MachineLabel>{shownLabel}</MachineLabel>
+        <EnvironmentHereBadge
+          environmentId={shownEnvironmentId}
+          className="@max-md/composer-surface:hidden"
+        />
       </SharedTooltipTrigger>
       <SelectPopup
         alignItemWithTrigger={false}

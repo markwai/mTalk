@@ -20,6 +20,7 @@ import { use } from "react";
 
 import { HiddenThreadContext } from "../../components/chat/backgroundThread";
 import { useDocumentVisible, useLiveHostResources } from "./useLiveHostResources";
+import { EnvironmentName } from "../../components/EnvironmentName";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../components/ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -227,16 +228,22 @@ function MachineRow({
             />
           }
         >
-          <span className={cn("truncate text-xs text-muted-foreground", isHere && "font-semibold")}>
-            {label}
-          </span>
+          <EnvironmentName
+            environmentId={environmentId}
+            label={label}
+            labelClassName={cn("text-xs text-muted-foreground", isHere && "font-semibold")}
+          />
           <span className="col-[2/-1] truncate text-end text-3xs text-muted-foreground">
             {statusTitle}
           </span>
         </TooltipTrigger>
         <TooltipPopup side="left" sideOffset={16}>
           <div className="flex flex-col gap-0.5">
-            <span className="font-medium text-foreground">{label}</span>
+            <EnvironmentName
+              environmentId={environmentId}
+              label={label}
+              labelClassName="font-medium text-foreground"
+            />
             <span className="text-muted-foreground">{statusText}</span>
           </div>
         </TooltipPopup>
@@ -320,9 +327,11 @@ function MachineRow({
           />
         }
       >
-        <span className={cn("truncate text-xs text-foreground", isHere && "font-semibold")}>
-          {label}
-        </span>
+        <EnvironmentName
+          environmentId={environmentId}
+          label={label}
+          labelClassName={cn("text-xs text-foreground", isHere && "font-semibold")}
+        />
         <Cell percent={reading.cpu.percent} tone={reading.cpu.tone} />
         <Cell percent={reading.memory.percent} tone={reading.memory.tone} />
         <Cell percent={reading.disk.percent} tone={reading.disk.tone} />
@@ -337,7 +346,11 @@ function MachineRow({
       </TooltipTrigger>
       <TooltipPopup side="left" sideOffset={16}>
         <div className="flex flex-col gap-0.5">
-          <span className="font-medium text-foreground">{label}</span>
+          <EnvironmentName
+            environmentId={environmentId}
+            label={label}
+            labelClassName="font-medium text-foreground"
+          />
           <span className="text-muted-foreground">
             {reading.cpu.percent !== null && reading.cpu.count !== null
               ? gt`CPU ${{ percent: reading.cpu.percent }}% of ${plural(

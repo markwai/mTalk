@@ -25,6 +25,7 @@ import { environmentAtomList, environmentIdsKey } from "../../state/environmentA
 import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { EnvironmentName } from "../EnvironmentName";
 import { AndroidIcon, AppleIcon } from "../Icons";
 import { Button, InlineButton } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -765,7 +766,11 @@ function PlatformIcon(props: {
                             : undefined;
                         return (
                           <dd key={environment.environmentId}>
-                            <span className="block truncate">{environment.label}</span>
+                            <EnvironmentName
+                              environmentId={environment.environmentId}
+                              label={environment.label}
+                              className="w-full"
+                            />
                             {reason ? (
                               <span className="block text-muted-foreground">{reason}</span>
                             ) : null}
@@ -784,7 +789,12 @@ function PlatformIcon(props: {
               const entry = availability(environment);
               return (
                 <Fragment key={environment.environmentId}>
-                  <dt className="text-muted-foreground">{environment.label}</dt>
+                  <dt className="text-muted-foreground">
+                    <EnvironmentName
+                      environmentId={environment.environmentId}
+                      label={environment.label}
+                    />
+                  </dt>
                   <dd className={entry?.available ? "" : "text-muted-foreground"}>
                     {entry?.available
                       ? gt({ context: "device platform status" })`Available`

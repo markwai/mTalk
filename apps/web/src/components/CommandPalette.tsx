@@ -282,6 +282,7 @@ import {
   scrollCommandPaletteRowIntoView,
 } from "./CommandPaletteResults";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import { EnvironmentHereBadge } from "./EnvironmentName";
 import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
@@ -1401,8 +1402,14 @@ function OpenCommandPaletteDialog(props: {
   ): CommandPaletteActionItem => ({
     kind: "action",
     value,
-    searchTerms: [option.label, option.environmentId, option.isPrimary ? "this device" : ""],
+    searchTerms: [
+      option.label,
+      option.environmentId,
+      option.isPrimary ? "this device" : "",
+      option.isPrimary ? "here" : "",
+    ],
     title: option.label,
+    titleTrailingContent: <EnvironmentHereBadge environmentId={option.environmentId} />,
     description: option.isConnected
       ? option.isPrimary
         ? gt`This device`

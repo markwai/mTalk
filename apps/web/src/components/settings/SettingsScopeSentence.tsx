@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
@@ -16,6 +16,7 @@ import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentHereBadge, EnvironmentName } from "../EnvironmentName";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { Button } from "../ui/button";
@@ -158,6 +159,7 @@ export function SettingsScopeSentence() {
 
 interface ScopeOption {
   value: string;
+  environmentId?: EnvironmentId;
   label: string;
   secondary?: string;
   icon?: ReactNode;
@@ -180,7 +182,7 @@ function ScopeOptionLabel({
     <>
       <PickerRowContent
         icon={option.icon}
-        title={<span className="truncate">{option.label}</span>}
+        title={<EnvironmentName environmentId={option.environmentId} label={option.label} />}
         description={
           option.secondary ? (
             <span className="truncate text-xs text-muted-foreground">{option.secondary}</span>
@@ -208,6 +210,7 @@ function ScopeMenu({
   ariaLabel,
   icon,
   label,
+  selectedEnvironmentId,
   value,
   options,
   allOption,
@@ -217,6 +220,7 @@ function ScopeMenu({
   ariaLabel: string;
   icon: ReactNode;
   label: string;
+  selectedEnvironmentId?: EnvironmentId | undefined;
   value: string;
   options: ScopeOption[];
   allOption: ScopeOption | null;
@@ -237,6 +241,7 @@ function ScopeMenu({
     >
       {icon}
       <span className="min-w-0 truncate">{label}</span>
+      <EnvironmentHereBadge environmentId={selectedEnvironmentId} />
       <ChevronDownIcon
         aria-hidden
         strokeWidth={1.75}
@@ -430,6 +435,7 @@ function EnvironmentScopeMenu({
               ? gt`No environments`
               : gt`All environments`
       }
+      selectedEnvironmentId={selected?.environmentId}
       value={environmentValue}
       onChange={(next) => onChange(selectEnvironmentAxis(value, next))}
       searchLabel={gt`Search environments`}
@@ -446,6 +452,7 @@ function EnvironmentScopeMenu({
         const { primary, secondary } = settingsScopeEnvironmentLabels(environment, environments);
         return {
           value: environment.environmentId,
+          environmentId: environment.environmentId,
           label: primary,
           secondary:
             environments.length <= 1

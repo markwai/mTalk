@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { AnimatedWidth } from "~/components/AnimatedWidth";
 import { cn } from "~/lib/utils";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -66,7 +67,10 @@ export function ActOnEnvironmentPicker({
                 kind={environment.machine ?? "server"}
                 className="size-3.5 shrink-0"
               />
-              <span className="truncate">{environment.label}</span>
+              <EnvironmentName
+                environmentId={environment.environmentId}
+                label={environment.label}
+              />
             </span>
           </MenuRadioItem>
         ))}

@@ -274,6 +274,11 @@
     " の更新が必要な可能性があります。"
   ],
   "7e59fcb08a09e02e": [["via"], " でリンクされた環境がオフになっています"],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], " は ", ["label"], " にリンクされていません"],
   "3a6f11d4be6c0bfe": [
     "ここからスレッドを読み取るには、",
@@ -5522,6 +5527,17 @@
   "6cd96f5df77bdddd": "ペース以下",
   "2e9a6585b67178ab": [["label"], ": 残り ", ["remaining"], "%"],
   "ed3d33ec5b19a162": [["duration"], "後に+", ["percent"], "%"],
+  "dd0d13afb0d894f2": [["label"], " は ", ["time"], " にリセット、以降未取得"],
+  "37666f923f5c0a7b": [["time"], " 時点"],
+  "b60b78635bffafaa": [["time"], " 時点 · ", ["mac"], " は ", ["since"], " から到達不能"],
+  "0124224f61475edb": [["time"], " 時点", " · ", ["mac"], " は未接続"],
+  "d5841ca951e154b3": [
+    ["time"],
+    " 時点",
+    " · ",
+    ["mac"],
+    " は確認を一時停止中（ロック中、バッテリー駆動、またはアイドル）"
+  ],
   "0bb31efa69b62247": "環境の表示",
   "f79fceddc0490be3": "スレッド、ステータス、チェックポイント、構成を読み取ります。",
   "d4d523fadb7d9297": "タスクの操作",
@@ -6824,15 +6840,17 @@
   "bc426d9d8f686f71": "完了したターンはまだありません。",
   "2c7dd1701c1e4878": "プロバイダーは差分なしでファイルの内容を記録しました。",
   "7af7238975f15a8f": "コードを読み込んでいます...",
-  "0b9f7b7a24d4faf3": ["マシン、", ["label"]],
   "c829b9353f7915f1": "mTalk 環境",
   "6f06b922ea9c03e7": "このアプリにないマシン",
+  "0b9f7b7a24d4faf3": ["マシン、", ["label"]],
   "ad68fc61081a248e": "クラウド VM",
   "4d1054ac404cc03d": "Linux/WSL",
   "3dfb6a8ee0838fb4": "デスクトップ",
   "b787aa9ced655c64": "ノート PC",
   "1dee05196915a0c0": "ミニ PC",
   "e72aa4c8d6e56a06": "ワークステーション",
+  "4f09ae90951c796e": "Here",
+  "b6f92c9d1fe3af63": "Here",
   "02f954df6654aca8": "最新の変更をプルしています...",
   "d200c02e56cb9211": "ソース管理の操作を開始しています...",
   "ee305820609daa52": [
@@ -8789,6 +8807,12 @@
   "3c508acf751e65ff": "記録された変更後の内容",
   "d3d4906c67de01ee": "エクスプローラー",
   "3a046338454e5d36": "ファイル",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "8ade96131db0caf5": [
+    "Use the automatic search host? If another Mac is chosen, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
   "a7c73e2d7141807e": [
     "検索ホストを変更しますか？",
     ["host"],
@@ -8833,7 +8857,9 @@
     " はこのデバイスから接続されていません。接続されるまで、フリート検索にはこのMacのインデックスだけが表示されます。"
   ],
   "25e3e067aeee37b9": "検索ホストを選ぶには、接続中のMacでGitHubにサインインしてください。",
+  "41c6d3ee349648fe": "Search host (automatic)",
   "82a4150fcce91c7c": "検索ホストにする",
+  "89c133b9421d4e2d": "Use automatic",
   "712c3bfc26feaee1": [
     {
       "i": 1,
@@ -8962,6 +8988,7 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "更新を確認できませんでした",
+  "5b7851c25acdca4e": "This Mac",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -8977,6 +9004,7 @@
   ],
   "fde79da281179ed6": "Running local build",
   "a638ea15c994de6e": "最新の状態です",
+  "9b18eb341dd0ce83": "更新するとアプリとインストール済みのバックグラウンドサービスが再起動され、実行中のターンとターミナルが中断されます。",
   "3ce8255d2d9623f2": "Downloading & restarting…",
   "e78a4ea2cff413f5": [
     "Update to ",
@@ -8993,6 +9021,14 @@
     }
   ],
   "cb7e37cc5c7f83de": "更新を確認",
+  "f602cd741f434ff1": "アップデートログを読み込めませんでした。",
+  "64579675536418bf": "ログを隠す",
+  "3a374723d809ce08": "ログを表示",
+  "893bb44a7b9c9094": "更新",
+  "5b2287f7b10cfa2f": "オフライン",
+  "7682ac78ecd597bc": "アップデートログを読み込み中…",
+  "12be78f00db1b0ab": "この Mac にはまだアップデートログが記録されていません。",
+  "d4e1da87ea9f357f": "最新のエントリ",
   "bee1dc08640d11db": "Signed in with GitHub",
   "f3d67c8ad2c22177": "GitHub sign-in expired",
   "a26678a1e8bab18c": "GitHub sign-in denied",
@@ -9003,6 +9039,20 @@
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
+  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
+  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
+  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
+  "6a2fc01e2da20953": [
+    "Remove ",
+    ["label"],
+    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
+  ],
+  "a565bb14fc659479": "Removed this Mac from the fleet",
+  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
+  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
+  "326b6374b14171ef": "Rejoined the fleet",
+  "198498b7cfbdf767": "Could not rejoin the fleet",
+  "9883da8cda4e5a19": "Could not update fleet links setting",
   "4cd73ea58480e55a": "Selected config repository",
   "8619349a112de4e3": "mTalk Desktop",
   "6e7b13e85e075f50": [["label"], " に接続しました"],
@@ -9017,6 +9067,7 @@
   "2c8cee1ea2e04fdf": "Iv23...",
   "cf9b3f2f9b4b818a": "Code copied",
   "fbc74cf210629550": "Paste Cloudflare API token",
+  "e5c19108b5fbb34b": "Fleet links on this Mac",
   "f9f3f5a213e56730": "しない",
   "9c75ae23f1b323d3": "No endpoints",
   "37b0efe0fd4ad862": "Your mTalk Fleet",
@@ -9150,6 +9201,12 @@
   "c404674ac931b4cd": "接続しています…",
   "54a30779cf6fe4bf": "Connect Tunnel",
   "c1721cdac3a360db": "Use API token",
+  "3d291fc1679cc142": "Fleet links on this Mac",
+  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
+  "0637a117f285fe37": "This Mac was removed from the fleet",
+  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
+  "ca0801059c6c9172": "Joining…",
+  "e8f579df424e4e63": "Join fleet",
   "4f72af171206c3f1": "フリート内のMac",
   "3d1aa7cb13dfa072": [
     "Last synced: ",
@@ -9169,7 +9226,11 @@
   ],
   "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
   "90f46dbf8782cfde": "接続",
+  "235f25266f14adb6": "Removing…",
+  "809d555061380068": "Remove this Mac from fleet",
+  "111a44209dc6e701": "削除",
   "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
+  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "fa19d6dfe885a810": "標準",
   "82489df317cb56f7": "広い",
   "238e97d628be7d44": "全幅",
@@ -9183,6 +9244,23 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "デフォルトに設定",
   "6d49999f19231b80": "リセット",
+  "3ce7d56cd4d83618": "更新を確認できませんでした",
+  "7ec0981306bb10d9": "権限なし",
+  "b65827a0bb2842d9": "手動での更新が必要",
+  "7cac08589ea4b371": ["再起動開始から10分以内に", ["tag"], "で再接続しませんでした"],
+  "36baa30e2cdee77f": "不明なビルド",
+  "e778dff4aa4239fa": [["expected"], "ではなく", ["tag"], "で再接続しました"],
+  "7a61816c50d6bddc": "ダウンロードと準備が30分以内に完了しませんでした。更新はまだ進行中の可能性があります。",
+  "ba669606ba62f471": "先のアップデートが失敗したため開始しませんでした",
+  "ef55990f7990c126": [["machine"], ": ", ["failure"]],
+  "372031cc16c37dcf": [["machine"], "を", ["tag"], "に更新しました"],
+  "7bf50c83a87db019": "一部の更新に失敗しました",
+  "c363e2b0d865dea1": "更新が完了しました",
+  "c57cd18dd191ee6f": [
+    ["machine"],
+    "のアップデート中に接続が切れました。まだ完了する可能性があります。そのMacを確認してください。"
+  ],
+  "ee25a7aad06e36d9": "このウィンドウではすでに更新が実行されています",
   "792c8682c9b615f9": ["検索ホスト ", ["host"], " は接続されていません"],
   "d09fe10f1ddc68d8": "このMacのインデックスだけを表示しています。スリープ中のMacは検索ホストに接続できると表示されます。",
   "b629bfe449a2064e": "設定 → 環境 で接続するか、そこで別の検索ホストを選んでください。",
@@ -9205,6 +9283,7 @@
   "aadff9d26be44a59": "Cloning into your configured Fleet clone root.",
   "4b50c3c02cf4ac78": "Check git credentials and destination path.",
   "f8ed63026feaa650": "Clone from Fleet Repo Catalog",
+  "9e415f0ae5ad30e1": "プロバイダーの更新が中断されました",
   "76711c22a3f59fcb": "エラーレポートをコピーする際にクリップボード API を利用できませんでした。",
   "7a679c7892b828b7": "エラーレポートをクリップボードにコピーできませんでした。",
   "207c38a9d85f6d9a": "予期しないルーターエラーが発生しました。",
@@ -10283,7 +10362,6 @@
   "4740c38b2edd194d": "読み取り専用です。これらのサブエージェントはメッセージを受け付けません。",
   "5a0125dd9241cdec": "読み込んでいます…",
   "292cccd1075abd6e": "この呼び出しで開始されたサブエージェントの記録がプロバイダーにありません。",
-  "893bb44a7b9c9094": "更新",
   "9c1ae7fa9c9b2d0d": "以前のステップは表示されていません。",
   "19074843c7d134dc": "トランスクリプトはまだありません。",
   "fa0f26ad5ff3153c": "開く",
@@ -11588,6 +11666,7 @@
   "9bdfe3b2dfeb36f3": "環境に再接続しています。接続されたらもう一度お試しください。",
   "13e193600720c760": "サイドチャットが開始されていません",
   "730c223883093527": "添付されたスレッドは別のマシン上にあります",
+  "12fe2e1e946de12f": "メッセージを送信できませんでした。",
   "ea46833a09cc8dd7": "添付ファイルとコンテキストを削除してから、もう一度送信してください。",
   "d55b31cfbd775004": "サイドチャットを開始できませんでした。",
   "1bd98f59414358a4": "複数のモデルを開始する前に、このサーバーを更新してください。",
@@ -16071,6 +16150,7 @@
   ],
   "366db3049be070cc": "すべてのインターフェイスで公開されています。",
   "e296d3b314d1ec4c": "このマシンに限定されています。",
+  "2e1ecd142fba2473": "mTalkのバックグラウンドサービスに接続しています。共有はmtalk up --lanで管理してください。",
   "792ac45bbfe850bd": "この接続ではネットワークの公開設定を表示または変更できません。",
   "95fdc73f6ac30759": "リモートアクセスはすでに構成されています。ネットワークの公開設定は、サーバーを起動する場所で変更してください。",
   "a85d67300d52c648": "接続できるのはこのマシンだけです。リモートでペアリングするには、ループバック以外のホストで再起動してください。",
@@ -16118,7 +16198,6 @@
   "32ba54fde0d97929": "マップ",
   "b11c890761d84354": "リスト",
   "493685e264877b13": "アクセスを表示する対象",
-  "5b2287f7b10cfa2f": "オフライン",
   "03f150efa96ec728": "Windows に切り替え",
   "afc05571f465a89b": [
     "WSL バックエンドを起動できませんでした: ",
@@ -16719,6 +16798,11 @@
   "e39e295ef3422539": "アドレス",
   "cad025754d337625": "リンク日時",
   "1348ec7fbac528d1": "最終到達",
+  "18aebc8e2a7d376f": [
+    "To link from ",
+    ["label"],
+    ", turn on Fleet links on this Mac in Settings → Environments."
+  ],
   "c1bca9ffd214ed5b": ["このアプリには ", ["label"], " のリンクを読み取る権限がありません。"],
   "33eebd6e0005965c": [["label"], " のリンクを読み込めませんでした: ", ["error"]],
   "e0817800dcff657b": "リンクされた環境を読み込んでいます…",
@@ -16738,6 +16822,7 @@
     ]
   ],
   "5cba764120fbe2b0": "リモート環境を読み込めませんでした",
+  "ce5be1dde602b583": "Linked via fleet",
   "fef2638aa5e797f4": "エラー全体を表示",
   "66900542779613c5": ["「", ["font"], "」は等幅フォントではありません"],
   "dda62607690bac8e": "コードとターミナルには固定幅フォントが必要なため、現在のフォントを維持しました。",
@@ -17034,7 +17119,6 @@
   "3c308ae0ad70a2b1": "スレッドを右クリックすると、別ウィンドウで開けます。",
   "d5955ff43dc976f4": "スレッドのポップアウトウィンドウ",
   "8d64869059ad6f90": "ゲストリンク",
-  "1c1929d5704758d3": "リンクされた環境",
   "ad9aba10a0837534": "このサーバーの mTalk ホームにある workflows フォルダーのファイルから、複数ステップのワークフローを実行します。コマンドパレットから開けます。オフの間はそのフォルダーの内容は実行されず、実行はオンに戻るまで待機します。",
   "b43641ed4dc3539a": "ワークフロー",
   "1740c3938dd7faa9": "各ワークフローが履歴に残すスキップされた実行の数です。古いスキップされた実行は削除されます。何かを行った実行は常に残ります。",
@@ -17469,7 +17553,6 @@
   "ef0e6fc93fbefb08": [["name"], " をプロジェクトに追加"],
   "6d08f0285e2bbf34": "フォルダーを追加",
   "b7820a37d8ff1918": "このフォルダー内のリポジトリは、そこに置かれた時点でプロジェクトの一部になります。別の場所にあるリポジトリを取り込むには、フォルダーを追加してください。",
-  "111a44209dc6e701": "削除",
   "daafb41c2b3c066f": "ワークスペースファイルに記載",
   "2c5c798252f91fdc": "追加",
   "7e4d1ce9725c2327": "このプロジェクトのマシン上の任意の場所にあるリポジトリまたはフォルダーを追跡します。",
@@ -20721,6 +20804,7 @@
   "c5fe746ec731243f": "アクセシビリティ a11y スクリーンリーダー NVDA JAWS VoiceOver Orca ナレーター 音声 読み上げ メッセージ アクティビティ ステップ accessibility",
   "6a6e92b79568d715": "アクセシビリティ a11y スクリーンリーダー NVDA JAWS VoiceOver Orca ナレーター ウィンドウタイトル タブタイトル Alt+Tab タスクバー スレッド ステータス 順序 作業中 承認 accessibility",
   "88a0f175a2ee5030": "ベータ 共有 ゲスト 招待 リンク チームメイト 閲覧 T3 Connect トンネル beta share guest",
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "250a9fc4b7e8bbda": "ベータ ワークフロー 永続 実行 自動化 ステップ スケジュール webhook フォルダー beta workflow",
   "ad9c3407cab83d7a": "ワークフロー 履歴 保持 削除 古い スキップ 実行 webhook workflow history retention skipped runs",
   "7e4e0b984dd8e00d": "ベータ Tab 補完 次のメッセージを予測 Claude Codex ゴーストテキスト autocomplete",
@@ -20867,6 +20951,7 @@
   "918229b38ab2c831": "プレビュートンネル",
   "f3ad6fb1c4a347e5": "localhost ループバック ポートフォワーディング このデバイスで開く ブラウザ タブ ストリーミング セキュリティ port forwarding",
   "c9830652a255727f": "接続 サーバー バックエンド ローカル リモート アクセス 管理者 権限 スコープ ペアリングリンク QR コード 認可済みクライアント セッション 取り消し エンドポイント connections",
+  "1c1929d5704758d3": "リンクされた環境",
   "7a08bf5ecf7df3eb": "リンク ピア 別のマシン VPS エージェント そこで作業 引き継ぎ ペアリングコード link machine",
   "b1aab0016113493f": "追加 ペアリング バックエンド ホスト コード ssh 構成 エージェント トンネル 保存済み mtalk",
   "4bfcc5874edbfbc4": "負荷分散",
@@ -21184,6 +21269,7 @@
     " の変更内容"
   ],
   "bd552766bcbbe3b3": "デスクトップアプリ",
+  "b864aa7d6f1c8f49": "更新するとアプリとインストール済みのバックグラウンドサービスが再起動され、実行中のターンとターミナルが中断されます。",
   "d34613bf880c6c24": "更新する項目はありません",
   "9f1635a2f4fa4dad": [
     [
@@ -21260,11 +21346,9 @@
   "f938bb483eb3d189": "最後に再起動",
   "53b145325f3598ae": "そのマシンで mTalk を更新してください",
   "4a537961b4c9ed6d": "未接続",
-  "b65827a0bb2842d9": "手動での更新が必要",
   "034c3b83bc55849a": [["channel"], " チャネル"],
   "9e1ce5b0b20181ef": "オフ",
   "f484d07028f10b3b": "読み込み中",
-  "7ec0981306bb10d9": "権限なし",
   "2554fd24078d8752": "すでに更新中",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "安定版",
@@ -21493,9 +21577,9 @@
     ],
     "を更新しました"
   ],
+  "7cfdf0500df9d425": "すべて更新",
   "98fa843b3d894abe": [["items"], " を更新"],
   "e419a0d544b3220c": "更新を開始できませんでした",
-  "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": [["minutes"], " 分経っても復帰しません"],
   "2d7f09fb99b5c4a9": "更新は適用されませんでした",
   "fb49a0cc91a1046c": [
@@ -21505,7 +21589,6 @@
     ["version"],
     " をインストールしてください。"
   ],
-  "9e415f0ae5ad30e1": "プロバイダーの更新が中断されました",
   "aed147971ae54e39": "コピーできませんでした",
   "6f1987ad33d55517": [["label"], " の彩度と明度"],
   "7370efcc114209eb": [["label"], " の彩度"],
@@ -22373,10 +22456,13 @@
   "4f034ece7efed4f8": [["age"], "に確認"],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " クレジット"],
+  "80dc9f43cb069120": ["アカウントのある Mac：", ["macs"]],
   "a5a194329ff11ad4": [["requests"], " 件のリクエスト"],
   "c3620fb6a54d6321": [["failures"], " 件失敗"],
   "d33ab425ff18035f": [["time"], " までクールダウン中"],
   "1d1ff1445a04f5c0": [["mac"], "の", ["hub"], "で管理"],
+  "d84506957044dd87": "アカウントの順序を保存するには、設定で使用量ホストを選択してください。",
+  "b7ab751b843ff425": "順序をリセット",
   "6fe98493d2697fb2": "エラー全文",
   "376623eb0aa062f3": "このMacで検出",
   "3bccd13defab6f9a": "このMacにハブが見つかりません",
@@ -22388,6 +22474,7 @@
   "f985e24dcc1875f3": "検索",
   "cdc7a3a82a76aa69": "このデバイスから接続中",
   "d9804a767d3ca658": "このデバイスから未接続",
+  "8a69b50605f341b7": "優先する収集元です。利用できない場合は、他の接続中の Mac が引き継ぎます。",
   "01fc9b053ea83a67": "使用量ホスト",
   "bba2028df2049381": "使用量ソースが未設定です",
   "52157f25f5f28f68": "使用量ホストに設定",
@@ -22429,6 +22516,21 @@
     },
     " はこのデバイスから接続されていません。"
   ],
+  "467835d8037c5995": [
+    "使用量ホスト ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " には収集済みのスナップショットがまだありません。直接取得した値を表示しています。"
+  ],
+  "a4865eb9cdfdeced": [
+    "優先する使用量ホスト：",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "c83302e59dd9c71f": "対応済みにする",
   "011537ed3f87cd51": "実行途中で停止",
   "d0fe5996014534de": "完了し、あなたの返信を待っています",
@@ -22449,12 +22551,59 @@
   "fc7078196d0bb164": "その後に更新あり",
   "f049a7ca2f1b73aa": "一部のスレッドの情報を取得できません。更新では利用可能なスレッドを使用します。",
   "d9d84aa7a0a9bc8e": "更新できませんでした · 再試行",
+  "868ae64de04a02d0": "不明なマシン",
+  "3003b34df3925477": "作業内容を説明",
+  "39d76f5a08dd7421": "まとめて進めたい作業を説明してください。既存のスレッドを取り込み、新しいスレッドを提案します。",
+  "b21aed43654864d9": "計画中…",
+  "38e2fdb2b5a886e6": "再計画",
+  "08740fae0a815d59": "ワークストリームを計画",
+  "54d460870b1e99f7": "ワークストリーム名",
+  "27a6e06e182035ad": ["現在 ", ["name"], " に所属"],
+  "6e877b0f8c1cf78e": "未分類",
+  "174763114fd866f4": "マシンとプロジェクト",
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "ワークストリームを作成",
+        "one": ["作成して ", ["count"], " 件のスレッドを開始"],
+        "other": ["作成して ", ["count"], " 件のスレッドを開始"]
+      }
+    ]
+  ],
+  "ebddf131bfc65586": "ワークストリームを構築",
+  "078934222ed4a3b5": "計画できませんでした。もう一度お試しください。",
+  "a63107b4854b483c": "まとめる既存のスレッド",
+  "4db7ef57f6497f49": "開始する新しいスレッド",
+  "8ecaf5e0474f6e49": "このプロジェクトで使うモデルがまだわかりません。別のプロジェクトを選ぶか、先にそこでスレッドを開始してください。",
+  "63eedc1b20c24777": "一部が完了しませんでした。もう一度作成して残りを完了してください。",
+  "93578cfe5d20a3bc": "送信先",
+  "596b38c2805d5eea": ["送信先: ", ["title"]],
+  "5a436fcb8cbcf874": "送信先: 新しいスレッド",
+  "44550bc155701fc3": "送信先: 自動",
+  "8d81ee48e9646bb0": [["machine"], " 上 · 開く"],
+  "ab7b34934fb1e897": "回答 · 開く",
+  "1020382de8eae1b5": "たった今返信",
+  "c07d238c71006bf3": "利用できるマシンがありません。",
+  "d919e993fe8f4827": "入力欄のプロジェクトを開けませんでした。",
+  "6430894448fc780e": "入力欄を準備中…",
+  "c4edac8515496581": "再読み込み後に添付ファイルを復元できませんでした。再試行する前にもう一度添付してください。",
   "2754dc753fea2d3f": "更新または送信できませんでした。メッセージは保持されています。マシンの接続を確認して再試行してください。",
+  "7c045ce5d700a836": "送信先を選択中…",
+  "58a56cb3f0905132": "さらに表示",
+  "6b6100678b3fbe8b": "すべて閉じる",
+  "b43671ea2958dedb": "自動 · スレッドを選びます",
+  "467acaea17067f16": "新しいスレッド · 新しいワークツリー",
   "ed686cadc48fdc2f": "ワークストリームの概要",
   "97b6613a1433e7ae": "ワークストリームチャット",
   "4342faa54021db6c": "メンバースレッド",
   "df90d4d6a10d90a4": "ワークストリームパネル",
   "5db03421972e0118": "ワークストリームに戻る",
+  "478f65e4906c0b36": [["count"], " 件あなたの番"],
+  "59c1c9bd18e599d1": [["count"], " 件エージェント"],
+  "c69d454b583b49af": [["count"], " 件レビュアー"],
+  "3940594b5eb80f3b": [["count"], " 件保留"],
   "53ae11ac35051433": ["+", ["count"], "件"],
   "ce890f68539f2ecf": [
     [
@@ -22474,8 +22623,30 @@
   "7e9597ce9230a6f0": [["count"], "件レビュー中"],
   "dcb47916fc66aaf5": "あなたの対応待ちはありません",
   "1b82ee50bfc5832c": ["仕事 ", ["work"], " 件 · 個人チャット ", ["personal"], " 件"],
-  "cd5ecc149906cb2e": "マージ可能",
+  "9041f14c70ef94a2": [["first"], " +", ["more"]],
+  "9e116fcf78caf6e2": [["who"], "が変更をリクエスト（", ["age"], "）"],
+  "3adbd99b57008446": [["who"], "が変更をリクエスト"],
+  "8b50d2597caf5129": [["who"], "が承認（", ["age"], "）"],
+  "e5f59b1915e2b1a3": [["who"], "が承認"],
+  "1f2b932725379ad1": ["再レビュー: ", ["who"]],
+  "a49b4013066ddbec": [["who"], "がコメント"],
+  "3b6fcba6437fa03e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["未解決のスレッド ", ["count"], " 件"]
+      }
+    ]
+  ],
+  "0ca42c0836aa5bd9": ["最終返信 ", ["age"]],
+  "2103c3b9542df592": ["残り ", ["count"], " 人待ち"],
+  "cc9ee86a7baf4161": "まだ誰も着手していません",
   "0b660b4c9402a2cf": "レビュー依頼なし",
+  "e4069c27c3532b77": "チェック実行中",
+  "8541ee7487bb5c9c": ["リクエスト（", ["age"], "）"],
+  "9688e05bb0bb7906": ["チェック成功（", ["age"], "）"],
+  "cd5ecc149906cb2e": "マージ可能",
   "0f5c1ca5849caee7": "マージキュー内",
   "92617445df45747f": "自動マージ有効",
   "f38f5c24204e0fb4": ["#", ["number"], " 待ち"],
@@ -22483,8 +22654,6 @@
   "d4383f40e91b1b0c": [["who"], " 待ち"],
   "f74db8433b1cf6bc": [["count"], "件未開始"],
   "360aa953c41c21a4": [["who"], "が承認"],
-  "1f2b932725379ad1": ["再レビュー: ", ["who"]],
-  "a49b4013066ddbec": [["who"], "がコメント"],
   "0c74d1bfbb308dbd": "回答",
   "9a726dafca1759f6": "返信",
   "7700d806e48c0ee4": "Babysitを開始",
@@ -22498,7 +22667,6 @@
   "4d4500cb5e897a55": "誰の番でもない",
   "631a90282fcb01a8": [["label"], " · #", ["number"]],
   "79fd4f836a7a9100": [["label"], " · ", ["title"]],
-  "9041f14c70ef94a2": [["first"], " +", ["more"]],
   "b52843cd3703a342": "分類と要約には Luna、Haiku、Hydrogen のいずれかが必要です。ワークストリームチャットは既定のモデルを使用します。設定 → プロバイダーで Codex、Claude、Antigravity のいずれかにサインインしてください。",
   "f6ce0f90b214fab8": "プロバイダーを開く",
   "1e51c0120ff54600": "このデバイスでは Workstreams を表示できますが、並べ替えはできません。",
@@ -22506,8 +22674,21 @@
   "7de6cc7b1fe0d9e6": "スレッド",
   "2984f2fc750478b4": "Workstreams",
   "90054b1137a7d76c": "ゴール",
+  "14d958ce0d50c36e": "古い終了済みスレッドは「スレッド → 終了済み」にあります。",
+  "d33d071043767913": "未分類のスレッド",
+  "9ae56e284156fbb8": [["name"], " に追加"],
   "9fe82cc5ff72fe82": "折りたたむ",
   "73e8b461a9d43596": "展開",
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件のスレッド"],
+        "other": [["count"], " 件のスレッド"]
+      }
+    ]
+  ],
   "651d5035564b9875": [
     [
       "count",
@@ -22519,16 +22700,16 @@
     ]
   ],
   "380d48f3e9be747f": ["次: ", ["step"]],
+  "e20d7c867c0e1d18": "ゴール",
   "9a471246c0b75e69": "サブエージェント",
   "f0c8cd32a10c7a07": "ズームレベル",
+  "26ea1bc60a71e117": "あなたの対応待ち",
+  "7f1082592a6bbccd": "一部のスレッドを移動できませんでした。マシンがオフラインの可能性があります。",
+  "e9582dee1da6d8e4": "提案",
+  "144ec2364530113a": "同じプロジェクト",
   "10f4566c6157032b": "取り組んでいること",
   "4d10b2fb5bf1d0a6": "進行中のゴールはありません。",
-  "e20d7c867c0e1d18": "ゴール",
-  "14d958ce0d50c36e": "古い終了済みスレッドは「スレッド → 終了済み」にあります。",
-  "d33d071043767913": "未分類のスレッド",
   "d1ac8ccdea822f1b": "このマシンはオフラインです。",
-  "174763114fd866f4": "マシンとプロジェクト",
-  "868ae64de04a02d0": "不明なマシン",
   "93a7541b8c51667c": "このワークストリームで新しいスレッド",
   "00ddc8ec9a0160a1": "最初のメッセージを送信すると、下書きがワークストリームに加わります。",
   "391dace978fc4877": "下書きを開く",
@@ -22540,9 +22721,7 @@
   "5cd3e0924527c904": "オフラインまたは読み取り専用",
   "4e32b887d18eea33": "ワークストリームの名前を変更",
   "49654d48addaa354": "ワークストリームに移動",
-  "6e877b0f8c1cf78e": "未分類",
   "3a48db312187f1d0": ["スレッドが移動する元のワークストリーム: ", ["names"]],
-  "54d460870b1e99f7": "ワークストリーム名",
   "586fb20f5f179d99": "新しいワークストリーム名",
   "d1fa3e1fa9101516": [
     ["total"],
@@ -22562,14 +22741,8 @@
   "7b0aa21dde485b57": "開く",
   "b18e3e588eda37c4": "承認済み",
   "00fc5b2c45e1e66c": "チェック失敗",
-  "e4069c27c3532b77": "チェック実行中",
   "f932f388907dace5": "チェック成功",
   "e1609479ef833e4e": "競合",
-  "478f65e4906c0b36": [["count"], " 件あなたの番"],
-  "59c1c9bd18e599d1": [["count"], " 件エージェント"],
-  "c69d454b583b49af": [["count"], " 件レビュアー"],
-  "3940594b5eb80f3b": [["count"], " 件保留"],
-  "26ea1bc60a71e117": "あなたの対応待ち",
   "8191a8fb7cc02b4e": "調査",
   "4c09504408a534d0": "深掘り",
   "fa438143f76c22de": "設計",
@@ -22631,6 +22804,7 @@
   "9b20df3e21a3d401": "名前を変更",
   "2d4f77c0b2e47381": "読み込み済みのスレッドに見つかりませんでした。",
   "6b3b8f1683f53377": "スレッドは開きましたが、ワークストリームに追加できませんでした。",
+  "2732d4869befee21": [["age"], ["suffix"], "に返信"],
   "7947c4157ecd8e42": "もう回答できません · スレッドを開く",
   "1015aa641f016f8c": "プランの準備完了 · スレッドを開く",
   "a6d2ad59d3caf16a": "ゲストのメッセージ · スレッドを開く",
@@ -22678,9 +22852,13 @@
   "60206b214ef7df04": "ワークストリームに移動…",
   "4dc2eb1065b3038b": ["送信できませんでした：", ["reason"]],
   "5fd3e9d8430ef53c": "キュー待ち",
+  "c753b395e506abbe": [["title"], " を開始"],
+  "2a26335c48e055e5": "ここで回答",
   "4aa21a5ca1af5b03": ["送信先: ", ["title"]],
   "a2fb46d364d13cc7": "書いたとおりに送信",
   "0e6e74bc27e11313": "ワークストリームが作成",
+  "3a3852c2173654c4": ["添付ファイル数: ", ["count"]],
+  "76dffe07406d969f": "現在のターンの後に送信待ち",
   "32722a4a110dd535": "最も近い候補",
   "1a53c1391b2ee2ed": "Workstreams",
   "f76808db77c3da90": "このデバイスで Luna、Haiku、または Hydrogen を使い、関連スレッドの分類と概要の作成を行います。",
@@ -22836,181 +23014,5 @@
   "8a7fde7c3ead39fc": "レビューガイドの準備ができました",
   "6d7f7e9d1c304fbf": "レビューガイドの作成に失敗しました",
   "3c0251c48f1b09b1": "ガイドを開く",
-  "f105ebba00bd4f07": "レビューガイドを開始できませんでした",
-  "dd0d13afb0d894f2": [["label"], " は ", ["time"], " にリセット、以降未取得"],
-  "37666f923f5c0a7b": [["time"], " 時点"],
-  "0124224f61475edb": [["time"], " 時点", " · ", ["mac"], " は未接続"],
-  "d5841ca951e154b3": [
-    ["time"],
-    " 時点",
-    " · ",
-    ["mac"],
-    " は確認を一時停止中（ロック中、バッテリー駆動、またはアイドル）"
-  ],
-  "b60b78635bffafaa": [["time"], " 時点 · ", ["mac"], " は ", ["since"], " から到達不能"],
-  "80dc9f43cb069120": ["アカウントのある Mac：", ["macs"]],
-  "8a69b50605f341b7": "優先する収集元です。利用できない場合は、他の接続中の Mac が引き継ぎます。",
-  "a4865eb9cdfdeced": [
-    "優先する使用量ホスト：",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "467835d8037c5995": [
-    "使用量ホスト ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " には収集済みのスナップショットがまだありません。直接取得した値を表示しています。"
-  ],
-  "b7ab751b843ff425": "順序をリセット",
-  "d84506957044dd87": "アカウントの順序を保存するには、設定で使用量ホストを選択してください。",
-  "12fe2e1e946de12f": "メッセージを送信できませんでした。",
-  "93578cfe5d20a3bc": "送信先",
-  "596b38c2805d5eea": ["送信先: ", ["title"]],
-  "5a436fcb8cbcf874": "送信先: 新しいスレッド",
-  "44550bc155701fc3": "送信先: 自動",
-  "8d81ee48e9646bb0": [["machine"], " 上 · 開く"],
-  "ab7b34934fb1e897": "回答 · 開く",
-  "1020382de8eae1b5": "たった今返信",
-  "7c045ce5d700a836": "送信先を選択中…",
-  "58a56cb3f0905132": "さらに表示",
-  "b43671ea2958dedb": "自動 · スレッドを選びます",
-  "c753b395e506abbe": [["title"], " を開始"],
-  "2a26335c48e055e5": "ここで回答",
-  "76dffe07406d969f": "現在のターンの後に送信待ち",
-  "c07d238c71006bf3": "利用できるマシンがありません。",
-  "d919e993fe8f4827": "入力欄のプロジェクトを開けませんでした。",
-  "6430894448fc780e": "入力欄を準備中…",
-  "6b6100678b3fbe8b": "すべて閉じる",
-  "467acaea17067f16": "新しいスレッド · 新しいワークツリー",
-  "3a3852c2173654c4": ["添付ファイル数: ", ["count"]],
-  "c4edac8515496581": "再読み込み後に添付ファイルを復元できませんでした。再試行する前にもう一度添付してください。",
-  "2732d4869befee21": [["age"], ["suffix"], "に返信"],
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "8ade96131db0caf5": [
-    "Use the automatic search host? If another Mac is chosen, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
-  "41c6d3ee349648fe": "Search host (automatic)",
-  "89c133b9421d4e2d": "Use automatic",
-  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
-  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
-  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
-  "6a2fc01e2da20953": [
-    "Remove ",
-    ["label"],
-    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
-  ],
-  "a565bb14fc659479": "Removed this Mac from the fleet",
-  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
-  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
-  "326b6374b14171ef": "Rejoined the fleet",
-  "198498b7cfbdf767": "Could not rejoin the fleet",
-  "9883da8cda4e5a19": "Could not update fleet links setting",
-  "e5c19108b5fbb34b": "Fleet links on this Mac",
-  "5b7851c25acdca4e": "This Mac",
-  "3d291fc1679cc142": "Fleet links on this Mac",
-  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
-  "0637a117f285fe37": "This Mac was removed from the fleet",
-  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
-  "ca0801059c6c9172": "Joining…",
-  "e8f579df424e4e63": "Join fleet",
-  "235f25266f14adb6": "Removing…",
-  "809d555061380068": "Remove this Mac from fleet",
-  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
-  "18aebc8e2a7d376f": [
-    "To link from ",
-    ["label"],
-    ", turn on Fleet links on this Mac in Settings → Environments."
-  ],
-  "ce5be1dde602b583": "Linked via fleet",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "9b18eb341dd0ce83": "更新するとアプリとインストール済みのバックグラウンドサービスが再起動され、実行中のターンとターミナルが中断されます。",
-  "2e1ecd142fba2473": "mTalkのバックグラウンドサービスに接続しています。共有はmtalk up --lanで管理してください。",
-  "9e116fcf78caf6e2": [["who"], "が変更をリクエスト（", ["age"], "）"],
-  "3adbd99b57008446": [["who"], "が変更をリクエスト"],
-  "8b50d2597caf5129": [["who"], "が承認（", ["age"], "）"],
-  "e5f59b1915e2b1a3": [["who"], "が承認"],
-  "3b6fcba6437fa03e": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["未解決のスレッド ", ["count"], " 件"]
-      }
-    ]
-  ],
-  "0ca42c0836aa5bd9": ["最終返信 ", ["age"]],
-  "2103c3b9542df592": ["残り ", ["count"], " 人待ち"],
-  "cc9ee86a7baf4161": "まだ誰も着手していません",
-  "8541ee7487bb5c9c": ["リクエスト（", ["age"], "）"],
-  "9688e05bb0bb7906": ["チェック成功（", ["age"], "）"],
-  "9ae56e284156fbb8": [["name"], " に追加"],
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " 件のスレッド"],
-        "other": [["count"], " 件のスレッド"]
-      }
-    ]
-  ],
-  "7f1082592a6bbccd": "一部のスレッドを移動できませんでした。マシンがオフラインの可能性があります。",
-  "e9582dee1da6d8e4": "提案",
-  "144ec2364530113a": "同じプロジェクト",
-  "3003b34df3925477": "作業内容を説明",
-  "39d76f5a08dd7421": "まとめて進めたい作業を説明してください。既存のスレッドを取り込み、新しいスレッドを提案します。",
-  "b21aed43654864d9": "計画中…",
-  "38e2fdb2b5a886e6": "再計画",
-  "08740fae0a815d59": "ワークストリームを計画",
-  "27a6e06e182035ad": ["現在 ", ["name"], " に所属"],
-  "03772a86f19f9037": [
-    [
-      "count",
-      "plural",
-      {
-        "=0": "ワークストリームを作成",
-        "one": ["作成して ", ["count"], " 件のスレッドを開始"],
-        "other": ["作成して ", ["count"], " 件のスレッドを開始"]
-      }
-    ]
-  ],
-  "ebddf131bfc65586": "ワークストリームを構築",
-  "078934222ed4a3b5": "計画できませんでした。もう一度お試しください。",
-  "a63107b4854b483c": "まとめる既存のスレッド",
-  "4db7ef57f6497f49": "開始する新しいスレッド",
-  "63eedc1b20c24777": "一部が完了しませんでした。もう一度作成して残りを完了してください。",
-  "3ce7d56cd4d83618": "更新を確認できませんでした",
-  "7cac08589ea4b371": ["再起動開始から10分以内に", ["tag"], "で再接続しませんでした"],
-  "36baa30e2cdee77f": "不明なビルド",
-  "e778dff4aa4239fa": [["expected"], "ではなく", ["tag"], "で再接続しました"],
-  "7a61816c50d6bddc": "ダウンロードと準備が30分以内に完了しませんでした。更新はまだ進行中の可能性があります。",
-  "ba669606ba62f471": "先のアップデートが失敗したため開始しませんでした",
-  "372031cc16c37dcf": [["machine"], "を", ["tag"], "に更新しました"],
-  "7bf50c83a87db019": "一部の更新に失敗しました",
-  "c363e2b0d865dea1": "更新が完了しました",
-  "c57cd18dd191ee6f": [
-    ["machine"],
-    "のアップデート中に接続が切れました。まだ完了する可能性があります。そのMacを確認してください。"
-  ],
-  "ee25a7aad06e36d9": "このウィンドウではすでに更新が実行されています",
-  "b864aa7d6f1c8f49": "更新するとアプリとインストール済みのバックグラウンドサービスが再起動され、実行中のターンとターミナルが中断されます。",
-  "7cfdf0500df9d425": "すべて更新",
-  "8ecaf5e0474f6e49": "このプロジェクトで使うモデルがまだわかりません。別のプロジェクトを選ぶか、先にそこでスレッドを開始してください。",
-  "f602cd741f434ff1": "アップデートログを読み込めませんでした。",
-  "64579675536418bf": "ログを隠す",
-  "3a374723d809ce08": "ログを表示",
-  "7682ac78ecd597bc": "アップデートログを読み込み中…",
-  "12be78f00db1b0ab": "この Mac にはまだアップデートログが記録されていません。",
-  "d4e1da87ea9f357f": "最新のエントリ"
+  "f105ebba00bd4f07": "レビューガイドを開始できませんでした"
 }

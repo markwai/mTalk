@@ -10,6 +10,7 @@ import {
   type PullRequestFilterOption,
 } from "./PullRequestListFilters";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { EnvironmentName } from "../EnvironmentName";
 
 export function PullRequestCompactFilterMenu<Value extends string>({
   label,
@@ -60,7 +61,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
           </>
         ) : (
           <>
-            <span className="truncate">{current.label}</span>
+            <EnvironmentName environmentId={current.environmentId} label={current.label} />
             <ChevronDownIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />
           </>
         )}
@@ -77,7 +78,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <PullRequestFilterOptionIcon option={option} />
-                  {option.label}
+                  <EnvironmentName environmentId={option.environmentId} label={option.label} />
                 </span>
               </MenuRadioItem>
             );

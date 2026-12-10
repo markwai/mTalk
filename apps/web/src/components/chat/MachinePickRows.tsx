@@ -3,6 +3,7 @@ import { T, useGT } from "gt-react";
 
 import type { EnvironmentOption } from "../BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import type { MachinePickControl } from "./useComposerMachinePick";
 
 /** A machine in the picker: its name, and why it cannot take the thread or that it links on send. */
@@ -13,7 +14,7 @@ export function MachinePickRowBody(props: { readonly row: MachinePickRow }) {
     <span className="flex min-w-0 flex-col gap-0.5">
       <span className="flex min-w-0 items-center gap-1.5">
         <EnvironmentMachineIcon aria-hidden kind={row.machine} className="size-3 shrink-0" />
-        <span className="min-w-0 truncate">{row.label}</span>
+        <EnvironmentName environmentId={row.environmentId} label={row.label} />
       </span>
       {row.reason !== null || row.linksOnSend ? (
         <span className="ps-4.5 text-muted-foreground text-xs">
@@ -39,7 +40,7 @@ export function MachinePickCurrentBody(props: {
         kind={props.current?.machine ?? "server"}
         className="size-3 shrink-0"
       />
-      <span className="min-w-0 truncate">{label}</span>
+      <EnvironmentName environmentId={props.current?.environmentId} label={label} />
       {ambiguous ? (
         <span className="shrink-0 text-muted-foreground text-xs">
           <T>Current</T>

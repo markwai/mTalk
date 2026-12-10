@@ -6,6 +6,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { observeResize } from "../../lib/observeResize";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { EnvironmentName } from "../../components/EnvironmentName";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { Button } from "../../components/ui/button";
@@ -187,7 +188,10 @@ export function ProjectParityList({ description }: { description: string }) {
                               setSaved(next);
                             }}
                           >
-                            {machine.label}
+                            <EnvironmentName
+                              environmentId={machine.environmentId}
+                              label={machine.label}
+                            />
                           </MenuItem>
                         ))}
                     </div>
@@ -199,10 +203,10 @@ export function ProjectParityList({ description }: { description: string }) {
           {shown.map((machine) => (
             <div key={machine.environmentId} className="min-w-0">
               <SharedTooltipTrigger
-                render={<span className="block truncate" />}
+                render={<span className="flex min-w-0 items-center" />}
                 label={machine.label}
               >
-                {machine.label}
+                <EnvironmentName environmentId={machine.environmentId} label={machine.label} />
               </SharedTooltipTrigger>
               {machine.connection.phase !== "connected" ? (
                 <span className="block">

@@ -26,6 +26,7 @@ import {
   SelectItem,
 } from "../../components/ui/select";
 import { Button } from "../../components/ui/button";
+import { EnvironmentHereBadge } from "../../components/EnvironmentName";
 import { useWorkstreamDrafts } from "./actionState";
 export function NewWorkstreamThread({
   workstream,
@@ -114,19 +115,29 @@ export function NewWorkstreamThread({
           >
             <SelectTrigger aria-label={gt`Machine and project`}>
               <SelectValue>
-                {selectedProject?.title} ·{" "}
-                {(selectedProject
-                  ? environments.presentationById.get(selectedProject.environmentId)?.entry.target
-                      .label
-                  : undefined) ?? gt`Unknown machine`}
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <span className="min-w-0 truncate">
+                    {selectedProject?.title} ·{" "}
+                    {(selectedProject
+                      ? environments.presentationById.get(selectedProject.environmentId)?.entry
+                          .target.label
+                      : undefined) ?? gt`Unknown machine`}
+                  </span>
+                  <EnvironmentHereBadge environmentId={selectedProject?.environmentId} />
+                </span>
               </SelectValue>
             </SelectTrigger>
             <SelectPopup>
               {available.map((p) => (
                 <SelectItem key={`${p.environmentId}:${p.id}`} value={`${p.environmentId}:${p.id}`}>
-                  {p.title} ·{" "}
-                  {environments.presentationById.get(p.environmentId)?.entry.target.label ??
-                    gt`Unknown machine`}
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <span className="min-w-0 truncate">
+                      {p.title} ·{" "}
+                      {environments.presentationById.get(p.environmentId)?.entry.target.label ??
+                        gt`Unknown machine`}
+                    </span>
+                    <EnvironmentHereBadge environmentId={p.environmentId} />
+                  </span>
                 </SelectItem>
               ))}
             </SelectPopup>

@@ -70,6 +70,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { connectionPhaseDotClassName } from "../ConnectionStatusDot";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentHereBadge } from "../EnvironmentName";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -2207,8 +2208,11 @@ const FleetScene = memo(function FleetScene({
                 />
               </span>
               <span className={cn("min-w-0 flex-1 pr-1.5", dimmed && "opacity-70")}>
-                <span className="line-clamp-2 text-xs leading-4 font-semibold [overflow-wrap:anywhere]">
-                  {node.label}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="line-clamp-2 min-w-0 text-xs leading-4 font-semibold [overflow-wrap:anywhere]">
+                    {node.label}
+                  </span>
+                  <EnvironmentHereBadge environmentId={node.environmentId} />
                 </span>
                 <span
                   className={cn(

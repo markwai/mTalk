@@ -65,11 +65,13 @@ import { resolveFilterOptions } from "./pullRequestListOptions";
 import { PullRequestActorAvatar } from "./pullRequestPresentation";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { EnvironmentName } from "../EnvironmentName";
 import type { Unresolved } from "~/i18n/messages";
 
 export interface PullRequestFilterOption<Value extends string> {
   readonly value: Value;
   readonly label: string;
+  readonly environmentId?: EnvironmentId;
   readonly Icon: ElementType<{ className?: string }>;
   readonly project?: ProjectFaviconProject;
   readonly unavailable?: string | undefined;
@@ -232,7 +234,11 @@ function PullRequestFilterRadioGroup<Value extends string>({
           >
             <span className="flex min-w-0 items-center gap-2">
               <PullRequestFilterOptionIcon option={option} />
-              <span className="min-w-0 flex-1 truncate">{option.label}</span>
+              <EnvironmentName
+                environmentId={option.environmentId}
+                label={option.label}
+                className="flex-1"
+              />
               {option.unavailable ? (
                 <span className="shrink-0">· {gt({ context: "filter option" })`Unavailable`}</span>
               ) : null}
@@ -265,9 +271,11 @@ export function PullRequestFilterRadioSubmenu<Value extends string>({
       <MenuSubTrigger>
         <PullRequestFilterOptionIcon option={current} />
         <span className="flex-1">{label}</span>
-        <span className="min-w-0 max-w-32 truncate text-xs text-muted-foreground">
-          {current.label}
-        </span>
+        <EnvironmentName
+          environmentId={current.environmentId}
+          label={current.label}
+          className="max-w-40 text-xs text-muted-foreground"
+        />
       </MenuSubTrigger>
       <MenuSubPopup>
         <PullRequestFilterRadioGroup

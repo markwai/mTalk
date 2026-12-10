@@ -9,6 +9,7 @@ import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import { SettingsGroup } from "./SettingsGroup";
@@ -26,6 +27,7 @@ import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ScopeChoice {
+  environmentId?: EnvironmentId;
   label: string;
   secondary?: string;
   icon: ReactNode;
@@ -79,6 +81,7 @@ export function SettingsScopeNotice({
                 secondary: member.environmentId,
               };
           return {
+            environmentId: member.environmentId,
             label: primary,
             secondary: [secondary, member.workspaceRoot].filter(Boolean).join(" · "),
             icon: environmentIcon(environment),
@@ -115,6 +118,7 @@ export function SettingsScopeNotice({
               .map((entry) => {
                 const { primary, secondary } = settingsScopeEnvironmentLabels(entry, environments);
                 return {
+                  environmentId: entry.environmentId,
                   label: primary,
                   secondary: secondary || settingsScopeEnvironmentAddress(entry),
                   icon: environmentIcon(entry),
@@ -153,7 +157,9 @@ export function SettingsScopeNotice({
       >
         {choice.icon}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{choice.label}</span>
+          <span className="flex min-w-0 items-center text-sm font-medium">
+            <EnvironmentName environmentId={choice.environmentId} label={choice.label} />
+          </span>
           {choice.secondary ? (
             <SharedTooltipTrigger
               render={<span className="block truncate text-xs text-muted-foreground" />}

@@ -1,19 +1,26 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   type ConnectionTarget,
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
 } from "@t3tools/client-runtime/connection";
-import type { DesktopSshEnvironmentTarget, EnvironmentMachineKind } from "@t3tools/contracts";
+import type {
+  DesktopSshEnvironmentTarget,
+  EnvironmentId,
+  EnvironmentMachineKind,
+} from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { msg, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
+import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): string {
@@ -27,9 +34,10 @@ export function environmentTransportLabel(
   environment: EnvironmentPresentation,
   activeTarget: ConnectionTarget | null = null,
   resolve: MessageResolver = m,
+  isClientHost = environment.entry.target._tag === "PrimaryConnectionTarget",
 ): string {
   const { entry } = environment;
-  if (entry.target._tag === "PrimaryConnectionTarget") return resolve(msg("This machine"));
+  if (isClientHost) return resolve(msg("This machine"));
   const routes = connectionRoutes(entry);
   if (routes.length > 1) {
     const active =
@@ -56,6 +64,7 @@ export function environmentTransportLabel(
 
 export function useEnvironmentTransportLabel(environment: EnvironmentPresentation): string {
   const prepared = usePreparedConnection(environment.environmentId);
+  const isClientHost = useAtomValue(clientHostEnvironmentAtom(environment.environmentId));
   const resolve = useMessages();
   return environmentTransportLabel(
     environment,
@@ -63,6 +72,7 @@ export function useEnvironmentTransportLabel(environment: EnvironmentPresentatio
       ? prepared.value.target
       : null,
     resolve,
+    isClientHost,
   );
 }
 
@@ -73,6 +83,7 @@ export function EnvironmentTransportLabel(props: {
 }
 
 export function EnvironmentRow({
+  environmentId,
   kind,
   label,
   subtitle,
@@ -82,6 +93,7 @@ export function EnvironmentRow({
   className,
   children,
 }: {
+  readonly environmentId?: EnvironmentId;
   readonly kind: EnvironmentMachineKind;
   readonly label: string;
   readonly subtitle: ReactNode;
@@ -105,7 +117,9 @@ export function EnvironmentRow({
         className={cn("size-4 text-muted-foreground", dimmed && "opacity-60")}
       />
       <div className={cn("min-w-0", dimmed && "opacity-60")}>
-        <p className="truncate text-sm font-medium text-foreground">{label}</p>
+        <p className="flex min-w-0 items-center text-sm font-medium text-foreground">
+          <EnvironmentName environmentId={environmentId} label={label} />
+        </p>
         <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
         {below}
       </div>

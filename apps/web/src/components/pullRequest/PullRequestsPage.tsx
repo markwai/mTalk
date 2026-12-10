@@ -1410,6 +1410,7 @@ export function PullRequestsPage() {
     { value: "", label: gt`All servers`, Icon: LayersIcon },
     ...capableEnvironments.map((environment) => ({
       value: environment.environmentId,
+      environmentId: environment.environmentId,
       label: environment.label,
       Icon: environmentMachineIcon(resolveEnvironmentMachineKind(environment.serverConfig)),
     })),

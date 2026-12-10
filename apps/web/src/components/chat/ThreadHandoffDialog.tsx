@@ -6,7 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -15,6 +15,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { threadHandoffDialogThreadAtom, threadHandoffEnvironment } from "~/state/threadHandoff";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -152,9 +153,7 @@ function ThreadHandoffDialog({
                         kind={machines.get(option.environmentId) ?? "server"}
                         className="size-3.5 shrink-0"
                       />
-                      <span className="truncate">
-                        <Var>{option.label}</Var>
-                      </span>
+                      <EnvironmentName environmentId={option.environmentId} label={option.label} />
                     </span>
                     {option.reason === null ? null : (
                       <span className="text-muted-foreground text-xs">{option.reason}</span>

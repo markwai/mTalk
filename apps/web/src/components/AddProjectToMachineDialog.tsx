@@ -45,6 +45,7 @@ import { projectEnvironment } from "../state/projects";
 import { useDebouncedValue } from "../state/queries";
 import { useEnvironmentQuery } from "../state/query";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import { EnvironmentHereBadge, EnvironmentName } from "./EnvironmentName";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import {
@@ -308,7 +309,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     kind={resolveEnvironmentMachineKind(source?.serverConfig ?? null)}
                     className="size-3.5 shrink-0"
                   />
-                  <span className="truncate">{source?.label ?? gt`This machine`}</span>
+                  <EnvironmentName
+                    environmentId={source?.environmentId}
+                    label={source?.label ?? gt`This machine`}
+                  />
                 </span>
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
                   <MiddleTruncate value={project?.workspaceRoot ?? ""} />
@@ -349,13 +353,14 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                         <EnvironmentMachineIcon kind={target.machine} className="size-3.5" />
                       ) : null}
                       <SelectValue />
+                      <EnvironmentHereBadge environmentId={target?.environmentId} />
                     </SelectTrigger>
                     <SelectPopup>
                       {targets.map((t) => (
                         <SelectItem key={t.environmentId} value={t.environmentId}>
-                          <span className="inline-flex items-center gap-1.5">
-                            <EnvironmentMachineIcon kind={t.machine} className="size-3" />
-                            {t.label}
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            <EnvironmentMachineIcon kind={t.machine} className="size-3 shrink-0" />
+                            <EnvironmentName environmentId={t.environmentId} label={t.label} />
                           </span>
                         </SelectItem>
                       ))}
@@ -366,7 +371,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     {target ? (
                       <EnvironmentMachineIcon kind={target.machine} className="size-3.5 shrink-0" />
                     ) : null}
-                    <span className="truncate">{target?.label ?? gt`No machine available`}</span>
+                    <EnvironmentName
+                      environmentId={target?.environmentId}
+                      label={target?.label ?? gt`No machine available`}
+                    />
                   </span>
                 )}
                 <span className="flex min-w-0 font-mono text-muted-foreground text-xs">

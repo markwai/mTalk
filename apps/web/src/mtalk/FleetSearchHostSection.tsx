@@ -9,6 +9,7 @@ import { T, Var, part, plural, useGT, useMessages } from "gt-react";
 import { CloudOffIcon, LaptopIcon, MoonIcon, SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { EnvironmentName } from "../components/EnvironmentName";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { requestConfirmDialog } from "../confirmDialog";
@@ -169,7 +170,12 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
               key={mac.environmentId}
               className="flex flex-wrap items-center justify-between gap-2 text-xs"
             >
-              <span className="font-medium text-foreground">{mac.label}</span>
+              <EnvironmentName
+                environmentId={mac.environmentId}
+                label={mac.label}
+                alwaysShowWhenSingle={macs.length > 1}
+                labelClassName="font-medium text-foreground"
+              />
               {mac.environmentId === hostId ? (
                 <Badge variant="info" size="sm">
                   {isAutomatic ? <T>Search host (automatic)</T> : <T>Search host</T>}
@@ -221,7 +227,12 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
                       ) : (
                         <MoonIcon className="size-3.5 text-warning" />
                       )}
-                      <span className="font-medium text-foreground">{peer.label}</span>
+                      <EnvironmentName
+                        environmentId={peer.environmentId}
+                        label={peer.label}
+                        alwaysShowWhenSingle={peers.length > 1}
+                        labelClassName="font-medium text-foreground"
+                      />
                       {peer.environmentId === hostId ? (
                         <Badge variant="info" size="sm">
                           {isAutomatic ? <T>Search host (automatic)</T> : <T>Search host</T>}

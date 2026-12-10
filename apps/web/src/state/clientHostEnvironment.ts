@@ -1,8 +1,8 @@
 import type { ConnectionTarget } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import { environmentCatalog } from "../connection/catalog";
 import { isLoopbackHostname } from "../environments/primary/target";
-import { environmentPresentations } from "./presentation";
 import { hostEnvironmentIdAtom } from "./primaryEnvironment";
 
 export function isClientHostEnvironment(
@@ -21,14 +21,58 @@ export function isClientHostEnvironment(
   }
 }
 
-export const clientHostEnvironmentAtom = Atom.family((environmentId: EnvironmentId | null) =>
-  Atom.make((get) => {
-    if (environmentId === null) return false;
-    return isClientHostEnvironment(
-      environmentId,
-      get(hostEnvironmentIdAtom),
-      get(environmentPresentations.presentationAtom(environmentId))?.entry.target ?? null,
-      window.desktopBridge !== undefined,
-    );
-  }),
-);
+export function createClientHostEnvironmentAtoms(input: {
+  readonly catalogValueAtom:
+    | Atom.Atom<{
+        readonly entries: ReadonlyMap<EnvironmentId, { readonly target: ConnectionTarget }>;
+      }>
+    | undefined;
+  readonly hostEnvironmentIdAtom: Atom.Atom<string | null>;
+  readonly isDesktopRenderer: () => boolean;
+}) {
+  const hasMultipleEnvironmentsAtom = Atom.make((get) =>
+    input.catalogValueAtom ? get(input.catalogValueAtom).entries.size > 1 : false,
+  ).pipe(Atom.withLabel("web-has-multiple-environments"));
+
+  const clientHostEnvironmentAtom = Atom.family((environmentId: EnvironmentId | null) =>
+    Atom.make((get) => {
+      if (environmentId === null) return false;
+      const target = input.catalogValueAtom
+        ? (get(input.catalogValueAtom).entries.get(environmentId)?.target ?? null)
+        : null;
+      return isClientHostEnvironment(
+        environmentId,
+        get(input.hostEnvironmentIdAtom),
+        target,
+        input.isDesktopRenderer(),
+      );
+    }),
+  );
+
+  const showClientHostHereBadgeAtom = Atom.family((environmentId: EnvironmentId | null) =>
+    Atom.make((get) => {
+      if (environmentId === null) return false;
+      if (!get(hasMultipleEnvironmentsAtom)) return false;
+      return get(clientHostEnvironmentAtom(environmentId));
+    }),
+  );
+
+  return {
+    hasMultipleEnvironmentsAtom,
+    clientHostEnvironmentAtom,
+    showClientHostHereBadgeAtom,
+  };
+}
+
+const defaultClientHostEnvironmentAtoms = createClientHostEnvironmentAtoms({
+  catalogValueAtom: environmentCatalog.catalogValueAtom,
+  hostEnvironmentIdAtom,
+  isDesktopRenderer: () => window.desktopBridge !== undefined,
+});
+
+export const hasMultipleEnvironmentsAtom =
+  defaultClientHostEnvironmentAtoms.hasMultipleEnvironmentsAtom;
+export const clientHostEnvironmentAtom =
+  defaultClientHostEnvironmentAtoms.clientHostEnvironmentAtom;
+export const showClientHostHereBadgeAtom =
+  defaultClientHostEnvironmentAtoms.showClientHostHereBadgeAtom;

@@ -1,10 +1,20 @@
+import { RegistryContext } from "@effect/atom-react";
+import {
+  BearerConnectionTarget,
+  PrimaryConnectionTarget,
+  type ConnectionTarget,
+} from "@t3tools/client-runtime/connection";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 const mocks = vi.hoisted(() => ({
   setPinnedSpy: vi.fn<(input: { environmentId: EnvironmentId; pinned: boolean }) => void>(),
+  catalogEntries: null as null | Atom.Writable<{
+    readonly entries: ReadonlyMap<EnvironmentId, { readonly target: ConnectionTarget }>;
+  }>,
 }));
 
 vi.mock(import("~/state/server"), async () => {
@@ -26,13 +36,18 @@ vi.mock(import("~/state/server"), async () => {
   } as never;
 });
 
-vi.mock(
-  import("~/connection/catalog"),
-  () =>
-    ({
-      environmentCatalog: { setPinned: {} },
-    }) as never,
-);
+vi.mock(import("~/connection/catalog"), async () => {
+  const { Atom } = await import("effect/reactivity");
+  mocks.catalogEntries = Atom.make<{
+    readonly entries: ReadonlyMap<EnvironmentId, { readonly target: ConnectionTarget }>;
+  }>({ entries: new Map() });
+  return {
+    environmentCatalog: {
+      setPinned: {},
+      catalogValueAtom: mocks.catalogEntries,
+    },
+  } as never;
+});
 
 vi.mock(import("~/state/use-atom-command"), () => ({
   useAtomCommand: (() => async (input: { environmentId: EnvironmentId; pinned: boolean }) => {
@@ -159,4 +174,83 @@ it("pins from an open selector without selecting or jumping rows, then reorders 
   await userEvent.keyboard("{Escape}");
   await trigger.click();
   await expect.poll(optionLabels).toEqual(["Studio", "This machine", "VPS"]);
+});
+
+it("labels only the client host machine as Here when 2+ environments exist, and hides Here for a single environment", async () => {
+  const loopbackPrimary = new PrimaryConnectionTarget({
+    environmentId: PRIMARY,
+    label: "Mark's MacBook Pro",
+    httpBaseUrl: "http://localhost:4773",
+    wsBaseUrl: "ws://localhost:4773/ws",
+  });
+  const remoteStudio = new BearerConnectionTarget({
+    environmentId: STUDIO,
+    label: "M2 MacBook Pro",
+    connectionId: "bearer-studio",
+  });
+
+  const registry = AtomRegistry.make();
+  registry.set(mocks.catalogEntries!, {
+    entries: new Map<EnvironmentId, { readonly target: ConnectionTarget }>([
+      [PRIMARY, { target: loopbackPrimary }],
+      [STUDIO, { target: remoteStudio }],
+    ]),
+  });
+
+  await using screen = await render(
+    <RegistryContext.Provider value={registry}>
+      <BranchToolbarEnvironmentSelector
+        size="xs"
+        envLocked={false}
+        environmentId={PRIMARY}
+        availableEnvironments={[
+          {
+            environmentId: PRIMARY,
+            projectId: ProjectId.make("project-primary"),
+            label: "Mark's MacBook Pro",
+            machine: "laptop",
+            isPrimary: true,
+          },
+          {
+            environmentId: STUDIO,
+            projectId: ProjectId.make("project-studio"),
+            label: "M2 MacBook Pro",
+            machine: "laptop",
+            isPrimary: false,
+          },
+        ]}
+        onEnvironmentChange={vi.fn()}
+      />
+    </RegistryContext.Provider>,
+    { router: false },
+  );
+
+  const trigger = screen.getByRole("combobox", { name: /^Run on:/ });
+  await expect.poll(() => trigger.element().textContent?.trim()).toBe("Mark's MacBook ProHere");
+
+  await trigger.click();
+  await expect
+    .poll(() =>
+      page
+        .getByRole("option")
+        .elements()
+        .map((el) => el.textContent?.trim()),
+    )
+    .toEqual(["Mark's MacBook ProHere", "M2 MacBook Pro"]);
+
+  registry.set(mocks.catalogEntries!, {
+    entries: new Map<EnvironmentId, { readonly target: ConnectionTarget }>([
+      [PRIMARY, { target: loopbackPrimary }],
+    ]),
+  });
+
+  await expect.poll(() => trigger.element().textContent?.trim()).toBe("Mark's MacBook Pro");
+  await expect
+    .poll(() =>
+      page
+        .getByRole("option")
+        .elements()
+        .map((el) => el.textContent?.trim()),
+    )
+    .toEqual(["Mark's MacBook Pro", "M2 MacBook Pro"]);
 });

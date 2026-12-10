@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { EnvironmentHereBadge } from "../components/EnvironmentName";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
@@ -1244,11 +1245,17 @@ export function RemoteFleetPanel() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-medium text-foreground">
-                            {env.label}{" "}
-                            <span className="font-normal text-muted-foreground">
-                              ({env.platform}){isSelf ? ` · ${gt`This Mac`}` : ""}
+                          <p className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
+                            <span className="min-w-0 truncate">
+                              {env.label}{" "}
+                              <span className="font-normal text-muted-foreground">
+                                ({env.platform})
+                              </span>
                             </span>
+                            <EnvironmentHereBadge
+                              environmentId={env.environmentId}
+                              alwaysShowWhenSingle={remoteDiscovered.length > 1}
+                            />
                           </p>
                           <p className="truncate font-mono text-2xs text-muted-foreground">
                             {bestEndpoint

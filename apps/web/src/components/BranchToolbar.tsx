@@ -38,6 +38,11 @@ import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
+import {
+  EnvironmentHereBadge,
+  EnvironmentName,
+  useEnvironmentTooltipLabel,
+} from "./EnvironmentName";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
 import {
@@ -293,10 +298,14 @@ const RunContextSelector = memo(function RunContextSelector({
       <WorkspaceIcon className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"} />
     </SharedTooltipTrigger>
   );
+  const activeEnvironmentTooltip = useEnvironmentTooltipLabel(
+    autoEnvironmentLabel ? null : activeEnvironment?.environmentId,
+    autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`,
+  );
   const environmentIcon = (
     <SharedTooltipTrigger
       render={<span className="inline-flex shrink-0" />}
-      label={autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
+      label={activeEnvironmentTooltip}
     >
       {autoEnvironmentLabel ? (
         <ScaleIcon
@@ -322,6 +331,9 @@ const RunContextSelector = memo(function RunContextSelector({
         {autoEnvironmentLabel ??
           (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel)}
       </ComposerContextLabel>
+      {showEnvironmentIndicator && !autoEnvironmentLabel ? (
+        <EnvironmentHereBadge environmentId={activeEnvironment?.environmentId} />
+      ) : null}
       {/* Trailing in the panel, so every row label starts on the same edge. */}
       {isPanel && showEnvironmentIndicator ? workspaceIcon : null}
     </>
@@ -465,7 +477,11 @@ const RunContextSelector = memo(function RunContextSelector({
                       >
                         <span className="flex w-full min-w-0 items-center gap-1.5">
                           <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
-                          <span className="min-w-0 flex-1 truncate">{env.label}</span>
+                          <EnvironmentName
+                            environmentId={env.environmentId}
+                            label={env.label}
+                            className="flex-1"
+                          />
                           <ProjectPinButton
                             name={env.label}
                             pinned={env.pinned === true}
@@ -496,7 +512,10 @@ const RunContextSelector = memo(function RunContextSelector({
                       >
                         <span className="flex min-w-0 items-center gap-1.5">
                           <EnvironmentMachineIcon kind={target.machine} className="size-3" />
-                          <span className="min-w-0 truncate">{target.label}</span>
+                          <EnvironmentName
+                            environmentId={target.environmentId}
+                            label={target.label}
+                          />
                         </span>
                       </MenuItem>
                     ))}

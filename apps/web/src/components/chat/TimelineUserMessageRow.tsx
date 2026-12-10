@@ -18,6 +18,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironment, useEnvironmentMachines } from "../../state/environments";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -320,7 +321,11 @@ function ThreadMovedRow(props: {
         kind={machines.get(environment.environmentId) ?? "server"}
         className="size-3 shrink-0"
       />
-      <span className="truncate font-medium">{environment.label}</span>
+      <EnvironmentName
+        environmentId={environment.environmentId}
+        label={environment.label}
+        labelClassName="font-medium"
+      />
     </span>
   );
   const arrives = to !== null && to.environmentId !== from?.environmentId ? to : null;

@@ -69,6 +69,7 @@ import { TunnelLimitAlert, TunnelUsageMeter, TunnelUsageMeterSkeleton } from "..
 import { environmentCatalog } from "~/connection/catalog";
 import { isLoopbackHostname } from "~/environments/primary/target";
 import { readEnvironmentScope } from "~/state/session";
+import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import { type EnvironmentPresentation, useRelayEnvironmentDiscovery } from "~/state/environments";
 import { APP_VERSION } from "~/branding";
 import { useManagedPolicy } from "~/state/managedPolicy";
@@ -248,8 +249,9 @@ export function SavedBackendListRow({
       (lastDescriptor === undefined ? null : { environment: lastDescriptor }),
   );
   const routeCount = connectionRoutes(environment.entry).length;
+  const isClientHost = useAtomValue(clientHostEnvironmentAtom(environment.environmentId));
   const subtitleText = [
-    environmentTransportLabel(environment, connectedTarget, messages),
+    environmentTransportLabel(environment, connectedTarget, messages, isClientHost),
     // The headline below names the failure in full.
     diagnosis ? null : resumingServerUpdate ? gt`Restarting` : status.text,
     enabled && versionMismatch ? serverVersion : null,
@@ -278,6 +280,7 @@ export function SavedBackendListRow({
 
   return (
     <EnvironmentRow
+      environmentId={environment.environmentId}
       kind={machineKind}
       label={environment.label}
       dimmed={!enabled}
