@@ -39,7 +39,7 @@ export function OrganizeDialog({
   rename?: string;
   /** A suggested name to start from; the dialog then only offers saving. */
   suggested?: string;
-  moved?: () => void;
+  moved?: (name: string) => void;
   close: () => void;
 }) {
   const data = useWorkstreams();
@@ -191,7 +191,7 @@ export function OrganizeDialog({
         });
       }
       if (rename && typeof target === "string") void go(target);
-      moved?.();
+      if (typeof target === "string") moved?.(target);
       close();
     } else
       setFailed(

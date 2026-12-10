@@ -548,21 +548,32 @@ export const make = Effect.gen(function* () {
       input.resolve.length
         ? db.updateSuggestionState((s) => ({
             ...s,
-            suggestions: s.suggestions.filter((g) => !input.resolve.includes(g.id)),
+            suggestions: s.suggestions.filter((g) => !input.resolve.some((r) => r.id === g.id)),
             resolved: [
               ...s.resolved,
-              ...s.suggestions
-                .filter((g) => input.resolve.includes(g.id))
-                .map((g) => ({ name: g.name, keys: g.threads.map(threadKey) })),
+              ...s.suggestions.flatMap((g) => {
+                const resolved = input.resolve.find((r) => r.id === g.id);
+                return resolved
+                  ? [{ name: resolved.name ?? g.name, keys: g.threads.map(threadKey) }]
+                  : [];
+              }),
             ].slice(-50),
           }))
         : db.suggestionState(),
     );
+    // Too few threads to group needs no model, so it neither waits for the floor nor starts one.
+    const nothing = input.threads.length < (names.length ? 1 : 2);
     const due = (s: typeof state, now: number) =>
       input.covers !== "" &&
       input.covers !== s.covers &&
-      (s.ranAt === null || now - s.ranAt >= 600_000);
+      (nothing || s.ranAt === null || now - s.ranAt >= 600_000);
     if (!due(state, DateTime.toEpochMillis(yield* DateTime.now))) return stored(state);
+    if (nothing)
+      return stored(
+        yield* store(() =>
+          db.updateSuggestionState((s) => ({ ...s, covers: input.covers, suggestions: [] })),
+        ),
+      );
     // One writer at a time: a second device asking about the same threads finds them written.
     return yield* suggestionLock.withLock(
       "suggestions",
@@ -577,17 +588,14 @@ export const make = Effect.gen(function* () {
           groups
             .map((g) => ({ name: g.name, keys: g.keys.flatMap((k) => keyOf.get(k) ?? []) }))
             .filter((g) => g.keys.length);
-        const generated =
-          input.threads.length < (names.length ? 1 : 2)
-            ? { _tag: "Success" as const, success: { workstreams: [] } }
-            : yield* generator
-                .generateWorkstreamJson({
-                  cwd: path.dirname(config.dbPath),
-                  modelSelection: choice.selection,
-                  outputSchema: PlacementOutput,
-                  prompt: `${SUGGEST_INSTRUCTIONS} Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Previous: ${yield* json(present(before.suggestions.filter((g) => g.source === "model").map((g) => ({ name: g.name, keys: g.threads.map(threadKey) }))))}. Rejected: ${yield* json(present(before.resolved))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40) })))}`,
-                })
-                .pipe(Effect.timeout("90 seconds"), Effect.result);
+        const generated = yield* generator
+          .generateWorkstreamJson({
+            cwd: path.dirname(config.dbPath),
+            modelSelection: choice.selection,
+            outputSchema: PlacementOutput,
+            prompt: `${SUGGEST_INSTRUCTIONS} Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Previous: ${yield* json(present(before.suggestions.filter((g) => g.source === "model").map((g) => ({ name: g.name, keys: g.threads.map(threadKey) }))))}. Rejected: ${yield* json(present(before.resolved))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40) })))}`,
+          })
+          .pipe(Effect.timeout("90 seconds"), Effect.result);
         const ranAt = DateTime.toEpochMillis(yield* DateTime.now);
         // A failed run keeps what the owner is looking at and waits out the floor before retrying.
         if (generated._tag === "Failure")
@@ -624,7 +632,7 @@ export const make = Effect.gen(function* () {
           return name
             ? suggestion(
                 name,
-                group.goal.replace(/\s+/g, " ").trim().slice(0, 200),
+                group.goal.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 200),
                 "model",
                 members,
               )

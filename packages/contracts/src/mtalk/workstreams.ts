@@ -134,8 +134,13 @@ export const WorkstreamSuggestion = Schema.Struct({
 });
 export type WorkstreamSuggestion = typeof WorkstreamSuggestion.Type;
 export const WorkstreamSuggestionsInput = Schema.Struct({
-  /** Suggestions the owner accepted or dismissed; their groupings are not proposed again. */
-  resolve: Schema.Array(Schema.String).check(Schema.isMaxLength(50)),
+  /**
+   * Suggestions the owner accepted or dismissed; their groupings are not proposed again. `name` is
+   * the workstream the owner accepted it as, when that differs from the suggested one.
+   */
+  resolve: Schema.Array(
+    Schema.Struct({ id: Schema.String, name: Schema.optionalKey(ExistingWorkstreamName) }),
+  ).check(Schema.isMaxLength(50)),
   /** Fingerprint of `threads` and `existing`; empty reads the stored suggestions without a model. */
   covers: Schema.String.check(Schema.isMaxLength(64)),
   threads: Schema.Array(

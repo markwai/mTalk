@@ -367,11 +367,21 @@ export function WorkstreamEngine() {
       attempts: goalAttempts.current,
       now: data.now,
     });
+    // A thread whose digest has not arrived cannot have a goal line yet; one run should see them all.
+    const digested = new Set(data.digests.map(threadKey));
+    const unread = data.ungrouped.some(
+      (t) =>
+        !t.settledAt &&
+        !digested.has(threadKey(t)) &&
+        !data.digestMissing.has(threadKey(t)) &&
+        data.digestMachines.get(t.environmentId) !== "failed",
+    );
     const attempt = suggestAttempt.current;
     const write =
       data.suggestionsCovers !== null &&
       plan.covers !== data.suggestionsCovers &&
       data.organizerStatus?.state === "ready" &&
+      !unread &&
       !lines.read.length &&
       !lines.label.length &&
       !(attempt?.covers === plan.covers && data.now - attempt.at < 600_000);
@@ -409,6 +419,8 @@ export function WorkstreamEngine() {
     data.goals,
     data.threads,
     data.digests,
+    data.digestMissing,
+    data.digestMachines,
     data.goalLines,
     data.goalLinesRead,
     data.suggestionsCovers,

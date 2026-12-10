@@ -424,7 +424,7 @@ it.effect(
       const suggestPrompts: string[] = [];
       let suggestReply: string | null = JSON.stringify({
         workstreams: [
-          { name: "payments", goal: " Get\npaid ", keys: ["1", "2", "9"] },
+          { name: "payments", goal: " Get\npaid. ", keys: ["1", "2", "9"] },
           { name: "feature", goal: "Ship it", keys: ["3"] },
           { name: "Alone", goal: "One thread", keys: ["4", "2"] },
         ],
@@ -953,9 +953,9 @@ it.effect(
         goal,
         project,
       });
-      const ask = (covers: string, resolve: readonly string[] = []) =>
+      const ask = (covers: string, ids: readonly string[] = []) =>
         rpc["mtalk.workstreams.suggestions"]({
-          resolve,
+          resolve: ids.map((id) => ({ id })),
           covers,
           threads: [
             loose("s1", "Fix refunds"),
@@ -968,6 +968,16 @@ it.effect(
           existing: [{ name: "Feature", goal: "Ship it" }],
         });
       expect(yield* ask("")).toEqual({ suggestions: [], covers: "" });
+      // Too few threads to group asks no model and does not start the floor.
+      expect(
+        yield* rpc["mtalk.workstreams.suggestions"]({
+          resolve: [],
+          covers: "none",
+          threads: [],
+          existing: [],
+        }),
+      ).toEqual({ suggestions: [], covers: "none" });
+      expect(suggestPrompts).toHaveLength(0);
       const proposed = yield* ask("a");
       // Unknown keys are dropped, an existing name keeps its spelling and may take one thread, and a
       // new name needs two threads that no earlier group took. Leftovers gather by project.

@@ -42,7 +42,7 @@ function SuggestionActions({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(0);
   const [editing, setEditing] = useState(false);
-  const settle = () => {
+  const settle = (name?: string) => {
     useWorkstreamState.setState((s) => ({
       suggestions: s.suggestions.filter((g) => g.id !== suggestion.id),
     }));
@@ -50,7 +50,12 @@ function SuggestionActions({
     if (!organizer) return;
     void resolve({
       environmentId: organizer,
-      input: { resolve: [suggestion.id], covers: "", threads: [], existing: [] },
+      input: {
+        resolve: [{ id: suggestion.id, ...(name ? { name } : {}) }],
+        covers: "",
+        threads: [],
+        existing: [],
+      },
     });
   };
   if (!canWrite) return null;
@@ -72,7 +77,7 @@ function SuggestionActions({
       <Button size="xs" variant="outline" disabled={busy} onClick={() => setEditing(true)}>
         <T>Edit</T>
       </Button>
-      <Button size="xs" variant="ghost" disabled={busy} onClick={settle}>
+      <Button size="xs" variant="ghost" disabled={busy} onClick={() => settle()}>
         <T>Dismiss</T>
       </Button>
       {failed ? (
