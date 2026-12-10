@@ -9,7 +9,7 @@ import { toastManager } from "../components/ui/toast";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { useUpdateEverythingRun } from "~/components/sidebar/updateEverythingRun";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { acquireMtalkAppUpdate, useMtalkAppUpdateBusy } from "./appUpdateState";
+import { updateMtalkAppFromSettings, useMtalkAppUpdateBusy } from "./appUpdateRuntime";
 import { useAtomCommand } from "../state/use-atom-command";
 import { mtalkRemoteEnvironment } from "./remoteState";
 
@@ -27,10 +27,6 @@ export function MtalkAppUpdateSection() {
       reportFailure: false,
     }),
   );
-  const applyUpdate = useAtomCommand(mtalkRemoteEnvironment.updateApply, {
-    reportFailure: false,
-  });
-
   const [updateCheck, setUpdateCheck] = useState<MtalkUpdateCheckResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -80,35 +76,17 @@ export function MtalkAppUpdateSection() {
   };
 
   const handleApply = async () => {
-    const release = acquireMtalkAppUpdate("settings");
-    if (!release) return;
+    if (!updateCheck?.latestTag) return;
     setUpdating(true);
-    try {
-      const res = await applyUpdate({
-        environmentId: primaryEnvironmentId,
-        input: updateCheck?.latestTag ? { tag: updateCheck.latestTag } : {},
-      });
-      if (res._tag === "Failure") {
-        failCommand(res.cause);
-      }
-      if (!res.value.started) {
-        release();
-        setUpdating(false);
-      }
-      toastManager.add({
-        type: res.value.started ? "success" : "error",
-        title: res.value.started ? gt`Updating mTalk` : gt`Update failed`,
-        description: res.value.message,
-      });
-    } catch (err) {
-      release();
-      setUpdating(false);
-      toastManager.add({
-        type: "error",
-        title: gt`Update failed`,
-        description: err instanceof Error ? err.message : String(err),
-      });
-    }
+    const result = await updateMtalkAppFromSettings({
+      environmentId: primaryEnvironmentId,
+      label: gt`This Mac`,
+      tag: updateCheck.latestTag,
+      previousTag: updateCheck.current.releaseTag,
+      local: true,
+    });
+    if (result?.status === "success") setUpdateCheck(result.value);
+    setUpdating(false);
   };
 
   return (

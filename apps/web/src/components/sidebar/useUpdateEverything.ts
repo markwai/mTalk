@@ -9,7 +9,11 @@ import { Atom } from "effect/reactivity";
 import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";
-import { acquireMtalkAppUpdate } from "~/mtalk/appUpdateState";
+import {
+  runMtalkFleetUpdate,
+  isMtalkAppUpdateBusy,
+  showMtalkAppUpdateBusy,
+} from "~/mtalk/appUpdateRuntime";
 import { useMtalkAppUpdates } from "~/mtalk/useMtalkAppUpdates";
 import { useEnvironments } from "~/state/environments";
 import { environmentIdsKey } from "~/state/environmentAtomList";
@@ -104,7 +108,15 @@ export function useUpdateEverything(
   const { targets: servers, skipped: serverSkipped } = channelSwitch
     ? collectChannelSwitchTargets(machines, channelSwitch, resolve)
     : collectServerUpdateTargets(machines, targetVersion, resolve);
-  const skipped = channelSwitch ? serverSkipped : [...serverSkipped, ...appUpdates.skipped];
+  const skipped = channelSwitch
+    ? serverSkipped
+    : [
+        ...serverSkipped.filter(
+          (machine) =>
+            !appUpdates.targets.some((target) => target.environmentId === machine.environmentId),
+        ),
+        ...appUpdates.skipped,
+      ];
   // Track-only hosts save a setting and restart nothing, so they are neither listed nor counted.
   const moving = servers.filter((server) => server.trackOnly !== true);
   const restarts = collectRestartingMachines(machines, moving, localUpdateVersion !== null);
@@ -143,10 +155,13 @@ export function useUpdateEverything(
     ...view,
     restarts: channelSwitch
       ? restarts
-      : appUpdates.targets.map((target) => ({
-          environmentId: target.environmentId,
-          continuesThreads: false,
-        })),
+      : [
+          ...restarts,
+          ...appUpdates.targets.map((target) => ({
+            environmentId: target.environmentId,
+            continuesThreads: false,
+          })),
+        ],
     run: async ({
       downloadLocal,
       installLocal,
@@ -154,10 +169,12 @@ export function useUpdateEverything(
       downloadLocal?: (reportError: ReportLocalUpdateError) => Promise<boolean>;
       installLocal?: (reportError: ReportLocalUpdateError) => Promise<boolean>;
     }) => {
-      const releaseUpdater = acquireMtalkAppUpdate("everything");
-      if (!releaseUpdater) return;
       if (!channelSwitch && appUpdates.targets.length > 0) {
-        await appUpdates.run(providers).finally(releaseUpdater);
+        await runMtalkFleetUpdate(() => appUpdates.run(providers));
+        return;
+      }
+      if (isMtalkAppUpdateBusy()) {
+        showMtalkAppUpdateBusy();
         return;
       }
       const localFailures: Array<string> = [];
@@ -215,10 +232,7 @@ export function useUpdateEverything(
                   runOutcome.status === "failed"
                     ? runOutcome.line
                     : resolve(msg("Provider update interrupted"));
-                providerFailures.set(
-                  run.environmentId,
-                  [providerFailures.get(run.environmentId), failure].filter(Boolean).join("\n"),
-                );
+                providerFailures.set(run.environmentId, failure);
               }
               return runOutcome;
             });
@@ -303,7 +317,6 @@ export function useUpdateEverything(
             );
             saveUpdateEverythingResult({ ...result(finishedServers), localVersion });
             if (await installLocal(reportLocalError)) {
-              releaseUpdater();
               return;
             }
             clearSavedUpdateEverythingResult();
@@ -320,9 +333,7 @@ export function useUpdateEverything(
             }),
         );
         showUpdateEverythingResult(result(await Promise.all(outcome.servers)));
-        releaseUpdater();
       } catch (error) {
-        releaseUpdater();
         setUpdateEverythingRun(() => null);
         throw error;
       }

@@ -1,16 +1,39 @@
 import { useAtomValue } from "@effect/atom-react";
 import { sessionDeniesScope } from "@t3tools/client-runtime/state/session";
-import { AuthAccessWriteScope } from "@t3tools/contracts";
-import { useMessages } from "gt-react";
+import { AuthAccessWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import { msg, useMessages } from "gt-react";
 import { useEffect } from "react";
 
+import { getProviderUpdateRunOutcome } from "~/components/ProviderUpdateLaunchNotification.logic";
+import type { useProviderUpdates } from "~/components/ProviderUpdatesAction";
+import {
+  closeFinishedUpdateRun,
+  type UpdateRunMachine,
+} from "~/components/sidebar/updateEverything.logic";
+import {
+  setUpdateEverythingRun,
+  settleUpdateRunMachine,
+} from "~/components/sidebar/updateEverythingRun";
+import { m } from "~/i18n/messages";
 import { useEnvironments } from "~/state/environments";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { environmentSessionStatesAtom, sessionHasScope } from "~/state/session";
-import { mtalkAppChecksAtom, mtalkAppUpdatePoller } from "./appUpdateRuntime";
-import { collectMtalkAppUpdates } from "./updateEverything.logic";
-import { runMtalkUpdateEverything } from "./updateEverythingRun";
+import {
+  applyAndWaitForMtalkUpdate,
+  runMtalkAppUpdates,
+  collectMtalkAppUpdates,
+  type AppUpdateFailure,
+  type MtalkAppUpdateTarget,
+  type SavedMtalkAppUpdate,
+} from "./appUpdate.logic";
+import {
+  mtalkAppChecksAtom,
+  mtalkAppUpdatePoller,
+  mtalkAppUpdateDependencies,
+  mtalkAppUpdateStorage,
+  showMtalkAppUpdateResult,
+} from "./appUpdateRuntime";
 
 export function useMtalkAppUpdates(enabled: boolean, lookUpNewest: boolean) {
   const { environments } = useEnvironments();
@@ -65,4 +88,106 @@ export function useMtalkAppUpdates(enabled: boolean, lookUpNewest: boolean) {
     resolve,
   );
   return { ...plan, run: runMtalkUpdateEverything.bind(null, plan.targets) };
+}
+
+export async function runMtalkUpdateEverything(
+  targets: ReadonlyArray<MtalkAppUpdateTarget>,
+  providers: ReturnType<typeof useProviderUpdates>,
+) {
+  const startedAt = Date.now();
+  const machines = new Map<EnvironmentId, UpdateRunMachine>();
+  for (const machine of [...providers.machines, ...targets]) {
+    machines.set(machine.environmentId, {
+      environmentId: machine.environmentId,
+      label: machine.label,
+      updatesProviders: providers.machines.some(
+        (provider) => provider.environmentId === machine.environmentId,
+      ),
+      ...("tag" in machine ? { appTag: machine.tag } : {}),
+      server: null,
+      handedOffVersion: null,
+      startedAt,
+      result: null,
+      failure: null,
+      providerFailure: null,
+    });
+  }
+  setUpdateEverythingRun(() => ({
+    localVersion: null,
+    phase: "providers",
+    restartAt: null,
+    machines: [...machines.values()],
+  }));
+  const storage = mtalkAppUpdateStorage();
+  let saved: SavedMtalkAppUpdate | undefined;
+  const landed: MtalkAppUpdateTarget[] = [];
+  try {
+    const failures = await runMtalkAppUpdates({
+      targets,
+      now: Date.now,
+      save: (record) => {
+        saved = record;
+        storage.save(record);
+      },
+      applyAndWait: (target, onStarted) =>
+        applyAndWaitForMtalkUpdate(target, mtalkAppUpdateDependencies, { onStarted }),
+      updateProviders: async () =>
+        (await providers.updateAll({ quiet: true })).flatMap((run): AppUpdateFailure[] => {
+          const outcome = getProviderUpdateRunOutcome(run);
+          return outcome.status === "updated"
+            ? []
+            : [
+                {
+                  environmentId: run.environmentId,
+                  label: machines.get(run.environmentId)?.label ?? run.environmentId,
+                  message:
+                    outcome.status === "failed"
+                      ? outcome.line
+                      : m(msg("Provider update interrupted")),
+                },
+              ];
+        }),
+      startApps: (failures) => {
+        for (const machine of machines.values()) {
+          if (!machine.appTag)
+            settleUpdateRunMachine(
+              machine.environmentId,
+              failures
+                .filter((failure) => failure.environmentId === machine.environmentId)
+                .map((failure) => failure.message)
+                .join("\n") || null,
+            );
+        }
+        setUpdateEverythingRun((run) => run && { ...run, phase: "servers" });
+      },
+      startApp: (target) =>
+        setUpdateEverythingRun(
+          (run) =>
+            run && {
+              ...run,
+              machines: run.machines.map((machine) =>
+                machine.environmentId === target.environmentId
+                  ? { ...machine, appStarted: true, startedAt: Date.now() }
+                  : machine,
+              ),
+            },
+        ),
+      settleApp: (target, failures, outcome) => {
+        if (!outcome.failure) landed.push(target);
+        settleUpdateRunMachine(
+          target.environmentId,
+          failures
+            .filter((failure) => failure.environmentId === target.environmentId)
+            .map((failure) => failure.message)
+            .join("\n") || null,
+        );
+      },
+    });
+    setUpdateEverythingRun((run) => run && closeFinishedUpdateRun(run));
+    showMtalkAppUpdateResult(failures, landed);
+    if (saved) storage.clear(saved);
+  } catch (error) {
+    setUpdateEverythingRun(() => null);
+    throw error;
+  }
 }

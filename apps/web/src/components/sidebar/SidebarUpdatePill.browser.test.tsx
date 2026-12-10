@@ -155,6 +155,7 @@ describe("SidebarUpdatePill update everything", () => {
     await expect.element(screen.getByRole("button", { name: "Update everything" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Update everything" }));
     await expect.element(page.getByRole("cell", { name: "fleet-20261210" })).toBeVisible();
+    expect(document.querySelector('[data-slot="alert-dialog-description"]')).toBeNull();
     await expect
       .element(
         page.getByText(

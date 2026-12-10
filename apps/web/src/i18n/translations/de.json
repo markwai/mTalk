@@ -9544,7 +9544,6 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "Es konnte nicht nach Updates gesucht werden",
-  "3ff09b735c18630f": "Updating mTalk",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -24083,5 +24082,7 @@
     "ist nach Beginn des Neustarts nicht innerhalb von 10 Minuten mit ",
     ["tag"],
     " zurückgekehrt"
-  ]
+  ],
+  "ee25a7aad06e36d9": "In diesem Fenster läuft bereits ein Update",
+  "b864aa7d6f1c8f49": "Updates starten die App und einen gegebenenfalls installierten Hintergrunddienst neu und unterbrechen laufende Aufgaben und Terminals."
 }

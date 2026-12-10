@@ -9461,7 +9461,6 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "No se pudo buscar actualizaciones",
-  "3ff09b735c18630f": "Updating mTalk",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -24003,5 +24002,7 @@
     "no volvió con ",
     ["tag"],
     " en los 10 minutos posteriores al inicio del reinicio"
-  ]
+  ],
+  "ee25a7aad06e36d9": "Ya hay una actualización en curso en esta ventana",
+  "b864aa7d6f1c8f49": "Las actualizaciones reinician la aplicación y cualquier servicio en segundo plano instalado, e interrumpen las tareas y terminales en ejecución."
 }

@@ -9404,7 +9404,6 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "Kunde inte söka efter uppdateringar",
-  "3ff09b735c18630f": "Updating mTalk",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -23823,5 +23822,7 @@
     "anslöt inte igen med ",
     ["tag"],
     " inom 10 minuter efter att omstarten började"
-  ]
+  ],
+  "ee25a7aad06e36d9": "En uppdatering pågår redan i det här fönstret",
+  "b864aa7d6f1c8f49": "Uppdateringar startar om appen och eventuell installerad bakgrundstjänst och avbryter pågående uppgifter och terminaler."
 }

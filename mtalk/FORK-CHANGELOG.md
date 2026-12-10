@@ -295,20 +295,15 @@ Last synced with upstream: `763633210e` (2026-12-09).
 
 ### App updates from GitHub Releases
 
-- **What it does:** the sidebar's Update everything checks each connected Mac after
-  load and every 30 minutes, lists its mTalk release tag alongside provider updates, then updates
-  providers, remote apps, and this Mac last (including its service when Local is off). App rows
-  succeed only after reconnection and a matching `mtalk.update.check` release tag; a rollback fails immediately. Download preparation
-  has a 30-minute bound, followed by a ten-minute restart wait. Local builds, failed checks, and
-  available updates needing manual installation or permission are skipped. Results survive this
-  Mac restarting, and Settings and Update everything share one updater lock. Settings → General
-  retains version, manual check, and Update; the separate footer pill and fleet update controls are removed. Browser and
-  desktop use the same fork RPCs and `markwai/mTalk` releases.
+- **What it does:** Update everything lists connected Macs and provider CLIs, updates providers
+  first, remote apps next, and this Mac last. It warns about interrupted turns and terminals,
+  verifies the installed release after reconnect, and preserves the result across restarts.
+  Settings → General retains manual updates for local builds. One updater runs in this window.
 - **Upstream files touched:** `apps/web/src/components/sidebar/SidebarChrome.tsx`,
   `useUpdateEverything.ts`, `updateEverything.logic.ts`, `UpdateEverythingDialog.tsx`, web
   translations, `appInit.tsx`, `updateEverythingRun.tsx`, `SidebarUpdatePill.browser.test.tsx`,
   `docs/user/updating.md`; existing Settings/server registration files above.
-  Fork-only: `useMtalkAppUpdates.ts`, app update runtime/runner/poller/recovery and tests under web `mtalk/`,
+  Fork-only: `useMtalkAppUpdates.ts`, app update logic/runtime and tests under web `mtalk/`,
   `RemoteFleetPanel.tsx`, `MtalkUpdateService.ts`, release scripts.
 - **On conflict:** preserve the small app-target/row hooks and primary-last runner. App tags must
   never enter upstream server semver, retry, or handoff persistence paths. Do not restore the
