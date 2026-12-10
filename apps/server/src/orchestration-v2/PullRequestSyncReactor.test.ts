@@ -444,7 +444,7 @@ const mergingSnapshot = () =>
 
 describe("PullRequestSyncReactor", () => {
   it.effect(
-    "syncs changed review data, holds unknown merge state and preserves omitted review",
+    "syncs changed review data, holds unknown merge state and thread count, and preserves omitted review",
     () =>
       Effect.gen(function* () {
         yield* TestClock.setTime(Date.parse(NOW));
@@ -460,6 +460,7 @@ describe("PullRequestSyncReactor", () => {
           requiredChecksState: "passing",
           autoMergeEnabled: false,
           inMergeQueue: false,
+          openThreads: { count: 1, lastReplyAt: NOW },
         };
         let nextReview: PullRequestReviewSummary | undefined = review;
         let updatedAt = "2026-08-27T00:00:00.000Z";
@@ -491,6 +492,11 @@ describe("PullRequestSyncReactor", () => {
           yield* refresh();
           assert.strictEqual((yield* Ref.get(fixture.syncCommands)).length, 1);
           nextReview = { ...review, mergeState: "unknown" };
+          yield* refresh();
+          assert.strictEqual((yield* Ref.get(fixture.syncCommands)).length, 1);
+          // A failed thread read omits the count: the last one stands, so nothing is rewritten.
+          const { openThreads: _openThreads, ...withoutThreads } = review;
+          nextReview = withoutThreads;
           yield* refresh();
           assert.strictEqual((yield* Ref.get(fixture.syncCommands)).length, 1);
           nextReview = undefined;

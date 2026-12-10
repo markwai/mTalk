@@ -24064,5 +24064,24 @@
     ["tag"],
     ". Cela redémarre l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours."
   ],
-  "2e1ecd142fba2473": "Connecté au service mTalk en arrière-plan. Gérez le partage avec mtalk up --lan."
+  "2e1ecd142fba2473": "Connecté au service mTalk en arrière-plan. Gérez le partage avec mtalk up --lan.",
+  "9e116fcf78caf6e2": [["who"], " a demandé des modifications ", ["age"]],
+  "3adbd99b57008446": [["who"], " a demandé des modifications"],
+  "8b50d2597caf5129": ["Approuvé par ", ["who"], " ", ["age"]],
+  "e5f59b1915e2b1a3": ["Approuvé par ", ["who"]],
+  "3b6fcba6437fa03e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil ouvert"],
+        "other": [["count"], " fils ouverts"]
+      }
+    ]
+  ],
+  "0ca42c0836aa5bd9": ["dernière réponse ", ["age"]],
+  "2103c3b9542df592": ["en attente de ", ["count"]],
+  "cc9ee86a7baf4161": "Personne n'a commencé",
+  "8541ee7487bb5c9c": ["demandé ", ["age"]],
+  "9688e05bb0bb7906": ["vérifications réussies ", ["age"]]
 }

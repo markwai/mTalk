@@ -21,11 +21,19 @@ import { PendingDraftTags } from "./PendingDraftTags";
 import { WorkstreamEngine } from "./Engine";
 import {
   type ReviewPhase,
+  type ReviewStatusPart,
   type Tone,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import type { ThreadPullRequestLink } from "@t3tools/contracts";
-import { nextStepLabel, reviewLabel, WaitAge } from "./ReviewStatus";
+import {
+  nextStepLabel,
+  reviewLabel,
+  reviewStatusLabel,
+  reviewStatusStale,
+  statusTimed,
+  WaitAge,
+} from "./ReviewStatus";
 function setSidebarView(sidebarView: "threads" | "workstreams") {
   useUiStateStore.setState({ sidebarView });
   persistState(useUiStateStore.getState());
@@ -55,6 +63,7 @@ function ReviewLines({
     key: string;
     pr: ThreadPullRequestLink | null;
     phase: ReviewPhase | null;
+    status: readonly ReviewStatusPart[] | null;
   }[];
   now: number;
 }) {
@@ -63,10 +72,17 @@ function ReviewLines({
     <>
       {lanes.slice(0, 2).map((l) => (
         <div key={l.key} className="flex gap-1 pl-4 text-xs text-muted-foreground">
-          <span className="line-clamp-2 min-w-0 flex-1">
-            #{l.pr?.number} · {l.phase ? reviewLabel(l.phase, gt) : ""}
+          <span
+            className={`line-clamp-2 min-w-0 flex-1 ${l.status && reviewStatusStale(l.status, now) ? "text-warning" : ""}`}
+          >
+            #{l.pr?.number} ·{" "}
+            {l.status
+              ? reviewStatusLabel(l.status, gt, now)
+              : l.phase
+                ? reviewLabel(l.phase, gt)
+                : ""}
           </span>
-          {l.phase?.kind === "waiting" ? (
+          {!statusTimed(l.status) && l.phase?.kind === "waiting" ? (
             <WaitAge since={l.phase.waitingSince} now={now} compact />
           ) : null}
         </div>
@@ -297,7 +313,7 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
                     </>
                   ) : (
                     <div className="truncate pl-4 text-xs text-muted-foreground">
-                      {top ? nextStepLabel(top, gt, true) : gt`Nothing waiting on you`}
+                      {top ? nextStepLabel(top, gt, data.now, true) : gt`Nothing waiting on you`}
                     </div>
                   )}
                 </Link>

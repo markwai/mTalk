@@ -49,6 +49,7 @@ import type { ProviderChangeRequestSummary } from "@t3tools/source-control-core/
 
 import type * as GitHubSchema from "../../schema/github.graphql.ts";
 import type {
+  PullRequestOpenThreads,
   PullRequestSummaryRepositoryPullRequestPullRequest as SummarizedPullRequest,
   PullRequestWatchFingerprintRepositoryPullRequestPullRequest as WatchedPullRequest,
 } from "./pullRequestBatches.graphql.ts";
@@ -1032,6 +1033,7 @@ const compareLogins = (left: string, right: string) => (left < right ? -1 : left
 function toReviewSummary(
   pr: SummarizedPullRequest,
   requiredChecksState: PullRequestChecksState | null,
+  threads: OpenThreadsRead | undefined,
 ): PullRequestReviewSummary | undefined {
   if (
     pr.mergeStateStatus === undefined ||
@@ -1081,7 +1083,9 @@ function toReviewSummary(
           : review.state === "DISMISSED"
             ? ("dismissed" as const)
             : null;
-    return state === null ? [] : [{ login, state, onHead: review.commit?.oid === pr.headRefOid }];
+    if (state === null) return [];
+    const at = trimmed(review.submittedAt);
+    return [{ login, state, onHead: review.commit?.oid === pr.headRefOid, ...(at ? { at } : {}) }];
   });
   const verdictLogins = new Set(verdicts.map(({ login }) => login.toLowerCase()));
   const commented = new Set<string>();
@@ -1117,6 +1121,79 @@ function toReviewSummary(
     requiredChecksState,
     autoMergeEnabled: pr.autoMergeRequest !== null,
     inMergeQueue: pr.isInMergeQueue,
+    checksSettledAt: checksSettledAt(pr),
+    ...(!readsOpenThreads(pr)
+      ? { openThreads: { count: 0, lastReplyAt: null } }
+      : threads
+        ? { openThreads: openThreads(threads, author) }
+        : {}),
+  };
+}
+
+const latestOf = (times: ReadonlyArray<string | null>) =>
+  times.reduce<string | null>(
+    (latest, at) => (at !== null && (latest === null || at > latest) ? at : latest),
+    null,
+  );
+
+// Skipped and neutral suites can settle long after the run, as when a workflow skips on merge.
+const UNTIMED_CONCLUSIONS = new Set(["SKIPPED", "NEUTRAL", "STALE"]);
+
+function checksSettledAt(pr: SummarizedPullRequest): string | null {
+  const commit = nodesOf(pr.commits)[0]?.commit;
+  const state = commit?.statusCheckRollup?.state;
+  if (!commit?.checkSuites || commit.checkSuites.pageInfo.hasNextPage) return null;
+  if (state !== "SUCCESS") return null;
+  return latestOf([
+    ...nodesOf(commit.checkSuites).map((suite) =>
+      suite.status === "COMPLETED" && !UNTIMED_CONCLUSIONS.has(suite.conclusion ?? "")
+        ? trimmed(suite.updatedAt)
+        : null,
+    ),
+    ...(commit.status?.contexts ?? []).map((context) => trimmed(context.createdAt)),
+  ]);
+}
+
+export type OpenThreadsRead = NonNullable<
+  NonNullable<PullRequestOpenThreads.Result["repository"]>["pullRequest"]
+>["reviewThreads"];
+
+const human = <A extends { readonly __typename: string }>(
+  actor: A | null | undefined,
+): actor is A => !!actor && actor.__typename !== "Bot";
+
+/**
+ * Whether an unresolved thread could be a human's. Every thread a human opens belongs to one of
+ * their reviews, so without one, or without an unresolved thread, there is nothing to read.
+ */
+export function readsOpenThreads(pr: SummarizedPullRequest) {
+  const author = trimmed(pr.author?.login)?.toLowerCase();
+  return (
+    nodesOf(pr.reviewThreads).some((thread) => !thread.isResolved) &&
+    [
+      ...nodesOf(pr.reviews),
+      ...nodesOf(pr.latestReviews),
+      ...nodesOf(pr.latestOpinionatedReviews),
+    ].some((review) => human(review.author) && review.author.login.toLowerCase() !== author)
+  );
+}
+
+function openThreads(threads: OpenThreadsRead, author: string | undefined) {
+  const open = nodesOf(threads).flatMap((thread) => {
+    const opener = nodesOf(thread.opener)[0];
+    return !thread.isResolved &&
+      human(opener?.author) &&
+      opener.author.login.toLowerCase() !== author
+      ? [{ opener, latest: nodesOf(thread.latest)[0] }]
+      : [];
+  });
+  return {
+    count: open.length,
+    lastReplyAt: latestOf(
+      open.map(({ opener, latest }) =>
+        trimmed(human(latest?.author) ? latest.createdAt : opener.createdAt),
+      ),
+    ),
   };
 }
 
@@ -1130,9 +1207,14 @@ export function toSummaryRequiredChecksState(
 export function toPullRequestSummary(
   pr: SummarizedPullRequest,
   requiredChecksState: PullRequestChecksState | null = null,
+  threads?: OpenThreadsRead,
 ): GitHubPullRequestSummary {
   const checksState = rollupChecksState(rollupStates(pr.commits));
-  const review = toReviewSummary(pr, checksState === "failing" ? requiredChecksState : checksState);
+  const review = toReviewSummary(
+    pr,
+    checksState === "failing" ? requiredChecksState : checksState,
+    threads,
+  );
   return {
     number: pr.number,
     title: pr.title,

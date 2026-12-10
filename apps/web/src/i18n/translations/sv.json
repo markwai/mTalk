@@ -23786,5 +23786,24 @@
     ["tag"],
     ". Detta startar om appen och eventuell installerad bakgrundstjänst och avbryter pågående uppgifter och terminaler."
   ],
-  "2e1ecd142fba2473": "Ansluten till mTalks bakgrundstjänst. Hantera delning med mtalk up --lan."
+  "2e1ecd142fba2473": "Ansluten till mTalks bakgrundstjänst. Hantera delning med mtalk up --lan.",
+  "9e116fcf78caf6e2": [["who"], " begärde ändringar ", ["age"]],
+  "3adbd99b57008446": [["who"], " begärde ändringar"],
+  "8b50d2597caf5129": ["Godkänd av ", ["who"], " ", ["age"]],
+  "e5f59b1915e2b1a3": ["Godkänd av ", ["who"]],
+  "3b6fcba6437fa03e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppen tråd"],
+        "other": [["count"], " öppna trådar"]
+      }
+    ]
+  ],
+  "0ca42c0836aa5bd9": ["senaste svar ", ["age"]],
+  "2103c3b9542df592": ["väntar på ", ["count"]],
+  "cc9ee86a7baf4161": "Ingen har börjat",
+  "8541ee7487bb5c9c": ["begärd ", ["age"]],
+  "9688e05bb0bb7906": ["kontroller godkända ", ["age"]]
 }

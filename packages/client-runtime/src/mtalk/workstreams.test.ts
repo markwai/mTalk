@@ -28,6 +28,7 @@ import {
   placementDue,
   unattendedPrs,
   reviewPhase,
+  reviewStatus,
   sameActivity,
   workingDaysSince,
   isLocalToday,
@@ -750,6 +751,7 @@ describe("reviewPhase", () => {
     inMergeQueue: false,
     ...patch,
   });
+  const humanApproval = [{ login: "akb", state: "approved" as const, onHead: true }];
   const idle = thread("a", { settledAt: "2026-12-07T10:00:00Z" });
   const phase = (r: ReturnType<typeof review>, snap = {}, threads = [idle]) =>
     reviewPhase(pr({ review: r, ...snap }), threads);
@@ -773,7 +775,13 @@ describe("reviewPhase", () => {
       [
         "ready",
         {},
-        pr({ review: review({ hostDecision: "approved", mergeState: "clean" }) }),
+        pr({
+          review: review({
+            hostDecision: "approved",
+            mergeState: "clean",
+            verdicts: humanApproval,
+          }),
+        }),
         "you",
         "ready",
       ],
@@ -832,7 +840,9 @@ describe("reviewPhase", () => {
     }
     const waiting = pr({ review: review() });
     const ready = pr(
-      { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+      {
+        review: review({ hostDecision: "approved", mergeState: "clean", verdicts: humanApproval }),
+      },
       { number: 2 },
     );
     const mixed = groupWorkstreams(
@@ -1000,7 +1010,13 @@ describe("reviewPhase", () => {
             pullRequests: [
               waiting,
               pr(
-                { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+                {
+                  review: review({
+                    hostDecision: "approved",
+                    mergeState: "clean",
+                    verdicts: humanApproval,
+                  }),
+                },
                 { number: 2 },
               ),
             ],
@@ -1148,12 +1164,23 @@ describe("reviewPhase", () => {
   });
   it("covers every phase a PR can sit in after babysit", () => {
     expect(phase(review({ requested: [], requestedCount: 0 }))).toEqual({ kind: "no-reviewers" });
-    expect(phase(review({ hostDecision: "approved", mergeState: "clean" }))).toEqual({
+    expect(
+      phase(review({ hostDecision: "approved", mergeState: "clean", verdicts: humanApproval })),
+    ).toEqual({
       kind: "ready",
     });
     expect(phase(review({ hostDecision: null, mergeState: "unstable", requested: [] }))).toEqual({
       kind: "ready",
     });
+    // A bot's approval satisfies the host but is no review: still waiting, or nobody asked.
+    expect(phase(review({ hostDecision: "approved", mergeState: "clean" }))).toMatchObject({
+      kind: "waiting",
+      notStarted: people,
+      approved: [],
+    });
+    expect(phase(review({ hostDecision: "approved", mergeState: "clean", requested: [] }))).toEqual(
+      { kind: "no-reviewers" },
+    );
     expect(phase(review({ autoMergeEnabled: true }))).toEqual({
       kind: "queued",
       mergeQueue: false,
@@ -1234,7 +1261,9 @@ describe("reviewPhase", () => {
       verdicts: [{ login: "esibley", state: "changes-requested", onHead: false }],
     });
     const done = thread("a", { tags: ["ws:Alpha"], settledAt: "2026-12-07T10:00:00Z" });
-    const ready = pr({ review: review({ hostDecision: "approved", mergeState: "clean" }) });
+    const ready = pr({
+      review: review({ hostDecision: "approved", mergeState: "clean", verdicts: humanApproval }),
+    });
     const waiting = pr({ review: stale, reviewDecision: "changes-requested" }, { number: 2 });
     const quiet = groupWorkstreams(
       [
@@ -1245,7 +1274,13 @@ describe("reviewPhase", () => {
           snoozed: true,
           pullRequests: [
             pr(
-              { review: review({ hostDecision: "approved", mergeState: "clean" }) },
+              {
+                review: review({
+                  hostDecision: "approved",
+                  mergeState: "clean",
+                  verdicts: humanApproval,
+                }),
+              },
               { number: 4 },
             ),
           ],
@@ -1292,6 +1327,107 @@ describe("reviewPhase", () => {
       now,
     ).workstreams[0]!;
     expect([blocked.section, blocked.tone]).toEqual(["working", "blocked"]);
+  });
+  it("reads one review status line from host facts, with bots never counted", () => {
+    const facts = {
+      checksSettledAt: "2026-12-07T08:00:00Z",
+      openThreads: { count: 0, lastReplyAt: null },
+    };
+    const status = (
+      r: Partial<ReturnType<typeof review>> = {},
+      snap: Partial<NonNullable<ThreadPullRequestLink["snapshot"]>> = {},
+    ) => reviewStatus(pr({ checksState: "passing", review: review({ ...facts, ...r }), ...snap }));
+    const requested = { kind: "requested", at: "2026-12-07T09:00:00Z" };
+    const passed = { kind: "checks-passed", at: "2026-12-07T08:00:00Z" };
+    // The signalspace#16360 shape: six people asked, only bots reviewed (counted as others), and
+    // a bot's approval made the host call it approved and mergeable.
+    const six = ["a", "b", "c", "d", "e", "f"].map((login) => ({ login, kind: "user" as const }));
+    expect(
+      status({
+        requested: six,
+        requestedCount: 6,
+        otherReviewerCount: 3,
+        hostDecision: "approved",
+        mergeState: "clean",
+      }),
+    ).toEqual([{ kind: "not-started" }, requested, passed]);
+    expect(
+      status({
+        verdicts: [
+          { login: "akb", state: "changes-requested", onHead: true, at: "2026-12-07T11:00:00Z" },
+        ],
+        requested: [],
+      }),
+    ).toEqual([{ kind: "changes", who: "akb", more: 0, at: "2026-12-07T11:00:00Z" }]);
+    expect(
+      status({
+        // A requested review bot is never one of the people it waits on.
+        requested: [
+          { login: "copilot-pull-request-reviewer", kind: "bot" },
+          { login: "dario", kind: "user" },
+          { login: "logan", kind: "user" },
+        ],
+        requestedCount: 3,
+        verdicts: [
+          { login: "akb", state: "approved", onHead: true, at: "2026-12-07T10:00:00Z" },
+          { login: "sumanyu", state: "approved", onHead: true, at: "2026-12-07T11:00:00Z" },
+        ],
+      }),
+    ).toEqual([
+      { kind: "approved", who: "sumanyu", more: 1, at: "2026-12-07T11:00:00Z" },
+      { kind: "waiting-on", count: 2 },
+    ]);
+    // One approval does not hide the re-review another reviewer still owes.
+    expect(
+      status({
+        requested: [
+          { login: "dario", kind: "user" },
+          { login: "logan", kind: "user" },
+        ],
+        requestedCount: 2,
+        verdicts: [
+          { login: "akb", state: "approved", onHead: true, at: "2026-12-07T10:00:00Z" },
+          { login: "dario", state: "changes-requested", onHead: false },
+        ],
+      }),
+    ).toEqual([
+      { kind: "approved", who: "akb", more: 0, at: "2026-12-07T10:00:00Z" },
+      { kind: "rereview", who: ["dario"] },
+      { kind: "waiting-on", count: 1 },
+    ]);
+    expect(status({ requiredChecksState: "pending" }, { checksState: "pending" })).toEqual([
+      { kind: "checks-running" },
+      requested,
+    ]);
+    const threads = { count: 3, lastReplyAt: "2026-12-07T10:00:00Z" };
+    expect(status({ commented: ["logan"], openThreads: threads })).toEqual([
+      { kind: "threads", ...threads },
+      { kind: "waiting-on", count: 5 },
+    ]);
+    expect(status({ requested: [], requestedCount: 0 })).toEqual([
+      { kind: "no-reviewers" },
+      passed,
+    ]);
+    // Today's labels stay for other blockers, drafts, closed and merged PRs, and older servers.
+    expect(status({ requiredChecksState: "failing" }, { checksState: "failing" })).toBeNull();
+    expect(status({ mergeState: "dirty" })).toBeNull();
+    expect(status({}, { isDraft: true })).toBeNull();
+    expect(status({}, { state: "merged" })).toBeNull();
+    expect(status({}, { state: "closed" })).toBeNull();
+    expect(reviewStatus(pr({ checksState: "passing", review: review() }))).toBeNull();
+    expect(reviewStatus(pr({ checksState: "passing" }))).toBeNull();
+    // Nobody has started: listed first among the PRs waiting on reviewers.
+    const started = pr({ review: review({ ...facts, commented: ["zed"] }) }, { number: 2 });
+    const untouched = pr({ review: review(facts) }, { number: 3 });
+    const lanes = groupWorkstreams(
+      [thread("a", { tags: ["ws:Alpha"], pullRequests: [started, untouched] })],
+      accounts,
+      now,
+    ).workstreams[0]!.lanes;
+    expect(lanes.map((l) => [l.pr?.number, l.move])).toEqual([
+      [3, "reviewers"],
+      [2, "reviewers"],
+    ]);
   });
   it("marks agent-owned PRs so briefs notice the hand-off to reviewers", () => {
     const t = thread("a", { tags: ["ws:Alpha"] });

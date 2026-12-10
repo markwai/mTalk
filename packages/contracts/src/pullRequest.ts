@@ -94,6 +94,8 @@ export const PullRequestReviewSummary = Schema.Struct({
       login: TrimmedNonEmptyString,
       state: Schema.Literals(["approved", "changes-requested", "dismissed"]),
       onHead: Schema.Boolean,
+      /** When the verdict was submitted; absent from older servers and kept dismissals. */
+      at: Schema.optional(IsoDateTime),
     }),
   ),
   /** Teammates whose latest review only commented. */
@@ -105,6 +107,16 @@ export const PullRequestReviewSummary = Schema.Struct({
   requiredChecksState: Schema.NullOr(PullRequestChecksState),
   autoMergeEnabled: Schema.Boolean,
   inMergeQueue: Schema.Boolean,
+  /** When the head's checks last finished; null while any runs or past the read limit. */
+  checksSettledAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  /**
+   * Unresolved threads a human other than the author opened, among the latest the host read, and
+   * their newest human reply. Absent from older servers and failed thread reads, which keep the
+   * earlier labels.
+   */
+  openThreads: Schema.optional(
+    Schema.Struct({ count: NonNegativeInt, lastReplyAt: Schema.NullOr(IsoDateTime) }),
+  ),
 });
 export type PullRequestReviewSummary = typeof PullRequestReviewSummary.Type;
 

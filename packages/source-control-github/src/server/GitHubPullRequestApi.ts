@@ -99,6 +99,7 @@ import {
   toPullRequestNodeId,
   toPullRequestPreview,
   toPullRequestRows,
+  readsOpenThreads,
   toPullRequestSummary,
   toSummaryRequiredChecksState,
   toPullRequestWatchFingerprint,
@@ -1929,6 +1930,12 @@ export const make = Effect.gen(function* () {
     RequestResolver.setDelay(SUMMARY_BATCH_WINDOW),
     RequestResolver.batchN(SUMMARY_ALIASES_PER_REQUEST),
   );
+  const summaryThreadsResolver = GraphQLResolver.aliased(client.PullRequestOpenThreads, {
+    batchKey: GitHubGraphQlClient.batchKey,
+  }).pipe(
+    RequestResolver.setDelay(SUMMARY_BATCH_WINDOW),
+    RequestResolver.batchN(SUMMARY_ALIASES_PER_REQUEST),
+  );
   const getPullRequestSummary: GitHubPullRequestApi["Service"]["getPullRequestSummary"] = Effect.fn(
     "GitHubPullRequestApi.getPullRequestSummary",
   )(
@@ -1955,7 +1962,18 @@ export const make = Effect.gen(function* () {
           ...(result.repository == null ? {} : { repositoryVisible: true }),
         });
       }
-      const summary = toPullRequestSummary(pullRequest);
+      // A failed thread read leaves the count out, so the row keeps its earlier labels.
+      const threads =
+        pullRequest.state === "OPEN" &&
+        !pullRequest.isDraft &&
+        pullRequest.mergeStateStatus !== undefined &&
+        readsOpenThreads(pullRequest)
+          ? yield* GraphQLResolver.request(lookup, summaryThreadsResolver).pipe(
+              Effect.map((result) => result.repository?.pullRequest?.reviewThreads),
+              Effect.orElseSucceed(() => undefined),
+            )
+          : undefined;
+      const summary = toPullRequestSummary(pullRequest, null, threads);
       if (
         summary.review === undefined ||
         summary.checksState !== "failing" ||
@@ -1984,7 +2002,7 @@ export const make = Effect.gen(function* () {
         ),
         Effect.orElseSucceed(() => null),
       );
-      return toPullRequestSummary(pullRequest, requiredChecksState);
+      return toPullRequestSummary(pullRequest, requiredChecksState, threads);
     },
     (effect, input) =>
       effect.pipe((effect) =>

@@ -23641,5 +23641,24 @@
     ["tag"],
     ". This restarts the app and any installed background service, interrupting running turns and terminals."
   ],
-  "2e1ecd142fba2473": "Connected to the mTalk background service. Manage sharing with mtalk up --lan."
+  "2e1ecd142fba2473": "Connected to the mTalk background service. Manage sharing with mtalk up --lan.",
+  "9e116fcf78caf6e2": [["who"], " requested changes ", ["age"]],
+  "3adbd99b57008446": [["who"], " requested changes"],
+  "8b50d2597caf5129": ["Approved by ", ["who"], " ", ["age"]],
+  "e5f59b1915e2b1a3": ["Approved by ", ["who"]],
+  "3b6fcba6437fa03e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread open"],
+        "other": [["count"], " threads open"]
+      }
+    ]
+  ],
+  "0ca42c0836aa5bd9": ["last reply ", ["age"]],
+  "2103c3b9542df592": ["waiting on ", ["count"]],
+  "cc9ee86a7baf4161": "No one has started",
+  "8541ee7487bb5c9c": ["requested ", ["age"]],
+  "9688e05bb0bb7906": ["checks passed ", ["age"]]
 }

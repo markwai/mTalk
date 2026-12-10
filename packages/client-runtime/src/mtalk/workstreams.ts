@@ -139,9 +139,11 @@ export function reviewPhase(
     (l, i, layers) => l.state === "open" && i < layers.findIndex((x) => x.number === p.number),
   );
   if (below) return { kind: "stacked", below: below.number };
+  // A host approval with no human verdict behind it came from a bot, which never counts.
   if (
     (r.mergeState === "clean" || r.mergeState === "unstable" || r.mergeState === "has-hooks") &&
-    (r.hostDecision === "approved" || r.hostDecision === null)
+    (r.hostDecision === null ||
+      (r.hostDecision === "approved" && r.verdicts.some((v) => v.state === "approved")))
   )
     return { kind: "ready" };
   const requestedUsers = r.requested.filter((q) => q.kind === "user").map((q) => q.login);
@@ -177,7 +179,8 @@ export function reviewPhase(
     teams,
     pending: Math.max(
       notStarted.length + teams.length,
-      r.requestedCount - r.requested.filter((q) => rereview.includes(q.login)).length,
+      r.requestedCount -
+        r.requested.filter((q) => q.kind === "bot" || rereview.includes(q.login)).length,
     ),
     others: r.otherReviewerCount,
     waitingSince: r.waitingSince,
@@ -185,6 +188,95 @@ export function reviewPhase(
     optionalFailing: s.checksState === "failing",
     checksRunning: r.requiredChecksState === "pending",
   };
+}
+
+/** One fact on a pull request's review line; times are ISO strings the client renders as ages. */
+export type ReviewStatusPart =
+  | {
+      readonly kind: "changes";
+      readonly who: string;
+      readonly more: number;
+      readonly at: string | null;
+    }
+  | {
+      readonly kind: "approved";
+      readonly who: string;
+      readonly more: number;
+      readonly at: string | null;
+    }
+  | { readonly kind: "rereview"; readonly who: readonly string[] }
+  | { readonly kind: "commented"; readonly who: readonly string[] }
+  | { readonly kind: "threads"; readonly count: number; readonly lastReplyAt: string | null }
+  | { readonly kind: "waiting-on"; readonly count: number }
+  | { readonly kind: "not-started" }
+  | { readonly kind: "no-reviewers" }
+  | { readonly kind: "checks-running" }
+  | { readonly kind: "requested"; readonly at: string }
+  | { readonly kind: "checks-passed"; readonly at: string };
+
+function newest<A extends { readonly login: string; readonly at?: string | undefined }>(
+  list: readonly A[],
+) {
+  const [first] = [...list].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+  return first && { who: first.login, more: list.length - 1, at: first.at ?? null };
+}
+
+/**
+ * Where an open pull request stands in human review, from host facts alone; bots never count.
+ * Null keeps the row's earlier labels: other blockers, drafts, closed, ready, queued, stacked, or a
+ * server too old to report review threads.
+ */
+export function reviewStatus(p: ThreadPullRequestLink): readonly ReviewStatusPart[] | null {
+  const s = p.snapshot;
+  const r = s?.review;
+  if (!s || !r?.openThreads || s.state !== "open" || s.isDraft) return null;
+  const threads: ReviewStatusPart[] = r.openThreads.count
+    ? [{ kind: "threads", ...r.openThreads }]
+    : [];
+  const checksPassed: ReviewStatusPart[] =
+    s.checksState === "passing" && r.checksSettledAt
+      ? [{ kind: "checks-passed", at: r.checksSettledAt }]
+      : [];
+  const blocker = prBlocker(p);
+  if (blocker === "changes") {
+    const changes = newest(
+      r.verdicts.filter(
+        (v) =>
+          v.state === "changes-requested" &&
+          v.onHead &&
+          !r.requested.some((q) => q.login === v.login),
+      ),
+    );
+    return changes ? [{ kind: "changes", ...changes }, ...threads] : null;
+  }
+  const phase = blocker ? null : reviewPhase(p, []);
+  if (phase?.kind === "no-reviewers")
+    return [{ kind: "no-reviewers" }, ...threads, ...checksPassed];
+  if (phase?.kind !== "waiting") return null;
+  const requested: ReviewStatusPart[] = phase.waitingSince
+    ? [{ kind: "requested", at: phase.waitingSince }]
+    : [];
+  const checksRunning: ReviewStatusPart[] = phase.checksRunning ? [{ kind: "checks-running" }] : [];
+  const waitingOn: ReviewStatusPart[] = phase.pending
+    ? [{ kind: "waiting-on", count: phase.pending }]
+    : [];
+  if (!phase.approved.length && !phase.rereview.length && !phase.commented.length) {
+    if (threads.length) return [...threads, ...waitingOn, ...checksRunning];
+    return phase.checksRunning
+      ? [...checksRunning, ...requested]
+      : [{ kind: "not-started" }, ...requested, ...checksPassed];
+  }
+  const approved = newest(r.verdicts.filter((v) => phase.approved.includes(v.login)));
+  return [
+    ...(approved ? [{ kind: "approved" as const, ...approved }] : []),
+    ...(phase.rereview.length ? [{ kind: "rereview" as const, who: phase.rereview }] : []),
+    ...threads,
+    ...(approved || phase.rereview.length || threads.length
+      ? []
+      : [{ kind: "commented" as const, who: phase.commented }]),
+    ...waitingOn,
+    ...checksRunning,
+  ];
 }
 
 /** Weekdays between two instants in local time, so a Friday request reads as one day old on Monday. */
@@ -383,6 +475,9 @@ function informativePrs(links: readonly ThreadPullRequestLink[]) {
   }
   return [...byPr.values()];
 }
+/** A pull request nobody has picked up sorts ahead of others in its group. */
+const unstarted = (lane: { readonly status: readonly ReviewStatusPart[] | null }) =>
+  Number(lane.status?.[0]?.kind === "not-started");
 function watchedPrKeys(threads: readonly WorkstreamThread[]) {
   return new Set(
     threads
@@ -495,6 +590,7 @@ export function groupWorkstreams(
                     ? 5
                     : 4,
             tone,
+            status: reviewStatus(p),
             move: laneMove(decision),
             nextStep: laneNextStep(decision),
           };
@@ -516,11 +612,12 @@ export function groupWorkstreams(
               watched: false,
               step: threadStep(t),
               tone,
+              status: null,
               move: laneMove(decision),
               nextStep: laneNextStep(decision),
             };
           }),
-      ].sort((a, b) => toneOrder[a.tone] - toneOrder[b.tone]);
+      ].sort((a, b) => toneOrder[a.tone] - toneOrder[b.tone] || unstarted(b) - unstarted(a));
       const tone = lanes[0]?.tone ?? (members.some((t) => !t.settledAt) ? "idle" : "done");
       const updatedAt = Math.max(
         ...(lead ? [Date.parse(lead.updatedAt)] : []),
@@ -581,6 +678,7 @@ export function groupWorkstreams(
         phase: reviewPhase(p, linked),
         threads: linked,
         tone: prTone(p, linked),
+        status: reviewStatus(p),
       };
       return { ...lane, move: laneMove(lane) };
     });

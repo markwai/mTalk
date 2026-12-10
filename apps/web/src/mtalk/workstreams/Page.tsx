@@ -24,12 +24,14 @@ import {
   prKey,
   threadKey,
   readWorkstreamTag,
+  reviewStatus,
   type LaneMove,
   type LaneNextStep,
   type ReviewPhase,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
-import { nextStepLabel, reviewLabel, ReviewerChips } from "./ReviewStatus";
+import { nextStepLabel, reviewLabel, ReviewerChips, ReviewStatusLine } from "./ReviewStatus";
+import { useWorkstreamState } from "./state";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Button } from "../../components/ui/button";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../../components/ui/tooltip";
@@ -84,7 +86,10 @@ export function PrState({
   blocker?: LaneNextStep["blocker"];
 }) {
   const gt = useGT();
+  const now = useWorkstreamState((st) => st.now);
   const s = pr.snapshot;
+  const status = reviewStatus(pr);
+  if (status) return <ReviewStatusLine parts={status} now={now} className="text-xs" />;
   const labels = phase
     ? [reviewLabel(phase, gt)]
     : !s
@@ -170,7 +175,7 @@ function ReviewPrs({
             </a>
             <PrState pr={l.pr} phase={l.phase} />
           </div>
-          {l.phase ? <ReviewerChips phase={l.phase} now={now} /> : null}
+          {l.phase ? <ReviewerChips phase={l.phase} now={now} status={reviewStatus(l.pr)} /> : null}
         </div>
       ))}
     </div>
@@ -337,7 +342,7 @@ function LaneRow({
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
           {showNextStep ? (
             <span className={lane.move === "you" ? "font-medium" : "text-muted-foreground"}>
-              {nextStepLabel(lane, gt)}
+              {nextStepLabel(lane, gt, now)}
             </span>
           ) : null}
           {next === "ready" &&
@@ -363,7 +368,12 @@ function LaneRow({
           {lane.pr && !lane.pr.snapshot ? <PrState pr={lane.pr} /> : null}
         </div>
       ) : null}
-      {lane.phase ? <ReviewerChips phase={lane.phase} now={now} /> : null}
+      {lane.status && next !== "no-reviewers" && next !== "babysit" ? (
+        <p className="mt-1 text-xs">
+          <ReviewStatusLine parts={lane.status} now={now} />
+        </p>
+      ) : null}
+      {lane.phase ? <ReviewerChips phase={lane.phase} now={now} status={lane.status} /> : null}
       {next === "waiting" &&
       lane.phase?.kind === "waiting" &&
       !lane.phase.waitingSince &&

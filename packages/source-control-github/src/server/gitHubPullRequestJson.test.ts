@@ -13,6 +13,7 @@ import {
   reviewThreadConversation,
   toPullRequestActivityPage,
   toPullRequestCore,
+  readsOpenThreads,
   toPullRequestSummary,
   toSummaryRequiredChecksState,
   toPullRequestRows,
@@ -21,7 +22,11 @@ import {
   toReviewThreadPage,
   toViewerPermissions,
 } from "./gitHubPullRequestJson.ts";
-import { PullRequestSummary, PullRequestWatchFingerprint } from "./pullRequestBatches.graphql.ts";
+import {
+  PullRequestOpenThreads,
+  PullRequestSummary,
+  PullRequestWatchFingerprint,
+} from "./pullRequestBatches.graphql.ts";
 import {
   PullRequestActivity,
   PullRequestCore,
@@ -31,6 +36,7 @@ import {
 import { ReviewThreadComments, ReviewThreads } from "./pullRequestReviews.graphql.ts";
 
 const decodeSummaryResult = Schema.decodeUnknownSync(PullRequestSummary.result);
+const decodeOpenThreads = Schema.decodeUnknownSync(PullRequestOpenThreads.result);
 
 const through =
   <S extends Schema.Codec<unknown, unknown>, A>(schema: S, map: (result: S["Type"]) => A | null) =>
@@ -1279,30 +1285,35 @@ describe("pull request review summary", () => {
           {
             state: "CHANGES_REQUESTED",
             isMinimized: false,
+            submittedAt: "2026-07-03T00:00:00Z",
             author: user("esibleyhamming"),
             commit: { oid: "old-head" },
           },
           {
             state: "APPROVED",
             isMinimized: false,
+            submittedAt: "2026-07-04T00:00:00Z",
             author: user("zoe"),
             commit: { oid: "new-head" },
           },
           ...["bot1", "bot5"].map((login) => ({
             state: "CHANGES_REQUESTED",
             isMinimized: false,
+            submittedAt: null,
             author: { __typename: "Bot", login },
             commit: { oid: "new-head" },
           })),
           {
             state: "APPROVED",
             isMinimized: false,
+            submittedAt: null,
             author: user("mark"),
             commit: { oid: "new-head" },
           },
           {
             state: "CHANGES_REQUESTED",
             isMinimized: true,
+            submittedAt: null,
             author: user("hidden"),
             commit: { oid: "new-head" },
           },
@@ -1330,6 +1341,8 @@ describe("pull request review summary", () => {
           })),
         ],
       },
+      reviews: { nodes: [{ author: user("zoe") }] },
+      reviewThreads: { nodes: [{ isResolved: false }] },
       timelineItems: {
         nodes: [{ __typename: "ReviewRequestedEvent", createdAt: "2026-07-02T00:00:00Z" }],
       },
@@ -1368,8 +1381,13 @@ describe("pull request review summary", () => {
       requestedCount: 6,
       verdicts: [
         { login: "amy", state: "dismissed", onHead: false },
-        { login: "esibleyhamming", state: "changes-requested", onHead: false },
-        { login: "zoe", state: "approved", onHead: true },
+        {
+          login: "esibleyhamming",
+          state: "changes-requested",
+          onHead: false,
+          at: "2026-07-03T00:00:00Z",
+        },
+        { login: "zoe", state: "approved", onHead: true, at: "2026-07-04T00:00:00Z" },
       ],
       commented: ["colleague"],
       otherReviewerCount: 5,
@@ -1377,6 +1395,7 @@ describe("pull request review summary", () => {
       requiredChecksState: "passing",
       autoMergeEnabled: false,
       inMergeQueue: false,
+      checksSettledAt: null,
     });
     expect(toPullRequestSummary({ ...pr, timelineItems: { nodes: [] } }).review?.waitingSince).toBe(
       pr.createdAt,
@@ -1419,6 +1438,7 @@ describe("pull request review summary", () => {
             nodes: [...logins, " z-reviewer ", " "].map((login) => ({
               state: login.trim() === "z-reviewer" ? "CHANGES_REQUESTED" : "APPROVED",
               isMinimized: false,
+              submittedAt: null,
               author: user(login),
               commit: { oid: "head" },
             })),
@@ -1445,5 +1465,146 @@ describe("pull request review summary", () => {
       { login: "z-reviewer", state: "changes-requested", onHead: true },
     ]);
     expect(review.commented).toEqual(["Z-commenter", ...commenters.slice(0, 11)]);
+  });
+
+  it("counts no bot as a reviewer, times passed checks and reads human-opened threads only when a human reviewed", () => {
+    const bot = (login: string) => ({ __typename: "Bot", login });
+    const thread = (opener: object, latest: object, createdAt: string, isResolved = false) => ({
+      isResolved,
+      opener: { nodes: [{ createdAt: "2026-07-05T00:30:00Z", author: opener }] },
+      latest: { nodes: [{ createdAt, author: latest }] },
+    });
+    const threads = (nodes: ReadonlyArray<object>) =>
+      decodeOpenThreads({
+        repository: { pullRequest: { reviewThreads: { nodes } } },
+      }).repository!.pullRequest!.reviewThreads;
+    const suite = (conclusion: string, updatedAt: string, status = "COMPLETED") => ({
+      status,
+      conclusion: status === "COMPLETED" ? conclusion : null,
+      updatedAt,
+    });
+    const commits = (
+      suites: ReadonlyArray<object>,
+      { state = "SUCCESS", hasNextPage = false } = {},
+    ) => ({
+      nodes: [
+        {
+          commit: {
+            statusCheckRollup: { state },
+            checkSuites: { pageInfo: { hasNextPage }, nodes: suites },
+            status: { contexts: [{ createdAt: "2026-07-05T01:30:00Z" }] },
+          },
+        },
+      ],
+    });
+    // A queued suite from an app that never runs, and a workflow that skipped after merge.
+    const suites = [
+      suite("SUCCESS", "2026-07-05T02:00:00Z"),
+      suite("FAILURE", "2026-07-05T01:00:00Z"),
+      suite("", "2026-07-04T23:00:00Z", "QUEUED"),
+      suite("SKIPPED", "2026-07-06T00:00:00Z"),
+    ];
+    const pr = decodeSummaryResult({
+      repository: {
+        pullRequest: row({
+          number: 16360,
+          additions: 1,
+          deletions: 1,
+          changedFiles: 1,
+          closedAt: null,
+          author: user("mark", { name: null, avatarUrl: "https://example.com/mark.png" }),
+          mergeStateStatus: "BLOCKED",
+          headRefOid: "head",
+          autoMergeRequest: null,
+          isInMergeQueue: false,
+          reviewRequests: {
+            totalCount: 6,
+            nodes: ["a", "b", "c", "d", "e", "f"].map((login) => ({
+              requestedReviewer: user(login),
+            })),
+          },
+          latestOpinionatedReviews: {
+            nodes: [
+              {
+                state: "APPROVED",
+                isMinimized: false,
+                submittedAt: "2026-07-05T00:00:00Z",
+                author: bot("cubic-dev-ai"),
+                commit: { oid: "head" },
+              },
+            ],
+          },
+          latestReviews: {
+            nodes: ["cubic-dev-ai", "devin-ai-integration", "chatgpt-codex-connector"].map(
+              (login) => ({
+                state: login === "cubic-dev-ai" ? "APPROVED" : "COMMENTED",
+                isMinimized: false,
+                authorAssociation: "NONE",
+                author: bot(login),
+              }),
+            ),
+          },
+          reviews: {
+            nodes: ["cubic-dev-ai", "devin-ai-integration", "chatgpt-codex-connector"].map(
+              (login) => ({ author: bot(login) }),
+            ),
+          },
+          commits: commits(suites),
+        }),
+      },
+    }).repository!.pullRequest!;
+    // Only bots reviewed, so no thread can be a human's and none is read.
+    expect(readsOpenThreads(pr)).toBe(false);
+    const review = toPullRequestSummary(pr).review!;
+    expect(review.verdicts).toEqual([]);
+    expect(review.commented).toEqual([]);
+    expect(review.otherReviewerCount).toBe(3);
+    expect(review.checksSettledAt).toBe("2026-07-05T02:00:00Z");
+    expect(review.openThreads).toEqual({ count: 0, lastReplyAt: null });
+
+    const settled = (commits: object) =>
+      toPullRequestSummary({ ...pr, commits } as typeof pr).review!.checksSettledAt;
+    expect(settled(commits([]))).toBe("2026-07-05T01:30:00Z");
+    expect(settled(commits(suites, { hasNextPage: true }))).toBeNull();
+    expect(settled(commits(suites, { state: "PENDING" }))).toBeNull();
+    // A failing rollup can still have suites running, so it has no settled time.
+    expect(settled(commits(suites, { state: "FAILURE" }))).toBeNull();
+    expect(settled({ nodes: [{ commit: { statusCheckRollup: null } }] })).toBeNull();
+
+    // A re-requested reviewer drops out of latestReviews but their threads are still open.
+    const reviewed = {
+      ...pr,
+      reviews: { nodes: [...pr.reviews!.nodes!, { author: user("amy") }] },
+      reviewThreads: { nodes: [{ isResolved: true }, { isResolved: false }] },
+    } as typeof pr;
+    expect(readsOpenThreads(reviewed)).toBe(true);
+    // With every thread resolved there is nothing to read, and nothing open.
+    const resolved = { ...reviewed, reviewThreads: { nodes: [{ isResolved: true }] } };
+    expect(readsOpenThreads(resolved)).toBe(false);
+    expect(toPullRequestSummary(resolved).review!.openThreads).toEqual({
+      count: 0,
+      lastReplyAt: null,
+    });
+    // An unread or failed thread read leaves the count out rather than claiming none.
+    expect(toPullRequestSummary(reviewed).review!.openThreads).toBeUndefined();
+    const read = threads([
+      thread(bot("devin-ai-integration"), user("mark"), "2026-07-05T05:00:00Z"),
+      thread(user("mark"), user("mark"), "2026-07-05T06:00:00Z"),
+      thread(user("amy"), user("zoe"), "2026-07-05T07:00:00Z", true),
+      thread(user("amy"), user("mark"), "2026-07-05T03:00:00Z"),
+      thread(user("zoe"), bot("chatgpt-codex-connector"), "2026-07-05T09:00:00Z"),
+    ]);
+    expect(toPullRequestSummary(reviewed, null, read).review!.openThreads).toEqual({
+      count: 2,
+      lastReplyAt: "2026-07-05T03:00:00Z",
+    });
+    // A bot's latest reply leaves the thread timed by its human opener.
+    expect(
+      toPullRequestSummary(
+        reviewed,
+        null,
+        threads([thread(user("zoe"), bot("codex"), "2026-07-05T09:00:00Z")]),
+      ).review!.openThreads,
+    ).toEqual({ count: 1, lastReplyAt: "2026-07-05T00:30:00Z" });
   });
 });

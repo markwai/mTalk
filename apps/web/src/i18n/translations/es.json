@@ -23966,5 +23966,24 @@
     ["tag"],
     ". Esto reinicia la aplicación y cualquier servicio en segundo plano instalado, e interrumpe las tareas y terminales en ejecución."
   ],
-  "2e1ecd142fba2473": "Conectado al servicio en segundo plano de mTalk. Gestiona el acceso compartido con mtalk up --lan."
+  "2e1ecd142fba2473": "Conectado al servicio en segundo plano de mTalk. Gestiona el acceso compartido con mtalk up --lan.",
+  "9e116fcf78caf6e2": [["who"], " solicitó cambios ", ["age"]],
+  "3adbd99b57008446": [["who"], " solicitó cambios"],
+  "8b50d2597caf5129": ["Aprobado por ", ["who"], " ", ["age"]],
+  "e5f59b1915e2b1a3": ["Aprobado por ", ["who"]],
+  "3b6fcba6437fa03e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo abierto"],
+        "other": [["count"], " hilos abiertos"]
+      }
+    ]
+  ],
+  "0ca42c0836aa5bd9": ["última respuesta ", ["age"]],
+  "2103c3b9542df592": ["esperando a ", ["count"]],
+  "cc9ee86a7baf4161": "Nadie ha empezado",
+  "8541ee7487bb5c9c": ["solicitado ", ["age"]],
+  "9688e05bb0bb7906": ["comprobaciones superadas ", ["age"]]
 }
