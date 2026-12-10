@@ -33,11 +33,12 @@ Design docs, trade-off analyses, and decisions for mTalk workstreams live in [do
 ```sh
 vp i                      # Install dependencies
 vp run dev                # Run local server + web UI
-vp run update:mac         # Build & install /Applications/mTalk.app
-vp run update:ios         # Build, sign & install on paired iPhone
-vp run migrate:t3         # Read-only sync of live unsettled threads from ~/.t3
-vp run check:mtalk        # Verify all fork invariants
-vp run sync:upstream      # Merge upstream/main + run strip & invariant checks
+vp run update:mac             # Build & install /Applications/mTalk.app
+vp run update:ios             # Build, sign & install on paired iPhone (USB / local Wi-Fi)
+vp run update:ios:testflight  # Archive & upload internal TestFlight build (OTA)
+vp run migrate:t3             # Read-only sync of live unsettled threads from ~/.t3
+vp run check:mtalk            # Verify all fork invariants
+vp run sync:upstream          # Merge upstream/main + run strip & invariant checks
 ```
 
 ## License

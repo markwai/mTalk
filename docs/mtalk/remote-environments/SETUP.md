@@ -125,13 +125,44 @@ Open **Settings → Environments → Your mTalk Fleet** and click **Connect all*
 
 ### On your iPhone
 
-1. Build/install mTalk onto your paired iPhone (once from your Mac):
+#### Local install (USB or home Wi-Fi)
+
+1. Build/install mTalk onto your paired iPhone (from a Mac on the same Wi-Fi or over USB):
    ```sh
    vp run update:ios
    ```
-   _(Pass `EXPO_PUBLIC_MTALK_GITHUB_CLIENT_ID=Iv23...` when building to hide the Client ID input by default.)_
+   _(Pass `EXPO_PUBLIC_MTALK_GITHUB_CLIENT_ID=Iv23...` or put it in gitignored `.env.mtalk.local` to hide the Client ID input by default.)_
 2. Open **mTalk → Add environment → Sign in with GitHub** → enter the 8-character code → tap **Connect all Macs**.
 3. Works on home Wi-Fi (LAN) and on 5G with VPN off (Cloudflare HTTPS). You can also remove any Mac from your fleet directly from your phone using its GitHub sign-in.
+
+#### Over-the-air updates via TestFlight (works off home Wi-Fi, no Apple review)
+
+Requires a paid Apple Developer Program membership.
+
+**One-time setup:**
+
+1. In [App Store Connect](https://appstoreconnect.apple.com) → **Apps → + → New App**, create an iOS app linked to `com.markwai.mtalk` (the App Store Connect listing name must be globally unique; the home-screen label on your iPhone stays **mTalk**).
+2. In that app's **TestFlight** tab → **Internal Testing → +**, create a group with **Enable automatic distribution** checked (can only be set at group creation) and add your Apple ID.
+3. In **Users and Access → Integrations → App Store Connect API → Team Keys → +**, create an **Admin** key (needed so `xcodebuild -allowProvisioningUpdates` can manage signing headlessly), save the `.p8` file with `chmod 600` at:
+   ```sh
+   ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8
+   ```
+   and add its IDs to gitignored `.env.mtalk.local` (`chmod 600`):
+   ```sh
+   MTALK_ASC_KEY_ID=<KEY_ID>
+   MTALK_ASC_ISSUER_ID=<ISSUER_ID>
+   ```
+   _(Optional: set `MTALK_ASC_KEY_PATH` if the `.p8` lives somewhere else. To upload from another Mac in your fleet, copy the `.p8` file and those two lines in `.env.mtalk.local`.)_
+4. Run `vp run update:ios:testflight` once, install Apple's **TestFlight** app on your iPhone, accept the invite email when Apple finishes processing (~5–15 min on the first build), install **mTalk**, and enable **Automatic Updates** for it inside TestFlight.
+
+**Pushing future updates (100% CLI, headless):**
+
+```sh
+git pull --ff-only origin main && vp run update:ios:testflight
+```
+
+- Pass `-- --clean` (`vp run update:ios:testflight -- --clean`) if native iOS pods, entitlements, or `apps/mobile/app.config.ts` changed.
+- `scripts/update-mtalk-ios.sh --testflight` automatically stamps a UTC build number (`YYYYMMDDHHMMSS`) across `mTalk` and its extensions, embeds the git commit SHA, archives Release, and uploads with `testFlightInternalTestingOnly=true`. Because `ITSAppUsesNonExemptEncryption: false` is set in `app.config.ts`, builds clear processing in ~5 minutes with no manual prompts and install automatically over cellular or any Wi-Fi.
 
 ---
 
@@ -139,4 +170,4 @@ Open **Settings → Environments → Your mTalk Fleet** and click **Connect all*
 
 1. **Primary Mac:** `vp run update:mac && scripts/mtalk/publish-mac-release.sh --skip-build`
 2. **Other Macs:** `curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh`
-3. **iPhone:** `vp run update:ios`
+3. **iPhone:** `vp run update:ios:testflight` (OTA via TestFlight from anywhere) or `vp run update:ios` (direct install over USB / home Wi-Fi)
