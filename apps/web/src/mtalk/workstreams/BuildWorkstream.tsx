@@ -40,6 +40,11 @@ type Draft = {
   readonly start: ReadonlySet<number>;
   /** One id per new thread, so trying again never starts the same thread twice. */
   readonly sendIds: readonly string[];
+  /**
+   * Set once Create has run. Threads may already have moved or started under this name, so the
+   * plan is frozen until it finishes or the owner discards it.
+   */
+  readonly attempted: boolean;
 };
 
 const toggled = <A,>(set: ReadonlySet<A>, value: A, on: boolean) => {
@@ -68,8 +73,9 @@ export function BuildWorkstream() {
   const move = useWorkstreamMoves();
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"plan" | "create" | null>(null);
   const [problem, setProblem] = useState<"plan" | "apply" | null>(null);
+  const [refusal, setRefusal] = useState("");
   const [projectKey, setProjectKey] = useState("");
   const organizer = data.organizer;
   if (!organizer || !permitted.has(organizer) || data.organizerStatus?.state !== "ready")
@@ -84,8 +90,17 @@ export function BuildWorkstream() {
   const machineLabel = (environmentId: (typeof ids)[number]) =>
     data.environments.presentationById.get(environmentId)?.entry.target.label ??
     gt`Unknown machine`;
+  // A new thread uses the model of the newest thread the owner started in that project.
+  const modelSelection = project
+    ? (data.threads
+        .filter((t) => !t.excluded && !t.scheduled && t.environmentId === project.environmentId)
+        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .map(shellOf)
+        .find((shell) => shell?.projectId === project.id)?.modelSelection ??
+      project.defaultModelSelection)
+    : null;
   const ask = async () => {
-    setBusy(true);
+    setBusy("plan");
     setProblem(null);
     const candidates = data.threads
       .filter(
@@ -122,7 +137,7 @@ export function BuildWorkstream() {
           })),
       },
     });
-    setBusy(false);
+    setBusy(null);
     const made = result._tag === "Success" ? result.value.plan : null;
     if (!made || (!made.threads.length && !made.start.length)) {
       setProblem("plan");
@@ -139,10 +154,14 @@ export function BuildWorkstream() {
     const preferred = homes.toSorted(
       (a, b) => homes.filter((k) => k === b).length - homes.filter((k) => k === a).length,
     )[0];
-    setProjectKey((current) =>
-      available.some((p) => keyOf(p) === current)
-        ? current
-        : (preferred ?? (available[0] ? keyOf(available[0]) : "")),
+    setProjectKey(
+      (current) =>
+        preferred ??
+        (available.some((p) => keyOf(p) === current)
+          ? current
+          : available[0]
+            ? keyOf(available[0])
+            : ""),
     );
     setDraft({
       plan: made,
@@ -150,15 +169,26 @@ export function BuildWorkstream() {
       gather: new Set(made.threads.map(threadKey)),
       start: new Set(made.start.map((_, index) => index)),
       sendIds: made.start.map(() => randomUUID()),
+      attempted: false,
     });
   };
   const starting = draft ? draft.plan.start.filter((_, index) => draft.start.has(index)) : [];
+  const frozen = !!busy || !!draft?.attempted;
   const apply = async () => {
     if (!draft) return;
     const name = draft.name.trim();
-    setBusy(true);
+    setBusy("create");
     setProblem(null);
+    setRefusal("");
+    setDraft({ ...draft, attempted: true });
     const gathered = data.threads.filter((t) => draft.gather.has(threadKey(t)));
+    // Everything that carries the name after the move, so an existing workstream keeps its members.
+    const members = [
+      ...(data.workstreams.find((w) => w.name === name)?.threads ?? []).filter(
+        (t) => !draft.gather.has(threadKey(t)),
+      ),
+      ...gathered,
+    ];
     let failed = (await move(gathered, name)).length > 0;
     if (!failed && starting.length) {
       // The machine that starts the threads reads the workstream from this snapshot.
@@ -167,8 +197,8 @@ export function BuildWorkstream() {
             environmentId: project.environmentId,
             input: {
               name,
-              goal: draft.plan.goal,
-              members: gathered.slice(0, 300).map((t) =>
+              goal: data.briefs[name]?.goal ?? data.goals[name] ?? draft.plan.goal,
+              members: members.slice(0, 300).map((t) =>
                 snapshotMember(t, {
                   digest: data.digests.find((d) => threadKey(d) === threadKey(t)),
                   projectId: shellOf(t)?.projectId ?? null,
@@ -180,12 +210,6 @@ export function BuildWorkstream() {
           })
         : null;
       failed = saved?._tag !== "Success";
-      // A new thread uses the model the owner last used in that project.
-      const modelSelection =
-        data.shells
-          .filter((s) => s.environmentId === project?.environmentId && s.projectId === project.id)
-          .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.modelSelection ??
-        project?.defaultModelSelection;
       for (const [index, thread] of draft.plan.start.entries()) {
         if (failed || !project || !draft.start.has(index)) continue;
         const sent = await send({
@@ -200,9 +224,10 @@ export function BuildWorkstream() {
           },
         });
         failed = sent._tag !== "Success" || sent.value.status === "refused";
+        if (sent._tag === "Success" && failed) setRefusal(sent.value.why);
       }
     }
-    setBusy(false);
+    setBusy(null);
     if (failed) {
       setProblem("apply");
       return;
@@ -222,16 +247,20 @@ export function BuildWorkstream() {
         aria-label={gt`Describe the work`}
         placeholder={gt`Describe work to gather and carry forward. Existing threads are pulled in and new ones are proposed.`}
         value={text}
-        disabled={busy}
+        maxLength={4000}
+        disabled={!!busy || draft?.attempted}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && text.trim() && !busy)
-            void ask();
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && text.trim()) void ask();
         }}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={busy || !text.trim()} onClick={() => void ask()}>
-          {busy && !draft ? gt`Planning…` : draft ? gt`Plan again` : gt`Plan workstream`}
+        <Button
+          size="sm"
+          disabled={!!busy || draft?.attempted || !text.trim()}
+          onClick={() => void ask()}
+        >
+          {busy === "plan" ? gt`Planning…` : draft ? gt`Plan again` : gt`Plan workstream`}
         </Button>
         {problem === "plan" ? (
           <span role="alert" className="text-xs text-destructive">
@@ -245,7 +274,7 @@ export function BuildWorkstream() {
           <Input
             aria-label={gt`Workstream name`}
             value={draft.name}
-            disabled={busy}
+            disabled={frozen}
             maxLength={60}
             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
           />
@@ -261,7 +290,7 @@ export function BuildWorkstream() {
                 return (
                   <label key={threadKey(ref)} className="flex items-start gap-2 text-sm">
                     <Checkbox
-                      disabled={busy}
+                      disabled={frozen}
                       checked={draft.gather.has(threadKey(ref))}
                       onCheckedChange={(checked) =>
                         setDraft({
@@ -292,7 +321,7 @@ export function BuildWorkstream() {
                 // oxlint-disable-next-line react/no-array-index-key -- the plan's order is the only identity a proposed thread has
                 <label key={index} className="flex items-start gap-2 text-sm">
                   <Checkbox
-                    disabled={busy}
+                    disabled={frozen}
                     checked={draft.start.has(index)}
                     onCheckedChange={(checked) =>
                       setDraft({ ...draft, start: toggled(draft.start, index, checked === true) })
@@ -309,6 +338,7 @@ export function BuildWorkstream() {
               {starting.length ? (
                 <Select
                   value={projectKey}
+                  disabled={frozen}
                   onValueChange={(value) => {
                     if (value) setProjectKey(value);
                   }}
@@ -316,7 +346,7 @@ export function BuildWorkstream() {
                   <SelectTrigger aria-label={gt`Machine and project`}>
                     <SelectValue>
                       {project
-                        ? `${project.title} · ${machineLabel(project.environmentId)}`
+                        ? `${project.title} · ${machineLabel(project.environmentId)}${modelSelection ? ` · ${modelSelection.model}` : ""}`
                         : gt`Choose a project`}
                     </SelectValue>
                   </SelectTrigger>
@@ -335,23 +365,24 @@ export function BuildWorkstream() {
             <Button
               size="sm"
               disabled={
-                busy ||
+                !!busy ||
                 !validWorkstreamName(draft.name) ||
                 (!draft.gather.size && !starting.length) ||
                 (starting.length > 0 && !project)
               }
               onClick={() => void apply()}
             >
-              {busy
+              {busy === "create"
                 ? gt`Creating…`
                 : gt`${plural({ count: starting.length }, { "=0": "Create workstream", one: part`Create and start ${{ count: starting.length }} thread`, other: part`Create and start ${{ count: starting.length }} threads` })}`}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(null)}>
+            <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setDraft(null)}>
               <T>Discard</T>
             </Button>
             {problem === "apply" ? (
               <span role="alert" className="text-xs text-destructive">
                 <T>Some of this did not go through. Create again to finish the rest.</T>
+                {refusal ? ` ${refusal}` : null}
               </span>
             ) : null}
           </div>
