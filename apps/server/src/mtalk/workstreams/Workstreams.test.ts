@@ -413,6 +413,9 @@ it.effect(
   () =>
     Effect.gen(function* () {
       let calls = 0;
+      const goalPrompts: string[] = [];
+      let goalReply: string | null =
+        '{"goals":[{"key":"1","goal":"  Ship the\\nfeature "},{"key":"2","goal":""}]}';
       let routeReply = '{"target":"1","why":"It just replied"}';
       const routeEntered = yield* Deferred.make<void>();
       let routingAvailable = true;
@@ -433,6 +436,15 @@ it.effect(
       const fake = fromRunner(
         "WorkstreamTest",
         Effect.fn(function* (request) {
+          if (request.prompt.startsWith("Write one goal line")) {
+            goalPrompts.push(request.prompt);
+            if (goalReply === null)
+              return yield* new TextGenerationError({
+                operation: "generateWorkstreamJson",
+                detail: "test failure",
+              });
+            return yield* decodeJsonReply(request, "WorkstreamTest", goalReply);
+          }
           calls++;
           if (request.prompt.startsWith("Route Mark")) {
             if (stall) {
@@ -872,6 +884,39 @@ it.effect(
         yield* service.route({ ...routingSnapshot, members: [] }, "Overall status?", env),
       ).toMatchObject({ target: "answer" });
       expect(lastRoutePrompt).toContain('"candidates":[]');
+      // Goal lines: written once per owner-message fingerprint, kept when the model fails.
+      const label = (threadId: string, covers: string) => ({
+        environmentId: env,
+        threadId: ThreadId.make(threadId),
+        covers,
+        title: "Feature",
+        firstUser: "Build the feature",
+        ownerMessages: ["Build the feature"],
+      });
+      const line = { environmentId: env, threadId: "t", goal: "Ship the feature", covers: "a" };
+      expect(
+        yield* rpc["mtalk.workstreams.goals"]({
+          label: [label("t", "a"), label("t2", "a")],
+          read: [],
+        }),
+      ).toEqual({ goals: [line], labeled: false });
+      expect(yield* rpc["mtalk.workstreams.goals"]({ label: [label("t", "a")], read: [] })).toEqual(
+        { goals: [line], labeled: true },
+      );
+      expect(goalPrompts).toHaveLength(1);
+      goalReply = null;
+      expect(
+        yield* rpc["mtalk.workstreams.goals"]({
+          label: [label("t", "b")],
+          read: [{ environmentId: env, threadId: ThreadId.make("t3") }],
+        }),
+      ).toEqual({ goals: [line], labeled: false });
+      expect(goalPrompts[1]).toContain('"previousGoal":"Ship the feature"');
+      // "=" keeps the wording and records the new fingerprint, so the thread is not asked again.
+      goalReply = '{"goals":[{"key":"1","goal":"="}]}';
+      expect(yield* rpc["mtalk.workstreams.goals"]({ label: [label("t", "b")], read: [] })).toEqual(
+        { goals: [{ ...line, covers: "b" }], labeled: true },
+      );
       stall = true;
       const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
       yield* Deferred.await(routeEntered);

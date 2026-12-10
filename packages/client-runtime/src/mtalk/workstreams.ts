@@ -3,6 +3,9 @@ import type {
   WorkstreamPrPhase,
   WorkstreamActivity,
   WorkstreamBrief,
+  WorkstreamDigest,
+  WorkstreamGoalLine,
+  WorkstreamGoalsInput,
   WorkstreamThread,
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
@@ -19,11 +22,13 @@ export {
   placementEligible,
   workstreamNames,
   placementDue,
+  goalFingerprint,
 } from "@t3tools/shared/mtalk/workstreamPlacement";
 import {
   threadKey,
   prKey,
   readWorkstreamTag,
+  goalFingerprint,
   ownedPr,
   visiblePrs,
 } from "@t3tools/shared/mtalk/workstreamPlacement";
@@ -707,6 +712,149 @@ export function groupWorkstreams(
   };
 }
 export type Workstream = ReturnType<typeof groupWorkstreams>["workstreams"][number];
+/**
+ * The next goal-line request: stored lines are read once, then threads whose owner said something
+ * new are relabelled, newest first. A failed attempt waits ten minutes before it is tried again.
+ */
+export function goalLinePlan(input: {
+  readonly threads: readonly WorkstreamThread[];
+  readonly digests: readonly WorkstreamDigest[];
+  readonly lines: ReadonlyMap<string, WorkstreamGoalLine>;
+  readonly read: ReadonlySet<string>;
+  readonly attempts: ReadonlyMap<string, { readonly covers: string; readonly at: number }>;
+  readonly now: number;
+}): WorkstreamGoalsInput {
+  const eligible = input.threads.filter(
+    (t) =>
+      !t.excluded &&
+      !t.scheduled &&
+      (!t.settledAt || input.now - Date.parse(t.settledAt) <= 2 * 86400_000),
+  );
+  const unread = eligible.filter((t) => !input.read.has(threadKey(t)));
+  if (unread.length)
+    return {
+      label: [],
+      read: unread
+        .slice(0, 300)
+        .map((t) => ({ environmentId: t.environmentId, threadId: t.threadId })),
+    };
+  const digests = new Map(input.digests.map((d) => [threadKey(d), d]));
+  return {
+    read: [],
+    label: [...eligible]
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .flatMap((t) => {
+        const key = threadKey(t);
+        const digest = digests.get(key);
+        const covers = digest ? goalFingerprint(digest) : "";
+        const attempt = input.attempts.get(key);
+        if (
+          !digest ||
+          !covers ||
+          input.lines.get(key)?.covers === covers ||
+          (attempt?.covers === covers && input.now - attempt.at < 600_000)
+        )
+          return [];
+        return [
+          {
+            environmentId: t.environmentId,
+            threadId: t.threadId,
+            covers,
+            title: digest.title,
+            firstUser: digest.firstUser,
+            ownerMessages: digest.ownerMessages,
+          },
+        ];
+      })
+      .slice(0, 20),
+  };
+}
+/** A goal at any zoom level: a workstream, a thread, or a subagent, all with the same shape. */
+export type GoalNode = {
+  readonly key: string;
+  readonly level: "workstream" | "thread" | "subagent";
+  /** The goal in the owner's words; the name or title until a line is written. */
+  readonly goal: string;
+  readonly label: string;
+  readonly tone: Tone;
+  readonly updatedAt: number;
+  readonly workstream?: Workstream;
+  readonly thread?: WorkstreamThread;
+  readonly children: readonly GoalNode[];
+  /** Finished children left out of `children`. */
+  readonly finished: number;
+};
+const byUrgency = (a: GoalNode, b: GoalNode) =>
+  toneOrder[a.tone] - toneOrder[b.tone] || b.updatedAt - a.updatedAt;
+export function goalMap(input: {
+  readonly workstreams: readonly Workstream[];
+  readonly ungrouped: readonly WorkstreamThread[];
+  /** Thread key to its goal line. */
+  readonly goalLines: ReadonlyMap<string, string>;
+  readonly workstreamGoals: Readonly<Record<string, string | null | undefined>>;
+  /** Parent thread key to the subagent threads it started. */
+  readonly subagents: ReadonlyMap<string, readonly WorkstreamThread[]>;
+  /** Thread key to how many of its subagents are running now. */
+  readonly runningSubagents: ReadonlyMap<string, number>;
+}) {
+  const threadNode = (
+    t: WorkstreamThread,
+    level: "thread" | "subagent",
+    depth = 0,
+    running = false,
+  ): GoalNode => {
+    // A subagent's goal is the brief its parent wrote, which is its title.
+    const started =
+      depth < 4
+        ? [...(input.subagents.get(threadKey(t)) ?? [])].sort((a, b) =>
+            b.updatedAt.localeCompare(a.updatedAt),
+          )
+        : [];
+    // A provider's own subagent has no run of its own; the parent only counts how many are
+    // running, so the most recently active ones are taken to be those.
+    const runningCount = input.runningSubagents.get(threadKey(t)) ?? 0;
+    const live = started.flatMap((s, index) => {
+      const active = index < runningCount;
+      return active || !["done", "idle"].includes(threadTone(s))
+        ? [threadNode(s, "subagent", depth + 1, active)]
+        : [];
+    });
+    return {
+      key: threadKey(t),
+      level,
+      goal: (level === "thread" && input.goalLines.get(threadKey(t))) || t.title,
+      label: t.title,
+      tone: running ? "moving" : threadTone(t),
+      updatedAt: Date.parse(t.updatedAt),
+      thread: t,
+      children: live.sort(byUrgency),
+      finished: started.length - live.length,
+    };
+  };
+  const workstreamNode = (w: Workstream): GoalNode => {
+    const open = w.threads.filter((t) => !t.settledAt);
+    return {
+      key: `ws:${w.name}`,
+      level: "workstream",
+      goal: input.workstreamGoals[w.name]?.trim() || w.name,
+      label: w.name,
+      tone: w.section === "review" ? "review" : w.tone,
+      updatedAt: w.updatedAt,
+      workstream: w,
+      children: open.map((t) => threadNode(t, "thread")).sort(byUrgency),
+      finished: w.threads.length - open.length,
+    };
+  };
+  return {
+    open: [
+      ...input.workstreams.filter((w) => w.section !== "settled").map(workstreamNode),
+      ...input.ungrouped
+        .filter((t) => !t.settledAt && !t.snoozed)
+        .map((t) => threadNode(t, "thread")),
+    ].sort(byUrgency),
+    settled: input.workstreams.filter((w) => w.section === "settled").map(workstreamNode),
+  };
+}
 /** Pass the workstream's lanes so the brief sees the same cross-workstream phase as the page. */
 export function coveredActivity(
   threads: readonly WorkstreamThread[],

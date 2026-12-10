@@ -8,6 +8,7 @@ import type {
   WorkstreamEvidence,
   WorkstreamStatus,
   WorkstreamBrief,
+  WorkstreamGoalLine,
 } from "@t3tools/contracts";
 import { connectionAtomRuntime } from "../../connection/runtime";
 export const commands = createWorkstreamCommands(connectionAtomRuntime);
@@ -21,6 +22,9 @@ export const useWorkstreamState = create<{
   machineStatuses: ReadonlyMap<EnvironmentId, WorkstreamStatus>;
   organizerStatus: WorkstreamStatus | null;
   goals: Record<string, string | null>;
+  /** Thread goal lines from the organizer, and the thread keys already asked for. */
+  goalLines: ReadonlyMap<string, WorkstreamGoalLine>;
+  goalLinesRead: ReadonlySet<string>;
   briefs: Record<string, WorkstreamBrief | null>;
   briefErrors: Record<string, boolean>;
   pendingTags: Record<
@@ -43,6 +47,8 @@ export const useWorkstreamState = create<{
   machineStatuses: new Map(),
   organizerStatus: null,
   goals: Object.create(null),
+  goalLines: new Map(),
+  goalLinesRead: new Set(),
   briefs: Object.create(null),
   briefErrors: Object.create(null),
   pendingTags: Object.create(null),

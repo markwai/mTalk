@@ -13,6 +13,7 @@ import {
   coveredActivity,
   briefTrigger,
   workstreamNames,
+  goalLinePlan,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentPresentations } from "../../state/presentation";
@@ -54,7 +55,11 @@ export function WorkstreamEngine() {
   const writeBrief = useStableCallback(
     useAtomCommand(commands.briefWrite, { reportFailure: false }),
   );
+  const goals = useStableCallback(useAtomCommand(commands.goals, { reportFailure: false }));
   const move = useWorkstreamMoves();
+  const goalsRunning = useRef(false);
+  const goalAttempts = useRef(new Map<string, { covers: string; at: number }>());
+  const goalOrganizer = useRef<EnvironmentId | null>(null);
   const running = useRef(false);
   const placementRunner = useRef(new PlacementRunner());
   const evidenceCovered = useRef(new Map<string, string>());
@@ -270,6 +275,61 @@ export function WorkstreamEngine() {
     data.now,
     ids,
     readBrief,
+  ]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an owner message changes a thread's digest; the organizer then rewrites that thread's goal line
+  useEffect(() => {
+    const organizer = data.organizer;
+    if (!data.enabled || !organizer || !permitted.has(organizer) || goalsRunning.current) return;
+    if (goalOrganizer.current !== organizer) {
+      // Goal lines live on the organizer, so another organizer starts from its own store.
+      goalOrganizer.current = organizer;
+      goalAttempts.current.clear();
+      useWorkstreamState.setState({ goalLines: new Map(), goalLinesRead: new Set() });
+      return;
+    }
+    if (data.now < (retryAt.current.get(`g:${organizer}`) ?? 0)) return;
+    const plan = goalLinePlan({
+      threads: data.threads,
+      digests: data.digests,
+      lines: data.goalLines,
+      read: data.goalLinesRead,
+      attempts: goalAttempts.current,
+      now: data.now,
+    });
+    if (!plan.read.length && (!plan.label.length || data.organizerStatus?.state !== "ready"))
+      return;
+    goalsRunning.current = true;
+    void goals({ environmentId: organizer, input: plan })
+      .then((result) => {
+        if (goalOrganizer.current !== organizer) return;
+        if (result._tag !== "Success") {
+          retryAt.current.set(`g:${organizer}`, Date.now() + 300_000);
+          return;
+        }
+        for (const t of plan.label)
+          goalAttempts.current.set(threadKey(t), { covers: t.covers, at: Date.now() });
+        useWorkstreamState.setState((s) => {
+          const goalLines = new Map(s.goalLines);
+          for (const line of result.value.goals) goalLines.set(threadKey(line), line);
+          const goalLinesRead = new Set(s.goalLinesRead);
+          for (const ref of plan.read) goalLinesRead.add(threadKey(ref));
+          return { goalLines, goalLinesRead };
+        });
+      })
+      .finally(() => {
+        goalsRunning.current = false;
+      });
+  }, [
+    data.enabled,
+    data.organizer,
+    data.organizerStatus,
+    data.threads,
+    data.digests,
+    data.goalLines,
+    data.goalLinesRead,
+    data.now,
+    permitted,
+    goals,
   ]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- live activity schedules placement and briefs with persistent server duplicate refusal
   useEffect(() => {

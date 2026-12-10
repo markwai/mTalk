@@ -30,6 +30,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkWorkstreamsPlace]: AuthOrchestrationOperateScope,
   [WS_METHODS.mtalkWorkstreamsBriefRead]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkWorkstreamsBriefWrite]: AuthOrchestrationOperateScope,
+  [WS_METHODS.mtalkWorkstreamsGoals]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,

@@ -39,7 +39,14 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { SidebarInset, SidebarTrigger } from "../../components/ui/sidebar";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useWorkstreams } from "./hooks";
-import { StateDot, WorkstreamAvailability } from "./Chrome";
+import {
+  StateDot,
+  WorkstreamAvailability,
+  WorkstreamTally,
+  moveTone,
+  threadStateLabel,
+} from "./Chrome";
+import { GoalMap } from "./GoalMap";
 import { OrganizeDialog } from "./OrganizeDialog";
 
 function Panel({ title, children }: { title: ReactNode; children: ReactNode }) {
@@ -181,35 +188,6 @@ function ReviewPrs({
     </div>
   );
 }
-const moveTone = {
-  you: "you",
-  agents: "moving",
-  reviewers: "review",
-  parked: "done",
-  done: "done",
-} as const;
-function WorkstreamTally({ workstream }: { workstream: Workstream }) {
-  const gt = useGT();
-  const labels = {
-    you: (count: number) => gt`${{ count }} yours`,
-    agents: (count: number) => gt`${{ count }} with agents`,
-    reviewers: (count: number) => gt`${{ count }} with reviewers`,
-    parked: (count: number) => gt`${{ count }} parked`,
-  };
-  return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-      {(["you", "agents", "reviewers", "parked"] as const).map((move) => {
-        const count = workstream.lanes.filter((l) => l.move === move).length;
-        return count ? (
-          <span key={move} className="inline-flex items-center gap-1">
-            <StateDot tone={moveTone[move]} />
-            {labels[move](count)}
-          </span>
-        ) : null;
-      })}
-    </div>
-  );
-}
 type LaneContext = {
   now: number;
   machineLabel: (environmentId: WorkstreamThread["environmentId"]) => string;
@@ -228,17 +206,7 @@ function LaneThreads({
   return (
     <>
       {lane.threads.map((t) => {
-        const state = t.settledAt
-          ? gt`Settled`
-          : t.snoozed
-            ? gt`Snoozed`
-            : !t.scheduled && (t.waiting || t.reply)
-              ? gt`Waiting on you`
-              : t.working
-                ? gt`Working`
-                : t.failed || t.interrupted
-                  ? gt`Stopped mid-run`
-                  : gt`Idle`;
+        const state = threadStateLabel(t, gt);
         return (
           <div
             key={threadKey(t)}
@@ -638,7 +606,7 @@ export function WorkstreamPage({
   const gt = useGT();
   const [rename, setRename] = useState<readonly WorkstreamThread[] | null>(null);
   const w = data.workstreams.find((w) => w.name === name);
-  const title = name ?? (ungrouped ? gt`Ungrouped threads` : gt`Needs you`);
+  const title = name ?? (ungrouped ? gt`Ungrouped threads` : gt`Goals`);
   if (!data.enabled) return <Navigate to="/" replace />;
   return (
     <SidebarInset className="h-dvh min-h-0 min-w-0 overflow-hidden">
@@ -691,7 +659,8 @@ export function WorkstreamPage({
               </Panel>
             </>
           ) : (
-            <>
+            <div className="space-y-4">
+              <GoalMap />
               <Panel title={gt`Threads waiting on you`}>
                 <Moves threads={data.needsYou} />
               </Panel>
@@ -703,7 +672,7 @@ export function WorkstreamPage({
               <Panel title={gt`Your PRs nobody is working on`}>
                 <BabysitPrs />
               </Panel>
-            </>
+            </div>
           )}
         </div>
       )}

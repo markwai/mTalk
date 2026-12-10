@@ -20,6 +20,8 @@ export const useWorkstreamDrafts = create(
     highlight: { key: string; sendId: string } | null;
     dismissedUpdates: Record<string, readonly string[]>;
     assignments: Record<string, { name: string; environmentId: EnvironmentId; threadId: ThreadId }>;
+    /** How far the goal map is zoomed in: 1 goals, 2 threads, 3 subagents. */
+    goalZoom: number;
   }>(
     () => ({
       tabs: Object.create(null),
@@ -32,6 +34,7 @@ export const useWorkstreamDrafts = create(
       highlight: null,
       dismissedUpdates: Object.create(null),
       assignments: Object.create(null),
+      goalZoom: 2,
     }),
     {
       name: "mtalk:workstream-drafts:v1",
@@ -50,6 +53,7 @@ export const useWorkstreamDrafts = create(
           highlight: null,
           dismissedUpdates: dictionary(s?.dismissedUpdates ?? {}),
           assignments: Object.create(null),
+          goalZoom: s?.goalZoom === 1 || s?.goalZoom === 3 ? s.goalZoom : 2,
         };
       },
     },

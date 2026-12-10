@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-type Gt = ReturnType<typeof useGT>;
+export type Gt = ReturnType<typeof useGT>;
 
 function names(list: readonly string[], gt: Gt) {
   return list.length > 2

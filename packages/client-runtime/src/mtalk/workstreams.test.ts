@@ -32,6 +32,7 @@ import {
   sameActivity,
   workingDaysSince,
   isLocalToday,
+  goalLinePlan,
 } from "./workstreams.ts";
 const decodeTag = Schema.decodeSync(ThreadTag);
 const decodeExistingName = Schema.decodeSync(ExistingWorkstreamName);
@@ -1448,4 +1449,58 @@ describe("reviewPhase", () => {
     expect(workingDaysSince("2026-12-04T15:00:00", Date.parse("2026-12-06T09:00:00"))).toBe(0);
     expect(isLocalToday("2026-12-04T15:00:00", Date.parse("2026-12-06T09:00:00"))).toBe(false);
   });
+});
+
+it("asks for a goal line only when the owner says something new", () => {
+  const digest = (id: string, ownerMessages: string[], lastAssistant = "") => ({
+    environmentId: env,
+    threadId: ThreadId.make(id),
+    title: id,
+    messageCount: 2,
+    latestMessageId: "m",
+    firstUser: "Build the thing",
+    lastUser: ownerMessages.at(-1) ?? "",
+    ownerMessages,
+    lastAssistant,
+    finished: true,
+  });
+  const threads = [
+    thread("a"),
+    thread("sub", { excluded: true }),
+    thread("cron", { scheduled: true }),
+  ];
+  const plan = (patch: Partial<Parameters<typeof goalLinePlan>[0]> = {}) =>
+    goalLinePlan({
+      threads,
+      digests: [digest("a", ["Build the thing"])],
+      lines: new Map(),
+      read: new Set([JSON.stringify([env, "a"])]),
+      attempts: new Map(),
+      now,
+      ...patch,
+    });
+  // Stored lines are read before anything is labelled.
+  expect(plan({ read: new Set() })).toEqual({
+    label: [],
+    read: [{ environmentId: env, threadId: "a" }],
+  });
+  const [first] = plan().label;
+  expect(plan().label.map((t) => t.threadId)).toEqual(["a"]);
+  const lines = new Map([
+    [
+      JSON.stringify([env, "a"]),
+      { environmentId: env, threadId: ThreadId.make("a"), goal: "Build", covers: first!.covers },
+    ],
+  ]);
+  // Agent output alone changes nothing; a new owner message does.
+  expect(plan({ lines, digests: [digest("a", ["Build the thing"], "Done.")] }).label).toEqual([]);
+  expect(
+    plan({ lines, digests: [digest("a", ["Build the thing", "Now ship it"])] }).label,
+  ).toHaveLength(1);
+  // A failed attempt is not retried for ten minutes.
+  const attempts = new Map([
+    [JSON.stringify([env, "a"]), { covers: first!.covers, at: now - 60_000 }],
+  ]);
+  expect(plan({ attempts }).label).toEqual([]);
+  expect(plan({ attempts, now: now + 600_000 }).label).toHaveLength(1);
 });

@@ -25,8 +25,9 @@ import {
   type Tone,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
-import type { ThreadPullRequestLink } from "@t3tools/contracts";
+import type { ThreadPullRequestLink, WorkstreamThread } from "@t3tools/contracts";
 import {
+  type Gt,
   nextStepLabel,
   reviewLabel,
   reviewStatusLabel,
@@ -54,6 +55,48 @@ export function StateDot({ tone }: { tone: Tone }) {
       className={`inline-block size-2 shrink-0 rounded-full ${toneClasses[tone]}`}
     />
   );
+}
+export const moveTone = {
+  you: "you",
+  agents: "moving",
+  reviewers: "review",
+  parked: "done",
+  done: "done",
+} as const;
+export function WorkstreamTally({ workstream }: { workstream: Workstream }) {
+  const gt = useGT();
+  const labels = {
+    you: (count: number) => gt`${{ count }} yours`,
+    agents: (count: number) => gt`${{ count }} with agents`,
+    reviewers: (count: number) => gt`${{ count }} with reviewers`,
+    parked: (count: number) => gt`${{ count }} parked`,
+  };
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      {(["you", "agents", "reviewers", "parked"] as const).map((move) => {
+        const count = workstream.lanes.filter((l) => l.move === move).length;
+        return count ? (
+          <span key={move} className="inline-flex items-center gap-1">
+            <StateDot tone={moveTone[move]} />
+            {labels[move](count)}
+          </span>
+        ) : null;
+      })}
+    </div>
+  );
+}
+export function threadStateLabel(t: WorkstreamThread, gt: Gt) {
+  return t.settledAt
+    ? gt`Settled`
+    : t.snoozed
+      ? gt`Snoozed`
+      : !t.scheduled && (t.waiting || t.reply)
+        ? gt`Waiting on you`
+        : t.working
+          ? gt`Working`
+          : t.failed || t.interrupted
+            ? gt`Stopped mid-run`
+            : gt`Idle`;
 }
 function ReviewLines({
   lanes,
@@ -247,11 +290,14 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
           onClick={close}
           className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-sidebar-row-hover"
         >
-          <StateDot tone="you" />
           <span className="flex-1">
-            <T>Needs you</T>
+            <T>Goals</T>
           </span>
-          {data.needsYouCount}
+          {data.needsYouCount ? (
+            <span className="rounded-full bg-warning/20 px-1 text-xs text-warning">
+              {data.needsYouCount}
+            </span>
+          ) : null}
         </Link>
         {sections.map(([key, label]) => (
           <details key={key} open={key !== "settled"}>

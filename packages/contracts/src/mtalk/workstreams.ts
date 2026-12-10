@@ -25,6 +25,7 @@ export const MTALK_WORKSTREAM_WS_METHODS = {
   mtalkWorkstreamsPlace: "mtalk.workstreams.place",
   mtalkWorkstreamsBriefRead: "mtalk.workstreams.brief.read",
   mtalkWorkstreamsBriefWrite: "mtalk.workstreams.brief.write",
+  mtalkWorkstreamsGoals: "mtalk.workstreams.goals",
 } as const;
 // Stored identities can predate the 60-character cap on newly assigned names.
 export const ExistingWorkstreamName = Schema.String.check(
@@ -90,6 +91,33 @@ export const WorkstreamThread = Schema.Struct({
   finished: Schema.Boolean,
 });
 export type WorkstreamThread = typeof WorkstreamThread.Type;
+/** One line saying what the owner wants from a thread, rewritten when the owner says something new. */
+export const WorkstreamGoalLine = Schema.Struct({
+  ...WorkstreamRef.fields,
+  goal: Schema.String,
+  /** Fingerprint of the owner messages this line was written from. */
+  covers: Schema.String,
+});
+export type WorkstreamGoalLine = typeof WorkstreamGoalLine.Type;
+export const WorkstreamGoalsInput = Schema.Struct({
+  label: Schema.Array(
+    Schema.Struct({
+      ...WorkstreamRef.fields,
+      covers: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+      title: Schema.String,
+      firstUser: Schema.String,
+      ownerMessages: Schema.Array(Schema.String),
+    }),
+  ).check(Schema.isMaxLength(20)),
+  read: Schema.Array(WorkstreamRef).check(Schema.isMaxLength(300)),
+});
+export type WorkstreamGoalsInput = typeof WorkstreamGoalsInput.Type;
+export const WorkstreamGoalsResult = Schema.Struct({
+  goals: Schema.Array(WorkstreamGoalLine),
+  /** False when a thread that needed a new line did not get one. */
+  labeled: Schema.Boolean,
+});
+export type WorkstreamGoalsResult = typeof WorkstreamGoalsResult.Type;
 export const WorkstreamPlacement = Schema.Struct({
   ...WorkstreamRef.fields,
   name: Schema.NullOr(ExistingWorkstreamName),

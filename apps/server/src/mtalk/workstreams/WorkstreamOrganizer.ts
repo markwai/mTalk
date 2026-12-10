@@ -1,6 +1,7 @@
 import {
   PLACEMENT_INSTRUCTIONS,
   BRIEF_INSTRUCTIONS,
+  GOAL_INSTRUCTIONS,
   workstreamRoutePrompt,
   routeCandidates,
 } from "./prompts.ts";
@@ -27,6 +28,8 @@ import {
   type WorkstreamPlaceInput,
   type WorkstreamPlacement,
   type WorkstreamBriefWriteInput,
+  type WorkstreamGoalsInput,
+  type WorkstreamGoalsResult,
   type WorkstreamBrief,
   type WorkstreamActivity,
   type ThreadPullRequestLink,
@@ -64,6 +67,9 @@ const PlacementOutput = Schema.Struct({
       keys: Schema.Array(Schema.String),
     }).pipe(Schema.catchDecoding(() => Effect.succeedSome({ name: "", goal: "", keys: [] }))),
   ),
+});
+const GoalOutput = Schema.Struct({
+  goals: Schema.Array(Schema.Struct({ key: Schema.String, goal: Schema.String })),
 });
 const BriefOutput = Schema.Struct({
   goal: Schema.String,
@@ -170,6 +176,9 @@ export class WorkstreamOrganizer extends Context.Service<
     readonly briefWrite: (
       input: WorkstreamBriefWriteInput,
     ) => Effect.Effect<WorkstreamBriefWriteResult, WorkstreamError>;
+    readonly goals: (
+      input: WorkstreamGoalsInput,
+    ) => Effect.Effect<WorkstreamGoalsResult, WorkstreamError>;
   }
 >()("t3/mtalk/workstreams/WorkstreamOrganizer") {}
 
@@ -187,6 +196,7 @@ export const sortedLocks =
 export const make = Effect.gen(function* () {
   const sendLock = yield* KeyedLock.make<string>();
   const nameLock = yield* KeyedLock.make<string>();
+  const goalLock = yield* KeyedLock.make<"goals">();
   const config = yield* ServerConfig.ServerConfig;
   const path = yield* Path.Path;
   const registry = yield* ProviderRegistry.ProviderInstanceRegistry;
@@ -443,6 +453,68 @@ export const make = Effect.gen(function* () {
       return { brief, written: true };
     }).pipe(Effect.ensuring(store(() => db.release(input.name, token, true)).pipe(Effect.orDie)));
   });
+  const goals = Effect.fn("WorkstreamOrganizer.goals")(function* (input: WorkstreamGoalsInput) {
+    const requested = [...input.label, ...input.read];
+    const stale = (lines: ReturnType<WorkstreamDb["goalLines"]>) =>
+      input.label.filter(
+        (t) => lines.find((l) => threadKey(l) === threadKey(t))?.covers !== t.covers,
+      );
+    const stored = yield* store(() => db.goalLines(requested));
+    if (!stale(stored).length) return { goals: stored, labeled: true };
+    // One writer at a time: a second device asking for the same threads finds them written.
+    return yield* goalLock.withLock(
+      "goals",
+      Effect.gen(function* () {
+        const before = yield* store(() => db.goalLines(requested));
+        const batch = stale(before);
+        const choice = yield* modelStatus();
+        if (!batch.length || choice.state !== "ready" || !choice.selection)
+          return { goals: before, labeled: !batch.length };
+        const previous = (t: (typeof batch)[number]) =>
+          before.find((l) => threadKey(l) === threadKey(t))?.goal;
+        const context = batch.map((t, i) => ({
+          key: String(i + 1),
+          title: t.title.slice(0, 120),
+          previousGoal: previous(t),
+          first: t.firstUser.slice(0, 400),
+          latest: t.ownerMessages.slice(-3).map((m) => m.slice(0, 500)),
+        }));
+        const generated = yield* generator
+          .generateWorkstreamJson({
+            cwd: path.dirname(config.dbPath),
+            modelSelection: choice.selection,
+            outputSchema: GoalOutput,
+            prompt: `${GOAL_INSTRUCTIONS} Threads: ${yield* json(context)}`,
+          })
+          .pipe(Effect.timeout("90 seconds"), Effect.result);
+        if (generated._tag === "Failure") return { goals: before, labeled: false };
+        let written = 0;
+        for (const [i, t] of batch.entries()) {
+          const answer = generated.success.goals
+            .find((g) => g.key === String(i + 1))
+            ?.goal.replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 140);
+          // "=" keeps the wording, so a bare "yes" never rewrites a line the owner has read.
+          const goal = answer === "=" ? previous(t) : answer;
+          if (!goal) continue;
+          written += 1;
+          yield* store(() =>
+            db.saveGoalLine({
+              environmentId: t.environmentId,
+              threadId: t.threadId,
+              goal,
+              covers: t.covers,
+            }),
+          );
+        }
+        return {
+          goals: yield* store(() => db.goalLines(requested)),
+          labeled: written === batch.length,
+        };
+      }),
+    );
+  });
   const route = Effect.fn("Workstreams.route")(function* (
     snapshot: WorkstreamSnapshot,
     text: string,
@@ -519,6 +591,7 @@ export const make = Effect.gen(function* () {
     place,
     briefRead,
     briefWrite,
+    goals,
     evidence: Effect.fn("WorkstreamOrganizer.evidence")(function* (ids) {
       const records = yield* readEvidence(environmentId, ids).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),

@@ -1,0 +1,205 @@
+import { Link } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
+import { ChevronRightIcon } from "lucide-react";
+import { useState } from "react";
+import type { WorkstreamThread } from "@t3tools/contracts";
+import { goalMap, threadKey, type GoalNode } from "@t3tools/client-runtime/mtalk/workstreams";
+import { Button } from "../../components/ui/button";
+import { useWorkstreamDrafts } from "./actionState";
+import { StateDot, WorkstreamTally, threadStateLabel } from "./Chrome";
+import { useWorkstreams } from "./hooks";
+import { ThreadLink } from "./Page";
+import { RelativeAge } from "./RelativeAge";
+
+// A goal opens when the zoom reaches the level below it.
+const opensAt = { workstream: 2, thread: 3, subagent: 3 } as const;
+
+type RowContext = {
+  depth: number;
+  toggled: ReadonlyMap<string, boolean>;
+  toggle: (key: string, open: boolean) => void;
+  machineLabel: (thread: WorkstreamThread) => string;
+  nextStep: (name: string) => string | undefined;
+};
+
+function GoalRow({ node, context }: { node: GoalNode; context: RowContext }) {
+  const gt = useGT();
+  const open = context.toggled.get(node.key) ?? context.depth >= opensAt[node.level];
+  const named = node.goal !== node.label;
+  const next = node.workstream ? context.nextStep(node.workstream.name) : undefined;
+  const link = node.workstream ? (
+    <Link
+      to="/workstreams/$workstream"
+      params={{ workstream: node.workstream.name }}
+      className="hover:underline"
+    >
+      {node.label}
+    </Link>
+  ) : node.thread ? (
+    <ThreadLink thread={node.thread} />
+  ) : null;
+  return (
+    <li>
+      <div className="flex items-start gap-1.5 py-1.5">
+        {node.children.length ? (
+          <Button
+            size="icon-micro"
+            variant="ghost"
+            aria-expanded={open}
+            aria-label={open ? gt`Collapse` : gt`Expand`}
+            onClick={() => context.toggle(node.key, !open)}
+          >
+            <ChevronRightIcon className={open ? "rotate-90" : undefined} />
+          </Button>
+        ) : (
+          <span className="size-5 shrink-0" />
+        )}
+        <span className="flex h-5 shrink-0 items-center">
+          <StateDot tone={node.tone} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p
+            className={`text-sm wrap-anywhere ${node.level === "workstream" ? "font-medium" : ""}`}
+          >
+            {named ? node.goal : link}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {named ? <span className="min-w-0 truncate">{link}</span> : null}
+            {node.workstream ? <WorkstreamTally workstream={node.workstream} /> : null}
+            {node.thread ? (
+              <span>
+                {context.machineLabel(node.thread)} ·{" "}
+                {node.level === "subagent" && node.tone === "moving"
+                  ? gt`Working`
+                  : threadStateLabel(node.thread, gt)}
+              </span>
+            ) : null}
+            {node.finished ? <span>{gt`+${{ count: node.finished }} finished`}</span> : null}
+            {next ? <span className="min-w-0 truncate">{gt`Next: ${{ step: next }}`}</span> : null}
+          </div>
+        </div>
+        <span className="shrink-0 text-xs text-muted-foreground">
+          <RelativeAge time={node.updatedAt} />
+        </span>
+      </div>
+      {open && node.children.length ? (
+        <ul className="ml-2.5 border-l pl-2">
+          {node.children.map((child) => (
+            <GoalRow key={child.key} node={child} context={context} />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+export function GoalMap() {
+  const data = useWorkstreams();
+  const gt = useGT();
+  const depth = useWorkstreamDrafts((s) => s.goalZoom);
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [showAll, setShowAll] = useState(false);
+  const [settledOpen, setSettledOpen] = useState(false);
+  const subagents = new Map<string, WorkstreamThread[]>();
+  const runningSubagents = new Map<string, number>();
+  // A thread nobody has written in yet states no goal.
+  const written = new Set<string>();
+  for (const [index, shell] of data.shells.entries()) {
+    const thread = data.threads[index];
+    if (!thread || shell.archivedAt || shell.deletedAt) continue;
+    if (shell.latestUserMessageAt) written.add(threadKey(thread));
+    if (shell.runningSubagentCount)
+      runningSubagents.set(threadKey(thread), shell.runningSubagentCount);
+    const parent =
+      shell.lineage.relationshipToParent === "subagent" && shell.lineage.parentThreadId
+        ? { environmentId: shell.environmentId, threadId: shell.lineage.parentThreadId }
+        : shell.delegatedFrom;
+    if (!parent) continue;
+    subagents.set(threadKey(parent), [...(subagents.get(threadKey(parent)) ?? []), thread]);
+  }
+  const workstreamGoals: Record<string, string | null | undefined> = Object.create(null);
+  for (const w of data.workstreams)
+    workstreamGoals[w.name] = data.briefs[w.name]?.goal ?? data.goals[w.name];
+  const map = goalMap({
+    workstreams: data.workstreams,
+    ungrouped: data.ungrouped.filter((t) => written.has(threadKey(t))),
+    goalLines: new Map([...data.goalLines].map(([key, line]) => [key, line.goal])),
+    workstreamGoals,
+    subagents,
+    runningSubagents,
+  });
+  const context: RowContext = {
+    depth,
+    toggled,
+    toggle: (key, open) => setToggled((current) => new Map(current).set(key, open)),
+    machineLabel: (thread) =>
+      data.environments.presentationById.get(thread.environmentId)?.entry.target.label ??
+      gt`Unknown machine`,
+    nextStep: (name) => data.briefs[name]?.nextStep,
+  };
+  const zooms = [
+    [1, gt`Goals`],
+    [2, gt`Threads`],
+    [3, gt`Subagents`],
+  ] as const;
+  const shown = showAll ? map.open : map.open.slice(0, 40);
+  return (
+    <section className="min-w-0 rounded-lg border bg-card p-4">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <h2 className="flex-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <T>What you are working on</T>
+        </h2>
+        <div
+          role="group"
+          aria-label={gt`Zoom level`}
+          className="flex shrink-0 gap-1 rounded-lg bg-secondary p-0.5"
+        >
+          {zooms.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={depth === value}
+              className="rounded-md px-2 py-1 text-xs font-medium aria-pressed:bg-sidebar-row-active"
+              onClick={() => {
+                useWorkstreamDrafts.setState({ goalZoom: value });
+                setToggled(new Map());
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {map.open.length ? (
+        <ul className="divide-y">
+          {shown.map((node) => (
+            <GoalRow key={node.key} node={node} context={context} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          <T>No open goals.</T>
+        </p>
+      )}
+      {shown.length < map.open.length ? (
+        <Button size="sm" variant="ghost" onClick={() => setShowAll(true)}>
+          <T>Show more</T>
+        </Button>
+      ) : null}
+      {map.settled.length ? (
+        <details open={settledOpen} onToggle={(event) => setSettledOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer py-2 text-xs text-muted-foreground">
+            {gt`Settled`} · {map.settled.length}
+          </summary>
+          {settledOpen ? (
+            <ul className="divide-y">
+              {map.settled.map((node) => (
+                <GoalRow key={node.key} node={node} context={context} />
+              ))}
+            </ul>
+          ) : null}
+        </details>
+      ) : null}
+    </section>
+  );
+}

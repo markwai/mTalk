@@ -9,11 +9,13 @@ import {
   WorkstreamSnapshot,
   WorkstreamBrief,
   WorkstreamPlacement,
+  WorkstreamGoalLine,
   WorkstreamSendReceipt,
   type WorkstreamActivity,
 } from "@t3tools/contracts";
 
 const decodePlacement = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamPlacement));
+const decodeGoalLine = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamGoalLine));
 const decodeBrief = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamBrief));
 const decodeSnapshot = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamSnapshot));
 const decodeSendDecision = Schema.decodeUnknownSync(
@@ -33,6 +35,7 @@ export class WorkstreamDb {
       CREATE TABLE IF NOT EXISTS chat_snapshots (name TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS placements (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS goals (name TEXT PRIMARY KEY, goal TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS goal_lines (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS briefs (name TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, attempted_at REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS placement_failures (id INTEGER PRIMARY KEY CHECK(id=1), failures INTEGER NOT NULL, retry_at REAL NOT NULL);
@@ -155,6 +158,20 @@ export class WorkstreamDb {
       Number(lease?.expires ?? 0),
       Number(failure?.retry_at ?? 0),
     );
+  }
+  goalLines(threads: readonly { environmentId: string; threadId: string }[]) {
+    const read = this.#db.prepare("SELECT value FROM goal_lines WHERE key=?");
+    return threads.flatMap((t) => {
+      const row = read.get(JSON.stringify([t.environmentId, t.threadId]));
+      return row ? [decodeGoalLine(row.value)] : [];
+    });
+  }
+  saveGoalLine(value: WorkstreamGoalLine) {
+    this.#db
+      .prepare(
+        "INSERT INTO goal_lines VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      )
+      .run(JSON.stringify([value.environmentId, value.threadId]), JSON.stringify(value));
   }
   goal(name: string): string | null {
     const row = this.#db.prepare("SELECT goal FROM goals WHERE name=?").get(name);

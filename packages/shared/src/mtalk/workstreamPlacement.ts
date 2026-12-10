@@ -8,6 +8,18 @@ export const threadKey = (t: { environmentId: string; threadId: string }) =>
   JSON.stringify([t.environmentId, t.threadId]);
 export const prKey = (p: Pick<ThreadPullRequestLink, "host" | "repository" | "number">) =>
   JSON.stringify([p.host.toLowerCase(), p.repository.toLowerCase(), p.number]);
+/** Changes only when the owner says something new, so agent output never asks for a new goal line. */
+export function goalFingerprint(input: {
+  readonly firstUser: string;
+  readonly ownerMessages: readonly string[];
+}) {
+  const parts = [input.firstUser, ...input.ownerMessages];
+  if (!parts.some((part) => part.trim())) return "";
+  const text = parts.join("\u0000");
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
+}
 export function readWorkstreamTag(tags: readonly string[]): string | null | undefined {
   const owner = tags.findLast((t) => t.startsWith("ws:") && t.length > 3);
   const tag = owner ?? tags.findLast((t) => t.startsWith("ws~:") && t.length > 4);

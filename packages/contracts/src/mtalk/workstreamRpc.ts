@@ -15,6 +15,8 @@ import {
   WorkstreamBriefReadResult,
   WorkstreamBriefWriteInput,
   WorkstreamBriefWriteResult,
+  WorkstreamGoalsInput,
+  WorkstreamGoalsResult,
   WorkstreamRef,
   WorkstreamSnapshot,
   WorkstreamSend,
@@ -82,6 +84,11 @@ export const workstreamRpcs = [
   Rpc.make(W.mtalkWorkstreamsBriefWrite, {
     payload: WorkstreamBriefWriteInput,
     success: WorkstreamBriefWriteResult,
+    error,
+  }),
+  Rpc.make(W.mtalkWorkstreamsGoals, {
+    payload: WorkstreamGoalsInput,
+    success: WorkstreamGoalsResult,
     error,
   }),
 ] as const;

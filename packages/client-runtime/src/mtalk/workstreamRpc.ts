@@ -51,5 +51,9 @@ export function createWorkstreamCommands<R, E>(
       label: "workstreams:brief-write",
       tag: WS_METHODS.mtalkWorkstreamsBriefWrite,
     }),
+    goals: createEnvironmentRpcCommand(runtime, {
+      label: "workstreams:goals",
+      tag: WS_METHODS.mtalkWorkstreamsGoals,
+    }),
   };
 }

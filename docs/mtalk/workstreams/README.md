@@ -20,7 +20,7 @@ The organizer stores placement provenance, none-memory, goal stubs, briefs and g
 
 ## Live pages and actions
 
-Threads is the default sidebar view. The device remembers its view choice; selecting Workstreams alone leaves the chat in place. Search matches names, thread titles, PR numbers and PR titles. The Workstreams list replaces the project filter and shows Needs you, Working, In review, Not active, collapsed Settled, then Ungrouped. Urgency precedes recency. Quiet open work becomes Not active after two days; all loaded threads settled and no open or unknown PR makes a workstream Settled. Older settled threads remain in Threads. Personal chats never count toward Needs you. Existing hidden-tag and snooze rules apply.
+Threads is the default sidebar view. The device remembers its view choice; selecting Workstreams alone leaves the chat in place. Search matches names, thread titles, PR numbers and PR titles. The Workstreams list replaces the project filter and shows Goals (with the count that needs you), Working, In review, Not active, collapsed Settled, then Ungrouped. Urgency precedes recency. Quiet open work becomes Not active after two days; all loaded threads settled and no open or unknown PR makes a workstream Settled. Older settled threads remain in Threads. Personal chats never count toward Needs you. Existing hidden-tag and snooze rules apply.
 
 The page groups PR and thread lanes by whose move it is: Your move, Agents working, Waiting on reviewers, Parked (nobody’s move), and collapsed Done. Every member thread appears once, including settled threads and threads whose PR snapshot has not loaded. Each lane shows a compact step label, its next action, and member thread controls. Pending requests and reply suggestions appear in their lane, only in Overview. The brief gives the goal and next step; returned updates appear above the groups. The composer and compact delivery receipts stay below Overview. Open thread opens the lead conversation.
 
@@ -39,6 +39,16 @@ The page uses the normal composer as a local draft from the first keystroke. Sen
 Thread links, message actions, returned lines and Sent-to cards open member tabs beside Overview and its composer. Open thread, diff, terminal, file and PR actions can reach the full thread view. Simple resumable questions and approval choices appear in Overview's lane cards. Complex, multi-part, attachment, sign-in, secret and subagent requests open their thread; plans and guest messages do too. Finished and failed members return their last words without waking the lead.
 
 Gather uses one Select bar and checklist dialog from Threads, Cmd+K and Ungrouped. Ineligible threads are listed with a reason. Owner removals and automatic placement remain separate choices. Rename moves the lead's tag, title, snapshot and durable claim; merge archives the source lead and retains the destination lead. Settle/reopen retain existing thread actions, including ending PR watches on settle.
+
+## Goals and zoom
+
+Decided 2026-12-09: the primitive is a goal, and a workstream, a thread and a subagent are the same thing at three zoom levels. Only goals the owner has expressed count, and those live in threads, so a goal never exists without a thread. This follows the "dynamic taxonomy" design from signalspace (one sentence per item, assign on arrival, restructure in batches, cap by roll-up and never by merging) in its lightest form: at tens to low hundreds of threads one cheap read of everything beats a pipeline. Upstream has no equivalent; its `/goal` is a provider run loop ([#34896](https://github.com/pingdotgg/t3code/pull/34896), [#36305](https://github.com/pingdotgg/t3code/pull/36305), open), and [#15988](https://github.com/pingdotgg/t3code/pull/15988) groups threads without naming what they are for.
+
+Every listed thread gets a goal line: at most twelve words saying what the owner wants from it now. A line is rewritten only when the owner says something new in that thread, from any composer or device; agent output never changes it. The trigger is a fingerprint of the thread's first message and the owner's latest messages, so an unchanged thread costs nothing. The organizer writes up to twenty lines per cheap-model call and keeps them in `workstreams.sqlite`, so they belong to the organizer machine and a new organizer writes its own. Scheduled runs and threads settled more than two days ago get none. A subagent's goal is the brief its parent gave it, which is its title, and needs no model.
+
+The Workstreams landing page (Goals in the sidebar) is the goal map: workstreams and ungrouped threads as one list of goals, most urgent first, each with the same card (goal, whose move, next step, children). Its zoom control opens the map to goals, threads or subagents, and any row opens on its own. Finished subagents and settled threads collapse to a count.
+
+Not built yet: the composer as a top-level orchestrator that routes across every thread, re-placing a thread when its goal line changes, and board or cluster layouts. The goal-line prompt has no eval yet.
 
 ## Briefs and the device switch
 
