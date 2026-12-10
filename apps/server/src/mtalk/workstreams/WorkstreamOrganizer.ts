@@ -420,8 +420,7 @@ export const make = Effect.gen(function* () {
             });
             if (name && goal)
               yield* store(() => {
-                const brief = db.brief(name);
-                if (!brief) db.saveGoal(name, goal);
+                if (!db.brief(name) && db.goal(name) === null) db.saveGoal(name, goal);
               });
           }
         }
