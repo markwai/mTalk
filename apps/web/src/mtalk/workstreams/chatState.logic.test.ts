@@ -171,10 +171,24 @@ it("shows only a receipt's own successful answer and hides it when a newer run a
   const projection = {
     runs: [run],
     messages: [
-      { runId: run.id, role: "assistant" as const, streaming: false, text: "This send's answer" },
+      {
+        id: MessageId.make("ws:send:steered"),
+        runId: run.id,
+        role: "user" as const,
+        streaming: false,
+        text: "Steer this",
+      },
+      {
+        id: MessageId.make("assistant:1"),
+        runId: run.id,
+        role: "assistant" as const,
+        streaming: false,
+        text: "This send's answer",
+      },
     ],
   };
   expect(workstreamReceiptAnswer(projection, run.userMessageId)).toBe("This send's answer");
+  expect(workstreamReceiptAnswer(projection, "ws:send:steered")).toBe("This send's answer");
   expect(workstreamReceiptAnswer(projection, "older-send")).toBe("");
   expect(workstreamReceiptAnswer(projection, undefined)).toBe("");
   for (const status of ["failed", "running", "queued", "completed"] as const) {

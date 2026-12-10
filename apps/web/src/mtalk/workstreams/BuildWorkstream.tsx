@@ -137,7 +137,7 @@ export function BuildWorkstream() {
           .slice(0, 200)
           .map((w) => ({
             name: w.name,
-            goal: data.briefs[w.name]?.goal ?? data.goals[w.name] ?? "",
+            goal: data.goals[w.name] ?? data.briefs[w.name]?.goal ?? "",
           })),
       },
     });

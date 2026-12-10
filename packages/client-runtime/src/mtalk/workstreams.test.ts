@@ -248,12 +248,12 @@ describe("placement rules", () => {
       )[0]?.name,
     ).toBe("Feature");
   });
-  it("backfills only recent settled work and retries model-none after five messages", () => {
+  it("backfills only recent settled work and retries model-none after turn 2 or five messages later", () => {
     const t = thread("a");
     expect(shouldPlace({ ...t, finished: false }, undefined, now)).toBe(false);
     expect(shouldPlace({ ...t, settledAt: "2026-11-01T00:00:00Z" }, undefined, now)).toBe(false);
     expect(shouldPlace({ ...t, settledAt: "2026-12-06T00:00:00Z" }, undefined, now)).toBe(true);
-    const previous = {
+    const turnOne = {
       environmentId: env,
       threadId: t.threadId,
       name: null,
@@ -261,9 +261,12 @@ describe("placement rules", () => {
       reason: "model" as const,
       messageCount: 2,
     };
-    expect(shouldPlace({ ...t, messageCount: 6 }, previous, now)).toBe(false);
-    expect(shouldPlace({ ...t, messageCount: 7 }, previous, now)).toBe(true);
-    expect(shouldPlace({ ...t, tags: ["ws:-"], messageCount: 7 }, previous, now)).toBe(false);
+    expect(shouldPlace({ ...t, messageCount: 3 }, turnOne, now)).toBe(false);
+    expect(shouldPlace({ ...t, messageCount: 4 }, turnOne, now)).toBe(true);
+    const later = { ...turnOne, messageCount: 4 };
+    expect(shouldPlace({ ...t, messageCount: 8 }, later, now)).toBe(false);
+    expect(shouldPlace({ ...t, messageCount: 9 }, later, now)).toBe(true);
+    expect(shouldPlace({ ...t, tags: ["ws:-"], messageCount: 9 }, later, now)).toBe(false);
     expect(placementDue(true, now, now - 120000)).toBe(true);
     expect(placementDue(false, now, now - 120000)).toBe(false);
   });

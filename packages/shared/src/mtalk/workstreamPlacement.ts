@@ -195,7 +195,7 @@ export function shouldPlace(
     readWorkstreamTag(t.tags) === undefined &&
     (!previous ||
       previous.name !== null ||
-      t.messageCount - previous.messageCount >= 5 ||
+      t.messageCount - previous.messageCount >= (previous.messageCount <= 2 ? 2 : 5) ||
       (nameSet !== undefined && hasNewNames(previous.nameSet, nameSet)))
   );
 }

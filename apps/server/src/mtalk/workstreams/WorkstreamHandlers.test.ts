@@ -107,6 +107,7 @@ const fixture = Effect.gen(function* () {
       },
     ],
   });
+  let dispatchEvents: unknown[] = [];
   const dispatch = Effect.fn("test.dispatch")(function* (command: OrchestrationV2ServerCommand) {
     if (accepted.has(command.commandId)) return { sequence: commands.length, storedEvents: [] };
     const guard = yield* Effect.serviceOption(WorkstreamDispatchGuard);
@@ -153,7 +154,7 @@ const fixture = Effect.gen(function* () {
           : shell.tags?.filter((t) => t !== command.tag),
       });
     }
-    return { sequence: commands.length, storedEvents: [] };
+    return { sequence: commands.length, storedEvents: dispatchEvents as never };
   });
   const fakedMessageId = () => {
     const messages = commands.filter((c) => c.type === "message.dispatch");
@@ -276,6 +277,9 @@ const fixture = Effect.gen(function* () {
     replayActive: () => {
       replayActive = true;
     },
+    setDispatchEvents: (value: unknown[]) => {
+      dispatchEvents = value;
+    },
     failReceipt: (value: boolean) => {
       failReceipt = value;
     },
@@ -302,13 +306,13 @@ const fixture = Effect.gen(function* () {
 });
 
 it.effect(
-  "delivers as the user with the request model and queue mode, replaying the send once",
+  "delivers with auto steering by default and explicit queue when requested, replaying the send once",
   () =>
     Effect.gen(function* () {
       const f = yield* fixture;
       f.shells.set(member, { ...f.shells.get(member)!, activeRunId: RunId.make("busy") });
       const receipt = yield* f.send();
-      expect(receipt.status).toBe("queued");
+      expect(receipt.status).toBe("delivered");
       expect(yield* f.send()).toEqual(receipt);
       const delivered = f.commands.filter((c) => c.type === "message.dispatch");
       expect(delivered).toHaveLength(1);
@@ -316,12 +320,30 @@ it.effect(
         threadId: member,
         text: input.message.text,
         modelSelection: selection,
-        dispatchMode: { type: "queue_after_active" },
-        explicitQueue: true,
+        dispatchMode: { type: "start_immediately" },
+        deliveryIntent: "auto",
         createdBy: "user",
         creationSource: "web",
       });
+      expect(delivered[0]).not.toHaveProperty("explicitQueue");
       expect(delivered[0]).not.toHaveProperty("runtimeMode");
+      const queuedReceipt = yield* f.send({
+        ...input,
+        sendId: "queue-mode",
+        followUpBehavior: "queue",
+      });
+      expect(queuedReceipt.status).toBe("queued");
+      const queuedCommand = f.commands.filter((c) => c.type === "message.dispatch")[1];
+      expect(queuedCommand).toMatchObject({
+        dispatchMode: { type: "queue_after_active" },
+        explicitQueue: true,
+      });
+      expect(queuedCommand).not.toHaveProperty("deliveryIntent");
+      // Even under default steer mode, if the target thread queued the run, the receipt reports queued.
+      f.setDispatchEvents([{ event: { type: "run.created", payload: { status: "queued" } } }]);
+      const fallbackQueued = yield* f.send({ ...input, sendId: "provider-queued" });
+      expect(fallbackQueued.status).toBe("queued");
+      f.setDispatchEvents([]);
       f.failReceipt(true);
       const retryInput = { ...input, sendId: "lost-response", target: { type: "auto" as const } };
       expect(yield* f.send(retryInput).pipe(Effect.flip)).toMatchObject({ stage: "store" });
@@ -329,15 +351,17 @@ it.effect(
       f.route("new");
       f.shells.set(member, { ...f.shells.get(member)!, settledAt: DateTime.makeUnsafe(0) });
       expect(yield* f.send(retryInput)).toMatchObject({ threadId: member, status: "queued" });
-      expect(f.commands.filter((c) => c.type === "message.dispatch")).toHaveLength(2);
+      expect(f.commands.filter((c) => c.type === "message.dispatch")).toHaveLength(4);
       expect(f.launches).toEqual([]);
       f.db.rename("Goal", "Renamed");
       expect(f.db.sends("Renamed")).toMatchObject([
         { name: "Renamed", sendId: "lost-response" },
+        { name: "Renamed", sendId: "provider-queued" },
+        { name: "Renamed", sendId: "queue-mode" },
         { name: "Renamed", sendId: input.sendId },
       ]);
       f.db.rename("Renamed", "Merged", true);
-      expect(f.db.sends("Merged")).toHaveLength(2);
+      expect(f.db.sends("Merged")).toHaveLength(4);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

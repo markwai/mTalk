@@ -17,6 +17,7 @@ import { useEffect, useState, useRef, type ReactNode } from "react";
 import { WorkstreamFullThreadContext, WorkstreamThreadOpenContext } from "./chatContext";
 import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { getClientSettings } from "../../hooks/useSettings";
 import { useGT, T } from "gt-react";
 import type {
   ScopedThreadRef,
@@ -67,9 +68,11 @@ async function trackInFlight<T>(sendId: string, run: () => Promise<T>) {
 export function WorkstreamChat({
   workstream: w,
   overview,
+  fleetHeader,
 }: {
   workstream: Workstream;
   overview: ReactNode;
+  fleetHeader?: ReactNode;
 }) {
   const data = useWorkstreams();
   const gt = useGT();
@@ -384,6 +387,12 @@ export function WorkstreamChat({
           },
           ...(modelSelection ? { modelSelection } : {}),
           ...(runtimeMode ? { runtimeMode } : {}),
+          followUpBehavior:
+            message.dispatchMode === "queue"
+              ? "queue"
+              : message.dispatchMode === "steer"
+                ? "steer"
+                : getClientSettings().followUpBehavior,
           projectId: mainProjectId ?? draft.projectId,
           ...(fallback ? { scratchProjectId: fallback.id } : {}),
         },
@@ -673,6 +682,7 @@ export function WorkstreamChat({
     <WorkstreamChatLayout
       chat={chat}
       overview={overview}
+      fleetHeader={fleetHeader}
       openLead={lead ? openFull : undefined}
       tabs={tabs.map((t) => ({
         ...t,

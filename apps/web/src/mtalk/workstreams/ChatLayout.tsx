@@ -9,6 +9,7 @@ import { observeResize } from "../../lib/observeResize";
 export function WorkstreamChatLayout({
   chat,
   overview,
+  fleetHeader,
   tabs,
   selected,
   open,
@@ -19,6 +20,7 @@ export function WorkstreamChatLayout({
 }: {
   chat: ReactNode;
   overview: ReactNode;
+  fleetHeader?: ReactNode;
   tabs: readonly (ScopedThreadRef & { title: string })[];
   selected: string;
   open: (ref: ScopedThreadRef) => void;
@@ -95,10 +97,21 @@ export function WorkstreamChatLayout({
           className={`relative grid min-h-0 flex-1 grid-cols-1 ${active ? "@min-[1080px]:grid-cols-[minmax(0,1.2fr)_minmax(360px,1fr)]" : ""}`}
         >
           <main
-            className={`relative flex min-h-0 min-w-0 flex-col ${active && panelVisible ? "invisible @min-[1080px]:visible" : ""}`}
+            className={`group/ws-main relative flex min-h-0 min-w-0 flex-col ${active && panelVisible ? "invisible @min-[1080px]:visible" : ""}`}
             aria-label={gt`Workstream`}
           >
-            <div className="min-h-0 flex-1 overflow-auto" aria-label={gt`Workstream overview`}>
+            {!active && fleetHeader ? (
+              <aside
+                aria-label={gt`Usage`}
+                className="absolute top-3 right-3 z-20 hidden w-(--thread-details-panel-width) @min-[1080px]:block"
+              >
+                {fleetHeader}
+              </aside>
+            ) : null}
+            <div
+              className={`min-h-0 flex-1 overflow-auto ${!active ? "group-has-[[data-thread-details-fleet-header]]/ws-main:@min-[1080px]:@max-[1540px]:pr-76" : ""}`}
+              aria-label={gt`Workstream overview`}
+            >
               {overview}
             </div>
             <section

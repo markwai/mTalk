@@ -376,6 +376,7 @@ export const WorkstreamSend = Schema.Struct({
   }),
   modelSelection: Schema.optionalKey(ModelSelection),
   runtimeMode: Schema.optionalKey(RuntimeMode),
+  followUpBehavior: Schema.optionalKey(Schema.Literals(["steer", "queue"])),
   projectId: Schema.optionalKey(ProjectId),
   scratchProjectId: Schema.optionalKey(ProjectId),
 });

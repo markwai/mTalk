@@ -448,6 +448,7 @@ it.effect(
       let lastRoutePrompt = "";
       let firstPlacementPrompt = "";
       let firstBriefPrompt = "";
+      let lastPlacementPrompt = "";
       let fail = false;
       let stall = false;
       const stalled = yield* Deferred.make<void>();
@@ -507,8 +508,10 @@ it.effect(
             lastRoutePrompt = request.prompt;
             return yield* decodeJsonReply(request, "WorkstreamTest", routeReply);
           }
-          if (request.prompt.startsWith("Group") && !firstPlacementPrompt)
-            firstPlacementPrompt = request.prompt;
+          if (request.prompt.startsWith("Group")) {
+            if (!firstPlacementPrompt) firstPlacementPrompt = request.prompt;
+            lastPlacementPrompt = request.prompt;
+          }
           if (!request.prompt.startsWith("Group") && !firstBriefPrompt)
             firstBriefPrompt = request.prompt;
           if (request.prompt.startsWith("Group"))
@@ -1202,15 +1205,50 @@ it.effect(
       yield* rpc["mtalk.workstreams.snapshot"]({ ...made, goal: "Another", adoptGoal: true });
       expect(yield* builtGoal).toBe("Ship the built thing");
       // Automatic placement adds threads to it without rewording the goal it already has.
+      // When a workstream has both a durable goal and a narrower brief, placement sends the durable goal
+      // plus any stored goal line and up to 240 chars of user text.
+      yield* rpc["mtalk.workstreams.brief.write"]({ ...input, name: "Built", refresh: true });
+      const longFirst = `${"a".repeat(120)} marker-past-80`;
+      goalReply = '{"goals":[{"key":"1","goal":"Label the current machine"}]}';
+      yield* service.goals({
+        label: [
+          {
+            environmentId: env,
+            threadId: ThreadId.make("built-1"),
+            covers: "c1",
+            title: "built-1",
+            firstUser: longFirst,
+            ownerMessages: [longFirst],
+          },
+        ],
+        read: [],
+      });
       placementReply = '{"workstreams":[{"name":"Built","goal":"Reworded","keys":["1"]}]}';
       yield* TestClock.adjust("1 hour");
       const added = yield* service.place({
         threads: [makeThread("built-1"), { ...makeThread("built-anchor"), tags: ["ws:Built"] }],
-        digests: [],
+        digests: [
+          {
+            environmentId: env,
+            threadId: ThreadId.make("built-1"),
+            title: "built-1",
+            messageCount: 2,
+            latestMessageId: "m1",
+            firstUser: longFirst,
+            lastUser: longFirst,
+            ownerMessages: [longFirst],
+            lastAssistant: "",
+            finished: true,
+          },
+        ],
         accounts: [],
       });
       expect(added.placements.map((p) => [p.threadId, p.name])).toEqual([["built-1", "Built"]]);
       expect(yield* builtGoal).toBe("Ship the built thing");
+      expect(lastPlacementPrompt).toContain("Ship the built thing");
+      expect(lastPlacementPrompt).not.toContain('"goal":"Ship it"');
+      expect(lastPlacementPrompt).toContain("marker-past-80");
+      expect(lastPlacementPrompt).toContain('"goal":"Label the current machine"');
       // A workstream with a brief already says what it is for.
       yield* rpc["mtalk.workstreams.brief.write"]({ ...input, name: "Briefed", refresh: true });
       const briefed = rpc["mtalk.workstreams.brief.read"]({ name: "Briefed" });

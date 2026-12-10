@@ -120,12 +120,17 @@ export function workstreamReceiptAnswer(
     >[];
     messages: readonly Pick<
       import("@t3tools/contracts").OrchestrationV2ConversationMessage,
-      "runId" | "role" | "streaming" | "text"
+      "id" | "runId" | "role" | "streaming" | "text"
     >[];
   },
   messageId: string | undefined,
 ) {
-  const run = projection.runs.find((r) => r.userMessageId === messageId);
+  const matchedRunId = messageId
+    ? projection.messages.find((m) => m.id === messageId)?.runId
+    : undefined;
+  const run = projection.runs.find(
+    (r) => r.userMessageId === messageId || (matchedRunId != null && r.id === matchedRunId),
+  );
   return run?.status === "completed" &&
     !projection.runs.some((other) => other.ordinal > run.ordinal)
     ? (projection.messages

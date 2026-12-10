@@ -47,10 +47,12 @@ function Layout({
   savedMember = false,
   portal = false,
   scrollable = false,
+  fleetHeader,
 }: {
   savedMember?: boolean;
   portal?: boolean;
   scrollable?: boolean;
+  fleetHeader?: import("react").ReactNode;
 }) {
   const [tabs, setTabs] = useState<readonly (typeof ref)[]>(savedMember ? [ref] : []);
   const [selected, select] = useState("overview");
@@ -59,6 +61,7 @@ function Layout({
     <div className="flex h-[700px] w-full flex-col">
       <WorkstreamChatLayout
         openLead={() => {}}
+        fleetHeader={fleetHeader}
         chat={
           <div className="relative flex min-h-0 flex-1 flex-col">
             <div
@@ -286,3 +289,16 @@ it.each(["toString", "constructor"])(
     expect(after.dismissedUpdates.Renamed).toEqual(["dismissed"]);
   },
 );
+
+it("shows the upper-right fleet header on the overview and hides it while a member pane is open", async () => {
+  await page.viewport(1400, 900);
+  await using screen = await render(
+    <Layout fleetHeader={<div data-thread-details-fleet-header>Account usage card</div>} />,
+  );
+  await expect.element(screen.getByText("Account usage card")).toBeVisible();
+  await page.getByRole("button", { name: "Open member" }).click();
+  await expect.element(screen.getByText("Member chat")).toBeVisible();
+  expect(screen.container.querySelector("[data-thread-details-fleet-header]")).toBeNull();
+  await page.getByRole("button", { name: "Close Member" }).click();
+  await expect.element(screen.getByText("Account usage card")).toBeVisible();
+});

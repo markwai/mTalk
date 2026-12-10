@@ -351,7 +351,7 @@ export function WorkstreamEngine() {
     if (data.now < (retryAt.current.get(`s:${organizer}`) ?? 0)) return;
     const workstreamGoals: Record<string, string | null | undefined> = Object.create(null);
     for (const w of data.workstreams)
-      workstreamGoals[w.name] = data.briefs[w.name]?.goal ?? data.goals[w.name];
+      workstreamGoals[w.name] = data.goals[w.name] ?? data.briefs[w.name]?.goal;
     const request = suggestionRequest({
       covers: data.suggestionsCovers,
       organizerReady: data.organizerStatus?.state === "ready",

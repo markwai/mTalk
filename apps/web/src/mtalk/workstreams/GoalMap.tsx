@@ -217,7 +217,7 @@ export function GoalMap() {
   }
   const workstreamGoals: Record<string, string | null | undefined> = Object.create(null);
   for (const w of data.workstreams)
-    workstreamGoals[w.name] = data.briefs[w.name]?.goal ?? data.goals[w.name];
+    workstreamGoals[w.name] = data.goals[w.name] ?? data.briefs[w.name]?.goal;
   const map = goalMap({
     workstreams: data.workstreams,
     ungrouped: data.ungrouped.filter((t) => written.has(threadKey(t))),

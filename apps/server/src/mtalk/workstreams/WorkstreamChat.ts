@@ -227,6 +227,16 @@ export const make = Effect.gen(function* () {
           if (renamed) return renamed;
           let targetId: ThreadId;
           let status: WorkstreamSendReceipt["status"];
+          const queueOnly = input.followUpBehavior === "queue";
+          const dispatchOptions = queueOnly
+            ? {
+                dispatchMode: { type: "queue_after_active" as const },
+                explicitQueue: true as const,
+              }
+            : {
+                dispatchMode: { type: "start_immediately" as const },
+                deliveryIntent: "auto" as const,
+              };
           if (route.target === "new" || route.target === "answer") {
             const { projectId, modelSelection, workspaceStrategy } = prepared!;
             targetId = ThreadId.make(`${id}:${route.target}`);
@@ -300,8 +310,7 @@ export const make = Effect.gen(function* () {
                   ...input.message,
                   text: `${input.message.text}\n\n${LEAD_TURN_HINT}`,
                   modelSelection,
-                  dispatchMode: { type: "queue_after_active" },
-                  explicitQueue: true,
+                  ...dispatchOptions,
                   createdBy: "user",
                   creationSource: "web",
                 },
@@ -355,6 +364,12 @@ export const make = Effect.gen(function* () {
             const accepted = yield* threads.hasReceipt(commandId);
             let refusal = accepted ? undefined : check(shell);
             let modeChanged = false;
+            let storedEvents: readonly {
+              readonly event: {
+                readonly type: string;
+                readonly payload: unknown;
+              };
+            }[] = [];
             if (!accepted && !refusal) {
               if (
                 input.target.type === "thread" &&
@@ -395,8 +410,7 @@ export const make = Effect.gen(function* () {
                     threadId: targetId,
                     ...input.message,
                     modelSelection: input.modelSelection,
-                    dispatchMode: { type: "queue_after_active" },
-                    explicitQueue: true,
+                    ...dispatchOptions,
                     createdBy: "user",
                     creationSource: "web",
                   },
@@ -412,7 +426,7 @@ export const make = Effect.gen(function* () {
                   )
                     refusal = delivered.failure.cause;
                   else return yield* delivered.failure;
-                }
+                } else storedEvents = delivered.success.storedEvents;
                 // The message was refused after the mode changed: put the thread's mode back.
                 if (refusal && modeChanged && shell?.runtimeMode)
                   yield* threads
@@ -438,9 +452,19 @@ export const make = Effect.gen(function* () {
                   (run) => run.userMessageId === messageId,
                 )
               : null;
-            const queued = accepted
-              ? replayRun?.status === "queued" && replayRun.id !== shell?.activeRunId
-              : !!shell?.activeRunId;
+            const queued =
+              storedEvents.length > 0
+                ? storedEvents.some(
+                    ({ event }) =>
+                      event.type === "run.created" &&
+                      typeof event.payload === "object" &&
+                      event.payload !== null &&
+                      "status" in event.payload &&
+                      event.payload.status === "queued",
+                  )
+                : accepted
+                  ? replayRun?.status === "queued" && replayRun.id !== shell?.activeRunId
+                  : queueOnly && !!shell?.activeRunId;
             status = refusal ? "refused" : queued ? "queued" : "delivered";
             if (refusal) why = refusal;
           }

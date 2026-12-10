@@ -335,6 +335,7 @@ interface ComposerSendInput {
         composerText: string;
         composerAttachments: readonly (ComposerImageAttachment | ComposerFileAttachment)[];
         runtimeMode: RuntimeMode;
+        dispatchMode: ComposerDispatchMode;
       }) => Promise<boolean>)
     | undefined;
   readonly onSideChat?: ((message: SideChatMessage | undefined) => Promise<boolean>) | undefined;
@@ -773,6 +774,7 @@ export function useComposerSend(input: ComposerSendInput) {
           composerAttachments: snapshot.attachments,
           modelSelection,
           runtimeMode,
+          dispatchMode,
           previews: snapshot.images.map((image) => image.previewUrl),
         });
       }).finally(() => {

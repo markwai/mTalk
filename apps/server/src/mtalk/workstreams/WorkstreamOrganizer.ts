@@ -348,19 +348,24 @@ export const make = Effect.gen(function* () {
         choice.selection &&
         (yield* store(() => db.placementReady(now)))
       ) {
+        const storedGoalLines = new Map(
+          (yield* store(() => db.goalLines(batch))).map((line) => [threadKey(line), line.goal]),
+        );
         const context = batch.map((t, i) => {
           const d = input.digests.find((d) => threadKey(d) === threadKey(t));
+          const goalLine = storedGoalLines.get(threadKey(t));
           return {
             key: String(i + 1),
             title: t.title.slice(0, 80),
+            ...(goalLine ? { goal: goalLine.slice(0, 160) } : {}),
             project: t.project.slice(0, 40),
             branch: t.branch?.slice(0, 40),
             prs: visiblePrs(t)
               .filter((p) => ownedPr(p, input.accounts))
               .slice(0, 2)
               .map((p) => ({ number: p.number, title: p.snapshot?.title.slice(0, 40) })),
-            firstUser: d?.firstUser.slice(0, 80),
-            lastUser: d?.lastUser.slice(0, 80),
+            firstUser: d?.firstUser.slice(0, 240),
+            lastUser: d?.lastUser.slice(0, 240),
             links: batch.flatMap((b, j) =>
               i !== j && ruleLinks(t, b, input.accounts) ? [String(j + 1)] : [],
             ),
@@ -368,9 +373,9 @@ export const make = Effect.gen(function* () {
         });
         const existingGoals = yield* store(() =>
           names.map((name) => {
-            const brief = db.brief(name);
             const goal = db.goal(name);
-            return { name, goal: brief?.goal ?? goal ?? "" };
+            const brief = goal ? null : db.brief(name);
+            return { name, goal: goal ?? brief?.goal ?? "" };
           }),
         );
         const generated = yield* generator

@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useWorkstreamDrafts } from "./actionState";
 import { useWorkstreamThreadOpen } from "./chatContext";
 import { WorkstreamSelect } from "./SelectBar";
@@ -18,7 +19,7 @@ import {
 } from "./Actions";
 import { Link, Navigate } from "@tanstack/react-router";
 import { T, part, plural, useGT } from "gt-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { WorkstreamThread, ThreadPullRequestLink } from "@t3tools/contracts";
 import {
   prKey,
@@ -34,6 +35,7 @@ import { nextStepLabel, reviewLabel, ReviewerChips, ReviewStatusLine } from "./R
 import { useWorkstreamState } from "./state";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Button } from "../../components/ui/button";
+import { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../../components/ui/tooltip";
 import { Checkbox } from "../../components/ui/checkbox";
 import { SidebarInset, SidebarTrigger } from "../../components/ui/sidebar";
@@ -49,6 +51,9 @@ import {
 import { BuildWorkstream } from "./BuildWorkstream";
 import { GoalMap } from "./GoalMap";
 import { OrganizeDialog } from "./OrganizeDialog";
+import { ThreadDetailsFleetHeader } from "../machines/ThreadDetailsFleetHeader";
+import { useThreadDetailsAccountUsage } from "../usage/ThreadDetailsAccountUsage";
+import { environmentPresentations } from "../../state/presentation";
 
 function Panel({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
@@ -596,6 +601,37 @@ function MoveButton({
     </span>
   );
 }
+function WorkstreamUsagePopoverButton({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const accountUsage = useThreadDetailsAccountUsage();
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const hasMachines = [...presentations.values()].some((p) => p.entry.enabled);
+  if (accountUsage.sections.length === 0 && !hasMachines) return null;
+  return (
+    <span className="@min-[1080px]:hidden">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          render={
+            <Button size="sm" variant="outline">
+              {gt`Usage`}
+            </Button>
+          }
+        />
+        <PopoverPopup
+          anchor={anchor}
+          align="end"
+          alignOffset={4}
+          side="bottom"
+          variant="panel"
+          padding="none"
+        >
+          {open ? <ThreadDetailsFleetHeader activeEnvironmentId={null} /> : null}
+        </PopoverPopup>
+      </Popover>
+    </span>
+  );
+}
 export function WorkstreamPage({
   name,
   ungrouped = false,
@@ -605,13 +641,17 @@ export function WorkstreamPage({
 }) {
   const data = useWorkstreams();
   const gt = useGT();
+  const headerRef = useRef<HTMLElement | null>(null);
   const [rename, setRename] = useState<readonly WorkstreamThread[] | null>(null);
   const w = data.workstreams.find((w) => w.name === name);
   const title = name ?? (ungrouped ? gt`Ungrouped threads` : gt`Goals`);
   if (!data.enabled) return <Navigate to="/" replace />;
   return (
-    <SidebarInset className="h-dvh min-h-0 min-w-0 overflow-hidden">
-      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+    <SidebarInset className="@container h-dvh min-h-0 min-w-0 overflow-hidden">
+      <header
+        ref={headerRef}
+        className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2"
+      >
         <SidebarTrigger />
         <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h1>
         {w ? (
@@ -630,52 +670,62 @@ export function WorkstreamPage({
             <T>Rename</T>
           </Button>
         ) : null}
+        <WorkstreamUsagePopoverButton anchor={headerRef} />
       </header>
       {name && w ? (
         <WorkstreamChat
           key={name}
           workstream={w}
           overview={<WorkstreamOverview workstream={w} />}
+          fleetHeader={<ThreadDetailsFleetHeader activeEnvironmentId={null} />}
         />
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto p-4">
-          {ungrouped ? <WorkstreamSelect /> : null}
-          <WorkstreamAvailability />
-          {name ? (
-            <Panel title={gt`Workstream unavailable`}>
-              <T>Not found among loaded threads.</T>
-            </Panel>
-          ) : ungrouped ? (
-            <>
-              {data.ungroupedInReview.length ? (
-                <Panel title={gt`PRs in review`}>
-                  <ReviewPrs lanes={data.ungroupedInReview} />
+        <div className="group/ws-body relative flex min-h-0 flex-1 flex-col">
+          <aside
+            aria-label={gt`Usage`}
+            className="absolute top-3 right-3 z-20 hidden w-(--thread-details-panel-width) @min-[1080px]:block"
+          >
+            <ThreadDetailsFleetHeader activeEnvironmentId={null} />
+          </aside>
+          <div className="min-h-0 flex-1 overflow-auto p-4 group-has-[[data-thread-details-fleet-header]]/ws-body:@min-[1080px]:pr-76">
+            {ungrouped ? <WorkstreamSelect /> : null}
+            <WorkstreamAvailability />
+            {name ? (
+              <Panel title={gt`Workstream unavailable`}>
+                <T>Not found among loaded threads.</T>
+              </Panel>
+            ) : ungrouped ? (
+              <>
+                {data.ungroupedInReview.length ? (
+                  <Panel title={gt`PRs in review`}>
+                    <ReviewPrs lanes={data.ungroupedInReview} />
+                  </Panel>
+                ) : null}
+                <Panel title={gt`Work`}>
+                  <ThreadRows selectable threads={data.ungrouped.filter((t) => !t.personal)} />
                 </Panel>
-              ) : null}
-              <Panel title={gt`Work`}>
-                <ThreadRows selectable threads={data.ungrouped.filter((t) => !t.personal)} />
-              </Panel>
-              <Panel title={gt`Personal chats`}>
-                <ThreadRows selectable threads={data.ungrouped.filter((t) => t.personal)} />
-              </Panel>
-            </>
-          ) : (
-            <div className="space-y-4">
-              <BuildWorkstream />
-              <GoalMap />
-              <Panel title={gt`Threads waiting on you`}>
-                <Moves threads={data.needsYou} />
-              </Panel>
-              {data.needsYouPrs.length ? (
-                <Panel title={gt`PRs ready for you`}>
-                  <PrRows prs={data.needsYouPrs.map((l) => l.pr)} lanes={data.needsYouPrs} />
+                <Panel title={gt`Personal chats`}>
+                  <ThreadRows selectable threads={data.ungrouped.filter((t) => t.personal)} />
                 </Panel>
-              ) : null}
-              <Panel title={gt`Your PRs nobody is working on`}>
-                <BabysitPrs />
-              </Panel>
-            </div>
-          )}
+              </>
+            ) : (
+              <div className="space-y-4">
+                <BuildWorkstream />
+                <GoalMap />
+                <Panel title={gt`Threads waiting on you`}>
+                  <Moves threads={data.needsYou} />
+                </Panel>
+                {data.needsYouPrs.length ? (
+                  <Panel title={gt`PRs ready for you`}>
+                    <PrRows prs={data.needsYouPrs.map((l) => l.pr)} lanes={data.needsYouPrs} />
+                  </Panel>
+                ) : null}
+                <Panel title={gt`Your PRs nobody is working on`}>
+                  <BabysitPrs />
+                </Panel>
+              </div>
+            )}
+          </div>
         </div>
       )}
       {rename && name ? (
