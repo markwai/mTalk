@@ -32,6 +32,11 @@ import {
 const mocks = vi.hoisted(() => ({
   command: vi.fn(),
   providers: vi.fn(),
+  providerMachines: [] as Array<{
+    environmentId: EnvironmentId;
+    label: string;
+    candidates: ReadonlyArray<{ driver: string }>;
+  }>,
   setSessions: (_states: ReadonlyArray<AsyncResult.AsyncResult<AuthSessionState, unknown>>) => {},
   environments: [] as Array<{
     environmentId: EnvironmentId;
@@ -70,7 +75,7 @@ vi.mock("@t3tools/client-runtime/state/runtime", async (original) => ({
   runAtomCommand: mocks.command,
 }));
 vi.mock("~/components/ProviderUpdatesAction", () => ({
-  useProviderUpdates: () => ({ machines: [], updateAll: mocks.providers }),
+  useProviderUpdates: () => ({ machines: mocks.providerMachines, updateAll: mocks.providers }),
 }));
 vi.mock("~/components/ServerUpdateAction", () => ({
   canUpdateServer: () => true,
@@ -125,6 +130,7 @@ function session(scopes: NonNullable<AuthSessionState["scopes"]>) {
 function setup(ids = ["fast", "slow"]) {
   mocks.command.mockReset().mockResolvedValue(AsyncResult.success(check));
   mocks.providers.mockReset().mockResolvedValue([]);
+  mocks.providerMachines = [];
   setUpdateEverythingRun(() => null);
   window.localStorage.removeItem(MTALK_APP_UPDATE_RESULT_KEY);
   mocks.environments = ids.map((id) => ({
@@ -298,6 +304,13 @@ it("Settings disables its update during a fleet run and refuses a lock acquired 
   );
   await expect.element(screen.getByRole("button", { name: "Update to new" })).toBeDisabled();
   await act(() => setUpdateEverythingRun(() => null));
+  const releaseBusy = await act(() => acquireMtalkAppUpdate("everything"));
+  try {
+    await expect.element(screen.getByRole("button", { name: "Update to new" })).toBeDisabled();
+  } finally {
+    await act(() => releaseBusy?.());
+  }
+  await expect.element(screen.getByRole("button", { name: "Update to new" })).toBeEnabled();
   const button = screen.container.querySelector("button")!;
   let release: (() => void) | null = null;
   using toast = vi.spyOn(toastManager, "add");
@@ -570,3 +583,33 @@ it.each(["failed", "refused"])(
     release?.();
   },
 );
+
+it("the real provider-only hook reports the held Settings lock and can run after its release", async () => {
+  setup(["fast"]);
+  mocks.providerMachines = [
+    { environmentId: EnvironmentId.make("fast"), label: "fast", candidates: [{ driver: "codex" }] },
+  ];
+  appAtomRegistry.set(
+    mtalkAppChecksAtom,
+    new Map([[EnvironmentId.make("fast"), { status: "success", value: landed }]]),
+  );
+  using toast = vi.spyOn(toastManager, "add");
+  await using screen = await render(
+    <Wrapper>
+      <Fleet />
+    </Wrapper>,
+  );
+  const releaseSettings = acquireMtalkAppUpdate("settings");
+  try {
+    await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "An update is already running in this window" }),
+    );
+    expect(mocks.providers).not.toHaveBeenCalled();
+  } finally {
+    releaseSettings?.();
+  }
+  await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
+  expect(mocks.providers).toHaveBeenCalledOnce();
+  expect(readUpdateEverythingRun()).toBeNull();
+});
