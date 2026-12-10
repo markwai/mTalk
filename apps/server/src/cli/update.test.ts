@@ -613,7 +613,10 @@ it.layer(NodeServices.layer)("t3 update checks the database before switching", (
       ]);
     }).pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.provideService(HostProcess.Environment, { PATH: "" }),
+      Effect.provideService(HostProcess.Environment, {
+        PATH: "",
+        T3CODE_RELEASE_BASE_URL: "https://releases.example/download",
+      }),
     ),
   );
 

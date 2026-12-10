@@ -106,10 +106,7 @@ export function readBundledBuildInfo(): BundledMtalkBuildInfo {
     }
   }
 
-  const releaseRepo =
-    (typeof raw?.releaseRepo === "string" && raw.releaseRepo.trim()) ||
-    process.env.MTALK_RELEASE_REPO?.trim() ||
-    DEFAULT_MTALK_RELEASE_REPO;
+  const releaseRepo = DEFAULT_MTALK_RELEASE_REPO;
 
   const githubClientId =
     process.env.MTALK_GITHUB_CLIENT_ID?.trim() ||
@@ -221,6 +218,119 @@ function buildUpdateCheckResult(
   };
 }
 
+const SWAP_LOG_PATH = NodePath.join(NodeOS.tmpdir(), "mtalk-update.log");
+
+function readLogTail(path: string): string {
+  try {
+    return NodeFS.readFileSync(path, "utf8").trimEnd().split("\n").slice(-8).join("\n");
+  } catch {
+    return "(no log)";
+  }
+}
+
+/**
+ * Shared word for word by both Mac install scripts (a test checks). Callers set SOURCE_APP,
+ * APP_PATH, REOPEN and UPDATE_TMP_DIR first, so an exported variable can't pick what it deletes.
+ * Shell `${` is written `$\{`, since a template literal can't hold it.
+ */
+export const APP_SWAP_SCRIPT =
+  String.raw`# --- mTalk app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
+WAS_RUNNING=0
+INSTALLED=0
+STAGE_DIR=""
+OLD_APP=""
+mtalk_gui_pid() {
+  lsappinfo info -only pid -app "$1" 2>/dev/null | sed -n 's/.*pid[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1
+}
+mtalk_reopen() {
+  echo "==> Launching mTalk..."
+  env -u ELECTRON_RUN_AS_NODE open -a "$APP_PATH"
+}
+mtalk_swap_cleanup() {
+  result=$?
+  trap - EXIT INT TERM HUP
+  if [ -n "$OLD_APP" ] && [ ! -e "$APP_PATH" ] && [ -d "$OLD_APP" ]; then
+    mv "$OLD_APP" "$APP_PATH" || result=1
+  fi
+  if [ -n "$STAGE_DIR" ]; then rm -rf "$STAGE_DIR" || true; fi
+  if [ -n "$UPDATE_TMP_DIR" ]; then rm -rf "$UPDATE_TMP_DIR" || true; fi
+  if [ "$result" -ne 0 ] && [ "$INSTALLED" -eq 1 ]; then
+    echo "The new mTalk is installed, but a step after that failed (exit $result)." >&2
+  elif [ "$result" -ne 0 ]; then
+    echo "mTalk update failed (exit $result); the installed app is unchanged." >&2
+    # Reopen only what this script quit; a refusal before that leaves things as they were.
+    if [ -d "$APP_PATH" ] && [ "$WAS_RUNNING" -eq 1 ]; then mtalk_reopen || true; fi
+  fi
+  exit "$result"
+}
+trap mtalk_swap_cleanup EXIT
+trap 'exit 1' INT TERM HUP
+# Outside the desktop session (such as over SSH) the running app is invisible, so it can't be quit.
+if [ -z "$(mtalk_gui_pid com.apple.dock)" ] && [ "$\{MTALK_ALLOW_NO_DESKTOP_SESSION:-0}" != 1 ]; then
+  echo "This shell can't see the Mac's desktop session (for example over SSH), so it can't tell whether mTalk is open. Run it on the Mac itself, or quit mTalk there and rerun with MTALK_ALLOW_NO_DESKTOP_SESSION=1." >&2
+  exit 1
+fi
+STAGE_DIR="$(mktemp -d "$(dirname "$APP_PATH")/.mtalk-update.XXXXXX")"
+STAGED_APP="$STAGE_DIR/mTalk.app"
+OLD_APP="$STAGE_DIR/previous.app"
+# Copy and clear quarantine before interrupting the running app.
+ditto "$SOURCE_APP" "$STAGED_APP"
+xattr -cr "$STAGED_APP"
+GUI_PID="$(mtalk_gui_pid com.markwai.mtalk)"
+if [ -n "$GUI_PID" ] && [ "$GUI_PID" != 0 ]; then
+  WAS_RUNNING=1
+  echo "==> Quitting mTalk..."
+  osascript -e 'tell application id "com.markwai.mtalk" to quit' >/dev/null 2>&1 || true
+  i=0
+  while kill -0 "$GUI_PID" 2>/dev/null && [ "$i" -lt 32 ]; do
+    sleep 0.25
+    i=$((i + 1))
+  done
+  if kill -0 "$GUI_PID" 2>/dev/null; then kill -KILL "$GUI_PID" 2>/dev/null || true; fi
+fi
+echo "==> Installing $APP_PATH..."
+if [ -e "$APP_PATH" ]; then mv "$APP_PATH" "$OLD_APP"; fi
+mv "$STAGED_APP" "$APP_PATH"
+INSTALLED=1
+rm -rf "$OLD_APP" || true
+SERVICE_RESTART_FAILED=0
+SERVICE="gui/$(id -u)/com.markwai.mtalk.service"
+if launchctl print "$SERVICE" >/dev/null 2>&1; then
+  echo "==> Restarting the background service..."
+  launchctl kickstart -k "$SERVICE" || SERVICE_RESTART_FAILED=1
+fi
+if [ "$REOPEN" = always ] || { [ "$REOPEN" = if-running ] && [ "$WAS_RUNNING" -eq 1 ]; }; then
+  mtalk_reopen || echo "Couldn't reopen mTalk; open it from Applications." >&2
+fi
+if [ "$SERVICE_RESTART_FAILED" -ne 0 ]; then
+  echo "mTalk updated, but the background service could not restart." >&2
+  exit 1
+fi
+echo "==> Updated $APP_PATH."
+# --- end mTalk app swap ---
+`.replaceAll("$\\{", "${");
+
+/** The detached script the in-app and CLI updaters run; it logs to `SWAP_LOG_PATH`. */
+export function renderAppSwapHelper(input: {
+  readonly targetTag: string;
+  readonly sourceApp: string;
+  readonly tmpDir: string;
+  readonly reopen: "always" | "if-running";
+}): string {
+  return [
+    "#!/bin/sh",
+    "set -eu",
+    `exec >${shellSingleQuote(SWAP_LOG_PATH)} 2>&1`,
+    `echo "==> $(date) installing "${shellSingleQuote(input.targetTag)}`,
+    "sleep 0.8",
+    `SOURCE_APP=${shellSingleQuote(input.sourceApp)}`,
+    `UPDATE_TMP_DIR=${shellSingleQuote(input.tmpDir)}`,
+    `APP_PATH=${shellSingleQuote(MAC_APP_PATH)}`,
+    `REOPEN=${input.reopen}`,
+    APP_SWAP_SCRIPT,
+  ].join("\n");
+}
+
 function shellSingleQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
@@ -240,9 +350,10 @@ async function downloadToFile(url: string, destPath: string): Promise<string> {
 }
 
 export interface MtalkUpdateServiceShape {
-  readonly check: () => Effect.Effect<MtalkUpdateCheckResult, MtalkRemoteError>;
+  readonly check: (tag?: string) => Effect.Effect<MtalkUpdateCheckResult, MtalkRemoteError>;
   readonly apply: (
     input: MtalkUpdateApplyInput,
+    options?: { readonly reopen?: "always" | "if-running"; readonly wait?: boolean },
   ) => Effect.Effect<MtalkUpdateApplyResult, MtalkRemoteError>;
 }
 
@@ -253,11 +364,11 @@ export class MtalkUpdateService extends Context.Service<
 
 function make(): MtalkUpdateServiceShape {
   const check: MtalkUpdateServiceShape["check"] = Effect.fn("MtalkUpdateService.check")(
-    function* () {
+    function* (tag) {
       const current = readBundledBuildInfo();
       const checkedAt = DateTime.formatIso(yield* DateTime.now);
       const release = yield* Effect.tryPromise({
-        try: () => fetchGitHubRelease(current.releaseRepo),
+        try: () => fetchGitHubRelease(current.releaseRepo, tag),
         catch: (cause) =>
           new MtalkRemoteError({
             message: cause instanceof Error ? cause.message : String(cause),
@@ -268,7 +379,7 @@ function make(): MtalkUpdateServiceShape {
   );
 
   const apply: MtalkUpdateServiceShape["apply"] = Effect.fn("MtalkUpdateService.apply")(
-    function* (input) {
+    function* (input, options) {
       const current = readBundledBuildInfo();
       if (!current.canSelfUpdate) {
         return yield* new MtalkRemoteError({
@@ -329,33 +440,32 @@ function make(): MtalkUpdateServiceShape {
             }
 
             const swapScriptPath = NodePath.join(tmpDir, "swap-mtalk.sh");
-            const scriptContent = [
-              "#!/bin/sh",
-              "set -eu",
-              "sleep 0.8",
-              `osascript -e 'tell application id "com.markwai.mtalk" to quit' >/dev/null 2>&1 || true`,
-              "i=0",
-              'while [ "$i" -lt 32 ]; do',
-              '  pgrep -f "/Applications/mTalk.app/Contents/MacOS/mTalk" >/dev/null 2>&1 || break',
-              "  sleep 0.25",
-              "  i=$((i + 1))",
-              "done",
-              'pkill -f "/Applications/mTalk.app/Contents/MacOS/mTalk" >/dev/null 2>&1 || true',
-              "sleep 0.5",
-              `rm -rf ${shellSingleQuote(MAC_APP_PATH)}`,
-              `ditto ${shellSingleQuote(extractedApp)} ${shellSingleQuote(MAC_APP_PATH)}`,
-              `xattr -cr ${shellSingleQuote(MAC_APP_PATH)}`,
-              `env -u ELECTRON_RUN_AS_NODE open -a ${shellSingleQuote(MAC_APP_PATH)}`,
-              `rm -rf ${shellSingleQuote(tmpDir)}`,
-              "",
-            ].join("\n");
+            const scriptContent = renderAppSwapHelper({
+              targetTag,
+              sourceApp: extractedApp,
+              tmpDir,
+              reopen: options?.reopen ?? "always",
+            });
             NodeFS.writeFileSync(swapScriptPath, scriptContent, { mode: 0o700 });
 
+            // Its own session, so it outlives the app it replaces and the terminal that ran it.
             const child = NodeChildProcess.spawn("/bin/sh", [swapScriptPath], {
               detached: true,
               stdio: "ignore",
             });
-            child.unref();
+            if (!options?.wait) {
+              child.unref();
+              return;
+            }
+            const code = await new Promise<number | null>((resolve) => {
+              child.once("exit", resolve);
+              child.once("error", () => resolve(null));
+            });
+            if (code !== 0) {
+              throw new Error(
+                `The update to ${targetTag} did not finish cleanly:\n${readLogTail(SWAP_LOG_PATH)}\nFull log: ${SWAP_LOG_PATH}`,
+              );
+            }
           } catch (err) {
             NodeFS.rmSync(tmpDir, { recursive: true, force: true });
             throw err;
@@ -370,7 +480,9 @@ function make(): MtalkUpdateServiceShape {
       return {
         started: true,
         targetTag,
-        message: `Verified ${targetTag}. Restarting mTalk to install update...`,
+        message: options?.wait
+          ? `Updated /Applications/mTalk.app to ${targetTag}.`
+          : `Verified ${targetTag}. Restarting mTalk to install update...`,
       };
     },
   );

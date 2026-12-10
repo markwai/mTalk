@@ -5,6 +5,7 @@ import { vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as MtalkUpdateService from "./MtalkUpdateService.ts";
+import { decideMtalkUpdate } from "./updateCommand.ts";
 
 vi.mock("node:fs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:fs")>()),
@@ -46,37 +47,120 @@ it.effect("keeps the installed release's update status on a source server", () =
       builtAt: "2026-12-05T12:00:00Z",
       arch: "arm64",
     };
-    vi.mocked(NodeFS.readFileSync).mockReturnValue(JSON.stringify(installed));
+    vi.mocked(NodeFS.readFileSync).mockReturnValue(
+      JSON.stringify({ ...installed, releaseRepo: "pingdotgg/t3code" }),
+    );
     vi.mocked(NodeFS.existsSync).mockReturnValue(true);
     using _platform = vi.spyOn(HostProcess.Platform, "defaultValue").mockReturnValue("darwin");
-    using _fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          tag_name: installed.releaseTag,
-          assets: [
-            {
-              name: "mTalk-darwin-arm64.tar.gz",
-              browser_download_url: "https://example.test/app.tar.gz",
-            },
-            { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
-          ],
-        }),
-        { status: 200 },
-      ),
+    using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            tag_name: installed.releaseTag,
+            assets: [
+              {
+                name: "mTalk-darwin-arm64.tar.gz",
+                browser_download_url: "https://example.test/app.tar.gz",
+              },
+              { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
+            ],
+          }),
+          { status: 200 },
+        ),
     );
     const prior = Object.getOwnPropertyDescriptor(process, "resourcesPath");
     try {
       Object.defineProperty(process, "resourcesPath", { configurable: true, value: undefined });
-      expect(MtalkUpdateService.readBundledBuildInfo()).toMatchObject(installed);
+      expect(MtalkUpdateService.readBundledBuildInfo()).toMatchObject({
+        ...installed,
+        releaseRepo: "markwai/mTalk",
+      });
       expect(MtalkUpdateService.readAboutBuildInfo()).toEqual({ commit: null, builtAt: null });
       const status = yield* Effect.gen(function* () {
         return yield* (yield* MtalkUpdateService.MtalkUpdateService).check();
       }).pipe(Effect.provide(MtalkUpdateService.layer));
       expect(status.current.releaseTag).toBe(installed.releaseTag);
       expect(status.updateAvailable).toBe(false);
+      expect(_fetch).toHaveBeenCalledWith(
+        "https://api.github.com/repos/markwai/mTalk/releases/latest",
+        expect.anything(),
+      );
+      yield* Effect.gen(function* () {
+        return yield* (yield* MtalkUpdateService.MtalkUpdateService).check(installed.releaseTag);
+      }).pipe(Effect.provide(MtalkUpdateService.layer));
+      expect(_fetch).toHaveBeenLastCalledWith(
+        `https://api.github.com/repos/markwai/mTalk/releases/tags/${installed.releaseTag}`,
+        expect.anything(),
+      );
     } finally {
       if (prior) Object.defineProperty(process, "resourcesPath", prior);
       else Reflect.deleteProperty(process, "resourcesPath");
     }
   }),
 );
+
+it.each([
+  {
+    name: "without an Applications install",
+    current: { canSelfUpdate: false },
+    kind: "refuse",
+    message: "only runs on a Mac",
+  },
+  {
+    name: "release older than a local build",
+    current: { releaseTag: "local-8dea21eca8", builtAt: "2026-12-09T06:43:00Z" },
+    targetTag: "fleet-20261209-040911",
+    targetPublishedAt: "2026-12-09T04:10:49Z",
+    kind: "refuse",
+    message: "--allow-downgrade",
+  },
+  {
+    name: "already current without a TTY",
+    targetTag: "fleet-20261209-072136",
+    interactive: false,
+    kind: "current",
+  },
+  {
+    name: "older fleet build",
+    targetTag: "fleet-20261208-235959",
+    kind: "refuse",
+    message: "--allow-downgrade",
+  },
+  {
+    name: "allowed downgrade",
+    targetTag: "fleet-20261208-235959",
+    allowDowngrade: true,
+    kind: "confirm",
+  },
+  {
+    name: "published date fallback",
+    targetTag: "other-tag",
+    currentPublishedAt: "2026-12-09T12:00:00Z",
+    targetPublishedAt: "2026-12-08T12:00:00Z",
+    kind: "refuse",
+    message: "--allow-downgrade",
+  },
+  { name: "noninteractive install", interactive: false, kind: "refuse", message: "--yes" },
+  { name: "explicit noninteractive install", interactive: false, assumeYes: true, kind: "apply" },
+  { name: "interactive install", kind: "confirm" },
+])("guards the app update: $name", ({ current, name: _name, kind, message, ...overrides }) => {
+  const result = decideMtalkUpdate({
+    current: {
+      releaseTag: "fleet-20261209-072136",
+      commit: "abcdef",
+      builtAt: null,
+      releaseRepo: "markwai/mTalk",
+      arch: "arm64",
+      platform: "darwin",
+      canSelfUpdate: true,
+      ...current,
+    },
+    targetTag: "fleet-20261210-010000",
+    allowDowngrade: false,
+    assumeYes: false,
+    interactive: true,
+    ...overrides,
+  });
+  expect(result.kind).toBe(kind);
+  if (message) expect(result).toMatchObject({ message: expect.stringContaining(message) });
+});

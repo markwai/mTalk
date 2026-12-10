@@ -313,6 +313,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
             ConfigProvider.fromEnv({
               env: {
                 HOME: home,
+                T3CODE_RELEASE_BASE_URL: "https://releases.example/download",
                 ...(serviceInstallBinDir === undefined || serviceInstallBinDir === null
                   ? {}
                   : { T3CODE_INSTALL_BIN_DIR: serviceInstallBinDir }),
