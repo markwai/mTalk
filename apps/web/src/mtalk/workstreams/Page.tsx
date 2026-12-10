@@ -30,13 +30,7 @@ import {
   type ReviewPhase,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
-import {
-  nextStepLabel,
-  reviewLabel,
-  ReviewerChips,
-  reviewStatusLabel,
-  ReviewStatusLine,
-} from "./ReviewStatus";
+import { nextStepLabel, reviewLabel, ReviewerChips, ReviewStatusLine } from "./ReviewStatus";
 import { useWorkstreamState } from "./state";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Button } from "../../components/ui/button";
@@ -95,35 +89,34 @@ export function PrState({
   const now = useWorkstreamState((st) => st.now);
   const s = pr.snapshot;
   const status = reviewStatus(pr);
-  const labels = status
-    ? [reviewStatusLabel(status, gt, now)]
-    : phase
-      ? [reviewLabel(phase, gt)]
-      : !s
-        ? [gt`Not loaded yet`]
-        : [
-            s.state === "merged"
-              ? gt`Merged`
-              : s.state === "closed"
-                ? gt`Closed without merging`
-                : s.isDraft
-                  ? gt`Draft`
-                  : gt`Open`,
-            s.reviewDecision === "approved"
-              ? gt`Approved`
-              : s.reviewDecision === "changes-requested" || blocker === "changes"
-                ? gt`Changes requested`
+  if (status) return <ReviewStatusLine parts={status} now={now} className="text-xs" />;
+  const labels = phase
+    ? [reviewLabel(phase, gt)]
+    : !s
+      ? [gt`Not loaded yet`]
+      : [
+          s.state === "merged"
+            ? gt`Merged`
+            : s.state === "closed"
+              ? gt`Closed without merging`
+              : s.isDraft
+                ? gt`Draft`
+                : gt`Open`,
+          s.reviewDecision === "approved"
+            ? gt`Approved`
+            : s.reviewDecision === "changes-requested" || blocker === "changes"
+              ? gt`Changes requested`
+              : "",
+          s.checksState === "failing" || blocker === "checks"
+            ? gt`Failing checks`
+            : s.checksState === "pending"
+              ? gt`Checks running`
+              : s.checksState === "passing"
+                ? gt`Checks passed`
                 : "",
-            s.checksState === "failing" || blocker === "checks"
-              ? gt`Failing checks`
-              : s.checksState === "pending"
-                ? gt`Checks running`
-                : s.checksState === "passing"
-                  ? gt`Checks passed`
-                  : "",
-            s.mergeability === "conflicting" || blocker === "conflicts" ? gt`Conflicts` : "",
-            blocker === "behind" || blocker === "rebase" ? gt`Update branch` : "",
-          ];
+          s.mergeability === "conflicting" || blocker === "conflicts" ? gt`Conflicts` : "",
+          blocker === "behind" || blocker === "rebase" ? gt`Update branch` : "",
+        ];
   return (
     <span className="text-xs text-muted-foreground">{labels.filter(Boolean).join(" · ")}</span>
   );

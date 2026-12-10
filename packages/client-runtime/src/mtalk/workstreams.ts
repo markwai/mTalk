@@ -179,7 +179,8 @@ export function reviewPhase(
     teams,
     pending: Math.max(
       notStarted.length + teams.length,
-      r.requestedCount - r.requested.filter((q) => rereview.includes(q.login)).length,
+      r.requestedCount -
+        r.requested.filter((q) => q.kind === "bot" || rereview.includes(q.login)).length,
     ),
     others: r.otherReviewerCount,
     waitingSince: r.waitingSince,

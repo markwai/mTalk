@@ -13,6 +13,7 @@ import {
   reviewThreadConversation,
   toPullRequestActivityPage,
   toPullRequestCore,
+  readsOpenThreads,
   toPullRequestSummary,
   toSummaryRequiredChecksState,
   toPullRequestRows,
@@ -21,7 +22,11 @@ import {
   toReviewThreadPage,
   toViewerPermissions,
 } from "./gitHubPullRequestJson.ts";
-import { PullRequestSummary, PullRequestWatchFingerprint } from "./pullRequestBatches.graphql.ts";
+import {
+  PullRequestOpenThreads,
+  PullRequestSummary,
+  PullRequestWatchFingerprint,
+} from "./pullRequestBatches.graphql.ts";
 import {
   PullRequestActivity,
   PullRequestCore,
@@ -31,6 +36,7 @@ import {
 import { ReviewThreadComments, ReviewThreads } from "./pullRequestReviews.graphql.ts";
 
 const decodeSummaryResult = Schema.decodeUnknownSync(PullRequestSummary.result);
+const decodeOpenThreads = Schema.decodeUnknownSync(PullRequestOpenThreads.result);
 
 const through =
   <S extends Schema.Codec<unknown, unknown>, A>(schema: S, map: (result: S["Type"]) => A | null) =>
@@ -1459,13 +1465,17 @@ describe("pull request review summary", () => {
     expect(review.commented).toEqual(["Z-commenter", ...commenters.slice(0, 11)]);
   });
 
-  it("counts no bot as a reviewer, times settled checks and keeps only human-opened open threads", () => {
+  it("counts no bot as a reviewer, times passed checks and reads human-opened threads only when a human reviewed", () => {
     const bot = (login: string) => ({ __typename: "Bot", login });
     const thread = (opener: object, latest: object, createdAt: string, isResolved = false) => ({
       isResolved,
-      opener: { nodes: [{ author: opener }] },
+      opener: { nodes: [{ createdAt: "2026-07-05T00:30:00Z", author: opener }] },
       latest: { nodes: [{ createdAt, author: latest }] },
     });
+    const threads = (nodes: ReadonlyArray<object>) =>
+      decodeOpenThreads({
+        repository: { pullRequest: { reviewThreads: { nodes } } },
+      }).repository!.pullRequest!.reviewThreads;
     const suite = (conclusion: string, updatedAt: string, status = "COMPLETED") => ({
       status,
       conclusion: status === "COMPLETED" ? conclusion : null,
@@ -1532,16 +1542,12 @@ describe("pull request review summary", () => {
               }),
             ),
           },
-          reviewThreads: {
-            nodes: [
-              thread(bot("devin-ai-integration"), user("mark"), "2026-07-05T05:00:00Z"),
-              thread(user("mark"), user("mark"), "2026-07-05T06:00:00Z"),
-            ],
-          },
           commits: commits(suites),
         }),
       },
     }).repository!.pullRequest!;
+    // Only bots reviewed, so no thread can be a human's and none is read.
+    expect(readsOpenThreads(pr)).toBe(false);
     const review = toPullRequestSummary(pr).review!;
     expect(review.verdicts).toEqual([]);
     expect(review.commented).toEqual([]);
@@ -1554,19 +1560,45 @@ describe("pull request review summary", () => {
     expect(settled(commits([]))).toBe("2026-07-05T01:30:00Z");
     expect(settled(commits(suites, { hasNextPage: true }))).toBeNull();
     expect(settled(commits(suites, { state: "PENDING" }))).toBeNull();
+    // A failing rollup can still have suites running, so it has no settled time.
+    expect(settled(commits(suites, { state: "FAILURE" }))).toBeNull();
     expect(settled({ nodes: [{ commit: { statusCheckRollup: null } }] })).toBeNull();
 
-    const withThreads = toPullRequestSummary({
+    const reviewed = {
       ...pr,
-      reviewThreads: {
+      latestReviews: {
         nodes: [
-          ...pr.reviewThreads!.nodes!,
-          thread(user("amy"), user("zoe"), "2026-07-05T07:00:00Z", true),
-          thread(user("amy"), user("mark"), "2026-07-05T03:00:00Z"),
-          thread(user("zoe"), bot("chatgpt-codex-connector"), "2026-07-05T09:00:00Z"),
+          ...pr.latestReviews!.nodes!,
+          {
+            state: "COMMENTED",
+            isMinimized: false,
+            authorAssociation: "MEMBER",
+            author: user("amy"),
+          },
         ],
       },
-    } as typeof pr).review!;
-    expect(withThreads.openThreads).toEqual({ count: 2, lastReplyAt: "2026-07-05T03:00:00Z" });
+    } as typeof pr;
+    expect(readsOpenThreads(reviewed)).toBe(true);
+    // An unread or failed thread read leaves the count out rather than claiming none.
+    expect(toPullRequestSummary(reviewed).review!.openThreads).toBeUndefined();
+    const read = threads([
+      thread(bot("devin-ai-integration"), user("mark"), "2026-07-05T05:00:00Z"),
+      thread(user("mark"), user("mark"), "2026-07-05T06:00:00Z"),
+      thread(user("amy"), user("zoe"), "2026-07-05T07:00:00Z", true),
+      thread(user("amy"), user("mark"), "2026-07-05T03:00:00Z"),
+      thread(user("zoe"), bot("chatgpt-codex-connector"), "2026-07-05T09:00:00Z"),
+    ]);
+    expect(toPullRequestSummary(reviewed, null, read).review!.openThreads).toEqual({
+      count: 2,
+      lastReplyAt: "2026-07-05T03:00:00Z",
+    });
+    // A bot's latest reply leaves the thread timed by its human opener.
+    expect(
+      toPullRequestSummary(
+        reviewed,
+        null,
+        threads([thread(user("zoe"), bot("codex"), "2026-07-05T09:00:00Z")]),
+      ).review!.openThreads,
+    ).toEqual({ count: 1, lastReplyAt: "2026-07-05T00:30:00Z" });
   });
 });

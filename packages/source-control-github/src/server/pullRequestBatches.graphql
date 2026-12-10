@@ -58,30 +58,6 @@ query PullRequestSummary(
           }
         }
       }
-      # Open review threads and their latest reply. Each thread nests two one-comment connections,
-      # so the latest 25 keep a ten-alias batch near five rate-limit points.
-      reviewThreads(last: 25) @include(if: $review) {
-        nodes {
-          isResolved
-          opener: comments(first: 1) {
-            nodes {
-              author {
-                __typename
-                login
-              }
-            }
-          }
-          latest: comments(last: 1) {
-            nodes {
-              createdAt
-              author {
-                __typename
-                login
-              }
-            }
-          }
-        }
-      }
       timelineItems(last: 1, itemTypes: [REVIEW_REQUESTED_EVENT, READY_FOR_REVIEW_EVENT])
         @include(if: $review) {
         nodes {
@@ -126,7 +102,7 @@ query PullRequestSummary(
             }
             # When checks last finished. Suites, not check runs: a repository can run hundreds of
             # checks per commit but has one suite per app or workflow.
-            checkSuites(first: 50) @include(if: $review) {
+            checkSuites(first: 100) @include(if: $review) {
               pageInfo {
                 hasNextPage
               }
@@ -151,6 +127,39 @@ query PullRequestSummary(
       }
       stackEntry @include(if: $stacks) {
         position
+      }
+    }
+  }
+}
+
+# Open review threads and their latest reply, read only for pull requests a human other than the
+# author has reviewed: every thread a human opens belongs to one of their reviews. Each thread nests
+# two one-comment connections, so a ten-alias batch of this costs about ten rate-limit points.
+query PullRequestOpenThreads($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewThreads(last: 50) {
+        nodes {
+          isResolved
+          opener: comments(first: 1) {
+            nodes {
+              createdAt
+              author {
+                __typename
+                login
+              }
+            }
+          }
+          latest: comments(last: 1) {
+            nodes {
+              createdAt
+              author {
+                __typename
+                login
+              }
+            }
+          }
+        }
       }
     }
   }

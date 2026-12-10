@@ -1361,11 +1361,13 @@ describe("reviewPhase", () => {
     ).toEqual([{ kind: "changes", who: "akb", more: 0, at: "2026-12-07T11:00:00Z" }]);
     expect(
       status({
+        // A requested review bot is never one of the people it waits on.
         requested: [
+          { login: "copilot-pull-request-reviewer", kind: "bot" },
           { login: "dario", kind: "user" },
           { login: "logan", kind: "user" },
         ],
-        requestedCount: 2,
+        requestedCount: 3,
         verdicts: [
           { login: "akb", state: "approved", onHead: true, at: "2026-12-07T10:00:00Z" },
           { login: "sumanyu", state: "approved", onHead: true, at: "2026-12-07T11:00:00Z" },

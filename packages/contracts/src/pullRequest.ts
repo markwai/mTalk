@@ -111,7 +111,8 @@ export const PullRequestReviewSummary = Schema.Struct({
   checksSettledAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   /**
    * Unresolved threads a human other than the author opened, among the latest the host read, and
-   * their newest human reply. Absent from older servers, which still show the earlier labels.
+   * their newest human reply. Absent from older servers and failed thread reads, which keep the
+   * earlier labels.
    */
   openThreads: Schema.optional(
     Schema.Struct({ count: NonNegativeInt, lastReplyAt: Schema.NullOr(IsoDateTime) }),
