@@ -498,6 +498,8 @@ export interface UpdateRunMachine {
   readonly label: string;
   readonly updatesProviders: boolean;
   readonly server: ServerUpdateTarget | null;
+  readonly appTag?: string;
+  readonly appStarted?: boolean;
   readonly handedOffVersion: string | null;
   readonly startedAt: number;
   readonly result: "done" | "failed" | null;
@@ -520,6 +522,7 @@ export function resolveUpdateRunMachineStatus(
   serverState: ServerUpdateState,
 ): UpdateRunMachineStatus {
   if (machine.result !== null) return machine.result;
+  if (machine.appStarted) return "restarting";
   if (machine.handedOffVersion !== null) return "restarting";
   if (phase === "providers" && machine.updatesProviders) return "providers";
   if (machine.server !== null && serverState.status === "running") {
@@ -768,6 +771,12 @@ export function getUpdateEverythingToastView(
 
 export interface UpdateEverythingPlan {
   readonly localVersion: string | null;
+  readonly appUpdates?: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly label: string;
+    readonly tag: string;
+    readonly local: boolean;
+  }>;
   /** Machines whose servers this app hosts; this app's update restarts them. */
   readonly localMachines: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
@@ -788,6 +797,7 @@ export interface UpdateEverythingRow {
   readonly environmentId: EnvironmentId | null;
   readonly label: string;
   readonly app: "this-app" | "server" | "desktop-app" | null;
+  readonly appTag?: string;
   readonly skipped: string | null;
   readonly providers: ReadonlyArray<string>;
 }
@@ -977,6 +987,7 @@ export function describeUpdateEverything(
     0,
   );
   const summary =
+    (plan.appUpdates?.length ? resolve(msg("Update everything")) : null) ??
     updateTargetsSentence(
       "update",
       {
@@ -985,7 +996,8 @@ export function describeUpdateEverything(
         providers: providerCount,
       },
       resolve,
-    ) ?? resolve(msg`Update ${{ items: "" }}`);
+    ) ??
+    resolve(msg`Update ${{ items: "" }}`);
 
   const rows = new Map<EnvironmentId | null, UpdateEverythingRow>();
   const update = (
@@ -1013,6 +1025,12 @@ export function describeUpdateEverything(
   for (const server of plan.servers) {
     update(server.environmentId, server.serverLabel, {
       app: server.selfUpdate === "desktop-managed" ? "desktop-app" : "server",
+    });
+  }
+  for (const target of plan.appUpdates ?? []) {
+    update(target.environmentId, target.label, {
+      app: target.local ? "this-app" : "desktop-app",
+      appTag: target.tag,
     });
   }
   for (const machine of plan.providerMachines) {

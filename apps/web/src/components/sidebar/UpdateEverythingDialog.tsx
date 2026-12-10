@@ -188,6 +188,14 @@ function UpdateEverythingDialogContent({
       {hasBody ? (
         <ScrollArea scrollFade>
           <div className="flex flex-col gap-3 px-6 pb-4">
+            {rows.some((row) => row.appTag !== undefined) ? (
+              <p className="text-muted-foreground text-sm">
+                <T>
+                  Updates restart the app and any installed background service, interrupting running
+                  turns and terminals.
+                </T>
+              </p>
+            ) : null}
             {notes.map((note) => (
               <p key={note} className="text-muted-foreground text-sm">
                 {note}
@@ -223,7 +231,7 @@ function UpdateEverythingDialogContent({
                       <MiddleTruncate value={row.label} aria-hidden />
                     </span>
                     <span role="cell">
-                      {row.app !== null ? m(APP_LABELS[row.app]) : null}
+                      {row.appTag ?? (row.app !== null ? m(APP_LABELS[row.app]) : null)}
                       {row.app === null && row.skipped !== null ? (
                         <span className="text-muted-foreground">
                           <T>Skipped</T>

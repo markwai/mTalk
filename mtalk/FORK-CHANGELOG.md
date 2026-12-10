@@ -295,14 +295,27 @@ Last synced with upstream: `763633210e` (2026-12-09).
 
 ### App updates from GitHub Releases
 
-- **What it does:** each Mac checks `markwai/mTalk` releases and can update itself; a pill in the
-  sidebar shows when one is ready. Replaces upstream's auto-updater, which is stripped.
-- **Upstream files touched:** `apps/web/src/components/sidebar/SidebarChrome.tsx` (the pill),
-  `components/settings/SettingsPanels.tsx` (update section in General), server registration files
-  above. Fork-only: `MtalkUpdateService.ts`, `scripts/mtalk/*release*.sh`, `scripts/update-mtalk-*.sh`.
-- **On conflict:** take upstream and re-add the pill and the settings section. Never restore
-  upstream's updater (`DesktopUpdate`, `ElectronUpdater`, `app-updates`).
-- **Still works when:** Settings → General shows the mTalk update section and the current commit.
+- **What it does:** the sidebar's Update everything checks each connected, authorized Mac after
+  load and every 30 minutes, lists its mTalk release tag alongside provider updates, then updates
+  providers, remote apps, and the primary host last. App rows succeed only after reconnection and
+  a matching `mtalk.update.check` release tag; ten minutes without confirmation fails the row.
+  Manual-only and unauthorized Macs are skipped. Settings → General retains version, manual
+  check, and Update; the separate footer pill and fleet update controls are removed. Browser and
+  desktop use the same fork RPCs and `markwai/mTalk` releases.
+- **Upstream files touched:** `apps/web/src/components/sidebar/SidebarChrome.tsx`,
+  `useUpdateEverything.ts`, `updateEverything.logic.ts`, `UpdateEverythingDialog.tsx`, web
+  translations, `docs/user/updating.md`; existing Settings/server registration files above.
+  Fork-only: `useMtalkAppUpdates.ts`, `updateEverything.logic.ts` and its tests under web `mtalk/`,
+  `RemoteFleetPanel.tsx`, `MtalkUpdateService.ts`, release scripts.
+- **On conflict:** preserve the small app-target/row hooks and primary-last runner. App tags must
+  never enter upstream server semver, retry, or handoff persistence paths. Do not restore the
+  footer pill or fleet update buttons. Keep Settings → General. Never restore upstream's updater:
+  `cloud/selfUpdate.ts`, `desktopUpdate/DesktopAppUpdate.ts`, and `ElectronUpdater.ts` stay stubbed;
+  the server-side fork updater is unchanged.
+- **Still works when:** fork update logic tests cover connected targets, skip reasons, remote-first
+  ordering, merged rows, exact release confirmation, and separation from upstream retries;
+  existing update-everything tests and web type/lint/i18n checks pass. Real multi-Mac restarts and
+  rendered web/desktop flows still require owner-run proof; no app or dev server was launched.
 
 ## Interface
 

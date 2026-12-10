@@ -2,16 +2,12 @@ import { msg, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts";
-import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Atom } from "effect/reactivity";
 
-import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";
+import { useMtalkAppUpdates } from "~/mtalk/useMtalkAppUpdates";
 import { useEnvironments } from "~/state/environments";
 import { environmentIdsKey } from "~/state/environmentAtomList";
-import { npmReleaseAtom } from "~/state/npmRelease";
 import { environmentUpdateStatesAtom, serverEnvironment } from "~/state/server";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -23,10 +19,8 @@ import {
   closeFinishedUpdateRun,
   collectChannelSwitchTargets,
   collectRestartingMachines,
-  collectServerUpdateTargets,
   collectUpdateEverythingResult,
   describeUpdateEverything,
-  resolveFleetTargetVersion,
   runUpdateEverything,
   type UpdateRunMachine,
 } from "./updateEverything.logic";
@@ -55,19 +49,16 @@ export function isHostedByThisApp(
 
 export type ReportLocalUpdateError = (title: string, description: string) => void;
 
-const noRegistryLookupAtom = Atom.make(AsyncResult.initial<null>());
-
 /**
  * `channelSwitch` makes the run move the fleet to that release's track instead of updating it.
- * `lookUpNewest` asks the registry for the newest release while the confirm dialog is open, so
- * servers get the build this app's download will resolve, not the one its last check found.
  */
 export function useUpdateEverything(
   localUpdateVersion: string | null,
   channelSwitch?: ChannelSwitchRelease,
-  lookUpNewest = false,
+  _lookUpNewest = false,
 ) {
   const { environments } = useEnvironments();
+  const appUpdates = useMtalkAppUpdates();
   const resolve = useMessages();
   const environmentIds = environmentIdsKey(environments.map(({ environmentId }) => environmentId));
   const sessionStates = useAtomValue(environmentSessionStatesAtom(environmentIds));
@@ -83,24 +74,9 @@ export function useUpdateEverything(
     canMaintain: canUpdateServer(sessionStates[index]!),
     updateState: updateStates[index]!,
   }));
-  // Servers follow the registry only when this app updates in the same run, so they never move
-  // ahead of it. Preview builds have no registry track. A managed fleet can install from an update
-  // mirror that trails the registry, so it keeps the version this app found.
-  const registry = useAtomValue(
-    lookUpNewest &&
-      localUpdateVersion !== null &&
-      cliReleaseChannelOf(APP_VERSION) !== "preview" &&
-      machines.every((machine) => machine.serverConfig?.managedPolicy === undefined)
-      ? npmReleaseAtom(desktopUpdateChannelOf(APP_VERSION))
-      : noRegistryLookupAtom,
-  );
-  const targetVersion = resolveFleetTargetVersion(
-    localUpdateVersion ?? APP_VERSION,
-    AsyncResult.isSuccess(registry) ? (registry.value?.version ?? null) : null,
-  );
   const { targets: servers, skipped } = channelSwitch
     ? collectChannelSwitchTargets(machines, channelSwitch, resolve)
-    : collectServerUpdateTargets(machines, targetVersion, resolve);
+    : { targets: [], skipped: appUpdates.skipped };
   // Track-only hosts save a setting and restart nothing, so they are neither listed nor counted.
   const moving = servers.filter((server) => server.trackOnly !== true);
   const restarts = collectRestartingMachines(machines, moving, localUpdateVersion !== null);
@@ -117,6 +93,7 @@ export function useUpdateEverything(
       localVersion: localUpdateVersion,
       localMachines: machines.filter((machine) => machine.hostedByThisApp),
       servers: moving,
+      appUpdates: channelSwitch ? [] : appUpdates.targets,
       skipped,
       providerMachines: providers.machines.map((machine) => ({
         environmentId: machine.environmentId,
@@ -130,10 +107,18 @@ export function useUpdateEverything(
   );
 
   return {
-    hasUpdates: servers.length > 0 || providers.machines.length > 0,
+    hasUpdates:
+      servers.length > 0 ||
+      providers.machines.length > 0 ||
+      (!channelSwitch && appUpdates.targets.length > 0),
     machines,
     ...view,
-    restarts,
+    restarts: channelSwitch
+      ? restarts
+      : appUpdates.targets.map((target) => ({
+          environmentId: target.environmentId,
+          continuesThreads: false,
+        })),
     run: async ({
       downloadLocal,
       installLocal,
@@ -141,6 +126,15 @@ export function useUpdateEverything(
       downloadLocal?: (reportError: ReportLocalUpdateError) => Promise<boolean>;
       installLocal?: (reportError: ReportLocalUpdateError) => Promise<boolean>;
     }) => {
+      if (!channelSwitch && appUpdates.targets.length > 0) {
+        try {
+          await appUpdates.run(providers);
+        } catch (error) {
+          setUpdateEverythingRun(() => null);
+          throw error;
+        }
+        return;
+      }
       const localFailures: Array<string> = [];
       const reportLocalError: ReportLocalUpdateError = (title, description) => {
         localFailures.push(`${title}: ${description}`);

@@ -4,11 +4,12 @@ T3 Code clients and servers can run on different machines and must share a compa
 
 ## Update everything at once
 
-Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
+In mTalk, click the **Update** button at the bottom of the sidebar in a browser or desktop app. It checks connected Macs shortly after load and every 30 minutes, and offers app updates from `markwai/mTalk` releases alongside provider CLI updates.
 
-- Hover to preview what will update; click while running to view per-machine progress or retry failures.
-- Confirmation dialogs show which machines are skipped (offline or manual-only) and how many active threads will pause/resume.
-- Choose **Later** on the desktop restart countdown to restart when ready.
+- The confirmation lists each Mac's target release and provider updates. Macs that need a manual update or lack update permission are listed as skipped; disconnected Macs are excluded from app updates.
+- Provider updates finish first, followed by app updates on remote Macs, then the Mac hosting your current connection last. App updates restart the app and any installed background service, interrupting running turns and terminals.
+- Click while running to see per-machine progress. A remote Mac is marked updated only after it reconnects on the requested release. If it has not returned within ten minutes, its row reports the failure. Dismiss failed app rows and open Update again to check and retry.
+- **Settings → General** shows the current app version, offers a manual check, and keeps its Update button. Fleet settings manage connections; updates use the sidebar.
 
 ## Switch between Stable and Nightly
 
