@@ -422,6 +422,8 @@ it.effect(
       let goalReply: string | null =
         '{"goals":[{"key":"1","goal":"  Ship the\\nfeature "},{"key":"2","goal":""}]}';
       const suggestPrompts: string[] = [];
+      let suggestGate: Deferred.Deferred<void> | undefined;
+      const suggestEntered = yield* Deferred.make<void>();
       let suggestReply: string | null = JSON.stringify({
         workstreams: [
           { name: "payments", goal: " Get\npaid. ", keys: ["1", "2", "9"] },
@@ -460,6 +462,10 @@ it.effect(
           }
           if (request.prompt.startsWith("Suggest workstreams")) {
             suggestPrompts.push(request.prompt);
+            if (suggestGate) {
+              yield* Deferred.succeed(suggestEntered, undefined);
+              yield* Deferred.await(suggestGate);
+            }
             if (suggestReply === null)
               return yield* new TextGenerationError({
                 operation: "generateWorkstreamJson",
@@ -1001,19 +1007,44 @@ it.effect(
       expect((yield* ask("b", [payments!.id])).suggestions).toEqual([feature, docs]);
       expect(suggestPrompts).toHaveLength(1);
       yield* TestClock.adjust("10 minutes");
-      expect(yield* ask("b")).toEqual({ suggestions: [feature, docs], covers: "b" });
+      // The dismissed pair is gone, which frees its second thread for the group that wanted it.
+      const afterDismiss = yield* ask("b");
+      expect(afterDismiss.covers).toBe("b");
+      expect(
+        afterDismiss.suggestions.map((g) => [g.name, g.threads.map((t) => t.threadId)]),
+      ).toEqual([
+        ["Feature", ["s3"]],
+        ["Alone", ["s4", "s2"]],
+        ["Docs", ["s5", "s6"]],
+      ]);
       expect(suggestPrompts[1]).toContain('Previous: [{"name":"Feature","keys":["3"]}]');
       expect(suggestPrompts[1]).toContain('Rejected: [{"name":"payments","keys":["1","2"]}]');
       // A failed run keeps the suggestions the owner is looking at.
       suggestReply = null;
       yield* TestClock.adjust("10 minutes");
-      expect(yield* ask("c", [docs!.id])).toEqual({ suggestions: [feature], covers: "b" });
-      // A dismissed project group does not come back; what the model leaves is gathered by project.
-      suggestReply = '{"workstreams":[]}';
+      expect(yield* ask("c", [docs!.id])).toEqual({
+        suggestions: afterDismiss.suggestions.slice(0, 2),
+        covers: "b",
+      });
+      // The owner's answer holds per thread: a new effort takes one thread of a dismissed pair, a
+      // dismissed project keeps its old threads apart, and leftovers are gathered by project.
+      suggestReply = '{"workstreams":[{"name":"Billing","goal":"","keys":["1","2","4"]}]}';
       yield* TestClock.adjust("10 minutes");
+      const regrouped = yield* ask("d");
+      expect(regrouped.suggestions.map((g) => [g.name, g.threads.map((t) => t.threadId)])).toEqual([
+        ["Billing", ["s1", "s4"]],
+        ["App", ["s2", "s3"]],
+      ]);
+      // A suggestion dismissed while the model runs stays out of what that run writes.
+      suggestGate = yield* Deferred.make<void>();
+      yield* TestClock.adjust("10 minutes");
+      const running = yield* ask("e").pipe(Effect.forkScoped);
+      yield* Deferred.await(suggestEntered);
+      yield* ask("", [regrouped.suggestions[0]!.id]);
+      yield* Deferred.succeed(suggestGate, undefined);
       expect(
-        (yield* ask("d")).suggestions.map((g) => [g.name, g.threads.map((t) => t.threadId)]),
-      ).toEqual([["App", ["s1", "s2", "s3", "s4"]]]);
+        (yield* Fiber.join(running)).suggestions.map((g) => [g.name, g.threads.length]),
+      ).toEqual([["App", 4]]);
       stall = true;
       const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
       yield* Deferred.await(routeEntered);

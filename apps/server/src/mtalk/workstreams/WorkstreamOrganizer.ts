@@ -533,17 +533,6 @@ export const make = Effect.gen(function* () {
       covers: state.covers,
     });
     const names = input.existing.map((e) => e.name);
-    // Accepted and dismissed suggestions are remembered, so the same grouping is not proposed twice.
-    const settled = (
-      resolved: ReturnType<WorkstreamDb["suggestionState"]>["resolved"],
-      name: string,
-      keys: readonly string[],
-    ) =>
-      resolved.some(
-        (r) =>
-          keys.every((k) => r.keys.includes(k)) &&
-          (r.name.toLowerCase() === name.toLowerCase() || !names.includes(name)),
-      );
     const state = yield* store(() =>
       input.resolve.length
         ? db.updateSuggestionState((s) => ({
@@ -600,71 +589,83 @@ export const make = Effect.gen(function* () {
         // A failed run keeps what the owner is looking at and waits out the floor before retrying.
         if (generated._tag === "Failure")
           return stored(yield* store(() => db.updateSuggestionState((s) => ({ ...s, ranAt }))));
-        const taken = new Set<string>();
-        const suggestion = (
-          name: string,
-          goal: string,
-          source: WorkstreamSuggestion["source"],
-          members: readonly (typeof input.threads)[number][],
-        ): WorkstreamSuggestion[] => {
-          // A new workstream needs two threads; one thread may join a workstream that exists.
-          if (members.length < (names.includes(name) ? 1 : 2)) return [];
-          for (const t of members) taken.add(threadKey(t));
-          return [
-            {
-              id: textFingerprint(JSON.stringify([name, members.map(threadKey).sort()])),
+        type Loose = (typeof input.threads)[number];
+        const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+        // Built at write time from the freshly read record of what the owner settled, so a
+        // grouping dismissed while the model ran is still left out.
+        const build = (resolved: typeof before.resolved): WorkstreamSuggestion[] => {
+          const taken = new Set<string>();
+          const groups: {
+            name: string;
+            goal: string;
+            source: WorkstreamSuggestion["source"];
+            members: Loose[];
+          }[] = [];
+          const add = (
+            name: string,
+            goal: string,
+            source: WorkstreamSuggestion["source"],
+            candidates: readonly Loose[],
+          ) => {
+            // The owner's answer holds per thread: a thread is not offered again for a name it was
+            // settled under, and a new effort takes at most one thread from a settled grouping.
+            const apart = source === "model" && !names.includes(name);
+            const used = new Set<number>();
+            const members = candidates.filter((t) => {
+              const key = threadKey(t);
+              if (taken.has(key)) return false;
+              if (resolved.some((r) => same(r.name, name) && r.keys.includes(key))) return false;
+              const records = resolved.flatMap((r, i) => (r.keys.includes(key) ? [i] : []));
+              if (apart && records.some((i) => used.has(i))) return false;
+              for (const i of records) used.add(i);
+              return true;
+            });
+            // One row per name: a project that shares an effort's name joins it.
+            const group = groups.find((g) => same(g.name, name));
+            // A new workstream needs two threads; one thread may join a workstream that exists.
+            if (!group && members.length < (names.includes(name) ? 1 : 2)) return;
+            for (const t of members) taken.add(threadKey(t));
+            if (group) group.members.push(...members);
+            else groups.push({ name, goal, source, members });
+          };
+          for (const group of generated.success.workstreams) {
+            const name = modelName(group.name, names);
+            if (!name) continue;
+            add(
               name,
-              goal,
-              source,
-              threads: members.map((t) => ({
-                environmentId: t.environmentId,
-                threadId: t.threadId,
-              })),
-            },
-          ];
+              group.goal.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 200),
+              "model",
+              [...new Set(group.keys)].flatMap((key) => {
+                const t = input.threads[Number(key) - 1];
+                return t && String(Number(key)) === key ? [t] : [];
+              }),
+            );
+          }
+          // What the model left over is gathered by project, so only true one-offs stay loose.
+          const projects = new Map<string, Loose[]>();
+          for (const t of input.threads) {
+            const name = taken.has(threadKey(t)) ? null : modelName(t.project, names);
+            if (name) projects.set(name, [...(projects.get(name) ?? []), t]);
+          }
+          for (const [name, members] of projects) add(name, "", "project", members);
+          return groups.map((g) => ({
+            id: textFingerprint(JSON.stringify([g.name, g.members.map(threadKey).sort()])),
+            name: g.name,
+            goal: g.goal,
+            source: g.source,
+            threads: g.members.map((t) => ({
+              environmentId: t.environmentId,
+              threadId: t.threadId,
+            })),
+          }));
         };
-        const byEffort = generated.success.workstreams.flatMap((group) => {
-          const name = modelName(group.name, names);
-          const members = [...new Set(group.keys)].flatMap((key) => {
-            const t = input.threads[Number(key) - 1];
-            return t && String(Number(key)) === key && !taken.has(threadKey(t)) ? [t] : [];
-          });
-          return name
-            ? suggestion(
-                name,
-                group.goal.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 200),
-                "model",
-                members,
-              )
-            : [];
-        });
-        // What the model left over is gathered by project, so only true one-offs stay loose.
-        const projects = new Map<string, (typeof input.threads)[number][]>();
-        for (const t of input.threads) {
-          const name = taken.has(threadKey(t)) ? null : modelName(t.project, names);
-          if (name) projects.set(name, [...(projects.get(name) ?? []), t]);
-        }
-        const proposed = [
-          ...byEffort,
-          ...[...projects].flatMap(([name, members]) => suggestion(name, "", "project", members)),
-        ];
-        // Re-read at write time: the owner may have settled a suggestion while the model ran.
         return stored(
           yield* store(() =>
             db.updateSuggestionState((s) => ({
               covers: input.covers,
               ranAt,
               resolved: s.resolved,
-              suggestions: proposed.filter(
-                (g) =>
-                  !settled(s.resolved, g.name, g.threads.map(threadKey)) &&
-                  // A dismissed project group stays dismissed however its threads change.
-                  !(
-                    g.source === "project" &&
-                    !names.includes(g.name) &&
-                    s.resolved.some((r) => r.name.toLowerCase() === g.name.toLowerCase())
-                  ),
-              ),
+              suggestions: build(s.resolved),
             })),
           ),
         );

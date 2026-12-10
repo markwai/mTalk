@@ -43,19 +43,33 @@ function SuggestionActions({
   const [failed, setFailed] = useState(0);
   const [editing, setEditing] = useState(false);
   const settle = (name?: string) => {
-    useWorkstreamState.setState((s) => ({
-      suggestions: s.suggestions.filter((g) => g.id !== suggestion.id),
-    }));
-    const organizer = useWorkstreamState.getState().organizer;
-    if (!organizer) return;
+    const state = useWorkstreamState.getState();
+    const mine = state.suggestions.find((g) => g.id === suggestion.id);
+    useWorkstreamState.setState({
+      suggestions: state.suggestions.filter((g) => g.id !== suggestion.id),
+    });
+    if (!state.organizer) return;
     void resolve({
-      environmentId: organizer,
+      environmentId: state.organizer,
       input: {
         resolve: [{ id: suggestion.id, ...(name ? { name } : {}) }],
         covers: "",
         threads: [],
         existing: [],
       },
+    }).then((result) => {
+      // An answer the organizer did not record is not hidden: the suggestion comes back.
+      if (result._tag === "Success")
+        useWorkstreamState.setState({
+          suggestions: result.value.suggestions,
+          suggestionsCovers: result.value.covers,
+        });
+      else if (mine)
+        useWorkstreamState.setState((s) => ({
+          suggestions: s.suggestions.some((g) => g.id === mine.id)
+            ? s.suggestions
+            : [...s.suggestions, mine],
+        }));
     });
   };
   if (!canWrite) return null;
