@@ -10,7 +10,12 @@ import {
 } from "@t3tools/contracts";
 import { goalFingerprint } from "@t3tools/shared/mtalk/workstreamPlacement";
 import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
-import { settleSuggestion, suggestionRequest } from "./suggestions.logic";
+import {
+  answersSent,
+  receivedSuggestions,
+  settleSuggestion,
+  suggestionRequest,
+} from "./suggestions.logic";
 
 const decodeThread = Schema.decodeSync(WorkstreamThread);
 const now = Date.parse("2026-12-07T12:00:00Z");
@@ -162,9 +167,28 @@ it("puts a suggestion back when the organizer did not record the owner's answer"
     }
     expect(state.suggestionsCovers).toBe("c");
   }
+  // A background reply asked for before an answer is dropped, since it may still list the row;
+  // one asked for while the answer is on its way leaves that row out.
+  state = { organizer: here, suggestions: [one, two] };
+  const before = answersSent();
+  expect(receivedSuggestions(before, [one, two])).toEqual([one, two]);
+  const answered = settleSuggestion(shown(one), undefined, store, resolve);
+  expect(receivedSuggestions(before, [one, two])).toBeNull();
+  expect(receivedSuggestions(answersSent(), [one, two])).toEqual([two]);
+  // The organizer changed while the answer was on its way: its reply, recorded or not, says
+  // nothing about the new organizer's suggestions.
+  state = { organizer: asleep, suggestions: [two], suggestionsCovers: "theirs" };
+  replies[5]!({ _tag: "Success", value: { suggestions: [], covers: "c" } });
+  await answered;
+  expect(state).toEqual({ organizer: asleep, suggestions: [two], suggestionsCovers: "theirs" });
+  const unrecorded = settleSuggestion(shown(two), undefined, store, resolve);
+  state = { organizer: here, suggestions: [one], suggestionsCovers: "theirs" };
+  replies[6]!({ _tag: "Failure" });
+  await unrecorded;
+  expect(state).toEqual({ organizer: here, suggestions: [one], suggestionsCovers: "theirs" });
   // With no organizer to tell, the row stays: nothing would remember the answer.
   state = { organizer: null, suggestions: [one] };
   await settleSuggestion(shown(one), undefined, store, resolve);
   expect(state.suggestions).toEqual([one]);
-  expect(sent).toHaveLength(5);
+  expect(sent).toHaveLength(7);
 });

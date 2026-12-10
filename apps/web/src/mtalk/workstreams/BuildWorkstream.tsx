@@ -39,7 +39,7 @@ const toggled = <A,>(set: ReadonlySet<A>, value: A, on: boolean) => {
   return next;
 };
 
-/** Counts plan requests, so only the newest answer may become the plan. */
+/** Counts plan requests and what closes them, so only an answer still wanted becomes the plan. */
 let planRequests = 0;
 const nextPlanRequest = () => {
   planRequests += 1;
@@ -143,9 +143,10 @@ export function BuildWorkstream() {
     });
     setPlanning(false);
     // The plan lives in the store, so an answer can arrive after the page was left and reopened.
-    // One that was overtaken, or that lands once Create has run, must not replace the plan.
+    // Only the newest request may answer, and Create and Discard each close the request before
+    // them, so a late answer never replaces a plan that ran or brings back one that is gone.
+    if (request !== newestPlanRequest()) return;
     const standing = useWorkstreamState.getState().buildDraft;
-    if (request !== newestPlanRequest() || (standing && standing.state !== "planned")) return;
     const made = result._tag === "Success" ? result.value.plan : null;
     if (!made || (!made.threads.length && !made.start.length)) {
       setPlanFailed(true);
@@ -194,6 +195,7 @@ export function BuildWorkstream() {
           ? { buildDraft: next && { ...s.buildDraft, ...next } }
           : {},
       );
+    nextPlanRequest();
     settle({ state: "creating", refusal: "" });
     let refusal = "";
     const gathered = data.threads.filter((t) => draft.gather.has(threadKey(t)));
@@ -415,7 +417,10 @@ export function BuildWorkstream() {
                 size="sm"
                 variant="ghost"
                 disabled={planning || creating}
-                onClick={() => setDraft(null)}
+                onClick={() => {
+                  nextPlanRequest();
+                  setDraft(null);
+                }}
               >
                 <T>Discard</T>
               </Button>

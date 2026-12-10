@@ -64,7 +64,7 @@ const ref = { environmentId: machine, threadId: member.threadId };
 const sent = { _tag: "Success", value: { status: "sent", why: "" } };
 
 const setup = () => {
-  useWorkstreamState.setState({ buildDraft: null });
+  useWorkstreamState.setState({ buildDraft: null, goals: {}, briefs: {} });
   mock.machines = [machine];
   mock.data = {
     organizer: machine,
@@ -159,6 +159,22 @@ it("keeps the plan's goal on the organizer when Create only gathers threads", as
     input: { name: "Docs", goal: "Ship the docs", adoptGoal: true, members: [ref] },
   });
   expect(mock.send).not.toHaveBeenCalled();
+  expect(useWorkstreamState.getState().goals).toEqual({ Docs: "Ship the docs" });
+});
+
+it("leaves a briefed workstream's goal to its brief, as the organizer does", async () => {
+  setup();
+  useWorkstreamState.setState({
+    briefs: { Docs: { goal: "From the brief" } } as unknown as ReturnType<
+      typeof useWorkstreamState.getState
+    >["briefs"],
+  });
+  mock.build.mockResolvedValue(plan([]));
+  await using _screen = await render(<BuildWorkstream />);
+  await ask();
+  await page.getByRole("button", { name: "Create workstream" }).click();
+  await expect.element(page.getByRole("button", { name: "Plan workstream" })).toBeVisible();
+  expect(useWorkstreamState.getState().goals).toEqual({});
 });
 
 it("does not start threads in a project whose model is unknown", async () => {
@@ -176,31 +192,52 @@ it("does not start threads in a project whose model is unknown", async () => {
     .toBeDisabled();
 });
 
-it("ignores a plan answer that arrives after Create has run", async () => {
+it.each(["a Create that failed", "a Create that worked", "Discard"] as const)(
+  "ignores a plan answer that arrives after %s",
+  async (how) => {
+    setup();
+    const late = Promise.withResolvers<ReturnType<typeof plan>>();
+    mock.build
+      .mockResolvedValueOnce(plan([{ title: "Write the guide", prompt: "Write the guide." }]))
+      .mockReturnValueOnce(late.promise);
+    if (how === "a Create that failed") mock.send.mockResolvedValue({ _tag: "Failure" });
+    {
+      await using _first = await render(<BuildWorkstream />);
+      await ask();
+      await page.getByRole("button", { name: "Plan again" }).click();
+    }
+    // The second answer is still on its way when the owner comes back and settles the first plan.
+    await using _screen = await render(<BuildWorkstream />);
+    await page
+      .getByRole("button", { name: how === "Discard" ? "Discard" : "Create and start 1 thread" })
+      .click();
+    await expect
+      .poll(() => useWorkstreamState.getState().buildDraft?.state ?? "gone")
+      .toBe(how === "a Create that failed" ? "failed" : "gone");
+    const standing = useWorkstreamState.getState().buildDraft;
+    late.resolve(plan([{ title: "Write it again", prompt: "Write the guide again." }]));
+    await late.promise;
+    await Promise.resolve();
+    expect(useWorkstreamState.getState().buildDraft).toBe(standing);
+  },
+);
+
+it("keeps the newer plan when an older answer arrives last", async () => {
   setup();
-  const late = Promise.withResolvers<ReturnType<typeof plan>>();
-  mock.build
-    .mockResolvedValueOnce(plan([{ title: "Write the guide", prompt: "Write the guide." }]))
-    .mockReturnValueOnce(late.promise);
-  mock.send.mockResolvedValue({ _tag: "Failure" });
+  const older = Promise.withResolvers<ReturnType<typeof plan>>();
+  mock.build.mockReturnValueOnce(older.promise).mockResolvedValueOnce(plan([]));
   {
     await using _first = await render(<BuildWorkstream />);
     await ask();
-    await page.getByRole("button", { name: "Plan again" }).click();
   }
-  // The second answer is still on its way when the owner comes back and creates the first plan.
   await using _screen = await render(<BuildWorkstream />);
-  await page.getByRole("button", { name: "Create and start 1 thread" }).click();
-  await expect.element(page.getByRole("alert")).toBeVisible();
-  const attempted = useWorkstreamState.getState().buildDraft;
-  late.resolve({
-    _tag: "Success",
-    value: { plan: { name: "Other", goal: "Something else", threads: [ref], start: [] } },
-  });
-  await late.promise;
+  await ask();
+  await expect.element(page.getByRole("button", { name: "Create workstream" })).toBeVisible();
+  const newer = useWorkstreamState.getState().buildDraft;
+  older.resolve(plan([{ title: "Write the guide", prompt: "Write the guide." }]));
+  await older.promise;
   await Promise.resolve();
-  expect(useWorkstreamState.getState().buildDraft).toBe(attempted);
-  expect(attempted).toMatchObject({ name: "Docs", state: "failed" });
+  expect(useWorkstreamState.getState().buildDraft).toBe(newer);
 });
 
 it("saves the workstream on the machine that starts the threads, and holds the plan while it does", async () => {

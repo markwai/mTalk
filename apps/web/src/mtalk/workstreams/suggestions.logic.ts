@@ -78,6 +78,19 @@ type ResolveResult =
  */
 const settling = new Set<string>();
 let inFlight = 0;
+let answers = 0;
+
+/** Marks when a background request for suggestions was sent, for `receivedSuggestions`. */
+export const answersSent = () => answers;
+/**
+ * What a background reply may put on screen. It was written from what the organizer held when it
+ * was asked, so it is dropped if the owner has answered a suggestion since; the next request reads
+ * the organizer again.
+ */
+export const receivedSuggestions = (
+  askedAt: number,
+  suggestions: readonly WorkstreamSuggestion[],
+) => (askedAt === answers ? suggestions.filter((g) => !settling.has(g.id)) : null);
 
 /**
  * Records the owner's answer to a suggestion: accepted as `name`, or dismissed without one. The
@@ -99,6 +112,7 @@ export async function settleSuggestion(
   const mine = suggestions.find((g) => g.id === shown.id);
   settling.add(shown.id);
   inFlight += 1;
+  answers += 1;
   store.setState((s) => ({ suggestions: s.suggestions.filter((g) => g.id !== shown.id) }));
   const result = await resolve({
     environmentId: organizer,

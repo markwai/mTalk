@@ -36,7 +36,7 @@ import {
   briefDigestsReady,
   placementInputThreads,
 } from "./engineHelpers";
-import { suggestionRequest } from "./suggestions.logic";
+import { answersSent, receivedSuggestions, suggestionRequest } from "./suggestions.logic";
 
 export function WorkstreamEngine() {
   const data = useWorkstreams();
@@ -372,6 +372,7 @@ export function WorkstreamEngine() {
     if (!request) return;
     const write = request.covers !== "";
     suggestRunning.current = true;
+    const asked = answersSent();
     void suggest({ environmentId: organizer, input: request })
       .then((result) => {
         suggestRunning.current = false;
@@ -379,12 +380,11 @@ export function WorkstreamEngine() {
           retryAt.current.set(`s:${organizer}`, Date.now() + 300_000);
           return;
         }
+        const suggestions = receivedSuggestions(asked, result.value.suggestions);
+        if (!suggestions) return;
         // The organizer refuses to regroup more than once in ten minutes; ask again after that.
         if (write) suggestAttempt.current = { covers: request.covers, at: Date.now() };
-        useWorkstreamState.setState({
-          suggestions: result.value.suggestions,
-          suggestionsCovers: result.value.covers,
-        });
+        useWorkstreamState.setState({ suggestions, suggestionsCovers: result.value.covers });
       })
       .finally(() => {
         suggestRunning.current = false;
