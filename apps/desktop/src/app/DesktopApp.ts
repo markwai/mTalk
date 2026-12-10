@@ -240,6 +240,8 @@ const startLocalBackend = Effect.gen(function* () {
     return yield* new DesktopDevelopmentBackendPortRequiredError();
   }
 
+  // Before attach routing, so a backend orphaned by a crashed app isn't mistaken for another owner.
+  yield* DesktopBackendPool.recoverLocalBackend;
   const serviceAttach = yield* DesktopServiceAttach.tryAttach();
   if (serviceAttach === "unavailable") return false;
   if (serviceAttach === "attached") {
@@ -250,7 +252,6 @@ const startLocalBackend = Effect.gen(function* () {
     return true;
   }
 
-  yield* DesktopBackendPool.recoverLocalBackend;
   // A backend started while another server holds this home's lock can only exit with code 78.
   // "owned": the service attach already tried the SSH reclaim and waited out the release grace.
   if (
