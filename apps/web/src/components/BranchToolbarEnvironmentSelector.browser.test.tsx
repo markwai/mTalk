@@ -176,7 +176,7 @@ it("pins from an open selector without selecting or jumping rows, then reorders 
   await expect.poll(optionLabels).toEqual(["Studio", "This machine", "VPS"]);
 });
 
-it("labels only the client host machine as Here when 2+ environments exist, and hides Here for a single environment", async () => {
+it("labels only the client host machine as Here across draft, auto-balance, and held machine-pick states", async () => {
   const loopbackPrimary = new PrimaryConnectionTarget({
     environmentId: PRIMARY,
     label: "Mark's MacBook Pro",
@@ -197,60 +197,86 @@ it("labels only the client host machine as Here when 2+ environments exist, and 
     ]),
   });
 
+  const environments: readonly EnvironmentOption[] = [
+    {
+      environmentId: PRIMARY,
+      projectId: ProjectId.make("project-primary"),
+      label: "Mark's MacBook Pro",
+      machine: "laptop",
+      isPrimary: true,
+    },
+    {
+      environmentId: STUDIO,
+      projectId: ProjectId.make("project-studio"),
+      label: "M2 MacBook Pro",
+      machine: "laptop",
+      isPrimary: false,
+    },
+  ];
+
+  // A held remote pick while options are still loading (rows: null) must not mislabel the remote machine as Here.
   await using screen = await render(
     <RegistryContext.Provider value={registry}>
       <BranchToolbarEnvironmentSelector
         size="xs"
-        envLocked={false}
+        envLocked={true}
         environmentId={PRIMARY}
-        availableEnvironments={[
-          {
-            environmentId: PRIMARY,
-            projectId: ProjectId.make("project-primary"),
-            label: "Mark's MacBook Pro",
-            machine: "laptop",
-            isPrimary: true,
-          },
-          {
-            environmentId: STUDIO,
-            projectId: ProjectId.make("project-studio"),
-            label: "M2 MacBook Pro",
-            machine: "laptop",
-            isPrimary: false,
-          },
-        ]}
-        onEnvironmentChange={vi.fn()}
+        availableEnvironments={environments}
+        machinePick={{
+          picked: STUDIO,
+          pickedLabel: "M2 MacBook Pro",
+          rows: null,
+          error: null,
+          onOpenChange: vi.fn(),
+          onKeepHere: vi.fn(),
+          onPick: vi.fn(),
+          retry: vi.fn(),
+          cycle: vi.fn(),
+        }}
       />
     </RegistryContext.Provider>,
     { router: false },
   );
 
   const trigger = screen.getByRole("combobox", { name: /^Run on:/ });
+  await expect.poll(() => trigger.element().textContent?.trim()).toBe("M2 MacBook Pro");
+
+  // Conversely, a held pick back to this machine while rows are null must still label it Here.
+  await screen.rerender(
+    <RegistryContext.Provider value={registry}>
+      <BranchToolbarEnvironmentSelector
+        size="xs"
+        envLocked={true}
+        environmentId={STUDIO}
+        availableEnvironments={environments}
+        machinePick={{
+          picked: PRIMARY,
+          pickedLabel: "Mark's MacBook Pro",
+          rows: null,
+          error: null,
+          onOpenChange: vi.fn(),
+          onKeepHere: vi.fn(),
+          onPick: vi.fn(),
+          retry: vi.fn(),
+          cycle: vi.fn(),
+        }}
+      />
+    </RegistryContext.Provider>,
+  );
   await expect.poll(() => trigger.element().textContent?.trim()).toBe("Mark's MacBook ProHere");
 
-  await trigger.click();
-  await expect
-    .poll(() =>
-      page
-        .getByRole("option")
-        .elements()
-        .map((el) => el.textContent?.trim()),
-    )
-    .toEqual(["Mark's MacBook ProHere", "M2 MacBook Pro"]);
-
-  registry.set(mocks.catalogEntries!, {
-    entries: new Map<EnvironmentId, { readonly target: ConnectionTarget }>([
-      [PRIMARY, { target: loopbackPrimary }],
-    ]),
-  });
-
-  await expect.poll(() => trigger.element().textContent?.trim()).toBe("Mark's MacBook Pro");
-  await expect
-    .poll(() =>
-      page
-        .getByRole("option")
-        .elements()
-        .map((el) => el.textContent?.trim()),
-    )
-    .toEqual(["Mark's MacBook Pro", "M2 MacBook Pro"]);
+  // Auto balance must suppress Here even when the fallback environmentId is the client host.
+  await screen.rerender(
+    <RegistryContext.Provider value={registry}>
+      <BranchToolbarEnvironmentSelector
+        size="xs"
+        envLocked={false}
+        environmentId={PRIMARY}
+        autoEnvironmentLabel="Auto balance"
+        availableEnvironments={environments}
+        onEnvironmentChange={vi.fn()}
+      />
+    </RegistryContext.Provider>,
+  );
+  await expect.poll(() => trigger.element().textContent?.trim()).toBe("Auto balance");
 });

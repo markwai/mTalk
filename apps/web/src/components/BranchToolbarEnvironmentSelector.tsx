@@ -307,8 +307,13 @@ function MachinePickSelect(props: {
   const { control, current } = props;
   const pickedRow = control.rows?.find((row) => row.environmentId === control.picked);
   const shownLabel = control.pickedLabel ?? current?.label ?? gt`Run on`;
-  const shownEnvironmentId = pickedRow?.environmentId ?? current?.environmentId;
-  const shownTooltipLabel = useEnvironmentTooltipLabel(shownEnvironmentId, shownLabel);
+  const shownEnvironmentId = control.picked ?? current?.environmentId;
+  const shownTooltipLabel = useEnvironmentTooltipLabel(
+    shownEnvironmentId,
+    control.pickedLabel === null
+      ? shownLabel
+      : gt`Moves to ${{ machine: control.pickedLabel }} on next send`,
+  );
   const items = [
     { value: CURRENT_VALUE, label: current?.label ?? gt`This machine` },
     ...(control.rows ?? [])
@@ -359,9 +364,7 @@ function MachinePickSelect(props: {
         }
         label={
           <>
-            {control.pickedLabel === null
-              ? shownTooltipLabel
-              : gt`Moves to ${{ machine: control.pickedLabel }} on next send`}
+            {shownTooltipLabel}
             {props.shortcutLabel ? ` · ${props.shortcutLabel}` : null}
           </>
         }

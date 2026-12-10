@@ -115,7 +115,7 @@ export function NewWorkstreamThread({
           >
             <SelectTrigger aria-label={gt`Machine and project`}>
               <SelectValue>
-                <span className="inline-flex min-w-0 items-center gap-1.5">
+                <span className="flex min-w-0 max-w-full items-center gap-1.5">
                   <span className="min-w-0 truncate">
                     {selectedProject?.title} ·{" "}
                     {(selectedProject
@@ -130,7 +130,7 @@ export function NewWorkstreamThread({
             <SelectPopup>
               {available.map((p) => (
                 <SelectItem key={`${p.environmentId}:${p.id}`} value={`${p.environmentId}:${p.id}`}>
-                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <span className="flex min-w-0 max-w-full items-center gap-1.5">
                     <span className="min-w-0 truncate">
                       {p.title} ·{" "}
                       {environments.presentationById.get(p.environmentId)?.entry.target.label ??

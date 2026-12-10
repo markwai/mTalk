@@ -6725,6 +6725,7 @@
   "52fe31800606ec22": "Ajouter à une autre machine",
   "9d8661ea115638b2": ["S’exécute sur ", ["machine"]],
   "182f7913fb8c951c": ["Exécuter sur : ", ["machine"]],
+  "dbf30432626b9014": ["Passe sur ", ["machine"], " au prochain envoi"],
   "e44330dddf9a57a2": [
     "Exécuter sur : ",
     ["current"],
@@ -6732,7 +6733,6 @@
     ["machine"],
     " au prochain envoi"
   ],
-  "dbf30432626b9014": ["Passe sur ", ["machine"], " au prochain envoi"],
   "73aa44f35aa128cb": "Analyse",
   "2336aeedb9bb9c14": "Remarque",
   "721ed4a6fdc2fd3a": "Astuce",
@@ -7052,6 +7052,7 @@
   "26561a1523aa23d3": "Changer l’apparence",
   "5e351fc3c9f2c301": "Afficher/masquer l’éditeur de thème",
   "02c340f8d0bb7649": "Actuel",
+  "4f09ae90951c796e": "Ici",
   "2f385da7651ca4b1": ["Autorisations : ", ["label"]],
   "f0d4573b2e03e2a7": "Autorisations",
   "6443f220f6574402": ["Aperçu de ", ["path"]],
@@ -7259,8 +7260,6 @@
   "b787aa9ced655c64": "Ordinateur portable",
   "1dee05196915a0c0": "Mini PC",
   "e72aa4c8d6e56a06": "Station de travail",
-  "4f09ae90951c796e": "Here",
-  "b6f92c9d1fe3af63": "Here",
   "02f954df6654aca8": "Récupération des dernières modifications...",
   "d200c02e56cb9211": "Lancement de l’action de gestion de versions...",
   "ee305820609daa52": [

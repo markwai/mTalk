@@ -3,6 +3,7 @@ import type { ProjectParityState } from "@t3tools/client-runtime/mtalk/projectPa
 import { useGT } from "gt-react";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import type { EnvironmentPresentation } from "../../state/environments";
+import { EnvironmentName } from "../../components/EnvironmentName";
 import { SettingsRow } from "../../components/settings/settingsLayout";
 import { useProjectFileCopy } from "../../lib/addProjectToMachine";
 import { ProjectParityCell } from "./ProjectParityCell";
@@ -64,7 +65,7 @@ function MachineCheckout({
       : gt`Not on this machine`;
   return (
     <SettingsRow
-      title={machine.label}
+      title={<EnvironmentName environmentId={machine.environmentId} label={machine.label} />}
       description={description}
       control={
         <ProjectParityCell

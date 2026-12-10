@@ -17,6 +17,7 @@ import {
   usePrimaryEnvironmentId,
 } from "../../state/environments";
 import { useWorkflowEnvironmentIds, useWorkflowsStarting } from "./useWorkflowEnvironmentIds";
+import { EnvironmentName } from "../EnvironmentName";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SidebarInset, useSidebar } from "../ui/sidebar";
@@ -273,20 +274,29 @@ export function WorkflowsPage() {
                   aria-label={gt({ context: "a mTalk server to pick" })`Environment`}
                 >
                   <SelectValue>
-                    {away ??
-                      (turnedOff
-                        ? environments.find((environment) => environment.environmentId === asked)
-                            ?.label
-                        : undefined) ??
-                      connected.find((environment) => environment.environmentId === environmentId)
-                        ?.label ??
-                      environmentId}
+                    <EnvironmentName
+                      environmentId={away ? null : (environmentId ?? asked)}
+                      label={
+                        away ??
+                        (turnedOff
+                          ? environments.find((environment) => environment.environmentId === asked)
+                              ?.label
+                          : undefined) ??
+                        connected.find((environment) => environment.environmentId === environmentId)
+                          ?.label ??
+                        environmentId ??
+                        ""
+                      }
+                    />
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
                   {connected.map((environment) => (
                     <SelectItem key={environment.environmentId} value={environment.environmentId}>
-                      {environment.label}
+                      <EnvironmentName
+                        environmentId={environment.environmentId}
+                        label={environment.label}
+                      />
                     </SelectItem>
                   ))}
                 </SelectPopup>

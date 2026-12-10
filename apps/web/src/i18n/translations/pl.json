@@ -7415,13 +7415,13 @@
   "52fe31800606ec22": "Dodaj na innym komputerze",
   "9d8661ea115638b2": ["Działa na ", ["machine"]],
   "182f7913fb8c951c": ["Uruchom na: ", ["machine"]],
+  "dbf30432626b9014": ["Przeniesie się na ", ["machine"], " przy następnym wysłaniu"],
   "e44330dddf9a57a2": [
     "Uruchom na: ",
     ["current"],
     ", przy następnym wysłaniu przeniesie się na ",
     ["machine"]
   ],
-  "dbf30432626b9014": ["Przeniesie się na ", ["machine"], " przy następnym wysłaniu"],
   "73aa44f35aa128cb": "Spostrzeżenie",
   "2336aeedb9bb9c14": "Uwaga",
   "721ed4a6fdc2fd3a": "Porada",
@@ -7743,6 +7743,7 @@
   "26561a1523aa23d3": "Zmień wygląd",
   "5e351fc3c9f2c301": "Przełącz edytor motywów",
   "02c340f8d0bb7649": "Bieżący",
+  "4f09ae90951c796e": "Tutaj",
   "2f385da7651ca4b1": ["Uprawnienia: ", ["label"]],
   "f0d4573b2e03e2a7": "Uprawnienia",
   "6443f220f6574402": ["Podgląd ", ["path"]],
@@ -7960,8 +7961,6 @@
   "b787aa9ced655c64": "Laptop",
   "1dee05196915a0c0": "Mini PC",
   "e72aa4c8d6e56a06": "Stacja robocza",
-  "4f09ae90951c796e": "Here",
-  "b6f92c9d1fe3af63": "Here",
   "02f954df6654aca8": "Pobieranie najnowszych zmian...",
   "d200c02e56cb9211": "Rozpoczynanie działania kontroli wersji...",
   "ee305820609daa52": [

@@ -43,6 +43,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { EnvironmentName } from "../EnvironmentName";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 
 const NO_TRACKED_FOLDERS: ReadonlyArray<ProjectTrackedFolder> = [];
@@ -145,7 +146,12 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
   return (
     <>
       <SettingsRow
-        title={member.environmentLabel ?? gt`Environment`}
+        title={
+          <EnvironmentName
+            environmentId={environmentId}
+            label={member.environmentLabel ?? gt`Environment`}
+          />
+        }
         description={member.workspaceRoot}
         control={
           <Button

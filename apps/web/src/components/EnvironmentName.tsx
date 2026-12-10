@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 
 import { cn } from "~/lib/utils";
 import {
@@ -9,7 +9,7 @@ import {
 } from "~/state/clientHostEnvironment";
 import { Badge } from "./ui/badge";
 
-export function useShowEnvironmentHereBadge(
+function useShowEnvironmentHereBadge(
   environmentId: EnvironmentId | null | undefined,
   alwaysShowWhenSingle = false,
 ): boolean {
@@ -19,15 +19,19 @@ export function useShowEnvironmentHereBadge(
   );
 }
 
+function useEnvironmentHereText(): string {
+  const gt = useGT();
+  return gt({ context: "short badge on the machine running this app" })`Here`;
+}
+
 export function useEnvironmentTooltipLabel(
   environmentId: EnvironmentId | null | undefined,
   label: string,
   alwaysShowWhenSingle = false,
 ): string {
-  const gt = useGT();
+  const here = useEnvironmentHereText();
   const showHere = useShowEnvironmentHereBadge(environmentId, alwaysShowWhenSingle);
   if (!showHere) return label;
-  const here = gt({ context: "short badge on the machine running this app" })`Here`;
   return `${label} · ${here}`;
 }
 
@@ -40,11 +44,12 @@ export function EnvironmentHereBadge({
   readonly alwaysShowWhenSingle?: boolean;
   readonly className?: string;
 }) {
+  const here = useEnvironmentHereText();
   const showHere = useShowEnvironmentHereBadge(environmentId, alwaysShowWhenSingle);
   if (!showHere) return null;
   const badge = (
     <Badge variant="secondary" size="sm">
-      <T context="short badge on the machine running this app">Here</T>
+      {here}
     </Badge>
   );
   if (!className) return badge;
@@ -57,22 +62,19 @@ export function EnvironmentName({
   alwaysShowWhenSingle = false,
   className,
   labelClassName,
-  badgeClassName,
 }: {
   readonly environmentId: EnvironmentId | null | undefined;
   readonly label: string;
   readonly alwaysShowWhenSingle?: boolean;
   readonly className?: string;
   readonly labelClassName?: string;
-  readonly badgeClassName?: string;
 }) {
   return (
-    <span className={cn("inline-flex min-w-0 items-center gap-1.5", className)}>
+    <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5", className)}>
       <span className={cn("min-w-0 truncate", labelClassName)}>{label}</span>
       <EnvironmentHereBadge
         environmentId={environmentId}
         alwaysShowWhenSingle={alwaysShowWhenSingle}
-        {...(badgeClassName ? { className: badgeClassName } : {})}
       />
     </span>
   );

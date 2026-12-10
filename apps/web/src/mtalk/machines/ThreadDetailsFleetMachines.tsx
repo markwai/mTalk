@@ -176,7 +176,7 @@ export function ThreadDetailsFleetMachines({
                   label={machine.label}
                   presentation={machine.presentation}
                   pressure={pressures.get(machine.environmentId)}
-                  isHere={activeEnvironmentId === machine.environmentId}
+                  isActive={activeEnvironmentId === machine.environmentId}
                   pollingActive={pollingActive}
                 />
               ))
@@ -192,14 +192,14 @@ function MachineRow({
   label,
   presentation,
   pressure,
-  isHere,
+  isActive,
   pollingActive,
 }: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly presentation: EnvironmentPresentation;
   readonly pressure: HostPressure | undefined;
-  readonly isHere: boolean;
+  readonly isActive: boolean;
   readonly pollingActive: boolean;
 }) {
   const gt = useGT();
@@ -231,7 +231,7 @@ function MachineRow({
           <EnvironmentName
             environmentId={environmentId}
             label={label}
-            labelClassName={cn("text-xs text-muted-foreground", isHere && "font-semibold")}
+            labelClassName={cn("text-xs text-muted-foreground", isActive && "font-semibold")}
           />
           <span className="col-[2/-1] truncate text-end text-3xs text-muted-foreground">
             {statusTitle}
@@ -330,7 +330,7 @@ function MachineRow({
         <EnvironmentName
           environmentId={environmentId}
           label={label}
-          labelClassName={cn("text-xs text-foreground", isHere && "font-semibold")}
+          labelClassName={cn("text-xs text-foreground", isActive && "font-semibold")}
         />
         <Cell percent={reading.cpu.percent} tone={reading.cpu.tone} />
         <Cell percent={reading.memory.percent} tone={reading.memory.tone} />

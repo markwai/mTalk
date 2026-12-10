@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { needsFleetConnection } from "@t3tools/client-runtime/mtalk/usage/fleet";
 import { FleetUsage } from "./usage/FleetUsage";
 import { MtalkFleetLogToggle } from "./MtalkUpdateLogPanel";
@@ -41,6 +42,7 @@ import { toastManager } from "../components/ui/toast";
 import { requestConfirmDialog } from "../confirmDialog";
 import { connectPairing as connectPairingAtom } from "../connection/onboarding";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { clientHostEnvironmentAtom } from "../state/clientHostEnvironment";
 import { useEnvironment, useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { serverEnvironment } from "../state/server";
 import { useEnvironmentScope } from "../state/session";
@@ -106,6 +108,7 @@ function failCommand(cause: unknown): never {
 export function RemoteFleetPanel() {
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const primaryIsClientHost = useAtomValue(clientHostEnvironmentAtom(primaryEnvironmentId));
   const primaryEnvironment = useEnvironment(primaryEnvironmentId);
   const canWriteSettings = useEnvironmentScope(primaryEnvironmentId, AuthSettingsWriteScope);
   const { environments: connectedEnvironments } = useEnvironments();
@@ -1250,6 +1253,7 @@ export function RemoteFleetPanel() {
                               {env.label}{" "}
                               <span className="font-normal text-muted-foreground">
                                 ({env.platform})
+                                {isSelf && !primaryIsClientHost ? ` · ${gt`This Mac`}` : ""}
                               </span>
                             </span>
                             <EnvironmentHereBadge

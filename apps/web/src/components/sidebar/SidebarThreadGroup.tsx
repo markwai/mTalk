@@ -47,6 +47,7 @@ import {
   SIDEBAR_SORTABLE_DRAG_DISABLED,
   SIDEBAR_SORTABLE_DRAG_ENABLED,
 } from "./SidebarThreadRow";
+import { EnvironmentName } from "../EnvironmentName";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -371,7 +372,14 @@ export function SidebarThreadGroup(props: {
                     onClick={() => props.onNewThread(projectRef)}
                   >
                     {projectLabel}
-                    {environmentLabel ? <MenuItemDetail>{environmentLabel}</MenuItemDetail> : null}
+                    {environmentLabel ? (
+                      <MenuItemDetail>
+                        <EnvironmentName
+                          environmentId={projectRef.environmentId}
+                          label={environmentLabel}
+                        />
+                      </MenuItemDetail>
+                    ) : null}
                   </MenuItem>
                 ))}
               </MenuSubPopup>

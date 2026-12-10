@@ -15,6 +15,7 @@ import {
   PullRequestLabelChip,
   PullRequestActorAvatar,
 } from "../pullRequest/pullRequestPresentation";
+import { EnvironmentName } from "../EnvironmentName";
 import { IssueStateGlyph, issueTrackerPresentation } from "./issuePresentation";
 
 export type IssueRowTarget = Pick<
@@ -106,7 +107,9 @@ function IssueRowImpl({
                 </span>
               ) : null}
               {showScope ? <span className="truncate">{entry.scope}</span> : null}
-              {environmentLabel ? <span className="truncate">{environmentLabel}</span> : null}
+              {environmentLabel ? (
+                <EnvironmentName environmentId={entry.environmentId} label={environmentLabel} />
+              ) : null}
               {entry.labels.length > 0 ? (
                 <span className="hidden min-w-0 items-center gap-1 @xl/issue-row-meta:flex">
                   {entry.labels.slice(0, 3).map((label, index) => (

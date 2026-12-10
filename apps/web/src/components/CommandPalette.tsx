@@ -281,6 +281,11 @@ import {
   CommandPaletteVirtualizedResults,
   scrollCommandPaletteRowIntoView,
 } from "./CommandPaletteResults";
+import {
+  hasMultipleEnvironmentsAtom,
+  isClientHostEnvironment,
+} from "../state/clientHostEnvironment";
+import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { EnvironmentHereBadge } from "./EnvironmentName";
 import { Checkbox } from "./ui/checkbox";
@@ -1395,38 +1400,56 @@ function OpenCommandPaletteDialog(props: {
     });
   };
 
+  const hasMultipleEnvironments = useAtomValue(hasMultipleEnvironmentsAtom);
+  const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
+  const isDesktopRenderer = window.desktopBridge !== undefined;
+  const clientHostEnvironmentIds = new Set(
+    environments
+      .filter((environment) =>
+        isClientHostEnvironment(
+          environment.environmentId,
+          hostEnvironmentId,
+          environment.entry.target,
+          isDesktopRenderer,
+        ),
+      )
+      .map((environment) => environment.environmentId),
+  );
   const buildEnvironmentItem = (
     option: AddProjectEnvironmentOption,
     value: string,
     run: (environmentId: EnvironmentId) => void,
-  ): CommandPaletteActionItem => ({
-    kind: "action",
-    value,
-    searchTerms: [
-      option.label,
-      option.environmentId,
-      option.isPrimary ? "this device" : "",
-      option.isPrimary ? "here" : "",
-    ],
-    title: option.label,
-    titleTrailingContent: <EnvironmentHereBadge environmentId={option.environmentId} />,
-    description: option.isConnected
-      ? option.isPrimary
-        ? gt`This device`
-        : option.environmentId
-      : option.status,
-    disabled: !option.isConnected,
-    icon: <EnvironmentMachineIcon kind={option.machine} className={ITEM_ICON_CLASS} />,
-    pin: {
-      name: option.label,
-      pinned: option.pinned === true,
-      toggle: () => setEnvironmentPinned(option.environmentId, !option.pinned),
-    },
-    keepOpen: true,
-    run: async () => {
-      run(option.environmentId);
-    },
-  });
+  ): CommandPaletteActionItem => {
+    const isClientHost = clientHostEnvironmentIds.has(option.environmentId);
+    return {
+      kind: "action",
+      value,
+      searchTerms: [
+        option.label,
+        option.environmentId,
+        isClientHost ? "this device" : "",
+        isClientHost && hasMultipleEnvironments ? "here" : "",
+      ],
+      title: option.label,
+      titleTrailingContent: <EnvironmentHereBadge environmentId={option.environmentId} />,
+      description: option.isConnected
+        ? isClientHost
+          ? gt`This device`
+          : option.environmentId
+        : option.status,
+      disabled: !option.isConnected,
+      icon: <EnvironmentMachineIcon kind={option.machine} className={ITEM_ICON_CLASS} />,
+      pin: {
+        name: option.label,
+        pinned: option.pinned === true,
+        toggle: () => setEnvironmentPinned(option.environmentId, !option.pinned),
+      },
+      keepOpen: true,
+      run: async () => {
+        run(option.environmentId);
+      },
+    };
+  };
   const orderedAddProjectEnvironmentOptions = useOrderWhileOpen(
     addProjectEnvironmentOptions,
     (option) => option.environmentId,

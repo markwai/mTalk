@@ -702,24 +702,31 @@ export function ReadAloudSettingsSection() {
                       ) : (
                         <SpeechProviderIcon provider={settings.provider} />
                       )}
-                      <span className="truncate">
-                        {settings.provider === "local" ? (
-                          (selectedEnvironment?.label ?? gt`Chosen environment (unavailable)`)
-                        ) : remote ? (
-                          // The environment is muted, as in the transcription picker.
-                          <T>
-                            <Var>{READ_ALOUD_LABELS[settings.provider]}</Var>{" "}
-                            <span className="text-muted-foreground">
-                              via{" "}
-                              <Var>{selectedEnvironment?.label ?? gt`unavailable environment`}</Var>
-                            </span>
-                          </T>
-                        ) : settings.provider === "system" ? (
-                          gt`System voices`
-                        ) : (
-                          gt({ context: "read aloud disabled" })`Off`
-                        )}
-                      </span>
+                      {settings.provider === "local" ? (
+                        <EnvironmentName
+                          environmentId={selectedEnvironment?.environmentId}
+                          label={selectedEnvironment?.label ?? gt`Chosen environment (unavailable)`}
+                        />
+                      ) : (
+                        <span className="truncate">
+                          {remote ? (
+                            // The environment is muted, as in the transcription picker.
+                            <T>
+                              <Var>{READ_ALOUD_LABELS[settings.provider]}</Var>{" "}
+                              <span className="text-muted-foreground">
+                                via{" "}
+                                <Var>
+                                  {selectedEnvironment?.label ?? gt`unavailable environment`}
+                                </Var>
+                              </span>
+                            </T>
+                          ) : settings.provider === "system" ? (
+                            gt`System voices`
+                          ) : (
+                            gt({ context: "read aloud disabled" })`Off`
+                          )}
+                        </span>
+                      )}
                     </span>
                   </SelectValue>
                 </SelectTrigger>

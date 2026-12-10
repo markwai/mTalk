@@ -6,7 +6,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { observeResize } from "../../lib/observeResize";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { EnvironmentName } from "../../components/EnvironmentName";
+import { EnvironmentName, useEnvironmentTooltipLabel } from "../../components/EnvironmentName";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { Button } from "../../components/ui/button";
@@ -21,6 +21,33 @@ import { useProjectParity } from "./useProjectParity";
 const columnsSchema = Schema.Array(Schema.String);
 const defaultColumns: readonly string[] = [];
 const PROJECT_PARITY_MISSING_HASH = "projects-missing";
+
+function ProjectParityMachineHeader({
+  environmentId,
+  label,
+  offline,
+}: {
+  readonly environmentId: import("@t3tools/contracts").EnvironmentId;
+  readonly label: string;
+  readonly offline: boolean;
+}) {
+  const tooltipLabel = useEnvironmentTooltipLabel(environmentId, label);
+  return (
+    <div className="min-w-0">
+      <SharedTooltipTrigger
+        render={<span className="flex min-h-5 min-w-0 items-center sm:min-h-4" />}
+        label={tooltipLabel}
+      >
+        <EnvironmentName environmentId={environmentId} label={label} />
+      </SharedTooltipTrigger>
+      {offline ? (
+        <span className="block">
+          <T>offline</T>
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 export function ProjectParityList({ description }: { description: string }) {
   const gt = useGT();
@@ -201,19 +228,12 @@ export function ProjectParityList({ description }: { description: string }) {
             ) : null}
           </div>
           {shown.map((machine) => (
-            <div key={machine.environmentId} className="min-w-0">
-              <SharedTooltipTrigger
-                render={<span className="flex min-w-0 items-center" />}
-                label={machine.label}
-              >
-                <EnvironmentName environmentId={machine.environmentId} label={machine.label} />
-              </SharedTooltipTrigger>
-              {machine.connection.phase !== "connected" ? (
-                <span className="block">
-                  <T>offline</T>
-                </span>
-              ) : null}
-            </div>
+            <ProjectParityMachineHeader
+              key={machine.environmentId}
+              environmentId={machine.environmentId}
+              label={machine.label}
+              offline={machine.connection.phase !== "connected"}
+            />
           ))}
         </div>
         {renderRows(onMachine)}

@@ -61,6 +61,7 @@ import {
 } from "@t3tools/shared/usageFormat";
 import { formatUsageContractMismatch, usageSourceMessages } from "@t3tools/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";
+import { EnvironmentName } from "../EnvironmentName";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
@@ -1334,7 +1335,11 @@ function UsageEnvironmentFilter({
                 }}
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate">{environment.label}</span>
+                  <EnvironmentName
+                    environmentId={environment.environmentId}
+                    label={environment.label}
+                    className="flex-1"
+                  />
                   {showUsageStatus ? (
                     <span
                       className={cn(

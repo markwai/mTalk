@@ -10,7 +10,10 @@ import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useClientSettings } from "../hooks/useSettings";
 import { getProjectOrderKey } from "@t3tools/client-runtime/state/project-grouping";
 import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
-import { isClientHostEnvironment } from "../state/clientHostEnvironment";
+import {
+  hasMultipleEnvironmentsAtom,
+  isClientHostEnvironment,
+} from "../state/clientHostEnvironment";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
@@ -18,12 +21,38 @@ import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "./Sidebar.logic";
 
+export function resolveProjectEnvironmentLocation(input: {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly isClientHost: boolean;
+  readonly isDesktopLocal: boolean;
+  readonly hasMultipleEnvironments: boolean;
+  readonly machine: ReturnType<typeof resolveEnvironmentMachineKind>;
+  readonly localLabel: string;
+  readonly localTaggedLabel: string;
+}) {
+  const isLocal = input.isClientHost || input.isDesktopLocal;
+  return {
+    environmentId: input.environmentId,
+    isClientHost: input.isClientHost,
+    kind: (isLocal ? "local" : "remote") as "local" | "remote",
+    label:
+      input.isClientHost && !input.hasMultipleEnvironments
+        ? input.localLabel
+        : isLocal && !input.isClientHost
+          ? input.localTaggedLabel
+          : input.label,
+    machine: input.machine,
+  };
+}
+
 // Each helper reads its own source hook so the compiler caches the derived value on that
 // source. Taking the source as an argument instead leaves the helper hook-free, and the
 // compiler then treats it as a plain function and caches nothing.
 export function useEnvironmentLookups() {
   const gt = useGT();
   const { environments } = useEnvironments();
+  const hasMultipleEnvironments = useAtomValue(hasMultipleEnvironmentsAtom);
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
   const isDesktopRenderer = window.desktopBridge !== undefined;
   const environmentLabelById = new Map(
@@ -37,20 +66,18 @@ export function useEnvironmentLookups() {
         environment.entry.target,
         isDesktopRenderer,
       );
-      const isLocal = isClientHost || isDesktopLocalConnectionTarget(environment.entry.target);
       return [
         environment.environmentId,
-        {
+        resolveProjectEnvironmentLocation({
           environmentId: environment.environmentId,
-          kind: isLocal ? "local" : "remote",
-          label:
-            isClientHost && environments.length <= 1
-              ? gt({ context: "machine location" })`Local`
-              : isLocal && !isClientHost
-                ? gt`${{ label: environment.label }} (Local)`
-                : environment.label,
+          label: environment.label,
+          isClientHost,
+          isDesktopLocal: isDesktopLocalConnectionTarget(environment.entry.target),
+          hasMultipleEnvironments,
           machine: resolveEnvironmentMachineKind(environment.serverConfig),
-        },
+          localLabel: gt({ context: "machine location" })`Local`,
+          localTaggedLabel: gt`${{ label: environment.label }} (Local)`,
+        }),
       ] as const;
     }),
   );

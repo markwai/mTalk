@@ -21,7 +21,7 @@ import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { EnvironmentName } from "../EnvironmentName";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 
 export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): string {
   const host =
@@ -32,9 +32,9 @@ export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): str
 
 export function environmentTransportLabel(
   environment: EnvironmentPresentation,
-  activeTarget: ConnectionTarget | null = null,
-  resolve: MessageResolver = m,
-  isClientHost = environment.entry.target._tag === "PrimaryConnectionTarget",
+  activeTarget: ConnectionTarget | null,
+  resolve: MessageResolver,
+  isClientHost: boolean,
 ): string {
   const { entry } = environment;
   if (isClientHost) return resolve(msg("This machine"));

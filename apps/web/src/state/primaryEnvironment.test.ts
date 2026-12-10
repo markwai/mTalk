@@ -6,9 +6,14 @@ import {
   RelayConnectionTarget,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
+import { resolveProjectEnvironmentLocation } from "../components/CommandPaletteLookups";
+import { environmentTransportLabel } from "../components/settings/EnvironmentRow";
+import { m } from "../i18n/messages";
+import type { EnvironmentPresentation } from "./environments";
 import { createLocalEnvironmentIdAtom } from "./primaryEnvironment";
 
 const PRIMARY = EnvironmentId.make("primary");
@@ -155,5 +160,68 @@ describe("showClientHostHereBadgeAtom", () => {
     const desktopRegistry = AtomRegistry.make();
     expect(desktopRegistry.get(desktopService.showClientHostHereBadgeAtom(SERVICE))).toBe(true);
     expect(desktopRegistry.get(desktopService.showClientHostHereBadgeAtom(REMOTE))).toBe(false);
+  });
+
+  it("formats transport and palette locations from isClientHost rather than PrimaryConnectionTarget", () => {
+    const remotePresentation = {
+      environmentId: PRIMARY,
+      label: "Remote Mac",
+      displayUrl: "https://remote.tailnet.ts.net",
+      relayManaged: false,
+      pinned: false,
+      entry: {
+        target: remotePrimary,
+        profile: Option.none(),
+        enabled: true,
+        pinned: false,
+      },
+      connection: { phase: "connected", error: null, traceId: null },
+      serverConfig: null,
+      refusedRouteIds: [],
+    } as unknown as EnvironmentPresentation;
+
+    expect(environmentTransportLabel(remotePresentation, null, m, false)).toBe(
+      "https://remote.tailnet.ts.net",
+    );
+    expect(environmentTransportLabel(remotePresentation, null, m, true)).toBe("This machine");
+
+    expect(
+      resolveProjectEnvironmentLocation({
+        environmentId: PRIMARY,
+        label: "Remote Mac",
+        isClientHost: false,
+        isDesktopLocal: false,
+        hasMultipleEnvironments: true,
+        machine: "laptop",
+        localLabel: "Local",
+        localTaggedLabel: "Remote Mac (Local)",
+      }),
+    ).toMatchObject({ kind: "remote", label: "Remote Mac", isClientHost: false });
+
+    expect(
+      resolveProjectEnvironmentLocation({
+        environmentId: PRIMARY,
+        label: "MacBook Pro",
+        isClientHost: true,
+        isDesktopLocal: false,
+        hasMultipleEnvironments: true,
+        machine: "laptop",
+        localLabel: "Local",
+        localTaggedLabel: "MacBook Pro (Local)",
+      }),
+    ).toMatchObject({ kind: "local", label: "MacBook Pro", isClientHost: true });
+
+    expect(
+      resolveProjectEnvironmentLocation({
+        environmentId: PRIMARY,
+        label: "MacBook Pro",
+        isClientHost: true,
+        isDesktopLocal: false,
+        hasMultipleEnvironments: false,
+        machine: "laptop",
+        localLabel: "Local",
+        localTaggedLabel: "MacBook Pro (Local)",
+      }),
+    ).toMatchObject({ kind: "local", label: "Local", isClientHost: true });
   });
 });

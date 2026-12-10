@@ -1482,6 +1482,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       className="size-4 shrink-0"
     />
   ) : null;
+  const environmentName =
+    props.environmentLabel === null ? null : (
+      <EnvironmentName environmentId={thread.environmentId} label={props.environmentLabel} />
+    );
   const environmentTooltipLabel = useEnvironmentTooltipLabel(
     props.environmentLabel === null ? null : thread.environmentId,
     props.environmentLabel ?? "",
@@ -1639,7 +1643,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             )}
           >
             {environmentIcon}
-            <EnvironmentName environmentId={thread.environmentId} label={props.environmentLabel} />
+            {environmentName}
           </span>
         );
       case "branch":

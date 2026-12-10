@@ -1,6 +1,7 @@
-import type { ProviderDriverKind } from "@t3tools/contracts";
+import type { EnvironmentId, ProviderDriverKind } from "@t3tools/contracts";
 import { T } from "gt-react";
 import { FolderGit2Icon, FolderIcon, GitBranchIcon } from "lucide-react";
+import { EnvironmentName } from "./EnvironmentName";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
@@ -33,6 +34,7 @@ function WorkspaceIcon(props: { variant: ThreadCommandSubtitleVariant; isWorktre
 export function ThreadCommandSubtitle(props: {
   project: ProjectFaviconProject | null;
   projectTitle: string | null;
+  environmentId?: EnvironmentId | null;
   environmentLabel?: string | null;
   branch: string | null;
   worktreePath: string | null;
@@ -71,7 +73,13 @@ export function ThreadCommandSubtitle(props: {
           ) : null}
           {projectLabel ? <span className="min-w-0 truncate">{projectLabel}</span> : null}
           {projectLabel && environmentLabel ? <CommandPaletteMetaDot /> : null}
-          {environmentLabel ? <span className="shrink-0">{environmentLabel}</span> : null}
+          {environmentLabel ? (
+            <EnvironmentName
+              environmentId={props.environmentId}
+              label={environmentLabel}
+              className="max-w-44"
+            />
+          ) : null}
         </span>
       ) : null}
 

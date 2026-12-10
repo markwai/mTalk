@@ -6750,13 +6750,13 @@
   "52fe31800606ec22": "Zu einem anderen Rechner hinzufügen",
   "9d8661ea115638b2": ["Läuft auf ", ["machine"]],
   "182f7913fb8c951c": ["Ausführen auf: ", ["machine"]],
+  "dbf30432626b9014": ["Wechselt beim nächsten Senden zu ", ["machine"]],
   "e44330dddf9a57a2": [
     "Ausführen auf: ",
     ["current"],
     ", wechselt beim nächsten Senden zu ",
     ["machine"]
   ],
-  "dbf30432626b9014": ["Wechselt beim nächsten Senden zu ", ["machine"]],
   "73aa44f35aa128cb": "Erkenntnis",
   "2336aeedb9bb9c14": "Hinweis",
   "721ed4a6fdc2fd3a": "Tipp",
@@ -7076,6 +7076,7 @@
   "26561a1523aa23d3": "Darstellung ändern",
   "5e351fc3c9f2c301": "Design-Editor umschalten",
   "02c340f8d0bb7649": "Aktuell",
+  "4f09ae90951c796e": "Hier",
   "2f385da7651ca4b1": ["Berechtigungen: ", ["label"]],
   "f0d4573b2e03e2a7": "Berechtigungen",
   "6443f220f6574402": ["Vorschau von ", ["path"]],
@@ -7284,8 +7285,6 @@
   "b787aa9ced655c64": "Laptop",
   "1dee05196915a0c0": "Mini-PC",
   "e72aa4c8d6e56a06": "Workstation",
-  "4f09ae90951c796e": "Here",
-  "b6f92c9d1fe3af63": "Here",
   "02f954df6654aca8": "Neueste Änderungen werden gepullt...",
   "d200c02e56cb9211": "Versionskontrollaktion wird gestartet...",
   "ee305820609daa52": [

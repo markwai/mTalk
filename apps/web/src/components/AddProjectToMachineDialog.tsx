@@ -45,7 +45,7 @@ import { projectEnvironment } from "../state/projects";
 import { useDebouncedValue } from "../state/queries";
 import { useEnvironmentQuery } from "../state/query";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { EnvironmentHereBadge, EnvironmentName } from "./EnvironmentName";
+import { EnvironmentName } from "./EnvironmentName";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import {
@@ -350,15 +350,24 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   >
                     <SelectTrigger size="sm" aria-label={gt`Machine to add the project to`}>
                       {target ? (
-                        <EnvironmentMachineIcon kind={target.machine} className="size-3.5" />
+                        <EnvironmentMachineIcon
+                          kind={target.machine}
+                          className="size-3.5 shrink-0"
+                        />
                       ) : null}
-                      <SelectValue />
-                      <EnvironmentHereBadge environmentId={target?.environmentId} />
+                      <SelectValue>
+                        {target ? (
+                          <EnvironmentName
+                            environmentId={target.environmentId}
+                            label={target.label}
+                          />
+                        ) : null}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectPopup>
                       {targets.map((t) => (
                         <SelectItem key={t.environmentId} value={t.environmentId}>
-                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                          <span className="flex min-w-0 items-center gap-1.5">
                             <EnvironmentMachineIcon kind={t.machine} className="size-3 shrink-0" />
                             <EnvironmentName environmentId={t.environmentId} label={t.label} />
                           </span>

@@ -8,6 +8,7 @@ import { MtalkUpdateLogInline } from "~/mtalk/MtalkUpdateLogPanel";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentUpdateStatesAtom } from "~/state/server";
 import { useServerUpdate } from "../ServerUpdateAction";
+import { EnvironmentName } from "../EnvironmentName";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
@@ -216,7 +217,7 @@ export function SidebarUpdateCapsule({
           {machines.map(({ machine, status }) => (
             <div key={machine.environmentId} className="flex min-w-0 flex-col">
               <div className="flex items-center justify-between gap-3">
-                <span className="truncate">{machine.label}</span>
+                <EnvironmentName environmentId={machine.environmentId} label={machine.label} />
                 <span
                   className={cn(
                     "shrink-0 tabular-nums",

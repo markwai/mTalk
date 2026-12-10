@@ -2120,7 +2120,12 @@ const FleetScene = memo(function FleetScene({
                     : "bg-muted-foreground/40",
                 )}
               />
-              <span className="truncate text-2xs leading-none">{node.label}</span>
+              <span className="flex min-w-0 items-center gap-1">
+                <span className="truncate text-2xs leading-none">{node.label}</span>
+                {node.kind === "environment" ? (
+                  <EnvironmentHereBadge environmentId={node.environmentId} />
+                ) : null}
+              </span>
             </button>
           );
         }

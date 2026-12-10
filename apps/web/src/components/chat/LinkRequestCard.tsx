@@ -35,6 +35,7 @@ import { peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks"
 import { useAtomCommand } from "../../state/use-atom-command";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { EnvironmentName } from "../EnvironmentName";
 import { LinkAccessPicker } from "../settings/LinkAccessPicker";
 import { LinkAddressWarning, LinkMachineBadge } from "../settings/LinkMachineSelect";
 import { Button } from "../ui/button";
@@ -520,7 +521,12 @@ function MachinePicker(props: {
               kind={machine.machine}
               className="size-4 shrink-0 text-muted-foreground"
             />
-            <span className="min-w-0 flex-1 truncate font-medium">{machine.label}</span>
+            <EnvironmentName
+              environmentId={machine.environmentId}
+              label={machine.label}
+              className="flex-1"
+              labelClassName="font-medium"
+            />
             <LinkMachineBadge machine={machine} />
           </label>
         ))}

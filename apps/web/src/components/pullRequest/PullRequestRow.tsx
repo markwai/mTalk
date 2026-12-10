@@ -28,6 +28,7 @@ import {
 } from "./PullRequestListRow";
 import { PullRequestPrivateMark } from "./PullRequestDetailLayout";
 import { PullRequestLabelChip, PullRequestReviewDecisionGlyph } from "./pullRequestPresentation";
+import { EnvironmentName } from "../EnvironmentName";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { LinkedReviewStatus } from "../../mtalk/workstreams/LinkedReviewStatus";
 
@@ -248,7 +249,11 @@ function PullRequestRowImpl({
               <LinkedReviewStatus pr={entry} />
               {showProjectTitle ? <span className="truncate">{entry.repository}</span> : null}
               {environmentLabel ? (
-                <span className="min-w-0 max-w-32 truncate">{environmentLabel}</span>
+                <EnvironmentName
+                  environmentId={entry.environmentId}
+                  label={environmentLabel}
+                  className="max-w-40"
+                />
               ) : null}
               {entry.labels.length > 0 ? <PullRequestRowLabels labels={entry.labels} /> : null}
             </>

@@ -38,11 +38,7 @@ import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import {
-  EnvironmentHereBadge,
-  EnvironmentName,
-  useEnvironmentTooltipLabel,
-} from "./EnvironmentName";
+import { EnvironmentName, useEnvironmentTooltipLabel } from "./EnvironmentName";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
 import {
@@ -249,6 +245,7 @@ const RunContextSelector = memo(function RunContextSelector({
     machinePick?.pickedLabel != null && currentEnvironment !== null
       ? {
           ...currentEnvironment,
+          environmentId: machinePick.picked ?? currentEnvironment.environmentId,
           label: machinePick.pickedLabel,
           machine: pickedRow?.machine ?? currentEnvironment.machine,
         }
@@ -328,12 +325,17 @@ const RunContextSelector = memo(function RunContextSelector({
     <>
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
-        {autoEnvironmentLabel ??
-          (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel)}
+        {autoEnvironmentLabel ? (
+          autoEnvironmentLabel
+        ) : showEnvironmentIndicator ? (
+          <EnvironmentName
+            environmentId={activeEnvironment?.environmentId}
+            label={activeEnvironment?.label ?? gt`Run on`}
+          />
+        ) : (
+          workspaceLabel
+        )}
       </ComposerContextLabel>
-      {showEnvironmentIndicator && !autoEnvironmentLabel ? (
-        <EnvironmentHereBadge environmentId={activeEnvironment?.environmentId} />
-      ) : null}
       {/* Trailing in the panel, so every row label starts on the same edge. */}
       {isPanel && showEnvironmentIndicator ? workspaceIcon : null}
     </>

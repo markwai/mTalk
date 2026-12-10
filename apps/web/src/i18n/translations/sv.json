@@ -6621,6 +6621,7 @@
   "52fe31800606ec22": "Lägg till på en annan dator",
   "9d8661ea115638b2": ["Körs på ", ["machine"]],
   "182f7913fb8c951c": ["Kör på: ", ["machine"]],
+  "dbf30432626b9014": ["Flyttas till ", ["machine"], " när du skickar nästa gång"],
   "e44330dddf9a57a2": [
     "Kör på: ",
     ["current"],
@@ -6628,7 +6629,6 @@
     ["machine"],
     " vid nästa sändning"
   ],
-  "dbf30432626b9014": ["Flyttas till ", ["machine"], " när du skickar nästa gång"],
   "73aa44f35aa128cb": "Insikt",
   "2336aeedb9bb9c14": "Obs",
   "721ed4a6fdc2fd3a": "Tips",
@@ -6942,6 +6942,7 @@
   "26561a1523aa23d3": "Ändra utseende",
   "5e351fc3c9f2c301": "Växla temaredigerare",
   "02c340f8d0bb7649": "Aktuellt",
+  "4f09ae90951c796e": "Här",
   "2f385da7651ca4b1": ["Behörigheter: ", ["label"]],
   "f0d4573b2e03e2a7": "Behörigheter",
   "6443f220f6574402": ["Förhandsvisa ", ["path"]],
@@ -7144,8 +7145,6 @@
   "b787aa9ced655c64": "Bärbar dator",
   "1dee05196915a0c0": "Mini-PC",
   "e72aa4c8d6e56a06": "Arbetsstation",
-  "4f09ae90951c796e": "Here",
-  "b6f92c9d1fe3af63": "Here",
   "02f954df6654aca8": "Pullar de senaste ändringarna...",
   "d200c02e56cb9211": "Startar versionshanteringsåtgärd...",
   "ee305820609daa52": [

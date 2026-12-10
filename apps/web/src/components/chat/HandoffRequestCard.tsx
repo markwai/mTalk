@@ -33,6 +33,7 @@ import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { LinkAccessPicker } from "../settings/LinkAccessPicker";
 import { useHandoffProject } from "./useHandoffProject";
+import { EnvironmentName } from "../EnvironmentName";
 import { WorkLogRow } from "./WorkLog";
 
 const TITLE = msg("Move this thread");
@@ -216,10 +217,13 @@ function PendingHandoffRequest(props: {
       >
         <SelectTrigger size="sm" aria-label={gt`Machine to continue on`}>
           <SelectValue>
-            {target?.label ??
-              (targets.data === null && targets.error === null
-                ? gt`Asking linked machines…`
-                : gt`Choose a machine`)}
+            {target ? (
+              <EnvironmentName environmentId={target.environmentId} label={target.label} />
+            ) : targets.data === null && targets.error === null ? (
+              gt`Asking linked machines…`
+            ) : (
+              gt`Choose a machine`
+            )}
           </SelectValue>
         </SelectTrigger>
         <SelectPopup alignItemWithTrigger={false}>
@@ -229,14 +233,22 @@ function PendingHandoffRequest(props: {
               value={option.environmentId}
               disabled={option.reason !== null && !option.projectSelectionRequired}
             >
-              {option.reason === null || option.projectSelectionRequired
-                ? option.label
-                : `${option.label}: ${option.reason}`}
+              <EnvironmentName
+                environmentId={option.environmentId}
+                label={
+                  option.reason === null || option.projectSelectionRequired
+                    ? option.label
+                    : `${option.label}: ${option.reason}`
+                }
+              />
             </SelectItem>
           ))}
           {linkable.map((machine) => (
             <SelectItem key={machine.environmentId} value={machine.environmentId}>
-              {gt`${{ machine: machine.label }} (not linked yet)`}
+              <EnvironmentName
+                environmentId={machine.environmentId}
+                label={gt`${{ machine: machine.label }} (not linked yet)`}
+              />
             </SelectItem>
           ))}
         </SelectPopup>

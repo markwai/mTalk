@@ -11,6 +11,7 @@ import { serverEnvironment } from "../../state/server";
 import { environmentSession, readEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { EnvironmentUsageStatus } from "../../state/usage";
+import { EnvironmentName } from "../EnvironmentName";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -366,7 +367,11 @@ export function UsagePriceOverrides({
                       }}
                     >
                       <span className="flex min-w-0 items-center gap-3">
-                        <span className="min-w-0 flex-1 truncate">{environment.label}</span>
+                        <EnvironmentName
+                          environmentId={environment.environmentId}
+                          label={environment.label}
+                          className="flex-1"
+                        />
                         {environment.unavailable ? (
                           <span className="text-xs text-muted-foreground">
                             {environment.unavailable}
