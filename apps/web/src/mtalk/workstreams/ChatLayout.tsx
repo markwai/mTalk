@@ -109,7 +109,7 @@ export function WorkstreamChatLayout({
               </aside>
             ) : null}
             <div
-              className={`min-h-0 flex-1 overflow-auto ${!active ? "group-has-[[data-thread-details-fleet-header]]/ws-main:@min-[1080px]:@max-[1540px]:pr-76" : ""}`}
+              className={`min-h-0 flex-1 overflow-auto ${!active ? "group-has-[[data-thread-details-fleet-header]]/ws-main:@min-[1080px]:@max-[96rem]:pr-76" : ""}`}
               aria-label={gt`Workstream overview`}
             >
               {overview}

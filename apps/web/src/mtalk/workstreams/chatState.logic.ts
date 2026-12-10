@@ -112,6 +112,25 @@ export function recoveredWorkstreamSend(pending: PendingWorkstreamSend) {
   };
 }
 
+export function workstreamMessageRun<
+  R extends Pick<import("@t3tools/contracts").OrchestrationV2Run, "id" | "userMessageId">,
+>(
+  projection: {
+    runs: readonly R[];
+    messages: readonly Pick<
+      import("@t3tools/contracts").OrchestrationV2ConversationMessage,
+      "id" | "runId"
+    >[];
+  },
+  messageId: string | undefined,
+): R | undefined {
+  if (!messageId) return undefined;
+  const matchedRunId = projection.messages.find((m) => m.id === messageId)?.runId;
+  return projection.runs.find(
+    (r) => r.userMessageId === messageId || (matchedRunId != null && r.id === matchedRunId),
+  );
+}
+
 export function workstreamReceiptAnswer(
   projection: {
     runs: readonly Pick<
@@ -125,12 +144,7 @@ export function workstreamReceiptAnswer(
   },
   messageId: string | undefined,
 ) {
-  const matchedRunId = messageId
-    ? projection.messages.find((m) => m.id === messageId)?.runId
-    : undefined;
-  const run = projection.runs.find(
-    (r) => r.userMessageId === messageId || (matchedRunId != null && r.id === matchedRunId),
-  );
+  const run = workstreamMessageRun(projection, messageId);
   return run?.status === "completed" &&
     !projection.runs.some((other) => other.ordinal > run.ordinal)
     ? (projection.messages

@@ -5,9 +5,11 @@ import {
   MessageId,
   ThreadId,
   WorkstreamError,
+  type OrchestrationV2StoredEvent,
   type WorkstreamSend,
   type WorkstreamSendReceipt,
 } from "@t3tools/contracts";
+import { modelSelectionsEqual } from "@t3tools/shared/model";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as Context from "effect/Context";
@@ -228,15 +230,16 @@ export const make = Effect.gen(function* () {
           let targetId: ThreadId;
           let status: WorkstreamSendReceipt["status"];
           const queueOnly = input.followUpBehavior === "queue";
-          const dispatchOptions = queueOnly
-            ? {
-                dispatchMode: { type: "queue_after_active" as const },
-                explicitQueue: true as const,
-              }
-            : {
-                dispatchMode: { type: "start_immediately" as const },
-                deliveryIntent: "auto" as const,
-              };
+          const dispatchModeFor = (queue: boolean) =>
+            queue
+              ? {
+                  dispatchMode: { type: "queue_after_active" as const },
+                  explicitQueue: true as const,
+                }
+              : {
+                  dispatchMode: { type: "start_immediately" as const },
+                  deliveryIntent: "auto" as const,
+                };
           if (route.target === "new" || route.target === "answer") {
             const { projectId, modelSelection, workspaceStrategy } = prepared!;
             targetId = ThreadId.make(`${id}:${route.target}`);
@@ -245,7 +248,8 @@ export const make = Effect.gen(function* () {
               const shell = claimed
                 ? yield* threads.getThreadShell(claimed).pipe(Effect.orElseSucceed(() => null))
                 : null;
-              if (shell && !shell.archivedAt && !shell.deletedAt) targetId = shell.id;
+              const existingLead = shell && !shell.archivedAt && !shell.deletedAt ? shell : null;
+              if (existingLead) targetId = existingLead.id;
               else {
                 yield* threads.dispatch({
                   type: "thread.create",
@@ -301,6 +305,10 @@ export const make = Effect.gen(function* () {
                 tag: `ws-lead:${input.name}`,
                 tagged: true,
               });
+              const leadQueueOnly =
+                queueOnly ||
+                (existingLead !== null &&
+                  !modelSelectionsEqual(modelSelection, existingLead.modelSelection));
               yield* Intake.dispatchCommand(
                 {
                   type: "message.dispatch",
@@ -310,7 +318,7 @@ export const make = Effect.gen(function* () {
                   ...input.message,
                   text: `${input.message.text}\n\n${LEAD_TURN_HINT}`,
                   modelSelection,
-                  ...dispatchOptions,
+                  ...dispatchModeFor(leadQueueOnly),
                   createdBy: "user",
                   creationSource: "web",
                 },
@@ -362,14 +370,18 @@ export const make = Effect.gen(function* () {
               workstreamTargetRefusal(shell, input.name, now);
             const shell = yield* threads.getThreadShell(targetId);
             const accepted = yield* threads.hasReceipt(commandId);
+            // Auto routing keeps the chosen member on its own model/provider. An explicit model
+            // change on a named thread queues behind any active turn so steering never interrupts it.
+            const memberModelSelection =
+              input.target.type === "thread" ? input.modelSelection : undefined;
+            const memberQueueOnly =
+              queueOnly ||
+              (memberModelSelection !== undefined &&
+                shell !== null &&
+                !modelSelectionsEqual(memberModelSelection, shell.modelSelection));
             let refusal = accepted ? undefined : check(shell);
             let modeChanged = false;
-            let storedEvents: readonly {
-              readonly event: {
-                readonly type: string;
-                readonly payload: unknown;
-              };
-            }[] = [];
+            let storedEvents: ReadonlyArray<OrchestrationV2StoredEvent> = [];
             if (!accepted && !refusal) {
               if (
                 input.target.type === "thread" &&
@@ -409,8 +421,8 @@ export const make = Effect.gen(function* () {
                     messageId,
                     threadId: targetId,
                     ...input.message,
-                    modelSelection: input.modelSelection,
-                    ...dispatchOptions,
+                    modelSelection: memberModelSelection,
+                    ...dispatchModeFor(memberQueueOnly),
                     createdBy: "user",
                     creationSource: "web",
                   },
@@ -456,15 +468,11 @@ export const make = Effect.gen(function* () {
               storedEvents.length > 0
                 ? storedEvents.some(
                     ({ event }) =>
-                      event.type === "run.created" &&
-                      typeof event.payload === "object" &&
-                      event.payload !== null &&
-                      "status" in event.payload &&
-                      event.payload.status === "queued",
+                      event.type === "run.created" && event.payload.status === "queued",
                   )
                 : accepted
                   ? replayRun?.status === "queued" && replayRun.id !== shell?.activeRunId
-                  : queueOnly && !!shell?.activeRunId;
+                  : memberQueueOnly && !!shell?.activeRunId;
             status = refusal ? "refused" : queued ? "queued" : "delivered";
             if (refusal) why = refusal;
           }

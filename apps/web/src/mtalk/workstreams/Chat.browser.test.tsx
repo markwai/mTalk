@@ -290,12 +290,20 @@ it.each(["toString", "constructor"])(
   },
 );
 
-it("shows the upper-right fleet header on the overview and hides it while a member pane is open", async () => {
-  await page.viewport(1400, 900);
+it("shows the upper-right fleet header on the overview, pads medium viewports clear of it, and hides it when narrow or when a member pane opens", async () => {
+  await page.viewport(1300, 900);
   await using screen = await render(
     <Layout fleetHeader={<div data-thread-details-fleet-header>Account usage card</div>} />,
   );
   await expect.element(screen.getByText("Account usage card")).toBeVisible();
+  const overview = screen.container.querySelector<HTMLElement>(
+    '[aria-label="Workstream overview"]',
+  )!;
+  expect(Number.parseFloat(getComputedStyle(overview).paddingRight)).toBeGreaterThanOrEqual(280);
+  await page.viewport(900, 900);
+  await expect.element(screen.getByText("Account usage card")).not.toBeVisible();
+  expect(Number.parseFloat(getComputedStyle(overview).paddingRight)).toBe(0);
+  await page.viewport(1300, 900);
   await page.getByRole("button", { name: "Open member" }).click();
   await expect.element(screen.getByText("Member chat")).toBeVisible();
   expect(screen.container.querySelector("[data-thread-details-fleet-header]")).toBeNull();

@@ -1,4 +1,4 @@
-import { workstreamReceiptAnswer } from "./chatState.logic";
+import { workstreamMessageRun, workstreamReceiptAnswer } from "./chatState.logic";
 import { use, useEffect, useRef } from "react";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import type { WorkstreamSend } from "@t3tools/shared/mtalk/workstreamChat";
@@ -39,12 +39,9 @@ export function WorkstreamSentCard({
     open(ref);
   }, [sent.started, sent.status, open, ref]);
   const messageId = sent.forwardId ? `ws:forward:${sent.forwardId}` : sent.messageId;
-  const matchedRunId = messageId
-    ? projection?.projection.messages.find((m) => m.id === messageId)?.runId
+  const matchedRun = projection
+    ? workstreamMessageRun(projection.projection, messageId)
     : undefined;
-  const matchedRun = projection?.projection.runs.find(
-    (r) => r.userMessageId === messageId || (matchedRunId != null && r.id === matchedRunId),
-  );
   const run = projection && messageId ? matchedRun : live ? shell?.latestRun : undefined;
   const answer =
     receipt?.status === "answered" && projection
