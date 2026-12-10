@@ -2,6 +2,8 @@ import {
   PLACEMENT_INSTRUCTIONS,
   BRIEF_INSTRUCTIONS,
   GOAL_INSTRUCTIONS,
+  SUGGEST_INSTRUCTIONS,
+  BUILD_INSTRUCTIONS,
   workstreamRoutePrompt,
   routeCandidates,
 } from "./prompts.ts";
@@ -30,6 +32,12 @@ import {
   type WorkstreamBriefWriteInput,
   type WorkstreamGoalsInput,
   type WorkstreamGoalsResult,
+  type WorkstreamSuggestion,
+  type WorkstreamSuggestionsInput,
+  type WorkstreamSuggestionsResult,
+  type WorkstreamBuildInput,
+  type WorkstreamBuildResult,
+  WORKSTREAM_BUILD_START_LIMIT,
   type WorkstreamBrief,
   type WorkstreamActivity,
   type ThreadPullRequestLink,
@@ -45,6 +53,7 @@ import {
   visiblePrs,
   ownedPr,
   prKey,
+  textFingerprint,
 } from "@t3tools/shared/mtalk/workstreamPlacement";
 import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
 import * as ProviderRegistry from "../../provider/ProviderInstanceRegistry.ts";
@@ -71,6 +80,12 @@ const PlacementOutput = Schema.Struct({
 const GoalOutput = Schema.Struct({
   goals: Schema.Array(Schema.Struct({ key: Schema.String, goal: Schema.String })),
 });
+const BuildOutput = Schema.Struct({
+  name: Schema.String,
+  goal: Schema.String,
+  keys: Schema.Array(Schema.String),
+  start: Schema.Array(Schema.Struct({ title: Schema.String, prompt: Schema.String })),
+});
 const BriefOutput = Schema.Struct({
   goal: Schema.String,
   where: Schema.String,
@@ -82,6 +97,17 @@ const BriefOutput = Schema.Struct({
     }),
   ),
 });
+/** A model's name for a group: an existing name in its stored spelling, or a short valid new one. */
+const modelName = (raw: string, names: readonly string[]) => {
+  const trimmed = raw
+    .replace(/[/\\?#%]/g, " ")
+    .replace(/ +/g, " ")
+    .trim();
+  const existing = names.find((n) => n.toLowerCase() === trimmed.toLowerCase());
+  return validWorkstreamName(trimmed) && (existing || trimmed.length <= 40)
+    ? (existing ?? trimmed)
+    : null;
+};
 /** Only bounded fields reach the model; reviewer names stay out of the prompt. */
 const briefPr = (activity: WorkstreamActivity) => (p: ThreadPullRequestLink) => {
   const s = p.snapshot;
@@ -179,6 +205,12 @@ export class WorkstreamOrganizer extends Context.Service<
     readonly goals: (
       input: WorkstreamGoalsInput,
     ) => Effect.Effect<WorkstreamGoalsResult, WorkstreamError>;
+    readonly suggestions: (
+      input: WorkstreamSuggestionsInput,
+    ) => Effect.Effect<WorkstreamSuggestionsResult, WorkstreamError>;
+    readonly build: (
+      input: WorkstreamBuildInput,
+    ) => Effect.Effect<WorkstreamBuildResult, WorkstreamError>;
   }
 >()("t3/mtalk/workstreams/WorkstreamOrganizer") {}
 
@@ -197,6 +229,7 @@ export const make = Effect.gen(function* () {
   const sendLock = yield* KeyedLock.make<string>();
   const nameLock = yield* KeyedLock.make<string>();
   const goalLock = yield* KeyedLock.make<"goals">();
+  const suggestionLock = yield* KeyedLock.make<"suggestions">();
   const config = yield* ServerConfig.ServerConfig;
   const path = yield* Path.Path;
   const registry = yield* ProviderRegistry.ProviderInstanceRegistry;
@@ -351,19 +384,8 @@ export const make = Effect.gen(function* () {
         if (generated._tag === "Success") {
           const answered = batch.map((t, i) => {
             const group = generated.success.workstreams.find((w) => w.keys.includes(String(i + 1)));
-            let name: string | null = null;
-            let goal = "";
-            if (group) {
-              const trimmed = group.name
-                .replace(/[/\\?#%]/g, " ")
-                .replace(/ +/g, " ")
-                .trim();
-              const existing = names.find((n) => n.toLowerCase() === trimmed.toLowerCase());
-              if (validWorkstreamName(trimmed) && (existing || trimmed.length <= 40)) {
-                name = existing ?? trimmed;
-                goal = group.goal.slice(0, 400);
-              }
-            }
+            const name = group ? modelName(group.name, names) : null;
+            const goal = group && name ? group.goal.slice(0, 400) : "";
             return { t, name, goal };
           });
           // A new workstream needs at least two threads; a lone thread waits for a better fit.
@@ -516,6 +538,187 @@ export const make = Effect.gen(function* () {
       }),
     );
   });
+  const suggestions = Effect.fn("WorkstreamOrganizer.suggestions")(function* (
+    input: WorkstreamSuggestionsInput,
+  ) {
+    const stored = (state: ReturnType<WorkstreamDb["suggestionState"]>) => ({
+      suggestions: state.suggestions,
+      covers: state.covers,
+    });
+    const names = input.existing.map((e) => e.name);
+    const state = yield* store(() =>
+      input.resolve.length
+        ? db.updateSuggestionState((s) => ({
+            ...s,
+            suggestions: s.suggestions.filter((g) => !input.resolve.some((r) => r.id === g.id)),
+            resolved: [
+              ...s.resolved,
+              ...s.suggestions.flatMap((g) => {
+                const resolved = input.resolve.find((r) => r.id === g.id);
+                return resolved
+                  ? [{ name: resolved.name ?? g.name, keys: g.threads.map(threadKey) }]
+                  : [];
+              }),
+            ].slice(-50),
+          }))
+        : db.suggestionState(),
+    );
+    // Too few threads to group needs no model, so it neither waits for the floor nor starts one.
+    const nothing = input.threads.length < (names.length ? 1 : 2);
+    const due = (s: typeof state, now: number) =>
+      input.covers !== "" &&
+      input.covers !== s.covers &&
+      (nothing || s.ranAt === null || now - s.ranAt >= 600_000);
+    if (!due(state, DateTime.toEpochMillis(yield* DateTime.now))) return stored(state);
+    if (nothing)
+      return stored(
+        yield* store(() =>
+          db.updateSuggestionState((s) => ({ ...s, covers: input.covers, suggestions: [] })),
+        ),
+      );
+    // One writer at a time: a second device asking about the same threads finds them written.
+    return yield* suggestionLock.withLock(
+      "suggestions",
+      Effect.gen(function* () {
+        const before = yield* store(() => db.suggestionState());
+        const now = DateTime.toEpochMillis(yield* DateTime.now);
+        const choice = yield* modelStatus();
+        if (!due(before, now) || choice.state !== "ready" || !choice.selection)
+          return stored(before);
+        const keyOf = new Map(input.threads.map((t, i) => [threadKey(t), String(i + 1)]));
+        const present = (groups: readonly { name: string; keys: readonly string[] }[]) =>
+          groups
+            .map((g) => ({ name: g.name, keys: g.keys.flatMap((k) => keyOf.get(k) ?? []) }))
+            .filter((g) => g.keys.length);
+        const generated = yield* generator
+          .generateWorkstreamJson({
+            cwd: path.dirname(config.dbPath),
+            modelSelection: choice.selection,
+            outputSchema: PlacementOutput,
+            prompt: `${SUGGEST_INSTRUCTIONS} Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Previous: ${yield* json(present(before.suggestions.filter((g) => g.source === "model").map((g) => ({ name: g.name, keys: g.threads.map(threadKey) }))))}. Rejected: ${yield* json(present(before.resolved))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40) })))}`,
+          })
+          .pipe(Effect.timeout("90 seconds"), Effect.result);
+        const ranAt = DateTime.toEpochMillis(yield* DateTime.now);
+        // A failed run keeps what the owner is looking at and waits out the floor before retrying.
+        if (generated._tag === "Failure")
+          return stored(yield* store(() => db.updateSuggestionState((s) => ({ ...s, ranAt }))));
+        type Loose = (typeof input.threads)[number];
+        const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+        // Built at write time from the freshly read record of what the owner settled, so a
+        // grouping dismissed while the model ran is still left out.
+        const build = (resolved: typeof before.resolved): WorkstreamSuggestion[] => {
+          const taken = new Set<string>();
+          const groups: {
+            name: string;
+            goal: string;
+            source: WorkstreamSuggestion["source"];
+            members: Loose[];
+          }[] = [];
+          const add = (
+            name: string,
+            goal: string,
+            source: WorkstreamSuggestion["source"],
+            candidates: readonly Loose[],
+          ) => {
+            // The owner's answer holds per thread: a thread is not offered again for a name it was
+            // settled under, and a new effort takes at most one thread from a settled grouping.
+            const apart = source === "model" && !names.includes(name);
+            const used = new Set<number>();
+            const members = candidates.filter((t) => {
+              const key = threadKey(t);
+              if (taken.has(key)) return false;
+              if (resolved.some((r) => same(r.name, name) && r.keys.includes(key))) return false;
+              const records = resolved.flatMap((r, i) => (r.keys.includes(key) ? [i] : []));
+              if (apart && records.some((i) => used.has(i))) return false;
+              for (const i of records) used.add(i);
+              return true;
+            });
+            // One row per name: a project that shares an effort's name joins it.
+            const group = groups.find((g) => same(g.name, name));
+            // A new workstream needs two threads; one thread may join a workstream that exists.
+            if (!group && members.length < (names.includes(name) ? 1 : 2)) return;
+            for (const t of members) taken.add(threadKey(t));
+            if (group) group.members.push(...members);
+            else groups.push({ name, goal, source, members });
+          };
+          for (const group of generated.success.workstreams) {
+            const name = modelName(group.name, names);
+            if (!name) continue;
+            add(
+              name,
+              group.goal.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 200),
+              "model",
+              [...new Set(group.keys)].flatMap((key) => {
+                const t = input.threads[Number(key) - 1];
+                return t && String(Number(key)) === key ? [t] : [];
+              }),
+            );
+          }
+          // What the model left over is gathered by project, so only true one-offs stay loose.
+          const projects = new Map<string, Loose[]>();
+          for (const t of input.threads) {
+            const name = taken.has(threadKey(t)) ? null : modelName(t.project, names);
+            if (name) projects.set(name, [...(projects.get(name) ?? []), t]);
+          }
+          for (const [name, members] of projects) add(name, "", "project", members);
+          return groups.map((g) => ({
+            id: textFingerprint(JSON.stringify([g.name, g.members.map(threadKey).sort()])),
+            name: g.name,
+            goal: g.goal,
+            source: g.source,
+            threads: g.members.map((t) => ({
+              environmentId: t.environmentId,
+              threadId: t.threadId,
+            })),
+          }));
+        };
+        return stored(
+          yield* store(() =>
+            db.updateSuggestionState((s) => ({
+              covers: input.covers,
+              ranAt,
+              resolved: s.resolved,
+              suggestions: build(s.resolved),
+            })),
+          ),
+        );
+      }),
+    );
+  });
+  const build = Effect.fn("WorkstreamOrganizer.build")(function* (input: WorkstreamBuildInput) {
+    const choice = yield* modelStatus();
+    if (choice.state !== "ready" || !choice.selection) return { plan: null };
+    const names = input.existing.map((e) => e.name);
+    const generated = yield* generator
+      .generateWorkstreamJson({
+        cwd: path.dirname(config.dbPath),
+        modelSelection: choice.selection,
+        outputSchema: BuildOutput,
+        prompt: `${BUILD_INSTRUCTIONS} Request: ${yield* json(input.text)}. Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40), workstream: t.workstream })))}`,
+      })
+      .pipe(Effect.timeout("90 seconds"), Effect.result);
+    const name = generated._tag === "Success" ? modelName(generated.success.name, names) : null;
+    if (generated._tag === "Failure" || !name) return { plan: null };
+    return {
+      plan: {
+        name,
+        goal: generated.success.goal.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 200),
+        threads: [...new Set(generated.success.keys)].flatMap((key) => {
+          const t = input.threads[Number(key) - 1];
+          return t && String(Number(key)) === key
+            ? [{ environmentId: t.environmentId, threadId: t.threadId }]
+            : [];
+        }),
+        start: generated.success.start
+          .map((s) => ({
+            title: s.title.replace(/\s+/g, " ").trim().slice(0, 100),
+            prompt: s.prompt.trim().slice(0, 4000),
+          }))
+          .filter((s) => s.prompt)
+          .slice(0, WORKSTREAM_BUILD_START_LIMIT),
+      },
+    };
+  });
   const route = Effect.fn("Workstreams.route")(function* (
     snapshot: WorkstreamSnapshot,
     text: string,
@@ -593,6 +796,8 @@ export const make = Effect.gen(function* () {
     briefRead,
     briefWrite,
     goals,
+    suggestions,
+    build,
     evidence: Effect.fn("WorkstreamOrganizer.evidence")(function* (ids) {
       const records = yield* readEvidence(environmentId, ids).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),

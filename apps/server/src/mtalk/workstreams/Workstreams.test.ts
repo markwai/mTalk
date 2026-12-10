@@ -421,6 +421,27 @@ it.effect(
       const goalPrompts: string[] = [];
       let goalReply: string | null =
         '{"goals":[{"key":"1","goal":"  Ship the\\nfeature "},{"key":"2","goal":""}]}';
+      const buildPrompts: string[] = [];
+      let buildReply: string | null = JSON.stringify({
+        name: "feature",
+        goal: " Ship the\nfeature. ",
+        keys: ["2", "2", "7", "01"],
+        start: [
+          { title: " Write the\nguide ", prompt: " Write the guide. " },
+          { title: "Empty", prompt: " " },
+          ...Array.from({ length: 6 }, (_, i) => ({ title: `T${i}`, prompt: `P${i}` })),
+        ],
+      });
+      const suggestPrompts: string[] = [];
+      let suggestGate: Deferred.Deferred<void> | undefined;
+      const suggestEntered = yield* Deferred.make<void>();
+      let suggestReply: string | null = JSON.stringify({
+        workstreams: [
+          { name: "payments", goal: " Get\npaid. ", keys: ["1", "2", "9"] },
+          { name: "feature", goal: "Ship it", keys: ["3"] },
+          { name: "Alone", goal: "One thread", keys: ["4", "2"] },
+        ],
+      });
       let routeReply = '{"target":"1","why":"It just replied"}';
       const routeEntered = yield* Deferred.make<void>();
       let routingAvailable = true;
@@ -449,6 +470,28 @@ it.effect(
                 detail: "test failure",
               });
             return yield* decodeJsonReply(request, "WorkstreamTest", goalReply);
+          }
+          if (request.prompt.startsWith("The owner describes work")) {
+            buildPrompts.push(request.prompt);
+            if (buildReply === null)
+              return yield* new TextGenerationError({
+                operation: "generateWorkstreamJson",
+                detail: "test failure",
+              });
+            return yield* decodeJsonReply(request, "WorkstreamTest", buildReply);
+          }
+          if (request.prompt.startsWith("Suggest workstreams")) {
+            suggestPrompts.push(request.prompt);
+            if (suggestGate) {
+              yield* Deferred.succeed(suggestEntered, undefined);
+              yield* Deferred.await(suggestGate);
+            }
+            if (suggestReply === null)
+              return yield* new TextGenerationError({
+                operation: "generateWorkstreamJson",
+                detail: "test failure",
+              });
+            return yield* decodeJsonReply(request, "WorkstreamTest", suggestReply);
           }
           calls++;
           if (request.prompt.startsWith("Route Mark")) {
@@ -929,6 +972,122 @@ it.effect(
         goals: [{ environmentId: env, threadId: "t3", goal: "Feature", covers: "a" }],
         labeled: true,
       });
+      // Suggestions: proposed once per fingerprint, never applied, and not proposed again once settled.
+      const loose = (threadId: string, goal: string, project = "App") => ({
+        environmentId: env,
+        threadId: ThreadId.make(threadId),
+        goal,
+        project,
+      });
+      const ask = (covers: string, ids: readonly string[] = []) =>
+        rpc["mtalk.workstreams.suggestions"]({
+          resolve: ids.map((id) => ({ id })),
+          covers,
+          threads: [
+            loose("s1", "Fix refunds"),
+            loose("s2", "Add invoices"),
+            loose("s3", "Polish the feature"),
+            loose("s4", "Rename a file"),
+            loose("s5", "Fix a typo", "Docs"),
+            loose("s6", "Add a page", "Docs"),
+          ],
+          existing: [{ name: "Feature", goal: "Ship it" }],
+        });
+      expect(yield* ask("")).toEqual({ suggestions: [], covers: "" });
+      // Too few threads to group asks no model and does not start the floor.
+      expect(
+        yield* rpc["mtalk.workstreams.suggestions"]({
+          resolve: [],
+          covers: "none",
+          threads: [],
+          existing: [],
+        }),
+      ).toEqual({ suggestions: [], covers: "none" });
+      expect(suggestPrompts).toHaveLength(0);
+      const proposed = yield* ask("a");
+      // Unknown keys are dropped, an existing name keeps its spelling and may take one thread, and a
+      // new name needs two threads that no earlier group took. Leftovers gather by project.
+      expect(
+        proposed.suggestions.map((g) => [
+          g.name,
+          g.goal,
+          g.source,
+          g.threads.map((t) => t.threadId),
+        ]),
+      ).toEqual([
+        ["payments", "Get paid", "model", ["s1", "s2"]],
+        ["Feature", "Ship it", "model", ["s3"]],
+        ["Docs", "", "project", ["s5", "s6"]],
+      ]);
+      expect(proposed.covers).toBe("a");
+      expect(yield* ask("a")).toEqual(proposed);
+      expect(suggestPrompts).toHaveLength(1);
+      // Regrouping waits out a ten-minute floor, then tells the model what the owner turned down.
+      const [payments, feature, docs] = proposed.suggestions;
+      expect((yield* ask("b", [payments!.id])).suggestions).toEqual([feature, docs]);
+      expect(suggestPrompts).toHaveLength(1);
+      yield* TestClock.adjust("10 minutes");
+      // The dismissed pair is gone, which frees its second thread for the group that wanted it.
+      const afterDismiss = yield* ask("b");
+      expect(afterDismiss.covers).toBe("b");
+      expect(
+        afterDismiss.suggestions.map((g) => [g.name, g.threads.map((t) => t.threadId)]),
+      ).toEqual([
+        ["Feature", ["s3"]],
+        ["Alone", ["s4", "s2"]],
+        ["Docs", ["s5", "s6"]],
+      ]);
+      expect(suggestPrompts[1]).toContain('Previous: [{"name":"Feature","keys":["3"]}]');
+      expect(suggestPrompts[1]).toContain('Rejected: [{"name":"payments","keys":["1","2"]}]');
+      // A failed run keeps the suggestions the owner is looking at.
+      suggestReply = null;
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* ask("c", [docs!.id])).toEqual({
+        suggestions: afterDismiss.suggestions.slice(0, 2),
+        covers: "b",
+      });
+      // The owner's answer holds per thread: a new effort takes one thread of a dismissed pair, a
+      // dismissed project keeps its old threads apart, and leftovers are gathered by project.
+      suggestReply = '{"workstreams":[{"name":"Billing","goal":"","keys":["1","2","4"]}]}';
+      yield* TestClock.adjust("10 minutes");
+      const regrouped = yield* ask("d");
+      expect(regrouped.suggestions.map((g) => [g.name, g.threads.map((t) => t.threadId)])).toEqual([
+        ["Billing", ["s1", "s4"]],
+        ["App", ["s2", "s3"]],
+      ]);
+      // A suggestion dismissed while the model runs stays out of what that run writes.
+      suggestGate = yield* Deferred.make<void>();
+      yield* TestClock.adjust("10 minutes");
+      const running = yield* ask("e").pipe(Effect.forkScoped);
+      yield* Deferred.await(suggestEntered);
+      yield* ask("", [regrouped.suggestions[0]!.id]);
+      yield* Deferred.succeed(suggestGate, undefined);
+      expect(
+        (yield* Fiber.join(running)).suggestions.map((g) => [g.name, g.threads.length]),
+      ).toEqual([["App", 4]]);
+      // Build: the plan names real threads only, keeps an existing name's spelling and caps new
+      // threads; nothing is stored or applied, and a failed model gives no plan.
+      const request = {
+        text: "Gather the feature work and write a guide",
+        threads: [
+          { ...loose("b1", "Fix refunds"), workstream: "Billing" },
+          loose("b2", "Polish the feature"),
+        ],
+        existing: [{ name: "Feature", goal: "Ship it" }],
+      };
+      const built = yield* rpc["mtalk.workstreams.build"](request);
+      expect(built.plan).toEqual({
+        name: "Feature",
+        goal: "Ship the feature",
+        threads: [{ environmentId: env, threadId: "b2" }],
+        start: [
+          { title: "Write the guide", prompt: "Write the guide." },
+          ...Array.from({ length: 4 }, (_, i) => ({ title: `T${i}`, prompt: `P${i}` })),
+        ],
+      });
+      expect(buildPrompts[0]).toContain('"workstream":"Billing"');
+      buildReply = null;
+      expect(yield* rpc["mtalk.workstreams.build"](request)).toEqual({ plan: null });
       stall = true;
       const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
       yield* Deferred.await(routeEntered);

@@ -1,5 +1,9 @@
 import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
-import { WORKSTREAM_GOAL_LABEL_LIMIT, WORKSTREAM_GOAL_READ_LIMIT } from "@t3tools/contracts";
+import {
+  WORKSTREAM_GOAL_LABEL_LIMIT,
+  WORKSTREAM_GOAL_READ_LIMIT,
+  WORKSTREAM_SUGGESTION_THREAD_LIMIT,
+} from "@t3tools/contracts";
 import type {
   WorkstreamPrPhase,
   WorkstreamActivity,
@@ -7,6 +11,8 @@ import type {
   WorkstreamDigest,
   WorkstreamGoalLine,
   WorkstreamGoalsInput,
+  WorkstreamSuggestion,
+  WorkstreamSuggestionsInput,
   WorkstreamThread,
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
@@ -29,6 +35,7 @@ import {
   prKey,
   readWorkstreamTag,
   goalFingerprint,
+  textFingerprint,
   ownedPr,
   visiblePrs,
 } from "@t3tools/shared/mtalk/workstreamPlacement";
@@ -769,16 +776,65 @@ export function goalLinePlan(input: {
       .slice(0, WORKSTREAM_GOAL_LABEL_LIMIT),
   };
 }
-/** A goal at any zoom level: a workstream, a thread, or a subagent, all with the same shape. */
+/**
+ * What the organizer may group: open threads the owner has not placed or kept out, each with a
+ * goal line to read. `covers` changes when that set, a goal line or the workstream names change.
+ */
+export function suggestionPlan(input: {
+  readonly ungrouped: readonly WorkstreamThread[];
+  readonly workstreams: readonly Workstream[];
+  readonly goalLines: ReadonlyMap<string, WorkstreamGoalLine>;
+  readonly workstreamGoals: Readonly<Record<string, string | null | undefined>>;
+}): Omit<WorkstreamSuggestionsInput, "resolve"> {
+  const threads = input.ungrouped
+    .filter(
+      (t) =>
+        readWorkstreamTag(t.tags) === undefined &&
+        !t.settledAt &&
+        !t.snoozed &&
+        t.automaticEligible !== false &&
+        input.goalLines.has(threadKey(t)),
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, WORKSTREAM_SUGGESTION_THREAD_LIMIT)
+    .map((t) => ({
+      environmentId: t.environmentId,
+      threadId: t.threadId,
+      goal: input.goalLines.get(threadKey(t))!.goal,
+      project: t.project,
+    }));
+  const existing = input.workstreams
+    .filter((w) => w.section !== "settled")
+    .slice(0, 200)
+    .map((w) => ({ name: w.name, goal: input.workstreamGoals[w.name]?.trim() ?? "" }));
+  return {
+    threads,
+    existing,
+    covers: textFingerprint(
+      JSON.stringify([
+        threads.map((t) => `${threadKey(t)}:${t.goal}`).sort(),
+        existing.map((e) => e.name).sort(),
+      ]),
+    ),
+  };
+}
+/**
+ * A goal at any zoom level: a workstream, a thread, or a subagent, all with the same shape. A
+ * suggested goal is a workstream the organizer proposes and the owner has not accepted.
+ */
 export type GoalNode = {
   readonly key: string;
-  readonly level: "workstream" | "thread" | "subagent";
+  readonly level: "workstream" | "suggested" | "thread" | "subagent";
   /** The goal in the owner's words; the name or title until a line is written. */
   readonly goal: string;
   readonly label: string;
   readonly tone: Tone;
   readonly updatedAt: number;
   readonly workstream?: Workstream;
+  /** `joins` when the name is a workstream that already exists. */
+  readonly suggestion?: Pick<WorkstreamSuggestion, "id" | "name" | "source"> & {
+    readonly joins: boolean;
+  };
   readonly thread?: WorkstreamThread;
   readonly children: readonly GoalNode[];
   /** Finished children left out of `children`. */
@@ -801,6 +857,7 @@ export function goalMap(input: {
   readonly runningSubagents: ReadonlySet<string>;
   /** Parent thread key to the running subagents it counts but does not name. */
   readonly unnamedRunning: ReadonlyMap<string, number>;
+  readonly suggestions?: readonly WorkstreamSuggestion[];
 }) {
   const threadNode = (
     t: WorkstreamThread,
@@ -852,12 +909,40 @@ export function goalMap(input: {
       finished: w.threads.length - open.length,
     };
   };
+  const loose = input.ungrouped.filter((t) => !t.settledAt && !t.snoozed);
+  // A suggestion holds the threads still ungrouped; it goes once too few are left to act on.
+  const held = new Set<string>();
+  const suggested = (input.suggestions ?? []).flatMap((s): GoalNode[] => {
+    const keys = new Set(s.threads.map(threadKey));
+    const members = loose.filter(
+      (t) =>
+        keys.has(threadKey(t)) &&
+        !held.has(threadKey(t)) &&
+        readWorkstreamTag(t.tags) === undefined,
+    );
+    const joins = input.workstreams.some((w) => w.name === s.name);
+    if (members.length < (joins ? 1 : 2)) return [];
+    for (const t of members) held.add(threadKey(t));
+    const children = members.map((t) => threadNode(t, "thread")).sort(byUrgency);
+    return [
+      {
+        key: `sg:${s.id}`,
+        level: "suggested",
+        goal: s.goal.trim() || s.name,
+        label: s.name,
+        tone: children[0]!.tone,
+        updatedAt: Math.max(...children.map((c) => c.updatedAt)),
+        suggestion: { id: s.id, name: s.name, source: s.source, joins },
+        children,
+        finished: 0,
+      },
+    ];
+  });
   return {
     open: [
       ...input.workstreams.filter((w) => w.section !== "settled").map(workstreamNode),
-      ...input.ungrouped
-        .filter((t) => !t.settledAt && !t.snoozed)
-        .map((t) => threadNode(t, "thread")),
+      ...suggested,
+      ...loose.filter((t) => !held.has(threadKey(t))).map((t) => threadNode(t, "thread")),
     ].sort(byUrgency),
     settled: input.workstreams.filter((w) => w.section === "settled").map(workstreamNode),
   };

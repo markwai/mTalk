@@ -46,6 +46,7 @@ import {
   moveTone,
   threadStateLabel,
 } from "./Chrome";
+import { BuildWorkstream } from "./BuildWorkstream";
 import { GoalMap } from "./GoalMap";
 import { OrganizeDialog } from "./OrganizeDialog";
 
@@ -660,6 +661,7 @@ export function WorkstreamPage({
             </>
           ) : (
             <div className="space-y-4">
+              <BuildWorkstream />
               <GoalMap />
               <Panel title={gt`Threads waiting on you`}>
                 <Moves threads={data.needsYou} />

@@ -33,6 +33,8 @@ import {
   workingDaysSince,
   isLocalToday,
   goalLinePlan,
+  goalMap,
+  suggestionPlan,
 } from "./workstreams.ts";
 const decodeTag = Schema.decodeSync(ThreadTag);
 const decodeExistingName = Schema.decodeSync(ExistingWorkstreamName);
@@ -1503,4 +1505,83 @@ it("asks for a goal line only when the owner says something new", () => {
   ]);
   expect(plan({ attempts }).label).toEqual([]);
   expect(plan({ attempts, now: now + 600_000 }).label).toHaveLength(1);
+});
+
+it("folds ungrouped threads under a suggestion until too few are left to act on", () => {
+  const ref = (id: string) => ({ environmentId: env, threadId: ThreadId.make(id) });
+  const line = (id: string, goal: string) =>
+    [JSON.stringify([env, id]), { ...ref(id), goal, covers: "c" }] as const;
+  const loose = [
+    thread("a"),
+    thread("b", { waiting: true }),
+    thread("kept-out", { tags: ["ws:-"] }),
+    thread("no-line"),
+  ];
+  const { workstreams } = groupWorkstreams([thread("member", { tags: ["ws:Billing"] })], [], now);
+  const goalLines = new Map([
+    line("a", "Fix refunds"),
+    line("b", "Add invoices"),
+    line("kept-out", "Chat"),
+  ]);
+  const plan = suggestionPlan({ ungrouped: loose, workstreams, goalLines, workstreamGoals: {} });
+  // Only threads the owner has neither placed nor kept out, and only once they state a goal.
+  expect(plan.threads.map((t) => t.threadId)).toEqual(["a", "b"]);
+  expect(plan.existing).toEqual([{ name: "Billing", goal: "" }]);
+  expect(
+    suggestionPlan({
+      ungrouped: loose.toReversed(),
+      workstreams,
+      goalLines,
+      workstreamGoals: {},
+    }).covers,
+  ).toBe(plan.covers);
+  expect(
+    suggestionPlan({
+      ungrouped: loose,
+      workstreams,
+      goalLines: new Map([...goalLines, line("a", "Rework refunds")]),
+      workstreamGoals: {},
+    }).covers,
+  ).not.toBe(plan.covers);
+  const map = (ungrouped: readonly WorkstreamThread[]) =>
+    goalMap({
+      workstreams,
+      ungrouped,
+      goalLines: new Map(),
+      workstreamGoals: {},
+      subagents: new Map(),
+      runningSubagents: new Set(),
+      unnamedRunning: new Map(),
+      suggestions: [
+        {
+          id: "s1",
+          name: "Payments",
+          goal: "Get paid",
+          source: "model",
+          threads: [ref("a"), ref("b")],
+        },
+        { id: "s2", name: "Billing", goal: "", source: "project", threads: [ref("no-line")] },
+      ],
+    }).open;
+  expect(map(loose).map((n) => [n.level, n.label, n.tone, n.children.map((c) => c.label)])).toEqual(
+    [
+      ["suggested", "Payments", "you", ["b", "a"]],
+      ["workstream", "Billing", "idle", ["member"]],
+      ["suggested", "Billing", "idle", ["no-line"]],
+      ["thread", "kept-out", "idle", []],
+    ],
+  );
+  expect(map(loose).find((n) => n.label === "Billing" && n.suggestion)?.suggestion?.joins).toBe(
+    true,
+  );
+  // Accepting part of a new group leaves one thread, which is a loose thread again.
+  expect(
+    map(loose.filter((t) => t.threadId !== "b"))
+      .filter((n) => n.level !== "workstream")
+      .map((n) => [n.level, n.label]),
+  ).toEqual([
+    ["suggested", "Billing"],
+    ["thread", "a"],
+    ["thread", "kept-out"],
+  ]);
 });

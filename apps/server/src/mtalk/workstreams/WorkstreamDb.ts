@@ -10,12 +10,23 @@ import {
   WorkstreamBrief,
   WorkstreamPlacement,
   WorkstreamGoalLine,
+  WorkstreamSuggestion,
   WorkstreamSendReceipt,
   type WorkstreamActivity,
 } from "@t3tools/contracts";
 
 const decodePlacement = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamPlacement));
 const decodeGoalLine = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamGoalLine));
+/** The current suggestions, what they were written from, and the groupings the owner has settled. */
+const SuggestionState = Schema.Struct({
+  covers: Schema.String,
+  /** When the model last ran; null until it has. */
+  ranAt: Schema.NullOr(Schema.Number),
+  suggestions: Schema.Array(WorkstreamSuggestion),
+  resolved: Schema.Array(Schema.Struct({ name: Schema.String, keys: Schema.Array(Schema.String) })),
+});
+type SuggestionState = typeof SuggestionState.Type;
+const decodeSuggestionState = Schema.decodeUnknownSync(Schema.fromJsonString(SuggestionState));
 const decodeBrief = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamBrief));
 const decodeSnapshot = Schema.decodeUnknownSync(Schema.fromJsonString(WorkstreamSnapshot));
 const decodeSendDecision = Schema.decodeUnknownSync(
@@ -36,6 +47,7 @@ export class WorkstreamDb {
       CREATE TABLE IF NOT EXISTS placements (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS goals (name TEXT PRIMARY KEY, goal TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS goal_lines (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS suggestions (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS briefs (name TEXT PRIMARY KEY, value TEXT);
       CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, attempted_at REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS placement_failures (id INTEGER PRIMARY KEY CHECK(id=1), failures INTEGER NOT NULL, retry_at REAL NOT NULL);
@@ -172,6 +184,22 @@ export class WorkstreamDb {
         "INSERT INTO goal_lines VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
       )
       .run(JSON.stringify([value.environmentId, value.threadId]), JSON.stringify(value));
+  }
+  suggestionState(): SuggestionState {
+    const row = this.#db.prepare("SELECT value FROM suggestions WHERE id=1").get();
+    return row
+      ? decodeSuggestionState(row.value)
+      : { covers: "", ranAt: null, suggestions: [], resolved: [] };
+  }
+  /** Read and write in one synchronous step, so a concurrent caller never sees half an update. */
+  updateSuggestionState(update: (state: SuggestionState) => SuggestionState) {
+    const next = update(this.suggestionState());
+    this.#db
+      .prepare(
+        "INSERT INTO suggestions VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
+      )
+      .run(JSON.stringify(next));
+    return next;
   }
   goal(name: string): string | null {
     const row = this.#db.prepare("SELECT goal FROM goals WHERE name=?").get(name);

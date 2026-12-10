@@ -31,10 +31,15 @@ import { useWorkstreams } from "./hooks";
 export function OrganizeDialog({
   threads,
   rename,
+  suggested,
+  moved,
   close,
 }: {
   threads: readonly WorkstreamThread[];
   rename?: string;
+  /** A suggested name to start from; the dialog then only offers saving. */
+  suggested?: string;
+  moved?: (name: string) => void;
   close: () => void;
 }) {
   const data = useWorkstreams();
@@ -76,7 +81,7 @@ export function OrganizeDialog({
     "Unavailable thread": gt`Unavailable thread`,
     "Offline or read only": gt`Offline or read only`,
   };
-  const [name, setName] = useState(rename ?? "");
+  const [name, setName] = useState(rename ?? suggested ?? "");
   const [merge, setMerge] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<readonly WorkstreamThread[] | null>(null);
@@ -186,6 +191,7 @@ export function OrganizeDialog({
         });
       }
       if (rename && typeof target === "string") void go(target);
+      if (typeof target === "string") moved?.(target);
       close();
     } else
       setFailed(
@@ -351,7 +357,7 @@ export function OrganizeDialog({
           ) : null}
         </div>
         <DialogFooter>
-          {!rename ? (
+          {!rename && suggested === undefined ? (
             <Button
               variant="outline"
               disabled={busy || !canMove}
@@ -363,7 +369,7 @@ export function OrganizeDialog({
               <T>Remove from workstream</T>
             </Button>
           ) : null}
-          {!rename ? (
+          {!rename && suggested === undefined ? (
             <Button
               variant="outline"
               disabled={busy || !canMove}
