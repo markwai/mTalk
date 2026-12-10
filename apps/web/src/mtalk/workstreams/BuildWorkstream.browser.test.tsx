@@ -177,6 +177,22 @@ it("leaves a briefed workstream's goal to its brief, as the organizer does", asy
   expect(useWorkstreamState.getState().goals).toEqual({});
 });
 
+it("says so and changes nothing when the organizer has no usable plan", async () => {
+  setup();
+  mock.build.mockResolvedValueOnce({ _tag: "Success", value: { plan: null } });
+  mock.build.mockResolvedValueOnce({ _tag: "Failure" });
+  await using _screen = await render(<BuildWorkstream />);
+  for (const _ of [0, 1]) {
+    await ask();
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Plan workstream" })).toBeEnabled();
+  }
+  expect(mock.build).toHaveBeenCalledTimes(2);
+  expect(useWorkstreamState.getState().buildDraft).toBeNull();
+  expect(mock.move).not.toHaveBeenCalled();
+  expect(mock.snapshot).not.toHaveBeenCalled();
+});
+
 it("does not start threads in a project whose model is unknown", async () => {
   setup();
   mock.build.mockResolvedValue(plan([{ title: "Write the guide", prompt: "Write the guide." }]));
