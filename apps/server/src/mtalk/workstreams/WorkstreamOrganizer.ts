@@ -391,7 +391,10 @@ export const make = Effect.gen(function* () {
           const answered = batch.map((t, i) => {
             const group = generated.success.workstreams.find((w) => w.keys.includes(String(i + 1)));
             const name = group ? modelName(group.name, names) : null;
-            const goal = group && name ? group.goal.slice(0, 400) : "";
+            const goal =
+              group && name
+                ? group.goal.replace(/\s+/g, " ").trim().replace(/\.$/, "").slice(0, 400)
+                : "";
             return { t, name, goal };
           });
           // A new workstream needs at least two threads; a lone thread waits for a better fit.

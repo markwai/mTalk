@@ -735,7 +735,7 @@ it.effect(
           { name: " feature ", goal: "Existing goal", keys: ["1"] },
           { name: "ungrouped", goal: "Bad", keys: ["2"] },
           { name: 123, goal: "Bad", keys: ["4"] },
-          { name: "  New/\\?#%  name  ", goal: "New goal", keys: ["5", "6"] },
+          { name: "  New/\\?#%  name  ", goal: " New\ngoal. ", keys: ["5", "6"] },
         ],
       });
       const anchor = { ...t, threadId: ThreadId.make("anchor"), tags: ["ws:Feature"] };
@@ -1202,14 +1202,14 @@ it.effect(
       yield* rpc["mtalk.workstreams.snapshot"]({ ...made, goal: "Another", adoptGoal: true });
       expect(yield* builtGoal).toBe("Ship the built thing");
       // Automatic placement adds threads to it without rewording the goal it already has.
-      placementReply = '{"workstreams":[{"name":"Built","goal":"Reworded","keys":["1","2"]}]}';
+      placementReply = '{"workstreams":[{"name":"Built","goal":"Reworded","keys":["1"]}]}';
       yield* TestClock.adjust("1 hour");
       const added = yield* service.place({
-        threads: [makeThread("built-1"), makeThread("built-2")],
+        threads: [makeThread("built-1"), { ...makeThread("built-anchor"), tags: ["ws:Built"] }],
         digests: [],
         accounts: [],
       });
-      expect(added.placements.map((p) => p.name)).toEqual(["Built", "Built"]);
+      expect(added.placements.map((p) => [p.threadId, p.name])).toEqual([["built-1", "Built"]]);
       expect(yield* builtGoal).toBe("Ship the built thing");
       // A workstream with a brief already says what it is for.
       yield* rpc["mtalk.workstreams.brief.write"]({ ...input, name: "Briefed", refresh: true });
