@@ -23866,5 +23866,11 @@
   "ee25a7aad06e36d9": "En uppdatering pågår redan i det här fönstret",
   "b864aa7d6f1c8f49": "Uppdateringar startar om appen och eventuell installerad bakgrundstjänst och avbryter pågående uppgifter och terminaler.",
   "7cfdf0500df9d425": "Uppdatera allt",
-  "8ecaf5e0474f6e49": "Ingen modell är känd för det här projektet ännu. Välj ett annat projekt eller starta en tråd där först."
+  "8ecaf5e0474f6e49": "Ingen modell är känd för det här projektet ännu. Välj ett annat projekt eller starta en tråd där först.",
+  "f602cd741f434ff1": "Could not load update log.",
+  "64579675536418bf": "Hide log",
+  "3a374723d809ce08": "View log",
+  "7682ac78ecd597bc": "Loading update log…",
+  "12be78f00db1b0ab": "No update log recorded on this Mac yet.",
+  "d4e1da87ea9f357f": "latest entries"
 }

@@ -22393,5 +22393,11 @@
   "ee25a7aad06e36d9": "此窗口中已有更新正在运行",
   "b864aa7d6f1c8f49": "更新会重启应用及已安装的后台服务，中断正在运行的任务和终端。",
   "7cfdf0500df9d425": "全部更新",
-  "8ecaf5e0474f6e49": "尚不清楚此项目使用哪个模型。请选择其他项目，或先在该项目中启动一个会话。"
+  "8ecaf5e0474f6e49": "尚不清楚此项目使用哪个模型。请选择其他项目，或先在该项目中启动一个会话。",
+  "f602cd741f434ff1": "Could not load update log.",
+  "64579675536418bf": "Hide log",
+  "3a374723d809ce08": "View log",
+  "7682ac78ecd597bc": "Loading update log…",
+  "12be78f00db1b0ab": "No update log recorded on this Mac yet.",
+  "d4e1da87ea9f357f": "latest entries"
 }

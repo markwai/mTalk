@@ -222,9 +222,25 @@ export async function runMtalkAppUpdates(input: {
 }) {
   const failures = [...(await input.updateProviders())];
   input.startApps(failures);
-  for (const target of input.targets.toSorted((a, b) => Number(a.local) - Number(b.local))) {
+  const remotes = input.targets.filter((target) => !target.local);
+  const locals = input.targets.filter((target) => target.local);
+  await Promise.all(
+    remotes.map(async (target) => {
+      input.startApp(target, false);
+      const outcome = await input.applyAndWait(target, () => input.startApp(target, true));
+      if (outcome.failure) {
+        failures.push({
+          environmentId: target.environmentId,
+          label: target.label,
+          message: outcome.failure,
+        });
+      }
+      input.settleApp(target, [...failures], outcome);
+    }),
+  );
+  for (const target of locals) {
     let outcome: AppUpdateOutcome;
-    if (target.local && failures.length > 0) {
+    if (failures.length > 0) {
       outcome = { started: false, failure: m(msg("not started because earlier updates failed")) };
     } else {
       input.startApp(target, false);
@@ -236,7 +252,7 @@ export async function runMtalkAppUpdates(input: {
         label: target.label,
         message: outcome.failure,
       });
-    input.settleApp(target, failures, outcome);
+    input.settleApp(target, [...failures], outcome);
   }
   return failures;
 }

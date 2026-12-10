@@ -3825,6 +3825,7 @@ export const layerWsRpc = (
           withProfile((profile) => profile.mintRemotePairing(input)),
         [WS_METHODS.mtalkUpdateCheck]: () => withUpdate((updater) => updater.check()),
         [WS_METHODS.mtalkUpdateApply]: (input) => withUpdate((updater) => updater.apply(input)),
+        [WS_METHODS.mtalkUpdateLog]: () => withUpdate((updater) => updater.getLog()),
         [WS_METHODS.toolsAgentMcpServers]: () => agentMcpServers.list,
         [WS_METHODS.toolsList]: Effect.fnUntraced(function* (input) {
           const thread =

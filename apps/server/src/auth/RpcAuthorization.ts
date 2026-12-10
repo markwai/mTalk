@@ -142,6 +142,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.mtalkTunnelStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkProfileStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.mtalkUpdateCheck]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkUpdateLog]: AuthDiagnosticsReadScope,
   // Moving a thread drives the linked environment through this one's link.
   [WS_METHODS.threadHandoffOptions]: AuthOrchestrationReadScope,
   [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,

@@ -77,5 +77,9 @@ export function createMtalkRemoteEnvironmentAtoms<R, E>(
       label: "mtalk:update:apply",
       tag: WS_METHODS.mtalkUpdateApply,
     }),
+    updateLog: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:update:log",
+      tag: WS_METHODS.mtalkUpdateLog,
+    }),
   };
 }

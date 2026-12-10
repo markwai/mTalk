@@ -24144,5 +24144,11 @@
   "ee25a7aad06e36d9": "Une mise à jour est déjà en cours dans cette fenêtre",
   "b864aa7d6f1c8f49": "Les mises à jour redémarrent l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours.",
   "7cfdf0500df9d425": "Tout mettre à jour",
-  "8ecaf5e0474f6e49": "Aucun modèle n'est encore connu pour ce projet. Choisissez un autre projet ou démarrez-y d'abord un fil."
+  "8ecaf5e0474f6e49": "Aucun modèle n'est encore connu pour ce projet. Choisissez un autre projet ou démarrez-y d'abord un fil.",
+  "f602cd741f434ff1": "Could not load update log.",
+  "64579675536418bf": "Hide log",
+  "3a374723d809ce08": "View log",
+  "7682ac78ecd597bc": "Loading update log…",
+  "12be78f00db1b0ab": "No update log recorded on this Mac yet.",
+  "d4e1da87ea9f357f": "latest entries"
 }

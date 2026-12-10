@@ -133,6 +133,7 @@ import {
   MtalkUpdateApplyInput,
   MtalkUpdateApplyResult,
   MtalkUpdateCheckResult,
+  MtalkUpdateLogResult,
 } from "./mtalk/remote.ts";
 import {
   ProviderAuthCancelInput,
@@ -2998,6 +2999,12 @@ const WsMtalkUpdateApplyRpc = Rpc.make(WS_METHODS.mtalkUpdateApply, {
   error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
 });
 
+const WsMtalkUpdateLogRpc = Rpc.make(WS_METHODS.mtalkUpdateLog, {
+  payload: Schema.Struct({}),
+  success: MtalkUpdateLogResult,
+  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+});
+
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "t3/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -3318,4 +3325,5 @@ export const WsRpcGroup = RpcGroup.make(
   WsMtalkProfileMintRemotePairingRpc,
   WsMtalkUpdateCheckRpc,
   WsMtalkUpdateApplyRpc,
+  WsMtalkUpdateLogRpc,
 ).middleware(RpcScopeAuthorization);

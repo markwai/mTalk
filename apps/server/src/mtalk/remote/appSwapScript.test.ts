@@ -13,14 +13,45 @@ const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../../../../..");
 
 // Stand-ins for the macOS commands the swap calls; each logs its call.
 const STUBS: Record<string, string> = {
+  sleep: `[ "$STUB_FAST_SLEEP" = 1 ] && exit 0; exec /bin/sleep "$@"`,
   lsappinfo: `case "$*" in
   *com.apple.dock*) [ "$STUB_DESKTOP" = 1 ] && echo ' pid = 652 !cgsConnection' ;;
-  *com.markwai.mtalk*) [ -n "$STUB_GUI_PID" ] && echo ' pid = '"$STUB_GUI_PID"' !cgsConnection' ;;
+  *com.markwai.mtalk*)
+    if [ -f "$STUB_NEW_PID_FILE" ]; then
+      new_pid="$(cat "$STUB_NEW_PID_FILE")"
+      if [ -n "$new_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
+        echo ' pid = '"$new_pid"' !cgsConnection'
+        exit 0
+      fi
+    fi
+    if [ -n "$STUB_GUI_PID" ]; then
+      if kill -0 "$STUB_GUI_PID" 2>/dev/null; then
+        echo ' pid = '"$STUB_GUI_PID"' !cgsConnection'
+      elif [ -f "$STUB_LS_LAG_FILE" ]; then
+        rem="$(cat "$STUB_LS_LAG_FILE")"
+        if [ "$rem" -gt 0 ]; then
+          echo $((rem - 1)) >"$STUB_LS_LAG_FILE"
+          echo ' pid = '"$STUB_GUI_PID"' !cgsConnection'
+        fi
+      fi
+    fi
+    ;;
 esac
 exit 0`,
-  osascript: `echo osascript >>"$STUB_LOG"; [ -n "$STUB_GUI_PID" ] && kill "$STUB_GUI_PID"; exit 0`,
+  osascript: `echo osascript >>"$STUB_LOG"
+if [ "$STUB_IGNORE_QUIT" != 1 ] && [ -n "$STUB_GUI_PID" ]; then kill "$STUB_GUI_PID" 2>/dev/null || true; fi
+exit 0`,
   launchctl: `echo "launchctl $1" >>"$STUB_LOG"; [ "$1" = print ] && exit "$STUB_SERVICE_PRINT"; exit 0`,
-  open: `echo open >>"$STUB_LOG"`,
+  open: `if [ "$1" = "-n" ]; then echo "open -n" >>"$STUB_LOG"; else echo open >>"$STUB_LOG"; fi
+count=0
+if [ -f "$STUB_OPEN_COUNT_FILE" ]; then count="$(cat "$STUB_OPEN_COUNT_FILE")"; fi
+count=$((count + 1))
+echo "$count" >"$STUB_OPEN_COUNT_FILE"
+if [ "$count" -gt "$STUB_OPEN_NOOP_COUNT" ]; then
+  /bin/sleep 60 >/dev/null 2>&1 &
+  echo $! >"$STUB_NEW_PID_FILE"
+fi
+exit 0`,
   xattr: "exit 0",
   ditto: `cp -R "$1" "$2"`,
   // Fails only moving the new bundle into place, not the rollback.
@@ -33,8 +64,15 @@ function runSwap(options: {
   readonly reopen: "always" | "if-running" | "never";
   readonly desktop?: boolean;
   readonly failInstall?: boolean;
+  readonly ignoreQuit?: boolean;
+  readonly lsLagPolls?: number;
+  readonly openNoopCount?: number;
 }) {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-test-"));
+  const newPidFile = NodePath.join(root, "new-gui.pid");
+  const openCountFile = NodePath.join(root, "open-count");
+  const lsLagFile = NodePath.join(root, "ls-lag");
+  let guiPid = "";
   try {
     const bin = NodePath.join(root, "bin");
     NodeFS.mkdirSync(bin);
@@ -48,11 +86,25 @@ function runSwap(options: {
     NodeFS.mkdirSync(sourceApp, { recursive: true });
     NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
     // Orphaned, so the shell reaps it once killed and `kill -0` sees it gone.
-    const guiPid = options.running
-      ? NodeChildProcess.execFileSync("/bin/sh", ["-c", "sleep 60 >/dev/null 2>&1 & echo $!"], {
-          encoding: "utf8",
-        }).trim()
+    guiPid = options.running
+      ? NodeChildProcess.execFileSync(
+          "/bin/sh",
+          ["-c", "trap '' TERM; /bin/sleep 60 >/dev/null 2>&1 & echo $!"],
+          { encoding: "utf8" },
+        ).trim()
       : "";
+    if (options.running && !options.ignoreQuit) {
+      // Keep default SIGTERM behavior when osascript should quit it normally.
+      try {
+        process.kill(Number(guiPid), "SIGKILL");
+      } catch {}
+      guiPid = NodeChildProcess.execFileSync(
+        "/bin/sh",
+        ["-c", "/bin/sleep 60 >/dev/null 2>&1 & echo $!"],
+        { encoding: "utf8" },
+      ).trim();
+    }
+    if (options.lsLagPolls) NodeFS.writeFileSync(lsLagFile, String(options.lsLagPolls));
     const log = NodePath.join(root, "calls.log");
     NodeFS.writeFileSync(log, "");
     // An exported variable of the same name must never pick what the swap replaces or deletes.
@@ -77,19 +129,19 @@ function runSwap(options: {
           UPDATE_TMP_DIR: victim,
           STUB_LOG: log,
           STUB_GUI_PID: guiPid,
+          STUB_NEW_PID_FILE: newPidFile,
+          STUB_OPEN_COUNT_FILE: openCountFile,
+          STUB_LS_LAG_FILE: lsLagFile,
+          STUB_OPEN_NOOP_COUNT: String(options.openNoopCount ?? 0),
+          STUB_IGNORE_QUIT: options.ignoreQuit ? "1" : "0",
+          STUB_FAST_SLEEP:
+            options.ignoreQuit || options.lsLagPolls || options.openNoopCount ? "1" : "0",
           STUB_DESKTOP: options.desktop === false ? "0" : "1",
           STUB_SERVICE_PRINT: "0",
           STUB_FAIL_INSTALL: options.failInstall ? "1" : "0",
         },
       },
     );
-    if (guiPid) {
-      try {
-        process.kill(Number(guiPid), "SIGKILL");
-      } catch {
-        // Already quit by the osascript stub.
-      }
-    }
     return {
       status: result.status,
       output: result.stdout + result.stderr,
@@ -103,6 +155,18 @@ function runSwap(options: {
       ),
     };
   } finally {
+    for (const pidText of [
+      guiPid,
+      NodeFS.existsSync(newPidFile) ? NodeFS.readFileSync(newPidFile, "utf8").trim() : "",
+    ]) {
+      if (pidText) {
+        try {
+          process.kill(Number(pidText), "SIGKILL");
+        } catch {
+          // Already exited.
+        }
+      }
+    }
     NodeFS.rmSync(root, { recursive: true, force: true });
   }
 }
@@ -112,8 +176,49 @@ it("quits only the open app, swaps the bundle, restarts the service and reopens"
   expect(run.status, run.output).toBe(0);
   expect(run.version).toBe("new");
   expect(run.calls).toEqual(["osascript", "launchctl print", "launchctl kickstart", "open"]);
+  expect(run.output).toContain("mTalk relaunched (pid");
   expect(run.leftovers).toEqual([]);
   expect(run.victimIntact).toBe(true);
+});
+
+it("waits for LaunchServices to clear and retries open until a new pid registers", () => {
+  const run = runSwap({ running: true, reopen: "always", lsLagPolls: 3, openNoopCount: 2 });
+  expect(run.status, run.output).toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.calls).toEqual([
+    "osascript",
+    "launchctl print",
+    "launchctl kickstart",
+    "open",
+    "open",
+    "open",
+  ]);
+  expect(run.output).toContain("mTalk relaunched (pid");
+});
+
+it("force-kills an app that ignores quit, waits for exit, and relaunches", () => {
+  const run = runSwap({ running: true, reopen: "always", ignoreQuit: true });
+  expect(run.status, run.output).toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.output).toContain("sending SIGKILL");
+  expect(run.output).toContain("mTalk relaunched (pid");
+});
+
+it("tries open -n on the final attempt and fails cleanly if no new pid ever appears", () => {
+  const run = runSwap({ running: true, reopen: "always", openNoopCount: 10 });
+  expect(run.status).not.toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.calls).toEqual([
+    "osascript",
+    "launchctl print",
+    "launchctl kickstart",
+    "open",
+    "open",
+    "open",
+    "open -n",
+  ]);
+  expect(run.output).toContain("Couldn't reopen mTalk");
+  expect(run.output).toContain("The new mTalk is installed, but a step after that failed");
 });
 
 it("leaves a closed app closed unless told to reopen it", () => {

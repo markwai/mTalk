@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import { GitPreparePullRequestThreadInput, GitRunStackedActionInput } from "./git.ts";
 import {
   AuthAccessWriteScope,
+  AuthDiagnosticsReadScope,
   AuthEnvironmentMaintainScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -157,6 +158,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkProfileRejoinFleet]: AuthAccessWriteScope,
   [WS_METHODS.mtalkProfileMintRemotePairing]: AuthAccessWriteScope,
   [WS_METHODS.mtalkUpdateApply]: AuthAccessWriteScope,
+  [WS_METHODS.mtalkUpdateLog]: AuthDiagnosticsReadScope,
 } as const;
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 

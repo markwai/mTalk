@@ -1,5 +1,6 @@
 import { needsFleetConnection } from "@t3tools/client-runtime/mtalk/usage/fleet";
 import { FleetUsage } from "./usage/FleetUsage";
+import { MtalkFleetLogToggle } from "./MtalkUpdateLogPanel";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import type {
   EnvironmentId,
@@ -1231,74 +1232,87 @@ export function RemoteFleetPanel() {
                     profile.autoLinkStatuses?.find(
                       (entry) => entry.environmentId === env.environmentId,
                     ) ?? null;
+                  const isConnected = connectedEnvironments.some(
+                    (entry) =>
+                      entry.environmentId === env.environmentId &&
+                      entry.connection.phase === "connected",
+                  );
                   return (
                     <div
                       key={env.environmentId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card/50 px-3 py-2"
+                      className="space-y-2 rounded-md border border-border bg-card/50 px-3 py-2"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-foreground">
-                          {env.label}{" "}
-                          <span className="font-normal text-muted-foreground">
-                            ({env.platform}){isSelf ? ` · ${gt`This Mac`}` : ""}
-                          </span>
-                        </p>
-                        <p className="truncate font-mono text-2xs text-muted-foreground">
-                          {bestEndpoint
-                            ? `${bestEndpoint.kind}: ${bestEndpoint.url}`
-                            : gt`No endpoints`}
-                        </p>
-                        {!isSelf && autoLinkStatus?.reason ? (
-                          <p
-                            className={`text-2xs ${
-                              autoLinkStatus.state === "error"
-                                ? "text-destructive"
-                                : "text-muted-foreground"
-                            }`}
-                          >
-                            {autoLinkStatus.reason}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-medium text-foreground">
+                            {env.label}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              ({env.platform}){isSelf ? ` · ${gt`This Mac`}` : ""}
+                            </span>
                           </p>
-                        ) : null}
-                        <FleetUsage
-                          environmentId={env.environmentId}
-                          writerId={primaryEnvironmentId}
-                        />
-                      </div>
+                          <p className="truncate font-mono text-2xs text-muted-foreground">
+                            {bestEndpoint
+                              ? `${bestEndpoint.kind}: ${bestEndpoint.url}`
+                              : gt`No endpoints`}
+                          </p>
+                          {!isSelf && autoLinkStatus?.reason ? (
+                            <p
+                              className={`text-2xs ${
+                                autoLinkStatus.state === "error"
+                                  ? "text-destructive"
+                                  : "text-muted-foreground"
+                              }`}
+                            >
+                              {autoLinkStatus.reason}
+                            </p>
+                          ) : null}
+                          <FleetUsage
+                            environmentId={env.environmentId}
+                            writerId={primaryEnvironmentId}
+                          />
+                        </div>
 
-                      <div className="flex items-center gap-1.5">
-                        {alreadySaved ? null : (
+                        <div className="flex items-center gap-1.5">
+                          {alreadySaved ? null : (
+                            <Button
+                              size="xs"
+                              disabled={
+                                connectingEnvId === env.environmentId || env.endpoints.length === 0
+                              }
+                              onClick={() => void handleConnectDiscovered(env)}
+                            >
+                              <Link2Icon className="size-3.5" />
+                              {connectingEnvId === env.environmentId ? (
+                                <T>Connecting…</T>
+                              ) : (
+                                <T>Connect</T>
+                              )}
+                            </Button>
+                          )}
+
                           <Button
                             size="xs"
-                            disabled={
-                              connectingEnvId === env.environmentId || env.endpoints.length === 0
-                            }
-                            onClick={() => void handleConnectDiscovered(env)}
+                            variant="destructive-outline"
+                            disabled={removingEnvId === env.environmentId}
+                            onClick={() => void handleRemoveFleetMac(env.environmentId, env.label)}
                           >
-                            <Link2Icon className="size-3.5" />
-                            {connectingEnvId === env.environmentId ? (
-                              <T>Connecting…</T>
+                            <Trash2Icon className="size-3.5" />
+                            {removingEnvId === env.environmentId ? (
+                              <T>Removing…</T>
+                            ) : isSelf ? (
+                              <T>Remove this Mac from fleet</T>
                             ) : (
-                              <T>Connect</T>
+                              <T>Remove</T>
                             )}
                           </Button>
-                        )}
-
-                        <Button
-                          size="xs"
-                          variant="destructive-outline"
-                          disabled={removingEnvId === env.environmentId}
-                          onClick={() => void handleRemoveFleetMac(env.environmentId, env.label)}
-                        >
-                          <Trash2Icon className="size-3.5" />
-                          {removingEnvId === env.environmentId ? (
-                            <T>Removing…</T>
-                          ) : isSelf ? (
-                            <T>Remove this Mac from fleet</T>
-                          ) : (
-                            <T>Remove</T>
-                          )}
-                        </Button>
+                        </div>
                       </div>
+                      {env.platform === "darwin" && alreadySaved ? (
+                        <MtalkFleetLogToggle
+                          environmentId={env.environmentId}
+                          connected={isConnected}
+                        />
+                      ) : null}
                     </div>
                   );
                 })}

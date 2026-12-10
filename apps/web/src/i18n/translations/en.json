@@ -23721,5 +23721,11 @@
   "ee25a7aad06e36d9": "An update is already running in this window",
   "b864aa7d6f1c8f49": "Updates restart the app and any installed background service, interrupting running turns and terminals.",
   "7cfdf0500df9d425": "Update everything",
-  "8ecaf5e0474f6e49": "No model is known for this project yet. Pick another project, or start a thread there first."
+  "8ecaf5e0474f6e49": "No model is known for this project yet. Pick another project, or start a thread there first.",
+  "f602cd741f434ff1": "Could not load update log.",
+  "64579675536418bf": "Hide log",
+  "3a374723d809ce08": "View log",
+  "7682ac78ecd597bc": "Loading update log…",
+  "12be78f00db1b0ab": "No update log recorded on this Mac yet.",
+  "d4e1da87ea9f357f": "latest entries"
 }

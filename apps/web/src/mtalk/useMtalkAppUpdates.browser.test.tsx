@@ -20,6 +20,7 @@ import {
 import { toastManager } from "~/components/ui/toast";
 import { mtalkRemoteEnvironment } from "./remoteState";
 import { MtalkAppUpdateSection } from "./MtalkAppUpdateSection";
+import { MtalkFleetLogToggle } from "./MtalkUpdateLogPanel";
 import { useMtalkAppUpdates } from "./useMtalkAppUpdates";
 import {
   mtalkAppChecksAtom,
@@ -60,11 +61,21 @@ vi.mock("~/state/session", async (original) => {
   const real = await original<typeof import("~/state/session")>();
   const { Atom } = await import("effect/reactivity");
   const { appAtomRegistry } = await import("~/rpc/atomRegistry");
+  const { useAtomValue } = await import("@effect/atom-react");
   const states = Atom.make<ReadonlyArray<AsyncResult.AsyncResult<AuthSessionState, unknown>>>(
     [],
   ).pipe(Atom.keepAlive);
   mocks.setSessions = (value) => appAtomRegistry.set(states, value);
-  return { ...real, environmentSessionStatesAtom: () => states };
+  return {
+    ...real,
+    environmentSessionStatesAtom: () => states,
+    useEnvironmentScope: (environmentId: EnvironmentId | null, scope: string) => {
+      const list = useAtomValue(states);
+      const index = mocks.environments.findIndex((env) => env.environmentId === environmentId);
+      const state = index >= 0 ? list[index] : undefined;
+      return state ? real.sessionHasScope(state, scope as never) : false;
+    },
+  };
 });
 vi.mock("~/state/primaryEnvironment", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -747,3 +758,38 @@ it.each([false, true])(
     expect(isMtalkAppUpdateBusy()).toBe(false);
   },
 );
+
+it("loads and renders a remote Mac's update log when diagnostics scope is granted and hides it when denied", async () => {
+  setup(["remote"]);
+  mocks.setSessions([session(["access:write", "diagnostics:read"])]);
+  mocks.command.mockResolvedValue(
+    AsyncResult.success({
+      current: check.current,
+      logPath: "~/.mtalk/userdata/logs/mtalk-update.log",
+      exists: true,
+      truncated: false,
+      content: "[2026-12-10 12:00:00] ==> mTalk relaunched (pid 78372).",
+      updatedAt: "2026-12-10T20:00:00.000Z",
+    }),
+  );
+  await using screen = await render(
+    <Wrapper>
+      <MtalkFleetLogToggle environmentId={EnvironmentId.make("remote")} connected={true} />
+    </Wrapper>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "View log" }));
+  await expect
+    .element(screen.getByText("[2026-12-10 12:00:00] ==> mTalk relaunched (pid 78372)."))
+    .toBeVisible();
+  expect(mocks.command).toHaveBeenCalledWith(
+    appAtomRegistry,
+    mtalkRemoteEnvironment.updateLog,
+    { environmentId: EnvironmentId.make("remote"), input: {} },
+    expect.objectContaining({ reportFailure: false }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Hide log" }));
+  await expect.element(screen.getByRole("button", { name: "View log" })).toBeVisible();
+
+  mocks.setSessions([session(["access:write"])]);
+  await expect.element(screen.getByRole("button", { name: "View log" })).not.toBeInTheDocument();
+});

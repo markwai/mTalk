@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
+import { MtalkUpdateLogInline } from "~/mtalk/MtalkUpdateLogPanel";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentUpdateStatesAtom } from "~/state/server";
 import { useServerUpdate } from "../ServerUpdateAction";
@@ -96,6 +97,15 @@ export function SidebarUpdateCapsule({
   const now = useNow(run.phase === "countdown" ? 1_000 : hasActiveMachine ? 30_000 : null);
   const gt = useGT();
   const m = useMessages();
+  const [openLogEnvId, setOpenLogEnvId] = useState<string | null>(null);
+  const hasOpenLog =
+    openLogEnvId !== null &&
+    machines.some(
+      ({ machine, status }) =>
+        machine.environmentId === openLogEnvId &&
+        machine.appTag !== undefined &&
+        status === "failed",
+    );
   const view = describeUpdateCapsule(run, machines, local, now, m);
   const updateServer = useServerUpdate();
   const failed = machines.some(({ status }) => status === "failed");
@@ -182,7 +192,7 @@ export function SidebarUpdateCapsule({
           {restartSeconds !== null ? m(msg`${{ seconds: restartSeconds }}s`) : icon}
         </span>
       </div>
-      <PopoverPopup side="top" align="end" padding="compact" width="sm">
+      <PopoverPopup side="top" align="end" padding="compact" width={hasOpenLog ? "lg" : "sm"}>
         <div className="flex flex-col gap-1 text-xs">
           {run.localVersion !== null ? (
             <div className="flex items-center justify-between gap-3">
@@ -221,6 +231,17 @@ export function SidebarUpdateCapsule({
               </div>
               {machine.failure !== null ? (
                 <span className="break-words text-muted-foreground">{machine.failure}</span>
+              ) : null}
+              {machine.appTag !== undefined && status === "failed" ? (
+                <MtalkUpdateLogInline
+                  environmentId={machine.environmentId}
+                  connected={
+                    current.find((entry) => entry.environmentId === machine.environmentId)
+                      ?.connected ?? false
+                  }
+                  open={openLogEnvId === machine.environmentId}
+                  onOpenChange={(next) => setOpenLogEnvId(next ? machine.environmentId : null)}
+                />
               ) : null}
             </div>
           ))}

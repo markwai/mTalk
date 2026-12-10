@@ -24046,5 +24046,11 @@
   "ee25a7aad06e36d9": "Ya hay una actualización en curso en esta ventana",
   "b864aa7d6f1c8f49": "Las actualizaciones reinician la aplicación y cualquier servicio en segundo plano instalado, e interrumpen las tareas y terminales en ejecución.",
   "7cfdf0500df9d425": "Actualizar todo",
-  "8ecaf5e0474f6e49": "Todavía no se conoce ningún modelo para este proyecto. Elige otro proyecto o inicia primero un hilo allí."
+  "8ecaf5e0474f6e49": "Todavía no se conoce ningún modelo para este proyecto. Elige otro proyecto o inicia primero un hilo allí.",
+  "f602cd741f434ff1": "Could not load update log.",
+  "64579675536418bf": "Hide log",
+  "3a374723d809ce08": "View log",
+  "7682ac78ecd597bc": "Loading update log…",
+  "12be78f00db1b0ab": "No update log recorded on this Mac yet.",
+  "d4e1da87ea9f357f": "latest entries"
 }

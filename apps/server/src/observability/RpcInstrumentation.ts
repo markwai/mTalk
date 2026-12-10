@@ -289,6 +289,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.mtalkProfileMintRemotePairing]: "fleet",
   [WS_METHODS.mtalkUpdateCheck]: "fleet",
   [WS_METHODS.mtalkUpdateApply]: "fleet",
+  [WS_METHODS.mtalkUpdateLog]: "fleet",
   [WS_METHODS.vcsRefreshStatus]: "vcs",
   [WS_METHODS.vcsPull]: "git",
   [WS_METHODS.gitRunStackedAction]: "vcs",

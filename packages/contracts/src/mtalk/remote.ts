@@ -25,6 +25,7 @@ export const MTALK_REMOTE_WS_METHODS = {
   mtalkProfileMintRemotePairing: "mtalk.profile.mintRemotePairing",
   mtalkUpdateCheck: "mtalk.update.check",
   mtalkUpdateApply: "mtalk.update.apply",
+  mtalkUpdateLog: "mtalk.update.log",
 } as const;
 
 export const MtalkTunnelRuntimePhase = Schema.Literals([
@@ -266,6 +267,16 @@ export const MtalkUpdateApplyResult = Schema.Struct({
   message: Schema.String,
 });
 export type MtalkUpdateApplyResult = typeof MtalkUpdateApplyResult.Type;
+
+export const MtalkUpdateLogResult = Schema.Struct({
+  current: MtalkBuildInfo,
+  logPath: Schema.String,
+  exists: Schema.Boolean,
+  truncated: Schema.Boolean,
+  content: Schema.String,
+  updatedAt: Schema.NullOr(Schema.String),
+});
+export type MtalkUpdateLogResult = typeof MtalkUpdateLogResult.Type;
 
 export class MtalkRemoteError extends Schema.TaggedError<MtalkRemoteError>()("MtalkRemoteError", {
   message: Schema.String,

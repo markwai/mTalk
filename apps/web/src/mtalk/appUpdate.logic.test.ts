@@ -430,7 +430,7 @@ describe("app update runner", () => {
 });
 
 it.each(["providers", "remote", "none"])(
-  "runs providers and remotes serially and gates this Mac on %s failures",
+  "runs remotes in parallel after providers and gates this Mac on %s failures",
   async (failureAt) => {
     const events: string[] = [];
     const providerFailure = {
@@ -464,7 +464,8 @@ it.each(["providers", "remote", "none"])(
       settleApp: settle,
     });
     await Promise.resolve();
-    expect(events).toEqual(["providers", "Remote"]);
+    // Both remotes start concurrently while the first is still in flight; this Mac waits for both.
+    expect(events).toEqual(["providers", "Remote", "Remote 2"]);
     applying.resolve({ started: true, failure: failureAt === "remote" ? "remote rollback" : null });
     const failures = await run;
     expect(events).toEqual(
