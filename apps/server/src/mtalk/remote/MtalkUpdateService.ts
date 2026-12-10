@@ -294,6 +294,16 @@ export function prepareSwapLogPath(logPath: string): string {
   }
 }
 
+function sliceUtf8Tail(buf: Buffer, maxBytes: number): string {
+  if (buf.length <= maxBytes) return buf.toString("utf8");
+  let start = buf.length - maxBytes;
+  // Advance past UTF-8 continuation bytes (10xxxxxx) so slicing never splits a multi-byte character.
+  while (start < buf.length && (buf[start]! & 0xc0) === 0x80) {
+    start += 1;
+  }
+  return buf.subarray(start).toString("utf8");
+}
+
 function readTailText(
   logPath: string,
   size: number,
@@ -309,9 +319,11 @@ function readTailText(
         MAX_TAIL_READ_BYTES,
         size - MAX_TAIL_READ_BYTES,
       );
-      let text = buf.subarray(0, bytesRead).toString("utf8");
+      let text = sliceUtf8Tail(buf.subarray(0, bytesRead), MAX_TAIL_READ_BYTES);
       const firstNewline = text.indexOf("\n");
-      if (firstNewline >= 0) text = text.slice(firstNewline + 1);
+      if (firstNewline >= 0 && firstNewline < text.length - 1) {
+        text = text.slice(firstNewline + 1);
+      }
       return { text, clipped: true };
     } finally {
       NodeFS.closeSync(fd);
@@ -346,11 +358,7 @@ export function readSwapLogSnapshot(
         const nextBytes = Buffer.byteLength(line, "utf8") + (kept.length > 0 ? 1 : 0);
         if (bytes + nextBytes > MAX_READ_LOG_BYTES) {
           if (kept.length === 0) {
-            kept.push(
-              Buffer.from(line, "utf8")
-                .subarray(Math.max(0, Buffer.byteLength(line, "utf8") - MAX_READ_LOG_BYTES))
-                .toString("utf8"),
-            );
+            kept.push(sliceUtf8Tail(Buffer.from(line, "utf8"), MAX_READ_LOG_BYTES));
           }
           break;
         }
@@ -580,23 +588,23 @@ async function downloadToFile(
   archiveName: string,
   signal?: AbortSignal,
 ): Promise<string> {
-  let response: Response;
+  let arrayBuffer: ArrayBuffer;
   try {
-    response = await fetch(url, {
+    const response = await fetch(url, {
       headers: { "User-Agent": "mTalk-Updater" },
       redirect: "follow",
       signal: combineFetchSignal(ARCHIVE_FETCH_TIMEOUT_MS, signal),
     });
+    if (!response.ok) {
+      throw new Error(`Download failed (${response.status}) for ${url}`);
+    }
+    arrayBuffer = await response.arrayBuffer();
   } catch (cause) {
     if (isTimeoutError(cause)) {
       throw new Error(`Downloading ${archiveName} timed out.`, { cause });
     }
     throw cause;
   }
-  if (!response.ok) {
-    throw new Error(`Download failed (${response.status}) for ${url}`);
-  }
-  const arrayBuffer = await response.arrayBuffer();
   if (signal?.aborted) {
     throw new Error("Update cancelled.");
   }
@@ -721,15 +729,23 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
           try: async (signal) => {
             const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-update-"));
             try {
-              const checksumsResp = await fetch(checkResult.checksumsUrl!, {
-                headers: { "User-Agent": "mTalk-Updater" },
-                redirect: "follow",
-                signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
-              });
-              if (!checksumsResp.ok) {
-                throw new Error(`Failed to fetch SHA256SUMS (${checksumsResp.status}).`);
+              let checksumsText: string;
+              try {
+                const checksumsResp = await fetch(checkResult.checksumsUrl!, {
+                  headers: { "User-Agent": "mTalk-Updater" },
+                  redirect: "follow",
+                  signal: combineFetchSignal(METADATA_FETCH_TIMEOUT_MS, signal),
+                });
+                if (!checksumsResp.ok) {
+                  throw new Error(`Failed to fetch SHA256SUMS (${checksumsResp.status}).`);
+                }
+                checksumsText = await checksumsResp.text();
+              } catch (cause) {
+                if (isTimeoutError(cause)) {
+                  throw new Error("Fetching SHA256SUMS timed out.", { cause });
+                }
+                throw cause;
               }
-              const checksumsText = await checksumsResp.text();
               if (signal.aborted) {
                 throw new Error("Update cancelled.");
               }
@@ -757,9 +773,6 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
               NodeChildProcess.execFileSync("tar", ["-xzf", archivePath, "-C", tmpDir], {
                 stdio: "ignore",
               });
-              if (signal.aborted) {
-                throw new Error("Update cancelled.");
-              }
               const extractedApp = NodePath.join(tmpDir, "mTalk.app");
               if (!NodeFS.existsSync(NodePath.join(extractedApp, "Contents", "MacOS", "mTalk"))) {
                 throw new Error("Downloaded archive did not contain a valid mTalk.app bundle.");
@@ -778,44 +791,55 @@ function make(logsDir?: string): MtalkUpdateServiceShape {
         preparedTmpDir = prepared.tmpDir;
 
         // Spawn and post-handoff lock retention are atomic so an interrupt cannot clear the lock after spawn.
-        yield* Effect.uninterruptible(
+        yield* Effect.uninterruptibleMask((restore) =>
           Effect.gen(function* () {
             const resolvedLogPath = prepareSwapLogPath(swapLogPath);
             activeSwapLogPath = resolvedLogPath;
-            const swapScriptPath = NodePath.join(prepared.tmpDir, "swap-mtalk.sh");
-            const scriptContent = renderAppSwapHelper({
-              targetTag,
-              sourceApp: prepared.extractedApp,
-              tmpDir: prepared.tmpDir,
-              reopen: options?.reopen ?? "always",
-              logPath: resolvedLogPath,
-            });
-            NodeFS.writeFileSync(swapScriptPath, scriptContent, { mode: 0o700 });
+            const child = yield* Effect.try({
+              try: () => {
+                const swapScriptPath = NodePath.join(prepared.tmpDir, "swap-mtalk.sh");
+                const scriptContent = renderAppSwapHelper({
+                  targetTag,
+                  sourceApp: prepared.extractedApp,
+                  tmpDir: prepared.tmpDir,
+                  reopen: options?.reopen ?? "always",
+                  logPath: resolvedLogPath,
+                });
+                NodeFS.writeFileSync(swapScriptPath, scriptContent, { mode: 0o700 });
 
-            // Its own session, so it outlives the app it replaces and the terminal that ran it.
-            const child = NodeChildProcess.spawn("/bin/sh", [swapScriptPath], {
-              detached: true,
-              stdio: "ignore",
+                // Its own session, so it outlives the app it replaces and the terminal that ran it.
+                return NodeChildProcess.spawn("/bin/sh", [swapScriptPath], {
+                  detached: true,
+                  stdio: "ignore",
+                });
+              },
+              catch: (cause) =>
+                new MtalkRemoteError({
+                  message: cause instanceof Error ? cause.message : String(cause),
+                }),
             });
             preparedTmpDir = null;
             if (!options?.wait) {
+              child.once("error", () => {});
               child.unref();
               keepLockForRestart = true;
               const handoffAt = yield* Clock.currentTimeMillis;
               activeUpdate = { tag: targetTag, expiresAt: handoffAt + IN_FLIGHT_RESET_TIMEOUT_MS };
               return;
             }
-            const code = yield* Effect.tryPromise({
-              try: () =>
-                new Promise<number | null>((resolve) => {
-                  child.once("exit", resolve);
-                  child.once("error", () => resolve(null));
-                }),
-              catch: (cause) =>
-                new MtalkRemoteError({
-                  message: cause instanceof Error ? cause.message : String(cause),
-                }),
-            });
+            const code = yield* restore(
+              Effect.tryPromise({
+                try: () =>
+                  new Promise<number | null>((resolve) => {
+                    child.once("exit", resolve);
+                    child.once("error", () => resolve(null));
+                  }),
+                catch: (cause) =>
+                  new MtalkRemoteError({
+                    message: cause instanceof Error ? cause.message : String(cause),
+                  }),
+              }),
+            );
             if (code !== 0) {
               return yield* new MtalkRemoteError({
                 message: `The update to ${targetTag} did not finish cleanly:\n${readLogTail(resolvedLogPath)}\nFull log: ${resolvedLogPath}`,

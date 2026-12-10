@@ -263,64 +263,61 @@ it.effect(
   "rejects concurrent applies, aborts interrupted downloads without spawning, and expires the post-handoff lock",
   () =>
     Effect.gen(function* () {
-      vi.mocked(NodeFS.existsSync).mockReturnValue(true);
-      vi.mocked(NodeFS.accessSync).mockImplementation(() => undefined);
-      vi.mocked(NodeFS.readFileSync).mockReturnValue(
-        JSON.stringify({ releaseTag: "fleet-old", arch: "arm64" }),
+      const realFs = yield* Effect.promise(() =>
+        vi.importActual<typeof import("node:fs")>("node:fs"),
       );
-      mockDesktopSession("pid = 652 !cgsConnection");
-      vi.mocked(NodeChildProcess.execFileSync).mockReturnValue(Buffer.alloc(0));
+      const isolatedHome = realFs.mkdtempSync(
+        NodePath.join(NodeOS.tmpdir(), "mtalk-update-home-test-"),
+      );
+      vi.stubEnv("MTALK_HOME", isolatedHome);
+
+      const createdTmpDirs: Array<string> = [];
+      const cancelledCleanup = Promise.withResolvers<void>();
+      using _mkdtemp = vi.spyOn(NodeFS, "mkdtempSync").mockImplementation((prefix) => {
+        const dir = realFs.mkdtempSync(prefix);
+        createdTmpDirs.push(dir);
+        return dir;
+      });
+      using _rmSync = vi.spyOn(NodeFS, "rmSync").mockImplementation((target, opts) => {
+        realFs.rmSync(target, opts);
+        if (createdTmpDirs[0] && String(target) === createdTmpDirs[0]) {
+          cancelledCleanup.resolve();
+        }
+      });
       const spawnMock = vi.mocked(NodeChildProcess.spawn);
       spawnMock.mockReset();
-      spawnMock.mockReturnValue({ unref: vi.fn() } as unknown as NodeChildProcess.ChildProcess);
-      using _platform = vi.spyOn(HostProcess.Platform, "defaultValue").mockReturnValue("darwin");
-
-      const archiveBytes = Buffer.from("fake-tar-gz");
-      const archiveSha = NodeCrypto.createHash("sha256").update(archiveBytes).digest("hex");
-      const releaseJson = JSON.stringify({
-        tag_name: "fleet-new",
-        assets: [
-          {
-            name: "mTalk-darwin-arm64.tar.gz",
-            browser_download_url: "https://example.test/app.tar.gz",
-          },
-          { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
-        ],
-      });
-      const checksumsText = `${archiveSha}  mTalk-darwin-arm64.tar.gz\n`;
-
-      const downloadGate = Promise.withResolvers<Response>();
-      let downloadSignal: AbortSignal | undefined;
-      using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
-        const href = String(url);
-        if (href.includes("/releases/")) {
-          return Promise.resolve(new Response(releaseJson, { status: 200 }));
-        }
-        if (href.endsWith("/SHA256SUMS")) {
-          return Promise.resolve(new Response(checksumsText, { status: 200 }));
-        }
-        downloadSignal = init?.signal ?? undefined;
-        return downloadGate.promise;
-      });
+      spawnMock.mockReturnValue({
+        once: vi.fn(),
+        unref: vi.fn(),
+      } as unknown as NodeChildProcess.ChildProcess);
 
       yield* Effect.gen(function* () {
-        const updater = yield* MtalkUpdateService.MtalkUpdateService;
-        const firstFiber = yield* Effect.forkChild(updater.apply({ tag: "fleet-new" }));
-        yield* Effect.yieldNow;
-        yield* Effect.yieldNow;
-        // Concurrent call while first download is in flight must be rejected.
-        const concurrentErr = yield* updater.apply({ tag: "fleet-other" }).pipe(Effect.flip);
-        expect(concurrentErr.message).toContain("already in progress");
+        vi.mocked(NodeFS.existsSync).mockReturnValue(true);
+        vi.mocked(NodeFS.accessSync).mockImplementation(() => undefined);
+        vi.mocked(NodeFS.readFileSync).mockReturnValue(
+          JSON.stringify({ releaseTag: "fleet-old", arch: "arm64" }),
+        );
+        mockDesktopSession("pid = 652 !cgsConnection");
+        vi.mocked(NodeChildProcess.execFileSync).mockReturnValue(Buffer.alloc(0));
+        using _platform = vi.spyOn(HostProcess.Platform, "defaultValue").mockReturnValue("darwin");
 
-        // Interrupt the first apply mid-download: its fetch signal must abort and it must NEVER spawn.
-        yield* Fiber.interrupt(firstFiber);
-        expect(downloadSignal?.aborted).toBe(true);
-        downloadGate.resolve(new Response(archiveBytes, { status: 200 }));
-        yield* Effect.promise(() => Promise.resolve());
-        expect(spawnMock).not.toHaveBeenCalled();
+        const archiveBytes = Buffer.from("fake-tar-gz");
+        const archiveSha = NodeCrypto.createHash("sha256").update(archiveBytes).digest("hex");
+        const releaseJson = JSON.stringify({
+          tag_name: "fleet-new",
+          assets: [
+            {
+              name: "mTalk-darwin-arm64.tar.gz",
+              browser_download_url: "https://example.test/app.tar.gz",
+            },
+            { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
+          ],
+        });
+        const checksumsText = `${archiveSha}  mTalk-darwin-arm64.tar.gz\n`;
 
-        // Retry after interruption succeeds and retains the post-handoff lock until expiry.
-        _fetch.mockImplementation((url) => {
+        const downloadGate = Promise.withResolvers<Response>();
+        let downloadSignal: AbortSignal | undefined;
+        using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
           const href = String(url);
           if (href.includes("/releases/")) {
             return Promise.resolve(new Response(releaseJson, { status: 200 }));
@@ -328,22 +325,64 @@ it.effect(
           if (href.endsWith("/SHA256SUMS")) {
             return Promise.resolve(new Response(checksumsText, { status: 200 }));
           }
-          return Promise.resolve(new Response(archiveBytes, { status: 200 }));
+          downloadSignal = init?.signal ?? undefined;
+          return downloadGate.promise;
         });
-        const retryResult = yield* updater.apply({ tag: "fleet-new" });
-        expect(retryResult.started).toBe(true);
-        expect(spawnMock).toHaveBeenCalledTimes(1);
 
-        // Immediately after handoff, another apply is still blocked by the safety lock.
-        const postHandoffErr = yield* updater.apply({ tag: "fleet-next" }).pipe(Effect.flip);
-        expect(postHandoffErr.message).toContain("already in progress");
+        yield* Effect.gen(function* () {
+          const updater = yield* MtalkUpdateService.MtalkUpdateService;
+          const firstFiber = yield* Effect.forkChild(updater.apply({ tag: "fleet-new" }));
+          yield* Effect.yieldNow;
+          yield* Effect.yieldNow;
+          // Concurrent call while first download is in flight must be rejected.
+          const concurrentErr = yield* updater.apply({ tag: "fleet-other" }).pipe(Effect.flip);
+          expect(concurrentErr.message).toContain("already in progress");
 
-        // After the 2-minute safety window, a new apply is allowed again.
-        yield* TestClock.adjust("2 minutes");
-        const afterExpiry = yield* updater.apply({ tag: "fleet-next" });
-        expect(afterExpiry.started).toBe(true);
-        expect(spawnMock).toHaveBeenCalledTimes(2);
-      }).pipe(Effect.provide(MtalkUpdateService.layer));
+          // Interrupt the first apply mid-download: its fetch signal must abort, clean up tmpDir, and NEVER spawn.
+          yield* Fiber.interrupt(firstFiber);
+          expect(downloadSignal?.aborted).toBe(true);
+          downloadGate.resolve(new Response(archiveBytes, { status: 200 }));
+          yield* Effect.promise(() => cancelledCleanup.promise);
+          expect(spawnMock).not.toHaveBeenCalled();
+          expect(createdTmpDirs.length).toBe(1);
+          expect(realFs.existsSync(createdTmpDirs[0]!)).toBe(false);
+
+          // Retry after interruption succeeds and retains the post-handoff lock until expiry.
+          _fetch.mockImplementation((url) => {
+            const href = String(url);
+            if (href.includes("/releases/")) {
+              return Promise.resolve(new Response(releaseJson, { status: 200 }));
+            }
+            if (href.endsWith("/SHA256SUMS")) {
+              return Promise.resolve(new Response(checksumsText, { status: 200 }));
+            }
+            return Promise.resolve(new Response(archiveBytes, { status: 200 }));
+          });
+          const retryResult = yield* updater.apply({ tag: "fleet-new" });
+          expect(retryResult.started).toBe(true);
+          expect(spawnMock).toHaveBeenCalledTimes(1);
+
+          // Immediately after handoff, another apply is still blocked by the safety lock.
+          const postHandoffErr = yield* updater.apply({ tag: "fleet-next" }).pipe(Effect.flip);
+          expect(postHandoffErr.message).toContain("already in progress");
+
+          // After the 2-minute safety window, a new apply is allowed again.
+          yield* TestClock.adjust("2 minutes");
+          const afterExpiry = yield* updater.apply({ tag: "fleet-next" });
+          expect(afterExpiry.started).toBe(true);
+          expect(spawnMock).toHaveBeenCalledTimes(2);
+        }).pipe(Effect.provide(MtalkUpdateService.layer));
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            vi.unstubAllEnvs();
+            for (const dir of createdTmpDirs) {
+              realFs.rmSync(dir, { recursive: true, force: true });
+            }
+            realFs.rmSync(isolatedHome, { recursive: true, force: true });
+          }),
+        ),
+      );
     }),
 );
 
@@ -398,13 +437,14 @@ it("reads, redacts home paths with boundary safety, and bounds line and 16 KiB b
   expect(Buffer.byteLength(byteCapped.content, "utf8")).toBeLessThanOrEqual(16 * 1024);
   expect(byteCapped.content).toContain("row-39-");
 
-  // A single line larger than 16 KiB must still stay within 16 KiB.
-  const hugeLine = `${"a".repeat(20_000)}TAIL_MARKER`;
+  // A single multi-byte UTF-8 line larger than 16 KiB must stay within 16 KiB without replacement chars.
+  const hugeLine = `${"界".repeat(6_000)}TAIL_MARKER`;
   vi.mocked(NodeFS.statSync).mockReturnValueOnce({ mtime, size: 20_100 } as NodeFS.Stats);
   vi.mocked(NodeFS.readFileSync).mockReturnValueOnce(hugeLine);
   const singleLineCapped = MtalkUpdateService.readSwapLogSnapshot(logPath, buildInfo);
   expect(singleLineCapped.truncated).toBe(true);
   expect(Buffer.byteLength(singleLineCapped.content, "utf8")).toBeLessThanOrEqual(16 * 1024);
+  expect(singleLineCapped.content).not.toContain("\uFFFD");
   expect(singleLineCapped.content).toContain("TAIL_MARKER");
 });
 
@@ -451,6 +491,9 @@ it("trims oversized durable swap logs on a line boundary and reads large files f
     expect(trimmed.startsWith("entry-")).toBe(true);
     expect(trimmed).toContain("entry-1999-");
   } finally {
+    vi.mocked(NodeFS.existsSync).mockReset();
+    vi.mocked(NodeFS.statSync).mockReset();
+    vi.mocked(NodeFS.readFileSync).mockReset();
     realFs.rmSync(dir, { recursive: true, force: true });
   }
 });
