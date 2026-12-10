@@ -285,11 +285,6 @@
   "19f516bedbfd712b": ["Nie udało się odczytać tego wątku przez ", ["via"]],
   "7f700cec3baf64a3": [["via"], " może wymagać aktualizacji, aby móc odczytywać powiązane wątki."],
   "7e59fcb08a09e02e": ["Powiązane środowiska są wyłączone na ", ["via"]],
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
   "8c390d604223f58f": [["via"], " nie jest już powiązane z ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Powiąż go ponownie w Ustawieniach ",
@@ -6552,24 +6547,6 @@
   "6cd96f5df77bdddd": "poniżej tempa",
   "2e9a6585b67178ab": [["label"], ": zostało ", ["remaining"], "%"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% za ", ["duration"]],
-  "dd0d13afb0d894f2": [["label"], " zresetowano o ", ["time"], ", od tego czasu nieodczytane"],
-  "37666f923f5c0a7b": ["Według stanu na ", ["time"]],
-  "b60b78635bffafaa": [
-    "Według stanu na ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " nieosiągalny od ",
-    ["since"]
-  ],
-  "0124224f61475edb": ["Według stanu na ", ["time"], " · ", ["mac"], " nie jest połączony"],
-  "d5841ca951e154b3": [
-    "Według stanu na ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " wstrzymał sprawdzanie (zablokowany, na baterii lub bezczynny)"
-  ],
   "0bb31efa69b62247": "Wyświetlanie środowiska",
   "f79fceddc0490be3": "Czytanie wątków, stanu, checkpointów i konfiguracji.",
   "d4d523fadb7d9297": "Obsługa zadań",
@@ -10255,12 +10232,6 @@
   "3c508acf751e65ff": "Zarejestrowana treść po",
   "d3d4906c67de01ee": "Eksplorator plików",
   "3a046338454e5d36": "Pliki",
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "8ade96131db0caf5": [
-    "Use the automatic search host? If another Mac is chosen, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
   "a7c73e2d7141807e": [
     "Zmienić host wyszukiwania? ",
     ["host"],
@@ -10311,9 +10282,7 @@
     " nie jest połączony z tego urządzenia. Do tego czasu wyszukiwanie we flocie pokazuje tylko indeks tego Maca."
   ],
   "25e3e067aeee37b9": "Zaloguj się do GitHub na połączonym Macu, aby wybrać host wyszukiwania.",
-  "41c6d3ee349648fe": "Search host (automatic)",
   "82a4150fcce91c7c": "Ustaw jako host wyszukiwania",
-  "89c133b9421d4e2d": "Use automatic",
   "712c3bfc26feaee1": [
     "Kopia na ",
     {
@@ -10436,7 +10405,6 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "Nie udało się sprawdzić aktualizacji",
-  "5b7851c25acdca4e": "This Mac",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -10452,7 +10420,6 @@
   ],
   "fde79da281179ed6": "Running local build",
   "a638ea15c994de6e": "Aktualne",
-  "9b18eb341dd0ce83": "Aktualizacje ponownie uruchamiają aplikację i ewentualną zainstalowaną usługę w tle, przerywając trwające zadania i terminale.",
   "3ce8255d2d9623f2": "Downloading & restarting…",
   "e78a4ea2cff413f5": [
     "Update to ",
@@ -10479,20 +10446,6 @@
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
-  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
-  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
-  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
-  "6a2fc01e2da20953": [
-    "Remove ",
-    ["label"],
-    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
-  ],
-  "a565bb14fc659479": "Removed this Mac from the fleet",
-  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
-  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
-  "326b6374b14171ef": "Rejoined the fleet",
-  "198498b7cfbdf767": "Could not rejoin the fleet",
-  "9883da8cda4e5a19": "Could not update fleet links setting",
   "4cd73ea58480e55a": "Selected config repository",
   "8619349a112de4e3": "mTalk Desktop",
   "6e7b13e85e075f50": ["Połączono z ", ["label"]],
@@ -10507,7 +10460,6 @@
   "2c8cee1ea2e04fdf": "Iv23...",
   "cf9b3f2f9b4b818a": "Code copied",
   "fbc74cf210629550": "Paste Cloudflare API token",
-  "e5c19108b5fbb34b": "Fleet links on this Mac",
   "f9f3f5a213e56730": "Nigdy",
   "9c75ae23f1b323d3": "No endpoints",
   "37b0efe0fd4ad862": "Your mTalk Fleet",
@@ -10641,12 +10593,6 @@
   "c404674ac931b4cd": "Łączenie…",
   "54a30779cf6fe4bf": "Connect Tunnel",
   "c1721cdac3a360db": "Use API token",
-  "3d291fc1679cc142": "Fleet links on this Mac",
-  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
-  "0637a117f285fe37": "This Mac was removed from the fleet",
-  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
-  "ca0801059c6c9172": "Joining…",
-  "e8f579df424e4e63": "Join fleet",
   "4f72af171206c3f1": "Maki w Twojej flocie",
   "3d1aa7cb13dfa072": [
     "Last synced: ",
@@ -10666,11 +10612,7 @@
   ],
   "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
   "90f46dbf8782cfde": "Połącz",
-  "235f25266f14adb6": "Removing…",
-  "809d555061380068": "Remove this Mac from fleet",
-  "111a44209dc6e701": "Usuń",
   "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
-  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "fa19d6dfe885a810": "Komfortowe",
   "82489df317cb56f7": "Szerokie",
   "238e97d628be7d44": "Pełne",
@@ -10684,28 +10626,6 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "Ustaw jako domyślne",
   "6d49999f19231b80": "Resetuj",
-  "3ce7d56cd4d83618": "nie udało się sprawdzić aktualizacji",
-  "7ec0981306bb10d9": "brak uprawnień",
-  "b65827a0bb2842d9": "wymaga ręcznej aktualizacji",
-  "7cac08589ea4b371": [
-    "nie połączono ponownie z ",
-    ["tag"],
-    " w ciągu 10 minut od rozpoczęcia restartu"
-  ],
-  "36baa30e2cdee77f": "nieznana kompilacja",
-  "e778dff4aa4239fa": ["połączono ponownie z ", ["tag"], " zamiast ", ["expected"]],
-  "7a61816c50d6bddc": "Pobieranie i przygotowanie nie zakończyły się w ciągu 30 minut; aktualizacja może nadal trwać.",
-  "ba669606ba62f471": "nie rozpoczęto, ponieważ wcześniejsze aktualizacje nie powiodły się",
-  "ef55990f7990c126": [["machine"], ": ", ["failure"]],
-  "372031cc16c37dcf": [["machine"], " — zaktualizowano do ", ["tag"]],
-  "7bf50c83a87db019": "Niektóre aktualizacje nie powiodły się",
-  "c363e2b0d865dea1": "Aktualizacje zakończone",
-  "c57cd18dd191ee6f": [
-    "Utracono połączenie podczas aktualizacji ",
-    ["machine"],
-    ". Aktualizacja może jeszcze się zakończyć; sprawdź tego Maca."
-  ],
-  "ee25a7aad06e36d9": "W tym oknie trwa już aktualizacja",
   "792c8682c9b615f9": ["Host wyszukiwania ", ["host"], " nie jest połączony"],
   "d09fe10f1ddc68d8": "Pokazywany jest tylko indeks tego Maca. Uśpione Maki pojawią się, gdy host wyszukiwania będzie osiągalny.",
   "b629bfe449a2064e": "Połącz go w Ustawienia → Środowiska lub wybierz tam inny host wyszukiwania.",
@@ -10728,7 +10648,6 @@
   "aadff9d26be44a59": "Cloning into your configured Fleet clone root.",
   "4b50c3c02cf4ac78": "Check git credentials and destination path.",
   "f8ed63026feaa650": "Clone from Fleet Repo Catalog",
-  "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
   "76711c22a3f59fcb": "Clipboard API jest niedostępne podczas kopiowania raportu o błędach.",
   "7a679c7892b828b7": "Nie udało się skopiować raportu o błędach do schowka.",
   "207c38a9d85f6d9a": "Wystąpił nieoczekiwany błąd routera.",
@@ -13231,7 +13150,6 @@
   "9bdfe3b2dfeb36f3": "Ponowne łączenie ze środowiskiem. Spróbuj ponownie po połączeniu.",
   "13e193600720c760": "Czat boczny nie został uruchomiony",
   "730c223883093527": "Załączony wątek jest na innym komputerze",
-  "12fe2e1e946de12f": "Nie udało się wysłać wiadomości.",
   "ea46833a09cc8dd7": "Usuń załączniki i kontekst, a potem wyślij ponownie.",
   "d55b31cfbd775004": "Nie udało się rozpocząć czatu bocznego.",
   "1bd98f59414358a4": "Zaktualizuj ten serwer przed uruchomieniem wielu modeli.",
@@ -18378,7 +18296,6 @@
   ],
   "366db3049be070cc": "Udostępnione na wszystkich interfejsach.",
   "e296d3b314d1ec4c": "Ograniczone do tego komputera.",
-  "2e1ecd142fba2473": "Połączono z usługą mTalk w tle. Zarządzaj udostępnianiem za pomocą mtalk up --lan.",
   "792ac45bbfe850bd": "To połączenie nie może wyświetlić ani zmienić ekspozycji sieciowej.",
   "95fdc73f6ac30759": "Dostęp zdalny jest już skonfigurowany. Zmień ekspozycję sieciową tam, gdzie startuje serwer.",
   "a85d67300d52c648": "Tylko ten komputer może się połączyć. Uruchom ponownie z hostem bez loopback, aby parować zdalnie.",
@@ -19081,11 +18998,6 @@
   "e39e295ef3422539": "Adresy",
   "cad025754d337625": "Powiązany",
   "1348ec7fbac528d1": "Ostatnio osiągnięty",
-  "18aebc8e2a7d376f": [
-    "To link from ",
-    ["label"],
-    ", turn on Fleet links on this Mac in Settings → Environments."
-  ],
   "c1bca9ffd214ed5b": ["Ta aplikacja może nie mieć prawa odczytać powiązań ", ["label"], "."],
   "33eebd6e0005965c": ["Nie udało się wczytać powiązań ", ["label"], ": ", ["error"]],
   "e0817800dcff657b": "Wczytywanie powiązanych środowisk…",
@@ -19104,7 +19016,6 @@
     ]
   ],
   "5cba764120fbe2b0": "Nie udało się wczytać zdalnych środowisk",
-  "ce5be1dde602b583": "Linked via fleet",
   "fef2638aa5e797f4": "Pokaż pełny błąd",
   "66900542779613c5": ["Czcionka \"", ["font"], "\" nie jest o stałej szerokości"],
   "dda62607690bac8e": "Kod i terminal wymagają czcionki o stałej szerokości, dlatego bieżąca czcionka została zachowana.",
@@ -19397,6 +19308,7 @@
   "3c308ae0ad70a2b1": "Kliknij wątek prawym przyciskiem myszy, aby otworzyć go w osobnym oknie.",
   "d5955ff43dc976f4": "Osobne okna wątków",
   "8d64869059ad6f90": "Linki dla gości",
+  "1c1929d5704758d3": "Powiązane środowiska",
   "ad9aba10a0837534": "Uruchamiaj wieloetapowe przepływy pracy z plików w folderze workflows w katalogu domowym mTalk tego serwera. Otwieraj je z palety poleceń. Gdy wyłączone, nic w tym folderze się nie uruchamia; uruchomienia czekają, aż zostanie włączone ponownie.",
   "b43641ed4dc3539a": "Przepływy pracy",
   "1740c3938dd7faa9": "Ile pominiętych uruchomień każdy workflow przechowuje w swojej historii. Starsze pominięte uruchomienia są usuwane, a uruchomienia, które coś zrobiły, są zawsze przechowywane.",
@@ -19849,6 +19761,7 @@
   "ef0e6fc93fbefb08": ["Dodaj ", ["name"], " do projektu"],
   "6d08f0285e2bbf34": "Dodaj folder",
   "b7820a37d8ff1918": "Repozytoria w tym folderze są częścią projektu, gdy tylko się w nim znajdą. Dodaj folder, aby sprowadzić jeden z innego miejsca.",
+  "111a44209dc6e701": "Usuń",
   "daafb41c2b3c066f": "W pliku workspace",
   "2c5c798252f91fdc": "Dodaj",
   "7e4d1ce9725c2327": "Śledź repozytorium lub folder w dowolnym miejscu na komputerze tego projektu.",
@@ -23223,7 +23136,6 @@
   "c5fe746ec731243f": "dostępność a11y czytnik ekranu nvda jaws voiceover orca narrator mowa ogłaszaj czytaj na głos wiadomości aktywność kroki",
   "6a6e92b79568d715": "dostępność a11y czytnik ekranu nvda jaws voiceover orca narrator tytuł okna tytuł karty alt tab pasek zadań status wątku kolejność praca zatwierdzenie",
   "88a0f175a2ee5030": "beta udostępnianie gość zaproszenie link współpracownik oglądaj t3 connect tunel",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "250a9fc4b7e8bbda": "beta przepływ pracy trwałe uruchomienia automatyzacja kroki harmonogram webhook folder",
   "ad9c3407cab83d7a": "workflow przepływ pracy historia retencja usuwanie stare pominięte uruchomienia webhook",
   "7e4e0b984dd8e00d": "beta tab autouzupełnianie przewiduj następną wiadomość claude codex tekst widmo",
@@ -23370,7 +23282,6 @@
   "918229b38ab2c831": "Tunel podglądu",
   "f3ad6fb1c4a347e5": "localhost loopback przekazywanie portów otwórz na tym urządzeniu karty przeglądarki strumień bezpieczeństwo",
   "c9830652a255727f": "połączenia serwer backend lokalny zdalny dostęp administracyjne uprawnienia zakres parowanie linki kod qr autoryzowani klienci sesje cofnij punkt końcowy",
-  "1c1929d5704758d3": "Powiązane środowiska",
   "7a08bf5ecf7df3eb": "link peer inna maszyna vps agenci praca tam przekazanie kod parowania",
   "b1aab0016113493f": "dodaj sparuj backend host kod ssh konfiguracja agent tunel zapisany mtalk",
   "4bfcc5874edbfbc4": "Równoważenie obciążenia",
@@ -23786,7 +23697,6 @@
     }
   ],
   "bd552766bcbbe3b3": "Aplikacja desktopowa",
-  "b864aa7d6f1c8f49": "Aktualizacje ponownie uruchamiają aplikację i ewentualną zainstalowaną usługę w tle, przerywając trwające zadania i terminale.",
   "d34613bf880c6c24": "Nic do zaktualizowania",
   "9f1635a2f4fa4dad": [
     [
@@ -23891,9 +23801,11 @@
   "f938bb483eb3d189": "uruchamia się ponownie jako ostatni",
   "53b145325f3598ae": "zaktualizuj mTalk na tym komputerze",
   "4a537961b4c9ed6d": "niepołączony",
+  "b65827a0bb2842d9": "wymaga ręcznej aktualizacji",
   "034c3b83bc55849a": ["na kanale ", ["channel"]],
   "9e1ce5b0b20181ef": "wyłączone",
   "f484d07028f10b3b": "wciąż się wczytuje",
+  "7ec0981306bb10d9": "brak uprawnień",
   "2554fd24078d8752": "już się aktualizuje",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
@@ -24165,9 +24077,9 @@
       }
     ]
   ],
-  "7cfdf0500df9d425": "Aktualizuj wszystko",
   "98fa843b3d894abe": ["Zaktualizuj ", ["items"]],
   "e419a0d544b3220c": "Nie udało się rozpocząć aktualizacji",
+  "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Nie wróciła po ", ["minutes"], " minutach"],
   "2d7f09fb99b5c4a9": "Aktualizacja nie została zastosowana",
   "fb49a0cc91a1046c": [
@@ -24177,6 +24089,7 @@
     ["version"],
     " ponownie z przycisku aktualizacji."
   ],
+  "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
   "7370efcc114209eb": ["Nasycenie: ", ["label"]],
@@ -25100,13 +25013,10 @@
   "4f034ece7efed4f8": ["Sprawdzono ", ["age"]],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " kredytów"],
-  "80dc9f43cb069120": ["Konto na ", ["macs"]],
   "a5a194329ff11ad4": [["requests"], " żądań"],
   "c3620fb6a54d6321": [["failures"], " nieudanych"],
   "d33ab425ff18035f": ["Przerwa do ", ["time"]],
   "1d1ff1445a04f5c0": ["Zarządzaj w ", ["hub"], " na ", ["mac"]],
-  "d84506957044dd87": "Wybierz hosta użycia w Ustawieniach, aby zapisać kolejność kont.",
-  "b7ab751b843ff425": "Zresetuj kolejność",
   "6fe98493d2697fb2": "Pełny błąd",
   "376623eb0aa062f3": "Wykryto na tym Macu",
   "3bccd13defab6f9a": "Nie znaleziono hubów na tym Macu",
@@ -25118,7 +25028,6 @@
   "f985e24dcc1875f3": "Szukaj",
   "cdc7a3a82a76aa69": "Połączono z tego urządzenia",
   "d9804a767d3ca658": "Nie połączono z tego urządzenia",
-  "8a69b50605f341b7": "Preferowany kolektor; gdy jest niedostępny, zastępują go inne połączone Maki.",
   "01fc9b053ea83a67": "Host użycia",
   "bba2028df2049381": "Brak skonfigurowanych źródeł użycia",
   "52157f25f5f28f68": "Ustaw jako host użycia",
@@ -25160,21 +25069,6 @@
     },
     " nie jest połączony z tego urządzenia."
   ],
-  "467835d8037c5995": [
-    "Host użycia ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " nie ma jeszcze zebranej migawki. Wyświetlane są bezpośrednie odczyty."
-  ],
-  "a4865eb9cdfdeced": [
-    "Preferowany host użycia: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c83302e59dd9c71f": "Dokończ",
   "011537ed3f87cd51": "Zatrzymano w trakcie działania",
   "d0fe5996014534de": "Zakończono, oczekiwanie na odpowiedź",
@@ -25195,60 +25089,12 @@
   "fc7078196d0bb164": "Zmiany od tego czasu",
   "f049a7ca2f1b73aa": "Część kontekstu jest niedostępna. Odświeżenie używa dostępnych wątków.",
   "d9d84aa7a0a9bc8e": "Nie udało się odświeżyć · Ponów",
-  "868ae64de04a02d0": "Nieznany komputer",
-  "3003b34df3925477": "Opisz pracę",
-  "39d76f5a08dd7421": "Opisz pracę, którą chcesz zebrać i kontynuować. Istniejące wątki zostaną dołączone, a nowe zaproponowane.",
-  "b21aed43654864d9": "Planowanie…",
-  "38e2fdb2b5a886e6": "Zaplanuj ponownie",
-  "08740fae0a815d59": "Zaplanuj strumień pracy",
-  "54d460870b1e99f7": "Nazwa strumienia pracy",
-  "27a6e06e182035ad": ["Teraz w ", ["name"]],
-  "6e877b0f8c1cf78e": "Niepogrupowane",
-  "174763114fd866f4": "Komputer i projekt",
-  "03772a86f19f9037": [
-    [
-      "count",
-      "plural",
-      {
-        "=0": "Utwórz strumień pracy",
-        "one": ["Utwórz i uruchom ", ["count"], " wątek"],
-        "few": ["Utwórz i uruchom ", ["count"], " wątki"],
-        "many": ["Utwórz i uruchom ", ["count"], " wątków"],
-        "other": ["Utwórz i uruchom ", ["count"], " wątków"]
-      }
-    ]
-  ],
-  "ebddf131bfc65586": "Zbuduj strumień pracy",
-  "078934222ed4a3b5": "Nie udało się tego zaplanować. Spróbuj ponownie.",
-  "a63107b4854b483c": "Istniejące wątki do zebrania",
-  "4db7ef57f6497f49": "Nowe wątki do uruchomienia",
-  "63eedc1b20c24777": "Część nie została wykonana. Utwórz ponownie, aby dokończyć resztę.",
-  "93578cfe5d20a3bc": "Wyślij do",
-  "596b38c2805d5eea": ["Wyślij do: ", ["title"]],
-  "5a436fcb8cbcf874": "Wyślij do: Nowy wątek",
-  "44550bc155701fc3": "Wyślij do: Auto",
-  "8d81ee48e9646bb0": ["Na ", ["machine"], " · Otwórz"],
-  "ab7b34934fb1e897": "Odpowiedz · Otwórz",
-  "1020382de8eae1b5": "Odpowiedział przed chwilą",
-  "c07d238c71006bf3": "Brak dostępnej maszyny.",
-  "d919e993fe8f4827": "Nie udało się otworzyć projektu edytora.",
-  "6430894448fc780e": "Przygotowywanie edytora…",
-  "c4edac8515496581": "Nie udało się odzyskać załączników po ponownym wczytaniu. Dodaj je ponownie przed kolejną próbą.",
   "2754dc753fea2d3f": "Nie udało się odświeżyć lub wysłać. Twoja wiadomość jest nadal tutaj. Sprawdź połączenie z komputerem i spróbuj ponownie.",
-  "7c045ce5d700a836": "Wybieranie odbiorcy…",
-  "58a56cb3f0905132": "Pokaż więcej",
-  "6b6100678b3fbe8b": "Odrzuć wszystkie",
-  "b43671ea2958dedb": "Auto · wybiera wątek za ciebie",
-  "467acaea17067f16": "Nowy wątek · nowe drzewo robocze",
   "ed686cadc48fdc2f": "Przegląd strumienia pracy",
   "97b6613a1433e7ae": "Czat strumienia pracy",
   "4342faa54021db6c": "Wątek członka",
   "df90d4d6a10d90a4": "Panele strumienia pracy",
   "5db03421972e0118": "Wróć do strumienia pracy",
-  "478f65e4906c0b36": [["count"], " Twoich"],
-  "59c1c9bd18e599d1": [["count"], " u agentów"],
-  "c69d454b583b49af": [["count"], " u recenzentów"],
-  "3940594b5eb80f3b": [["count"], " odłożone"],
   "53ae11ac35051433": ["+", ["count"], " więcej"],
   "ce890f68539f2ecf": [
     [
@@ -25271,33 +25117,8 @@
   "7e9597ce9230a6f0": [["count"], " w przeglądzie"],
   "dcb47916fc66aaf5": "Nic nie czeka na Ciebie",
   "1b82ee50bfc5832c": [["work"], " służbowych · ", ["personal"], " czatów osobistych"],
-  "9041f14c70ef94a2": [["first"], " +", ["more"]],
-  "9e116fcf78caf6e2": ["Prośba o zmiany: ", ["who"], " ", ["age"]],
-  "3adbd99b57008446": ["Prośba o zmiany: ", ["who"]],
-  "8b50d2597caf5129": ["Zatwierdzone przez ", ["who"], " ", ["age"]],
-  "e5f59b1915e2b1a3": ["Zatwierdzone przez ", ["who"]],
-  "1f2b932725379ad1": ["Ponowny przegląd: ", ["who"]],
-  "a49b4013066ddbec": ["Komentarz: ", ["who"]],
-  "3b6fcba6437fa03e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " otwarty wątek"],
-        "few": [["count"], " otwarte wątki"],
-        "many": [["count"], " otwartych wątków"],
-        "other": [["count"], " otwartego wątku"]
-      }
-    ]
-  ],
-  "0ca42c0836aa5bd9": ["ostatnia odpowiedź ", ["age"]],
-  "2103c3b9542df592": ["czeka na ", ["count"]],
-  "cc9ee86a7baf4161": "Nikt jeszcze nie zaczął",
-  "0b660b4c9402a2cf": "Nie poproszono recenzentów",
-  "e4069c27c3532b77": "Kontrole w toku",
-  "8541ee7487bb5c9c": ["poproszono ", ["age"]],
-  "9688e05bb0bb7906": ["kontrole zakończone pomyślnie ", ["age"]],
   "cd5ecc149906cb2e": "Gotowe do scalenia",
+  "0b660b4c9402a2cf": "Nie poproszono recenzentów",
   "0f5c1ca5849caee7": "W kolejce scalania",
   "92617445df45747f": "Auto-scalanie włączone",
   "f38f5c24204e0fb4": ["Czeka na #", ["number"]],
@@ -25305,6 +25126,8 @@
   "d4383f40e91b1b0c": ["Czeka na ", ["who"]],
   "f74db8433b1cf6bc": [["count"], " nierozpoczętych"],
   "360aa953c41c21a4": ["Zatwierdzone: ", ["who"]],
+  "1f2b932725379ad1": ["Ponowny przegląd: ", ["who"]],
+  "a49b4013066ddbec": ["Komentarz: ", ["who"]],
   "0c74d1bfbb308dbd": "Odpowiedz",
   "9a726dafca1759f6": "Odpowiedz",
   "7700d806e48c0ee4": "Uruchom babysit",
@@ -25318,6 +25141,7 @@
   "4d4500cb5e897a55": "Nikt nie ma ruchu",
   "631a90282fcb01a8": [["label"], " · #", ["number"]],
   "79fd4f836a7a9100": [["label"], " · ", ["title"]],
+  "9041f14c70ef94a2": [["first"], " +", ["more"]],
   "b52843cd3703a342": "Sortowanie i podsumowania wymagają Luna, Haiku lub Hydrogen. Czat strumienia pracy używa modelu domyślnego. Zaloguj się do Codex, Claude lub Antigravity w Ustawienia → Dostawcy.",
   "f6ce0f90b214fab8": "Otwórz dostawców",
   "1e51c0120ff54600": "To urządzenie może wyświetlać workstreamy, ale nie może ich sortować.",
@@ -25325,23 +25149,8 @@
   "7de6cc7b1fe0d9e6": "Wątki",
   "2984f2fc750478b4": "Workstreams",
   "90054b1137a7d76c": "Cele",
-  "14d958ce0d50c36e": "Starsze zakończone wątki są w Wątki → Zakończone.",
-  "d33d071043767913": "Niepogrupowane wątki",
-  "9ae56e284156fbb8": ["Dodaj do ", ["name"]],
   "9fe82cc5ff72fe82": "Zwiń",
   "73e8b461a9d43596": "Rozwiń",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " wątek"],
-        "few": [["count"], " wątki"],
-        "many": [["count"], " wątków"],
-        "other": [["count"], " wątków"]
-      }
-    ]
-  ],
   "651d5035564b9875": [
     [
       "count",
@@ -25355,16 +25164,16 @@
     ]
   ],
   "380d48f3e9be747f": ["Dalej: ", ["step"]],
-  "e20d7c867c0e1d18": "Cele",
   "9a471246c0b75e69": "Subagenty",
   "f0c8cd32a10c7a07": "Poziom powiększenia",
-  "26ea1bc60a71e117": "Czeka na Ciebie",
-  "7f1082592a6bbccd": "Niektórych wątków nie udało się przenieść. Ich komputer może być offline.",
-  "e9582dee1da6d8e4": "Sugerowane",
-  "144ec2364530113a": "Ten sam projekt",
   "10f4566c6157032b": "Nad czym pracujesz",
   "4d10b2fb5bf1d0a6": "Brak otwartych celów.",
+  "e20d7c867c0e1d18": "Cele",
+  "14d958ce0d50c36e": "Starsze zakończone wątki są w Wątki → Zakończone.",
+  "d33d071043767913": "Niepogrupowane wątki",
   "d1ac8ccdea822f1b": "Ten komputer jest offline.",
+  "174763114fd866f4": "Komputer i projekt",
+  "868ae64de04a02d0": "Nieznany komputer",
   "93a7541b8c51667c": "Nowy wątek w tym strumieniu pracy",
   "00ddc8ec9a0160a1": "Szkic dołączy do strumienia pracy po wysłaniu pierwszej wiadomości.",
   "391dace978fc4877": "Otwórz wersję roboczą",
@@ -25376,7 +25185,9 @@
   "5cd3e0924527c904": "Offline lub tylko do odczytu",
   "4e32b887d18eea33": "Zmień nazwę strumienia pracy",
   "49654d48addaa354": "Przenieś do strumienia pracy",
+  "6e877b0f8c1cf78e": "Niepogrupowane",
   "3a48db312187f1d0": ["Strumienie tracące wątki: ", ["names"]],
+  "54d460870b1e99f7": "Nazwa strumienia pracy",
   "586fb20f5f179d99": "Nazwa nowego strumienia pracy",
   "d1fa3e1fa9101516": ["Zmieniono ", ["count"], " z ", ["total"], " wątków. Te się nie powiodły:"],
   "714e97c11019c8c9": "Nazwy muszą być identyczne, z uwzględnieniem wielkości liter. Zmieniają się tylko załadowane wątki.",
@@ -25391,8 +25202,14 @@
   "7b0aa21dde485b57": "Otwórz",
   "b18e3e588eda37c4": "Zatwierdzone",
   "00fc5b2c45e1e66c": "Nieudane kontrole",
+  "e4069c27c3532b77": "Kontrole w toku",
   "f932f388907dace5": "Kontrole zakończone pomyślnie",
   "e1609479ef833e4e": "Konflikty",
+  "478f65e4906c0b36": [["count"], " Twoich"],
+  "59c1c9bd18e599d1": [["count"], " u agentów"],
+  "c69d454b583b49af": [["count"], " u recenzentów"],
+  "3940594b5eb80f3b": [["count"], " odłożone"],
+  "26ea1bc60a71e117": "Czeka na Ciebie",
   "8191a8fb7cc02b4e": "Zbadaj",
   "4c09504408a534d0": "Zgłębiaj",
   "fa438143f76c22de": "Zaprojektuj",
@@ -25463,7 +25280,6 @@
   "9b20df3e21a3d401": "Zmień nazwę",
   "2d4f77c0b2e47381": "Nie znaleziono w załadowanych wątkach.",
   "6b3b8f1683f53377": "Wątek został otwarty, ale dodanie go do strumienia pracy nie powiodło się.",
-  "2732d4869befee21": ["Odpowiedź ", ["age"], " ", ["suffix"]],
   "7947c4157ecd8e42": "Nie można już odpowiedzieć · Otwórz wątek",
   "1015aa641f016f8c": "Plan gotowy · Otwórz wątek",
   "a6d2ad59d3caf16a": "Wiadomość gościa · Otwórz wątek",
@@ -25514,13 +25330,9 @@
   "60206b214ef7df04": "Przenieś do strumienia…",
   "4dc2eb1065b3038b": ["Nie udało się wysłać: ", ["reason"]],
   "5fd3e9d8430ef53c": "W kolejce",
-  "c753b395e506abbe": ["Uruchomiono: ", ["title"]],
-  "2a26335c48e055e5": "Odpowiedziano tutaj",
   "4aa21a5ca1af5b03": ["Wysłano do ", ["title"]],
   "a2fb46d364d13cc7": "Wysłano w oryginalnej formie",
   "0e6e74bc27e11313": "Napisane przez strumień pracy",
-  "3a3852c2173654c4": ["Załączniki: ", ["count"]],
-  "76dffe07406d969f": "W kolejce po bieżącej turze",
   "32722a4a110dd535": "Najlepsze dopasowanie",
   "1a53c1391b2ee2ed": "Workstreams",
   "f76808db77c3da90": "Grupuj powiązane wątki i twórz podsumowania za pomocą Luna, Haiku lub Hydrogen na tym urządzeniu.",
@@ -25692,5 +25504,193 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "dd0d13afb0d894f2": [["label"], " zresetowano o ", ["time"], ", od tego czasu nieodczytane"],
+  "37666f923f5c0a7b": ["Według stanu na ", ["time"]],
+  "0124224f61475edb": ["Według stanu na ", ["time"], " · ", ["mac"], " nie jest połączony"],
+  "d5841ca951e154b3": [
+    "Według stanu na ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " wstrzymał sprawdzanie (zablokowany, na baterii lub bezczynny)"
+  ],
+  "b60b78635bffafaa": [
+    "Według stanu na ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " nieosiągalny od ",
+    ["since"]
+  ],
+  "80dc9f43cb069120": ["Konto na ", ["macs"]],
+  "8a69b50605f341b7": "Preferowany kolektor; gdy jest niedostępny, zastępują go inne połączone Maki.",
+  "a4865eb9cdfdeced": [
+    "Preferowany host użycia: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "467835d8037c5995": [
+    "Host użycia ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nie ma jeszcze zebranej migawki. Wyświetlane są bezpośrednie odczyty."
+  ],
+  "b7ab751b843ff425": "Zresetuj kolejność",
+  "d84506957044dd87": "Wybierz hosta użycia w Ustawieniach, aby zapisać kolejność kont.",
+  "12fe2e1e946de12f": "Nie udało się wysłać wiadomości.",
+  "93578cfe5d20a3bc": "Wyślij do",
+  "596b38c2805d5eea": ["Wyślij do: ", ["title"]],
+  "5a436fcb8cbcf874": "Wyślij do: Nowy wątek",
+  "44550bc155701fc3": "Wyślij do: Auto",
+  "8d81ee48e9646bb0": ["Na ", ["machine"], " · Otwórz"],
+  "ab7b34934fb1e897": "Odpowiedz · Otwórz",
+  "1020382de8eae1b5": "Odpowiedział przed chwilą",
+  "7c045ce5d700a836": "Wybieranie odbiorcy…",
+  "58a56cb3f0905132": "Pokaż więcej",
+  "b43671ea2958dedb": "Auto · wybiera wątek za ciebie",
+  "c753b395e506abbe": ["Uruchomiono: ", ["title"]],
+  "2a26335c48e055e5": "Odpowiedziano tutaj",
+  "76dffe07406d969f": "W kolejce po bieżącej turze",
+  "c07d238c71006bf3": "Brak dostępnej maszyny.",
+  "d919e993fe8f4827": "Nie udało się otworzyć projektu edytora.",
+  "6430894448fc780e": "Przygotowywanie edytora…",
+  "6b6100678b3fbe8b": "Odrzuć wszystkie",
+  "467acaea17067f16": "Nowy wątek · nowe drzewo robocze",
+  "3a3852c2173654c4": ["Załączniki: ", ["count"]],
+  "c4edac8515496581": "Nie udało się odzyskać załączników po ponownym wczytaniu. Dodaj je ponownie przed kolejną próbą.",
+  "2732d4869befee21": ["Odpowiedź ", ["age"], " ", ["suffix"]],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "8ade96131db0caf5": [
+    "Use the automatic search host? If another Mac is chosen, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "89c133b9421d4e2d": "Use automatic",
+  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
+  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
+  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
+  "6a2fc01e2da20953": [
+    "Remove ",
+    ["label"],
+    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
+  ],
+  "a565bb14fc659479": "Removed this Mac from the fleet",
+  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
+  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
+  "326b6374b14171ef": "Rejoined the fleet",
+  "198498b7cfbdf767": "Could not rejoin the fleet",
+  "9883da8cda4e5a19": "Could not update fleet links setting",
+  "e5c19108b5fbb34b": "Fleet links on this Mac",
+  "5b7851c25acdca4e": "This Mac",
+  "3d291fc1679cc142": "Fleet links on this Mac",
+  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
+  "0637a117f285fe37": "This Mac was removed from the fleet",
+  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
+  "ca0801059c6c9172": "Joining…",
+  "e8f579df424e4e63": "Join fleet",
+  "235f25266f14adb6": "Removing…",
+  "809d555061380068": "Remove this Mac from fleet",
+  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "18aebc8e2a7d376f": [
+    "To link from ",
+    ["label"],
+    ", turn on Fleet links on this Mac in Settings → Environments."
+  ],
+  "ce5be1dde602b583": "Linked via fleet",
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
+  "9b18eb341dd0ce83": "Aktualizacje ponownie uruchamiają aplikację i ewentualną zainstalowaną usługę w tle, przerywając trwające zadania i terminale.",
+  "2e1ecd142fba2473": "Połączono z usługą mTalk w tle. Zarządzaj udostępnianiem za pomocą mtalk up --lan.",
+  "9e116fcf78caf6e2": ["Prośba o zmiany: ", ["who"], " ", ["age"]],
+  "3adbd99b57008446": ["Prośba o zmiany: ", ["who"]],
+  "8b50d2597caf5129": ["Zatwierdzone przez ", ["who"], " ", ["age"]],
+  "e5f59b1915e2b1a3": ["Zatwierdzone przez ", ["who"]],
+  "3b6fcba6437fa03e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " otwarty wątek"],
+        "few": [["count"], " otwarte wątki"],
+        "many": [["count"], " otwartych wątków"],
+        "other": [["count"], " otwartego wątku"]
+      }
+    ]
+  ],
+  "0ca42c0836aa5bd9": ["ostatnia odpowiedź ", ["age"]],
+  "2103c3b9542df592": ["czeka na ", ["count"]],
+  "cc9ee86a7baf4161": "Nikt jeszcze nie zaczął",
+  "8541ee7487bb5c9c": ["poproszono ", ["age"]],
+  "9688e05bb0bb7906": ["kontrole zakończone pomyślnie ", ["age"]],
+  "9ae56e284156fbb8": ["Dodaj do ", ["name"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wątek"],
+        "few": [["count"], " wątki"],
+        "many": [["count"], " wątków"],
+        "other": [["count"], " wątków"]
+      }
+    ]
+  ],
+  "7f1082592a6bbccd": "Niektórych wątków nie udało się przenieść. Ich komputer może być offline.",
+  "e9582dee1da6d8e4": "Sugerowane",
+  "144ec2364530113a": "Ten sam projekt",
+  "3003b34df3925477": "Opisz pracę",
+  "39d76f5a08dd7421": "Opisz pracę, którą chcesz zebrać i kontynuować. Istniejące wątki zostaną dołączone, a nowe zaproponowane.",
+  "b21aed43654864d9": "Planowanie…",
+  "38e2fdb2b5a886e6": "Zaplanuj ponownie",
+  "08740fae0a815d59": "Zaplanuj strumień pracy",
+  "27a6e06e182035ad": ["Teraz w ", ["name"]],
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Utwórz strumień pracy",
+        "one": ["Utwórz i uruchom ", ["count"], " wątek"],
+        "few": ["Utwórz i uruchom ", ["count"], " wątki"],
+        "many": ["Utwórz i uruchom ", ["count"], " wątków"],
+        "other": ["Utwórz i uruchom ", ["count"], " wątków"]
+      }
+    ]
+  ],
+  "ebddf131bfc65586": "Zbuduj strumień pracy",
+  "078934222ed4a3b5": "Nie udało się tego zaplanować. Spróbuj ponownie.",
+  "a63107b4854b483c": "Istniejące wątki do zebrania",
+  "4db7ef57f6497f49": "Nowe wątki do uruchomienia",
+  "63eedc1b20c24777": "Część nie została wykonana. Utwórz ponownie, aby dokończyć resztę.",
+  "3ce7d56cd4d83618": "nie udało się sprawdzić aktualizacji",
+  "7cac08589ea4b371": [
+    "nie połączono ponownie z ",
+    ["tag"],
+    " w ciągu 10 minut od rozpoczęcia restartu"
+  ],
+  "36baa30e2cdee77f": "nieznana kompilacja",
+  "e778dff4aa4239fa": ["połączono ponownie z ", ["tag"], " zamiast ", ["expected"]],
+  "7a61816c50d6bddc": "Pobieranie i przygotowanie nie zakończyły się w ciągu 30 minut; aktualizacja może nadal trwać.",
+  "ba669606ba62f471": "nie rozpoczęto, ponieważ wcześniejsze aktualizacje nie powiodły się",
+  "372031cc16c37dcf": [["machine"], " — zaktualizowano do ", ["tag"]],
+  "7bf50c83a87db019": "Niektóre aktualizacje nie powiodły się",
+  "c363e2b0d865dea1": "Aktualizacje zakończone",
+  "c57cd18dd191ee6f": [
+    "Utracono połączenie podczas aktualizacji ",
+    ["machine"],
+    ". Aktualizacja może jeszcze się zakończyć; sprawdź tego Maca."
+  ],
+  "ee25a7aad06e36d9": "W tym oknie trwa już aktualizacja",
+  "b864aa7d6f1c8f49": "Aktualizacje ponownie uruchamiają aplikację i ewentualną zainstalowaną usługę w tle, przerywając trwające zadania i terminale.",
+  "7cfdf0500df9d425": "Aktualizuj wszystko"
 }

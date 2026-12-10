@@ -280,11 +280,6 @@
     " a peut-être besoin d’une mise à jour pour lire les fils associés."
   ],
   "7e59fcb08a09e02e": ["Les environnements associés sont désactivés sur ", ["via"]],
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
   "8c390d604223f58f": [["via"], " n’est plus associé à ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Associez-le à nouveau dans Paramètres → Connexions de ",
@@ -5876,17 +5871,6 @@
   "6cd96f5df77bdddd": "en dessous du rythme",
   "2e9a6585b67178ab": [["label"], " : ", ["remaining"], " % restant"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% dans ", ["duration"]],
-  "dd0d13afb0d894f2": [["label"], " réinitialisé à ", ["time"], ", non relu depuis"],
-  "37666f923f5c0a7b": ["À ", ["time"]],
-  "b60b78635bffafaa": ["À ", ["time"], " · ", ["mac"], " inaccessible depuis ", ["since"]],
-  "0124224f61475edb": ["À ", ["time"], " · ", ["mac"], " n’est pas connecté"],
-  "d5841ca951e154b3": [
-    "À ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " a suspendu les vérifications (verrouillé, sur batterie ou inactif)"
-  ],
   "0bb31efa69b62247": "Voir l’environnement",
   "f79fceddc0490be3": "Lire les fils, le statut, les points de contrôle et la configuration.",
   "d4d523fadb7d9297": "Gérer les tâches",
@@ -9361,12 +9345,6 @@
   "3c508acf751e65ff": "Contenu enregistré après",
   "d3d4906c67de01ee": "Explorateur de fichiers",
   "3a046338454e5d36": "Fichiers",
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "8ade96131db0caf5": [
-    "Use the automatic search host? If another Mac is chosen, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
   "a7c73e2d7141807e": [
     "Changer d’hôte de recherche ? ",
     ["host"],
@@ -9413,9 +9391,7 @@
     " n’est pas connecté depuis cet appareil. D’ici là, la recherche de flotte n’affiche que l’index de ce Mac."
   ],
   "25e3e067aeee37b9": "Connectez-vous à GitHub sur un Mac connecté pour choisir l’hôte de recherche.",
-  "41c6d3ee349648fe": "Search host (automatic)",
   "82a4150fcce91c7c": "Définir comme hôte de recherche",
-  "89c133b9421d4e2d": "Use automatic",
   "712c3bfc26feaee1": [
     "Copié sur ",
     {
@@ -9542,7 +9518,6 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "Impossible de rechercher des mises à jour",
-  "5b7851c25acdca4e": "This Mac",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -9558,7 +9533,6 @@
   ],
   "fde79da281179ed6": "Running local build",
   "a638ea15c994de6e": "À jour",
-  "9b18eb341dd0ce83": "Les mises à jour redémarrent l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours.",
   "3ce8255d2d9623f2": "Downloading & restarting…",
   "e78a4ea2cff413f5": [
     "Update to ",
@@ -9585,20 +9559,6 @@
   "97d43e24fdd51945": "Could not start GitHub sign-in",
   "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
-  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
-  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
-  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
-  "6a2fc01e2da20953": [
-    "Remove ",
-    ["label"],
-    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
-  ],
-  "a565bb14fc659479": "Removed this Mac from the fleet",
-  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
-  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
-  "326b6374b14171ef": "Rejoined the fleet",
-  "198498b7cfbdf767": "Could not rejoin the fleet",
-  "9883da8cda4e5a19": "Could not update fleet links setting",
   "4cd73ea58480e55a": "Selected config repository",
   "8619349a112de4e3": "mTalk Desktop",
   "6e7b13e85e075f50": ["Connecté à ", ["label"]],
@@ -9613,7 +9573,6 @@
   "2c8cee1ea2e04fdf": "Iv23...",
   "cf9b3f2f9b4b818a": "Code copied",
   "fbc74cf210629550": "Paste Cloudflare API token",
-  "e5c19108b5fbb34b": "Fleet links on this Mac",
   "f9f3f5a213e56730": "Jamais",
   "9c75ae23f1b323d3": "No endpoints",
   "37b0efe0fd4ad862": "Your mTalk Fleet",
@@ -9747,12 +9706,6 @@
   "c404674ac931b4cd": "Connexion…",
   "54a30779cf6fe4bf": "Connect Tunnel",
   "c1721cdac3a360db": "Use API token",
-  "3d291fc1679cc142": "Fleet links on this Mac",
-  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
-  "0637a117f285fe37": "This Mac was removed from the fleet",
-  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
-  "ca0801059c6c9172": "Joining…",
-  "e8f579df424e4e63": "Join fleet",
   "4f72af171206c3f1": "Macs de votre flotte",
   "3d1aa7cb13dfa072": [
     "Last synced: ",
@@ -9772,11 +9725,7 @@
   ],
   "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
   "90f46dbf8782cfde": "Se connecter",
-  "235f25266f14adb6": "Removing…",
-  "809d555061380068": "Remove this Mac from fleet",
-  "111a44209dc6e701": "Supprimer",
   "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
-  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "fa19d6dfe885a810": "Confortable",
   "82489df317cb56f7": "Large",
   "238e97d628be7d44": "Pleine largeur",
@@ -9790,28 +9739,6 @@
   "d3b7b076ae79fe4a": "Width",
   "1c5879d287821457": "Définir par défaut",
   "6d49999f19231b80": "Réinitialiser",
-  "3ce7d56cd4d83618": "impossible de rechercher les mises à jour",
-  "7ec0981306bb10d9": "pas d’autorisation",
-  "b65827a0bb2842d9": "nécessite une mise à jour manuelle",
-  "7cac08589ea4b371": [
-    "n’est pas revenu avec ",
-    ["tag"],
-    " dans les 10 minutes suivant le début du redémarrage"
-  ],
-  "36baa30e2cdee77f": "version inconnue",
-  "e778dff4aa4239fa": ["est revenu avec ", ["tag"], " au lieu de ", ["expected"]],
-  "7a61816c50d6bddc": "Le téléchargement et la préparation ne se sont pas terminés en 30 minutes ; la mise à jour est peut-être encore en cours.",
-  "ba669606ba62f471": "non démarrée car des mises à jour précédentes ont échoué",
-  "ef55990f7990c126": [["machine"], " : ", ["failure"]],
-  "372031cc16c37dcf": [["machine"], " a été mis à jour vers ", ["tag"]],
-  "7bf50c83a87db019": "Certaines mises à jour ont échoué",
-  "c363e2b0d865dea1": "Mises à jour terminées",
-  "c57cd18dd191ee6f": [
-    "La connexion a été perdue pendant la mise à jour de ",
-    ["machine"],
-    ". Elle peut encore se terminer ; vérifiez ce Mac."
-  ],
-  "ee25a7aad06e36d9": "Une mise à jour est déjà en cours dans cette fenêtre",
   "792c8682c9b615f9": ["L’hôte de recherche ", ["host"], " n’est pas connecté"],
   "d09fe10f1ddc68d8": "Seul l’index de ce Mac est affiché. Les Mac en veille apparaissent dès que l’hôte de recherche est joignable.",
   "b629bfe449a2064e": "Connectez-le dans Paramètres → Environnements, ou choisissez-y un autre hôte de recherche.",
@@ -9834,7 +9761,6 @@
   "aadff9d26be44a59": "Cloning into your configured Fleet clone root.",
   "4b50c3c02cf4ac78": "Check git credentials and destination path.",
   "f8ed63026feaa650": "Clone from Fleet Repo Catalog",
-  "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
   "76711c22a3f59fcb": "L’API Presse-papiers n’est pas disponible pour copier le rapport d’erreur.",
   "7a679c7892b828b7": "Impossible de copier le rapport d’erreur dans le presse-papiers.",
   "207c38a9d85f6d9a": "Une erreur de routage inattendue s’est produite.",
@@ -12274,7 +12200,6 @@
   "9bdfe3b2dfeb36f3": "Reconnexion à l’environnement. Réessayez une fois la connexion établie.",
   "13e193600720c760": "Discussion annexe non démarrée",
   "730c223883093527": "Le fil joint se trouve sur une autre machine",
-  "12fe2e1e946de12f": "Impossible d’envoyer le message.",
   "ea46833a09cc8dd7": "Retirez les pièces jointes et le contexte, puis renvoyez.",
   "d55b31cfbd775004": "Impossible de démarrer une discussion annexe.",
   "1bd98f59414358a4": "Mettez à jour ce serveur avant de lancer plusieurs modèles.",
@@ -17069,7 +16994,6 @@
   ],
   "366db3049be070cc": "Exposé sur toutes les interfaces.",
   "e296d3b314d1ec4c": "Limité à cette machine.",
-  "2e1ecd142fba2473": "Connecté au service mTalk en arrière-plan. Gérez le partage avec mtalk up --lan.",
   "792ac45bbfe850bd": "Cette connexion ne peut pas voir ni modifier l’exposition réseau.",
   "95fdc73f6ac30759": "L’accès à distance est déjà configuré. Modifiez l’exposition réseau là où le serveur démarre.",
   "a85d67300d52c648": "Seule cette machine peut se connecter. Redémarrez avec un hôte autre que loopback pour l’appairage à distance.",
@@ -17744,11 +17668,6 @@
   "e39e295ef3422539": "Adresses",
   "cad025754d337625": "Associé",
   "1348ec7fbac528d1": "Dernier contact",
-  "18aebc8e2a7d376f": [
-    "To link from ",
-    ["label"],
-    ", turn on Fleet links on this Mac in Settings → Environments."
-  ],
   "c1bca9ffd214ed5b": ["Cette app n’est pas autorisée à lire les associations de ", ["label"], "."],
   "33eebd6e0005965c": ["Impossible de charger les associations de ", ["label"], " : ", ["error"]],
   "e0817800dcff657b": "Chargement des environnements associés…",
@@ -17765,7 +17684,6 @@
     ]
   ],
   "5cba764120fbe2b0": "Impossible de charger les environnements distants",
-  "ce5be1dde602b583": "Linked via fleet",
   "fef2638aa5e797f4": "Afficher l’erreur complète",
   "66900542779613c5": ["« ", ["font"], " » n’est pas à chasse fixe"],
   "dda62607690bac8e": "Le code et le terminal nécessitent une police à chasse fixe, la police actuelle a donc été conservée.",
@@ -18058,6 +17976,7 @@
   "3c308ae0ad70a2b1": "Faites un clic droit sur un fil pour l’ouvrir dans sa propre fenêtre.",
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
   "8d64869059ad6f90": "Liens invités",
+  "1c1929d5704758d3": "Environnements associés",
   "ad9aba10a0837534": "Exécutez des workflows en plusieurs étapes à partir des fichiers du dossier workflows du répertoire mTalk de ce serveur. Ouvrez-les depuis la palette de commandes. Tant que c'est désactivé, rien dans ce dossier ne s'exécute ; les exécutions attendent sa réactivation.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Nombre d’exécutions ignorées que chaque workflow conserve dans son historique. Les exécutions ignorées plus anciennes sont supprimées ; celles qui ont fait quelque chose sont toujours conservées.",
@@ -18506,6 +18425,7 @@
   "ef0e6fc93fbefb08": ["Ajouter ", ["name"], " au projet"],
   "6d08f0285e2bbf34": "Ajouter un dossier",
   "b7820a37d8ff1918": "Les dépôts situés dans ce dossier font partie du projet dès qu’ils s’y trouvent. Ajoutez un dossier pour en intégrer un situé ailleurs.",
+  "111a44209dc6e701": "Supprimer",
   "daafb41c2b3c066f": "Dans le fichier d’espace de travail",
   "2c5c798252f91fdc": "Ajouter",
   "7e4d1ce9725c2327": "Suivez un dépôt ou un dossier situé n’importe où sur la machine de ce projet.",
@@ -21833,7 +21753,6 @@
   "c5fe746ec731243f": "accessibilité a11y lecteur d’écran nvda jaws voiceover orca narrateur synthèse vocale annoncer lire à voix haute messages activité étapes",
   "6a6e92b79568d715": "accessibilité a11y lecteur d’écran nvda jaws voiceover orca narrateur titre de fenêtre titre d’onglet alt tab barre des tâches statut du fil ordre en cours approbation",
   "88a0f175a2ee5030": "bêta partager invité invitation lien coéquipier regarder t3 connect tunnel",
-  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "250a9fc4b7e8bbda": "bêta workflow exécutions durables automatisation étapes planification webhook dossier",
   "ad9c3407cab83d7a": "workflow historique rétention supprimer anciennes exécutions ignorées webhook history retention skipped runs",
   "7e4e0b984dd8e00d": "bêta tab autocomplétion prédire prochain message claude codex texte fantôme",
@@ -21980,7 +21899,6 @@
   "918229b38ab2c831": "Tunnel d’aperçu",
   "f3ad6fb1c4a347e5": "localhost loopback redirection de ports ouvrir sur cet appareil onglets navigateur diffusion sécurité port forwarding",
   "c9830652a255727f": "connexions serveur backend local accès distant autorisations administratives portée liens d’appairage code qr clients autorisés sessions révoquer point de terminaison",
-  "1c1929d5704758d3": "Environnements associés",
   "7a08bf5ecf7df3eb": "associer pair autre machine vps agents y travaillent transfert code d’appairage",
   "b1aab0016113493f": "ajouter appairer backend hôte code ssh config agent tunnel enregistré mtalk",
   "4bfcc5874edbfbc4": "Répartition de charge",
@@ -22310,7 +22228,6 @@
     }
   ],
   "bd552766bcbbe3b3": "App de bureau",
-  "b864aa7d6f1c8f49": "Les mises à jour redémarrent l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours.",
   "d34613bf880c6c24": "Rien à mettre à jour",
   "9f1635a2f4fa4dad": [
     [
@@ -22397,9 +22314,11 @@
   "f938bb483eb3d189": "redémarre en dernier",
   "53b145325f3598ae": "mettez à jour mTalk sur cette machine",
   "4a537961b4c9ed6d": "non connecté",
+  "b65827a0bb2842d9": "nécessite une mise à jour manuelle",
   "034c3b83bc55849a": ["sur le canal ", ["channel"]],
   "9e1ce5b0b20181ef": "désactivé",
   "f484d07028f10b3b": "chargement en cours",
+  "7ec0981306bb10d9": "pas d’autorisation",
   "2554fd24078d8752": "déjà en cours de mise à jour",
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
@@ -22639,9 +22558,9 @@
       }
     ]
   ],
-  "7cfdf0500df9d425": "Tout mettre à jour",
   "98fa843b3d894abe": ["Mettre à jour ", ["items"]],
   "e419a0d544b3220c": "Impossible de lancer la mise à jour",
+  "ef55990f7990c126": [["machine"], " : ", ["failure"]],
   "a7be9c004ebea0fa": ["Pas revenu après ", ["minutes"], " minutes"],
   "2d7f09fb99b5c4a9": "La mise à jour ne s’est pas appliquée",
   "fb49a0cc91a1046c": [
@@ -22651,6 +22570,7 @@
     ["version"],
     " depuis le bouton de mise à jour."
   ],
+  "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
   "aed147971ae54e39": "Échec de la copie",
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],
   "7370efcc114209eb": ["Saturation de ", ["label"]],
@@ -23577,13 +23497,10 @@
   "4f034ece7efed4f8": ["Vérifié ", ["age"]],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " crédits"],
-  "80dc9f43cb069120": ["Compte sur ", ["macs"]],
   "a5a194329ff11ad4": [["requests"], " requêtes"],
   "c3620fb6a54d6321": [["failures"], " échecs"],
   "d33ab425ff18035f": ["En attente jusqu’à ", ["time"]],
   "1d1ff1445a04f5c0": ["Gérer dans ", ["hub"], " sur ", ["mac"]],
-  "d84506957044dd87": "Choisissez un hôte d’utilisation dans les réglages pour enregistrer l’ordre des comptes.",
-  "b7ab751b843ff425": "Réinitialiser l’ordre",
   "6fe98493d2697fb2": "Erreur complète",
   "376623eb0aa062f3": "Détecté sur ce Mac",
   "3bccd13defab6f9a": "Aucun hub trouvé sur ce Mac",
@@ -23595,7 +23512,6 @@
   "f985e24dcc1875f3": "Chercher",
   "cdc7a3a82a76aa69": "Connecté depuis cet appareil",
   "d9804a767d3ca658": "Non connecté depuis cet appareil",
-  "8a69b50605f341b7": "Collecteur préféré ; les autres Mac connectés prennent le relais en cas d’indisponibilité.",
   "01fc9b053ea83a67": "Hôte d’utilisation",
   "bba2028df2049381": "Aucune source d’utilisation configurée",
   "52157f25f5f28f68": "Définir comme hôte d’utilisation",
@@ -23637,21 +23553,6 @@
     },
     " n’est pas connecté depuis cet appareil."
   ],
-  "467835d8037c5995": [
-    "L’hôte d’utilisation ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " n’a pas encore de relevé collecté. Les relevés directs sont affichés."
-  ],
-  "a4865eb9cdfdeced": [
-    "Hôte d’utilisation préféré : ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "c83302e59dd9c71f": "Clore",
   "011537ed3f87cd51": "Arrêté en cours d’exécution",
   "d0fe5996014534de": "Terminé, en attente de votre réponse",
@@ -23672,58 +23573,12 @@
   "fc7078196d0bb164": "Modifications depuis",
   "f049a7ca2f1b73aa": "Une partie du contexte est indisponible. L’actualisation utilise les fils disponibles.",
   "d9d84aa7a0a9bc8e": "Actualisation impossible · Réessayer",
-  "868ae64de04a02d0": "Machine inconnue",
-  "3003b34df3925477": "Décrire le travail",
-  "39d76f5a08dd7421": "Décrivez le travail à rassembler et à poursuivre. Les fils existants sont intégrés et de nouveaux sont proposés.",
-  "b21aed43654864d9": "Planification…",
-  "38e2fdb2b5a886e6": "Planifier à nouveau",
-  "08740fae0a815d59": "Planifier le flux de travail",
-  "54d460870b1e99f7": "Nom du flux de travail",
-  "27a6e06e182035ad": ["Actuellement dans ", ["name"]],
-  "6e877b0f8c1cf78e": "Non groupé",
-  "174763114fd866f4": "Machine et projet",
-  "03772a86f19f9037": [
-    [
-      "count",
-      "plural",
-      {
-        "=0": "Créer le flux de travail",
-        "one": ["Créer et démarrer ", ["count"], " fil"],
-        "other": ["Créer et démarrer ", ["count"], " fils"]
-      }
-    ]
-  ],
-  "ebddf131bfc65586": "Construire un flux de travail",
-  "078934222ed4a3b5": "Impossible de planifier cela. Réessayez.",
-  "a63107b4854b483c": "Fils existants à rassembler",
-  "4db7ef57f6497f49": "Nouveaux fils à démarrer",
-  "63eedc1b20c24777": "Une partie n’a pas abouti. Créez à nouveau pour terminer le reste.",
-  "93578cfe5d20a3bc": "Envoyer à",
-  "596b38c2805d5eea": ["Envoyer à : ", ["title"]],
-  "5a436fcb8cbcf874": "Envoyer à : Nouveau fil",
-  "44550bc155701fc3": "Envoyer à : Auto",
-  "8d81ee48e9646bb0": ["Sur ", ["machine"], " · Ouvrir"],
-  "ab7b34934fb1e897": "Répondre · Ouvrir",
-  "1020382de8eae1b5": "A répondu à l’instant",
-  "c07d238c71006bf3": "Aucune machine disponible.",
-  "d919e993fe8f4827": "Impossible d’ouvrir le projet de l’éditeur.",
-  "6430894448fc780e": "Préparation de l’éditeur…",
-  "c4edac8515496581": "Les pièces jointes n’ont pas pu être récupérées après le rechargement. Ajoutez-les à nouveau avant de réessayer.",
   "2754dc753fea2d3f": "Impossible d’actualiser ou d’envoyer. Votre message est toujours ici. Vérifiez la connexion à la machine et réessayez.",
-  "7c045ce5d700a836": "Choix du destinataire…",
-  "58a56cb3f0905132": "Afficher plus",
-  "6b6100678b3fbe8b": "Tout masquer",
-  "b43671ea2958dedb": "Auto · choisit un fil pour vous",
-  "467acaea17067f16": "Nouveau fil · nouvel arbre de travail",
   "ed686cadc48fdc2f": "Vue d’ensemble du flux de travail",
   "97b6613a1433e7ae": "Chat du chantier",
   "4342faa54021db6c": "Fil membre",
   "df90d4d6a10d90a4": "Panneaux du chantier",
   "5db03421972e0118": "Retour au flux de travail",
-  "478f65e4906c0b36": [["count"], " pour vous"],
-  "59c1c9bd18e599d1": [["count"], " avec les agents"],
-  "c69d454b583b49af": [["count"], " chez les relecteurs"],
-  "3940594b5eb80f3b": [["count"], " en attente"],
   "53ae11ac35051433": ["+", ["count"], " de plus"],
   "ce890f68539f2ecf": [
     [
@@ -23744,31 +23599,8 @@
   "7e9597ce9230a6f0": [["count"], " en revue"],
   "dcb47916fc66aaf5": "Rien ne requiert votre attention",
   "1b82ee50bfc5832c": [["work"], " professionnels · ", ["personal"], " discussions personnelles"],
-  "9041f14c70ef94a2": [["first"], " +", ["more"]],
-  "9e116fcf78caf6e2": [["who"], " a demandé des modifications ", ["age"]],
-  "3adbd99b57008446": [["who"], " a demandé des modifications"],
-  "8b50d2597caf5129": ["Approuvé par ", ["who"], " ", ["age"]],
-  "e5f59b1915e2b1a3": ["Approuvé par ", ["who"]],
-  "1f2b932725379ad1": ["Nouvelle revue : ", ["who"]],
-  "a49b4013066ddbec": [["who"], " a commenté"],
-  "3b6fcba6437fa03e": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fil ouvert"],
-        "other": [["count"], " fils ouverts"]
-      }
-    ]
-  ],
-  "0ca42c0836aa5bd9": ["dernière réponse ", ["age"]],
-  "2103c3b9542df592": ["en attente de ", ["count"]],
-  "cc9ee86a7baf4161": "Personne n'a commencé",
-  "0b660b4c9402a2cf": "Aucun relecteur demandé",
-  "e4069c27c3532b77": "Vérifications en cours",
-  "8541ee7487bb5c9c": ["demandé ", ["age"]],
-  "9688e05bb0bb7906": ["vérifications réussies ", ["age"]],
   "cd5ecc149906cb2e": "Prêt à fusionner",
+  "0b660b4c9402a2cf": "Aucun relecteur demandé",
   "0f5c1ca5849caee7": "Dans la file de fusion",
   "92617445df45747f": "Fusion auto activée",
   "f38f5c24204e0fb4": ["Attend #", ["number"]],
@@ -23776,6 +23608,8 @@
   "d4383f40e91b1b0c": ["En attente de ", ["who"]],
   "f74db8433b1cf6bc": [["count"], " non commencées"],
   "360aa953c41c21a4": [["who"], " a approuvé"],
+  "1f2b932725379ad1": ["Nouvelle revue : ", ["who"]],
+  "a49b4013066ddbec": [["who"], " a commenté"],
   "0c74d1bfbb308dbd": "Répondre",
   "9a726dafca1759f6": "Répondre",
   "7700d806e48c0ee4": "Lancer le babysit",
@@ -23789,6 +23623,7 @@
   "4d4500cb5e897a55": "Personne n’est en charge",
   "631a90282fcb01a8": [["label"], " · #", ["number"]],
   "79fd4f836a7a9100": [["label"], " · ", ["title"]],
+  "9041f14c70ef94a2": [["first"], " +", ["more"]],
   "b52843cd3703a342": "Le tri et les synthèses nécessitent Luna, Haiku ou Hydrogen. Le chat du chantier utilise votre modèle par défaut. Connectez-vous à Codex, Claude ou Antigravity dans Paramètres → Fournisseurs.",
   "f6ce0f90b214fab8": "Ouvrir Fournisseurs",
   "1e51c0120ff54600": "Cet appareil peut afficher les workstreams, mais pas les trier.",
@@ -23796,21 +23631,8 @@
   "7de6cc7b1fe0d9e6": "Conversations",
   "2984f2fc750478b4": "Workstreams",
   "90054b1137a7d76c": "Objectifs",
-  "14d958ce0d50c36e": "Les anciens fils terminés sont dans Fils → Terminés.",
-  "d33d071043767913": "Fils non groupés",
-  "9ae56e284156fbb8": ["Ajouter à ", ["name"]],
   "9fe82cc5ff72fe82": "Replier",
   "73e8b461a9d43596": "Déplier",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fil"],
-        "other": [["count"], " fils"]
-      }
-    ]
-  ],
   "651d5035564b9875": [
     [
       "count",
@@ -23822,16 +23644,16 @@
     ]
   ],
   "380d48f3e9be747f": ["Ensuite : ", ["step"]],
-  "e20d7c867c0e1d18": "Objectifs",
   "9a471246c0b75e69": "Sous-agents",
   "f0c8cd32a10c7a07": "Niveau de zoom",
-  "26ea1bc60a71e117": "En attente de vous",
-  "7f1082592a6bbccd": "Certains fils n’ont pas pu être déplacés. Leur machine est peut-être hors ligne.",
-  "e9582dee1da6d8e4": "Suggéré",
-  "144ec2364530113a": "Même projet",
   "10f4566c6157032b": "Ce sur quoi vous travaillez",
   "4d10b2fb5bf1d0a6": "Aucun objectif en cours.",
+  "e20d7c867c0e1d18": "Objectifs",
+  "14d958ce0d50c36e": "Les anciens fils terminés sont dans Fils → Terminés.",
+  "d33d071043767913": "Fils non groupés",
   "d1ac8ccdea822f1b": "Cette machine est hors ligne.",
+  "174763114fd866f4": "Machine et projet",
+  "868ae64de04a02d0": "Machine inconnue",
   "93a7541b8c51667c": "Nouveau fil dans ce flux de travail",
   "00ddc8ec9a0160a1": "Le brouillon rejoint le flux de travail à l’envoi de son premier message.",
   "391dace978fc4877": "Ouvrir le brouillon",
@@ -23843,7 +23665,9 @@
   "5cd3e0924527c904": "Hors ligne ou en lecture seule",
   "4e32b887d18eea33": "Renommer le flux de travail",
   "49654d48addaa354": "Déplacer vers un flux de travail",
+  "6e877b0f8c1cf78e": "Non groupé",
   "3a48db312187f1d0": ["Chantiers qui perdent des fils : ", ["names"]],
+  "54d460870b1e99f7": "Nom du flux de travail",
   "586fb20f5f179d99": "Nom du nouveau flux de travail",
   "d1fa3e1fa9101516": [["count"], " fils modifiés sur ", ["total"], ". Échecs :"],
   "714e97c11019c8c9": "Les noms correspondent exactement, majuscules comprises. Seuls les fils chargés changent.",
@@ -23858,8 +23682,14 @@
   "7b0aa21dde485b57": "Ouvrir",
   "b18e3e588eda37c4": "Approuvée",
   "00fc5b2c45e1e66c": "Vérifications en échec",
+  "e4069c27c3532b77": "Vérifications en cours",
   "f932f388907dace5": "Vérifications réussies",
   "e1609479ef833e4e": "Conflits",
+  "478f65e4906c0b36": [["count"], " pour vous"],
+  "59c1c9bd18e599d1": [["count"], " avec les agents"],
+  "c69d454b583b49af": [["count"], " chez les relecteurs"],
+  "3940594b5eb80f3b": [["count"], " en attente"],
+  "26ea1bc60a71e117": "En attente de vous",
   "8191a8fb7cc02b4e": "Enquêter",
   "4c09504408a534d0": "Approfondir",
   "fa438143f76c22de": "Concevoir",
@@ -23924,7 +23754,6 @@
   "9b20df3e21a3d401": "Renommer",
   "2d4f77c0b2e47381": "Introuvable parmi les fils chargés.",
   "6b3b8f1683f53377": "Le fil est ouvert, mais son ajout au flux de travail a échoué.",
-  "2732d4869befee21": ["Réponse ", ["age"], " ", ["suffix"]],
   "7947c4157ecd8e42": "Impossible de répondre désormais · Ouvrir le fil",
   "1015aa641f016f8c": "Plan prêt · Ouvrir le fil",
   "a6d2ad59d3caf16a": "Message d’un invité · Ouvrir le fil",
@@ -23974,13 +23803,9 @@
   "60206b214ef7df04": "Déplacer vers un chantier…",
   "4dc2eb1065b3038b": ["Impossible d’envoyer : ", ["reason"]],
   "5fd3e9d8430ef53c": "En attente",
-  "c753b395e506abbe": ["Démarré : ", ["title"]],
-  "2a26335c48e055e5": "Répondu ici",
   "4aa21a5ca1af5b03": ["Envoyé à ", ["title"]],
   "a2fb46d364d13cc7": "Envoyé tel que vous l’avez écrit",
   "0e6e74bc27e11313": "Rédigé par le flux de travail",
-  "3a3852c2173654c4": ["Pièces jointes : ", ["count"]],
-  "76dffe07406d969f": "En attente après son tour actuel",
   "32722a4a110dd535": "Meilleure hypothèse",
   "1a53c1391b2ee2ed": "Workstreams",
   "f76808db77c3da90": "Regroupez les fils liés et rédigez des résumés avec Luna, Haiku ou Hydrogen sur cet appareil.",
@@ -24143,5 +23968,180 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "dd0d13afb0d894f2": [["label"], " réinitialisé à ", ["time"], ", non relu depuis"],
+  "37666f923f5c0a7b": ["À ", ["time"]],
+  "0124224f61475edb": ["À ", ["time"], " · ", ["mac"], " n’est pas connecté"],
+  "d5841ca951e154b3": [
+    "À ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " a suspendu les vérifications (verrouillé, sur batterie ou inactif)"
+  ],
+  "b60b78635bffafaa": ["À ", ["time"], " · ", ["mac"], " inaccessible depuis ", ["since"]],
+  "80dc9f43cb069120": ["Compte sur ", ["macs"]],
+  "8a69b50605f341b7": "Collecteur préféré ; les autres Mac connectés prennent le relais en cas d’indisponibilité.",
+  "a4865eb9cdfdeced": [
+    "Hôte d’utilisation préféré : ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "467835d8037c5995": [
+    "L’hôte d’utilisation ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " n’a pas encore de relevé collecté. Les relevés directs sont affichés."
+  ],
+  "b7ab751b843ff425": "Réinitialiser l’ordre",
+  "d84506957044dd87": "Choisissez un hôte d’utilisation dans les réglages pour enregistrer l’ordre des comptes.",
+  "12fe2e1e946de12f": "Impossible d’envoyer le message.",
+  "93578cfe5d20a3bc": "Envoyer à",
+  "596b38c2805d5eea": ["Envoyer à : ", ["title"]],
+  "5a436fcb8cbcf874": "Envoyer à : Nouveau fil",
+  "44550bc155701fc3": "Envoyer à : Auto",
+  "8d81ee48e9646bb0": ["Sur ", ["machine"], " · Ouvrir"],
+  "ab7b34934fb1e897": "Répondre · Ouvrir",
+  "1020382de8eae1b5": "A répondu à l’instant",
+  "7c045ce5d700a836": "Choix du destinataire…",
+  "58a56cb3f0905132": "Afficher plus",
+  "b43671ea2958dedb": "Auto · choisit un fil pour vous",
+  "c753b395e506abbe": ["Démarré : ", ["title"]],
+  "2a26335c48e055e5": "Répondu ici",
+  "76dffe07406d969f": "En attente après son tour actuel",
+  "c07d238c71006bf3": "Aucune machine disponible.",
+  "d919e993fe8f4827": "Impossible d’ouvrir le projet de l’éditeur.",
+  "6430894448fc780e": "Préparation de l’éditeur…",
+  "6b6100678b3fbe8b": "Tout masquer",
+  "467acaea17067f16": "Nouveau fil · nouvel arbre de travail",
+  "3a3852c2173654c4": ["Pièces jointes : ", ["count"]],
+  "c4edac8515496581": "Les pièces jointes n’ont pas pu être récupérées après le rechargement. Ajoutez-les à nouveau avant de réessayer.",
+  "2732d4869befee21": ["Réponse ", ["age"], " ", ["suffix"]],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "8ade96131db0caf5": [
+    "Use the automatic search host? If another Mac is chosen, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "41c6d3ee349648fe": "Search host (automatic)",
+  "89c133b9421d4e2d": "Use automatic",
+  "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
+  "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
+  "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
+  "6a2fc01e2da20953": [
+    "Remove ",
+    ["label"],
+    " from the fleet? Remaining Macs will revoke fleet link sessions and feed tokens and relink within one sync."
+  ],
+  "a565bb14fc659479": "Removed this Mac from the fleet",
+  "9aef8b0f68fc5e23": ["Removed ", ["label"], " from the fleet"],
+  "c9fb0f938044ac99": ["Could not remove ", ["label"]],
+  "326b6374b14171ef": "Rejoined the fleet",
+  "198498b7cfbdf767": "Could not rejoin the fleet",
+  "9883da8cda4e5a19": "Could not update fleet links setting",
+  "e5c19108b5fbb34b": "Fleet links on this Mac",
+  "5b7851c25acdca4e": "This Mac",
+  "3d291fc1679cc142": "Fleet links on this Mac",
+  "da78675e22f2df62": "Let fleet Macs link here automatically and let agents here work on other fleet Macs. While off, nothing new starts over a link; running tasks finish.",
+  "0637a117f285fe37": "This Mac was removed from the fleet",
+  "ac9dd207895e50aa": "It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear its removal marker and relink automatically.",
+  "ca0801059c6c9172": "Joining…",
+  "e8f579df424e4e63": "Join fleet",
+  "235f25266f14adb6": "Removing…",
+  "809d555061380068": "Remove this Mac from fleet",
+  "d670ec6034299308": "Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "18aebc8e2a7d376f": [
+    "To link from ",
+    ["label"],
+    ", turn on Fleet links on this Mac in Settings → Environments."
+  ],
+  "ce5be1dde602b583": "Linked via fleet",
+  "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
+  "9b18eb341dd0ce83": "Les mises à jour redémarrent l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours.",
+  "2e1ecd142fba2473": "Connecté au service mTalk en arrière-plan. Gérez le partage avec mtalk up --lan.",
+  "9e116fcf78caf6e2": [["who"], " a demandé des modifications ", ["age"]],
+  "3adbd99b57008446": [["who"], " a demandé des modifications"],
+  "8b50d2597caf5129": ["Approuvé par ", ["who"], " ", ["age"]],
+  "e5f59b1915e2b1a3": ["Approuvé par ", ["who"]],
+  "3b6fcba6437fa03e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil ouvert"],
+        "other": [["count"], " fils ouverts"]
+      }
+    ]
+  ],
+  "0ca42c0836aa5bd9": ["dernière réponse ", ["age"]],
+  "2103c3b9542df592": ["en attente de ", ["count"]],
+  "cc9ee86a7baf4161": "Personne n'a commencé",
+  "8541ee7487bb5c9c": ["demandé ", ["age"]],
+  "9688e05bb0bb7906": ["vérifications réussies ", ["age"]],
+  "9ae56e284156fbb8": ["Ajouter à ", ["name"]],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil"],
+        "other": [["count"], " fils"]
+      }
+    ]
+  ],
+  "7f1082592a6bbccd": "Certains fils n’ont pas pu être déplacés. Leur machine est peut-être hors ligne.",
+  "e9582dee1da6d8e4": "Suggéré",
+  "144ec2364530113a": "Même projet",
+  "3003b34df3925477": "Décrire le travail",
+  "39d76f5a08dd7421": "Décrivez le travail à rassembler et à poursuivre. Les fils existants sont intégrés et de nouveaux sont proposés.",
+  "b21aed43654864d9": "Planification…",
+  "38e2fdb2b5a886e6": "Planifier à nouveau",
+  "08740fae0a815d59": "Planifier le flux de travail",
+  "27a6e06e182035ad": ["Actuellement dans ", ["name"]],
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Créer le flux de travail",
+        "one": ["Créer et démarrer ", ["count"], " fil"],
+        "other": ["Créer et démarrer ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "ebddf131bfc65586": "Construire un flux de travail",
+  "078934222ed4a3b5": "Impossible de planifier cela. Réessayez.",
+  "a63107b4854b483c": "Fils existants à rassembler",
+  "4db7ef57f6497f49": "Nouveaux fils à démarrer",
+  "63eedc1b20c24777": "Une partie n’a pas abouti. Créez à nouveau pour terminer le reste.",
+  "3ce7d56cd4d83618": "impossible de rechercher les mises à jour",
+  "7cac08589ea4b371": [
+    "n’est pas revenu avec ",
+    ["tag"],
+    " dans les 10 minutes suivant le début du redémarrage"
+  ],
+  "36baa30e2cdee77f": "version inconnue",
+  "e778dff4aa4239fa": ["est revenu avec ", ["tag"], " au lieu de ", ["expected"]],
+  "7a61816c50d6bddc": "Le téléchargement et la préparation ne se sont pas terminés en 30 minutes ; la mise à jour est peut-être encore en cours.",
+  "ba669606ba62f471": "non démarrée car des mises à jour précédentes ont échoué",
+  "372031cc16c37dcf": [["machine"], " a été mis à jour vers ", ["tag"]],
+  "7bf50c83a87db019": "Certaines mises à jour ont échoué",
+  "c363e2b0d865dea1": "Mises à jour terminées",
+  "c57cd18dd191ee6f": [
+    "La connexion a été perdue pendant la mise à jour de ",
+    ["machine"],
+    ". Elle peut encore se terminer ; vérifiez ce Mac."
+  ],
+  "ee25a7aad06e36d9": "Une mise à jour est déjà en cours dans cette fenêtre",
+  "b864aa7d6f1c8f49": "Les mises à jour redémarrent l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours.",
+  "7cfdf0500df9d425": "Tout mettre à jour"
 }
