@@ -105,7 +105,7 @@ function UpdateEverythingDialogContent({
   cancelRef,
   title,
   confirmLabel,
-  notes = [],
+  notes: providedNotes = [],
   disabledReason = null,
   busy = false,
   checking = false,
@@ -133,6 +133,12 @@ function UpdateEverythingDialogContent({
   const updating = rows.filter((row) => row.app !== null || row.providers.length > 0);
   const skipped = rows.filter((row) => row.skipped !== null);
   const hasNothingToUpdate = title === undefined && updating.length === 0;
+  const notes = rows.some((row) => row.appTag !== undefined)
+    ? [
+        ...providedNotes,
+        gt`Updates restart the app and any installed background service, interrupting running turns and terminals.`,
+      ]
+    : providedNotes;
   const hasBody = notes.length > 0 || updating.length > 0 || skipped.length > 0;
 
   return (
@@ -154,7 +160,7 @@ function UpdateEverythingDialogContent({
                   },
                 )}`)}
         </AlertDialogTitle>
-        {!hasNothingToUpdate ? (
+        {!hasNothingToUpdate && (version !== null || providerCount > 0 || checking) ? (
           <AlertDialogDescription>
             {version === null ? null : serversOnly ? (
               // Servers move to this app's version, which is not always the newest release.
@@ -223,7 +229,7 @@ function UpdateEverythingDialogContent({
                       <MiddleTruncate value={row.label} aria-hidden />
                     </span>
                     <span role="cell">
-                      {row.app !== null ? m(APP_LABELS[row.app]) : null}
+                      {row.appTag ?? (row.app !== null ? m(APP_LABELS[row.app]) : null)}
                       {row.app === null && row.skipped !== null ? (
                         <span className="text-muted-foreground">
                           <T>Skipped</T>

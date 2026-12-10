@@ -9404,7 +9404,6 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "Kunde inte söka efter uppdateringar",
-  "3ff09b735c18630f": "Updating mTalk",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -9436,15 +9435,9 @@
     }
   ],
   "cb7e37cc5c7f83de": "Sök efter uppdateringar",
-  "e2b5b03f1a29fb58": "Updating & restarting…",
-  "db046a8f9e7a298a": "Update mTalk",
   "bee1dc08640d11db": "Signed in with GitHub",
   "f3d67c8ad2c22177": "GitHub sign-in expired",
   "a26678a1e8bab18c": "GitHub sign-in denied",
-  "5ef7e05ef562b406": ["Update available on ", ["count"], " remote Mac(s)"],
-  "d217f3d252b89e9d": "All connected remote Macs are up to date",
-  "bfa80ffc96b45f22": ["Updating ", ["label"]],
-  "3ec6314e2ce9d16b": ["Update failed on ", ["label"]],
   "7454166abdfd4558": "Remote access enabled",
   "3556b6d56b30ffe7": "Cloudflare Tunnel setup failed",
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
@@ -9607,7 +9600,6 @@
       "v": "v"
     }
   ],
-  "fc2d4979a3b765b6": "Check remote updates",
   "144b002c8f9896e9": "Connecting all…",
   "a413eb6529e425f9": [
     "Connect all (",
@@ -9618,7 +9610,6 @@
     ")"
   ],
   "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
-  "6b1da89bf7daab6e": "Uppdatera",
   "90f46dbf8782cfde": "Anslut",
   "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
   "fa19d6dfe885a810": "Bekväm",
@@ -23798,11 +23789,6 @@
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "9b18eb341dd0ce83": "Uppdateringar startar om appen och eventuell installerad bakgrundstjänst och avbryter pågående uppgifter och terminaler.",
-  "3698cf9e8c2cc813": [
-    "Uppdatera mTalk till ",
-    ["tag"],
-    ". Detta startar om appen och eventuell installerad bakgrundstjänst och avbryter pågående uppgifter och terminaler."
-  ],
   "2e1ecd142fba2473": "Ansluten till mTalks bakgrundstjänst. Hantera delning med mtalk up --lan.",
   "9e116fcf78caf6e2": [["who"], " begärde ändringar ", ["age"]],
   "3adbd99b57008446": [["who"], " begärde ändringar"],
@@ -23859,5 +23845,26 @@
   "a63107b4854b483c": "Befintliga trådar att samla",
   "4db7ef57f6497f49": "Nya trådar att starta",
   "63eedc1b20c24777": "En del av detta gick inte igenom. Skapa igen för att slutföra resten.",
+  "3ce7d56cd4d83618": "kunde inte söka efter uppdateringar",
+  "7cac08589ea4b371": [
+    "anslöt inte igen med ",
+    ["tag"],
+    " inom 10 minuter efter att omstarten började"
+  ],
+  "36baa30e2cdee77f": "okänt bygge",
+  "e778dff4aa4239fa": ["anslöt igen med ", ["tag"], " i stället för ", ["expected"]],
+  "7a61816c50d6bddc": "Hämtning och förberedelser slutfördes inte inom 30 minuter; uppdateringen kan fortfarande pågå.",
+  "ba669606ba62f471": "startades inte eftersom tidigare uppdateringar misslyckades",
+  "372031cc16c37dcf": [["machine"], " uppdaterades till ", ["tag"]],
+  "7bf50c83a87db019": "Vissa uppdateringar misslyckades",
+  "c363e2b0d865dea1": "Uppdateringar slutförda",
+  "c57cd18dd191ee6f": [
+    "Anslutningen förlorades medan ",
+    ["machine"],
+    " uppdaterades. Uppdateringen kan fortfarande slutföras; kontrollera den Macen."
+  ],
+  "ee25a7aad06e36d9": "En uppdatering pågår redan i det här fönstret",
+  "b864aa7d6f1c8f49": "Uppdateringar startar om appen och eventuell installerad bakgrundstjänst och avbryter pågående uppgifter och terminaler.",
+  "7cfdf0500df9d425": "Uppdatera allt",
   "8ecaf5e0474f6e49": "Ingen modell är känd för det här projektet ännu. Välj ett annat projekt eller starta en tråd där först."
 }

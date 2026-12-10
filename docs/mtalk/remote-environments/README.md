@@ -156,3 +156,19 @@ All new mTalk code lives in fork-only directories (`apps/server/src/mtalk/`, `pa
 - [x] Fixed `packages/ssh/src/tunnel.ts` (`DEFAULT_REMOTE_PORT = 4773`, `~/.mtalk` state/runtime paths, prefers installed `mtalk` binary on `PATH` or `~/.local/bin/mtalk`, updated `markwai/mTalk` URL) and aligned SSH test fixtures.
 - [x] Cleaned up leftover `t3 auth pairing create` / T3 Connect hints in `AddEnvironmentDialog.tsx`, `ConnectionsNewRouteScreen.tsx`, and `apps/server/src/cli/pair.ts`.
 - [x] Added unit tests in `apps/server/src/mtalk/remote/Remote.test.ts` and verified lint, typecheck across all 7 touched packages, and `vp run check:mtalk`.
+
+## App updates across connected Macs
+
+The sidebar's Update everything is the shared app/provider updater on web and desktop.
+Settings → General retains a manual app check and Update button; fleet settings only manage
+connections. Each app row waits for its Mac to reconnect on the requested release. Remote Macs
+finish before the primary host restarts. See [Updating](../../user/updating.md).
+
+Upstream prior art checked on 2026-12-10: [PR #35346](https://github.com/pingdotgg/t3code/pull/35346)
+(merged) stages server downloads while providers install; we retain provider-first execution but
+use fork app RPCs, as upstream's updater is stripped. [PR #41304](https://github.com/pingdotgg/t3code/pull/41304)
+(closed) documents desktop hosts that cannot self-update; we list manual-only Macs as skipped.
+[Discussion #32421](https://github.com/pingdotgg/t3code/discussions/32421) proposes one coordinated
+CLI/desktop updater; this change reuses mTalk's existing updater rather than restoring upstream
+archives. Open [PR #50053](https://github.com/pingdotgg/t3code/pull/50053) addresses provider-only
+retries; provider-only runs keep their existing path here.

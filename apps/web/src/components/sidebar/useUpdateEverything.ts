@@ -9,6 +9,8 @@ import { Atom } from "effect/reactivity";
 import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";
+import { isMtalkAppUpdateBusy, showMtalkAppUpdateBusy } from "~/mtalk/appUpdateRuntime";
+import { useMtalkAppUpdates } from "~/mtalk/useMtalkAppUpdates";
 import { useEnvironments } from "~/state/environments";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { npmReleaseAtom } from "~/state/npmRelease";
@@ -68,6 +70,7 @@ export function useUpdateEverything(
   lookUpNewest = false,
 ) {
   const { environments } = useEnvironments();
+  const appUpdates = useMtalkAppUpdates(!channelSwitch, lookUpNewest);
   const resolve = useMessages();
   const environmentIds = environmentIdsKey(environments.map(({ environmentId }) => environmentId));
   const sessionStates = useAtomValue(environmentSessionStatesAtom(environmentIds));
@@ -98,9 +101,23 @@ export function useUpdateEverything(
     localUpdateVersion ?? APP_VERSION,
     AsyncResult.isSuccess(registry) ? (registry.value?.version ?? null) : null,
   );
-  const { targets: servers, skipped } = channelSwitch
+  const { targets: serverTargets, skipped: serverSkipped } = channelSwitch
     ? collectChannelSwitchTargets(machines, channelSwitch, resolve)
     : collectServerUpdateTargets(machines, targetVersion, resolve);
+  const servers = !channelSwitch && appUpdates.targets.length > 0 ? [] : serverTargets;
+  const skipped = channelSwitch
+    ? serverSkipped
+    : [
+        ...serverSkipped.filter(
+          (machine) =>
+            !environments.some(
+              (env) =>
+                env.environmentId === machine.environmentId &&
+                env.serverConfig?.environment.platform.os === "darwin",
+            ),
+        ),
+        ...appUpdates.skipped,
+      ];
   // Track-only hosts save a setting and restart nothing, so they are neither listed nor counted.
   const moving = servers.filter((server) => server.trackOnly !== true);
   const restarts = collectRestartingMachines(machines, moving, localUpdateVersion !== null);
@@ -117,6 +134,7 @@ export function useUpdateEverything(
       localVersion: localUpdateVersion,
       localMachines: machines.filter((machine) => machine.hostedByThisApp),
       servers: moving,
+      appUpdates: channelSwitch ? [] : appUpdates.targets,
       skipped,
       providerMachines: providers.machines.map((machine) => ({
         environmentId: machine.environmentId,
@@ -130,10 +148,21 @@ export function useUpdateEverything(
   );
 
   return {
-    hasUpdates: servers.length > 0 || providers.machines.length > 0,
+    hasUpdates:
+      servers.length > 0 ||
+      providers.machines.length > 0 ||
+      (!channelSwitch && appUpdates.targets.length > 0),
     machines,
     ...view,
-    restarts,
+    restarts: channelSwitch
+      ? restarts
+      : [
+          ...restarts,
+          ...appUpdates.targets.map((target) => ({
+            environmentId: target.environmentId,
+            continuesThreads: false,
+          })),
+        ],
     run: async ({
       downloadLocal,
       installLocal,
@@ -141,6 +170,14 @@ export function useUpdateEverything(
       downloadLocal?: (reportError: ReportLocalUpdateError) => Promise<boolean>;
       installLocal?: (reportError: ReportLocalUpdateError) => Promise<boolean>;
     }) => {
+      if (isMtalkAppUpdateBusy()) {
+        showMtalkAppUpdateBusy();
+        return;
+      }
+      if (!channelSwitch && appUpdates.targets.length > 0) {
+        await appUpdates.run(providers);
+        return;
+      }
       const localFailures: Array<string> = [];
       const reportLocalError: ReportLocalUpdateError = (title, description) => {
         localFailures.push(`${title}: ${description}`);

@@ -1,20 +1,30 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
-import { describe, expect, it } from "@effect/vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   ProjectId,
+  SourceControlProviderKind,
+  type RepositoryIdentity,
   type SourceControlCloneProtocol,
   SourceControlRepositoryError,
 } from "@t3tools/contracts";
+import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
+import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
+import * as ProjectCloneStart from "./ProjectCloneStart.ts";
 import * as ProjectCloneTracker from "./ProjectCloneTracker.ts";
+import * as ProjectEnrichmentService from "./ProjectEnrichmentService.ts";
+import * as ProjectService from "./ProjectService.ts";
 import { ProjectConflictError } from "./ProjectService.ts";
+import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
 
 const projectId = ProjectId.make("project-1");
 const startInput = {
@@ -286,9 +296,620 @@ describe("ProjectCloneTracker", () => {
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       const error = yield* Effect.flip(tracker.start(startInput, harness.hooks));
-      expect(error.message).toContain("not empty");
+      expect(error.message).toBe("Destination path already exists and is not empty.");
       expect(harness.created).toEqual([]);
       expect(yield* tracker.get(projectId)).toBeNull();
     }).pipe(Effect.provide(layer));
   });
+
+  it.effect("refuses to reuse a non-empty destination while a clone into it is running", () => {
+    let reuseCalls = 0;
+    const harness = makeHarness({ clone: () => Effect.never });
+    const layer = ProjectCloneTracker.layer.pipe(
+      Layer.provide(
+        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
+          prepareClone: (input, options) =>
+            Effect.succeed({
+              destinationPath: input.destinationPath,
+              remoteUrl: input.remoteUrl ?? "",
+              cloneUrl: input.remoteUrl ?? "",
+              repository: null,
+              ...(options?.allowNonEmptyDestination && reuseCalls === 0
+                ? { destinationNonEmpty: false }
+                : { destinationNonEmpty: true }),
+            }),
+          cloneRepository: () => Effect.never,
+          discardClone: () => Effect.void,
+        }),
+      ),
+    );
+    const hooksWithReuse: ProjectCloneTracker.ProjectCloneHooks = {
+      ...harness.hooks,
+      reuseExistingCheckout: (input) => {
+        reuseCalls += 1;
+        return Effect.succeed({
+          projectId: input.projectId,
+          cwd: input.workspaceRoot,
+          remoteUrl: input.remoteUrl,
+          repository: input.repository,
+          existingCheckout: true,
+        });
+      },
+    };
+    return Effect.gen(function* () {
+      const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
+      yield* tracker.start(startInput, hooksWithReuse);
+      yield* Effect.yieldNow;
+      reuseCalls = 1;
+      const error = yield* Effect.flip(
+        tracker.start({ ...startInput, projectId: ProjectId.make("project-2") }, hooksWithReuse),
+      );
+      expect(error.message).toBe("A clone into this destination is already in progress.");
+      expect(reuseCalls).toBe(1);
+    }).pipe(Effect.provide(layer));
+  });
+  it.effect("refuses to reuse a non-empty destination left by a failed clone", () => {
+    let attempts = 0;
+    let reuseCalls = 0;
+    const harness = makeHarness();
+    const layer = ProjectCloneTracker.layer.pipe(
+      Layer.provide(
+        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
+          prepareClone: (input, options) => {
+            attempts += 1;
+            return Effect.succeed({
+              destinationPath: input.destinationPath,
+              remoteUrl: input.remoteUrl ?? "",
+              cloneUrl: input.remoteUrl ?? "",
+              repository: null,
+              ...(options?.allowNonEmptyDestination && attempts > 1
+                ? { destinationNonEmpty: true }
+                : {}),
+            });
+          },
+          cloneRepository: () =>
+            Effect.fail(
+              new SourceControlRepositoryError({
+                operation: "cloneRepository",
+                provider: SourceControlProviderKind.make("unknown"),
+                detail: "fatal: early EOF",
+              }),
+            ),
+          discardClone: () => Effect.void,
+        }),
+      ),
+    );
+    const hooksWithReuse: ProjectCloneTracker.ProjectCloneHooks = {
+      ...harness.hooks,
+      reuseExistingCheckout: (input) => {
+        reuseCalls += 1;
+        return Effect.succeed({
+          projectId: input.projectId,
+          cwd: input.workspaceRoot,
+          remoteUrl: input.remoteUrl,
+          repository: input.repository,
+          existingCheckout: true,
+        });
+      },
+    };
+    return Effect.gen(function* () {
+      const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
+      yield* tracker.start(startInput, hooksWithReuse);
+      yield* Effect.yieldNow;
+      expect((yield* tracker.get(projectId))?.phase).toBe("failed");
+
+      const error = yield* Effect.flip(
+        tracker.start({ ...startInput, projectId: ProjectId.make("project-2") }, hooksWithReuse),
+      );
+      expect(error.message).toBe("Destination path already exists and is not empty.");
+      expect(reuseCalls).toBe(0);
+    }).pipe(Effect.provide(layer));
+  });
+});
+
+describe("ProjectCloneStart existing checkout reuse", () => {
+  function makeStartHarness(options: {
+    readonly identity: RepositoryIdentity | null;
+    readonly existingProject?: {
+      readonly id: ProjectId;
+      readonly workspaceRoot: string;
+      readonly archivedAt: string | null;
+    };
+  }) {
+    const created: Array<{
+      readonly projectId: ProjectId;
+      readonly workspaceRoot: string;
+      readonly createWorkspaceRootIfMissing?: boolean;
+    }> = [];
+    const unarchived: Array<ProjectId> = [];
+    const cloned: Array<string> = [];
+    const trackerLayer = ProjectCloneTracker.layer.pipe(
+      Layer.provide(
+        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
+          prepareClone: (input, prepareOptions) =>
+            prepareOptions?.allowNonEmptyDestination
+              ? Effect.succeed({
+                  destinationPath: input.destinationPath,
+                  remoteUrl: input.remoteUrl ?? "",
+                  cloneUrl: input.remoteUrl ?? "",
+                  repository: null,
+                  destinationNonEmpty: true,
+                })
+              : Effect.fail(
+                  new SourceControlRepositoryError({
+                    operation: "cloneRepository",
+                    provider: SourceControlProviderKind.make("unknown"),
+                    detail: "Destination path already exists and is not empty.",
+                  }),
+                ),
+          cloneRepository: (input) => {
+            cloned.push(input.destinationPath);
+            return Effect.succeed({
+              cwd: input.destinationPath,
+              remoteUrl: input.remoteUrl ?? "",
+              repository: null,
+            });
+          },
+          discardClone: () => Effect.void,
+        }),
+      ),
+    );
+    const mockProject = (overrides: {
+      readonly id: ProjectId;
+      readonly title: string;
+      readonly workspaceRoot: string;
+      readonly archivedAt: string | null;
+    }) => ({
+      ...overrides,
+      repositoryIdentity: options.identity,
+      faviconPath: null,
+      defaultModelSelection: null,
+      scripts: [],
+      trackedFolders: [],
+      pinnedAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      deletedAt: null,
+    });
+    const layer = Layer.mergeAll(
+      NodeServices.layer,
+      trackerLayer,
+      Layer.mock(ProjectService.ProjectService)({
+        create: (input) => {
+          created.push({
+            projectId: input.projectId,
+            workspaceRoot: input.workspaceRoot,
+            ...(input.createWorkspaceRootIfMissing === undefined
+              ? {}
+              : { createWorkspaceRootIfMissing: input.createWorkspaceRootIfMissing }),
+          });
+          if (options.existingProject) {
+            return Effect.fail(
+              new ProjectConflictError({
+                projectId: input.projectId,
+                workspaceRoot: options.existingProject.workspaceRoot,
+                conflictingProjectId: options.existingProject.id,
+              }),
+            );
+          }
+          return Effect.succeed(
+            mockProject({
+              id: input.projectId,
+              title: input.title,
+              workspaceRoot: input.workspaceRoot,
+              archivedAt: null,
+            }),
+          );
+        },
+        getById: (id) =>
+          Effect.succeed(
+            options.existingProject && options.existingProject.id === id
+              ? Option.some(
+                  mockProject({
+                    id,
+                    title: "pkmn-sleep",
+                    workspaceRoot: options.existingProject.workspaceRoot,
+                    archivedAt: options.existingProject.archivedAt,
+                  }),
+                )
+              : Option.none(),
+          ),
+        update: (input) => {
+          if (input.archived === false) unarchived.push(input.projectId);
+          return Effect.succeed(
+            mockProject({
+              id: input.projectId,
+              title: "pkmn-sleep",
+              workspaceRoot: options.existingProject?.workspaceRoot ?? "/workspace/pkmn-sleep",
+              archivedAt: null,
+            }),
+          );
+        },
+      }),
+      Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+        resolve: () => Effect.succeed(options.identity),
+      }),
+      Layer.mock(ProjectEnrichmentService.ProjectEnrichmentService)({
+        invalidate: () => Effect.void,
+        request: () => Effect.void,
+      }),
+      Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
+        refreshStatus: () =>
+          Effect.succeed({
+            isRepo: true,
+            hasPrimaryRemote: true,
+            isDefaultRef: true,
+            refName: "main",
+            hasWorkingTreeChanges: false,
+            workingTree: { files: [], insertions: 0, deletions: 0 },
+            hasUpstream: true,
+            aheadCount: 0,
+            behindCount: 0,
+            pr: null,
+          }),
+      }),
+    );
+    return { layer, created, unarchived, cloned };
+  }
+
+  it.effect("points to an existing checkout of the same repo without cloning", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-existing-checkout-" });
+        yield* fs.makeDirectory(path.join(dir, ".git"), { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "README.md"), "# pkmn-sleep\n");
+
+        const harness = makeStartHarness({
+          identity: {
+            canonicalKey: "github.com/markwai/pkmn-sleep",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "git@github.com:markwai/pkmn-sleep.git",
+            },
+            rootPath: dir,
+          },
+        });
+        const result = yield* Effect.gen(function* () {
+          const start = yield* ProjectCloneStart.makeStart;
+          return yield* start({
+            ...startInput,
+            title: "pkmn-sleep",
+            remoteUrl: "https://github.com/markwai/pkmn-sleep",
+            destinationPath: dir,
+            reuseExistingCheckout: true,
+          });
+        }).pipe(Effect.provide(harness.layer));
+
+        expect(result).toMatchObject({
+          projectId,
+          cwd: dir,
+          remoteUrl: "https://github.com/markwai/pkmn-sleep",
+          existingCheckout: true,
+        });
+        expect(harness.cloned).toEqual([]);
+        expect(harness.created).toEqual([
+          { projectId, workspaceRoot: dir, createWorkspaceRootIfMissing: false },
+        ]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("keeps failing with not-empty when reuseExistingCheckout is omitted (old client)", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-old-client-" });
+        yield* fs.makeDirectory(path.join(dir, ".git"), { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "README.md"), "# pkmn-sleep\n");
+
+        const harness = makeStartHarness({
+          identity: {
+            canonicalKey: "github.com/markwai/pkmn-sleep",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "git@github.com:markwai/pkmn-sleep.git",
+            },
+            rootPath: dir,
+          },
+        });
+        const error = yield* Effect.gen(function* () {
+          const start = yield* ProjectCloneStart.makeStart;
+          return yield* Effect.flip(
+            start({
+              ...startInput,
+              title: "pkmn-sleep",
+              remoteUrl: "https://github.com/markwai/pkmn-sleep",
+              destinationPath: dir,
+            }),
+          );
+        }).pipe(Effect.provide(harness.layer));
+
+        expect(error.message).toBe("Destination path already exists and is not empty.");
+        expect(harness.created).toEqual([]);
+        expect(harness.cloned).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("accepts a worktree checkout whose .git entry is a file", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-existing-worktree-" });
+        yield* fs.writeFileString(path.join(dir, ".git"), "gitdir: /some/repo/.git/worktrees/wt\n");
+        yield* fs.writeFileString(path.join(dir, "README.md"), "# pkmn-sleep\n");
+
+        const harness = makeStartHarness({
+          identity: {
+            canonicalKey: "github.com/markwai/pkmn-sleep",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "git@github.com:markwai/pkmn-sleep.git",
+            },
+            rootPath: dir,
+          },
+        });
+        const result = yield* Effect.gen(function* () {
+          const start = yield* ProjectCloneStart.makeStart;
+          return yield* start({
+            ...startInput,
+            title: "pkmn-sleep",
+            remoteUrl: "https://github.com/markwai/pkmn-sleep",
+            destinationPath: dir,
+            reuseExistingCheckout: true,
+          });
+        }).pipe(Effect.provide(harness.layer));
+
+        expect(result.existingCheckout).toBe(true);
+        expect(harness.cloned).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("unarchives and returns an archived project that already owns the checkout", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-existing-archived-" });
+        yield* fs.makeDirectory(path.join(dir, ".git"), { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "README.md"), "# pkmn-sleep\n");
+
+        const existingId = ProjectId.make("archived-project");
+        const harness = makeStartHarness({
+          identity: {
+            canonicalKey: "github.com/markwai/pkmn-sleep",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "https://github.com/markwai/pkmn-sleep.git",
+            },
+            rootPath: dir,
+          },
+          existingProject: {
+            id: existingId,
+            workspaceRoot: dir,
+            archivedAt: "2026-01-02T00:00:00.000Z",
+          },
+        });
+        const result = yield* Effect.gen(function* () {
+          const start = yield* ProjectCloneStart.makeStart;
+          return yield* start({
+            ...startInput,
+            title: "pkmn-sleep",
+            remoteUrl: "https://github.com/markwai/pkmn-sleep",
+            destinationPath: dir,
+            reuseExistingCheckout: true,
+          });
+        }).pipe(Effect.provide(harness.layer));
+
+        expect(result.projectId).toBe(existingId);
+        expect(result.existingCheckout).toBe(true);
+        expect(harness.unarchived).toEqual([existingId]);
+        expect(harness.cloned).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("returns an already-active project without unarchiving it", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-existing-active-" });
+        yield* fs.makeDirectory(path.join(dir, ".git"), { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "README.md"), "# pkmn-sleep\n");
+
+        const existingId = ProjectId.make("active-project");
+        const harness = makeStartHarness({
+          identity: {
+            canonicalKey: "github.com/markwai/pkmn-sleep",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "https://github.com/markwai/pkmn-sleep.git",
+            },
+            rootPath: dir,
+          },
+          existingProject: {
+            id: existingId,
+            workspaceRoot: dir,
+            archivedAt: null,
+          },
+        });
+        const result = yield* Effect.gen(function* () {
+          const start = yield* ProjectCloneStart.makeStart;
+          return yield* start({
+            ...startInput,
+            title: "pkmn-sleep",
+            remoteUrl: "https://github.com/markwai/pkmn-sleep",
+            destinationPath: dir,
+            reuseExistingCheckout: true,
+          });
+        }).pipe(Effect.provide(harness.layer));
+
+        expect(result.projectId).toBe(existingId);
+        expect(result.existingCheckout).toBe(true);
+        expect(harness.unarchived).toEqual([]);
+        expect(harness.cloned).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses a non-empty folder containing a different repository", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-different-repo-" });
+        yield* fs.makeDirectory(path.join(dir, ".git"), { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "README.md"), "# other\n");
+
+        const harness = makeStartHarness({
+          identity: {
+            canonicalKey: "github.com/markwai/other-repo",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "https://github.com/markwai/other-repo.git",
+            },
+            rootPath: dir,
+          },
+        });
+        const error = yield* Effect.gen(function* () {
+          const start = yield* ProjectCloneStart.makeStart;
+          return yield* Effect.flip(
+            start({
+              ...startInput,
+              title: "pkmn-sleep",
+              remoteUrl: "https://github.com/markwai/pkmn-sleep",
+              destinationPath: dir,
+              reuseExistingCheckout: true,
+            }),
+          );
+        }).pipe(Effect.provide(harness.layer));
+
+        expect(error.message).toBe("Destination path already contains a different repository.");
+        expect(harness.created).toEqual([]);
+        expect(harness.cloned).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses a folder containing only .git with no working-tree files", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-git-only-" });
+        yield* fs.makeDirectory(path.join(dir, ".git", "refs", "heads"), { recursive: true });
+        yield* fs.writeFileString(path.join(dir, ".git", "packed-refs"), "# pack-refs\n");
+
+        const harness = makeStartHarness({
+          identity: {
+            canonicalKey: "github.com/markwai/pkmn-sleep",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "https://github.com/markwai/pkmn-sleep.git",
+            },
+            rootPath: dir,
+          },
+        });
+        const error = yield* Effect.gen(function* () {
+          const start = yield* ProjectCloneStart.makeStart;
+          return yield* Effect.flip(
+            start({
+              ...startInput,
+              title: "pkmn-sleep",
+              remoteUrl: "https://github.com/markwai/pkmn-sleep",
+              destinationPath: dir,
+              reuseExistingCheckout: true,
+            }),
+          );
+        }).pipe(Effect.provide(harness.layer));
+
+        expect(error.message).toBe("Destination path already exists and is not empty.");
+        expect(harness.created).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses a folder whose resolved repository root is a parent directory", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-subdir-repo-" });
+        const subdir = path.join(root, "nested");
+        // Empty nested/.git plus a file passes hasUsableCheckout, exercising the root-path guard.
+        yield* fs.makeDirectory(path.join(subdir, ".git"), { recursive: true });
+        yield* fs.writeFileString(path.join(subdir, "file.txt"), "hi\n");
+
+        const harness = makeStartHarness({
+          identity: {
+            canonicalKey: "github.com/markwai/pkmn-sleep",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "https://github.com/markwai/pkmn-sleep.git",
+            },
+            rootPath: root,
+          },
+        });
+        const error = yield* Effect.gen(function* () {
+          const start = yield* ProjectCloneStart.makeStart;
+          return yield* Effect.flip(
+            start({
+              ...startInput,
+              title: "pkmn-sleep",
+              remoteUrl: "https://github.com/markwai/pkmn-sleep",
+              destinationPath: subdir,
+              reuseExistingCheckout: true,
+            }),
+          );
+        }).pipe(Effect.provide(harness.layer));
+
+        expect(error.message).toBe("Destination path already exists and is not empty.");
+        expect(harness.created).toEqual([]);
+        expect(harness.cloned).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses a folder with .git when repository identity cannot be resolved", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-no-remote-" });
+        yield* fs.makeDirectory(path.join(dir, ".git"), { recursive: true });
+        yield* fs.writeFileString(path.join(dir, "README.md"), "# local only\n");
+
+        const harness = makeStartHarness({ identity: null });
+        const error = yield* Effect.gen(function* () {
+          const start = yield* ProjectCloneStart.makeStart;
+          return yield* Effect.flip(
+            start({
+              ...startInput,
+              title: "pkmn-sleep",
+              remoteUrl: "https://github.com/markwai/pkmn-sleep",
+              destinationPath: dir,
+              reuseExistingCheckout: true,
+            }),
+          );
+        }).pipe(Effect.provide(harness.layer));
+
+        expect(error.message).toBe("Destination path already exists and is not empty.");
+        expect(harness.created).toEqual([]);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
 });

@@ -66,6 +66,22 @@ export interface ProjectCloneHooks {
     readonly projectId: ProjectId;
     readonly workspaceRoot: string;
   }) => Effect.Effect<void>;
+  /**
+   * Attaches a non-empty destination when it already holds a checkout of the same repository.
+   * Return `null` to fall back to the standard non-empty destination error.
+   */
+  readonly reuseExistingCheckout?: (input: {
+    readonly projectId: ProjectId;
+    readonly title: string;
+    readonly workspaceRoot: string;
+    readonly remoteUrl: string;
+    readonly cloneUrl: string;
+    readonly repository: SourceControlRepositoryInfo | null;
+    readonly createdAt: string;
+  }) => Effect.Effect<
+    ProjectCloneStartResult | null,
+    SourceControlRepositoryError | OrchestrationDispatchCommandError
+  >;
 }
 
 const DONE_RETENTION = "30 seconds";
@@ -283,7 +299,57 @@ export const make = Effect.gen(function* () {
 
   const start: ProjectCloneTracker["Service"]["start"] = Effect.fn("ProjectCloneTracker.start")(
     function* (input, hooks) {
-      const prepared = yield* repositories.prepareClone(input);
+      const prepared = yield* repositories.prepareClone(
+        input,
+        hooks.reuseExistingCheckout ? { allowNonEmptyDestination: true } : undefined,
+      );
+      const provider =
+        prepared.repository?.provider ??
+        input.provider ??
+        SourceControlProviderKind.make("unknown");
+      const alreadyInProgress = new SourceControlRepositoryError({
+        operation: "cloneRepository",
+        provider,
+        detail: "A clone into this destination is already in progress.",
+      });
+      if (prepared.destinationNonEmpty) {
+        const current = yield* Ref.get(clones);
+        const overlapping = Array.from(current.values()).filter(
+          (tracked) =>
+            tracked.snapshot.projectId === input.projectId ||
+            tracked.input.destinationPath === prepared.destinationPath,
+        );
+        if (overlapping.some((tracked) => tracked.snapshot.phase === "running")) {
+          return yield* alreadyInProgress;
+        }
+        const destinationNotEmpty = new SourceControlRepositoryError({
+          operation: "cloneRepository",
+          provider,
+          detail: "Destination path already exists and is not empty.",
+        });
+        // Never treat a failed or cancelled partial clone as a reusable checkout.
+        if (
+          overlapping.some(
+            (tracked) =>
+              tracked.snapshot.phase === "failed" || tracked.snapshot.phase === "cancelled",
+          )
+        ) {
+          return yield* destinationNotEmpty;
+        }
+        const reused = hooks.reuseExistingCheckout
+          ? yield* hooks.reuseExistingCheckout({
+              projectId: input.projectId,
+              title: input.title,
+              workspaceRoot: prepared.destinationPath,
+              remoteUrl: prepared.remoteUrl,
+              cloneUrl: prepared.cloneUrl,
+              repository: prepared.repository,
+              createdAt: input.createdAt,
+            })
+          : null;
+        if (reused === null) return yield* destinationNotEmpty;
+        return reused;
+      }
       const startedAt = yield* nowIso;
       const snapshot: ProjectCloneSnapshot = {
         projectId: input.projectId,
@@ -325,11 +391,6 @@ export const make = Effect.gen(function* () {
           },
         });
         return [overlapping.map((stale) => stale.snapshot.projectId), next] as const;
-      });
-      const alreadyInProgress = new SourceControlRepositoryError({
-        operation: "cloneRepository",
-        provider: input.provider ?? SourceControlProviderKind.make("unknown"),
-        detail: "A clone into this destination is already in progress.",
       });
       if (claim === null) return yield* alreadyInProgress;
       // A superseded done entry's pending removal would otherwise delete the new claim.

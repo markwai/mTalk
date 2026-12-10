@@ -8962,7 +8962,6 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "更新を確認できませんでした",
-  "3ff09b735c18630f": "Updating mTalk",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -8994,15 +8993,9 @@
     }
   ],
   "cb7e37cc5c7f83de": "更新を確認",
-  "e2b5b03f1a29fb58": "Updating & restarting…",
-  "db046a8f9e7a298a": "Update mTalk",
   "bee1dc08640d11db": "Signed in with GitHub",
   "f3d67c8ad2c22177": "GitHub sign-in expired",
   "a26678a1e8bab18c": "GitHub sign-in denied",
-  "5ef7e05ef562b406": ["Update available on ", ["count"], " remote Mac(s)"],
-  "d217f3d252b89e9d": "All connected remote Macs are up to date",
-  "bfa80ffc96b45f22": ["Updating ", ["label"]],
-  "3ec6314e2ce9d16b": ["Update failed on ", ["label"]],
   "7454166abdfd4558": "Remote access enabled",
   "3556b6d56b30ffe7": "Cloudflare Tunnel setup failed",
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
@@ -9165,7 +9158,6 @@
       "v": "v"
     }
   ],
-  "fc2d4979a3b765b6": "Check remote updates",
   "144b002c8f9896e9": "Connecting all…",
   "a413eb6529e425f9": [
     "Connect all (",
@@ -9176,7 +9168,6 @@
     ")"
   ],
   "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
-  "6b1da89bf7daab6e": "更新",
   "90f46dbf8782cfde": "接続",
   "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
   "fa19d6dfe885a810": "標準",
@@ -22944,11 +22935,6 @@
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "9b18eb341dd0ce83": "更新するとアプリとインストール済みのバックグラウンドサービスが再起動され、実行中のターンとターミナルが中断されます。",
-  "3698cf9e8c2cc813": [
-    "mTalkを",
-    ["tag"],
-    "に更新します。アプリとインストール済みのバックグラウンドサービスが再起動され、実行中のターンとターミナルが中断されます。"
-  ],
   "2e1ecd142fba2473": "mTalkのバックグラウンドサービスに接続しています。共有はmtalk up --lanで管理してください。",
   "9e116fcf78caf6e2": [["who"], "が変更をリクエスト（", ["age"], "）"],
   "3adbd99b57008446": [["who"], "が変更をリクエスト"],
@@ -23004,5 +22990,21 @@
   "a63107b4854b483c": "まとめる既存のスレッド",
   "4db7ef57f6497f49": "開始する新しいスレッド",
   "63eedc1b20c24777": "一部が完了しませんでした。もう一度作成して残りを完了してください。",
+  "3ce7d56cd4d83618": "更新を確認できませんでした",
+  "7cac08589ea4b371": ["再起動開始から10分以内に", ["tag"], "で再接続しませんでした"],
+  "36baa30e2cdee77f": "不明なビルド",
+  "e778dff4aa4239fa": [["expected"], "ではなく", ["tag"], "で再接続しました"],
+  "7a61816c50d6bddc": "ダウンロードと準備が30分以内に完了しませんでした。更新はまだ進行中の可能性があります。",
+  "ba669606ba62f471": "先のアップデートが失敗したため開始しませんでした",
+  "372031cc16c37dcf": [["machine"], "を", ["tag"], "に更新しました"],
+  "7bf50c83a87db019": "一部の更新に失敗しました",
+  "c363e2b0d865dea1": "更新が完了しました",
+  "c57cd18dd191ee6f": [
+    ["machine"],
+    "のアップデート中に接続が切れました。まだ完了する可能性があります。そのMacを確認してください。"
+  ],
+  "ee25a7aad06e36d9": "このウィンドウではすでに更新が実行されています",
+  "b864aa7d6f1c8f49": "更新するとアプリとインストール済みのバックグラウンドサービスが再起動され、実行中のターンとターミナルが中断されます。",
+  "7cfdf0500df9d425": "すべて更新",
   "8ecaf5e0474f6e49": "このプロジェクトで使うモデルがまだわかりません。別のプロジェクトを選ぶか、先にそこでスレッドを開始してください。"
 }

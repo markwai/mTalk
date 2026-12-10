@@ -1767,25 +1767,31 @@ export function AddProjectDestinationScreen(props: {
         createdAt: new Date().toISOString(),
         remoteUrl,
         destinationPath: resolved.path,
+        reuseExistingCheckout: true,
       },
     });
     if (AsyncResult.isFailure(startResult)) {
       setError(errorMessage(Cause.squash(startResult.cause)));
     } else {
       void suggestAppAccessForRemote(checkAppAccess, environment.environmentId, remoteUrl);
-      const { projectId } = startResult.value;
+      const { projectId, existingCheckout } = startResult.value;
       if (props.returnToSettings) {
         if (navigation.isFocused()) navigation.goBack();
         setIsSubmitting(false);
         return;
       }
       if (handoff) {
-        const clone = await waitForHandoffClone(environment.environmentId, projectId);
-        if (clone?.phase === "done") {
+        if (existingCheckout) {
           setClonedProject(projectId);
           await move(projectId);
         } else {
-          setError(clone?.error ?? gt`Could not start the clone.`);
+          const clone = await waitForHandoffClone(environment.environmentId, projectId);
+          if (clone?.phase === "done") {
+            setClonedProject(projectId);
+            await move(projectId);
+          } else {
+            setError(clone?.error ?? gt`Could not start the clone.`);
+          }
         }
         setIsSubmitting(false);
         return;
@@ -1809,7 +1815,7 @@ export function AddProjectDestinationScreen(props: {
             environmentId: environment.environmentId,
             projectId,
             title,
-            cloning: "1",
+            ...(existingCheckout ? {} : { cloning: "1" }),
             ...(prompt
               ? await draftWithPrompt(environment.environmentId, projectId, prompt).then(
                   (draftId) => ({ draftId }),

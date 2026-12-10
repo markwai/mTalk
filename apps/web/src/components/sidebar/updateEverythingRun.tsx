@@ -38,6 +38,10 @@ const updateEverythingRunAtom = Atom.make<UpdateEverythingRun | null>(null).pipe
   Atom.withLabel("update-everything-run"),
 );
 
+export function readUpdateEverythingRun(): UpdateEverythingRun | null {
+  return appAtomRegistry.get(updateEverythingRunAtom);
+}
+
 export function useUpdateEverythingRun(): UpdateEverythingRun | null {
   return useAtomValue(updateEverythingRunAtom);
 }

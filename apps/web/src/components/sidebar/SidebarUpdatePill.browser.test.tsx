@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@t3tools/contracts";
+import { EnvironmentId, type DesktopUpdateState } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -134,5 +134,34 @@ describe("SidebarUpdatePill update everything", () => {
     await expect.element(page.getByText("Update 0 machines?")).not.toBeInTheDocument();
     await expect.element(page.getByRole("table")).not.toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
+  });
+
+  it("offers app updates outside Electron and shows the release tag and restart warning", async () => {
+    setup(null, {
+      isElectron: false,
+      hasUpdates: true,
+      rows: [
+        {
+          environmentId: EnvironmentId.make("remote-mac"),
+          label: "Remote Mac",
+          app: "desktop-app",
+          appTag: "fleet-20261210",
+          skipped: null,
+          providers: [],
+        },
+      ],
+    });
+    await using screen = await render(<SidebarUpdatePill />);
+    await expect.element(screen.getByRole("button", { name: "Update everything" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Update everything" }));
+    await expect.element(page.getByRole("cell", { name: "fleet-20261210" })).toBeVisible();
+    expect(document.querySelector('[data-slot="alert-dialog-description"]')).toBeNull();
+    await expect
+      .element(
+        page.getByText(
+          "Updates restart the app and any installed background service, interrupting running turns and terminals.",
+        ),
+      )
+      .toBeVisible();
   });
 });

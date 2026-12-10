@@ -9461,7 +9461,6 @@
   "ef33152014b4b1b3": ["Update available (", ["tag"], ")"],
   "c9b26c6f734851df": "mTalk is up to date",
   "3ef224a6d1edb064": "No se pudo buscar actualizaciones",
-  "3ff09b735c18630f": "Updating mTalk",
   "7f4321ad64b81524": "Desktop App",
   "1ffdf8dd65890d0d": [
     "Running",
@@ -9493,15 +9492,9 @@
     }
   ],
   "cb7e37cc5c7f83de": "Buscar actualizaciones",
-  "e2b5b03f1a29fb58": "Updating & restarting…",
-  "db046a8f9e7a298a": "Update mTalk",
   "bee1dc08640d11db": "Signed in with GitHub",
   "f3d67c8ad2c22177": "GitHub sign-in expired",
   "a26678a1e8bab18c": "GitHub sign-in denied",
-  "5ef7e05ef562b406": ["Update available on ", ["count"], " remote Mac(s)"],
-  "d217f3d252b89e9d": "All connected remote Macs are up to date",
-  "bfa80ffc96b45f22": ["Updating ", ["label"]],
-  "3ec6314e2ce9d16b": ["Update failed on ", ["label"]],
   "7454166abdfd4558": "Remote access enabled",
   "3556b6d56b30ffe7": "Cloudflare Tunnel setup failed",
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
@@ -9664,7 +9657,6 @@
       "v": "v"
     }
   ],
-  "fc2d4979a3b765b6": "Check remote updates",
   "144b002c8f9896e9": "Connecting all…",
   "a413eb6529e425f9": [
     "Connect all (",
@@ -9675,7 +9667,6 @@
     ")"
   ],
   "23b752d6464ddb91": "No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or open mTalk on iPhone and tap Sign in with GitHub.",
-  "6b1da89bf7daab6e": "Actualizar",
   "90f46dbf8782cfde": "Conectar",
   "4c4631aa2c6af198": "On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all Macs.",
   "fa19d6dfe885a810": "Cómodo",
@@ -23978,11 +23969,6 @@
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
   "9b18eb341dd0ce83": "Las actualizaciones reinician la aplicación y cualquier servicio en segundo plano instalado, e interrumpen las tareas y terminales en ejecución.",
-  "3698cf9e8c2cc813": [
-    "Actualizar mTalk a ",
-    ["tag"],
-    ". Esto reinicia la aplicación y cualquier servicio en segundo plano instalado, e interrumpe las tareas y terminales en ejecución."
-  ],
   "2e1ecd142fba2473": "Conectado al servicio en segundo plano de mTalk. Gestiona el acceso compartido con mtalk up --lan.",
   "9e116fcf78caf6e2": [["who"], " solicitó cambios ", ["age"]],
   "3adbd99b57008446": [["who"], " solicitó cambios"],
@@ -24039,5 +24025,26 @@
   "a63107b4854b483c": "Hilos existentes para reunir",
   "4db7ef57f6497f49": "Hilos nuevos para iniciar",
   "63eedc1b20c24777": "Parte de esto no se completó. Vuelve a crear para terminar el resto.",
+  "3ce7d56cd4d83618": "no se pudieron buscar actualizaciones",
+  "7cac08589ea4b371": [
+    "no volvió con ",
+    ["tag"],
+    " en los 10 minutos posteriores al inicio del reinicio"
+  ],
+  "36baa30e2cdee77f": "compilación desconocida",
+  "e778dff4aa4239fa": ["volvió con ", ["tag"], " en lugar de ", ["expected"]],
+  "7a61816c50d6bddc": "La descarga y la preparación no finalizaron en 30 minutos; puede que la actualización siga en curso.",
+  "ba669606ba62f471": "no se inició porque fallaron actualizaciones anteriores",
+  "372031cc16c37dcf": [["machine"], " se actualizó a ", ["tag"]],
+  "7bf50c83a87db019": "Algunas actualizaciones fallaron",
+  "c363e2b0d865dea1": "Actualizaciones finalizadas",
+  "c57cd18dd191ee6f": [
+    "Se perdió el contacto mientras ",
+    ["machine"],
+    " se actualizaba. Puede que aún termine; comprueba ese Mac."
+  ],
+  "ee25a7aad06e36d9": "Ya hay una actualización en curso en esta ventana",
+  "b864aa7d6f1c8f49": "Las actualizaciones reinician la aplicación y cualquier servicio en segundo plano instalado, e interrumpen las tareas y terminales en ejecución.",
+  "7cfdf0500df9d425": "Actualizar todo",
   "8ecaf5e0474f6e49": "Todavía no se conoce ningún modelo para este proyecto. Elige otro proyecto o inicia primero un hilo allí."
 }
