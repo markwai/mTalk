@@ -55,6 +55,8 @@ export const ProjectCloneStartInput = Schema.Struct({
   remoteUrl: Schema.optional(TrimmedNonEmptyString),
   destinationPath: TrimmedNonEmptyString,
   protocol: Schema.optional(SourceControlCloneProtocol),
+  /** Opt-in: attach a non-empty destination when it already holds a checkout of the same repo. */
+  reuseExistingCheckout: Schema.optionalKey(Schema.Boolean),
 });
 export type ProjectCloneStartInput = typeof ProjectCloneStartInput.Type;
 
@@ -63,6 +65,8 @@ export const ProjectCloneStartResult = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   remoteUrl: TrimmedNonEmptyString,
   repository: Schema.NullOr(SourceControlRepositoryInfo),
+  /** True when an existing checkout of the same repository was attached without cloning. */
+  existingCheckout: Schema.optionalKey(Schema.Boolean),
 });
 export type ProjectCloneStartResult = typeof ProjectCloneStartResult.Type;
 

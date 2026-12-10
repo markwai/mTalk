@@ -399,7 +399,9 @@ Two edge cases:
    - _No credentials on the target_ (private repository, no SSH key or credential helper there): the
      message from Git, plus "sign in under Settings → Source control on m1, or use SSH, then Retry".
      A GitHub HTTPS failure is already retried over SSH once (t3code#47239).
-   - _Folder exists and is not empty:_ pick another folder (Retry reopens the dialog).
+   - _Folder exists and is not empty:_ if it already holds a checkout of the exact same repository,
+     mTalk links that folder without cloning (and without copying ignored files). If it holds a
+     different repository or non-git files, pick another folder (Retry reopens the dialog).
    - _Machine went offline mid-clone:_ the state falls back to Offline; on reconnect it shows what
      the machine reports.
 6. **Undo.** A finished clone is an ordinary checkout: Remove in the same Checkouts section, as

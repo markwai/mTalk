@@ -2661,6 +2661,7 @@ function OpenCommandPaletteDialog(props: {
         createdAt: new Date().toISOString(),
         remoteUrl: addProjectCloneFlow.remoteUrl,
         destinationPath,
+        reuseExistingCheckout: true,
       },
     });
     setIsRemoteProjectCloning(false);

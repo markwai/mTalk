@@ -42,6 +42,7 @@ const state = vi.hoisted(() => ({
   navigationState: undefined as NavigationState | undefined,
   startMove: vi.fn(),
   setMachinePick: vi.fn(),
+  waitForHandoffClone: vi.fn(async () => ({ phase: "done" })),
   environments: [{ environmentId: "environment", environmentLabel: "Environment" }],
 }));
 
@@ -149,7 +150,7 @@ vi.mock("../../state/use-remote-environment-registry", () => ({
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: (command: unknown) => command }));
 vi.mock("../../state/projectClones", () => ({
-  waitForHandoffClone: vi.fn(async () => ({ phase: "done" })),
+  waitForHandoffClone: state.waitForHandoffClone,
 }));
 vi.mock("../../state/threadHandoff", () => ({
   threadHandoffEnvironment: { start: state.startMove },
@@ -328,6 +329,7 @@ describe("adding a project for the composer's machine pick", () => {
     state.scopes = new Set([AuthSourceControlWriteScope, AuthOrchestrationOperateScope]);
     state.startMove.mockClear();
     state.setMachinePick.mockClear();
+    state.waitForHandoffClone.mockClear();
     state.startCloneResult = Promise.resolve(AsyncResult.success({ projectId: "project-new" }));
   });
 
@@ -363,6 +365,41 @@ describe("adding a project for the composer's machine pick", () => {
       expect.objectContaining({
         environmentId: "environment",
         projectId: "project-new",
+        linksOnSend: true,
+      }),
+    );
+  });
+
+  it("skips waitForHandoffClone when the server attaches an existing checkout", async () => {
+    state.startCloneResult = Promise.resolve(
+      AsyncResult.success({ projectId: "project-existing", existingCheckout: true }),
+    );
+    const add = findAction(
+      renderScreen(() =>
+        AddProjectDestinationScreen({
+          environmentId: "environment",
+          remoteUrl: "https://example.com/owner/repo.git",
+          repositoryName: "repo",
+          handoff: {
+            environmentId: EnvironmentId.make("laptop"),
+            threadId: ThreadId.make("thread"),
+            holdUntilSend: { linksOnSend: true },
+          },
+        }),
+      ),
+      "Add project",
+    );
+    if (!add) throw new Error("Add project action missing");
+    await act(async () => {
+      await add();
+    });
+
+    expect(state.waitForHandoffClone).not.toHaveBeenCalled();
+    expect(state.setMachinePick).toHaveBeenCalledExactlyOnceWith(
+      "laptop:thread",
+      expect.objectContaining({
+        environmentId: "environment",
+        projectId: "project-existing",
         linksOnSend: true,
       }),
     );

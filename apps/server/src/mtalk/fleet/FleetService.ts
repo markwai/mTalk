@@ -1192,6 +1192,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           remoteUrl,
           destinationPath,
           createdAt: yield* nowIsoEffect,
+          reuseExistingCheckout: true,
         }).pipe(
           Effect.mapError(
             (cause) =>
@@ -1202,7 +1203,9 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           ),
         );
         projectId = result.projectId;
-        if (input.wait === false) {
+        if (result.existingCheckout) {
+          // Existing matching checkout was attached without cloning.
+        } else if (input.wait === false) {
           return {
             status: "cloning" as const,
             repository: normalized,
@@ -1210,9 +1213,10 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
             workspaceRoot: result.cwd,
             title,
           };
+        } else {
+          yield* waitForClone(projectId);
+          cloned = true;
         }
-        yield* waitForClone(projectId);
-        cloned = true;
       }
 
       const nowIso = yield* nowIsoEffect;

@@ -229,6 +229,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
             : newProjectsRoot,
           getCloneDirectoryPath(remoteUrl, settings.ghqCloneLayout === true),
         ),
+        reuseExistingCheckout: true,
       },
     });
     if (result._tag === "Failure") {
@@ -258,11 +259,15 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       return;
     }
     if (link.kind === "pull-request") {
-      setState({
-        status: "failed",
-        title: gt`Cloning ${{ repository: promptLinkRepositoryName(repository) }}`,
-        message: gt`Open this link again when the clone finishes.`,
-      });
+      if (result.value.existingCheckout) {
+        setState({ status: "pull-request-checkout", project });
+      } else {
+        setState({
+          status: "failed",
+          title: gt`Cloning ${{ repository: promptLinkRepositoryName(repository) }}`,
+          message: gt`Open this link again when the clone finishes.`,
+        });
+      }
       return;
     }
     await openDraft(project);

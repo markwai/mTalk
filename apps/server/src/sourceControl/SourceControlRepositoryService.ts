@@ -50,6 +50,7 @@ export class SourceControlRepositoryService extends Context.Service<
     ) => Effect.Effect<SourceControlRepositoryInfo, SourceControlRepositoryError>;
     readonly prepareClone: (
       input: SourceControlCloneRepositoryInput,
+      options?: SourceControlPrepareCloneOptions,
     ) => Effect.Effect<SourceControlPreparedClone, SourceControlRepositoryError>;
     readonly cloneRepository: (
       input: SourceControlCloneRepositoryInput,
@@ -64,11 +65,16 @@ export class SourceControlRepositoryService extends Context.Service<
   }
 >()("t3/sourceControl/SourceControlRepositoryService") {}
 
+export interface SourceControlPrepareCloneOptions {
+  readonly allowNonEmptyDestination?: boolean;
+}
+
 export interface SourceControlPreparedClone {
   readonly destinationPath: string;
   readonly remoteUrl: string;
   readonly cloneUrl: string;
   readonly repository: SourceControlRepositoryInfo | null;
+  readonly destinationNonEmpty?: boolean;
 }
 
 export interface SourceControlCloneOptions {
@@ -314,8 +320,9 @@ export const make = Effect.gen(function* () {
   );
 
   const prepareDestination = Effect.fn("SourceControlRepositoryService.prepareDestination")(
-    function* (destinationPath: string) {
+    function* (destinationPath: string, options?: SourceControlPrepareCloneOptions) {
       const normalizedDestination = yield* normalizeDestinationPath(destinationPath);
+      let nonEmpty = false;
       if (yield* fileSystem.exists(normalizedDestination)) {
         const entries = yield* fileSystem
           .readDirectory(normalizedDestination, { recursive: false })
@@ -331,11 +338,14 @@ export const make = Effect.gen(function* () {
             ),
           );
         if (entries.length > 0) {
-          return yield* new SourceControlRepositoryError({
-            operation: "cloneRepository",
-            provider: SourceControlProviderKind.make("unknown"),
-            detail: "Destination path already exists and is not empty.",
-          });
+          if (!options?.allowNonEmptyDestination) {
+            return yield* new SourceControlRepositoryError({
+              operation: "cloneRepository",
+              provider: SourceControlProviderKind.make("unknown"),
+              detail: "Destination path already exists and is not empty.",
+            });
+          }
+          nonEmpty = true;
         }
       } else {
         // Skip existing parents: recursive mkdir on a Windows drive root fails with EPERM.
@@ -349,14 +359,16 @@ export const make = Effect.gen(function* () {
         destinationPath: normalizedDestination,
         parentPath: path.dirname(normalizedDestination),
         directoryName: path.basename(normalizedDestination),
+        nonEmpty,
       };
     },
   );
 
   const prepareClone = Effect.fn("SourceControlRepositoryService.prepareClone")(function* (
     input: SourceControlCloneRepositoryInput,
+    options?: SourceControlPrepareCloneOptions,
   ) {
-    const preparedDestination = yield* prepareDestination(input.destinationPath);
+    const preparedDestination = yield* prepareDestination(input.destinationPath, options);
     let repository: SourceControlRepositoryInfo | null = null;
     let remoteUrl = input.remoteUrl?.trim() ?? null;
     let provider: SourceControlProviderKind =
@@ -385,6 +397,7 @@ export const make = Effect.gen(function* () {
       remoteUrl: redactRemoteUrl(remoteUrl),
       cloneUrl: remoteUrl,
       repository,
+      ...(preparedDestination.nonEmpty ? { destinationNonEmpty: true } : {}),
     } satisfies SourceControlPreparedClone;
   });
 
@@ -685,8 +698,8 @@ export const make = Effect.gen(function* () {
         mapRepositoryError("lookupRepository", input.provider),
       );
     }),
-    prepareClone: Effect.fnUntraced(function* (input) {
-      return yield* prepareClone(input).pipe(
+    prepareClone: Effect.fnUntraced(function* (input, options) {
+      return yield* prepareClone(input, options).pipe(
         mapRepositoryError(
           "cloneRepository",
           input.provider ?? SourceControlProviderKind.make("unknown"),
