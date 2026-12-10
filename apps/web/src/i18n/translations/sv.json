@@ -23810,7 +23810,18 @@
   "cc9ee86a7baf4161": "Ingen har börjat",
   "8541ee7487bb5c9c": ["begärd ", ["age"]],
   "9688e05bb0bb7906": ["kontroller godkända ", ["age"]],
-  "824960d02feceaeb": ["återanslöt inte med ", ["tag"]],
   "c363e2b0d865dea1": "Uppdateringar slutförda",
-  "7cfdf0500df9d425": "Uppdatera allt"
+  "7cfdf0500df9d425": "Uppdatera allt",
+  "36baa30e2cdee77f": "okänt bygge",
+  "e778dff4aa4239fa": ["anslöt igen med ", ["tag"], " i stället för ", ["expected"]],
+  "7a61816c50d6bddc": "Hämtning och förberedelser slutfördes inte inom 30 minuter; uppdateringen kan fortfarande pågå.",
+  "372031cc16c37dcf": [["machine"], " uppdaterades till ", ["tag"]],
+  "7bf50c83a87db019": "Vissa uppdateringar misslyckades",
+  "3ce7d56cd4d83618": "kunde inte söka efter uppdateringar",
+  "ec16aa87bb8be130": "lokalt bygge",
+  "7cac08589ea4b371": [
+    "anslöt inte igen med ",
+    ["tag"],
+    " inom 10 minuter efter att omstarten började"
+  ]
 }

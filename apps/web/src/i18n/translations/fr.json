@@ -24088,7 +24088,18 @@
   "cc9ee86a7baf4161": "Personne n'a commencé",
   "8541ee7487bb5c9c": ["demandé ", ["age"]],
   "9688e05bb0bb7906": ["vérifications réussies ", ["age"]],
-  "824960d02feceaeb": ["ne s’est pas reconnecté avec ", ["tag"]],
   "c363e2b0d865dea1": "Mises à jour terminées",
-  "7cfdf0500df9d425": "Tout mettre à jour"
+  "7cfdf0500df9d425": "Tout mettre à jour",
+  "36baa30e2cdee77f": "version inconnue",
+  "e778dff4aa4239fa": ["est revenu avec ", ["tag"], " au lieu de ", ["expected"]],
+  "7a61816c50d6bddc": "Le téléchargement et la préparation ne se sont pas terminés en 30 minutes ; la mise à jour est peut-être encore en cours.",
+  "372031cc16c37dcf": [["machine"], " a été mis à jour vers ", ["tag"]],
+  "7bf50c83a87db019": "Certaines mises à jour ont échoué",
+  "3ce7d56cd4d83618": "impossible de rechercher les mises à jour",
+  "ec16aa87bb8be130": "compilation locale",
+  "7cac08589ea4b371": [
+    "n’est pas revenu avec ",
+    ["tag"],
+    " dans les 10 minutes suivant le début du redémarrage"
+  ]
 }

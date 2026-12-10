@@ -10,13 +10,17 @@ export interface MtalkAppUpdateTarget {
   readonly local: boolean;
 }
 
+export type MtalkAppCheck =
+  | { readonly status: "success"; readonly value: MtalkUpdateCheckResult }
+  | { readonly status: "failed" };
+
 export interface MtalkAppUpdateMachine {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly connected: boolean;
-  readonly canApply: boolean;
+  readonly permission: "allowed" | "denied" | "pending";
   readonly local: boolean;
-  readonly check: MtalkUpdateCheckResult | null;
+  readonly check: MtalkAppCheck | null;
 }
 
 export function collectMtalkAppUpdates(
@@ -27,16 +31,23 @@ export function collectMtalkAppUpdates(
   const skipped: Array<{ environmentId: EnvironmentId; label: string; reason: string }> = [];
   for (const machine of machines) {
     if (!machine.connected) continue;
-    const check = machine.check;
+    const check = machine.check?.status === "success" ? machine.check.value : null;
     if (check !== null && check.current.platform !== "darwin") continue;
-    const reason = !machine.canApply
-      ? resolve(msg("no permission"))
-      : check !== null && !check.current.canSelfUpdate
-        ? resolve(msg("needs a manual update"))
-        : null;
+    const reason =
+      machine.check?.status === "failed"
+        ? resolve(msg("could not check for updates"))
+        : check?.current.releaseTag?.startsWith("local-")
+          ? resolve(msg("local build"))
+          : !check?.updateAvailable
+            ? null
+            : !check.current.canSelfUpdate
+              ? resolve(msg("needs a manual update"))
+              : machine.permission === "denied"
+                ? resolve(msg("no permission"))
+                : null;
     if (reason !== null) {
       skipped.push({ environmentId: machine.environmentId, label: machine.label, reason });
-    } else if (check?.updateAvailable && check.latestTag) {
+    } else if (check?.updateAvailable && check.latestTag && machine.permission === "allowed") {
       targets.push({
         environmentId: machine.environmentId,
         label: machine.label,
@@ -48,14 +59,6 @@ export function collectMtalkAppUpdates(
   return { targets: targets.toSorted((a, b) => Number(a.local) - Number(b.local)), skipped };
 }
 
-export function mtalkAppUpdateLanded(
-  targetTag: string,
-  reconnected: boolean,
-  check: MtalkUpdateCheckResult | null,
-): boolean {
-  return reconnected && check?.current.releaseTag === targetTag;
-}
-
 export function mtalkAppUpdateTimeout(tag: string, resolve: MessageResolver = m): string {
-  return resolve(msg`did not come back on ${{ tag }}`);
+  return resolve(msg`did not come back on ${{ tag }} within 10 minutes after the restart started`);
 }

@@ -23984,7 +23984,18 @@
   "cc9ee86a7baf4161": "Ninguém começou ainda",
   "8541ee7487bb5c9c": ["solicitado ", ["age"]],
   "9688e05bb0bb7906": ["verificações aprovadas ", ["age"]],
-  "824960d02feceaeb": ["não reconectou com ", ["tag"]],
   "c363e2b0d865dea1": "Atualizações concluídas",
-  "7cfdf0500df9d425": "Atualizar tudo"
+  "7cfdf0500df9d425": "Atualizar tudo",
+  "36baa30e2cdee77f": "compilação desconhecida",
+  "e778dff4aa4239fa": ["reconectou com ", ["tag"], " em vez de ", ["expected"]],
+  "7a61816c50d6bddc": "O download e a preparação não terminaram em 30 minutos; a atualização pode ainda estar em andamento.",
+  "372031cc16c37dcf": [["machine"], " foi atualizado para ", ["tag"]],
+  "7bf50c83a87db019": "Algumas atualizações falharam",
+  "3ce7d56cd4d83618": "não foi possível verificar atualizações",
+  "ec16aa87bb8be130": "compilação local",
+  "7cac08589ea4b371": [
+    "não reconectou com ",
+    ["tag"],
+    " nos 10 minutos após o início da reinicialização"
+  ]
 }

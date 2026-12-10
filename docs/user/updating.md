@@ -6,10 +6,11 @@ T3 Code clients and servers can run on different machines and must share a compa
 
 In mTalk, click the **Update** button at the bottom of the sidebar in a browser or desktop app. It checks connected Macs shortly after load and every 30 minutes, and offers app updates from `markwai/mTalk` releases alongside provider CLI updates.
 
-- The confirmation lists each Mac's target release and provider updates. Macs that need a manual update or lack update permission are listed as skipped; disconnected Macs are excluded from app updates.
-- Provider updates finish first, followed by app updates on remote Macs, then the Mac hosting your current connection last. App updates restart the app and any installed background service, interrupting running turns and terminals.
-- Click while running to see per-machine progress. A remote Mac is marked updated only after it reconnects on the requested release. If it has not returned within ten minutes, its row reports the failure. Dismiss failed app rows and open Update again to check and retry.
-- **Settings → General** shows the current app version, offers a manual check, and keeps its Update button. Fleet settings manage connections; updates use the sidebar.
+- The confirmation lists each Mac's target release and provider updates. Macs with an available update that need a manual install or lack update permission are listed as skipped, as are local builds and Macs whose check failed; disconnected Macs are excluded from app updates.
+- Provider updates finish first, followed by app updates on remote Macs, then **This Mac** last, including its background service when Local environment is off. App updates restart the app and any installed background service, interrupting running turns and terminals.
+- Click while running to see per-machine progress. A remote Mac is marked updated only after it reconnects on the requested release. A different tag after reconnection fails the row immediately. The ten-minute restart wait begins after download and preparation finish; download and preparation have a separate 30-minute limit. The final result survives this Mac restarting, including earlier failures. Dismiss failed app rows and open Update again to check and retry.
+- Source builds tagged `local-<sha>` are skipped as **local build**. To replace one with a published release, use **Settings → General → Update** on that Mac.
+- **Settings → General** shows the current app version, offers a manual check, and keeps its Update button. Only one app updater can run at a time. Fleet settings manage connections; updates use the sidebar.
 
 ## Switch between Stable and Nightly
 

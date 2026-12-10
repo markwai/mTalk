@@ -24070,7 +24070,18 @@
   "cc9ee86a7baf4161": "Noch niemand hat angefangen",
   "8541ee7487bb5c9c": ["angefragt ", ["age"]],
   "9688e05bb0bb7906": ["Prüfungen bestanden ", ["age"]],
-  "824960d02feceaeb": ["nicht mit ", ["tag"], " zurückgekehrt"],
   "c363e2b0d865dea1": "Updates abgeschlossen",
-  "7cfdf0500df9d425": "Alles aktualisieren"
+  "7cfdf0500df9d425": "Alles aktualisieren",
+  "36baa30e2cdee77f": "unbekannter Build",
+  "e778dff4aa4239fa": ["ist mit ", ["tag"], " statt ", ["expected"], " zurückgekehrt"],
+  "7a61816c50d6bddc": "Download und Vorbereitung wurden nicht innerhalb von 30 Minuten abgeschlossen; das Update läuft möglicherweise noch.",
+  "372031cc16c37dcf": [["machine"], " wurde auf ", ["tag"], " aktualisiert"],
+  "7bf50c83a87db019": "Einige Updates sind fehlgeschlagen",
+  "3ce7d56cd4d83618": "Updates konnten nicht geprüft werden",
+  "ec16aa87bb8be130": "lokaler Build",
+  "7cac08589ea4b371": [
+    "ist nach Beginn des Neustarts nicht innerhalb von 10 Minuten mit ",
+    ["tag"],
+    " zurückgekehrt"
+  ]
 }
