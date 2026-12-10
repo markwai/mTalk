@@ -111,7 +111,7 @@ export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
       <div className="space-y-1">
         {brief ? (
           <>
-            <p className="text-base">{brief.goal}</p>
+            <p className="text-base">{data.goals[workstream.name] ?? brief.goal}</p>
             <p className="text-sm text-muted-foreground">{gt`Then: ${{ next: brief.nextStep }}`}</p>
           </>
         ) : (

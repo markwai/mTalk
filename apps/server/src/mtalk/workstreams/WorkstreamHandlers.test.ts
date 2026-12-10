@@ -548,6 +548,27 @@ it.effect(
       });
       const replayed = yield* f.send(lost);
       expect(f.shells.get(replayed.threadId!)?.archivedAt).toBeNull();
+      // Sending to an existing busy lead with a different model queues behind the active run.
+      const leadOtherModel = {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "claude-opus-5-5",
+      };
+      f.shells.set(replayed.threadId!, {
+        ...f.shells.get(replayed.threadId!)!,
+        activeRunId: RunId.make("busy-lead"),
+      });
+      yield* f.send({
+        ...input,
+        sendId: "lead-switch",
+        target: { type: "auto" },
+        modelSelection: leadOtherModel,
+      });
+      expect(f.commands.filter((c) => c.type === "message.dispatch").at(-1)).toMatchObject({
+        threadId: replayed.threadId,
+        modelSelection: leadOtherModel,
+        dispatchMode: { type: "queue_after_active" },
+        explicitQueue: true,
+      });
       const orphan = yield* fixture;
       orphan.route("answer");
       orphan.failReceipt(true);

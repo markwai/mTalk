@@ -9,7 +9,7 @@ import {
   type WorkstreamSend,
   type WorkstreamSendReceipt,
 } from "@t3tools/contracts";
-import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { draftModelPickMatchesThread } from "@t3tools/shared/model";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as Context from "effect/Context";
@@ -308,7 +308,7 @@ export const make = Effect.gen(function* () {
               const leadQueueOnly =
                 queueOnly ||
                 (existingLead !== null &&
-                  !modelSelectionsEqual(modelSelection, existingLead.modelSelection));
+                  !draftModelPickMatchesThread(modelSelection, existingLead.modelSelection));
               yield* Intake.dispatchCommand(
                 {
                   type: "message.dispatch",
@@ -378,7 +378,7 @@ export const make = Effect.gen(function* () {
               queueOnly ||
               (memberModelSelection !== undefined &&
                 shell !== null &&
-                !modelSelectionsEqual(memberModelSelection, shell.modelSelection));
+                !draftModelPickMatchesThread(memberModelSelection, shell.modelSelection));
             let refusal = accepted ? undefined : check(shell);
             let modeChanged = false;
             let storedEvents: ReadonlyArray<OrchestrationV2StoredEvent> = [];
