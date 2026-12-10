@@ -154,6 +154,7 @@ const fixture = Effect.gen(function* () {
         projectId: command.projectId,
         title: command.title,
         tags: command.tags ?? [],
+        modelSelection: command.modelSelection,
         runtimeMode: command.runtimeMode,
       });
     if (command.type === "thread.tag.set") {
@@ -548,7 +549,7 @@ it.effect(
       });
       const replayed = yield* f.send(lost);
       expect(f.shells.get(replayed.threadId!)?.archivedAt).toBeNull();
-      // Sending to an existing busy lead with a different model queues behind the active run.
+      // Sending to an existing busy lead steers with the same model and queues on a model switch.
       const leadOtherModel = {
         instanceId: ProviderInstanceId.make("claudeAgent"),
         model: "claude-opus-5-5",
@@ -556,6 +557,17 @@ it.effect(
       f.shells.set(replayed.threadId!, {
         ...f.shells.get(replayed.threadId!)!,
         activeRunId: RunId.make("busy-lead"),
+      });
+      yield* f.send({
+        ...input,
+        sendId: "lead-steer",
+        target: { type: "auto" },
+      });
+      expect(f.commands.filter((c) => c.type === "message.dispatch").at(-1)).toMatchObject({
+        threadId: replayed.threadId,
+        modelSelection: selection,
+        dispatchMode: { type: "start_immediately" },
+        deliveryIntent: "auto",
       });
       yield* f.send({
         ...input,
