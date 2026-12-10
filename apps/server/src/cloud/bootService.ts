@@ -96,6 +96,7 @@ export interface BootServicePlan {
   readonly installBinDir?: string;
   /** The manager accepted a detached install; its outcome is written to `logPath`. */
   readonly handedOff?: boolean;
+  readonly unchanged?: boolean;
 }
 
 // systemd refuses an executable with a quote, backslash or control character even when
@@ -1426,9 +1427,14 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     );
     if (currentService) {
       if (runtimeChanged && options?.start !== false) yield* restart;
-      return planForUnit(
-        yield* readUnit().pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause }))),
-      );
+      return {
+        ...planForUnit(
+          yield* readUnit().pipe(
+            Effect.mapError((cause) => new BootServiceInstallError({ cause })),
+          ),
+        ),
+        unchanged: !runtimeChanged,
+      };
     }
     const installed = yield* fs
       .exists(unitPath)

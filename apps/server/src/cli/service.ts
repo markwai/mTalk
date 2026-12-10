@@ -148,6 +148,9 @@ export const reconcileService = Effect.fn("cli.service.reconcile")(function* (op
     });
   }
   const plan = yield* service.install(options);
+  if (plan.unchanged === true) {
+    return { changed: false, status } satisfies ServiceReconcileResult;
+  }
   return {
     changed: true,
     previouslyInstalled: status.installed,

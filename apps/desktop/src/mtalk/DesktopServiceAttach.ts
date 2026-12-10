@@ -18,6 +18,7 @@ import { m } from "../i18n/messages.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopHomeOwner from "../backend/DesktopHomeOwner.ts";
 
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
@@ -26,6 +27,11 @@ export const ATTACH_SESSION_LABEL = "mTalk Local Desktop (service attach)";
 
 export const isLocalServiceOrigin = (origin: URL) =>
   origin.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname);
+
+export const isAttachSession = (client: {
+  readonly label?: string | undefined;
+  readonly deviceType?: string | undefined;
+}) => client.label === ATTACH_SESSION_LABEL && client.deviceType === "desktop";
 
 const PairingCredential = Schema.fromJsonString(Schema.Struct({ credential: Schema.String }));
 const Sessions = Schema.fromJsonString(
@@ -155,7 +161,9 @@ const attachService = Effect.fn("DesktopServiceAttach.attachService")(
 export const tryAttach = Effect.fn("DesktopServiceAttach.tryAttach")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   if (environment.platform !== "darwin" || environment.isDevelopment) return "skip" as const;
+  const state = yield* DesktopState.DesktopState;
   while (true) {
+    if (yield* Ref.get(state.quitting)) return "unavailable" as const;
     const installed = yield* installedForHome();
     const owner = yield* DesktopHomeOwner.readLiveHomeOwner();
     const lockHeld = yield* DesktopHomeOwner.isHomeOwnershipLocked();
@@ -164,10 +172,34 @@ export const tryAttach = Effect.fn("DesktopServiceAttach.tryAttach")(function* (
       installed,
       lockHeld,
     );
-    if (!["attach", "start-service", "wait-service"].includes(action) && !(installed && lockHeld))
-      return "skip" as const;
+    if (action === "refuse" && installed) {
+      if (!(yield* DesktopHomeOwner.reclaimHomeFromSshServer())) {
+        yield* DesktopHomeOwner.awaitHomeOwnershipRelease();
+      }
+      if (yield* Ref.get(state.quitting)) return "unavailable" as const;
+      const remainingOwner = yield* DesktopHomeOwner.readLiveHomeOwner();
+      if (Option.isSome(remainingOwner) && !remainingOwner.value.serviceManaged)
+        return "skip" as const;
+      continue;
+    }
+    if (!["attach", "start-service", "wait-service"].includes(action)) return "skip" as const;
     yield* (yield* DesktopWindow.DesktopWindow).showConnectingSplash;
-    if (yield* attachService(action === "start-service")) return "attached" as const;
+    const attached = yield* attachService(action === "start-service");
+    if (yield* Ref.get(state.quitting)) return "unavailable" as const;
+    if (attached) return "attached" as const;
+    const nextAction = DesktopHomeOwner.decideHomeOwner(
+      Option.getOrUndefined(yield* DesktopHomeOwner.readLiveHomeOwner()),
+      installed,
+      yield* DesktopHomeOwner.isHomeOwnershipLocked(),
+      true,
+    );
+    if (nextAction === "refuse") continue;
+    if (nextAction === "start-backend") {
+      yield* Effect.logWarning(
+        "Could not attach to the mTalk service; the data folder is free, starting the app backend",
+      );
+      return "skip" as const;
+    }
     const logPath = environment.path.join(environment.stateDir, "logs", "boot-service.log");
     const { response } = yield* (yield* ElectronDialog.ElectronDialog).showMessageBox({
       type: "error",
@@ -180,6 +212,7 @@ export const tryAttach = Effect.fn("DesktopServiceAttach.tryAttach")(function* (
       defaultId: 0,
       cancelId: 1,
     });
+    if (yield* Ref.get(state.quitting)) return "unavailable" as const;
     if (response !== 0) {
       yield* (yield* ElectronApp.ElectronApp).quit;
       return "unavailable" as const;
@@ -202,9 +235,9 @@ const mintCredential = Effect.fn("DesktopServiceAttach.createCredential")(functi
   for (const session of sessions) {
     const {
       // oxlint-disable-next-line t3code/no-rpc-permission-bypass -- CLI session metadata, not an RPC client.
-      client: { label, deviceType },
+      client,
     } = session;
-    if (label === ATTACH_SESSION_LABEL && deviceType === "desktop") {
+    if (isAttachSession(client)) {
       yield* cli(["session", "revoke", session.sessionId]);
     }
   }

@@ -12,7 +12,11 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 
-import { isLocalServiceOrigin } from "../mtalk/DesktopServiceAttach.ts";
+import {
+  ATTACH_SESSION_LABEL,
+  isAttachSession,
+  isLocalServiceOrigin,
+} from "../mtalk/DesktopServiceAttach.ts";
 
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -156,16 +160,30 @@ describe("DesktopHomeOwner.decideHomeOwner", () => {
     { owner: { pid: 1, port: 4773, serviceManaged: true }, installed: true, action: "attach" },
     { owner: { pid: 1, port: 4773, serviceManaged: true }, installed: false, action: "attach" },
     { owner: undefined, installed: true, action: "start-service" },
-    { owner: { pid: 1, port: 4773 }, installed: true, action: "refuse" },
+    { owner: { pid: 1, port: 4773 }, installed: true, lockHeld: true, action: "refuse" },
+    { owner: undefined, installed: true, attachFailed: true, action: "start-backend" },
     { owner: { pid: 1, port: 4773 }, installed: false, action: "refuse" },
     { owner: undefined, installed: false, action: "start-backend" },
     { owner: undefined, installed: true, lockHeld: true, action: "wait-service" },
     { owner: undefined, installed: false, lockHeld: true, action: "start-backend" },
-  ])("$action (installed: $installed, owner: $owner)", ({ owner, installed, action, lockHeld }) => {
-    assert.strictEqual(
-      DesktopHomeOwner.decideHomeOwner(owner, installed, lockHeld ?? false),
-      action,
-    );
+  ])(
+    "$action (installed: $installed, owner: $owner)",
+    ({ owner, installed, action, lockHeld, attachFailed }) => {
+      assert.strictEqual(
+        DesktopHomeOwner.decideHomeOwner(owner, installed, lockHeld ?? false, attachFailed),
+        action,
+      );
+    },
+  );
+});
+
+describe("service attach session cleanup", () => {
+  it.each([
+    { label: ATTACH_SESSION_LABEL, deviceType: "desktop", revoke: true },
+    { label: "mTalk Desktop", deviceType: "desktop", revoke: false },
+    { label: ATTACH_SESSION_LABEL, deviceType: "mobile", revoke: false },
+  ])("$label on $deviceType revokes: $revoke", ({ label, deviceType, revoke }) => {
+    assert.strictEqual(isAttachSession({ label, deviceType }), revoke);
   });
 });
 

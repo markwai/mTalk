@@ -1030,7 +1030,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(releaseRequests).toEqual([]);
       const shim = yield* fs.readFileString(runtime.entryPath);
       const beforeRefresh = commands.length;
-      yield* service.install();
+      expect((yield* service.install()).unchanged).toBe(true);
       expect(
         commands
           .slice(beforeRefresh)
@@ -1039,7 +1039,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(yield* fs.readFileString(runtime.entryPath)).toBe(shim);
       yield* fs.writeFileString(runtime.entryPath, "broken old shim");
       const beforeRepair = commands.length;
-      yield* service.install();
+      expect((yield* service.install()).unchanged).toBe(false);
       expect(yield* fs.readFileString(runtime.entryPath)).toContain(
         "export ELECTRON_RUN_AS_NODE=1",
       );

@@ -214,6 +214,7 @@ export const decideHomeOwner = (
   owner: HomeOwner | undefined,
   serviceInstalled: boolean,
   lockHeld: boolean,
+  attachFailed = false,
 ) =>
   owner?.serviceManaged
     ? "attach"
@@ -222,7 +223,9 @@ export const decideHomeOwner = (
       : serviceInstalled
         ? lockHeld
           ? "wait-service"
-          : "start-service"
+          : attachFailed
+            ? "start-backend"
+            : "start-service"
         : "start-backend";
 
 export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>

@@ -49,6 +49,7 @@ function makeTestService(
           baseDir: "/test/t3",
           unitPath: serviceStatus.unitPath,
           logPath: serviceStatus.logPath,
+          unchanged: serviceStatus.current,
         };
       }),
     uninstall: Effect.sync(() => {
@@ -116,15 +117,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
         vi.spyOn(BootService, "layer").mockReturnValue(
           Layer.succeed(BootService.BootService, service),
         );
-        yield* Command.runWith(serviceCommand, { version: packageJson.version })([
+        const lines = yield* Command.runWith(serviceCommand, { version: packageJson.version })([
           "install",
           "--base-dir",
           baseDir,
-        ]).pipe(Effect.provideService(HostProcess.Platform, platform));
+        ]).pipe(
+          Effect.andThen(TestConsole.logLines),
+          Effect.provideService(HostProcess.Platform, platform),
+          Effect.provide(Layer.fresh(TestConsole.layer)),
+        );
         expect(installOptions).toEqual(
           platform === "darwin" ? [{ allowDowngrade: false, refreshRuntime: true }] : [],
         );
         expect(restarts).toEqual([]);
+        expect(lines.join("\n")).toContain("already installed");
       }),
   );
 

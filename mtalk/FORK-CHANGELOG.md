@@ -117,8 +117,9 @@ Last synced with upstream: `763633210e` (2026-12-09).
   `T3CODE_RELEASE_BASE_URL` mirror. On macOS, `mtalk service install` instead atomically refreshes a
   small app-bundle shim, with no archive download, and restarts a current service only if the shim
   changed. The app attaches to a service that owns this home, starts an installed service only
-  while the ownership lock is free, and waits up to 35 seconds. A failed attach offers Retry/Quit
-  with the service log path instead of starting a competing backend.
+  while the ownership lock is free, and waits up to 35 seconds. After a failed attach, the app
+  starts its own backend if the home is free; while the service holds the lock, Retry/Quit shows
+  the service log path. Other servers keep the existing ownership dialog and SSH reclaim path.
   Every attach replaces only the previous local service-attach session; Sharing & access explains how to
   configure the service and disables desktop exposure controls. Both app update entry points warn
   that updates interrupt running turns and terminals. Quitting the GUI leaves service
