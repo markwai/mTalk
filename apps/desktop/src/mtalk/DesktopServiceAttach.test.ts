@@ -36,6 +36,7 @@ interface Scenario {
   // "race": the lock is free at the first check and held by the service from then on.
   readonly lock: boolean | "race";
   readonly sshReclaims?: boolean;
+  readonly releases?: boolean;
   readonly waits?: boolean;
   readonly quits?: boolean;
   readonly expected: { readonly result: string; readonly dialogs: number };
@@ -55,6 +56,13 @@ const scenarios: ReadonlyArray<Scenario> = [
     owner: terminalServer,
     lock: true,
     sshReclaims: true,
+    expected: { result: "skip", dialogs: 0 },
+  },
+  {
+    name: "a stopping Terminal server is waited out",
+    owner: terminalServer,
+    lock: true,
+    releases: true,
     expected: { result: "skip", dialogs: 0 },
   },
   {
@@ -121,7 +129,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "darwin")(
             }),
           );
           vi.spyOn(HomeOwner, "awaitHomeOwnershipRelease").mockImplementation(() =>
-            Effect.succeed(false),
+            Effect.sync(() => {
+              if (!scenario.releases) return false;
+              owner = undefined;
+              lockFreed = true;
+              return true;
+            }),
           );
           vi.spyOn(HomeOwner, "readLiveHomeOwner").mockImplementation(() =>
             Deferred.succeed(started, undefined).pipe(Effect.as(Option.fromUndefinedOr(owner))),
