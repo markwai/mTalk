@@ -125,8 +125,10 @@ const attachService = Effect.fn("DesktopServiceAttach.attachService")(
       }
     }
     const httpClient = yield* HttpClient.HttpClient;
+    const state = yield* DesktopState.DesktopState;
     const ready = yield* Effect.gen(function* () {
       while (true) {
+        if (yield* Ref.get(state.quitting)) return Option.none<URL>();
         const live = yield* DesktopHomeOwner.readLiveHomeOwner();
         if (Option.isSome(live)) {
           if (!live.value.serviceManaged) return Option.none<URL>();
@@ -179,7 +181,7 @@ export const tryAttach = Effect.fn("DesktopServiceAttach.tryAttach")(function* (
       if (yield* Ref.get(state.quitting)) return "unavailable" as const;
       const remainingOwner = yield* DesktopHomeOwner.readLiveHomeOwner();
       if (Option.isSome(remainingOwner) && !remainingOwner.value.serviceManaged)
-        return "skip" as const;
+        return "owned" as const;
       continue;
     }
     if (!["attach", "start-service", "wait-service"].includes(action)) return "skip" as const;

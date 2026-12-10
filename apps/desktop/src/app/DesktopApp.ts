@@ -252,10 +252,12 @@ const startLocalBackend = Effect.gen(function* () {
 
   yield* DesktopBackendPool.recoverLocalBackend;
   // A backend started while another server holds this home's lock can only exit with code 78.
+  // "owned": the service attach already tried the SSH reclaim and waited out the release grace.
   if (
-    !(settings.wslOnly && settings.wslBackendEnabled) &&
-    !(yield* DesktopHomeOwner.reclaimHomeFromSshServer()) &&
-    !(yield* DesktopHomeOwner.awaitHomeOwnershipRelease())
+    serviceAttach === "owned" ||
+    (!(settings.wslOnly && settings.wslBackendEnabled) &&
+      !(yield* DesktopHomeOwner.reclaimHomeFromSshServer()) &&
+      !(yield* DesktopHomeOwner.awaitHomeOwnershipRelease()))
   ) {
     const owner = yield* DesktopHomeOwner.readLiveHomeOwner();
     yield* logBootstrapWarning("bootstrap found another server owning the mTalk data folder", {

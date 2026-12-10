@@ -132,7 +132,7 @@ Last synced with upstream: `763633210e` (2026-12-09).
   `main.ts`, desktop translations, `apps/web/src/components/settings/ConnectionsSettings.tsx`,
   web translations, `packages/contracts/src/ipc.ts`, `knip.jsonc`. Fork-only:
   `src/mtalk/remote/updateCommand.ts`, `mtalk/service/appRuntime.ts`,
-  `apps/desktop/src/mtalk/DesktopServiceAttach.ts`, `MtalkUpdateService.ts`, `scripts/update-mtalk-mac.sh`,
+  `apps/desktop/src/mtalk/DesktopServiceAttach.ts` (and its routing test), `MtalkUpdateService.ts`, `scripts/update-mtalk-mac.sh`,
   `scripts/mtalk/install-mac-release.sh`.
 - **On conflict:** keep `update` pointing at the fork command and the mirror guard ahead of any
   download or cache check. Never fall back to upstream releases or kill mTalk processes by
