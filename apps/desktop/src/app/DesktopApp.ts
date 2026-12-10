@@ -240,7 +240,9 @@ const startLocalBackend = Effect.gen(function* () {
     return yield* new DesktopDevelopmentBackendPortRequiredError();
   }
 
-  if (yield* DesktopServiceAttach.tryAttach()) {
+  const serviceAttach = yield* DesktopServiceAttach.tryAttach();
+  if (serviceAttach === "unavailable") return false;
+  if (serviceAttach === "attached") {
     yield* DesktopCliShim.install;
     const origin = Option.getOrThrow(yield* DesktopServiceAttach.currentOrigin);
     yield* desktopWindow.handleBackendReady(origin);

@@ -106,6 +106,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       }),
   );
 
+  it.effect.each(["darwin", "linux", "win32"] as const)(
+    "install refreshes only the macOS app shim on a current %s service",
+    (platform) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "mtalk-service-cli-test-" });
+        const { service, installOptions, restarts } = makeTestService(status);
+        vi.spyOn(BootService, "layer").mockReturnValue(
+          Layer.succeed(BootService.BootService, service),
+        );
+        yield* Command.runWith(serviceCommand, { version: packageJson.version })([
+          "install",
+          "--base-dir",
+          baseDir,
+        ]).pipe(Effect.provideService(HostProcess.Platform, platform));
+        expect(installOptions).toEqual(
+          platform === "darwin" ? [{ allowDowngrade: false, refreshRuntime: true }] : [],
+        );
+        expect(restarts).toEqual([]);
+      }),
+  );
+
   it.effect.each([
     { label: "a new service", installed: false, env: "", expected: "T3CODE_LAN=false\n" },
     // Services installed before T3CODE_LAN existed keep listening on the local network.

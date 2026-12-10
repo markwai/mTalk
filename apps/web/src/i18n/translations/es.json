@@ -23960,11 +23960,11 @@
   ],
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "6f74250d27ae8881": "Las actualizaciones reinician la app y el servicio en segundo plano e interrumpen los turnos y terminales en ejecución.",
-  "535a6f6df336d6bb": [
+  "9b18eb341dd0ce83": "Las actualizaciones reinician la aplicación y cualquier servicio en segundo plano instalado, e interrumpen las tareas y terminales en ejecución.",
+  "3698cf9e8c2cc813": [
     "Actualizar mTalk a ",
     ["tag"],
-    ". Esto reinicia la app y el servicio en segundo plano e interrumpe los turnos y terminales en ejecución."
+    ". Esto reinicia la aplicación y cualquier servicio en segundo plano instalado, e interrumpe las tareas y terminales en ejecución."
   ],
-  "d1ac7870ea217011": "Conectado al servicio en segundo plano de mTalk. Configura el acceso con mtalk up --lan o service.env y reinicia el servicio."
+  "2e1ecd142fba2473": "Conectado al servicio en segundo plano de mTalk. Gestiona el acceso compartido con mtalk up --lan."
 }

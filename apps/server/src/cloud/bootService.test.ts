@@ -91,6 +91,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   managerXdgConfigHome = xdgConfigHome,
   installBinDir?: string,
   installerPwd?: string,
+  appExecPath = "/Applications/mTalk.app/Contents/MacOS/mTalk",
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -305,7 +306,10 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
         Layer.mergeAll(
           Layer.succeed(HostProcess.Platform, platform),
           Layer.succeed(HostProcess.UserId, underSudo ? 0 : 501),
-          Layer.succeed(HostProcess.ExecutablePath, "/Applications/mTalk.app/Contents/MacOS/mTalk"),
+          Layer.succeed(
+            HostProcess.ExecutablePath,
+            platform === "darwin" ? appExecPath : hostExecPath,
+          ),
           Layer.succeed(HostProcess.Arguments, [
             hostExecPath,
             "/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs",
@@ -974,6 +978,32 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
+  it.effect(
+    "refuses macOS service installation outside the app bundle without writing a shim",
+    () =>
+      Effect.gen(function* () {
+        const { service, fs, runtime, commands } = yield* makeHarness(
+          "darwin",
+          macInstallerPath,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          "/usr/local/bin/node",
+        );
+        yield* fs.remove(runtime.versionDir, { recursive: true });
+        const error = yield* service.install().pipe(Effect.flip);
+        expect(error).toMatchObject({
+          _tag: "BootServiceCommandError",
+          step: "locating mTalk.app",
+        });
+        expect(yield* fs.exists(runtime.entryPath)).toBe(false);
+        expect(
+          commands.some((command) => /launchctl (bootout|bootstrap|kickstart)/.test(command)),
+        ).toBe(false);
+      }),
+  );
+
   it.effect("installs, reports current state, and uninstalls on macOS", () =>
     Effect.gen(function* () {
       const {
@@ -991,19 +1021,38 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       const plan = yield* service.install();
 
       expect(yield* fs.readFileString(runtime.entryPath)).toContain(
-        "exec '/Applications/mTalk.app/Contents/MacOS/mTalk' '/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs' ",
+        "exec \"$app\" '/Applications/mTalk.app/Contents/Resources/app.asar/apps/server/dist/bin.mjs' ",
       );
       expect(yield* fs.readFileString(runtime.entryPath)).toContain(
         "export ELECTRON_RUN_AS_NODE=1",
       );
       expect(yield* fs.readFileString(runtime.sentinelPath)).toBe("1.2.3\n");
       expect(releaseRequests).toEqual([]);
+      const shim = yield* fs.readFileString(runtime.entryPath);
+      const beforeRefresh = commands.length;
+      yield* service.install();
+      expect(
+        commands
+          .slice(beforeRefresh)
+          .some((command) => /launchctl (bootout|bootstrap|kickstart)/.test(command)),
+      ).toBe(false);
+      expect(yield* fs.readFileString(runtime.entryPath)).toBe(shim);
       yield* fs.writeFileString(runtime.entryPath, "broken old shim");
+      const beforeRepair = commands.length;
       yield* service.install();
       expect(yield* fs.readFileString(runtime.entryPath)).toContain(
         "export ELECTRON_RUN_AS_NODE=1",
       );
       expect(releaseRequests).toEqual([]);
+      expect(commands.slice(beforeRepair)).toContain(
+        "launchctl bootout --wait gui/501/com.markwai.mtalk.service",
+      );
+      expect(commands.slice(beforeRepair)).toContain(
+        `launchctl bootstrap gui/501 ${plan.unitPath}`,
+      );
+      expect(yield* fs.readFileString(plan.unitPath)).toContain("<key>KeepAlive</key>\n  <true/>");
+      expect(shim).toContain('if [ ! -x "$app" ]; then');
+      expect(shim).toContain("sleep 60");
       expect(
         plan.unitPath.endsWith(
           path.join("Library", "LaunchAgents", "com.markwai.mtalk.service.plist"),

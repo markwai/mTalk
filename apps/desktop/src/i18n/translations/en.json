@@ -151,5 +151,12 @@
     ", port ",
     ["port"],
     "). If another mTalk app started it over SSH, disconnect that SSH environment there first. Then stop the server and reopen mTalk. You can also set a separate T3CODE_HOME and pair with the running server."
-  ]
+  ],
+  "f5924994f90e83c8": "mTalk background service is unavailable",
+  "b144ef102db531ac": "Could not connect to the mTalk background service.",
+  "46166c123281a697": [
+    "The service may still be starting. If T3CODE_HOST is set in service.env, use a loopback address (127.0.0.1, localhost or ::1), then restart the service. For network sharing, use mtalk up --lan. Service log: ",
+    ["logPath"]
+  ],
+  "6958c12e7c5bf16f": "Retry"
 }

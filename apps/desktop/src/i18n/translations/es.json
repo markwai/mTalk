@@ -159,5 +159,12 @@
     ", puerto ",
     ["port"],
     "). Si otra app de mTalk lo inició por SSH, desconecta primero ese entorno SSH allí. Después detén el servidor y vuelve a abrir mTalk. También puedes configurar un T3CODE_HOME distinto y vincularte con el servidor en ejecución."
-  ]
+  ],
+  "f5924994f90e83c8": "El servicio en segundo plano de mTalk no está disponible",
+  "b144ef102db531ac": "No se pudo conectar con el servicio en segundo plano de mTalk.",
+  "46166c123281a697": [
+    "Puede que el servicio aún se esté iniciando. Si T3CODE_HOST está definido en service.env, usa una dirección de bucle local (127.0.0.1, localhost o ::1) y reinicia el servicio. Para compartir por la red, usa mtalk up --lan. Registro del servicio: ",
+    ["logPath"]
+  ],
+  "6958c12e7c5bf16f": "Reintentar"
 }

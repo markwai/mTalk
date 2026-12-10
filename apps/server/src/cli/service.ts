@@ -123,7 +123,11 @@ export const reconcileService = Effect.fn("cli.service.reconcile")(function* (op
       baseDir,
     });
   }
-  if (status.installed && status.current && options?.refreshRuntime !== true) {
+  if (
+    status.installed &&
+    status.current &&
+    (options?.refreshRuntime !== true || (yield* HostProcess.Platform) !== "darwin")
+  ) {
     return { changed: false, status } satisfies ServiceReconcileResult;
   }
   if (status.supported && !status.installed) {

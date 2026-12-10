@@ -1258,7 +1258,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       title={searchableSetting("network-access").title}
       description={
         serviceAttached
-          ? gt`Connected to the mTalk background service. Manage sharing with mtalk up --lan or service.env, then restart the service.`
+          ? gt`Connected to the mTalk background service. Manage sharing with mtalk up --lan.`
           : desktopBridge
             ? gt`This connection cannot view or change network exposure.`
             : isLocalBackendNetworkAccessible

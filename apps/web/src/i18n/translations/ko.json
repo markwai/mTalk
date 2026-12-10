@@ -22761,11 +22761,11 @@
   ],
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "6f74250d27ae8881": "업데이트하면 앱과 백그라운드 서비스가 다시 시작되어 실행 중인 턴과 터미널이 중단됩니다.",
-  "535a6f6df336d6bb": [
+  "9b18eb341dd0ce83": "업데이트하면 앱과 설치된 백그라운드 서비스가 다시 시작되어 실행 중인 턴과 터미널이 중단됩니다.",
+  "3698cf9e8c2cc813": [
     "mTalk을 ",
     ["tag"],
-    " 버전으로 업데이트합니다. 앱과 백그라운드 서비스가 다시 시작되어 실행 중인 턴과 터미널이 중단됩니다."
+    "(으)로 업데이트합니다. 앱과 설치된 백그라운드 서비스가 다시 시작되어 실행 중인 턴과 터미널이 중단됩니다."
   ],
-  "d1ac7870ea217011": "mTalk 백그라운드 서비스에 연결되었습니다. mtalk up --lan 또는 service.env로 공유를 설정한 다음 서비스를 다시 시작하세요."
+  "2e1ecd142fba2473": "mTalk 백그라운드 서비스에 연결되었습니다. mtalk up --lan으로 공유를 관리하세요."
 }

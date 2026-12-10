@@ -12,6 +12,8 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 
+import { isLocalServiceOrigin } from "../mtalk/DesktopServiceAttach.ts";
+
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopHomeOwner from "./DesktopHomeOwner.ts";
@@ -157,7 +159,25 @@ describe("DesktopHomeOwner.decideHomeOwner", () => {
     { owner: { pid: 1, port: 4773 }, installed: true, action: "refuse" },
     { owner: { pid: 1, port: 4773 }, installed: false, action: "refuse" },
     { owner: undefined, installed: false, action: "start-backend" },
-  ])("$action (installed: $installed, owner: $owner)", ({ owner, installed, action }) => {
-    assert.strictEqual(DesktopHomeOwner.decideHomeOwner(owner, installed), action);
+    { owner: undefined, installed: true, lockHeld: true, action: "wait-service" },
+    { owner: undefined, installed: false, lockHeld: true, action: "start-backend" },
+  ])("$action (installed: $installed, owner: $owner)", ({ owner, installed, action, lockHeld }) => {
+    assert.strictEqual(
+      DesktopHomeOwner.decideHomeOwner(owner, installed, lockHeld ?? false),
+      action,
+    );
+  });
+});
+
+// This guard keeps credentials minted from the local home on this machine.
+describe("service attach origin", () => {
+  it.each([
+    ["http://127.0.0.1:4773", true],
+    ["http://localhost:4773", true],
+    ["http://[::1]:4773", true],
+    ["http://192.168.1.20:4773", false],
+    ["https://localhost:4773", false],
+  ] as const)("%s accepts credentials: %s", (origin, allowed) => {
+    assert.strictEqual(isLocalServiceOrigin(new URL(origin)), allowed);
   });
 });

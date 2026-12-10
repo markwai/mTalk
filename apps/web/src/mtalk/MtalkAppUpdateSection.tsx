@@ -130,8 +130,8 @@ export function MtalkAppUpdateSection() {
         {updateCheck?.current.canSelfUpdate ? (
           <p className="text-xs text-muted-foreground">
             <T>
-              Updates restart the app and background service, interrupting running turns and
-              terminals.
+              Updates restart the app and any installed background service, interrupting running
+              turns and terminals.
             </T>
           </p>
         ) : null}

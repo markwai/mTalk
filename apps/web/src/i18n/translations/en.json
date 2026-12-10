@@ -23635,11 +23635,11 @@
   ],
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "6f74250d27ae8881": "Updates restart the app and background service, interrupting running turns and terminals.",
-  "535a6f6df336d6bb": [
+  "9b18eb341dd0ce83": "Updates restart the app and any installed background service, interrupting running turns and terminals.",
+  "3698cf9e8c2cc813": [
     "Update mTalk to ",
     ["tag"],
-    ". This restarts the app and background service, interrupting running turns and terminals."
+    ". This restarts the app and any installed background service, interrupting running turns and terminals."
   ],
-  "d1ac7870ea217011": "Connected to the mTalk background service. Manage sharing with mtalk up --lan or service.env, then restart the service."
+  "2e1ecd142fba2473": "Connected to the mTalk background service. Manage sharing with mtalk up --lan."
 }

@@ -24040,11 +24040,11 @@
   ],
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "6f74250d27ae8881": "Updates starten die App und den Hintergrunddienst neu und unterbrechen laufende Turns und Terminals.",
-  "535a6f6df336d6bb": [
+  "9b18eb341dd0ce83": "Updates starten die App und einen gegebenenfalls installierten Hintergrunddienst neu und unterbrechen laufende Aufgaben und Terminals.",
+  "3698cf9e8c2cc813": [
     "mTalk auf ",
     ["tag"],
-    " aktualisieren. Dadurch werden die App und der Hintergrunddienst neu gestartet und laufende Turns und Terminals unterbrochen."
+    " aktualisieren. Dadurch werden die App und ein gegebenenfalls installierter Hintergrunddienst neu gestartet und laufende Aufgaben und Terminals unterbrochen."
   ],
-  "d1ac7870ea217011": "Mit dem mTalk-Hintergrunddienst verbunden. Verwalte die Freigabe mit mtalk up --lan oder service.env und starte den Dienst danach neu."
+  "2e1ecd142fba2473": "Mit dem mTalk-Hintergrunddienst verbunden. Verwalte die Freigabe mit mtalk up --lan."
 }

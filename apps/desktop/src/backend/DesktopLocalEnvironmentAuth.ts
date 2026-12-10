@@ -89,7 +89,10 @@ export const make = Effect.gen(function* () {
             return yield* bootstrapRemoteBearerSession({
               httpBaseUrl: attachedOrigin.value.href,
               credential,
-              clientMetadata: { label: "mTalk Desktop", deviceType: "desktop" },
+              clientMetadata: {
+                label: DesktopServiceAttach.ATTACH_SESSION_LABEL,
+                deviceType: "desktop",
+              },
             }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient));
           }).pipe(
             Effect.mapError(

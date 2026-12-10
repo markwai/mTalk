@@ -155,5 +155,12 @@
     ", port ",
     ["port"],
     "). Jeśli inna aplikacja mTalk uruchomiła go przez SSH, najpierw odłącz w niej to środowisko SSH. Następnie zatrzymaj serwer i otwórz mTalk ponownie. Możesz też ustawić osobny T3CODE_HOME i sparować się z działającym serwerem."
-  ]
+  ],
+  "f5924994f90e83c8": "Usługa mTalk w tle jest niedostępna",
+  "b144ef102db531ac": "Nie udało się połączyć z usługą mTalk w tle.",
+  "46166c123281a697": [
+    "Usługa może się jeszcze uruchamiać. Jeśli T3CODE_HOST jest ustawiony w service.env, użyj adresu pętli zwrotnej (127.0.0.1, localhost lub ::1), a następnie uruchom usługę ponownie. Do udostępniania w sieci użyj mtalk up --lan. Dziennik usługi: ",
+    ["logPath"]
+  ],
+  "6958c12e7c5bf16f": "Ponów"
 }

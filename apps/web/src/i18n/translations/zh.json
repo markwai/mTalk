@@ -22316,11 +22316,11 @@
   ],
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "6f74250d27ae8881": "更新会重启应用和后台服务，中断正在运行的轮次和终端。",
-  "535a6f6df336d6bb": [
+  "9b18eb341dd0ce83": "更新会重启应用及已安装的后台服务，中断正在运行的任务和终端。",
+  "3698cf9e8c2cc813": [
     "将 mTalk 更新到 ",
     ["tag"],
-    "。这会重启应用和后台服务，中断正在运行的轮次和终端。"
+    "。这会重启应用及已安装的后台服务，中断正在运行的任务和终端。"
   ],
-  "d1ac7870ea217011": "已连接到 mTalk 后台服务。请使用 mtalk up --lan 或 service.env 配置共享，然后重启服务。"
+  "2e1ecd142fba2473": "已连接到 mTalk 后台服务。请使用 mtalk up --lan 管理共享。"
 }

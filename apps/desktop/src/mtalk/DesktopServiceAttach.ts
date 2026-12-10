@@ -9,13 +9,24 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-i18n";
 import * as HttpClient from "effect/http/HttpClient";
+
+import * as ElectronApp from "../electron/ElectronApp.ts";
+import * as ElectronDialog from "../electron/ElectronDialog.ts";
+import { m } from "../i18n/messages.ts";
+import * as DesktopWindow from "../window/DesktopWindow.ts";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopHomeOwner from "../backend/DesktopHomeOwner.ts";
 
 const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
 const SERVICE_LABEL = "com.markwai.mtalk.service";
+export const ATTACH_SESSION_LABEL = "mTalk Local Desktop (service attach)";
+
+export const isLocalServiceOrigin = (origin: URL) =>
+  origin.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname);
+
 const PairingCredential = Schema.fromJsonString(Schema.Struct({ credential: Schema.String }));
 const Sessions = Schema.fromJsonString(
   Schema.Array(
@@ -34,6 +45,7 @@ const decodePairingCredential = Schema.decodeEffect(PairingCredential);
 
 class ServiceAttachError extends Schema.TaggedError<ServiceAttachError>()("ServiceAttachError", {
   operation: Schema.String,
+  cause: Schema.optional(Schema.Unknown),
 }) {}
 
 export class DesktopServiceAttach extends Context.Service<
@@ -54,7 +66,19 @@ const command = Effect.fn("DesktopServiceAttach.command")(function* (file: strin
   return yield* Effect.tryPromise({
     try: () =>
       execFile(file, args, { timeout: 15_000, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } }),
-    catch: () => new ServiceAttachError({ operation: `running ${file}` }),
+    catch: (cause) =>
+      new ServiceAttachError({
+        operation: `running ${file}`,
+        // execFile's message/stdout/stderr can contain a newly minted credential.
+        cause:
+          cause instanceof Error
+            ? {
+                name: cause.name,
+                code: "code" in cause ? cause.code : undefined,
+                signal: "signal" in cause ? cause.signal : undefined,
+              }
+            : undefined,
+      }),
   });
 });
 
@@ -84,18 +108,15 @@ const installedForHome = Effect.fn("DesktopServiceAttach.installedForHome")(
   Effect.orElseSucceed(() => false),
 );
 
-export const tryAttach = Effect.fn("DesktopServiceAttach.tryAttach")(
-  function* () {
-    const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    if (environment.platform !== "darwin" || environment.isDevelopment) return false;
-    const installed = yield* installedForHome();
-    const owner = yield* DesktopHomeOwner.readLiveHomeOwner();
-    const action = DesktopHomeOwner.decideHomeOwner(Option.getOrUndefined(owner), installed);
-    if (action !== "attach" && action !== "start-service") return false;
-    if (action === "start-service") {
-      const uid = yield* HostProcess.UserId;
-      if (uid === undefined) return false;
-      yield* command("/bin/launchctl", ["kickstart", "-k", `gui/${uid}/${SERVICE_LABEL}`]);
+const attachService = Effect.fn("DesktopServiceAttach.attachService")(
+  function* (start: boolean) {
+    if (start) {
+      // Recheck immediately before kickstart: the service may have acquired the lock meanwhile.
+      if (!(yield* DesktopHomeOwner.isHomeOwnershipLocked())) {
+        const uid = yield* HostProcess.UserId;
+        if (uid === undefined) return false;
+        yield* command("/bin/launchctl", ["kickstart", "-k", `gui/${uid}/${SERVICE_LABEL}`]);
+      }
     }
     const httpClient = yield* HttpClient.HttpClient;
     const ready = yield* Effect.gen(function* () {
@@ -103,22 +124,9 @@ export const tryAttach = Effect.fn("DesktopServiceAttach.tryAttach")(
         const live = yield* DesktopHomeOwner.readLiveHomeOwner();
         if (Option.isSome(live)) {
           if (!live.value.serviceManaged) return Option.none<URL>();
-          const origin =
-            live.value.origin === undefined
-              ? undefined
-              : yield* Effect.try({
-                  try: () => new URL(live.value.origin!),
-                  catch: () =>
-                    new ServiceAttachError({ operation: "reading the recorded service URL" }),
-                }).pipe(Effect.orElseSucceed(() => undefined));
+          const origin = live.value.origin === undefined ? undefined : URL.parse(live.value.origin);
           // Credentials minted from this home must never leave the local machine.
-          if (
-            !origin ||
-            origin.protocol !== "http:" ||
-            !["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname)
-          ) {
-            return Option.none<URL>();
-          }
+          if (!origin || !isLocalServiceOrigin(origin)) return Option.none<URL>();
           const response = yield* httpClient
             .get(new URL("/.well-known/oauth-authorization-server", origin))
             .pipe(Effect.timeout("2 seconds"), Effect.option);
@@ -130,27 +138,54 @@ export const tryAttach = Effect.fn("DesktopServiceAttach.tryAttach")(
         yield* Effect.sleep("250 millis");
       }
     }).pipe(Effect.timeoutOption("35 seconds"), Effect.map(Option.flatten));
-    if (Option.isNone(ready)) {
-      yield* Effect.logWarning(
-        "mTalk service did not become ready within 35 seconds; falling back to the desktop backend.",
-      );
-      return false;
-    }
+    if (Option.isNone(ready)) return false;
     const service = yield* Effect.serviceOption(DesktopServiceAttach);
     if (Option.isNone(service)) return false;
     yield* Ref.set(service.value.origin, ready);
     return true;
   },
   Effect.catch((error) =>
-    Effect.logWarning(
-      "Could not start or attach to the mTalk service; falling back to the desktop backend.",
-      {
-        reason: error._tag,
-        ...(error._tag === "ServiceAttachError" ? { operation: error.operation } : {}),
-      },
-    ).pipe(Effect.as(false)),
+    Effect.logWarning("Could not attach to the mTalk service", {
+      reason: error._tag,
+      ...(error._tag === "ServiceAttachError" ? { operation: error.operation } : {}),
+    }).pipe(Effect.as(false)),
   ),
 );
+
+export const tryAttach = Effect.fn("DesktopServiceAttach.tryAttach")(function* () {
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  if (environment.platform !== "darwin" || environment.isDevelopment) return "skip" as const;
+  while (true) {
+    const installed = yield* installedForHome();
+    const owner = yield* DesktopHomeOwner.readLiveHomeOwner();
+    const lockHeld = yield* DesktopHomeOwner.isHomeOwnershipLocked();
+    const action = DesktopHomeOwner.decideHomeOwner(
+      Option.getOrUndefined(owner),
+      installed,
+      lockHeld,
+    );
+    if (!["attach", "start-service", "wait-service"].includes(action) && !(installed && lockHeld))
+      return "skip" as const;
+    yield* (yield* DesktopWindow.DesktopWindow).showConnectingSplash;
+    if (yield* attachService(action === "start-service")) return "attached" as const;
+    const logPath = environment.path.join(environment.stateDir, "logs", "boot-service.log");
+    const { response } = yield* (yield* ElectronDialog.ElectronDialog).showMessageBox({
+      type: "error",
+      title: m(msg("mTalk background service is unavailable")),
+      message: m(msg("Could not connect to the mTalk background service.")),
+      detail: m(
+        msg`The service may still be starting. If T3CODE_HOST is set in service.env, use a loopback address (127.0.0.1, localhost or ::1), then restart the service. For network sharing, use mtalk up --lan. Service log: ${{ logPath }}`,
+      ),
+      buttons: [m(msg("Retry")), m(msg("Quit"))],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response !== 0) {
+      yield* (yield* ElectronApp.ElectronApp).quit;
+      return "unavailable" as const;
+    }
+  }
+});
 
 const mintCredential = Effect.fn("DesktopServiceAttach.createCredential")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -169,7 +204,7 @@ const mintCredential = Effect.fn("DesktopServiceAttach.createCredential")(functi
       // oxlint-disable-next-line t3code/no-rpc-permission-bypass -- CLI session metadata, not an RPC client.
       client: { label, deviceType },
     } = session;
-    if (label === "mTalk Desktop" && deviceType === "desktop") {
+    if (label === ATTACH_SESSION_LABEL && deviceType === "desktop") {
       yield* cli(["session", "revoke", session.sessionId]);
     }
   }
@@ -180,7 +215,7 @@ const mintCredential = Effect.fn("DesktopServiceAttach.createCredential")(functi
     "--ttl",
     "2m",
     "--label",
-    "mTalk Desktop",
+    ATTACH_SESSION_LABEL,
   ]);
   return (yield* decodePairingCredential(pairing.stdout)).credential;
 });
@@ -201,7 +236,11 @@ export const layer = Layer.effect(
       createCredential: mintCredential().pipe(
         Effect.provideService(DesktopEnvironment.DesktopEnvironment, environment),
         Effect.mapError(
-          () => new ServiceAttachError({ operation: "replacing the desktop session" }),
+          (cause) =>
+            new ServiceAttachError({
+              operation: "replacing the desktop session",
+              cause: cause._tag === "ServiceAttachError" ? cause : { _tag: cause._tag },
+            }),
         ),
       ),
     });

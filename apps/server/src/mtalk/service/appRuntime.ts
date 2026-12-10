@@ -1,6 +1,7 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import {
@@ -32,6 +33,27 @@ export const ensureAppRuntime = Effect.fn("mtalk.service.ensureAppRuntime")(func
     });
   }
   const runtime = pinnedRuntimePaths(path, input.baseDir, input.version, platform);
+  const shim = [
+    "#!/bin/sh",
+    `app=${quote(execPath)}`,
+    'if [ ! -x "$app" ]; then',
+    `  printf '%s\n' "mTalk.app not found at $app; reopen mTalk or rerun mtalk service install." >&2`,
+    // launchd KeepAlive is unconditional; throttle a missing bundle instead of hot-looping.
+    "  sleep 60",
+    "  exit 127",
+    "fi",
+    "export ELECTRON_RUN_AS_NODE=1",
+    `export T3CODE_CLI_PATH=${quote(path.join(input.baseDir, "bin", "mtalk"))}`,
+    `exec "$app" ${quote(entry)} "$@"`,
+    "",
+  ].join("\n");
+  const previous = yield* fs.readFileString(runtime.entryPath).pipe(Effect.option);
+  const sentinel = yield* fs.readFileString(runtime.sentinelPath).pipe(Effect.option);
+  if (
+    Option.getOrUndefined(previous) === shim &&
+    Option.getOrUndefined(sentinel) === `${input.version}\n`
+  )
+    return false;
   yield* Effect.scoped(
     Effect.gen(function* () {
       yield* fs.makeDirectory(runtime.versionDir, { recursive: true });
@@ -50,11 +72,7 @@ export const ensureAppRuntime = Effect.fn("mtalk.service.ensureAppRuntime")(func
         yield* fs.rename(temp, destination);
       });
       yield* fs.remove(runtime.sentinelPath, { force: true });
-      yield* write(
-        runtime.entryPath,
-        `#!/bin/sh\nexport ELECTRON_RUN_AS_NODE=1\nexport T3CODE_CLI_PATH=${quote(path.join(input.baseDir, "bin", "mtalk"))}\nexec ${quote(execPath)} ${quote(entry)} "$@"\n`,
-        0o755,
-      );
+      yield* write(runtime.entryPath, shim, 0o755);
       yield* input.validate(runtime);
       yield* write(runtime.sentinelPath, `${input.version}\n`, 0o600);
     }),
@@ -65,4 +83,5 @@ export const ensureAppRuntime = Effect.fn("mtalk.service.ensureAppRuntime")(func
         : new PinnedRuntimeInstallError({ step: "installing the mTalk app runtime", cause }),
     ),
   );
+  return true;
 });

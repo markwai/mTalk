@@ -114,18 +114,20 @@ Last synced with upstream: `763633210e` (2026-12-09).
   shell that can't see the desktop session (SSH) unless `MTALK_ALLOW_NO_DESKTOP_SESSION=1`. The
   CLI reopens the app only if it was open; the installers reopen unless `MTALK_RELAUNCH=0`.
   Upstream CLI archive installs (`ensurePinnedRuntimeInstalled`) refuse without an explicit
-  `T3CODE_RELEASE_BASE_URL` mirror. `mtalk service install` instead atomically refreshes a small
-  app-bundle shim, with no archive download. The app attaches to a service that owns this home,
-  or starts an installed service and waits up to 35 seconds before falling back to its own backend.
-  Every attach replaces the previous mTalk Desktop session; Sharing & access explains how to
+  `T3CODE_RELEASE_BASE_URL` mirror. On macOS, `mtalk service install` instead atomically refreshes a
+  small app-bundle shim, with no archive download, and restarts a current service only if the shim
+  changed. The app attaches to a service that owns this home, starts an installed service only
+  while the ownership lock is free, and waits up to 35 seconds. A failed attach offers Retry/Quit
+  with the service log path instead of starting a competing backend.
+  Every attach replaces only the previous local service-attach session; Sharing & access explains how to
   configure the service and disables desktop exposure controls. Both app update entry points warn
   that updates interrupt running turns and terminals. Quitting the GUI leaves service
   turns running; agents use the server's headless browser while attached.
 - **Upstream files touched:** `apps/server/src/binCli.ts` (registers the fork command instead of
   `cli/update.ts`, which stays for its imported helpers), `cloud/pinnedRuntime.ts` (mirror guard),
-  `cloud/bootService.ts` (runtime hook, copy), `serverOwnership.ts` (copy), `cli/service.ts`
-  (refresh the shim on every explicit install), `apps/desktop/src/app/DesktopApp.ts`,
-  `backend/DesktopHomeOwner.ts`, `backend/DesktopBackendPool.ts` (copy), `backend/DesktopLocalEnvironmentAuth.ts`, `ipc/methods/window.ts`,
+  `cloud/bootService.ts` and `cloud/bootService.test.ts` (runtime hook, copy), `serverOwnership.ts` (copy), `cli/service.ts`
+  and `cli/service.test.ts` (refresh the macOS shim on explicit install), `apps/desktop/src/app/DesktopApp.ts`,
+  `backend/DesktopHomeOwner.ts` and `backend/DesktopHomeOwner.test.ts`, `backend/DesktopBackendPool.ts` (copy), `backend/DesktopLocalEnvironmentAuth.ts`, `ipc/methods/window.ts`,
   `main.ts`, desktop translations, `apps/web/src/components/settings/ConnectionsSettings.tsx`,
   web translations, `packages/contracts/src/ipc.ts`, `knip.jsonc`. Fork-only:
   `src/mtalk/remote/updateCommand.ts`, `mtalk/service/appRuntime.ts`,

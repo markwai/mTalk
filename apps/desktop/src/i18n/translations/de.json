@@ -157,5 +157,12 @@
     ", Port ",
     ["port"],
     "). Falls eine andere mTalk-App ihn über SSH gestartet hat, trenne dort zuerst die SSH-Umgebung. Stoppe dann den Server und öffne mTalk erneut. Du kannst auch ein separates T3CODE_HOME festlegen und dich mit dem laufenden Server koppeln."
-  ]
+  ],
+  "f5924994f90e83c8": "mTalk-Hintergrunddienst ist nicht verfügbar",
+  "b144ef102db531ac": "Verbindung zum mTalk-Hintergrunddienst fehlgeschlagen.",
+  "46166c123281a697": [
+    "Der Dienst startet möglicherweise noch. Wenn T3CODE_HOST in service.env gesetzt ist, verwende eine Loopback-Adresse (127.0.0.1, localhost oder ::1) und starte den Dienst neu. Für Netzwerkfreigaben verwende mtalk up --lan. Dienstprotokoll: ",
+    ["logPath"]
+  ],
+  "6958c12e7c5bf16f": "Erneut versuchen"
 }

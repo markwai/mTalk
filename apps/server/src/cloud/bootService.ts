@@ -12,6 +12,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
+import * as HttpClient from "effect/http/HttpClient";
+import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 import { CliError } from "effect/cli";
 import * as Schema from "effect/Schema";
 
@@ -28,6 +30,7 @@ import {
   waitForServiceLauncherExit,
 } from "../serviceLauncher.ts";
 import {
+  ensurePinnedRuntimeInstalled,
   launcherOwnsVersionsDir,
   pinnedRuntimeCommand,
   pinnedRuntimePaths,
@@ -826,6 +829,11 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const hostExecPath = yield* HostProcess.ExecutablePath;
   const hostArguments = yield* HostProcess.Arguments;
   const platform = yield* HostProcess.Platform;
+  const arch = yield* HostProcess.Architecture;
+  const httpClient = yield* HttpClient.HttpClient;
+  const releaseBaseUrl = Option.getOrUndefined(
+    yield* Config.String(CLI_RELEASE_BASE_URL_ENV).pipe(Config.option),
+  );
   const uid = yield* HostProcess.UserId;
   const homeDir = yield* Config.String(platform === "win32" ? "USERPROFILE" : "HOME").pipe(
     Config.withDefault(""),
@@ -1350,7 +1358,22 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }
     }
 
-    yield* ensureAppRuntime({
+    const currentService = platform === "darwin" && (yield* status).current;
+    const installRuntime =
+      platform === "darwin"
+        ? ensureAppRuntime
+        : (runtimeInput: Parameters<typeof ensureAppRuntime>[0]) =>
+            ensurePinnedRuntimeInstalled({
+              ...runtimeInput,
+              fs,
+              path,
+              runner,
+              httpClient,
+              platform,
+              arch,
+              releaseBaseUrl,
+            }).pipe(Effect.as(false));
+    const runtimeChanged = yield* installRuntime({
       baseDir: input.baseDir,
       version: input.cliVersion,
       validate: (runtime) =>
@@ -1401,6 +1424,12 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
           : new BootServiceInstallError({ cause: error }),
       ),
     );
+    if (currentService) {
+      if (runtimeChanged && options?.start !== false) yield* restart;
+      return planForUnit(
+        yield* readUnit().pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause }))),
+      );
+    }
     const installed = yield* fs
       .exists(unitPath)
       .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));

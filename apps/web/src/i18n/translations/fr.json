@@ -24058,11 +24058,11 @@
   ],
   "ce5be1dde602b583": "Linked via fleet",
   "7ee678005d6e58b3": "fleet linked environments link another machine vps peer agents work there delegate",
-  "6f74250d27ae8881": "Les mises à jour redémarrent l’application et le service en arrière-plan, interrompant les tours et terminaux en cours.",
-  "535a6f6df336d6bb": [
+  "9b18eb341dd0ce83": "Les mises à jour redémarrent l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours.",
+  "3698cf9e8c2cc813": [
     "Mettre mTalk à jour vers ",
     ["tag"],
-    ". Cela redémarre l’application et le service en arrière-plan, interrompant les tours et terminaux en cours."
+    ". Cela redémarre l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours."
   ],
-  "d1ac7870ea217011": "Connecté au service mTalk en arrière-plan. Configurez le partage avec mtalk up --lan ou service.env, puis redémarrez le service."
+  "2e1ecd142fba2473": "Connecté au service mTalk en arrière-plan. Gérez le partage avec mtalk up --lan."
 }

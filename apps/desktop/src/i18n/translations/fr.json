@@ -162,5 +162,12 @@
     ", port ",
     ["port"],
     "). Si une autre application mTalk l’a lancé via SSH, déconnectez-y d’abord cet environnement SSH. Arrêtez ensuite le serveur et rouvrez mTalk. Vous pouvez aussi définir un T3CODE_HOME distinct et vous associer au serveur actif."
-  ]
+  ],
+  "f5924994f90e83c8": "Le service mTalk en arrière-plan est indisponible",
+  "b144ef102db531ac": "Impossible de se connecter au service mTalk en arrière-plan.",
+  "46166c123281a697": [
+    "Le service est peut-être encore en cours de démarrage. Si T3CODE_HOST est défini dans service.env, utilisez une adresse de bouclage (127.0.0.1, localhost ou ::1), puis redémarrez le service. Pour le partage réseau, utilisez mtalk up --lan. Journal du service : ",
+    ["logPath"]
+  ],
+  "6958c12e7c5bf16f": "Réessayer"
 }
