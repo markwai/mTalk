@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, part, plural, useGT } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import type { WorkstreamThread } from "@t3tools/contracts";
@@ -74,7 +74,9 @@ function GoalRow({ node, context }: { node: GoalNode; context: RowContext }) {
                   : threadStateLabel(node.thread, gt)}
               </span>
             ) : null}
-            {node.finished ? <span>{gt`+${{ count: node.finished }} finished`}</span> : null}
+            {node.finished ? (
+              <span>{gt`${plural({ count: node.finished }, { one: part`+${{ count: node.finished }} finished`, other: part`+${{ count: node.finished }} finished` })}`}</span>
+            ) : null}
             {next ? <span className="min-w-0 truncate">{gt`Next: ${{ step: next }}`}</span> : null}
           </div>
         </div>
@@ -100,22 +102,33 @@ export function GoalMap() {
   const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [showAll, setShowAll] = useState(false);
   const [settledOpen, setSettledOpen] = useState(false);
-  const subagents = new Map<string, WorkstreamThread[]>();
-  const runningSubagents = new Map<string, number>();
+  const subagents = new Map<string, { thread: WorkstreamThread; native: boolean }[]>();
+  const runningSubagents = new Set<string>();
+  const unnamedRunning = new Map<string, number>();
   // A thread nobody has written in yet states no goal.
   const written = new Set<string>();
   for (const [index, shell] of data.shells.entries()) {
     const thread = data.threads[index];
     if (!thread || shell.archivedAt || shell.deletedAt) continue;
     if (shell.latestUserMessageAt) written.add(threadKey(thread));
-    if (shell.runningSubagentCount)
-      runningSubagents.set(threadKey(thread), shell.runningSubagentCount);
-    const parent =
-      shell.lineage.relationshipToParent === "subagent" && shell.lineage.parentThreadId
-        ? { environmentId: shell.environmentId, threadId: shell.lineage.parentThreadId }
-        : shell.delegatedFrom;
+    const named = (shell.pendingBackgroundTasks ?? []).flatMap((task) =>
+      task.kind === "subagent" && task.childThreadId
+        ? [threadKey({ environmentId: shell.environmentId, threadId: task.childThreadId })]
+        : [],
+    );
+    for (const key of named) runningSubagents.add(key);
+    const unnamed = (shell.runningSubagentCount ?? 0) - named.length;
+    if (unnamed > 0) unnamedRunning.set(threadKey(thread), unnamed);
+    const native =
+      shell.lineage.relationshipToParent === "subagent" && !!shell.lineage.parentThreadId;
+    const parent = native
+      ? { environmentId: shell.environmentId, threadId: shell.lineage.parentThreadId! }
+      : shell.delegatedFrom;
     if (!parent) continue;
-    subagents.set(threadKey(parent), [...(subagents.get(threadKey(parent)) ?? []), thread]);
+    subagents.set(threadKey(parent), [
+      ...(subagents.get(threadKey(parent)) ?? []),
+      { thread, native },
+    ]);
   }
   const workstreamGoals: Record<string, string | null | undefined> = Object.create(null);
   for (const w of data.workstreams)
@@ -127,6 +140,7 @@ export function GoalMap() {
     workstreamGoals,
     subagents,
     runningSubagents,
+    unnamedRunning,
   });
   const context: RowContext = {
     depth,

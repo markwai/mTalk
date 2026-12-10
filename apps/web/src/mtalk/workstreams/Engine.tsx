@@ -301,7 +301,8 @@ export function WorkstreamEngine() {
     goalsRunning.current = true;
     void goals({ environmentId: organizer, input: plan })
       .then((result) => {
-        if (goalOrganizer.current !== organizer) return;
+        // Cleared before the store update, so the render it causes can start the next batch.
+        goalsRunning.current = false;
         if (result._tag !== "Success") {
           retryAt.current.set(`g:${organizer}`, Date.now() + 300_000);
           return;

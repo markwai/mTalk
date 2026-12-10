@@ -23221,7 +23221,16 @@
   "90054b1137a7d76c": "Goals",
   "9fe82cc5ff72fe82": "Collapse",
   "73e8b461a9d43596": "Expand",
-  "ecb52be2190fc0b8": ["+", ["count"], " finished"],
+  "651d5035564b9875": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["+", ["count"], " finished"],
+        "other": ["+", ["count"], " finished"]
+      }
+    ]
+  ],
   "380d48f3e9be747f": ["Next: ", ["step"]],
   "9a471246c0b75e69": "Subagents",
   "f0c8cd32a10c7a07": "Zoom level",

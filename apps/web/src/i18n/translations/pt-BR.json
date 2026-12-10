@@ -23538,7 +23538,16 @@
   "90054b1137a7d76c": "Objetivos",
   "9fe82cc5ff72fe82": "Recolher",
   "73e8b461a9d43596": "Expandir",
-  "ecb52be2190fc0b8": ["+", ["count"], " concluídos"],
+  "651d5035564b9875": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["+", ["count"], " concluído"],
+        "other": ["+", ["count"], " concluídos"]
+      }
+    ]
+  ],
   "380d48f3e9be747f": ["Próximo: ", ["step"]],
   "9a471246c0b75e69": "Subagentes",
   "f0c8cd32a10c7a07": "Nível de zoom",

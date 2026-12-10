@@ -135,7 +135,7 @@ export const readDigests = Effect.fn("WorkstreamEvidence.digest")(function* (
       }>`SELECT substr(json_extract(payload_json,'$.text'),1,600) AS text FROM orchestration_v2_projection_messages WHERE thread_id=${threadId} AND role='user' ORDER BY created_at,message_id LIMIT 1`;
       const owners = yield* sql<{
         text: string;
-      }>`SELECT substr(json_extract(payload_json,'$.text'),1,800) AS text FROM orchestration_v2_projection_messages WHERE thread_id=${threadId} AND role='user' AND json_extract(payload_json,'$.createdBy')='user' ORDER BY created_at DESC,message_id DESC LIMIT 3`;
+      }>`SELECT substr(json_extract(payload_json,'$.text'),1,800) AS text FROM orchestration_v2_projection_messages WHERE thread_id=${threadId} AND role='user' AND json_extract(payload_json,'$.createdBy')='user' AND json_extract(payload_json,'$.scheduledTaskId') IS NULL ORDER BY created_at DESC,message_id DESC LIMIT 3`;
       const assistant = yield* sql<{
         text: string;
       }>`SELECT substr(json_extract(payload_json,'$.text'),1,800) AS text FROM orchestration_v2_projection_messages m WHERE thread_id=${threadId} AND role='assistant' AND streaming=0 AND (run_id IS NULL OR EXISTS(SELECT 1 FROM orchestration_v2_projection_runs r WHERE r.run_id=m.run_id AND r.status='completed')) ORDER BY created_at DESC,message_id DESC LIMIT 1`;

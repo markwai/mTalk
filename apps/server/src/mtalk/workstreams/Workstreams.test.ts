@@ -385,6 +385,10 @@ it.effect(
       yield* message("4", "scheduled", "user", "run", {
         scheduledTaskId: ScheduledTaskId.make("task"),
       });
+      // A scheduled task's prompt in an existing thread is not something the owner said.
+      yield* message("6", "launched", "user", "nightly run", {
+        scheduledTaskId: ScheduledTaskId.make("task"),
+      });
       const evidence = yield* readEvidence(env);
       expect(evidence.find((e) => e.threadId === "launched")?.launchedBy?.threadId).toBe("root");
       expect(evidence.find((e) => e.threadId === "launched")?.stepHint).toBe("architect");
@@ -400,7 +404,8 @@ it.effect(
       expect(changed[0]?.stepHint).toBe("architect");
       expect(changed[0]?.launchedBy?.threadId).toBe("root");
       const [d] = yield* readDigests(env, [ThreadId.make("launched")]);
-      expect(d?.messageCount).toBe(2);
+      expect(d?.messageCount).toBe(3);
+      expect(d?.ownerMessages).toHaveLength(1);
       expect(d?.firstUser).toBe("do this");
       expect(d?.lastUser.length).toBe(600);
       expect(d?.lastAssistant.length).toBe(800);
@@ -917,6 +922,13 @@ it.effect(
       expect(yield* rpc["mtalk.workstreams.goals"]({ label: [label("t", "b")], read: [] })).toEqual(
         { goals: [{ ...line, covers: "b" }], labeled: true },
       );
+      // With nothing to keep, the title stands in rather than asking again every ten minutes.
+      expect(
+        yield* rpc["mtalk.workstreams.goals"]({ label: [label("t3", "a")], read: [] }),
+      ).toEqual({
+        goals: [{ environmentId: env, threadId: "t3", goal: "Feature", covers: "a" }],
+        labeled: true,
+      });
       stall = true;
       const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
       yield* Deferred.await(routeEntered);

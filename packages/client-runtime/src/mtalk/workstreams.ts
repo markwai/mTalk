@@ -1,4 +1,5 @@
 import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
+import { WORKSTREAM_GOAL_LABEL_LIMIT, WORKSTREAM_GOAL_READ_LIMIT } from "@t3tools/contracts";
 import type {
   WorkstreamPrPhase,
   WorkstreamActivity,
@@ -22,7 +23,6 @@ export {
   placementEligible,
   workstreamNames,
   placementDue,
-  goalFingerprint,
 } from "@t3tools/shared/mtalk/workstreamPlacement";
 import {
   threadKey,
@@ -735,7 +735,7 @@ export function goalLinePlan(input: {
     return {
       label: [],
       read: unread
-        .slice(0, 300)
+        .slice(0, WORKSTREAM_GOAL_READ_LIMIT)
         .map((t) => ({ environmentId: t.environmentId, threadId: t.threadId })),
     };
   const digests = new Map(input.digests.map((d) => [threadKey(d), d]));
@@ -766,7 +766,7 @@ export function goalLinePlan(input: {
           },
         ];
       })
-      .slice(0, 20),
+      .slice(0, WORKSTREAM_GOAL_LABEL_LIMIT),
   };
 }
 /** A goal at any zoom level: a workstream, a thread, or a subagent, all with the same shape. */
@@ -792,10 +792,15 @@ export function goalMap(input: {
   /** Thread key to its goal line. */
   readonly goalLines: ReadonlyMap<string, string>;
   readonly workstreamGoals: Readonly<Record<string, string | null | undefined>>;
-  /** Parent thread key to the subagent threads it started. */
-  readonly subagents: ReadonlyMap<string, readonly WorkstreamThread[]>;
-  /** Thread key to how many of its subagents are running now. */
-  readonly runningSubagents: ReadonlyMap<string, number>;
+  /** Parent thread key to the threads it started; `native` ones are the provider's own subagents. */
+  readonly subagents: ReadonlyMap<
+    string,
+    readonly { readonly thread: WorkstreamThread; readonly native: boolean }[]
+  >;
+  /** Keys of the subagent threads a parent names as running. */
+  readonly runningSubagents: ReadonlySet<string>;
+  /** Parent thread key to the running subagents it counts but does not name. */
+  readonly unnamedRunning: ReadonlyMap<string, number>;
 }) {
   const threadNode = (
     t: WorkstreamThread,
@@ -807,16 +812,18 @@ export function goalMap(input: {
     const started =
       depth < 4
         ? [...(input.subagents.get(threadKey(t)) ?? [])].sort((a, b) =>
-            b.updatedAt.localeCompare(a.updatedAt),
+            b.thread.updatedAt.localeCompare(a.thread.updatedAt),
           )
         : [];
-    // A provider's own subagent has no run of its own; the parent only counts how many are
-    // running, so the most recently active ones are taken to be those.
-    const runningCount = input.runningSubagents.get(threadKey(t)) ?? 0;
-    const live = started.flatMap((s, index) => {
-      const active = index < runningCount;
-      return active || !["done", "idle"].includes(threadTone(s))
-        ? [threadNode(s, "subagent", depth + 1, active)]
+    // A provider's own subagent has no run of its own. When the parent only counts one as
+    // running, the most recently active unnamed ones are taken to be those.
+    let unnamed = input.unnamedRunning.get(threadKey(t)) ?? 0;
+    const live = started.flatMap(({ thread: s, native }) => {
+      const named = input.runningSubagents.has(threadKey(s));
+      const guessed = !named && native && unnamed > 0;
+      if (guessed) unnamed -= 1;
+      return named || guessed || !["done", "idle"].includes(threadTone(s))
+        ? [threadNode(s, "subagent", depth + 1, named || guessed)]
         : [];
     });
     return {

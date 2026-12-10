@@ -495,8 +495,9 @@ export const make = Effect.gen(function* () {
             ?.goal.replace(/\s+/g, " ")
             .trim()
             .slice(0, 140);
-          // "=" keeps the wording, so a bare "yes" never rewrites a line the owner has read.
-          const goal = answer === "=" ? previous(t) : answer;
+          // "=" keeps the wording, so a bare "yes" never rewrites a line the owner has read. With
+          // nothing to keep, the title stands in so the thread is not asked about again.
+          const goal = answer === "=" ? (previous(t) ?? t.title.trim().slice(0, 140)) : answer;
           if (!goal) continue;
           written += 1;
           yield* store(() =>

@@ -23366,7 +23366,16 @@
   "90054b1137a7d76c": "Mål",
   "9fe82cc5ff72fe82": "Fäll ihop",
   "73e8b461a9d43596": "Fäll ut",
-  "ecb52be2190fc0b8": ["+", ["count"], " klara"],
+  "651d5035564b9875": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["+", ["count"], " klar"],
+        "other": ["+", ["count"], " klara"]
+      }
+    ]
+  ],
   "380d48f3e9be747f": ["Nästa: ", ["step"]],
   "9a471246c0b75e69": "Subagenter",
   "f0c8cd32a10c7a07": "Zoomnivå",

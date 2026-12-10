@@ -91,6 +91,8 @@ export const WorkstreamThread = Schema.Struct({
   finished: Schema.Boolean,
 });
 export type WorkstreamThread = typeof WorkstreamThread.Type;
+export const WORKSTREAM_GOAL_LABEL_LIMIT = 20;
+export const WORKSTREAM_GOAL_READ_LIMIT = 300;
 /** One line saying what the owner wants from a thread, rewritten when the owner says something new. */
 export const WorkstreamGoalLine = Schema.Struct({
   ...WorkstreamRef.fields,
@@ -108,8 +110,8 @@ export const WorkstreamGoalsInput = Schema.Struct({
       firstUser: Schema.String,
       ownerMessages: Schema.Array(Schema.String),
     }),
-  ).check(Schema.isMaxLength(20)),
-  read: Schema.Array(WorkstreamRef).check(Schema.isMaxLength(300)),
+  ).check(Schema.isMaxLength(WORKSTREAM_GOAL_LABEL_LIMIT)),
+  read: Schema.Array(WorkstreamRef).check(Schema.isMaxLength(WORKSTREAM_GOAL_READ_LIMIT)),
 });
 export type WorkstreamGoalsInput = typeof WorkstreamGoalsInput.Type;
 export const WorkstreamGoalsResult = Schema.Struct({

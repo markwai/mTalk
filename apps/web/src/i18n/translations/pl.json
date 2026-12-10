@@ -25160,7 +25160,18 @@
   "90054b1137a7d76c": "Cele",
   "9fe82cc5ff72fe82": "Zwiń",
   "73e8b461a9d43596": "Rozwiń",
-  "ecb52be2190fc0b8": ["+", ["count"], " zakończonych"],
+  "651d5035564b9875": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["+", ["count"], " zakończony"],
+        "few": ["+", ["count"], " zakończone"],
+        "many": ["+", ["count"], " zakończonych"],
+        "other": ["+", ["count"], " zakończonych"]
+      }
+    ]
+  ],
   "380d48f3e9be747f": ["Dalej: ", ["step"]],
   "9a471246c0b75e69": "Subagenty",
   "f0c8cd32a10c7a07": "Poziom powiększenia",
