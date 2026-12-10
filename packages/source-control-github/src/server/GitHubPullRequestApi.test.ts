@@ -1183,10 +1183,11 @@ layer("GitHubPullRequestApi.layer", (it) => {
       Effect.gen(function* () {
         const user = (login: string) => ({ __typename: "User", login });
         const bot = (login: string) => ({ __typename: "Bot", login });
-        const summaryNode = (number: number, reviewer: object, isDraft = false) =>
+        const summaryNode = (number: number, reviewer: object, isDraft = false, state = "OPEN") =>
           coreResponse({
             number,
             isDraft,
+            state,
             reviewRequests: { totalCount: 0, nodes: [] },
             latestReviews: { nodes: [] },
             latestOpinionatedReviews: { nodes: [] },
@@ -1209,6 +1210,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
                   _0_repository: { pullRequest: summaryNode(16300, user("amy")) },
                   _1_repository: { pullRequest: summaryNode(16301, bot("cubic-dev-ai")) },
                   _2_repository: { pullRequest: summaryNode(16302, user("amy"), true) },
+                  _3_repository: { pullRequest: summaryNode(16303, user("amy"), false, "MERGED") },
                 },
               }),
             ),
@@ -1236,12 +1238,12 @@ layer("GitHubPullRequestApi.layer", (it) => {
         );
         const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
         const reads = yield* Effect.forEach(
-          [16300, 16301, 16302],
+          [16300, 16301, 16302, 16303],
           (number) => cli.getPullRequestSummary({ ...pullRequestInput, number }),
           { concurrency: "unbounded" },
         ).pipe(Effect.forkChild);
         yield* TestClock.adjust("20 millis");
-        const [reviewed, botOnly, draft] = yield* Fiber.join(reads);
+        const [reviewed, botOnly, draft, merged] = yield* Fiber.join(reads);
         expect(reviewed?.review?.openThreads).toEqual({
           count: 1,
           lastReplyAt: "2026-07-02T00:00:00Z",
@@ -1249,10 +1251,13 @@ layer("GitHubPullRequestApi.layer", (it) => {
         expect(botOnly?.review?.openThreads).toEqual({ count: 0, lastReplyAt: null });
         expect(draft?.review?.openThreads).toBeUndefined();
         expect(mockedExecute).toHaveBeenCalledTimes(2);
-        expect(queryAt(1)).toContain("reviewThreads(last:50)");
+        expect(queryAt(1)).toContain("opener:comments(first:1)");
+        expect(queryAt(0)).not.toContain("opener:");
         expect(varsAt(1)).toMatchObject({ _0_number: 16300 });
         expect(varsAt(1)).not.toHaveProperty("_1_number");
         expect(varsAt(1)).not.toHaveProperty("_2_number");
+        expect(varsAt(1)).not.toHaveProperty("_3_number");
+        expect(merged?.review?.openThreads).toBeUndefined();
 
         // A failed thread read leaves the count out, so the row keeps its earlier labels.
         mockedExecute.mockReturnValueOnce(

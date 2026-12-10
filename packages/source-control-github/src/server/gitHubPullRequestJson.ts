@@ -1170,9 +1170,11 @@ export function readsOpenThreads(pr: SummarizedPullRequest) {
   const author = trimmed(pr.author?.login)?.toLowerCase();
   return (
     nodesOf(pr.reviewThreads).some((thread) => !thread.isResolved) &&
-    [...nodesOf(pr.reviews), ...nodesOf(pr.latestReviews)].some(
-      (review) => human(review.author) && review.author.login.toLowerCase() !== author,
-    )
+    [
+      ...nodesOf(pr.reviews),
+      ...nodesOf(pr.latestReviews),
+      ...nodesOf(pr.latestOpinionatedReviews),
+    ].some((review) => human(review.author) && review.author.login.toLowerCase() !== author)
   );
 }
 
