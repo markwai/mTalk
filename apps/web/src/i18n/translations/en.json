@@ -23672,12 +23672,17 @@
   "372031cc16c37dcf": [["machine"], " updated to ", ["tag"]],
   "7bf50c83a87db019": "Some updates failed",
   "3ce7d56cd4d83618": "could not check for updates",
-  "ec16aa87bb8be130": "local build",
   "7cac08589ea4b371": [
     "did not come back on ",
     ["tag"],
     " within 10 minutes after the restart started"
   ],
   "ee25a7aad06e36d9": "An update is already running in this window",
-  "b864aa7d6f1c8f49": "Updates restart the app and any installed background service, interrupting running turns and terminals."
+  "b864aa7d6f1c8f49": "Updates restart the app and any installed background service, interrupting running turns and terminals.",
+  "ba669606ba62f471": "not started because earlier updates failed",
+  "c57cd18dd191ee6f": [
+    "Contact was lost while ",
+    ["machine"],
+    " was updating. It may still finish; check that Mac."
+  ]
 }

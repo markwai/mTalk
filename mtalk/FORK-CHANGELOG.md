@@ -297,11 +297,12 @@ Last synced with upstream: `763633210e` (2026-12-09).
 
 - **What it does:** Update everything lists connected Macs and provider CLIs, updates providers
   first, remote apps next, and this Mac last. It warns about interrupted turns and terminals,
-  verifies the installed release after reconnect, and preserves the result across restarts.
-  Settings → General retains manual updates for local builds. One updater runs in this window.
+  verifies the installed release after reconnect, and skips this Mac if any earlier step failed.
+  Locally built Macs are eligible too. Settings → General updates this Mac alone. One updater
+  runs in this window; results are not saved across this Mac’s restart.
 - **Upstream files touched:** `apps/web/src/components/sidebar/SidebarChrome.tsx`,
   `useUpdateEverything.ts`, `updateEverything.logic.ts`, `UpdateEverythingDialog.tsx`, web
-  translations, `appInit.tsx`, `updateEverythingRun.tsx`, `SidebarUpdatePill.browser.test.tsx`,
+  translations, `updateEverythingRun.tsx`, `SidebarUpdatePill.browser.test.tsx`,
   `docs/user/updating.md`; existing Settings/server registration files above.
   Fork-only: `useMtalkAppUpdates.ts`, app update logic/runtime and tests under web `mtalk/`,
   `RemoteFleetPanel.tsx`, `MtalkUpdateService.ts`, release scripts.
@@ -312,8 +313,9 @@ Last synced with upstream: `763633210e` (2026-12-09).
   the server-side fork updater is unchanged.
 - **Still works when:** in either a browser or desktop app, Update everything lists each connected
   Mac's release tag and restart warning, updates providers and remote Macs before this Mac, and
-  reports rollbacks and provider failures after this Mac relaunches. A `local-<sha>` build stays
-  skipped until explicitly updated from Settings → General; an up-to-date Mac adds no skipped row.
+  reports rollbacks and provider failures in one final toast. A `local-<sha>` build is an ordinary
+  target; an up-to-date Mac adds no skipped row. A lost apply reply fails with a reminder to check
+  that Mac, rather than waiting for an unconfirmed restart.
 
 ## Interface
 

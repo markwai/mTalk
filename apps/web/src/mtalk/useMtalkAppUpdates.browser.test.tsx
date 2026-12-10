@@ -25,8 +25,8 @@ import {
   mtalkAppChecksAtom,
   mtalkAppUpdateDependencies,
   mtalkAppUpdatePoller,
-  acquireMtalkAppUpdate,
-  MTALK_APP_UPDATE_RESULT_KEY,
+  isMtalkAppUpdateBusy,
+  updateMtalkAppFromSettings,
 } from "./appUpdateRuntime";
 
 const mocks = vi.hoisted(() => ({
@@ -132,7 +132,6 @@ function setup(ids = ["fast", "slow"]) {
   mocks.providers.mockReset().mockResolvedValue([]);
   mocks.providerMachines = [];
   setUpdateEverythingRun(() => null);
-  window.localStorage.removeItem(MTALK_APP_UPDATE_RESULT_KEY);
   mocks.environments = ids.map((id) => ({
     environmentId: EnvironmentId.make(id),
     label: id,
@@ -197,6 +196,17 @@ function Wrapper({ children }: { readonly children: import("react").ReactNode })
 
 it("two mounted consumers share checks and retain a slow Mac after the fast result rerenders them", async () => {
   setup();
+  const scheduled: Array<{ callback: () => void; delay: number }> = [];
+  using _schedule = vi
+    .spyOn(mtalkAppUpdateDependencies.clock, "schedule")
+    .mockImplementation((callback, delay) => {
+      const timer = { callback, delay };
+      scheduled.push(timer);
+      return () => {
+        const index = scheduled.indexOf(timer);
+        if (index !== -1) scheduled.splice(index, 1);
+      };
+    });
   const slow = Promise.withResolvers<AsyncResult.AsyncResult<MtalkUpdateCheckResult>>();
   mocks.command.mockImplementation((_registry, _command, input) =>
     input.environmentId === "slow" ? slow.promise : Promise.resolve(AsyncResult.success(check)),
@@ -207,9 +217,8 @@ it("two mounted consumers share checks and retain a slow Mac after the fast resu
       <Consumer name="second" />
     </Wrapper>,
   );
-  await act(() => {
-    void mtalkAppUpdatePoller.refresh();
-  });
+  expect(scheduled.map(({ delay }) => delay)).toEqual([4_000, 30 * 60_000]);
+  await act(() => scheduled.find(({ delay }) => delay === 4_000)!.callback());
   await vi.waitFor(() =>
     expect(
       JSON.parse(screen.container.querySelector('[aria-label="first"]')!.textContent!),
@@ -244,24 +253,48 @@ it("maps denied and loading session states without offering either Mac, and excl
   );
   await using screen = await render(
     <Wrapper>
-      <Consumer name="plan" />
+      <Consumer name="mac-plan" />
+      <Fleet />
     </Wrapper>,
   );
   await vi.waitFor(() =>
-    expect(JSON.parse(screen.container.querySelector('[aria-label="plan"]')!.textContent!)).toEqual(
-      { targets: ["fast"], skipped: [["denied", "no permission"]] },
-    ),
+    expect(
+      JSON.parse(screen.container.querySelector('[aria-label="mac-plan"]')!.textContent!),
+    ).toEqual({ targets: ["fast"], skipped: [["denied", "no permission"]] }),
   );
+  const macRows = () =>
+    JSON.parse(screen.container.querySelector('[aria-label="plan"]')!.textContent!).rows.filter(
+      (row: { environmentId: string }) => row.environmentId !== "linux",
+    );
+  expect(macRows()).toEqual([
+    expect.objectContaining({ label: "fast", appTag: "new" }),
+    expect.objectContaining({ label: "denied", skipped: "no permission" }),
+  ]);
+  await act(() => appAtomRegistry.set(mtalkAppChecksAtom, new Map()));
+  expect(macRows()).toEqual([]);
   await act(() => mtalkAppUpdatePoller.refresh());
   expect(mocks.command.mock.calls.map(([, , input]) => input.environmentId)).toEqual([
     "fast",
     "denied",
     "loading",
   ]);
+  mocks.command.mockResolvedValue(AsyncResult.failure(Cause.fail(new Error("check failed"))));
+  await act(() => mtalkAppUpdatePoller.refresh());
+  expect(
+    macRows().map((row: { label: string; skipped: string }) => [row.label, row.skipped]),
+  ).toEqual([
+    ["fast", "could not check for updates"],
+    ["denied", "could not check for updates"],
+    ["loading", "could not check for updates"],
+  ]);
 });
 
 it("does not poll in a track-switch dialog and rechecks when lookUpNewest becomes true", async () => {
   setup(["fast"]);
+  appAtomRegistry.set(
+    mtalkAppChecksAtom,
+    new Map([[EnvironmentId.make("fast"), { status: "success", value: check }]]),
+  );
   using retain = vi.spyOn(mtalkAppUpdatePoller, "retain");
   using refresh = vi.spyOn(mtalkAppUpdatePoller, "refresh");
   await using screen = await render(
@@ -269,6 +302,11 @@ it("does not poll in a track-switch dialog and rechecks when lookUpNewest become
       <Fleet switchTrack />
     </Wrapper>,
   );
+  expect(
+    JSON.parse(screen.container.querySelector('[aria-label="plan"]')!.textContent!).rows.some(
+      (row: { appTag?: string }) => row.appTag !== undefined,
+    ),
+  ).toBe(false);
   expect(retain).not.toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
   await screen.rerender(
@@ -286,53 +324,73 @@ it("does not poll in a track-switch dialog and rechecks when lookUpNewest become
   expect(refresh).toHaveBeenCalledOnce();
 });
 
-it("Settings disables its update during a fleet run and refuses a lock acquired just before its click", async () => {
+const settingsTarget = {
+  environmentId: EnvironmentId.make("fast"),
+  label: "This Mac",
+  local: true,
+  tag: "new",
+};
+function runMachine(result: "failed" | null = null) {
+  return {
+    environmentId: settingsTarget.environmentId,
+    label: "fast",
+    updatesProviders: false,
+    appTag: "new",
+    server: null,
+    handedOffVersion: null,
+    startedAt: 0,
+    result,
+    failure: result ? "earlier failure" : null,
+    providerFailure: null,
+  };
+}
+
+it("Settings disables while any machine is unsettled, refuses a race, and enables with failed rows displayed", async () => {
   setup(["fast"]);
+  using toast = vi.spyOn(toastManager, "add");
   await using screen = await render(
     <Wrapper>
       <MtalkAppUpdateSection />
     </Wrapper>,
   );
   await expect.element(screen.getByRole("button", { name: "Update to new" })).toBeEnabled();
-  await act(() =>
+  const button = screen.container.querySelector("button")!;
+  await act(() => {
     setUpdateEverythingRun(() => ({
       localVersion: null,
-      phase: "providers",
+      phase: "servers",
       restartAt: null,
-      machines: [],
-    })),
+      machines: [runMachine()],
+    }));
+    button.click();
+  });
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({ title: "An update is already running in this window" }),
   );
   await expect.element(screen.getByRole("button", { name: "Update to new" })).toBeDisabled();
-  await act(() => setUpdateEverythingRun(() => null));
-  const releaseBusy = await act(() => acquireMtalkAppUpdate("everything"));
-  try {
-    await expect.element(screen.getByRole("button", { name: "Update to new" })).toBeDisabled();
-  } finally {
-    await act(() => releaseBusy?.());
-  }
+  expect(
+    mocks.command.mock.calls.filter(
+      ([, command]) => command === mtalkRemoteEnvironment.updateApply,
+    ),
+  ).toHaveLength(0);
+  await act(() =>
+    setUpdateEverythingRun((run) => run && { ...run, machines: [runMachine("failed")] }),
+  );
   await expect.element(screen.getByRole("button", { name: "Update to new" })).toBeEnabled();
-  const button = screen.container.querySelector("button")!;
-  let release: (() => void) | null = null;
-  using toast = vi.spyOn(toastManager, "add");
-  try {
-    await act(() => {
-      release = acquireMtalkAppUpdate("everything");
-      button.click();
-    });
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "An update is already running in this window" }),
-    );
-    expect(
-      mocks.command.mock.calls.filter(
-        ([, command]) => command === mtalkRemoteEnvironment.updateApply,
-      ),
-    ).toHaveLength(0);
-  } finally {
-    (release as (() => void) | null)?.();
-  }
+  mocks.command.mockResolvedValue(
+    AsyncResult.success({ started: false, message: "checksum mismatch" }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Update to new" }));
+  expect(
+    mocks.command.mock.calls.filter(
+      ([, command]) => command === mtalkRemoteEnvironment.updateApply,
+    ),
+  ).toHaveLength(1);
+  expect(isMtalkAppUpdateBusy()).toBe(false);
+  setUpdateEverythingRun(() => null);
 });
 
-it("Settings saves at started, waits for a verified landing, refreshes the displayed check, then releases its lock", async () => {
+it("Settings uses the runner's verified result, makes no extra check, and refuses fleet starts until done", async () => {
   setup(["fast"]);
   const applying =
     Promise.withResolvers<AsyncResult.AsyncResult<{ started: boolean; message: string }>>();
@@ -354,22 +412,32 @@ it("Settings saves at started, waits for a verified landing, refreshes the displ
   await using screen = await render(
     <Wrapper>
       <MtalkAppUpdateSection />
+      <Fleet />
     </Wrapper>,
   );
   await userEvent.click(screen.getByRole("button", { name: "Update to new" }));
-  expect(window.localStorage.getItem(MTALK_APP_UPDATE_RESULT_KEY)).toBeNull();
+  expect(isMtalkAppUpdateBusy()).toBe(true);
+  await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
+  expect(mocks.providers).not.toHaveBeenCalled();
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({ title: "An update is already running in this window" }),
+  );
   await act(() => applying.resolve(AsyncResult.success({ started: true, message: "restarting" })));
-  expect(JSON.parse(window.localStorage.getItem(MTALK_APP_UPDATE_RESULT_KEY)!)).toMatchObject({
-    previousTag: "old",
-  });
-  expect(acquireMtalkAppUpdate("everything")).toBeNull();
   mocks.command.mockResolvedValue(AsyncResult.success(landed));
+  const checksBefore = mocks.command.mock.calls.filter(
+    ([, command]) => command === mtalkRemoteEnvironment.updateCheck,
+  ).length;
   await act(() => {
     connect(false);
     connect(true);
   });
   await expect.element(screen.getByText("Up to date", { exact: true })).toBeVisible();
-  expect(toast).toHaveBeenCalledWith(
+  expect(
+    mocks.command.mock.calls.filter(
+      ([, command]) => command === mtalkRemoteEnvironment.updateCheck,
+    ),
+  ).toHaveLength(checksBefore + 1);
+  expect(toast).toHaveBeenLastCalledWith(
     expect.objectContaining({
       type: "success",
       description: expect.objectContaining({
@@ -377,29 +445,32 @@ it("Settings saves at started, waits for a verified landing, refreshes the displ
       }),
     }),
   );
-  expect(window.localStorage.getItem(MTALK_APP_UPDATE_RESULT_KEY)).toBeNull();
-  const release = acquireMtalkAppUpdate("everything");
-  expect(release).not.toBeNull();
-  release?.();
+  expect(isMtalkAppUpdateBusy()).toBe(false);
 });
 
-it("the real fleet hook removes app targets from serverSkipped, reports refusal, and releases after a verified run", async () => {
-  setup(["fast"]);
+it("the fleet sets waiting, downloading and restarting stages through the real runner and suppresses upstream server rows", async () => {
+  using now = vi.spyOn(mtalkAppUpdateDependencies.clock, "now").mockReturnValue(100);
+  const providersDone = Promise.withResolvers<[]>();
+  setup(["fast", "remote", "linux"]);
+  mocks.providers.mockReturnValue(providersDone.promise);
+  mocks.environments[2]!.serverConfig.environment.capabilities.serverSelfUpdate = "boot-service";
   appAtomRegistry.set(
     mtalkAppChecksAtom,
-    new Map([[EnvironmentId.make("fast"), { status: "success", value: check }]]),
-  );
-  mocks.command.mockImplementation((_registry, command) =>
-    Promise.resolve(
-      AsyncResult.success(
-        command === mtalkRemoteEnvironment.updateApply
-          ? { started: true, message: "restarting" }
-          : check,
-      ),
+    new Map(
+      mocks.environments
+        .slice(0, 2)
+        .map(({ environmentId }) => [environmentId, { status: "success", value: check }]),
     ),
   );
+  const applying =
+    Promise.withResolvers<AsyncResult.AsyncResult<{ started: boolean; message: string }>>();
+  mocks.command.mockImplementation((_registry, command) =>
+    command === mtalkRemoteEnvironment.updateApply
+      ? applying.promise
+      : Promise.resolve(AsyncResult.success(check)),
+  );
   let connect = (_connected: boolean) => {};
-  using subscription = vi
+  using _subscribe = vi
     .spyOn(mtalkAppUpdateDependencies, "subscribe")
     .mockImplementation((_id, listener) => {
       connect = listener;
@@ -411,66 +482,90 @@ it("the real fleet hook removes app targets from serverSkipped, reports refusal,
   await using screen = await render(
     <Wrapper>
       <Fleet />
+      <MtalkAppUpdateSection />
     </Wrapper>,
   );
-  await vi.waitFor(() =>
-    expect(
-      JSON.parse(screen.container.querySelector('[aria-label="plan"]')!.textContent!).rows,
-    ).toEqual([expect.objectContaining({ appTag: "new", skipped: null })]),
-  );
-  const releaseSettings = acquireMtalkAppUpdate("settings");
+  const plan = JSON.parse(screen.container.querySelector('[aria-label="plan"]')!.textContent!);
+  expect(plan.rows.filter((row: { app: string }) => row.app === "server")).toEqual([]);
+  expect(plan.restarts.map((row: { environmentId: string }) => row.environmentId)).toEqual([
+    "remote",
+    "fast",
+  ]);
+  const { resolveUpdateRunMachineStatus } =
+    await import("~/components/sidebar/updateEverything.logic");
+  const stages = () =>
+    readUpdateEverythingRun()!.machines.map((machine) => [
+      machine.label,
+      resolveUpdateRunMachineStatus(machine, readUpdateEverythingRun()!.phase, { status: "idle" }),
+    ]);
   await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
-  expect(toast).toHaveBeenCalledWith(
-    expect.objectContaining({ title: "An update is already running in this window" }),
-  );
-  expect(mocks.providers).not.toHaveBeenCalled();
-  releaseSettings?.();
-  await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
-  expect(subscription).toHaveBeenCalledOnce();
-  expect(acquireMtalkAppUpdate("settings")).toBeNull();
-  mocks.command.mockResolvedValue(AsyncResult.success(landed));
+  expect(stages()).toEqual([
+    ["remote", "waiting"],
+    ["fast", "waiting"],
+  ]);
+  now.mockReturnValue(200);
+  await act(() => providersDone.resolve([]));
+  expect(
+    readUpdateEverythingRun()!.machines.find((machine) => machine.label === "remote")!.startedAt,
+  ).toBe(200);
+  expect(stages()).toEqual([
+    ["remote", "downloading"],
+    ["fast", "waiting"],
+  ]);
+  await expect.element(screen.getByRole("button", { name: "Update to new" })).toBeDisabled();
+  await act(() => applying.resolve(AsyncResult.success({ started: true, message: "restarting" })));
+  expect(
+    readUpdateEverythingRun()!.machines.find((machine) => machine.label === "remote")!.startedAt,
+  ).toBe(200);
+  expect(stages()).toEqual([
+    ["remote", "restarting"],
+    ["fast", "waiting"],
+  ]);
+  mocks.command.mockResolvedValue(AsyncResult.success(check));
   await act(() => {
     connect(false);
     connect(true);
   });
-  expect(readUpdateEverythingRun()).toBeNull();
-  const release = acquireMtalkAppUpdate("settings");
-  expect(release).not.toBeNull();
-  release?.();
+  expect(stages()).toEqual([
+    ["remote", "failed"],
+    ["fast", "failed"],
+  ]);
+  expect(
+    mocks.command.mock.calls.filter(
+      ([, command]) => command === mtalkRemoteEnvironment.updateApply,
+    ),
+  ).toHaveLength(1);
+  expect(toast).toHaveBeenCalledOnce();
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "error",
+      description: expect.objectContaining({
+        props: expect.objectContaining({
+          children:
+            "remote: came back on old instead of new\nfast: not started because earlier updates failed",
+        }),
+      }),
+    }),
+  );
+  await expect.element(screen.getByRole("button", { name: "Update to new" })).toBeEnabled();
+  setUpdateEverythingRun(() => null);
 });
 
-it("preserves upstream server restarts alongside app restarts", async () => {
-  setup(["fast", "linux"]);
-  mocks.environments[1]!.serverConfig.environment.capabilities.serverSelfUpdate = "boot-service";
+it("shows provider failures once and skips this Mac while still reporting successful remote updates", async () => {
+  setup(["fast", "remote"]);
   appAtomRegistry.set(
     mtalkAppChecksAtom,
-    new Map([[EnvironmentId.make("fast"), { status: "success", value: check }]]),
-  );
-  await using screen = await render(
-    <Wrapper>
-      <Fleet />
-    </Wrapper>,
-  );
-  await vi.waitFor(() =>
-    expect(
-      JSON.parse(screen.container.querySelector('[aria-label="plan"]')!.textContent!).restarts,
-    ).toEqual([
-      { environmentId: "linux", continuesThreads: false },
-      { environmentId: "fast", continuesThreads: false },
-    ]),
-  );
-});
-
-it("shows every provider failure once at the end, including the Mac's successful landing", async () => {
-  setup(["fast"]);
-  appAtomRegistry.set(
-    mtalkAppChecksAtom,
-    new Map([[EnvironmentId.make("fast"), { status: "success", value: check }]]),
+    new Map(
+      mocks.environments.map(({ environmentId }) => [
+        environmentId,
+        { status: "success", value: check },
+      ]),
+    ),
   );
   mocks.providers.mockResolvedValue(
     ["codex", "claudeCode"].map((driver) => ({
-      environmentId: EnvironmentId.make("fast"),
-      machineLabel: "fast",
+      environmentId: EnvironmentId.make("remote"),
+      machineLabel: "remote",
       driver,
       instanceId: driver,
       result: AsyncResult.failure(Cause.fail(new Error(`${driver} failed`))),
@@ -500,56 +595,31 @@ it("shows every provider failure once at the end, including the Mac's successful
       <Fleet />
     </Wrapper>,
   );
-  try {
-    await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
-    expect(toast).not.toHaveBeenCalled();
-    mocks.command.mockResolvedValue(AsyncResult.success(landed));
-    await act(() => {
-      connect(false);
-      connect(true);
-    });
-    expect(toast).toHaveBeenCalledOnce();
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "error",
-        description: expect.objectContaining({
-          props: expect.objectContaining({
-            children: expect.stringMatching(
-              /codex failed.*\n.*claudeCode failed.*\nfast updated to new/,
-            ),
-          }),
+  await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
+  expect(toast).not.toHaveBeenCalled();
+  mocks.command.mockResolvedValue(AsyncResult.success(landed));
+  await act(() => {
+    connect(false);
+    connect(true);
+  });
+  expect(toast).toHaveBeenCalledOnce();
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "error",
+      description: expect.objectContaining({
+        props: expect.objectContaining({
+          children: expect.stringMatching(
+            /codex failed.*\n.*claudeCode failed.*\nfast: not started because earlier updates failed\nremote updated to new/,
+          ),
         }),
       }),
-    );
-    expect(window.localStorage.getItem(MTALK_APP_UPDATE_RESULT_KEY)).toBeNull();
-  } finally {
-    setUpdateEverythingRun(() => null);
-  }
-});
-
-it("the real fleet hook releases its updater lock when provider work rejects", async () => {
-  setup(["fast"]);
-  appAtomRegistry.set(
-    mtalkAppChecksAtom,
-    new Map([[EnvironmentId.make("fast"), { status: "success", value: check }]]),
+    }),
   );
-  mocks.providers.mockRejectedValue(new Error("providers failed"));
-  await using screen = await render(
-    <Wrapper>
-      <Fleet />
-    </Wrapper>,
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
-  await expect
-    .element(screen.getByLabelText("run failure"))
-    .toHaveTextContent("Error: providers failed");
-  const release = acquireMtalkAppUpdate("settings");
-  expect(release).not.toBeNull();
-  release?.();
+  setUpdateEverythingRun(() => null);
 });
 
 it.each(["failed", "refused"])(
-  "Settings shows the real %s apply reason and releases its lock",
+  "Settings shows the real %s apply reason and clears its flag",
   async (kind) => {
     setup(["fast"]);
     mocks.command.mockImplementation((_registry, command) =>
@@ -577,39 +647,43 @@ it.each(["failed", "refused"])(
         }),
       }),
     );
-    expect(window.localStorage.getItem(MTALK_APP_UPDATE_RESULT_KEY)).toBeNull();
-    const release = acquireMtalkAppUpdate("everything");
-    expect(release).not.toBeNull();
-    release?.();
+    expect(isMtalkAppUpdateBusy()).toBe(false);
   },
 );
 
-it("the real provider-only hook reports the held Settings lock and can run after its release", async () => {
-  setup(["fast"]);
-  mocks.providerMachines = [
-    { environmentId: EnvironmentId.make("fast"), label: "fast", candidates: [{ driver: "codex" }] },
-  ];
-  appAtomRegistry.set(
-    mtalkAppChecksAtom,
-    new Map([[EnvironmentId.make("fast"), { status: "success", value: landed }]]),
-  );
-  using toast = vi.spyOn(toastManager, "add");
-  await using screen = await render(
-    <Wrapper>
-      <Fleet />
-    </Wrapper>,
-  );
-  const releaseSettings = acquireMtalkAppUpdate("settings");
-  try {
+it.each([false, true])(
+  "refuses a fleet start while Settings is in flight, with app targets %s",
+  async (hasApps) => {
+    setup(["fast"]);
+    mocks.providerMachines = [
+      {
+        environmentId: EnvironmentId.make("fast"),
+        label: "fast",
+        candidates: [{ driver: "codex" }],
+      },
+    ];
+    appAtomRegistry.set(
+      mtalkAppChecksAtom,
+      new Map([
+        [EnvironmentId.make("fast"), { status: "success", value: hasApps ? check : landed }],
+      ]),
+    );
+    const applying = Promise.withResolvers<{ started: boolean; message: string }>();
+    using _apply = vi.spyOn(mtalkAppUpdateDependencies, "apply").mockReturnValue(applying.promise);
+    using toast = vi.spyOn(toastManager, "add");
+    await using screen = await render(
+      <Wrapper>
+        <Fleet />
+      </Wrapper>,
+    );
+    const settings = updateMtalkAppFromSettings(settingsTarget);
     await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({ title: "An update is already running in this window" }),
     );
     expect(mocks.providers).not.toHaveBeenCalled();
-  } finally {
-    releaseSettings?.();
-  }
-  await userEvent.click(screen.getByRole("button", { name: "Run fleet" }));
-  expect(mocks.providers).toHaveBeenCalledOnce();
-  expect(readUpdateEverythingRun()).toBeNull();
-});
+    applying.resolve({ started: false, message: "cancelled" });
+    await settings;
+    expect(isMtalkAppUpdateBusy()).toBe(false);
+  },
+);

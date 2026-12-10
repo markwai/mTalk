@@ -23817,12 +23817,17 @@
   "372031cc16c37dcf": [["machine"], " uppdaterades till ", ["tag"]],
   "7bf50c83a87db019": "Vissa uppdateringar misslyckades",
   "3ce7d56cd4d83618": "kunde inte söka efter uppdateringar",
-  "ec16aa87bb8be130": "lokalt bygge",
   "7cac08589ea4b371": [
     "anslöt inte igen med ",
     ["tag"],
     " inom 10 minuter efter att omstarten började"
   ],
   "ee25a7aad06e36d9": "En uppdatering pågår redan i det här fönstret",
-  "b864aa7d6f1c8f49": "Uppdateringar startar om appen och eventuell installerad bakgrundstjänst och avbryter pågående uppgifter och terminaler."
+  "b864aa7d6f1c8f49": "Uppdateringar startar om appen och eventuell installerad bakgrundstjänst och avbryter pågående uppgifter och terminaler.",
+  "ba669606ba62f471": "startades inte eftersom tidigare uppdateringar misslyckades",
+  "c57cd18dd191ee6f": [
+    "Anslutningen förlorades medan ",
+    ["machine"],
+    " uppdaterades. Uppdateringen kan fortfarande slutföras; kontrollera den Macen."
+  ]
 }

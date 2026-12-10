@@ -17,7 +17,6 @@ import {
   APP_LANDING_TIMEOUT_MS,
   APP_CHECK_RETRY_MS,
   type AppUpdateDependencies,
-  type SavedMtalkAppUpdate,
 } from "./appUpdate.logic";
 import {
   collectMtalkAppUpdates,
@@ -153,7 +152,7 @@ describe("mTalk update everything", () => {
       label: "remote",
       updatesProviders: true,
       appTag: "fleet-new",
-      appStarted: true,
+      appStage: "restarting",
       server: null,
       handedOffVersion: null,
       startedAt: 0,
@@ -162,7 +161,9 @@ describe("mTalk update everything", () => {
       providerFailure: null,
     };
     expect(
-      resolveUpdateRunMachineStatus({ ...row, appStarted: false }, "servers", { status: "idle" }),
+      resolveUpdateRunMachineStatus({ ...row, appStage: "downloading" }, "servers", {
+        status: "idle",
+      }),
     ).toBe("downloading");
     expect(resolveUpdateRunMachineStatus(row, "servers", { status: "idle" })).toBe("restarting");
     expect(
@@ -176,6 +177,7 @@ it("skips only applicable app updates and keeps provider-only plans unchanged", 
   const { targets, skipped } = collectMtalkAppUpdates([
     machine("pending", { permission: "pending" }),
     machine("unloaded", { permission: "pending", check: null }),
+    machine("unloaded-denied", { permission: "denied", check: null }),
     machine("local", {
       check: success({ ...check, current: { ...check.current, releaseTag: "local-abc" } }),
     }),
@@ -200,10 +202,9 @@ it("skips only applicable app updates and keeps provider-only plans unchanged", 
       check: success({ ...check, updateAvailable: false }),
     }),
   ]);
-  expect(targets).toEqual([]);
+  expect(targets.map(({ label }) => label)).toEqual(["local"]);
   expect(skipped.map(({ label, reason }) => [label, reason])).toEqual([
-    ["local", "local build"],
-    ["denied-failed", "no permission"],
+    ["denied-failed", "could not check for updates"],
     ["failed", "could not check for updates"],
   ]);
   const plan = collectMtalkAppUpdates([
@@ -246,7 +247,6 @@ const target: MtalkAppUpdateTarget = {
   label: "This Mac",
   tag: "fleet-new",
   local: true,
-  previousTag: "old",
 };
 const landed = success({ ...check, current: { ...check.current, releaseTag: target.tag } });
 
@@ -290,7 +290,11 @@ describe("app update runner", () => {
     expect(h.deps.check).not.toHaveBeenCalled();
     h.emit(false);
     h.emit(true);
-    expect(await result).toEqual({ started: true, failure: null });
+    expect(await result).toEqual({
+      started: true,
+      failure: null,
+      check: landed.status === "success" ? landed.value : undefined,
+    });
     expect(h.deps.check).toHaveBeenCalledOnce();
     expect(h.stopNudge).toHaveBeenCalledOnce();
     expect(h.unsubscribe).toHaveBeenCalledOnce();
@@ -328,31 +332,35 @@ describe("app update runner", () => {
     await time.advance(APP_CHECK_RETRY_MS - 1);
     expect(h.deps.check).toHaveBeenCalledOnce();
     await time.advance(1);
-    expect(await result).toEqual({ started: true, failure: null });
+    expect(await result).toEqual({
+      started: true,
+      failure: null,
+      check: landed.status === "success" ? landed.value : undefined,
+    });
     expect(h.deps.check).toHaveBeenCalledTimes(2);
   });
 
-  it("ignores an in-flight check if the Mac disconnects again and verifies the next reconnect", async () => {
+  it("ignores the old check resolved after a newer reconnect, even with a different tag", async () => {
     using time = fakeClock();
     const h = runner();
-    const checking = Promise.withResolvers<MtalkAppCheck>();
-    h.deps.check.mockReturnValueOnce(checking.promise);
+    const old = Promise.withResolvers<MtalkAppCheck>();
+    const newer = Promise.withResolvers<MtalkAppCheck>();
+    h.deps.check.mockReturnValueOnce(old.promise).mockReturnValueOnce(newer.promise);
     const done = vi.fn();
     const result = applyAndWaitForMtalkUpdate(target, h.deps);
     void result.then(done);
     h.applying.resolve({ started: true, message: "restarting" });
     await time.advance(0);
-    await time.advance(0);
     h.emit(false);
     h.emit(true);
     h.emit(false);
-    checking.resolve(landed);
+    h.emit(true);
+    expect(h.deps.check).toHaveBeenCalledTimes(2);
+    old.resolve(success());
     await time.advance(0);
     expect(done).not.toHaveBeenCalled();
-    h.emit(true);
-    await time.advance(APP_CHECK_RETRY_MS);
-    expect(await result).toEqual({ started: true, failure: null });
-    expect(h.deps.check).toHaveBeenCalledTimes(2);
+    newer.resolve(landed);
+    expect(await result).toMatchObject({ started: true, failure: null });
   });
 
   it("starts the ten-minute landing deadline only after apply reports started", async () => {
@@ -366,7 +374,9 @@ describe("app update runner", () => {
     expect(h.deps.nudgeReconnect).not.toHaveBeenCalled();
     h.applying.resolve({ started: true, message: "restarting" });
     await time.advance(0);
-    await time.advance(0);
+    h.deps.check.mockReturnValue(new Promise(() => {}));
+    h.emit(false);
+    h.emit(true);
     await time.advance(APP_LANDING_TIMEOUT_MS - 1);
     expect(done).not.toHaveBeenCalled();
     await time.advance(1);
@@ -380,8 +390,12 @@ describe("app update runner", () => {
   it("bounds download separately without claiming the Mac failed to return", async () => {
     using time = fakeClock();
     const h = runner();
+    const done = vi.fn();
     const result = applyAndWaitForMtalkUpdate(target, h.deps);
-    await time.advance(APP_APPLY_TIMEOUT_MS);
+    void result.then(done);
+    await time.advance(APP_APPLY_TIMEOUT_MS - 1);
+    expect(done).not.toHaveBeenCalled();
+    await time.advance(1);
     expect(await result).toEqual({
       started: false,
       failure:
@@ -398,77 +412,68 @@ describe("app update runner", () => {
     else h.applying.resolve({ started: false, message: "Checksum mismatch from server" });
     expect(await result).toEqual({ started: false, failure: "Checksum mismatch from server" });
   });
-
-  it("resumes a saved local update by waiting for connection before checking", async () => {
-    using time = fakeClock();
-    const h = runner(false);
-    const result = applyAndWaitForMtalkUpdate(target, h.deps, {
-      resume: { savedAt: 0, previousTag: "old", target, failures: [] },
-    });
-    await time.advance(0);
-    expect(h.deps.apply).not.toHaveBeenCalled();
-    expect(h.deps.check).not.toHaveBeenCalled();
-    h.emit(true);
-    expect(await result).toEqual({ started: true, failure: null });
-  });
 });
 
-it("runs providers and remotes first, saves only at local started, and preserves every earlier failure", async () => {
-  const events: string[] = [];
-  const providerFailures = ["Codex failed", "Claude failed"].map((message) => ({
-    environmentId: EnvironmentId.make("remote"),
-    label: "Remote",
-    message,
-  }));
-  let saved: SavedMtalkAppUpdate | null = null;
-  const failures = await runMtalkAppUpdates({
-    targets: [
-      target,
-      { ...target, environmentId: EnvironmentId.make("remote"), label: "Remote", local: false },
-    ],
-    now: () => 123,
-    updateProviders: async () => {
-      events.push("providers");
-      return providerFailures;
-    },
-    applyAndWait: async (machine, onStarted) => {
+it.each(["providers", "remote", "none"])(
+  "runs providers and remotes serially and gates this Mac on %s failures",
+  async (failureAt) => {
+    const events: string[] = [];
+    const providerFailure = {
+      environmentId: target.environmentId,
+      label: "This Mac",
+      message: "Codex failed",
+    };
+    const remote = {
+      ...target,
+      environmentId: EnvironmentId.make("remote"),
+      label: "Remote",
+      local: false,
+    };
+    const remote2 = { ...remote, environmentId: EnvironmentId.make("remote2"), label: "Remote 2" };
+    const applying = Promise.withResolvers<{ started: boolean; failure: string | null }>();
+    const applyAndWait = vi.fn(async (machine: MtalkAppUpdateTarget, onStarted: () => void) => {
       events.push(machine.label);
-      expect(saved).toBeNull();
-      if (machine.local) {
-        onStarted(true);
-        expect(saved).toEqual({
-          savedAt: 123,
-          target,
-          previousTag: "old",
-          failures: [
-            ...providerFailures,
-            {
-              environmentId: EnvironmentId.make("remote"),
-              label: "Remote",
-              message: "remote rollback",
-            },
+      onStarted();
+      return machine === remote ? applying.promise : { started: true, failure: null };
+    });
+    const settle = vi.fn();
+    const run = runMtalkAppUpdates({
+      targets: [target, remote, remote2],
+      updateProviders: async () => {
+        events.push("providers");
+        return failureAt === "providers" ? [providerFailure] : [];
+      },
+      applyAndWait,
+      startApps: () => {},
+      startApp: () => {},
+      settleApp: settle,
+    });
+    await Promise.resolve();
+    expect(events).toEqual(["providers", "Remote"]);
+    applying.resolve({ started: true, failure: failureAt === "remote" ? "remote rollback" : null });
+    const failures = await run;
+    expect(events).toEqual(
+      failureAt === "none"
+        ? ["providers", "Remote", "Remote 2", "This Mac"]
+        : ["providers", "Remote", "Remote 2"],
+    );
+    expect(failures.map(({ message }) => message)).toEqual(
+      failureAt === "none"
+        ? []
+        : [
+            failureAt === "providers" ? "Codex failed" : "remote rollback",
+            "not started because earlier updates failed",
           ],
-        });
-      }
-      return { started: machine.local, failure: machine.local ? null : "remote rollback" };
-    },
-    save: (record) => {
-      events.push("save");
-      saved = record;
-    },
-    startApps: () => {},
-    startApp: () => {
-      events.push("started");
-    },
-    settleApp: () => {},
-  });
-  expect(events).toEqual(["providers", "Remote", "This Mac", "save", "started"]);
-  expect(failures.map((failure) => failure.message)).toEqual([
-    "Codex failed",
-    "Claude failed",
-    "remote rollback",
-  ]);
-});
+    );
+    expect(settle).toHaveBeenLastCalledWith(
+      target,
+      failures,
+      failureAt === "none"
+        ? { started: true, failure: null }
+        : { started: false, failure: "not started because earlier updates failed" },
+    );
+  },
+);
 
 it("ignores connection changes during download and uses the first synchronous landing state", async () => {
   using time = fakeClock();
@@ -482,7 +487,11 @@ it("ignores connection changes during download and uses the first synchronous la
   await time.advance(0);
   expect(h.deps.check).not.toHaveBeenCalled();
   h.emit(true);
-  expect(await result).toEqual({ started: true, failure: null });
+  expect(await result).toEqual({
+    started: true,
+    failure: null,
+    check: landed.status === "success" ? landed.value : undefined,
+  });
 });
 
 it("keeps the thirty-second retry floor across two reconnects", async () => {
@@ -502,22 +511,11 @@ it("keeps the thirty-second retry floor across two reconnects", async () => {
   await time.advance(APP_CHECK_RETRY_MS - 1);
   expect(h.deps.check).toHaveBeenCalledOnce();
   await time.advance(1);
-  expect(await result).toEqual({ started: true, failure: null });
-});
-
-it("waits on the pre-update tag when resuming, retries it, and then lands", async () => {
-  using time = fakeClock();
-  const h = runner();
-  h.deps.check.mockResolvedValueOnce(success());
-  const done = vi.fn();
-  const result = applyAndWaitForMtalkUpdate(target, h.deps, {
-    resume: { target, previousTag: "old", savedAt: 0, failures: [] },
+  expect(await result).toEqual({
+    started: true,
+    failure: null,
+    check: landed.status === "success" ? landed.value : undefined,
   });
-  void result.then(done);
-  await time.advance(0);
-  expect(done).not.toHaveBeenCalled();
-  await time.advance(APP_CHECK_RETRY_MS);
-  expect(await result).toEqual({ started: true, failure: null });
 });
 
 describe("shared Mac checks", () => {
@@ -589,16 +587,4 @@ it("reports failure titles and all provider failures, and omits empty success de
     title: "Some updates failed",
     description: "This Mac: Codex failed\nThis Mac: Claude failed\nThis Mac updated to fleet-new",
   });
-});
-
-it("rejects an expired landing deadline before accepting a late resume check", async () => {
-  using time = fakeClock();
-  await time.advance(APP_LANDING_TIMEOUT_MS);
-  const h = runner();
-  expect(
-    await applyAndWaitForMtalkUpdate(target, h.deps, {
-      resume: { target, previousTag: "old", savedAt: 0, failures: [] },
-    }),
-  ).toMatchObject({ started: true, failure: expect.stringContaining("did not come back") });
-  expect(h.deps.check).not.toHaveBeenCalled();
 });

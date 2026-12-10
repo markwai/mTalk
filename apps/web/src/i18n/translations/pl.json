@@ -25640,12 +25640,17 @@
   "372031cc16c37dcf": [["machine"], " — zaktualizowano do ", ["tag"]],
   "7bf50c83a87db019": "Niektóre aktualizacje nie powiodły się",
   "3ce7d56cd4d83618": "nie udało się sprawdzić aktualizacji",
-  "ec16aa87bb8be130": "kompilacja lokalna",
   "7cac08589ea4b371": [
     "nie połączono ponownie z ",
     ["tag"],
     " w ciągu 10 minut od rozpoczęcia restartu"
   ],
   "ee25a7aad06e36d9": "W tym oknie trwa już aktualizacja",
-  "b864aa7d6f1c8f49": "Aktualizacje ponownie uruchamiają aplikację i ewentualną zainstalowaną usługę w tle, przerywając trwające zadania i terminale."
+  "b864aa7d6f1c8f49": "Aktualizacje ponownie uruchamiają aplikację i ewentualną zainstalowaną usługę w tle, przerywając trwające zadania i terminale.",
+  "ba669606ba62f471": "nie rozpoczęto, ponieważ wcześniejsze aktualizacje nie powiodły się",
+  "c57cd18dd191ee6f": [
+    "Utracono połączenie podczas aktualizacji ",
+    ["machine"],
+    ". Aktualizacja może jeszcze się zakończyć; sprawdź tego Maca."
+  ]
 }

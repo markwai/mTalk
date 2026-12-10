@@ -8,7 +8,6 @@ export interface MtalkAppUpdateTarget {
   readonly label: string;
   readonly tag: string;
   readonly local: boolean;
-  readonly previousTag?: string | null | undefined;
 }
 
 export type MtalkAppCheck =
@@ -35,17 +34,15 @@ export function collectMtalkAppUpdates(
     const check = machine.check?.status === "success" ? machine.check.value : null;
     if (check !== null && check.current.platform !== "darwin") continue;
     const reason =
-      check !== null && !check.updateAvailable
-        ? null
-        : machine.permission === "denied"
-          ? resolve(msg("no permission"))
-          : machine.check?.status === "failed"
-            ? resolve(msg("could not check for updates"))
-            : check?.current.releaseTag?.startsWith("local-")
-              ? resolve(msg("local build"))
-              : check?.updateAvailable && !check.current.canSelfUpdate
-                ? resolve(msg("needs a manual update"))
-                : null;
+      machine.check?.status === "failed"
+        ? resolve(msg("could not check for updates"))
+        : check?.updateAvailable
+          ? machine.permission === "denied"
+            ? resolve(msg("no permission"))
+            : !check.current.canSelfUpdate
+              ? resolve(msg("needs a manual update"))
+              : null
+          : null;
     if (reason !== null) {
       skipped.push({ environmentId: machine.environmentId, label: machine.label, reason });
     } else if (check?.updateAvailable && check.latestTag && machine.permission === "allowed") {
@@ -54,7 +51,6 @@ export function collectMtalkAppUpdates(
         label: machine.label,
         tag: check.latestTag,
         local: machine.local,
-        previousTag: check.current.releaseTag,
       });
     }
   }
@@ -85,7 +81,6 @@ export interface AppUpdateDependencies {
   ) => Promise<{
     readonly started: boolean;
     readonly message: string;
-    readonly outcomeUnknown?: boolean;
   }>;
   readonly check: (environmentId: EnvironmentId, signal: AbortSignal) => Promise<MtalkAppCheck>;
   readonly subscribe: (
@@ -98,14 +93,14 @@ export interface AppUpdateDependencies {
 export interface AppUpdateOutcome {
   readonly started: boolean;
   readonly failure: string | null;
+  readonly check?: MtalkUpdateCheckResult;
 }
 
 export function applyAndWaitForMtalkUpdate(
   target: MtalkAppUpdateTarget,
   deps: AppUpdateDependencies,
   options: {
-    readonly resume?: SavedMtalkAppUpdate;
-    readonly onStarted?: (confirmed: boolean) => void;
+    readonly onStarted?: () => void;
   } = {},
 ): Promise<AppUpdateOutcome> {
   return new Promise((finish) => {
@@ -121,7 +116,7 @@ export function applyAndWaitForMtalkUpdate(
     let stopRetry = () => {};
     let stopNudge = () => {};
     let unsubscribe = () => {};
-    const settle = (failure: string | null) => {
+    const settle = (failure: string | null, check?: MtalkUpdateCheckResult) => {
       if (settled) return;
       settled = true;
       controller.abort();
@@ -129,7 +124,7 @@ export function applyAndWaitForMtalkUpdate(
       stopRetry();
       stopNudge();
       unsubscribe();
-      finish({ started, failure });
+      finish({ started, failure, ...(check ? { check } : {}) });
     };
     const verify = async () => {
       if (settled || !started || !reconnected || !connected || checkingGeneration === generation)
@@ -140,7 +135,6 @@ export function applyAndWaitForMtalkUpdate(
         stopRetry = deps.clock.schedule(() => void verify(), delay);
         return;
       }
-      retryAt = deps.clock.now() + APP_CHECK_RETRY_MS;
       const checking = generation;
       checkingGeneration = checking;
       const result = await deps
@@ -148,10 +142,8 @@ export function applyAndWaitForMtalkUpdate(
         .catch(() => ({ status: "failed" as const }));
       if (checkingGeneration === checking) checkingGeneration = null;
       if (settled || checking !== generation || !connected) return;
-      if (
-        result.status === "failed" ||
-        (options.resume && result.value.current.releaseTag === options.resume.previousTag)
-      ) {
+      if (result.status === "failed") {
+        retryAt = deps.clock.now() + APP_CHECK_RETRY_MS;
         stopRetry = deps.clock.schedule(() => void verify(), APP_CHECK_RETRY_MS);
         return;
       }
@@ -160,27 +152,20 @@ export function applyAndWaitForMtalkUpdate(
         tag === target.tag
           ? null
           : m(msg`came back on ${{ tag }} instead of ${{ expected: target.tag }}`),
+        tag === target.tag ? result.value : undefined,
       );
     };
-    const startLanding = (confirmed = true) => {
+    const startLanding = () => {
       started = true;
-      if (!options.resume) options.onStarted?.(confirmed);
+      options.onStarted?.();
       stopDeadline();
-      if (options.resume && deps.clock.now() >= options.resume.savedAt + APP_LANDING_TIMEOUT_MS) {
-        settle(mtalkAppUpdateTimeout(target.tag));
-        return;
-      }
       stopDeadline = deps.clock.schedule(
         () => settle(mtalkAppUpdateTimeout(target.tag)),
-        Math.max(
-          0,
-          (options.resume?.savedAt ?? deps.clock.now()) + APP_LANDING_TIMEOUT_MS - deps.clock.now(),
-        ),
+        APP_LANDING_TIMEOUT_MS,
       );
       unsubscribe = deps.subscribe(target.environmentId, (next) => {
         if (connected === undefined) {
           connected = next;
-          reconnected = Boolean(options.resume) && next;
         } else if (next !== connected) {
           generation += 1;
           reconnected = next;
@@ -192,32 +177,25 @@ export function applyAndWaitForMtalkUpdate(
       stopNudge = deps.nudgeReconnect(target.environmentId);
       void verify();
     };
-    if (options.resume) {
-      startLanding();
-    } else {
-      stopDeadline = deps.clock.schedule(
-        () =>
-          settle(
-            m(
-              msg(
-                "Download and preparation did not finish within 30 minutes; the update may still be running.",
-              ),
+    stopDeadline = deps.clock.schedule(
+      () =>
+        settle(
+          m(
+            msg(
+              "Download and preparation did not finish within 30 minutes; the update may still be running.",
             ),
           ),
-        APP_APPLY_TIMEOUT_MS,
-      );
-      void deps
-        .apply(target, controller.signal)
-        .then(
-          (result) => {
-            if (settled) return;
-            if (!result.started && !result.outcomeUnknown) settle(result.message);
-            else startLanding(!result.outcomeUnknown);
-          },
-          (error: unknown) => settle(error instanceof Error ? error.message : String(error)),
-        )
-        .catch((error: unknown) => settle(error instanceof Error ? error.message : String(error)));
-    }
+        ),
+      APP_APPLY_TIMEOUT_MS,
+    );
+    void deps
+      .apply(target, controller.signal)
+      .then((result) => {
+        if (settled) return;
+        if (!result.started) settle(result.message);
+        else startLanding();
+      })
+      .catch((error: unknown) => settle(error instanceof Error ? error.message : String(error)));
   });
 }
 
@@ -227,24 +205,15 @@ export interface AppUpdateFailure {
   readonly message: string;
 }
 
-export interface SavedMtalkAppUpdate {
-  readonly savedAt: number;
-  readonly target: MtalkAppUpdateTarget;
-  readonly previousTag: string | null;
-  readonly failures: ReadonlyArray<AppUpdateFailure>;
-}
-
 export async function runMtalkAppUpdates(input: {
   readonly targets: ReadonlyArray<MtalkAppUpdateTarget>;
   readonly updateProviders: () => Promise<ReadonlyArray<AppUpdateFailure>>;
   readonly applyAndWait: (
     target: MtalkAppUpdateTarget,
-    onStarted: (confirmed: boolean) => void,
+    onStarted: () => void,
   ) => Promise<AppUpdateOutcome>;
-  readonly save: (record: SavedMtalkAppUpdate) => void;
-  readonly now: () => number;
   readonly startApps: (failures: ReadonlyArray<AppUpdateFailure>) => void;
-  readonly startApp: (target: MtalkAppUpdateTarget) => void;
+  readonly startApp: (target: MtalkAppUpdateTarget, started: boolean) => void;
   readonly settleApp: (
     target: MtalkAppUpdateTarget,
     failures: ReadonlyArray<AppUpdateFailure>,
@@ -254,16 +223,13 @@ export async function runMtalkAppUpdates(input: {
   const failures = [...(await input.updateProviders())];
   input.startApps(failures);
   for (const target of input.targets.toSorted((a, b) => Number(a.local) - Number(b.local))) {
-    const outcome = await input.applyAndWait(target, (confirmed) => {
-      if (target.local && confirmed)
-        input.save({
-          savedAt: input.now(),
-          target,
-          previousTag: target.previousTag ?? null,
-          failures: [...failures],
-        });
-      input.startApp(target);
-    });
+    let outcome: AppUpdateOutcome;
+    if (target.local && failures.length > 0) {
+      outcome = { started: false, failure: m(msg("not started because earlier updates failed")) };
+    } else {
+      input.startApp(target, false);
+      outcome = await input.applyAndWait(target, () => input.startApp(target, true));
+    }
     if (outcome.failure)
       failures.push({
         environmentId: target.environmentId,

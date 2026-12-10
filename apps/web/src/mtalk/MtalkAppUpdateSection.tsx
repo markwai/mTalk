@@ -29,7 +29,6 @@ export function MtalkAppUpdateSection() {
   );
   const [updateCheck, setUpdateCheck] = useState<MtalkUpdateCheckResult | null>(null);
   const [checking, setChecking] = useState(false);
-  const [updating, setUpdating] = useState(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads current app build info and checks latest GitHub Release on mount
   useEffect(() => {
@@ -77,16 +76,13 @@ export function MtalkAppUpdateSection() {
 
   const handleApply = async () => {
     if (!updateCheck?.latestTag) return;
-    setUpdating(true);
     const result = await updateMtalkAppFromSettings({
       environmentId: primaryEnvironmentId,
       label: gt`This Mac`,
       tag: updateCheck.latestTag,
-      previousTag: updateCheck.current.releaseTag,
       local: true,
     });
-    if (result?.status === "success") setUpdateCheck(result.value);
-    setUpdating(false);
+    if (result?.check) setUpdateCheck(result.check);
   };
 
   return (
@@ -135,11 +131,14 @@ export function MtalkAppUpdateSection() {
           updateCheck.current.canSelfUpdate ? (
             <Button
               size="xs"
-              disabled={updating || appUpdateBusy || updateRun !== null}
+              disabled={
+                appUpdateBusy ||
+                Boolean(updateRun?.machines.some((machine) => machine.result === null))
+              }
               onClick={() => void handleApply()}
             >
               <ArrowDownToLineIcon className="size-3.5" />
-              {updating ? (
+              {appUpdateBusy ? (
                 <T>Downloading &amp; restarting…</T>
               ) : (
                 <T>

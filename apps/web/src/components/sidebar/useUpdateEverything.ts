@@ -9,11 +9,7 @@ import { Atom } from "effect/reactivity";
 import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";
-import {
-  runMtalkFleetUpdate,
-  isMtalkAppUpdateBusy,
-  showMtalkAppUpdateBusy,
-} from "~/mtalk/appUpdateRuntime";
+import { isMtalkAppUpdateBusy, showMtalkAppUpdateBusy } from "~/mtalk/appUpdateRuntime";
 import { useMtalkAppUpdates } from "~/mtalk/useMtalkAppUpdates";
 import { useEnvironments } from "~/state/environments";
 import { environmentIdsKey } from "~/state/environmentAtomList";
@@ -105,15 +101,20 @@ export function useUpdateEverything(
     localUpdateVersion ?? APP_VERSION,
     AsyncResult.isSuccess(registry) ? (registry.value?.version ?? null) : null,
   );
-  const { targets: servers, skipped: serverSkipped } = channelSwitch
+  const { targets: serverTargets, skipped: serverSkipped } = channelSwitch
     ? collectChannelSwitchTargets(machines, channelSwitch, resolve)
     : collectServerUpdateTargets(machines, targetVersion, resolve);
+  const servers = !channelSwitch && appUpdates.targets.length > 0 ? [] : serverTargets;
   const skipped = channelSwitch
     ? serverSkipped
     : [
         ...serverSkipped.filter(
           (machine) =>
-            !appUpdates.targets.some((target) => target.environmentId === machine.environmentId),
+            !environments.some(
+              (env) =>
+                env.environmentId === machine.environmentId &&
+                env.serverConfig?.environment.platform.os === "darwin",
+            ),
         ),
         ...appUpdates.skipped,
       ];
@@ -169,12 +170,12 @@ export function useUpdateEverything(
       downloadLocal?: (reportError: ReportLocalUpdateError) => Promise<boolean>;
       installLocal?: (reportError: ReportLocalUpdateError) => Promise<boolean>;
     }) => {
-      if (!channelSwitch && appUpdates.targets.length > 0) {
-        await runMtalkFleetUpdate(() => appUpdates.run(providers));
-        return;
-      }
       if (isMtalkAppUpdateBusy()) {
         showMtalkAppUpdateBusy();
+        return;
+      }
+      if (!channelSwitch && appUpdates.targets.length > 0) {
+        await appUpdates.run(providers);
         return;
       }
       const localFailures: Array<string> = [];
@@ -228,11 +229,12 @@ export function useUpdateEverything(
             const outcomes = runs.map((run) => {
               const runOutcome = getProviderUpdateRunOutcome(run);
               if (runOutcome.status !== "updated") {
-                const failure =
+                providerFailures.set(
+                  run.environmentId,
                   runOutcome.status === "failed"
                     ? runOutcome.line
-                    : resolve(msg("Provider update interrupted"));
-                providerFailures.set(run.environmentId, failure);
+                    : resolve(msg("Provider update interrupted")),
+                );
               }
               return runOutcome;
             });
@@ -316,9 +318,7 @@ export function useUpdateEverything(
               (run) => run && { ...run, phase: "installing", restartAt: null },
             );
             saveUpdateEverythingResult({ ...result(finishedServers), localVersion });
-            if (await installLocal(reportLocalError)) {
-              return;
-            }
+            if (await installLocal(reportLocalError)) return;
             clearSavedUpdateEverythingResult();
           }
         }

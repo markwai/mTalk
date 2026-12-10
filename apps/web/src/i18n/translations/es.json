@@ -23997,12 +23997,17 @@
   "372031cc16c37dcf": [["machine"], " se actualizó a ", ["tag"]],
   "7bf50c83a87db019": "Algunas actualizaciones fallaron",
   "3ce7d56cd4d83618": "no se pudieron buscar actualizaciones",
-  "ec16aa87bb8be130": "compilación local",
   "7cac08589ea4b371": [
     "no volvió con ",
     ["tag"],
     " en los 10 minutos posteriores al inicio del reinicio"
   ],
   "ee25a7aad06e36d9": "Ya hay una actualización en curso en esta ventana",
-  "b864aa7d6f1c8f49": "Las actualizaciones reinician la aplicación y cualquier servicio en segundo plano instalado, e interrumpen las tareas y terminales en ejecución."
+  "b864aa7d6f1c8f49": "Las actualizaciones reinician la aplicación y cualquier servicio en segundo plano instalado, e interrumpen las tareas y terminales en ejecución.",
+  "ba669606ba62f471": "no se inició porque fallaron actualizaciones anteriores",
+  "c57cd18dd191ee6f": [
+    "Se perdió el contacto mientras ",
+    ["machine"],
+    " se actualizaba. Puede que aún termine; comprueba ese Mac."
+  ]
 }

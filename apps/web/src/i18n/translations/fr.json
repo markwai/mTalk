@@ -24095,12 +24095,17 @@
   "372031cc16c37dcf": [["machine"], " a été mis à jour vers ", ["tag"]],
   "7bf50c83a87db019": "Certaines mises à jour ont échoué",
   "3ce7d56cd4d83618": "impossible de rechercher les mises à jour",
-  "ec16aa87bb8be130": "compilation locale",
   "7cac08589ea4b371": [
     "n’est pas revenu avec ",
     ["tag"],
     " dans les 10 minutes suivant le début du redémarrage"
   ],
   "ee25a7aad06e36d9": "Une mise à jour est déjà en cours dans cette fenêtre",
-  "b864aa7d6f1c8f49": "Les mises à jour redémarrent l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours."
+  "b864aa7d6f1c8f49": "Les mises à jour redémarrent l’application et tout service en arrière-plan installé, interrompant les tâches et terminaux en cours.",
+  "ba669606ba62f471": "non démarrée car des mises à jour précédentes ont échoué",
+  "c57cd18dd191ee6f": [
+    "La connexion a été perdue pendant la mise à jour de ",
+    ["machine"],
+    ". Elle peut encore se terminer ; vérifiez ce Mac."
+  ]
 }

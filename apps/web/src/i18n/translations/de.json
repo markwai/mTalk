@@ -24077,12 +24077,17 @@
   "372031cc16c37dcf": [["machine"], " wurde auf ", ["tag"], " aktualisiert"],
   "7bf50c83a87db019": "Einige Updates sind fehlgeschlagen",
   "3ce7d56cd4d83618": "Updates konnten nicht geprüft werden",
-  "ec16aa87bb8be130": "lokaler Build",
   "7cac08589ea4b371": [
     "ist nach Beginn des Neustarts nicht innerhalb von 10 Minuten mit ",
     ["tag"],
     " zurückgekehrt"
   ],
   "ee25a7aad06e36d9": "In diesem Fenster läuft bereits ein Update",
-  "b864aa7d6f1c8f49": "Updates starten die App und einen gegebenenfalls installierten Hintergrunddienst neu und unterbrechen laufende Aufgaben und Terminals."
+  "b864aa7d6f1c8f49": "Updates starten die App und einen gegebenenfalls installierten Hintergrunddienst neu und unterbrechen laufende Aufgaben und Terminals.",
+  "ba669606ba62f471": "nicht gestartet, weil frühere Updates fehlgeschlagen sind",
+  "c57cd18dd191ee6f": [
+    "Die Verbindung ging verloren, während ",
+    ["machine"],
+    " aktualisiert wurde. Das Update wird möglicherweise noch abgeschlossen; prüfe diesen Mac."
+  ]
 }

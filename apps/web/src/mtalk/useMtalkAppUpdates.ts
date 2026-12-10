@@ -25,13 +25,11 @@ import {
   collectMtalkAppUpdates,
   type AppUpdateFailure,
   type MtalkAppUpdateTarget,
-  type SavedMtalkAppUpdate,
 } from "./appUpdate.logic";
 import {
   mtalkAppChecksAtom,
   mtalkAppUpdatePoller,
   mtalkAppUpdateDependencies,
-  mtalkAppUpdateStorage,
   showMtalkAppUpdateResult,
 } from "./appUpdateRuntime";
 
@@ -94,7 +92,7 @@ export async function runMtalkUpdateEverything(
   targets: ReadonlyArray<MtalkAppUpdateTarget>,
   providers: ReturnType<typeof useProviderUpdates>,
 ) {
-  const startedAt = Date.now();
+  const startedAt = mtalkAppUpdateDependencies.clock.now();
   const machines = new Map<EnvironmentId, UpdateRunMachine>();
   for (const machine of [...providers.machines, ...targets]) {
     machines.set(machine.environmentId, {
@@ -118,17 +116,10 @@ export async function runMtalkUpdateEverything(
     restartAt: null,
     machines: [...machines.values()],
   }));
-  const storage = mtalkAppUpdateStorage();
-  let saved: SavedMtalkAppUpdate | undefined;
   const landed: MtalkAppUpdateTarget[] = [];
   try {
     const failures = await runMtalkAppUpdates({
       targets,
-      now: Date.now,
-      save: (record) => {
-        saved = record;
-        storage.save(record);
-      },
       applyAndWait: (target, onStarted) =>
         applyAndWaitForMtalkUpdate(target, mtalkAppUpdateDependencies, { onStarted }),
       updateProviders: async () =>
@@ -160,14 +151,20 @@ export async function runMtalkUpdateEverything(
         }
         setUpdateEverythingRun((run) => run && { ...run, phase: "servers" });
       },
-      startApp: (target) =>
+      startApp: (target, started) =>
         setUpdateEverythingRun(
           (run) =>
             run && {
               ...run,
               machines: run.machines.map((machine) =>
                 machine.environmentId === target.environmentId
-                  ? { ...machine, appStarted: true, startedAt: Date.now() }
+                  ? {
+                      ...machine,
+                      appStage: started ? "restarting" : "downloading",
+                      startedAt: started
+                        ? machine.startedAt
+                        : mtalkAppUpdateDependencies.clock.now(),
+                    }
                   : machine,
               ),
             },
@@ -185,7 +182,6 @@ export async function runMtalkUpdateEverything(
     });
     setUpdateEverythingRun((run) => run && closeFinishedUpdateRun(run));
     showMtalkAppUpdateResult(failures, landed);
-    if (saved) storage.clear(saved);
   } catch (error) {
     setUpdateEverythingRun(() => null);
     throw error;

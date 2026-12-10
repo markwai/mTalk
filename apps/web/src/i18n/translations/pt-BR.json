@@ -23991,12 +23991,17 @@
   "372031cc16c37dcf": [["machine"], " foi atualizado para ", ["tag"]],
   "7bf50c83a87db019": "Algumas atualizações falharam",
   "3ce7d56cd4d83618": "não foi possível verificar atualizações",
-  "ec16aa87bb8be130": "compilação local",
   "7cac08589ea4b371": [
     "não reconectou com ",
     ["tag"],
     " nos 10 minutos após o início da reinicialização"
   ],
   "ee25a7aad06e36d9": "Já há uma atualização em andamento nesta janela",
-  "b864aa7d6f1c8f49": "As atualizações reiniciam o aplicativo e qualquer serviço em segundo plano instalado, interrompendo tarefas e terminais em execução."
+  "b864aa7d6f1c8f49": "As atualizações reiniciam o aplicativo e qualquer serviço em segundo plano instalado, interrompendo tarefas e terminais em execução.",
+  "ba669606ba62f471": "não iniciada porque atualizações anteriores falharam",
+  "c57cd18dd191ee6f": [
+    "A conexão foi perdida enquanto ",
+    ["machine"],
+    " era atualizado. A atualização ainda pode terminar; verifique esse Mac."
+  ]
 }

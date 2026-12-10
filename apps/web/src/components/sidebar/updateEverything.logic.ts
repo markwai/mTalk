@@ -499,7 +499,7 @@ export interface UpdateRunMachine {
   readonly updatesProviders: boolean;
   readonly server: ServerUpdateTarget | null;
   readonly appTag?: string;
-  readonly appStarted?: boolean;
+  readonly appStage?: "downloading" | "restarting";
   readonly handedOffVersion: string | null;
   readonly startedAt: number;
   readonly result: "done" | "failed" | null;
@@ -522,8 +522,7 @@ export function resolveUpdateRunMachineStatus(
   serverState: ServerUpdateState,
 ): UpdateRunMachineStatus {
   if (machine.result !== null) return machine.result;
-  if (machine.appTag && phase === "servers")
-    return machine.appStarted ? "restarting" : "downloading";
+  if (machine.appTag && phase === "servers") return machine.appStage ?? "waiting";
   if (machine.handedOffVersion !== null) return "restarting";
   if (phase === "providers" && machine.updatesProviders) return "providers";
   if (machine.server !== null && serverState.status === "running") {
