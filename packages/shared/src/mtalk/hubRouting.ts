@@ -70,10 +70,33 @@ export interface HubRoutingPlan {
   readonly warnings: readonly string[];
 }
 
-function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-  const source = escaped.replace(/\*/g, ".*").replace(/\?/g, ".");
-  return new RegExp(`^${source}$`, "i");
+function globMatch(rawPattern: string, rawText: string): boolean {
+  const pattern = rawPattern.toLowerCase();
+  const text = rawText.toLowerCase();
+  let p = 0;
+  let t = 0;
+  let starIdx = -1;
+  let matchIdx = 0;
+  while (t < text.length) {
+    if (p < pattern.length && (pattern[p] === "?" || pattern[p] === text[t])) {
+      p += 1;
+      t += 1;
+    } else if (p < pattern.length && pattern[p] === "*") {
+      starIdx = p;
+      matchIdx = t;
+      p += 1;
+    } else if (starIdx !== -1) {
+      p = starIdx + 1;
+      matchIdx += 1;
+      t = matchIdx;
+    } else {
+      return false;
+    }
+  }
+  while (p < pattern.length && pattern[p] === "*") {
+    p += 1;
+  }
+  return p === pattern.length;
 }
 
 export function matchesHubRoutingPattern(
@@ -82,21 +105,19 @@ export function matchesHubRoutingPattern(
 ): boolean {
   const pattern = rawPattern.trim();
   if (!pattern) return false;
-  const regex = globToRegExp(pattern);
   const email = account.email?.trim() ?? "";
   if (pattern.includes("@")) {
-    return (email.length > 0 && regex.test(email)) || regex.test(account.name);
+    return (email.length > 0 && globMatch(pattern, email)) || globMatch(pattern, account.name);
   }
   const localPart = email.includes("@") ? email.slice(0, email.indexOf("@")) : email;
   const candidates = [
     localPart,
-    email,
     account.name,
     account.workspaceId?.trim() ?? "",
     account.workspaceId?.trim().slice(0, 8) ?? "",
     account.tag?.trim() ?? "",
   ];
-  return candidates.some((candidate) => candidate.length > 0 && regex.test(candidate));
+  return candidates.some((candidate) => candidate.length > 0 && globMatch(pattern, candidate));
 }
 
 export function matchHubRoutingTier(

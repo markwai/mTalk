@@ -12570,6 +12570,7 @@
   "c0cd2ea6033bbc82": "Reserve Claude logins for Fable at 75% weekly",
   "0b38a379f788cd2a": "Keeps Claude accounts at 75%+ weekly for Fable while another account can serve other models.",
   "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
+  "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
   "cf9990d66f9f32b4": [
     "사용량 호스트 ",
     {

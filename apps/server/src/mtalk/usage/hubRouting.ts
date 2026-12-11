@@ -22,7 +22,7 @@ import {
   type UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+import { isLocalLoopbackHost, normalizeHostname } from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   isNotFableExclusions,
@@ -53,6 +53,7 @@ const TICK_INTERVAL_MS = 60_000;
 const QUICK_INTERVAL_MS = 5 * 60_000;
 const FULL_INTERVAL_MS = 30 * 60_000;
 const FRESH_READING_MAX_AGE_MS = 5 * 60_000;
+const MAX_AUTH_FILE_BYTES = 1024 * 1024;
 const OWNERS_FILENAME = "hub-routing-owners.json";
 
 type CliproxyApi = Effect.Success<typeof makeCliproxyApi>;
@@ -78,10 +79,23 @@ function defaultStateDir(): string {
   return NodePath.resolve(NodeOS.homedir(), ".mtalk", "userdata");
 }
 
-function isDevIsolatedStateDir(stateDir: string | undefined): boolean {
-  if (!stateDir) return false;
+const EPOCH_ISO = "1970-01-01T00:00:00.000Z";
+
+function hubApiErrorDetail(error: { readonly detail?: string; readonly message?: string }): string {
+  return error.detail ?? error.message ?? "Could not reach CLIProxyAPI hub.";
+}
+
+function isDevIsolatedServer(config: Option.Option<ServerConfig.ServerConfig["Service"]>): boolean {
   if (process.env.MTALK_HUB_ROUTING_ALLOW_DEV === "1") return false;
-  return NodePath.resolve(stateDir) !== defaultStateDir();
+  if (Option.isNone(config)) return true;
+  if (config.value.devUrl !== undefined) return true;
+  return NodePath.resolve(config.value.stateDir) !== defaultStateDir();
+}
+
+function hubEndpointOf(rawUrl: string): string | null {
+  const parsed = URL.parse(rawUrl);
+  if (!parsed || !/^https?:$/.test(parsed.protocol)) return null;
+  return `${parsed.origin}${parsed.pathname.replace(/(\/management\.html)?\/*$/i, "")}`;
 }
 
 function normalizedLoopbackEndpoint(rawUrl: string): {
@@ -93,13 +107,14 @@ function normalizedLoopbackEndpoint(rawUrl: string): {
   const parsed = URL.parse(rawUrl);
   if (!parsed || !/^https?:$/.test(parsed.protocol)) return null;
   if (!isLocalLoopbackHost(parsed.hostname)) return null;
+  const host = normalizeHostname(parsed.hostname);
   const port = parsed.port ? Number(parsed.port) : parsed.protocol === "https:" ? 443 : 80;
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
   const path = parsed.pathname.replace(/(\/management\.html)?\/*$/i, "");
   return {
     endpoint: `${parsed.protocol}//127.0.0.1:${port}${path}`,
     origin: parsed.origin,
-    host: parsed.hostname.toLowerCase(),
+    host,
     port,
   };
 }
@@ -119,6 +134,8 @@ export function readLocalExcludedModels(
 ): readonly string[] | undefined {
   if (!filePath || !filePath.trim()) return undefined;
   try {
+    const stat = NodeFS.statSync(filePath);
+    if (!stat.isFile() || stat.size > MAX_AUTH_FILE_BYTES) return undefined;
     const raw = JSON.parse(NodeFS.readFileSync(filePath, "utf8")) as Record<string, unknown>;
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
     const field = Object.hasOwn(raw, "excluded_models")
@@ -176,6 +193,27 @@ function isConfigurableRoutableAccount(account: AuthFile): account is AuthFile &
   );
 }
 
+function isGeneralWeeklyWindow(window: { readonly id: string; readonly kind: string }): boolean {
+  return (
+    window.kind === "weekly" &&
+    !window.id.startsWith("seven_day_") &&
+    !window.id.startsWith("model:")
+  );
+}
+
+function isFableWeeklyWindow(window: {
+  readonly id: string;
+  readonly kind: string;
+  readonly label: string;
+}): boolean {
+  return (
+    window.kind === "weekly" &&
+    (window.id.toLowerCase() === "seven_day_fable" ||
+      window.id.toLowerCase() === "model:fable" ||
+      window.label.toLowerCase().includes("fable"))
+  );
+}
+
 function extractLiveWeeklyAndFable(reading: UsageLimitSourceAccount | undefined): {
   readonly weekly: HubRoutingWeeklyWindow | null;
   readonly fableUsedFraction: number | null;
@@ -184,36 +222,44 @@ function extractLiveWeeklyAndFable(reading: UsageLimitSourceAccount | undefined)
     return { weekly: null, fableUsedFraction: null };
   }
   const windows = reading.usageLimits.windows;
-  const generalWeekly = windows.find(
-    (window) => window.kind === "weekly" && !window.id.startsWith("model:"),
-  );
+  const generalWeekly = windows.find(isGeneralWeeklyWindow);
   const resetMs = generalWeekly?.resetsAt ? Date.parse(generalWeekly.resetsAt) : NaN;
   const weekly =
     generalWeekly && Number.isFinite(resetMs)
       ? { resetMs, usedFraction: generalWeekly.usedPercent / 100 }
       : null;
 
-  const fableWindow = windows.find(
-    (window) =>
-      window.kind === "weekly" &&
-      (window.id.toLowerCase() === "model:fable" || window.label.toLowerCase().includes("fable")),
-  );
+  const fableWindow = windows.find(isFableWeeklyWindow);
   const fableUsedFraction = fableWindow ? fableWindow.usedPercent / 100 : null;
   return { weekly, fableUsedFraction };
 }
 
+function readingMatchesAccount(
+  reading: UsageLimitSourceAccount | undefined,
+  file: AuthFile,
+): reading is UsageLimitSourceAccount {
+  if (!reading) return false;
+  const expectedDriver = file.provider === "claude" ? "claudeAgent" : "codex";
+  if (reading.driver !== expectedDriver) return false;
+  const fileEmail = file.email?.trim().toLowerCase();
+  const readingEmail = reading.email?.trim().toLowerCase();
+  if (fileEmail !== readingEmail) return false;
+  const fileWorkspace = file.id_token?.chatgpt_account_id?.trim() || undefined;
+  const readingWorkspace = reading.workspaceId?.trim() || undefined;
+  return fileWorkspace === readingWorkspace;
+}
+
 function accountReadingNeedsRefresh(
   reading: UsageLimitSourceAccount | undefined,
+  file: AuthFile,
   nowMs: number,
 ): boolean {
-  if (!reading || reading.usageLimits.unavailable) return true;
+  if (!readingMatchesAccount(reading, file) || reading.usageLimits.unavailable) return true;
   const checkedAtMs = Date.parse(reading.usageLimits.checkedAt);
   if (!Number.isFinite(checkedAtMs) || nowMs - checkedAtMs >= FRESH_READING_MAX_AGE_MS) {
     return true;
   }
-  const generalWeekly = reading.usageLimits.windows.find(
-    (window) => window.kind === "weekly" && !window.id.startsWith("model:"),
-  );
+  const generalWeekly = reading.usageLimits.windows.find(isGeneralWeeklyWindow);
   if (generalWeekly?.resetsAt) {
     const resetMs = Date.parse(generalWeekly.resetsAt);
     if (Number.isFinite(resetMs) && resetMs <= nowMs) return true;
@@ -224,20 +270,20 @@ function accountReadingNeedsRefresh(
 function readOwnersFile(filePath: string): HubRoutingOwnersFile {
   try {
     if (!NodeFS.existsSync(filePath)) {
-      return { version: 1, updatedAt: new Date(0).toISOString(), hubs: {} };
+      return { version: 1, updatedAt: EPOCH_ISO, hubs: {} };
     }
     const raw = JSON.parse(NodeFS.readFileSync(filePath, "utf8")) as Partial<HubRoutingOwnersFile>;
     if (raw.version === 1 && raw.hubs && typeof raw.hubs === "object" && !Array.isArray(raw.hubs)) {
       return {
         version: 1,
-        updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : new Date(0).toISOString(),
+        updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : EPOCH_ISO,
         hubs: raw.hubs,
       };
     }
   } catch {
     // Recreate cleanly on next successful write.
   }
-  return { version: 1, updatedAt: new Date(0).toISOString(), hubs: {} };
+  return { version: 1, updatedAt: EPOCH_ISO, hubs: {} };
 }
 
 function writeOwnersFile(filePath: string, data: HubRoutingOwnersFile): void {
@@ -251,6 +297,17 @@ function writeOwnersFile(filePath: string, data: HubRoutingOwnersFile): void {
   }
 }
 
+function settingsRoutingSignature(settings: ServerSettings | null): string {
+  if (!settings) return "";
+  return JSON.stringify({
+    paused: settings.mtalkHubRoutingPaused,
+    local: settings.mtalkHubRoutingLocalPolicy?.savedAt ?? null,
+    sources: Object.entries(settings.usageLimitSources)
+      .filter(([, value]) => value.kind === "cliproxy")
+      .map(([id, value]) => [id, value.enabled, value.url]),
+  });
+}
+
 export interface MakeHubRoutingOptions {
   readonly api: CliproxyApi;
   readonly lock: Semaphore.Semaphore;
@@ -260,8 +317,15 @@ export interface MakeHubRoutingOptions {
     id: UsageLimitSourceId,
     config: UsageLimitSourceConfig,
     read: Effect.Success<ReturnType<CliproxyApi["readAccounts"]>>,
+    readStartedAtIso: string,
   ) => Effect.Effect<void>;
-  readonly changed: (id: UsageLimitSourceId, config: UsageLimitSourceConfig) => Effect.Effect<void>;
+  readonly patchLocalStates: (
+    id: UsageLimitSourceId,
+    updates: ReadonlyMap<
+      string,
+      { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
+    >,
+  ) => Effect.Effect<void>;
   readonly allowInDev?: boolean | undefined;
   readonly startBackgroundLoops?: boolean | undefined;
   readonly ownersFilePath?: string | undefined;
@@ -278,27 +342,31 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   const hostPowerMonitor = yield* Effect.serviceOption(HostPowerMonitor.HostPowerMonitor);
 
   const stateDir = Option.isSome(serverConfig) ? serverConfig.value.stateDir : undefined;
-  const devServerBlocked = options.allowInDev === true ? false : isDevIsolatedStateDir(stateDir);
-  const ownersPath =
-    options.ownersFilePath ??
-    (stateDir
-      ? NodePath.join(stateDir, OWNERS_FILENAME)
-      : NodePath.join(defaultStateDir(), OWNERS_FILENAME));
+  const devServerBlocked = options.allowInDev === true ? false : isDevIsolatedServer(serverConfig);
+  const ownersPath: string | undefined =
+    options.ownersFilePath ?? (stateDir ? NodePath.join(stateDir, OWNERS_FILENAME) : undefined);
 
   const passLock = yield* Semaphore.make(1);
   const hubStatusesRef = yield* Ref.make<ReadonlyMap<UsageLimitSourceId, HubRoutingSourceStatus>>(
     new Map(),
   );
   const keptMapRef = yield* Ref.make<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
+  const managedSources = new Map<
+    UsageLimitSourceId,
+    { readonly config: UsageLimitSourceConfig; readonly port: number; readonly host: string }
+  >();
 
   let lastFullAtMs = Number.NEGATIVE_INFINITY;
   let lastQuickAtMs = Number.NEGATIVE_INFINITY;
+  let lastSyncedFleetSavedAt: string | null = null;
+  let prevSettingsSig: string | null = null;
 
   const resolvePolicyState = Effect.fn("HubRouting.resolvePolicyState")(function* () {
     const settings = yield* settingsService.getSettings.pipe(
       Effect.orElseSucceed((): ServerSettings | null => null),
     );
     const paused = settings?.mtalkHubRoutingPaused === true;
+    const localPolicy = settings?.mtalkHubRoutingLocalPolicy ?? null;
     const fleetReport = Option.isSome(fleetProfile)
       ? yield* fleetProfile.value.hubRoutingState.pipe(
           Effect.orElseSucceed(() => ({
@@ -310,22 +378,31 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       : { policy: null as HubRoutingPolicy | null, fleetConnected: false, writable: false };
 
     if (fleetReport.fleetConnected) {
+      if (fleetReport.policy) {
+        return {
+          settings,
+          paused,
+          fleetConnected: true,
+          writable: fleetReport.writable,
+          source: "fleet" as const,
+          policy: fleetReport.policy,
+        };
+      }
       return {
         settings,
         paused,
         fleetConnected: true,
         writable: fleetReport.writable,
-        source: (fleetReport.policy ? "fleet" : "default") as "fleet" | "local" | "default",
-        policy: fleetReport.policy ?? DEFAULT_HUB_ROUTING_POLICY,
+        source: (localPolicy ? "local" : "default") as "local" | "default",
+        policy: localPolicy ?? DEFAULT_HUB_ROUTING_POLICY,
       };
     }
-    const localPolicy = settings?.mtalkHubRoutingLocalPolicy ?? null;
     return {
       settings,
       paused,
       fleetConnected: false,
       writable: true,
-      source: (localPolicy ? "local" : "default") as "fleet" | "local" | "default",
+      source: (localPolicy ? "local" : "default") as "local" | "default",
       policy: localPolicy ?? DEFAULT_HUB_ROUTING_POLICY,
     };
   });
@@ -335,7 +412,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     entry: { readonly sourceId: string; readonly url: string; readonly paused: boolean } | null,
     nowIso: string,
   ) => {
-    if (devServerBlocked) return;
+    if (devServerBlocked || !ownersPath) return;
     const current = readOwnersFile(ownersPath);
     const hubs = { ...current.hubs };
     const key = String(port);
@@ -347,13 +424,13 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     writeOwnersFile(ownersPath, { version: 1, updatedAt: nowIso, hubs });
   };
 
-  const pruneRemovedOwnerMarkers = (activePorts: ReadonlySet<string>, nowIso: string) => {
-    if (devServerBlocked) return;
+  const pruneRemovedOwnerMarkers = (keepPorts: ReadonlySet<string>, nowIso: string) => {
+    if (devServerBlocked || !ownersPath) return;
     const current = readOwnersFile(ownersPath);
     let dirty = false;
     const hubs: Record<string, HubRoutingOwnersFile["hubs"][string]> = {};
     for (const [port, entry] of Object.entries(current.hubs)) {
-      if (activePorts.has(port)) {
+      if (keepPorts.has(port)) {
         hubs[port] = entry;
       } else {
         dirty = true;
@@ -364,11 +441,39 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     }
   };
 
+  const isOwnedLoopbackPort = Effect.fn("HubRouting.isOwnedLoopbackPort")(function* (
+    port: number,
+    host: string,
+  ) {
+    const includeIpv6 = host === "localhost" || host === "::1";
+    const owners = yield* ownership.owners(port, { includeIpv6 });
+    return (
+      currentUid !== undefined &&
+      owners !== undefined &&
+      owners.length > 0 &&
+      owners.every((owner) => owner === currentUid)
+    );
+  });
+
   const setKeptForSource = (sourceId: UsageLimitSourceId, ids: ReadonlySet<string>) =>
     Ref.update(keptMapRef, (prev) => {
       const next = new Map(prev);
       if (ids.size === 0) next.delete(sourceId);
       else next.set(sourceId, ids);
+      return next;
+    });
+
+  const clearKeptInStatuses = (sourceId: UsageLimitSourceId, releasedIds: ReadonlySet<string>) =>
+    Ref.update(hubStatusesRef, (prev) => {
+      const existing = prev.get(sourceId);
+      if (!existing || releasedIds.size === 0) return prev;
+      const next = new Map(prev);
+      next.set(sourceId, {
+        ...existing,
+        accounts: existing.accounts.map((account) =>
+          releasedIds.has(account.id) ? { ...account, keptForFable: false } : account,
+        ),
+      });
       return next;
     });
 
@@ -391,11 +496,11 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       if (config.kind !== "cliproxy") continue;
       const sourceId = rawId as UsageLimitSourceId;
       const label = hubSourceLabel(rawId, config);
+      const loopback = normalizedLoopbackEndpoint(config.url);
       if (!config.enabled) {
-        results.push({ sourceId, config, label, eligible: false, reason: "disabled" });
+        results.push({ sourceId, config, label, eligible: false, reason: "disabled", loopback });
         continue;
       }
-      const loopback = normalizedLoopbackEndpoint(config.url);
       if (!loopback) {
         results.push({ sourceId, config, label, eligible: false, reason: "remote" });
         continue;
@@ -409,13 +514,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         results.push({ sourceId, config, label, eligible: false, reason: "dev-server", loopback });
         continue;
       }
-      const includeIpv6 = loopback.host === "localhost" || loopback.host === "::1";
-      const owners = yield* ownership.owners(loopback.port, { includeIpv6 });
-      const ownedByUser =
-        currentUid !== undefined &&
-        owners !== undefined &&
-        owners.length > 0 &&
-        owners.every((owner) => owner === currentUid);
+      const ownedByUser = yield* isOwnedLoopbackPort(loopback.port, loopback.host);
       if (!ownedByUser) {
         results.push({
           sourceId,
@@ -450,14 +549,25 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   const releaseKeepsOnHub = Effect.fn("HubRouting.releaseKeepsOnHub")(function* (
     sourceId: UsageLimitSourceId,
     config: UsageLimitSourceConfig,
-  ) {
+  ): Effect.fn.Return<{
+    readonly ok: boolean;
+    readonly error?: string | undefined;
+    readonly releasedIds: ReadonlySet<string>;
+  }> {
     const managementKey = yield* options.readManagementKey(config);
-    if (!managementKey) return;
+    if (!managementKey) {
+      return { ok: false, error: "No management key configured.", releasedIds: new Set() };
+    }
     const hub: CliproxyHub = { url: config.url, managementKey };
-    const files = yield* options.api
-      .authFiles(hub)
-      .pipe(Effect.orElseSucceed(() => [] as AuthFile[]));
-    const claudeAccounts: HubRoutingInputAccount[] = files
+    const filesResult = yield* options.api.authFiles(hub).pipe(Effect.result);
+    if (filesResult._tag === "Failure") {
+      return {
+        ok: false,
+        error: hubApiErrorDetail(filesResult.failure),
+        releasedIds: new Set(),
+      };
+    }
+    const claudeAccounts: HubRoutingInputAccount[] = filesResult.success
       .filter(
         (file): file is AuthFile & { readonly provider: "claude" } =>
           isConfigurableRoutableAccount(file) && file.provider === "claude",
@@ -477,19 +587,51 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     const toRelease = planHubReleaseAllKeeps(claudeAccounts);
     if (toRelease.length === 0) {
       yield* setKeptForSource(sourceId, new Set());
-      return;
+      return { ok: true, releasedIds: new Set() };
     }
+
+    const releasedIds = new Set<string>();
+    const remainingKept = new Set<string>();
+    let releaseError: string | undefined;
+
     yield* options.lock.withPermits(1)(
       Effect.gen(function* () {
         for (const entry of toRelease) {
-          yield* options.api
+          const res = yield* options.api
             .setAccountFields(hub, entry.name, { excluded_models: null })
-            .pipe(Effect.ignoreCause({ log: true }));
+            .pipe(Effect.result);
+          if (res._tag === "Success") {
+            releasedIds.add(entry.id);
+          } else {
+            remainingKept.add(entry.id);
+            releaseError = res.failure.detail;
+          }
         }
-        yield* setKeptForSource(sourceId, new Set());
-        yield* options.changed(sourceId, config).pipe(Effect.ignoreCause({ log: true }));
+        yield* setKeptForSource(sourceId, remainingKept);
+        if (releasedIds.size > 0) {
+          const patch = new Map(
+            [...releasedIds].map((id) => [id, { keptForFable: false }] as const),
+          );
+          yield* options.patchLocalStates(sourceId, patch).pipe(Effect.ignoreCause({ log: true }));
+        }
       }),
     );
+
+    yield* clearKeptInStatuses(sourceId, releasedIds);
+    if (releasedIds.size > 0) {
+      const rereadStartedAtIso = DateTime.formatIso(yield* DateTime.now);
+      const reread = yield* options.api.readAccounts(hub).pipe(Effect.result);
+      if (reread._tag === "Success") {
+        yield* options
+          .publishSourceSnapshot(sourceId, config, reread.success, rereadStartedAtIso)
+          .pipe(Effect.ignoreCause({ log: true }));
+      }
+    }
+    return {
+      ok: releaseError === undefined,
+      ...(releaseError ? { error: releaseError } : {}),
+      releasedIds,
+    };
   });
 
   const routeSingleHub = Effect.fn("HubRouting.routeSingleHub")(function* (input: {
@@ -497,9 +639,11 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     readonly config: UsageLimitSourceConfig;
     readonly label: string;
     readonly port: number;
+    readonly host: string;
     readonly policy: HubRoutingPolicy;
     readonly nowMs: number;
     readonly nowIso: string;
+    readonly previousStatus: HubRoutingSourceStatus | undefined;
   }): Effect.fn.Return<HubRoutingSourceStatus> {
     const managementKey = yield* options.readManagementKey(input.config);
     if (!managementKey) {
@@ -509,8 +653,11 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         url: input.config.url,
         eligible: true,
         lastError: "No management key configured.",
+        ...(input.previousStatus?.appliedPolicySavedAt
+          ? { appliedPolicySavedAt: input.previousStatus.appliedPolicySavedAt }
+          : {}),
         warnings: [],
-        accounts: [],
+        accounts: input.previousStatus?.accounts ?? [],
       };
     }
     const hub: CliproxyHub = { url: input.config.url, managementKey };
@@ -521,9 +668,12 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         label: input.label,
         url: input.config.url,
         eligible: true,
-        lastError: filesResult.failure.detail,
+        lastError: hubApiErrorDetail(filesResult.failure),
+        ...(input.previousStatus?.appliedPolicySavedAt
+          ? { appliedPolicySavedAt: input.previousStatus.appliedPolicySavedAt }
+          : {}),
         warnings: [],
-        accounts: [],
+        accounts: input.previousStatus?.accounts ?? [],
       };
     }
     const files = filesResult.success;
@@ -542,32 +692,46 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         label: file.email ?? file.name ?? file.id,
       }));
 
-    // Reuse cached snapshot readings only when every configurable account has a fresh checkedAt.
+    // Reuse cached snapshot readings only when endpoint & account identity match and checkedAt is fresh.
+    const expectedEndpoint = hubEndpointOf(input.config.url);
     const snapshots = yield* options.getSnapshots;
-    const currentSnapshot = snapshots.find((snapshot) => snapshot.id === input.sourceId);
+    const currentSnapshot = snapshots.find(
+      (snapshot) =>
+        snapshot.id === input.sourceId &&
+        expectedEndpoint !== null &&
+        snapshot.endpoint === expectedEndpoint,
+    );
     const snapshotAccounts = new Map(
       (currentSnapshot?.accounts ?? []).map((account) => [account.id, account]),
     );
     const needsLiveRead = configurable.some((file) =>
-      accountReadingNeedsRefresh(snapshotAccounts.get(file.id), input.nowMs),
+      accountReadingNeedsRefresh(snapshotAccounts.get(file.id), file, input.nowMs),
     );
 
     let liveAccounts = snapshotAccounts;
     if (needsLiveRead && configurable.length > 0) {
+      const readStartedAtIso = DateTime.formatIso(yield* DateTime.now);
       const readResult = yield* options.api.readAccounts(hub).pipe(Effect.result);
       if (readResult._tag === "Success") {
         liveAccounts = new Map(readResult.success.accounts.map((account) => [account.id, account]));
         yield* options
-          .publishSourceSnapshot(input.sourceId, input.config, readResult.success)
+          .publishSourceSnapshot(input.sourceId, input.config, readResult.success, readStartedAtIso)
           .pipe(Effect.ignoreCause({ log: true }));
       }
     }
 
+    const initialExcluded = new Map<string, readonly string[] | undefined>();
+    const initialPriority = new Map<string, number>();
     const plannerInputs: HubRoutingInputAccount[] = configurable.map((file) => {
-      const reading = liveAccounts.get(file.id);
+      const rawReading = liveAccounts.get(file.id);
+      const reading = readingMatchesAccount(rawReading, file) ? rawReading : undefined;
       const { weekly: liveWeekly, fableUsedFraction } = extractLiveWeeklyAndFable(reading);
       const fallbackWeekly = liveWeekly ?? extractWeeklyFromAuthFile(file);
       const workspaceId = file.id_token?.chatgpt_account_id?.trim() || undefined;
+      const excluded = file.provider === "claude" ? readLocalExcludedModels(file.path) : undefined;
+      const priority = numericField(file.priority);
+      initialExcluded.set(file.id, excluded);
+      initialPriority.set(file.id, priority);
       return {
         id: file.id,
         name: file.name ?? file.id,
@@ -575,13 +739,13 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         email: file.email,
         workspaceId,
         tag: workspaceId?.slice(0, 8),
-        currentPriority: numericField(file.priority),
+        currentPriority: priority,
         disabled: file.disabled ?? false,
         unavailable: file.unavailable === true,
         cooldowns: parseCooldowns(file.cooldowns),
         weekly: fallbackWeekly,
         fableUsedFraction,
-        excludedModels: file.provider === "claude" ? readLocalExcludedModels(file.path) : undefined,
+        excludedModels: excluded,
       };
     });
 
@@ -592,38 +756,125 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       nowMs: input.nowMs,
     });
 
+    const confirmedPriority = new Map<string, number>(initialPriority);
+    const confirmedKept = new Map<string, boolean>(
+      configurable.map((file) => [
+        file.id,
+        file.provider === "claude" && isNotFableExclusions(initialExcluded.get(file.id)),
+      ]),
+    );
+
     let writeError: string | undefined;
-    if (plan.writes.length > 0) {
-      yield* options.lock.withPermits(1)(
-        Effect.gen(function* () {
-          for (const write of plan.writes) {
-            const res = yield* options.api
-              .setAccountFields(hub, write.name, {
-                ...(write.priority !== undefined ? { priority: write.priority } : {}),
-                ...(write.excludedModels !== undefined
-                  ? { excluded_models: write.excludedModels }
-                  : {}),
-              })
-              .pipe(Effect.result);
-            if (res._tag === "Failure") {
-              writeError = res.failure.detail;
+    let exclusionsMutated = false;
+    let abortedBecauseChanged = false;
+
+    yield* options.lock.withPermits(1)(
+      Effect.gen(function* () {
+        // Revalidate settings inside refreshLock before writing so a source removed/disabled/moved during live reads is never mutated.
+        const freshSettings = yield* settingsService.getSettings.pipe(
+          Effect.orElseSucceed((): ServerSettings | null => null),
+        );
+        const freshConfig = freshSettings?.usageLimitSources[input.sourceId];
+        if (
+          !freshSettings ||
+          freshSettings.mtalkHubRoutingPaused ||
+          !freshConfig ||
+          !freshConfig.enabled ||
+          freshConfig.kind !== "cliproxy" ||
+          hubEndpointOf(freshConfig.url) !== expectedEndpoint
+        ) {
+          abortedBecauseChanged = true;
+          return;
+        }
+
+        const localPatch = new Map<
+          string,
+          { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
+        >();
+
+        for (const write of plan.writes) {
+          const res = yield* options.api
+            .setAccountFields(hub, write.name, {
+              ...(write.priority !== undefined ? { priority: write.priority } : {}),
+              ...(write.excludedModels !== undefined
+                ? { excluded_models: write.excludedModels }
+                : {}),
+            })
+            .pipe(Effect.result);
+          if (res._tag === "Success") {
+            const nextPriority = write.priority ?? confirmedPriority.get(write.id);
+            const nextKept =
+              write.excludedModels !== undefined
+                ? write.excludedModels !== null
+                : confirmedKept.get(write.id);
+            if (write.priority !== undefined) confirmedPriority.set(write.id, write.priority);
+            if (write.excludedModels !== undefined) {
+              exclusionsMutated = true;
+              confirmedKept.set(write.id, write.excludedModels !== null);
             }
+            localPatch.set(write.id, {
+              ...(nextPriority !== undefined ? { priority: nextPriority } : {}),
+              ...(write.provider === "claude" ? { keptForFable: nextKept === true } : {}),
+            });
+          } else {
+            writeError = res.failure.detail;
           }
-          const keptIds = new Set(
-            plan.accounts.filter((entry) => entry.keptForFable).map((entry) => entry.id),
-          );
-          yield* setKeptForSource(input.sourceId, keptIds);
+        }
+
+        const prevKept = (yield* Ref.get(keptMapRef)).get(input.sourceId);
+        // Also ensure zero-write passes annotate already-kept accounts on startup and clear stale keeps.
+        for (const [id, isKept] of confirmedKept) {
+          if (isKept && !localPatch.has(id)) {
+            localPatch.set(id, { keptForFable: true });
+          } else if (!isKept && (prevKept?.has(id) ?? false) && !localPatch.has(id)) {
+            localPatch.set(id, { keptForFable: false });
+          }
+        }
+
+        const keptIds = new Set(
+          [...confirmedKept.entries()].filter(([, isKept]) => isKept).map(([id]) => id),
+        );
+        const keptChanged =
+          (prevKept?.size ?? 0) !== keptIds.size ||
+          [...keptIds].some((id) => !(prevKept?.has(id) ?? false));
+        yield* setKeptForSource(input.sourceId, keptIds);
+
+        if (localPatch.size > 0 || keptChanged) {
           yield* options
-            .changed(input.sourceId, input.config)
+            .patchLocalStates(input.sourceId, localPatch)
             .pipe(Effect.ignoreCause({ log: true }));
-        }),
-      );
-    } else {
-      const keptIds = new Set(
-        plan.accounts.filter((entry) => entry.keptForFable).map((entry) => entry.id),
-      );
-      yield* setKeptForSource(input.sourceId, keptIds);
+        }
+      }),
+    );
+
+    if (exclusionsMutated && !abortedBecauseChanged) {
+      // Refresh model lists outside refreshLock so pooled usage & auto-resume stay accurate after keep/unkeep.
+      const rereadStartedAtIso = DateTime.formatIso(yield* DateTime.now);
+      const reread = yield* options.api.readAccounts(hub).pipe(Effect.result);
+      if (reread._tag === "Success") {
+        yield* options
+          .publishSourceSnapshot(input.sourceId, input.config, reread.success, rereadStartedAtIso)
+          .pipe(Effect.ignoreCause({ log: true }));
+      }
     }
+
+    if (abortedBecauseChanged) {
+      return {
+        sourceId: input.sourceId,
+        label: input.label,
+        url: input.config.url,
+        eligible: false,
+        reason: "disabled",
+        warnings: [],
+        accounts: [],
+      };
+    }
+
+    managedSources.set(input.sourceId, {
+      config: input.config,
+      port: input.port,
+      host: input.host,
+    });
 
     if (!writeError) {
       updateOwnerMarker(
@@ -633,16 +884,26 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       );
     }
 
+    const actualAccounts: HubRoutingAccountStatus[] = plan.accounts.map((entry) => ({
+      ...entry,
+      priority: confirmedPriority.get(entry.id) ?? entry.priority,
+      keptForFable: entry.provider === "claude" ? (confirmedKept.get(entry.id) ?? false) : false,
+    }));
+
+    const appliedPolicySavedAt = writeError
+      ? input.previousStatus?.appliedPolicySavedAt
+      : input.policy.savedAt;
+
     return {
       sourceId: input.sourceId,
       label: input.label,
       url: input.config.url,
       eligible: true,
       lastRunAt: input.nowIso,
-      appliedPolicySavedAt: input.policy.savedAt,
+      ...(appliedPolicySavedAt ? { appliedPolicySavedAt } : {}),
       ...(writeError ? { lastError: writeError } : {}),
       warnings: [...plan.warnings],
-      accounts: [...plan.accounts] as HubRoutingAccountStatus[],
+      accounts: actualAccounts,
     };
   });
 
@@ -655,6 +916,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         const nowMs = DateTime.toEpochMillis(now);
         const nowIso = DateTime.formatIso(now);
         const resolved = yield* resolvePolicyState();
+        prevSettingsSig = settingsRoutingSignature(resolved.settings);
         const sources = resolved.settings?.usageLimitSources ?? {};
         const classified = yield* classifySources(
           sources,
@@ -663,28 +925,63 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         );
 
         const nextStatuses = new Map(yield* Ref.get(hubStatusesRef));
-        const activePorts = new Set<string>();
+        const keepOwnerPorts = new Set<string>();
         const activeSourceIds = new Set<UsageLimitSourceId>();
 
         for (const item of classified) {
           activeSourceIds.add(item.sourceId);
           if (targetSourceId && item.sourceId !== targetSourceId) {
-            if (item.loopback && item.eligible) activePorts.add(String(item.loopback.port));
+            if (
+              item.loopback &&
+              (item.eligible || item.reason === "paused" || item.reason === "ownership-unverified")
+            ) {
+              keepOwnerPorts.add(String(item.loopback.port));
+            }
             continue;
           }
           if (!item.eligible) {
+            let cleanupError: string | undefined;
             if (item.reason === "paused" && item.loopback) {
-              activePorts.add(String(item.loopback.port));
-              yield* releaseKeepsOnHub(item.sourceId, item.config);
-              updateOwnerMarker(
-                item.loopback.port,
-                { sourceId: item.sourceId, url: item.config.url, paused: true },
-                nowIso,
-              );
+              const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
+              if (cleanup.ok) {
+                keepOwnerPorts.add(String(item.loopback.port));
+                updateOwnerMarker(
+                  item.loopback.port,
+                  { sourceId: item.sourceId, url: item.config.url, paused: true },
+                  nowIso,
+                );
+              } else {
+                // Preserve any existing marker on transient auth/network failure without claiming paused=true.
+                keepOwnerPorts.add(String(item.loopback.port));
+                cleanupError = cleanup.error;
+              }
             } else if (item.reason === "policy-disabled" && item.loopback) {
-              yield* releaseKeepsOnHub(item.sourceId, item.config);
+              const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
+              if (!cleanup.ok) cleanupError = cleanup.error;
+              managedSources.delete(item.sourceId);
             } else if (item.reason === "disabled") {
+              const prevManaged = managedSources.get(item.sourceId);
+              const candidateLoopback =
+                item.loopback ??
+                (prevManaged ? normalizedLoopbackEndpoint(prevManaged.config.url) : null);
+              if (!devServerBlocked && candidateLoopback) {
+                const owned = yield* isOwnedLoopbackPort(
+                  candidateLoopback.port,
+                  candidateLoopback.host,
+                );
+                if (owned) {
+                  const cleanup = yield* releaseKeepsOnHub(
+                    item.sourceId,
+                    prevManaged?.config ?? item.config,
+                  );
+                  if (!cleanup.ok) cleanupError = cleanup.error;
+                }
+              }
+              managedSources.delete(item.sourceId);
               yield* setKeptForSource(item.sourceId, new Set());
+            } else if (item.reason === "ownership-unverified" && item.loopback) {
+              // Keep existing marker during transient hub restarts / lsof hiccups so legacy script doesn't race.
+              keepOwnerPorts.add(String(item.loopback.port));
             }
             nextStatuses.set(item.sourceId, {
               sourceId: item.sourceId,
@@ -692,29 +989,46 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
               url: item.config.url,
               eligible: false,
               ...(item.reason ? { reason: item.reason } : {}),
+              ...(cleanupError ? { lastError: cleanupError } : {}),
               warnings: [],
               accounts: [],
             });
             continue;
           }
-          activePorts.add(String(item.loopback!.port));
+          keepOwnerPorts.add(String(item.loopback!.port));
           const status = yield* routeSingleHub({
             sourceId: item.sourceId,
             config: item.config,
             label: item.label,
             port: item.loopback!.port,
+            host: item.loopback!.host,
             policy: resolved.policy,
             nowMs,
             nowIso,
+            previousStatus: nextStatuses.get(item.sourceId),
           });
           nextStatuses.set(item.sourceId, status);
         }
 
         if (!targetSourceId) {
+          // Release keeps for any previously managed hub source that was removed from settings.
+          for (const [removedId, prev] of managedSources) {
+            if (activeSourceIds.has(removedId)) continue;
+            if (!devServerBlocked) {
+              const owned = yield* isOwnedLoopbackPort(prev.port, prev.host);
+              if (owned) {
+                yield* releaseKeepsOnHub(removedId, prev.config).pipe(
+                  Effect.ignoreCause({ log: true }),
+                );
+              }
+            }
+            managedSources.delete(removedId);
+            yield* setKeptForSource(removedId, new Set());
+          }
           for (const key of nextStatuses.keys()) {
             if (!activeSourceIds.has(key)) nextStatuses.delete(key);
           }
-          pruneRemovedOwnerMarkers(activePorts, nowIso);
+          pruneRemovedOwnerMarkers(keepOwnerPorts, nowIso);
           lastFullAtMs = nowMs;
           lastQuickAtMs = nowMs;
         }
@@ -733,13 +1047,19 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           if (!targetOrigin) lastQuickAtMs = nowMs;
           return false;
         }
+        const targetNormalized = targetOrigin ? normalizedLoopbackEndpoint(targetOrigin) : null;
         const sources = resolved.settings?.usageLimitSources ?? {};
         const classified = yield* classifySources(sources, true, false);
         let releasedAny = false;
 
         for (const item of classified) {
           if (!item.eligible || !item.loopback) continue;
-          if (targetOrigin && item.loopback.origin !== targetOrigin) continue;
+          if (targetOrigin) {
+            const matches =
+              item.loopback.origin === targetOrigin ||
+              (targetNormalized !== null && item.loopback.port === targetNormalized.port);
+            if (!matches) continue;
+          }
           const managementKey = yield* options.readManagementKey(item.config);
           if (!managementKey) continue;
           const hub: CliproxyHub = { url: item.config.url, managementKey };
@@ -767,9 +1087,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           const toRelease = planHubQuickUnkeep(claudeAccounts, nowMs);
           if (toRelease.length === 0) continue;
 
+          const releasedIds = new Set<string>();
           yield* options.lock.withPermits(1)(
             Effect.gen(function* () {
-              const releasedIds = new Set<string>();
               for (const entry of toRelease) {
                 const res = yield* options.api
                   .setAccountFields(hub, entry.name, { excluded_models: null })
@@ -788,12 +1108,18 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                   else next.set(item.sourceId, existing);
                   return next;
                 });
+                const patch = new Map(
+                  [...releasedIds].map((id) => [id, { keptForFable: false }] as const),
+                );
                 yield* options
-                  .changed(item.sourceId, item.config)
+                  .patchLocalStates(item.sourceId, patch)
                   .pipe(Effect.ignoreCause({ log: true }));
               }
             }),
           );
+          if (releasedIds.size > 0) {
+            yield* clearKeptInStatuses(item.sourceId, releasedIds);
+          }
         }
 
         if (!targetOrigin) lastQuickAtMs = nowMs;
@@ -858,17 +1184,19 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     };
 
     if (resolved.fleetConnected && Option.isSome(fleetProfile)) {
-      yield* fleetProfile.value
+      const saved = yield* fleetProfile.value
         .saveHubRoutingPolicy(nextPolicy)
         .pipe(Effect.mapError((error) => new HubRoutingError({ message: error.message })));
+      lastSyncedFleetSavedAt = saved.savedAt;
     } else {
-      yield* settingsService
+      const updated = yield* settingsService
         .updateSettings({ mtalkHubRoutingLocalPolicy: nextPolicy })
         .pipe(
           Effect.mapError(
             () => new HubRoutingError({ message: "Could not save local routing policy." }),
           ),
         );
+      prevSettingsSig = settingsRoutingSignature(updated);
     }
 
     yield* runFullPass().pipe(Effect.ignoreCause({ log: true }));
@@ -931,18 +1259,23 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       );
     }
 
-    // Synced fleet hub-routing.json change: apply immediately on every Mac.
+    // Synced fleet hub-routing.json change (including sign-out to null): apply immediately.
     if (Option.isSome(fleetProfile)) {
-      let lastSyncedSavedAt: string | null = null;
+      const initialFleet = yield* fleetProfile.value.hubRoutingState.pipe(
+        Effect.orElseSucceed(() => ({
+          policy: null as HubRoutingPolicy | null,
+          fleetConnected: false,
+          writable: false,
+        })),
+      );
+      lastSyncedFleetSavedAt = initialFleet.policy?.savedAt ?? null;
       yield* fleetProfile.value.hubRoutingChanges.pipe(
         Stream.runForEach((report) =>
           Effect.gen(function* () {
             const savedAt = report.policy?.savedAt ?? null;
-            if (savedAt === lastSyncedSavedAt) return;
-            lastSyncedSavedAt = savedAt;
-            if (savedAt !== null) {
-              yield* runFullPass();
-            }
+            if (savedAt === lastSyncedFleetSavedAt) return;
+            lastSyncedFleetSavedAt = savedAt;
+            yield* runFullPass();
           }).pipe(Effect.ignoreCause({ log: true })),
         ),
         Effect.forkScoped,
@@ -951,21 +1284,12 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
 
     // Settings change (pause toggle, local policy, or source enabled/removed): apply/clean up immediately.
     const settingsChanges = yield* settingsService.subscribeChanges;
-    let prevSignature = "";
     yield* settingsChanges.pipe(
-      Stream.map((settings) =>
-        JSON.stringify({
-          paused: settings.mtalkHubRoutingPaused,
-          local: settings.mtalkHubRoutingLocalPolicy?.savedAt ?? null,
-          sources: Object.entries(settings.usageLimitSources)
-            .filter(([, value]) => value.kind === "cliproxy")
-            .map(([id, value]) => [id, value.enabled, value.url]),
-        }),
-      ),
+      Stream.map(settingsRoutingSignature),
       Stream.runForEach((signature) =>
         Effect.gen(function* () {
-          if (signature === prevSignature) return;
-          prevSignature = signature;
+          if (signature === prevSettingsSig) return;
+          prevSettingsSig = signature;
           yield* runFullPass();
         }).pipe(Effect.ignoreCause({ log: true })),
       ),

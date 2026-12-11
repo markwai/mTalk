@@ -208,6 +208,8 @@ function HubAccounts({
   const [routingSnapshot, setRoutingSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const pollingRef = useRef(false);
+  const loadSeqRef = useRef(0);
+  const lastSourceCheckedAtRef = useRef<string | undefined>(undefined);
   const formatTime = useHubTimeFormatter();
   const [blocked, setBlocked] = useState(false);
   const [pollError, setPollError] = useState<string | null>(null);
@@ -217,10 +219,12 @@ function HubAccounts({
   const clockMinute = useNowMinute();
   const now = Date.parse(`${clockMinute}:00Z`);
   const load = useStableCallback(async () => {
+    const seq = ++loadSeqRef.current;
     const [result, routingResult] = await Promise.all([
       read({ environmentId, input: { sourceId } }),
       routingSupported ? readRouting({ environmentId, input: undefined }) : Promise.resolve(null),
     ]);
+    if (seq !== loadSeqRef.current) return;
     setError(usageCommandError(result, m));
     setBlocked(result._tag !== "Success");
     if (result._tag === "Success") {
@@ -236,6 +240,19 @@ function HubAccounts({
   useEffect(() => {
     void load();
   }, [load]);
+  const selectedSourceCheckedAt = config?.usageLimitSources?.find(
+    (source) => source.id === sourceId,
+  )?.checkedAt;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes account priorities and badges when background routing updates the hub snapshot
+  useEffect(() => {
+    if (lastSourceCheckedAtRef.current === undefined) {
+      lastSourceCheckedAtRef.current = selectedSourceCheckedAt;
+      return;
+    }
+    if (selectedSourceCheckedAt === lastSourceCheckedAtRef.current) return;
+    lastSourceCheckedAtRef.current = selectedSourceCheckedAt;
+    if (!busy) void load();
+  }, [selectedSourceCheckedAt, busy, load]);
   const run = useStableCallback(async (input: HubAccountsCommand) => {
     const polling = input.action === "status";
     if (!polling) {

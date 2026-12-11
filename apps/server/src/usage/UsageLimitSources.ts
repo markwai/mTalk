@@ -210,6 +210,7 @@ function missingManagementKey(config: UsageLimitSourceConfig): string {
 
 /** @public */
 export const make = Effect.gen(function* () {
+  const scope = yield* Effect.scope;
   const api = yield* makeCliproxyApi;
   const http = yield* HttpClient.HttpClient;
   const settingsService = yield* Settings.ServerSettingsService;
@@ -417,21 +418,89 @@ export const make = Effect.gen(function* () {
     );
   });
 
+  const publishRoutingRead = Effect.fn("UsageLimitSources.publishRoutingRead")(function* (
+    id: UsageLimitSourceId,
+    config: UsageLimitSourceConfig,
+    result: Effect.Success<ReturnType<typeof api.readAccounts>>,
+    readStartedAtIso: string,
+  ) {
+    const settings = yield* settingsService.getSettings.pipe(
+      Effect.orElseSucceed((): ServerSettings | null => null),
+    );
+    const currentConfig = settings?.usageLimitSources[id];
+    const currentUrl = currentConfig ? URL.parse(currentConfig.url) : null;
+    const readUrl = URL.parse(config.url);
+    if (
+      !currentConfig?.enabled ||
+      currentConfig.kind !== "cliproxy" ||
+      !currentUrl ||
+      !readUrl ||
+      hubEndpoint(currentUrl) !== hubEndpoint(readUrl)
+    ) {
+      return;
+    }
+    const previous = yield* Ref.get(stateRef);
+    const existing = previous.find((source) => source.id === id);
+    const readStartedMs = Date.parse(readStartedAtIso);
+    const existingMs = existing ? Date.parse(existing.checkedAt) : Number.NEGATIVE_INFINITY;
+    if (
+      existing &&
+      existing.endpoint === hubEndpoint(readUrl) &&
+      Number.isFinite(readStartedMs) &&
+      Number.isFinite(existingMs) &&
+      existingMs > readStartedMs
+    ) {
+      return;
+    }
+    const snapshot = yield* buildCliproxySnapshot(id, currentConfig, result);
+    const merged = keepLastGoodReadings(previous, [snapshot])[0] ?? snapshot;
+    yield* publish(
+      previous.some((source) => source.id === id)
+        ? previous.map((source) => (source.id === id ? merged : source))
+        : [...previous, merged],
+    );
+  }, refreshLock.withPermits(1));
+
+  // Called while the caller already holds refreshLock; updates in-memory states without network I/O.
+  const patchLocalStates = Effect.fn("UsageLimitSources.patchLocalStates")(function* (
+    id: UsageLimitSourceId,
+    updates: ReadonlyMap<
+      string,
+      { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
+    >,
+  ) {
+    if (updates.size === 0) return;
+    const previous = yield* Ref.get(stateRef);
+    const existing = previous.find((source) => source.id === id);
+    if (!existing?.hubAccountStates) return;
+    const checkedAt = DateTime.formatIso(yield* DateTime.now);
+    const nextStates = existing.hubAccountStates.map((state) => {
+      const patch = updates.get(state.id);
+      if (!patch) return state;
+      return {
+        ...state,
+        ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
+        ...(patch.keptForFable !== undefined
+          ? patch.keptForFable
+            ? { keptForFable: true }
+            : { keptForFable: undefined }
+          : {}),
+      };
+    });
+    yield* publish(
+      previous.map((source) =>
+        source.id === id ? { ...source, checkedAt, hubAccountStates: nextStates } : source,
+      ),
+    );
+  });
+
   const hubRouting = yield* makeHubRouting({
     api,
     lock: refreshLock,
     readManagementKey,
     getSnapshots: Ref.get(stateRef),
-    publishSourceSnapshot: Effect.fn("UsageLimitSources.publishRoutingRead")(
-      function* (id, config, result) {
-        const snapshot = yield* buildCliproxySnapshot(id, config, result);
-        yield* publishOneSource(id, snapshot);
-      },
-    ),
-    changed: Effect.fn("UsageLimitSources.hubRoutingChanged")(function* (id, config) {
-      const snapshot = yield* readSource(id, config);
-      yield* publishOneSource(id, snapshot);
-    }),
+    publishSourceSnapshot: publishRoutingRead,
+    patchLocalStates,
   });
   annotateHubStates = hubRouting.annotateHubStates;
 
@@ -444,7 +513,7 @@ export const make = Effect.gen(function* () {
       // Fork outside refreshLock so HubAccounts never deadlocks waiting on routing writes.
       yield* hubRouting
         .runFullPass(id)
-        .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach, Effect.asVoid);
+        .pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope), Effect.asVoid);
     }),
   });
 

@@ -1034,3 +1034,71 @@ it.effect("requires both provider and settings permissions for hub account comma
     expect(handled).toBe(1);
   }),
 );
+
+it.effect("requires both provider and settings permissions for hub routing save and run", () =>
+  Effect.gen(function* () {
+    const kept = new Set<string>([WS_METHODS.mtalkHubRoutingSave, WS_METHODS.mtalkHubRoutingRun]);
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (
+          tag,
+        ): tag is Exclude<
+          keyof typeof RPC_REQUIRED_SCOPES,
+          typeof WS_METHODS.mtalkHubRoutingSave | typeof WS_METHODS.mtalkHubRoutingRun
+        > => !kept.has(tag),
+      ),
+    );
+    let handled = 0;
+    const emptySnapshot = {
+      policy: {
+        version: 1 as const,
+        enabled: true,
+        tiers: { claude: [], codex: [] },
+        fableReserve: true,
+        savedAt: "2026-01-01T00:00:00.000Z",
+      },
+      source: "local" as const,
+      fleetConnected: false,
+      writable: true,
+      paused: false,
+      devServerBlocked: false,
+      hubs: [],
+    };
+    const handlers = group.toLayer({
+      [WS_METHODS.mtalkHubRoutingSave]: () =>
+        Effect.sync(() => {
+          handled += 1;
+          return emptySnapshot;
+        }),
+      [WS_METHODS.mtalkHubRoutingRun]: () =>
+        Effect.sync(() => {
+          handled += 1;
+          return emptySnapshot;
+        }),
+    });
+    const saveInput = {
+      enabled: true,
+      tiers: { claude: [], codex: [] },
+      fableReserve: true,
+    };
+    for (const scopes of [[AuthProvidersManageScope], [AuthSettingsWriteScope]] as const) {
+      const client = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(Layer.mergeAll(handlers, RpcAuthorization.layer(scopes))),
+      );
+      yield* client[WS_METHODS.mtalkHubRoutingSave](saveInput).pipe(Effect.flip);
+      yield* client[WS_METHODS.mtalkHubRoutingRun]({}).pipe(Effect.flip);
+    }
+    expect(handled).toBe(0);
+    const owner = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          handlers,
+          RpcAuthorization.layer([AuthProvidersManageScope, AuthSettingsWriteScope]),
+        ),
+      ),
+    );
+    yield* owner[WS_METHODS.mtalkHubRoutingSave](saveInput);
+    yield* owner[WS_METHODS.mtalkHubRoutingRun]({});
+    expect(handled).toBe(2);
+  }),
+);

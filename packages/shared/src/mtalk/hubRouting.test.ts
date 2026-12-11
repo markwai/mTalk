@@ -40,7 +40,18 @@ describe("hubRouting pattern matching", () => {
     expect(matchesHubRoutingPattern("dev*", id)).toBe(false);
     expect(matchesHubRoutingPattern("*@hamming.ai", id)).toBe(true);
     expect(matchesHubRoutingPattern("*@gmail.com", id)).toBe(false);
+    // Patterns without '@' match only the local part, filename, workspace, or tag—not the domain.
+    expect(
+      matchesHubRoutingPattern("*hamming*", { name: "dev1.json", email: "dev1@hamming.ai" }),
+    ).toBe(false);
     expect(matchesHubRoutingPattern("ws-9988*", id)).toBe(true);
+    // Repeated wildcards never cause catastrophic backtracking.
+    expect(
+      matchesHubRoutingPattern(`${"*".repeat(40)}x`, {
+        name: "a".repeat(200),
+        email: `${"a".repeat(100)}@example.com`,
+      }),
+    ).toBe(false);
     expect(matchHubRoutingTier(["dev*", "mark*"], id)).toEqual({ index: 1, pattern: "mark*" });
     expect(matchHubRoutingTier(["dev*"], id)).toEqual({ index: 1, pattern: null });
   });

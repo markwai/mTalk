@@ -1002,27 +1002,35 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
   const saveHubRoutingPolicy: FleetProfileServiceShape["saveHubRoutingPolicy"] = Effect.fn(
     "FleetProfileService.saveHubRoutingPolicy",
   )(function* (policy) {
+    const saveAuthGeneration = authGeneration;
     const accessToken = yield* getValidAccessToken();
     const state = yield* SubscriptionRef.get(stateRef);
-    if (!accessToken || !state.configRepo) {
+    if (!accessToken || !state.configRepo || state.removedFromFleet) {
       return yield* new MtalkRemoteError({
         message: "Sign in to GitHub and select a config repository first.",
       });
     }
+    const repo = state.configRepo;
     const saved = yield* Effect.tryPromise({
-      try: () =>
-        saveHubRoutingFile(
-          { accessToken, owner: state.configRepo!.owner, repo: state.configRepo!.repo },
-          policy,
-        ),
+      try: () => saveHubRoutingFile({ accessToken, owner: repo.owner, repo: repo.repo }, policy),
       catch: (cause) =>
         new MtalkRemoteError({ message: cause instanceof Error ? cause.message : String(cause) }),
     });
-    yield* persistState((prev) => ({
-      ...prev,
-      hubRoutingPolicy: newerHubRoutingPolicy(prev.hubRoutingPolicy, saved),
-      lastSyncError: null,
-    }));
+    yield* persistState((prev) => {
+      if (
+        authGeneration !== saveAuthGeneration ||
+        prev.ownerGithubId !== state.ownerGithubId ||
+        prev.configRepo?.fullName !== repo.fullName ||
+        prev.removedFromFleet
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        hubRoutingPolicy: newerHubRoutingPolicy(prev.hubRoutingPolicy, saved),
+        lastSyncError: null,
+      };
+    });
     return saved;
   });
 
@@ -1441,14 +1449,11 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         readStoredTokens().pipe(
           Effect.map((tokens): HubRoutingFleetReport => {
             const fleetConnected =
-              tokens !== null &&
-              state.ownerGithubId !== null &&
-              state.configRepo !== null &&
-              !state.removedFromFleet;
+              state.ownerGithubId !== null && state.configRepo !== null && !state.removedFromFleet;
             return {
               policy: fleetConnected ? state.hubRoutingPolicy : null,
               fleetConnected,
-              writable: fleetConnected,
+              writable: fleetConnected && tokens !== null,
             };
           }),
         ),
@@ -1459,14 +1464,11 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         readStoredTokens().pipe(
           Effect.map((tokens): HubRoutingFleetReport => {
             const fleetConnected =
-              tokens !== null &&
-              state.ownerGithubId !== null &&
-              state.configRepo !== null &&
-              !state.removedFromFleet;
+              state.ownerGithubId !== null && state.configRepo !== null && !state.removedFromFleet;
             return {
               policy: fleetConnected ? state.hubRoutingPolicy : null,
               fleetConnected,
-              writable: fleetConnected,
+              writable: fleetConnected && tokens !== null,
             };
           }),
         ),

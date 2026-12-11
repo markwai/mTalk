@@ -28,6 +28,7 @@ export function previewAccountsFromStates(
   const result: HubRoutingPreviewAccount[] = [];
   for (const state of states) {
     if (state.disabled) continue;
+    if (state.driver !== "claudeAgent" && state.driver !== "codex") continue;
     const provider: HubRoutingProvider = state.driver === "claudeAgent" ? "claude" : "codex";
     const key = `${provider}:${state.id}`;
     if (seen.has(key)) continue;

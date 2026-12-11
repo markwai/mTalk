@@ -10,7 +10,7 @@ import {
 import type { EnvironmentId, HubRoutingProvider, HubRoutingSnapshot } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Switch } from "../../components/ui/switch";
@@ -183,6 +183,14 @@ export function HubRoutingSettings({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const dirtyRef = useRef(false);
+  const loadSeqRef = useRef(0);
+  const lastSourcesKeyRef = useRef<string | null>(null);
+
+  const markDirty = useStableCallback((next: boolean) => {
+    dirtyRef.current = next;
+    setDirty(next);
+  });
 
   const supported = supportsHubRouting(config);
 
@@ -192,14 +200,20 @@ export function HubRoutingSettings({
     setFableReserve(next.policy.fableReserve);
     setClaudeTiers(next.policy.tiers.claude);
     setCodexTiers(next.policy.tiers.codex);
-    setDirty(false);
+    markDirty(false);
   });
 
-  const load = useStableCallback(async () => {
+  const load = useStableCallback(async (options?: { readonly preserveDraft?: boolean }) => {
     if (!supported) return;
+    const seq = ++loadSeqRef.current;
     const result = await loadCmd({ environmentId, input: undefined });
+    if (seq !== loadSeqRef.current) return;
     if (result._tag === "Success") {
-      hydrate(result.value);
+      if (options?.preserveDraft && dirtyRef.current) {
+        setSnapshot(result.value);
+      } else {
+        hydrate(result.value);
+      }
       setError(null);
     } else {
       setError(usageCommandError(result, m));
@@ -212,10 +226,34 @@ export function HubRoutingSettings({
     void load();
   }, [supported, load]);
 
+  const sourcesCheckedKey = (config?.usageLimitSources ?? [])
+    .filter((source) => source.kind === "cliproxy")
+    .map((source) => `${source.id}:${source.checkedAt}`)
+    .join("|");
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes routing status when background passes update usage source snapshots
+  useEffect(() => {
+    if (!supported) return;
+    if (lastSourcesKeyRef.current === null) {
+      lastSourcesKeyRef.current = sourcesCheckedKey;
+      return;
+    }
+    if (lastSourcesKeyRef.current === sourcesCheckedKey) return;
+    lastSourcesKeyRef.current = sourcesCheckedKey;
+    void load({ preserveDraft: true });
+  }, [supported, sourcesCheckedKey, load]);
+
   if (!supported) return null;
 
+  const excludedPreviewSources = new Set(
+    (snapshot?.hubs ?? [])
+      .filter((hub) => hub.reason === "remote" || hub.reason === "disabled")
+      .map((hub) => hub.sourceId),
+  );
   const states = (config?.usageLimitSources ?? []).flatMap((source) =>
-    source.kind === "cliproxy" ? (source.hubAccountStates ?? []) : [],
+    source.kind === "cliproxy" && !excludedPreviewSources.has(source.id)
+      ? (source.hubAccountStates ?? [])
+      : [],
   );
   const previewAccounts = previewAccountsFromStates(states);
   const editable = !readOnly && canManage && (snapshot?.writable ?? false);
@@ -271,7 +309,7 @@ export function HubRoutingSettings({
       {
         onSaved: () => {
           setBusy(false);
-          void load();
+          void load({ preserveDraft: true });
         },
         onFailed: () => {
           setBusy(false);
@@ -310,11 +348,17 @@ export function HubRoutingSettings({
             disabled={!editable || busy}
             onCheckedChange={(checked) => {
               setEnabled(checked);
-              setDirty(true);
+              markDirty(true);
             }}
           />
         }
       />
+
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
 
       {snapshot ? (
         <>
@@ -339,7 +383,7 @@ export function HubRoutingSettings({
                 disabled={!editable || busy}
                 onCheckedChange={(checked) => {
                   setFableReserve(checked);
-                  setDirty(true);
+                  markDirty(true);
                 }}
               />
             }
@@ -360,7 +404,7 @@ export function HubRoutingSettings({
               patterns={claudeTiers}
               onChange={(next) => {
                 setClaudeTiers(next);
-                setDirty(true);
+                markDirty(true);
               }}
               previewAccounts={previewAccounts}
               disabled={!editable || busy}
@@ -371,7 +415,7 @@ export function HubRoutingSettings({
               patterns={codexTiers}
               onChange={(next) => {
                 setCodexTiers(next);
-                setDirty(true);
+                markDirty(true);
               }}
               previewAccounts={previewAccounts}
               disabled={!editable || busy}
@@ -384,11 +428,6 @@ export function HubRoutingSettings({
             </p>
           ) : null}
 
-          {error ? (
-            <p role="alert" className="text-xs text-destructive">
-              {error}
-            </p>
-          ) : null}
           {notice ? (
             <p role="status" className="text-xs text-muted-foreground">
               {notice}
