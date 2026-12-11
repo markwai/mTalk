@@ -195,17 +195,17 @@ const DAYLIGHT_DOTS: ReadonlyArray<{
   opacity: number;
   warm?: boolean;
 }> = [
-  { cx: 22, cy: 14, r: 1.5, opacity: 0.9 },
-  { cx: 56, cy: 32, r: 1.0, opacity: 0.68, warm: true },
-  { cx: 88, cy: 11, r: 1.2, opacity: 0.8 },
-  { cx: 118, cy: 26, r: 1.7, opacity: 0.92, warm: true },
-  { cx: 148, cy: 12, r: 1.0, opacity: 0.72 },
-  { cx: 174, cy: 36, r: 1.3, opacity: 0.75 },
-  { cx: 204, cy: 16, r: 1.6, opacity: 0.9, warm: true },
-  { cx: 234, cy: 29, r: 1.1, opacity: 0.7 },
-  { cx: 262, cy: 12, r: 1.4, opacity: 0.86 },
-  { cx: 40, cy: 44, r: 0.95, opacity: 0.58 },
-  { cx: 248, cy: 42, r: 1.0, opacity: 0.6, warm: true },
+  { cx: 22, cy: 14, r: 1.7, opacity: 0.94 },
+  { cx: 56, cy: 32, r: 1.15, opacity: 0.78, warm: true },
+  { cx: 88, cy: 11, r: 1.35, opacity: 0.86 },
+  { cx: 118, cy: 26, r: 1.9, opacity: 0.95, warm: true },
+  { cx: 148, cy: 12, r: 1.15, opacity: 0.8 },
+  { cx: 174, cy: 36, r: 1.45, opacity: 0.82 },
+  { cx: 204, cy: 16, r: 1.8, opacity: 0.94, warm: true },
+  { cx: 234, cy: 29, r: 1.25, opacity: 0.78 },
+  { cx: 262, cy: 12, r: 1.55, opacity: 0.9 },
+  { cx: 40, cy: 44, r: 1.05, opacity: 0.68 },
+  { cx: 248, cy: 42, r: 1.1, opacity: 0.7, warm: true },
 ];
 
 function DaylightSkyArt({ compact = false }: { compact?: boolean }) {
@@ -229,41 +229,55 @@ function DaylightSkyArt({ compact = false }: { compact?: boolean }) {
       <defs>
         <linearGradient
           id={skyId}
-          x1="24"
+          x1="16"
           y1="0"
           x2="288"
           y2="96"
           gradientUnits="userSpaceOnUse"
           spreadMethod="reflect"
         >
-          <stop style={{ stopColor: "var(--stage-day-bottom)" }} />
-          <stop offset="0.5" style={{ stopColor: "var(--stage-day-mid)" }} />
-          <stop offset="1" style={{ stopColor: "var(--stage-day-top)" }} />
+          <stop
+            style={{
+              stopColor: compact ? "var(--stage-day-btn-bottom)" : "var(--stage-day-bottom)",
+            }}
+          />
+          <stop
+            offset="0.52"
+            style={{
+              stopColor: compact ? "var(--stage-day-btn-mid)" : "var(--stage-day-mid)",
+            }}
+          />
+          <stop
+            offset="1"
+            style={{
+              stopColor: compact ? "var(--stage-day-btn-top)" : "var(--stage-day-top)",
+            }}
+          />
         </linearGradient>
         <radialGradient
           id={glowId}
           cx="0"
           cy="0"
           r="1"
-          gradientTransform="translate(244 26) rotate(137) scale(116 78)"
+          gradientTransform="translate(230 20) rotate(140) scale(130 82)"
           gradientUnits="userSpaceOnUse"
         >
-          <stop style={{ stopColor: "var(--stage-day-glow-highlight)" }} stopOpacity="0.22" />
+          <stop style={{ stopColor: "var(--stage-day-glow-highlight)" }} stopOpacity="0.55" />
           <stop
-            offset="0.5"
+            offset="0.55"
             style={{ stopColor: "var(--stage-day-glow-secondary)" }}
-            stopOpacity="0.1"
+            stopOpacity="0.22"
           />
           <stop offset="1" style={{ stopColor: "var(--stage-day-bottom)" }} stopOpacity="0" />
         </radialGradient>
         <linearGradient id={cloudId} x1="0" y1="60" x2="288" y2="96" gradientUnits="userSpaceOnUse">
-          <stop style={{ stopColor: "var(--stage-day-highlight)" }} stopOpacity="0.4" />
+          <stop style={{ stopColor: "var(--stage-day-highlight)" }} stopOpacity="0.65" />
           <stop
             offset="0.52"
             style={{ stopColor: "var(--stage-day-secondary)" }}
-            stopOpacity="0.45"
+            stopOpacity="0.55"
           />
-          <stop offset="1" style={{ stopColor: "var(--stage-day-tertiary)" }} stopOpacity="0.38" />
+          <stop offset="1" style={{ stopColor: "var(--stage-day-tertiary)" }} stopOpacity="0.5" />
         </linearGradient>
         <filter id={softId} x="-24" y="-24" width="336" height="144" filterUnits="userSpaceOnUse">
           <feGaussianBlur stdDeviation="4" />
@@ -272,11 +286,23 @@ function DaylightSkyArt({ compact = false }: { compact?: boolean }) {
           {DAYLIGHT_DOTS.map((dot) => {
             const fill = dot.warm ? "var(--stage-day-dot-soft)" : "var(--stage-day-dot)";
             return (
-              <g key={`${dot.cx}-${dot.cy}`} style={{ fill }}>
+              <g key={`${dot.cx}-${dot.cy}`}>
                 {dot.r >= 1.5 ? (
-                  <circle cx={dot.cx} cy={dot.cy} r={dot.r * 2.1} fillOpacity={dot.opacity * 0.2} />
+                  <circle
+                    cx={dot.cx}
+                    cy={dot.cy}
+                    r={dot.r * 2.2}
+                    style={{ fill: "var(--stage-day-dot-halo)" }}
+                    fillOpacity={dot.opacity * 0.38}
+                  />
                 ) : null}
-                <circle cx={dot.cx} cy={dot.cy} r={dot.r} fillOpacity={dot.opacity} />
+                <circle
+                  cx={dot.cx}
+                  cy={dot.cy}
+                  r={dot.r}
+                  style={{ fill }}
+                  fillOpacity={dot.opacity}
+                />
               </g>
             );
           })}
@@ -300,7 +326,7 @@ function DaylightSkyArt({ compact = false }: { compact?: boolean }) {
         <path
           d="M150 96C151 84 161 75 173 75C176 64 186 57 198 57C210 57 220 64 223 75C231 75 238 80 241 87C250 87 257 91 260 96H150Z"
           fill={`url(#${cloudId})`}
-          fillOpacity="0.8"
+          fillOpacity="0.85"
         />
       </g>
     </svg>

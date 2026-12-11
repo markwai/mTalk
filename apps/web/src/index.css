@@ -784,16 +784,20 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --stage-night-glow-highlight: oklch(0.553749 0.176543 271.958);
     --stage-night-glow-secondary: oklch(0.345571 0.117466 273.568);
     --stage-night-sparkle: oklch(0.880867 0.057747 269.011);
-    --stage-day-top: oklch(0.56 0.13 156);
-    --stage-day-mid: oklch(0.49 0.125 194);
-    --stage-day-bottom: oklch(0.41 0.135 236);
-    --stage-day-highlight: oklch(0.86 0.075 162);
-    --stage-day-secondary: oklch(0.7 0.11 182);
-    --stage-day-tertiary: oklch(0.73 0.115 148);
-    --stage-day-glow-highlight: oklch(0.72 0.1 172);
-    --stage-day-glow-secondary: oklch(0.58 0.11 198);
-    --stage-day-dot: oklch(0.94 0.165 96);
-    --stage-day-dot-soft: oklch(0.9 0.17 88);
+    --stage-day-top: oklch(0.912 0.075 152);
+    --stage-day-mid: oklch(0.882 0.068 186);
+    --stage-day-bottom: oklch(0.842 0.082 232);
+    --stage-day-btn-top: oklch(0.865 0.095 152);
+    --stage-day-btn-mid: oklch(0.835 0.088 186);
+    --stage-day-btn-bottom: oklch(0.79 0.105 232);
+    --stage-day-highlight: oklch(1 0 0);
+    --stage-day-secondary: oklch(0.97 0.025 174);
+    --stage-day-tertiary: oklch(0.98 0.025 152);
+    --stage-day-glow-highlight: oklch(0.98 0.05 98);
+    --stage-day-glow-secondary: oklch(0.9 0.07 174);
+    --stage-day-dot: oklch(0.945 0.145 98);
+    --stage-day-dot-soft: oklch(0.915 0.16 94);
+    --stage-day-dot-halo: oklch(0.97 0.12 98);
   }
 
   * {
@@ -839,10 +843,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     display: none;
   }
 
-  /* Each maintainer palette gives the same line art its own material: rose
-     vellum, forest drafting paper, marine cyanotype, copper, and violet ink.
-     These colors stay deliberately deep at the top edge so the white stage
-     wordmark and controls retain contrast in both appearance modes. */
+  /* Built-in palettes tint the sidebar artwork with their own pigments: deep
+     tones for dark-mode nightly (white ink) and pale washes for light-mode
+     daylight (dark ink). */
   html[data-theme-id="t3-chat"] {
     --stage-art-top: oklch(0.760675 0.141361 348.019);
     --stage-art-mid: oklch(0.588093 0.188832 353.138);
@@ -1000,18 +1003,17 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     html[data-theme-id="ember"],
     html[data-theme-id="iris"]
   ) {
-    --stage-day-top: color-mix(in oklch, var(--stage-art-mid) 85%, var(--stage-art-bottom));
-    --stage-day-mid: color-mix(in oklch, var(--stage-art-mid) 55%, var(--stage-art-bottom));
-    --stage-day-bottom: var(--stage-art-bottom);
-    --stage-day-highlight: var(--stage-art-highlight);
-    --stage-day-secondary: var(--stage-art-secondary);
-    --stage-day-tertiary: var(--stage-art-tertiary);
-    --stage-day-glow-highlight: color-mix(
-      in oklch,
-      var(--stage-art-secondary) 60%,
-      var(--stage-art-mid)
-    );
-    --stage-day-glow-secondary: var(--stage-art-mid);
+    --stage-day-top: color-mix(in oklch, var(--stage-art-top) 30%, white);
+    --stage-day-mid: color-mix(in oklch, var(--stage-art-mid) 28%, white);
+    --stage-day-bottom: color-mix(in oklch, var(--stage-art-mid) 40%, white);
+    --stage-day-btn-top: color-mix(in oklch, var(--stage-art-top) 50%, white);
+    --stage-day-btn-mid: color-mix(in oklch, var(--stage-art-mid) 45%, white);
+    --stage-day-btn-bottom: color-mix(in oklch, var(--stage-art-mid) 58%, white);
+    --stage-day-highlight: oklch(1 0 0);
+    --stage-day-secondary: color-mix(in oklch, var(--stage-art-highlight) 50%, white);
+    --stage-day-tertiary: color-mix(in oklch, var(--stage-art-highlight) 35%, white);
+    --stage-day-glow-highlight: color-mix(in oklch, var(--stage-art-highlight) 55%, white);
+    --stage-day-glow-secondary: color-mix(in oklch, var(--stage-art-secondary) 28%, white);
     --stage-night-glow-highlight: var(--stage-night-highlight);
     --stage-night-glow-secondary: var(--stage-night-secondary);
     --stage-night-sparkle: var(--stage-night-line);

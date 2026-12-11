@@ -399,10 +399,16 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
         <SharedTooltipTrigger
           render={
             <SidebarTrigger
-              variant={isSidebarVisible && stageBackdropVariant ? "media-navigation" : "ghost"}
+              variant={
+                isSidebarVisible && stageBackdropVariant === "nightly"
+                  ? "media-navigation"
+                  : "ghost"
+              }
               className={cn(
                 "pointer-events-auto",
-                isSidebarVisible && stageBackdropVariant && "relative top-auto translate-y-0",
+                isSidebarVisible &&
+                  stageBackdropVariant === "nightly" &&
+                  "relative top-auto translate-y-0",
               )}
               aria-label={gt`Toggle main sidebar`}
             />
