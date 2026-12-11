@@ -8,6 +8,7 @@ import { Platform, ScrollView, type ScrollViewInstance, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineLoadBadgeLine } from "../../mtalk/MachineLoadSummary";
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -124,6 +125,11 @@ export function ThreadMachinePickSheet({ route }: StaticScreenProps<MachinePickT
                   />
                 }
                 description={row.reason ?? (row.linksOnSend ? gt`Links on send` : undefined)}
+                meta={
+                  row.reason === null ? (
+                    <MachineLoadBadgeLine environmentId={row.environmentId} />
+                  ) : undefined
+                }
                 selected={
                   projectFor !== null
                     ? projectFor.environmentId === row.environmentId

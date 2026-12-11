@@ -272,6 +272,11 @@
     " precise de uma atualização para ler threads vinculadas."
   ],
   "7e59fcb08a09e02e": ["Ambientes vinculados está desativado em ", ["via"]],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], " não está mais vinculado a ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Vincule novamente em Configurações → Conexões de ",
@@ -5848,6 +5853,17 @@
   "6cd96f5df77bdddd": "abaixo do ritmo",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% restante"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% em ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " redefinido às ", ["time"], ", sem leitura desde então"],
+  "37666f923f5c0a7b": ["Em ", ["time"]],
+  "b60b78635bffafaa": ["Em ", ["time"], " · ", ["mac"], " inacessível desde ", ["since"]],
+  "0124224f61475edb": ["Em ", ["time"], " · ", ["mac"], " não está conectado"],
+  "d5841ca951e154b3": [
+    "Em ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " pausou as verificações (bloqueado, na bateria ou ocioso)"
+  ],
   "0bb31efa69b62247": "Ver ambiente",
   "f79fceddc0490be3": "Ler threads, status, checkpoints e configuração.",
   "d4d523fadb7d9297": "Operar tarefas",
@@ -6432,6 +6448,8 @@
   "cf32f47ceff3737a": ["Mem ", ["percent"], "%"],
   "3d7a01eaf4bd5f4c": "Disco –",
   "76e2fbdd0af19a6b": [["free"], " livres"],
+  "485f3c4ea11dc75a": "Ocioso",
+  "cc6ad6b467a0dcc3": [["count"], " em execução"],
   "6ee7e8115ea3c968": "Trocar o host de pesquisa?",
   "c45d599e03d272bf": [
     ["host"],
@@ -6440,6 +6458,14 @@
     " começa a espelhá-los do zero."
   ],
   "79f17d010439a5a9": "Tornar host de pesquisa",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6463,6 +6489,7 @@
   "e107903826a07521": "Nunca sincronizado",
   "419309f8a00fca56": ["Sincronizado ", ["synced"]],
   "193f3869a9bd6057": ["Sincronizado ", ["synced"], " · espelhado desde ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "Host de pesquisa",
   "6e7873c9631c9b20": [
     "Host de pesquisa: ",
@@ -6518,6 +6545,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "Remover",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6538,6 +6568,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "Conectando…",
   "54696ff0d5fe1b8e": "Conectar",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6560,6 +6591,16 @@
   ],
   "78a1a02732fc74e8": "Sair",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "d46302eae0e76514": "Estável",
+  "1555f434c773c5f8": "CPU sobrecarregada",
+  "7a5f9cc176777aef": "Pouca memória",
+  "fd3cc74b6b900628": "Disco quase cheio",
+  "797f0b2de6252df8": "E/S de disco travada",
+  "1be91bf8fec4baf0": "CPU elevada",
+  "ffa4192a74b509a6": "Memória elevada",
+  "db63e2b90bb2849f": "Pouco espaço em disco",
+  "a5278f023c9e64c6": "E/S de disco elevada",
   "5c096da59920f00f": "Marcador",
   "f92b4a0c6d770bb0": "Marcador aninhado",
   "28ea3e1a9f9cf7ad": ["Item de lista ", ["n"]],
@@ -7016,7 +7057,6 @@
     "."
   ],
   "25ea9413fd563724": "Falha ao parear com o ambiente.",
-  "795f6b613f378165": "Remover",
   "c90db88f9421b5ae": ["Abrir ", ["account"]],
   "744985ab3a0d1e4e": "Cancelar",
   "819a868b666b7c22": "Remover deste dispositivo?",
@@ -7164,7 +7204,6 @@
   "8ad66136ad90dd4a": "N/D",
   "f3eaa973466fdb02": ["Abrir ", ["app"]],
   "f26da703ea1d3843": "Nenhum limite de assinatura disponível.",
-  "37666f923f5c0a7b": ["Em ", ["time"]],
   "49cdbde045bf626b": ["Toque para conectar no ", ["app"]],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -7623,6 +7662,7 @@
     ]
   ],
   "b76bd86598f18228": "Acessível",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "Nenhum ambiente conectado ainda.",
   "28494052dfb4647a": [
     "Toque em ",
@@ -11321,6 +11361,7 @@
   "409315b93a11c682": "Unidade da duração",
   "5b5b588ee3da3387": "Cancelar adiamento personalizado",
   "0ced932c4cb4e668": ["Escolher ambiente, ", ["label"], ", offline"],
+  "385c20ce3c08a694": ["Escolher ambiente, ", ["label"], ", ", ["load"]],
   "bfb9a8421ee70d25": ["Escolher ambiente, ", ["label"], ", conectado"],
   "df5fdc7a4d8c2be3": [
     "em ",
@@ -13297,15 +13338,20 @@
   "969c6dfdfacd5f51": "Requer atenção",
   "0e36da0aa64af528": [["balance"], " créditos"],
   "cdbc2b213394df54": [["requests"], " solicitações · ", ["failures"], " falhas"],
+  "80dc9f43cb069120": ["Conta em ", ["macs"]],
   "d33ab425ff18035f": ["Em espera até ", ["time"]],
   "1d1ff1445a04f5c0": ["Gerenciar em ", ["hub"], " no ", ["mac"]],
   "5defb8d12d593043": "Erro completo",
+  "d84506957044dd87": "Escolha um host de uso nas Configurações para salvar a ordem das contas.",
+  "b7ab751b843ff425": "Redefinir ordem",
+  "640ef61ba6165793": ["Reordenar ", ["item"]],
   "bdbedf287b518e53": "Definir como host de uso",
   "86e4610e4992f0fb": "Sem host de uso",
   "cdc7a3a82a76aa69": "Conectado deste dispositivo",
   "d9804a767d3ca658": "Não conectado deste dispositivo",
   "01fc9b053ea83a67": "Host de uso",
   "bba2028df2049381": "Nenhuma fonte de uso configurada",
+  "8a69b50605f341b7": "Coletor preferido; outros Macs conectados assumem quando ele está indisponível.",
   "99dc2bc33b72657d": "Contas",
   "c7030296f01d2d14": ["Entre como ", ["account"], "."],
   "433f2748fe544122": ["Aguardando login de ", ["provider"], ". Expira às ", ["time"], "."],
@@ -13341,6 +13387,21 @@
       "v": "v"
     },
     " não está conectado deste dispositivo."
+  ],
+  "467835d8037c5995": [
+    "O host de uso ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ainda não tem um instantâneo coletado. As leituras diretas são exibidas."
+  ],
+  "a4865eb9cdfdeced": [
+    "Host de uso preferido: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1642687e3e11a1b4": "Procurando hubs…",
   "78c569fedb7aa961": "Remover fonte de uso?",
@@ -13548,7 +13609,6 @@
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "O que o agente deve fazer a cada vez?",
   "3c6e7b02cb4c62de": "Prompt",
-  "640ef61ba6165793": ["Reordenar ", ["item"]],
   "cad1b4daa85f3b10": "Filtrar ambientes e projetos das configurações",
   "2cc08647bf57a097": [
     [
@@ -13854,53 +13914,5 @@
   "729aee320c60dae6": "Ocultar todas",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
-  "dd0d13afb0d894f2": [["label"], " redefinido às ", ["time"], ", sem leitura desde então"],
-  "0124224f61475edb": ["Em ", ["time"], " · ", ["mac"], " não está conectado"],
-  "d5841ca951e154b3": [
-    "Em ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " pausou as verificações (bloqueado, na bateria ou ocioso)"
-  ],
-  "b60b78635bffafaa": ["Em ", ["time"], " · ", ["mac"], " inacessível desde ", ["since"]],
-  "80dc9f43cb069120": ["Conta em ", ["macs"]],
-  "8a69b50605f341b7": "Coletor preferido; outros Macs conectados assumem quando ele está indisponível.",
-  "a4865eb9cdfdeced": [
-    "Host de uso preferido: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "467835d8037c5995": [
-    "O host de uso ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ainda não tem um instantâneo coletado. As leituras diretas são exibidas."
-  ],
-  "b7ab751b843ff425": "Redefinir ordem",
-  "d84506957044dd87": "Escolha um host de uso nas Configurações para salvar a ordem das contas.",
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "5d462a08a1760132": "Use automatic search host?",
-  "ffd6a3dd72655ae9": [
-    "If another Mac is chosen automatically, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
-  "e5cbc395206aaa33": "Use automatic",
-  "41c6d3ee349648fe": "Search host (automatic)",
-  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
-  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
-  "f0d321812ac7d718": "Removing…",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
-  "ff1ac38dcb16dfd4": "Linked via fleet"
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
 }

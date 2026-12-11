@@ -4,6 +4,7 @@ import { T, useGT } from "gt-react";
 import type { EnvironmentOption } from "../BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { EnvironmentName } from "../EnvironmentName";
+import { MachineLoadPill } from "../../mtalk/machines/MachineLoadIndicator";
 import type { MachinePickControl } from "./useComposerMachinePick";
 
 /** A machine in the picker: its name, and why it cannot take the thread or that it links on send. */
@@ -11,10 +12,11 @@ export function MachinePickRowBody(props: { readonly row: MachinePickRow }) {
   const gt = useGT();
   const { row } = props;
   return (
-    <span className="flex min-w-0 flex-col gap-0.5">
-      <span className="flex min-w-0 items-center gap-1.5">
+    <span className="flex w-full min-w-0 flex-col gap-0.5">
+      <span className="flex w-full min-w-0 items-center gap-1.5">
         <EnvironmentMachineIcon aria-hidden kind={row.machine} className="size-3 shrink-0" />
-        <EnvironmentName environmentId={row.environmentId} label={row.label} />
+        <EnvironmentName environmentId={row.environmentId} label={row.label} className="flex-1" />
+        <MachineLoadPill environmentId={row.environmentId} />
       </span>
       {row.reason !== null || row.linksOnSend ? (
         <span className="ps-4.5 text-muted-foreground text-xs">
@@ -34,18 +36,23 @@ export function MachinePickCurrentBody(props: {
   const label = props.current?.label ?? gt`This machine`;
   const ambiguous = (props.control.rows ?? []).some((row) => !row.current && row.label === label);
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className="flex w-full min-w-0 items-center gap-1.5">
       <EnvironmentMachineIcon
         aria-hidden
         kind={props.current?.machine ?? "server"}
         className="size-3 shrink-0"
       />
-      <EnvironmentName environmentId={props.current?.environmentId} label={label} />
+      <EnvironmentName
+        environmentId={props.current?.environmentId}
+        label={label}
+        className="flex-1"
+      />
       {ambiguous ? (
         <span className="shrink-0 text-muted-foreground text-xs">
           <T>Current</T>
         </span>
       ) : null}
+      <MachineLoadPill environmentId={props.current?.environmentId} />
     </span>
   );
 }

@@ -49,6 +49,11 @@ import { useEnvironmentPresentation } from "../../state/presentation";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import {
+  MOBILE_LOAD_DOT_CLASS,
+  MOBILE_LOAD_TEXT_CLASS,
+  useMobileMachineLoad,
+} from "../../mtalk/MachineLoadSummary";
+import {
   ConnectionDiagnosisDetails,
   useConnectionDiagnosis,
 } from "../connection/ConnectionDiagnosisDetails";
@@ -73,15 +78,18 @@ function EnvironmentPickerRow(props: {
   const { diagnosis, state } = useConnectionDiagnosis(props.environmentId, presentation);
   const { onReconnectEnvironment } = useRemoteConnections();
   const connection = presentation?.connection;
+  const { load, summary: loadSummary } = useMobileMachineLoad(props.environmentId);
   const status =
     diagnosis?.headline ??
     (connection ? environmentStatusText({ ...connection, error: null }, messages) : gt`Offline`);
+  const showLoad = !diagnosis && load.tone !== "offline" && loadSummary !== null;
+  const statusText = showLoad ? loadSummary : status;
   return (
     <View className={cn("bg-grouped-card", !props.isLast && "border-b border-border-subtle")}>
       <View className="flex-row items-center">
         <Pressable
           accessibilityRole="radio"
-          accessibilityLabel={`${props.title}, ${status}`}
+          accessibilityLabel={`${props.title}, ${statusText}`}
           accessibilityState={{ checked: props.selected }}
           disabled={props.disabled}
           onPress={props.onPress}
@@ -97,9 +105,27 @@ function EnvironmentPickerRow(props: {
               {props.title}
             </Text>
             <View className="flex-row items-center gap-1.5">
-              <ConnectionStatusDot state={connection?.phase ?? "offline"} pulse={false} size={6} />
-              <Text className="shrink text-xs text-foreground-muted" numberOfLines={2}>
-                {status}
+              {showLoad ? (
+                <View
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                  className={cn("size-1.5 shrink-0 rounded-full", MOBILE_LOAD_DOT_CLASS[load.tone])}
+                />
+              ) : (
+                <ConnectionStatusDot
+                  state={connection?.phase ?? "offline"}
+                  pulse={false}
+                  size={6}
+                />
+              )}
+              <Text
+                className={cn(
+                  "shrink text-xs tabular-nums",
+                  showLoad ? MOBILE_LOAD_TEXT_CLASS[load.tone] : "text-foreground-muted",
+                )}
+                numberOfLines={2}
+              >
+                {statusText}
               </Text>
             </View>
           </View>

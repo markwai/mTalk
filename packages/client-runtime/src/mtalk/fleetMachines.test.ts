@@ -1,16 +1,29 @@
 import {
   CALM_HOST_PRESSURE,
   EnvironmentId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
   type HostPressure,
   type HostResourcesSnapshot,
+  type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
+import { v2Now, v2ThreadShell } from "../state/orchestrationV2TestFixtures.ts";
 import {
+  countActiveMachineThreads,
+  createMachineLoadAtoms,
   deriveFleetMachineReading,
+  deriveMachineLoad,
   formatCompactBytes,
+  isMachineThreadRunning,
   machineDotTone,
+  sameMachineLoad,
   sortFleetMachines,
+  type MachineLoadServerConfig,
 } from "./fleetMachines.ts";
 
 const GIB = 1024 ** 3;
@@ -213,5 +226,251 @@ describe("formatCompactBytes", () => {
     expect(formatCompactBytes(178 * GIB)).toBe("178 GB");
     expect(formatCompactBytes(1.2 * TIB)).toBe("1.2 TB");
     expect(formatCompactBytes(1023.9 * GIB)).toBe("1 TB");
+  });
+});
+
+const shell = (
+  overrides: Partial<OrchestrationV2ThreadShell> = {},
+): OrchestrationV2ThreadShell => ({
+  ...v2ThreadShell,
+  latestRunId: RunId.make("run-1"),
+  activeRunId: RunId.make("run-1"),
+  status: "running",
+  ...overrides,
+});
+
+describe("countActiveMachineThreads", () => {
+  it("counts active runs and local background tasks while excluding paused, waiting, and passive rows", () => {
+    const running = shell({ id: ThreadId.make("t-run"), status: "running" });
+    const preparing = shell({ id: ThreadId.make("t-prep"), status: "preparing" });
+    const providerSubagent = shell({
+      id: ThreadId.make("t-provider-subagent"),
+      activeRunId: null,
+      status: "completed",
+      pendingBackgroundTasks: [{ taskId: "sub-1", kind: "subagent" }],
+    });
+    const awaitedCommand = shell({
+      id: ThreadId.make("t-cmd"),
+      activeRunId: null,
+      status: "completed",
+      pendingBackgroundTasks: [{ taskId: "cmd-1", kind: "command", awaited: true }],
+    });
+
+    const completed = shell({
+      id: ThreadId.make("t-done"),
+      activeRunId: null,
+      status: "completed",
+    });
+    const archived = shell({ id: ThreadId.make("t-arch"), archivedAt: v2Now });
+    const deleted = shell({ id: ThreadId.make("t-del"), deletedAt: v2Now });
+    const blockedOnWait = shell({ id: ThreadId.make("t-wait"), blockedOnThreadWait: true });
+    const waitingApproval = shell({
+      id: ThreadId.make("t-approval"),
+      pendingRuntimeRequest: {
+        id: RuntimeRequestId.make("req-1"),
+        kind: "command",
+        createdAt: v2Now,
+      },
+    });
+    const waitingInput = shell({
+      id: ThreadId.make("t-input"),
+      pendingRuntimeRequest: {
+        id: RuntimeRequestId.make("req-2"),
+        kind: "user_input",
+        createdAt: v2Now,
+      },
+    });
+    const appOwnedSubagentParent = shell({
+      id: ThreadId.make("t-parent-wait-subagent"),
+      activeRunId: null,
+      status: "completed",
+      pendingBackgroundTasks: [
+        {
+          taskId: "sub-2",
+          kind: "subagent",
+          childThreadId: ThreadId.make("t-child"),
+        },
+      ],
+    });
+    const prWatchMonitor = shell({
+      id: ThreadId.make("t-pr-watch"),
+      activeRunId: null,
+      status: "completed",
+      pendingBackgroundTasks: [
+        {
+          taskId: "pull-request-watch:github.com/org/repo#1",
+          kind: "monitor",
+          awaited: true,
+        },
+      ],
+    });
+
+    expect(isMachineThreadRunning(running)).toBe(true);
+    expect(isMachineThreadRunning(preparing)).toBe(true);
+    expect(isMachineThreadRunning(providerSubagent)).toBe(true);
+    expect(isMachineThreadRunning(awaitedCommand)).toBe(true);
+
+    expect(isMachineThreadRunning(completed)).toBe(false);
+    expect(isMachineThreadRunning(archived)).toBe(false);
+    expect(isMachineThreadRunning(deleted)).toBe(false);
+    expect(isMachineThreadRunning(blockedOnWait)).toBe(false);
+    expect(isMachineThreadRunning(waitingApproval)).toBe(false);
+    expect(isMachineThreadRunning(waitingInput)).toBe(false);
+    expect(isMachineThreadRunning(appOwnedSubagentParent)).toBe(false);
+    expect(isMachineThreadRunning(prWatchMonitor)).toBe(false);
+
+    expect(
+      countActiveMachineThreads([
+        running,
+        preparing,
+        providerSubagent,
+        awaitedCommand,
+        completed,
+        archived,
+        deleted,
+        blockedOnWait,
+        waitingApproval,
+        waitingInput,
+        appOwnedSubagentParent,
+        prWatchMonitor,
+      ]),
+    ).toBe(4);
+  });
+});
+
+describe("deriveMachineLoad", () => {
+  it("reports offline without fake idle counts when disconnected", () => {
+    const load = deriveMachineLoad({
+      connected: false,
+      activeThreads: 4,
+      pressure: pressure({ cpu: "severe", memory: "elevated" }),
+      supportsHostPressure: true,
+    });
+    expect(load).toEqual({
+      tone: "offline",
+      activeThreads: 0,
+      worstPressure: "none",
+      pressuredKinds: [],
+      pressureKnown: false,
+    });
+  });
+
+  it("maps calm thread counts to idle, active, and busy tones", () => {
+    expect(
+      deriveMachineLoad({
+        connected: true,
+        activeThreads: 0,
+        pressure: undefined,
+        supportsHostPressure: true,
+      }),
+    ).toEqual({
+      tone: "idle",
+      activeThreads: 0,
+      worstPressure: "none",
+      pressuredKinds: [],
+      pressureKnown: true,
+    });
+
+    expect(
+      deriveMachineLoad({
+        connected: true,
+        activeThreads: 2,
+        pressure: undefined,
+        supportsHostPressure: false,
+      }),
+    ).toEqual({
+      tone: "active",
+      activeThreads: 2,
+      worstPressure: "none",
+      pressuredKinds: [],
+      pressureKnown: false,
+    });
+
+    expect(
+      deriveMachineLoad({
+        connected: true,
+        activeThreads: 3,
+        pressure: undefined,
+        supportsHostPressure: true,
+      }).tone,
+    ).toBe("busy");
+  });
+
+  it("elevates tone on pressure even with zero threads and orders severe kinds first", () => {
+    const elevated = deriveMachineLoad({
+      connected: true,
+      activeThreads: 0,
+      pressure: pressure({ cpu: "elevated" }),
+      supportsHostPressure: true,
+    });
+    expect(elevated.tone).toBe("busy");
+    expect(elevated.pressuredKinds).toEqual([{ kind: "cpu", level: "elevated" }]);
+
+    const severe = deriveMachineLoad({
+      connected: true,
+      activeThreads: 1,
+      pressure: pressure({ memory: "elevated", cpu: "severe", disk: "severe" }),
+      supportsHostPressure: true,
+    });
+    expect(severe.tone).toBe("severe");
+    expect(severe.pressuredKinds).toEqual([
+      { kind: "disk", level: "severe" },
+      { kind: "cpu", level: "severe" },
+      { kind: "memory", level: "elevated" },
+    ]);
+    expect(
+      sameMachineLoad(severe, {
+        ...severe,
+        pressuredKinds: [
+          { kind: "disk", level: "severe" },
+          { kind: "cpu", level: "severe" },
+          { kind: "memory", level: "elevated" },
+        ],
+      }),
+    ).toBe(true);
+    expect(sameMachineLoad(severe, elevated)).toBe(false);
+  });
+});
+
+describe("createMachineLoadAtoms", () => {
+  it("preserves object identity across unrelated updates and drops to offline on disconnect", () => {
+    const envA = EnvironmentId.make("env-a");
+    const phaseAtom = Atom.make<EnvironmentConnectionPhase>("connected");
+    const threadsAtom = Atom.make<ReadonlyArray<OrchestrationV2ThreadShell>>([
+      shell({ id: ThreadId.make("t-1"), status: "running" }),
+    ]);
+    const configAtom = Atom.make<MachineLoadServerConfig | null>({
+      environment: {
+        capabilities: { hostPressure: true },
+      },
+    });
+    const atoms = createMachineLoadAtoms({
+      connectionPhaseAtom: () => phaseAtom,
+      environmentThreadsAtom: () => threadsAtom,
+      serverConfigValueAtom: () => configAtom,
+    });
+
+    const registry = AtomRegistry.make();
+    const first = registry.get(atoms.loadAtom(envA));
+    expect(first).toEqual({
+      tone: "active",
+      activeThreads: 1,
+      worstPressure: "none",
+      pressuredKinds: [],
+      pressureKnown: true,
+    });
+
+    // Unrelated thread mutation that keeps the active count at 1 keeps the exact MachineLoad reference.
+    registry.set(threadsAtom, [
+      shell({ id: ThreadId.make("t-1"), status: "running", itemCount: 99 }),
+      shell({ id: ThreadId.make("t-2"), activeRunId: null, status: "completed" }),
+    ]);
+    expect(registry.get(atoms.loadAtom(envA))).toBe(first);
+
+    // Disconnecting drops immediately to offline even if stale threads and pressure remain in state.
+    registry.set(phaseAtom, "offline");
+    expect(registry.get(atoms.loadAtom(envA)).tone).toBe("offline");
+    expect(registry.get(atoms.loadAtom(envA)).activeThreads).toBe(0);
+    expect(registry.get(atoms.loadAtom(null)).tone).toBe("offline");
   });
 });

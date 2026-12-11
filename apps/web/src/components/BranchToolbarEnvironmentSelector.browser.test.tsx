@@ -4,7 +4,8 @@ import {
   PrimaryConnectionTarget,
   type ConnectionTarget,
 } from "@t3tools/client-runtime/connection";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { deriveMachineLoad, type MachineLoad } from "@t3tools/client-runtime/mtalk/fleetMachines";
+import { CALM_HOST_PRESSURE, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   catalogEntries: null as null | Atom.Writable<{
     readonly entries: ReadonlyMap<EnvironmentId, { readonly target: ConnectionTarget }>;
   }>,
+  machineLoads: null as null | Atom.Writable<ReadonlyMap<EnvironmentId, MachineLoad>>,
 }));
 
 vi.mock(import("~/state/server"), async () => {
@@ -47,6 +49,28 @@ vi.mock(import("~/connection/catalog"), async () => {
       catalogValueAtom: mocks.catalogEntries,
     },
   } as never;
+});
+
+vi.mock(import("~/mtalk/machines/machineLoadAtom"), async () => {
+  const { Atom } = await import("effect/reactivity");
+  const { OFFLINE_MACHINE_LOAD } = await import("@t3tools/client-runtime/mtalk/fleetMachines");
+  mocks.machineLoads = Atom.make<ReadonlyMap<EnvironmentId, MachineLoad>>(new Map());
+  const emptyLoadAtom = Atom.make<MachineLoad>(OFFLINE_MACHINE_LOAD);
+  const emptyCountAtom = Atom.make(0);
+  const loadById = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => get(mocks.machineLoads!).get(environmentId) ?? OFFLINE_MACHINE_LOAD),
+  );
+  const countById = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => get(loadById(environmentId)).activeThreads),
+  );
+  return {
+    machineLoad: {
+      loadAtom: (environmentId: EnvironmentId | null | undefined) =>
+        environmentId == null ? emptyLoadAtom : loadById(environmentId),
+      activeThreadCountAtom: (environmentId: EnvironmentId | null | undefined) =>
+        environmentId == null ? emptyCountAtom : countById(environmentId),
+    },
+  };
 });
 
 vi.mock(import("~/state/use-atom-command"), () => ({
@@ -279,4 +303,71 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
     </RegistryContext.Provider>,
   );
   await expect.poll(() => trigger.element().textContent?.trim()).toBe("Auto balance");
+  expect(trigger.element().querySelector("[data-machine-load-tone]")).toBeNull();
+
+  // Connected machines show their load tone on the trigger dot and in the option list, while offline machines stay blank.
+  registry.set(
+    mocks.machineLoads!,
+    new Map<EnvironmentId, MachineLoad>([
+      [
+        PRIMARY,
+        deriveMachineLoad({
+          connected: true,
+          activeThreads: 1,
+          pressure: undefined,
+          supportsHostPressure: true,
+        }),
+      ],
+      [
+        STUDIO,
+        deriveMachineLoad({
+          connected: true,
+          activeThreads: 3,
+          pressure: { ...CALM_HOST_PRESSURE, cpu: "elevated" },
+          supportsHostPressure: true,
+        }),
+      ],
+    ]),
+  );
+  await screen.rerender(
+    <RegistryContext.Provider value={registry}>
+      <BranchToolbarEnvironmentSelector
+        size="xs"
+        envLocked={false}
+        environmentId={PRIMARY}
+        availableEnvironments={environments}
+        onEnvironmentChange={vi.fn()}
+      />
+    </RegistryContext.Provider>,
+  );
+  await expect
+    .poll(() =>
+      trigger
+        .element()
+        .querySelector("[data-machine-load-tone]")
+        ?.getAttribute("data-machine-load-tone"),
+    )
+    .toBe("active");
+
+  await trigger.click();
+  await expect
+    .poll(() =>
+      page
+        .getByRole("option")
+        .elements()
+        .map((element) =>
+          element
+            .querySelector("[data-machine-load-tone]")
+            ?.getAttribute("data-machine-load-summary"),
+        ),
+    )
+    .toEqual(["1 running · Calm", "3 running · CPU elevated"]);
+  expect(
+    page
+      .getByRole("option")
+      .elements()
+      .map((element) =>
+        element.querySelector("[data-machine-load-tone]")?.getAttribute("data-machine-load-tone"),
+      ),
+  ).toEqual(["active", "busy"]);
 });

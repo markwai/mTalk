@@ -1,11 +1,20 @@
 import {
+  HOST_PRESSURE_KINDS,
   type EnvironmentId,
   type HostDiskSnapshot,
   type HostPressure,
+  type HostPressureKind,
   type HostPressureLevel,
   type HostResourcesSnapshot,
+  type OrchestrationV2ThreadShell,
   worstHostPressureLevel,
 } from "@t3tools/contracts";
+import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import * as Option from "effect/Option";
+import { Atom } from "effect/reactivity";
+
+import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
+import { shellRuntime, threadRuntimeIsActive } from "../state/models.ts";
 
 export const percentOf = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
@@ -134,6 +143,214 @@ export function formatCompactBytes(bytes: number): string {
 
 export type StrainTone = "warn" | "out" | null;
 export type MachineDotTone = "ok" | "warn" | "out" | "off";
+export type MachineLoadTone = "idle" | "active" | "busy" | "severe" | "offline";
+
+export const BUSY_ACTIVE_THREADS_THRESHOLD = 3;
+
+export interface MachineLoadPressureItem {
+  readonly kind: HostPressureKind;
+  readonly level: Exclude<HostPressureLevel, "none">;
+}
+
+export interface MachineLoad {
+  readonly tone: MachineLoadTone;
+  readonly activeThreads: number;
+  readonly worstPressure: HostPressureLevel;
+  /** Pressured kinds ordered severe first, then in `HOST_PRESSURE_KINDS` order. */
+  readonly pressuredKinds: ReadonlyArray<MachineLoadPressureItem>;
+  /** True when the host advertises pressure telemetry or sent a sample. */
+  readonly pressureKnown: boolean;
+}
+
+const EMPTY_PRESSURED_KINDS: ReadonlyArray<MachineLoadPressureItem> = Object.freeze([]);
+
+function activeBackgroundWorkOnHost(
+  tasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"],
+): boolean {
+  if (tasks === undefined || tasks.length === 0) return false;
+  return tasks.some(
+    (task) =>
+      task.kind === "background_task" ||
+      (task.kind === "command" && task.awaited === true) ||
+      // App-owned subagents have their own thread shell on whichever host runs them.
+      (task.kind === "subagent" && task.childThreadId == null),
+  );
+}
+
+/**
+ * Whether a thread shell is actively running work on its own host right now.
+ * Excludes archived/deleted threads, threads paused waiting on the user or another thread,
+ * and passive monitors such as PR watches.
+ */
+export function isMachineThreadRunning(thread: OrchestrationV2ThreadShell): boolean {
+  if (thread.archivedAt !== null || thread.deletedAt !== null) return false;
+  if (thread.blockedOnThreadWait === true) return false;
+  if (
+    thread.pendingRuntimeRequest !== null &&
+    thread.pendingRuntimeRequest.kind !== "auth_refresh"
+  ) {
+    return false;
+  }
+  if (backgroundWorkNeedsUserAction(thread.pendingBackgroundTasks ?? [])) return false;
+  const runtime = shellRuntime(thread);
+  if (runtime === null) return false;
+  if (threadRuntimeIsActive(runtime)) return true;
+  if (runtime.status === "idle") {
+    return activeBackgroundWorkOnHost(thread.pendingBackgroundTasks);
+  }
+  return false;
+}
+
+export function countActiveMachineThreads(
+  threads: ReadonlyArray<OrchestrationV2ThreadShell>,
+): number {
+  let count = 0;
+  for (const thread of threads) {
+    if (isMachineThreadRunning(thread)) count += 1;
+  }
+  return count;
+}
+
+/** Combine active running thread count and host pressure into one per-machine load state. */
+export function deriveMachineLoad(input: {
+  readonly connected: boolean;
+  readonly activeThreads: number;
+  readonly pressure: HostPressure | undefined;
+  readonly supportsHostPressure: boolean;
+}): MachineLoad {
+  if (!input.connected) {
+    return {
+      tone: "offline",
+      activeThreads: 0,
+      worstPressure: "none",
+      pressuredKinds: EMPTY_PRESSURED_KINDS,
+      pressureKnown: false,
+    };
+  }
+  const activeThreads = Math.max(0, Math.floor(input.activeThreads));
+  const pressure = input.pressure;
+  const pressureKnown = pressure !== undefined || input.supportsHostPressure;
+  const worstPressure = pressure === undefined ? "none" : worstHostPressureLevel(pressure);
+  const severeKinds: Array<MachineLoadPressureItem> = [];
+  const elevatedKinds: Array<MachineLoadPressureItem> = [];
+  if (pressure !== undefined) {
+    for (const kind of HOST_PRESSURE_KINDS) {
+      const level = pressure[kind];
+      if (level === "severe") severeKinds.push({ kind, level });
+      else if (level === "elevated") elevatedKinds.push({ kind, level });
+    }
+  }
+  const pressuredKinds =
+    severeKinds.length === 0 && elevatedKinds.length === 0
+      ? EMPTY_PRESSURED_KINDS
+      : [...severeKinds, ...elevatedKinds];
+
+  const tone: MachineLoadTone =
+    worstPressure === "severe"
+      ? "severe"
+      : worstPressure === "elevated" || activeThreads >= BUSY_ACTIVE_THREADS_THRESHOLD
+        ? "busy"
+        : activeThreads >= 1
+          ? "active"
+          : "idle";
+
+  return {
+    tone,
+    activeThreads,
+    worstPressure,
+    pressuredKinds,
+    pressureKnown,
+  };
+}
+
+export function sameMachineLoad(a: MachineLoad, b: MachineLoad): boolean {
+  return (
+    a.tone === b.tone &&
+    a.activeThreads === b.activeThreads &&
+    a.worstPressure === b.worstPressure &&
+    a.pressureKnown === b.pressureKnown &&
+    a.pressuredKinds.length === b.pressuredKinds.length &&
+    a.pressuredKinds.every(
+      (item, index) =>
+        item.kind === b.pressuredKinds[index]?.kind &&
+        item.level === b.pressuredKinds[index]?.level,
+    )
+  );
+}
+
+export const OFFLINE_MACHINE_LOAD: MachineLoad = Object.freeze({
+  tone: "offline",
+  activeThreads: 0,
+  worstPressure: "none",
+  pressuredKinds: EMPTY_PRESSURED_KINDS,
+  pressureKnown: false,
+});
+
+export interface MachineLoadServerConfig {
+  readonly hostPressure?: HostPressure | undefined;
+  readonly environment: {
+    readonly capabilities: {
+      readonly hostPressure?: boolean | undefined;
+    };
+  };
+}
+
+export function createMachineLoadAtoms(input: {
+  readonly connectionPhaseAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<EnvironmentConnectionPhase | undefined>;
+  readonly environmentThreadsAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<ReadonlyArray<OrchestrationV2ThreadShell>>;
+  readonly serverConfigValueAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<MachineLoadServerConfig | null>;
+}) {
+  const emptyLoadAtom = Atom.make<MachineLoad>(OFFLINE_MACHINE_LOAD).pipe(
+    Atom.withLabel("machine-load:empty"),
+  );
+  const emptyActiveThreadCountAtom = Atom.make(0).pipe(
+    Atom.withLabel("machine-active-thread-count:empty"),
+  );
+
+  const activeThreadCountByIdAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) =>
+      countActiveMachineThreads(get(input.environmentThreadsAtom(environmentId))),
+    ).pipe(Atom.withLabel(`machine-active-thread-count:${environmentId}`)),
+  );
+
+  const loadByIdAtom = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get): MachineLoad => {
+      if (get(input.connectionPhaseAtom(environmentId)) !== "connected") {
+        const previous = Option.getOrNull(get.self<MachineLoad>());
+        return previous !== null && sameMachineLoad(previous, OFFLINE_MACHINE_LOAD)
+          ? previous
+          : OFFLINE_MACHINE_LOAD;
+      }
+      const activeThreads = get(activeThreadCountByIdAtom(environmentId));
+      const config = get(input.serverConfigValueAtom(environmentId));
+      const next = deriveMachineLoad({
+        connected: true,
+        activeThreads,
+        pressure: config?.hostPressure,
+        supportsHostPressure: config?.environment.capabilities.hostPressure === true,
+      });
+      const previous = Option.getOrNull(get.self<MachineLoad>());
+      return previous !== null && sameMachineLoad(previous, next) ? previous : next;
+    }).pipe(Atom.withLabel(`machine-load:${environmentId}`)),
+  );
+
+  const activeThreadCountAtom = (environmentId: EnvironmentId | null | undefined) =>
+    environmentId == null ? emptyActiveThreadCountAtom : activeThreadCountByIdAtom(environmentId);
+
+  const loadAtom = (environmentId: EnvironmentId | null | undefined) =>
+    environmentId == null ? emptyLoadAtom : loadByIdAtom(environmentId);
+
+  return {
+    activeThreadCountAtom,
+    loadAtom,
+  };
+}
 
 function strainToneOf(level: HostPressureLevel | undefined): StrainTone {
   return level === "severe" ? "out" : level === "elevated" ? "warn" : null;

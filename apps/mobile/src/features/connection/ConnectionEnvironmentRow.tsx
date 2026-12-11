@@ -15,6 +15,7 @@ import { m as resolveMessage } from "../../i18n/messages";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineLoadBadgeLine, useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
@@ -85,6 +86,11 @@ export function ConnectionEnvironmentRow(props: {
     presentation,
   );
   const enabled = props.environment.isEnabled && !unsupported;
+  const { load: machineLoad, summary: machineLoadSummary } = useMobileMachineLoad(
+    enabled && props.environment.connectionState === "connected"
+      ? props.environment.environmentId
+      : null,
+  );
   const statusLabel = connectionStatusLabel(props.environment, m);
   const statusTraceId = enabled ? props.environment.connectionErrorTraceId : null;
   const hasConnectionFailure = enabled && props.environment.connectionError !== null;
@@ -162,6 +168,13 @@ export function ConnectionEnvironmentRow(props: {
                 </Text>
               ) : null}
             </>
+          ) : enabled &&
+            props.environment.connectionState === "connected" &&
+            !hasConnectionFailure &&
+            statusTraceId === null &&
+            machineLoad.tone !== "offline" &&
+            machineLoadSummary !== null ? (
+            <MachineLoadBadgeLine environmentId={props.environment.environmentId} />
           ) : statusLabel ? (
             <Text
               className={cn(

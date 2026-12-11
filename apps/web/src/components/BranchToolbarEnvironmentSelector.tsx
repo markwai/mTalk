@@ -21,6 +21,11 @@ import {
   EnvironmentName,
   useEnvironmentTooltipLabel,
 } from "./EnvironmentName";
+import {
+  MachineLoadDot,
+  MachineLoadPill,
+  useMachineLoadSummary,
+} from "../mtalk/machines/MachineLoadIndicator";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {
@@ -107,10 +112,14 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     autoEnvironmentLabel ? null : activeEnvironment?.environmentId,
     autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`,
   );
+  const activeLoadSummary = useMachineLoadSummary(
+    autoEnvironmentLabel ? null : activeEnvironment?.environmentId,
+  );
   const lockedEnvironmentTooltip = useEnvironmentTooltipLabel(
     activeEnvironment?.environmentId,
     activeEnvironment?.label ?? gt`Run on`,
   );
+  const lockedLoadSummary = useMachineLoadSummary(activeEnvironment?.environmentId);
 
   const environmentItems = [
     ...(onAutoEnvironment
@@ -156,10 +165,23 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             environmentId={activeEnvironment?.environmentId}
             className="@max-md/composer-surface:hidden"
           />
+          <MachineLoadDot
+            environmentId={activeEnvironment?.environmentId}
+            className="@max-md/composer-surface:hidden"
+          />
         </span>
       </span>
     );
-    return <SharedTooltipTrigger render={lockedRow} label={lockedEnvironmentTooltip} />;
+    return (
+      <SharedTooltipTrigger
+        render={lockedRow}
+        label={
+          lockedLoadSummary
+            ? `${lockedEnvironmentTooltip} · ${lockedLoadSummary}`
+            : lockedEnvironmentTooltip
+        }
+      />
+    );
   }
 
   return (
@@ -192,6 +214,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         label={
           <>
             {activeEnvironmentTooltip}
+            {activeLoadSummary ? ` · ${activeLoadSummary}` : null}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
@@ -208,10 +231,16 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           {autoEnvironmentLabel ?? activeEnvironment?.label ?? <SelectValue />}
         </MachineLabel>
         {autoEnvironmentLabel ? null : (
-          <EnvironmentHereBadge
-            environmentId={activeEnvironment?.environmentId}
-            className="@max-md/composer-surface:hidden"
-          />
+          <>
+            <EnvironmentHereBadge
+              environmentId={activeEnvironment?.environmentId}
+              className="@max-md/composer-surface:hidden"
+            />
+            <MachineLoadDot
+              environmentId={activeEnvironment?.environmentId}
+              className="@max-md/composer-surface:hidden"
+            />
+          </>
         )}
       </SharedTooltipTrigger>
       <SelectPopup
@@ -267,6 +296,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
                       label={env.label}
                       className="flex-1"
                     />
+                    <MachineLoadPill environmentId={env.environmentId} />
                     <ProjectPinButton
                       name={env.label}
                       pinned={env.pinned === true}
@@ -314,6 +344,7 @@ function MachinePickSelect(props: {
       ? shownLabel
       : gt`Moves to ${{ machine: control.pickedLabel }} on next send`,
   );
+  const shownLoadSummary = useMachineLoadSummary(shownEnvironmentId);
   const items = [
     { value: CURRENT_VALUE, label: current?.label ?? gt`This machine` },
     ...(control.rows ?? [])
@@ -365,6 +396,7 @@ function MachinePickSelect(props: {
         label={
           <>
             {shownTooltipLabel}
+            {shownLoadSummary ? ` · ${shownLoadSummary}` : null}
             {props.shortcutLabel ? ` · ${props.shortcutLabel}` : null}
           </>
         }
@@ -376,6 +408,10 @@ function MachinePickSelect(props: {
         />
         <MachineLabel>{shownLabel}</MachineLabel>
         <EnvironmentHereBadge
+          environmentId={shownEnvironmentId}
+          className="@max-md/composer-surface:hidden"
+        />
+        <MachineLoadDot
           environmentId={shownEnvironmentId}
           className="@max-md/composer-surface:hidden"
         />

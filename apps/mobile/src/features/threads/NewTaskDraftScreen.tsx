@@ -1,6 +1,7 @@
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
+import { useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
@@ -201,6 +202,9 @@ export function NewTaskDraftScreen(props: {
   const connectionState = environmentRuntime?.connectionState ?? "offline";
   const selectedEnvironmentServerConfig = useEnvironmentServerConfig(
     selectedProject?.environmentId ?? null,
+  );
+  const { summary: selectedEnvironmentLoadSummary } = useMobileMachineLoad(
+    selectedProject?.environmentId ?? flow.selectedEnvironmentId,
   );
   const environmentConnected = connectionState === "connected";
   const canOperate = useEnvironmentScope(
@@ -771,6 +775,7 @@ export function NewTaskDraftScreen(props: {
 
   const environmentControl = (
     <DraftEnvironmentControl
+      environmentId={selectedProject?.environmentId ?? flow.selectedEnvironmentId}
       connectionState={connectionState}
       label={selectedEnvironmentLabel}
       machineKind={resolveEnvironmentMachineKind(selectedEnvironmentServerConfig)}
@@ -1064,13 +1069,16 @@ export function NewTaskDraftScreen(props: {
           interactionLocked: isComposerInteractionLocked,
         }}
         machineChip={{
+          environmentId: selectedProject.environmentId,
           label: selectedEnvironmentLabel,
           machine: resolveEnvironmentMachineKind(selectedEnvironmentServerConfig),
           picked: false,
           offline: connectionState !== "connected",
           accessibilityLabel: draftMachinePickable
             ? connectionState === "connected"
-              ? gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Connected`
+              ? selectedEnvironmentLoadSummary
+                ? gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, ${{ load: selectedEnvironmentLoadSummary }}`
+                : gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Connected`
               : gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Offline`
             : gt`Runs on ${{ machine: selectedEnvironmentLabel }}`,
           onPress: draftMachinePickable ? () => openContextPicker("NewTaskEnvironment") : null,

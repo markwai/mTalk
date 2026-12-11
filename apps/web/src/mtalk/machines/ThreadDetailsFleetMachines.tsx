@@ -2,14 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   connectionStatusText,
   connectionStatusTitle,
-  type EnvironmentConnectionPresentation,
   type EnvironmentPresentation,
 } from "@t3tools/client-runtime/connection";
 import {
   deriveFleetMachineReading,
+  deriveMachineLoad,
   formatCompactBytes,
-  machineDotTone,
-  type MachineDotTone,
+  type MachineLoad,
   type StrainTone,
 } from "@t3tools/client-runtime/mtalk/fleetMachines";
 import type { EnvironmentId, HostPressure } from "@t3tools/contracts";
@@ -19,6 +18,12 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { use } from "react";
 
 import { HiddenThreadContext } from "../../components/chat/backgroundThread";
+import {
+  formatMachineLoadActivity,
+  formatMachineLoadSummary,
+  MACHINE_LOAD_DOT_CLASS,
+} from "./MachineLoadIndicator";
+import { machineLoad } from "./machineLoadAtom";
 import { useDocumentVisible, useLiveHostResources } from "./useLiveHostResources";
 import { EnvironmentName } from "../../components/EnvironmentName";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../components/ui/collapsible";
@@ -29,7 +34,7 @@ import { cn } from "../../lib/utils";
 import { environmentHostPressureAtom } from "../../state/presentation";
 
 const COLLAPSED_KEY = "mtalk:thread-details-machines-collapsed";
-const GRID = "grid grid-cols-[minmax(0,1fr)_repeat(3,2.75em)_3.3em] items-center gap-x-1";
+const GRID = "grid grid-cols-[minmax(0,1fr)_1.9em_repeat(3,2.5em)_3.3em] items-center gap-x-1";
 
 const CELL_FILL = {
   neutral: "bg-muted-foreground/28",
@@ -37,46 +42,46 @@ const CELL_FILL = {
   out: "bg-error/55",
 } as const;
 
-const DOT_CLASS: Record<MachineDotTone, string> = {
-  ok: "bg-success",
-  warn: "bg-warning",
-  out: "bg-error",
-  off: "border border-muted-foreground",
-};
-
 export interface FleetMachineEntry {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly presentation: EnvironmentPresentation;
 }
 
-type GT = ReturnType<typeof useGT>;
-type Messages = ReturnType<typeof useMessages>;
-
 function strainTextClass(tone: StrainTone): string {
   return tone === "out" ? "text-error-foreground" : "text-warning-foreground";
 }
 
-function dotAriaLabel(
-  gt: GT,
-  m: Messages,
-  name: string,
-  connection: EnvironmentConnectionPresentation,
-  dot: MachineDotTone,
-): string {
-  if (connection.phase !== "connected") {
-    return gt`${{ name }}: ${{ status: connectionStatusTitle(connection, m) }}`;
-  }
-  switch (dot) {
-    case "ok":
-      return gt`${{ name }}: calm`;
-    case "warn":
-      return gt`${{ name }}: elevated load`;
-    case "out":
-      return gt`${{ name }}: severe load`;
-    case "off":
-      return gt`${{ name }}: no pressure reading`;
-  }
+function CollapsedMachineDot({
+  machine,
+  pressure,
+}: {
+  readonly machine: FleetMachineEntry;
+  readonly pressure: HostPressure | undefined;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const activeThreads = useAtomValue(machineLoad.activeThreadCountAtom(machine.environmentId));
+  const connected = machine.presentation.connection.phase === "connected";
+  const supportsHostPressure =
+    machine.presentation.serverConfig?.environment.capabilities.hostPressure === true;
+  const load = deriveMachineLoad({
+    connected,
+    activeThreads,
+    pressure,
+    supportsHostPressure,
+  });
+  const summary = formatMachineLoadSummary(gt, load);
+  const ariaLabel =
+    !connected || summary === null
+      ? gt`${{ name: machine.label }}: ${{ status: connectionStatusTitle(machine.presentation.connection, m) }}`
+      : gt`${{ name: machine.label }}: ${{ summary }}`;
+  const dotClass =
+    load.tone === "offline" ? "border border-muted-foreground" : MACHINE_LOAD_DOT_CLASS[load.tone];
+
+  return (
+    <span role="img" aria-label={ariaLabel} className={cn("size-1.5 rounded-full", dotClass)} />
+  );
 }
 
 /**
@@ -91,7 +96,6 @@ export function ThreadDetailsFleetMachines({
   readonly activeEnvironmentId: EnvironmentId | null;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const [collapsed, setCollapsed] = useLocalStorage(COLLAPSED_KEY, false, Schema.Boolean);
   const pressures = useAtomValue(environmentHostPressureAtom);
   const hiddenThread = use(HiddenThreadContext);
@@ -124,6 +128,9 @@ export function ThreadDetailsFleetMachines({
             {open ? (
               <>
                 <span aria-hidden className="truncate text-end text-3xs">
+                  {gt({ context: "machine load column header for running threads" })`Run`}
+                </span>
+                <span aria-hidden className="truncate text-end text-3xs">
                   {gt({ context: "machine load column header" })`CPU`}
                 </span>
                 <span aria-hidden className="truncate text-end text-3xs">
@@ -138,31 +145,13 @@ export function ThreadDetailsFleetMachines({
               </>
             ) : (
               <span className="col-[2/-1] flex flex-wrap justify-end gap-0.5">
-                {machines.map((machine) => {
-                  const connected = machine.presentation.connection.phase === "connected";
-                  const supportsHostPressure =
-                    machine.presentation.serverConfig?.environment.capabilities.hostPressure ===
-                    true;
-                  const dot = machineDotTone({
-                    connected,
-                    pressure: pressures.get(machine.environmentId),
-                    supportsHostPressure,
-                  });
-                  return (
-                    <span
-                      key={machine.environmentId}
-                      role="img"
-                      aria-label={dotAriaLabel(
-                        gt,
-                        m,
-                        machine.label,
-                        machine.presentation.connection,
-                        dot,
-                      )}
-                      className={cn("size-1.5 rounded-full", DOT_CLASS[dot])}
-                    />
-                  );
-                })}
+                {machines.map((machine) => (
+                  <CollapsedMachineDot
+                    key={machine.environmentId}
+                    machine={machine}
+                    pressure={pressures.get(machine.environmentId)}
+                  />
+                ))}
               </span>
             )}
           </CollapsibleTrigger>
@@ -205,6 +194,7 @@ function MachineRow({
   const gt = useGT();
   const m = useMessages();
   const connected = presentation.connection.phase === "connected";
+  const activeThreads = useAtomValue(machineLoad.activeThreadCountAtom(environmentId));
   const snapshot = useLiveHostResources(environmentId, {
     active: pollingActive,
     connected,
@@ -253,6 +243,13 @@ function MachineRow({
 
   const supportsHostPressure =
     presentation.serverConfig?.environment.capabilities.hostPressure === true;
+  const load = deriveMachineLoad({
+    connected,
+    activeThreads,
+    pressure,
+    supportsHostPressure,
+  });
+  const activityLabel = formatMachineLoadActivity(gt, load);
   const reading = deriveFleetMachineReading({
     connected,
     snapshot,
@@ -308,7 +305,16 @@ function MachineRow({
     reading.disk.percent === null || reading.disk.freeBytes === null
       ? gt`Disk unavailable`
       : gt`Disk ${{ percent: reading.disk.percent }}%, ${{ free: freeLabel }} free`;
-  const ariaLabel = [label, cpuAria, memAria, diskAria, cpuStrain, memoryStrain, diskStrain]
+  const ariaLabel = [
+    label,
+    activityLabel,
+    cpuAria,
+    memAria,
+    diskAria,
+    cpuStrain,
+    memoryStrain,
+    diskStrain,
+  ]
     .filter((partText): partText is string => Boolean(partText))
     .join(", ");
 
@@ -332,6 +338,7 @@ function MachineRow({
           label={label}
           labelClassName={cn("text-xs text-foreground", isActive && "font-semibold")}
         />
+        <RunCell load={load} />
         <Cell percent={reading.cpu.percent} tone={reading.cpu.tone} />
         <Cell percent={reading.memory.percent} tone={reading.memory.tone} />
         <Cell percent={reading.disk.percent} tone={reading.disk.tone} />
@@ -351,6 +358,20 @@ function MachineRow({
             label={label}
             labelClassName="font-medium text-foreground"
           />
+          {activityLabel ? (
+            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+              {load.tone !== "offline" ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    MACHINE_LOAD_DOT_CLASS[load.tone],
+                  )}
+                />
+              ) : null}
+              <span>{activityLabel}</span>
+            </span>
+          ) : null}
           <span className="text-muted-foreground">
             {reading.cpu.percent !== null && reading.cpu.count !== null
               ? gt`CPU ${{ percent: reading.cpu.percent }}% of ${plural(
@@ -412,6 +433,31 @@ function MachineRow({
         </div>
       </TooltipPopup>
     </Tooltip>
+  );
+}
+
+function RunCell({ load }: { readonly load: MachineLoad }) {
+  if (load.tone === "offline") {
+    return <span className="text-end text-3xs text-muted-foreground tabular-nums">–</span>;
+  }
+  const textClass =
+    load.tone === "severe"
+      ? "font-semibold text-error-foreground"
+      : load.tone === "busy"
+        ? "font-semibold text-warning-foreground"
+        : load.tone === "active"
+          ? "text-foreground"
+          : "text-muted-foreground";
+  return (
+    <span
+      className={cn("inline-flex items-center justify-end gap-1 text-3xs tabular-nums", textClass)}
+    >
+      <span
+        aria-hidden
+        className={cn("size-1.5 shrink-0 rounded-full", MACHINE_LOAD_DOT_CLASS[load.tone])}
+      />
+      <span>{load.activeThreads}</span>
+    </span>
   );
 }
 

@@ -220,6 +220,11 @@
   "19f516bedbfd712b": ["无法通过 ", ["via"], " 读取此会话"],
   "7f700cec3baf64a3": [["via"], " 可能需要更新后才能读取关联的会话。"],
   "7e59fcb08a09e02e": [["via"], " 上的关联环境已关闭"],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], " 已不再关联 ", ["label"]],
   "3a6f11d4be6c0bfe": ["在 ", ["via"], " 的设置 → 连接中重新关联，即可从这里读取其会话。"],
   "47719334d5ef34c0": [["via"], " 到 ", ["label"], " 的关联已过期"],
@@ -5278,6 +5283,11 @@
   "6cd96f5df77bdddd": "低于进度",
   "2e9a6585b67178ab": [["label"], "：剩余 ", ["remaining"], "%"],
   "ed3d33ec5b19a162": [["duration"], "后补充 ", ["percent"], "%"],
+  "dd0d13afb0d894f2": [["label"], " 已于 ", ["time"], " 重置，此后未读取"],
+  "37666f923f5c0a7b": ["截至 ", ["time"]],
+  "b60b78635bffafaa": ["截至 ", ["time"], " · ", ["mac"], " 自 ", ["since"], " 起无法连接"],
+  "0124224f61475edb": ["截至 ", ["time"], " · ", ["mac"], " 未连接"],
+  "d5841ca951e154b3": ["截至 ", ["time"], " · ", ["mac"], " 已暂停检查（已锁定、使用电池或空闲）"],
   "0bb31efa69b62247": "查看环境",
   "f79fceddc0490be3": "查看会话、状态、检查点和配置。",
   "d4d523fadb7d9297": "操作任务",
@@ -5824,6 +5834,8 @@
   "cf32f47ceff3737a": ["内存 ", ["percent"], "%"],
   "3d7a01eaf4bd5f4c": "磁盘 –",
   "76e2fbdd0af19a6b": [["free"], " 可用"],
+  "485f3c4ea11dc75a": "空闲",
+  "cc6ad6b467a0dcc3": [["count"], " 个运行中"],
   "6ee7e8115ea3c968": "更改搜索主机？",
   "c45d599e03d272bf": [
     ["host"],
@@ -5832,6 +5844,14 @@
     " 将从头开始镜像它们。"
   ],
   "79f17d010439a5a9": "设为搜索主机",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -5853,6 +5873,7 @@
   "e107903826a07521": "从未同步",
   "419309f8a00fca56": ["同步于 ", ["synced"]],
   "193f3869a9bd6057": ["同步于 ", ["synced"], " · 镜像回溯至 ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "搜索主机",
   "6e7873c9631c9b20": [
     "搜索主机：",
@@ -5903,6 +5924,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "移除",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -5923,6 +5947,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "正在连接…",
   "54696ff0d5fe1b8e": "连接",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -5945,6 +5970,16 @@
   ],
   "78a1a02732fc74e8": "退出登录",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "d46302eae0e76514": "平稳",
+  "1555f434c773c5f8": "CPU 过载",
+  "7a5f9cc176777aef": "内存不足",
+  "fd3cc74b6b900628": "磁盘即将满",
+  "797f0b2de6252df8": "磁盘 I/O 阻塞",
+  "1be91bf8fec4baf0": "CPU 负载偏高",
+  "ffa4192a74b509a6": "内存占用偏高",
+  "db63e2b90bb2849f": "磁盘空间偏低",
+  "a5278f023c9e64c6": "磁盘 I/O 偏高",
   "5c096da59920f00f": "项目符号",
   "f92b4a0c6d770bb0": "嵌套项目符号",
   "28ea3e1a9f9cf7ad": ["列表项 ", ["n"]],
@@ -6302,7 +6337,6 @@
     "。"
   ],
   "25ea9413fd563724": "与环境配对失败。",
-  "795f6b613f378165": "移除",
   "c90db88f9421b5ae": ["打开 ", ["account"]],
   "744985ab3a0d1e4e": "取消",
   "819a868b666b7c22": "从此设备移除？",
@@ -6425,7 +6459,6 @@
   "8ad66136ad90dd4a": "不适用",
   "f3eaa973466fdb02": ["打开 ", ["app"]],
   "f26da703ea1d3843": "没有可用的订阅限制。",
-  "37666f923f5c0a7b": ["截至 ", ["time"]],
   "49cdbde045bf626b": ["点按以在 ", ["app"], " 中连接"],
   "d42409c87096a45e": [["provider"], "。", ["detail"], "。"],
   "a59773556d560c4a": [
@@ -6858,6 +6891,7 @@
     ]
   ],
   "b76bd86598f18228": "可访问",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "尚未连接任何环境。",
   "28494052dfb4647a": [
     "轻点 ",
@@ -10312,6 +10346,7 @@
   "409315b93a11c682": "时长单位",
   "5b5b588ee3da3387": "取消自定义稍后处理",
   "0ced932c4cb4e668": ["选择环境，", ["label"], "，离线"],
+  "385c20ce3c08a694": ["选择环境，", ["label"], "，", ["load"]],
   "bfb9a8421ee70d25": ["选择环境，", ["label"], "，已连接"],
   "df5fdc7a4d8c2be3": [
     "位于 ",
@@ -12151,15 +12186,20 @@
   "969c6dfdfacd5f51": "需要处理",
   "0e36da0aa64af528": [["balance"], " 点数"],
   "cdbc2b213394df54": [["requests"], " 次请求 · ", ["failures"], " 次失败"],
+  "80dc9f43cb069120": ["账户所在的 Mac：", ["macs"]],
   "d33ab425ff18035f": ["冷却至 ", ["time"]],
   "1d1ff1445a04f5c0": ["在 ", ["mac"], " 的 ", ["hub"], " 中管理"],
   "5defb8d12d593043": "完整错误",
+  "d84506957044dd87": "请在设置中选择用量主机以保存账户顺序。",
+  "b7ab751b843ff425": "重置顺序",
+  "640ef61ba6165793": ["重新排序 ", ["item"]],
   "bdbedf287b518e53": "设为用量主机",
   "86e4610e4992f0fb": "不使用用量主机",
   "cdc7a3a82a76aa69": "已从此设备连接",
   "d9804a767d3ca658": "未从此设备连接",
   "01fc9b053ea83a67": "用量主机",
   "bba2028df2049381": "未配置用量来源",
+  "8a69b50605f341b7": "首选收集主机；不可用时由其他已连接的 Mac 接替。",
   "99dc2bc33b72657d": "账号",
   "c7030296f01d2d14": ["请以 ", ["account"], " 身份登录。"],
   "433f2748fe544122": ["正在等待 ", ["provider"], " 登录。将于 ", ["time"], " 过期。"],
@@ -12195,6 +12235,21 @@
       "v": "v"
     },
     " 未从此设备连接。"
+  ],
+  "467835d8037c5995": [
+    "用量主机 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 尚无收集的快照。正在显示直接读取的数据。"
+  ],
+  "a4865eb9cdfdeced": [
+    "首选用量主机：",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1642687e3e11a1b4": "正在查找中枢…",
   "78c569fedb7aa961": "移除用量来源？",
@@ -12400,7 +12455,6 @@
   "86d681e02962bb29": "提示词",
   "386970de589b9a12": "每次运行时智能体应该做什么？",
   "3c6e7b02cb4c62de": "提示词",
-  "640ef61ba6165793": ["重新排序 ", ["item"]],
   "cad1b4daa85f3b10": "筛选设置的环境和项目",
   "2cc08647bf57a097": [
     [
@@ -12696,47 +12750,5 @@
   "729aee320c60dae6": "全部隐藏",
   "85e05be6a9ae3c23": "专注模式",
   "9ef3a733ac26bb62": "聊天中的工具调用",
-  "8d545d54c0a9e950": "隐藏智能体执行的命令、编辑和搜索。“隐藏成功的调用”仍保留失败项；“专注模式”仅显示最终回答。审批、提问和错误始终显示。",
-  "dd0d13afb0d894f2": [["label"], " 已于 ", ["time"], " 重置，此后未读取"],
-  "0124224f61475edb": ["截至 ", ["time"], " · ", ["mac"], " 未连接"],
-  "d5841ca951e154b3": ["截至 ", ["time"], " · ", ["mac"], " 已暂停检查（已锁定、使用电池或空闲）"],
-  "b60b78635bffafaa": ["截至 ", ["time"], " · ", ["mac"], " 自 ", ["since"], " 起无法连接"],
-  "80dc9f43cb069120": ["账户所在的 Mac：", ["macs"]],
-  "8a69b50605f341b7": "首选收集主机；不可用时由其他已连接的 Mac 接替。",
-  "a4865eb9cdfdeced": [
-    "首选用量主机：",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "467835d8037c5995": [
-    "用量主机 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 尚无收集的快照。正在显示直接读取的数据。"
-  ],
-  "b7ab751b843ff425": "重置顺序",
-  "d84506957044dd87": "请在设置中选择用量主机以保存账户顺序。",
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "5d462a08a1760132": "Use automatic search host?",
-  "ffd6a3dd72655ae9": [
-    "If another Mac is chosen automatically, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
-  "e5cbc395206aaa33": "Use automatic",
-  "41c6d3ee349648fe": "Search host (automatic)",
-  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
-  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
-  "f0d321812ac7d718": "Removing…",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
-  "ff1ac38dcb16dfd4": "Linked via fleet"
+  "8d545d54c0a9e950": "隐藏智能体执行的命令、编辑和搜索。“隐藏成功的调用”仍保留失败项；“专注模式”仅显示最终回答。审批、提问和错误始终显示。"
 }

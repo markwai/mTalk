@@ -1494,6 +1494,7 @@ function ThreadRouteContent(
         machineChip={
           selectedThreadCreation === null
             ? {
+                environmentId: machinePick.held?.environmentId ?? selectedThread.environmentId,
                 label: machinePick.held?.label ?? machinePick.sourceLabel ?? gt`This machine`,
                 machine:
                   (machinePick.held === null

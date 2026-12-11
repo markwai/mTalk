@@ -16,6 +16,7 @@ import { threadHandoffDialogThreadAtom, threadHandoffEnvironment } from "~/state
 import { useAtomCommand } from "~/state/use-atom-command";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { EnvironmentName } from "../EnvironmentName";
+import { MachineLoadPill } from "../../mtalk/machines/MachineLoadIndicator";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -147,13 +148,18 @@ function ThreadHandoffDialog({
                     value={option.environmentId}
                     disabled={option.reason !== null && !option.projectSelectionRequired}
                   />
-                  <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex min-w-0 items-center gap-1.5 font-medium">
                       <EnvironmentMachineIcon
                         kind={machines.get(option.environmentId) ?? "server"}
                         className="size-3.5 shrink-0"
                       />
-                      <EnvironmentName environmentId={option.environmentId} label={option.label} />
+                      <EnvironmentName
+                        environmentId={option.environmentId}
+                        label={option.label}
+                        className="flex-1"
+                      />
+                      <MachineLoadPill environmentId={option.environmentId} />
                     </span>
                     {option.reason === null ? null : (
                       <span className="text-muted-foreground text-xs">{option.reason}</span>

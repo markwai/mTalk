@@ -270,6 +270,11 @@
   "19f516bedbfd712b": ["Det gick inte att läsa den här tråden via ", ["via"]],
   "7f700cec3baf64a3": [["via"], " kan behöva uppdateras innan den kan läsa länkade trådar."],
   "7e59fcb08a09e02e": ["Länkade miljöer är avstängt på ", ["via"]],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], " är inte längre länkad till ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Länka den igen i Inställningar → Anslutningar på ",
@@ -5807,6 +5812,17 @@
   "6cd96f5df77bdddd": "under takten",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], " % kvar"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% om ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
+  "37666f923f5c0a7b": ["Per ", ["time"]],
+  "b60b78635bffafaa": ["Per ", ["time"], " · ", ["mac"], " kan inte nås sedan ", ["since"]],
+  "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
+  "d5841ca951e154b3": [
+    "Per ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " har pausat kontrollerna (låst, på batteri eller inaktiv)"
+  ],
   "0bb31efa69b62247": "Visa miljö",
   "f79fceddc0490be3": "Läsa trådar, status, kontrollpunkter och konfiguration.",
   "d4d523fadb7d9297": "Hantera uppgifter",
@@ -6387,6 +6403,8 @@
   "cf32f47ceff3737a": ["Minne ", ["percent"], " %"],
   "3d7a01eaf4bd5f4c": "Disk –",
   "76e2fbdd0af19a6b": [["free"], " ledigt"],
+  "485f3c4ea11dc75a": "Vilande",
+  "cc6ad6b467a0dcc3": [["count"], " aktiva"],
   "6ee7e8115ea3c968": "Byta sökvärd?",
   "c45d599e03d272bf": [
     ["host"],
@@ -6395,6 +6413,14 @@
     " börjar spegla dem från början."
   ],
   "79f17d010439a5a9": "Gör till sökvärd",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6418,6 +6444,7 @@
   "e107903826a07521": "Aldrig synkad",
   "419309f8a00fca56": ["Synkad ", ["synced"]],
   "193f3869a9bd6057": ["Synkad ", ["synced"], " · speglat tillbaka till ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "Sökvärd",
   "6e7873c9631c9b20": [
     "Sökvärd: ",
@@ -6473,6 +6500,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "Ta bort",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6493,6 +6523,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "Ansluter…",
   "54696ff0d5fe1b8e": "Anslut",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6515,6 +6546,16 @@
   ],
   "78a1a02732fc74e8": "Logga ut",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
+  "d46302eae0e76514": "Lugn",
+  "1555f434c773c5f8": "CPU överbelastad",
+  "7a5f9cc176777aef": "Lite minne",
+  "fd3cc74b6b900628": "Disk nästan full",
+  "797f0b2de6252df8": "Disk-I/O blockerad",
+  "1be91bf8fec4baf0": "CPU förhöjd",
+  "ffa4192a74b509a6": "Minne förhöjt",
+  "db63e2b90bb2849f": "Lågt diskutrymme",
+  "a5278f023c9e64c6": "Disk-I/O förhöjd",
   "5c096da59920f00f": "Punkt",
   "f92b4a0c6d770bb0": "Nästlad punkt",
   "28ea3e1a9f9cf7ad": ["Listobjekt ", ["n"]],
@@ -6971,7 +7012,6 @@
     " för att avregistrera den där."
   ],
   "25ea9413fd563724": "Kunde inte parkoppla med miljön.",
-  "795f6b613f378165": "Ta bort",
   "c90db88f9421b5ae": ["Öppna ", ["account"]],
   "744985ab3a0d1e4e": "Avbryt",
   "819a868b666b7c22": "Ta bort från den här enheten?",
@@ -7115,7 +7155,6 @@
   "8ad66136ad90dd4a": "Saknas",
   "f3eaa973466fdb02": ["Öppna ", ["app"]],
   "f26da703ea1d3843": "Inga prenumerationsgränser tillgängliga.",
-  "37666f923f5c0a7b": ["Per ", ["time"]],
   "49cdbde045bf626b": ["Tryck för att ansluta i ", ["app"]],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -7574,6 +7613,7 @@
     ]
   ],
   "b76bd86598f18228": "Nåbar",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "Inga miljöer anslutna än.",
   "28494052dfb4647a": [
     "Tryck på ",
@@ -11226,6 +11266,7 @@
   "409315b93a11c682": "Tidsenhet",
   "5b5b588ee3da3387": "Avbryt anpassad snooze",
   "0ced932c4cb4e668": ["Välj miljö, ", ["label"], ", offline"],
+  "385c20ce3c08a694": ["Välj miljö, ", ["label"], ", ", ["load"]],
   "bfb9a8421ee70d25": ["Välj miljö, ", ["label"], ", ansluten"],
   "df5fdc7a4d8c2be3": [
     "på ",
@@ -13160,15 +13201,20 @@
   "969c6dfdfacd5f51": "Behöver uppmärksamhet",
   "0e36da0aa64af528": [["balance"], " krediter"],
   "cdbc2b213394df54": [["requests"], " förfrågningar · ", ["failures"], " misslyckade"],
+  "80dc9f43cb069120": ["Konto på ", ["macs"]],
   "d33ab425ff18035f": ["Väntar till ", ["time"]],
   "1d1ff1445a04f5c0": ["Hantera i ", ["hub"], " på ", ["mac"]],
   "5defb8d12d593043": "Fullständigt fel",
+  "d84506957044dd87": "Välj en användningsvärd i Inställningar för att spara kontoordningen.",
+  "b7ab751b843ff425": "Återställ ordning",
+  "640ef61ba6165793": ["Ändra ordning på ", ["item"]],
   "bdbedf287b518e53": "Ange som användningsvärd",
   "86e4610e4992f0fb": "Ingen användningsvärd",
   "cdc7a3a82a76aa69": "Ansluten från den här enheten",
   "d9804a767d3ca658": "Inte ansluten från den här enheten",
   "01fc9b053ea83a67": "Användningsvärd",
   "bba2028df2049381": "Inga användningskällor konfigurerade",
+  "8a69b50605f341b7": "Föredragen insamlare; andra anslutna Mac-datorer tar över när den inte är tillgänglig.",
   "99dc2bc33b72657d": "Konton",
   "c7030296f01d2d14": ["Logga in som ", ["account"], "."],
   "433f2748fe544122": ["Väntar på ", ["provider"], "-inloggning. Upphör ", ["time"], "."],
@@ -13204,6 +13250,21 @@
       "v": "v"
     },
     " är inte ansluten från den här enheten."
+  ],
+  "467835d8037c5995": [
+    "Användningsvärden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " har ännu ingen insamlad ögonblicksbild. Direkta avläsningar visas."
+  ],
+  "a4865eb9cdfdeced": [
+    "Föredragen användningsvärd: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1642687e3e11a1b4": "Söker efter hubbar…",
   "78c569fedb7aa961": "Ta bort användningskälla?",
@@ -13411,7 +13472,6 @@
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Vad ska agenten göra varje gång?",
   "3c6e7b02cb4c62de": "Prompt",
-  "640ef61ba6165793": ["Ändra ordning på ", ["item"]],
   "cad1b4daa85f3b10": "Filtrera miljöer och projekt i inställningar",
   "2cc08647bf57a097": [
     [
@@ -13717,53 +13777,5 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
-  "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
-  "d5841ca951e154b3": [
-    "Per ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " har pausat kontrollerna (låst, på batteri eller inaktiv)"
-  ],
-  "b60b78635bffafaa": ["Per ", ["time"], " · ", ["mac"], " kan inte nås sedan ", ["since"]],
-  "80dc9f43cb069120": ["Konto på ", ["macs"]],
-  "8a69b50605f341b7": "Föredragen insamlare; andra anslutna Mac-datorer tar över när den inte är tillgänglig.",
-  "a4865eb9cdfdeced": [
-    "Föredragen användningsvärd: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "467835d8037c5995": [
-    "Användningsvärden ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " har ännu ingen insamlad ögonblicksbild. Direkta avläsningar visas."
-  ],
-  "b7ab751b843ff425": "Återställ ordning",
-  "d84506957044dd87": "Välj en användningsvärd i Inställningar för att spara kontoordningen.",
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "5d462a08a1760132": "Use automatic search host?",
-  "ffd6a3dd72655ae9": [
-    "If another Mac is chosen automatically, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
-  "e5cbc395206aaa33": "Use automatic",
-  "41c6d3ee349648fe": "Search host (automatic)",
-  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
-  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
-  "f0d321812ac7d718": "Removing…",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
-  "ff1ac38dcb16dfd4": "Linked via fleet"
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }
