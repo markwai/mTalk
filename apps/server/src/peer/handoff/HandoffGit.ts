@@ -1372,7 +1372,34 @@ const make = Effect.gen(function* () {
     }
     if (inside.res.exitCode !== 0) {
       const detail = inside.res.stderr.trim();
-      if (/not a git repository \(or any of the parent directories\)/i.test(detail)) {
+      if (
+        /not a git repository \(or any (?:of the parent directories|parent up to mount point)/i.test(
+          detail,
+        )
+      ) {
+        // Git emits the generic "not a git repository" message when `.git/HEAD` is corrupt.
+        // Walk up on the same filesystem so damaged Git metadata blocks with `git_error`.
+        const startDev = stat.value.dev;
+        let current = path.resolve(cwd);
+        while (true) {
+          if (
+            yield* fileSystem
+              .exists(path.join(current, ".git"))
+              .pipe(Effect.orElseSucceed(() => false))
+          ) {
+            return {
+              kind: "git_error",
+              reason: `Git metadata in ${current} is unreadable or corrupt, so this thread cannot move.`,
+            } as const;
+          }
+          const parent = path.dirname(current);
+          if (parent === current) break;
+          const parentStat = yield* fileSystem
+            .stat(parent)
+            .pipe(Effect.asSome, Effect.orElseSucceed(Option.none));
+          if (Option.isNone(parentStat) || parentStat.value.dev !== startDev) break;
+          current = parent;
+        }
         return { kind: "non_git" } as const;
       }
       return {
@@ -1403,14 +1430,34 @@ const make = Effect.gen(function* () {
     }
     const headDetail = head.res.stderr.trim();
     if (head.res.exitCode === 1 && headDetail === "") {
-      return { kind: "unborn_git" } as const;
+      // Confirm HEAD is genuinely an unborn symbolic branch rather than a corrupt loose ref.
+      const symref = yield* git(cwd, ["symbolic-ref", "--quiet", "HEAD"], {
+        allowNonZeroExit: true,
+      }).pipe(
+        Effect.map((res) => (res.exitCode === 0 ? res.stdout.trim() : null)),
+        Effect.orElseSucceed(() => null),
+      );
+      if (symref !== null && symref.startsWith("refs/heads/")) {
+        const refPath = yield* git(cwd, ["rev-parse", "--git-path", symref], {
+          allowNonZeroExit: true,
+        }).pipe(
+          Effect.map((res) => (res.exitCode === 0 ? path.resolve(cwd, res.stdout.trim()) : null)),
+          Effect.orElseSucceed(() => null),
+        );
+        const looseRefExists =
+          refPath !== null &&
+          (yield* fileSystem.exists(refPath).pipe(Effect.orElseSucceed(() => true)));
+        if (!looseRefExists) {
+          return { kind: "unborn_git" } as const;
+        }
+      }
     }
     return {
       kind: "git_error",
       reason:
         headDetail !== ""
           ? `Git could not inspect HEAD: ${headDetail}`
-          : "Git could not inspect HEAD.",
+          : "Git could not inspect HEAD: the current branch ref is unreadable or corrupt.",
     } as const;
   });
 
@@ -2249,11 +2296,15 @@ const make = Effect.gen(function* () {
             commit: string,
           ) {
             const unwrapped = baseBranch.replace(/^moved\/(.+)-[0-9a-f]{4,12}$/, "$1");
+            const flatUnwrapped = unwrapped.replace(/\//g, "-");
             const idToken = input.handoffId.toLowerCase().replace(/[^a-z0-9]/g, "") || "move";
             const candidates = [
               `moved/${unwrapped}-${idToken.slice(0, 4)}`,
               `moved/${unwrapped}-${idToken.slice(0, 8)}`,
               `moved/${unwrapped}-${idToken.slice(0, 12)}`,
+              `moved-${flatUnwrapped}-${idToken.slice(0, 4)}`,
+              `moved-${flatUnwrapped}-${idToken.slice(0, 8)}`,
+              `moved-${flatUnwrapped}-${idToken.slice(0, 12)}`,
             ];
             for (const candidate of new Set(candidates)) {
               const valid = yield* ok(repoRoot, ["check-ref-format", "--branch", candidate]);

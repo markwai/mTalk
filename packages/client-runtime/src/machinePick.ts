@@ -539,10 +539,31 @@ export function heldPickNow(
   pick: HeldMachinePick | null,
   rows: ReadonlyArray<MachinePickRow> | null,
 ): HeldMachinePick | null {
-  const row = rows?.find((candidate) => candidate.environmentId === pick?.environmentId);
-  if (pick?.linksOnSend !== true || row === undefined || row.linksOnSend) return pick;
-  const { linksOnSend: _linksOnSend, ...linked } = pick;
-  return linked;
+  if (pick === null) return null;
+  const row = rows?.find((candidate) => candidate.environmentId === pick.environmentId);
+  if (row === undefined) return pick;
+  const dropLinksOnSend = pick.linksOnSend === true && !row.linksOnSend;
+  // If a non-Git / unborn folder gained its first commit, clear stale conversationOnly flags
+  // so sending either uses the matched repo or prompts to choose a project instead of failing late.
+  const staleConversationOnly = pick.conversationOnly === true && row.conversationOnly !== true;
+  if (!dropLinksOnSend && !staleConversationOnly) return pick;
+  const {
+    linksOnSend: _linksOnSend,
+    conversationOnly: _conversationOnly,
+    scratch: _scratch,
+    projectId: _projectId,
+    ...rest
+  } = pick;
+  const nextProjectId = staleConversationOnly ? (row.projectId ?? undefined) : pick.projectId;
+  return {
+    ...rest,
+    ...(nextProjectId === undefined ? {} : { projectId: nextProjectId }),
+    ...(!dropLinksOnSend && pick.linksOnSend === true ? { linksOnSend: true as const } : {}),
+    ...(!staleConversationOnly && pick.conversationOnly === true
+      ? { conversationOnly: true as const }
+      : {}),
+    ...(!staleConversationOnly && pick.scratch === true ? { scratch: true as const } : {}),
+  };
 }
 
 /**

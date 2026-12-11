@@ -7,8 +7,8 @@ import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import * as NodeZlib from "node:zlib";
 
-export const MAX_HANDOFF_SCRATCH_BYTES = 50 * 1024 * 1024;
-export const MAX_HANDOFF_SCRATCH_FILES = 5_000;
+const MAX_HANDOFF_SCRATCH_BYTES = 50 * 1024 * 1024;
+const MAX_HANDOFF_SCRATCH_FILES = 5_000;
 const MAX_HANDOFF_SCRATCH_VISITED = 20_000;
 
 const ARCHIVE_MAGIC = Buffer.from("MTSCR1\0\0", "ascii");
@@ -81,7 +81,10 @@ function isNodeModulesSegment(segment: string): boolean {
   return normalizeSegment(segment) === "node_modules";
 }
 
-async function collectScratchFiles(rootDir: string): Promise<{
+async function collectScratchFiles(
+  rootDir: string,
+  maxBytes = MAX_HANDOFF_SCRATCH_BYTES,
+): Promise<{
   readonly files: ReadonlyArray<CollectedFile>;
   readonly totalBytes: number;
   readonly skipped: ScratchSkipSummary;
@@ -158,12 +161,9 @@ async function collectScratchFiles(rootDir: string): Promise<{
         skipped.specialFiles = true;
         continue;
       }
-      if (
-        files.length >= MAX_HANDOFF_SCRATCH_FILES ||
-        totalBytes + stat.size > MAX_HANDOFF_SCRATCH_BYTES
-      ) {
+      if (files.length >= MAX_HANDOFF_SCRATCH_FILES || totalBytes + stat.size > maxBytes) {
         skipped.oversized = true;
-        if (files.length >= MAX_HANDOFF_SCRATCH_FILES || totalBytes >= MAX_HANDOFF_SCRATCH_BYTES) {
+        if (files.length >= MAX_HANDOFF_SCRATCH_FILES || totalBytes >= maxBytes) {
           stopWalking = true;
           return;
         }
@@ -227,8 +227,12 @@ async function compressEntries(entries: ReadonlyArray<PackedEntry>): Promise<Buf
   return await gzipAsync(Buffer.concat(chunks), { level: 6 });
 }
 
-export async function packScratchFolder(cwd: string, outPath: string): Promise<ScratchPackResult> {
-  const { files, skipped } = await collectScratchFiles(cwd);
+export async function packScratchFolder(
+  cwd: string,
+  outPath: string,
+  maxBytes = MAX_HANDOFF_SCRATCH_BYTES,
+): Promise<ScratchPackResult> {
+  const { files, skipped } = await collectScratchFiles(cwd, maxBytes);
   if (files.length === 0) {
     return { archivePath: null, fileCount: 0, totalBytes: 0, skipped };
   }
@@ -248,10 +252,7 @@ export async function packScratchFolder(cwd: string, outPath: string): Promise<S
         mutableSkipped.specialFiles = true;
         continue;
       }
-      if (
-        packed.length >= MAX_HANDOFF_SCRATCH_FILES ||
-        packedBytes + st.size > MAX_HANDOFF_SCRATCH_BYTES
-      ) {
+      if (packed.length >= MAX_HANDOFF_SCRATCH_FILES || packedBytes + st.size > maxBytes) {
         mutableSkipped.oversized = true;
         continue;
       }
@@ -268,10 +269,7 @@ export async function packScratchFolder(cwd: string, outPath: string): Promise<S
       await fh?.close().catch(() => undefined);
     }
 
-    if (
-      packed.length >= MAX_HANDOFF_SCRATCH_FILES ||
-      packedBytes + content.byteLength > MAX_HANDOFF_SCRATCH_BYTES
-    ) {
+    if (packed.length >= MAX_HANDOFF_SCRATCH_FILES || packedBytes + content.byteLength > maxBytes) {
       mutableSkipped.oversized = true;
       continue;
     }
@@ -288,22 +286,42 @@ export async function packScratchFolder(cwd: string, outPath: string): Promise<S
     return { archivePath: null, fileCount: 0, totalBytes: 0, skipped: mutableSkipped };
   }
 
-  // Trim trailing files if gzip/framing overhead pushes incompressible data past 50 MiB.
+  // Binary-search the longest fitting prefix if gzip/framing overhead pushes incompressible data past maxBytes.
   let compressed = await compressEntries(packed);
-  while (compressed.byteLength > MAX_HANDOFF_SCRATCH_BYTES && packed.length > 0) {
-    const dropped = packed.pop()!;
-    packedBytes -= dropped.bytes;
+  let keptCount = packed.length;
+  if (compressed.byteLength > maxBytes) {
     mutableSkipped.oversized = true;
-    if (packed.length === 0) {
+    let lo = 0;
+    let hi = packed.length - 1;
+    let bestCount = 0;
+    let bestCompressed: Buffer | null = null;
+    while (lo <= hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (mid === 0) {
+        lo = 1;
+        continue;
+      }
+      const candidate = await compressEntries(packed.slice(0, mid));
+      if (candidate.byteLength <= maxBytes) {
+        bestCount = mid;
+        bestCompressed = candidate;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    if (bestCount === 0 || bestCompressed === null) {
       return { archivePath: null, fileCount: 0, totalBytes: 0, skipped: mutableSkipped };
     }
-    compressed = await compressEntries(packed);
+    keptCount = bestCount;
+    compressed = bestCompressed;
+    packedBytes = packed.slice(0, keptCount).reduce((sum, entry) => sum + entry.bytes, 0);
   }
 
   await NodeFSP.writeFile(outPath, compressed);
   return {
     archivePath: outPath,
-    fileCount: packed.length,
+    fileCount: keptCount,
     totalBytes: packedBytes,
     skipped: mutableSkipped,
   };

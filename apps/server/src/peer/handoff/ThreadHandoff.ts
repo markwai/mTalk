@@ -337,10 +337,13 @@ const make = Effect.gen(function* () {
     | { readonly kind: "missing_folder"; readonly reason: string }
     | { readonly kind: "git_error"; readonly reason: string };
 
-  const classifyWorkspace = Effect.fn("ThreadHandoff.classifyWorkspace")(function* (thread: {
-    readonly projectId: ProjectId;
-    readonly worktreePath: string | null;
-  }) {
+  const classifyWorkspace = Effect.fn("ThreadHandoff.classifyWorkspace")(function* (
+    thread: {
+      readonly projectId: ProjectId;
+      readonly worktreePath: string | null;
+    },
+    opts?: { readonly inspectScratch?: boolean },
+  ) {
     if (thread.projectId === MTALK_APP_PROJECT_ID) {
       return {
         kind: "reserved_app",
@@ -359,12 +362,12 @@ const make = Effect.gen(function* () {
           ? cwd
           : undefined;
       const inspected =
-        perThreadDir === undefined
-          ? undefined
-          : yield* Effect.tryPromise({
+        opts?.inspectScratch === true && perThreadDir !== undefined
+          ? yield* Effect.tryPromise({
               try: () => inspectScratchFolder(perThreadDir),
               catch: () => undefined,
-            }).pipe(Effect.orElseSucceed(() => undefined));
+            }).pipe(Effect.orElseSucceed(() => undefined))
+          : undefined;
       return {
         kind: "scratch",
         cwd: perThreadDir,
@@ -557,14 +560,15 @@ const make = Effect.gen(function* () {
     }
     const matches = [...matchesById.values()];
     if (opts.mode === "non_git" || opts.mode === "unborn_git") {
+      activeChoices.sort((a, b) => Number(b.isScratch === true) - Number(a.isScratch === true));
       if (opts.mode === "unborn_git" && matches.length === 1) {
         return {
           projectId: matches[0]!.id,
           conversationOnly: true as const,
           reason: null,
+          ...(activeChoices.length > 0 ? { projectChoices: activeChoices } : {}),
         } as const;
       }
-      activeChoices.sort((a, b) => Number(b.isScratch === true) - Number(a.isScratch === true));
       return {
         projectId: null,
         projectSelectionRequired: true,
@@ -1224,7 +1228,7 @@ const make = Effect.gen(function* () {
         (cause) => new ThreadHandoffError({ reason: "failed", message: cause.message, cause }),
       ),
     );
-    const classification = yield* classifyWorkspace(records.thread);
+    const classification = yield* classifyWorkspace(records.thread, { inspectScratch: true });
     const blockedReason =
       classification.kind === "reserved_app" ||
       classification.kind === "missing_folder" ||

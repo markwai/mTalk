@@ -116,12 +116,7 @@ it.effect(
         const restrictRead = isPosix && process.getuid?.() !== 0;
         if (restrictRead) NodeFS.chmodSync(unreadablePath, 0o000);
 
-        const toError = (cause: unknown) =>
-          cause instanceof Error ? cause : new Error(String(cause));
-        const packed = yield* Effect.tryPromise({
-          try: () => packScratchFolder(src, archive),
-          catch: toError,
-        }).pipe(
+        const packed = yield* Effect.promise(() => packScratchFolder(src, archive)).pipe(
           Effect.ensuring(
             Effect.sync(() => {
               if (restrictRead) NodeFS.chmodSync(unreadablePath, 0o644);
@@ -140,10 +135,7 @@ it.effect(
           expect(formatScratchSkipNotice(packed.skipped)).toContain("unreadable files");
         }
 
-        const unpackedCount = yield* Effect.tryPromise({
-          try: () => unpackScratchFolder(archive, dst),
-          catch: toError,
-        });
+        const unpackedCount = yield* Effect.promise(() => unpackScratchFolder(archive, dst));
         expect(unpackedCount).toBe(packed.fileCount);
         expect(NodeFS.readFileSync(NodePath.join(dst, "note.md"), "utf8")).toBe("hello\n");
         expect(NodeFS.existsSync(NodePath.join(dst, "link.md"))).toBe(false);
@@ -159,13 +151,37 @@ it.effect(
         ]) {
           const evilPath = NodePath.join(root, "evil.gz");
           writeCraftedArchive(evilPath, badRelPath);
-          const err = yield* Effect.tryPromise({
-            try: () => unpackScratchFolder(evilPath, dst),
-            catch: toError,
-          }).pipe(Effect.flip);
-          expect(err.message).toMatch(/disallowed path segment/);
+          const errorMessage = yield* Effect.promise(() =>
+            unpackScratchFolder(evilPath, dst).then(
+              () => null,
+              (cause) => (cause instanceof Error ? cause.message : String(cause)),
+            ),
+          );
+          expect(errorMessage).toMatch(/disallowed path segment/);
         }
         expect(NodeFS.existsSync(NodePath.join(root, "escaped.txt"))).toBe(false);
+
+        // Incompressible files whose framing/gzip overhead exceeds maxBytes trim cleanly via binary search.
+        const trimSrc = NodePath.join(root, "trim-src");
+        const trimDst = NodePath.join(root, "trim-dst");
+        const trimArchive = NodePath.join(root, "trim.gz");
+        NodeFS.mkdirSync(trimSrc, { recursive: true });
+        NodeFS.mkdirSync(trimDst, { recursive: true });
+        for (let i = 0; i < 6; i += 1) {
+          NodeFS.writeFileSync(
+            NodePath.join(trimSrc, `blob-${i}.bin`),
+            crypto.getRandomValues(new Uint8Array(500)),
+          );
+        }
+        const trimmed = yield* Effect.promise(() => packScratchFolder(trimSrc, trimArchive, 3000));
+        expect(trimmed.skipped.oversized).toBe(true);
+        expect(trimmed.archivePath).toBe(trimArchive);
+        expect(trimmed.fileCount).toBeGreaterThan(0);
+        expect(trimmed.fileCount).toBeLessThan(6);
+        expect(NodeFS.statSync(trimArchive).size).toBeLessThanOrEqual(3000);
+        expect(yield* Effect.promise(() => unpackScratchFolder(trimArchive, trimDst))).toBe(
+          trimmed.fileCount,
+        );
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
 );

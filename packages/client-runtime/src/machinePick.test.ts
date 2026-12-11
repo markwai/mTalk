@@ -687,6 +687,29 @@ describe("a held pick as the machines answer it", () => {
     expect(heldPickNow(pick, null)).toBe(pick);
     expect(heldPickNow(null, [row(studio, "Studio")])).toBeNull();
   });
+
+  it("clears stale conversationOnly flags once the folder gains commits", () => {
+    const convPick = {
+      environmentId: studio,
+      label: "Studio",
+      projectId: ProjectId.make("p-old"),
+      conversationOnly: true as const,
+      scratch: true as const,
+    };
+    expect(
+      heldPickNow(convPick, [row(studio, "Studio", { projectId: ProjectId.make("p-repo") })]),
+    ).toEqual({
+      environmentId: studio,
+      label: "Studio",
+      projectId: ProjectId.make("p-repo"),
+    });
+    expect(
+      heldPickNow(convPick, [row(studio, "Studio", { projectSelectionRequired: true })]),
+    ).toEqual({
+      environmentId: studio,
+      label: "Studio",
+    });
+  });
 });
 
 describe("connected machines a pick could link on send", () => {

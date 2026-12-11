@@ -1124,6 +1124,41 @@ it.live(
         );
         expect(appDestRefused.message).toContain("Your mTalk App");
 
+        // An invalid explicit projectHint outside the target's active choices is rejected.
+        const unknownProjectRefused = yield* Effect.flip(
+          a.handoff.start({
+            threadId,
+            environmentId: oldBox.environmentId,
+            projectId: ProjectId.make("project:does-not-exist"),
+            conversationOnly: true,
+          }),
+        );
+        expect(unknownProjectRefused.reason).toBe("project_required");
+
+        // Proposing Your mTalk App as destination is refused.
+        const proposeTargetRefused = yield* Effect.flip(
+          a.handoff.propose(
+            {
+              environmentId: laptop.environmentId,
+              requestNamespace: "test",
+              thread: {
+                threadId,
+                providerSessionId: "session",
+                providerInstanceId: modelSelection.instanceId,
+              },
+              client: undefined,
+              capabilities: new Set(["orchestration"]),
+              issuedAt: 0,
+            },
+            {
+              environmentId: oldBox.environmentId,
+              projectId: MTALK_APP_PROJECT_ID,
+              continuationPrompt: "Continue",
+            },
+          ),
+        );
+        expect(proposeTargetRefused.message).toContain("Your mTalk App");
+
         // A thread inside MTALK_APP_PROJECT_ID is classified as reserved_app and refused.
         const appThreadId = ThreadId.make("thread:mtalk-app");
         yield* a.orchestrator.dispatch({

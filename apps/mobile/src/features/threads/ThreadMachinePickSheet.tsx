@@ -221,6 +221,14 @@ function MachinePickChoiceRow({
 }) {
   const gt = useGT();
   const { load, summary } = useMobileMachineLoad(row.reason === null ? row.environmentId : null);
+  let description = row.reason ?? undefined;
+  if (description === undefined) {
+    const notes: Array<string> = [];
+    if (row.linksOnSend) notes.push(gt`Links on send`);
+    if (row.conversationOnly === true) notes.push(gt`Conversation only`);
+    if (row.scratchNotice !== undefined) notes.push(row.scratchNotice);
+    if (notes.length > 0) description = notes.join(" · ");
+  }
   return (
     <ListChoiceRow
       label={row.label}
@@ -232,17 +240,7 @@ function MachinePickChoiceRow({
           tintColorClassName="accent-icon-muted"
         />
       }
-      description={
-        row.reason ??
-        ([
-          row.linksOnSend ? gt`Links on send` : null,
-          row.conversationOnly === true ? gt`Conversation only` : null,
-          row.scratchNotice ?? null,
-        ]
-          .filter(Boolean)
-          .join(" · ") ||
-          undefined)
-      }
+      description={description}
       meta={summary ? <MachineLoadBadgeContent load={load} summary={summary} /> : undefined}
       selected={selected}
       separated={separated}

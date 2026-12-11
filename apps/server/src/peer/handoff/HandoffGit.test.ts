@@ -2133,6 +2133,50 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
             `gitdir: ${path.join(root, "gone-gitdir")}\n`,
           );
           assert.equal((yield* handoff.inspectFolder(brokenWorktree)).kind, "git_error");
+
+          const corruptHead = path.join(root, "corrupt-head");
+          yield* fileSystem.makeDirectory(corruptHead);
+          yield* sh(corruptHead, ["init", "--quiet", "--initial-branch=main"]);
+          yield* fileSystem.writeFileString(path.join(corruptHead, ".git", "HEAD"), "garbage\n");
+          assert.equal((yield* handoff.inspectFolder(corruptHead)).kind, "git_error");
+
+          const corruptRef = path.join(root, "corrupt-ref");
+          yield* fileSystem.makeDirectory(corruptRef);
+          yield* sh(corruptRef, ["init", "--quiet", "--initial-branch=main"]);
+          yield* fileSystem.makeDirectory(path.join(corruptRef, ".git", "refs", "heads"), {
+            recursive: true,
+          });
+          yield* fileSystem.writeFileString(
+            path.join(corruptRef, ".git", "refs", "heads", "main"),
+            "not-a-sha\n",
+          );
+          assert.equal((yield* handoff.inspectFolder(corruptRef)).kind, "git_error");
+        }),
+      ),
+  );
+
+  it.effect(
+    "lands on a flat named branch when a local branch named `moved` blocks the moved/* namespace",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const handoff = yield* HandoffGit.HandoffGit;
+          const { laptop, box, outDir, root } = yield* repos;
+          yield* sh(box, ["branch", "moved", "main"]);
+          const packed = yield* handoff.pack({ cwd: laptop, handoffId: "ab12cd34", outDir });
+          const worktree = path.join(root, "box-wt-flat");
+          const applied = yield* handoff.apply({
+            repoRoot: box,
+            worktreePath: worktree,
+            handoffId: "ab12cd34",
+            bundlePath: packed.bundlePath,
+            branch: packed.branch,
+            tip: packed.tip,
+            snapshot: packed.snapshot,
+          });
+          assert.equal(applied.branch, "moved-main-ab12");
+          assert.equal(yield* sh(worktree, ["branch", "--show-current"]), "moved-main-ab12");
         }),
       ),
   );
