@@ -145,7 +145,7 @@ export function formatCompactBytes(bytes: number): string {
 export type StrainTone = "warn" | "out" | null;
 export type MachineLoadTone = "idle" | "active" | "busy" | "severe" | "offline";
 
-export const BUSY_ACTIVE_THREADS_THRESHOLD = 3;
+const BUSY_ACTIVE_THREADS_THRESHOLD = 3;
 
 export interface MachineLoadPressureItem {
   readonly kind: HostPressureKind;
@@ -307,9 +307,6 @@ export function createMachineLoadAtoms(input: {
   const emptyLoadAtom = Atom.make<MachineLoad>(OFFLINE_MACHINE_LOAD).pipe(
     Atom.withLabel("machine-load:empty"),
   );
-  const emptyActiveThreadCountAtom = Atom.make(0).pipe(
-    Atom.withLabel("machine-active-thread-count:empty"),
-  );
 
   const activeThreadCountByIdAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) =>
@@ -338,14 +335,10 @@ export function createMachineLoadAtoms(input: {
     }).pipe(Atom.withLabel(`machine-load:${environmentId}`)),
   );
 
-  const activeThreadCountAtom = (environmentId: EnvironmentId | null | undefined) =>
-    environmentId == null ? emptyActiveThreadCountAtom : activeThreadCountByIdAtom(environmentId);
-
   const loadAtom = (environmentId: EnvironmentId | null | undefined) =>
     environmentId == null ? emptyLoadAtom : loadByIdAtom(environmentId);
 
   return {
-    activeThreadCountAtom,
     loadAtom,
   };
 }

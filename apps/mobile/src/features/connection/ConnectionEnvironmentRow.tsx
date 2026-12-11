@@ -121,13 +121,22 @@ export function ConnectionEnvironmentRow(props: {
     );
   };
 
+  const showMachineLoad =
+    !diagnosis &&
+    enabled &&
+    props.environment.connectionState === "connected" &&
+    !hasConnectionFailure &&
+    statusTraceId === null &&
+    machineLoad.tone !== "offline" &&
+    machineLoadSummary !== null;
   const baseToggleLabel = props.opensDetails
     ? gt`Manage ${{ environment: props.environment.environmentLabel }}`
     : props.expanded
       ? gt`Collapse details for ${{ environment: props.environment.environmentLabel }}`
       : gt`Expand details for ${{ environment: props.environment.environmentLabel }}`;
-  const toggleLabel =
-    machineLoadSummary !== null ? `${baseToggleLabel}, ${machineLoadSummary}` : baseToggleLabel;
+  const toggleLabel = showMachineLoad
+    ? `${baseToggleLabel}, ${machineLoadSummary}`
+    : baseToggleLabel;
 
   return (
     <View className="bg-grouped-card">
@@ -170,12 +179,7 @@ export function ConnectionEnvironmentRow(props: {
                 </Text>
               ) : null}
             </>
-          ) : enabled &&
-            props.environment.connectionState === "connected" &&
-            !hasConnectionFailure &&
-            statusTraceId === null &&
-            machineLoad.tone !== "offline" &&
-            machineLoadSummary !== null ? (
+          ) : showMachineLoad ? (
             <MachineLoadBadgeContent
               load={machineLoad}
               summary={machineLoadSummary}

@@ -90,14 +90,3 @@ export function MachineLoadBadgeContent({
     </View>
   );
 }
-
-export function MachineLoadBadgeLine({
-  environmentId,
-  showDot = true,
-}: {
-  readonly environmentId: EnvironmentId | null | undefined;
-  readonly showDot?: boolean;
-}) {
-  const { load, summary } = useMobileMachineLoad(environmentId);
-  return <MachineLoadBadgeContent load={load} summary={summary} showDot={showDot} />;
-}

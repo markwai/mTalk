@@ -56,19 +56,13 @@ vi.mock(import("~/mtalk/machines/machineLoadAtom"), async () => {
   const { OFFLINE_MACHINE_LOAD } = await import("@t3tools/client-runtime/mtalk/fleetMachines");
   mocks.machineLoads = Atom.make<ReadonlyMap<EnvironmentId, MachineLoad>>(new Map());
   const emptyLoadAtom = Atom.make<MachineLoad>(OFFLINE_MACHINE_LOAD);
-  const emptyCountAtom = Atom.make(0);
   const loadById = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => get(mocks.machineLoads!).get(environmentId) ?? OFFLINE_MACHINE_LOAD),
-  );
-  const countById = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) => get(loadById(environmentId)).activeThreads),
   );
   return {
     machineLoad: {
       loadAtom: (environmentId: EnvironmentId | null | undefined) =>
         environmentId == null ? emptyLoadAtom : loadById(environmentId),
-      activeThreadCountAtom: (environmentId: EnvironmentId | null | undefined) =>
-        environmentId == null ? emptyCountAtom : countById(environmentId),
     },
   };
 });
