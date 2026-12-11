@@ -182,8 +182,13 @@ export function workspaceSelectionsIn(
   ) {
     next = { ...next, threadsDraft: { key: thread.key, params: thread.params } };
   }
-  const workstreamRoute = routes.findLast((route) => route.name === "Workstream");
-  const workstreamName = stringParam(workstreamRoute?.params, "name");
+  const workstreamRoute = routes.findLast(
+    (route) => route.name === "Workstream" || route.name === "WorkstreamUngrouped",
+  );
+  const workstreamName =
+    workstreamRoute?.name === "WorkstreamUngrouped"
+      ? "__ungrouped__"
+      : stringParam(workstreamRoute?.params, "name");
   if (
     workstreamName &&
     (next.workstreams?.name !== workstreamName || next.workstreams.key !== workstreamRoute?.key)
@@ -249,6 +254,14 @@ function detailRoute(
   if (tab === "workstreams") {
     const workstream = selections.workstreams;
     if (!workstream) return undefined;
+    if (workstream.name === "__ungrouped__") {
+      return (
+        state.routes.find((route) => route.name === "WorkstreamUngrouped") ?? {
+          key: workstream.key,
+          name: "WorkstreamUngrouped",
+        }
+      );
+    }
     return (
       state.routes.find(
         (route) =>

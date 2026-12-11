@@ -1,4 +1,5 @@
 import { launchedWorkstream } from "@t3tools/shared/mtalk/workstreamChat";
+import { workstreamGoal } from "@t3tools/client-runtime/mtalk/workstreamModel";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import { RegistryContext } from "@effect/atom-react";
@@ -351,7 +352,7 @@ export function WorkstreamEngine() {
     if (data.now < (retryAt.current.get(`s:${organizer}`) ?? 0)) return;
     const workstreamGoals: Record<string, string | null | undefined> = Object.create(null);
     for (const w of data.workstreams)
-      workstreamGoals[w.name] = data.goals[w.name] ?? data.briefs[w.name]?.goal;
+      workstreamGoals[w.name] = workstreamGoal(data.goals, data.briefs, w.name);
     const request = suggestionRequest({
       covers: data.suggestionsCovers,
       organizerReady: data.organizerStatus?.state === "ready",

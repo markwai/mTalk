@@ -3,12 +3,11 @@ import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { CommonActions, StackActions, useNavigation } from "@react-navigation/native";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentThreadShells } from "../../state/threads";
 import { workstreamsEnabledAtom } from "../../mtalk/workstreams/state";
 import { serverEnvironment } from "../../state/server";
@@ -31,6 +30,13 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+
+const EMPTY_THREAD_SHELL_ATOM =
+  Atom.make<
+    ReturnType<typeof environmentThreadShells.threadShellAtom> extends Atom.Atom<infer T>
+      ? T
+      : never
+  >(null);
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -126,13 +132,17 @@ export function ThreadHeader(props: {
       },
     });
   }
-  if (!props.draft && workstreamsEnabled && props.gitControls.threadId) {
-    const threadId = ThreadId.make(String(props.gitControls.threadId));
-    const currentWs = readWorkstreamTag(
-      appAtomRegistry.get(
-        environmentThreadShells.threadShellAtom(scopeThreadRef(environmentId, threadId)),
-      )?.source.tags ?? [],
-    );
+  const threadShellRef =
+    !props.draft && workstreamsEnabled && props.gitControls.threadId
+      ? scopeThreadRef(environmentId, ThreadId.make(String(props.gitControls.threadId)))
+      : null;
+  const threadShell = useAtomValue(
+    threadShellRef
+      ? environmentThreadShells.threadShellAtom(threadShellRef)
+      : EMPTY_THREAD_SHELL_ATOM,
+  );
+  if (threadShellRef) {
+    const currentWs = readWorkstreamTag(threadShell?.source.tags ?? []);
     actions.push({
       accessibilityLabel: gt`Move to workstream…`,
       icon: "target",
@@ -141,7 +151,12 @@ export function ThreadHeader(props: {
       disabled: !canOperate,
       onPress: () => {
         navigation.navigate("WorkstreamOrganize", {
-          threads: [{ environmentId: String(environmentId), threadId: String(threadId) }],
+          threads: [
+            {
+              environmentId: String(threadShellRef.environmentId),
+              threadId: String(threadShellRef.threadId),
+            },
+          ],
           ...(typeof currentWs === "string" ? { currentName: currentWs } : {}),
         });
       },

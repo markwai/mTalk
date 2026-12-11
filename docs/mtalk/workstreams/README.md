@@ -1,6 +1,6 @@
 # Workstreams
 
-Workstreams help the owner pick a piece of work back up across related agent threads and machines. A second sidebar view opens Overview, with the workstream composer docked beneath it. Member threads open beside Overview. Overview retains live PR lanes, pending decisions and a cheap-model brief. Web and desktop share this surface, including phone-width web; native clients are outside this build.
+Workstreams help the owner pick a piece of work back up across related agent threads and machines. On web and desktop, a second sidebar view opens Overview with the workstream composer docked beneath it and member threads beside it. On iOS/mobile (Slice 1), a dedicated `Workstreams` tab (slot 2 of the native 5-tab bar) opens the workstreams list, Overview, Ungrouped threads, and move sheet, pushing native Thread and PR screens on tap.
 
 ## Prior art and decision
 
@@ -62,7 +62,13 @@ A brief shows the goal and what comes next, plus its model, timestamp and whethe
 
 The client observes membership, PR state and message activity already present in live state. Changed activity requests a rewrite after a turning point and two quiet minutes, five new owner/finished-assistant messages, or three hours. Opening a page with no brief requests its first brief. Refresh bypasses the ten-minute floor. Settled, Ungrouped and disabled Workstreams never generate briefs. SQLite leases plus covered-activity/floor checks refuse duplicate work from two devices. No server timer runs, and nothing runs while every client is closed.
 
-Settings → General has a default-on per-device Workstreams switch. Off hides the sidebar switch and palette entries, redirects workstream pages home and stops this device requesting organizer work. Existing chats appear as ordinary threads. Routing and delivery finish on the chat’s Mac, and receipts synchronize across devices. Existing tags remain. Turning it on resumes sorting and brief catch-up.
+Settings → General has a default-on per-device Workstreams switch. Off hides the sidebar switch / mobile tab and palette entries, redirects workstream pages home and stops this device requesting organizer work. Existing chats appear as ordinary threads. Routing and delivery finish on the chat’s Mac, and receipts synchronize across devices. Existing tags remain. Turning it on resumes sorting and brief catch-up.
+
+## Mobile (iOS Slice 1)
+
+Decided 2026-12-10: native mobile shares the pure grouping, evidence/brief, rename, and send-state helpers extracted to `packages/client-runtime/src/mtalk/`, and adds a dedicated `Workstreams` tab in slot 2 (`Chats | Workstreams | PRs/Issues | Usage | Settings`, filling all 5 native tab slots without overflow). Upstream check on 2026-12-10 (`pingdotgg/t3code`): upstream still has no workstream surface on web or mobile (`#15988` remains open for web launch grouping only).
+
+Mobile uses a **read + on-demand** sync model (`WorkstreamReader`): while in the foreground it reads statuses, evidence, digests, and briefs from connected Macs without running periodic model-backed auto-placement or brief-rewrite timers on the phone. Writes happen only on demand (first brief when opening a workstream confirmed missing one on the organizer, Refresh, Send, Rename, Move, Settle, and New thread). Tapping waiting threads or PRs pushes the native `Thread` or `PullRequest` screen rather than rendering inline approval cards inside Overview. Slice 2 will add the Goals map, Suggestions, and Build a workstream screens.
 
 ## Verification
 

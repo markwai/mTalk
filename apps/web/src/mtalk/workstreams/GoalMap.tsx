@@ -4,6 +4,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import type { WorkstreamThread } from "@t3tools/contracts";
 import { goalMap, threadKey, type GoalNode } from "@t3tools/client-runtime/mtalk/workstreams";
+import { workstreamGoal } from "@t3tools/client-runtime/mtalk/workstreamModel";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -217,7 +218,7 @@ export function GoalMap() {
   }
   const workstreamGoals: Record<string, string | null | undefined> = Object.create(null);
   for (const w of data.workstreams)
-    workstreamGoals[w.name] = data.goals[w.name] ?? data.briefs[w.name]?.goal;
+    workstreamGoals[w.name] = workstreamGoal(data.goals, data.briefs, w.name);
   const map = goalMap({
     workstreams: data.workstreams,
     ungrouped: data.ungrouped.filter((t) => written.has(threadKey(t))),

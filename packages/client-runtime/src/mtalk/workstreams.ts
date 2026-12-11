@@ -43,6 +43,7 @@ import {
 import { comparePullRequestSummaries } from "../state/pullRequests.ts";
 
 export type Tone = "you" | "blocked" | "moving" | "review" | "idle" | "done";
+export type WorkstreamSection = "working" | "review" | "inactive" | "settled";
 const toneOrder: Record<Tone, number> = {
   you: 0,
   blocked: 1,
@@ -640,7 +641,7 @@ export function groupWorkstreams(
       const reviewing =
         lanes.some((l) => l.move === "reviewers") &&
         !lanes.some((l) => l.move === "you" || l.move === "agents");
-      const section = !members.length
+      const section: WorkstreamSection = !members.length
         ? "inactive"
         : members.every((t) => t.settledAt) &&
             prs.every((p) => p.snapshot && p.snapshot.state !== "open")

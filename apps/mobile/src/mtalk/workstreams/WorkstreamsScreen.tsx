@@ -1,11 +1,12 @@
 import { workstreamGoal } from "@t3tools/client-runtime/mtalk/workstreamModel";
 import type { Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
-import { useGT, useMessages } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { use, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -20,8 +21,6 @@ import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSel
 import { cn } from "../../lib/cn";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
-import { useAdaptiveWorkspaceLayout } from "../../features/layout/AdaptiveWorkspaceLayout";
-import { WorkspaceEmptyDetail } from "../../features/layout/WorkspaceEmptyDetail";
 import { nextStepLabel, reviewLabel, reviewStatusLabel, reviewStatusStale } from "./reviewCopy";
 import { WorkstreamToneDot } from "./WorkstreamToneDot";
 import { useWorkstreams } from "./state";
@@ -57,7 +56,6 @@ export function WorkstreamsScreen(props: {
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const { layout } = useAdaptiveWorkspaceLayout();
   const nativePrimaryColumn = use(NativePrimaryColumnContext);
   const workspace = useWorkspaceTabControls();
   const tabState = useWorkspaceTabsSelector((state) => state.tabs.workstreams);
@@ -83,10 +81,6 @@ export function WorkstreamsScreen(props: {
     });
   });
 
-  if (layout.usesSplitView && !sidebar && !props.renderFrame) {
-    return <WorkspaceEmptyDetail tab="workstreams" />;
-  }
-
   const trimmed = query.trim().toLowerCase();
   const matches = (w: Workstream) => {
     if (!trimmed) return true;
@@ -108,7 +102,7 @@ export function WorkstreamsScreen(props: {
   const filtered = data.workstreams.filter(matches);
   const working = filtered.filter((w) => w.section === "working");
   const inReview = filtered.filter((w) => w.section === "review");
-  const notActive = filtered.filter((w) => w.section === "not-active");
+  const notActive = filtered.filter((w) => w.section === "inactive");
   const settled = filtered.filter((w) => w.section === "settled");
   const showSettled = settledExpanded || trimmed.length > 0;
 
@@ -158,7 +152,7 @@ export function WorkstreamsScreen(props: {
 
   pushSection("working", gt`Working`, working);
   pushSection("review", gt`In review`, inReview);
-  pushSection("not-active", gt`Not active`, notActive);
+  pushSection("inactive", gt`Not active`, notActive);
   pushSection("settled", gt`Settled`, settled, {
     collapsible: true,
     expanded: showSettled,
@@ -173,10 +167,9 @@ export function WorkstreamsScreen(props: {
     });
   }
 
-  const onRefresh = async () => {
+  const onRefresh = () => {
     setRefreshing(true);
-    await refreshWorkstreamReader();
-    setRefreshing(false);
+    void refreshWorkstreamReader().finally(() => setRefreshing(false));
   };
 
   const renderItem = ({ item }: { readonly item: WorkstreamsListItem }) => {
@@ -240,10 +233,16 @@ export function WorkstreamsScreen(props: {
       return (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt`Ungrouped threads (${{ count: item.count }})`}
+          accessibilityLabel={gt`${plural(
+            { count: item.count },
+            {
+              one: part`Ungrouped threads, ${{ count: item.count }} thread`,
+              other: part`Ungrouped threads, ${{ count: item.count }} threads`,
+            },
+          )}`}
           onPress={() => selectDetail({ name: "WorkstreamUngrouped", params: undefined })}
           className={cn(
-            "mx-2 mt-3 flex-row items-center justify-between rounded-xl px-3 py-3 active:opacity-70",
+            "mx-2 mt-3 min-h-[44px] flex-row items-center justify-between rounded-xl px-3 py-3 active:opacity-70",
             selected && sidebar ? "bg-subtle" : "bg-transparent",
           )}
         >
@@ -256,7 +255,13 @@ export function WorkstreamsScreen(props: {
           <View className="flex-row items-center gap-2">
             {item.inReviewCount > 0 ? (
               <Text textRole="caption" className="text-update-foreground">
-                {gt`${{ count: item.inReviewCount }} in review`}
+                {gt`${plural(
+                  { count: item.inReviewCount },
+                  {
+                    one: part`${{ count: item.inReviewCount }} in review`,
+                    other: part`${{ count: item.inReviewCount }} in review`,
+                  },
+                )}`}
               </Text>
             ) : null}
             <Text textRole="footnote" className="text-foreground-muted">
@@ -294,16 +299,60 @@ export function WorkstreamsScreen(props: {
     const agentCount = w.lanes.filter((l) => l.move === "agents").length;
     const reviewCount = reviewLanes.length;
     const metaParts: string[] = [];
-    if (youCount > 0) metaParts.push(gt`${{ count: youCount }} yours`);
-    if (agentCount > 0) metaParts.push(gt`${{ count: agentCount }} working`);
-    if (reviewCount > 0 && w.section !== "review") {
-      metaParts.push(gt`${{ count: reviewCount }} in review`);
+    if (youCount > 0) {
+      metaParts.push(
+        gt`${plural(
+          { count: youCount },
+          {
+            one: part`${{ count: youCount }} yours`,
+            other: part`${{ count: youCount }} yours`,
+          },
+        )}`,
+      );
     }
+    if (agentCount > 0) {
+      metaParts.push(
+        gt`${plural(
+          { count: agentCount },
+          {
+            one: part`${{ count: agentCount }} working`,
+            other: part`${{ count: agentCount }} working`,
+          },
+        )}`,
+      );
+    }
+    if (reviewCount > 0 && w.section !== "review") {
+      metaParts.push(
+        gt`${plural(
+          { count: reviewCount },
+          {
+            one: part`${{ count: reviewCount }} in review`,
+            other: part`${{ count: reviewCount }} in review`,
+          },
+        )}`,
+      );
+    }
+    const threadCountLabel = gt`${plural(
+      { count: w.threads.length },
+      {
+        one: part`${{ count: w.threads.length }} thread`,
+        other: part`${{ count: w.threads.length }} threads`,
+      },
+    )}`;
+    const rowAccessibilityLabel = [
+      w.name,
+      threadCountLabel,
+      item.goal,
+      subtitle,
+      metaParts.length > 0 ? metaParts.join(", ") : null,
+    ]
+      .filter((entry): entry is string => Boolean(entry))
+      .join(". ");
 
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={w.name}
+        accessibilityLabel={rowAccessibilityLabel}
         accessibilityState={{ selected: selected && sidebar }}
         onPress={() => selectDetail({ name: "Workstream", params: { name: w.name } })}
         className={cn(
@@ -389,15 +438,19 @@ export function WorkstreamsScreen(props: {
         renderItem={renderItem}
         ListEmptyComponent={
           <View className="flex-1 items-center justify-center px-8 py-16">
-            <EmptyState
-              title={trimmed ? gt`No matching workstreams` : gt`No workstreams yet`}
-              detail={
-                trimmed
-                  ? gt`Try a different name, thread title, or PR number.`
-                  : gt`Threads grouped into workstreams on your Macs will appear here automatically.`
-              }
-              variant="plain"
-            />
+            {!data.environments.isReady ? (
+              <AppActivityIndicator size="large" />
+            ) : (
+              <EmptyState
+                title={trimmed ? gt`No matching workstreams` : gt`No workstreams yet`}
+                detail={
+                  trimmed
+                    ? gt`Try a different name, thread title, or PR number.`
+                    : gt`Threads grouped into workstreams on your Macs will appear here automatically.`
+                }
+                variant="plain"
+              />
+            )}
           </View>
         }
       />

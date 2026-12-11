@@ -1,7 +1,7 @@
 import { reviewStatus, threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
 import type { WorkstreamThread } from "@t3tools/contracts";
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { useGT, useMessages } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -12,7 +12,7 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useWorkspaceBackNavigation } from "../../features/layout/workspace/useAndroidWorkspaceNavigation";
 import { relativeTime } from "../../lib/time";
 import { reviewStatusLabel, reviewStatusStale, threadStateLabel } from "./reviewCopy";
-import { useWorkstreams, useWorkstreamWriteAccess } from "./state";
+import { useWorkstreams } from "./state";
 import { WorkstreamToneDot } from "./WorkstreamToneDot";
 
 export function WorkstreamUngroupedScreen() {
@@ -21,7 +21,6 @@ export function WorkstreamUngroupedScreen() {
   const navigation = useNavigation();
   const goBack = useWorkspaceBackNavigation();
   const data = useWorkstreams();
-  const canWrite = useWorkstreamWriteAccess();
 
   const openThread = (t: WorkstreamThread) => {
     navigation.dispatch(
@@ -43,7 +42,15 @@ export function WorkstreamUngroupedScreen() {
       <AppBar
         title={gt`Ungrouped threads`}
         subtitle={
-          data.ungrouped.length > 0 ? gt`${{ count: data.ungrouped.length }} threads` : undefined
+          data.ungrouped.length > 0
+            ? gt`${plural(
+                { count: data.ungrouped.length },
+                {
+                  one: part`${{ count: data.ungrouped.length }} thread`,
+                  other: part`${{ count: data.ungrouped.length }} threads`,
+                },
+              )}`
+            : undefined
         }
         onBackToList={goBack}
       />
@@ -117,12 +124,13 @@ export function WorkstreamUngroupedScreen() {
                     ) : null}
                   </View>
                 </Pressable>
-                {canWrite ? (
+                {t.automaticEligible && !t.scheduled ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={gt`Move to workstream`}
+                    hitSlop={4}
                     onPress={() => openOrganize(t)}
-                    className="flex-row items-center gap-1 rounded-full bg-subtle px-2.5 py-1.5 active:opacity-70"
+                    className="min-h-[36px] flex-row items-center gap-1 rounded-full bg-subtle px-3 py-1.5 active:opacity-70"
                   >
                     <SymbolView name="target" size={13} tintColorClassName="accent-icon" />
                     <Text textRole="caption" className="font-t3-medium text-foreground">

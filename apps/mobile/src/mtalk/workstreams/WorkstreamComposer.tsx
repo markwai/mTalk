@@ -1,12 +1,13 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
-import type {
+import {
   EnvironmentId,
   ThreadId,
-  WorkstreamSendReceipt,
-  WorkstreamSendTarget,
+  type WorkstreamSendReceipt,
+  type WorkstreamSendTarget,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,8 +19,16 @@ import { Menu } from "../../components/ui/Menu";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { cn } from "../../lib/cn";
 import { uuidv4 } from "../../lib/uuid";
+import { useLinkedEnvironments } from "../../state/peerLinks";
+import { environmentPresentations } from "../../state/presentation";
+import { workstreamPendingSendKey } from "./logic";
 import { useWorkstreamSend } from "./operations";
-import { useWorkstreamAvailability } from "./state";
+import {
+  EMPTY_WORKSTREAM_COMPOSER_DRAFT,
+  updateWorkstreamComposerDraft,
+  useWorkstreamAvailability,
+  workstreamStoreAtom,
+} from "./state";
 
 export function WorkstreamComposer(props: {
   readonly workstream: Workstream;
@@ -34,20 +43,30 @@ export function WorkstreamComposer(props: {
   const insets = useSafeAreaInsets();
   const { colors } = useControlTheme();
   const availability = useWorkstreamAvailability(props.machine);
+  const linkedMap = useLinkedEnvironments(props.machine);
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const store = useAtomValue(workstreamStoreAtom);
   const sendWorkstreamMessage = useWorkstreamSend();
-  const [text, setText] = useState("");
-  const [target, setTarget] = useState<WorkstreamSendTarget>({ type: "auto" });
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const pendingSendRef = useRef<{ key: string; sendId: string } | null>(null);
+  const [sendingFor, setSendingFor] = useState<string | null>(null);
 
+  const workstreamName = props.workstream.name;
+  const draft = store.composerDrafts[workstreamName] ?? EMPTY_WORKSTREAM_COMPOSER_DRAFT;
+  const sending = sendingFor === workstreamName;
+
+  // Match server delivery.ts: snoozed and waiting threads refuse direct sends.
   const openMembers = props.workstream.threads.filter(
-    (t) => !t.scheduled && !t.settledAt && t.environmentId === props.machine,
+    (t) =>
+      !t.scheduled && !t.settledAt && !t.snoozed && !t.waiting && t.environmentId === props.machine,
   );
+  const remoteMembers = props.workstream.threads.filter(
+    (t) => !t.scheduled && !t.settledAt && t.environmentId !== props.machine,
+  );
+
+  const draftTarget = draft.target;
   const activeTarget: WorkstreamSendTarget =
-    target.type === "thread" && !openMembers.some((m) => m.threadId === target.threadId)
+    draftTarget.type === "thread" && !openMembers.some((m) => m.threadId === draftTarget.threadId)
       ? { type: "auto" }
-      : target;
+      : draftTarget;
 
   const targetLabel =
     activeTarget.type === "auto"
@@ -75,37 +94,64 @@ export function WorkstreamComposer(props: {
           ? ("on" as const)
           : ("off" as const),
     })),
+    ...remoteMembers.map((m) => {
+      const label = presentations.get(m.environmentId)?.entry.target.label ?? m.environmentId;
+      return {
+        id: `remote:${m.environmentId}\n${m.threadId}`,
+        title: m.title,
+        subtitle: gt`Open on ${{ machine: label }}`,
+        state: "off" as const,
+      };
+    }),
   ];
 
   const canSend =
-    !sending && availability.canOperate && props.machine !== null && text.trim().length > 0;
+    !sending && availability.canOperate && props.machine !== null && draft.text.trim().length > 0;
 
   const handleSend = async () => {
-    const trimmed = text.trim();
-    if (!trimmed || !props.machine || sending || !availability.canOperate) return;
-    const key = JSON.stringify({ target: activeTarget, text: trimmed });
-    const sendId = pendingSendRef.current?.key === key ? pendingSendRef.current.sendId : uuidv4();
-    pendingSendRef.current = { key, sendId };
-    setSending(true);
-    setError(null);
+    const trimmed = draft.text.trim();
+    const targetMachine = props.machine;
+    if (!trimmed || !targetMachine || sending || !availability.canOperate) return;
+    const key = workstreamPendingSendKey({
+      workstreamName,
+      machine: targetMachine,
+      target: activeTarget,
+      text: trimmed,
+    });
+    const sendId = draft.pendingSend?.key === key ? draft.pendingSend.sendId : uuidv4();
+    updateWorkstreamComposerDraft(workstreamName, {
+      pendingSend: { key, sendId },
+      error: null,
+    });
+    setSendingFor(workstreamName);
+    const linkedIds = new Set<EnvironmentId>(linkedMap.keys());
     const result = await sendWorkstreamMessage({
       workstream: props.workstream,
-      machine: props.machine,
+      machine: targetMachine,
       target: activeTarget,
       text: trimmed,
       sendId,
+      linkedIds,
     });
-    setSending(false);
+    setSendingFor((current) => (current === workstreamName ? null : current));
     if (!result.ok) {
-      setError(result.error);
+      updateWorkstreamComposerDraft(workstreamName, { error: result.error });
       return;
     }
-    pendingSendRef.current = null;
     if (result.receipt.status === "refused") {
-      setError(result.receipt.why || gt`Could not deliver message.`);
+      updateWorkstreamComposerDraft(workstreamName, {
+        pendingSend: null,
+        error: result.receipt.why || gt`Could not deliver message.`,
+      });
       return;
     }
-    setText("");
+    // Only clear text if the user hasn't typed something new for this workstream while sending.
+    updateWorkstreamComposerDraft(workstreamName, (current) => ({
+      ...current,
+      pendingSend: null,
+      error: null,
+      text: current.text.trim() === trimmed ? "" : current.text,
+    }));
   };
 
   const recentReceipts = props.receipts.slice(0, 3);
@@ -178,27 +224,37 @@ export function WorkstreamComposer(props: {
             actions={menuActions}
             onPressAction={({ nativeEvent }) => {
               const id = nativeEvent.event;
-              if (id === "auto") setTarget({ type: "auto" });
-              else if (id === "new") setTarget({ type: "new" });
-              else if (id.startsWith("thread:")) {
-                setTarget({ type: "thread", threadId: id.slice("thread:".length) as ThreadId });
+              if (id === "auto") {
+                updateWorkstreamComposerDraft(workstreamName, { target: { type: "auto" } });
+              } else if (id === "new") {
+                updateWorkstreamComposerDraft(workstreamName, { target: { type: "new" } });
+              } else if (id.startsWith("thread:")) {
+                updateWorkstreamComposerDraft(workstreamName, {
+                  target: { type: "thread", threadId: ThreadId.make(id.slice("thread:".length)) },
+                });
+              } else if (id.startsWith("remote:")) {
+                const [envId, threadId] = id.slice("remote:".length).split("\n");
+                if (envId && threadId) {
+                  props.onOpenThread({
+                    environmentId: EnvironmentId.make(envId),
+                    threadId: ThreadId.make(threadId),
+                  });
+                }
               }
             }}
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt`Send to ${{ target: targetLabel }}`}
-              className="flex-row items-center gap-1 rounded-full bg-subtle px-2.5 py-1 active:opacity-70"
+              accessibilityLabel={gt`Send to: ${{ target: targetLabel }}`}
+              hitSlop={4}
+              className="min-h-[36px] flex-row items-center gap-1 rounded-full bg-subtle px-3 py-1.5 active:opacity-70"
             >
-              <Text textRole="caption" className="text-foreground-muted">
-                {gt`Send to:`}
-              </Text>
               <Text
                 textRole="caption"
                 numberOfLines={1}
-                className="max-w-[180px] font-t3-medium text-foreground"
+                className="max-w-[240px] font-t3-medium text-foreground"
               >
-                {targetLabel}
+                {gt`Send to: ${{ target: targetLabel }}`}
               </Text>
               <SymbolView name="chevron.down" size={10} tintColorClassName="accent-icon-muted" />
             </Pressable>
@@ -214,18 +270,20 @@ export function WorkstreamComposer(props: {
           ) : null}
         </View>
 
-        {error ? (
+        {draft.error ? (
           <Text textRole="caption" className="mb-1.5 text-danger-foreground">
-            {error}
+            {draft.error}
           </Text>
         ) : null}
 
         <View className="flex-row items-end gap-2 rounded-2xl border border-composer-border bg-composer-surface px-3 py-2">
           <TextInput
-            value={text}
+            value={draft.text}
             onChangeText={(value) => {
-              setText(value);
-              if (error) setError(null);
+              updateWorkstreamComposerDraft(workstreamName, {
+                text: value,
+                ...(draft.error ? { error: null } : {}),
+              });
             }}
             placeholder={gt`Message this workstream…`}
             placeholderTextColor={colors["--color-foreground-muted"]}
@@ -240,6 +298,7 @@ export function WorkstreamComposer(props: {
             accessibilityLabel={gt`Send`}
             accessibilityState={{ disabled: !canSend }}
             disabled={!canSend}
+            hitSlop={8}
             onPress={() => void handleSend()}
             className={cn(
               "size-8 items-center justify-center rounded-full",

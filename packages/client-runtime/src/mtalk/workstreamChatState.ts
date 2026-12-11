@@ -185,3 +185,26 @@ export function recoverPendingSend(input: {
   if (composerText && composerText !== pending.text) return { action: "skip" };
   return { action: "keep", pending: recoveredWorkstreamSend(pending), ...restore, lostAttachments };
 }
+
+const filteredLeadSetup = new WeakMap<object, readonly unknown[]>();
+
+/** Hides the initial `ws:instructions:` setup turn when viewing a workstream lead thread. */
+export function hideLeadSetup<
+  T extends { item: { type: string; messageId?: string; createdBy?: string; runId: unknown } },
+>(items: readonly T[]) {
+  const cached = filteredLeadSetup.get(items);
+  if (cached) return cached as readonly T[];
+  const setup = items.find(
+    ({ item }) => item.type === "user_message" && item.messageId?.startsWith("ws:instructions:"),
+  );
+  if (!setup) {
+    filteredLeadSetup.set(items, items);
+    return items;
+  }
+  const result = items.filter(
+    ({ item }) =>
+      item !== setup.item && (setup.item.runId == null || item.runId !== setup.item.runId),
+  );
+  filteredLeadSetup.set(items, result);
+  return result;
+}

@@ -77,6 +77,7 @@ import {
   resolveSelectableModelSelection,
 } from "../../lib/modelOptions";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
+import { registerPendingWorkstreamTag } from "../../mtalk/workstreams/state";
 import {
   useRemoteConnections,
   useRemoteEnvironmentRuntime,
@@ -165,6 +166,7 @@ export function NewTaskDraftScreen(props: {
   };
   readonly draftId?: string;
   readonly incomingShareId?: string;
+  readonly workstreamName?: string;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -713,6 +715,9 @@ export function NewTaskDraftScreen(props: {
         errorDisplayMessage(error, m) ?? gt`The task could not be saved to the outbox.`,
       );
       return null;
+    }
+    if (props.workstreamName) {
+      registerPendingWorkstreamTag(message.environmentId, message.threadId, props.workstreamName);
     }
     promptInputRef.current?.blur();
     navigation.dispatch(

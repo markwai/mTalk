@@ -12,6 +12,8 @@ import {
   threadSteersDuringCompaction,
 } from "@t3tools/client-runtime/state/thread-workflows";
 import { resolvePendingHandoff } from "@t3tools/client-runtime/handoff";
+import { hideLeadSetup } from "@t3tools/client-runtime/mtalk/workstreamChatState";
+import { workstreamsEnabledAtom } from "../mtalk/workstreams/state";
 import {
   announcedRun,
   isDetailBehindShell,
@@ -343,13 +345,19 @@ export function useThreadComposerState(input: {
   // cannot be an either/or with the loaded messages.
   const pendingCreationMessage = selectedThreadCreation?.message ?? null;
   const [feedCache] = useState(createThreadFeedCache);
+  const workstreamsEnabled = useAtomValue(workstreamsEnabledAtom);
+  const visibleTurnItemsForFeed =
+    workstreamsEnabled &&
+    selectedThreadShell?.source.tags?.some((tag) => tag.startsWith("ws-lead:"))
+      ? hideLeadSetup(selectedThreadVisibleTurnItems)
+      : selectedThreadVisibleTurnItems;
   const selectedThreadFeed = (() => {
     const pendingCreation =
       pendingCreationMessage !== null &&
       !selectedThreadMessages?.some((message) => message.id === pendingCreationMessage.messageId)
         ? [pendingThreadCreationMessage(pendingCreationMessage)]
         : [];
-    const feed = buildThreadFeed(selectedThreadVisibleTurnItems, {
+    const feed = buildThreadFeed(visibleTurnItemsForFeed, {
       anchoredMessages: pendingCreation,
       attempts: selectedThreadAttempts,
       nodes: selectedThreadNodes,

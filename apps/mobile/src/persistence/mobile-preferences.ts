@@ -186,6 +186,7 @@ export interface Preferences {
   readonly workingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
   readonly workstreamsEnabled?: boolean;
+  readonly workstreamDismissedUpdates?: ReadonlyArray<string>;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
   readonly useLastProjectForNewThreads?: boolean;
@@ -294,6 +295,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     workingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     workstreamsEnabled?: boolean;
+    workstreamDismissedUpdates?: ReadonlyArray<string>;
     workflowQuestionKind?: string;
     useLastProjectForNewThreads?: boolean;
     lastThreadProject?: typeof ThreadProject.Type;
@@ -480,6 +482,11 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (typeof parsed.workstreamsEnabled === "boolean") {
     preferences.workstreamsEnabled = parsed.workstreamsEnabled;
+  }
+  if (Array.isArray(parsed.workstreamDismissedUpdates)) {
+    preferences.workstreamDismissedUpdates = parsed.workstreamDismissedUpdates
+      .filter((entry): entry is string => typeof entry === "string")
+      .slice(-200);
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;

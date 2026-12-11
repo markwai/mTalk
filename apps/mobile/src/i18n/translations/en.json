@@ -13209,35 +13209,71 @@
   "d9e1765307098ba6": "Started",
   "8add4081e25298b3": "Answered",
   "dbb5d6e890179afa": "Refused",
-  "9232f8fbb0f32411": ["Send to ", ["target"]],
-  "11c8f8e7ab5f28af": "Send to:",
+  "f62688600210f26c": ["Send to: ", ["target"]],
   "a261fe4ed02b3c45": "Message this workstream…",
   "3246e4ab48bb8d82": "Message this workstream",
   "3c1b66a2c683daa3": "Send",
+  "4ae715378846eaef": "Could not reopen thread",
+  "13fb28aebe3111eb": "Open the thread to check its status or Mac connection.",
+  "908ac670d3d90533": "Could not finish renaming",
+  "46aa63b098a60cf3": "Some threads or Macs still could not be reached. You can retry when they are online.",
   "4e32b887d18eea33": "Rename workstream",
   "d0884051f5eeadfd": "Using an existing name merges both workstreams.",
   "54d460870b1e99f7": "Workstream name",
   "c8f1a564df775b96": "Rename",
-  "5e003f3ac8992d08": "Could not rename",
-  "25746f92702ff020": "Some threads or machines could not be reached. Try again when all machines are online.",
+  "35f08996a4099926": "Invalid workstream name",
+  "7e97407da6015aed": "Use 1–60 characters, with no line breaks or / \\ ? # %. The names \"-\", \"ungrouped\", \".\" and \"..\" are reserved.",
+  "b77b6ce08e3342c9": "Some threads or Macs could not be reached. Use Retry rename when all Macs are online.",
   "e105f5be5e39710c": ["Merge into \"", ["name"], "\"?"],
-  "72823096b4b8a88e": ["All threads from \"", ["from"], "\" will move into \"", ["name"], "\"."],
+  "f87c88d2f1877271": [
+    "All threads from \"",
+    ["from"],
+    "\" will move into \"",
+    ["name"],
+    "\". Move threads back by hand to undo."
+  ],
   "c16daa997ef15f38": "Merge",
-  "8b4bf72fb6a3aee0": ["Settle ", ["count"], " threads?"],
-  "178bd1f64eb26b5f": "Active threads waiting or working will stay open.",
-  "fd1eff10dc523b1a": "Settle all",
+  "f15226343a766d23": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Settle ", ["count"], " thread?"],
+        "other": ["Settle ", ["count"], " threads?"]
+      }
+    ]
+  ],
+  "a3dd24656740b3da": "Open PRs will stop being watched. Running threads, pending requests, queued messages and background work are skipped. Reopening does not restore watches.",
+  "3b67cac049091e28": "Settle idle threads",
+  "34e574401d7b01f4": "Some threads could not be settled",
+  "73c9974b92412167": "Could not open draft",
+  "573e4d322c4693e6": "No project is available on the connected Mac.",
   "8feb893e96b93fb9": "Workstream actions",
   "0b4ac8474da21f07": "Open lead thread",
   "73d28359cd450c43": "Rename…",
   "cbb15d44a086d606": ["Settle all (", ["count"], ")"],
+  "f1d26576bc4fbac7": ["Finish renaming to \"", ["name"], "\""],
+  "7bc554c859b51038": "Threads moved, but saved workstream records did not finish updating.",
+  "905f964f8030ac25": "Retry rename",
   "cab67fa44cb27e70": "Workstream not found",
   "68ce1ad6345e6902": "It may have been renamed, settled, or its Mac may be offline.",
   "a1454c0cd4fd5d22": "Your move",
   "db0fb5724aba2805": "Agents working",
   "40d58a9fdbf1f653": "Waiting on reviewers",
   "ac3e7940398962e8": "Parked",
-  "b1fbd3b63e44a0b0": [["count"], " threads"],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "fa45e328b004e185": ["Couldn't finish renaming to \"", ["name"], "\"."],
   "584d0217c4dfe1d7": "No goal summary yet.",
+  "1fdda25b6800c0af": "Retry brief",
   "53f6f4c69c80b9ce": "Refresh brief",
   "b89d688c76efc9c6": ["Then: ", ["step"]],
   "8991b357430c2696": "Updated since brief",
@@ -13248,8 +13284,17 @@
   "d0fe5996014534de": "Finished and waiting for your reply",
   "9a726dafca1759f6": "Reply",
   "c83302e59dd9c71f": "Settle",
-  "3250b446965eb82d": [["count"], " open PR waiting with no active agent"],
-  "079367780283273f": "Open its thread to start babysit.",
+  "7d541a5b82d5cf2e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " open PR waiting with no active agent"],
+        "other": [["count"], " open PRs waiting with no active agent"]
+      }
+    ]
+  ],
+  "ef1b72d9105228f8": "Open the PR to review its checks and comments.",
   "dd229ea5a5a19c23": "Open PR",
   "28a58abf129ba793": "Not loaded yet",
   "66655b5dcc737d06": "Move workstream…",
@@ -13295,9 +13340,9 @@
   "360aa953c41c21a4": [["who"], " approved"],
   "8e4718c779c60cce": "Settled",
   "26ea1bc60a71e117": "Waiting on you",
-  "57585e0cf40ce203": "Could not update some threads. Check that their Mac is online.",
-  "510411c85134cfd2": "New or exact name",
-  "ce0a455fe51d32b4": "Workstream name (max 60 chars)",
+  "51adc105a4a22b7c": "Could not update some threads. Check that their Mac is online and allows changes.",
+  "23143becbbe47d3b": "New workstream",
+  "ee96a544c7cb26c0": "Name a workstream (max 60 chars)",
   "a572364566eafe4b": "Existing workstreams",
   "2e05a64596ce38ab": "Keep out of workstreams",
   "3a2e91b0c5961d74": "Leave ungrouped and don't auto-place.",
@@ -13309,9 +13354,46 @@
   "fe3dfea022b7eeb1": "Automatic sorting is paused while the organizer model is cooling down.",
   "403854ff7df0940a": "Not active",
   "6280052636db764d": [["title"], " (", ["count"], ")"],
-  "d5e8f6863af4544f": ["Ungrouped threads (", ["count"], ")"],
-  "7e9597ce9230a6f0": [["count"], " in review"],
-  "478f65e4906c0b36": [["count"], " yours"],
+  "13ddd4b923640c0a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ungrouped threads, ", ["count"], " thread"],
+        "other": ["Ungrouped threads, ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "73ccaf7190cc14f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " in review"],
+        "other": [["count"], " in review"]
+      }
+    ]
+  ],
+  "3823c558659ac6b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " yours"],
+        "other": [["count"], " yours"]
+      }
+    ]
+  ],
+  "981cb47b93cc6bda": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " working"],
+        "other": [["count"], " working"]
+      }
+    ]
+  ],
   "45ed456f420563d5": "No matching workstreams",
   "ed53e2d37e4c8b68": "No workstreams yet",
   "1362fc76a6cc04db": "Try a different name, thread title, or PR number.",

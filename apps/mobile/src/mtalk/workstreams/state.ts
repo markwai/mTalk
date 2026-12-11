@@ -1,18 +1,23 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createWorkstreamCommands } from "@t3tools/client-runtime/mtalk/workstreamRpc";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { dictionary, workstreamThread } from "@t3tools/client-runtime/mtalk/workstreamModel";
-import { groupWorkstreams } from "@t3tools/client-runtime/mtalk/workstreams";
+import { groupWorkstreams, threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
 import { reconcileThreadPullRequestSnapshots } from "@t3tools/client-runtime/state/pull-requests";
 import {
   AuthOrchestrationOperateScope,
+  type CommandId,
   type EnvironmentId,
+  type ThreadId,
   type WorkstreamBrief,
   type WorkstreamDigest,
   type WorkstreamEvidence,
   type WorkstreamGoalLine,
   type WorkstreamSendReceipt,
+  type WorkstreamSendTarget,
   type WorkstreamStatus,
   type WorkstreamSuggestion,
+  type WorkstreamThread,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
@@ -20,7 +25,7 @@ import { useGT } from "gt-react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useEnvironments } from "../../state/environments";
-import { mobilePreferencesAtom } from "../../state/preferences";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentProjects } from "../../state/projects";
 import {
@@ -31,6 +36,42 @@ import { environmentSession, sessionHasScope, useEnvironmentScope } from "../../
 import { environmentThreadShells } from "../../state/threads";
 
 export const workstreamCommands = createWorkstreamCommands(connectionAtomRuntime);
+
+const MAX_DISMISSED_UPDATES = 200;
+
+export interface WorkstreamComposerDraft {
+  readonly text: string;
+  readonly target: WorkstreamSendTarget;
+  readonly pendingSend: { readonly key: string; readonly sendId: string } | null;
+  readonly error: string | null;
+}
+
+export const EMPTY_WORKSTREAM_COMPOSER_DRAFT: WorkstreamComposerDraft = {
+  text: "",
+  target: { type: "auto" },
+  pendingSend: null,
+  error: null,
+};
+
+export interface PendingWorkstreamRename {
+  readonly from: string;
+  readonly to: string;
+  readonly merge: boolean;
+  readonly operationId: CommandId;
+  readonly authority: EnvironmentId | null;
+  readonly threads: readonly Pick<
+    WorkstreamThread,
+    "environmentId" | "threadId" | "tags" | "automaticEligible"
+  >[];
+  readonly missing: readonly Pick<WorkstreamThread, "environmentId" | "threadId" | "tags">[];
+  readonly recordError: boolean;
+}
+
+export interface PendingWorkstreamDraftTag {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly workstreamName: string;
+}
 
 export interface WorkstreamClientState {
   readonly evidence: readonly WorkstreamEvidence[];
@@ -47,6 +88,7 @@ export interface WorkstreamClientState {
   readonly suggestionsCovers: string | null;
   readonly briefs: Record<string, WorkstreamBrief | null>;
   readonly briefErrors: Record<string, boolean>;
+  readonly briefAttempts: ReadonlyMap<string, number>;
   readonly digestMissing: ReadonlySet<string>;
   readonly digestMachines: ReadonlyMap<EnvironmentId, "ready" | "failed">;
   readonly briefMissing: ReadonlyMap<string, EnvironmentId>;
@@ -55,6 +97,9 @@ export interface WorkstreamClientState {
     { remaining: number; nextAt: number; staleOnly?: boolean }
   >;
   readonly sendsByWorkstream: Record<string, readonly WorkstreamSendReceipt[]>;
+  readonly composerDrafts: Record<string, WorkstreamComposerDraft>;
+  readonly pendingRename: PendingWorkstreamRename | null;
+  readonly pendingDraftTags: Record<string, PendingWorkstreamDraftTag>;
   readonly dismissedUpdates: ReadonlySet<string>;
   readonly now: number;
 }
@@ -74,11 +119,15 @@ export const INITIAL_WORKSTREAM_CLIENT_STATE: WorkstreamClientState = {
   suggestionsCovers: null,
   briefs: dictionary<WorkstreamBrief | null>(),
   briefErrors: dictionary<boolean>(),
+  briefAttempts: new Map(),
   digestMissing: new Set(),
   digestMachines: new Map(),
   briefMissing: new Map(),
   briefRechecks: new Map(),
   sendsByWorkstream: dictionary<readonly WorkstreamSendReceipt[]>(),
+  composerDrafts: dictionary<WorkstreamComposerDraft>(),
+  pendingRename: null,
+  pendingDraftTags: dictionary<PendingWorkstreamDraftTag>(),
   dismissedUpdates: new Set(),
   now: Date.now(),
 };
@@ -86,6 +135,12 @@ export const INITIAL_WORKSTREAM_CLIENT_STATE: WorkstreamClientState = {
 export const workstreamStoreAtom = Atom.make<WorkstreamClientState>(
   INITIAL_WORKSTREAM_CLIENT_STATE,
 ).pipe(Atom.keepAlive, Atom.withLabel("mobile:mtalk:workstreams"));
+
+// Narrow derived atoms keep workstreamsDataAtom insulated from brief, receipt, and draft writes.
+const workstreamEvidenceAtom = Atom.map(workstreamStoreAtom, (s) => s.evidence);
+const workstreamDigestsAtom = Atom.map(workstreamStoreAtom, (s) => s.digests);
+const workstreamNowAtom = Atom.map(workstreamStoreAtom, (s) => s.now);
+const workstreamAccountsAtom = Atom.map(workstreamStoreAtom, (s) => s.accounts);
 
 export function updateWorkstreamStore(
   patch:
@@ -98,6 +153,75 @@ export function updateWorkstreamStore(
   }));
 }
 
+export function updateWorkstreamComposerDraft(
+  name: string,
+  patch:
+    | Partial<WorkstreamComposerDraft>
+    | ((current: WorkstreamComposerDraft) => WorkstreamComposerDraft),
+) {
+  updateWorkstreamStore((s) => {
+    const prior = s.composerDrafts[name] ?? EMPTY_WORKSTREAM_COMPOSER_DRAFT;
+    const next = typeof patch === "function" ? patch(prior) : { ...prior, ...patch };
+    return {
+      composerDrafts: dictionary<WorkstreamComposerDraft>(s.composerDrafts, {
+        [name]: next,
+      }),
+    };
+  });
+}
+
+export function registerPendingWorkstreamTag(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  workstreamName: string,
+) {
+  const key = threadKey({ environmentId, threadId });
+  updateWorkstreamStore((s) => ({
+    pendingDraftTags: dictionary<PendingWorkstreamDraftTag>(s.pendingDraftTags, {
+      [key]: { environmentId, threadId, workstreamName },
+    }),
+  }));
+}
+
+export function clearPendingWorkstreamTag(key: string) {
+  updateWorkstreamStore((s) => {
+    if (s.pendingDraftTags[key] === undefined) return {};
+    const next = dictionary<PendingWorkstreamDraftTag>(s.pendingDraftTags);
+    delete next[key];
+    return { pendingDraftTags: next };
+  });
+}
+
+export const workstreamDismissedUpdatesAtom = Atom.make((get) => {
+  const preferences = get(mobilePreferencesAtom);
+  const persisted = AsyncResult.isSuccess(preferences)
+    ? (preferences.value.workstreamDismissedUpdates ?? [])
+    : [];
+  const mem = get(workstreamStoreAtom).dismissedUpdates;
+  if (persisted.length === 0) return mem;
+  if (mem.size === 0) return new Set(persisted);
+  return new Set([...persisted, ...mem]);
+}).pipe(Atom.withLabel("mobile:mtalk:workstreams-dismissed-updates"));
+
+export function dismissWorkstreamUpdate(key: string) {
+  let nextList: string[] = [];
+  const prefs = appAtomRegistry.get(mobilePreferencesAtom);
+  const persisted = AsyncResult.isSuccess(prefs)
+    ? (prefs.value.workstreamDismissedUpdates ?? [])
+    : [];
+  updateWorkstreamStore((s) => {
+    const next = new Set([...persisted, ...s.dismissedUpdates, key]);
+    nextList = [...next].slice(-MAX_DISMISSED_UPDATES);
+    return { dismissedUpdates: new Set(nextList) };
+  });
+  void runAtomCommand(
+    appAtomRegistry,
+    saveMobilePreferences,
+    { workstreamDismissedUpdates: nextList },
+    { reportFailure: false, reportDefect: false },
+  );
+}
+
 export const workstreamsEnabledAtom = Atom.make((get) => {
   const preferences = get(mobilePreferencesAtom);
   if (!AsyncResult.isSuccess(preferences)) return true;
@@ -107,6 +231,26 @@ export const workstreamsEnabledAtom = Atom.make((get) => {
 export function isWorkstreamsEnabled() {
   return appAtomRegistry.get(workstreamsEnabledAtom);
 }
+
+export const operableEnvironmentIdsAtom = Atom.make((get) => {
+  const presentations = get(environmentPresentations.presentationsAtom);
+  const ids: EnvironmentId[] = [];
+  for (const [id, p] of presentations.entries()) {
+    if (
+      p.connection.phase === "connected" &&
+      sessionHasScope(get(environmentSession.sessionStateAtom(id)), AuthOrchestrationOperateScope)
+    ) {
+      ids.push(id);
+    }
+  }
+  ids.sort();
+  return ids as readonly EnvironmentId[];
+}).pipe(Atom.withLabel("mobile:mtalk:workstreams-operable-envs"));
+
+export const workstreamWriteAccessAtom = Atom.map(
+  operableEnvironmentIdsAtom,
+  (ids) => ids.length > 0,
+).pipe(Atom.withLabel("mobile:mtalk:workstreams-write-access"));
 
 export const workstreamsDataAtom = Atom.make((get) => {
   const enabled = get(workstreamsEnabledAtom);
@@ -139,10 +283,13 @@ export const workstreamsDataAtom = Atom.make((get) => {
         );
   const projects = get(environmentProjects.projectsAtom);
   const hidden = get(environmentThreadShells.hiddenThreadKeysAtom);
-  const store = get(workstreamStoreAtom);
+  const evidence = get(workstreamEvidenceAtom);
+  const digests = get(workstreamDigestsAtom);
+  const now = get(workstreamNowAtom);
+  const accounts = get(workstreamAccountsAtom);
   const presentations = get(environmentPresentations.presentationsAtom);
   const threads = shells.map((t) => ({
-    ...workstreamThread(t, projects, store.evidence, store.digests, store.now, hidden, shells),
+    ...workstreamThread(t, projects, evidence, digests, now, hidden, shells),
     ...(t.archivedAt && t.source.tags?.some((tag) => tag.startsWith("ws-lead:"))
       ? { tags: [...(t.source.tags ?? []), "ws-lead-archived"] }
       : {}),
@@ -155,7 +302,7 @@ export const workstreamsDataAtom = Atom.make((get) => {
   return {
     shells,
     threads,
-    ...groupWorkstreams(threads, store.accounts, store.now),
+    ...groupWorkstreams(threads, accounts, now),
   };
 }).pipe(Atom.withLabel("mobile:mtalk:workstreams-data"));
 
@@ -163,8 +310,9 @@ export function useWorkstreams() {
   const enabled = useAtomValue(workstreamsEnabledAtom);
   const data = useAtomValue(workstreamsDataAtom);
   const store = useAtomValue(workstreamStoreAtom);
+  const dismissedUpdates = useAtomValue(workstreamDismissedUpdatesAtom);
   const environments = useEnvironments();
-  return { ...data, ...store, environments, enabled };
+  return { ...data, ...store, dismissedUpdates, environments, enabled };
 }
 
 export function useWorkstreamAvailability(environmentId: EnvironmentId | null) {
@@ -191,13 +339,5 @@ export function useWorkstreamAvailability(environmentId: EnvironmentId | null) {
 }
 
 export function useWorkstreamWriteAccess() {
-  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
-  return [...presentations.entries()].some(
-    ([id, p]) =>
-      p.connection.phase === "connected" &&
-      sessionHasScope(
-        appAtomRegistry.get(environmentSession.sessionStateAtom(id)),
-        AuthOrchestrationOperateScope,
-      ),
-  );
+  return useAtomValue(workstreamWriteAccessAtom);
 }

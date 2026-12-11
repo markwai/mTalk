@@ -2,7 +2,7 @@ import { validWorkstreamName } from "@t3tools/client-runtime/mtalk/workstreams";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -50,26 +50,42 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
 
   const applyMove = async (target: string | null | undefined) => {
     if (busy || refs.length === 0) return;
+    if (typeof target === "string" && !validWorkstreamName(target)) return;
     setBusy(true);
     setError(null);
     const failed = await moveThreads(refs, target);
     setBusy(false);
     if (failed.length > 0) {
-      setError(gt`Could not update some threads. Check that their Mac is online.`);
+      setError(
+        gt`Could not update some threads. Check that their Mac is online and allows changes.`,
+      );
       return;
     }
     navigation.goBack();
   };
 
   const trimmedNew = newName.trim();
+  const invalidNewName = trimmedNew.length > 0 && !validWorkstreamName(trimmedNew);
   const canCreate = !busy && validWorkstreamName(trimmedNew);
-  const existingNames = data.workstreams.map((w) => w.name);
+  const existingNames = data.workstreams
+    .filter((w) => w.section !== "settled" || w.name === props.route.params.currentName)
+    .map((w) => w.name);
 
   return (
     <View className="flex-1 bg-screen">
       <SheetHeader
         title={gt`Move to workstream`}
-        subtitle={refs.length > 1 ? gt`${{ count: refs.length }} threads` : undefined}
+        subtitle={
+          refs.length > 1
+            ? gt`${plural(
+                { count: refs.length },
+                {
+                  one: part`${{ count: refs.length }} thread`,
+                  other: part`${{ count: refs.length }} threads`,
+                },
+              )}`
+            : undefined
+        }
         onClose={() => navigation.goBack()}
         dismissDisabled={busy}
       />
@@ -88,13 +104,13 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
             textRole="caption"
             className="px-1 font-t3-bold uppercase tracking-wider text-foreground-muted"
           >
-            {gt`New or exact name`}
+            {gt`New workstream`}
           </Text>
           <View className="flex-row items-center gap-2">
             <TextInput
               value={newName}
               onChangeText={setNewName}
-              placeholder={gt`Workstream name (max 60 chars)`}
+              placeholder={gt`Name a workstream (max 60 chars)`}
               placeholderTextColor={colors["--color-foreground-muted"]}
               editable={!busy}
               maxLength={60}
@@ -111,6 +127,11 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
               onPress={() => void applyMove(trimmedNew)}
             />
           </View>
+          {invalidNewName ? (
+            <Text textRole="caption" className="px-1 text-danger-foreground">
+              {gt`Use 1–60 characters, with no line breaks or / \\ ? # %. The names "-", "ungrouped", "." and ".." are reserved.`}
+            </Text>
+          ) : null}
         </View>
 
         {existingNames.length > 0 ? (
@@ -128,11 +149,12 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
                   <Pressable
                     key={name}
                     accessibilityRole="button"
-                    disabled={busy}
+                    accessibilityState={{ selected: isCurrent }}
+                    disabled={busy || isCurrent}
                     onPress={() => void applyMove(name)}
-                    className={`flex-row items-center justify-between px-4 py-3 active:opacity-70 ${
-                      idx > 0 ? "border-t border-border/60" : ""
-                    }`}
+                    className={`min-h-[44px] flex-row items-center justify-between px-4 py-3 ${
+                      isCurrent ? "" : "active:opacity-70"
+                    } ${idx > 0 ? "border-t border-border/60" : ""}`}
                   >
                     <Text
                       textRole="body"
@@ -163,7 +185,7 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
               accessibilityRole="button"
               disabled={busy}
               onPress={() => void applyMove(null)}
-              className="flex-row items-center justify-between px-4 py-3 active:opacity-70"
+              className="min-h-[44px] flex-row items-center justify-between px-4 py-3 active:opacity-70"
             >
               <View className="min-w-0 flex-1">
                 <Text textRole="body" className="text-foreground">
@@ -178,7 +200,7 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
               accessibilityRole="button"
               disabled={busy}
               onPress={() => void applyMove(undefined)}
-              className="flex-row items-center justify-between border-t border-border/60 px-4 py-3 active:opacity-70"
+              className="min-h-[44px] flex-row items-center justify-between border-t border-border/60 px-4 py-3 active:opacity-70"
             >
               <View className="min-w-0 flex-1">
                 <Text textRole="body" className="text-foreground">

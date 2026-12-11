@@ -1,12 +1,16 @@
+import { useAtomValue } from "@effect/atom-react";
+import { briefDigestsReady } from "@t3tools/client-runtime/mtalk/workstreamEngine";
 import { workstreamGoal } from "@t3tools/client-runtime/mtalk/workstreamModel";
 import {
   coveredActivity,
+  prKey,
+  sameActivity,
   threadKey,
   unattendedPrs,
+  validWorkstreamName,
   type LaneMove,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import {
-  AuthOrchestrationOperateScope,
   type EnvironmentId,
   type ThreadId,
   type ThreadPullRequestLink,
@@ -14,7 +18,7 @@ import {
 } from "@t3tools/contracts";
 import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { useGT, useMessages } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 
@@ -35,7 +39,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { relativeTime } from "../../lib/time";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { environmentSession, sessionHasScope } from "../../state/session";
+import { environmentProjects, projectEnvironment } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { getComposerDraftSnapshot, setComposerDraftText } from "../../state/use-composer-drafts";
@@ -49,7 +53,13 @@ import {
   threadStateLabel,
 } from "./reviewCopy";
 import { WorkstreamToneDot } from "./WorkstreamToneDot";
-import { updateWorkstreamStore, useWorkstreams, useWorkstreamWriteAccess } from "./state";
+import {
+  dismissWorkstreamUpdate,
+  operableEnvironmentIdsAtom,
+  updateWorkstreamStore,
+  useWorkstreams,
+  useWorkstreamWriteAccess,
+} from "./state";
 import { WorkstreamComposer } from "./WorkstreamComposer";
 import { refreshWorkstreamReader } from "./WorkstreamReader";
 
@@ -65,69 +75,125 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
   const selectDetail = useSelectWorkspaceDetail();
   const data = useWorkstreams();
   const canWrite = useWorkstreamWriteAccess();
+  const operableIds = useAtomValue(operableEnvironmentIdsAtom);
   const refreshBrief = useWorkstreamBriefRefresh();
   const renameWorkstream = useWorkstreamRename();
+  const loadSends = useWorkstreamSends();
+  const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const settleThread = useAtomCommand(threadEnvironment.settle, { reportFailure: false });
   const unsettleThread = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
-  const [doneExpanded, setDoneExpanded] = useState(false);
+  const [doneExpandedFor, setDoneExpandedFor] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [briefLoading, setBriefLoading] = useState(false);
+  const [briefLoadingFor, setBriefLoadingFor] = useState<string | null>(null);
+  const [retryingRename, setRetryingRename] = useState(false);
   const autoBriefAttemptedRef = useRef<string | null>(null);
 
   const name = props.route.params.name;
+  const doneExpanded = doneExpandedFor === name;
+  const briefLoading = briefLoadingFor === name;
   const workstream = data.workstreams.find((w) => w.name === name) ?? null;
 
   const connectedIds = [...data.environments.presentationById.entries()]
     .filter(([, p]) => p.connection.phase === "connected")
-    .map(([id]) => id);
-  const operableIds = connectedIds.filter((id) =>
-    sessionHasScope(
-      appAtomRegistry.get(environmentSession.sessionStateAtom(id)),
-      AuthOrchestrationOperateScope,
-    ),
-  );
+    .map(([id]) => id)
+    .sort();
   const machine: EnvironmentId | null =
-    workstream?.lead?.environmentId ??
-    data.organizer ??
-    [...operableIds].sort()[0] ??
-    [...connectedIds].sort()[0] ??
-    null;
+    workstream?.lead?.environmentId ?? data.organizer ?? operableIds[0] ?? connectedIds[0] ?? null;
 
-  const loadSends = useWorkstreamSends(workstream);
-  const onLoadSends = useEffectEvent((targetMachine: EnvironmentId) => {
-    void loadSends(targetMachine);
-  });
+  const leadShell = workstream?.lead
+    ? data.shells.find(
+        (s) =>
+          s.environmentId === workstream.lead!.environmentId && s.id === workstream.lead!.threadId,
+      )
+    : null;
+  const memberActivityKey = workstream
+    ? `${leadShell?.updatedAt ?? ""}:${leadShell?.latestRun?.status ?? ""}|${workstream.threads
+        .map((t) => `${threadKey(t)}:${t.updatedAt}:${t.messageCount}`)
+        .join("|")}`
+    : "";
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetch delivery receipts for this workstream on mount or machine change
+  const workstreamName = workstream?.name ?? null;
+  const workstreamSection = workstream?.section ?? null;
+
+  const onLoadSends = useEffectEvent(
+    (targetName: string, targetMachine: EnvironmentId, _activityKey: string) => {
+      void loadSends(targetName, targetMachine);
+    },
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetch durable receipts when workstream identity, machine, or member activity changes
   useEffect(() => {
-    if (!workstream || !machine) return;
-    onLoadSends(machine);
-  }, [workstream, machine]);
+    if (workstreamName === null || !machine) return;
+    onLoadSends(workstreamName, machine, memberActivityKey);
+  }, [workstreamName, machine, memberActivityKey]);
+
+  // Request a stale-only brief re-read when opening a workstream, matching web Brief.tsx.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening a workstream schedules a stale-only brief read without a model call
+  useEffect(() => {
+    updateWorkstreamStore((s) => {
+      if ((s.briefRechecks.get(name)?.remaining ?? 0) > 0) return {};
+      return {
+        briefRechecks: new Map(s.briefRechecks).set(name, {
+          remaining: 1,
+          nextAt: 0,
+          staleOnly: true,
+        }),
+      };
+    });
+  }, [name]);
 
   const brief = data.briefs[name] ?? null;
   const goal = workstreamGoal(data.goals, data.briefs, name);
-  const onRequestInitialBrief = useEffectEvent(() => {
+  const organizerMissingBrief =
+    data.organizer !== null && data.briefMissing.get(name) === data.organizer;
+  const digestsReady = workstream
+    ? briefDigestsReady(workstream.threads, data, connectedIds)
+    : false;
+  const canRefreshBrief =
+    workstream !== null &&
+    workstream.section !== "settled" &&
+    data.organizer !== null &&
+    data.organizerStatus?.state === "ready" &&
+    (brief !== null || organizerMissingBrief) &&
+    operableIds.includes(data.organizer);
+
+  const onRequestInitialBrief = useEffectEvent((targetName: string) => {
     if (!workstream) return;
-    setBriefLoading(true);
-    void refreshBrief(workstream, false).finally(() => setBriefLoading(false));
+    setBriefLoadingFor(targetName);
+    void refreshBrief(workstream, false).finally(() =>
+      setBriefLoadingFor((current) => (current === targetName ? null : current)),
+    );
   });
 
-  // On-demand first brief when opening a workstream with no brief yet and an organizer is ready.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- request an initial brief once when opening a workstream that has none on the organizer
+  // On-demand first brief once organizer confirmed none exists and bounded digests are ready.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- request an initial brief once when opening a workstream confirmed missing on the organizer
   useEffect(() => {
     if (
-      !workstream ||
+      workstreamName === null ||
       brief !== null ||
+      !organizerMissingBrief ||
+      !digestsReady ||
       data.organizer === null ||
       data.organizerStatus?.state !== "ready" ||
-      workstream.section === "settled" ||
+      workstreamSection === "settled" ||
+      !operableIds.includes(data.organizer) ||
       autoBriefAttemptedRef.current === `${name}:${data.organizer}`
     ) {
       return;
     }
     autoBriefAttemptedRef.current = `${name}:${data.organizer}`;
-    onRequestInitialBrief();
-  }, [workstream, brief, data.organizer, data.organizerStatus?.state, name]);
+    onRequestInitialBrief(name);
+  }, [
+    workstreamName,
+    workstreamSection,
+    brief,
+    organizerMissingBrief,
+    digestsReady,
+    data.organizer,
+    data.organizerStatus?.state,
+    operableIds,
+    name,
+  ]);
 
   const pushThread = (ref: {
     readonly environmentId: EnvironmentId;
@@ -161,16 +227,21 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
   };
 
   const handleSettleThread = async (t: WorkstreamThread) => {
-    if (t.settledAt) {
-      await unsettleThread({
-        environmentId: t.environmentId,
-        input: { threadId: t.threadId, reason: "user" },
-      });
-    } else {
-      await settleThread({
-        environmentId: t.environmentId,
-        input: { threadId: t.threadId },
-      });
+    if (!t.automaticEligible || t.scheduled) return;
+    const result = t.settledAt
+      ? await unsettleThread({
+          environmentId: t.environmentId,
+          input: { threadId: t.threadId, reason: "user" },
+        })
+      : await settleThread({
+          environmentId: t.environmentId,
+          input: { threadId: t.threadId },
+        });
+    if (result._tag !== "Success") {
+      Dialog.alert(
+        t.settledAt ? gt`Could not reopen thread` : gt`Could not settle thread`,
+        gt`Open the thread to check its status or Mac connection.`,
+      );
     }
   };
 
@@ -184,6 +255,30 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     });
   };
 
+  const handleRetryPendingRename = () => {
+    const pending = data.pendingRename;
+    if (!pending || retryingRename) return;
+    setRetryingRename(true);
+    void renameWorkstream(pending.threads, {
+      from: pending.from,
+      to: pending.to,
+      merge: pending.merge,
+      authority: pending.authority,
+      operationId: pending.operationId,
+    })
+      .then((result) => {
+        if (!result.invalidName && result.missing.length === 0 && !result.recordError) {
+          selectDetail({ name: "Workstream", params: { name: pending.to } });
+        } else {
+          Dialog.alert(
+            gt`Could not finish renaming`,
+            gt`Some threads or Macs still could not be reached. You can retry when they are online.`,
+          );
+        }
+      })
+      .finally(() => setRetryingRename(false));
+  };
+
   const handleRename = () => {
     if (!workstream) return;
     Dialog.prompt({
@@ -195,6 +290,13 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
       onConfirm: (nextRaw) => {
         const next = nextRaw.trim();
         if (!next || next === name) return;
+        if (!validWorkstreamName(next)) {
+          Dialog.alert(
+            gt`Invalid workstream name`,
+            gt`Use 1–60 characters, with no line breaks or / \\ ? # %. The names "-", "ungrouped", "." and ".." are reserved.`,
+          );
+          return;
+        }
         const exists = data.workstreams.some((w) => w.name === next);
         const run = async () => {
           const allThreads = workstream.threads.filter((t) => !t.scheduled);
@@ -202,11 +304,13 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
             from: name,
             to: next,
             merge: exists,
+            authority: workstream.lead?.environmentId ?? data.organizer,
           });
+          if (result.invalidName) return;
           if (result.missing.length > 0 || result.recordError) {
             Dialog.alert(
-              gt`Could not rename`,
-              gt`Some threads or machines could not be reached. Try again when all machines are online.`,
+              gt`Could not finish renaming`,
+              gt`Some threads or Macs could not be reached. Use Retry rename when all Macs are online.`,
             );
             return;
           }
@@ -215,7 +319,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
         if (exists) {
           Dialog.confirm({
             title: gt`Merge into "${{ name: next }}"?`,
-            message: gt`All threads from "${{ from: name }}" will move into "${{ name: next }}".`,
+            message: gt`All threads from "${{ from: name }}" will move into "${{ name: next }}". Move threads back by hand to undo.`,
             confirmText: gt`Merge`,
             onConfirm: () => void run(),
           });
@@ -226,51 +330,100 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     });
   };
 
-  const settleable = workstream
-    ? workstream.threads.filter((t) => !t.scheduled && !t.settledAt && !t.working && !t.waiting)
+  const openThreads = workstream
+    ? workstream.threads.filter((t) => !t.scheduled && !t.settledAt)
     : [];
+  const settleable = openThreads.filter((t) => t.automaticEligible && !t.working && !t.waiting);
 
   const handleSettleAll = () => {
     if (!settleable.length) return;
     Dialog.confirm({
-      title: gt`Settle ${{ count: settleable.length }} threads?`,
-      message: gt`Active threads waiting or working will stay open.`,
-      confirmText: gt`Settle all`,
+      title: gt`${plural(
+        { count: settleable.length },
+        {
+          one: part`Settle ${{ count: settleable.length }} thread?`,
+          other: part`Settle ${{ count: settleable.length }} threads?`,
+        },
+      )}`,
+      message: gt`Open PRs will stop being watched. Running threads, pending requests, queued messages and background work are skipped. Reopening does not restore watches.`,
+      confirmText: gt`Settle idle threads`,
       onConfirm: () => {
-        void Promise.all(
-          settleable.map((t) =>
-            settleThread({
+        void (async () => {
+          const failed: WorkstreamThread[] = [];
+          for (const t of settleable) {
+            const res = await settleThread({
               environmentId: t.environmentId,
               input: { threadId: t.threadId },
-            }),
-          ),
-        );
+            });
+            if (res._tag !== "Success") failed.push(t);
+          }
+          if (failed.length > 0) {
+            Dialog.alert(
+              gt`Some threads could not be settled`,
+              failed.map((t) => t.title).join("\n"),
+            );
+          }
+        })();
       },
     });
   };
 
-  const handleNewThread = () => {
-    const targetMachine = machine;
-    if (!targetMachine) return;
-    const latestShell = workstream?.threads
-      .filter((t) => !t.scheduled && t.environmentId === targetMachine)
+  const handleNewThread = async () => {
+    if (!workstream || operableIds.length === 0) return;
+    const operableSet = new Set(operableIds);
+    const preferredMember = [...workstream.threads]
+      .filter((t) => !t.scheduled && operableSet.has(t.environmentId))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((t) =>
         data.shells.find((s) => s.environmentId === t.environmentId && s.id === t.threadId),
       )
       .find((s) => s !== undefined);
-    if (!latestShell) return;
+    if (preferredMember) {
+      navigation.dispatch(
+        StackActions.push("Thread", {
+          draft: {
+            requestId: uuidv4(),
+            environmentId: String(preferredMember.environmentId),
+            projectId: String(preferredMember.projectId),
+            branch: preferredMember.branch,
+            worktreePath: preferredMember.worktreePath,
+            workstreamName: workstream.name,
+          },
+        }),
+      );
+      return;
+    }
+    const targetMachine = machine && operableSet.has(machine) ? machine : operableIds[0];
+    if (!targetMachine) return;
+    const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
+    let targetProject = projects.find((p) => p.environmentId === targetMachine && p.isScratch);
+    if (!targetProject) {
+      const opened = await openScratch({ environmentId: targetMachine, input: {} });
+      if (opened._tag === "Success") targetProject = opened.value;
+    }
+    if (!targetProject) {
+      targetProject = projects.find((p) => p.environmentId === targetMachine);
+    }
+    if (!targetProject) {
+      Dialog.alert(gt`Could not open draft`, gt`No project is available on the connected Mac.`);
+      return;
+    }
     navigation.dispatch(
       StackActions.push("Thread", {
         draft: {
           requestId: uuidv4(),
-          environmentId: String(latestShell.environmentId),
-          projectId: String(latestShell.projectId),
-          branch: latestShell.branch,
-          worktreePath: latestShell.worktreePath,
+          environmentId: String(targetMachine),
+          projectId: String(targetProject.id),
+          workstreamName: workstream.name,
         },
       }),
     );
   };
+
+  const canRename =
+    workstream !== null &&
+    ((workstream.lead !== null && operableIds.includes(workstream.lead.environmentId)) ||
+      workstream.threads.some((t) => !t.scheduled && t.automaticEligible));
 
   const headerMenus: AppBarMenu[] = workstream
     ? [
@@ -294,24 +447,28 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                     id: "new-thread",
                     title: gt`New thread`,
                     icon: "square.and.pencil",
-                    onPress: handleNewThread,
+                    onPress: () => void handleNewThread(),
                   },
+                ]
+              : []),
+            ...(canRename
+              ? [
                   {
                     id: "rename",
                     title: gt`Rename…`,
                     icon: "pencil",
                     onPress: handleRename,
                   },
-                  ...(settleable.length > 0
-                    ? [
-                        {
-                          id: "settle-all",
-                          title: gt`Settle all (${{ count: settleable.length }})`,
-                          icon: "checkmark.circle",
-                          onPress: handleSettleAll,
-                        },
-                      ]
-                    : []),
+                ]
+              : []),
+            ...(settleable.length > 0
+              ? [
+                  {
+                    id: "settle-all",
+                    title: gt`Settle all (${{ count: settleable.length }})`,
+                    icon: "checkmark.circle",
+                    onPress: handleSettleAll,
+                  },
                 ]
               : []),
           ],
@@ -319,23 +476,57 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
       ]
     : [];
 
-  const handleRefresh = async () => {
+  const handleRefresh = () => {
     setRefreshing(true);
-    await refreshWorkstreamReader();
-    if (workstream && machine) await loadSends(machine);
-    setRefreshing(false);
+    const targetName = workstream?.name;
+    const targetMachine = machine;
+    void refreshWorkstreamReader()
+      .then(() => (targetName && targetMachine ? loadSends(targetName, targetMachine) : undefined))
+      .finally(() => setRefreshing(false));
   };
+
+  const pendingRenameForHere =
+    data.pendingRename !== null &&
+    (data.pendingRename.from === name || data.pendingRename.to === name)
+      ? data.pendingRename
+      : null;
 
   if (!workstream) {
     return (
       <View className="flex-1 bg-screen">
         <AppBar title={name} onBackToList={goBack} />
-        <View className="flex-1 items-center justify-center px-8">
-          <EmptyState
-            title={gt`Workstream not found`}
-            detail={gt`It may have been renamed, settled, or its Mac may be offline.`}
-            variant="plain"
-          />
+        <View className="flex-1 items-center justify-center gap-4 px-8">
+          {pendingRenameForHere ? (
+            <View className="w-full gap-3 rounded-2xl border border-border bg-card p-4">
+              <Text textRole="body" className="font-t3-bold text-foreground">
+                {gt`Finish renaming to "${{ name: pendingRenameForHere.to }}"`}
+              </Text>
+              <Text textRole="footnote" className="text-foreground-muted">
+                {gt`Threads moved, but saved workstream records did not finish updating.`}
+              </Text>
+              <View className="flex-row gap-2">
+                <Button
+                  label={gt`Retry rename`}
+                  loading={retryingRename}
+                  onPress={() => void handleRetryPendingRename()}
+                />
+                <Button
+                  label={gt`Dismiss`}
+                  tone="text"
+                  disabled={retryingRename}
+                  onPress={() => updateWorkstreamStore({ pendingRename: null })}
+                />
+              </View>
+            </View>
+          ) : !data.environments.isReady ? (
+            <AppActivityIndicator size="large" />
+          ) : (
+            <EmptyState
+              title={gt`Workstream not found`}
+              detail={gt`It may have been renamed, settled, or its Mac may be offline.`}
+              variant="plain"
+            />
+          )}
         </View>
       </View>
     );
@@ -349,11 +540,8 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     done: gt`Done`,
   };
 
-  const prs = workstream.threads.flatMap((t) => t.pullRequests);
-  const briefChanged =
-    brief !== null &&
-    JSON.stringify(brief.activity) !==
-      JSON.stringify(coveredActivity(workstream.threads, prs, workstream.lanes));
+  const currentActivity = coveredActivity(workstream.threads, workstream.prs, workstream.lanes);
+  const briefChanged = brief !== null && !sameActivity(brief.activity, currentActivity);
 
   const returnedUpdates = workstream.threads.filter(
     (t) =>
@@ -361,7 +549,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
       !t.settledAt &&
       !t.snoozed &&
       (t.waiting || t.reply || t.failed || t.interrupted) &&
-      !data.dismissedUpdates.has(`${threadKey(t)}:${t.latestMessageId}`),
+      !data.dismissedUpdates.has(`${threadKey(t)}:${t.updatedAt}`),
   );
 
   const unattended = unattendedPrs(workstream.threads, data.accounts);
@@ -370,11 +558,19 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
   const machineLabel = (id: EnvironmentId) =>
     data.environments.presentationById.get(id)?.entry.target.label ?? id;
 
+  const threadSubtitle = gt`${plural(
+    { count: workstream.threads.length },
+    {
+      one: part`${{ count: workstream.threads.length }} thread`,
+      other: part`${{ count: workstream.threads.length }} threads`,
+    },
+  )}`;
+
   return (
     <View className="flex-1 bg-screen">
       <AppBar
         title={workstream.name}
-        subtitle={gt`${{ count: workstream.threads.length }} threads`}
+        subtitle={threadSubtitle}
         onBackToList={goBack}
         menus={headerMenus}
       />
@@ -391,20 +587,48 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
           />
         }
       >
+        {/* Partial rename retry banner */}
+        {pendingRenameForHere ? (
+          <View className="gap-2 rounded-2xl border border-border bg-card p-3.5">
+            <Text textRole="footnote" className="font-t3-bold text-danger-foreground">
+              {gt`Couldn't finish renaming to "${{ name: pendingRenameForHere.to }}".`}
+            </Text>
+            <View className="flex-row gap-2">
+              <Button
+                label={gt`Retry rename`}
+                size="compact"
+                tone="secondary"
+                loading={retryingRename}
+                onPress={() => void handleRetryPendingRename()}
+              />
+              <Button
+                label={gt`Dismiss`}
+                size="compact"
+                tone="text"
+                disabled={retryingRename}
+                onPress={() => updateWorkstreamStore({ pendingRename: null })}
+              />
+            </View>
+          </View>
+        ) : null}
+
         {/* Goal & Brief */}
         <View className="gap-2 rounded-2xl border border-border bg-card p-4">
           <View className="flex-row items-start justify-between gap-2">
             <Text textRole="body" className="min-w-0 flex-1 font-t3-bold text-foreground">
               {goal ?? gt`No goal summary yet.`}
             </Text>
-            {data.organizer && data.organizerStatus?.state === "ready" ? (
+            {canRefreshBrief ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt`Refresh brief`}
+                accessibilityLabel={data.briefErrors[name] ? gt`Retry brief` : gt`Refresh brief`}
                 disabled={briefLoading}
                 onPress={() => {
-                  setBriefLoading(true);
-                  void refreshBrief(workstream, true).finally(() => setBriefLoading(false));
+                  const targetName = workstream.name;
+                  setBriefLoadingFor(targetName);
+                  void refreshBrief(workstream, true).finally(() =>
+                    setBriefLoadingFor((current) => (current === targetName ? null : current)),
+                  );
                 }}
                 className="min-h-[44px] flex-row items-center gap-1 rounded-full bg-subtle px-3 py-2 active:opacity-70"
               >
@@ -418,7 +642,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                   />
                 )}
                 <Text textRole="caption" className="text-foreground-muted">
-                  {gt`Refresh`}
+                  {data.briefErrors[name] ? gt`Retry` : gt`Refresh`}
                 </Text>
               </Pressable>
             ) : null}
@@ -439,7 +663,8 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                 </Text>
               ) : null}
             </View>
-          ) : data.briefErrors[name] ? (
+          ) : null}
+          {data.briefErrors[name] ? (
             <Text textRole="caption" className="text-danger-foreground">
               {gt`Could not refresh brief.`}
             </Text>
@@ -532,7 +757,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                       tone="secondary"
                       onPress={() => pushThread(t)}
                     />
-                    {!t.working && !t.waiting && canWrite ? (
+                    {!t.working && !t.waiting && t.automaticEligible ? (
                       <Button
                         label={gt`Settle`}
                         size="compact"
@@ -544,13 +769,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                       label={gt`Dismiss`}
                       size="compact"
                       tone="text"
-                      onPress={() => {
-                        updateWorkstreamStore((st) => ({
-                          dismissedUpdates: new Set(st.dismissedUpdates).add(
-                            `${threadKey(t)}:${t.latestMessageId}`,
-                          ),
-                        }));
-                      }}
+                      onPress={() => dismissWorkstreamUpdate(`${threadKey(t)}:${t.updatedAt}`)}
                     />
                   </View>
                 </View>
@@ -559,15 +778,21 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
           </View>
         ) : null}
 
-        {/* Unattended PR babysit banner */}
-        {unattended.length > 0 && canWrite ? (
+        {/* Unattended PR banner */}
+        {unattended.length > 0 ? (
           <View className="flex-row items-center justify-between gap-3 rounded-2xl border border-border bg-card px-3.5 py-3">
             <View className="min-w-0 flex-1">
               <Text textRole="footnote" className="font-t3-medium text-foreground">
-                {gt`${{ count: unattended.length }} open PR waiting with no active agent`}
+                {gt`${plural(
+                  { count: unattended.length },
+                  {
+                    one: part`${{ count: unattended.length }} open PR waiting with no active agent`,
+                    other: part`${{ count: unattended.length }} open PRs waiting with no active agent`,
+                  },
+                )}`}
               </Text>
               <Text textRole="caption" className="text-foreground-muted">
-                {gt`Open its thread to start babysit.`}
+                {gt`Open the PR to review its checks and comments.`}
               </Text>
             </View>
             <Button
@@ -576,12 +801,9 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
               tone="secondary"
               onPress={() => {
                 const first = unattended[0]!;
+                const firstKey = prKey(first);
                 const thread = workstream.threads.find((t) =>
-                  t.pullRequests.some(
-                    (p) =>
-                      p.number === first.number &&
-                      p.repository.toLowerCase() === first.repository.toLowerCase(),
-                  ),
+                  t.pullRequests.some((p) => prKey(p) === firstKey),
                 );
                 if (thread) pushPullRequest(thread, first);
               }}
@@ -600,7 +822,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ expanded: doneExpanded }}
-                  onPress={() => setDoneExpanded((v) => !v)}
+                  onPress={() => setDoneExpandedFor(doneExpanded ? null : name)}
                   className="min-h-[44px] flex-row items-center justify-between px-1 py-1 active:opacity-70"
                 >
                   <View className="flex-row items-center gap-1.5">
@@ -693,89 +915,92 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                           </Text>
                         )}
 
-                        {lane.threads.map((t) => (
-                          <View
-                            key={threadKey(t)}
-                            className="flex-row items-center gap-2 border-t border-border/50 pt-2"
-                          >
-                            <Pressable
-                              accessibilityRole="button"
-                              onPress={() => pushThread(t)}
-                              className="min-w-0 flex-1 flex-row items-start gap-2 active:opacity-70"
+                        {lane.threads.map((t) => {
+                          const canMutateThread = !t.scheduled && t.automaticEligible;
+                          return (
+                            <View
+                              key={threadKey(t)}
+                              className="flex-row items-center gap-2 border-t border-border/50 pt-2"
                             >
-                              <View className="mt-1.5">
-                                <WorkstreamToneDot
-                                  size={8}
-                                  tone={
-                                    t.settledAt
-                                      ? "done"
-                                      : t.failed || t.interrupted
-                                        ? "blocked"
-                                        : t.waiting || t.reply
-                                          ? "you"
-                                          : t.working
-                                            ? "moving"
-                                            : "idle"
-                                  }
-                                />
-                              </View>
-                              <View className="min-w-0 flex-1">
-                                <Text
-                                  textRole="footnote"
-                                  numberOfLines={2}
-                                  className="font-t3-medium text-foreground"
-                                >
-                                  {t.title}
-                                </Text>
-                                <Text textRole="caption" className="text-foreground-muted">
-                                  {`${machineLabel(t.environmentId)} · ${threadStateLabel(t, gt)} · ${relativeTime(t.updatedAt, data.now, messages)}`}
-                                </Text>
-                              </View>
-                            </Pressable>
-                            {canWrite ? (
-                              <Menu
-                                actions={[
-                                  {
-                                    id: "open",
-                                    title: gt`Open thread`,
-                                  },
-                                  {
-                                    id: "move",
-                                    title: gt`Move workstream…`,
-                                  },
-                                  ...(!t.working && !t.waiting
-                                    ? [
-                                        {
-                                          id: "settle",
-                                          title: t.settledAt ? gt`Reopen` : gt`Settle`,
-                                        },
-                                      ]
-                                    : []),
-                                ]}
-                                onPressAction={({ nativeEvent }) => {
-                                  if (nativeEvent.event === "open") pushThread(t);
-                                  else if (nativeEvent.event === "move") openOrganize([t]);
-                                  else if (nativeEvent.event === "settle") {
-                                    void handleSettleThread(t);
-                                  }
-                                }}
+                              <Pressable
+                                accessibilityRole="button"
+                                onPress={() => pushThread(t)}
+                                className="min-w-0 flex-1 flex-row items-start gap-2 active:opacity-70"
                               >
-                                <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel={gt`Thread actions`}
-                                  hitSlop={8}
-                                  className="p-1.5 active:opacity-70"
-                                >
-                                  <SymbolView
-                                    name="ellipsis"
-                                    size={15}
-                                    tintColorClassName="accent-icon-muted"
+                                <View className="mt-1.5">
+                                  <WorkstreamToneDot
+                                    size={8}
+                                    tone={
+                                      t.settledAt
+                                        ? "done"
+                                        : t.failed || t.interrupted
+                                          ? "blocked"
+                                          : t.waiting || t.reply
+                                            ? "you"
+                                            : t.working
+                                              ? "moving"
+                                              : "idle"
+                                    }
                                   />
-                                </Pressable>
-                              </Menu>
-                            ) : null}
-                          </View>
-                        ))}
+                                </View>
+                                <View className="min-w-0 flex-1">
+                                  <Text
+                                    textRole="footnote"
+                                    numberOfLines={2}
+                                    className="font-t3-medium text-foreground"
+                                  >
+                                    {t.title}
+                                  </Text>
+                                  <Text textRole="caption" className="text-foreground-muted">
+                                    {`${machineLabel(t.environmentId)} · ${threadStateLabel(t, gt)} · ${relativeTime(t.updatedAt, data.now, messages)}`}
+                                  </Text>
+                                </View>
+                              </Pressable>
+                              {canMutateThread ? (
+                                <Menu
+                                  actions={[
+                                    {
+                                      id: "open",
+                                      title: gt`Open thread`,
+                                    },
+                                    {
+                                      id: "move",
+                                      title: gt`Move workstream…`,
+                                    },
+                                    ...(!t.working && !t.waiting
+                                      ? [
+                                          {
+                                            id: "settle",
+                                            title: t.settledAt ? gt`Reopen` : gt`Settle`,
+                                          },
+                                        ]
+                                      : []),
+                                  ]}
+                                  onPressAction={({ nativeEvent }) => {
+                                    if (nativeEvent.event === "open") pushThread(t);
+                                    else if (nativeEvent.event === "move") openOrganize([t]);
+                                    else if (nativeEvent.event === "settle") {
+                                      void handleSettleThread(t);
+                                    }
+                                  }}
+                                >
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={gt`Thread actions`}
+                                    hitSlop={8}
+                                    className="p-1.5 active:opacity-70"
+                                  >
+                                    <SymbolView
+                                      name="ellipsis"
+                                      size={15}
+                                      tintColorClassName="accent-icon-muted"
+                                    />
+                                  </Pressable>
+                                </Menu>
+                              ) : null}
+                            </View>
+                          );
+                        })}
                       </View>
                     );
                   })
@@ -786,6 +1011,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
       </ScreenScrollView>
 
       <WorkstreamComposer
+        key={workstream.name}
         workstream={workstream}
         machine={machine}
         receipts={receipts}

@@ -180,4 +180,18 @@ describe("opening a workspace tab", () => {
       ),
     ).toEqual(["Home", "Settings", "SettingsEnvironments"]);
   });
+
+  it("remembers and restores WorkstreamUngrouped across tab switches", () => {
+    const ungrouped = { key: "ws-ungrouped", name: "WorkstreamUngrouped" };
+    const saved = workspaceSelectionsIn([home, ungrouped], {});
+    expect(saved.workstreams).toEqual({ name: "__ungrouped__", key: "ws-ungrouped" });
+    const restored = workspaceTabNavigationState({ routes: [home, thread] }, "workstreams", saved, {
+      columns: true,
+      check: available,
+    });
+    expect(restored.routes.at(-1)).toEqual({
+      key: "ws-ungrouped",
+      name: "WorkstreamUngrouped",
+    });
+  });
 });

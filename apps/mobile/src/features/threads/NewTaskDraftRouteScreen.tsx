@@ -224,6 +224,9 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
               : params.incomingShareId
           }
           draftId={draftId}
+          workstreamName={
+            Array.isArray(params.workstreamName) ? params.workstreamName[0] : params.workstreamName
+          }
         />
       )}
     </>
