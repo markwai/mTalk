@@ -18,8 +18,8 @@ import { useState } from "react";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { useProject, useProjects, useThreadShell } from "../../state/entities";
 import {
-  EMPTY_PROJECT_CLONE_LIST_ATOM,
-  environmentProjectCloneListAtom,
+  EMPTY_PROJECT_CLONE_STATUS_ATOM,
+  environmentProjectCloneStatusAtom,
 } from "../../state/projectClones";
 import { useEnvironmentScope } from "../../state/session";
 import { SettingsSection } from "../settings/components/SettingsSection";
@@ -55,23 +55,27 @@ export function useHandoffProject(
   }>();
   const conversationOnly = options?.conversationOnly === true;
   const scratchChoiceAvailable = options?.scratchChoiceAvailable === true;
-  const targetClones = useAtomValue(
+  const targetCloneStatus = useAtomValue(
     needsProject && targetId !== undefined
-      ? environmentProjectCloneListAtom(targetId)
-      : EMPTY_PROJECT_CLONE_LIST_ATOM,
+      ? environmentProjectCloneStatusAtom(targetId)
+      : EMPTY_PROJECT_CLONE_STATUS_ATOM,
   );
-  const unfinishedCloneIds = new Set(
-    targetClones.filter((clone) => clone.phase !== "done").map((clone) => clone.projectId),
-  );
-  const synced = needsProject
-    ? projects.filter(
-        (project) =>
-          project.environmentId === targetId &&
-          project.id !== MTALK_APP_PROJECT_ID &&
-          project.archivedAt == null &&
-          !unfinishedCloneIds.has(project.id),
+  const clonesKnown = Array.isArray(targetCloneStatus);
+  const unfinishedCloneIds = clonesKnown
+    ? new Set(
+        targetCloneStatus.filter((clone) => clone.phase !== "done").map((clone) => clone.projectId),
       )
-    : [];
+    : undefined;
+  const synced =
+    needsProject && clonesKnown
+      ? projects.filter(
+          (project) =>
+            project.environmentId === targetId &&
+            project.id !== MTALK_APP_PROJECT_ID &&
+            project.archivedAt == null &&
+            !unfinishedCloneIds?.has(project.id),
+        )
+      : [];
   const candidates: ReadonlyArray<ThreadHandoffProjectChoice> =
     needsProject && projectChoices
       ? [

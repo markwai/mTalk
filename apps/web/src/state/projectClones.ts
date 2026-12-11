@@ -25,22 +25,39 @@ export const environmentProjectClonesAtom = Atom.family((environmentId: Environm
   }).pipe(Atom.withLabel(`web-project-clones:${environmentId}`)),
 );
 
-export const EMPTY_PROJECT_CLONES_ATOM = Atom.make<ReadonlyArray<ProjectCloneSnapshot>>(
-  EMPTY_CLONES,
-).pipe(Atom.withLabel("web-project-clones:empty"));
+export type ProjectClonesStatus = ReadonlyArray<ProjectCloneSnapshot> | "loading" | "failed";
+
+export const environmentProjectCloneStatusAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): ProjectClonesStatus => {
+    if (!get(environmentServerConfigsAtom).has(environmentId)) return "loading";
+    const result = get(sourceControlEnvironment.projectClones({ environmentId, input: {} }));
+    if (result._tag === "Initial") return "loading";
+    if (result._tag === "Failure") return "failed";
+    return result.value;
+  }).pipe(Atom.withLabel(`web-project-clones-status:${environmentId}`)),
+);
+
+export const EMPTY_PROJECT_CLONE_STATUS_ATOM = Atom.make<ProjectClonesStatus>(EMPTY_CLONES).pipe(
+  Atom.withLabel("web-project-clones-status:empty"),
+);
 
 export const unfinishedProjectClonesByEnvironmentAtom = Atom.family((idsKey: string) =>
-  Atom.make((get): ReadonlyMap<EnvironmentId, ReadonlySet<ProjectId>> => {
+  Atom.make((get): ReadonlyMap<EnvironmentId, ReadonlySet<ProjectId> | "loading" | "failed"> => {
     if (idsKey === "") return new Map();
-    const map = new Map<EnvironmentId, ReadonlySet<ProjectId>>();
+    const map = new Map<EnvironmentId, ReadonlySet<ProjectId> | "loading" | "failed">();
     for (const rawId of idsKey.split("\n")) {
       if (rawId === "") continue;
       const environmentId = rawId as EnvironmentId;
+      const status = get(environmentProjectCloneStatusAtom(environmentId));
+      if (status === "loading" || status === "failed") {
+        map.set(environmentId, status);
+        continue;
+      }
       const unfinished = new Set<ProjectId>();
-      for (const clone of get(environmentProjectClonesAtom(environmentId))) {
+      for (const clone of status) {
         if (clone.phase !== "done") unfinished.add(clone.projectId);
       }
-      if (unfinished.size > 0) map.set(environmentId, unfinished);
+      map.set(environmentId, unfinished);
     }
     return map;
   }).pipe(Atom.withLabel(`web-unfinished-project-clones:${idsKey}`)),

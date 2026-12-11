@@ -343,11 +343,12 @@ export function useComposerMachinePick(input: {
     environments
       .filter((environment) => environment.connection.phase === "connected")
       .map((environment) => {
+        const unfinishedClones = unfinishedClonesByEnv.get(environment.environmentId);
         const { activeRepoMatches, archivedRepoMatches } = countTargetRepoMatches(
           allProjects,
           environment.environmentId,
           sourceGroupKey,
-          unfinishedClonesByEnv.get(environment.environmentId),
+          unfinishedClones,
         );
         return [
           environment.environmentId,
@@ -361,6 +362,7 @@ export function useComposerMachinePick(input: {
             autoClonePreview: clonePreviewFor(environment.environmentId),
             activeRepoMatches,
             archivedRepoMatches,
+            ...(unfinishedClones === undefined ? {} : { unfinishedClones }),
             providers: providersByEnvironment.get(environment.environmentId) ?? null,
           },
         ] as const;

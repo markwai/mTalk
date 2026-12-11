@@ -66,7 +66,11 @@ export interface MachinePickRow {
   readonly scratchNotice?: string;
   /** Present when moving here will auto-clone (or restore an archived copy of) the repo. */
   readonly autoClone?: ThreadHandoffAutoCloneOption;
+  /** Projects on this target with an unfinished clone, which cannot receive imports yet. */
+  readonly unfinishedCloneIds?: ReadonlySet<ProjectId>;
 }
+
+export type UnfinishedClonesState = ReadonlySet<ProjectId> | "loading" | "failed";
 
 /** The pick a draft holds until its next message. */
 export interface HeldMachinePick {
@@ -97,6 +101,7 @@ interface ConnectedMachineFacts {
   readonly autoClonePreview?: FleetPreviewCloneResult | "loading" | "failed" | null;
   readonly activeRepoMatches?: number;
   readonly archivedRepoMatches?: number;
+  readonly unfinishedClones?: UnfinishedClonesState;
   readonly providers: ReadonlyArray<{
     readonly instanceId: ProviderInstanceId;
     readonly enabled: boolean;
@@ -251,16 +256,22 @@ export function countTargetRepoMatches(
   }>,
   environmentId: EnvironmentId,
   sourceGroupKey: string | undefined,
-  unfinishedCloneIds?: ReadonlySet<ProjectId>,
+  unfinishedClones?: UnfinishedClonesState,
 ): { readonly activeRepoMatches: number; readonly archivedRepoMatches: number } {
   let activeRepoMatches = 0;
   let archivedRepoMatches = 0;
-  if (sourceGroupKey === undefined) return { activeRepoMatches, archivedRepoMatches };
+  if (
+    sourceGroupKey === undefined ||
+    unfinishedClones === "loading" ||
+    unfinishedClones === "failed"
+  ) {
+    return { activeRepoMatches, archivedRepoMatches };
+  }
   for (const candidate of projects) {
     if (
       candidate.environmentId !== environmentId ||
       candidate.id === MTALK_APP_PROJECT_ID ||
-      unfinishedCloneIds?.has(candidate.id) === true ||
+      unfinishedClones?.has(candidate.id) === true ||
       candidate.repositoryIdentity == null ||
       repositoryGroupingKeyOf(candidate.repositoryIdentity) !== sourceGroupKey
     ) {
@@ -354,6 +365,9 @@ export function machinePickRows(input: {
         (option.targetScratch === true || option.conversationOnly === true)
           ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
           : null;
+      const linkedClones = input.connected.get(option.environmentId)?.unfinishedClones;
+      const linkedUnfinishedCloneIds =
+        linkedClones instanceof Set && linkedClones.size > 0 ? linkedClones : undefined;
       return {
         ...target,
         current: false,
@@ -376,6 +390,9 @@ export function machinePickRows(input: {
           : {}),
         ...(option.scratchNotice === undefined ? {} : { scratchNotice: option.scratchNotice }),
         ...(option.autoClone === undefined ? {} : { autoClone: option.autoClone }),
+        ...(linkedUnfinishedCloneIds === undefined
+          ? {}
+          : { unfinishedCloneIds: linkedUnfinishedCloneIds }),
       };
     });
   const unlinked = input.unlinked
@@ -398,7 +415,19 @@ export function machinePickRows(input: {
       const isNonGit = input.transferKind === "non_git" || input.transferKind === "unborn_git";
       const sourceSupportsAutoClone = input.source.handoffAutoClone === true;
       const targetSupportsAutoClone = targetFacts?.handoffAutoClone === true;
+      const clonesState = targetFacts?.unfinishedClones;
+      const clonesUnknown = clonesState === "loading" || clonesState === "failed";
+      const unfinishedCloneIds =
+        clonesState instanceof Set && clonesState.size > 0 ? clonesState : undefined;
+      const cloneStatusBlock = !isScratch
+        ? clonesState === "loading"
+          ? resolve(msg`Checking ${{ machine: machine.label }}…`)
+          : clonesState === "failed"
+            ? resolve(msg`${{ machine: machine.label }} can no longer take this thread.`)
+            : null
+        : null;
       const unlinkedAutoCloneEligible =
+        !clonesUnknown &&
         input.transferKind === "packable_git" &&
         sourceSupportsAutoClone &&
         targetSupportsAutoClone &&
@@ -449,7 +478,7 @@ export function machinePickRows(input: {
           noProjectBlock ??
           targetReason(machine, targetFacts?.movesWithMessage) ??
           (machine.blocked === null
-            ? autoClonePreviewBlock
+            ? (cloneStatusBlock ?? autoClonePreviewBlock)
             : linkBlockReason(
                 machine.blocked,
                 { source: input.source.label, machine: machine.label },
@@ -464,6 +493,7 @@ export function machinePickRows(input: {
         ...(isNonGit ? { conversationOnly: true as const } : {}),
         ...(isNonGit && targetSupportsNoProject ? { scratchChoiceAvailable: true as const } : {}),
         ...(unlinkedAutoClone === undefined ? {} : { autoClone: unlinkedAutoClone }),
+        ...(unfinishedCloneIds === undefined ? {} : { unfinishedCloneIds }),
       };
     });
   return [
@@ -493,6 +523,9 @@ export function heldMachinePickBlockReason(
     return resolve(msg`${{ machine: pick.label }} can no longer take this thread.`);
   }
   if (row.reason !== null) return row.reason;
+  if (pick.projectId !== undefined && row.unfinishedCloneIds?.has(pick.projectId) === true) {
+    return resolve(msg`Choose a project on ${{ machine: pick.label }}.`);
+  }
   if (
     row.projectSelectionRequired &&
     pick.projectId === undefined &&
@@ -648,7 +681,13 @@ export function heldPickNow(
   // auto-clone), clear stale autoClone and adopt the resolved projectId when present.
   const staleAutoClone =
     pick.autoClone === true && row.reason === null && row.autoClone === undefined;
-  if (!dropLinksOnSend && !staleConversationOnly && !staleAutoClone) return pick;
+  // If a held projectId turns out to be an unfinished clone once the clone snapshot arrives, drop
+  // the unfinished projectId and promote to autoClone/join when the row offers it.
+  const heldProjectUnfinished =
+    pick.projectId !== undefined && row.unfinishedCloneIds?.has(pick.projectId) === true;
+  if (!dropLinksOnSend && !staleConversationOnly && !staleAutoClone && !heldProjectUnfinished) {
+    return pick;
+  }
   const {
     linksOnSend: _linksOnSend,
     conversationOnly: _conversationOnly,
@@ -657,8 +696,13 @@ export function heldPickNow(
     projectId: _projectId,
     ...rest
   } = pick;
-  const nextProjectId =
-    staleConversationOnly || staleAutoClone ? (row.projectId ?? undefined) : pick.projectId;
+  const promoteToAutoClone =
+    heldProjectUnfinished && row.reason === null && row.autoClone !== undefined;
+  const nextProjectId = heldProjectUnfinished
+    ? undefined
+    : staleConversationOnly || staleAutoClone
+      ? (row.projectId ?? undefined)
+      : pick.projectId;
   return {
     ...rest,
     ...(nextProjectId === undefined ? {} : { projectId: nextProjectId }),
@@ -667,7 +711,9 @@ export function heldPickNow(
       ? { conversationOnly: true as const }
       : {}),
     ...(!staleConversationOnly && pick.scratch === true ? { scratch: true as const } : {}),
-    ...(!staleAutoClone && pick.autoClone === true ? { autoClone: true as const } : {}),
+    ...((!staleAutoClone && pick.autoClone === true) || promoteToAutoClone
+      ? { autoClone: true as const }
+      : {}),
   };
 }
 

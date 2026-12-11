@@ -883,68 +883,109 @@ describe("a held pick as the machines answer it", () => {
     expect(boxWithPreview.projectSelectionRequired).toBe(false);
     expect(boxWithPreview.reason).toBeNull();
 
-    // An unlinked target whose only matching project is an unfinished clone must count 0 ready
-    // matches so machinePickRows routes linksOnSend through auto-clone/join instead of failing at import.
+    // While clone status is loading or failed, an unlinked target must not expose ready matches or
+    // auto-clone; once loaded, it joins via auto-clone and repairs/blocks any held unfinished pick.
     const cloningProjectId = ProjectId.make("project:box-cloning");
-    const matchCounts = countTargetRepoMatches(
-      [
-        {
-          environmentId: box,
-          id: cloningProjectId,
-          archivedAt: null,
-          repositoryIdentity: {
-            canonicalKey: "github.com/acme/app",
-            rootPath: "/Volumes/Repos/app",
-            locator: {
-              source: "git-remote",
-              remoteName: "origin",
-              remoteUrl: "https://github.com/acme/app.git",
-            },
+    const boxCloningProjects = [
+      {
+        environmentId: box,
+        id: cloningProjectId,
+        archivedAt: null,
+        repositoryIdentity: {
+          canonicalKey: "github.com/acme/app",
+          rootPath: "/Volumes/Repos/app",
+          locator: {
+            source: "git-remote" as const,
+            remoteName: "origin",
+            remoteUrl: "https://github.com/acme/app.git",
           },
         },
-      ],
+      },
+    ];
+    expect(
+      countTargetRepoMatches(boxCloningProjects, box, "github.com/acme/app", "loading"),
+    ).toEqual({
+      activeRepoMatches: 0,
+      archivedRepoMatches: 0,
+    });
+    expect(
+      countTargetRepoMatches(boxCloningProjects, box, "github.com/acme/app", "failed"),
+    ).toEqual({
+      activeRepoMatches: 0,
+      archivedRepoMatches: 0,
+    });
+    const makeUnlinkedBoxRows = (
+      unfinishedClones: ReadonlySet<ProjectId> | "loading" | "failed",
+      autoClonePreview: { readonly destinationPath: string; readonly displayPath: string } | null,
+    ) =>
+      machinePickRows({
+        source: {
+          environmentId: laptop,
+          label: "Laptop",
+          machine: "laptop",
+          movesWithMessage: true,
+          handoffAutoClone: true,
+        },
+        linked: [],
+        unlinked: [{ environmentId: box, label: "Box", machine: "server", blocked: null }],
+        machines: new Map([
+          [laptop, "laptop"],
+          [box, "server"],
+        ]),
+        connected: new Map([
+          [
+            box,
+            {
+              movesWithMessage: true,
+              handoffAutoClone: true,
+              autoClonePreview,
+              ...countTargetRepoMatches(
+                boxCloningProjects,
+                box,
+                "github.com/acme/app",
+                unfinishedClones,
+              ),
+              unfinishedClones,
+              providers: null,
+            },
+          ],
+        ]),
+        transferKind: "packable_git",
+        sourceRepo: {
+          repository: "acme/app",
+          remoteUrl: "https://github.com/acme/app.git",
+          title: "app",
+        },
+        canAutoClone: true,
+        provider: { instanceId: ProviderInstanceId.make("codex"), label: "Codex" },
+      });
+
+    const loadingCloneRows = makeUnlinkedBoxRows("loading", {
+      destinationPath: "/Volumes/Repos/app",
+      displayPath: "/Volumes/Repos/app",
+    });
+    const loadingBoxRow = loadingCloneRows.find((c) => c.environmentId === box)!;
+    expect(loadingBoxRow.reason).toBe("Checking Box…");
+    expect(loadingBoxRow.autoClone).toBeUndefined();
+
+    const failedCloneRows = makeUnlinkedBoxRows("failed", {
+      destinationPath: "/Volumes/Repos/app",
+      displayPath: "/Volumes/Repos/app",
+    });
+    expect(failedCloneRows.find((c) => c.environmentId === box)?.reason).toBe(
+      "Box can no longer take this thread.",
+    );
+
+    const matchCounts = countTargetRepoMatches(
+      boxCloningProjects,
       box,
       "github.com/acme/app",
       new Set([cloningProjectId]),
     );
     expect(matchCounts).toEqual({ activeRepoMatches: 0, archivedRepoMatches: 0 });
-    const joiningUnlinked = machinePickRows({
-      source: {
-        environmentId: laptop,
-        label: "Laptop",
-        machine: "laptop",
-        movesWithMessage: true,
-        handoffAutoClone: true,
-      },
-      linked: [],
-      unlinked: [{ environmentId: box, label: "Box", machine: "server", blocked: null }],
-      machines: new Map([
-        [laptop, "laptop"],
-        [box, "server"],
-      ]),
-      connected: new Map([
-        [
-          box,
-          {
-            movesWithMessage: true,
-            handoffAutoClone: true,
-            autoClonePreview: {
-              destinationPath: "/Volumes/Repos/app",
-              displayPath: "/Volumes/Repos/app",
-            },
-            ...matchCounts,
-            providers: null,
-          },
-        ],
-      ]),
-      transferKind: "packable_git",
-      sourceRepo: {
-        repository: "acme/app",
-        remoteUrl: "https://github.com/acme/app.git",
-        title: "app",
-      },
-      canAutoClone: true,
-      provider: { instanceId: ProviderInstanceId.make("codex"), label: "Codex" },
+    const joiningUnlinked = makeUnlinkedBoxRows(new Set([cloningProjectId]), {
+      destinationPath: "/Volumes/Repos/app",
+      displayPath: "/Volumes/Repos/app",
     });
     const joiningRow = joiningUnlinked.find((c) => c.environmentId === box)!;
     expect(joiningRow.linksOnSend).toBe(true);
@@ -953,6 +994,37 @@ describe("a held pick as the machines answer it", () => {
       destinationPath: "/Volumes/Repos/app",
       displayPath: "/Volumes/Repos/app",
     });
+
+    // A held pick pointing at the unfinished projectId is blocked directly AND promoted to
+    // autoClone/join by heldPickNow when auto-clone is offered, or stripped if not.
+    const staleHeldProject = {
+      environmentId: box,
+      label: "Box",
+      projectId: cloningProjectId,
+      linksOnSend: true as const,
+    };
+    expect(heldMachinePickBlockReason(staleHeldProject, joiningUnlinked)).toBe(
+      "Choose a project on Box.",
+    );
+    const repairedPick = heldPickNow(staleHeldProject, joiningUnlinked)!;
+    expect(repairedPick).toEqual({
+      environmentId: box,
+      label: "Box",
+      linksOnSend: true,
+      autoClone: true,
+    });
+    expect(heldMachinePickBlockReason(repairedPick, joiningUnlinked)).toBeNull();
+
+    const noAutoCloneRows = makeUnlinkedBoxRows(new Set([cloningProjectId]), null);
+    const strippedPick = heldPickNow(staleHeldProject, noAutoCloneRows)!;
+    expect(strippedPick).toEqual({
+      environmentId: box,
+      label: "Box",
+      linksOnSend: true,
+    });
+    expect(heldMachinePickBlockReason(strippedPick, noAutoCloneRows)).toBe(
+      "Choose a project on Box.",
+    );
 
     expect(vpsRow.autoClone).toBeUndefined();
     expect(vpsRow.projectSelectionRequired).toBe(true);
