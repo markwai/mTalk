@@ -339,6 +339,9 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeServerLifecycle]: "server",
   [WS_METHODS.mtalkHubAccountsList]: "usage",
   [WS_METHODS.mtalkHubAccountsCommand]: "usage",
+  [WS_METHODS.mtalkHubRoutingGet]: "usage",
+  [WS_METHODS.mtalkHubRoutingSave]: "usage",
+  [WS_METHODS.mtalkHubRoutingRun]: "usage",
   [WS_METHODS.subscribeAuthAccess]: "auth",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 

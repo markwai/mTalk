@@ -46,6 +46,8 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
         "enablePreviewTunnel",
         "observability",
         "mtalkUsageOwnAgySignIn",
+        "mtalkHubRoutingPaused",
+        "mtalkHubRoutingLocalPolicy",
         "secretProviders",
         "setModelFavorites",
         "setModelsHidden",

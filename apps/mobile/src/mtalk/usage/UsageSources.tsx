@@ -1,4 +1,5 @@
 import { HubAccountsButton } from "./HubAccounts";
+import { HubRoutingSettings } from "./HubRouting";
 import { useStableCallback } from "../../lib/useStableCallback";
 import {
   mergeUsageDetection,
@@ -117,6 +118,7 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
             ) : null}
           </View>
         ))}
+        <HubRoutingSettings environmentId={environmentId} />
       </View>
     );
   const sources = settings.usageLimitSources;
@@ -393,6 +395,7 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
           </View>
         </View>
       ) : null}
+      <HubRoutingSettings environmentId={environmentId} />
     </View>
   );
 }
