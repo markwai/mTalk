@@ -868,10 +868,14 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
+function SidebarMenu({
+  className,
+  compact,
+  ...props
+}: React.ComponentProps<"ul"> & { compact?: boolean }) {
   return (
     <ul
-      className={cn("flex w-full min-w-0 flex-col gap-1", className)}
+      className={cn("flex w-full min-w-0 flex-col", compact ? "gap-0.5" : "gap-1", className)}
       data-sidebar="menu"
       data-slot="sidebar-menu"
       {...props}

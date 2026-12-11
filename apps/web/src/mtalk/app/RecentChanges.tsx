@@ -277,6 +277,7 @@ export function MtalkRecentChanges({
     ) : null;
   return (
     <SettingsSection
+      id="recent-changes"
       title={machineLabel === null ? gt`Recent changes` : gt`Recent changes on ${{ machineLabel }}`}
       headerAction={
         <Button

@@ -663,7 +663,7 @@ describe("BigQuery history helper", () => {
     await using screen = await render(
       <MtalkBigQueryHistory environmentId={mac} machineLabel="Studio" />,
     );
-    await expect.element(screen.getByText("History warehouse on Studio (optional)")).toBeVisible();
+    await expect.element(screen.getByText("BigQuery history on Studio (optional)")).toBeVisible();
   });
 
   it("asks mTalk with a prompt that points at the bundled guide", async () => {

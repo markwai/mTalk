@@ -138,7 +138,7 @@ export function SettingsScopeNotice({
         type="button"
         className={cn(
           ITEM_ROW_CLASSNAME,
-          "flex w-full min-w-0 cursor-pointer items-center gap-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          "@container/choice flex w-full min-w-0 cursor-pointer items-center gap-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         )}
         onClick={() => {
           if (targetId)
@@ -156,13 +156,15 @@ export function SettingsScopeNotice({
         }}
       >
         {choice.icon}
-        <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 flex-1 flex-col @min-[32rem]/choice:flex-row @min-[32rem]/choice:items-baseline @min-[32rem]/choice:gap-2">
           <span className="flex min-w-0 items-center text-sm font-medium">
             <EnvironmentName environmentId={choice.environmentId} label={choice.label} />
           </span>
           {choice.secondary ? (
             <SharedTooltipTrigger
-              render={<span className="block truncate text-xs text-muted-foreground" />}
+              render={
+                <span className="min-w-0 truncate text-xs text-muted-foreground @min-[32rem]/choice:min-w-16 @min-[32rem]/choice:flex-1" />
+              }
               label={choice.secondary}
             >
               {choice.secondary}

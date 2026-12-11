@@ -71,6 +71,8 @@ export interface SettingsSearchItem {
   readonly localBackendManagementOnly?: boolean;
   readonly localEnvironmentOnly?: boolean;
   readonly primaryEnvironmentOnly?: boolean;
+  readonly localAppOnly?: boolean;
+  readonly mtalkAppOnly?: boolean;
   readonly wslAvailableOnly?: boolean;
   readonly managedTunnelOnly?: boolean;
   readonly peerLinksOnly?: boolean;
@@ -96,6 +98,8 @@ export interface SettingsSearchAvailability {
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
+  readonly hasLocalApp?: boolean;
+  readonly hasMtalkApp?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
   readonly hasMcpGatewayEnvironment?: boolean;
 }
@@ -511,6 +515,33 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
+    id: "app-updates",
+    title: msg("Desktop app"),
+    to: "/settings/general",
+    localAppOnly: true,
+    searchTerms: ["mTalk", msg("Check for updates")],
+  },
+  {
+    id: "workstreams",
+    title: msg("Workstreams"),
+    to: "/settings/general",
+    searchTerms: [msg("Sidebar"), msg("Briefs")],
+  },
+  {
+    id: "recent-changes",
+    title: msg("Recent changes"),
+    to: "/settings/general",
+    mtalkAppOnly: true,
+    searchTerms: [msg("Undo"), msg("Approve"), "mtalk CLI"],
+  },
+  {
+    id: "bigquery-history",
+    title: msg("BigQuery history (optional)"),
+    to: "/settings/general",
+    mtalkAppOnly: true,
+    searchTerms: ["agent-history", "warehouse"],
+  },
+  {
     id: "project-grouping",
     title: msg("Project grouping"),
     to: "/settings/general",
@@ -622,7 +653,22 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta share guest invite link teammate watch t3 connect tunnel")],
   },
   {
+    id: "fleet-search",
+    title: msg("Fleet search"),
+    to: "/settings/connections",
+    primaryEnvironmentOnly: true,
+    searchTerms: [msg("Search host"), "index", "sync"],
+  },
+  {
+    id: "fleet-repos",
+    title: msg("Repository catalog"),
+    to: "/settings/connections",
+    primaryEnvironmentOnly: true,
+    searchTerms: ["repos.json", "clone", "fleet"],
+  },
+  {
     id: "linked-environments-beta",
+    primaryEnvironmentOnly: true,
     title: msg("Fleet links on this Mac"),
     to: "/settings/connections",
     targetId: "fleet-links-toggle",
@@ -1805,6 +1851,8 @@ export function filterAvailableSettingsSearchItems(
       (!item.localBackendManagementOnly || availability.canManageLocalBackend) &&
       (!item.localEnvironmentOnly || !availability.localEnvironmentDisabled) &&
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
+      (!item.localAppOnly || availability.hasLocalApp === true) &&
+      (!item.mtalkAppOnly || availability.hasMtalkApp === true) &&
       (!item.wslAvailableOnly || availability.isWslSettingsRowVisible) &&
       (!item.requiresThreadAutoSettlement || availability.hasThreadAutoSettlement) &&
       (!item.managedTunnelOnly || availability.managedTunnelActive === true) &&

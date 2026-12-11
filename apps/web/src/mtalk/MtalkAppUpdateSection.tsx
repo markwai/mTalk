@@ -4,6 +4,7 @@ import { T, useGT, Var } from "gt-react";
 import { ArrowDownToLineIcon, ExternalLinkIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { SettingsRow, SettingsSection } from "../components/settings/settingsLayout";
 import { Button } from "../components/ui/button";
 import { toastManager } from "../components/ui/toast";
 import { localEnvironmentIdAtom } from "../state/primaryEnvironment";
@@ -54,12 +55,12 @@ export function MtalkAppUpdateSection() {
       const res = await checkUpdate({ environmentId: primaryEnvironmentId, input: {} });
       if (res._tag === "Success") {
         setUpdateCheck(res.value);
-        toastManager.add({
-          type: "success",
-          title: res.value.updateAvailable
-            ? gt`Update available (${{ tag: res.value.latestTag ?? "" }})`
-            : gt`mTalk is up to date`,
-        });
+        if (res.value.updateAvailable) {
+          toastManager.add({
+            type: "success",
+            title: gt`Update available (${{ tag: res.value.latestTag ?? "" }})`,
+          });
+        }
       } else {
         failCommand(res.cause);
       }
@@ -86,86 +87,98 @@ export function MtalkAppUpdateSection() {
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 py-1">
-      <div className="space-y-0.5">
-        <p className="text-sm font-medium text-foreground">
-          <T>Desktop App</T>
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {updateCheck?.current.releaseTag ? (
-            <>
-              <T>
-                Running{" "}
-                <span className="font-mono text-foreground">
-                  <Var>{updateCheck.current.releaseTag}</Var>
-                </span>
-              </T>
-              {updateCheck.current.commit ? (
-                <span className="font-mono"> ({updateCheck.current.commit})</span>
+    <SettingsSection id="app-updates" title={gt`Updates`}>
+      <SettingsRow
+        title={gt`Desktop app`}
+        description={
+          <>
+            {updateCheck?.current.releaseTag ? (
+              <>
+                <T>
+                  Running{" "}
+                  <span className="font-mono text-foreground">
+                    <Var>{updateCheck.current.releaseTag}</Var>
+                  </span>
+                </T>
+                {updateCheck.current.commit ? (
+                  <span className="font-mono"> ({updateCheck.current.commit})</span>
+                ) : null}
+              </>
+            ) : (
+              <T>Running local build</T>
+            )}
+            <span role="status">
+              {checking ? (
+                <>
+                  {" · "}
+                  {gt`Checking…`}
+                </>
+              ) : updateCheck?.latestTag && !updateCheck.updateAvailable ? (
+                <>
+                  {" · "}
+                  <span className="text-success">
+                    <T>Up to date</T>
+                  </span>
+                </>
               ) : null}
-            </>
-          ) : (
-            <T>Running local build</T>
-          )}
-          {updateCheck?.latestTag && !updateCheck.updateAvailable ? (
-            <>
-              {" · "}
-              <span className="text-success">
-                <T>Up to date</T>
-              </span>
-            </>
-          ) : null}
-        </p>
-        {updateCheck?.current.canSelfUpdate ? (
-          <p className="text-xs text-muted-foreground">
+            </span>
+          </>
+        }
+        status={
+          updateCheck?.updateAvailable && updateCheck.current.canSelfUpdate ? (
             <T>
               Updates restart the app and any installed background service, interrupting running
               turns and terminals.
             </T>
-          </p>
-        ) : null}
-      </div>
-
-      <div className="flex items-center gap-2">
-        {updateCheck?.updateAvailable && updateCheck.latestTag ? (
-          updateCheck.current.canSelfUpdate ? (
-            <Button
-              size="xs"
-              disabled={
-                appUpdateBusy ||
-                Boolean(updateRun?.machines.some((machine) => machine.result === null))
-              }
-              onClick={() => void handleApply()}
-            >
-              <ArrowDownToLineIcon className="size-3.5" />
-              {appUpdateBusy ? (
-                <T>Downloading &amp; restarting…</T>
-              ) : (
-                <T>
-                  Update to <Var>{updateCheck.latestTag}</Var>
-                </T>
-              )}
-            </Button>
-          ) : updateCheck.releaseUrl ? (
-            <a
-              href={updateCheck.releaseUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
-            >
-              <T>
-                Release <Var>{updateCheck.latestTag}</Var>
-              </T>
-              <ExternalLinkIcon className="size-3" />
-            </a>
           ) : null
-        ) : null}
+        }
+        control={
+          <div className="flex flex-wrap items-center gap-2 @min-[32rem]/settings-row:justify-end">
+            {updateCheck?.updateAvailable && updateCheck.latestTag ? (
+              updateCheck.current.canSelfUpdate ? (
+                <Button
+                  size="sm"
+                  disabled={
+                    appUpdateBusy ||
+                    Boolean(updateRun?.machines.some((machine) => machine.result === null))
+                  }
+                  onClick={() => void handleApply()}
+                >
+                  <ArrowDownToLineIcon className="size-3.5" />
+                  {appUpdateBusy ? (
+                    <T>Downloading &amp; restarting…</T>
+                  ) : (
+                    <T>
+                      Update to <Var>{updateCheck.latestTag}</Var>
+                    </T>
+                  )}
+                </Button>
+              ) : updateCheck.releaseUrl ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={<a href={updateCheck.releaseUrl} target="_blank" rel="noreferrer" />}
+                >
+                  <T>
+                    Release <Var>{updateCheck.latestTag}</Var>
+                  </T>
+                  <ExternalLinkIcon className="size-3" />
+                </Button>
+              ) : null
+            ) : null}
 
-        <Button variant="outline" size="xs" disabled={checking} onClick={() => void handleCheck()}>
-          <RefreshCwIcon className={`size-3.5 ${checking ? "animate-spin" : ""}`} />
-          <T>Check for updates</T>
-        </Button>
-      </div>
-    </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={checking}
+              onClick={() => void handleCheck()}
+            >
+              <RefreshCwIcon className={`size-3.5 ${checking ? "animate-spin" : ""}`} />
+              <T>Check for updates</T>
+            </Button>
+          </div>
+        }
+      />
+    </SettingsSection>
   );
 }

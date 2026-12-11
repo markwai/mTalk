@@ -36,6 +36,8 @@ import { useEffect, useState } from "react";
 
 import { EnvironmentHereBadge } from "../components/EnvironmentName";
 import { MachineLoadPill } from "./machines/MachineLoadIndicator";
+import { SettingsRow, SettingsSection } from "../components/settings/settingsLayout";
+import { ITEM_ROW_CLASSNAME } from "../components/settings/itemRows";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
@@ -623,319 +625,366 @@ export function RemoteFleetPanel() {
   ).length;
 
   return (
-    <div className="space-y-4">
-      {/* Main Fleet Card: Guided 3-step flow until wired, then crisp Fleet Status */}
-      <div className="rounded-xl border border-border bg-card/40 p-4 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <GithubIcon className="size-4 text-muted-foreground" />
-            <div>
-              <h3 className="text-sm font-medium text-foreground">
-                {allSetupDone && !showSetupEditor ? (
-                  <T>Your mTalk Fleet</T>
+    <SettingsSection
+      id="fleet"
+      title={allSetupDone && !showSetupEditor ? gt`Your mTalk fleet` : gt`Fleet setup`}
+      description={
+        allSetupDone && !showSetupEditor ? (
+          <T>
+            Signed in as{" "}
+            <span className="font-mono text-foreground">
+              @<Var>{profile?.ownerLogin}</Var>
+            </span>
+            {" · "}
+            <span className="font-mono text-foreground">
+              <Var>{tunnel?.hostname}</Var>
+            </span>
+            {" ("}
+            <Var>{tunnelStatusText}</Var>
+            {")"}
+          </T>
+        ) : (
+          <T>Connect this Mac once and every other Mac and iPhone discovers it automatically.</T>
+        )
+      }
+      headerAction={
+        allSetupDone ? (
+          <>
+            <Button
+              variant="outline"
+              size="xs"
+              disabled={syncBusy}
+              onClick={() => void handleSyncNow()}
+            >
+              <RefreshCwIcon className={`size-3.5 ${syncBusy ? "animate-spin" : ""}`} />
+              <T>Sync</T>
+            </Button>
+            <Button variant="ghost" size="xs" onClick={() => setShowSetupEditor((v) => !v)}>
+              <Settings2Icon className="size-3.5" />
+              {showSetupEditor ? <T>Done</T> : <T>Edit setup</T>}
+            </Button>
+          </>
+        ) : null
+      }
+    >
+      {!allSetupDone || showSetupEditor ? (
+        <>
+          <div className={`space-y-2 wrap-anywhere ${ITEM_ROW_CLASSNAME}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {step1Done ? (
+                  <CheckCircle2Icon className="size-5 shrink-0 text-success" />
                 ) : (
-                  <T>Guided Fleet Setup</T>
-                )}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {allSetupDone && !showSetupEditor ? (
-                  <T>
-                    Signed in as{" "}
-                    <span className="font-mono text-foreground">
-                      @<Var>{profile?.ownerLogin}</Var>
-                    </span>
-                    {" · "}
-                    <span className="font-mono text-foreground">
-                      <Var>{tunnel?.hostname}</Var>
-                    </span>
-                    {" ("}
-                    <Var>{tunnelStatusText}</Var>
-                    {")"}
-                  </T>
-                ) : (
-                  <T>
-                    Connect this Mac once and every other Mac and iPhone discovers it automatically.
-                  </T>
-                )}
-              </p>
-            </div>
-          </div>
-
-          {allSetupDone ? (
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="xs"
-                disabled={syncBusy}
-                onClick={() => void handleSyncNow()}
-              >
-                <RefreshCwIcon className={`size-3.5 ${syncBusy ? "animate-spin" : ""}`} />
-                <T>Sync</T>
-              </Button>
-              <Button variant="ghost" size="xs" onClick={() => setShowSetupEditor((v) => !v)}>
-                <Settings2Icon className="size-3.5" />
-                {showSetupEditor ? <T>Done</T> : <T>Edit setup</T>}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-
-        {/* Guided 3-Step Setup Flow */}
-        {!allSetupDone || showSetupEditor ? (
-          <div className="space-y-3">
-            {/* STEP 1: GitHub Identity */}
-            <div className="rounded-lg border border-border bg-background/60 p-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  {step1Done ? (
-                    <CheckCircle2Icon className="size-4 text-success" />
-                  ) : (
-                    <span className="flex size-5 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground">
-                      1
-                    </span>
-                  )}
-                  <span className="text-xs font-semibold text-foreground">
-                    <T>Sign in with GitHub</T>
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground">
+                    1
                   </span>
-                  {profile?.signedIn && profile.ownerLogin ? (
-                    <span className="text-xs text-muted-foreground">
-                      @{profile.ownerLogin}
-                      {profile.configRepo ? ` · ${profile.configRepo.fullName}` : ""}
-                    </span>
-                  ) : null}
-                </div>
-                {profile?.signedIn ? (
-                  <Button variant="ghost" size="xs" onClick={() => void handleSignOut()}>
-                    <LogOutIcon className="size-3.5" />
-                    <T>Sign out</T>
-                  </Button>
+                )}
+                <span className="text-sm font-medium text-foreground">
+                  <T>Sign in with GitHub</T>
+                </span>
+                {profile?.signedIn && profile.ownerLogin ? (
+                  <span className="text-xs text-muted-foreground">
+                    @{profile.ownerLogin}
+                    {profile.configRepo ? ` · ${profile.configRepo.fullName}` : ""}
+                  </span>
                 ) : null}
               </div>
+              {profile?.signedIn ? (
+                <Button variant="ghost" size="xs" onClick={() => void handleSignOut()}>
+                  <LogOutIcon className="size-3.5" />
+                  <T>Sign out</T>
+                </Button>
+              ) : null}
+            </div>
 
-              {!profile?.signedIn ? (
-                <div className="space-y-2.5 pl-7">
-                  {!deviceAuth ? (
-                    <>
-                      <p className="text-xs text-muted-foreground">
-                        <T>
-                          Uses your private{" "}
-                          <span className="font-mono text-foreground">
-                            <Var>{DEFAULT_MTALK_CONFIG_REPO_NAME}</Var>
-                          </span>{" "}
-                          repository as your personal fleet directory, with zero mTalk servers or
-                          accounts.
-                        </T>
-                      </p>
+            {!profile?.signedIn ? (
+              <div className="space-y-2.5 pl-7">
+                {!deviceAuth ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      <T>
+                        Uses your private{" "}
+                        <span className="font-mono text-foreground">
+                          <Var>{DEFAULT_MTALK_CONFIG_REPO_NAME}</Var>
+                        </span>{" "}
+                        repository as your personal fleet directory, with zero mTalk servers or
+                        accounts.
+                      </T>
+                    </p>
 
-                      {!hasBakedClientId || showCustomGithubApp ? (
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          <div className="space-y-1">
-                            <label className="text-2xs font-medium text-muted-foreground">
-                              <T>GitHub App Client ID</T>
-                            </label>
-                            <Input
-                              value={githubClientId}
-                              onChange={(e) => setGithubClientId(e.target.value)}
-                              placeholder={gt`Iv23...`}
-                              size="sm"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-2xs font-medium text-muted-foreground">
-                              <T>App slug (optional)</T>
-                            </label>
-                            <Input
-                              value={githubAppSlug}
-                              onChange={(e) => setGithubAppSlug(e.target.value)}
-                              placeholder="mtalk-fleet"
-                              size="sm"
-                            />
-                          </div>
+                    {!hasBakedClientId || showCustomGithubApp ? (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <label className="text-2xs font-medium text-muted-foreground">
+                            <T>GitHub App Client ID</T>
+                          </label>
+                          <Input
+                            value={githubClientId}
+                            onChange={(e) => setGithubClientId(e.target.value)}
+                            placeholder={gt`Iv23...`}
+                            size="sm"
+                          />
                         </div>
-                      ) : null}
+                        <div className="space-y-1">
+                          <label className="text-2xs font-medium text-muted-foreground">
+                            <T>App slug (optional)</T>
+                          </label>
+                          <Input
+                            value={githubAppSlug}
+                            onChange={(e) => setGithubAppSlug(e.target.value)}
+                            placeholder="mtalk-fleet"
+                            size="sm"
+                          />
+                        </div>
+                      </div>
+                    ) : null}
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          size="xs"
-                          disabled={authBusy || (!hasBakedClientId && !githubClientId.trim())}
-                          onClick={() => void handleStartGitHubSignIn()}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="xs"
+                        disabled={authBusy || (!hasBakedClientId && !githubClientId.trim())}
+                        onClick={() => void handleStartGitHubSignIn()}
+                      >
+                        <GithubIcon className="size-3.5" />
+                        {authBusy ? <T>Starting sign-in…</T> : <T>Sign in with GitHub</T>}
+                      </Button>
+                      {hasBakedClientId ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                          onClick={() => setShowCustomGithubApp((v) => !v)}
                         >
-                          <GithubIcon className="size-3.5" />
-                          {authBusy ? <T>Starting sign-in…</T> : <T>Sign in with GitHub</T>}
-                        </Button>
-                        {hasBakedClientId ? (
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
-                            onClick={() => setShowCustomGithubApp((v) => !v)}
-                          >
-                            {showCustomGithubApp ? (
-                              <ChevronDownIcon className="size-3" />
-                            ) : (
-                              <ChevronRightIcon className="size-3" />
-                            )}
-                            <T>Use custom GitHub App</T>
-                          </button>
-                        ) : null}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 space-y-2">
-                      <p className="text-xs text-muted-foreground">
-                        <T>Paste this code in the GitHub tab that just opened:</T>
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <code className="rounded bg-background px-3 py-1.5 font-mono text-base font-semibold tracking-widest text-foreground">
-                          {deviceAuth.userCode}
-                        </code>
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          onClick={() => {
-                            void navigator.clipboard?.writeText(deviceAuth.userCode);
-                            toastManager.add({ type: "success", title: gt`Code copied` });
-                          }}
-                        >
-                          <CopyIcon className="size-3.5" />
-                          <T>Copy</T>
-                        </Button>
-                        <a
-                          href={deviceAuth.verificationUri}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                        >
-                          <T>Open github.com/login/device</T>
-                          <ExternalLinkIcon className="size-3" />
-                        </a>
-                      </div>
-                      <p className="text-2xs text-muted-foreground">
-                        <T>Waiting for approval… this advances automatically.</T>
-                      </p>
+                          {showCustomGithubApp ? (
+                            <ChevronDownIcon className="size-3" />
+                          ) : (
+                            <ChevronRightIcon className="size-3" />
+                          )}
+                          <T>Use custom GitHub App</T>
+                        </button>
+                      ) : null}
                     </div>
-                  )}
-                </div>
-              ) : !profile.configRepo ? (
-                <div className="space-y-2 pl-7">
-                  <p className="text-xs text-warning">
-                    <T>
-                      Signed in as @<Var>{profile.ownerLogin}</Var>, but the GitHub App does not
-                      have access to a{" "}
-                      <span className="font-mono">
-                        <Var>{DEFAULT_MTALK_CONFIG_REPO_NAME}</Var>
-                      </span>{" "}
-                      repo yet.
-                    </T>
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
+                  </>
+                ) : (
+                  <div className="rounded-lg border border-primary/40 bg-primary/5 p-3 space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      <T>Paste this code in the GitHub tab that just opened:</T>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <code className="rounded bg-background px-3 py-1.5 font-mono text-base font-semibold tracking-widest text-foreground">
+                        {deviceAuth.userCode}
+                      </code>
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(deviceAuth.userCode);
+                          toastManager.add({ type: "success", title: gt`Code copied` });
+                        }}
+                      >
+                        <CopyIcon className="size-3.5" />
+                        <T>Copy</T>
+                      </Button>
+                      <a
+                        href={deviceAuth.verificationUri}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                      >
+                        <T>Open github.com/login/device</T>
+                        <ExternalLinkIcon className="size-3" />
+                      </a>
+                    </div>
+                    <p className="text-2xs text-muted-foreground">
+                      <T>Waiting for approval… this advances automatically.</T>
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : !profile.configRepo ? (
+              <div className="space-y-2 pl-7">
+                <p className="text-xs text-warning">
+                  <T>
+                    Signed in as @<Var>{profile.ownerLogin}</Var>, but the GitHub App does not have
+                    access to a{" "}
+                    <span className="font-mono">
+                      <Var>{DEFAULT_MTALK_CONFIG_REPO_NAME}</Var>
+                    </span>{" "}
+                    repo yet.
+                  </T>
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={buildCreateConfigRepoUrl()}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
+                  >
+                    <T>Create private mtalk-config repo</T>
+                    <ExternalLinkIcon className="size-3" />
+                  </a>
+                  {profile.githubAppSlug ? (
                     <a
-                      href={buildCreateConfigRepoUrl()}
+                      href={buildGitHubAppInstallUrl(profile.githubAppSlug)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
                     >
-                      <T>Create private mtalk-config repo</T>
+                      <T>Grant app access</T>
                       <ExternalLinkIcon className="size-3" />
                     </a>
-                    {profile.githubAppSlug ? (
-                      <a
-                        href={buildGitHubAppInstallUrl(profile.githubAppSlug)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
-                      >
-                        <T>Grant app access</T>
-                        <ExternalLinkIcon className="size-3" />
-                      </a>
-                    ) : null}
-                    <Button size="xs" disabled={syncBusy} onClick={() => void handleSyncNow()}>
-                      <RefreshCwIcon className={`size-3.5 ${syncBusy ? "animate-spin" : ""}`} />
-                      <T>Re-check</T>
-                    </Button>
-                  </div>
+                  ) : null}
+                  <Button size="xs" disabled={syncBusy} onClick={() => void handleSyncNow()}>
+                    <RefreshCwIcon className={`size-3.5 ${syncBusy ? "animate-spin" : ""}`} />
+                    <T>Re-check</T>
+                  </Button>
                 </div>
-              ) : profile.availableRepos.length > 1 ? (
-                <div className="flex items-center gap-2 pl-7 text-xs">
-                  <span className="text-muted-foreground">
-                    <T>Repository:</T>
+              </div>
+            ) : profile.availableRepos.length > 1 ? (
+              <div className="flex items-center gap-2 pl-7 text-xs">
+                <span className="text-muted-foreground">
+                  <T>Repository:</T>
+                </span>
+                <select
+                  className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
+                  value={profile.configRepo.fullName}
+                  onChange={(e) => void handleSelectRepo(e.target.value)}
+                >
+                  {profile.availableRepos.map((repo) => (
+                    <option key={repo.fullName} value={repo.fullName}>
+                      {repo.fullName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
+
+          {/* STEP 2: Personal Cloudflare Tunnel */}
+          <div
+            className={`space-y-2 wrap-anywhere ${ITEM_ROW_CLASSNAME} ${
+              !step1Done ? "opacity-75" : ""
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {step2Done ? (
+                  <CheckCircle2Icon className="size-5 shrink-0 text-success" />
+                ) : (
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground">
+                    2
                   </span>
-                  <select
-                    className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
-                    value={profile.configRepo.fullName}
-                    onChange={(e) => void handleSelectRepo(e.target.value)}
-                  >
-                    {profile.availableRepos.map((repo) => (
-                      <option key={repo.fullName} value={repo.fullName}>
-                        {repo.fullName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                )}
+                <span className="text-sm font-medium text-foreground">
+                  <T>Remote access with Cloudflare Tunnel</T>
+                </span>
+              </div>
+              {step2Done ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled={tunnelBusy}
+                  onClick={() => void handleDisconnectTunnel()}
+                >
+                  <UnplugIcon className="size-3.5" />
+                  <T>Disconnect</T>
+                </Button>
               ) : null}
             </div>
 
-            {/* STEP 2: Personal Cloudflare Tunnel */}
-            <div
-              className={`rounded-lg border border-border bg-background/60 p-3.5 space-y-3 ${
-                !step1Done ? "opacity-75" : ""
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  {step2Done ? (
-                    <CheckCircle2Icon className="size-4 text-success" />
-                  ) : (
-                    <span className="flex size-5 items-center justify-center rounded-full bg-primary text-2xs font-semibold text-primary-foreground">
-                      2
-                    </span>
-                  )}
-                  <CloudIcon className="size-4 text-muted-foreground" />
-                  <span className="text-xs font-semibold text-foreground">
-                    <T>Enable Remote Access (Free Cloudflare Tunnel)</T>
-                  </span>
-                </div>
-                {step2Done ? (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    disabled={tunnelBusy}
-                    onClick={() => void handleDisconnectTunnel()}
-                  >
-                    <UnplugIcon className="size-3.5" />
-                    <T>Disconnect</T>
-                  </Button>
-                ) : null}
+            {step2Done && tunnel ? (
+              <div className="pl-7 text-xs text-muted-foreground">
+                <span className="font-mono text-foreground">{tunnel.publicUrl}</span>
+                {" · "}
+                <span>{tunnelStatusText}</span>
               </div>
+            ) : (
+              <div className="space-y-3 pl-7">
+                {tunnelSetupMode === "auto" ? (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      {tunnel?.cloudflaredCertPresent && tunnel.detectedDomain ? (
+                        <T>
+                          Cloudflare is already authorized for{" "}
+                          <span className="font-mono text-foreground">
+                            <Var>{tunnel.detectedDomain}</Var>
+                          </span>
+                          . One click creates a free tunnel and DNS record automatically.
+                        </T>
+                      ) : (
+                        <T>
+                          Opens Cloudflare in your browser once so you can pick your domain, then
+                          creates a free tunnel and DNS record automatically. No API tokens needed.
+                        </T>
+                      )}
+                    </p>
 
-              {step2Done && tunnel ? (
-                <div className="pl-7 text-xs text-muted-foreground">
-                  <span className="font-mono text-foreground">{tunnel.publicUrl}</span>
-                  {" · "}
-                  <span>{tunnelStatusText}</span>
-                </div>
-              ) : (
-                <div className="space-y-3 pl-7">
-                  {tunnelSetupMode === "auto" ? (
-                    <>
-                      <p className="text-xs text-muted-foreground">
-                        {tunnel?.cloudflaredCertPresent && tunnel.detectedDomain ? (
-                          <T>
-                            Cloudflare is already authorized for{" "}
-                            <span className="font-mono text-foreground">
-                              <Var>{tunnel.detectedDomain}</Var>
-                            </span>
-                            . One click creates a free tunnel and DNS record automatically.
-                          </T>
-                        ) : (
-                          <T>
-                            Opens Cloudflare in your browser once so you can pick your domain, then
-                            creates a free tunnel and DNS record automatically. No API tokens
-                            needed.
-                          </T>
-                        )}
+                    <div className="max-w-xs space-y-1">
+                      <label className="text-2xs font-medium text-muted-foreground">
+                        <T>This Mac&apos;s short name</T>
+                      </label>
+                      <Input
+                        value={cfSlug}
+                        onChange={(e) => setCfSlug(e.target.value)}
+                        placeholder="mbp"
+                        size="sm"
+                      />
+                    </div>
+
+                    {previewHostname ? (
+                      <p className="text-2xs text-muted-foreground">
+                        <T>
+                          Public URL:{" "}
+                          <span className="font-mono text-foreground">
+                            https://<Var>{previewHostname}</Var>
+                          </span>
+                        </T>
                       </p>
+                    ) : null}
 
-                      <div className="max-w-xs space-y-1">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        size="xs"
+                        disabled={tunnelBusy}
+                        onClick={() => void handleConfigureTunnel()}
+                      >
+                        <CloudIcon className="size-3.5" />
+                        {tunnelBusy ? (
+                          tunnel?.cloudflaredCertPresent ? (
+                            <T>Creating tunnel…</T>
+                          ) : (
+                            <T>Waiting for Cloudflare login…</T>
+                          )
+                        ) : tunnel?.cloudflaredCertPresent ? (
+                          <T>Enable remote access</T>
+                        ) : (
+                          <T>Connect with Cloudflare</T>
+                        )}
+                      </Button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setTunnelSetupMode("manual")}
+                      >
+                        <ChevronRightIcon className="size-3" />
+                        <T>Advanced: paste tunnel or API token</T>
+                      </button>
+                    </div>
+                  </>
+                ) : tunnelSetupMode === "api" ? (
+                  <>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="text-2xs font-medium text-muted-foreground">
+                          <T>Your Cloudflare domain</T>
+                        </label>
+                        <Input
+                          value={cfDomain}
+                          onChange={(e) => setCfDomain(e.target.value)}
+                          placeholder="example.com"
+                          size="sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
                         <label className="text-2xs font-medium text-muted-foreground">
                           <T>This Mac&apos;s short name</T>
                         </label>
@@ -946,409 +995,335 @@ export function RemoteFleetPanel() {
                           size="sm"
                         />
                       </div>
+                    </div>
 
-                      {previewHostname ? (
-                        <p className="text-2xs text-muted-foreground">
-                          <T>
-                            Public URL:{" "}
-                            <span className="font-mono text-foreground">
-                              https://<Var>{previewHostname}</Var>
-                            </span>
-                          </T>
-                        </p>
-                      ) : null}
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Button
-                          size="xs"
-                          disabled={tunnelBusy}
-                          onClick={() => void handleConfigureTunnel()}
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="text-2xs font-medium text-muted-foreground">
+                          <T>Cloudflare API Token (used once, never stored)</T>
+                        </label>
+                        <a
+                          href={CLOUDFLARE_TOKENS_URL}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-2xs font-medium text-primary hover:underline"
                         >
-                          <CloudIcon className="size-3.5" />
-                          {tunnelBusy ? (
-                            tunnel?.cloudflaredCertPresent ? (
-                              <T>Creating tunnel…</T>
-                            ) : (
-                              <T>Waiting for Cloudflare login…</T>
-                            )
-                          ) : tunnel?.cloudflaredCertPresent ? (
-                            <T>Enable Remote Access</T>
-                          ) : (
-                            <T>Connect with Cloudflare</T>
-                          )}
-                        </Button>
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
-                          onClick={() => setTunnelSetupMode("manual")}
-                        >
-                          <ChevronRightIcon className="size-3" />
-                          <T>Advanced: paste tunnel or API token</T>
-                        </button>
+                          <T>Create token (Tunnel:Edit + DNS:Edit)</T>
+                          <ExternalLinkIcon className="size-3" />
+                        </a>
                       </div>
-                    </>
-                  ) : tunnelSetupMode === "api" ? (
-                    <>
-                      <div className="grid gap-2.5 sm:grid-cols-2">
-                        <div className="space-y-1">
-                          <label className="text-2xs font-medium text-muted-foreground">
-                            <T>Your Cloudflare domain</T>
-                          </label>
-                          <Input
-                            value={cfDomain}
-                            onChange={(e) => setCfDomain(e.target.value)}
-                            placeholder="example.com"
-                            size="sm"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-2xs font-medium text-muted-foreground">
-                            <T>This Mac&apos;s short name</T>
-                          </label>
-                          <Input
-                            value={cfSlug}
-                            onChange={(e) => setCfSlug(e.target.value)}
-                            placeholder="mbp"
-                            size="sm"
-                          />
-                        </div>
-                      </div>
+                      <Input
+                        type="password"
+                        value={cfApiToken}
+                        onChange={(e) => setCfApiToken(e.target.value)}
+                        placeholder={gt`Paste Cloudflare API token`}
+                        size="sm"
+                      />
+                    </div>
 
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        size="xs"
+                        disabled={
+                          tunnelBusy || !cfApiToken.trim() || !cfDomain.trim() || !cfSlug.trim()
+                        }
+                        onClick={() => void handleConfigureTunnel()}
+                      >
+                        {tunnelBusy ? (
+                          <T>Provisioning tunnel…</T>
+                        ) : (
+                          <T>Create &amp; Connect Tunnel</T>
+                        )}
+                      </Button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setTunnelSetupMode("auto")}
+                      >
+                        <ChevronDownIcon className="size-3" />
+                        <T>Back to 1-click Cloudflare</T>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
                       <div className="space-y-1">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="text-2xs font-medium text-muted-foreground">
-                            <T>Cloudflare API Token (used once, never stored)</T>
-                          </label>
-                          <a
-                            href={CLOUDFLARE_TOKENS_URL}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-2xs font-medium text-primary hover:underline"
-                          >
-                            <T>Create token (Tunnel:Edit + DNS:Edit)</T>
-                            <ExternalLinkIcon className="size-3" />
-                          </a>
-                        </div>
+                        <label className="text-2xs font-medium text-muted-foreground">
+                          <T>Tunnel hostname</T>
+                        </label>
                         <Input
-                          type="password"
-                          value={cfApiToken}
-                          onChange={(e) => setCfApiToken(e.target.value)}
-                          placeholder={gt`Paste Cloudflare API token`}
+                          value={manualHostname}
+                          onChange={(e) => setManualHostname(e.target.value)}
+                          placeholder="mtalk-mac.example.com"
                           size="sm"
                         />
                       </div>
+                      <div className="space-y-1">
+                        <label className="text-2xs font-medium text-muted-foreground">
+                          <T>Tunnel token</T>
+                        </label>
+                        <Input
+                          type="password"
+                          value={manualToken}
+                          onChange={(e) => setManualToken(e.target.value)}
+                          placeholder="eyJhIjoi..."
+                          size="sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        size="xs"
+                        disabled={tunnelBusy || !manualHostname.trim() || !manualToken.trim()}
+                        onClick={() => void handleConfigureTunnel()}
+                      >
+                        {tunnelBusy ? <T>Connecting…</T> : <T>Connect Tunnel</T>}
+                      </Button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setTunnelSetupMode("api")}
+                      >
+                        <ChevronRightIcon className="size-3" />
+                        <T>Use API token</T>
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
+                        onClick={() => setTunnelSetupMode("auto")}
+                      >
+                        <ChevronDownIcon className="size-3" />
+                        <T>Back to 1-click Cloudflare</T>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
 
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Button
-                          size="xs"
-                          disabled={
-                            tunnelBusy || !cfApiToken.trim() || !cfDomain.trim() || !cfSlug.trim()
-                          }
-                          onClick={() => void handleConfigureTunnel()}
-                        >
-                          {tunnelBusy ? (
-                            <T>Provisioning tunnel…</T>
-                          ) : (
-                            <T>Create &amp; Connect Tunnel</T>
-                          )}
-                        </Button>
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
-                          onClick={() => setTunnelSetupMode("auto")}
-                        >
-                          <ChevronDownIcon className="size-3" />
-                          <T>Back to 1-click Cloudflare</T>
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="grid gap-2.5 sm:grid-cols-2">
-                        <div className="space-y-1">
-                          <label className="text-2xs font-medium text-muted-foreground">
-                            <T>Tunnel hostname</T>
-                          </label>
-                          <Input
-                            value={manualHostname}
-                            onChange={(e) => setManualHostname(e.target.value)}
-                            placeholder="mtalk-mac.example.com"
-                            size="sm"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-2xs font-medium text-muted-foreground">
-                            <T>Tunnel token</T>
-                          </label>
-                          <Input
-                            type="password"
-                            value={manualToken}
-                            onChange={(e) => setManualToken(e.target.value)}
-                            placeholder="eyJhIjoi..."
-                            size="sm"
-                          />
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Button
-                          size="xs"
-                          disabled={tunnelBusy || !manualHostname.trim() || !manualToken.trim()}
-                          onClick={() => void handleConfigureTunnel()}
-                        >
-                          {tunnelBusy ? <T>Connecting…</T> : <T>Connect Tunnel</T>}
-                        </Button>
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
-                          onClick={() => setTunnelSetupMode("api")}
-                        >
-                          <ChevronRightIcon className="size-3" />
-                          <T>Use API token</T>
-                        </button>
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
-                          onClick={() => setTunnelSetupMode("auto")}
-                        >
-                          <ChevronDownIcon className="size-3" />
-                          <T>Back to 1-click Cloudflare</T>
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {tunnel?.lastError ? (
-                <p className="pl-7 text-xs text-destructive">{tunnel.lastError}</p>
-              ) : null}
-            </div>
+            {tunnel?.lastError ? (
+              <p className="pl-7 text-xs text-destructive">{tunnel.lastError}</p>
+            ) : null}
           </div>
-        ) : null}
+        </>
+      ) : null}
 
-        {/* D3: Per-Mac Fleet links switch */}
-        <div
-          id="fleet-links-toggle"
-          className="flex items-center justify-between gap-4 rounded-lg border border-border bg-background/60 px-3.5 py-2.5"
-        >
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <p className="text-xs font-semibold text-foreground">
-              <T>Fleet links on this Mac</T>
-            </p>
-            <p className="text-2xs text-muted-foreground">
-              <T>
-                Let fleet Macs link here automatically and let agents here work on other fleet Macs.
-                While off, nothing new starts over a link; running tasks finish.
-              </T>
-            </p>
-          </div>
+      <SettingsRow
+        id="fleet-links-toggle"
+        title={gt`Fleet links on this Mac`}
+        description={
+          <T>
+            Let fleet Macs link here automatically and let agents here work on other fleet Macs.
+            While off, nothing new starts over a link; running tasks finish.
+          </T>
+        }
+        control={
           <Switch
-            className="shrink-0"
             checked={linkedEnvironmentsEnabled}
             disabled={!canWriteSettings || fleetLinksBusy}
             onCheckedChange={(checked) => void handleToggleFleetLinks(Boolean(checked))}
             aria-label={gt`Fleet links on this Mac`}
           />
-        </div>
+        }
+      />
 
-        {/* Removed-from-fleet notice with Rejoin (row 4.5) */}
-        {profile?.signedIn && profile.removedFromFleet ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/5 px-3.5 py-2.5">
-            <div className="min-w-0 space-y-0.5">
-              <p className="text-xs font-semibold text-foreground">
-                <T>This Mac was removed from the fleet</T>
-              </p>
-              <p className="text-2xs text-muted-foreground">
-                <T>
-                  It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to
-                  clear its removal marker and relink automatically.
-                </T>
-              </p>
-            </div>
-            <Button size="xs" disabled={rejoining} onClick={() => void handleRejoinFleet()}>
-              {rejoining ? <T>Joining…</T> : <T>Join fleet</T>}
-            </Button>
+      {profile?.signedIn && profile.removedFromFleet ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/5 px-3.5 py-2.5">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-medium text-foreground">
+              <T>This Mac was removed from the fleet</T>
+            </p>
+            <p className="text-2xs text-muted-foreground">
+              <T>
+                It is no longer publishing endpoints or linking to other fleet Macs. Rejoin to clear
+                its removal marker and relink automatically.
+              </T>
+            </p>
           </div>
-        ) : null}
+          <Button size="xs" disabled={rejoining} onClick={() => void handleRejoinFleet()}>
+            {rejoining ? <T>Joining…</T> : <T>Join fleet</T>}
+          </Button>
+        </div>
+      ) : null}
 
-        {/* STEP 3 / Fleet Devices List */}
-        {profile?.signedIn && profile.configRepo ? (
-          <div className="rounded-lg border border-border bg-background/60 p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {!allSetupDone ? (
-                  <span className="flex size-5 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-muted-foreground">
-                    3
-                  </span>
-                ) : null}
-                <div>
-                  <p className="text-xs font-semibold text-foreground">
-                    <T>Macs in Your Fleet</T>
-                  </p>
-                  <p className="text-2xs text-muted-foreground">
-                    <T>
-                      Last synced: <Var>{formatSyncTime(profile.lastSyncedAt, gt`Never`)}</Var>
-                    </T>
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                {unlinkedCount > 0 ? (
-                  <Button
-                    size="xs"
-                    disabled={connectingAll || connectingEnvId !== null}
-                    onClick={() => void handleConnectAllDiscovered()}
-                  >
-                    <Link2Icon className="size-3.5" />
-                    {connectingAll ? (
-                      <T>Connecting all…</T>
-                    ) : (
-                      <T>
-                        Connect all (<Var>{unlinkedCount}</Var>)
-                      </T>
-                    )}
-                  </Button>
-                ) : null}
+      {/* STEP 3 / Fleet Devices List */}
+      {profile?.signedIn && profile.configRepo ? (
+        <div className={`space-y-3 ${ITEM_ROW_CLASSNAME}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {!allSetupDone ? (
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-muted-foreground">
+                  3
+                </span>
+              ) : null}
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  <T>Macs in your fleet</T>
+                </p>
+                <p className="text-2xs text-muted-foreground">
+                  <T>
+                    Last synced: <Var>{formatSyncTime(profile.lastSyncedAt, gt`Never`)}</Var>
+                  </T>
+                </p>
               </div>
             </div>
 
-            {profile.lastSyncError ? (
-              <p className="text-xs text-destructive">{profile.lastSyncError}</p>
-            ) : null}
+            <div className="flex items-center gap-1.5">
+              {unlinkedCount > 0 ? (
+                <Button
+                  size="xs"
+                  disabled={connectingAll || connectingEnvId !== null}
+                  onClick={() => void handleConnectAllDiscovered()}
+                >
+                  <Link2Icon className="size-3.5" />
+                  {connectingAll ? (
+                    <T>Connecting all…</T>
+                  ) : (
+                    <T>
+                      Connect all (<Var>{unlinkedCount}</Var>)
+                    </T>
+                  )}
+                </Button>
+              ) : null}
+            </div>
+          </div>
 
-            {remoteDiscovered.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                <T>
-                  No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or
-                  open mTalk on iPhone and tap Sign in with GitHub.
-                </T>
-              </p>
-            ) : (
-              <div className="space-y-1.5">
-                {remoteDiscovered.map((env) => {
-                  const isSelf = env.environmentId === primaryEnvironmentId;
-                  const alreadySaved = !needsFleetConnection(
-                    env.environmentId,
-                    connectedEnvironments,
-                  );
-                  const bestEndpoint = sortPublishedEndpoints(env.endpoints)[0];
-                  const autoLinkStatus =
-                    profile.autoLinkStatuses?.find(
-                      (entry) => entry.environmentId === env.environmentId,
-                    ) ?? null;
-                  const isConnected = connectedEnvironments.some(
-                    (entry) =>
-                      entry.environmentId === env.environmentId &&
-                      entry.connection.phase === "connected",
-                  );
-                  return (
-                    <div
-                      key={env.environmentId}
-                      className="space-y-2 rounded-md border border-border bg-card/50 px-3 py-2"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
-                            <span className="min-w-0 truncate">
-                              {env.label}{" "}
-                              <span className="font-normal text-muted-foreground">
-                                ({env.platform})
-                                {isSelf && !primaryIsClientHost ? ` · ${gt`This Mac`}` : ""}
-                              </span>
+          {profile.lastSyncError ? (
+            <p className="text-xs text-destructive">{profile.lastSyncError}</p>
+          ) : null}
+
+          {remoteDiscovered.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              <T>
+                No other Macs published yet. Open mTalk on another Mac and complete Steps 1–2, or
+                open mTalk on iPhone and tap Sign in with GitHub.
+              </T>
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {remoteDiscovered.map((env) => {
+                const isSelf = env.environmentId === primaryEnvironmentId;
+                const alreadySaved = !needsFleetConnection(
+                  env.environmentId,
+                  connectedEnvironments,
+                );
+                const bestEndpoint = sortPublishedEndpoints(env.endpoints)[0];
+                const autoLinkStatus =
+                  profile.autoLinkStatuses?.find(
+                    (entry) => entry.environmentId === env.environmentId,
+                  ) ?? null;
+                const isConnected = connectedEnvironments.some(
+                  (entry) =>
+                    entry.environmentId === env.environmentId &&
+                    entry.connection.phase === "connected",
+                );
+                return (
+                  <div
+                    key={env.environmentId}
+                    className="space-y-2 rounded-md border border-border bg-card/50 px-3 py-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground">
+                          <span className="min-w-0 truncate">
+                            {env.label}{" "}
+                            <span className="font-normal text-muted-foreground">
+                              ({env.platform})
+                              {isSelf && !primaryIsClientHost ? ` · ${gt`This Mac`}` : ""}
                             </span>
-                            <EnvironmentHereBadge
-                              environmentId={env.environmentId}
-                              alwaysShowWhenSingle
-                            />
-                            <MachineLoadPill environmentId={env.environmentId} />
-                          </p>
-                          <p className="truncate font-mono text-2xs text-muted-foreground">
-                            {bestEndpoint
-                              ? `${bestEndpoint.kind}: ${bestEndpoint.url}`
-                              : gt`No endpoints`}
-                          </p>
-                          {!isSelf && autoLinkStatus?.reason ? (
-                            <p
-                              className={`text-2xs ${
-                                autoLinkStatus.state === "error"
-                                  ? "text-destructive"
-                                  : "text-muted-foreground"
-                              }`}
-                            >
-                              {autoLinkStatus.reason}
-                            </p>
-                          ) : null}
-                          <FleetUsage
+                          </span>
+                          <EnvironmentHereBadge
                             environmentId={env.environmentId}
-                            writerId={primaryEnvironmentId}
+                            alwaysShowWhenSingle
                           />
-                        </div>
+                          <MachineLoadPill environmentId={env.environmentId} />
+                        </p>
+                        <p className="truncate font-mono text-2xs text-muted-foreground">
+                          {bestEndpoint
+                            ? `${bestEndpoint.kind}: ${bestEndpoint.url}`
+                            : gt`No endpoints`}
+                        </p>
+                        {!isSelf && autoLinkStatus?.reason ? (
+                          <p
+                            className={`text-2xs ${
+                              autoLinkStatus.state === "error"
+                                ? "text-destructive"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {autoLinkStatus.reason}
+                          </p>
+                        ) : null}
+                        <FleetUsage
+                          environmentId={env.environmentId}
+                          writerId={primaryEnvironmentId}
+                        />
+                      </div>
 
-                        <div className="flex items-center gap-1.5">
-                          {alreadySaved ? null : (
-                            <Button
-                              size="xs"
-                              disabled={
-                                connectingEnvId === env.environmentId || env.endpoints.length === 0
-                              }
-                              onClick={() => void handleConnectDiscovered(env)}
-                            >
-                              <Link2Icon className="size-3.5" />
-                              {connectingEnvId === env.environmentId ? (
-                                <T>Connecting…</T>
-                              ) : (
-                                <T>Connect</T>
-                              )}
-                            </Button>
-                          )}
-
+                      <div className="flex items-center gap-1.5">
+                        {alreadySaved ? null : (
                           <Button
                             size="xs"
-                            variant="destructive-outline"
-                            disabled={removingEnvId === env.environmentId}
-                            onClick={() => void handleRemoveFleetMac(env.environmentId, env.label)}
+                            disabled={
+                              connectingEnvId === env.environmentId || env.endpoints.length === 0
+                            }
+                            onClick={() => void handleConnectDiscovered(env)}
                           >
-                            <Trash2Icon className="size-3.5" />
-                            {removingEnvId === env.environmentId ? (
-                              <T>Removing…</T>
-                            ) : isSelf ? (
-                              <T>Remove this Mac from fleet</T>
+                            <Link2Icon className="size-3.5" />
+                            {connectingEnvId === env.environmentId ? (
+                              <T>Connecting…</T>
                             ) : (
-                              <T>Remove</T>
+                              <T>Connect</T>
                             )}
                           </Button>
-                        </div>
-                      </div>
-                      {env.platform === "darwin" && alreadySaved ? (
-                        <MtalkFleetLogToggle
-                          environmentId={env.environmentId}
-                          connected={isConnected}
-                        />
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                        )}
 
-            <div className="space-y-1 text-2xs text-muted-foreground">
-              <p>
-                <T>
-                  On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all
-                  Macs.
-                </T>
-              </p>
-              <p>
-                <T>
-                  Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk
-                  GitHub app on GitHub and sign in again on your remaining Macs and phone.
-                </T>
-              </p>
+                        <Button
+                          size="xs"
+                          variant="destructive-outline"
+                          disabled={removingEnvId === env.environmentId}
+                          onClick={() => void handleRemoveFleetMac(env.environmentId, env.label)}
+                        >
+                          <Trash2Icon className="size-3.5" />
+                          {removingEnvId === env.environmentId ? (
+                            <T>Removing…</T>
+                          ) : isSelf ? (
+                            <T>Remove this Mac from fleet</T>
+                          ) : (
+                            <T>Remove</T>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                    {env.platform === "darwin" && alreadySaved ? (
+                      <MtalkFleetLogToggle
+                        environmentId={env.environmentId}
+                        connected={isConnected}
+                      />
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
+          )}
+
+          <div className="space-y-1 text-2xs text-muted-foreground">
+            <p>
+              <T>
+                On iPhone: open mTalk → Add environment → tap Sign in with GitHub → Connect all
+                Macs.
+              </T>
+            </p>
+            <p>
+              <T>
+                Lost or stolen Mac? Remove it here or from your phone, then revoke the mTalk GitHub
+                app on GitHub and sign in again on your remaining Macs and phone.
+              </T>
+            </p>
           </div>
-        ) : null}
-      </div>
-    </div>
+        </div>
+      ) : null}
+    </SettingsSection>
   );
 }

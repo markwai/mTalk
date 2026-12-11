@@ -54,7 +54,10 @@ const mocks = vi.hoisted(() => ({
     };
   }>,
 }));
-vi.mock("~/state/environments", () => ({
+vi.mock("~/state/environments", async (original) => ({
+  ...(await original<typeof import("~/state/environments")>()),
+  usePrimaryEnvironmentId: () => EnvironmentId.make("fast"),
+  usePrimaryEnvironment: () => null,
   useEnvironments: () => ({ environments: mocks.environments }),
 }));
 vi.mock("~/state/session", async (original) => {
@@ -77,9 +80,12 @@ vi.mock("~/state/session", async (original) => {
     },
   };
 });
-vi.mock("~/state/primaryEnvironment", async () => {
+vi.mock("~/state/primaryEnvironment", async (original) => {
   const { Atom } = await import("effect/reactivity");
-  return { localEnvironmentIdAtom: Atom.make(EnvironmentId.make("fast")) };
+  return {
+    ...(await original<typeof import("~/state/primaryEnvironment")>()),
+    localEnvironmentIdAtom: Atom.make(EnvironmentId.make("fast")),
+  };
 });
 vi.mock("@t3tools/client-runtime/state/runtime", async (original) => ({
   ...(await original<typeof import("@t3tools/client-runtime/state/runtime")>()),
@@ -92,12 +98,12 @@ vi.mock("~/components/ServerUpdateAction", () => ({
   canUpdateServer: () => true,
   useServerUpdate: () => vi.fn(),
 }));
-vi.mock("~/state/server", async () => {
+vi.mock("~/state/server", async (original) => {
   const { Atom } = await import("effect/reactivity");
   const states = Atom.make(() => mocks.environments.map(() => ({ status: "idle" })));
   return {
+    ...(await original<typeof import("~/state/server")>()),
     environmentUpdateStatesAtom: () => states,
-    serverEnvironment: { stageServerUpdate: {} },
   };
 });
 

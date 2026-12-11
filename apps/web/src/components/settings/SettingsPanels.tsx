@@ -915,10 +915,7 @@ export function GeneralSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="app-updates" title={gt`App Updates`}>
-        <MtalkAppUpdateSection />
-      </SettingsSection>
-      <MtalkAppGeneralSections />
+      <MtalkAppUpdateSection />
 
       <SettingsSection id="notifications" title={gt`Notifications`}>
         <NotificationSettings />
@@ -926,8 +923,8 @@ export function GeneralSettingsPanel() {
           {...setting("in-app-notifications")}
           description={
             <T>
-              Show a toast when another thread finishes, fails, or needs input or approval while
-              this app has focus.
+              While you’re using mTalk, show alerts when another thread finishes, fails, or needs
+              input or approval.
             </T>
           }
           control={
@@ -942,6 +939,21 @@ export function GeneralSettingsPanel() {
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>
         <SidebarNavigationSettings />
+        <SettingsRow
+          {...setting("workstreams")}
+          description={
+            <T>
+              Group related threads and write briefs using Luna, Haiku or Hydrogen on this device.
+            </T>
+          }
+          control={
+            <Switch
+              checked={settings.workstreamsEnabled}
+              onCheckedChange={(workstreamsEnabled) => updateSettings({ workstreamsEnabled })}
+              aria-label={gt`Workstreams`}
+            />
+          }
+        />
         <SettingsRow
           {...setting("project-grouping")}
           description={<T>Combine matching repositories across environments.</T>}
@@ -1002,7 +1014,11 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Project order`}>
+              <SelectTrigger
+                size="sm"
+                className="w-full @min-[32rem]/settings-row:w-56"
+                aria-label={gt`Project order`}
+              >
                 <SelectValue>
                   {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
                 </SelectValue>
@@ -1178,7 +1194,7 @@ export function GeneralSettingsPanel() {
               >
                 <SelectTrigger
                   size="sm"
-                  className="w-full sm:w-40"
+                  className="w-full @min-[32rem]/settings-row:w-56"
                   aria-label={gt`Quit shortcut behavior`}
                 >
                   <SelectValue>
@@ -1223,7 +1239,11 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
+              <SelectTrigger
+                size="sm"
+                className="w-full @min-[32rem]/settings-row:w-56"
+                aria-label={gt`Language`}
+              >
                 <SelectValue>
                   {languageValue === SYSTEM_LANGUAGE
                     ? m(TIMESTAMP_FORMAT_LABELS.locale)
@@ -1267,7 +1287,11 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
+              <SelectTrigger
+                size="sm"
+                className="w-full @min-[32rem]/settings-row:w-56"
+                aria-label={gt`Timestamp format`}
+              >
                 <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -1285,6 +1309,8 @@ export function GeneralSettingsPanel() {
           }
         />
       </SettingsSection>
+
+      <MtalkAppGeneralSections />
     </SettingsPageContainer>
   );
 }
@@ -2592,7 +2618,7 @@ export function AboutSettingsPanel() {
           {...setting("privacy-policy")}
           description={
             telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data mTalk collects.`
+              ? gt`mTalk sends no telemetry. Read about privacy in the project README.`
               : gt`How we handle your data. ${{ telemetryOff }}`
           }
           control={
@@ -2601,7 +2627,7 @@ export function AboutSettingsPanel() {
               size="sm"
               variant="outline"
             >
-              <T>View policy</T>
+              <T>View README</T>
             </Button>
           }
         />

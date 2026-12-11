@@ -4,7 +4,8 @@ import { T, useGT } from "gt-react";
 import { BookOpenIcon, MessageSquareIcon } from "lucide-react";
 import { useState } from "react";
 
-import { SettingsRow, SettingsSection } from "../../components/settings/settingsLayout";
+import { SettingsGroup } from "../../components/settings/SettingsGroup";
+import { SettingsRow } from "../../components/settings/settingsLayout";
 import { Button } from "../../components/ui/button";
 import { useProjects } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -30,7 +31,7 @@ function GuideText({ text }: { text: string }) {
       return { key: `${occurrence}:${line}`, heading: heading?.[1] ?? null, line };
     });
   return (
-    <div className="space-y-2 pb-3 text-xs text-muted-foreground">
+    <div className="space-y-2 pt-3 pb-2 text-xs text-muted-foreground">
       {blocks.map(({ key, heading, line }) =>
         heading === null ? (
           <p key={key}>{line}</p>
@@ -81,21 +82,15 @@ export function MtalkBigQueryHistory({
   };
 
   return (
-    <SettingsSection
-      title={
-        machineLabel === null
-          ? gt`History warehouse (optional)`
-          : gt`History warehouse on ${{ machineLabel }} (optional)`
-      }
-    >
+    <SettingsGroup>
       <SettingsRow
-        title={gt`Your own BigQuery history`}
-        description={
-          <T>
-            mTalk stays local-first and sends no telemetry. For history across your Macs, point your
-            own agent-history exporter at your own BigQuery project. mTalk never contacts BigQuery.
-          </T>
+        id="bigquery-history"
+        title={
+          machineLabel === null
+            ? gt`BigQuery history (optional)`
+            : gt`BigQuery history on ${{ machineLabel }} (optional)`
         }
+        description={gt`Export history from your Macs with agent-history. mTalk never contacts BigQuery.`}
         control={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -117,22 +112,22 @@ export function MtalkBigQueryHistory({
           </div>
         }
       >
-        {guide !== null ? <GuideText text={guide} /> : null}
-        {status === "missing" ? (
-          <p className="pb-3 text-xs text-muted-foreground">
+        {guide !== null ? (
+          <GuideText text={guide} />
+        ) : status === "missing" ? (
+          <p className="pt-3 pb-2 text-xs text-muted-foreground">
             <T>
               This machine's mTalk does not include the setup guide yet. Update mTalk to read it.
             </T>
           </p>
-        ) : null}
-        {status === "failed" ? (
-          <p className="pb-3 text-xs text-destructive-foreground">
+        ) : status === "failed" ? (
+          <p className="pt-3 pb-2 text-xs text-destructive-foreground">
             <T>
               Could not read the setup guide from this machine. Check the connection and try again.
             </T>
           </p>
         ) : null}
       </SettingsRow>
-    </SettingsSection>
+    </SettingsGroup>
   );
 }

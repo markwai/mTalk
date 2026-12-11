@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { findMtalkAppProject } from "@t3tools/client-runtime/mtalk/app";
 import { useMessages } from "gt-react";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
 import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
@@ -8,9 +10,14 @@ import { isElectron } from "~/env";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
 import { desktopWslStateAtom } from "~/state/desktopWslState";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
+import { useProjects } from "~/state/entities";
+import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
+import { useOptionalSettingsScope, useSettingsEnvironments } from "./SettingsScopeContext";
+import { resolveSettingsScope } from "./settingsScope";
+import { selectScopedSettingsEnvironments } from "./scopedSettings";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
 import { isProviderSettingsEnvironmentAvailable } from "./ProviderSettingsPanel.logic";
 import {
@@ -35,7 +42,8 @@ export function useHasMcpGatewayEnvironment() {
 }
 
 export function useAvailableSettingsSearchItems() {
-  const { environments } = useEnvironments();
+  const environments = useSettingsEnvironments();
+  const messages = useMessages();
   // Explicit booleans keep flags out of the filter cache so environment updates do not rebuild the list.
   const hasEnvironment =
     environments.some((environment) => environment.serverConfig !== null) === true;
@@ -70,6 +78,17 @@ export function useAvailableSettingsSearchItems() {
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const hasLocalApp = useAtomValue(localEnvironmentIdAtom) !== null;
+  const scope = useOptionalSettingsScope();
+  const projects = useProjects();
+  const appEnvironment = scope
+    ? scope.environment
+    : selectScopedSettingsEnvironments(
+        resolveSettingsScope({}, [], environments, messages),
+        environments,
+        primaryEnvironmentId,
+      ).environment;
+  const hasMtalkApp = findMtalkAppProject(projects, appEnvironment?.environmentId ?? null) !== null;
   const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const cloudLinkState = usePrimaryCloudLinkState().data;
@@ -81,7 +100,7 @@ export function useAvailableSettingsSearchItems() {
   const canManageLocalBackend = !localEnvironmentDisabled && canMaintain;
   const desktopWsl = useEnvironmentQuery(
     isElectron && canManageLocalBackend ? desktopWslStateAtom : null,
-    useMessages(),
+    messages,
   );
   const cloudPublicConfig = hasCloudPublicConfig() === true;
   const wslSettingsRowVisible =
@@ -101,6 +120,8 @@ export function useAvailableSettingsSearchItems() {
     hasAgentFeedbackEnvironment,
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
+    hasLocalApp,
+    hasMtalkApp,
     hasSecretProvidersEnvironment,
     hasMcpGatewayEnvironment,
   });

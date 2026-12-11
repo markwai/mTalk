@@ -66,8 +66,7 @@ function useMemberProjectFiles(scope: ReturnType<typeof resolveSettingsScope>) {
   );
 }
 
-function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironment: boolean) {
-  const groups = useSettingsProjectGroups();
+export function useSettingsEnvironments() {
   const catalogEntries = useAtomValue(environmentCatalog.catalogValueAtom).entries;
   const { environments: orderedEnvironments } = useEnvironments();
   const environmentById = new Map(
@@ -77,10 +76,14 @@ function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironm
   const catalogOrderedEnvironments = [...catalogEntries.keys()]
     .map((id) => environmentById.get(id))
     .filter((environment): environment is EnvironmentPresentation => environment !== undefined);
-  const availableEnvironments =
-    catalogOrderedEnvironments.length === orderedEnvironments.length
-      ? catalogOrderedEnvironments
-      : orderedEnvironments;
+  return catalogOrderedEnvironments.length === orderedEnvironments.length
+    ? catalogOrderedEnvironments
+    : orderedEnvironments;
+}
+
+function useResolvedSettingsScope(rawSearch: SettingsScopeSearch, singleEnvironment: boolean) {
+  const groups = useSettingsProjectGroups();
+  const availableEnvironments = useSettingsEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const m = useMessages();
   const search = singleEnvironment

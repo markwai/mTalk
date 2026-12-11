@@ -178,11 +178,13 @@ export function ProjectSettingsPanel({
   environmentId = null,
   checkoutKey = null,
   unavailable,
+  importProjects,
 }: {
   projectKey: string;
   environmentId?: EnvironmentId | null;
   checkoutKey?: string | null;
   unavailable?: ReactNode;
+  importProjects?: ReactNode;
 }) {
   const gt = useGT();
   const groups = useSettingsProjectGroups();
@@ -256,6 +258,7 @@ export function ProjectSettingsPanel({
     <ProjectDetail
       key={`${selected.projectKey}:${environmentId ?? "all"}:${checkoutKey ?? "all"}`}
       group={scopedGroup}
+      importProjects={importProjects}
       allMembers={selected.memberProjects}
       hasOtherMembers={members.length < selected.memberProjects.length}
     />
@@ -264,10 +267,12 @@ export function ProjectSettingsPanel({
 
 function ProjectDetail({
   group,
+  importProjects,
   allMembers,
   hasOtherMembers,
 }: {
   group: SidebarProjectSnapshot;
+  importProjects?: ReactNode;
   /** Pin and archive belong to the whole project, even when one machine is picked. */
   allMembers: ReadonlyArray<SidebarProjectGroupMember>;
   hasOtherMembers: boolean;
@@ -546,7 +551,7 @@ function ProjectDetail({
 
   return (
     <>
-      <SettingsPageContainer className="gap-6">
+      <SettingsPageContainer>
         <Alert variant="info">
           <InfoIcon aria-hidden />
           <AlertDescription>
@@ -704,6 +709,7 @@ function ProjectDetail({
         <ProjectRepositoriesSettings members={group.memberProjects} />
         <ProjectWorktreeLayoutSettings members={group.memberProjects} />
         {checkoutChoices}
+        {importProjects}
         {reserved ? null : (
           <SettingsSection title={gt`Danger`}>
             <SettingsRow

@@ -8,12 +8,30 @@ import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
+import { SettingsGroup } from "./SettingsGroup";
 import { SettingsPageContainer, SettingsRow } from "./settingsLayout";
 import { ALL_ENVIRONMENTS_VALUE, selectEnvironmentAxis } from "./settingsScopeAxis";
 
 export function ProjectsSettings() {
   const gt = useGT();
   const { search: value, scope, selectScope, environment } = useSettingsScope();
+  const importProjects = environment ? (
+    <SettingsGroup>
+      <SettingsRow
+        title={gt`Import projects and their threads`}
+        description={environment.label}
+        control={
+          <Button
+            size="sm"
+            variant="outline"
+            render={<Link to="/welcome" hash={`projects:${environment.environmentId}`} />}
+          >
+            <T context="verb, opens a page">Open</T>
+          </Button>
+        }
+      />
+    </SettingsGroup>
+  ) : null;
   const unavailable =
     scope.kind === "unavailable" ? (
       <SettingsPageContainer>
@@ -30,6 +48,7 @@ export function ProjectsSettings() {
             </Button>
           ) : null}
         </div>
+        {importProjects}
       </SettingsPageContainer>
     ) : null;
   // Keep the panel mounted so it can follow members when regrouping changes the project key.
@@ -38,42 +57,26 @@ export function ProjectsSettings() {
     scope.kind === "checkout" ||
     (scope.kind === "unavailable" &&
       (scope.reason === "project-missing" || scope.reason === "checkout-missing"));
+  if (value.project && projectScope) {
+    return (
+      <ProjectSettingsPanel
+        projectKey={value.project}
+        environmentId={value.machine ? EnvironmentId.make(value.machine) : null}
+        checkoutKey={value.checkout ?? null}
+        unavailable={unavailable}
+        importProjects={importProjects}
+      />
+    );
+  }
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {environment ? (
-        <div className="shrink-0 border-b border-border/60 px-6 py-3">
-          <SettingsRow
-            title={gt`Import projects and their threads`}
-            description={environment.label}
-            control={
-              <Button
-                size="sm"
-                variant="outline"
-                render={<Link to="/welcome" hash={`projects:${environment.environmentId}`} />}
-              >
-                <T context="verb, opens a page">Open</T>
-              </Button>
-            }
-          />
-        </div>
-      ) : null}
-      {value.project && projectScope ? (
-        <ProjectSettingsPanel
-          projectKey={value.project}
-          environmentId={value.machine ? EnvironmentId.make(value.machine) : null}
-          checkoutKey={value.checkout ?? null}
-          unavailable={unavailable}
-        />
-      ) : unavailable ? (
-        unavailable
-      ) : (
-        <SettingsPageContainer className="gap-6">
-          <ProjectActionsSettings />
-          <SettingsScopeNotice inline target="project" projectParity>
-            {gt`Choose a project to manage its name, icon, checkouts and actions.`}
-          </SettingsScopeNotice>
-        </SettingsPageContainer>
-      )}
-    </div>
+    unavailable ?? (
+      <SettingsPageContainer>
+        <SettingsScopeNotice inline target="project" projectParity>
+          {gt`Choose a project to manage its name, icon, checkouts and actions.`}
+        </SettingsScopeNotice>
+        {importProjects}
+        <ProjectActionsSettings />
+      </SettingsPageContainer>
+    )
   );
 }

@@ -13,6 +13,7 @@ const fixture = vi.hoisted(() => ({
   repos: [] as Array<string>,
   failSyncOn: null as string | null,
   failStatus: false,
+  failCatalogCommand: null as string | null,
   failUpdateConfig: false,
   calls: [] as Array<{ command: string; value: { environmentId: string } }>,
   toasts: [] as Array<{ type: string; title: string; description?: string }>,
@@ -57,6 +58,9 @@ vi.mock(import("../state/use-atom-command"), async () => ({
     if (existing) return existing;
     const run = async (value: { environmentId: string; input: { repository?: string } }) => {
       fixture.calls.push({ command, value });
+      if (command === fixture.failCatalogCommand) {
+        return { _tag: "Failure", cause: Cause.fail(new Error("Catalog unavailable")) };
+      }
       if (command === "upsert" && value.input.repository)
         fixture.repos.push(value.input.repository);
       if (command === "repos") {
@@ -128,6 +132,7 @@ function reset(route: unknown) {
   fixture.repos = [];
   fixture.failSyncOn = null;
   fixture.failStatus = false;
+  fixture.failCatalogCommand = null;
   fixture.failUpdateConfig = false;
   fixture.calls.length = 0;
   fixture.toasts.length = 0;
@@ -144,20 +149,37 @@ it("reads the catalog from this Mac, so an added repo shows at once", async () =
   reset(hostRoute);
   await using _screen = await mount();
 
-  await page.getByPlaceholder("owner/repo").fill("example/new-repo");
-  await page.getByRole("button", { name: "Add Repo" }).click();
+  const input = page.getByPlaceholder("owner/repo");
+  const add = page.getByRole("button", { name: "Add repository" });
+  await input.fill("example/new-repo");
+  fixture.failCatalogCommand = "upsert";
+  await add.click();
+  await vi.waitFor(() =>
+    expect(fixture.toasts).toMatchObject([{ type: "error", description: "Catalog unavailable" }]),
+  );
+  await expect.element(input).toHaveValue("example/new-repo");
+  fixture.failCatalogCommand = null;
+  await add.click();
   await expect.element(page.getByText("example/new-repo")).toBeVisible();
   const reads = fixture.calls.filter((call) => call.command === "repos");
   expect(reads.length).toBeGreaterThan(1);
   expect(reads.every((call) => call.value.environmentId === "laptop")).toBe(true);
+
+  fixture.failCatalogCommand = "repos";
+  await page.getByRole("button", { name: "Sync now" }).click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Could not load repositories.");
+  await expect.element(page.getByRole("button", { name: "Clone here" })).not.toBeInTheDocument();
+  fixture.failCatalogCommand = null;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.element(page.getByText("example/new-repo")).toBeVisible();
 });
 
-/** Mounts the panel for `route`, presses Sync Now and returns the one toast it shows. */
+/** Mounts the panel for `route`, presses Sync now and returns the one toast it shows. */
 async function syncNowWith(route: unknown, failSyncOn: string | null = null) {
   reset(route);
   fixture.failSyncOn = failSyncOn;
   await using _screen = await mount();
-  await page.getByRole("button", { name: "Sync Now" }).click();
+  await page.getByRole("button", { name: "Sync now" }).click();
   await vi.waitFor(() => expect(fixture.toasts).toHaveLength(1));
   return {
     toast: fixture.toasts[0],
@@ -191,20 +213,20 @@ it("says when the search host did not sync instead of reporting zero peers", asy
 it("omits an untouched clone folder and sends null to clear an edited override", async () => {
   reset(hostRoute);
   await using _screen = await mount();
-  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   expect(fixture.calls.find((call) => call.command === "update-config")?.value).toMatchObject({
     input: {},
   });
   expect(fixture.calls.find((call) => call.command === "update-config")?.value).not.toHaveProperty(
     "input.defaultCloneRoot",
   );
-  await page.getByRole("textbox", { name: "Default Clone Root" }).fill("~/Pinned");
-  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  await page.getByRole("textbox", { name: "Default clone folder" }).fill("~/Pinned");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   expect(
     fixture.calls.filter((call) => call.command === "update-config").at(-1)?.value,
   ).toHaveProperty("input.defaultCloneRoot", "~/Pinned");
-  await page.getByRole("textbox", { name: "Default Clone Root" }).fill("");
-  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  await page.getByRole("textbox", { name: "Default clone folder" }).fill("");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   expect(
     fixture.calls.filter((call) => call.command === "update-config").at(-1)?.value,
   ).toHaveProperty("input.defaultCloneRoot", null);
@@ -214,8 +236,8 @@ it("reports a rejected save instead of claiming the settings were saved", async 
   reset(hostRoute);
   fixture.failUpdateConfig = true;
   await using _screen = await mount();
-  await page.getByRole("textbox", { name: "Default Clone Root" }).fill("");
-  await page.getByRole("button", { name: "Save Fleet Config", exact: true }).click();
+  await page.getByRole("textbox", { name: "Default clone folder" }).fill("");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
   await vi.waitFor(() => expect(fixture.toasts).toHaveLength(1));
   expect(fixture.toasts[0]).toMatchObject({
     type: "error",
@@ -229,8 +251,8 @@ it("keeps clone folder controls disabled and empty when status loading fails", a
   reset(hostRoute);
   fixture.failStatus = true;
   await using _screen = await mount();
-  const input = page.getByRole("textbox", { name: "Default Clone Root" });
-  const saveButton = page.getByRole("button", { name: "Save Fleet Config", exact: true });
+  const input = page.getByRole("textbox", { name: "Default clone folder" });
+  const saveButton = page.getByRole("button", { name: "Save changes", exact: true });
   await expect.element(input).toBeDisabled();
   await expect.element(input).toHaveValue("");
   await expect.element(saveButton).toBeDisabled();

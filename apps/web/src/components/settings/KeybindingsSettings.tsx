@@ -1460,11 +1460,11 @@ function KeybindingsGroups(props: KeybindingsGroupsProps) {
 function KeybindingsGroupsSkeleton() {
   return (
     <>
-      <div aria-hidden className="space-y-2.5">
+      <div aria-hidden className="space-y-2">
         <Skeleton shape="pill" className="h-3 w-24" />
         <Skeleton shape="card" className="h-96" />
       </div>
-      <div aria-hidden className="space-y-2.5">
+      <div aria-hidden className="space-y-2">
         <Skeleton shape="pill" className="h-3 w-24" />
         <Skeleton shape="card" className="h-72" />
       </div>
@@ -1741,7 +1741,7 @@ export function KeybindingsSettingsPanel() {
             : gt`This connection can view keybindings but cannot change them.`}
         </p>
       ) : null}
-      <div inert={!canWriteSettings} className="flex flex-col gap-8">
+      <div inert={!canWriteSettings} className="flex flex-col gap-6">
         {isAddingBinding ? (
           <SettingsGroup>
             <NewKeybindingSettingsRow

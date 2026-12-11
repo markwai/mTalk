@@ -6,11 +6,12 @@ import type {
   MtalkPublishedEnvironment,
 } from "@t3tools/contracts";
 import { T, Var, part, plural, useGT, useMessages } from "gt-react";
-import { CloudOffIcon, LaptopIcon, MoonIcon, SearchIcon } from "lucide-react";
+import { CloudOffIcon, LaptopIcon, MoonIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { EnvironmentName } from "../components/EnvironmentName";
 import { Badge } from "../components/ui/badge";
+import { ITEM_ROW_CLASSNAME } from "../components/settings/itemRows";
 import { Button } from "../components/ui/button";
 import { requestConfirmDialog } from "../confirmDialog";
 import { usePrimaryEnvironmentId } from "../state/environments";
@@ -115,20 +116,16 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
   const showsHostMirror = route.hostStatus === "connected" && status?.isSearchHost === true;
 
   return (
-    <div className="space-y-3 rounded-lg border border-border/70 bg-card/40 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            <SearchIcon className="size-3.5" />
-            <T>Search host</T>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            <T>
-              One Mac that stays awake mirrors every other Mac, so their threads can be found while
-              they sleep. Other Macs only index their own threads.
-            </T>
+    <div className={`space-y-3 ${ITEM_ROW_CLASSNAME}`}>
+      <div className="space-y-0.5">
+        <h3 className="text-sm font-medium text-foreground">
+          <T>Search host</T>
+        </h3>
+        {writerId && canManage ? (
+          <p className="text-xs leading-normal text-muted-foreground">
+            <T>Choose a Mac that stays awake so you can search threads on sleeping Macs.</T>
           </p>
-        </div>
+        ) : null}
       </div>
 
       <p className="text-xs">
@@ -153,7 +150,7 @@ export function FleetSearchHostSection({ refreshTick }: { readonly refreshTick: 
         )}
       </p>
       {!writerId ? (
-        <p className="text-2xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           <T>Sign in to GitHub on a connected Mac to choose the search host.</T>
         </p>
       ) : null}
