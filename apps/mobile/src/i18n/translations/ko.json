@@ -10170,7 +10170,7 @@
   "ccc1e5c173b087a2": "단순 사이드바(프로젝트별 그룹화)",
   "305873990baf4738": "사이드바 스레드를 프로젝트 폴더로 묶습니다. 고정된 스레드는 맨 위에, 다시 알림과 정리됨은 폴더 아래에 유지됩니다.",
   "2f50aa20dc2b1bf0": "스레드 그룹",
-  "af6b4f3907152a1f": "머신의 관련된 스레드를 다른 프로젝트와 머신의 스레드와 함께 스레드 목록에서 묶습니다. 해당 머신의 에이전트가 그룹을 읽고 변경할 수 있습니다. 머신마다 켜세요. 그룹은 웹이나 데스크톱에서 만들고 편집하세요.",
+  "66c211381587cc6f": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Syncs across your fleet (or override per Mac). Create and edit groups on web or desktop.",
   "eaa192350a5a77de": "빠른 워크트리 체크아웃",
   "2647dcfe9ba03e6e": "Mac에서 모든 파일을 쓰는 대신 mTalk 홈 폴더에 캐시된 체크아웃에서 새 워크트리를 복제합니다. 불가능하면 Git의 일반 체크아웃을 사용합니다. 끄면 캐시가 삭제됩니다.",
   "053874d81eaeaa89": "사용량 한도",

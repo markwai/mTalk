@@ -73,7 +73,7 @@ export function SettingsLabsRouteScreen() {
           icon="square.grid.2x2"
           capability="threadGroups"
           setting="threadGroupsEnabled"
-          description={gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.`}
+          description={gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Syncs across your fleet (or override per Mac). Create and edit groups on web or desktop.`}
         />
         <MachineBetaSection
           title={gt`Fast worktree checkout`}
@@ -431,27 +431,43 @@ function MachineBetaSection({
         {supported.map((environment) => {
           const policy = environment.serverConfig?.managedPolicy;
           const managed = isManagedSettingPath(policy, setting);
+          const fleetSnapshot = getMobileFleetSettingsSnapshot(
+            environment.serverConfig ? { serverConfig: environment.serverConfig } : null,
+          );
+          const canWrite = writable.has(environment.environmentId);
           return (
-            <SettingsSwitchRow
-              key={environment.environmentId}
-              icon={icon}
-              label={environment.label}
-              {...(managed
-                ? {
-                    subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
-                  }
-                : {})}
-              value={environment.serverConfig?.settings[setting] === true}
-              disabled={managed || !writable.has(environment.environmentId)}
-              onValueChange={(value) =>
-                void updateSettings({
-                  environmentId: environment.environmentId,
-                  input: {
-                    patch: { [setting]: value },
-                  },
-                })
-              }
-            />
+            <View key={environment.environmentId}>
+              <SettingsSwitchRow
+                icon={icon}
+                label={environment.label}
+                {...(managed
+                  ? {
+                      subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
+                    }
+                  : {})}
+                value={environment.serverConfig?.settings[setting] === true}
+                disabled={managed || !canWrite}
+                onValueChange={(value) =>
+                  void updateSettings({
+                    environmentId: environment.environmentId,
+                    input: {
+                      patch: { [setting]: value },
+                    },
+                  })
+                }
+              />
+              {fleetSnapshot?.fleetConnected ? (
+                <View className="flex-row justify-end px-4 pb-2">
+                  <FleetSettingBadge
+                    environmentId={environment.environmentId}
+                    snapshot={fleetSnapshot}
+                    settingKeys={[setting]}
+                    serverScoped
+                    canWrite={canWrite}
+                  />
+                </View>
+              ) : null}
+            </View>
           );
         })}
       </SettingsSection>

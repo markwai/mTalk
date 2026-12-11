@@ -9,6 +9,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   MTALK_FLEET_SETTINGS_POKE_ROUTE,
+  ProviderDriverKind,
   ProviderInstanceId,
   type FleetSettingEntry,
   type MtalkPublishedEnvironment,
@@ -52,7 +53,13 @@ function makeMockProfile(input: {
   readonly peers?: ReadonlyArray<MtalkPublishedEnvironment>;
 }) {
   const localEnvId = EnvironmentId.make(input.envId ?? "env-local");
-  let state = {
+  let state: {
+    repoFullName: string | null;
+    fleetConnected: boolean;
+    removedFromFleet: boolean;
+    authGeneration: number;
+    peers: ReadonlyArray<MtalkPublishedEnvironment>;
+  } = {
     repoFullName: input.repoFullName ?? "markwai/mtalk-config",
     fleetConnected: input.fleetConnected ?? true,
     removedFromFleet: input.removedFromFleet ?? false,
@@ -161,7 +168,7 @@ describe("fleetSettingsFile", () => {
     };
     let putCalls = 0;
     const pendingTimestamp = "2026-12-11T10:05:00.000Z";
-    const fetchStub = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const fetchStub = (async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
       const method = (init?.method ?? "GET").toUpperCase();
       if (method === "GET") {
         if (!remoteBody) return new Response("Not Found", { status: 404 });
@@ -628,8 +635,22 @@ describe("FleetSettingsService", () => {
               if (opts?.beforeWrite && !(await opts.beforeWrite())) {
                 return { status: "aborted-fence" };
               }
-              savedBatches.push({ ...pending });
-              remoteServer = { ...remoteServer, ...pending };
+              const effectivePending = opts?.filterPendingBeforeWrite
+                ? await opts.filterPendingBeforeWrite(pending)
+                : pending;
+              if (effectivePending === null) {
+                return { status: "aborted-fence" };
+              }
+              if (Object.keys(effectivePending).length === 0) {
+                return {
+                  status: "saved",
+                  sha: remoteSha,
+                  doc: { version: 1, server: { ...remoteServer }, extraTopLevel: {} },
+                  written: false,
+                };
+              }
+              savedBatches.push({ ...effectivePending });
+              remoteServer = { ...remoteServer, ...effectivePending };
               remoteSha = `sha-saved-${savedBatches.length}`;
               return {
                 status: "saved",
@@ -686,15 +707,62 @@ describe("FleetSettingsService", () => {
           expect(savedBatches.length).toBe(savesBefore);
           expect((yield* settings.getSettings).branchNamePrefix).toBe("user-edit-during-pull");
 
-          // Provider-mutation fallback (disabling a local provider) must NOT push F* selection to fleet.
+          // Provider-mutation fallback (disabling a local provider) updates locally without pushing F* selection to fleet.
           yield* fleet.syncNow();
           const savesBeforeProvider = savedBatches.length;
-          yield* settings.updateProviderInstance(ProviderInstanceId.make("codex"), {
-            enabled: false,
+          const codexId = ProviderInstanceId.make("codex");
+          yield* settings.updateProviderInstance(
+            {
+              operation: "upsert",
+              instanceId: codexId,
+              instance: {
+                driver: ProviderDriverKind.make("codex"),
+                displayName: "Codex",
+                enabled: false,
+                config: {},
+              },
+            },
+            {
+              textGenerationModelSelection: {
+                instanceId: ProviderInstanceId.make("claudeAgent"),
+                model: "claude-haiku-5-5",
+              },
+            },
+          );
+          yield* Effect.yieldNow;
+          yield* TestClock.adjust("100 millis");
+          expect((yield* settings.getSettings).textGenerationModelSelection).toEqual({
+            instanceId: ProviderInstanceId.make("claudeAgent"),
+            model: "claude-haiku-5-5",
+          });
+          expect(savedBatches.length).toBe(savesBeforeProvider);
+
+          // Plain updateSettings for the same F* selection DOES push to fleet (proving guard is non-vacuous).
+          yield* settings.updateSettings({
+            textGenerationModelSelection: {
+              instanceId: ProviderInstanceId.make("claudeAgent"),
+              model: "claude-sonnet-5-5",
+            },
           });
           yield* Effect.yieldNow;
           yield* TestClock.adjust("100 millis");
-          expect(savedBatches.length).toBe(savesBeforeProvider);
+          yield* fleet.syncNow();
+          expect(savedBatches.length).toBe(savesBeforeProvider + 1);
+          expect(savedBatches.at(-1)?.textGenerationModelSelection?.value).toEqual({
+            instanceId: ProviderInstanceId.make("claudeAgent"),
+            model: "claude-sonnet-5-5",
+          });
+
+          // Atomic localWriteRevision guard rejects stale fleet applies even before async subscribers run.
+          const revBeforeLocal = yield* settings.getLocalWriteRevision!;
+          yield* settings.updateSettings({ branchNamePrefix: "committed-before-fleet-apply" });
+          yield* settings.updateSettingsFromFleet!(
+            { branchNamePrefix: "stale-remote-value" },
+            { expectedLocalWriteRevision: revBeforeLocal },
+          );
+          expect((yield* settings.getSettings).branchNamePrefix).toBe(
+            "committed-before-fleet-apply",
+          );
         }).pipe(
           Effect.scoped,
           Effect.provide(Layer.merge(ServerSettingsModule.layerTest(), mockProfile.layer)),
@@ -815,6 +883,211 @@ describe("FleetSettingsService", () => {
           const afterDestructiveReset = yield* fleet.reset({ includeDestructive: true });
           expect(afterDestructiveReset.overrideKeys).not.toContain("cleanup");
           expect((yield* settings.getSettings).storageCleanup.worktreeOnMerge).toBe(true);
+
+          // Signing out after accepting destructive cleanup must reset consent for the next fleet.
+          yield* settings.updateSettings({
+            storageCleanup: DEFAULT_SERVER_SETTINGS.storageCleanup,
+          });
+          yield* Effect.yieldNow;
+          mockProfile.update({ fleetConnected: false, repoFullName: null, authGeneration: 3 });
+          yield* fleet.syncNow();
+
+          // Join empty Repo C, then Repo C publishes destructive cleanup -> must prompt via joinConflicts.
+          mockProfile.update({
+            fleetConnected: true,
+            repoFullName: "markwai/repo-c",
+            authGeneration: 4,
+          });
+          remoteExists = false;
+          remoteSha = null;
+          remoteServer = {};
+          yield* fleet.syncNow();
+
+          remoteExists = true;
+          remoteSha = "sha-c-cleanup";
+          remoteServer = {
+            cleanup: {
+              value: {
+                worktreeCleanup: { mode: "off" },
+                storageCleanup: {
+                  ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+                  worktreeOnMerge: true,
+                },
+              },
+              updatedAt: "2026-12-11T14:00:00.000Z",
+              by: "env-other",
+            },
+          };
+          const afterRepoCCleanup = yield* fleet.syncNow();
+          expect(afterRepoCCleanup.joinConflicts.map((c) => c.entryKey)).toEqual(["cleanup"]);
+          expect((yield* settings.getSettings).storageCleanup.worktreeOnMerge).toBe(false);
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(Layer.merge(ServerSettingsModule.layerTest(), mockProfile.layer)),
+        );
+      }),
+  );
+
+  it.effect(
+    "preserves local edits while paused, cancels active push on Local only override, and drains back-to-back pokes",
+    () =>
+      Effect.gen(function* () {
+        const stateFile = makeTempStateFile();
+        let corrupt = false;
+        let remoteSha = "sha-1";
+        let remoteServer: Record<string, FleetSettingEntry> = {
+          branchNamePrefix: {
+            value: "fleet-v1",
+            updatedAt: "2026-12-11T10:00:00.000Z",
+            by: "env-other",
+          },
+        };
+        const savedBatches: Array<Record<string, FleetSettingEntry>> = [];
+        let blockSave = false;
+        const saveBlocked = Promise.withResolvers<void>();
+        const saveStarted = yield* Deferred.make<void>();
+        let blockPokeRead = false;
+        const pokeReadBlocked = Promise.withResolvers<void>();
+        const pokeReadStarted = yield* Deferred.make<void>();
+        const secondPokeDone = yield* Deferred.make<void>();
+        let remoteReadCount = 0;
+
+        const mockProfile = makeMockProfile({});
+
+        yield* Effect.gen(function* () {
+          const settings = yield* ServerSettingsModule.ServerSettingsService;
+          const fleet = yield* FleetSettingsService.make({
+            stateFilePath: stateFile,
+            devServerBlockedOverride: false,
+            skipStartupSync: true,
+            flushDebounceMs: 50,
+            readRawPersisted: () =>
+              corrupt
+                ? Effect.succeed({ status: "error" as const, reason: "corrupt json" })
+                : settings.getSettings.pipe(
+                    Effect.map((s) => ({
+                      status: "ok" as const,
+                      rawKeys: new Set<string>(),
+                      settings: s,
+                    })),
+                    Effect.orElseSucceed(() => ({
+                      status: "error" as const,
+                      reason: "read error",
+                    })),
+                  ),
+            readRemoteFile: async (): Promise<FleetSettingsFileRead> => {
+              remoteReadCount += 1;
+              if (blockPokeRead) {
+                blockPokeRead = false;
+                Deferred.doneUnsafe(pokeReadStarted, Exit.void);
+                await pokeReadBlocked.promise;
+                return {
+                  exists: true,
+                  sha: "sha-poke-2",
+                  doc: {
+                    version: 1,
+                    server: {
+                      branchNamePrefix: {
+                        value: "poke-rev-2",
+                        updatedAt: "2026-12-11T11:00:00.000Z",
+                        by: "env-other",
+                      },
+                    },
+                    extraTopLevel: {},
+                  },
+                };
+              }
+              if (remoteSha === "sha-poke-3") {
+                Deferred.doneUnsafe(secondPokeDone, Exit.void);
+              }
+              return {
+                exists: true,
+                sha: remoteSha,
+                doc: { version: 1, server: { ...remoteServer }, extraTopLevel: {} },
+              };
+            },
+            saveRemoteFile: async (_repo, pending, opts): Promise<FleetSettingsFileWriteResult> => {
+              if (blockSave) {
+                blockSave = false;
+                Deferred.doneUnsafe(saveStarted, Exit.void);
+                await saveBlocked.promise;
+              }
+              if (opts?.beforeWrite && !(await opts.beforeWrite())) {
+                return { status: "aborted-fence" };
+              }
+              const effectivePending = opts?.filterPendingBeforeWrite
+                ? await opts.filterPendingBeforeWrite(pending)
+                : pending;
+              if (effectivePending === null) return { status: "aborted-fence" };
+              if (Object.keys(effectivePending).length === 0) {
+                return {
+                  status: "saved",
+                  sha: remoteSha,
+                  doc: { version: 1, server: { ...remoteServer }, extraTopLevel: {} },
+                  written: false,
+                };
+              }
+              savedBatches.push({ ...effectivePending });
+              remoteServer = { ...remoteServer, ...effectivePending };
+              remoteSha = `sha-saved-${savedBatches.length}`;
+              return {
+                status: "saved",
+                sha: remoteSha,
+                doc: { version: 1, server: { ...remoteServer }, extraTopLevel: {} },
+                written: true,
+              };
+            },
+          });
+
+          yield* fleet.syncNow();
+          expect((yield* settings.getSettings).branchNamePrefix).toBe("fleet-v1");
+
+          // 1) Pause sync -> edit locally -> unpause -> edit MUST be preserved & pushed (not reverted).
+          corrupt = true;
+          const pausedSnap = yield* fleet.syncNow();
+          expect(pausedSnap.pausedReason).toContain("corrupt json");
+          yield* settings.updateSettings({ branchNamePrefix: "edited-while-paused" });
+          yield* Effect.yieldNow;
+          corrupt = false;
+          yield* fleet.syncNow();
+          expect((yield* settings.getSettings).branchNamePrefix).toBe("edited-while-paused");
+          expect(remoteServer.branchNamePrefix?.value).toBe("edited-while-paused");
+
+          // 2) Enabling Local only while a push is in flight cancels the PUT for that entry.
+          const savesBeforeOverride = savedBatches.length;
+          blockSave = true;
+          yield* settings.updateSettings({ ghqCloneLayout: true });
+          yield* Effect.yieldNow;
+          const flushFiber = yield* Effect.forkScoped(fleet.syncNow());
+          yield* Deferred.await(saveStarted);
+          yield* fleet.setOverride({ entryKey: "ghqCloneLayout", override: true });
+          saveBlocked.resolve();
+          yield* Fiber.join(flushFiber);
+          expect(savedBatches.length).toBe(savesBeforeOverride);
+          expect(remoteServer.ghqCloneLayout).toBeUndefined();
+
+          // 3) Back-to-back pokes arriving during an in-flight pull drain the newer sha immediately.
+          const readsBeforePokes = remoteReadCount;
+          blockPokeRead = true;
+          remoteSha = "sha-poke-2";
+          yield* fleet.handlePoke({ sha: "sha-poke-2" });
+          yield* Deferred.await(pokeReadStarted);
+
+          // Revision 3 arrives while revision 2's pull is still blocked!
+          remoteSha = "sha-poke-3";
+          remoteServer = {
+            branchNamePrefix: {
+              value: "poke-rev-3",
+              updatedAt: "2026-12-11T12:00:00.000Z",
+              by: "env-other",
+            },
+          };
+          yield* fleet.handlePoke({ sha: "sha-poke-3" });
+          pokeReadBlocked.resolve();
+          yield* Deferred.await(secondPokeDone);
+          yield* fleet.syncNow();
+          expect(remoteReadCount).toBeGreaterThanOrEqual(readsBeforePokes + 2);
+          expect((yield* settings.getSettings).branchNamePrefix).toBe("poke-rev-3");
         }).pipe(
           Effect.scoped,
           Effect.provide(Layer.merge(ServerSettingsModule.layerTest(), mockProfile.layer)),
@@ -858,10 +1131,8 @@ describe("FleetSettingsService", () => {
           Effect.scoped,
           Effect.provide(
             Layer.merge(
-              ServerConfig.layerTest(dir, { stateDir: dir }),
-              ServerSettingsModule.layerTest({
-                managedPolicy,
-              }),
+              ServerConfig.layerTest(dir, dir),
+              ServerSettingsModule.layerTest({}, managedPolicy),
             ).pipe(Layer.provideMerge(NodeServices.layer)),
           ),
         );
@@ -889,16 +1160,18 @@ describe("FleetSettingsService", () => {
 
         const webHandler = HttpRouter.toWebHandler(
           FleetFeedHttp.layer.pipe(
-            Layer.provide(
+            Layer.provideMerge(
               Layer.mergeAll(
                 mockFleetService,
                 mockAuth,
                 mockProfile,
                 mockFleetSettings,
                 ServerSettingsModule.layerTest(),
+                NodeServices.layer,
               ),
             ),
           ),
+          { disableLogger: true },
         );
 
         try {

@@ -11,8 +11,10 @@ import { msg } from "gt-react";
 import {
   DEFAULT_SERVER_SETTINGS,
   type EnvironmentId,
+  type FleetSettingsSnapshot,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
+  type ServerSettingsPatch,
   type UnifiedSettings,
 } from "@t3tools/contracts";
 
@@ -141,6 +143,46 @@ function useRunScopedPlan() {
   };
 }
 
+export function filterWebScopedFleetWrites<
+  T extends { readonly environmentId: EnvironmentId; readonly patch: ServerSettingsPatch },
+>(
+  writes: readonly T[],
+  getSnapshot: (environmentId: EnvironmentId) => FleetSettingsSnapshot | null,
+): T[] {
+  if (writes.length <= 1) return [...writes];
+  const seenRepoKey = new Set<string>();
+  return writes.flatMap((write) => {
+    const snap = getSnapshot(write.environmentId);
+    if (!snap?.fleetConnected) return [write];
+    const canDedupeRepo =
+      snap.writable &&
+      !snap.devServerBlocked &&
+      snap.pausedReason === null &&
+      snap.configRepoFullName !== null;
+    const overrides = new Set<string>(snap.overrideKeys);
+    const targetWrittenSlots = new Set<string>();
+    const filtered: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(write.patch)) {
+      const entryKey = rawServerSettingKeyToFleetEntryKey(k);
+      if (entryKey !== null) {
+        if (overrides.has(entryKey)) continue;
+        if (canDedupeRepo) {
+          const repoSlot = `${snap.configRepoFullName}\0${entryKey}`;
+          if (seenRepoKey.has(repoSlot)) continue;
+          targetWrittenSlots.add(repoSlot);
+        }
+      }
+      filtered[k] = v;
+    }
+    for (const slot of targetWrittenSlots) {
+      seenRepoKey.add(slot);
+    }
+    return Object.keys(filtered).length > 0
+      ? [{ ...write, patch: filtered as typeof write.patch }]
+      : [];
+  });
+}
+
 export function useUpdateScopedSettings() {
   const { scope, environments, deviceOnly } = useSettingsScope();
   const run = useRunScopedPlan();
@@ -151,30 +193,10 @@ export function useUpdateScopedSettings() {
       (current) => {
         const plan = planScopedSettingsPatch(scope, current, patch, { deviceOnly });
         if (scope.kind !== "all" || plan.serverWrites.length <= 1) return plan;
-        // Skip targets that marked a Fleet-synced key `Local only`, and write each Fleet-synced key
-        // to at most one non-overridden Mac per config repo so poke-and-pull propagates cleanly.
-        const seenRepoKey = new Set<string>();
-        const serverWrites = plan.serverWrites.flatMap((write) => {
-          const snap = getLiveFleetSettingsSnapshot(write.environmentId);
-          if (!snap?.fleetConnected) return [write];
-          const overrides = new Set<string>(snap.overrideKeys);
-          const filtered: Record<string, unknown> = {};
-          for (const [k, v] of Object.entries(write.patch)) {
-            const entryKey = rawServerSettingKeyToFleetEntryKey(k);
-            if (entryKey !== null) {
-              if (overrides.has(entryKey)) continue;
-              if (snap.configRepoFullName) {
-                const repoSlot = `${snap.configRepoFullName}:${entryKey}`;
-                if (seenRepoKey.has(repoSlot)) continue;
-                seenRepoKey.add(repoSlot);
-              }
-            }
-            filtered[k] = v;
-          }
-          return Object.keys(filtered).length > 0
-            ? [{ ...write, patch: filtered as typeof write.patch }]
-            : [];
-        });
+        const serverWrites = filterWebScopedFleetWrites(
+          plan.serverWrites,
+          getLiveFleetSettingsSnapshot,
+        );
         return { ...plan, serverWrites };
       },
       options?.onFailed,

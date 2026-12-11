@@ -151,7 +151,7 @@ export function FleetSettingsBanner() {
                 </span>
                 {canWrite ? (
                   <div className="flex shrink-0 items-center gap-1.5">
-                    {snapshot.overrideKeys.length > 0 ? (
+                    {snapshot.overrideKeys.some((key) => key !== "cleanup") ? (
                       <Button
                         type="button"
                         size="xs"

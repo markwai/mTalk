@@ -388,9 +388,13 @@ export class ServerSettingsService extends Context.Service<
       patch: ServerSettingsPatch,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
+    /** Monotonic counter incremented atomically on every non-fleet settings write. */
+    readonly getLocalWriteRevision?: Effect.Effect<number>;
+
     /** Applies a fleet-sourced patch without re-emitting it as a local edit. */
     readonly updateSettingsFromFleet?: (
       patch: ServerSettingsPatch,
+      options?: { readonly expectedLocalWriteRevision?: number },
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
     readonly updateProviderInstance: (
@@ -445,6 +449,7 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
       : {}),
   });
   const currentSettingsRef = yield* Ref.make<ServerSettings>(initialSettings);
+  const localWriteRevisionRef = yield* Ref.make(0);
   const persistedWritesPubSub = yield* PubSub.unbounded<PersistedSettingsWrite>();
   const writeSemaphore = yield* Semaphore.make(1);
   const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(resolveTextGenerationProvider));
@@ -453,12 +458,22 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     patch: ServerSettingsPatch,
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
     source: "local" | "fleet" | "provider-mutation" = "local",
+    expectedLocalWriteRevision?: number,
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
+        if (
+          expectedLocalWriteRevision !== undefined &&
+          (yield* Ref.get(localWriteRevisionRef)) !== expectedLocalWriteRevision
+        ) {
+          return yield* getSettings;
+        }
         const previous = yield* Ref.get(currentSettingsRef);
         const nextSettings = yield* update(previous).pipe(Effect.flatMap(normalizeServerSettings));
         yield* Ref.set(currentSettingsRef, nextSettings);
+        if (source !== "fleet") {
+          yield* Ref.update(localWriteRevisionRef, (rev) => rev + 1);
+        }
         yield* PubSub.publish(persistedWritesPubSub, {
           previous,
           next: nextSettings,
@@ -474,17 +489,19 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     start: Effect.void,
     ready: Effect.void,
     getSettings,
+    getLocalWriteRevision: Ref.get(localWriteRevisionRef),
     updateSettings: (patch) =>
       updateTestSettings(
         patch,
         (currentSettings) => Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
         "local",
       ),
-    updateSettingsFromFleet: (patch) =>
+    updateSettingsFromFleet: (patch, options) =>
       updateTestSettings(
         patch,
         (currentSettings) => Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
         "fleet",
+        options?.expectedLocalWriteRevision,
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateTestSettings(
@@ -1399,6 +1416,7 @@ const make = Effect.gen(function* () {
   // Odd while a save changes secrets. A read overlapping one may pair the old settings with the
   // new secrets, so it returns the last whole snapshot instead, or waits when there is none.
   let secretWriteGeneration = 0;
+  const localWriteRevisionRef = yield* Ref.make(0);
   const bumpSecretWriteGeneration = Effect.sync(() => {
     secretWriteGeneration++;
   });
@@ -1634,9 +1652,16 @@ const make = Effect.gen(function* () {
     patch: ServerSettingsPatch,
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
     source: "local" | "fleet" | "provider-mutation" = "local",
+    expectedLocalWriteRevision?: number,
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
+        if (
+          expectedLocalWriteRevision !== undefined &&
+          (yield* Ref.get(localWriteRevisionRef)) !== expectedLocalWriteRevision
+        ) {
+          return yield* getMaterializedSettings;
+        }
         const { settings: current, parseFailure } = yield* reloadSettings;
         if (Option.isSome(parseFailure)) {
           return yield* new ServerSettingsError({
@@ -1710,6 +1735,9 @@ const make = Effect.gen(function* () {
             return materialized.value;
           }).pipe(Effect.ensuring(bumpSecretWriteGeneration)),
         );
+        if (source !== "fleet") {
+          yield* Ref.update(localWriteRevisionRef, (rev) => rev + 1);
+        }
         yield* emitChange(resolved);
         yield* PubSub.publish(persistedWritesPubSub, {
           previous: current,
@@ -1878,6 +1906,7 @@ const make = Effect.gen(function* () {
     start,
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
+    getLocalWriteRevision: Ref.get(localWriteRevisionRef),
     updateSettings: (patch) =>
       updateAndPersistSettings(
         patch,
@@ -1887,7 +1916,7 @@ const make = Effect.gen(function* () {
           ),
         "local",
       ),
-    updateSettingsFromFleet: (patch) =>
+    updateSettingsFromFleet: (patch, options) =>
       updateAndPersistSettings(
         patch,
         (current) =>
@@ -1895,6 +1924,7 @@ const make = Effect.gen(function* () {
             Effect.as(applyServerSettingsPatch(current, patch)),
           ),
         "fleet",
+        options?.expectedLocalWriteRevision,
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateAndPersistSettings(

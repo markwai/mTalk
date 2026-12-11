@@ -1,7 +1,4 @@
-import {
-  fleetSettingsSnapshotOf,
-  supportsFleetSettings,
-} from "@t3tools/client-runtime/mtalk/fleetSettings";
+import { fleetSettingsSnapshotOf } from "@t3tools/client-runtime/mtalk/fleetSettings";
 import type {
   EnvironmentId,
   FleetServerSettingEntryKey,
@@ -51,12 +48,18 @@ export function filterMobileScopedFleetWrites<
 
   for (const write of writes) {
     const target = targetById.get(write.environmentId);
-    const config = target?.serverConfig;
-    const supported = supportsFleetSettings(config);
-    const snapshot = fleetSettingsSnapshotOf(config);
-    const overrides = new Set<string>(snapshot?.overrideKeys ?? []);
-    const isFleetConnected = supported && (snapshot === null || snapshot.fleetConnected);
-    const repoKey = snapshot?.configRepoFullName ?? "__fleet__";
+    const snapshot = fleetSettingsSnapshotOf(target?.serverConfig);
+    if (!snapshot?.fleetConnected) {
+      result.push(write);
+      continue;
+    }
+    const overrides = new Set<string>(snapshot.overrideKeys);
+    const canDedupeRepo =
+      snapshot.writable &&
+      !snapshot.devServerBlocked &&
+      snapshot.pausedReason === null &&
+      snapshot.configRepoFullName !== null;
+    const targetWrittenSlots = new Set<string>();
 
     const filtered: Record<string, unknown> = {};
     let changed = false;
@@ -68,16 +71,20 @@ export function filterMobileScopedFleetWrites<
           changed = true;
           continue;
         }
-        if (isFleetConnected) {
-          const dedupeKey = `${repoKey}\0${entryKey}`;
+        if (canDedupeRepo) {
+          const dedupeKey = `${snapshot.configRepoFullName}\0${entryKey}`;
           if (writtenFleetKeyRepos.has(dedupeKey)) {
             changed = true;
             continue;
           }
-          writtenFleetKeyRepos.add(dedupeKey);
+          targetWrittenSlots.add(dedupeKey);
         }
       }
       filtered[key] = value;
+    }
+
+    for (const slot of targetWrittenSlots) {
+      writtenFleetKeyRepos.add(slot);
     }
 
     const nextPatch = changed ? (filtered as ServerSettingsPatch) : write.patch;

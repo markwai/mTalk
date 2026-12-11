@@ -1491,18 +1491,20 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     ),
     saveHubRoutingPolicy,
     getFleetSettingsContext: Effect.fn("FleetProfileService.getFleetSettingsContext")(function* () {
+      const generationBefore = authGeneration;
       const accessToken = yield* getValidAccessToken().pipe(Effect.orElseSucceed(() => null));
-      // Re-read state AFTER token refresh so ownerGithubId and authGeneration belong to the same generation.
+      // Re-read state AFTER token refresh and discard token if authGeneration changed mid-refresh.
       const state = yield* SubscriptionRef.get(stateRef);
+      const validToken = authGeneration === generationBefore ? accessToken : null;
       const fleetConnected =
         state.ownerGithubId !== null && state.configRepo !== null && !state.removedFromFleet;
       return {
         localEnvironmentId,
         fleetConnected,
-        writable: fleetConnected && accessToken !== null,
+        writable: fleetConnected && validToken !== null,
         removedFromFleet: state.removedFromFleet,
         configRepo: state.configRepo,
-        accessToken: fleetConnected ? accessToken : null,
+        accessToken: fleetConnected ? validToken : null,
         fence:
           state.ownerGithubId !== null
             ? { ownerGithubId: state.ownerGithubId, authGeneration }

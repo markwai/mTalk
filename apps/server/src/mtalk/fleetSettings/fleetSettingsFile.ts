@@ -124,6 +124,10 @@ export async function saveFleetSettingsFile(
   options?: {
     readonly seedOnlyIfMissing?: boolean;
     readonly beforeWrite?: () => Promise<boolean>;
+    /** Revalidates which pending entries are still eligible (e.g. not overridden) before each PUT. */
+    readonly filterPendingBeforeWrite?: (
+      currentPending: Readonly<Record<string, FleetSettingEntry>>,
+    ) => Promise<Readonly<Record<string, FleetSettingEntry>> | null>;
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<FleetSettingsFileWriteResult> {
@@ -132,7 +136,16 @@ export async function saveFleetSettingsFile(
     if (options?.seedOnlyIfMissing && current.exists) {
       return { status: "raced-with-existing", existing: current };
     }
-    const { merged, changed } = mergeFleetServerMaps(current.doc.server, pending);
+    if (options?.beforeWrite && !(await options.beforeWrite())) {
+      return { status: "aborted-fence" };
+    }
+    const effectivePending = options?.filterPendingBeforeWrite
+      ? await options.filterPendingBeforeWrite(pending)
+      : pending;
+    if (effectivePending === null) {
+      return { status: "aborted-fence" };
+    }
+    const { merged, changed } = mergeFleetServerMaps(current.doc.server, effectivePending);
     if (!changed && current.exists) {
       return {
         status: "saved",
@@ -141,8 +154,13 @@ export async function saveFleetSettingsFile(
         written: false,
       };
     }
-    if (options?.beforeWrite && !(await options.beforeWrite())) {
-      return { status: "aborted-fence" };
+    if (Object.keys(effectivePending).length === 0) {
+      return {
+        status: "saved",
+        sha: current.sha,
+        doc: current.doc,
+        written: false,
+      };
     }
     const nextDoc: ParsedFleetSettingsDoc = {
       version: 1,

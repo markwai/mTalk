@@ -286,19 +286,34 @@ describe("SettingsServerControlsRouteScreen", () => {
       },
       {
         environmentId: EnvironmentId.make("mac-b"),
-        patch: { defaultThreadEnvMode: "worktree", keepAwakeWhileAgentsWork: true },
+        patch: {
+          defaultThreadEnvMode: "worktree",
+          storageCleanup: DEFAULT_SERVER_SETTINGS.storageCleanup,
+          worktreeCleanup: { mode: "off" as const },
+          keepAwakeWhileAgentsWork: true,
+        },
       },
       {
         environmentId: EnvironmentId.make("mac-c"),
-        patch: { defaultThreadEnvMode: "worktree", keepAwakeWhileAgentsWork: true },
+        patch: {
+          defaultThreadEnvMode: "worktree",
+          storageCleanup: DEFAULT_SERVER_SETTINGS.storageCleanup,
+          worktreeCleanup: { mode: "off" as const },
+          keepAwakeWhileAgentsWork: true,
+        },
       },
     ]);
-    // mac-a skips overridden defaultThreadEnvMode; mac-b gets it once for the fleet repo; mac-c deduplicates it.
+    // mac-a skips overridden defaultThreadEnvMode; mac-b keeps BOTH composite cleanup fields; mac-c deduplicates fleet keys.
     expect(filtered).toEqual([
       { environmentId: EnvironmentId.make("mac-a"), patch: { keepAwakeWhileAgentsWork: true } },
       {
         environmentId: EnvironmentId.make("mac-b"),
-        patch: { defaultThreadEnvMode: "worktree", keepAwakeWhileAgentsWork: true },
+        patch: {
+          defaultThreadEnvMode: "worktree",
+          storageCleanup: DEFAULT_SERVER_SETTINGS.storageCleanup,
+          worktreeCleanup: { mode: "off" },
+          keepAwakeWhileAgentsWork: true,
+        },
       },
       { environmentId: EnvironmentId.make("mac-c"), patch: { keepAwakeWhileAgentsWork: true } },
     ]);

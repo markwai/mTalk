@@ -216,6 +216,9 @@ export interface FleetSettingsServiceDeps {
     options?: {
       readonly seedOnlyIfMissing?: boolean;
       readonly beforeWrite?: () => Promise<boolean>;
+      readonly filterPendingBeforeWrite?: (
+        currentPending: Readonly<Record<string, FleetSettingEntry>>,
+      ) => Promise<Readonly<Record<string, FleetSettingEntry>> | null>;
     },
   ) => Promise<FleetSettingsFileWriteResult>;
   readonly pokePeer?: (input: {
@@ -297,8 +300,10 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
   const networkSemaphore = yield* Semaphore.make(1);
   const stateLock = yield* Semaphore.make(1);
   const flushFiberRef = yield* Ref.make<Option.Option<Fiber.Fiber<void, never>>>(Option.none());
-  const pokeFiberRef = yield* Ref.make<Option.Option<Fiber.Fiber<void, never>>>(Option.none());
-  const pendingPokeShaRef = yield* Ref.make<string | null | undefined>(undefined);
+  const pokeStateRef = yield* Ref.make<{
+    readonly running: boolean;
+    readonly pendingSha: string | null | undefined;
+  }>({ running: false, pendingSha: undefined });
   const bgScope = yield* Scope.make("sequential");
   yield* Effect.addFinalizer(() => Scope.close(bgScope, Exit.void));
 
@@ -460,14 +465,25 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     return snapshot;
   });
 
-  const applyFromFleet = (patch: ServerSettingsPatch) =>
+  const getLocalWriteRevision = (): Effect.Effect<number | undefined> =>
+    serverSettings.getLocalWriteRevision ? serverSettings.getLocalWriteRevision : Effect.undefined;
+
+  const applyFromFleet = (patch: ServerSettingsPatch, expectedLocalWriteRevision?: number) =>
     serverSettings.updateSettingsFromFleet
-      ? serverSettings.updateSettingsFromFleet(patch)
+      ? serverSettings.updateSettingsFromFleet(
+          patch,
+          expectedLocalWriteRevision !== undefined ? { expectedLocalWriteRevision } : undefined,
+        )
       : serverSettings.updateSettings(patch);
 
+  interface LocalApplyGuard {
+    readonly seq: Readonly<Record<string, number>>;
+    readonly localWriteRevision: number | undefined;
+  }
+
   /**
-   * Applies decoded Fleet entries under `stateLock`, skipping any key modified locally since
-   * `guardLocalSeq` (if provided) and recording applied values in `appliedFromFleetValues`.
+   * Applies decoded Fleet entries under `stateLock`, atomically fenced against concurrent local
+   * writes via `ServerSettingsService.getLocalWriteRevision`.
    */
   const applyEntriesToLocal = Effect.fn("FleetSettingsService.applyEntriesToLocal")(function* (
     items: ReadonlyArray<{
@@ -475,11 +491,21 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       readonly decodedValue: unknown;
       readonly driver?: string;
     }>,
-    guardLocalSeq?: Readonly<Record<string, number>>,
+    guard?: LocalApplyGuard,
   ) {
     if (items.length === 0) return;
     yield* stateLock.withPermits(1)(
       Effect.gen(function* () {
+        const expectedLocalRev =
+          guard !== undefined ? guard.localWriteRevision : yield* getLocalWriteRevision();
+        const currentRevBeforeRead = yield* getLocalWriteRevision();
+        if (
+          expectedLocalRev !== undefined &&
+          currentRevBeforeRead !== undefined &&
+          currentRevBeforeRead !== expectedLocalRev
+        ) {
+          return;
+        }
         const currentSeq = yield* Ref.get(localWriteSeqRef);
         const state = yield* Ref.get(stateRef);
         const current = yield* serverSettings.getSettings.pipe(
@@ -495,8 +521,8 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         let appliedChanged = false;
 
         for (const item of items) {
-          if (guardLocalSeq !== undefined) {
-            if ((currentSeq[item.entryKey] ?? 0) !== (guardLocalSeq[item.entryKey] ?? 0)) continue;
+          if (guard !== undefined) {
+            if ((currentSeq[item.entryKey] ?? 0) !== (guard.seq[item.entryKey] ?? 0)) continue;
             if (state.pendingWrites[item.entryKey] !== undefined) continue;
             if (state.localOverrides.includes(item.entryKey)) continue;
           }
@@ -526,8 +552,16 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
 
         if (individualPatches.length > 0) {
           const batchExit = yield* Effect.exit(
-            applyFromFleet(combinedPatch as ServerSettingsPatch),
+            applyFromFleet(combinedPatch as ServerSettingsPatch, expectedLocalRev),
           );
+          const revAfterBatch = yield* getLocalWriteRevision();
+          const intervened =
+            expectedLocalRev !== undefined &&
+            revAfterBatch !== undefined &&
+            revAfterBatch !== expectedLocalRev;
+          if (intervened) {
+            return;
+          }
           if (Exit.isSuccess(batchExit)) {
             for (const item of individualPatches) {
               nextAppliedValues[item.entryKey] = item.decodedValue;
@@ -535,7 +569,15 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
             }
           } else {
             for (const item of individualPatches) {
-              const singleExit = yield* Effect.exit(applyFromFleet(item.patch));
+              const singleExit = yield* Effect.exit(applyFromFleet(item.patch, expectedLocalRev));
+              const revAfterSingle = yield* getLocalWriteRevision();
+              if (
+                expectedLocalRev !== undefined &&
+                revAfterSingle !== undefined &&
+                revAfterSingle !== expectedLocalRev
+              ) {
+                return;
+              }
               if (Exit.isSuccess(singleExit)) {
                 nextAppliedValues[item.entryKey] = item.decodedValue;
                 appliedChanged = true;
@@ -614,7 +656,8 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
               Object.keys(state.pendingWrites).length > 0 ||
               state.joinConflicts.length > 0 ||
               state.repoFullName !== null ||
-              state.joinedRepoFullName !== null
+              state.joinedRepoFullName !== null ||
+              state.acceptedDestructiveCleanup
             ) {
               yield* persistLocalState({
                 ...state,
@@ -622,6 +665,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
                 joinedRepoFullName: null,
                 remoteSha: null,
                 remoteServerEntries: {},
+                acceptedDestructiveCleanup: false,
                 pendingWrites: {},
                 joinConflicts: [],
               });
@@ -654,10 +698,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
   /** Applies remote entries that should update local settings, routing unseen destructive cleanup to D3. */
   const reconcileRemoteEntriesLocked = Effect.fn(
     "FleetSettingsService.reconcileRemoteEntriesLocked",
-  )(function* (
-    remoteEntries: Readonly<Record<string, FleetSettingEntry>>,
-    guardLocalSeq: Readonly<Record<string, number>>,
-  ) {
+  )(function* (remoteEntries: Readonly<Record<string, FleetSettingEntry>>, guard: LocalApplyGuard) {
     const [state, currentSettings] = yield* Effect.all([
       Ref.get(stateRef),
       serverSettings.getSettings.pipe(Effect.orElseSucceed(() => DEFAULT_SERVER_SETTINGS)),
@@ -717,7 +758,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       );
     }
 
-    yield* applyEntriesToLocal(toApply, guardLocalSeq);
+    yield* applyEntriesToLocal(toApply, guard);
   });
 
   const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
@@ -726,6 +767,28 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     (ctx: FleetProfileService.FleetSettingsAuthContext): (() => Promise<boolean>) =>
     () =>
       runPromise(checkFence(ctx));
+
+  const makeFilterPendingBeforeWrite =
+    (
+      ctx: FleetProfileService.FleetSettingsAuthContext,
+    ): ((
+      currentPending: Readonly<Record<string, FleetSettingEntry>>,
+    ) => Promise<Readonly<Record<string, FleetSettingEntry>> | null>) =>
+    (currentPending) =>
+      runPromise(
+        Effect.gen(function* () {
+          if (!(yield* checkFence(ctx))) return null;
+          const latest = yield* Ref.get(stateRef);
+          const overrideSet = new Set<string>(latest.localOverrides);
+          const filtered: Record<string, FleetSettingEntry> = {};
+          for (const [key, entry] of Object.entries(currentPending)) {
+            if (overrideSet.has(key)) continue;
+            if (latest.pendingWrites[key]?.updatedAt !== entry.updatedAt) continue;
+            filtered[key] = entry;
+          }
+          return filtered;
+        }),
+      );
 
   type FlushOutcome =
     | {
@@ -741,7 +804,12 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     ctx: FleetProfileService.FleetSettingsAuthContext,
   ): Effect.fn.Return<FlushOutcome> {
     if (!ctx.accessToken || !ctx.configRepo) return { status: "noop" };
-    const [state, pullStartSeq] = yield* Effect.all([Ref.get(stateRef), Ref.get(localWriteSeqRef)]);
+    const [state, pullStartSeq, pullStartRev] = yield* Effect.all([
+      Ref.get(stateRef),
+      Ref.get(localWriteSeqRef),
+      getLocalWriteRevision(),
+    ]);
+    const pullGuard: LocalApplyGuard = { seq: pullStartSeq, localWriteRevision: pullStartRev };
     const pendingEntries = { ...state.pendingWrites };
     if (Object.keys(pendingEntries).length === 0) return { status: "noop" };
 
@@ -755,7 +823,11 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     };
 
     const writeResult = yield* Effect.tryPromise({
-      try: () => saveRemote(repo, pendingEntries, { beforeWrite: makeBeforeWriteFence(ctx) }),
+      try: () =>
+        saveRemote(repo, pendingEntries, {
+          beforeWrite: makeBeforeWriteFence(ctx),
+          filterPendingBeforeWrite: makeFilterPendingBeforeWrite(ctx),
+        }),
       catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
     }).pipe(Effect.result);
 
@@ -794,7 +866,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
 
     // Apply any newer remote entries merged during the write before returning.
     if (yield* checkFence(ctx)) {
-      yield* reconcileRemoteEntriesLocked(saved.doc.server, pullStartSeq);
+      yield* reconcileRemoteEntriesLocked(saved.doc.server, pullGuard);
     }
 
     if (saved.written) {
@@ -807,7 +879,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     ctx: FleetProfileService.FleetSettingsAuthContext,
     initialRemote: FleetSettingsFileRead,
     rawRead: ServerSettingsModule.RawPersistedSettingsRead,
-    pullStartSeq: Readonly<Record<string, number>>,
+    pullGuard: LocalApplyGuard,
   ): Effect.fn.Return<{ readonly ok: boolean }> {
     if (!ctx.configRepo || !ctx.accessToken) return { ok: false };
     const repo: FleetSettingsRepo = {
@@ -847,7 +919,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
           decodedValue: item.decodedValue,
           ...(item.entry.driver !== undefined ? { driver: item.entry.driver } : {}),
         })),
-        pullStartSeq,
+        pullGuard,
       );
 
       let nextRemoteEntries = remote.doc.server;
@@ -935,7 +1007,11 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     }
     yield* Ref.set(pausedReasonRef, null);
 
-    const pullStartSeq = yield* Ref.get(localWriteSeqRef);
+    const [pullStartSeq, pullStartRev] = yield* Effect.all([
+      Ref.get(localWriteSeqRef),
+      getLocalWriteRevision(),
+    ]);
+    const pullGuard: LocalApplyGuard = { seq: pullStartSeq, localWriteRevision: pullStartRev };
     const repo: FleetSettingsRepo = {
       accessToken: ctx.accessToken,
       owner: ctx.configRepo.owner,
@@ -954,7 +1030,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
 
     const state = yield* Ref.get(stateRef);
     if (state.joinedRepoFullName !== ctx.configRepo.fullName) {
-      const joinResult = yield* runJoinFlowNetwork(ctx, remoteRead.success, rawRead, pullStartSeq);
+      const joinResult = yield* runJoinFlowNetwork(ctx, remoteRead.success, rawRead, pullGuard);
       if (joinResult.ok) {
         yield* Ref.set(lastErrorRef, null);
       }
@@ -980,7 +1056,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
 
     if (!(yield* checkFence(ctx))) return yield* buildSnapshot();
 
-    yield* reconcileRemoteEntriesLocked(effectiveRemote, pullStartSeq);
+    yield* reconcileRemoteEntriesLocked(effectiveRemote, pullGuard);
 
     if (!(yield* checkFence(ctx))) return yield* buildSnapshot();
     const nowIso = DateTime.formatIso(yield* DateTime.now);
@@ -1049,7 +1125,16 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         write.source === "provider-mutation"
           ? allChanged.filter((key) => !FLEET_PROVIDER_SCOPED_ENTRY_KEYS.has(key))
           : allChanged;
-      if (changedKeys.length === 0) return;
+      if (changedKeys.length === 0) {
+        if (
+          write.source === "provider-mutation" ||
+          "providerInstances" in write.patch ||
+          "textGenerators" in write.patch
+        ) {
+          yield* buildSnapshot();
+        }
+        return;
+      }
 
       const ctx = yield* getReadOnlyAuthState();
       if (!(yield* handleRepoOrAuthTransition(ctx)) || !ctx || !ctx.configRepo) return;
@@ -1057,8 +1142,6 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       const shouldSchedule = yield* stateLock.withPermits(1)(
         Effect.gen(function* () {
           const paused = yield* Ref.get(pausedReasonRef);
-          if (paused !== null) return false;
-
           const state = yield* Ref.get(stateRef);
           const overrideSet = new Set(state.localOverrides);
           let lastSeenMs = 0;
@@ -1112,12 +1195,12 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
             pendingWrites: nextPending,
             joinConflicts: nextConflicts,
           });
-          return queuedAny;
+          return paused === null && queuedAny;
         }),
       );
 
-      if (!shouldSchedule) return;
       yield* buildSnapshot();
+      if (!shouldSchedule) return;
       yield* scheduleDebouncedFlush();
     },
   );
@@ -1177,55 +1260,58 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     input: FleetSettingsResetInput,
   ) {
     const isBulk = input.entryKey === undefined;
-    const state = yield* Ref.get(stateRef);
-    const candidateKeys: readonly FleetServerSettingEntryKey[] = isBulk
-      ? [...state.localOverrides]
-      : [input.entryKey!];
-
-    const targetKeys: FleetServerSettingEntryKey[] = [];
-    for (const key of candidateKeys) {
-      if (isBulk && FLEET_DESTRUCTIVE_ENTRY_KEYS.has(key) && input.includeDestructive !== true) {
-        const remote = state.remoteServerEntries[key];
-        const decoded = remote ? decodeFleetEntryValue(key, remote.value) : Option.none();
-        if (Option.isSome(decoded) && isCleanupEntryDestructive(decoded.value)) {
-          continue;
-        }
-      }
-      targetKeys.push(key);
-    }
-
-    const targetSet = new Set(targetKeys);
-    const toApply: Array<{
-      readonly entryKey: FleetServerSettingEntryKey;
-      readonly decodedValue: unknown;
-      readonly driver?: string;
-    }> = [];
-    let acceptedDestructive = state.acceptedDestructiveCleanup;
-
-    for (const key of targetKeys) {
-      const remote = state.remoteServerEntries[key];
-      if (!remote) {
-        toApply.push({
-          entryKey: key,
-          decodedValue: defaultFleetEntryValue(key),
-        });
-        continue;
-      }
-      const decoded = decodeFleetEntryValue(key, remote.value);
-      if (Option.isNone(decoded)) continue;
-      if (FLEET_DESTRUCTIVE_ENTRY_KEYS.has(key) && isCleanupEntryDestructive(decoded.value)) {
-        acceptedDestructive = true;
-      }
-      toApply.push({
-        entryKey: key,
-        decodedValue: decoded.value,
-        ...(remote.driver !== undefined ? { driver: remote.driver } : {}),
-      });
-    }
-
-    yield* stateLock.withPermits(1)(
+    const toApply = yield* stateLock.withPermits(1)(
       Effect.gen(function* () {
         const latest = yield* Ref.get(stateRef);
+        const candidateKeys: readonly FleetServerSettingEntryKey[] = isBulk
+          ? [...latest.localOverrides]
+          : [input.entryKey!];
+
+        const targetKeys: FleetServerSettingEntryKey[] = [];
+        for (const key of candidateKeys) {
+          if (
+            isBulk &&
+            FLEET_DESTRUCTIVE_ENTRY_KEYS.has(key) &&
+            input.includeDestructive !== true
+          ) {
+            const remote = latest.remoteServerEntries[key];
+            const decoded = remote ? decodeFleetEntryValue(key, remote.value) : Option.none();
+            if (Option.isSome(decoded) && isCleanupEntryDestructive(decoded.value)) {
+              continue;
+            }
+          }
+          targetKeys.push(key);
+        }
+
+        const targetSet = new Set<string>(targetKeys);
+        const items: Array<{
+          readonly entryKey: FleetServerSettingEntryKey;
+          readonly decodedValue: unknown;
+          readonly driver?: string;
+        }> = [];
+        let acceptedDestructive = latest.acceptedDestructiveCleanup;
+
+        for (const key of targetKeys) {
+          const remote = latest.remoteServerEntries[key];
+          if (!remote) {
+            items.push({
+              entryKey: key,
+              decodedValue: defaultFleetEntryValue(key),
+            });
+            continue;
+          }
+          const decoded = decodeFleetEntryValue(key, remote.value);
+          if (Option.isNone(decoded)) continue;
+          if (FLEET_DESTRUCTIVE_ENTRY_KEYS.has(key) && isCleanupEntryDestructive(decoded.value)) {
+            acceptedDestructive = true;
+          }
+          items.push({
+            entryKey: key,
+            decodedValue: decoded.value,
+            ...(remote.driver !== undefined ? { driver: remote.driver } : {}),
+          });
+        }
+
         const nextPending = { ...latest.pendingWrites };
         for (const key of targetKeys) {
           delete nextPending[key];
@@ -1237,6 +1323,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
           pendingWrites: nextPending,
           joinConflicts: latest.joinConflicts.filter((c) => !targetSet.has(c.entryKey)),
         });
+        return items;
       }),
     );
 
@@ -1279,51 +1366,56 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
   const resolveJoin: FleetSettingsServiceShape["resolveJoin"] = Effect.fn(
     "FleetSettingsService.resolveJoin",
   )(function* (input) {
-    const state = yield* Ref.get(stateRef);
-    if (state.joinConflicts.length === 0) return yield* buildSnapshot();
-
-    const nextOverrideSet = new Set(state.localOverrides);
-    const toApply: Array<{
-      readonly entryKey: FleetServerSettingEntryKey;
-      readonly decodedValue: unknown;
-      readonly driver?: string;
-    }> = [];
-    let acceptedDestructive = state.acceptedDestructiveCleanup;
-
-    for (const conflict of state.joinConflicts) {
-      if (
-        input.choice === "keep-local" ||
-        (conflict.destructive && input.includeDestructive !== true)
-      ) {
-        nextOverrideSet.add(conflict.entryKey);
-        continue;
-      }
-      const remote = state.remoteServerEntries[conflict.entryKey];
-      const latestRaw = remote ? remote.value : conflict.fleetValue;
-      const decoded = decodeFleetEntryValue(conflict.entryKey, latestRaw);
-      if (Option.isSome(decoded)) {
-        if (conflict.destructive) acceptedDestructive = true;
-        toApply.push({
-          entryKey: conflict.entryKey,
-          decodedValue: decoded.value,
-          ...(remote?.driver !== undefined ? { driver: remote.driver } : {}),
-        });
-      }
-    }
-
-    yield* stateLock.withPermits(1)(
+    const toApply = yield* stateLock.withPermits(1)(
       Effect.gen(function* () {
         const latest = yield* Ref.get(stateRef);
+        if (latest.joinConflicts.length === 0) return [];
+
+        const nextOverrideSet = new Set(latest.localOverrides);
+        const items: Array<{
+          readonly entryKey: FleetServerSettingEntryKey;
+          readonly decodedValue: unknown;
+          readonly driver?: string;
+        }> = [];
+        let acceptedDestructive = latest.acceptedDestructiveCleanup;
+
+        for (const conflict of latest.joinConflicts) {
+          if (
+            input.choice === "keep-local" ||
+            (conflict.destructive && input.includeDestructive !== true)
+          ) {
+            if (isFleetServerSettingEntryKey(conflict.entryKey)) {
+              nextOverrideSet.add(conflict.entryKey);
+            }
+            continue;
+          }
+          if (!isFleetServerSettingEntryKey(conflict.entryKey)) continue;
+          const remote = latest.remoteServerEntries[conflict.entryKey];
+          const latestRaw = remote ? remote.value : conflict.fleetValue;
+          const decoded = decodeFleetEntryValue(conflict.entryKey, latestRaw);
+          if (Option.isSome(decoded)) {
+            if (conflict.destructive) acceptedDestructive = true;
+            items.push({
+              entryKey: conflict.entryKey,
+              decodedValue: decoded.value,
+              ...(remote?.driver !== undefined ? { driver: remote.driver } : {}),
+            });
+          }
+        }
+
         yield* persistLocalState({
           ...latest,
           acceptedDestructiveCleanup: acceptedDestructive,
           localOverrides: [...nextOverrideSet],
           joinConflicts: [],
         });
+        return items;
       }),
     );
 
-    yield* applyEntriesToLocal(toApply);
+    if (toApply.length > 0) {
+      yield* applyEntriesToLocal(toApply);
+    }
     return yield* buildSnapshot();
   });
 
@@ -1334,27 +1426,38 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     const state = yield* Ref.get(stateRef);
     if (input.sha && state.remoteSha === input.sha) return;
 
-    // Coalesce rapid pokes into a single background pull and re-check sha under networkSemaphore.
-    yield* Ref.set(pendingPokeShaRef, input.sha ?? null);
-    const existing = yield* Ref.get(pokeFiberRef);
-    if (Option.isSome(existing)) return;
+    // Atomically claim the poke worker and loop until no newer poke arrived during the pull.
+    const shouldStart = yield* Ref.modify(pokeStateRef, (current) => {
+      const nextSha = input.sha ?? null;
+      return [!current.running, { running: true, pendingSha: nextSha }] as const;
+    });
+    if (!shouldStart) return;
 
-    const fiber = yield* networkSemaphore
-      .withPermits(1)(
-        Effect.gen(function* () {
-          const requestedSha = yield* Ref.getAndSet(pendingPokeShaRef, undefined);
-          const current = yield* Ref.get(stateRef);
-          if (requestedSha && current.remoteSha === requestedSha) return;
-          yield* syncNowNetwork();
-        }),
-      )
-      .pipe(
-        Effect.ensuring(Ref.set(pokeFiberRef, Option.none())),
-        Effect.ignoreCause({ log: true }),
-        Effect.asVoid,
-        Effect.forkIn(bgScope),
-      );
-    yield* Ref.set(pokeFiberRef, Option.some(fiber));
+    const drainPokes = Effect.gen(function* () {
+      while (true) {
+        const nextSha = yield* Ref.modify(pokeStateRef, (current) => {
+          if (current.pendingSha === undefined) {
+            return [undefined, { running: false, pendingSha: undefined }] as const;
+          }
+          return [current.pendingSha, { running: true, pendingSha: undefined }] as const;
+        });
+        if (nextSha === undefined) return;
+        yield* networkSemaphore.withPermits(1)(
+          Effect.gen(function* () {
+            const latest = yield* Ref.get(stateRef);
+            if (nextSha && latest.remoteSha === nextSha) return;
+            yield* syncNowNetwork();
+          }),
+        );
+      }
+    });
+
+    yield* drainPokes.pipe(
+      Effect.onInterrupt(() => Ref.set(pokeStateRef, { running: false, pendingSha: undefined })),
+      Effect.ignoreCause({ log: true }),
+      Effect.asVoid,
+      Effect.forkIn(bgScope),
+    );
   });
 
   const getSnapshot: FleetSettingsServiceShape["getSnapshot"] = Effect.fn(

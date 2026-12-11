@@ -171,7 +171,7 @@ export function MobileFleetSettingsBanner({
                     },
                   )}`}
                 </Text>
-                {canWrite ? (
+                {canWrite && snapshot.overrideKeys.some((key) => key !== "cleanup") ? (
                   <Button
                     label={gt`Follow fleet`}
                     tone="text"

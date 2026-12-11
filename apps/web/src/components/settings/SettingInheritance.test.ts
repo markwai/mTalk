@@ -8,6 +8,7 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { filterFanoutPatchForFleet } from "../../mtalk/settings/fleetSettingsStore";
+import { filterWebScopedFleetWrites } from "./useScopedSettings";
 import { isEnvironmentSettingCustomized, settingInheritanceLayers } from "./SettingInheritance";
 
 const environmentId = EnvironmentId.make("laptop");
@@ -103,12 +104,23 @@ function makeFleetSnapshot(patch: Partial<FleetSettingsSnapshot> = {}): FleetSet
 
 describe("settingInheritanceLayers fleet layer", () => {
   it("unwraps composite cleanup values and respects pendingSync / not-applicable / pending-join states", () => {
+    const customCleanup = {
+      mode: "custom" as const,
+      rules: {
+        worktreeKeepWhen: "uncommitted-changes" as const,
+        worktreeAfterDays: 14,
+        worktreeSettledAfterDays: null,
+        worktreeOnMerge: false,
+        worktreeOnDelete: false,
+        worktreeUnchanged: false,
+      },
+    };
     const settings = {
       ...DEFAULT_SERVER_SETTINGS,
-      worktreeCleanup: { mode: "afterDays" as const, days: 14 },
+      worktreeCleanup: customCleanup,
     };
     const cleanupEntry = {
-      worktreeCleanup: { mode: "afterDays" as const, days: 14 },
+      worktreeCleanup: customCleanup,
       storageCleanup: DEFAULT_SERVER_SETTINGS.storageCleanup,
     };
 
@@ -200,5 +212,35 @@ describe("filterFanoutPatchForFleet", () => {
       patch: { branchNamePrefix: "laptop-only", defaultAutoPull: false },
     });
     expect(overrideResult).toEqual({ defaultAutoPull: false });
+  });
+
+  it("keeps both raw keys of composite fleet entries on the first healthy Mac and skips paused targets when deduplicating", () => {
+    const macPaused = EnvironmentId.make("mac-paused");
+    const macHealthy1 = EnvironmentId.make("mac-healthy-1");
+    const macHealthy2 = EnvironmentId.make("mac-healthy-2");
+    const snapshots = new Map<EnvironmentId, FleetSettingsSnapshot>([
+      [macPaused, makeFleetSnapshot({ pausedReason: "Paused: settings.json corrupt" })],
+      [macHealthy1, makeFleetSnapshot()],
+      [macHealthy2, makeFleetSnapshot()],
+    ]);
+    const compositePatch = {
+      storageCleanup: DEFAULT_SERVER_SETTINGS.storageCleanup,
+      worktreeCleanup: { mode: "off" as const },
+    };
+
+    const filtered = filterWebScopedFleetWrites(
+      [
+        { environmentId: macPaused, patch: compositePatch },
+        { environmentId: macHealthy1, patch: compositePatch },
+        { environmentId: macHealthy2, patch: compositePatch },
+      ],
+      (id) => snapshots.get(id) ?? null,
+    );
+
+    // Paused Mac does NOT claim the repo slot; first healthy Mac keeps BOTH raw cleanup keys; second healthy Mac deduplicates.
+    expect(filtered).toEqual([
+      { environmentId: macPaused, patch: compositePatch },
+      { environmentId: macHealthy1, patch: compositePatch },
+    ]);
   });
 });

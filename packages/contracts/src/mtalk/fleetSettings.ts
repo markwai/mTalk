@@ -96,7 +96,8 @@ export const FleetSettingKeyStatus = Schema.Literals([
 export type FleetSettingKeyStatus = typeof FleetSettingKeyStatus.Type;
 
 export const FleetSettingKeyState = Schema.Struct({
-  status: FleetSettingKeyStatus,
+  /** Widened to String on the wire so older clients never reject ServerConfig on future statuses. */
+  status: Schema.String,
   fleetValue: Schema.optionalKey(Schema.Unknown),
   fleetUpdatedAt: Schema.optionalKey(IsoDateTime),
   fleetBy: Schema.optionalKey(Schema.String),
@@ -106,7 +107,8 @@ export const FleetSettingKeyState = Schema.Struct({
 export type FleetSettingKeyState = typeof FleetSettingKeyState.Type;
 
 export const FleetSettingsJoinConflict = Schema.Struct({
-  entryKey: FleetServerSettingEntryKey,
+  /** Widened to String on the wire so older clients never reject ServerConfig on future keys. */
+  entryKey: Schema.String,
   destructive: Schema.Boolean,
   localValue: Schema.Unknown,
   fleetValue: Schema.Unknown,
@@ -122,7 +124,7 @@ export const FleetSettingsSnapshot = Schema.Struct({
   lastSyncedAt: Schema.NullOr(IsoDateTime),
   lastError: Schema.NullOr(Schema.String),
   pendingPushCount: NonNegativeInt,
-  overrideKeys: Schema.Array(FleetServerSettingEntryKey),
+  overrideKeys: Schema.Array(Schema.String),
   entries: Schema.Record(Schema.String, FleetSettingKeyState),
   joinConflicts: Schema.Array(FleetSettingsJoinConflict),
 });
