@@ -1228,6 +1228,7 @@ describe("FleetSettingsService", () => {
           const snap = yield* Fiber.join(joinFiber);
 
           expect(snap.overrideKeys).toContain("branchNamePrefix");
+          expect(snap.pendingPushCount).toBe(0);
           expect(putCount).toBe(0);
         }).pipe(
           Effect.scoped,

@@ -32,6 +32,7 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";
+import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetSettings";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -432,6 +433,9 @@ export class ServerSettingsService extends Context.Service<
   ) => layerTest(overrides, managedPolicy);
 }
 
+/** Coupled fleet fields (e.g. idleCompaction/compactIdleThreads, cleanup) share one revision slot. */
+const localRevisionSlot = (key: string): string => rawServerSettingKeyToFleetEntryKey(key) ?? key;
+
 const makeTest = Effect.fn("serverSettings.makeTest")(function* (
   overrides: DeepPartial<ServerSettings> = {},
   managedPolicy?: ManagedPolicySummary,
@@ -470,7 +474,8 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
           const currentRevs = yield* Ref.get(localKeyRevisionsRef);
           const filtered: Record<string, unknown> = {};
           for (const [key, value] of Object.entries(patch)) {
-            if ((currentRevs[key] ?? 0) === (expectedKeyRevisions[key] ?? 0)) {
+            const slot = localRevisionSlot(key);
+            if ((currentRevs[slot] ?? 0) === (expectedKeyRevisions[slot] ?? 0)) {
               filtered[key] = value;
             }
           }
@@ -485,12 +490,12 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
         );
         yield* Ref.set(currentSettingsRef, nextSettings);
         if (source !== "fleet") {
-          const patchKeys = Object.keys(effectivePatch);
-          if (patchKeys.length > 0) {
+          const patchSlots = [...new Set(Object.keys(effectivePatch).map(localRevisionSlot))];
+          if (patchSlots.length > 0) {
             yield* Ref.update(localKeyRevisionsRef, (revs) => {
               const next = { ...revs };
-              for (const key of patchKeys) {
-                next[key] = (next[key] ?? 0) + 1;
+              for (const slot of patchSlots) {
+                next[slot] = (next[slot] ?? 0) + 1;
               }
               return next;
             });
@@ -1688,7 +1693,8 @@ const make = Effect.gen(function* () {
           const currentRevs = yield* Ref.get(localKeyRevisionsRef);
           const filtered: Record<string, unknown> = {};
           for (const [key, value] of Object.entries(patch)) {
-            if ((currentRevs[key] ?? 0) === (expectedKeyRevisions[key] ?? 0)) {
+            const slot = localRevisionSlot(key);
+            if ((currentRevs[slot] ?? 0) === (expectedKeyRevisions[slot] ?? 0)) {
               filtered[key] = value;
             }
           }
@@ -1775,12 +1781,12 @@ const make = Effect.gen(function* () {
           }).pipe(Effect.ensuring(bumpSecretWriteGeneration)),
         );
         if (source !== "fleet") {
-          const patchKeys = Object.keys(effectivePatch);
-          if (patchKeys.length > 0) {
+          const patchSlots = [...new Set(Object.keys(effectivePatch).map(localRevisionSlot))];
+          if (patchSlots.length > 0) {
             yield* Ref.update(localKeyRevisionsRef, (revs) => {
               const next = { ...revs };
-              for (const key of patchKeys) {
-                next[key] = (next[key] ?? 0) + 1;
+              for (const slot of patchSlots) {
+                next[slot] = (next[slot] ?? 0) + 1;
               }
               return next;
             });

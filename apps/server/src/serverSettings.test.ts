@@ -2543,7 +2543,7 @@ it.effect("publishes edits made before the restored settings watch is registered
 );
 
 it.effect(
-  "updateSettingsFromFleet fences per-key against intervening local writes on the real layer",
+  "updateSettingsFromFleet fences logical entries atomically against intervening local writes on the real layer",
   () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
@@ -2551,28 +2551,48 @@ it.effect(
       const writes = yield* service.subscribePersistedWrites!;
       const revsBefore = yield* service.getLocalKeyRevisions!;
 
-      // Local edit advances branchNamePrefix revision only.
-      yield* service.updateSettings({ branchNamePrefix: "local-win" });
+      // Local edits advance branchNamePrefix, idleCompaction (coupled), and cleanup (coupled).
+      yield* service.updateSettings({
+        branchNamePrefix: "local-win",
+        idleCompaction: "off",
+        worktreeCleanup: { mode: "off" },
+      });
 
-      // Fleet apply with stale revisions skips branchNamePrefix but still applies non-raced ghqCloneLayout.
+      // Fleet apply with stale revisions skips raced entries (including coupled fields!) while applying ghqCloneLayout.
       const afterPartial = yield* service.updateSettingsFromFleet!(
-        { branchNamePrefix: "stale-fleet", ghqCloneLayout: true },
+        {
+          branchNamePrefix: "stale-fleet",
+          idleCompaction: "beforeCacheExpires",
+          compactIdleThreads: true,
+          worktreeCleanup: { mode: "off" },
+          storageCleanup: { ...DEFAULT_SERVER_SETTINGS.storageCleanup, worktreeOnMerge: true },
+          ghqCloneLayout: true,
+        },
         { expectedKeyRevisions: revsBefore },
       );
       assert.equal(afterPartial.branchNamePrefix, "local-win");
+      assert.equal(afterPartial.idleCompaction, "off");
+      assert.equal(afterPartial.compactIdleThreads, false);
+      assert.equal(afterPartial.storageCleanup.worktreeOnMerge, false);
       assert.equal(afterPartial.ghqCloneLayout, true);
 
-      // Fleet apply where ALL keys raced is a pure no-op and publishes no fleet write.
+      // Fleet apply where ALL keys raced is a pure no-op and publishes no fleet write (verified via sentinel below).
       const afterSkipped = yield* service.updateSettingsFromFleet!(
-        { branchNamePrefix: "stale-fleet-2" },
+        { branchNamePrefix: "stale-fleet-2", compactIdleThreads: true },
         { expectedKeyRevisions: revsBefore },
       );
       assert.equal(afterSkipped.branchNamePrefix, "local-win");
+      assert.equal(afterSkipped.idleCompaction, "off");
 
-      const collected = yield* writes.pipe(Stream.take(2), Stream.runCollect);
+      // Sentinel write proves the all-raced call above emitted zero intermediate fleet writes.
+      yield* service.updateSettings({ defaultAutoPull: false });
+
+      const collected = yield* writes.pipe(Stream.take(3), Stream.runCollect);
       assert.equal(collected[0]?.source, "local");
       assert.equal(collected[1]?.source, "fleet");
       assert.deepEqual(collected[1]?.patch, { ghqCloneLayout: true });
+      assert.equal(collected[2]?.source, "local");
+      assert.deepEqual(collected[2]?.patch, { defaultAutoPull: false });
     }).pipe(
       Effect.provide(
         layerServerSettings().pipe(

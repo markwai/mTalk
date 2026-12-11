@@ -35,6 +35,7 @@ import {
   isFleetServerSettingEntryKey,
   isProviderScopedEntryCompatible,
   mintFleetRevisionTimestamp,
+  rawServerSettingKeyToFleetEntryKey,
   resolveSelectionDriver,
   sameFleetJsonValue,
 } from "@t3tools/shared/mtalk/fleetSettings";
@@ -521,9 +522,10 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         afterRevs: Readonly<Record<string, number>> | undefined,
       ): boolean => {
         if (expectedKeyRevs === undefined || afterRevs === undefined) return false;
-        return Object.keys(patch).some(
-          (rawKey) => (afterRevs[rawKey] ?? 0) !== (expectedKeyRevs[rawKey] ?? 0),
-        );
+        return Object.keys(patch).some((rawKey) => {
+          const slot = rawServerSettingKeyToFleetEntryKey(rawKey) ?? rawKey;
+          return (afterRevs[slot] ?? 0) !== (expectedKeyRevs[slot] ?? 0);
+        });
       };
 
       for (const item of items) {
@@ -895,7 +897,6 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         yield* persistLocalState({
           ...latestState,
           repoFullName: ctx.configRepo!.fullName,
-          remoteSha: saved.sha,
           lastSyncedAt: nowIso,
           remoteServerEntries: saved.doc.server,
           pendingWrites: remainingPending,
@@ -904,9 +905,17 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     );
     yield* Ref.set(lastErrorRef, null);
 
-    // Apply any newer remote entries merged during the write before returning.
+    // Apply any newer remote entries merged during the write; advance remoteSha only if no race intervened.
     if (yield* checkFence(ctx)) {
-      yield* reconcileRemoteEntriesLocked(saved.doc.server, pullGuard);
+      const reconcileResult = yield* reconcileRemoteEntriesLocked(saved.doc.server, pullGuard);
+      if (!reconcileResult.intervened && (yield* checkFence(ctx))) {
+        yield* stateLock.withPermits(1)(
+          Effect.gen(function* () {
+            const latestState = yield* Ref.get(stateRef);
+            yield* persistLocalState({ ...latestState, remoteSha: saved.sha });
+          }),
+        );
+      }
     }
 
     if (saved.written) {
@@ -965,7 +974,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       let nextRemoteEntries = remote.doc.server;
       let nextRemoteSha = remote.sha;
       let markJoined = remote.exists;
-      const nextPending = { ...state.pendingWrites };
+      const seedPending: Record<string, FleetSettingEntry> = {};
       let seedErrored = false;
 
       if (!remote.exists && Object.keys(plan.seedToRemote).length > 0) {
@@ -996,7 +1005,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
           }
         }
       } else if (remote.exists && Object.keys(plan.seedToRemote).length > 0) {
-        Object.assign(nextPending, plan.seedToRemote);
+        Object.assign(seedPending, plan.seedToRemote);
       }
 
       if (!(yield* checkFence(ctx))) return { ok: false };
@@ -1005,7 +1014,13 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       yield* stateLock.withPermits(1)(
         Effect.gen(function* () {
           const latest = yield* Ref.get(stateRef);
-          const mergedPending = { ...nextPending, ...latest.pendingWrites };
+          const overrideSet = new Set<string>(latest.localOverrides);
+          const filteredSeedPending: Record<string, FleetSettingEntry> = {};
+          for (const [k, entry] of Object.entries(seedPending)) {
+            if (!overrideSet.has(k)) filteredSeedPending[k] = entry;
+          }
+          const mergedPending = { ...filteredSeedPending, ...latest.pendingWrites };
+          const filteredConflicts = plan.conflicts.filter((c) => !overrideSet.has(c.entryKey));
           yield* persistLocalState({
             ...latest,
             repoFullName: ctx.configRepo!.fullName,
@@ -1015,7 +1030,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
             lastSyncedAt: nowIso,
             remoteServerEntries: nextRemoteEntries,
             pendingWrites: mergedPending,
-            joinConflicts: [...plan.conflicts],
+            joinConflicts: filteredConflicts,
           });
         }),
       );
