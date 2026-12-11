@@ -77,7 +77,10 @@ function ThreadHandoffDialog({
     },
   );
   const isScratchMove = transferKind === "scratch" || chosen?.targetScratch === true;
-  const isConversationOnly = chosen?.conversationOnly === true;
+  const isConversationOnly =
+    chosen?.conversationOnly === true ||
+    transferKind === "non_git" ||
+    transferKind === "unborn_git";
   const scratchNotice = chosen?.scratchNotice ?? targets.data?.scratchNotice;
 
   // The move outlasts the dialog: the thread's own notice shows how it goes.

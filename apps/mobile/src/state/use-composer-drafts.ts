@@ -569,6 +569,8 @@ const ComposerDraftMachinePickSchema = Schema.Struct({
   label: Schema.String,
   projectId: Schema.optionalKey(ProjectIdSchema),
   linksOnSend: Schema.optionalKey(Schema.Literal(true)),
+  scratch: Schema.optionalKey(Schema.Literal(true)),
+  conversationOnly: Schema.optionalKey(Schema.Literal(true)),
 });
 
 const ComposerDraftSchema = Schema.Struct({
@@ -1735,7 +1737,9 @@ export function setComposerDraftMachinePick(draftKey: string, pick: HeldMachineP
       held?.environmentId === pick?.environmentId &&
       held?.projectId === pick?.projectId &&
       held?.linksOnSend === pick?.linksOnSend &&
-      held?.label === pick?.label
+      held?.label === pick?.label &&
+      held?.scratch === pick?.scratch &&
+      held?.conversationOnly === pick?.conversationOnly
     ) {
       return current;
     }

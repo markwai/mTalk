@@ -4,6 +4,7 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { ProjectId } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -16,9 +17,13 @@ import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffImport from "./HandoffImport.ts";
-import { packScratchFolder, unpackScratchFolder } from "./HandoffScratch.ts";
+import {
+  formatScratchSkipNotice,
+  packScratchFolder,
+  unpackScratchFolder,
+} from "./HandoffScratch.ts";
 
-it.effect("checks bundle ownership before looking up the upload", () =>
+it.effect("checks bundle and scratch upload ownership before looking up the upload", () =>
   Effect.gen(function* () {
     const handoffs = yield* HandoffImport.HandoffImport;
     const owners = yield* PendingUploadOwners.PendingUploadOwners;
@@ -41,6 +46,18 @@ it.effect("checks bundle ownership before looking up the upload", () =>
       message: "Only the caller that prepared a pending upload can import it.",
     });
     expect(owners.owns(attachmentId, "client:sender")).toBe(true);
+
+    const scratchFailure = yield* handoffs
+      .unpackScratchArchive({
+        attachmentId,
+        uploadOwner: "client:other",
+        targetDir: "/unused",
+      })
+      .pipe(Effect.flip);
+    expect(scratchFailure).toMatchObject({
+      code: "invalid_request",
+      message: "Only the caller that prepared a pending upload can import it.",
+    });
   }).pipe(
     Effect.provide(
       Layer.merge(HandoffImport.layer, PendingUploadOwners.layer).pipe(
@@ -53,8 +70,24 @@ it.effect("checks bundle ownership before looking up the upload", () =>
   ),
 );
 
+function writeCraftedArchive(archivePath: string, relPosix: string, content = "nope"): void {
+  const header = Buffer.alloc(12);
+  Buffer.from("MTSCR1\0\0", "ascii").copy(header, 0);
+  header.writeUInt32BE(1, 8);
+  const pathBuf = Buffer.from(relPosix, "utf8");
+  const contentBuf = Buffer.from(content, "utf8");
+  const entryHeader = Buffer.alloc(9);
+  entryHeader.writeUInt32BE(pathBuf.byteLength, 0);
+  entryHeader.writeUInt8(0, 4);
+  entryHeader.writeUInt32BE(contentBuf.byteLength, 5);
+  NodeFS.writeFileSync(
+    archivePath,
+    NodeZlib.gzipSync(Buffer.concat([header, entryHeader, pathBuf, contentBuf])),
+  );
+}
+
 it.effect(
-  "packs and unpacks scratch files while skipping symlinks/.git and rejecting traversal",
+  "packs and unpacks scratch files while skipping symlinks/.git/unreadable and rejecting traversal or .git aliases",
   () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -73,34 +106,65 @@ it.effect(
           "module.exports=1\n",
         );
         NodeFS.symlinkSync(NodePath.join(src, "note.md"), NodePath.join(src, "link.md"));
+        const platform = yield* HostProcess.Platform;
+        const isPosix = platform !== "win32";
+        if (isPosix) {
+          NodeFS.writeFileSync(NodePath.join(src, "bad\\name.txt"), "skip me\n");
+        }
+        const unreadablePath = NodePath.join(src, "secret.txt");
+        NodeFS.writeFileSync(unreadablePath, "locked\n");
+        const restrictRead = isPosix && process.getuid?.() !== 0;
+        if (restrictRead) NodeFS.chmodSync(unreadablePath, 0o000);
 
-        const packed = packScratchFolder(src, archive);
-        expect(packed.fileCount).toBe(1);
+        const toError = (cause: unknown) =>
+          cause instanceof Error ? cause : new Error(String(cause));
+        const packed = yield* Effect.tryPromise({
+          try: () => packScratchFolder(src, archive),
+          catch: toError,
+        }).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              if (restrictRead) NodeFS.chmodSync(unreadablePath, 0o644);
+            }),
+          ),
+        );
+        expect(packed.fileCount).toBe(restrictRead ? 1 : 2);
         expect(packed.skipped.gitRepo).toBe(true);
         expect(packed.skipped.nodeModules).toBe(true);
         expect(packed.skipped.symlinks).toBe(true);
+        if (isPosix) {
+          expect(packed.skipped.specialFiles).toBe(true);
+        }
+        if (restrictRead) {
+          expect(packed.skipped.unreadable).toBe(true);
+          expect(formatScratchSkipNotice(packed.skipped)).toContain("unreadable files");
+        }
 
-        expect(unpackScratchFolder(archive, dst)).toBe(1);
+        const unpackedCount = yield* Effect.tryPromise({
+          try: () => unpackScratchFolder(archive, dst),
+          catch: toError,
+        });
+        expect(unpackedCount).toBe(packed.fileCount);
         expect(NodeFS.readFileSync(NodePath.join(dst, "note.md"), "utf8")).toBe("hello\n");
         expect(NodeFS.existsSync(NodePath.join(dst, "link.md"))).toBe(false);
         expect(NodeFS.existsSync(NodePath.join(dst, ".git"))).toBe(false);
 
-        // Crafted path-traversal archive must be rejected before writing outside dst.
-        const evilPath = NodePath.join(root, "evil.gz");
-        const header = Buffer.alloc(12);
-        Buffer.from("MTSCR1\0\0", "ascii").copy(header, 0);
-        header.writeUInt32BE(1, 8);
-        const pathBuf = Buffer.from("../escaped.txt", "utf8");
-        const contentBuf = Buffer.from("nope", "utf8");
-        const entryHeader = Buffer.alloc(9);
-        entryHeader.writeUInt32BE(pathBuf.byteLength, 0);
-        entryHeader.writeUInt8(0, 4);
-        entryHeader.writeUInt32BE(contentBuf.byteLength, 5);
-        NodeFS.writeFileSync(
-          evilPath,
-          NodeZlib.gzipSync(Buffer.concat([header, entryHeader, pathBuf, contentBuf])),
-        );
-        expect(() => unpackScratchFolder(evilPath, dst)).toThrow(/disallowed path segment/);
+        // Crafted path-traversal and case/HFS/NTFS .git alias archives must be rejected.
+        for (const badRelPath of [
+          "../escaped.txt",
+          ".GIT/config",
+          ".git./HEAD",
+          "sub/git~1/config",
+          ".g\u200cit/hooks/post-checkout",
+        ]) {
+          const evilPath = NodePath.join(root, "evil.gz");
+          writeCraftedArchive(evilPath, badRelPath);
+          const err = yield* Effect.tryPromise({
+            try: () => unpackScratchFolder(evilPath, dst),
+            catch: toError,
+          }).pipe(Effect.flip);
+          expect(err.message).toMatch(/disallowed path segment/);
+        }
         expect(NodeFS.existsSync(NodePath.join(root, "escaped.txt"))).toBe(false);
       }),
     ).pipe(Effect.provide(NodeServices.layer)),

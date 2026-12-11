@@ -189,7 +189,7 @@ const make = Effect.gen(function* () {
       Effect.ignore,
       Effect.andThen(uploadOwners.forget(input.attachmentId)),
     );
-    return yield* Effect.try({
+    return yield* Effect.tryPromise({
       try: () => unpackScratchFolder(archivePath, input.targetDir),
       catch: (cause) =>
         new OrchestratorMcpFailure({

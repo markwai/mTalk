@@ -23,6 +23,7 @@ import { T, msg, useGT, useMessages } from "gt-react";
 import { CheckIcon, LockIcon, MinusIcon, MonitorUpIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { useEnvironments } from "~/state/environments";
 import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import { peerLinkEnvironment, useLinkableMachines } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
@@ -91,10 +92,19 @@ function PendingHandoffRequest(props: {
   const [error, setError] = useState<string | null>(null);
   // Two clicks can land before a render.
   const inFlight = useRef(false);
+  const { environments } = useEnvironments();
   const options = targets.data?.options ?? [];
   const transferKind = targets.data?.transferKind;
+  const isBlockedSource =
+    transferKind === "reserved_app" ||
+    transferKind === "missing_folder" ||
+    transferKind === "git_error";
   const isScratchSource = transferKind === "scratch";
   const isNonGitSource = transferKind === "non_git" || transferKind === "unborn_git";
+  const supportsNoProject = (environmentId: EnvironmentId) =>
+    environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
+      ?.environment.capabilities.threadHandoffNoProject === true;
+  const sourceSupportsNoProject = supportsNoProject(props.environmentId);
   // Machines this client is connected to and may link the thread's environment to itself.
   const candidates = handoffLinkCandidates(useLinkableMachines(props.environmentId, true));
   const mayLink = useEnvironmentsWithScope(candidates, AuthAccessWriteScope);
@@ -103,6 +113,9 @@ function PendingHandoffRequest(props: {
   const linkable = candidates.filter(
     (machine) =>
       targets.data !== null &&
+      !isBlockedSource &&
+      (!(isScratchSource || isNonGitSource) ||
+        (sourceSupportsNoProject && supportsNoProject(machine.environmentId))) &&
       mayLinkHere &&
       mayLink.has(machine.environmentId) &&
       !options.some((option) => option.environmentId === machine.environmentId),
@@ -113,8 +126,7 @@ function PendingHandoffRequest(props: {
   const target = toLink ?? chosen;
   const suggestedProject =
     target?.environmentId === item.environmentId ? item.projectId : undefined;
-  const isConversationOnly =
-    chosen?.conversationOnly === true || (toLink !== undefined && isNonGitSource);
+  const isConversationOnly = chosen?.conversationOnly === true || isNonGitSource;
   const isTargetScratch =
     chosen?.targetScratch === true || (toLink !== undefined && isScratchSource);
   const needsProject =
@@ -130,7 +142,8 @@ function PendingHandoffRequest(props: {
     {
       conversationOnly: isConversationOnly,
       scratchChoiceAvailable:
-        chosen?.scratchChoiceAvailable === true || (toLink !== undefined && isNonGitSource),
+        chosen?.scratchChoiceAvailable === true ||
+        (toLink !== undefined && isNonGitSource && supportsNoProject(toLink.environmentId)),
     },
   );
   const scratchNotice = chosen?.scratchNotice ?? targets.data?.scratchNotice;
@@ -336,7 +349,11 @@ function PendingHandoffRequest(props: {
           }
           onClick={() => {
             if (project.clone) project.clone((projectId) => moveToTarget(projectId, false));
-            else moveToTarget(project.projectId ?? suggestedProject, project.scratch);
+            else
+              moveToTarget(
+                isTargetScratch ? undefined : (project.projectId ?? suggestedProject),
+                project.scratch,
+              );
           }}
         >
           {project.clone ? (

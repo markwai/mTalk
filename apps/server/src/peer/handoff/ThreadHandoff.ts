@@ -228,6 +228,7 @@ const carriedAttachment = (
 };
 
 const updateThere = (label: string) => `Update mTalk on ${label} to move a thread with a message.`;
+const updateForNoProject = (label: string) => `Update mTalk on ${label} to move this thread.`;
 
 const fromRemote = (cause: OrchestratorMcpFailure) =>
   new ThreadHandoffError({
@@ -308,7 +309,7 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  /** A machine too old for No project moves would land threads in the shared scratch root. */
+  /** A machine too old for No project / conversation-only moves cannot isolate them safely. */
   const requireNoProjectHandoff = (environmentId: EnvironmentId, label: string) =>
     links.resolve(environmentId).pipe(
       Effect.mapError(
@@ -317,7 +318,9 @@ const make = Effect.gen(function* () {
       Effect.flatMap((there) =>
         there.capabilities.threadHandoffNoProject === true
           ? Effect.void
-          : Effect.fail(new ThreadHandoffError({ reason: "refused", message: updateThere(label) })),
+          : Effect.fail(
+              new ThreadHandoffError({ reason: "refused", message: updateForNoProject(label) }),
+            ),
       ),
     );
 
@@ -355,7 +358,13 @@ const make = Effect.gen(function* () {
         cwd !== undefined && project !== undefined && cwd !== project.workspaceRoot
           ? cwd
           : undefined;
-      const inspected = perThreadDir === undefined ? undefined : inspectScratchFolder(perThreadDir);
+      const inspected =
+        perThreadDir === undefined
+          ? undefined
+          : yield* Effect.tryPromise({
+              try: () => inspectScratchFolder(perThreadDir),
+              catch: () => undefined,
+            }).pipe(Effect.orElseSucceed(() => undefined));
       return {
         kind: "scratch",
         cwd: perThreadDir,
@@ -881,6 +890,27 @@ const make = Effect.gen(function* () {
       );
       const subagents = yield* subagentsOf(threadId);
       const skipGitPack = isNoProjectMove || conversationOnly;
+      // Re-check queued conversation-only moves before first import so a turn that created
+      // the first Git commit does not silently drop code.
+      if (conversationOnly && handoff.confirmingImport !== true) {
+        const rechecked = yield* classifyWorkspace(thread);
+        if (rechecked.kind === "packable_git") {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: "This folder now has Git commits. Move it again to bring its code along.",
+          });
+        }
+        if (
+          rechecked.kind === "reserved_app" ||
+          rechecked.kind === "missing_folder" ||
+          rechecked.kind === "git_error"
+        ) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: rechecked.reason,
+          });
+        }
+      }
       // The other repositories the thread works in: its task folder's worktrees, or the
       // project's folders when it runs in the project folder itself. A retry confirming an
       // import skips them: the attempt that sent it already found them clean.
@@ -956,7 +986,7 @@ const make = Effect.gen(function* () {
       if (handoff.message !== undefined) {
         yield* requireMoveWithMessage(handoff.environmentId, handoff.label);
       }
-      if (targetScratch) {
+      if (targetScratch || conversationOnly) {
         yield* requireNoProjectHandoff(handoff.environmentId, handoff.label);
       }
       const uploaded =
@@ -982,34 +1012,44 @@ const make = Effect.gen(function* () {
       const bundle = uploaded ?? handoff.sentBundle;
       let scratchSkipNotice: string | undefined;
       let uploadedScratchArchive: { readonly attachmentId: string } | undefined;
+      // Mirror `orSentBundle`: re-pack and re-upload on retry so a spent/lost pending upload
+      // recovers cleanly, falling back to `sentScratchArchive` only if packing or upload fails.
+      const orSentScratch = <E>(error: E) =>
+        handoff.sentScratchArchive === undefined ? Effect.fail(error) : Effect.undefined;
       if (
         isNoProjectMove &&
-        handoff.confirmingImport !== true &&
-        handoff.sentScratchArchive === undefined &&
+        (handoff.confirmingImport !== true || handoff.sentScratchArchive !== undefined) &&
         cwd !== undefined &&
         project !== undefined &&
         cwd !== project.workspaceRoot
       ) {
-        const packedScratch = yield* Effect.try({
+        const packedScratch = yield* Effect.tryPromise({
           try: () => packScratchFolder(cwd, path.join(tempDir, "scratch.gz")),
           catch: (cause) =>
             new ThreadHandoffError({
               reason: "failed",
               message: cause instanceof Error ? cause.message : "Could not pack scratch files.",
             }),
-        });
-        scratchSkipNotice = formatScratchSkipNotice(packedScratch.skipped, "the previous machine");
-        if (packedScratch.archivePath !== null) {
-          const attachmentId = yield* upload(scope, handoff.environmentId, {
-            path: packedScratch.archivePath,
-            upload: {
-              type: "file",
-              name: "scratch.gz",
-              mimeType: "application/gzip",
-            },
-            unreadable: "Scratch files could not be read.",
-          });
-          uploadedScratchArchive = { attachmentId };
+        }).pipe(Effect.catch(orSentScratch));
+        if (packedScratch !== undefined) {
+          scratchSkipNotice = formatScratchSkipNotice(
+            packedScratch.skipped,
+            "the previous machine",
+          );
+          if (packedScratch.archivePath !== null) {
+            uploadedScratchArchive = yield* upload(scope, handoff.environmentId, {
+              path: packedScratch.archivePath,
+              upload: {
+                type: "file",
+                name: "scratch.gz",
+                mimeType: "application/gzip",
+              },
+              unreadable: "Scratch files could not be read.",
+            }).pipe(
+              Effect.map((attachmentId) => ({ attachmentId })),
+              Effect.catch(orSentScratch),
+            );
+          }
         }
       }
       const scratchArchive = uploadedScratchArchive ?? handoff.sentScratchArchive;
@@ -1223,11 +1263,16 @@ const make = Effect.gen(function* () {
             const resolved = yield* links.resolve(link.environmentId);
             const supportsMoveWithMessage = resolved.capabilities.threadMoveWithMessage === true;
             const supportsNoProject = resolved.capabilities.threadHandoffNoProject === true;
-            if (classification.kind === "scratch" && !supportsNoProject) {
+            if (
+              (classification.kind === "scratch" ||
+                classification.kind === "non_git" ||
+                classification.kind === "unborn_git") &&
+              !supportsNoProject
+            ) {
               return {
                 ...destination,
                 projectId: null,
-                reason: updateThere(link.label),
+                reason: updateForNoProject(link.label),
                 ...(supportsMoveWithMessage ? { moveWithMessage: true } : {}),
               };
             }
@@ -1345,6 +1390,18 @@ const make = Effect.gen(function* () {
         .getThreadRecords(threadId, ["runs"], { messageRoles: [] })
         .pipe(Effect.mapError(notFound));
       const thread = records.thread;
+      if (thread.projectId === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App stays on this machine, so it cannot move.",
+        });
+      }
+      if (input.projectId === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App cannot receive moved threads.",
+        });
+      }
       if (thread.archivedAt !== null) {
         return yield* new ThreadHandoffError({
           reason: "refused",
@@ -1442,6 +1499,18 @@ const make = Effect.gen(function* () {
         .getThreadRecords(input.threadId, ["runs"])
         .pipe(Effect.mapError(notFound));
       const thread = records.thread;
+      if (thread.projectId === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App stays on this machine, so it cannot move.",
+        });
+      }
+      if (input.projectId === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App cannot receive moved threads.",
+        });
+      }
       if (thread.archivedAt !== null) {
         return yield* new ThreadHandoffError({
           reason: "refused",
@@ -1533,6 +1602,12 @@ const make = Effect.gen(function* () {
       const projectHint =
         input.projectId ??
         (request?.environmentId === input.environmentId ? request.projectId : undefined);
+      if (projectHint === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App cannot receive moved threads.",
+        });
+      }
       if (input.message !== undefined) {
         yield* requireMoveWithMessage(input.environmentId, link.label);
       }
@@ -1568,17 +1643,13 @@ const make = Effect.gen(function* () {
       } else if (classification.kind === "scratch") {
         yield* requireNoProjectHandoff(input.environmentId, link.label);
         targetScratch = true;
-        if (projectHint !== undefined) {
-          projectId = projectHint;
-        } else {
-          const match = yield* inspectRemoteProject(
-            scopeFor(thread),
-            input.environmentId,
-            thread.projectId,
-            { mode: "scratch", supportsNoProject: true },
-          );
-          projectId = match.projectId ?? undefined;
-        }
+        const match = yield* inspectRemoteProject(
+          scopeFor(thread),
+          input.environmentId,
+          thread.projectId,
+          { mode: "scratch", supportsNoProject: true },
+        );
+        projectId = match.projectId ?? undefined;
       } else {
         if (input.conversationOnly !== true) {
           return yield* new ThreadHandoffError({
@@ -1587,34 +1658,34 @@ const make = Effect.gen(function* () {
               "This thread's folder is not a Git repository with a commit. Update mTalk on this device or confirm moving only the conversation.",
           });
         }
+        yield* requireNoProjectHandoff(input.environmentId, link.label);
         conversationOnly = true;
         if (input.scratch === true) {
-          yield* requireNoProjectHandoff(input.environmentId, link.label);
           targetScratch = true;
-          projectId = projectHint;
+          const match = yield* inspectRemoteProject(
+            scopeFor(thread),
+            input.environmentId,
+            thread.projectId,
+            { mode: "scratch", supportsNoProject: true },
+          );
+          projectId = match.projectId ?? undefined;
         } else {
-          const resolvedPeer = yield* links
-            .resolve(input.environmentId)
-            .pipe(Effect.asSome, Effect.orElseSucceed(Option.none));
-          const supportsNoProject =
-            Option.isSome(resolvedPeer) &&
-            resolvedPeer.value.capabilities.threadHandoffNoProject === true;
           const inspected = yield* inspectRemoteProject(
             scopeFor(thread),
             input.environmentId,
             thread.projectId,
-            { mode: classification.kind, supportsNoProject },
+            { mode: classification.kind, supportsNoProject: true },
           );
           if (projectHint !== undefined) {
             const choices = "projectChoices" in inspected ? inspected.projectChoices : undefined;
             const matchedChoice = choices?.find((choice) => choice.id === projectHint);
+            if (matchedChoice === undefined && inspected.projectId !== projectHint) {
+              return yield* new ThreadHandoffError({
+                reason: "project_required",
+                message: "Choose an active destination project on that machine.",
+              });
+            }
             if (matchedChoice?.isScratch === true) {
-              if (!supportsNoProject) {
-                return yield* new ThreadHandoffError({
-                  reason: "refused",
-                  message: updateThere(link.label),
-                });
-              }
               targetScratch = true;
             }
             projectId = projectHint;

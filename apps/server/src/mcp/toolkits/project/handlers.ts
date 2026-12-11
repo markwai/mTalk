@@ -3,6 +3,7 @@ import {
   linkOriginIsFenced,
   MessageId,
   type ModelSelection,
+  MTALK_APP_PROJECT_ID,
   ThreadId,
   OrchestratorMcpFailure,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
@@ -680,6 +681,12 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
               message: "projectId is required unless scratch is true.",
             });
           }
+          if (input.projectId === MTALK_APP_PROJECT_ID) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "Your mTalk App cannot receive moved threads.",
+            });
+          }
           project = yield* projects
             .getById(input.projectId)
             .pipe(Effect.mapError(unavailable), Effect.map(Option.getOrUndefined));
@@ -788,7 +795,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                         uploadOwner,
                         targetDir: folder,
                       })
-                      .pipe(Effect.tapError(() => undo));
+                      .pipe(Effect.onError(() => undo));
                   }
                   return { worktreePath: folder, branch: null, undo };
                 })

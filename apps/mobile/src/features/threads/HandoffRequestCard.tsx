@@ -32,6 +32,7 @@ import { Button } from "../../components/ui/Button";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { SettingsSection } from "../settings/components/SettingsSection";
+import { useEnvironments } from "../../state/environments";
 import { peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks";
 import { mintPairingCodeOn } from "../../state/peerPairingCode";
 import { useEnvironmentQuery } from "../../state/query";
@@ -101,16 +102,28 @@ function PendingHandoffRequest(props: {
   const outboxWaiting = useQueuedThreadKeys().has(
     scopedThreadKey(props.environmentId, item.threadId),
   );
+  const { environments } = useEnvironments();
   const options = targets.data?.options ?? [];
   const transferKind = targets.data?.transferKind;
+  const isBlockedSource =
+    transferKind === "reserved_app" ||
+    transferKind === "missing_folder" ||
+    transferKind === "git_error";
   const isScratchSource = transferKind === "scratch";
   const isNonGitSource = transferKind === "non_git" || transferKind === "unborn_git";
+  const supportsNoProject = (environmentId: EnvironmentId) =>
+    environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
+      ?.environment.capabilities.threadHandoffNoProject === true;
+  const sourceSupportsNoProject = supportsNoProject(props.environmentId);
   // Machines this client is connected to that the thread's environment has no link to yet.
   // Linking is changed on this thread's machine too, which this session may not be allowed to.
   const mayLinkHere = useAtomValue(peerLinkEnvironment.link.permissionAtom(props.environmentId));
   const linkable = handoffLinkCandidates(useLinkableMachines(props.environmentId, true)).filter(
     (machine) =>
       targets.data !== null &&
+      !isBlockedSource &&
+      (!(isScratchSource || isNonGitSource) ||
+        (sourceSupportsNoProject && supportsNoProject(machine.environmentId))) &&
       mayLinkHere &&
       !options.some((option) => option.environmentId === machine.environmentId),
   );
@@ -123,8 +136,7 @@ function PendingHandoffRequest(props: {
   const target = toLink ?? chosen;
   const suggestedProject =
     target?.environmentId === item.environmentId ? item.projectId : undefined;
-  const isConversationOnly =
-    chosen?.conversationOnly === true || (toLink !== undefined && isNonGitSource);
+  const isConversationOnly = chosen?.conversationOnly === true || isNonGitSource;
   const isTargetScratch =
     chosen?.targetScratch === true || (toLink !== undefined && isScratchSource);
   const needsProject =
@@ -143,7 +155,8 @@ function PendingHandoffRequest(props: {
     {
       conversationOnly: isConversationOnly,
       scratchChoiceAvailable:
-        chosen?.scratchChoiceAvailable === true || (toLink !== undefined && isNonGitSource),
+        chosen?.scratchChoiceAvailable === true ||
+        (toLink !== undefined && isNonGitSource && supportsNoProject(toLink.environmentId)),
     },
   );
   const move = (environmentId: EnvironmentId, projectId?: ProjectId, scratch = false) =>
@@ -216,7 +229,11 @@ function PendingHandoffRequest(props: {
     if (project.clone) project.clone();
     else
       await answer("move", () =>
-        move(machine.environmentId, project.projectId ?? suggestedProject, project.scratch),
+        move(
+          machine.environmentId,
+          isTargetScratch ? undefined : (project.projectId ?? suggestedProject),
+          project.scratch,
+        ),
       );
   };
 
@@ -341,7 +358,11 @@ function PendingHandoffRequest(props: {
           else if (project.clone) project.clone();
           else if (chosen !== undefined)
             void answer("move", () =>
-              move(chosen.environmentId, project.projectId ?? suggestedProject, project.scratch),
+              move(
+                chosen.environmentId,
+                isTargetScratch ? undefined : (project.projectId ?? suggestedProject),
+                project.scratch,
+              ),
             );
         }}
       />

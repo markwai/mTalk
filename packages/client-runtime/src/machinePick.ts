@@ -340,14 +340,13 @@ export function machinePickRows(input: {
           : null;
       const isScratch = input.transferKind === "scratch";
       const isNonGit = input.transferKind === "non_git" || input.transferKind === "unborn_git";
-      const noProjectBlock = isScratch
-        ? !sourceSupportsNoProject
-          ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
-          : !targetSupportsNoProject
-            ? resolve(msg`Update mTalk on ${{ machine: machine.label }}`)
-            : null
-        : isNonGit && !sourceSupportsNoProject
-          ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
+      const noProjectBlock =
+        isScratch || isNonGit
+          ? !sourceSupportsNoProject
+            ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
+            : !targetSupportsNoProject
+              ? resolve(msg`Update mTalk on ${{ machine: machine.label }}`)
+              : null
           : null;
       return {
         environmentId: machine.environmentId,

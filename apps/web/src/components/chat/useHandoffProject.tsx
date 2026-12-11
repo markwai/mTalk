@@ -65,12 +65,15 @@ export function useHandoffProject(
               ...(project.isScratch ? { isScratch: true as const } : {}),
             })),
         ]
-      : synced.map((project) => ({
-          id: project.id,
-          title: project.title,
-          workspaceRoot: project.workspaceRoot,
-          ...(project.isScratch ? { isScratch: true as const } : {}),
-        }));
+      : synced
+          .filter((project) => !conversationOnly || scratchChoiceAvailable || !project.isScratch)
+          .map((project) => ({
+            id: project.id,
+            title: project.title,
+            workspaceRoot: project.workspaceRoot,
+            ...(project.isScratch ? { isScratch: true as const } : {}),
+          }))
+          .toSorted((a, b) => Number(b.isScratch === true) - Number(a.isScratch === true));
   const hasExistingScratch = baseCandidates.some((candidate) => candidate.isScratch === true);
   const showSyntheticScratch = needsProject && scratchChoiceAvailable && !hasExistingScratch;
   const key = conversationOnly ? undefined : source?.repositoryIdentity?.canonicalKey;

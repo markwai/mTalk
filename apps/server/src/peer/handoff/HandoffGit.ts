@@ -1372,7 +1372,7 @@ const make = Effect.gen(function* () {
     }
     if (inside.res.exitCode !== 0) {
       const detail = inside.res.stderr.trim();
-      if (/not a git repository/i.test(detail)) {
+      if (/not a git repository \(or any of the parent directories\)/i.test(detail)) {
         return { kind: "non_git" } as const;
       }
       return {
@@ -1401,7 +1401,17 @@ const make = Effect.gen(function* () {
     if (head.res.exitCode === 0) {
       return { kind: "packable_git" } as const;
     }
-    return { kind: "unborn_git" } as const;
+    const headDetail = head.res.stderr.trim();
+    if (head.res.exitCode === 1 && headDetail === "") {
+      return { kind: "unborn_git" } as const;
+    }
+    return {
+      kind: "git_error",
+      reason:
+        headDetail !== ""
+          ? `Git could not inspect HEAD: ${headDetail}`
+          : "Git could not inspect HEAD.",
+    } as const;
   });
 
   const pack: HandoffGit["Service"]["pack"] = Effect.fn("HandoffGit.pack")(function* (input) {
@@ -2238,7 +2248,7 @@ const make = Effect.gen(function* () {
             baseBranch: string,
             commit: string,
           ) {
-            const unwrapped = baseBranch.replace(/^moved\/(.+)-[a-z0-9]{4,12}$/i, "$1");
+            const unwrapped = baseBranch.replace(/^moved\/(.+)-[0-9a-f]{4,12}$/, "$1");
             const idToken = input.handoffId.toLowerCase().replace(/[^a-z0-9]/g, "") || "move";
             const candidates = [
               `moved/${unwrapped}-${idToken.slice(0, 4)}`,

@@ -2103,4 +2103,90 @@ it.layer(layer)("handing a thread's git work to another checkout", (it) => {
       }),
     ),
   );
+
+  it.effect(
+    "classifies unborn repos, plain folders, missing folders, and broken worktrees distinctly",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const handoff = yield* HandoffGit.HandoffGit;
+          const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-inspect-" });
+
+          const missing = path.join(root, "does-not-exist");
+          assert.equal((yield* handoff.inspectFolder(missing)).kind, "missing_folder");
+
+          const plain = path.join(root, "plain");
+          yield* fileSystem.makeDirectory(plain);
+          assert.equal((yield* handoff.inspectFolder(plain)).kind, "non_git");
+
+          const unborn = path.join(root, "unborn");
+          yield* fileSystem.makeDirectory(unborn);
+          yield* sh(unborn, ["init", "--quiet", "--initial-branch=main"]);
+          assert.equal((yield* handoff.inspectFolder(unborn)).kind, "unborn_git");
+
+          const brokenWorktree = path.join(root, "broken-wt");
+          yield* fileSystem.makeDirectory(brokenWorktree);
+          yield* fileSystem.writeFileString(
+            path.join(brokenWorktree, ".git"),
+            `gitdir: ${path.join(root, "gone-gitdir")}\n`,
+          );
+          assert.equal((yield* handoff.inspectFolder(brokenWorktree)).kind, "git_error");
+        }),
+      ),
+  );
+
+  it.effect(
+    "refuses a diverged carried subagent branch even though the thread branch renames",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const handoff = yield* HandoffGit.HandoffGit;
+          const { laptop, box, outDir, root } = yield* repos;
+
+          const subBranch = "t3code/moved/sub-diverge/1-sub-work";
+          const subWorktree = path.join(root, "laptop-sub");
+          yield* sh(laptop, ["worktree", "add", "--quiet", "-b", subBranch, subWorktree]);
+          yield* fileSystem.writeFileString(
+            path.join(subWorktree, "sub.ts"),
+            "export const s = 1;\n",
+          );
+          yield* sh(subWorktree, ["add", "."]);
+          yield* sh(subWorktree, ["commit", "--quiet", "-m", "subagent laptop commit"]);
+
+          // Create a diverged branch of the same name on box.
+          yield* sh(box, ["checkout", "--quiet", "-b", subBranch]);
+          yield* fileSystem.writeFileString(path.join(box, "box-sub.ts"), "export const s = 2;\n");
+          yield* sh(box, ["add", "."]);
+          yield* sh(box, ["commit", "--quiet", "-m", "subagent box commit"]);
+          yield* sh(box, ["checkout", "--quiet", "main"]);
+
+          const packed = yield* handoff.pack({
+            cwd: laptop,
+            handoffId: "sub-diverge",
+            outDir,
+            extras: [{ cwd: subWorktree, branch: subBranch }],
+          });
+          const extras = packed.extras.flatMap(({ branch, commit }) =>
+            commit === null ? [] : [{ branch, commit }],
+          );
+          const refused = yield* handoff
+            .apply({
+              repoRoot: box,
+              worktreePath: path.join(root, "box-wt-sub"),
+              handoffId: "sub-diverge",
+              bundlePath: packed.bundlePath,
+              branch: packed.branch,
+              tip: packed.tip,
+              snapshot: packed.snapshot,
+              extras,
+            })
+            .pipe(Effect.flip);
+          assert.equal(refused._tag, "HandoffBranchDivergedError");
+        }),
+      ),
+  );
 });
