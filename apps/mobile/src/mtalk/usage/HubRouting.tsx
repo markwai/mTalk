@@ -207,10 +207,10 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
       lastSourcesKeyRef.current = sourcesCheckedKey;
       return;
     }
-    if (lastSourcesKeyRef.current === sourcesCheckedKey) return;
+    if (lastSourcesKeyRef.current === sourcesCheckedKey || busy) return;
     lastSourcesKeyRef.current = sourcesCheckedKey;
     void load({ preserveDraft: true });
-  }, [supported, sourcesCheckedKey, load]);
+  }, [supported, sourcesCheckedKey, busy, load]);
 
   if (!supported) return null;
 
@@ -228,7 +228,7 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
   const editable = canManage && (snapshot?.writable ?? false);
 
   const save = async () => {
-    const seq = ++loadSeqRef.current;
+    loadSeqRef.current += 1;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -243,8 +243,8 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
         fableReserve,
       },
     });
+    loadSeqRef.current += 1;
     setBusy(false);
-    if (seq !== loadSeqRef.current) return;
     if (result._tag === "Success") {
       hydrate(result.value);
       setNotice(
@@ -258,13 +258,13 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
   };
 
   const runNow = async () => {
-    const seq = ++loadSeqRef.current;
+    loadSeqRef.current += 1;
     setBusy(true);
     setError(null);
     setNotice(null);
     const result = await runCmd({ environmentId, input: {} });
+    loadSeqRef.current += 1;
     setBusy(false);
-    if (seq !== loadSeqRef.current) return;
     if (result._tag === "Success") {
       setSnapshot(result.value);
       setNotice(gt`Routing pass completed.`);

@@ -13,6 +13,8 @@ const mock = vi.hoisted(() => ({
   snapshot: null as HubRoutingSnapshot | null,
   savedInputs: [] as unknown[],
   ranInputs: [] as unknown[],
+  markPriority: 1000,
+  onSaveInFlight: null as (() => Promise<void>) | null,
 }));
 
 vi.mock("@effect/atom-react", () => ({
@@ -33,7 +35,7 @@ vi.mock("@effect/atom-react", () => ({
                 driver: "claudeAgent",
                 email: "markw90@gmail.com",
                 disabled: false,
-                priority: 1000,
+                priority: mock.markPriority,
                 unavailable: false,
                 windows: [],
               },
@@ -84,6 +86,9 @@ vi.mock("../../state/use-atom-command", () => ({
     if (command === usageSourceAtoms.hubRoutingSave) {
       return async (args: { input: unknown }) => {
         mock.savedInputs.push(args.input);
+        if (mock.onSaveInFlight) {
+          await mock.onSaveInFlight();
+        }
         const input = args.input as HubRoutingSnapshot["policy"];
         mock.snapshot = {
           ...mock.snapshot!,
@@ -109,6 +114,8 @@ vi.mock("../../state/use-atom-command", () => ({
 it("renders tier match preview, warns on zero-match patterns, and saves routing policy", async () => {
   mock.savedInputs = [];
   mock.ranInputs = [];
+  mock.markPriority = 1000;
+  mock.onSaveInFlight = null;
   mock.snapshot = {
     policy: {
       version: 1,
@@ -161,4 +168,58 @@ it("renders tier match preview, warns on zero-match patterns, and saves routing 
       fableReserve: true,
     },
   ]);
+});
+
+it("keeps Save confirmation and clears dirty when hubAccountStates updates while Save is in flight", async () => {
+  mock.savedInputs = [];
+  mock.ranInputs = [];
+  mock.markPriority = 1000;
+  mock.snapshot = {
+    policy: {
+      version: 1,
+      enabled: true,
+      tiers: { claude: ["mark*"], codex: [] },
+      fableReserve: true,
+      savedAt: "2026-12-10T20:00:00.000Z",
+    },
+    source: "fleet",
+    fleetConnected: true,
+    writable: true,
+    paused: false,
+    devServerBlocked: false,
+    hubs: [
+      {
+        sourceId: SOURCE_ID,
+        label: "Claude hub",
+        url: "http://127.0.0.1:8318",
+        eligible: true,
+        lastRunAt: "2026-12-10T20:01:00.000Z",
+        appliedPolicySavedAt: "2026-12-10T20:00:00.000Z",
+        warnings: [],
+        accounts: [],
+      },
+    ],
+  };
+
+  await using screen = await render(<HubRoutingSettings environmentId={ENV_ID} readOnly={false} />);
+
+  // Simulate the server pushing a hubAccountStates update mid-save before Save RPC resolves.
+  mock.onSaveInFlight = async () => {
+    mock.markPriority = 990;
+    await screen.rerender(<HubRoutingSettings environmentId={ENV_ID} readOnly={false} />);
+  };
+
+  const claudeInput = page.getByLabelText("Add Claude tiers pattern");
+  await claudeInput.fill("dev*");
+  await page.getByRole("button", { name: "Add tier" }).first().click();
+
+  const saveButton = page.getByRole("button", { name: "Save routing policy" });
+  await expect.element(saveButton).toBeEnabled();
+  await saveButton.click();
+
+  await expect
+    .element(page.getByText("Saved to fleet config repo and applied locally."))
+    .toBeVisible();
+  await expect.element(saveButton).toBeDisabled();
+  mock.onSaveInFlight = null;
 });

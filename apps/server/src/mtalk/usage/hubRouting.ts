@@ -566,6 +566,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   const releaseKeepsOnHub = Effect.fn("HubRouting.releaseKeepsOnHub")(function* (
     sourceId: UsageLimitSourceId,
     config: UsageLimitSourceConfig,
+    releaseOptions?: { readonly skipLocalState?: boolean | undefined },
   ): Effect.fn.Return<{
     readonly ok: boolean;
     readonly error?: string | undefined;
@@ -603,7 +604,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       }));
     const toRelease = planHubReleaseAllKeeps(claudeAccounts);
     if (toRelease.length === 0) {
-      yield* setKeptForSource(sourceId, new Set());
+      if (!releaseOptions?.skipLocalState) {
+        yield* setKeptForSource(sourceId, new Set());
+      }
       return { ok: true, releasedIds: new Set() };
     }
 
@@ -624,24 +627,30 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             releaseError = res.failure.detail;
           }
         }
-        yield* setKeptForSource(sourceId, remainingKept);
-        if (releasedIds.size > 0) {
-          const patch = new Map(
-            [...releasedIds].map((id) => [id, { keptForFable: false }] as const),
-          );
-          yield* options.patchLocalStates(sourceId, patch).pipe(Effect.ignoreCause({ log: true }));
+        if (!releaseOptions?.skipLocalState) {
+          yield* setKeptForSource(sourceId, remainingKept);
+          if (releasedIds.size > 0) {
+            const patch = new Map(
+              [...releasedIds].map((id) => [id, { keptForFable: false }] as const),
+            );
+            yield* options
+              .patchLocalStates(sourceId, patch)
+              .pipe(Effect.ignoreCause({ log: true }));
+          }
         }
       }),
     );
 
-    yield* clearKeptInStatuses(sourceId, releasedIds);
-    if (releasedIds.size > 0) {
-      const rereadStartedAtIso = DateTime.formatIso(yield* DateTime.now);
-      const reread = yield* options.api.readAccounts(hub).pipe(Effect.result);
-      if (reread._tag === "Success") {
-        yield* options
-          .publishSourceSnapshot(sourceId, config, reread.success, rereadStartedAtIso)
-          .pipe(Effect.ignoreCause({ log: true }));
+    if (!releaseOptions?.skipLocalState) {
+      yield* clearKeptInStatuses(sourceId, releasedIds);
+      if (releasedIds.size > 0) {
+        const rereadStartedAtIso = DateTime.formatIso(yield* DateTime.now);
+        const reread = yield* options.api.readAccounts(hub).pipe(Effect.result);
+        if (reread._tag === "Success") {
+          yield* options
+            .publishSourceSnapshot(sourceId, config, reread.success, rereadStartedAtIso)
+            .pipe(Effect.ignoreCause({ log: true }));
+        }
       }
     }
     return {
@@ -1001,6 +1010,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                     { sourceId: item.sourceId, url: item.config.url, paused: true },
                     nowIso,
                   );
+                  managedSources.delete(item.sourceId);
                 } else {
                   cleanupError = cleanup.error;
                 }
@@ -1104,9 +1114,12 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             managedSources.delete(removedId);
           }
           for (const [port, pending] of pendingCleanups) {
+            const managedElsewhere = managedSources.has(pending.sourceId);
             if (activeLoopbackPorts.has(port)) {
               pendingCleanups.delete(port);
-              yield* setKeptForSource(pending.sourceId, new Set());
+              if (!managedElsewhere) {
+                yield* setKeptForSource(pending.sourceId, new Set());
+              }
               continue;
             }
             if (devServerBlocked) {
@@ -1118,10 +1131,14 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
               keepOwnerPorts.add(String(port));
               continue;
             }
-            const cleanup = yield* releaseKeepsOnHub(pending.sourceId, pending.config);
+            const cleanup = yield* releaseKeepsOnHub(pending.sourceId, pending.config, {
+              skipLocalState: managedElsewhere,
+            });
             if (cleanup.ok) {
               pendingCleanups.delete(port);
-              yield* setKeptForSource(pending.sourceId, new Set());
+              if (!managedElsewhere) {
+                yield* setKeptForSource(pending.sourceId, new Set());
+              }
             } else {
               keepOwnerPorts.add(String(port));
               yield* Effect.logWarning("hub routing cleanup deferred after hub error", {
