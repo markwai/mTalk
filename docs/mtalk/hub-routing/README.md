@@ -1,6 +1,6 @@
 # Hub Routing Priority in mTalk
 
-Status: **In progress — signed off Dec 10, 2026.**
+Status: **Landed on `main` (Dec 10, 2026) — live multi-Mac / CLIProxyAPI check pending after app update.**
 
 ## Problem & Goal
 
