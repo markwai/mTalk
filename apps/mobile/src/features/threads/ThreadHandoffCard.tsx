@@ -135,12 +135,16 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   }
   const machine = handoff.label;
 
-  const keepHere = async () => {
+  const keepHere = async (keepMessage = false) => {
     setCancelling(true);
     const result = await cancel({
       environmentId: thread.environmentId,
       // Only the move this card shows; a newer one is refused, not ended.
-      input: { threadId: thread.id, handoffId: handoff.handoffId },
+      input: {
+        threadId: thread.id,
+        handoffId: handoff.handoffId,
+        ...(keepMessage ? { keepMessage: true } : {}),
+      },
     });
     setCancelling(false);
     if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
@@ -211,7 +215,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
         ? gt`Stopped. Resume to move it.`
         : gt`Your message runs there once everything queued here is done.`;
   } else if (isCloning) {
-    detail = handoff.autoClone.destinationPath;
+    detail = handoff.autoClone.displayPath ?? handoff.autoClone.destinationPath;
   } else if (handoff.state === "departed") {
     detail = gt`This copy is read-only.`;
   } else if (handoff.state === "failed") {
@@ -247,7 +251,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
           label={gt`Cancel`}
           size="compact"
           loading={cancelling}
-          onPress={() => void keepHere()}
+          onPress={() => void keepHere(handoff.message !== undefined)}
         />
       ) : handoff.state === "departed" ? (
         <Button

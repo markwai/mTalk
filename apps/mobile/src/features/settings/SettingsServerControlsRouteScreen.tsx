@@ -172,6 +172,13 @@ function planServerSettingsWrites(
   ];
 }
 
+function normalizeInheritedCloneRoot(rawBaseDirectory: string): string {
+  const raw = rawBaseDirectory.trim();
+  if (raw.length === 0) return "~/mTalk";
+  if (raw === "~" || raw.startsWith("~/") || raw.startsWith("/")) return raw;
+  return `~/${raw}`;
+}
+
 export function SettingsThreadsRouteScreen() {
   return <ServerSettingsDetail page="threads" />;
 }
@@ -454,8 +461,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 <SettingsSection title={gt`Clones`}>
                   {!projectSelected && targets.length === 1 && reference !== null ? (
                     <FleetCloneFolderRow
+                      key={reference.environment.environmentId}
                       environmentId={reference.environment.environmentId}
-                      inheritedRoot={reference.settings.addProjectBaseDirectory.trim() || "~/mTalk"}
+                      inheritedRoot={normalizeInheritedCloneRoot(
+                        reference.settings.addProjectBaseDirectory,
+                      )}
                       disabled={disabled}
                     />
                   ) : null}
@@ -656,6 +666,7 @@ function FleetCloneFolderRow(props: {
   const [savedRoot, setSavedRoot] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const commitInFlight = useRef(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads this machine's Fleet clone folder override over RPC when the selected machine changes
   useEffect(() => {
@@ -671,12 +682,16 @@ function FleetCloneFolderRow(props: {
   }, [props.environmentId, fetchStatus]);
 
   const commit = async (next: string | null) => {
+    if (commitInFlight.current) return;
+    commitInFlight.current = true;
     setSaving(true);
     const res = await updateConfig({
       environmentId: props.environmentId,
       input: { defaultCloneRoot: next },
+    }).finally(() => {
+      commitInFlight.current = false;
+      setSaving(false);
     });
-    setSaving(false);
     if (res._tag === "Failure") {
       const err = squashAtomCommandFailure(res);
       Dialog.alert(

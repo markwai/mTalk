@@ -64,7 +64,7 @@ function ThreadHandoffDialog({
   const options = targets.data?.options ?? [];
   const transferKind = targets.data?.transferKind;
   const chosen = defaultHandoffTarget(options, picked);
-  const needsProject = chosen?.projectSelectionRequired === true;
+  const needsProject = chosen?.projectSelectionRequired === true && chosen.autoClone === undefined;
   const project = useHandoffProject(
     threadRef,
     chosen?.environmentId,

@@ -113,6 +113,8 @@ import {
   FleetImportReposJsonInput,
   FleetImportReposJsonResult,
   FleetListReposResult,
+  FleetPreviewCloneInput,
+  FleetPreviewCloneResult,
   FleetSearchInput,
   FleetSearchResult,
   FleetStatusResult,
@@ -1228,6 +1230,8 @@ const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
     turnItemId: Schema.optional(TurnItemId),
     handoffId: Schema.optional(TrimmedNonEmptyString),
     messageId: Schema.optional(MessageId),
+    /** Preserve a departing move's carried message in `failed` state so mobile can retry it. */
+    keepMessage: Schema.optional(Schema.Boolean),
   }),
   success: Schema.Struct({}),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
@@ -2998,6 +3002,12 @@ const WsMtalkFleetEnsureRepoRpc = Rpc.make(WS_METHODS.mtalkFleetEnsureRepo, {
   error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
 });
 
+const WsMtalkFleetPreviewCloneRpc = Rpc.make(WS_METHODS.mtalkFleetPreviewClone, {
+  payload: FleetPreviewCloneInput,
+  success: FleetPreviewCloneResult,
+  error: Schema.Union([FleetError, EnvironmentAuthorizationError]),
+});
+
 const WsMtalkTunnelStatusRpc = Rpc.make(WS_METHODS.mtalkTunnelStatus, {
   payload: Schema.Struct({}),
   success: MtalkTunnelStatus,
@@ -3398,6 +3408,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsMtalkFleetUpsertRepoRpc,
   WsMtalkFleetImportReposJsonRpc,
   WsMtalkFleetEnsureRepoRpc,
+  WsMtalkFleetPreviewCloneRpc,
   WsMtalkTunnelStatusRpc,
   WsMtalkTunnelConfigureRpc,
   WsMtalkTunnelDisconnectRpc,

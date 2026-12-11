@@ -65,6 +65,11 @@ export function createMtalkFleetEnvironmentAtoms<R, E>(
       label: "mtalk:fleet:ensure-repo",
       tag: WS_METHODS.mtalkFleetEnsureRepo,
     }),
+    previewClone: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "mtalk:fleet:preview-clone",
+      tag: WS_METHODS.mtalkFleetPreviewClone,
+      staleTimeMs: 15_000,
+    }),
     setSearchHost: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:fleet:search-host:set",
       tag: WS_METHODS.mtalkSearchHostSet,

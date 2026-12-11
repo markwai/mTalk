@@ -3285,19 +3285,90 @@ it.live(
         yield* linkTo(a.links, b, "full-access");
         yield* createThread(a, laptopRepo);
 
-        // 1. Pre-fence cancel during phase: "cloning" clears handoff cleanly.
+        // 1. Pre-fence cancel with keepMessage: true during phase: "cloning" preserves the carried
+        // message in failed state (never dropping attachments) so mobile can immediately retry.
         const started = yield* a.handoff.start(
-          { threadId, environmentId: box.environmentId, autoClone: true },
+          {
+            threadId,
+            environmentId: box.environmentId,
+            autoClone: true,
+            message: {
+              messageId: MessageId.make("message:cancel-keep"),
+              text: "Keep me on cancel.",
+              attachments: [],
+              modelSelection,
+            },
+          },
           { canAutoClone: true },
         );
         expect(started).toMatchObject({ state: "departing", phase: "cloning" });
         yield* Deferred.await(cloneStarted);
-        yield* a.handoff.cancel({ threadId, handoffId: started.handoffId });
-        expect(
-          (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff,
-        ).toBeUndefined();
+        yield* a.handoff.cancel({ threadId, handoffId: started.handoffId, keepMessage: true });
+        const afterKeepCancel = yield* a.orchestrator.getThreadProjection(threadId);
+        expect(afterKeepCancel.thread.handoff).toMatchObject({
+          state: "failed",
+          lastError: "Move cancelled.",
+          message: { text: "Keep me on cancel." },
+        });
+        // Clear message via take-back cancel.
+        yield* a.handoff.cancel({
+          threadId,
+          handoffId: started.handoffId,
+          messageId: MessageId.make("message:cancel-keep"),
+        });
 
-        // 2. Failed auto-clone with carried message holds the message; retry RPC lands it once target recovers.
+        // 2. Atomic confirmingImport fence rejects cancellation once import is underway.
+        const fencedHandoffId = "handoff-fenced-1";
+        yield* a.orchestrator.dispatch({
+          type: "thread.handoff.update",
+          commandId: CommandId.make("command:handoff:fence-setup"),
+          threadId,
+          expected: "failed",
+          handoff: {
+            state: "departing",
+            handoffId: fencedHandoffId,
+            environmentId: box.environmentId,
+            label: box.label,
+            confirmingImport: true,
+          },
+        });
+        expect(
+          yield* a.handoff.cancel({ threadId, handoffId: fencedHandoffId }).pipe(Effect.flip),
+        ).toMatchObject({ reason: "refused" });
+        expect(
+          yield* a.handoff
+            .cancel({ threadId, handoffId: fencedHandoffId, keepMessage: true })
+            .pipe(Effect.flip),
+        ).toMatchObject({ reason: "refused" });
+        expect(
+          yield* a.orchestrator
+            .dispatch({
+              type: "thread.handoff.update",
+              commandId: CommandId.make("command:handoff:fence-direct-cancel"),
+              threadId,
+              expected: "departing",
+              expectedHandoffId: fencedHandoffId,
+              rejectIfConfirmingImport: true,
+              handoff: null,
+            })
+            .pipe(Effect.flip),
+        ).toBeDefined();
+        yield* a.orchestrator.dispatch({
+          type: "thread.handoff.update",
+          commandId: CommandId.make("command:handoff:fence-reset"),
+          threadId,
+          expected: "departing",
+          expectedHandoffId: fencedHandoffId,
+          handoff: {
+            state: "failed",
+            handoffId: fencedHandoffId,
+            environmentId: box.environmentId,
+            label: box.label,
+            lastError: "reset",
+          },
+        });
+
+        // 3. Failed auto-clone with carried message holds the message; retry RPC lands it once target recovers.
         ensureOutcome = "fail";
         const failedStart = yield* a.handoff.start(
           {

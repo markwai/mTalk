@@ -114,6 +114,7 @@ const HandoffEnsureRepoTool = Tool.make("mtalk_handoff_ensure_repo", {
     repository: TrimmedNonEmptyString,
     remoteUrl: TrimmedNonEmptyString,
     title: Schema.optionalKey(TrimmedNonEmptyString),
+    poll: Schema.optionalKey(Schema.Boolean),
   }),
   success: FleetEnsureRepoResult,
   failure: OrchestratorMcpFailure,
@@ -132,7 +133,7 @@ export function isSafeHandoffCloneUrl(rawUrl: string): boolean {
     return parsed !== null && isLocalLoopbackHost(parsed.hostname);
   }
   if (/^ssh:\/\//i.test(cleaned)) return cloneUrlProtocol(cleaned) === "ssh";
-  return /^[^@/\s]+@(?:\[[^\]@/\s]+\]|[^:/\s[\]]+):(?!\/\/).+$/.test(cleaned);
+  return /^[^-@/\s][^@/\s]*@(?:\[[^\]@/\s]+\]|[^-:/\s[\]][^:/\s[\]]*):(?!\/\/).+$/.test(cleaned);
 }
 
 export const FleetToolkit = Toolkit.make(
@@ -204,7 +205,7 @@ export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {
       }),
     { linkedCallers: "allowed" },
   ),
-  mtalk_handoff_preview_clone: McpToolAccess.reads((input) =>
+  mtalk_handoff_preview_clone: McpToolAccess.readsLinked((input) =>
     Effect.gen(function* () {
       const fleet = yield* requireFleetService;
       return yield* fleet
@@ -234,6 +235,7 @@ export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {
           repository: input.repository,
           remoteUrl: sanitizedUrl,
           wait: false,
+          ...(input.poll === true ? { poll: true } : {}),
           ...(input.title !== undefined ? { title: input.title } : {}),
         })
         .pipe(

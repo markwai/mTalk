@@ -6,6 +6,7 @@ import {
   type ComposerContextRecord,
   type EnvironmentId,
   type EnvironmentMachineKind,
+  type FleetPreviewCloneResult,
   linkOriginIsFenced,
   type MessageId,
   type OrchestrationV2LinkOrigin,
@@ -91,6 +92,7 @@ interface ConnectedMachineFacts {
   readonly movesWithMessage: boolean;
   readonly handoffNoProject?: boolean;
   readonly handoffAutoClone?: boolean;
+  readonly autoClonePreview?: FleetPreviewCloneResult | null;
   readonly cloneBaseDirectory?: string;
   readonly ghqCloneLayout?: boolean;
   readonly activeRepoMatches?: number;
@@ -371,6 +373,19 @@ export function machinePickRows(input: {
         (targetFacts?.activeRepoMatches ?? 0) === 0 &&
         (targetFacts?.archivedRepoMatches ?? 0) <= 1
           ? (() => {
+              const targetPreview = targetFacts?.autoClonePreview;
+              if (targetPreview != null) {
+                return {
+                  repository: input.sourceRepo.repository,
+                  remoteUrl: input.sourceRepo.remoteUrl,
+                  destinationPath: targetPreview.destinationPath,
+                  displayPath: targetPreview.displayPath,
+                  title: input.sourceRepo.title,
+                  ...(targetPreview.archivedHasUsableCheckout === true
+                    ? { restoredArchived: true as const }
+                    : {}),
+                };
+              }
               const base = targetFacts?.cloneBaseDirectory?.trim() || "~/mTalk";
               const relative = getCloneDirectoryPath(
                 input.sourceRepo.remoteUrl,

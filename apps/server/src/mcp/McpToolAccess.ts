@@ -406,6 +406,29 @@ export const writesEnvironment = <P, A, E, R>(
 };
 
 /**
+ * Linked-only read guard for handoff inspection tools.
+ */
+export const readsLinked = <P, A, E, R>(handle: (params: P) => Effect.Effect<A, E, R>) => {
+  const check: Effect.Effect<
+    void,
+    OrchestratorMcpFailure,
+    McpInvocationContext.McpInvocationContext
+  > = McpInvocationContext.McpInvocationContext.pipe(
+    Effect.flatMap((scope) =>
+      scope.client?.linked === true
+        ? Effect.void
+        : Effect.fail(
+            new OrchestratorMcpFailure({
+              code: "capability_denied",
+              message: "This tool is only callable by a linked environment during thread handoff.",
+            }),
+          ),
+    ),
+  );
+  return declare((params: P) => check.pipe(Effect.flatMap(() => handle(params))), undefined);
+};
+
+/**
  * Linked-only full-access write guard for user-authorized handoff repository setup.
  * Requires the peer link itself to have `full-access` (never limited or read-only links),
  * independent of the moved thread's own Plan/Approval-required modes.

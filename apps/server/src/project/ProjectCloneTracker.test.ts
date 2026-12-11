@@ -410,6 +410,7 @@ describe("ProjectCloneTracker", () => {
 describe("ProjectCloneStart existing checkout reuse", () => {
   function makeStartHarness(options: {
     readonly identity: RepositoryIdentity | null;
+    readonly destinationNonEmpty?: boolean;
     readonly existingProject?: {
       readonly id: ProjectId;
       readonly workspaceRoot: string;
@@ -422,18 +423,20 @@ describe("ProjectCloneStart existing checkout reuse", () => {
       readonly createWorkspaceRootIfMissing?: boolean;
     }> = [];
     const unarchived: Array<ProjectId> = [];
+    const unarchiveCommandIds: Array<string> = [];
     const cloned: Array<string> = [];
+    const destinationNonEmpty = options.destinationNonEmpty ?? true;
     const trackerLayer = ProjectCloneTracker.layer.pipe(
       Layer.provide(
         Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
           prepareClone: (input, prepareOptions) =>
-            prepareOptions?.allowNonEmptyDestination
+            !destinationNonEmpty || prepareOptions?.allowNonEmptyDestination
               ? Effect.succeed({
                   destinationPath: input.destinationPath,
                   remoteUrl: input.remoteUrl ?? "",
                   cloneUrl: input.remoteUrl ?? "",
                   repository: null,
-                  destinationNonEmpty: true,
+                  destinationNonEmpty,
                 })
               : Effect.fail(
                   new SourceControlRepositoryError({
@@ -515,7 +518,10 @@ describe("ProjectCloneStart existing checkout reuse", () => {
               : Option.none(),
           ),
         update: (input) => {
-          if (input.archived === false) unarchived.push(input.projectId);
+          if (input.archived === false) {
+            unarchived.push(input.projectId);
+            unarchiveCommandIds.push(input.commandId);
+          }
           return Effect.succeed(
             mockProject({
               id: input.projectId,
@@ -549,7 +555,7 @@ describe("ProjectCloneStart existing checkout reuse", () => {
           }),
       }),
     );
-    return { layer, created, unarchived, cloned };
+    return { layer, created, unarchived, unarchiveCommandIds, cloned };
   }
 
   it.effect("points to an existing checkout of the same repo without cloning", () =>
@@ -796,7 +802,9 @@ describe("ProjectCloneStart existing checkout reuse", () => {
           );
         }).pipe(Effect.provide(harness.layer));
 
-        expect(error.message).toBe("Destination path already contains a different repository.");
+        expect(error.message).toBe(
+          `${dir} already contains a different repository. Move it or change the clone folder in Settings.`,
+        );
         expect(harness.created).toEqual([]);
         expect(harness.cloned).toEqual([]);
       }),
@@ -911,5 +919,64 @@ describe("ProjectCloneStart existing checkout reuse", () => {
         expect(harness.created).toEqual([]);
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect(
+    "unarchives an archived project with a fresh commandId after re-cloning a deleted folder",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-reclone-archived-" });
+          const dir = path.join(parent, "pkmn-sleep");
+          const existingId = ProjectId.make("project:archived-deleted-folder");
+
+          const runOnce = () =>
+            Effect.gen(function* () {
+              const harness = makeStartHarness({
+                identity: null,
+                destinationNonEmpty: false,
+                existingProject: {
+                  id: existingId,
+                  workspaceRoot: dir,
+                  archivedAt: "2026-01-02T00:00:00.000Z",
+                },
+              });
+              const { result, snapshot } = yield* Effect.gen(function* () {
+                const start = yield* ProjectCloneStart.makeStart;
+                const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
+                const collected = yield* tracker.stream.pipe(
+                  Stream.takeUntil((clones) => clones[0]?.phase === "done"),
+                  Stream.runCollect,
+                  Effect.forkChild,
+                );
+                yield* Effect.yieldNow;
+                const started = yield* start({
+                  ...startInput,
+                  title: "pkmn-sleep",
+                  remoteUrl: "https://github.com/markwai/pkmn-sleep",
+                  destinationPath: dir,
+                  reuseExistingCheckout: true,
+                });
+                const lists = yield* Fiber.join(collected);
+                const done = lists.at(-1)?.[0] ?? null;
+                return { result: started, snapshot: done };
+              }).pipe(Effect.provide(harness.layer));
+              expect(result.projectId).toBe(existingId);
+              expect(result.existingCheckout).not.toBe(true);
+              expect(snapshot?.phase).toBe("done");
+              expect(harness.cloned).toEqual([dir]);
+              expect(harness.unarchived).toEqual([existingId]);
+              return harness.unarchiveCommandIds[0]!;
+            });
+
+          const firstCommandId = yield* runOnce();
+          const secondCommandId = yield* runOnce();
+          expect(firstCommandId).toContain(`project-clone-done:${existingId}:`);
+          expect(secondCommandId).toContain(`project-clone-done:${existingId}:`);
+          expect(firstCommandId).not.toBe(secondCommandId);
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
   );
 });

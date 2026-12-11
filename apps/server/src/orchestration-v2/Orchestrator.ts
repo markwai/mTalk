@@ -11373,7 +11373,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // cancellation is rejected atomically under the dispatch lock.
       if (
         current === "departing" &&
-        next === null &&
+        (next === null || command.rejectIfConfirmingImport === true) &&
         thread.handoff?.state === "departing" &&
         thread.handoff.confirmingImport === true
       ) {

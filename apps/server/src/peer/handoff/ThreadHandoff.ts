@@ -177,6 +177,8 @@ export class ThreadHandoff extends Context.Service<
       /** Only while this is still the move waiting; a newer one is left alone. */
       readonly handoffId?: string | undefined;
       readonly messageId?: MessageId | undefined;
+      /** Preserve a departing move's carried message in `failed` state so mobile can retry it. */
+      readonly keepMessage?: boolean | undefined;
     }) => Effect.Effect<void, ThreadHandoffError>;
     /**
      * Makes a thread that was moved here an ordinary thread of this environment, for a user
@@ -453,6 +455,7 @@ const make = Effect.gen(function* () {
     handoff: OrchestrationV2ThreadHandoff | null,
     step: string,
     acceptRequestId?: TurnItemId,
+    rejectIfConfirmingImport?: boolean,
   ) =>
     threads
       .dispatch({
@@ -463,6 +466,7 @@ const make = Effect.gen(function* () {
         threadId,
         expected: from?.state ?? null,
         ...(from === null ? {} : { expectedHandoffId: from.handoffId }),
+        ...(rejectIfConfirmingImport === true ? { rejectIfConfirmingImport: true } : {}),
         handoff,
         ...(acceptRequestId === undefined ? {} : { acceptRequestId }),
       })
@@ -683,6 +687,9 @@ const make = Effect.gen(function* () {
         };
         return {
           projectId: null,
+          // Keep projectSelectionRequired for older clients that do not understand autoClone;
+          // updated clients bypass project selection whenever autoClone is present.
+          projectSelectionRequired: true,
           reason: null,
           autoClone,
         } as const;
@@ -1025,6 +1032,7 @@ const make = Effect.gen(function* () {
               repository: cloneSpec.repository,
               remoteUrl: cloneSpec.remoteUrl,
               title: cloneSpec.title,
+              ...(attempt > 0 ? { poll: true } : {}),
             })
             .pipe(Effect.mapError(fromRemote));
           if (step.status !== "cloning") {
@@ -1888,6 +1896,7 @@ const make = Effect.gen(function* () {
               repository: inspected.autoClone.repository,
               remoteUrl: inspected.autoClone.remoteUrl,
               destinationPath: inspected.autoClone.destinationPath,
+              displayPath: inspected.autoClone.displayPath,
               title: inspected.autoClone.title,
               ...(inspected.autoClone.restoredArchived === true
                 ? { restoredArchived: true as const }
@@ -2134,11 +2143,31 @@ const make = Effect.gen(function* () {
         });
       }
       // A device acting on the move it shows must not end a newer one.
+      // When mobile cancels a cloning move that carries a message, preserve the message in
+      // `failed` state (atomically fenced against `confirmingImport`) so attachments stay intact
+      // and the user can immediately tap Retry move.
+      const nextHandoff: OrchestrationV2ThreadHandoff | null =
+        handoff.state === "departing" && input.keepMessage === true && handoff.message !== undefined
+          ? {
+              state: "failed",
+              handoffId: handoff.handoffId,
+              environmentId: handoff.environmentId,
+              label: handoff.label,
+              ...(handoff.projectId === undefined ? {} : { projectId: handoff.projectId }),
+              ...(handoff.scratch === true ? { scratch: true as const } : {}),
+              ...(handoff.conversationOnly === true ? { conversationOnly: true as const } : {}),
+              ...(handoff.autoClone === undefined ? {} : { autoClone: handoff.autoClone }),
+              message: handoff.message,
+              lastError: "Move cancelled.",
+            }
+          : null;
       yield* setHandoff(
         input.threadId,
         { state: handoff.state, handoffId: input.handoffId ?? handoff.handoffId },
-        null,
+        nextHandoff,
         "cancel",
+        undefined,
+        handoff.state === "departing",
       );
       if (handoff.state === "departing") {
         // Interrupt only this move's local fiber; leave any shared clone on target untouched.

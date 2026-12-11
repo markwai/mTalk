@@ -819,7 +819,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                 ? requireCloneReady.pipe(
                     Effect.as({
                       worktreePath: worktreePath ?? null,
-                      branch: null,
+                      branch: input.branch ?? null,
                       undo: Effect.void,
                     }),
                   )

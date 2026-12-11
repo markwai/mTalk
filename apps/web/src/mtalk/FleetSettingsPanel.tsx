@@ -69,6 +69,7 @@ export function FleetSettingsPanel() {
   const ensureRepo = useAtomCommand(mtalkFleetEnvironment.ensureRepo, { reportFailure: false });
 
   const [status, setStatus] = useState<FleetStatusResult | null>(null);
+  const [loadedEnvironmentId, setLoadedEnvironmentId] = useState<EnvironmentId | null>(null);
   const [repoList, setRepoList] = useState<FleetListReposResult | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -104,10 +105,16 @@ export function FleetSettingsPanel() {
           setDefaultCloneRoot(s.value.config.defaultCloneRoot);
           setCloneRootEdited(false);
           setSyncIntervalSec(String(s.value.config.syncIntervalSeconds));
+        } else {
+          setStatus(null);
+          setCloneRootEdited(false);
         }
+        setLoadedEnvironmentId(activeEnvironmentId);
         if (r._tag === "Success") setRepoList(r.value);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoadedEnvironmentId(activeEnvironmentId);
+      });
     return () => {
       cancelled = true;
     };
@@ -116,9 +123,15 @@ export function FleetSettingsPanel() {
   const triggerRefresh = () => setRefreshTick((tick) => tick + 1);
 
   if (!activeEnvironmentId) return null;
-  const isSearchHost = status?.isSearchHost === true;
+  const loadingStatus = loadedEnvironmentId !== activeEnvironmentId;
+  const isSearchHost = !loadingStatus && status?.isSearchHost === true;
+  const rawBaseDir = activeEnvironment?.serverConfig?.settings.addProjectBaseDirectory.trim() ?? "";
   const inheritedCloneRoot =
-    activeEnvironment?.serverConfig?.settings.addProjectBaseDirectory.trim() || "~/mTalk";
+    rawBaseDir.length === 0
+      ? "~/mTalk"
+      : rawBaseDir === "~" || rawBaseDir.startsWith("~/") || rawBaseDir.startsWith("/")
+        ? rawBaseDir
+        : `~/${rawBaseDir}`;
 
   const showSaveError = (err: unknown) =>
     toastManager.add({
@@ -336,7 +349,10 @@ export function FleetSettingsPanel() {
             <Select
               value={activeEnvironmentId}
               onValueChange={(value) => {
-                if (value) setSelectedEnvironmentId(value as EnvironmentId);
+                if (value) {
+                  setSelectedEnvironmentId(value as EnvironmentId);
+                  setCloneRootEdited(false);
+                }
               }}
             >
               <SelectTrigger size="sm" className="w-56" aria-label={gt`Machine`}>
@@ -355,13 +371,19 @@ export function FleetSettingsPanel() {
           </div>
         ) : null}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <label className="space-y-1 text-xs">
-            <span className="font-medium text-muted-foreground">
+          <div className="space-y-1 text-xs">
+            <label
+              htmlFor="fleet-default-clone-root"
+              className="block font-medium text-muted-foreground"
+            >
               <T>Default Clone Root</T>
-            </span>
+            </label>
             <div className="flex items-center gap-1.5">
               <Input
+                id="fleet-default-clone-root"
+                aria-describedby="fleet-default-clone-root-hint"
                 size="sm"
+                disabled={loadingStatus}
                 value={defaultCloneRoot}
                 onChange={(e) => {
                   setDefaultCloneRoot(e.target.value);
@@ -369,7 +391,7 @@ export function FleetSettingsPanel() {
                 }}
                 placeholder={inheritedCloneRoot}
               />
-              {defaultCloneRoot.trim() !== inheritedCloneRoot ? (
+              {!loadingStatus && defaultCloneRoot.trim() !== inheritedCloneRoot ? (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -380,10 +402,13 @@ export function FleetSettingsPanel() {
                 </Button>
               ) : null}
             </div>
-            <span className="block text-2xs text-muted-foreground">
+            <span
+              id="fleet-default-clone-root-hint"
+              className="block text-2xs text-muted-foreground"
+            >
               {gt`Auto-cloned repos on handoff land here (defaults to ${{ path: inheritedCloneRoot }}).`}
             </span>
-          </label>
+          </div>
           {isSearchHost ? (
             <>
               <label className="space-y-1 text-xs">
@@ -439,7 +464,11 @@ export function FleetSettingsPanel() {
               </span>
             )}
           </div>
-          <Button size="sm" disabled={saving} onClick={() => void handleSaveConfig()}>
+          <Button
+            size="sm"
+            disabled={saving || loadingStatus}
+            onClick={() => void handleSaveConfig()}
+          >
             {saving ? gt`Saving…` : gt`Save Fleet Config`}
           </Button>
         </div>

@@ -271,6 +271,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.mtalkFleetUpsertRepo]: "fleet",
   [WS_METHODS.mtalkFleetImportReposJson]: "fleet",
   [WS_METHODS.mtalkFleetEnsureRepo]: "fleet",
+  [WS_METHODS.mtalkFleetPreviewClone]: "fleet",
   [WS_METHODS.mtalkTunnelStatus]: "fleet",
   [WS_METHODS.mtalkTunnelConfigure]: "fleet",
   [WS_METHODS.mtalkTunnelDisconnect]: "fleet",

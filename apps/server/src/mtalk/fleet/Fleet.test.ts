@@ -2923,7 +2923,7 @@ it.effect(
           { cwd: archivedDir },
         );
 
-        const unarchived: Array<ProjectId> = [];
+        const unarchived: Array<{ readonly projectId: ProjectId; readonly commandId: string }> = [];
         const archivedProjectId = ProjectId.make("project:archived-app");
         const identity = {
           canonicalKey: "github.com/acme/app",
@@ -2958,7 +2958,8 @@ it.effect(
             repository: "acme/app",
             remoteUrl: "https://github.com/acme/app.git",
           });
-          expect(preview.displayPath).toBe("~/mTalk/github.com/acme/app");
+          // Usable archived checkout previews its actual workspaceRoot, not the default clone root.
+          expect(preview.destinationPath).toBe(archivedDir);
           expect(preview.archivedProjectId).toBe(archivedProjectId);
           expect(preview.archivedHasUsableCheckout).toBe(true);
 
@@ -2973,7 +2974,17 @@ it.effect(
             workspaceRoot: archivedDir,
             restoredArchived: true,
           });
-          expect(unarchived).toEqual([archivedProjectId]);
+          // Repeated restore generates a distinct commandId so EventSink never silently deduplicates it.
+          const ensuredAgain = yield* fleet.ensureRepo({
+            repository: "acme/app",
+            remoteUrl: "https://github.com/acme/app.git",
+            wait: false,
+          });
+          expect(ensuredAgain.restoredArchived).toBe(true);
+          expect(unarchived).toHaveLength(2);
+          expect(unarchived[0]?.projectId).toBe(archivedProjectId);
+          expect(unarchived[1]?.projectId).toBe(archivedProjectId);
+          expect(unarchived[0]?.commandId).not.toBe(unarchived[1]?.commandId);
         }).pipe(
           Effect.provide(
             Layer.mergeAll(
@@ -2987,7 +2998,9 @@ it.effect(
               Layer.mock(ProjectService.ProjectService)({
                 update: (input) =>
                   Effect.sync(() => {
-                    if (input.archived === false) unarchived.push(input.projectId);
+                    if (input.archived === false) {
+                      unarchived.push({ projectId: input.projectId, commandId: input.commandId });
+                    }
                     return {
                       ...archivedStoreRow,
                       id: archivedProjectId,
@@ -3087,6 +3100,8 @@ it.effect(
           "/tmp/repo",
           "ext::sh -c touch% /tmp/pwn",
           "http://example.com/acme/app.git",
+          "-oProxyCommand=x@host:repo",
+          "git@-oProxyCommand=x:repo",
         ]) {
           expect(
             yield* callAs({ linked: true, access: "full-access" }, badUrl),
@@ -3101,6 +3116,162 @@ it.effect(
           yield* callAs({ linked: true, access: "full-access" }, "https://github.com/acme/app.git"),
         ).toMatchObject({ status: "cloning", repository: "acme/app" });
         expect(ensuredCalls).toEqual(["https://github.com/acme/app.git"]);
+
+        // mtalk_handoff_preview_clone also rejects unlinked callers at handler level.
+        const unlinkedDeps = Layer.mergeAll(
+          fleetMock,
+          Layer.mock(ThreadManagement.ThreadManagementService)({}),
+          Layer.succeed(McpInvocationContext.McpInvocationContext, {
+            environmentId: localEnv,
+            requestNamespace: "test",
+            thread: undefined,
+            client: { sessionId: "sess-1", label: "Local", access: "full-access" },
+            issuedAt: 0,
+            capabilities: new Set(["orchestration" as const]),
+          }),
+        );
+        const previewToolkit = yield* FleetMcpToolkit.FleetToolkit.pipe(
+          Effect.provide(
+            McpToolAccess.HandlersLayer.layer(FleetMcpToolkit.handlersLayer).pipe(
+              Layer.provide(unlinkedDeps),
+            ),
+          ),
+        );
+        const previewDenied = yield* previewToolkit
+          .handle("mtalk_handoff_preview_clone", {
+            repository: "acme/app",
+            remoteUrl: "https://github.com/acme/app.git",
+          })
+          .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(unlinkedDeps));
+        expect(previewDenied.at(-1)?.result).toMatchObject({ code: "capability_denied" });
+      }),
+    ),
+);
+
+it.effect(
+  "ensureRepo poll fails fast on failed clones without retrying, and rejects different-repo path collisions",
+  () =>
+    withServices(
+      Effect.gen(function* () {
+        const failedProjectId = ProjectId.make("project:failed-clone");
+        let retries = 0;
+        const failedSnapshot: ProjectCloneSnapshot = {
+          projectId: failedProjectId,
+          remoteUrl: "https://github.com/acme/private.git",
+          destinationPath: "/Users/me/mTalk/private",
+          repository: null,
+          phase: "failed",
+          stage: "receiving",
+          detail: null,
+          percent: null,
+          startedAt: timestamp(0),
+          endedAt: timestamp(1),
+          error: "Permission denied (publickey).",
+          sequence: 1,
+        };
+        const pollError = yield* Effect.gen(function* () {
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false });
+          return yield* fleet
+            .ensureRepo({
+              repository: "acme/private",
+              remoteUrl: "https://github.com/acme/private.git",
+              wait: false,
+              poll: true,
+            })
+            .pipe(Effect.flip);
+        }).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              Layer.mock(ProjectStore.ProjectStoreV2)({
+                list: () =>
+                  Effect.succeed([
+                    {
+                      projectId: failedProjectId,
+                      title: "private",
+                      workspaceRoot: "/Users/me/mTalk/private",
+                      defaultModelSelection: null,
+                      scripts: [],
+                      createdAt: timestamp(0),
+                      updatedAt: timestamp(0),
+                      archivedAt: null,
+                      deletedAt: null,
+                    } as never,
+                  ]),
+              }),
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) => Effect.succeed(id === failedProjectId ? failedSnapshot : null),
+                retry: () =>
+                  Effect.sync(() => {
+                    retries += 1;
+                    return true;
+                  }),
+              }),
+            ),
+          ),
+        );
+        expect(pollError.message).toContain("Permission denied (publickey).");
+        expect(retries).toBe(0);
+
+        // A running clone for alice/app at /tmp/shared/app must NOT be joined by bob/app.
+        const aliceProjectId = ProjectId.make("project:alice-app");
+        const aliceRunning: ProjectCloneSnapshot = {
+          projectId: aliceProjectId,
+          remoteUrl: "https://github.com/alice/app.git",
+          destinationPath: "/tmp/shared/app",
+          repository: null,
+          phase: "running",
+          stage: "receiving",
+          detail: null,
+          percent: 20,
+          startedAt: timestamp(0),
+          endedAt: null,
+          error: null,
+          sequence: 1,
+        };
+        const collisionError = yield* Effect.gen(function* () {
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false });
+          return yield* fleet
+            .ensureRepo({
+              repository: "bob/app",
+              remoteUrl: "https://github.com/bob/app.git",
+              destinationPath: "/tmp/shared/app",
+              wait: false,
+            })
+            .pipe(Effect.flip);
+        }).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              Layer.mock(ProjectStore.ProjectStoreV2)({
+                list: () =>
+                  Effect.succeed([
+                    {
+                      projectId: aliceProjectId,
+                      title: "app",
+                      workspaceRoot: "/tmp/shared/app",
+                      defaultModelSelection: null,
+                      scripts: [],
+                      createdAt: timestamp(0),
+                      updatedAt: timestamp(0),
+                      archivedAt: null,
+                      deletedAt: null,
+                    } as never,
+                  ]),
+              }),
+              Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                get: (id) => Effect.succeed(id === aliceProjectId ? aliceRunning : null),
+                start: () =>
+                  Effect.fail(
+                    new SourceControlRepositoryError({
+                      provider: SourceControlProviderKind.make("github"),
+                      operation: "cloneRepository",
+                      detail: "Destination already exists.",
+                    }),
+                  ),
+              }),
+            ),
+          ),
+        );
+        expect(collisionError.message).toContain("already being cloned for another repository");
       }),
     ),
 );

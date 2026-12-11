@@ -1259,5 +1259,51 @@ it.effect(
           message: expect.stringMatching(/still being cloned|was not cloned/i),
         });
       }
+
+      // Non-scratch, non-bundle import preserves explicit input.branch when clone is not active.
+      const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        launched: [],
+        linked: true,
+      });
+      let resolvedBranch: string | null | undefined;
+      const importServiceLayer = Layer.mock(ThreadImportService.ThreadImportService)({
+        importThread: (input) =>
+          Effect.gen(function* () {
+            const prepared = input.workspace !== undefined ? yield* input.workspace : undefined;
+            resolvedBranch = prepared?.branch;
+            return {
+              threadId: ThreadId.make("thread:import:branch"),
+              projectId: input.projectId,
+              created: true,
+              runId: null,
+            };
+          }),
+      });
+      const merged = Layer.mergeAll(
+        dependencies,
+        importServiceLayer,
+        Layer.mock(HandoffImport.HandoffImport)({}),
+      );
+      const toolkit = yield* ProjectToolkit.pipe(
+        Effect.provide(
+          McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(merged)),
+        ),
+      );
+      yield* toolkit
+        .handle("t3_thread_import", {
+          source: {
+            environmentId: EnvironmentId.make("elsewhere"),
+            threadId: ThreadId.make("thread-there"),
+            handoffId: "handoff-branch",
+          },
+          projectId,
+          title: "Moved",
+          branch: "feature/keep-me",
+          modelSelection,
+          messages: [],
+        })
+        .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(merged));
+      expect(resolvedBranch).toBe("feature/keep-me");
     }),
 );

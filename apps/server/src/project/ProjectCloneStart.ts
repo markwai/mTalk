@@ -1,3 +1,7 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Fresh commandId UUID on clone completion.
+import * as NodeCrypto from "node:crypto";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Shared synchronous usable-checkout check.
+import * as NodeFS from "node:fs";
 import {
   CommandId,
   OrchestrationDispatchCommandError,
@@ -32,6 +36,19 @@ function sameRepository(identity: RepositoryIdentity, requestedRemoteUrl: string
     existingKey === requestedKey ||
     normalizeGitRemoteUrl(existingUrl) === normalizeGitRemoteUrl(requestedClean)
   );
+}
+
+/**
+ * Requires `.git` plus at least one working-tree entry, excluding bare repos and
+ * clones killed before checkout (which leave only `.git/`).
+ */
+export function hasUsableCheckoutSync(workspaceRoot: string): boolean {
+  try {
+    const entries = NodeFS.readdirSync(workspaceRoot);
+    return entries.includes(".git") && entries.length > 1;
+  } catch {
+    return false;
+  }
 }
 
 export const makeStart = Effect.gen(function* () {
@@ -95,7 +112,9 @@ export const makeStart = Effect.gen(function* () {
             projectService.getById(project.projectId).pipe(
               Effect.flatMap((found) =>
                 projectService.update({
-                  commandId: CommandId.make(`project-clone-done:${project.projectId}`),
+                  commandId: CommandId.make(
+                    `project-clone-done:${project.projectId}:${NodeCrypto.randomUUID()}`,
+                  ),
                   projectId: project.projectId,
                   ...(Option.isSome(found) && found.value.archivedAt !== null
                     ? { archived: false }

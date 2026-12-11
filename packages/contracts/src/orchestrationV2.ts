@@ -219,6 +219,7 @@ const OrchestrationV2ThreadHandoffAutoClone = Schema.Struct({
   repository: TrimmedNonEmptyString,
   remoteUrl: TrimmedNonEmptyString,
   destinationPath: TrimmedNonEmptyString,
+  displayPath: Schema.optionalKey(TrimmedNonEmptyString),
   title: TrimmedNonEmptyString,
   restoredArchived: Schema.optionalKey(Schema.Literal(true)),
 });
@@ -4411,6 +4412,8 @@ const OrchestrationV2InternalCommand = Schema.Union([
     expected: Schema.NullOr(Schema.Literals(["pending", "departing", "departed", "failed"])),
     /** With it, the transition applies only while the thread's move is still this one. */
     expectedHandoffId: Schema.optional(TrimmedNonEmptyString),
+    /** When true, reject the update atomically if `departing` already passed `confirmingImport`. */
+    rejectIfConfirmingImport: Schema.optional(Schema.Boolean),
     handoff: Schema.NullOr(OrchestrationV2ThreadHandoff),
     acceptRequestId: Schema.optional(TurnItemId),
   }),

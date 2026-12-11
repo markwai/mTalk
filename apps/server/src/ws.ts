@@ -3789,6 +3789,8 @@ export const layerWsRpc = (
         [WS_METHODS.mtalkFleetImportReposJson]: (input) =>
           withFleet((fleet) => fleet.importReposJson(input)),
         [WS_METHODS.mtalkFleetEnsureRepo]: (input) => withFleet((fleet) => fleet.ensureRepo(input)),
+        [WS_METHODS.mtalkFleetPreviewClone]: (input) =>
+          withFleet((fleet) => fleet.previewCloneDestination(input)),
         [WS_METHODS.mtalkTunnelStatus]: () => withTunnel((tunnel) => tunnel.status()),
         [WS_METHODS.mtalkTunnelConfigure]: (input) =>
           withTunnel((tunnel) => tunnel.configure(input)).pipe(

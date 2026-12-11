@@ -55,7 +55,7 @@ export function useHandoffProject(
         (project) =>
           project.environmentId === targetId &&
           project.id !== MTALK_APP_PROJECT_ID &&
-          (!conversationOnly || project.archivedAt == null),
+          project.archivedAt == null,
       )
     : [];
   const candidates: ReadonlyArray<ThreadHandoffProjectChoice> =

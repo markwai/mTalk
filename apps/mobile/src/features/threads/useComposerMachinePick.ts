@@ -66,6 +66,7 @@ import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
+import { fleetClonePreviewsAtom } from "../../mtalk/fleetState";
 
 /** Linking on send makes full-access links both ways, so this app needs these on each machine. */
 const LINK_ON_SEND_SCOPES = [AuthAccessWriteScope, ...mcpClientScopes("full-access")];
@@ -189,6 +190,31 @@ export function useComposerMachinePick(input: {
     )
     .map((machine) => machine.environmentId);
   const lists = useAtomValue(peerLinkListsAtom(listed.join("\n")));
+  const sourceRepo = linkedQuery.data?.sourceRepo;
+  const previewIds =
+    asking && sourceRepo !== undefined && !sourceRepo.subdirectory
+      ? candidates
+          .filter(
+            (machine) =>
+              environments.find((env) => env.environmentId === machine.environmentId)?.serverConfig
+                ?.environment.capabilities.threadHandoffAutoClone === true,
+          )
+          .map((machine) => machine.environmentId)
+      : [];
+  const previewKey =
+    previewIds.length > 0 && sourceRepo !== undefined
+      ? JSON.stringify({
+          ids: previewIds,
+          repository: sourceRepo.repository,
+          remoteUrl: sourceRepo.remoteUrl,
+        })
+      : "";
+  const clonePreviews = useAtomValue(fleetClonePreviewsAtom(previewKey));
+  const clonePreviewFor = (environmentId: EnvironmentId) => {
+    const idx = previewIds.indexOf(environmentId);
+    const entry = idx < 0 ? undefined : clonePreviews[idx];
+    return entry !== undefined && entry._tag === "Success" ? entry.value : null;
+  };
   const linkBack = (environmentId: EnvironmentId) => {
     const list = lists[listed.indexOf(environmentId)];
     if (list === undefined || list._tag !== "Success") return undefined;
@@ -240,6 +266,7 @@ export function useComposerMachinePick(input: {
               environment.serverConfig?.environment.capabilities.threadHandoffNoProject === true,
             handoffAutoClone:
               environment.serverConfig?.environment.capabilities.threadHandoffAutoClone === true,
+            autoClonePreview: clonePreviewFor(environment.environmentId),
             ...(config?.settings.addProjectBaseDirectory === undefined
               ? {}
               : { cloneBaseDirectory: config.settings.addProjectBaseDirectory }),

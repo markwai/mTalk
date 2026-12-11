@@ -793,6 +793,50 @@ describe("a held pick as the machines answer it", () => {
       repository: "acme/app",
       displayPath: "~/mTalk/github.com/acme/app",
     });
+    // When target supplies an authoritative Fleet preview, unlinked row uses it over local defaults.
+    const withFleetPreview = machinePickRows({
+      source: {
+        environmentId: laptop,
+        label: "Laptop",
+        machine: "laptop",
+        movesWithMessage: true,
+        handoffAutoClone: true,
+      },
+      linked: [],
+      unlinked: [{ environmentId: box, label: "Box", machine: "server", blocked: null }],
+      machines: new Map([
+        [laptop, "laptop"],
+        [box, "server"],
+      ]),
+      connected: new Map([
+        [
+          box,
+          {
+            movesWithMessage: true,
+            handoffAutoClone: true,
+            autoClonePreview: {
+              destinationPath: "/Volumes/Repos/app",
+              displayPath: "/Volumes/Repos/app",
+            },
+            activeRepoMatches: 0,
+            archivedRepoMatches: 0,
+            providers: null,
+          },
+        ],
+      ]),
+      transferKind: "packable_git",
+      sourceRepo: {
+        repository: "acme/app",
+        remoteUrl: "https://github.com/acme/app.git",
+        title: "app",
+      },
+      canAutoClone: true,
+      provider: { instanceId: ProviderInstanceId.make("codex"), label: "Codex" },
+    });
+    expect(withFleetPreview.find((c) => c.environmentId === box)?.autoClone).toMatchObject({
+      destinationPath: "/Volumes/Repos/app",
+      displayPath: "/Volumes/Repos/app",
+    });
     expect(boxRow.projectSelectionRequired).toBe(false);
     expect(vpsRow.autoClone).toBeUndefined();
     expect(vpsRow.projectSelectionRequired).toBe(true);

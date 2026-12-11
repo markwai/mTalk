@@ -63,14 +63,27 @@ vi.mock("../../state/session", () => ({
 vi.mock("../../state/server", () => ({ serverEnvironment: { updateSettings: {} } }));
 vi.mock("../../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));
 vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: () => mocks.updateSettings,
+  useAtomCommand: (cmd: unknown) =>
+    cmd === "fleet-status" || cmd === "fleet-update-config"
+      ? () => Promise.resolve({ _tag: "Failure" as const })
+      : mocks.updateSettings,
 }));
 vi.mock("../threads/thread-settings-options", () => ({
   RUNTIME_MODE_CHOICES: [],
   withManagedRuntimeModeLimits: (choices: readonly unknown[]) => choices,
 }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
-vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
+vi.mock("../../components/ui/AppText", () => ({
+  AppText: Children,
+  AppTextInput: () => null,
+}));
+vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
+vi.mock("../../mtalk/fleetState", () => ({
+  mtalkFleetEnvironment: {
+    statusCommand: "fleet-status",
+    updateConfig: "fleet-update-config",
+  },
+}));
 vi.mock("../../components/ui/Button", () => ({
   Button: ({
     label,

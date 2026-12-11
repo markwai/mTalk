@@ -25,6 +25,7 @@ export const MTALK_FLEET_WS_METHODS = {
   mtalkFleetUpsertRepo: "mtalk.fleet.upsertRepo",
   mtalkFleetImportReposJson: "mtalk.fleet.importReposJson",
   mtalkFleetEnsureRepo: "mtalk.fleet.ensureRepo",
+  mtalkFleetPreviewClone: "mtalk.fleet.previewClone",
 } as const;
 
 /**
@@ -211,6 +212,8 @@ export type FleetImportReposJsonResult = typeof FleetImportReposJsonResult.Type;
 
 export const FleetEnsureRepoInput = Schema.Struct({
   wait: Schema.optionalKey(Schema.Boolean),
+  /** When true, inspect an in-flight clone without restarting failed or cancelled attempts. */
+  poll: Schema.optionalKey(Schema.Boolean),
   /** Catalog key (`owner/repo` for GitHub, otherwise `host/owner/repo`) or git URL. */
   repository: TrimmedNonEmptyString,
   remoteUrl: Schema.optionalKey(TrimmedNonEmptyString),

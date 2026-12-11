@@ -89,11 +89,9 @@ export function useThreadHandoffBannerItem(
   const gt = useGT();
   const navigate = useNavigate();
   const cancelQueued = useCancelQueuedMove();
-  const retryMove = useAtomCommand(threadHandoffEnvironment.retry, { reportFailure: false });
   const adopt = useAtomCommand(threadHandoffEnvironment.adopt, { reportFailure: false });
   const [adopting, setAdopting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [retrying, setRetrying] = useState(false);
   const connected = useConnectedEnvironmentIds();
   const dismissed = useAtomValue(dismissedThreadHandoffsAtom);
   const canMove = useAtomValue(
@@ -229,7 +227,7 @@ export function useThreadHandoffBannerItem(
           variant: "info",
           icon,
           title: gt`Cloning ${{ repo: handoff.autoClone.title }} on ${{ machine }}…`,
-          description: handoff.autoClone.destinationPath,
+          description: handoff.autoClone.displayPath ?? handoff.autoClone.destinationPath,
           ...(canCancelClone
             ? {
                 actions: (
@@ -317,53 +315,22 @@ export function useThreadHandoffBannerItem(
         icon: <TriangleAlertIcon />,
         title: gt`Could not move to ${{ machine }}`,
         description: handoff.lastError,
-        // A move that carried a message is retried by sending it again from the composer once
-        // taken back; while still held on the server, offer a direct retry button.
-        ...(canMove && handoff.message !== undefined
+        // A move that carried a message is retried by sending it again from the composer.
+        ...(canMove && !failedMoveRetriedBySending(handoff)
           ? {
               actions: (
                 <Button
                   size="xs"
                   variant="ghost"
-                  disabled={retrying}
-                  onClick={() => {
-                    setRetrying(true);
-                    void retryMove({
-                      environmentId: shell.environmentId,
-                      input: { threadId: shell.id, handoffId: handoff.handoffId },
-                    }).then((result) => {
-                      setRetrying(false);
-                      if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-                      const error = squashAtomCommandFailure(result);
-                      toastManager.add(
-                        stackedThreadToast({
-                          type: "error",
-                          title: gt`Could not retry the move`,
-                          ...(error instanceof Error ? { description: error.message } : {}),
-                        }),
-                      );
-                    });
-                  }}
+                  onClick={() =>
+                    openThreadHandoffDialog(scopeThreadRef(shell.environmentId, shell.id))
+                  }
                 >
-                  {gt`Retry move`}
+                  {gt`Try again`}
                 </Button>
               ),
             }
-          : canMove && !failedMoveRetriedBySending(handoff)
-            ? {
-                actions: (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    onClick={() =>
-                      openThreadHandoffDialog(scopeThreadRef(shell.environmentId, shell.id))
-                    }
-                  >
-                    {gt`Try again`}
-                  </Button>
-                ),
-              }
-            : {}),
+          : {}),
         dismissLabel: gt`Dismiss`,
         onDismiss: () =>
           appAtomRegistry.set(
