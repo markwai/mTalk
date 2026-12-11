@@ -160,6 +160,11 @@ function AccountRow({
             {state?.creditBalance ? (
               <span>{gt`${{ balance: formatUsageNumber(state.creditBalance, locale) }} credits`}</span>
             ) : null}
+            {state?.keptForFable ? (
+              <span className="text-warning">
+                <T>Kept for Fable</T>
+              </span>
+            ) : null}
           </div>
           {statusLabel ? (
             <p

@@ -1,4 +1,5 @@
 import { HubAccountsButton } from "../../mtalk/usage/HubAccounts";
+import { HubRoutingSettings } from "../../mtalk/usage/HubRouting";
 import type { UsageLimitSourceId } from "@t3tools/contracts";
 import { DetectedUsageSources } from "../../mtalk/usage/DetectedSources";
 import type { EnvironmentId, UnifiedSettings } from "@t3tools/contracts";
@@ -96,6 +97,7 @@ export function UsageProviderSettings({
             );
           })
         )}
+        <HubRoutingSettings environmentId={environmentId} readOnly={readOnly} />
       </SettingsSection>
       {adding && !readOnly ? (
         <AddUsageLimitSourceDialog

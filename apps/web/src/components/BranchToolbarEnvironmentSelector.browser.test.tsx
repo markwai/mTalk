@@ -4,7 +4,8 @@ import {
   PrimaryConnectionTarget,
   type ConnectionTarget,
 } from "@t3tools/client-runtime/connection";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { deriveMachineLoad, type MachineLoad } from "@t3tools/client-runtime/mtalk/fleetMachines";
+import { CALM_HOST_PRESSURE, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   catalogEntries: null as null | Atom.Writable<{
     readonly entries: ReadonlyMap<EnvironmentId, { readonly target: ConnectionTarget }>;
   }>,
+  machineLoads: null as null | Atom.Writable<ReadonlyMap<EnvironmentId, MachineLoad>>,
 }));
 
 vi.mock(import("~/state/server"), async () => {
@@ -47,6 +49,22 @@ vi.mock(import("~/connection/catalog"), async () => {
       catalogValueAtom: mocks.catalogEntries,
     },
   } as never;
+});
+
+vi.mock(import("~/mtalk/machines/machineLoadAtom"), async () => {
+  const { Atom } = await import("effect/reactivity");
+  const { OFFLINE_MACHINE_LOAD } = await import("@t3tools/client-runtime/mtalk/fleetMachines");
+  mocks.machineLoads = Atom.make<ReadonlyMap<EnvironmentId, MachineLoad>>(new Map());
+  const emptyLoadAtom = Atom.make<MachineLoad>(OFFLINE_MACHINE_LOAD);
+  const loadById = Atom.family((environmentId: EnvironmentId) =>
+    Atom.make((get) => get(mocks.machineLoads!).get(environmentId) ?? OFFLINE_MACHINE_LOAD),
+  );
+  return {
+    machineLoad: {
+      loadAtom: (environmentId: EnvironmentId | null | undefined) =>
+        environmentId == null ? emptyLoadAtom : loadById(environmentId),
+    },
+  };
 });
 
 vi.mock(import("~/state/use-atom-command"), () => ({
@@ -196,6 +214,30 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
       [STUDIO, { target: remoteStudio }],
     ]),
   });
+  // Seed distinct connected loads up front (with VPS left offline) so held-pick, auto-balance, and offline guards are non-vacuous.
+  registry.set(
+    mocks.machineLoads!,
+    new Map<EnvironmentId, MachineLoad>([
+      [
+        PRIMARY,
+        deriveMachineLoad({
+          connected: true,
+          activeThreads: 1,
+          pressure: undefined,
+          supportsHostPressure: true,
+        }),
+      ],
+      [
+        STUDIO,
+        deriveMachineLoad({
+          connected: true,
+          activeThreads: 3,
+          pressure: { ...CALM_HOST_PRESSURE, cpu: "elevated" },
+          supportsHostPressure: true,
+        }),
+      ],
+    ]),
+  );
 
   const environments: readonly EnvironmentOption[] = [
     {
@@ -212,9 +254,16 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
       machine: "laptop",
       isPrimary: false,
     },
+    {
+      environmentId: VPS,
+      projectId: ProjectId.make("project-vps"),
+      label: "VPS",
+      machine: "server",
+      isPrimary: false,
+    },
   ];
 
-  // A held remote pick while options are still loading (rows: null) must not mislabel the remote machine as Here.
+  // A held remote pick while options are still loading (rows: null) must show the destination's load tone and never mislabel it as Here.
   await using screen = await render(
     <RegistryContext.Provider value={registry}>
       <BranchToolbarEnvironmentSelector
@@ -240,8 +289,14 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
 
   const trigger = screen.getByRole("combobox", { name: /^Run on:/ });
   await expect.poll(() => trigger.element().textContent?.trim()).toBe("M2 MacBook Pro");
+  expect(
+    trigger
+      .element()
+      .querySelector("[data-machine-load-tone]")
+      ?.getAttribute("data-machine-load-tone"),
+  ).toBe("busy");
 
-  // Conversely, a held pick back to this machine while rows are null must still label it Here.
+  // Conversely, a held pick back to this machine while rows are null must still label it Here with its own load tone.
   await screen.rerender(
     <RegistryContext.Provider value={registry}>
       <BranchToolbarEnvironmentSelector
@@ -264,8 +319,14 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
     </RegistryContext.Provider>,
   );
   await expect.poll(() => trigger.element().textContent?.trim()).toBe("Mark's MacBook ProHere");
+  expect(
+    trigger
+      .element()
+      .querySelector("[data-machine-load-tone]")
+      ?.getAttribute("data-machine-load-tone"),
+  ).toBe("active");
 
-  // Auto balance must suppress Here even when the fallback environmentId is the client host.
+  // Auto balance must suppress both Here and the load dot even while the fallback environmentId is connected.
   await screen.rerender(
     <RegistryContext.Provider value={registry}>
       <BranchToolbarEnvironmentSelector
@@ -279,4 +340,47 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
     </RegistryContext.Provider>,
   );
   await expect.poll(() => trigger.element().textContent?.trim()).toBe("Auto balance");
+  expect(trigger.element().querySelector("[data-machine-load-tone]")).toBeNull();
+
+  // Connected machines show their load tone, pill summary, and accessible option description; offline machines stay blank.
+  await screen.rerender(
+    <RegistryContext.Provider value={registry}>
+      <BranchToolbarEnvironmentSelector
+        size="xs"
+        envLocked={false}
+        environmentId={PRIMARY}
+        availableEnvironments={environments}
+        onEnvironmentChange={vi.fn()}
+      />
+    </RegistryContext.Provider>,
+  );
+  await expect
+    .poll(() =>
+      trigger
+        .element()
+        .querySelector("[data-machine-load-tone]")
+        ?.getAttribute("data-machine-load-tone"),
+    )
+    .toBe("active");
+
+  await trigger.click();
+  await expect
+    .poll(() =>
+      page
+        .getByRole("option")
+        .elements()
+        .map((element) => element.getAttribute("aria-description")),
+    )
+    .toEqual(["1 running · Calm", "3 running · CPU elevated", null]);
+  expect(
+    page
+      .getByRole("option")
+      .elements()
+      .map(
+        (element) =>
+          element
+            .querySelector("[data-machine-load-tone]")
+            ?.getAttribute("data-machine-load-tone") ?? null,
+      ),
+  ).toEqual(["active", "busy", null]);
 });

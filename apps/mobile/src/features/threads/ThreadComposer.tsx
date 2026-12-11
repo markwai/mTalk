@@ -88,6 +88,7 @@ import {
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineLoadDot } from "../../mtalk/MachineLoadSummary";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import {
   composerStripAttachments,
@@ -145,6 +146,7 @@ const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 
 /** The machine chip beside the model control: where the thread runs, or where it moves next. */
 export interface ComposerMachineChipModel {
+  readonly environmentId?: EnvironmentId | null;
   readonly label: string;
   readonly machine: EnvironmentMachineKind;
   /** A machine held for the next message, shown in place of the thread's own. */
@@ -770,6 +772,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               {machineChip.offline ? (
                 <View className="absolute -right-1 -top-1">
                   <ConnectionStatusDot state="error" pulse={false} size={6} />
+                </View>
+              ) : machineChip.environmentId ? (
+                <View className="absolute -right-1 -top-1">
+                  <MachineLoadDot environmentId={machineChip.environmentId} size={6} />
                 </View>
               ) : null}
             </View>

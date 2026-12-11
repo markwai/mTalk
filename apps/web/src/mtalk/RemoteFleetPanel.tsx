@@ -35,6 +35,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { EnvironmentHereBadge } from "../components/EnvironmentName";
+import { MachineLoadPill } from "./machines/MachineLoadIndicator";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Switch } from "../components/ui/switch";
@@ -1260,6 +1261,7 @@ export function RemoteFleetPanel() {
                               environmentId={env.environmentId}
                               alwaysShowWhenSingle
                             />
+                            <MachineLoadPill environmentId={env.environmentId} />
                           </p>
                           <p className="truncate font-mono text-2xs text-muted-foreground">
                             {bestEndpoint

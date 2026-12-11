@@ -26,6 +26,7 @@ export const UsageHubAccountState = Schema.Struct({
   cooldownUntil: Schema.optional(IsoDateTime),
   observedAt: Schema.optional(IsoDateTime),
   creditBalance: Schema.optional(Schema.String),
+  keptForFable: Schema.optional(Schema.Boolean),
   windows: ForwardCompatibleArray(HubWindow),
 });
 export type UsageHubAccountState = typeof UsageHubAccountState.Type;
@@ -34,6 +35,9 @@ export const MTALK_USAGE_WS_METHODS = {
   mtalkUsageGather: "mtalk.usage.gather",
   mtalkHubAccountsList: "mtalk.usage.hubAccounts.list",
   mtalkHubAccountsCommand: "mtalk.usage.hubAccounts.command",
+  mtalkHubRoutingGet: "mtalk.usage.hubRouting.get",
+  mtalkHubRoutingSave: "mtalk.usage.hubRouting.save",
+  mtalkHubRoutingRun: "mtalk.usage.hubRouting.run",
   mtalkUsageDetect: "mtalk.usage.detect",
   mtalkUsageAddDetected: "mtalk.usage.addDetected",
 } as const;

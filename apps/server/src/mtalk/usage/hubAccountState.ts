@@ -19,6 +19,7 @@ export const hubAuthFileFields = {
   unavailable: Schema.optional(Schema.Unknown),
   cooldowns: Schema.optional(Schema.Unknown),
   quota: Schema.optional(Schema.Unknown),
+  model_quotas: Schema.optional(Schema.Unknown),
 };
 const StateInput = Schema.Struct({
   id: Schema.String,
@@ -101,6 +102,75 @@ export function cooldownEnd(value: unknown): string | undefined {
     }
   }
   return ends.toSorted().at(-1);
+}
+
+function sortedQuotaCandidates(
+  quotaRaw: unknown,
+  modelQuotasRaw: unknown,
+): ReadonlyArray<typeof Quota.Type> {
+  const candidates: Array<{ readonly quota: typeof Quota.Type; readonly observedMs: number }> = [];
+  const push = (raw: unknown) => {
+    const parsed = Option.getOrUndefined(decodeQuota(raw));
+    if (!parsed || Object.keys(parsed.signals).length === 0) return;
+    const ms = parsed.observed_at ? Date.parse(parsed.observed_at) : Number.NEGATIVE_INFINITY;
+    candidates.push({
+      quota: parsed,
+      observedMs: Number.isFinite(ms) ? ms : Number.NEGATIVE_INFINITY,
+    });
+  };
+  push(quotaRaw);
+  if (modelQuotasRaw && typeof modelQuotasRaw === "object" && !Array.isArray(modelQuotasRaw)) {
+    for (const value of Object.values(modelQuotasRaw)) {
+      push(value);
+    }
+  }
+  candidates.sort((left, right) => right.observedMs - left.observedMs);
+  return candidates.map((entry) => entry.quota);
+}
+
+const MIN_WEEKLY_WINDOW_MINUTES = 24 * 60;
+
+function extractWeeklyFromQuota(
+  quota: typeof Quota.Type,
+): { readonly resetMs: number; readonly usedFraction: number } | null {
+  const signals = new Map(Object.entries(quota.signals).map(([k, v]) => [k.toLowerCase(), v]));
+  const claudeReset = Number(signals.get("anthropic-ratelimit-unified-7d-reset"));
+  if (Number.isFinite(claudeReset) && claudeReset > 0) {
+    const util = Number(signals.get("anthropic-ratelimit-unified-7d-utilization") ?? 0);
+    return {
+      resetMs: claudeReset * 1000,
+      usedFraction: Number.isFinite(util) ? Math.min(1, Math.max(0, util)) : 0,
+    };
+  }
+  const codexWindows: Array<{ minutes: number; resetMs: number; usedFraction: number }> = [];
+  for (const key of ["primary", "secondary"]) {
+    const minutes = Number(signals.get(`x-codex-${key}-window-minutes`) ?? 0);
+    const resetSec = Number(signals.get(`x-codex-${key}-reset-at`));
+    if (minutes >= MIN_WEEKLY_WINDOW_MINUTES && Number.isFinite(resetSec) && resetSec > 0) {
+      const usedPct = Number(signals.get(`x-codex-${key}-used-percent`) ?? 0);
+      codexWindows.push({
+        minutes,
+        resetMs: resetSec * 1000,
+        usedFraction: Number.isFinite(usedPct) ? Math.min(1, Math.max(0, usedPct / 100)) : 0,
+      });
+    }
+  }
+  if (codexWindows.length === 0) return null;
+  const longest = codexWindows.reduce((best, entry) =>
+    entry.minutes > best.minutes ? entry : best,
+  );
+  return { resetMs: longest.resetMs, usedFraction: longest.usedFraction };
+}
+
+export function extractWeeklyFromAuthFile(account: {
+  readonly quota?: unknown;
+  readonly model_quotas?: unknown;
+}): { readonly resetMs: number; readonly usedFraction: number } | null {
+  for (const quota of sortedQuotaCandidates(account.quota, account.model_quotas)) {
+    const weekly = extractWeeklyFromQuota(quota);
+    if (weekly !== null) return weekly;
+  }
+  return null;
 }
 
 export function hubAccountState(

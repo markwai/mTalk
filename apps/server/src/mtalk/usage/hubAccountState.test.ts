@@ -7,7 +7,11 @@ import { UsageLimitSourceSnapshot, UsageLimitSourceId } from "@t3tools/contracts
 import { makeCliproxyApi } from "../../usage/cliproxyApi.ts";
 import recorded from "./fixtures/auth-files.json" with { type: "json" };
 import recordedError from "./fixtures/quota-error.json" with { type: "json" };
-import { hubAccountState, providerErrorText } from "./hubAccountState.ts";
+import {
+  extractWeeklyFromAuthFile,
+  hubAccountState,
+  providerErrorText,
+} from "./hubAccountState.ts";
 
 const decodeSnapshot = Schema.decodeUnknownSync(UsageLimitSourceSnapshot);
 
@@ -168,4 +172,44 @@ it("carries the Codex workspace and never emits undated or invalidly dated heade
     expect(state.observedAt).toBeUndefined();
     expect(state.windows).toEqual([]);
   }
+});
+
+it("extracts weekly headers newest-first across model_quotas and ignores 5-hour Codex session windows", () => {
+  expect(
+    extractWeeklyFromAuthFile({
+      quota: {
+        observed_at: "2026-12-10T10:00:00Z",
+        signals: {
+          "x-codex-primary-window-minutes": "300",
+          "x-codex-primary-reset-at": "1800000000",
+          "x-codex-primary-used-percent": "99",
+        },
+      },
+    }),
+  ).toBeNull();
+
+  expect(
+    extractWeeklyFromAuthFile({
+      quota: {
+        observed_at: "2026-12-10T12:00:00Z",
+        signals: { "x-unrelated": "1" },
+      },
+      model_quotas: {
+        older: {
+          observed_at: "2026-12-10T10:00:00Z",
+          signals: {
+            "anthropic-ratelimit-unified-7d-reset": "1800000000",
+            "anthropic-ratelimit-unified-7d-utilization": "0.2",
+          },
+        },
+        newer: {
+          observed_at: "2026-12-10T11:00:00Z",
+          signals: {
+            "anthropic-ratelimit-unified-7d-reset": "1800003600",
+            "anthropic-ratelimit-unified-7d-utilization": "0.8",
+          },
+        },
+      },
+    }),
+  ).toEqual({ resetMs: 1_800_003_600_000, usedFraction: 0.8 });
 });

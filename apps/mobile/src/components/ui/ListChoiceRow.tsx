@@ -10,6 +10,7 @@ import { RowPressable } from "./RowPressable";
 
 export function ListChoiceRow(props: {
   readonly label: string;
+  readonly accessibilityLabel?: string;
   readonly leading?: ReactNode;
   readonly description?: string;
   readonly meta?: ReactNode;
@@ -22,7 +23,7 @@ export function ListChoiceRow(props: {
   return (
     <RowPressable
       accessibilityRole="radio"
-      accessibilityLabel={props.label}
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityHint={props.description}
       accessibilityState={{ checked: props.selected, disabled: Boolean(props.disabled) }}
       disabled={props.disabled}

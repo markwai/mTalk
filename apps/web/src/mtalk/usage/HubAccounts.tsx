@@ -7,9 +7,14 @@ import type {
   HubAccount,
   HubAccountsCommand,
   HubAccountsSnapshot,
+  HubRoutingSnapshot,
   HubSignIn,
   UsageLimitSourceId,
 } from "@t3tools/contracts";
+import {
+  hubRoutingReasonLabel,
+  supportsHubRouting,
+} from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import {
   hubAccountConfirmation,
   hubAccountDetails,
@@ -192,12 +197,19 @@ function HubAccounts({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const routingSupported = supportsHubRouting(config);
   const canManage = useAtomValue(usageSourceAtoms.accountCommand.permissionAtom(environmentId));
   const read = useAtomCommand(usageSourceAtoms.accounts, { reportFailure: false });
   const command = useAtomCommand(usageSourceAtoms.accountCommand, { reportFailure: false });
+  const readRouting = useAtomCommand(usageSourceAtoms.hubRoutingGet, { reportFailure: false });
+  const runRouting = useAtomCommand(usageSourceAtoms.hubRoutingRun, { reportFailure: false });
   const [snapshot, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
+  const [routingSnapshot, setRoutingSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const pollingRef = useRef(false);
+  const loadSeqRef = useRef(0);
+  const lastSourceCheckedAtRef = useRef<string | undefined>(undefined);
   const formatTime = useHubTimeFormatter();
   const [blocked, setBlocked] = useState(false);
   const [pollError, setPollError] = useState<string | null>(null);
@@ -207,7 +219,12 @@ function HubAccounts({
   const clockMinute = useNowMinute();
   const now = Date.parse(`${clockMinute}:00Z`);
   const load = useStableCallback(async () => {
-    const result = await read({ environmentId, input: { sourceId } });
+    const seq = ++loadSeqRef.current;
+    const [result, routingResult] = await Promise.all([
+      read({ environmentId, input: { sourceId } }),
+      routingSupported ? readRouting({ environmentId, input: undefined }) : Promise.resolve(null),
+    ]);
+    if (seq !== loadSeqRef.current) return;
     setError(usageCommandError(result, m));
     setBlocked(result._tag !== "Success");
     if (result._tag === "Success") {
@@ -215,11 +232,30 @@ function HubAccounts({
       setSnapshot(result.value);
       setNotice(result.value.notice ?? null);
     }
+    if (routingResult && routingResult._tag === "Success") {
+      setRoutingSnapshot(routingResult.value);
+    }
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the selected hub's live account list when the dialog opens
   useEffect(() => {
     void load();
   }, [load]);
+  const selectedSource = config?.usageLimitSources?.find((source) => source.id === sourceId);
+  const selectedSourceSyncKey = selectedSource
+    ? `${selectedSource.checkedAt}:${(selectedSource.hubAccountStates ?? [])
+        .map((s) => `${s.id}=${s.priority ?? ""}:${s.keptForFable ? 1 : 0}:${s.disabled ? 1 : 0}`)
+        .join(",")}`
+    : undefined;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes account priorities and badges when background routing updates the hub snapshot
+  useEffect(() => {
+    if (lastSourceCheckedAtRef.current === undefined) {
+      lastSourceCheckedAtRef.current = selectedSourceSyncKey;
+      return;
+    }
+    if (selectedSourceSyncKey === lastSourceCheckedAtRef.current || busy) return;
+    lastSourceCheckedAtRef.current = selectedSourceSyncKey;
+    void load();
+  }, [selectedSourceSyncKey, busy, load]);
   const run = useStableCallback(async (input: HubAccountsCommand) => {
     const polling = input.action === "status";
     if (!polling) {
@@ -268,6 +304,22 @@ function HubAccounts({
       revision: account.revision,
       ...(action === "setDisabled" ? { action, disabled } : { action }),
     });
+  const hubRoutingStatus = routingSnapshot?.hubs.find((hub) => hub.sourceId === sourceId);
+  const routingAccountById = new Map(
+    (hubRoutingStatus?.accounts ?? []).map((entry) => [entry.id, entry]),
+  );
+  const triggerRoutingNow = async () => {
+    setBusy(true);
+    setError(null);
+    const result = await runRouting({ environmentId, input: { sourceId } });
+    setBusy(false);
+    if (result._tag === "Success") {
+      setRoutingSnapshot(result.value);
+      await load();
+    } else {
+      setError(usageCommandError(result, m));
+    }
+  };
   return (
     <>
       <DialogHeader>
@@ -303,9 +355,49 @@ function HubAccounts({
               </T>
             </p>
           ) : null}
-          <Button size="xs" variant="ghost" disabled={busy} onClick={() => void load()}>
-            <T>Refresh</T>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="xs" variant="ghost" disabled={busy} onClick={() => void load()}>
+              <T>Refresh</T>
+            </Button>
+            {canManage && routingSupported && hubRoutingStatus?.eligible ? (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void triggerRoutingNow()}
+              >
+                <T>Run routing now</T>
+              </Button>
+            ) : null}
+          </div>
+          {hubRoutingStatus ? (
+            <div className="rounded-lg border px-3 py-2 text-xs space-y-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium">
+                  <T>Routing</T>
+                </span>
+                <span className="text-muted-foreground">
+                  {hubRoutingReasonLabel(hubRoutingStatus.reason, m) ??
+                    (hubRoutingStatus.lastRunAt
+                      ? gt`Last run ${{ time: formatTime(hubRoutingStatus.lastRunAt) }}`
+                      : gt`Ready`)}
+                </span>
+              </div>
+              {hubRoutingStatus.appliedPolicySavedAt ? (
+                <p className="text-3xs text-muted-foreground">
+                  {gt`Policy revision: ${{ time: formatTime(hubRoutingStatus.appliedPolicySavedAt) }}`}
+                </p>
+              ) : null}
+              {hubRoutingStatus.lastError ? (
+                <p className="text-3xs text-destructive">{hubRoutingStatus.lastError}</p>
+              ) : null}
+              {hubRoutingStatus.warnings.map((warning) => (
+                <p key={warning} className="text-3xs text-warning">
+                  {warning}
+                </p>
+              ))}
+            </div>
+          ) : null}
           {snapshot ? (
             <>
               {canManage && !blocked ? (
@@ -371,7 +463,23 @@ function HubAccounts({
                   <p className="break-words text-sm font-medium">{hubAccountName(account)}</p>
                   <p className="text-xs text-muted-foreground">
                     {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
+                    {account.state
+                      ? ` · ${gt`Priority ${{ priority: account.state.priority }}`}`
+                      : ""}
+                    {routingAccountById.get(account.id)
+                      ? ` · ${
+                          routingAccountById.get(account.id)!.matchedTier
+                            ? gt`Tier: ${{ tier: routingAccountById.get(account.id)!.matchedTier! }}`
+                            : gt`Other accounts`
+                        }`
+                      : ""}
                   </p>
+                  {routingAccountById.get(account.id)?.keptForFable ||
+                  account.state?.keptForFable ? (
+                    <p className="text-xs text-warning">
+                      <T>Kept for Fable (non-Fable models route elsewhere)</T>
+                    </p>
+                  ) : null}
                   {hubCooldownCurrent(account, now) ? (
                     <p className="text-xs">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</p>
                   ) : null}

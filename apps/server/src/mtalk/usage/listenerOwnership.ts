@@ -8,8 +8,10 @@ import * as ProcessRunner from "../../processRunner.ts";
 export function linuxListenerOwners(
   tables: readonly string[],
   port: number,
+  options?: { readonly includeIpv6?: boolean },
 ): readonly number[] | undefined {
   const owners = new Set<number>();
+  const includeIpv6 = options?.includeIpv6 === true;
   for (const table of tables) {
     for (const line of table.trim().split("\n").slice(1)) {
       const fields = line.trim().split(/\s+/);
@@ -20,7 +22,8 @@ export function linuxListenerOwners(
         address !== "0100007F" &&
         address !== "00000000" &&
         address !== "00000000000000000000000000000000" &&
-        address !== "0000000000000000FFFF00000100007F"
+        address !== "0000000000000000FFFF00000100007F" &&
+        !(includeIpv6 && address === "00000000000000000000000001000000")
       )
         continue;
       const uid = fields[7];
@@ -31,11 +34,20 @@ export function linuxListenerOwners(
   return owners.size ? [...owners] : undefined;
 }
 
-export function macListenerOwners(output: string, port: number): readonly number[] | undefined {
+export function macListenerOwners(
+  output: string,
+  port: number,
+  options?: { readonly includeIpv6?: boolean },
+): readonly number[] | undefined {
   const owners = new Set<number>();
   let uid: number | undefined;
   let processSeen = false;
-  const addresses = new Set([`127.0.0.1:${port}`, `*:${port}`, `[::ffff:127.0.0.1]:${port}`]);
+  const addresses = new Set([
+    `127.0.0.1:${port}`,
+    `*:${port}`,
+    `[::ffff:127.0.0.1]:${port}`,
+    ...(options?.includeIpv6 === true ? [`[::1]:${port}`] : []),
+  ]);
   for (const line of output.split("\n")) {
     if (line.startsWith("p")) {
       if (!/^p\d+$/.test(line)) return undefined;
@@ -53,7 +65,7 @@ export function macListenerOwners(output: string, port: number): readonly number
 }
 
 const readListenerOwners = Effect.fn("MtalkUsage.listenerOwners")(
-  function* (port: number) {
+  function* (port: number, options?: { readonly includeIpv6?: boolean }) {
     const platform = yield* HostProcess.Platform;
     if (platform === "linux") {
       const fs = yield* FileSystem.FileSystem;
@@ -61,7 +73,7 @@ const readListenerOwners = Effect.fn("MtalkUsage.listenerOwners")(
       const tcp6 = (yield* fs.exists("/proc/net/tcp6"))
         ? yield* fs.readFileString("/proc/net/tcp6")
         : undefined;
-      return linuxListenerOwners(tcp6 === undefined ? [tcp] : [tcp, tcp6], port);
+      return linuxListenerOwners(tcp6 === undefined ? [tcp] : [tcp, tcp6], port, options);
     }
     if (platform !== "darwin") return undefined;
     const runner = yield* ProcessRunner.make();
@@ -79,7 +91,7 @@ const readListenerOwners = Effect.fn("MtalkUsage.listenerOwners")(
       result.stderr.trim()
     )
       return undefined;
-    return macListenerOwners(result.stdout, port);
+    return macListenerOwners(result.stdout, port, options);
   },
   Effect.provide(NodeServices.layer),
   Effect.timeout("12 seconds"),
@@ -87,5 +99,8 @@ const readListenerOwners = Effect.fn("MtalkUsage.listenerOwners")(
 );
 
 export const UsageListenerOwnership = Context.Reference<{
-  readonly owners: (port: number) => Effect.Effect<readonly number[] | undefined>;
+  readonly owners: (
+    port: number,
+    options?: { readonly includeIpv6?: boolean },
+  ) => Effect.Effect<readonly number[] | undefined>;
 }>("mtalk/usage/listenerOwnership", { defaultValue: () => ({ owners: readListenerOwners }) });

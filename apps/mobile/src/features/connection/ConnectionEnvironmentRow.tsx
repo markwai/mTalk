@@ -15,6 +15,7 @@ import { m as resolveMessage } from "../../i18n/messages";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { MachineLoadBadgeContent, useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
@@ -85,6 +86,11 @@ export function ConnectionEnvironmentRow(props: {
     presentation,
   );
   const enabled = props.environment.isEnabled && !unsupported;
+  const { load: machineLoad, summary: machineLoadSummary } = useMobileMachineLoad(
+    enabled && props.environment.connectionState === "connected"
+      ? props.environment.environmentId
+      : null,
+  );
   const statusLabel = connectionStatusLabel(props.environment, m);
   const statusTraceId = enabled ? props.environment.connectionErrorTraceId : null;
   const hasConnectionFailure = enabled && props.environment.connectionError !== null;
@@ -115,11 +121,22 @@ export function ConnectionEnvironmentRow(props: {
     );
   };
 
-  const toggleLabel = props.opensDetails
+  const showMachineLoad =
+    !diagnosis &&
+    enabled &&
+    props.environment.connectionState === "connected" &&
+    !hasConnectionFailure &&
+    statusTraceId === null &&
+    machineLoad.tone !== "offline" &&
+    machineLoadSummary !== null;
+  const baseToggleLabel = props.opensDetails
     ? gt`Manage ${{ environment: props.environment.environmentLabel }}`
     : props.expanded
       ? gt`Collapse details for ${{ environment: props.environment.environmentLabel }}`
       : gt`Expand details for ${{ environment: props.environment.environmentLabel }}`;
+  const toggleLabel = showMachineLoad
+    ? `${baseToggleLabel}, ${machineLoadSummary}`
+    : baseToggleLabel;
 
   return (
     <View className="bg-grouped-card">
@@ -162,6 +179,12 @@ export function ConnectionEnvironmentRow(props: {
                 </Text>
               ) : null}
             </>
+          ) : showMachineLoad ? (
+            <MachineLoadBadgeContent
+              load={machineLoad}
+              summary={machineLoadSummary}
+              showDot={false}
+            />
           ) : statusLabel ? (
             <Text
               className={cn(

@@ -27,6 +27,18 @@ export function createUsageSourceAtoms<R, E>(
       label: "mtalk:usage:accounts:command",
       tag: WS_METHODS.mtalkHubAccountsCommand,
     }),
+    hubRoutingGet: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:usage:hubRouting:get",
+      tag: WS_METHODS.mtalkHubRoutingGet,
+    }),
+    hubRoutingSave: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:usage:hubRouting:save",
+      tag: WS_METHODS.mtalkHubRoutingSave,
+    }),
+    hubRoutingRun: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:usage:hubRouting:run",
+      tag: WS_METHODS.mtalkHubRoutingRun,
+    }),
     setHost: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:usage:host:set",
       tag: WS_METHODS.mtalkUsageHostSet,

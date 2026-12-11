@@ -409,6 +409,7 @@ export function applyServerSettingsPatch(
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     usageAccountOrder: usageAccountOrderPatch,
+    mtalkHubRoutingLocalPolicy: mtalkHubRoutingLocalPolicyPatch,
     mcpServers: mcpServersPatch,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
@@ -508,6 +509,10 @@ export function applyServerSettingsPatch(
   const nextWithReplacementsBase = {
     ...next,
     usageAccountOrder: usageAccountOrderPatch ?? current.usageAccountOrder,
+    mtalkHubRoutingLocalPolicy:
+      mtalkHubRoutingLocalPolicyPatch === undefined
+        ? current.mtalkHubRoutingLocalPolicy
+        : mtalkHubRoutingLocalPolicyPatch,
     favorites,
     providerModelPreferences: nextModelPreferences,
     ...(worktreeCleanupPatch === undefined
