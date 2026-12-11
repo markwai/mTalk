@@ -1,6 +1,6 @@
 # Workstreams
 
-Workstreams help the owner pick a piece of work back up across related agent threads and machines. On web and desktop, a second sidebar view opens Overview with the workstream composer docked beneath it and member threads beside it. On iOS/mobile (Slice 1), a dedicated `Workstreams` tab (slot 2 of the native 5-tab bar) opens the workstreams list, Overview, Ungrouped threads, and move sheet, pushing native Thread and PR screens on tap.
+Workstreams help the owner pick a piece of work back up across related agent threads and machines. On web and desktop, a second sidebar view opens Overview with the workstream composer docked beneath it and member threads beside it. On iOS/mobile, a dedicated `Workstreams` tab (slot 2 of the native 5-tab bar) opens the workstreams list, Goals map (with suggestions and Build a workstream), Overview, Ungrouped threads, and move sheet, pushing native Thread and PR screens on tap.
 
 ## Prior art and decision
 
@@ -64,11 +64,11 @@ The client observes membership, PR state and message activity already present in
 
 Settings → General has a default-on per-device Workstreams switch. Off hides the sidebar switch / mobile tab and palette entries, redirects workstream pages home and stops this device requesting organizer work. Existing chats appear as ordinary threads. Routing and delivery finish on the chat’s Mac, and receipts synchronize across devices. Existing tags remain. Turning it on resumes sorting and brief catch-up.
 
-## Mobile (iOS Slice 1)
+## Mobile (iOS Slices 1 & 2)
 
-Decided 2026-12-10: native mobile shares the pure grouping, evidence/brief, rename, and send-state helpers extracted to `packages/client-runtime/src/mtalk/`, and adds a dedicated `Workstreams` tab in slot 2 (`Chats | Workstreams | PRs/Issues | Usage | Settings`, filling all 5 native tab slots without overflow). Upstream check on 2026-12-10 (`pingdotgg/t3code`): upstream still has no workstream surface on web or mobile (`#15988` remains open for web launch grouping only).
+Decided 2026-12-10: native mobile shares the pure grouping, evidence/brief, rename, send-state, and suggestion-settlement helpers extracted to `packages/client-runtime/src/mtalk/`, and adds a dedicated `Workstreams` tab in slot 2 (`Chats | Workstreams | PRs/Issues | Usage | Settings`, filling all 5 native tab slots without overflow). Upstream check on 2026-12-10 (`pingdotgg/t3code`): upstream still has no workstream surface on web or mobile (`#15988` remains open for web launch grouping only).
 
-Mobile uses a **read + on-demand** sync model (`WorkstreamReader`): while in the foreground it reads statuses, evidence, digests, and briefs from connected Macs without running periodic model-backed auto-placement or brief-rewrite timers on the phone. Writes happen only on demand (first brief when opening a workstream confirmed missing one on the organizer, Refresh, Send, Rename, Move, Settle, and New thread). Tapping waiting threads or PRs pushes the native `Thread` or `PullRequest` screen rather than rendering inline approval cards inside Overview. Slice 2 will add the Goals map, Suggestions, and Build a workstream screens.
+Mobile uses a **read + on-demand** sync model (`WorkstreamReader` + `syncWorkstreamGoals`): while in the foreground it reads statuses, evidence, digests, and briefs from connected Macs without running periodic model-backed auto-placement, goal-labeling, suggestion-rewriting, or brief-rewrite timers on the phone. Opening the `Goals` screen (from the top of the Workstreams list) reads stored goal lines (`label: []`) and stored suggestions (`READ_SUGGESTIONS_INPUT`) on demand from the operable organizer Mac, and renders the hierarchical Goals map (`Goals | Threads | Subagents` segmented control), inline Accept / Edit / Dismiss suggestion actions, and the `Build a workstream` card (plan, editable name/checkboxes/project picker, fixed per-plan send IDs for retry-safe Create, and Discard). Writes happen only on demand (first brief when opening a workstream confirmed missing one on the organizer, Refresh, Send, Rename, Move, Settle, New thread, Accept/Edit/Dismiss suggestion, and Build a workstream). Tapping waiting threads or PRs pushes the native `Thread` or `PullRequest` screen rather than rendering inline approval cards inside Overview.
 
 ## Verification
 

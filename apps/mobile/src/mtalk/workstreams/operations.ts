@@ -10,11 +10,19 @@ import {
 } from "@t3tools/client-runtime/mtalk/workstreamOperations";
 import {
   coveredActivity,
+  goalLinePlan,
   threadKey,
   validWorkstreamName,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
+import {
+  answersSent,
+  READ_SUGGESTIONS_INPUT,
+  receivedSuggestions,
+  settleSuggestion,
+} from "@t3tools/client-runtime/mtalk/workstreamSuggestions";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
   CommandId,
@@ -37,17 +45,21 @@ import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   buildWorkstreamSnapshotMembers,
+  createWorkstreamSyncQueue,
   mergeWorkstreamReceipts,
   resolveWorkstreamMainProjectId,
 } from "./logic";
 import {
   clearPendingWorkstreamTags,
   isWorkstreamsEnabled,
+  mobileSuggestionStore,
+  operableEnvironmentIdsAtom,
   updateWorkstreamStore,
   useWorkstreams,
   workstreamCommands,
   workstreamComposerDraftsAtom,
   workstreamStoreAtom,
+  workstreamsDataAtom,
   type WorkstreamComposerDraft,
 } from "./state";
 
@@ -414,5 +426,138 @@ export function useWorkstreamSend() {
       }),
     }));
     return { ok: true as const, receipt };
+  };
+}
+
+const emptyGoalAttempts = new Map<string, { readonly covers: string; readonly at: number }>();
+const goalsRetryAfter = new Map<string, number>();
+
+async function runGoalsReadOnce(force: boolean) {
+  if (!isWorkstreamsEnabled()) return;
+  const store = appAtomRegistry.get(workstreamStoreAtom);
+  const organizer = store.organizer;
+  const operable = appAtomRegistry.get(operableEnvironmentIdsAtom);
+  if (!organizer || !operable.includes(organizer)) return;
+
+  const now = Date.now();
+  if (force) goalsRetryAfter.clear();
+
+  // Reset stored goal lines / suggestions if organizer switched.
+  if (store.goalLinesOrganizer !== organizer) {
+    updateWorkstreamStore({
+      goalLines: new Map(),
+      goalLinesRead: new Set(),
+      goalLinesOrganizer: organizer,
+    });
+  }
+  if (store.suggestionsOrganizer !== organizer) {
+    updateWorkstreamStore({
+      suggestions: [],
+      suggestionsCovers: null,
+      suggestionsOrganizer: organizer,
+    });
+  }
+
+  // 1. Read stored goal lines in batches (label: [] so mobile never triggers model labeling).
+  if (force || now >= (goalsRetryAfter.get(`g:${organizer}`) ?? 0)) {
+    const localRead = force
+      ? new Set<string>()
+      : new Set(appAtomRegistry.get(workstreamStoreAtom).goalLinesRead);
+    // Drain up to 4 batches (1,200 threads) per pass so large workspaces load without looping.
+    for (let batch = 0; batch < 4; batch += 1) {
+      const liveStore = appAtomRegistry.get(workstreamStoreAtom);
+      if (liveStore.organizer !== organizer) break;
+      const liveData = appAtomRegistry.get(workstreamsDataAtom);
+      const plan = goalLinePlan({
+        threads: liveData.threads,
+        digests: liveStore.digests,
+        lines: liveStore.goalLines,
+        read: localRead,
+        attempts: emptyGoalAttempts,
+        now: Date.now(),
+      });
+      if (plan.read.length === 0) break;
+      const result = await runAtomCommand(
+        appAtomRegistry,
+        workstreamCommands.goals,
+        { environmentId: organizer, input: { read: plan.read, label: [] } },
+        { reportFailure: false, reportDefect: false },
+      );
+      if (appAtomRegistry.get(workstreamStoreAtom).organizer !== organizer) break;
+      if (result._tag !== "Success") {
+        goalsRetryAfter.set(`g:${organizer}`, Date.now() + 60_000);
+        break;
+      }
+      goalsRetryAfter.delete(`g:${organizer}`);
+      for (const ref of plan.read) localRead.add(threadKey(ref));
+      const returnedGoals = result.value.goals;
+      const readBatch = plan.read;
+      updateWorkstreamStore((st) => {
+        if (st.organizer !== organizer) return {};
+        const goalLines = new Map(st.goalLines);
+        for (const line of returnedGoals) goalLines.set(threadKey(line), line);
+        const goalLinesRead = new Set(st.goalLinesRead);
+        for (const ref of readBatch) goalLinesRead.add(threadKey(ref));
+        return { goalLines, goalLinesRead, goalLinesOrganizer: organizer };
+      });
+    }
+  }
+
+  // 2. Read stored suggestions (guarded by answersSent / receivedSuggestions).
+  const liveStore = appAtomRegistry.get(workstreamStoreAtom);
+  if (
+    liveStore.organizer === organizer &&
+    (force ||
+      (liveStore.suggestionsCovers === null && now >= (goalsRetryAfter.get(`s:${organizer}`) ?? 0)))
+  ) {
+    const asked = answersSent();
+    const result = await runAtomCommand(
+      appAtomRegistry,
+      workstreamCommands.suggestions,
+      { environmentId: organizer, input: READ_SUGGESTIONS_INPUT },
+      { reportFailure: false, reportDefect: false },
+    );
+    if (appAtomRegistry.get(workstreamStoreAtom).organizer !== organizer) return;
+    if (result._tag !== "Success") {
+      goalsRetryAfter.set(`s:${organizer}`, Date.now() + 60_000);
+      return;
+    }
+    goalsRetryAfter.delete(`s:${organizer}`);
+    const nextSuggestions = receivedSuggestions(asked, result.value.suggestions);
+    if (!nextSuggestions) return;
+    updateWorkstreamStore((st) =>
+      st.organizer === organizer
+        ? {
+            suggestions: nextSuggestions,
+            suggestionsCovers: result.value.covers,
+            suggestionsOrganizer: organizer,
+          }
+        : {},
+    );
+  }
+}
+
+const goalsReadQueue = createWorkstreamSyncQueue(runGoalsReadOnce);
+
+/**
+ * On-demand read-only sync for Goals & Suggestions on mobile: reads stored goal lines (`label: []`)
+ * and stored suggestions (`READ_SUGGESTIONS_INPUT`) from the operable organizer without triggering
+ * background model calls.
+ */
+export async function syncWorkstreamGoals(force = false) {
+  await goalsReadQueue.trigger(force);
+}
+
+export function useWorkstreamSuggestionSettle() {
+  const resolve = useAtomCommand(workstreamCommands.suggestions, { reportFailure: false });
+  return async (
+    shown: {
+      readonly id: string;
+      readonly name: string;
+      readonly threads: readonly Pick<WorkstreamThread, "environmentId" | "threadId">[];
+    },
+    name?: string,
+  ) => {
+    await settleSuggestion(shown, name, mobileSuggestionStore, (request) => resolve(request));
   };
 }

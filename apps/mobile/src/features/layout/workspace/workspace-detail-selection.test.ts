@@ -27,6 +27,7 @@ const options = {
     "Thread",
     "ThreadFiles",
     "Workstream",
+    "WorkstreamGoals",
     "WorkstreamUngrouped",
     "PullRequest",
     "PullRequestReviewers",

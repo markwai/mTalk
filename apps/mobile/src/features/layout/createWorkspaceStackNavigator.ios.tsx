@@ -285,16 +285,21 @@ function WorkspaceColumns(
   });
   const threadParams = props.detail.findLast((route) => route.name === "Thread")?.params;
   const workstreamRoute = props.detail.findLast(
-    (route) => route.name === "Workstream" || route.name === "WorkstreamUngrouped",
+    (route) =>
+      route.name === "Workstream" ||
+      route.name === "WorkstreamGoals" ||
+      route.name === "WorkstreamUngrouped",
   );
   const selectedWorkstreamName =
-    workstreamRoute?.name === "WorkstreamUngrouped"
-      ? "__ungrouped__"
-      : workstreamRoute?.params &&
-          "name" in workstreamRoute.params &&
-          typeof workstreamRoute.params.name === "string"
-        ? workstreamRoute.params.name
-        : null;
+    workstreamRoute?.name === "WorkstreamGoals"
+      ? "__goals__"
+      : workstreamRoute?.name === "WorkstreamUngrouped"
+        ? "__ungrouped__"
+        : workstreamRoute?.params &&
+            "name" in workstreamRoute.params &&
+            typeof workstreamRoute.params.name === "string"
+          ? workstreamRoute.params.name
+          : null;
   const pullRequestParams = props.detail.findLast(isPullRequestRoute)?.params;
   const selectedPullRequestKey =
     pullRequestParams &&

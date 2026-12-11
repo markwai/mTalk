@@ -29,6 +29,11 @@ import { refreshWorkstreamReader } from "./WorkstreamReader";
 type WorkstreamsListItem =
   | { readonly kind: "banner"; readonly key: string; readonly message: string }
   | {
+      readonly kind: "goals";
+      readonly key: string;
+      readonly suggestionCount: number;
+    }
+  | {
       readonly kind: "section";
       readonly key: string;
       readonly title: string;
@@ -124,6 +129,14 @@ export function WorkstreamsScreen(props: {
     });
   }
 
+  if (!trimmed && data.environments.isReady) {
+    items.push({
+      kind: "goals",
+      key: "header:goals",
+      suggestionCount: data.suggestions.length,
+    });
+  }
+
   const pushSection = (
     key: string,
     title: string,
@@ -181,6 +194,45 @@ export function WorkstreamsScreen(props: {
             {item.message}
           </Text>
         </View>
+      );
+    }
+
+    if (item.kind === "goals") {
+      const selected = selectedName === "__goals__";
+      const suggestionText =
+        item.suggestionCount > 0
+          ? gt`${plural(
+              { count: item.suggestionCount },
+              {
+                one: part`${{ count: item.suggestionCount }} suggestion`,
+                other: part`${{ count: item.suggestionCount }} suggestions`,
+              },
+            )}`
+          : null;
+      return (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={suggestionText ? gt`Goals, ${{ count: suggestionText }}` : gt`Goals`}
+          accessibilityState={{ selected: selected && sidebar }}
+          onPress={() => selectDetail({ name: "WorkstreamGoals", params: undefined })}
+          className={cn(
+            "mx-2 mt-2 min-h-[44px] flex-row items-center justify-between rounded-xl px-3 py-2.5 active:opacity-70",
+            selected && sidebar ? "bg-subtle" : "bg-card border border-border/60",
+          )}
+        >
+          <View className="min-w-0 flex-1 flex-row items-center gap-2.5">
+            <SymbolView name="target" size={17} tintColorClassName="accent-primary" />
+            <View className="min-w-0 flex-1">
+              <Text textRole="body" className="font-t3-medium text-foreground">
+                {gt`Goals`}
+              </Text>
+              <Text textRole="caption" numberOfLines={1} className="text-foreground-muted">
+                {suggestionText ?? gt`Goal map, suggestions & build`}
+              </Text>
+            </View>
+          </View>
+          <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-muted" />
+        </Pressable>
       );
     }
 

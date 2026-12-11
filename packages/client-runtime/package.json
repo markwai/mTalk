@@ -484,6 +484,10 @@
       "types": "./src/mtalk/workstreamChatState.ts",
       "default": "./src/mtalk/workstreamChatState.ts"
     },
+    "./mtalk/workstreamSuggestions": {
+      "types": "./src/mtalk/workstreamSuggestions.ts",
+      "default": "./src/mtalk/workstreamSuggestions.ts"
+    },
     "./mtalk/app": {
       "types": "./src/mtalk/app.ts",
       "default": "./src/mtalk/app.ts"

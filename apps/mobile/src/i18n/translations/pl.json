@@ -6889,6 +6889,7 @@
   "a98430e73239726f": "Dodaj projekt",
   "e80ac53c256085a3": "Pliki",
   "bbf9a49fb1803539": "Uruchom",
+  "e20d7c867c0e1d18": "Cele",
   "85dcd234b10e9c44": "Niepogrupowane wątki",
   "49654d48addaa354": "Przenieś do strumienia pracy",
   "4caaafb5bd6e5556": "Informacje prawne",
@@ -14560,6 +14561,44 @@
   "c52f1198c089d034": "Sprawdź inny port",
   "3fc084d8390c09f1": "Użyj własnego logowania agy tego Maca",
   "3df4102ec32d3e85": "agy nie jest zainstalowane na tym Macu.",
+  "868ae64de04a02d0": "Nieznany komputer",
+  "e4f38b2011f093e0": "Zbuduj strumień pracy",
+  "3003b34df3925477": "Opisz pracę",
+  "39d76f5a08dd7421": "Opisz pracę, którą chcesz zebrać i kontynuować. Istniejące wątki zostaną dołączone, a nowe zaproponowane.",
+  "b21aed43654864d9": "Planowanie…",
+  "38e2fdb2b5a886e6": "Zaplanuj ponownie",
+  "08740fae0a815d59": "Zaplanuj strumień pracy",
+  "576c598c51ea4146": "Nie udało się tego zaplanować. Spróbuj ponownie.",
+  "54d460870b1e99f7": "Nazwa strumienia pracy",
+  "ee96a544c7cb26c0": "Nazwij strumień pracy (maks. 60 znaków)",
+  "7e97407da6015aed": "Użyj 1–60 znaków bez podziałów wiersza i znaków / \\ ? # %. Nazwy \"-\", \"ungrouped\", \".\" i \"..\" są zastrzeżone.",
+  "df8cb821f8ef29b0": "Istniejące wątki do zebrania",
+  "27a6e06e182035ad": ["Teraz w ", ["name"]],
+  "6e877b0f8c1cf78e": "Niepogrupowane",
+  "b1b1f6522676ec58": "Nowe wątki do uruchomienia",
+  "174763114fd866f4": "Komputer i projekt",
+  "4d1635c5e8fbfd87": "Obecnie nie ma połączonych projektów z uprawnieniami zapisu.",
+  "4773a0470f11874d": "Dla tego projektu nie jest jeszcze znany żaden model. Wybierz inny projekt albo najpierw uruchom w nim wątek.",
+  "83415d81aad5dbb9": "Tworzenie…",
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Utwórz strumień pracy",
+        "one": ["Utwórz i uruchom ", ["count"], " wątek"],
+        "few": ["Utwórz i uruchom ", ["count"], " wątki"],
+        "many": ["Utwórz i uruchom ", ["count"], " wątków"],
+        "other": ["Utwórz i uruchom ", ["count"], " wątków"]
+      }
+    ]
+  ],
+  "8da2cb2319c96a81": "Odrzuć",
+  "8920eda0b1c6b019": [
+    "Część operacji nie powiodła się. Utwórz ponownie, aby dokończyć resztę. ",
+    ["refusal"]
+  ],
+  "6d790ed623d41f29": "Część nie została wykonana. Utwórz ponownie, aby dokończyć resztę.",
   "30e6f5c0b7bd99ac": "Nie udało się dostarczyć wiadomości.",
   "5fd3e9d8430ef53c": "W kolejce",
   "d9e1765307098ba6": "Uruchomiono",
@@ -14575,10 +14614,8 @@
   "46aa63b098a60cf3": "Nadal nie udało się połączyć z niektórymi wątkami lub Makami. Możesz spróbować ponownie, gdy będą online.",
   "4e32b887d18eea33": "Zmień nazwę strumienia pracy",
   "d0884051f5eeadfd": "Użycie istniejącej nazwy połączy oba strumienie pracy.",
-  "54d460870b1e99f7": "Nazwa strumienia pracy",
   "c8f1a564df775b96": "Zmień nazwę",
   "35f08996a4099926": "Nieprawidłowa nazwa strumienia pracy",
-  "7e97407da6015aed": "Użyj 1–60 znaków bez podziałów wiersza i znaków / \\ ? # %. Nazwy \"-\", \"ungrouped\", \".\" i \"..\" są zastrzeżone.",
   "b77b6ce08e3342c9": "Nie udało się połączyć z niektórymi wątkami lub Makami. Użyj opcji Ponów zmianę nazwy, gdy wszystkie Maki będą online.",
   "e105f5be5e39710c": ["Połączyć z „", ["name"], "”?"],
   "f87c88d2f1877271": [
@@ -14700,41 +14737,32 @@
   "360aa953c41c21a4": ["Zatwierdzone: ", ["who"]],
   "8e4718c779c60cce": "Dokończone",
   "26ea1bc60a71e117": "Czeka na Ciebie",
-  "51adc105a4a22b7c": "Nie udało się zaktualizować niektórych wątków. Sprawdź, czy ich Mac jest online i zezwala na zmiany.",
-  "23143becbbe47d3b": "Nowy strumień pracy",
-  "ee96a544c7cb26c0": "Nazwij strumień pracy (maks. 60 znaków)",
-  "7265a529f81b9292": "Pasuje do zakończonego strumienia pracy. Przeniesienie doda do niego ten wątek.",
-  "a572364566eafe4b": "Istniejące strumienie pracy",
-  "2e05a64596ce38ab": "Pozostaw poza strumieniami pracy",
-  "3a2e91b0c5961d74": "Pozostaw niepogrupowany i nie przydzielaj automatycznie.",
-  "fb8acbdbeba881fa": "Pozwól regułom go przydzielić",
-  "6e01b8e9f5ac3b6b": "Wyczyść ręczny wybór, aby automatyczne sortowanie mogło go ponownie przydzielić.",
-  "67fe68a54e6c7382": "Brak niepogrupowanych wątków",
-  "75c4df7c7159da78": "Każdy aktywny wątek należy do strumienia pracy.",
-  "d815b00a611c65d3": "Połącz Maka, aby aktualizować strumienie pracy i wysyłać wiadomości.",
-  "fe3dfea022b7eeb1": "Automatyczne sortowanie jest wstrzymane na czas schładzania modelu organizatora.",
-  "403854ff7df0940a": "Nieaktywny",
-  "6280052636db764d": [["title"], " (", ["count"], ")"],
-  "13ddd4b923640c0a": [
+  "a15041b8f737f1c4": "Zaakceptuj",
+  "0bfab656f475e1ba": "Nie udało się przenieść niektórych wątków. Sprawdź, czy ich Mac jest online i zezwala na zmiany.",
+  "9ae56e284156fbb8": ["Dodaj do ", ["name"]],
+  "30d3995d05545b76": "Ten sam projekt",
+  "651d5035564b9875": [
     [
       "count",
       "plural",
       {
-        "one": ["Niepogrupowane wątki, ", ["count"], " wątek"],
-        "other": ["Niepogrupowane wątki, ", ["count"], " wątki"]
+        "one": ["+", ["count"], " zakończony"],
+        "few": ["+", ["count"], " zakończone"],
+        "many": ["+", ["count"], " zakończonych"],
+        "other": ["+", ["count"], " zakończonych"]
       }
     ]
   ],
-  "73ccaf7190cc14f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " w przeglądzie"],
-        "other": [["count"], " w przeglądzie"]
-      }
-    ]
-  ],
+  "380d48f3e9be747f": ["Dalej: ", ["step"]],
+  "e7c5095532619ab5": "Sugerowane",
+  "9fe82cc5ff72fe82": "Zwiń",
+  "73e8b461a9d43596": "Rozwiń",
+  "9a471246c0b75e69": "Subagenty",
+  "dec7852da98a933b": "Połącz Maca, aby wczytać podsumowania celów, sugestie i tworzyć strumienie pracy.",
+  "593f093af657c0a8": "Dostęp do zapisu na Macu organizatora jest wymagany dla podsumowań celów, sugestii i tworzenia strumieni pracy.",
+  "84c3746b54f581e9": "Nad czym pracujesz",
+  "524cdd8b46db3d0d": "Brak otwartych celów",
+  "37e6aad24f262147": "Aktywne strumienie pracy, wątki i sugerowane grupy pojawią się tutaj.",
   "3823c558659ac6b4": [
     [
       "count",
@@ -14752,6 +14780,52 @@
       {
         "one": [["count"], " w toku"],
         "other": [["count"], " w toku"]
+      }
+    ]
+  ],
+  "73ccaf7190cc14f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " w przeglądzie"],
+        "other": [["count"], " w przeglądzie"]
+      }
+    ]
+  ],
+  "51adc105a4a22b7c": "Nie udało się zaktualizować niektórych wątków. Sprawdź, czy ich Mac jest online i zezwala na zmiany.",
+  "23143becbbe47d3b": "Nowy strumień pracy",
+  "7265a529f81b9292": "Pasuje do zakończonego strumienia pracy. Przeniesienie doda do niego ten wątek.",
+  "a572364566eafe4b": "Istniejące strumienie pracy",
+  "2e05a64596ce38ab": "Pozostaw poza strumieniami pracy",
+  "3a2e91b0c5961d74": "Pozostaw niepogrupowany i nie przydzielaj automatycznie.",
+  "fb8acbdbeba881fa": "Pozwól regułom go przydzielić",
+  "6e01b8e9f5ac3b6b": "Wyczyść ręczny wybór, aby automatyczne sortowanie mogło go ponownie przydzielić.",
+  "67fe68a54e6c7382": "Brak niepogrupowanych wątków",
+  "75c4df7c7159da78": "Każdy aktywny wątek należy do strumienia pracy.",
+  "d815b00a611c65d3": "Połącz Maka, aby aktualizować strumienie pracy i wysyłać wiadomości.",
+  "fe3dfea022b7eeb1": "Automatyczne sortowanie jest wstrzymane na czas schładzania modelu organizatora.",
+  "403854ff7df0940a": "Nieaktywny",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sugestia"],
+        "other": [["count"], " sugestii"]
+      }
+    ]
+  ],
+  "a9e0cdbb5ff0c12e": ["Cele, ", ["count"]],
+  "9b8b4d0e0d88a7d1": "Mapa celów, sugestie i tworzenie",
+  "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "13ddd4b923640c0a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Niepogrupowane wątki, ", ["count"], " wątek"],
+        "other": ["Niepogrupowane wątki, ", ["count"], " wątki"]
       }
     ]
   ],

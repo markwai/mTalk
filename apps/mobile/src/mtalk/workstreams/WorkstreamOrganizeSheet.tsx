@@ -1,4 +1,4 @@
-import { validWorkstreamName } from "@t3tools/client-runtime/mtalk/workstreams";
+import { threadKey, validWorkstreamName } from "@t3tools/client-runtime/mtalk/workstreams";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -15,13 +15,14 @@ import { SheetScrollView } from "../../components/ui/SheetScrollView";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentThreadShells } from "../../state/threads";
-import { useWorkstreamMoves } from "./operations";
+import { useWorkstreamMoves, useWorkstreamSuggestionSettle } from "./operations";
 import { useWorkstreams } from "./state";
 
 export type WorkstreamOrganizeProps = StaticScreenProps<{
   readonly threads: ReadonlyArray<{ readonly environmentId: string; readonly threadId: string }>;
   readonly currentName?: string;
   readonly suggestedName?: string;
+  readonly suggestion?: { readonly id: string; readonly name: string };
 }>;
 
 export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
@@ -31,7 +32,20 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
   const { colors } = useControlTheme();
   const data = useWorkstreams();
   const moveThreads = useWorkstreamMoves();
+  const settleSuggestion = useWorkstreamSuggestionSettle();
+  const suggestion = props.route.params.suggestion;
   const [newName, setNewName] = useState(props.route.params.suggestedName ?? "");
+  const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        props.route.params.threads.map((t) =>
+          threadKey({
+            environmentId: EnvironmentId.make(t.environmentId),
+            threadId: ThreadId.make(t.threadId),
+          }),
+        ),
+      ),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,23 +58,29 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
     return {
       environmentId,
       threadId,
+      title: shell?.title ?? String(threadId),
       tags: shell?.source.tags ?? [],
     };
   });
+  const activeRefs = suggestion ? refs.filter((ref) => selectedKeys.has(threadKey(ref))) : refs;
 
   const applyMove = async (target: string | null | undefined) => {
-    if (busy || refs.length === 0) return;
+    if (busy || activeRefs.length === 0) return;
     if (typeof target === "string" && !validWorkstreamName(target)) return;
     setBusy(true);
     setError(null);
-    const failed = await moveThreads(refs, target);
-    setBusy(false);
+    const failed = await moveThreads(activeRefs, target);
     if (failed.length > 0) {
+      setBusy(false);
       setError(
         gt`Could not update some threads. Check that their Mac is online and allows changes.`,
       );
       return;
     }
+    if (suggestion && typeof target === "string") {
+      await settleSuggestion({ id: suggestion.id, name: suggestion.name, threads: refs }, target);
+    }
+    setBusy(false);
     navigation.goBack();
   };
 
@@ -69,7 +89,7 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
   const matchesSettled =
     trimmedNew.length > 0 &&
     data.workstreams.some((w) => w.section === "settled" && w.name === trimmedNew);
-  const canCreate = !busy && validWorkstreamName(trimmedNew);
+  const canCreate = !busy && activeRefs.length > 0 && validWorkstreamName(trimmedNew);
   const existingNames = data.workstreams
     .filter((w) => w.section !== "settled" || w.name === props.route.params.currentName)
     .map((w) => w.name);
@@ -100,6 +120,56 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
           <Text textRole="footnote" className="text-danger-foreground">
             {error}
           </Text>
+        ) : null}
+
+        {suggestion && refs.length > 0 ? (
+          <View className="gap-1.5">
+            <Text
+              textRole="caption"
+              className="px-1 font-t3-bold uppercase tracking-wider text-foreground-muted"
+            >
+              {gt`Threads`}
+            </Text>
+            <View className="overflow-hidden rounded-2xl border border-border bg-card">
+              {refs.map((ref, idx) => {
+                const key = threadKey(ref);
+                const checked = selectedKeys.has(key);
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked, disabled: busy }}
+                    accessibilityLabel={ref.title}
+                    disabled={busy}
+                    onPress={() =>
+                      setSelectedKeys((current) => {
+                        const next = new Set(current);
+                        if (next.has(key)) next.delete(key);
+                        else next.add(key);
+                        return next;
+                      })
+                    }
+                    className={`min-h-[44px] flex-row items-center gap-3 px-4 py-3 active:opacity-70 ${
+                      idx > 0 ? "border-t border-border/60" : ""
+                    }`}
+                  >
+                    <SymbolView
+                      name={checked ? "checkmark.circle.fill" : "circle"}
+                      size={20}
+                      tintColorClassName={checked ? "accent-primary" : "accent-icon-muted"}
+                    />
+                    <Text
+                      textRole="body"
+                      numberOfLines={2}
+                      className="min-w-0 flex-1 text-foreground"
+                    >
+                      {ref.title}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
         ) : null}
 
         <View className="gap-2">
@@ -157,7 +227,7 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
                     key={name}
                     accessibilityRole="button"
                     accessibilityState={{ selected: isCurrent }}
-                    disabled={busy || isCurrent}
+                    disabled={busy || isCurrent || activeRefs.length === 0}
                     onPress={() => void applyMove(name)}
                     className={`min-h-[44px] flex-row items-center justify-between px-4 py-3 ${
                       isCurrent ? "" : "active:opacity-70"
@@ -180,46 +250,48 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
           </View>
         ) : null}
 
-        <View className="gap-1.5">
-          <Text
-            textRole="caption"
-            className="px-1 font-t3-bold uppercase tracking-wider text-foreground-muted"
-          >
-            {gt`Other`}
-          </Text>
-          <View className="overflow-hidden rounded-2xl border border-border bg-card">
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={() => void applyMove(null)}
-              className="min-h-[44px] flex-row items-center justify-between px-4 py-3 active:opacity-70"
+        {!suggestion ? (
+          <View className="gap-1.5">
+            <Text
+              textRole="caption"
+              className="px-1 font-t3-bold uppercase tracking-wider text-foreground-muted"
             >
-              <View className="min-w-0 flex-1">
-                <Text textRole="body" className="text-foreground">
-                  {gt`Keep out of workstreams`}
-                </Text>
-                <Text textRole="caption" className="text-foreground-muted">
-                  {gt`Leave ungrouped and don't auto-place.`}
-                </Text>
-              </View>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={() => void applyMove(undefined)}
-              className="min-h-[44px] flex-row items-center justify-between border-t border-border/60 px-4 py-3 active:opacity-70"
-            >
-              <View className="min-w-0 flex-1">
-                <Text textRole="body" className="text-foreground">
-                  {gt`Let rules place it`}
-                </Text>
-                <Text textRole="caption" className="text-foreground-muted">
-                  {gt`Clear manual choice so automatic sorting can place it again.`}
-                </Text>
-              </View>
-            </Pressable>
+              {gt`Other`}
+            </Text>
+            <View className="overflow-hidden rounded-2xl border border-border bg-card">
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => void applyMove(null)}
+                className="min-h-[44px] flex-row items-center justify-between px-4 py-3 active:opacity-70"
+              >
+                <View className="min-w-0 flex-1">
+                  <Text textRole="body" className="text-foreground">
+                    {gt`Keep out of workstreams`}
+                  </Text>
+                  <Text textRole="caption" className="text-foreground-muted">
+                    {gt`Leave ungrouped and don't auto-place.`}
+                  </Text>
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={() => void applyMove(undefined)}
+                className="min-h-[44px] flex-row items-center justify-between border-t border-border/60 px-4 py-3 active:opacity-70"
+              >
+                <View className="min-w-0 flex-1">
+                  <Text textRole="body" className="text-foreground">
+                    {gt`Let rules place it`}
+                  </Text>
+                  <Text textRole="caption" className="text-foreground-muted">
+                    {gt`Clear manual choice so automatic sorting can place it again.`}
+                  </Text>
+                </View>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        ) : null}
       </SheetScrollView>
     </View>
   );

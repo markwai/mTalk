@@ -49,7 +49,12 @@ function emptyTab(): WorkspaceTabState {
 
 /** The list a workspace page belongs to. */
 export function workspaceTabOf(routeName: string | undefined): WorkspaceTab {
-  if (routeName === "Workstream" || routeName === "WorkstreamUngrouped") return "workstreams";
+  if (
+    routeName === "Workstream" ||
+    routeName === "WorkstreamGoals" ||
+    routeName === "WorkstreamUngrouped"
+  )
+    return "workstreams";
   if (routeName === "Issue") return "issues";
   return routeName === "PullRequest" ? "pullRequests" : "threads";
 }

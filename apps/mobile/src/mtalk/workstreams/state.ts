@@ -10,6 +10,7 @@ import {
   ThreadId,
   type CommandId,
   type WorkstreamBrief,
+  type WorkstreamBuildPlan,
   type WorkstreamDigest,
   type WorkstreamEvidence,
   type WorkstreamGoalLine,
@@ -19,6 +20,7 @@ import {
   type WorkstreamSuggestion,
   type WorkstreamThread,
 } from "@t3tools/contracts";
+import type { SuggestionStore } from "@t3tools/client-runtime/mtalk/workstreamSuggestions";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 
@@ -74,6 +76,20 @@ export interface PendingWorkstreamDraftTag {
   readonly workstreamName: string;
 }
 
+export interface BuildWorkstreamDraft {
+  readonly plan: WorkstreamBuildPlan;
+  readonly name: string;
+  readonly projectKey: string;
+  readonly gather: ReadonlySet<string>;
+  readonly start: ReadonlySet<number>;
+  /** Fixed per plan so Create retry after a partial failure does not start a thread twice. */
+  readonly sendIds: readonly string[];
+  readonly state: "planned" | "creating" | "failed";
+  readonly refusal: string;
+}
+
+export type WorkstreamGoalZoom = 1 | 2 | 3;
+
 export interface WorkstreamClientState {
   readonly evidence: readonly WorkstreamEvidence[];
   readonly digests: readonly WorkstreamDigest[];
@@ -85,8 +101,10 @@ export interface WorkstreamClientState {
   readonly goals: Record<string, string | null>;
   readonly goalLines: ReadonlyMap<string, WorkstreamGoalLine>;
   readonly goalLinesRead: ReadonlySet<string>;
+  readonly goalLinesOrganizer: EnvironmentId | null;
   readonly suggestions: readonly WorkstreamSuggestion[];
   readonly suggestionsCovers: string | null;
+  readonly suggestionsOrganizer: EnvironmentId | null;
   readonly briefs: Record<string, WorkstreamBrief | null>;
   readonly briefErrors: Record<string, boolean>;
   readonly briefAttempts: ReadonlyMap<string, number>;
@@ -116,8 +134,10 @@ export const INITIAL_WORKSTREAM_CLIENT_STATE: WorkstreamClientState = {
   goals: dictionary<string | null>(),
   goalLines: new Map(),
   goalLinesRead: new Set(),
+  goalLinesOrganizer: null,
   suggestions: [],
   suggestionsCovers: null,
+  suggestionsOrganizer: null,
   briefs: dictionary<WorkstreamBrief | null>(),
   briefErrors: dictionary<boolean>(),
   briefAttempts: new Map(),
@@ -141,6 +161,40 @@ export const workstreamStoreAtom = Atom.make<WorkstreamClientState>(
 export const workstreamComposerDraftsAtom = Atom.make<Record<string, WorkstreamComposerDraft>>(
   dictionary<WorkstreamComposerDraft>(),
 ).pipe(Atom.keepAlive, Atom.withLabel("mobile:mtalk:workstreams-composer-drafts"));
+
+// Dedicated atoms keep Build a workstream edits and Goal map zoom isolated from store subscribers.
+export const workstreamBuildDraftAtom = Atom.make<BuildWorkstreamDraft | null>(null).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:mtalk:workstreams-build-draft"),
+);
+
+export const workstreamBuildPromptAtom = Atom.make<string>("").pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:mtalk:workstreams-build-prompt"),
+);
+
+export const workstreamGoalZoomAtom = Atom.make<WorkstreamGoalZoom>(1).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("mobile:mtalk:workstreams-goal-zoom"),
+);
+
+export const mobileSuggestionStore: SuggestionStore = {
+  getState: () => {
+    const s = appAtomRegistry.get(workstreamStoreAtom);
+    return { organizer: s.organizer, suggestions: s.suggestions };
+  },
+  setState: (update) => {
+    updateWorkstreamStore((s) => {
+      const next = update({ suggestions: s.suggestions });
+      return {
+        suggestions: next.suggestions,
+        ...(next.suggestionsCovers !== undefined
+          ? { suggestionsCovers: next.suggestionsCovers }
+          : {}),
+      };
+    });
+  },
+};
 
 // Narrow derived atoms keep workstreamsDataAtom insulated from brief, receipt, and draft writes.
 const workstreamEvidenceAtom = Atom.map(workstreamStoreAtom, (s) => s.evidence);

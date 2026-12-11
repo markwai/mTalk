@@ -194,4 +194,18 @@ describe("opening a workspace tab", () => {
       name: "WorkstreamUngrouped",
     });
   });
+
+  it("remembers and restores WorkstreamGoals across tab switches", () => {
+    const goals = { key: "ws-goals", name: "WorkstreamGoals" };
+    const saved = workspaceSelectionsIn([home, goals], {});
+    expect(saved.workstreams).toEqual({ name: "__goals__", key: "ws-goals" });
+    const restored = workspaceTabNavigationState({ routes: [home, thread] }, "workstreams", saved, {
+      columns: true,
+      check: available,
+    });
+    expect(restored.routes.at(-1)).toEqual({
+      key: "ws-goals",
+      name: "WorkstreamGoals",
+    });
+  });
 });

@@ -79,11 +79,16 @@ vi.mock("../../state/threads", () => ({
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   MAX_SNAPSHOT_MEMBERS,
+  buildGoalMapData,
+  buildProjectKey,
+  buildWorkstreamCandidates,
   buildWorkstreamSnapshotMembers,
   createWorkstreamSyncQueue,
   isExcludedWorkstreamShell,
   mergeWorkstreamReceipts,
   nextWorkstreamWakeupDelayMs,
+  resolveBuildModelSelection,
+  resolveBuildProjectKey,
   resolveWorkstreamMainProjectId,
   shellSyncSignature,
   workstreamPendingSendKey,
@@ -95,6 +100,9 @@ import {
   registerPendingWorkstreamTag,
   updateWorkstreamComposerDraft,
   updateWorkstreamStore,
+  workstreamBuildDraftAtom,
+  workstreamBuildPromptAtom,
+  workstreamGoalZoomAtom,
   workstreamPendingDraftTagsAtom,
   workstreamsDataAtom,
   workstreamStoreAtom,
@@ -566,5 +574,266 @@ describe("mobile workstream logic", () => {
       { item: { type: "assistant_message", messageId: "a1", runId: "r1" } },
     ];
     expect(hideLeadSetup(items).map((x) => x.item.messageId)).toEqual(["u1", "a1"]);
+  });
+
+  it("builds goal map inputs with subagents, written filter, and suggestions", () => {
+    const now = Date.parse("2026-12-10T12:00:00.000Z");
+    const makeShell = (overrides: Partial<EnvironmentThreadShell>): EnvironmentThreadShell =>
+      ({
+        environmentId: ENV_A,
+        id: ThreadId.make("t-1"),
+        projectId: PROJ_1,
+        title: "Thread",
+        archivedAt: null,
+        deletedAt: null,
+        latestUserMessageAt: null,
+        pendingBackgroundTasks: [],
+        runningSubagentCount: 0,
+        delegatedFrom: null,
+        workflowRun: null,
+        handoff: null,
+        source: { tags: [] },
+        lineage: {
+          parentThreadId: null,
+          relationshipToParent: null,
+          sideChat: false,
+        },
+        ...overrides,
+      }) as unknown as EnvironmentThreadShell;
+
+    const parentThread = makeThread({
+      threadId: "t-parent",
+      tags: ["ws:Alpha"],
+      title: "Parent task",
+      updatedAt: "2026-12-10T11:00:00.000Z",
+    });
+    const childThread = makeThread({
+      threadId: "t-child",
+      title: "Subagent task",
+      tags: [],
+      excluded: true,
+      updatedAt: "2026-12-10T11:05:00.000Z",
+    });
+    const ungroupedWritten = makeThread({
+      threadId: "t-ungrouped-written",
+      title: "Written loose thread",
+      tags: [],
+      updatedAt: "2026-12-10T11:10:00.000Z",
+    });
+    const ungroupedBlank = makeThread({
+      threadId: "t-ungrouped-blank",
+      title: "Blank loose thread",
+      tags: [],
+      updatedAt: "2026-12-10T11:15:00.000Z",
+    });
+    const threads = [parentThread, childThread, ungroupedWritten, ungroupedBlank];
+    const shells = [
+      makeShell({
+        id: ThreadId.make("t-parent"),
+        latestUserMessageAt: "2026-12-10T11:00:00.000Z",
+        pendingBackgroundTasks: [
+          {
+            taskId: "bg-1",
+            kind: "subagent",
+            childThreadId: ThreadId.make("t-child"),
+            label: "Subagent",
+          },
+        ],
+      } as unknown as Partial<EnvironmentThreadShell>),
+      makeShell({
+        id: ThreadId.make("t-child"),
+        lineage: {
+          parentThreadId: ThreadId.make("t-parent"),
+          relationshipToParent: "subagent",
+          sideChat: false,
+        },
+      } as unknown as Partial<EnvironmentThreadShell>),
+      makeShell({
+        id: ThreadId.make("t-ungrouped-written"),
+        latestUserMessageAt: "2026-12-10T11:10:00.000Z",
+      }),
+      makeShell({
+        id: ThreadId.make("t-ungrouped-blank"),
+        latestUserMessageAt: null,
+      }),
+    ];
+    const grouped = groupWorkstreams(threads, [], now);
+    const map = buildGoalMapData({
+      shells,
+      threads,
+      workstreams: grouped.workstreams,
+      ungrouped: grouped.ungrouped,
+      goals: dictionary<string | null>({ Alpha: "Ship Slice 2" }),
+      briefs: dictionary(),
+      goalLines: new Map([
+        [
+          threadKey(ungroupedWritten),
+          {
+            environmentId: ENV_A,
+            threadId: ThreadId.make("t-ungrouped-written"),
+            goal: "Audit metrics",
+            covers: "c1",
+            updatedAt: "2026-12-10T11:10:00.000Z",
+          },
+        ],
+      ]),
+      suggestions: [],
+    });
+
+    const alphaNode = map.open.find((n) => n.workstream?.name === "Alpha");
+    expect(alphaNode?.goal).toBe("Ship Slice 2");
+    expect(alphaNode?.children[0]?.children[0]?.thread?.threadId).toBe(ThreadId.make("t-child"));
+    expect(alphaNode?.children[0]?.children[0]?.tone).toBe("moving");
+    // Written ungrouped thread appears with its goal line; blank thread is omitted.
+    expect(map.open.some((n) => n.thread?.threadId === ThreadId.make("t-ungrouped-written"))).toBe(
+      true,
+    );
+    expect(map.open.some((n) => n.thread?.threadId === ThreadId.make("t-ungrouped-blank"))).toBe(
+      false,
+    );
+  });
+
+  it("filters build candidates and resolves preferred project and newest owner-started model", () => {
+    const p1 = ProjectId.make("proj-1");
+    const p2 = ProjectId.make("proj-2");
+    const defaultModel = {
+      provider: "codex" as const,
+      model: "gpt-6-default",
+    };
+    const newerModel = {
+      provider: "claudeAgent" as const,
+      model: "claude-opus-5-5",
+    };
+    const olderModel = {
+      provider: "codex" as const,
+      model: "gpt-6-old",
+    };
+    const available = [
+      { environmentId: ENV_A, id: p1, defaultModelSelection: defaultModel },
+      { environmentId: ENV_A, id: p2, defaultModelSelection: defaultModel },
+    ] as unknown as Parameters<typeof resolveBuildProjectKey>[0]["available"] &
+      readonly NonNullable<Parameters<typeof resolveBuildModelSelection>[0]["project"]>[];
+    const t1 = makeThread({ threadId: "b1", updatedAt: "2026-12-10T10:00:00.000Z" });
+    const t2 = makeThread({ threadId: "b2", updatedAt: "2026-12-10T12:00:00.000Z" });
+    const tSettled = makeThread({
+      threadId: "b3",
+      settledAt: "2026-12-10T11:00:00.000Z",
+      updatedAt: "2026-12-10T11:00:00.000Z",
+    });
+    const tIneligible = makeThread({
+      threadId: "b4",
+      automaticEligible: false,
+      updatedAt: "2026-12-10T13:00:00.000Z",
+    });
+    const goalLines = new Map([
+      [
+        threadKey(t1),
+        {
+          environmentId: ENV_A,
+          threadId: t1.threadId,
+          goal: "First",
+          covers: "c1",
+          updatedAt: t1.updatedAt,
+        },
+      ],
+      [
+        threadKey(t2),
+        {
+          environmentId: ENV_A,
+          threadId: t2.threadId,
+          goal: "Second",
+          covers: "c2",
+          updatedAt: t2.updatedAt,
+        },
+      ],
+      [
+        threadKey(tSettled),
+        {
+          environmentId: ENV_A,
+          threadId: tSettled.threadId,
+          goal: "Settled",
+          covers: "c3",
+          updatedAt: tSettled.updatedAt,
+        },
+      ],
+      [
+        threadKey(tIneligible),
+        {
+          environmentId: ENV_A,
+          threadId: tIneligible.threadId,
+          goal: "Offline",
+          covers: "c4",
+          updatedAt: tIneligible.updatedAt,
+        },
+      ],
+    ]);
+
+    const candidates = buildWorkstreamCandidates({
+      threads: [t1, t2, tSettled, tIneligible],
+      goalLines,
+    });
+    expect(candidates.map((c) => c.threadId)).toEqual([t2.threadId, t1.threadId]);
+
+    const shells = [
+      {
+        environmentId: ENV_A,
+        id: t1.threadId,
+        projectId: p2,
+        modelSelection: olderModel,
+      },
+      {
+        environmentId: ENV_A,
+        id: t2.threadId,
+        projectId: p2,
+        modelSelection: newerModel,
+      },
+    ] as unknown as Parameters<typeof resolveBuildModelSelection>[0]["shells"];
+    expect(
+      resolveBuildProjectKey({
+        available,
+        gatheredRefs: [
+          { environmentId: ENV_A, threadId: t1.threadId },
+          { environmentId: ENV_A, threadId: t2.threadId },
+        ],
+        shells,
+      }),
+    ).toBe(buildProjectKey(available[1]!));
+
+    expect(
+      resolveBuildModelSelection({
+        project: available[1]!,
+        threads: [t1, t2],
+        shells,
+      }),
+    ).toEqual(newerModel);
+
+    // Project with no started threads falls back to defaultModelSelection.
+    expect(
+      resolveBuildModelSelection({
+        project: available[0]!,
+        threads: [t1, t2],
+        shells,
+      }),
+    ).toEqual(defaultModel);
+  });
+
+  it("keeps build draft, prompt, and goal zoom writes isolated from workstreamsDataAtom", () => {
+    const before = appAtomRegistry.get(workstreamsDataAtom);
+    appAtomRegistry.set(workstreamBuildPromptAtom, "Carry forward billing cleanup");
+    appAtomRegistry.set(workstreamGoalZoomAtom, 2);
+    appAtomRegistry.set(workstreamBuildDraftAtom, {
+      plan: { name: "Billing", goal: "Clean up billing", threads: [], start: [] },
+      name: "Billing",
+      projectKey: "",
+      gather: new Set<string>(),
+      start: new Set<number>(),
+      sendIds: [],
+      state: "planned",
+      refusal: "",
+    });
+    expect(appAtomRegistry.get(workstreamsDataAtom)).toBe(before);
+    appAtomRegistry.set(workstreamBuildPromptAtom, "");
+    appAtomRegistry.set(workstreamGoalZoomAtom, 1);
+    appAtomRegistry.set(workstreamBuildDraftAtom, null);
   });
 });

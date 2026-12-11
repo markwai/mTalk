@@ -6233,6 +6233,7 @@
   "a98430e73239726f": "Añadir proyecto",
   "e80ac53c256085a3": "Archivos",
   "bbf9a49fb1803539": "Ejecución",
+  "e20d7c867c0e1d18": "Objetivos",
   "85dcd234b10e9c44": "Hilos sin agrupar",
   "49654d48addaa354": "Mover al flujo de trabajo",
   "4caaafb5bd6e5556": "Legal",
@@ -13488,6 +13489,42 @@
   "c52f1198c089d034": "Buscar en otro puerto",
   "3fc084d8390c09f1": "Usar el inicio de sesión de agy propio de este Mac",
   "3df4102ec32d3e85": "agy no está instalado en este Mac.",
+  "868ae64de04a02d0": "Máquina desconocida",
+  "e4f38b2011f093e0": "Crear un flujo de trabajo",
+  "3003b34df3925477": "Describe el trabajo",
+  "39d76f5a08dd7421": "Describe el trabajo que quieres reunir y continuar. Se incorporan los hilos existentes y se proponen otros nuevos.",
+  "b21aed43654864d9": "Planificando…",
+  "38e2fdb2b5a886e6": "Planificar de nuevo",
+  "08740fae0a815d59": "Planificar flujo de trabajo",
+  "576c598c51ea4146": "No se pudo planificar. Inténtalo de nuevo.",
+  "54d460870b1e99f7": "Nombre del flujo de trabajo",
+  "ee96a544c7cb26c0": "Nombra un flujo de trabajo (máx. 60 caracteres)",
+  "7e97407da6015aed": "Usa entre 1 y 60 caracteres, sin saltos de línea ni / \\ ? # %. Los nombres \"-\", \"ungrouped\", \".\" y \"..\" están reservados.",
+  "df8cb821f8ef29b0": "Hilos existentes para reunir",
+  "27a6e06e182035ad": ["Ahora en ", ["name"]],
+  "6e877b0f8c1cf78e": "Sin agrupar",
+  "b1b1f6522676ec58": "Hilos nuevos para iniciar",
+  "174763114fd866f4": "Máquina y proyecto",
+  "4d1635c5e8fbfd87": "No hay proyectos operables conectados en este momento.",
+  "4773a0470f11874d": "Todavía no se conoce ningún modelo para este proyecto. Elige otro proyecto o inicia primero un hilo allí.",
+  "83415d81aad5dbb9": "Creando…",
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Crear flujo de trabajo",
+        "one": ["Crear e iniciar ", ["count"], " hilo"],
+        "other": ["Crear e iniciar ", ["count"], " hilos"]
+      }
+    ]
+  ],
+  "8da2cb2319c96a81": "Descartar",
+  "8920eda0b1c6b019": [
+    "Parte de esto no se completó. Vuelve a crear para terminar el resto. ",
+    ["refusal"]
+  ],
+  "6d790ed623d41f29": "Parte de esto no se completó. Vuelve a crear para terminar el resto.",
   "30e6f5c0b7bd99ac": "No se pudo entregar el mensaje.",
   "5fd3e9d8430ef53c": "En cola",
   "d9e1765307098ba6": "Iniciado",
@@ -13503,10 +13540,8 @@
   "46aa63b098a60cf3": "Aún no se pudo contactar con algunos hilos o Macs. Puedes reintentar cuando estén en línea.",
   "4e32b887d18eea33": "Renombrar flujo de trabajo",
   "d0884051f5eeadfd": "Usar un nombre existente combina ambos flujos de trabajo.",
-  "54d460870b1e99f7": "Nombre del flujo de trabajo",
   "c8f1a564df775b96": "Cambiar nombre",
   "35f08996a4099926": "Nombre de flujo de trabajo no válido",
-  "7e97407da6015aed": "Usa entre 1 y 60 caracteres, sin saltos de línea ni / \\ ? # %. Los nombres \"-\", \"ungrouped\", \".\" y \"..\" están reservados.",
   "b77b6ce08e3342c9": "No se pudo contactar con algunos hilos o Macs. Usa Reintentar cambio de nombre cuando todos los Macs estén en línea.",
   "e105f5be5e39710c": ["¿Combinar en \"", ["name"], "\"?"],
   "f87c88d2f1877271": [
@@ -13624,41 +13659,30 @@
   "360aa953c41c21a4": [["who"], " aprobó"],
   "8e4718c779c60cce": "Resuelto",
   "26ea1bc60a71e117": "Esperando tu respuesta",
-  "51adc105a4a22b7c": "No se pudieron actualizar algunos hilos. Comprueba que su Mac esté en línea y permita cambios.",
-  "23143becbbe47d3b": "Nuevo flujo de trabajo",
-  "ee96a544c7cb26c0": "Nombra un flujo de trabajo (máx. 60 caracteres)",
-  "7265a529f81b9292": "Coincide con un flujo de trabajo cerrado. Al moverlo, este hilo se añadirá a él.",
-  "a572364566eafe4b": "Flujos de trabajo existentes",
-  "2e05a64596ce38ab": "Mantener fuera de los flujos de trabajo",
-  "3a2e91b0c5961d74": "Dejar sin agrupar y no clasificar automáticamente.",
-  "fb8acbdbeba881fa": "Dejar que las reglas lo clasifiquen",
-  "6e01b8e9f5ac3b6b": "Borra la elección manual para que la clasificación automática pueda ubicarlo de nuevo.",
-  "67fe68a54e6c7382": "No hay hilos sin agrupar",
-  "75c4df7c7159da78": "Cada hilo activo forma parte de un flujo de trabajo.",
-  "d815b00a611c65d3": "Conecta un Mac para actualizar flujos de trabajo y enviar mensajes.",
-  "fe3dfea022b7eeb1": "La clasificación automática está en pausa mientras el modelo organizador se enfría.",
-  "403854ff7df0940a": "Sin actividad",
-  "6280052636db764d": [["title"], " (", ["count"], ")"],
-  "13ddd4b923640c0a": [
+  "a15041b8f737f1c4": "Aceptar",
+  "0bfab656f475e1ba": "Algunos hilos no se pudieron mover. Comprueba que su Mac esté en línea y permita cambios.",
+  "9ae56e284156fbb8": ["Añadir a ", ["name"]],
+  "30d3995d05545b76": "Mismo proyecto",
+  "651d5035564b9875": [
     [
       "count",
       "plural",
       {
-        "one": ["Hilos sin agrupar, ", ["count"], " hilo"],
-        "other": ["Hilos sin agrupar, ", ["count"], " hilos"]
+        "one": ["+", ["count"], " terminado"],
+        "other": ["+", ["count"], " terminados"]
       }
     ]
   ],
-  "73ccaf7190cc14f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " en revisión"],
-        "other": [["count"], " en revisión"]
-      }
-    ]
-  ],
+  "380d48f3e9be747f": ["Siguiente: ", ["step"]],
+  "e7c5095532619ab5": "Sugerido",
+  "9fe82cc5ff72fe82": "Contraer",
+  "73e8b461a9d43596": "Expandir",
+  "9a471246c0b75e69": "Subagentes",
+  "dec7852da98a933b": "Conecta un Mac para cargar resúmenes de objetivos, sugerencias y crear flujos de trabajo.",
+  "593f093af657c0a8": "Se requiere acceso de escritura en el Mac organizador para ver resúmenes de objetivos, sugerencias y crear flujos de trabajo.",
+  "84c3746b54f581e9": "En qué estás trabajando",
+  "524cdd8b46db3d0d": "No hay objetivos abiertos",
+  "37e6aad24f262147": "Los flujos de trabajo activos, los hilos y las agrupaciones sugeridas aparecerán aquí.",
   "3823c558659ac6b4": [
     [
       "count",
@@ -13676,6 +13700,52 @@
       {
         "one": [["count"], " trabajando"],
         "other": [["count"], " trabajando"]
+      }
+    ]
+  ],
+  "73ccaf7190cc14f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " en revisión"],
+        "other": [["count"], " en revisión"]
+      }
+    ]
+  ],
+  "51adc105a4a22b7c": "No se pudieron actualizar algunos hilos. Comprueba que su Mac esté en línea y permita cambios.",
+  "23143becbbe47d3b": "Nuevo flujo de trabajo",
+  "7265a529f81b9292": "Coincide con un flujo de trabajo cerrado. Al moverlo, este hilo se añadirá a él.",
+  "a572364566eafe4b": "Flujos de trabajo existentes",
+  "2e05a64596ce38ab": "Mantener fuera de los flujos de trabajo",
+  "3a2e91b0c5961d74": "Dejar sin agrupar y no clasificar automáticamente.",
+  "fb8acbdbeba881fa": "Dejar que las reglas lo clasifiquen",
+  "6e01b8e9f5ac3b6b": "Borra la elección manual para que la clasificación automática pueda ubicarlo de nuevo.",
+  "67fe68a54e6c7382": "No hay hilos sin agrupar",
+  "75c4df7c7159da78": "Cada hilo activo forma parte de un flujo de trabajo.",
+  "d815b00a611c65d3": "Conecta un Mac para actualizar flujos de trabajo y enviar mensajes.",
+  "fe3dfea022b7eeb1": "La clasificación automática está en pausa mientras el modelo organizador se enfría.",
+  "403854ff7df0940a": "Sin actividad",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sugerencia"],
+        "other": [["count"], " sugerencias"]
+      }
+    ]
+  ],
+  "a9e0cdbb5ff0c12e": ["Objetivos, ", ["count"]],
+  "9b8b4d0e0d88a7d1": "Mapa de objetivos, sugerencias y crear",
+  "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "13ddd4b923640c0a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Hilos sin agrupar, ", ["count"], " hilo"],
+        "other": ["Hilos sin agrupar, ", ["count"], " hilos"]
       }
     ]
   ],

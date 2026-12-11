@@ -1,5 +1,6 @@
 import { HubAccountsScreen } from "./mtalk/usage/HubAccounts";
 import { WorkstreamDetailScreen } from "./mtalk/workstreams/WorkstreamDetailScreen";
+import { WorkstreamGoalsScreen } from "./mtalk/workstreams/WorkstreamGoalsScreen";
 import { WorkstreamUngroupedScreen } from "./mtalk/workstreams/WorkstreamUngroupedScreen";
 import { WorkstreamOrganizeSheet } from "./mtalk/workstreams/WorkstreamOrganizeSheet";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
@@ -229,6 +230,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   AddProject: msg("Add project"),
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
+  WorkstreamGoals: msg("Goals"),
   WorkstreamUngrouped: msg("Ungrouped threads"),
   WorkstreamOrganize: msg("Move to workstream"),
   SettingsLegal: msg("Legal"),
@@ -620,6 +622,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
     Workstream: createNativeStackScreen({
       screen: WorkstreamDetailScreen,
       linking: "workstreams/:name",
+      options: pageRoute({ duoMinimize: "never" }),
+    }),
+    WorkstreamGoals: createNativeStackScreen({
+      screen: WorkstreamGoalsScreen,
+      linking: "workstreams-goals",
       options: pageRoute({ duoMinimize: "never" }),
     }),
     WorkstreamUngrouped: createNativeStackScreen({

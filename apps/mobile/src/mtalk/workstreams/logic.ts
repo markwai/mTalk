@@ -1,15 +1,25 @@
-import { snapshotMember } from "@t3tools/client-runtime/mtalk/workstreamModel";
-import { threadKey, type Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
+import {
+  dictionary,
+  snapshotMember,
+  workstreamGoal,
+} from "@t3tools/client-runtime/mtalk/workstreamModel";
+import { goalMap, threadKey, type Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  ProjectId,
-  WorkstreamDigest,
-  WorkstreamSendReceipt,
-  WorkstreamSendTarget,
+import {
+  WORKSTREAM_SUGGESTION_THREAD_LIMIT,
+  type EnvironmentId,
+  type ModelSelection,
+  type ProjectId,
+  type WorkstreamBrief,
+  type WorkstreamDigest,
+  type WorkstreamGoalLine,
+  type WorkstreamSendReceipt,
+  type WorkstreamSendTarget,
+  type WorkstreamSuggestion,
+  type WorkstreamThread,
 } from "@t3tools/contracts";
 import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
 
@@ -197,4 +207,148 @@ export function nextWorkstreamWakeupDelayMs(
     if (earliest === null || due < earliest) earliest = due;
   }
   return earliest;
+}
+
+/** Builds the hierarchical Goals map from live shells, threads, goal lines, and suggestions. */
+export function buildGoalMapData(input: {
+  readonly shells: readonly EnvironmentThreadShell[];
+  readonly threads: readonly WorkstreamThread[];
+  readonly workstreams: readonly Workstream[];
+  readonly ungrouped: readonly WorkstreamThread[];
+  readonly goals: Readonly<Record<string, string | null | undefined>>;
+  readonly briefs: Readonly<Record<string, WorkstreamBrief | null | undefined>>;
+  readonly goalLines: ReadonlyMap<string, WorkstreamGoalLine>;
+  readonly suggestions: readonly WorkstreamSuggestion[];
+}) {
+  const subagents = new Map<string, { thread: WorkstreamThread; native: boolean }[]>();
+  const runningSubagents = new Set<string>();
+  const unnamedRunning = new Map<string, number>();
+  // A thread nobody has written in yet states no goal.
+  const written = new Set<string>();
+  for (const [index, shell] of input.shells.entries()) {
+    const thread = input.threads[index];
+    if (!thread || shell.archivedAt || shell.deletedAt) continue;
+    if (shell.latestUserMessageAt) written.add(threadKey(thread));
+    const named = (shell.pendingBackgroundTasks ?? []).flatMap((task) =>
+      task.kind === "subagent" && task.childThreadId
+        ? [threadKey({ environmentId: shell.environmentId, threadId: task.childThreadId })]
+        : [],
+    );
+    for (const key of named) runningSubagents.add(key);
+    const unnamed = (shell.runningSubagentCount ?? 0) - named.length;
+    if (unnamed > 0) unnamedRunning.set(threadKey(thread), unnamed);
+    const native =
+      shell.lineage.relationshipToParent === "subagent" && !!shell.lineage.parentThreadId;
+    const parent = native
+      ? { environmentId: shell.environmentId, threadId: shell.lineage.parentThreadId! }
+      : shell.delegatedFrom;
+    if (!parent) continue;
+    const parentKey = threadKey(parent);
+    subagents.set(parentKey, [...(subagents.get(parentKey) ?? []), { thread, native }]);
+  }
+  const workstreamGoals = dictionary<string | null | undefined>();
+  for (const w of input.workstreams) {
+    workstreamGoals[w.name] = workstreamGoal(input.goals, input.briefs, w.name);
+  }
+  return goalMap({
+    workstreams: input.workstreams,
+    ungrouped: input.ungrouped.filter((t) => written.has(threadKey(t))),
+    goalLines: new Map([...input.goalLines].map(([key, line]) => [key, line.goal])),
+    workstreamGoals,
+    subagents,
+    runningSubagents,
+    unnamedRunning,
+    suggestions: input.suggestions,
+  });
+}
+
+/** Open eligible threads that have a goal line, newest first, bounded for build planning. */
+export function buildWorkstreamCandidates(input: {
+  readonly threads: readonly WorkstreamThread[];
+  readonly goalLines: ReadonlyMap<string, WorkstreamGoalLine>;
+}): readonly WorkstreamThread[] {
+  return input.threads
+    .filter(
+      (t) =>
+        !t.excluded &&
+        !t.scheduled &&
+        !t.settledAt &&
+        !t.snoozed &&
+        t.automaticEligible !== false &&
+        input.goalLines.has(threadKey(t)),
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, WORKSTREAM_SUGGESTION_THREAD_LIMIT);
+}
+
+export function buildProjectKey(project: Pick<EnvironmentProject, "environmentId" | "id">): string {
+  return `${project.environmentId}:${project.id}`;
+}
+
+/** Chooses the project where most gathered threads live, falling back to prior selection or first. */
+export function resolveBuildProjectKey(input: {
+  readonly available: readonly Pick<EnvironmentProject, "environmentId" | "id">[];
+  readonly gatheredRefs: readonly { readonly environmentId: string; readonly threadId: string }[];
+  readonly shells: readonly Pick<EnvironmentThreadShell, "environmentId" | "id" | "projectId">[];
+  readonly previousKey?: string;
+}): string {
+  const counts = new Map<string, number>();
+  for (const ref of input.gatheredRefs) {
+    const shell = input.shells.find(
+      (s) => s.environmentId === ref.environmentId && s.id === ref.threadId,
+    );
+    const home = input.available.find(
+      (p) => p.environmentId === ref.environmentId && p.id === shell?.projectId,
+    );
+    if (!home) continue;
+    const key = buildProjectKey(home);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  let preferred: string | undefined;
+  let preferredCount = 0;
+  for (const [key, count] of counts.entries()) {
+    if (count > preferredCount) {
+      preferred = key;
+      preferredCount = count;
+    }
+  }
+  if (preferred) return preferred;
+  if (input.previousKey && input.available.some((p) => buildProjectKey(p) === input.previousKey)) {
+    return input.previousKey;
+  }
+  return input.available[0] ? buildProjectKey(input.available[0]) : "";
+}
+
+/** Model of the newest owner-started thread in `project`, or `project.defaultModelSelection`. */
+export function resolveBuildModelSelection(input: {
+  readonly project: Pick<
+    EnvironmentProject,
+    "environmentId" | "id" | "defaultModelSelection"
+  > | null;
+  readonly threads: readonly Pick<
+    WorkstreamThread,
+    "environmentId" | "threadId" | "excluded" | "scheduled" | "updatedAt"
+  >[];
+  readonly shells: readonly Pick<
+    EnvironmentThreadShell,
+    "environmentId" | "id" | "projectId" | "modelSelection"
+  >[];
+}): ModelSelection | null {
+  const project = input.project;
+  if (!project) return null;
+  const started = new Map<string, string>();
+  for (const t of input.threads) {
+    if (!t.excluded && !t.scheduled && t.environmentId === project.environmentId) {
+      started.set(t.threadId, t.updatedAt);
+    }
+  }
+  const matching = input.shells
+    .filter(
+      (s) =>
+        s.environmentId === project.environmentId &&
+        s.projectId === project.id &&
+        started.has(s.id),
+    )
+    .sort((a, b) => started.get(b.id)!.localeCompare(started.get(a.id)!));
+  return matching[0]?.modelSelection ?? project.defaultModelSelection ?? null;
 }

@@ -14,6 +14,7 @@ type RootParams = ReactNavigation.RootParamList;
 export type WorkspaceDetail =
   | { readonly name: "Thread"; readonly params: RootParams["Thread"] }
   | { readonly name: "Workstream"; readonly params: RootParams["Workstream"] }
+  | { readonly name: "WorkstreamGoals"; readonly params?: RootParams["WorkstreamGoals"] }
   | { readonly name: "WorkstreamUngrouped"; readonly params?: RootParams["WorkstreamUngrouped"] }
   | { readonly name: "PullRequest"; readonly params: RootParams["PullRequest"] }
   | { readonly name: "Issue"; readonly params: RootParams["Issue"] };
@@ -45,6 +46,7 @@ export function selectWorkspaceDetail(
 const IDENTITY = {
   Thread: ["environmentId", "threadId"],
   Workstream: ["name"],
+  WorkstreamGoals: [],
   WorkstreamUngrouped: [],
   PullRequest: ["environmentId", "projectId", "repository", "number", "host"],
   Issue: ["environmentId", "projectId", "tracker", "host", "scope", "issueKey"],
@@ -118,6 +120,7 @@ export function workspaceDetailLinkAction(
   if (
     page.name !== "Thread" &&
     page.name !== "Workstream" &&
+    page.name !== "WorkstreamGoals" &&
     page.name !== "WorkstreamUngrouped" &&
     page.name !== "PullRequest" &&
     page.name !== "Issue"

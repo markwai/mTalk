@@ -40,8 +40,10 @@ export function AndroidWorkspaceSidebar() {
   const selectedIssue = useNavigationState(selectedIssueKey);
   const selectedWorkstream = useNavigationState((state) => {
     const route = state.routes.findLast(
-      (r) => r.name === "Workstream" || r.name === "WorkstreamUngrouped",
+      (r) =>
+        r.name === "Workstream" || r.name === "WorkstreamGoals" || r.name === "WorkstreamUngrouped",
     );
+    if (route?.name === "WorkstreamGoals") return "__goals__";
     if (route?.name === "WorkstreamUngrouped") return "__ungrouped__";
     const name = (route?.params as { readonly name?: unknown } | undefined)?.name;
     return typeof name === "string" ? name : null;

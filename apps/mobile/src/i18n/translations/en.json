@@ -6109,6 +6109,7 @@
   "a98430e73239726f": "Add project",
   "e80ac53c256085a3": "Files",
   "bbf9a49fb1803539": "Run",
+  "e20d7c867c0e1d18": "Goals",
   "85dcd234b10e9c44": "Ungrouped threads",
   "49654d48addaa354": "Move to workstream",
   "4caaafb5bd6e5556": "Legal",
@@ -13260,6 +13261,42 @@
   "c52f1198c089d034": "Look on another port",
   "3fc084d8390c09f1": "Use this Mac's own agy sign-in",
   "3df4102ec32d3e85": "agy is not installed on this Mac.",
+  "868ae64de04a02d0": "Unknown machine",
+  "e4f38b2011f093e0": "Build a workstream",
+  "3003b34df3925477": "Describe the work",
+  "39d76f5a08dd7421": "Describe work to gather and carry forward. Existing threads are pulled in and new ones are proposed.",
+  "b21aed43654864d9": "Planning…",
+  "38e2fdb2b5a886e6": "Plan again",
+  "08740fae0a815d59": "Plan workstream",
+  "576c598c51ea4146": "Could not plan this. Try again.",
+  "54d460870b1e99f7": "Workstream name",
+  "ee96a544c7cb26c0": "Name a workstream (max 60 chars)",
+  "7e97407da6015aed": "Use 1–60 characters, with no line breaks or / \\ ? # %. The names \"-\", \"ungrouped\", \".\" and \"..\" are reserved.",
+  "df8cb821f8ef29b0": "Existing threads to gather",
+  "27a6e06e182035ad": ["Now in ", ["name"]],
+  "6e877b0f8c1cf78e": "Ungrouped",
+  "b1b1f6522676ec58": "New threads to start",
+  "174763114fd866f4": "Machine and project",
+  "4d1635c5e8fbfd87": "No operable projects are connected right now.",
+  "4773a0470f11874d": "No model is known for this project yet. Pick another project, or start a thread there first.",
+  "83415d81aad5dbb9": "Creating…",
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Create workstream",
+        "one": ["Create and start ", ["count"], " thread"],
+        "other": ["Create and start ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "8da2cb2319c96a81": "Discard",
+  "8920eda0b1c6b019": [
+    "Some of this did not go through. Create again to finish the rest. ",
+    ["refusal"]
+  ],
+  "6d790ed623d41f29": "Some of this did not go through. Create again to finish the rest.",
   "30e6f5c0b7bd99ac": "Could not deliver message.",
   "5fd3e9d8430ef53c": "Queued",
   "d9e1765307098ba6": "Started",
@@ -13275,10 +13312,8 @@
   "46aa63b098a60cf3": "Some threads or Macs still could not be reached. You can retry when they are online.",
   "4e32b887d18eea33": "Rename workstream",
   "d0884051f5eeadfd": "Using an existing name merges both workstreams.",
-  "54d460870b1e99f7": "Workstream name",
   "c8f1a564df775b96": "Rename",
   "35f08996a4099926": "Invalid workstream name",
-  "7e97407da6015aed": "Use 1–60 characters, with no line breaks or / \\ ? # %. The names \"-\", \"ungrouped\", \".\" and \"..\" are reserved.",
   "b77b6ce08e3342c9": "Some threads or Macs could not be reached. Use Retry rename when all Macs are online.",
   "e105f5be5e39710c": ["Merge into \"", ["name"], "\"?"],
   "f87c88d2f1877271": [
@@ -13396,41 +13431,30 @@
   "360aa953c41c21a4": [["who"], " approved"],
   "8e4718c779c60cce": "Settled",
   "26ea1bc60a71e117": "Waiting on you",
-  "51adc105a4a22b7c": "Could not update some threads. Check that their Mac is online and allows changes.",
-  "23143becbbe47d3b": "New workstream",
-  "ee96a544c7cb26c0": "Name a workstream (max 60 chars)",
-  "7265a529f81b9292": "Matches a settled workstream. Moving adds this thread to it.",
-  "a572364566eafe4b": "Existing workstreams",
-  "2e05a64596ce38ab": "Keep out of workstreams",
-  "3a2e91b0c5961d74": "Leave ungrouped and don't auto-place.",
-  "fb8acbdbeba881fa": "Let rules place it",
-  "6e01b8e9f5ac3b6b": "Clear manual choice so automatic sorting can place it again.",
-  "67fe68a54e6c7382": "No ungrouped threads",
-  "75c4df7c7159da78": "Every active thread is part of a workstream.",
-  "d815b00a611c65d3": "Connect a Mac to update workstreams and send messages.",
-  "fe3dfea022b7eeb1": "Automatic sorting is paused while the organizer model is cooling down.",
-  "403854ff7df0940a": "Not active",
-  "6280052636db764d": [["title"], " (", ["count"], ")"],
-  "13ddd4b923640c0a": [
+  "a15041b8f737f1c4": "Accept",
+  "0bfab656f475e1ba": "Some threads could not be moved. Check that their Mac is online and allows changes.",
+  "9ae56e284156fbb8": ["Add to ", ["name"]],
+  "30d3995d05545b76": "Same project",
+  "651d5035564b9875": [
     [
       "count",
       "plural",
       {
-        "one": ["Ungrouped threads, ", ["count"], " thread"],
-        "other": ["Ungrouped threads, ", ["count"], " threads"]
+        "one": ["+", ["count"], " finished"],
+        "other": ["+", ["count"], " finished"]
       }
     ]
   ],
-  "73ccaf7190cc14f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " in review"],
-        "other": [["count"], " in review"]
-      }
-    ]
-  ],
+  "380d48f3e9be747f": ["Next: ", ["step"]],
+  "e7c5095532619ab5": "Suggested",
+  "9fe82cc5ff72fe82": "Collapse",
+  "73e8b461a9d43596": "Expand",
+  "9a471246c0b75e69": "Subagents",
+  "dec7852da98a933b": "Connect a Mac to load goal summaries, suggestions, and build workstreams.",
+  "593f093af657c0a8": "Write access on the organizer Mac is required for goal summaries, suggestions, and building workstreams.",
+  "84c3746b54f581e9": "What you are working on",
+  "524cdd8b46db3d0d": "No open goals",
+  "37e6aad24f262147": "Active workstreams, threads, and suggested groupings will appear here.",
   "3823c558659ac6b4": [
     [
       "count",
@@ -13448,6 +13472,52 @@
       {
         "one": [["count"], " working"],
         "other": [["count"], " working"]
+      }
+    ]
+  ],
+  "73ccaf7190cc14f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " in review"],
+        "other": [["count"], " in review"]
+      }
+    ]
+  ],
+  "51adc105a4a22b7c": "Could not update some threads. Check that their Mac is online and allows changes.",
+  "23143becbbe47d3b": "New workstream",
+  "7265a529f81b9292": "Matches a settled workstream. Moving adds this thread to it.",
+  "a572364566eafe4b": "Existing workstreams",
+  "2e05a64596ce38ab": "Keep out of workstreams",
+  "3a2e91b0c5961d74": "Leave ungrouped and don't auto-place.",
+  "fb8acbdbeba881fa": "Let rules place it",
+  "6e01b8e9f5ac3b6b": "Clear manual choice so automatic sorting can place it again.",
+  "67fe68a54e6c7382": "No ungrouped threads",
+  "75c4df7c7159da78": "Every active thread is part of a workstream.",
+  "d815b00a611c65d3": "Connect a Mac to update workstreams and send messages.",
+  "fe3dfea022b7eeb1": "Automatic sorting is paused while the organizer model is cooling down.",
+  "403854ff7df0940a": "Not active",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " suggestion"],
+        "other": [["count"], " suggestions"]
+      }
+    ]
+  ],
+  "a9e0cdbb5ff0c12e": ["Goals, ", ["count"]],
+  "9b8b4d0e0d88a7d1": "Goal map, suggestions & build",
+  "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "13ddd4b923640c0a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ungrouped threads, ", ["count"], " thread"],
+        "other": ["Ungrouped threads, ", ["count"], " threads"]
       }
     ]
   ],

@@ -15,6 +15,7 @@ const WORKSPACE_ROUTES = new Set([
   "Home",
   "Thread",
   "Workstream",
+  "WorkstreamGoals",
   "WorkstreamUngrouped",
   "PullRequest",
   "Issue",

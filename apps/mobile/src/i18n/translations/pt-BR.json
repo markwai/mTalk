@@ -6231,6 +6231,7 @@
   "a98430e73239726f": "Adicionar projeto",
   "e80ac53c256085a3": "Arquivos",
   "bbf9a49fb1803539": "Execução",
+  "e20d7c867c0e1d18": "Objetivos",
   "85dcd234b10e9c44": "Conversas não agrupadas",
   "49654d48addaa354": "Mover para fluxo de trabalho",
   "4caaafb5bd6e5556": "Jurídico",
@@ -13472,6 +13473,42 @@
   "c52f1198c089d034": "Procurar em outra porta",
   "3fc084d8390c09f1": "Usar o login do agy deste Mac",
   "3df4102ec32d3e85": "O agy não está instalado neste Mac.",
+  "868ae64de04a02d0": "Máquina desconhecida",
+  "e4f38b2011f093e0": "Montar um fluxo de trabalho",
+  "3003b34df3925477": "Descreva o trabalho",
+  "39d76f5a08dd7421": "Descreva o trabalho que você quer reunir e continuar. As threads existentes são incluídas e novas são propostas.",
+  "b21aed43654864d9": "Planejando…",
+  "38e2fdb2b5a886e6": "Planejar novamente",
+  "08740fae0a815d59": "Planejar fluxo de trabalho",
+  "576c598c51ea4146": "Não foi possível planejar. Tente novamente.",
+  "54d460870b1e99f7": "Nome do fluxo de trabalho",
+  "ee96a544c7cb26c0": "Nomeie um fluxo de trabalho (máx. 60 caracteres)",
+  "7e97407da6015aed": "Use de 1 a 60 caracteres, sem quebras de linha ou / \\ ? # %. Os nomes \"-\", \"ungrouped\", \".\" e \"..\" são reservados.",
+  "df8cb821f8ef29b0": "Threads existentes para reunir",
+  "27a6e06e182035ad": ["Agora em ", ["name"]],
+  "6e877b0f8c1cf78e": "Não agrupado",
+  "b1b1f6522676ec58": "Novas threads para iniciar",
+  "174763114fd866f4": "Máquina e projeto",
+  "4d1635c5e8fbfd87": "Nenhum projeto operável está conectado no momento.",
+  "4773a0470f11874d": "Ainda não há um modelo conhecido para este projeto. Escolha outro projeto ou inicie uma thread nele primeiro.",
+  "83415d81aad5dbb9": "Criando…",
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Criar fluxo de trabalho",
+        "one": ["Criar e iniciar ", ["count"], " thread"],
+        "other": ["Criar e iniciar ", ["count"], " threads"]
+      }
+    ]
+  ],
+  "8da2cb2319c96a81": "Descartar",
+  "8920eda0b1c6b019": [
+    "Parte disso não foi concluída. Crie novamente para terminar o restante. ",
+    ["refusal"]
+  ],
+  "6d790ed623d41f29": "Parte disso não foi concluída. Crie novamente para terminar o restante.",
   "30e6f5c0b7bd99ac": "Não foi possível entregar a mensagem.",
   "5fd3e9d8430ef53c": "Na fila",
   "d9e1765307098ba6": "Iniciado",
@@ -13487,10 +13524,8 @@
   "46aa63b098a60cf3": "Algumas threads ou Macs ainda não puderam ser alcançados. Tente novamente quando estiverem online.",
   "4e32b887d18eea33": "Renomear fluxo de trabalho",
   "d0884051f5eeadfd": "Usar um nome existente mescla os dois fluxos de trabalho.",
-  "54d460870b1e99f7": "Nome do fluxo de trabalho",
   "c8f1a564df775b96": "Renomear",
   "35f08996a4099926": "Nome de fluxo de trabalho inválido",
-  "7e97407da6015aed": "Use de 1 a 60 caracteres, sem quebras de linha ou / \\ ? # %. Os nomes \"-\", \"ungrouped\", \".\" e \"..\" são reservados.",
   "b77b6ce08e3342c9": "Algumas threads ou Macs não puderam ser alcançados. Use Tentar renomear novamente quando todos os Macs estiverem online.",
   "e105f5be5e39710c": ["Mesclar em \"", ["name"], "\"?"],
   "f87c88d2f1877271": [
@@ -13608,41 +13643,30 @@
   "360aa953c41c21a4": [["who"], " aprovou"],
   "8e4718c779c60cce": "Concluída",
   "26ea1bc60a71e117": "Aguardando você",
-  "51adc105a4a22b7c": "Não foi possível atualizar algumas threads. Verifique se o Mac está online e permite alterações.",
-  "23143becbbe47d3b": "Novo fluxo de trabalho",
-  "ee96a544c7cb26c0": "Nomeie um fluxo de trabalho (máx. 60 caracteres)",
-  "7265a529f81b9292": "Corresponde a um fluxo de trabalho concluído. Mover adiciona esta thread a ele.",
-  "a572364566eafe4b": "Fluxos de trabalho existentes",
-  "2e05a64596ce38ab": "Manter fora dos fluxos de trabalho",
-  "3a2e91b0c5961d74": "Deixar sem grupo e não organizar automaticamente.",
-  "fb8acbdbeba881fa": "Deixar as regras organizarem",
-  "6e01b8e9f5ac3b6b": "Limpa a escolha manual para que a organização automática possa classificá-lo novamente.",
-  "67fe68a54e6c7382": "Nenhuma thread sem grupo",
-  "75c4df7c7159da78": "Cada thread ativa faz parte de um fluxo de trabalho.",
-  "d815b00a611c65d3": "Conecte um Mac para atualizar fluxos de trabalho e enviar mensagens.",
-  "fe3dfea022b7eeb1": "A organização automática está pausada enquanto o modelo organizador aguarda.",
-  "403854ff7df0940a": "Sem atividade",
-  "6280052636db764d": [["title"], " (", ["count"], ")"],
-  "13ddd4b923640c0a": [
+  "a15041b8f737f1c4": "Aceitar",
+  "0bfab656f475e1ba": "Alguns threads não puderam ser movidos. Verifique se o Mac está online e permite alterações.",
+  "9ae56e284156fbb8": ["Adicionar a ", ["name"]],
+  "30d3995d05545b76": "Mesmo projeto",
+  "651d5035564b9875": [
     [
       "count",
       "plural",
       {
-        "one": ["Threads sem grupo, ", ["count"], " thread"],
-        "other": ["Threads sem grupo, ", ["count"], " threads"]
+        "one": ["+", ["count"], " concluído"],
+        "other": ["+", ["count"], " concluídos"]
       }
     ]
   ],
-  "73ccaf7190cc14f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " em revisão"],
-        "other": [["count"], " em revisão"]
-      }
-    ]
-  ],
+  "380d48f3e9be747f": ["Próximo: ", ["step"]],
+  "e7c5095532619ab5": "Sugerido",
+  "9fe82cc5ff72fe82": "Recolher",
+  "73e8b461a9d43596": "Expandir",
+  "9a471246c0b75e69": "Subagentes",
+  "dec7852da98a933b": "Conecte um Mac para carregar resumos de objetivos, sugestões e criar fluxos de trabalho.",
+  "593f093af657c0a8": "O acesso de escrita no Mac organizador é necessário para resumos de objetivos, sugestões e criação de fluxos de trabalho.",
+  "84c3746b54f581e9": "No que você está trabalhando",
+  "524cdd8b46db3d0d": "Nenhum objetivo aberto",
+  "37e6aad24f262147": "Fluxos de trabalho ativos, threads e agrupamentos sugeridos aparecerão aqui.",
   "3823c558659ac6b4": [
     [
       "count",
@@ -13660,6 +13684,52 @@
       {
         "one": [["count"], " em andamento"],
         "other": [["count"], " em andamento"]
+      }
+    ]
+  ],
+  "73ccaf7190cc14f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " em revisão"],
+        "other": [["count"], " em revisão"]
+      }
+    ]
+  ],
+  "51adc105a4a22b7c": "Não foi possível atualizar algumas threads. Verifique se o Mac está online e permite alterações.",
+  "23143becbbe47d3b": "Novo fluxo de trabalho",
+  "7265a529f81b9292": "Corresponde a um fluxo de trabalho concluído. Mover adiciona esta thread a ele.",
+  "a572364566eafe4b": "Fluxos de trabalho existentes",
+  "2e05a64596ce38ab": "Manter fora dos fluxos de trabalho",
+  "3a2e91b0c5961d74": "Deixar sem grupo e não organizar automaticamente.",
+  "fb8acbdbeba881fa": "Deixar as regras organizarem",
+  "6e01b8e9f5ac3b6b": "Limpa a escolha manual para que a organização automática possa classificá-lo novamente.",
+  "67fe68a54e6c7382": "Nenhuma thread sem grupo",
+  "75c4df7c7159da78": "Cada thread ativa faz parte de um fluxo de trabalho.",
+  "d815b00a611c65d3": "Conecte um Mac para atualizar fluxos de trabalho e enviar mensagens.",
+  "fe3dfea022b7eeb1": "A organização automática está pausada enquanto o modelo organizador aguarda.",
+  "403854ff7df0940a": "Sem atividade",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sugestão"],
+        "other": [["count"], " sugestões"]
+      }
+    ]
+  ],
+  "a9e0cdbb5ff0c12e": ["Objetivos, ", ["count"]],
+  "9b8b4d0e0d88a7d1": "Mapa de objetivos, sugestões e criar",
+  "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "13ddd4b923640c0a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Threads sem grupo, ", ["count"], " thread"],
+        "other": ["Threads sem grupo, ", ["count"], " threads"]
       }
     ]
   ],

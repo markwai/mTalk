@@ -81,6 +81,7 @@ export function androidWorkspaceDestinationAnimation(
     route.name === "PullRequest" ||
     route.name === "Issue" ||
     route.name === "Workstream" ||
+    route.name === "WorkstreamGoals" ||
     route.name === "WorkstreamUngrouped"
   )
     return "none" as const;

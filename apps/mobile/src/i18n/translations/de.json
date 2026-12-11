@@ -6286,6 +6286,7 @@
   "a98430e73239726f": "Projekt hinzufügen",
   "e80ac53c256085a3": "Dateien",
   "bbf9a49fb1803539": "Ausführung",
+  "e20d7c867c0e1d18": "Ziele",
   "85dcd234b10e9c44": "Nicht gruppierte Threads",
   "49654d48addaa354": "In Arbeitsstrang verschieben",
   "4caaafb5bd6e5556": "Rechtliches",
@@ -13515,6 +13516,42 @@
   "c52f1198c089d034": "Anderen Port prüfen",
   "3fc084d8390c09f1": "Eigene agy-Anmeldung dieses Macs verwenden",
   "3df4102ec32d3e85": "agy ist auf diesem Mac nicht installiert.",
+  "868ae64de04a02d0": "Unbekannter Computer",
+  "e4f38b2011f093e0": "Arbeitsstrang aufbauen",
+  "3003b34df3925477": "Arbeit beschreiben",
+  "39d76f5a08dd7421": "Beschreibe Arbeit, die gebündelt und fortgeführt werden soll. Bestehende Threads werden einbezogen und neue vorgeschlagen.",
+  "b21aed43654864d9": "Wird geplant…",
+  "38e2fdb2b5a886e6": "Neu planen",
+  "08740fae0a815d59": "Arbeitsstrang planen",
+  "576c598c51ea4146": "Das konnte nicht geplant werden. Versuche es erneut.",
+  "54d460870b1e99f7": "Name des Arbeitsstrangs",
+  "ee96a544c7cb26c0": "Workstream benennen (max. 60 Zeichen)",
+  "7e97407da6015aed": "Verwende 1–60 Zeichen ohne Zeilenumbrüche oder / \\ ? # %. Die Namen \"-\", \"ungrouped\", \".\" und \"..\" sind reserviert.",
+  "df8cb821f8ef29b0": "Bestehende Threads zum Bündeln",
+  "27a6e06e182035ad": ["Jetzt in ", ["name"]],
+  "6e877b0f8c1cf78e": "Nicht gruppiert",
+  "b1b1f6522676ec58": "Neue Threads zum Starten",
+  "174763114fd866f4": "Rechner und Projekt",
+  "4d1635c5e8fbfd87": "Derzeit sind keine bedienbaren Projekte verbunden.",
+  "4773a0470f11874d": "Für dieses Projekt ist noch kein Modell bekannt. Wähle ein anderes Projekt oder starte dort zuerst einen Thread.",
+  "83415d81aad5dbb9": "Wird erstellt…",
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Arbeitsstrang erstellen",
+        "one": ["Erstellen und ", ["count"], " Thread starten"],
+        "other": ["Erstellen und ", ["count"], " Threads starten"]
+      }
+    ]
+  ],
+  "8da2cb2319c96a81": "Verwerfen",
+  "8920eda0b1c6b019": [
+    "Ein Teil davon konnte nicht abgeschlossen werden. Erneut erstellen, um den Rest fertigzustellen. ",
+    ["refusal"]
+  ],
+  "6d790ed623d41f29": "Ein Teil davon ist nicht durchgegangen. Erstelle erneut, um den Rest abzuschließen.",
   "30e6f5c0b7bd99ac": "Nachricht konnte nicht zugestellt werden.",
   "5fd3e9d8430ef53c": "In Warteschlange",
   "d9e1765307098ba6": "Gestartet",
@@ -13530,10 +13567,8 @@
   "46aa63b098a60cf3": "Einige Threads oder Macs konnten noch nicht erreicht werden. Du kannst es erneut versuchen, sobald sie online sind.",
   "4e32b887d18eea33": "Arbeitsstrang umbenennen",
   "d0884051f5eeadfd": "Ein bereits vorhandener Name führt beide Workstreams zusammen.",
-  "54d460870b1e99f7": "Name des Arbeitsstrangs",
   "c8f1a564df775b96": "Umbenennen",
   "35f08996a4099926": "Ungültiger Workstream-Name",
-  "7e97407da6015aed": "Verwende 1–60 Zeichen ohne Zeilenumbrüche oder / \\ ? # %. Die Namen \"-\", \"ungrouped\", \".\" und \"..\" sind reserviert.",
   "b77b6ce08e3342c9": "Einige Threads oder Macs konnten nicht erreicht werden. Nutze „Umbenennen wiederholen“, sobald alle Macs online sind.",
   "e105f5be5e39710c": ["In „", ["name"], "“ zusammenführen?"],
   "f87c88d2f1877271": [
@@ -13651,41 +13686,30 @@
   "360aa953c41c21a4": [["who"], " hat genehmigt"],
   "8e4718c779c60cce": "Erledigt",
   "26ea1bc60a71e117": "Wartet auf dich",
-  "51adc105a4a22b7c": "Einige Threads konnten nicht aktualisiert werden. Prüfe, ob ihr Mac online ist und Änderungen zulässt.",
-  "23143becbbe47d3b": "Neuer Workstream",
-  "ee96a544c7cb26c0": "Workstream benennen (max. 60 Zeichen)",
-  "7265a529f81b9292": "Entspricht einem abgeschlossenen Workstream. Beim Verschieben wird dieser Thread hinzugefügt.",
-  "a572364566eafe4b": "Vorhandene Workstreams",
-  "2e05a64596ce38ab": "Aus Workstreams heraushalten",
-  "3a2e91b0c5961d74": "Ungruppiert lassen und nicht automatisch einsortieren.",
-  "fb8acbdbeba881fa": "Regeln zuordnen lassen",
-  "6e01b8e9f5ac3b6b": "Manuelle Auswahl aufheben, damit die automatische Sortierung wieder greift.",
-  "67fe68a54e6c7382": "Keine ungruppierten Threads",
-  "75c4df7c7159da78": "Jeder aktive Thread gehört zu einem Workstream.",
-  "d815b00a611c65d3": "Verbinde einen Mac, um Workstreams zu aktualisieren und Nachrichten zu senden.",
-  "fe3dfea022b7eeb1": "Die automatische Sortierung pausiert, während das Organizer-Modell abkühlt.",
-  "403854ff7df0940a": "Nicht aktiv",
-  "6280052636db764d": [["title"], " (", ["count"], ")"],
-  "13ddd4b923640c0a": [
+  "a15041b8f737f1c4": "Annehmen",
+  "0bfab656f475e1ba": "Einige Threads konnten nicht verschoben werden. Prüfe, ob ihr Mac online ist und Änderungen zulässt.",
+  "9ae56e284156fbb8": ["Zu ", ["name"], " hinzufügen"],
+  "30d3995d05545b76": "Gleiches Projekt",
+  "651d5035564b9875": [
     [
       "count",
       "plural",
       {
-        "one": ["Ungruppierte Threads, ", ["count"], " Thread"],
-        "other": ["Ungruppierte Threads, ", ["count"], " Threads"]
+        "one": ["+", ["count"], " abgeschlossen"],
+        "other": ["+", ["count"], " abgeschlossen"]
       }
     ]
   ],
-  "73ccaf7190cc14f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " im Review"],
-        "other": [["count"], " im Review"]
-      }
-    ]
-  ],
+  "380d48f3e9be747f": ["Als Nächstes: ", ["step"]],
+  "e7c5095532619ab5": "Vorgeschlagen",
+  "9fe82cc5ff72fe82": "Einklappen",
+  "73e8b461a9d43596": "Ausklappen",
+  "9a471246c0b75e69": "Subagenten",
+  "dec7852da98a933b": "Verbinde einen Mac, um Zielzusammenfassungen und Vorschläge zu laden sowie Workstreams zu erstellen.",
+  "593f093af657c0a8": "Schreibzugriff auf dem Organizer-Mac ist für Zielzusammenfassungen, Vorschläge und das Erstellen von Workstreams erforderlich.",
+  "84c3746b54f581e9": "Woran du arbeitest",
+  "524cdd8b46db3d0d": "Keine offenen Ziele",
+  "37e6aad24f262147": "Aktive Workstreams, Threads und vorgeschlagene Gruppierungen erscheinen hier.",
   "3823c558659ac6b4": [
     [
       "count",
@@ -13703,6 +13727,52 @@
       {
         "one": [["count"], " aktiv"],
         "other": [["count"], " aktiv"]
+      }
+    ]
+  ],
+  "73ccaf7190cc14f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " im Review"],
+        "other": [["count"], " im Review"]
+      }
+    ]
+  ],
+  "51adc105a4a22b7c": "Einige Threads konnten nicht aktualisiert werden. Prüfe, ob ihr Mac online ist und Änderungen zulässt.",
+  "23143becbbe47d3b": "Neuer Workstream",
+  "7265a529f81b9292": "Entspricht einem abgeschlossenen Workstream. Beim Verschieben wird dieser Thread hinzugefügt.",
+  "a572364566eafe4b": "Vorhandene Workstreams",
+  "2e05a64596ce38ab": "Aus Workstreams heraushalten",
+  "3a2e91b0c5961d74": "Ungruppiert lassen und nicht automatisch einsortieren.",
+  "fb8acbdbeba881fa": "Regeln zuordnen lassen",
+  "6e01b8e9f5ac3b6b": "Manuelle Auswahl aufheben, damit die automatische Sortierung wieder greift.",
+  "67fe68a54e6c7382": "Keine ungruppierten Threads",
+  "75c4df7c7159da78": "Jeder aktive Thread gehört zu einem Workstream.",
+  "d815b00a611c65d3": "Verbinde einen Mac, um Workstreams zu aktualisieren und Nachrichten zu senden.",
+  "fe3dfea022b7eeb1": "Die automatische Sortierung pausiert, während das Organizer-Modell abkühlt.",
+  "403854ff7df0940a": "Nicht aktiv",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Vorschlag"],
+        "other": [["count"], " Vorschläge"]
+      }
+    ]
+  ],
+  "a9e0cdbb5ff0c12e": ["Ziele, ", ["count"]],
+  "9b8b4d0e0d88a7d1": "Zielkarte, Vorschläge & Erstellen",
+  "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "13ddd4b923640c0a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ungruppierte Threads, ", ["count"], " Thread"],
+        "other": ["Ungruppierte Threads, ", ["count"], " Threads"]
       }
     ]
   ],

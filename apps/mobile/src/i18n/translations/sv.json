@@ -6186,6 +6186,7 @@
   "a98430e73239726f": "Lägg till projekt",
   "e80ac53c256085a3": "Filer",
   "bbf9a49fb1803539": "Körning",
+  "e20d7c867c0e1d18": "Mål",
   "85dcd234b10e9c44": "Ogrupperade trådar",
   "49654d48addaa354": "Flytta till arbetsflöde",
   "4caaafb5bd6e5556": "Juridiskt",
@@ -13335,6 +13336,42 @@
   "c52f1198c089d034": "Sök på en annan port",
   "3fc084d8390c09f1": "Använd denna Macs egen agy-inloggning",
   "3df4102ec32d3e85": "agy är inte installerat på denna Mac.",
+  "868ae64de04a02d0": "Okänd dator",
+  "e4f38b2011f093e0": "Bygg ett arbetsflöde",
+  "3003b34df3925477": "Beskriv arbetet",
+  "39d76f5a08dd7421": "Beskriv arbete som ska samlas och drivas vidare. Befintliga trådar tas med och nya föreslås.",
+  "b21aed43654864d9": "Planerar…",
+  "38e2fdb2b5a886e6": "Planera igen",
+  "08740fae0a815d59": "Planera arbetsflöde",
+  "576c598c51ea4146": "Det gick inte att planera detta. Försök igen.",
+  "54d460870b1e99f7": "Arbetsflödets namn",
+  "ee96a544c7cb26c0": "Namnge ett arbetsflöde (max 60 tecken)",
+  "7e97407da6015aed": "Använd 1–60 tecken utan radbrytningar eller / \\ ? # %. Namnen \"-\", \"ungrouped\", \".\" och \"..\" är reserverade.",
+  "df8cb821f8ef29b0": "Befintliga trådar att samla",
+  "27a6e06e182035ad": ["Nu i ", ["name"]],
+  "6e877b0f8c1cf78e": "Ogrupperad",
+  "b1b1f6522676ec58": "Nya trådar att starta",
+  "174763114fd866f4": "Dator och projekt",
+  "4d1635c5e8fbfd87": "Inga användbara projekt är anslutna just nu.",
+  "4773a0470f11874d": "Ingen modell är känd för det här projektet ännu. Välj ett annat projekt eller starta en tråd där först.",
+  "83415d81aad5dbb9": "Skapar…",
+  "03772a86f19f9037": [
+    [
+      "count",
+      "plural",
+      {
+        "=0": "Skapa arbetsflöde",
+        "one": ["Skapa och starta ", ["count"], " tråd"],
+        "other": ["Skapa och starta ", ["count"], " trådar"]
+      }
+    ]
+  ],
+  "8da2cb2319c96a81": "Kasta",
+  "8920eda0b1c6b019": [
+    "En del av detta gick inte igenom. Skapa igen för att slutföra resten. ",
+    ["refusal"]
+  ],
+  "6d790ed623d41f29": "En del av detta gick inte igenom. Skapa igen för att slutföra resten.",
   "30e6f5c0b7bd99ac": "Det gick inte att leverera meddelandet.",
   "5fd3e9d8430ef53c": "I kö",
   "d9e1765307098ba6": "Startad",
@@ -13350,10 +13387,8 @@
   "46aa63b098a60cf3": "Vissa trådar eller Mac-datorer kunde fortfarande inte nås. Försök igen när de är online.",
   "4e32b887d18eea33": "Byt namn på arbetsflödet",
   "d0884051f5eeadfd": "Att använda ett befintligt namn slår ihop båda arbetsflödena.",
-  "54d460870b1e99f7": "Arbetsflödets namn",
   "c8f1a564df775b96": "Byt namn",
   "35f08996a4099926": "Ogiltigt namn på arbetsflöde",
-  "7e97407da6015aed": "Använd 1–60 tecken utan radbrytningar eller / \\ ? # %. Namnen \"-\", \"ungrouped\", \".\" och \"..\" är reserverade.",
   "b77b6ce08e3342c9": "Vissa trådar eller Mac-datorer kunde inte nås. Använd Försök byta namn igen när alla Mac-datorer är online.",
   "e105f5be5e39710c": ["Slå ihop med \"", ["name"], "\"?"],
   "f87c88d2f1877271": [
@@ -13471,41 +13506,30 @@
   "360aa953c41c21a4": [["who"], " godkände"],
   "8e4718c779c60cce": "Klar",
   "26ea1bc60a71e117": "Väntar på dig",
-  "51adc105a4a22b7c": "Vissa trådar kunde inte uppdateras. Kontrollera att deras Mac är online och tillåter ändringar.",
-  "23143becbbe47d3b": "Nytt arbetsflöde",
-  "ee96a544c7cb26c0": "Namnge ett arbetsflöde (max 60 tecken)",
-  "7265a529f81b9292": "Matchar ett avslutat arbetsflöde. Att flytta lägger till den här tråden i det.",
-  "a572364566eafe4b": "Befintliga arbetsflöden",
-  "2e05a64596ce38ab": "Håll utanför arbetsflöden",
-  "3a2e91b0c5961d74": "Lämna ogrupperad och sortera inte automatiskt.",
-  "fb8acbdbeba881fa": "Låt regler placera den",
-  "6e01b8e9f5ac3b6b": "Rensa manuellt val så att automatisk sortering kan placera den igen.",
-  "67fe68a54e6c7382": "Inga ogrupperade trådar",
-  "75c4df7c7159da78": "Varje aktiv tråd tillhör ett arbetsflöde.",
-  "d815b00a611c65d3": "Anslut en Mac för att uppdatera arbetsflöden och skicka meddelanden.",
-  "fe3dfea022b7eeb1": "Automatisk sortering är pausad medan organisationsmodellen vilar.",
-  "403854ff7df0940a": "Inte aktivt",
-  "6280052636db764d": [["title"], " (", ["count"], ")"],
-  "13ddd4b923640c0a": [
+  "a15041b8f737f1c4": "Acceptera",
+  "0bfab656f475e1ba": "Vissa trådar kunde inte flyttas. Kontrollera att deras Mac är online och tillåter ändringar.",
+  "9ae56e284156fbb8": ["Lägg till i ", ["name"]],
+  "30d3995d05545b76": "Samma projekt",
+  "651d5035564b9875": [
     [
       "count",
       "plural",
       {
-        "one": ["Ogrupperade trådar, ", ["count"], " tråd"],
-        "other": ["Ogrupperade trådar, ", ["count"], " trådar"]
+        "one": ["+", ["count"], " klar"],
+        "other": ["+", ["count"], " klara"]
       }
     ]
   ],
-  "73ccaf7190cc14f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " i granskning"],
-        "other": [["count"], " i granskning"]
-      }
-    ]
-  ],
+  "380d48f3e9be747f": ["Nästa: ", ["step"]],
+  "e7c5095532619ab5": "Föreslagen",
+  "9fe82cc5ff72fe82": "Fäll ihop",
+  "73e8b461a9d43596": "Fäll ut",
+  "9a471246c0b75e69": "Subagenter",
+  "dec7852da98a933b": "Anslut en Mac för att läsa in målsammanfattningar, förslag och skapa arbetsflöden.",
+  "593f093af657c0a8": "Skrivåtkomst på organisatörs-Macen krävs för målsammanfattningar, förslag och för att skapa arbetsflöden.",
+  "84c3746b54f581e9": "Det du arbetar med",
+  "524cdd8b46db3d0d": "Inga öppna mål",
+  "37e6aad24f262147": "Aktiva arbetsflöden, trådar och föreslagna grupperingar visas här.",
   "3823c558659ac6b4": [
     [
       "count",
@@ -13523,6 +13547,52 @@
       {
         "one": [["count"], " arbetar"],
         "other": [["count"], " arbetar"]
+      }
+    ]
+  ],
+  "73ccaf7190cc14f1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " i granskning"],
+        "other": [["count"], " i granskning"]
+      }
+    ]
+  ],
+  "51adc105a4a22b7c": "Vissa trådar kunde inte uppdateras. Kontrollera att deras Mac är online och tillåter ändringar.",
+  "23143becbbe47d3b": "Nytt arbetsflöde",
+  "7265a529f81b9292": "Matchar ett avslutat arbetsflöde. Att flytta lägger till den här tråden i det.",
+  "a572364566eafe4b": "Befintliga arbetsflöden",
+  "2e05a64596ce38ab": "Håll utanför arbetsflöden",
+  "3a2e91b0c5961d74": "Lämna ogrupperad och sortera inte automatiskt.",
+  "fb8acbdbeba881fa": "Låt regler placera den",
+  "6e01b8e9f5ac3b6b": "Rensa manuellt val så att automatisk sortering kan placera den igen.",
+  "67fe68a54e6c7382": "Inga ogrupperade trådar",
+  "75c4df7c7159da78": "Varje aktiv tråd tillhör ett arbetsflöde.",
+  "d815b00a611c65d3": "Anslut en Mac för att uppdatera arbetsflöden och skicka meddelanden.",
+  "fe3dfea022b7eeb1": "Automatisk sortering är pausad medan organisationsmodellen vilar.",
+  "403854ff7df0940a": "Inte aktivt",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " förslag"],
+        "other": [["count"], " förslag"]
+      }
+    ]
+  ],
+  "a9e0cdbb5ff0c12e": ["Mål, ", ["count"]],
+  "9b8b4d0e0d88a7d1": "Målkarta, förslag och skapa",
+  "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "13ddd4b923640c0a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ogrupperade trådar, ", ["count"], " tråd"],
+        "other": ["Ogrupperade trådar, ", ["count"], " trådar"]
       }
     ]
   ],
