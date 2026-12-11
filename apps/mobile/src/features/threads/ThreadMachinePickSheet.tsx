@@ -67,7 +67,8 @@ export function ThreadMachinePickSheet({ route }: StaticScreenProps<MachinePickT
       !row.current &&
       row.projectSelectionRequired &&
       row.projectId === null &&
-      row.targetScratch !== true
+      row.targetScratch !== true &&
+      row.autoClone === undefined
     ) {
       setProjectFor(row);
       return;
@@ -224,7 +225,20 @@ function MachinePickChoiceRow({
   let description = row.reason ?? undefined;
   if (description === undefined) {
     const notes: Array<string> = [];
-    if (row.linksOnSend) notes.push(gt`Links on send`);
+    let autoCloneNote: string | undefined;
+    if (row.autoClone !== undefined) {
+      if (row.autoClone.restoredArchived === true) {
+        autoCloneNote = row.linksOnSend
+          ? gt`Links & restores archived project on send`
+          : gt`Restores archived project on send`;
+      } else {
+        autoCloneNote = row.linksOnSend
+          ? gt`Links & clones to ${{ path: row.autoClone.displayPath }} on send`
+          : gt`Clones to ${{ path: row.autoClone.displayPath }} on send`;
+      }
+    }
+    if (row.linksOnSend && autoCloneNote === undefined) notes.push(gt`Links on send`);
+    if (autoCloneNote !== undefined) notes.push(autoCloneNote);
     if (row.conversationOnly === true) notes.push(gt`Conversation only`);
     if (row.scratchNotice !== undefined) notes.push(row.scratchNotice);
     if (notes.length > 0) description = notes.join(" · ");

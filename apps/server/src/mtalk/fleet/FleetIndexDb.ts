@@ -38,7 +38,7 @@ const FTS_BYTES = `192 + length(CAST(json_array(f.title, f.text, f.project_title
 
 export const DEFAULT_MAX_MIRROR_BYTES = 2 * 1024 * 1024 * 1024;
 export const DEFAULT_SYNC_INTERVAL_SECONDS = 60;
-export const DEFAULT_CLONE_ROOT = "~/Documents";
+export const DEFAULT_CLONE_ROOT = "~/mTalk";
 
 export const DEFAULT_FLEET_CONFIG: FleetConfig = {
   maxMirrorBytes: DEFAULT_MAX_MIRROR_BYTES,

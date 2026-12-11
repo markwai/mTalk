@@ -3,6 +3,7 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
 import {
   findExistingAddProject,
+  getAddProjectInitialQuery,
   getCloneDestinationForPickedFolder,
   getCloneDestinationPath,
   getCloneDirectoryLeafName,
@@ -185,5 +186,13 @@ describe("resolveAddProjectEnvironment", () => {
     };
     expect(resolveAddProjectEnvironment([offline, connected], offline.environmentId)).toBeNull();
     expect(resolveAddProjectEnvironment([offline, connected], null)).toBe(connected);
+  });
+
+  it("defaults empty add-project base directory to ~/mTalk/", () => {
+    expect(getAddProjectInitialQuery(undefined)).toBe("~/mTalk/");
+    expect(getAddProjectInitialQuery(null)).toBe("~/mTalk/");
+    expect(getAddProjectInitialQuery("   ")).toBe("~/mTalk/");
+    expect(getAddProjectInitialQuery("~/src")).toBe("~/src/");
+    expect(getAddProjectInitialQuery("work")).toBe("~/work/");
   });
 });

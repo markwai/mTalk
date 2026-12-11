@@ -129,9 +129,11 @@ function PendingHandoffRequest(props: {
   const isConversationOnly = chosen?.conversationOnly === true || isNonGitSource;
   const isTargetScratch =
     chosen?.targetScratch === true || (toLink !== undefined && isScratchSource);
+  const autoClone = suggestedProject === undefined ? chosen?.autoClone : undefined;
   const needsProject =
     !isTargetScratch &&
     suggestedProject === undefined &&
+    autoClone === undefined &&
     (toLink !== undefined || chosen?.projectSelectionRequired === true);
   const project = useHandoffProject(
     { environmentId: props.environmentId, threadId: item.threadId },
@@ -173,6 +175,9 @@ function PendingHandoffRequest(props: {
         ...(projectId === undefined ? {} : { projectId }),
         ...(scratch || isTargetScratch ? { scratch: true } : {}),
         ...(isConversationOnly ? { conversationOnly: true } : {}),
+        ...(projectId === undefined && !scratch && autoClone !== undefined
+          ? { autoClone: true }
+          : {}),
       },
     });
 
@@ -307,6 +312,13 @@ function PendingHandoffRequest(props: {
           <LinkAccessPicker value={access} onChange={setAccess} disabled={disabled} forWriting />
         </div>
       ) : null}
+      {autoClone !== undefined ? (
+        <p className="text-xs text-muted-foreground">
+          {autoClone.restoredArchived === true
+            ? gt`Restores archived project at ${{ path: autoClone.displayPath }}.`
+            : gt`Will clone ${{ remote: autoClone.remoteUrl }} to ${{ path: autoClone.displayPath }} on ${{ machine: chosen?.label ?? "" }}.`}
+        </p>
+      ) : null}
       {project.picker}
       {needsProject && project.picker === null && project.clone === undefined ? (
         <p className="text-xs text-muted-foreground">
@@ -361,6 +373,12 @@ function PendingHandoffRequest(props: {
           ) : toLink === undefined ? (
             isConversationOnly ? (
               <T>Move conversation</T>
+            ) : autoClone !== undefined ? (
+              autoClone.restoredArchived === true ? (
+                <T>Restore and move</T>
+              ) : (
+                <T>Clone and move</T>
+              )
             ) : (
               <T>Move</T>
             )

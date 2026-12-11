@@ -1262,7 +1262,8 @@ export function useComposerSend(input: ComposerSendInput) {
           pickNow?.environmentId !== moveTarget.environmentId ||
           pickNow.projectId !== moveTarget.projectId ||
           pickNow.scratch !== moveTarget.scratch ||
-          pickNow.conversationOnly !== moveTarget.conversationOnly
+          pickNow.conversationOnly !== moveTarget.conversationOnly ||
+          pickNow.autoClone !== moveTarget.autoClone
         ) {
           // The reason shown was for the pick that is gone.
           setThreadError(threadIdForSend, null);
@@ -1327,6 +1328,7 @@ export function useComposerSend(input: ComposerSendInput) {
             ...(moveTarget.projectId === undefined ? {} : { projectId: moveTarget.projectId }),
             ...(moveTarget.scratch === true ? { scratch: true } : {}),
             ...(moveTarget.conversationOnly === true ? { conversationOnly: true } : {}),
+            ...(moveTarget.autoClone === true ? { autoClone: true } : {}),
             message: {
               messageId: movingMessageId,
               text: outgoingMessageText,

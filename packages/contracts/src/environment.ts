@@ -231,6 +231,11 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
    */
   threadHandoffNoProject: Schema.optionalKey(Schema.Boolean),
   /**
+   * Supports automatic repository cloning (or archived project restore) during thread handoff
+   * via `mtalk_handoff_preview_clone` and `mtalk_handoff_ensure_repo` over full-access links.
+   */
+  threadHandoffAutoClone: Schema.optionalKey(Schema.Boolean),
+  /**
    * `peerLinks.link` takes `unlessLinked` and settles racing links to one machine, and
    * `peerLinks.unlink` takes `linkedAt`, so a client links on send and undoes only its own link.
    */

@@ -20,16 +20,20 @@ import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/stat
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   AuthAccessWriteScope,
+  AuthSourceControlWriteScope,
   type ComposerContextRecord,
   type EnvironmentId,
+  MTALK_APP_PROJECT_ID,
   mcpClientScopes,
   type OrchestrationV2ThreadHandoffMessage,
   type PeerLinkSummary,
   type ProjectId,
   type ProviderInteractionMode,
+  repositoryGroupingKeyOf,
   resolveEnvironmentMachineKind,
   type RuntimeMode,
   type ThreadHandoffOption,
+  type ThreadHandoffSourceRepo,
   type ThreadHandoffTransferKind,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
@@ -37,6 +41,7 @@ import { msg, useMessages } from "gt-react-native";
 import { useEffect } from "react";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import { useProject, useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import {
   peerLinkEnvironment,
@@ -48,7 +53,7 @@ import {
 } from "../../state/peerLinks";
 import { mintPairingCodeOn } from "../../state/peerPairingCode";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
-import { useEnvironmentsWithScopes } from "../../state/session";
+import { useEnvironmentScope, useEnvironmentsWithScopes } from "../../state/session";
 import {
   dismissedThreadHandoffsAtom,
   threadHandoffEnvironment,
@@ -93,12 +98,17 @@ export function useComposerMachinePick(input: {
       ) === true,
   );
   const sourceId = thread?.environmentId ?? null;
+  const sourceProject = useProject(
+    thread === null ? null : { environmentId: thread.environmentId, projectId: thread.projectId },
+  );
+  const allProjects = useProjects();
   const threadKey = thread === null ? null : scopedThreadKey(thread.environmentId, thread.id);
   const draft = useComposerDraft(threadKey);
   const { environments } = useEnvironments();
   // Providers come with the full server config, which the environment list does not carry.
   const serverConfigs = useAtomValue(environmentServerConfigsAtom);
   const canMove = useCanMoveThreads(sourceId);
+  const canAutoClone = useEnvironmentScope(sourceId, AuthSourceControlWriteScope);
   const dismissed = useAtomValue(dismissedThreadHandoffsAtom);
   // A message in the outbox exists only on this device, and a moved thread refuses it.
   const queuedThreadKeys = useQueuedThreadKeys();
@@ -197,19 +207,49 @@ export function useComposerMachinePick(input: {
     reportDefect: false,
   });
 
+  const sourceGroupKey = sourceProject?.repositoryIdentity
+    ? repositoryGroupingKeyOf(sourceProject.repositoryIdentity)
+    : undefined;
   const connected = new Map(
     environments
       .filter((environment) => environment.connection.phase === "connected")
-      .map((environment) => [
-        environment.environmentId,
-        {
-          movesWithMessage:
-            environment.serverConfig?.environment.capabilities.threadMoveWithMessage === true,
-          handoffNoProject:
-            environment.serverConfig?.environment.capabilities.threadHandoffNoProject === true,
-          providers: serverConfigs.get(environment.environmentId)?.providers ?? null,
-        },
-      ]),
+      .map((environment) => {
+        let activeRepoMatches = 0;
+        let archivedRepoMatches = 0;
+        if (sourceGroupKey !== undefined) {
+          for (const candidate of allProjects) {
+            if (
+              candidate.environmentId !== environment.environmentId ||
+              candidate.id === MTALK_APP_PROJECT_ID ||
+              candidate.repositoryIdentity == null ||
+              repositoryGroupingKeyOf(candidate.repositoryIdentity) !== sourceGroupKey
+            ) {
+              continue;
+            }
+            if (candidate.archivedAt == null) activeRepoMatches += 1;
+            else archivedRepoMatches += 1;
+          }
+        }
+        const config = serverConfigs.get(environment.environmentId);
+        return [
+          environment.environmentId,
+          {
+            movesWithMessage:
+              environment.serverConfig?.environment.capabilities.threadMoveWithMessage === true,
+            handoffNoProject:
+              environment.serverConfig?.environment.capabilities.threadHandoffNoProject === true,
+            handoffAutoClone:
+              environment.serverConfig?.environment.capabilities.threadHandoffAutoClone === true,
+            ...(config?.settings.addProjectBaseDirectory === undefined
+              ? {}
+              : { cloneBaseDirectory: config.settings.addProjectBaseDirectory }),
+            ghqCloneLayout: config?.settings.ghqCloneLayout === true,
+            activeRepoMatches,
+            archivedRepoMatches,
+            providers: config?.providers ?? null,
+          },
+        ] as const;
+      }),
   );
   const machines = new Map(
     environments.map((environment) => [
@@ -226,6 +266,7 @@ export function useComposerMachinePick(input: {
       readonly transferKind?: ThreadHandoffTransferKind;
       readonly transferReason?: string;
       readonly scratchNotice?: string;
+      readonly sourceRepo?: ThreadHandoffSourceRepo;
     } | null,
   ) =>
     !asking || source === undefined || data === null || selection === null
@@ -239,11 +280,15 @@ export function useComposerMachinePick(input: {
               source.serverConfig?.environment.capabilities.threadMoveWithMessage === true,
             handoffNoProject:
               source.serverConfig?.environment.capabilities.threadHandoffNoProject === true,
+            handoffAutoClone:
+              source.serverConfig?.environment.capabilities.threadHandoffAutoClone === true,
           },
           linked: data.options,
           ...(data.transferKind === undefined ? {} : { transferKind: data.transferKind }),
           ...(data.transferReason === undefined ? {} : { transferReason: data.transferReason }),
           ...(data.scratchNotice === undefined ? {} : { scratchNotice: data.scratchNotice }),
+          ...(data.sourceRepo === undefined ? {} : { sourceRepo: data.sourceRepo }),
+          canAutoClone,
           unlinked: linkOnSendCandidates({
             candidates,
             sourceId: source.environmentId,
@@ -361,6 +406,9 @@ export function useComposerMachinePick(input: {
             ...(projectId === null ? {} : { projectId }),
             ...(scratch || row.targetScratch === true ? { scratch: true as const } : {}),
             ...(row.conversationOnly === true ? { conversationOnly: true as const } : {}),
+            ...(projectId === null && !scratch && row.autoClone !== undefined
+              ? { autoClone: true as const }
+              : {}),
             ...(row.linksOnSend ? { linksOnSend: true as const } : {}),
           },
     );
@@ -446,6 +494,7 @@ export function useComposerMachinePick(input: {
             ...(held.projectId === undefined ? {} : { projectId: held.projectId }),
             ...(held.scratch === true ? { scratch: true } : {}),
             ...(held.conversationOnly === true ? { conversationOnly: true } : {}),
+            ...(held.autoClone === true ? { autoClone: true } : {}),
             message,
           },
         }),

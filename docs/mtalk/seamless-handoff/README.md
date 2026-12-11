@@ -1,6 +1,6 @@
 # Seamless Thread Handoff (`No project` + Auto-Clone into `~/mTalk`)
 
-Status: **Approved 2026-12-11 — ready to build.**
+Status: **Shipped** (Landing 1 merged at `e50fb6d10e`; Landing 2 shipped with auto-clone on handoff and per-machine `~/mTalk` clone folder).
 Council pre-ask review completed by Sol (`xhigh`), Astra (`high`), Opus 5.5 (`xhigh`), Fable 5.2 (`medium`), and Neon (`high`) against `main` (`92765e1bc5`). Mark approved all five UX-first recommendations (D1–D5) on 2026-12-11.
 
 ---

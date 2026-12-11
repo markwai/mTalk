@@ -909,7 +909,10 @@ export function useThreadComposerState(input: {
       const current = getComposerDraftSnapshot(threadKey);
       if (
         current.machinePick?.environmentId !== pick.environmentId ||
-        current.machinePick.projectId !== pick.projectId
+        current.machinePick.projectId !== pick.projectId ||
+        current.machinePick.scratch !== pick.scratch ||
+        current.machinePick.conversationOnly !== pick.conversationOnly ||
+        current.machinePick.autoClone !== pick.autoClone
       ) {
         // The reason asked about was for a pick that is gone.
         return null;

@@ -721,6 +721,7 @@ export const WS_METHODS = {
   peerLinksNames: "peerLinks.names",
   threadHandoffOptions: "threadHandoff.options",
   threadHandoffStart: "threadHandoff.start",
+  threadHandoffRetry: "threadHandoff.retry",
   threadHandoffCancel: "threadHandoff.cancel",
   threadHandoffAdopt: "threadHandoff.adopt",
   peerLinksLink: "peerLinks.link",
@@ -1130,6 +1131,16 @@ const ThreadHandoffProjectChoice = Schema.Struct({
 });
 export type ThreadHandoffProjectChoice = typeof ThreadHandoffProjectChoice.Type;
 
+const ThreadHandoffAutoCloneOption = Schema.Struct({
+  repository: TrimmedNonEmptyString,
+  remoteUrl: TrimmedNonEmptyString,
+  destinationPath: TrimmedNonEmptyString,
+  displayPath: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  restoredArchived: Schema.optionalKey(Schema.Literal(true)),
+});
+export type ThreadHandoffAutoCloneOption = typeof ThreadHandoffAutoCloneOption.Type;
+
 const ThreadHandoffOption = Schema.Struct({
   environmentId: EnvironmentId,
   label: Schema.String,
@@ -1147,8 +1158,18 @@ const ThreadHandoffOption = Schema.Struct({
   scratchChoiceAvailable: Schema.optionalKey(Schema.Literal(true)),
   /** Shown on "No project" moves only when some scratch entries cannot transfer. */
   scratchNotice: Schema.optionalKey(Schema.String),
+  /** Target lacks the repo (or has a single archived copy) and can auto-clone/restore on send. */
+  autoClone: Schema.optionalKey(ThreadHandoffAutoCloneOption),
 });
 export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
+
+const ThreadHandoffSourceRepo = Schema.Struct({
+  repository: TrimmedNonEmptyString,
+  remoteUrl: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  subdirectory: Schema.optionalKey(Schema.Literal(true)),
+});
+export type ThreadHandoffSourceRepo = typeof ThreadHandoffSourceRepo.Type;
 
 const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
   payload: Schema.Struct({ threadId: ThreadId }),
@@ -1157,6 +1178,7 @@ const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
     transferKind: Schema.optionalKey(ThreadHandoffTransferKind),
     transferReason: Schema.optionalKey(Schema.String),
     scratchNotice: Schema.optionalKey(Schema.String),
+    sourceRepo: Schema.optionalKey(ThreadHandoffSourceRepo),
   }),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
@@ -1170,6 +1192,8 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     scratch: Schema.optional(Schema.Boolean),
     /** The user accepted moving a non-Git / 0-commit folder without its files. */
     conversationOnly: Schema.optional(Schema.Boolean),
+    /** The user authorized automatically cloning (or restoring archived) repo on target. */
+    autoClone: Schema.optional(Schema.Boolean),
     /** The agent's request this accepts, when the move answers one. */
     turnItemId: Schema.optional(TurnItemId),
     /**
@@ -1178,6 +1202,15 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
      * Only for servers that advertise `threadMoveWithMessage`.
      */
     message: Schema.optional(OrchestrationV2ThreadHandoffMessage),
+  }),
+  success: OrchestrationV2ThreadHandoff,
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadHandoffRetryRpc = Rpc.make(WS_METHODS.threadHandoffRetry, {
+  payload: Schema.Struct({
+    threadId: ThreadId,
+    handoffId: TrimmedNonEmptyString,
   }),
   success: OrchestrationV2ThreadHandoff,
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
@@ -3113,6 +3146,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,
   WsThreadHandoffStartRpc,
+  WsThreadHandoffRetryRpc,
   WsThreadHandoffCancelRpc,
   WsThreadHandoffAdoptRpc,
   WsPeerLinksLinkRpc,

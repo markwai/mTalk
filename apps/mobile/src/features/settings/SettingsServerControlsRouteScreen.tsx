@@ -1,10 +1,15 @@
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope, type EnvironmentId } from "@t3tools/contracts";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { AppText as Text } from "../../components/ui/AppText";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import { Button } from "../../components/ui/Button";
+import * as Dialog from "../../components/ui/Dialog";
+import { mtalkFleetEnvironment } from "../../mtalk/fleetState";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   type ResponseStreamingMode,
   type ServerSettings,
@@ -14,7 +19,7 @@ import {
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ProjectScopedServerSettingKey,
 } from "@t3tools/contracts";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -447,10 +452,17 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 </SettingsSection>
                 <SettingsSection title={gt`Clones`}>
+                  {!projectSelected && targets.length === 1 && reference !== null ? (
+                    <FleetCloneFolderRow
+                      environmentId={reference.environment.environmentId}
+                      inheritedRoot={reference.settings.addProjectBaseDirectory.trim() || "~/mTalk"}
+                      disabled={disabled}
+                    />
+                  ) : null}
                   <SettingsSwitchRow
                     icon="folder"
                     label={gt`Clone into host folders`}
-                    subtitle={gt`Clones go to ${{ path: "github.com/owner/repo" }} under the Add project folder, like ${{ tool: "ghq" }}.`}
+                    subtitle={gt`Clones go to ${{ path: "github.com/owner/repo" }} under the clone folder, like ${{ tool: "ghq" }}.`}
                     value={uniform("ghqCloneLayout")}
                     disabled={disabledFor("ghqCloneLayout")}
                     onValueChange={(value) => write({ ghqCloneLayout: value })}
@@ -630,5 +642,99 @@ function ManagedPolicyNotice(props: { readonly targets: readonly ScopedMobileSet
         here.
       </T>
     </Text>
+  );
+}
+
+function FleetCloneFolderRow(props: {
+  readonly environmentId: EnvironmentId;
+  readonly inheritedRoot: string;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const fetchStatus = useAtomCommand(mtalkFleetEnvironment.statusCommand, { reportFailure: false });
+  const updateConfig = useAtomCommand(mtalkFleetEnvironment.updateConfig, { reportFailure: false });
+  const [savedRoot, setSavedRoot] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads this machine's Fleet clone folder override over RPC when the selected machine changes
+  useEffect(() => {
+    let cancelled = false;
+    void fetchStatus({ environmentId: props.environmentId, input: {} }).then((res) => {
+      if (cancelled || res._tag !== "Success") return;
+      setSavedRoot(res.value.config.defaultCloneRoot);
+      setDraft(res.value.config.defaultCloneRoot);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [props.environmentId, fetchStatus]);
+
+  const commit = async (next: string | null) => {
+    setSaving(true);
+    const res = await updateConfig({
+      environmentId: props.environmentId,
+      input: { defaultCloneRoot: next },
+    });
+    setSaving(false);
+    if (res._tag === "Failure") {
+      const err = squashAtomCommandFailure(res);
+      Dialog.alert(
+        gt`Could not save clone folder`,
+        err instanceof Error ? err.message : gt`Try again.`,
+      );
+      return;
+    }
+    setSavedRoot(res.value.defaultCloneRoot);
+    setDraft(res.value.defaultCloneRoot);
+  };
+
+  const trimmed = draft.trim();
+  const dirty = savedRoot !== null && trimmed !== savedRoot;
+  const canReset = savedRoot !== null && savedRoot !== props.inheritedRoot;
+  const busy = props.disabled || saving || savedRoot === null;
+
+  return (
+    <View className="gap-2 border-b border-border px-4 py-3">
+      <Text className="text-base font-medium text-foreground">{gt`Clone folder`}</Text>
+      <Text className="text-xs text-foreground-muted">
+        {gt`Auto-cloned repos on handoff land here (defaults to ${{ path: props.inheritedRoot }}).`}
+      </Text>
+      <AppTextInput
+        accessibilityLabel={gt`Clone folder`}
+        value={draft}
+        onChangeText={setDraft}
+        placeholder={props.inheritedRoot}
+        editable={!busy}
+        autoCapitalize="none"
+        autoCorrect={false}
+        className="min-h-10 rounded-xl px-3 py-2 text-base text-foreground"
+        onEndEditing={() => {
+          if (dirty) void commit(trimmed || null);
+        }}
+      />
+      {dirty || canReset ? (
+        <View className="flex-row gap-2 pt-1">
+          {dirty ? (
+            <Button
+              label={gt`Save`}
+              size="compact"
+              loading={saving}
+              disabled={busy}
+              onPress={() => void commit(trimmed || null)}
+            />
+          ) : null}
+          {canReset ? (
+            <Button
+              label={gt`Reset`}
+              size="compact"
+              tone="text"
+              disabled={busy}
+              onPress={() => void commit(null)}
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </View>
   );
 }

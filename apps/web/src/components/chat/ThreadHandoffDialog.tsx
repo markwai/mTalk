@@ -81,6 +81,7 @@ function ThreadHandoffDialog({
     chosen?.conversationOnly === true ||
     transferKind === "non_git" ||
     transferKind === "unborn_git";
+  const isAutoClone = chosen?.autoClone !== undefined;
   const scratchNotice = chosen?.scratchNotice ?? targets.data?.scratchNotice;
 
   // The move outlasts the dialog: the thread's own notice shows how it goes.
@@ -95,6 +96,9 @@ function ThreadHandoffDialog({
         ...(projectId === undefined ? {} : { projectId }),
         ...(scratch || chosen.targetScratch === true ? { scratch: true } : {}),
         ...(chosen.conversationOnly === true ? { conversationOnly: true } : {}),
+        ...(projectId === undefined && !scratch && chosen.autoClone !== undefined
+          ? { autoClone: true }
+          : {}),
       },
     }).then((result) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
@@ -186,9 +190,15 @@ function ThreadHandoffDialog({
                       />
                       <MachineLoadPill environmentId={option.environmentId} />
                     </span>
-                    {option.reason === null ? null : (
+                    {option.reason !== null ? (
                       <span className="text-muted-foreground text-xs">{option.reason}</span>
-                    )}
+                    ) : option.autoClone !== undefined ? (
+                      <span className="text-muted-foreground text-xs">
+                        {option.autoClone.restoredArchived === true
+                          ? gt`Restores archived project`
+                          : gt`Clones to ${{ path: option.autoClone.displayPath }}`}
+                      </span>
+                    ) : null}
                   </span>
                 </label>
               ))}
@@ -220,7 +230,11 @@ function ThreadHandoffDialog({
                 ? gt`Move thread`
                 : isConversationOnly
                   ? gt`Move conversation to ${{ machine: chosen.label }}`
-                  : gt`Move to ${{ machine: chosen.label }}`}
+                  : isAutoClone
+                    ? chosen.autoClone?.restoredArchived === true
+                      ? gt`Restore and move to ${{ machine: chosen.label }}`
+                      : gt`Clone and move to ${{ machine: chosen.label }}`
+                    : gt`Move to ${{ machine: chosen.label }}`}
           </Button>
         </DialogFooter>
       </DialogPopup>

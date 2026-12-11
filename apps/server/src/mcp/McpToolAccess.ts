@@ -405,6 +405,42 @@ export const writesEnvironment = <P, A, E, R>(
   );
 };
 
+/**
+ * Linked-only full-access write guard for user-authorized handoff repository setup.
+ * Requires the peer link itself to have `full-access` (never limited or read-only links),
+ * independent of the moved thread's own Plan/Approval-required modes.
+ */
+export const writesLinkedFullAccess = <P, A, E, R>(
+  handle: (params: P) => Effect.Effect<A, E, R>,
+) => {
+  const check: Effect.Effect<
+    void,
+    OrchestratorMcpFailure,
+    McpInvocationContext.McpInvocationContext
+  > = McpInvocationContext.McpInvocationContext.pipe(
+    Effect.flatMap((scope) => {
+      if (scope.client?.linked !== true) {
+        return Effect.fail(
+          new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message: "This tool is only callable by a linked environment during thread handoff.",
+          }),
+        );
+      }
+      if (scope.client.access !== "full-access") {
+        return Effect.fail(
+          new OrchestratorMcpFailure({
+            code: "capability_denied",
+            message: `Automatic repository setup requires a full-access link; ${scope.client.label} is linked with ${scope.client.access} access.`,
+          }),
+        );
+      }
+      return Effect.void;
+    }),
+  );
+  return declare((params: P) => check.pipe(Effect.flatMap(() => handle(params))), undefined);
+};
+
 type CheckServices = Effect.Services<typeof orchestratingCaller>;
 
 type Declarations<Handlers> = {
@@ -462,6 +498,7 @@ const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.hiddenFromOutsideClients,
   McpInvocationContext.hiddenWithoutBackgroundWait,
   McpInvocationContext.hiddenWorkstreamTools,
+  McpInvocationContext.linkedCallersOnly,
 ]);
 
 /**

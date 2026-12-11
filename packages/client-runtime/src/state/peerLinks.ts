@@ -221,6 +221,20 @@ export function createThreadHandoffEnvironmentAtoms<R, E>(
       tag: WS_METHODS.threadHandoffCancel,
       concurrency: sameThread,
     }),
+    retry: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:thread-handoff:retry",
+      tag: WS_METHODS.threadHandoffRetry,
+      concurrency: sameThread,
+      onSuccess: (_target, registry, moved) =>
+        moved.state === "departed"
+          ? adopt
+              .run(registry, {
+                environmentId: moved.environmentId,
+                input: { threadId: moved.threadId },
+              })
+              .pipe(Effect.ignore)
+          : Effect.void,
+    }),
   };
 }
 

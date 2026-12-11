@@ -1,5 +1,6 @@
 import { appWorkspaceRoot } from "./mtalk/app/workspace.ts";
 import {
+  AuthSourceControlWriteScope,
   MtalkConfigError,
   MTALK_APP_PROJECT_ID,
   MTALK_APP_PROJECT_TITLE,
@@ -3881,11 +3882,27 @@ export const layerWsRpc = (
         }),
         [WS_METHODS.threadHandoffOptions]: ({ threadId }) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
-            Effect.andThen(threadHandoff.optionsWithContext(threadId)),
+            Effect.andThen(
+              threadHandoff.optionsWithContext(threadId, {
+                canAutoClone: currentSession.scopes.includes(AuthSourceControlWriteScope),
+              }),
+            ),
           ),
         [WS_METHODS.threadHandoffStart]: (input) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
-            Effect.andThen(threadHandoff.start(input)),
+            Effect.andThen(
+              threadHandoff.start(input, {
+                canAutoClone: currentSession.scopes.includes(AuthSourceControlWriteScope),
+              }),
+            ),
+          ),
+        [WS_METHODS.threadHandoffRetry]: (input) =>
+          Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+            Effect.andThen(
+              threadHandoff.retry(input, {
+                canAutoClone: currentSession.scopes.includes(AuthSourceControlWriteScope),
+              }),
+            ),
           ),
         [WS_METHODS.threadHandoffAdopt]: ({ threadId }) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(

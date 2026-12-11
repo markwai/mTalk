@@ -1,3 +1,4 @@
+import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
 import {
   backgroundWorkHoldsCompletion,
@@ -5,6 +6,7 @@ import {
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   type AttachmentCreateUploadUrlInput,
+  type AuthMcpClientAccess,
   type ChatAttachment,
   ChatFileAttachment,
   ChatImageAttachment,
@@ -20,15 +22,19 @@ import {
   ThreadHandoffError,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadHandoff,
+  type OrchestrationV2ThreadHandoffAutoClone,
   type OrchestrationV2ThreadHandoffMessage,
   type OrchestratorMcpImportedMessage,
   type OrchestratorMcpThreadImportMessage,
   type ProjectId,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
+  repositoryGroupingKeyOf,
   type RuntimeMode,
   type ThreadGroup,
+  type ThreadHandoffAutoCloneOption,
   type ThreadHandoffOption,
   type ThreadHandoffProjectChoice,
+  type ThreadHandoffSourceRepo,
   type ThreadHandoffTransferKind,
   type ThreadId,
   TurnItemId,
@@ -36,6 +42,7 @@ import {
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -55,6 +62,8 @@ import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
+import { FleetToolkit, isSafeHandoffCloneUrl } from "../../mtalk/fleet/FleetMcpToolkit.ts";
+import { fleetRepositoryIdentity } from "../../mtalk/fleet/FleetRepository.ts";
 import * as AttachmentClaims from "../../orchestration-v2/AttachmentClaims.ts";
 import { withoutGuestAttribution } from "../../orchestration-v2/GuestShareDecider.ts";
 import { isProviderSignOutPrompt } from "../../orchestration-v2/CommandPolicy.ts";
@@ -90,6 +99,11 @@ export interface ThreadHandoffOptionsResult {
   readonly transferKind: ThreadHandoffTransferKind;
   readonly transferReason?: string;
   readonly scratchNotice?: string;
+  readonly sourceRepo?: ThreadHandoffSourceRepo;
+}
+
+export interface ThreadHandoffCallerAuthority {
+  readonly canAutoClone?: boolean;
 }
 
 /**
@@ -104,10 +118,12 @@ export class ThreadHandoff extends Context.Service<
     /** Where the thread can go: linked environments with a project of its repository. */
     readonly options: (
       threadId: ThreadId,
+      authority?: ThreadHandoffCallerAuthority,
     ) => Effect.Effect<ReadonlyArray<ThreadHandoffOption>, ThreadHandoffError>;
     /** Same as `options`, plus the source thread's transfer classification for unlinked rows. */
     readonly optionsWithContext: (
       threadId: ThreadId,
+      authority?: ThreadHandoffCallerAuthority,
     ) => Effect.Effect<ThreadHandoffOptionsResult, ThreadHandoffError>;
     /**
      * Shows a card in the calling agent's thread asking its user to move it. Nothing moves
@@ -129,15 +145,27 @@ export class ThreadHandoff extends Context.Service<
      * request, and the thread moves once the asking turn ends. With `message` it moves after
      * everything queued and runs that message there as the user's own. Returns the move's state.
      */
-    readonly start: (input: {
-      readonly threadId: ThreadId;
-      readonly environmentId: EnvironmentId;
-      readonly projectId?: ProjectId | undefined;
-      readonly scratch?: boolean | undefined;
-      readonly conversationOnly?: boolean | undefined;
-      readonly turnItemId?: TurnItemId | undefined;
-      readonly message?: OrchestrationV2ThreadHandoffMessage | undefined;
-    }) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
+    readonly start: (
+      input: {
+        readonly threadId: ThreadId;
+        readonly environmentId: EnvironmentId;
+        readonly projectId?: ProjectId | undefined;
+        readonly scratch?: boolean | undefined;
+        readonly conversationOnly?: boolean | undefined;
+        readonly autoClone?: boolean | undefined;
+        readonly turnItemId?: TurnItemId | undefined;
+        readonly message?: OrchestrationV2ThreadHandoffMessage | undefined;
+      },
+      authority?: ThreadHandoffCallerAuthority,
+    ) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
+    /** Retries a failed move verbatim, preserving any server-held message and attachments. */
+    readonly retry: (
+      input: {
+        readonly threadId: ThreadId;
+        readonly handoffId: string;
+      },
+      authority?: ThreadHandoffCallerAuthority,
+    ) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
     /**
      * Declines the request `turnItemId`, or cancels a move still waiting for its turn to end.
      * For a move that failed, `messageId` says the caller took its message back: the thread
@@ -460,11 +488,42 @@ const make = Effect.gen(function* () {
     label: handoff.label,
     lastError,
     ...(handoff.message === undefined ? {} : { message: handoff.message }),
-    ...(handoff.message === undefined || handoff.projectId === undefined
-      ? {}
-      : { projectId: handoff.projectId }),
+    ...(handoff.projectId === undefined ? {} : { projectId: handoff.projectId }),
     ...(handoff.scratch === true ? { scratch: true as const } : {}),
     ...(handoff.conversationOnly === true ? { conversationOnly: true as const } : {}),
+    ...(handoff.autoClone === undefined ? {} : { autoClone: handoff.autoClone }),
+  });
+
+  const canonicalPath = (target: string) =>
+    fileSystem.realPath(target).pipe(Effect.orElseSucceed(() => path.resolve(target)));
+
+  const sourceRepoOf = Effect.fn("ThreadHandoff.sourceRepoOf")(function* (projectId: ProjectId) {
+    const here = yield* projects.getById(projectId).pipe(
+      Effect.map(Option.getOrUndefined),
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (here === undefined) return { key: undefined, cloneable: undefined };
+    const identity = yield* repositoryIdentities.resolve(here.workspaceRoot);
+    if (identity === null) return { key: undefined, cloneable: undefined };
+    const key = repositoryGroupingKeyOf(identity);
+    const rawUrl = identity.origin?.remoteUrl ?? identity.locator.remoteUrl;
+    const sanitizedUrl = withoutRemoteUrlCredentials(rawUrl).trim();
+    const repoSlug = fleetRepositoryIdentity(identity).repository ?? key;
+    if (!isSafeHandoffCloneUrl(sanitizedUrl) || repoSlug === undefined) {
+      return { key, cloneable: undefined };
+    }
+    const subdirectory =
+      identity.rootPath !== undefined &&
+      (yield* canonicalPath(here.workspaceRoot)) !== (yield* canonicalPath(identity.rootPath));
+    return {
+      key,
+      cloneable: {
+        repository: repoSlug,
+        remoteUrl: sanitizedUrl,
+        title: here.title,
+        ...(subdirectory ? { subdirectory: true as const } : {}),
+      } satisfies ThreadHandoffSourceRepo,
+    };
   });
 
   /**
@@ -491,25 +550,28 @@ const make = Effect.gen(function* () {
     opts: {
       readonly mode: "packable_git" | "scratch" | "non_git" | "unborn_git";
       readonly supportsNoProject: boolean;
+      readonly supportsAutoClone?: boolean;
+      readonly linkAccess?: AuthMcpClientAccess;
+      readonly canAutoClone?: boolean;
+      readonly label?: string;
     } = { mode: "packable_git", supportsNoProject: false },
   ) {
-    const here = yield* projects.getById(projectId).pipe(
-      Effect.map(Option.getOrUndefined),
-      Effect.orElseSucceed(() => undefined),
-    );
-    // The project's own identity reads blank while its cache is cold.
-    const key =
-      here === undefined || opts.mode === "scratch" || opts.mode === "non_git"
-        ? undefined
-        : (yield* repositoryIdentities.resolve(here.workspaceRoot))?.canonicalKey;
+    const sourceRepo =
+      opts.mode === "scratch" || opts.mode === "non_git"
+        ? { key: undefined, cloneable: undefined }
+        : yield* sourceRepoOf(projectId);
+    const key = sourceRepo.key;
     if (opts.mode === "packable_git" && key === undefined) {
       return {
         projectId: null,
         projectSelectionRequired: true,
-        reason: "Choose the destination project for this thread.",
+        reason: opts.label
+          ? `This repository has no remote URL that ${opts.label} can clone. Push it to a remote first.`
+          : "Choose the destination project for this thread.",
       } as const;
     }
     const matchesById = new Map<ProjectId, ThreadHandoffProjectChoice>();
+    const archivedMatchesById = new Map<ProjectId, ThreadHandoffProjectChoice>();
     const activeChoices: Array<ThreadHandoffProjectChoice> = [];
     let scratchProject: ThreadHandoffProjectChoice | undefined;
     let cursor: number | null = 0;
@@ -517,7 +579,13 @@ const make = Effect.gen(function* () {
       const page: {
         readonly projects: ReadonlyArray<
           Omit<ThreadHandoffProjectChoice, "isScratch"> & {
-            readonly repositoryIdentity?: { readonly canonicalKey: string } | null | undefined;
+            readonly repositoryIdentity?:
+              | {
+                  readonly canonicalKey: string;
+                  readonly origin?: { readonly canonicalKey: string } | null | undefined;
+                }
+              | null
+              | undefined;
             readonly isScratch?: true | undefined;
             readonly archivedAt?: string | null | undefined;
           }
@@ -543,9 +611,15 @@ const make = Effect.gen(function* () {
             activeChoices.push(choice);
           }
         }
-        if (key !== undefined && repositoryIdentity?.canonicalKey === key) {
-          if (opts.mode !== "unborn_git" || archivedAt == null) {
+        const listedKey =
+          repositoryIdentity == null
+            ? undefined
+            : (repositoryIdentity.origin?.canonicalKey ?? repositoryIdentity.canonicalKey);
+        if (key !== undefined && listedKey === key) {
+          if (archivedAt == null) {
             matchesById.set(id, choice);
+          } else {
+            archivedMatchesById.set(id, choice);
           }
         }
       }
@@ -581,12 +655,49 @@ const make = Effect.gen(function* () {
       } as const;
     }
     if (matches.length === 1) return { projectId: matches[0]!.id, reason: null } as const;
+    if (
+      matches.length === 0 &&
+      archivedMatchesById.size <= 1 &&
+      opts.supportsAutoClone === true &&
+      opts.linkAccess === "full-access" &&
+      opts.canAutoClone !== false &&
+      sourceRepo.cloneable !== undefined &&
+      sourceRepo.cloneable.subdirectory !== true
+    ) {
+      const preview = yield* forwarding
+        .call(scope, FleetToolkit.tools.mtalk_handoff_preview_clone, environmentId, {
+          repository: sourceRepo.cloneable.repository,
+          remoteUrl: sourceRepo.cloneable.remoteUrl,
+        })
+        .pipe(Effect.option);
+      if (Option.isSome(preview)) {
+        const autoClone: ThreadHandoffAutoCloneOption = {
+          repository: sourceRepo.cloneable.repository,
+          remoteUrl: sourceRepo.cloneable.remoteUrl,
+          destinationPath: preview.value.destinationPath,
+          displayPath: preview.value.displayPath,
+          title: sourceRepo.cloneable.title,
+          ...(preview.value.archivedHasUsableCheckout === true
+            ? { restoredArchived: true as const }
+            : {}),
+        };
+        return {
+          projectId: null,
+          reason: null,
+          autoClone,
+        } as const;
+      }
+    }
+    const noCloneableRemote =
+      matches.length === 0 && sourceRepo.cloneable === undefined && opts.label !== undefined;
     return {
       projectId: null,
       projectSelectionRequired: true,
       reason:
         matches.length === 0
-          ? `No project there has this repository (${key}). Add it there first.`
+          ? noCloneableRemote
+            ? `This repository has no remote URL that ${opts.label} can clone. Push it to a remote first.`
+            : `No project there has this repository (${key}). Add it there first.`
           : `Several projects there have this repository; pick one: ${matches.map((p) => p.title).join(", ")}.`,
       ...(matches.length > 1 ? { projectChoices: matches } : {}),
     } as const;
@@ -861,8 +972,9 @@ const make = Effect.gen(function* () {
   const recovering = new Map<ThreadId, string>();
   const departOnce = Effect.fn("ThreadHandoff.depart")(function* (
     thread: OrchestrationV2AppThread,
-    handoff: Extract<OrchestrationV2ThreadHandoff, { state: "departing" }>,
+    initialHandoff: Extract<OrchestrationV2ThreadHandoff, { state: "departing" }>,
   ) {
+    let handoff = initialHandoff;
     const threadId = thread.id;
     const stopRecovering = () => {
       if (recovering.get(threadId) === handoff.handoffId) recovering.delete(threadId);
@@ -874,6 +986,72 @@ const make = Effect.gen(function* () {
       const targetScratch = handoff.scratch === true;
       const conversationOnly = handoff.conversationOnly === true;
       const isNoProjectMove = targetScratch && !conversationOnly;
+      let autoClonedFresh = false;
+      let restoredArchived = false;
+      if (
+        handoff.autoClone !== undefined &&
+        handoff.projectId === undefined &&
+        handoff.confirmingImport !== true
+      ) {
+        const resolved = yield* links
+          .resolve(handoff.environmentId)
+          .pipe(
+            Effect.mapError(
+              (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
+            ),
+          );
+        if (resolved.link.access !== "full-access") {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: `Auto-cloning on ${handoff.label} requires a full-access link.`,
+          });
+        }
+        if (resolved.capabilities.threadHandoffAutoClone !== true) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: `Update mTalk on ${handoff.label} to auto-clone repositories during handoff.`,
+          });
+        }
+        const cloneSpec = handoff.autoClone;
+        let ensured: {
+          readonly status: "already_present" | "cloned" | "cloning";
+          readonly projectId: ProjectId;
+          readonly restoredArchived?: true | undefined;
+        } | null = null;
+        let sawCloning = false;
+        for (let attempt = 0; attempt < 600; attempt += 1) {
+          const step = yield* forwarding
+            .call(scope, FleetToolkit.tools.mtalk_handoff_ensure_repo, handoff.environmentId, {
+              repository: cloneSpec.repository,
+              remoteUrl: cloneSpec.remoteUrl,
+              title: cloneSpec.title,
+            })
+            .pipe(Effect.mapError(fromRemote));
+          if (step.status !== "cloning") {
+            ensured = step;
+            break;
+          }
+          sawCloning = true;
+          yield* Effect.sleep(Duration.millis(1_500));
+        }
+        if (ensured === null) {
+          return yield* new ThreadHandoffError({
+            reason: "failed",
+            message: `Cloning ${cloneSpec.title} on ${handoff.label} timed out.`,
+          });
+        }
+        autoClonedFresh =
+          (ensured.status === "cloned" || sawCloning) && ensured.restoredArchived !== true;
+        restoredArchived = ensured.restoredArchived === true;
+        // Persist resolved projectId BEFORE confirmingImport while preserving message & attachments.
+        const resolvedHandoff: Extract<OrchestrationV2ThreadHandoff, { state: "departing" }> = {
+          ...handoff,
+          projectId: ensured.projectId,
+          phase: "moving",
+        };
+        yield* setHandoff(threadId, handoff, resolvedHandoff, "cloned");
+        handoff = resolvedHandoff;
+      }
       const projectId =
         targetScratch && handoff.projectId === undefined
           ? undefined
@@ -1079,6 +1257,11 @@ const make = Effect.gen(function* () {
             ? `Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
             : "",
         scratchSkipNotice ?? "",
+        autoClonedFresh
+          ? "This repository was cloned automatically on this machine; Git-ignored files such as .env stayed on the previous machine."
+          : restoredArchived
+            ? "This thread restored an archived checkout of the repository on this machine."
+            : "",
       ]
         .filter((part) => part !== "")
         .join(" ");
@@ -1174,6 +1357,7 @@ const make = Effect.gen(function* () {
 
   // A turn ending mid-move, or the startup sweep, would otherwise pack and send a second time.
   const departing = new Set<string>();
+  const departFibers = new Map<string, Fiber.Fiber<unknown, unknown>>();
   const depart = Effect.fn("ThreadHandoff.departCurrent")(function* (threadId: ThreadId) {
     const { thread } = yield* threads
       .getThreadRecords(threadId, [])
@@ -1191,9 +1375,17 @@ const make = Effect.gen(function* () {
     const { handoffId } = handoff;
     if (departing.has(handoffId)) return undefined;
     departing.add(handoffId);
-    return yield* departOnce(thread, handoff).pipe(
-      Effect.ensuring(Effect.sync(() => departing.delete(handoffId))),
+    const fiber = yield* departOnce(thread, handoff).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          departing.delete(handoffId);
+          if (departFibers.get(handoffId) === fiber) departFibers.delete(handoffId);
+        }),
+      ),
+      Effect.forkIn(handoffs),
     );
+    departFibers.set(handoffId, fiber);
+    return yield* Fiber.join(fiber);
   });
 
   /** Background subagents outlive their turn and still change the checkout a move would pack. */
@@ -1214,7 +1406,7 @@ const make = Effect.gen(function* () {
 
   const optionsWithContext: ThreadHandoff["Service"]["optionsWithContext"] = Effect.fn(
     "ThreadHandoff.optionsWithContext",
-  )(function* (threadId) {
+  )(function* (threadId, authority) {
     const records = yield* threads
       .getThreadRecords(threadId, [])
       .pipe(
@@ -1229,6 +1421,10 @@ const make = Effect.gen(function* () {
       ),
     );
     const classification = yield* classifyWorkspace(records.thread, { inspectScratch: true });
+    const sourceRepo =
+      classification.kind === "packable_git"
+        ? (yield* sourceRepoOf(records.thread.projectId)).cloneable
+        : undefined;
     const blockedReason =
       classification.kind === "reserved_app" ||
       classification.kind === "missing_folder" ||
@@ -1267,6 +1463,7 @@ const make = Effect.gen(function* () {
             const resolved = yield* links.resolve(link.environmentId);
             const supportsMoveWithMessage = resolved.capabilities.threadMoveWithMessage === true;
             const supportsNoProject = resolved.capabilities.threadHandoffNoProject === true;
+            const supportsAutoClone = resolved.capabilities.threadHandoffAutoClone === true;
             if (
               (classification.kind === "scratch" ||
                 classification.kind === "non_git" ||
@@ -1287,6 +1484,12 @@ const make = Effect.gen(function* () {
               {
                 mode: classification.kind,
                 supportsNoProject,
+                supportsAutoClone,
+                linkAccess: link.access,
+                ...(authority?.canAutoClone === undefined
+                  ? {}
+                  : { canAutoClone: authority.canAutoClone }),
+                label: link.label,
               },
             );
             return {
@@ -1312,11 +1515,12 @@ const make = Effect.gen(function* () {
       ...(classification.kind === "scratch" && classification.scratchNotice !== undefined
         ? { scratchNotice: classification.scratchNotice }
         : {}),
+      ...(sourceRepo === undefined ? {} : { sourceRepo }),
     };
   });
 
-  const options: ThreadHandoff["Service"]["options"] = (threadId) =>
-    optionsWithContext(threadId).pipe(Effect.map((result) => result.options));
+  const options: ThreadHandoff["Service"]["options"] = (threadId, authority) =>
+    optionsWithContext(threadId, authority).pipe(Effect.map((result) => result.options));
 
   const notFound = () =>
     new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." });
@@ -1498,7 +1702,7 @@ const make = Effect.gen(function* () {
   };
 
   const start: ThreadHandoff["Service"]["start"] = Effect.fn("ThreadHandoff.start")(
-    function* (input) {
+    function* (input, authority) {
       const records = yield* threads
         .getThreadRecords(input.threadId, ["runs"])
         .pipe(Effect.mapError(notFound));
@@ -1629,6 +1833,7 @@ const make = Effect.gen(function* () {
       let projectId: ProjectId | undefined;
       let targetScratch = false;
       let conversationOnly = false;
+      let autoClone: OrchestrationV2ThreadHandoffAutoClone | undefined;
       if (classification.kind === "packable_git") {
         if (input.conversationOnly === true || input.scratch === true) {
           return yield* new ThreadHandoffError({
@@ -1636,14 +1841,74 @@ const make = Effect.gen(function* () {
             message: "This thread is in a Git repository and moves with its code.",
           });
         }
-        // Resolved once and kept, so a restart mid-move lands in the same project.
-        projectId = yield* remoteProject(
-          scopeFor(thread),
-          input.environmentId,
-          thread.projectId,
-          projectHint,
-          { mode: "packable_git", supportsNoProject: false },
-        );
+        if (input.autoClone === true && projectHint === undefined) {
+          if (authority?.canAutoClone === false) {
+            return yield* new ThreadHandoffError({
+              reason: "refused",
+              message:
+                "Cloning a repository on another machine requires source-control write permission.",
+            });
+          }
+          if (link.access !== "full-access") {
+            return yield* new ThreadHandoffError({
+              reason: "refused",
+              message: `Auto-cloning on ${link.label} requires a full-access link.`,
+            });
+          }
+          const resolved = yield* links
+            .resolve(input.environmentId)
+            .pipe(
+              Effect.mapError(
+                (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
+              ),
+            );
+          if (resolved.capabilities.threadHandoffAutoClone !== true) {
+            return yield* new ThreadHandoffError({
+              reason: "refused",
+              message: `Update mTalk on ${link.label} to auto-clone repositories during handoff.`,
+            });
+          }
+          const inspected = yield* inspectRemoteProject(
+            scopeFor(thread),
+            input.environmentId,
+            thread.projectId,
+            {
+              mode: "packable_git",
+              supportsNoProject: false,
+              supportsAutoClone: true,
+              linkAccess: link.access,
+              canAutoClone: true,
+              label: link.label,
+            },
+          );
+          if (inspected.projectId !== null) {
+            projectId = inspected.projectId;
+          } else if ("autoClone" in inspected && inspected.autoClone !== undefined) {
+            autoClone = {
+              repository: inspected.autoClone.repository,
+              remoteUrl: inspected.autoClone.remoteUrl,
+              destinationPath: inspected.autoClone.destinationPath,
+              title: inspected.autoClone.title,
+              ...(inspected.autoClone.restoredArchived === true
+                ? { restoredArchived: true as const }
+                : {}),
+            };
+          } else {
+            return yield* new ThreadHandoffError({
+              reason: "project_required",
+              message: inspected.reason ?? "Choose the destination project for this thread.",
+            });
+          }
+        } else {
+          // Resolved once and kept, so a restart mid-move lands in the same project.
+          projectId = yield* remoteProject(
+            scopeFor(thread),
+            input.environmentId,
+            thread.projectId,
+            projectHint,
+            { mode: "packable_git", supportsNoProject: false },
+          );
+        }
       } else if (classification.kind === "scratch") {
         yield* requireNoProjectHandoff(input.environmentId, link.label);
         targetScratch = true;
@@ -1732,6 +1997,7 @@ const make = Effect.gen(function* () {
           ...(projectId === undefined ? {} : { projectId }),
           ...(targetScratch ? { scratch: true as const } : {}),
           ...(conversationOnly ? { conversationOnly: true as const } : {}),
+          ...(autoClone === undefined ? {} : { autoClone }),
           ...(request?.continuationPrompt === undefined
             ? {}
             : { continuationPrompt: request.continuationPrompt }),
@@ -1780,10 +2046,24 @@ const make = Effect.gen(function* () {
             message: SUBAGENTS_STILL_WORK,
           });
         }
-        const moving: OrchestrationV2ThreadHandoff = { state: "departing", ...base };
+        const moving: OrchestrationV2ThreadHandoff = {
+          state: "departing",
+          ...base,
+          ...(autoClone !== undefined && projectId === undefined
+            ? { phase: "cloning" as const }
+            : {}),
+        };
         yield* record(input.threadId, thread.handoff ?? null, moving, "departing", request?.id);
         if (request === undefined) {
           yield* closeOpenRequests(input.threadId).pipe(Effect.ignoreCause({ log: true }));
+        }
+        if (autoClone !== undefined && projectId === undefined) {
+          // Do not block the client RPC on a multi-minute clone; clients follow state transitions.
+          yield* depart(input.threadId).pipe(
+            Effect.ignoreCause({ log: true }),
+            Effect.forkIn(handoffs),
+          );
+          return moving;
         }
         return (yield* depart(input.threadId)) ?? moving;
       }).pipe(
@@ -1840,10 +2120,17 @@ const make = Effect.gen(function* () {
           "message-returned",
         );
       }
-      if (handoff?.state !== "pending") {
+      if (handoff?.state !== "pending" && handoff?.state !== "departing") {
         return yield* new ThreadHandoffError({
           reason: "refused",
           message: "This thread has no move to cancel.",
+        });
+      }
+      if (handoff.state === "departing" && handoff.confirmingImport === true) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message:
+            "The thread is already arriving on the other machine and can no longer be cancelled.",
         });
       }
       // A device acting on the move it shows must not end a newer one.
@@ -1853,6 +2140,117 @@ const make = Effect.gen(function* () {
         null,
         "cancel",
       );
+      if (handoff.state === "departing") {
+        // Interrupt only this move's local fiber; leave any shared clone on target untouched.
+        const fiber = departFibers.get(handoff.handoffId);
+        if (fiber !== undefined) {
+          yield* Fiber.interrupt(fiber).pipe(Effect.ignore);
+        }
+      }
+    },
+  );
+
+  const retry: ThreadHandoff["Service"]["retry"] = Effect.fn("ThreadHandoff.retry")(
+    function* (input, authority) {
+      const records = yield* threads
+        .getThreadRecords(input.threadId, ["runs"])
+        .pipe(Effect.mapError(notFound));
+      const thread = records.thread;
+      const failed = thread.handoff;
+      if (failed?.state !== "failed" || failed.handoffId !== input.handoffId) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "This thread's failed move changed and cannot be retried.",
+        });
+      }
+      if (thread.archivedAt !== null) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Unarchive the thread to move it.",
+        });
+      }
+      if (thread.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin)) {
+        return yield* new ThreadHandoffError({ reason: "refused", message: STILL_FENCED });
+      }
+      if (
+        failed.autoClone !== undefined &&
+        failed.projectId === undefined &&
+        authority?.canAutoClone === false
+      ) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message:
+            "Cloning a repository on another machine requires source-control write permission.",
+        });
+      }
+      const link = (yield* links.list.pipe(Effect.orElseSucceed(() => []))).find(
+        (candidate) => candidate.environmentId === failed.environmentId,
+      );
+      if (link === undefined) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "That environment is not linked.",
+        });
+      }
+      if (failed.message !== undefined) {
+        yield* requireMoveWithMessage(failed.environmentId, link.label);
+      }
+      const nextHandoffId = (yield* random.uuidV4()).replaceAll("-", "");
+      const base = {
+        handoffId: nextHandoffId,
+        environmentId: failed.environmentId,
+        label: link.label,
+        ...(failed.projectId === undefined ? {} : { projectId: failed.projectId }),
+        ...(failed.scratch === true ? { scratch: true as const } : {}),
+        ...(failed.conversationOnly === true ? { conversationOnly: true as const } : {}),
+        ...(failed.autoClone === undefined ? {} : { autoClone: failed.autoClone }),
+        ...(failed.message === undefined ? {} : { message: failed.message }),
+      };
+      const busy = records.runs.some(
+        (run) =>
+          run.status === "running" ||
+          run.status === "starting" ||
+          run.status === "waiting" ||
+          run.status === "queued" ||
+          run.status === "preparing",
+      );
+      if (failed.message !== undefined && (busy || (yield* backgroundWorkHolds(input.threadId)))) {
+        const pending: OrchestrationV2ThreadHandoff = { state: "pending", ...base };
+        yield* setHandoff(input.threadId, failed, pending, "retry-pending");
+        yield* settle(input.threadId);
+        const settled = yield* threads
+          .getThreadRecords(input.threadId, [])
+          .pipe(Effect.mapError(notFound));
+        return settled.thread.handoff ?? pending;
+      }
+      if (busy) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "The thread is running a turn. Stop it, then retry the move.",
+        });
+      }
+      if (yield* subagentsStillWork(input.threadId)) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: SUBAGENTS_STILL_WORK,
+        });
+      }
+      const moving: OrchestrationV2ThreadHandoff = {
+        state: "departing",
+        ...base,
+        ...(failed.autoClone !== undefined && failed.projectId === undefined
+          ? { phase: "cloning" as const }
+          : {}),
+      };
+      yield* setHandoff(input.threadId, failed, moving, "retry-departing");
+      if (failed.autoClone !== undefined && failed.projectId === undefined) {
+        yield* depart(input.threadId).pipe(
+          Effect.ignoreCause({ log: true }),
+          Effect.forkIn(handoffs),
+        );
+        return moving;
+      }
+      return (yield* depart(input.threadId)) ?? moving;
     },
   );
 
@@ -1929,11 +2327,29 @@ const make = Effect.gen(function* () {
           return;
         }
         const { acceptedAt: _accepted, held: _held, ...moving } = handoff;
-        yield* setHandoff(threadId, handoff, { ...moving, state: "departing" }, "departing");
+        yield* setHandoff(
+          threadId,
+          handoff,
+          {
+            ...moving,
+            state: "departing",
+            ...(moving.autoClone !== undefined && moving.projectId === undefined
+              ? { phase: "cloning" as const }
+              : {}),
+          },
+          "departing",
+        );
       }
       const now = yield* threads.getThreadRecords(threadId, []);
       if (now.thread.handoff?.state === "departing") {
-        yield* depart(threadId).pipe(Effect.ignoreCause({ log: true }));
+        if (
+          now.thread.handoff.autoClone !== undefined &&
+          now.thread.handoff.projectId === undefined
+        ) {
+          yield* depart(threadId).pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(handoffs));
+        } else {
+          yield* depart(threadId).pipe(Effect.ignoreCause({ log: true }));
+        }
       }
     },
     Effect.ignoreCause({ log: true }),
@@ -2011,6 +2427,7 @@ const make = Effect.gen(function* () {
     optionsWithContext,
     propose,
     start,
+    retry,
     cancel,
     adopt,
     start_,

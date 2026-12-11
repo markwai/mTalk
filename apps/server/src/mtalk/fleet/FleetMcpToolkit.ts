@@ -2,16 +2,19 @@ import {
   EnvironmentId,
   FleetEnsureRepoResult,
   FleetListReposResult,
+  FleetPreviewCloneResult,
   FleetSearchResult,
   NonNegativeInt,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
+import { cloneUrlProtocol, withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
+import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
@@ -88,7 +91,57 @@ const FleetEnsureRepoTool = Tool.make("mtalk_fleet_ensure_repo", {
   dependencies: sharedDeps,
 }).annotate(Tool.Destructive, true);
 
-export const FleetToolkit = Toolkit.make(FleetSearchTool, FleetReposTool, FleetEnsureRepoTool);
+const HandoffPreviewCloneTool = Tool.make("mtalk_handoff_preview_clone", {
+  description:
+    "Preview the clone destination and archived checkout status for a repository during thread handoff.",
+  parameters: Schema.Struct({
+    repository: TrimmedNonEmptyString,
+    remoteUrl: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  success: FleetPreviewCloneResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return" as const,
+  dependencies: sharedDeps,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly);
+
+const HandoffEnsureRepoTool = Tool.make("mtalk_handoff_ensure_repo", {
+  description:
+    "Ensure a repository is present (starting a non-blocking tracked clone or restoring an archived checkout) during user-authorized thread handoff over a full-access link.",
+  parameters: Schema.Struct({
+    repository: TrimmedNonEmptyString,
+    remoteUrl: TrimmedNonEmptyString,
+    title: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  success: FleetEnsureRepoResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return" as const,
+  dependencies: sharedDeps,
+})
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.linkedCallersOnly);
+
+export function isSafeHandoffCloneUrl(rawUrl: string): boolean {
+  const cleaned = withoutRemoteUrlCredentials(rawUrl).trim();
+  if (cleaned.length === 0 || /^[a-z][a-z0-9+.-]*::/i.test(cleaned)) return false;
+  if (/^https:\/\//i.test(cleaned)) return cloneUrlProtocol(cleaned) === "https";
+  if (/^http:\/\//i.test(cleaned)) {
+    const parsed = URL.parse(cleaned);
+    return parsed !== null && isLocalLoopbackHost(parsed.hostname);
+  }
+  if (/^ssh:\/\//i.test(cleaned)) return cloneUrlProtocol(cleaned) === "ssh";
+  return /^[^@/\s]+@(?:\[[^\]@/\s]+\]|[^:/\s[\]]+):(?!\/\/).+$/.test(cleaned);
+}
+
+export const FleetToolkit = Toolkit.make(
+  FleetSearchTool,
+  FleetReposTool,
+  FleetEnsureRepoTool,
+  HandoffPreviewCloneTool,
+  HandoffEnsureRepoTool,
+);
 
 export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {
   mtalk_fleet_search: McpToolAccess.reads((input) =>
@@ -150,5 +203,44 @@ export const handlersLayer = McpToolAccess.toLayer(FleetToolkit, {
           );
       }),
     { linkedCallers: "allowed" },
+  ),
+  mtalk_handoff_preview_clone: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const fleet = yield* requireFleetService;
+      return yield* fleet
+        .previewCloneDestination({
+          repository: input.repository,
+          ...(input.remoteUrl !== undefined ? { remoteUrl: input.remoteUrl } : {}),
+        })
+        .pipe(
+          Effect.mapError(
+            (err) => new OrchestratorMcpFailure({ code: "invalid_request", message: err.message }),
+          ),
+        );
+    }),
+  ),
+  mtalk_handoff_ensure_repo: McpToolAccess.writesLinkedFullAccess((input) =>
+    Effect.gen(function* () {
+      const sanitizedUrl = withoutRemoteUrlCredentials(input.remoteUrl).trim();
+      if (!isSafeHandoffCloneUrl(sanitizedUrl)) {
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "Auto-clone requires an https or ssh remote URL.",
+        });
+      }
+      const fleet = yield* requireFleetService;
+      return yield* fleet
+        .ensureRepo({
+          repository: input.repository,
+          remoteUrl: sanitizedUrl,
+          wait: false,
+          ...(input.title !== undefined ? { title: input.title } : {}),
+        })
+        .pipe(
+          Effect.mapError(
+            (err) => new OrchestratorMcpFailure({ code: "invalid_request", message: err.message }),
+          ),
+        );
+    }),
   ),
 });

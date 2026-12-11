@@ -225,8 +225,23 @@ export const FleetEnsureRepoResult = Schema.Struct({
   projectId: ProjectId,
   workspaceRoot: Schema.String,
   title: Schema.String,
+  restoredArchived: Schema.optionalKey(Schema.Literal(true)),
 });
 export type FleetEnsureRepoResult = typeof FleetEnsureRepoResult.Type;
+
+export const FleetPreviewCloneInput = Schema.Struct({
+  repository: TrimmedNonEmptyString,
+  remoteUrl: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type FleetPreviewCloneInput = typeof FleetPreviewCloneInput.Type;
+
+export const FleetPreviewCloneResult = Schema.Struct({
+  destinationPath: TrimmedNonEmptyString,
+  displayPath: TrimmedNonEmptyString,
+  archivedProjectId: Schema.optionalKey(ProjectId),
+  archivedHasUsableCheckout: Schema.optionalKey(Schema.Boolean),
+});
+export type FleetPreviewCloneResult = typeof FleetPreviewCloneResult.Type;
 
 export const FleetSyncNowResult = Schema.Struct({
   indexedLocalThreads: NonNegativeInt,

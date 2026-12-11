@@ -92,10 +92,17 @@ export const makeStart = Effect.gen(function* () {
       onCloned: (project) =>
         repositoryIdentityResolver.resolve(project.workspaceRoot, { refresh: true }).pipe(
           Effect.andThen(
-            projectService.update({
-              commandId: CommandId.make(`project-clone-done:${project.projectId}`),
-              projectId: project.projectId,
-            }),
+            projectService.getById(project.projectId).pipe(
+              Effect.flatMap((found) =>
+                projectService.update({
+                  commandId: CommandId.make(`project-clone-done:${project.projectId}`),
+                  projectId: project.projectId,
+                  ...(Option.isSome(found) && found.value.archivedAt !== null
+                    ? { archived: false }
+                    : {}),
+                }),
+              ),
+            ),
           ),
           Effect.andThen(refreshGitStatus(project.workspaceRoot)),
           // The folder was empty when the project was created, so the cached
@@ -125,7 +132,7 @@ export const makeStart = Effect.gen(function* () {
                       existing.repository?.provider ??
                       input.provider ??
                       SourceControlProviderKind.make("unknown"),
-                    detail: "Destination path already contains a different repository.",
+                    detail: `${existing.workspaceRoot} already contains a different repository. Move it or change the clone folder in Settings.`,
                   });
                 }
                 const linked = yield* projectService

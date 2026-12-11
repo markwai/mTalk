@@ -362,6 +362,7 @@ const PersistedMachinePick = Schema.Struct({
   linksOnSend: Schema.optionalKey(Schema.Literal(true)),
   scratch: Schema.optionalKey(Schema.Literal(true)),
   conversationOnly: Schema.optionalKey(Schema.Literal(true)),
+  autoClone: Schema.optionalKey(Schema.Literal(true)),
 });
 type ComposerMachinePick = typeof PersistedMachinePick.Type;
 const isMachinePick = Schema.is(PersistedMachinePick);

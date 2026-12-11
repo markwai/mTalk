@@ -89,9 +89,11 @@ export function useThreadHandoffBannerItem(
   const gt = useGT();
   const navigate = useNavigate();
   const cancelQueued = useCancelQueuedMove();
+  const retryMove = useAtomCommand(threadHandoffEnvironment.retry, { reportFailure: false });
   const adopt = useAtomCommand(threadHandoffEnvironment.adopt, { reportFailure: false });
   const [adopting, setAdopting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const connected = useConnectedEnvironmentIds();
   const dismissed = useAtomValue(dismissedThreadHandoffsAtom);
   const canMove = useAtomValue(
@@ -215,8 +217,64 @@ export function useThreadHandoffBannerItem(
         ),
       };
     }
-    case "departing":
+    case "departing": {
+      if (handoff.phase === "cloning" && handoff.autoClone !== undefined) {
+        const carried =
+          detailHandoff?.state === "departing" && detailHandoff.handoffId === handoff.handoffId
+            ? detailHandoff.message
+            : undefined;
+        const canCancelClone = canMove && handoff.confirmingImport !== true;
+        return {
+          id,
+          variant: "info",
+          icon,
+          title: gt`Cloning ${{ repo: handoff.autoClone.title }} on ${{ machine }}…`,
+          description: handoff.autoClone.destinationPath,
+          ...(canCancelClone
+            ? {
+                actions: (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={
+                      cancelling || (handoff.message !== undefined && carried === undefined)
+                    }
+                    onClick={() => {
+                      setCancelling(true);
+                      const threadRef = scopeThreadRef(shell.environmentId, shell.id);
+                      void cancelQueued(threadRef, handoff.handoffId).then((outcome) => {
+                        setCancelling(false);
+                        const restore = outcome.status !== "kept" && carried !== undefined;
+                        if (restore) {
+                          useComposerDraftStore.getState().setMachinePick(threadRef, null);
+                          warnReturnedMessage(restoreMoveMessageToDraft(threadRef, carried));
+                        }
+                        if (
+                          outcome.status === "cancelled" ||
+                          isAtomCommandInterrupted(outcome.failure)
+                        ) {
+                          return;
+                        }
+                        const error = squashAtomCommandFailure(outcome.failure);
+                        toastManager.add(
+                          stackedThreadToast({
+                            type: "error",
+                            title: gt`Could not cancel the move`,
+                            ...(error instanceof Error ? { description: error.message } : {}),
+                          }),
+                        );
+                      });
+                    }}
+                  >
+                    {gt`Cancel`}
+                  </Button>
+                ),
+              }
+            : {}),
+        };
+      }
       return { id, variant: "info", icon, title: gt`Moving to ${{ machine }}…` };
+    }
     case "departed": {
       const there = scopeThreadRef(handoff.environmentId, handoff.threadId);
       return {
@@ -259,22 +317,53 @@ export function useThreadHandoffBannerItem(
         icon: <TriangleAlertIcon />,
         title: gt`Could not move to ${{ machine }}`,
         description: handoff.lastError,
-        // A move that carried a message is retried by sending it again from the composer.
-        ...(canMove && !failedMoveRetriedBySending(handoff)
+        // A move that carried a message is retried by sending it again from the composer once
+        // taken back; while still held on the server, offer a direct retry button.
+        ...(canMove && handoff.message !== undefined
           ? {
               actions: (
                 <Button
                   size="xs"
                   variant="ghost"
-                  onClick={() =>
-                    openThreadHandoffDialog(scopeThreadRef(shell.environmentId, shell.id))
-                  }
+                  disabled={retrying}
+                  onClick={() => {
+                    setRetrying(true);
+                    void retryMove({
+                      environmentId: shell.environmentId,
+                      input: { threadId: shell.id, handoffId: handoff.handoffId },
+                    }).then((result) => {
+                      setRetrying(false);
+                      if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+                      const error = squashAtomCommandFailure(result);
+                      toastManager.add(
+                        stackedThreadToast({
+                          type: "error",
+                          title: gt`Could not retry the move`,
+                          ...(error instanceof Error ? { description: error.message } : {}),
+                        }),
+                      );
+                    });
+                  }}
                 >
-                  {gt`Try again`}
+                  {gt`Retry move`}
                 </Button>
               ),
             }
-          : {}),
+          : canMove && !failedMoveRetriedBySending(handoff)
+            ? {
+                actions: (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() =>
+                      openThreadHandoffDialog(scopeThreadRef(shell.environmentId, shell.id))
+                    }
+                  >
+                    {gt`Try again`}
+                  </Button>
+                ),
+              }
+            : {}),
         dismissLabel: gt`Dismiss`,
         onDismiss: () =>
           appAtomRegistry.set(

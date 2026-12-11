@@ -33,7 +33,9 @@ import { parseReposJsonText, resolveCloneDestination } from "./FleetService.ts";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -42,6 +44,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import * as FleetMcpToolkit from "./FleetMcpToolkit.ts";
 import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
+import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as PeerForwarding from "../../peer/PeerForwarding.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
@@ -2884,6 +2887,220 @@ it.effect(
         answeringAs.set("peer.example", EnvironmentId.make("impostor"));
         expect((yield* service.readPeerUsage(peer).pipe(Effect.result))._tag).toBe("Failure");
         expect(requests).toHaveLength(count);
+      }),
+    ),
+);
+
+it.effect(
+  "defaults clone root to ~/mTalk, honors ghqCloneLayout, and restores a single archived usable checkout",
+  () =>
+    withServices(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const tempDir = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "mtalk-fleet-handoff-",
+        });
+        const archivedDir = path.join(tempDir, "archived-app");
+        yield* fileSystem.makeDirectory(archivedDir, { recursive: true });
+        NodeChildProcess.execFileSync("git", ["init", "--quiet", "--initial-branch=main"], {
+          cwd: archivedDir,
+        });
+        yield* fileSystem.writeFileString(path.join(archivedDir, "README.md"), "# app\n");
+        NodeChildProcess.execFileSync("git", ["add", "README.md"], { cwd: archivedDir });
+        NodeChildProcess.execFileSync(
+          "git",
+          [
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "--quiet",
+            "-m",
+            "init",
+          ],
+          { cwd: archivedDir },
+        );
+
+        const unarchived: Array<ProjectId> = [];
+        const archivedProjectId = ProjectId.make("project:archived-app");
+        const identity = {
+          canonicalKey: "github.com/acme/app",
+          locator: {
+            source: "git-remote" as const,
+            remoteName: "origin",
+            remoteUrl: "https://github.com/acme/app.git",
+          },
+          origin: {
+            canonicalKey: "github.com/acme/app",
+            remoteUrl: "https://github.com/acme/app.git",
+          },
+          rootPath: archivedDir,
+        };
+        const archivedStoreRow = {
+          projectId: archivedProjectId,
+          title: "app",
+          workspaceRoot: archivedDir,
+          defaultModelSelection: null,
+          scripts: [],
+          createdAt: timestamp(0),
+          updatedAt: timestamp(0),
+          archivedAt: timestamp(0),
+          deletedAt: null,
+        };
+
+        // Default clone root is ~/mTalk and honors ghqCloneLayout.
+        yield* Effect.gen(function* () {
+          const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false });
+          expect((yield* fleet.status()).config.defaultCloneRoot).toBe("~/mTalk");
+          const preview = yield* fleet.previewCloneDestination({
+            repository: "acme/app",
+            remoteUrl: "https://github.com/acme/app.git",
+          });
+          expect(preview.displayPath).toBe("~/mTalk/github.com/acme/app");
+          expect(preview.archivedProjectId).toBe(archivedProjectId);
+          expect(preview.archivedHasUsableCheckout).toBe(true);
+
+          const ensured = yield* fleet.ensureRepo({
+            repository: "acme/app",
+            remoteUrl: "https://github.com/acme/app.git",
+            wait: false,
+          });
+          expect(ensured).toMatchObject({
+            status: "already_present",
+            projectId: archivedProjectId,
+            workspaceRoot: archivedDir,
+            restoredArchived: true,
+          });
+          expect(unarchived).toEqual([archivedProjectId]);
+        }).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              ServerSettings.layerTest({
+                addProjectBaseDirectory: "",
+                ghqCloneLayout: true,
+              }),
+              Layer.mock(ProjectStore.ProjectStoreV2)({
+                list: () => Effect.succeed([archivedStoreRow as never]),
+              }),
+              Layer.mock(ProjectService.ProjectService)({
+                update: (input) =>
+                  Effect.sync(() => {
+                    if (input.archived === false) unarchived.push(input.projectId);
+                    return {
+                      ...archivedStoreRow,
+                      id: archivedProjectId,
+                      archivedAt: null,
+                    } as never;
+                  }),
+              }),
+              Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
+                resolve: () => Effect.succeed(identity as never),
+              }),
+            ),
+          ),
+        );
+      }),
+    ),
+);
+
+it.effect(
+  "mtalk_handoff_ensure_repo requires linked full-access and rejects unsafe clone URLs",
+  () =>
+    withServices(
+      Effect.gen(function* () {
+        const ensuredCalls: Array<string> = [];
+        const fleetMock = Layer.mock(FleetService.FleetService)({
+          ensureRepo: (input) =>
+            Effect.sync(() => {
+              ensuredCalls.push(input.remoteUrl ?? "");
+              return {
+                status: "cloning" as const,
+                repository: input.repository,
+                projectId: ProjectId.make("project:cloned"),
+                workspaceRoot: "/Users/me/mTalk/app",
+                title: "app",
+              };
+            }),
+        });
+        const callAs = (
+          client:
+            | { readonly linked?: boolean; readonly access: "full-access" | "approval-required" }
+            | undefined,
+          remoteUrl: string,
+        ) =>
+          Effect.gen(function* () {
+            const scopeLayer = Layer.succeed(McpInvocationContext.McpInvocationContext, {
+              environmentId: localEnv,
+              requestNamespace: "test",
+              thread: undefined,
+              client:
+                client === undefined
+                  ? undefined
+                  : {
+                      sessionId: "sess-1",
+                      label: "Peer",
+                      access: client.access,
+                      ...(client.linked ? { linked: true } : {}),
+                    },
+              issuedAt: 0,
+              capabilities: new Set(["orchestration" as const]),
+            });
+            const deps = Layer.mergeAll(
+              fleetMock,
+              scopeLayer,
+              Layer.mock(ThreadManagement.ThreadManagementService)({}),
+            );
+            const toolkit = yield* FleetMcpToolkit.FleetToolkit.pipe(
+              Effect.provide(
+                McpToolAccess.HandlersLayer.layer(FleetMcpToolkit.handlersLayer).pipe(
+                  Layer.provide(deps),
+                ),
+              ),
+            );
+            const result = yield* toolkit
+              .handle("mtalk_handoff_ensure_repo", {
+                repository: "acme/app",
+                remoteUrl,
+              })
+              .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(deps));
+            return result.at(-1)?.result;
+          });
+
+        // Unlinked client rejected
+        expect(
+          yield* callAs({ access: "full-access" }, "https://github.com/acme/app.git"),
+        ).toMatchObject({
+          code: "capability_denied",
+        });
+        // Limited link rejected
+        expect(
+          yield* callAs(
+            { linked: true, access: "approval-required" },
+            "https://github.com/acme/app.git",
+          ),
+        ).toMatchObject({ code: "capability_denied" });
+        // Unsafe URLs rejected over full-access link
+        for (const badUrl of [
+          "file:///tmp/repo",
+          "/tmp/repo",
+          "ext::sh -c touch% /tmp/pwn",
+          "http://example.com/acme/app.git",
+        ]) {
+          expect(
+            yield* callAs({ linked: true, access: "full-access" }, badUrl),
+            badUrl,
+          ).toMatchObject({
+            code: "invalid_request",
+          });
+        }
+        expect(ensuredCalls).toEqual([]);
+        // Valid HTTPS URL succeeds over full-access link
+        expect(
+          yield* callAs({ linked: true, access: "full-access" }, "https://github.com/acme/app.git"),
+        ).toMatchObject({ status: "cloning", repository: "acme/app" });
+        expect(ensuredCalls).toEqual(["https://github.com/acme/app.git"]);
       }),
     ),
 );

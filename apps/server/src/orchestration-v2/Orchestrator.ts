@@ -11369,6 +11369,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         return yield* reject(HANDOFF_MOVE_CHANGED);
       }
       const next = command.handoff?.state ?? null;
+      // Once the import fence is set, the thread may already exist on the other machine, so
+      // cancellation is rejected atomically under the dispatch lock.
+      if (
+        current === "departing" &&
+        next === null &&
+        thread.handoff?.state === "departing" &&
+        thread.handoff.confirmingImport === true
+      ) {
+        return yield* reject(
+          "The thread is already arriving on the other machine and can no longer be cancelled.",
+        );
+      }
       if (
         next === "departing" &&
         projection.runs.some((run) => isActiveRun(run) || run.status === "queued")

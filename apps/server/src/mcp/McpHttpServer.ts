@@ -1562,7 +1562,7 @@ const layerMtalkWorkstreamToolkit = toolkitRegistration(
   MtalkWorkstreamMcp.WorkstreamToolkit,
   MtalkWorkstreamMcp.handlersLayer,
 );
-const layerMtalkFleetToolkit = toolkitRegistration(
+export const layerMtalkFleetToolkit = toolkitRegistration(
   MtalkFleetMcp.FleetToolkit,
   MtalkFleetMcp.handlersLayer,
 );

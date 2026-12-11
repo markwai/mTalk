@@ -23,6 +23,7 @@ import {
   AuthPreviewOperateScope,
   AuthRelayReadScope,
   AuthRelayWriteScope,
+  AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2Command,
@@ -413,6 +414,14 @@ const requiredScopesForRpcCall = (
   }
   if (method === WS_METHODS.projectsMutate) {
     return requiredScopesForProjectMutation(decodeProjectMutation(payload));
+  }
+  if (
+    method === WS_METHODS.threadHandoffStart &&
+    typeof payload === "object" &&
+    payload !== null &&
+    (payload as { readonly autoClone?: unknown }).autoClone === true
+  ) {
+    return [AuthOrchestrationOperateScope, AuthSourceControlWriteScope];
   }
   const guarded = clientRpcRequiredScopes(method, payload);
   const scopes = guarded.length > 0 ? guarded : [requiredScopeForRpcMethod(method)];

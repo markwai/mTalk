@@ -19,14 +19,17 @@ import {
   type ProjectId,
   type ProviderInstanceId,
   type ScopedThreadRef,
+  type ThreadHandoffAutoCloneOption,
   type ThreadHandoffOption,
   type ThreadHandoffProjectChoice,
+  type ThreadHandoffSourceRepo,
   type ThreadHandoffTransferKind,
 } from "@t3tools/contracts";
 import type * as Cause from "effect/Cause";
 import * as Result from "effect/Result";
 
 import { linkRequestFailureMessage } from "./linkRequest.ts";
+import { getCloneDestinationPath, getCloneDirectoryPath } from "./operations/projects.ts";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -58,6 +61,8 @@ export interface MachinePickRow {
   readonly scratchChoiceAvailable?: true;
   /** Optional note for "No project" moves when some scratch entries cannot transfer. */
   readonly scratchNotice?: string;
+  /** Present when moving here will auto-clone (or restore an archived copy of) the repo. */
+  readonly autoClone?: ThreadHandoffAutoCloneOption;
 }
 
 /** The pick a draft holds until its next message. */
@@ -69,6 +74,8 @@ export interface HeldMachinePick {
   readonly scratch?: true;
   /** User accepted moving a non-Git / 0-commit folder without its files. */
   readonly conversationOnly?: true;
+  /** User accepted auto-cloning (or restoring an archived copy of) the repo on the target. */
+  readonly autoClone?: true;
   /** Picked before the machines were linked: the send links them both ways first. */
   readonly linksOnSend?: true;
 }
@@ -83,6 +90,11 @@ interface MachinePickMachine {
 interface ConnectedMachineFacts {
   readonly movesWithMessage: boolean;
   readonly handoffNoProject?: boolean;
+  readonly handoffAutoClone?: boolean;
+  readonly cloneBaseDirectory?: string;
+  readonly ghqCloneLayout?: boolean;
+  readonly activeRepoMatches?: number;
+  readonly archivedRepoMatches?: number;
   readonly providers: ReadonlyArray<{
     readonly instanceId: ProviderInstanceId;
     readonly enabled: boolean;
@@ -232,6 +244,7 @@ export function machinePickRows(input: {
   readonly source: MachinePickMachine & {
     readonly movesWithMessage: boolean;
     readonly handoffNoProject?: boolean;
+    readonly handoffAutoClone?: boolean;
   };
   readonly linked: ReadonlyArray<ThreadHandoffOption>;
   readonly unlinked: ReadonlyArray<MachinePickMachine & { readonly blocked: LinkBlock | null }>;
@@ -241,6 +254,10 @@ export function machinePickRows(input: {
   readonly transferKind?: ThreadHandoffTransferKind;
   readonly transferReason?: string;
   readonly scratchNotice?: string;
+  /** Cloneable source repo info from `threadHandoffOptions`, used to preview unlinked auto-clone. */
+  readonly sourceRepo?: ThreadHandoffSourceRepo;
+  /** Whether this client holds source-control write permission on the source environment. */
+  readonly canAutoClone?: boolean;
   /** The provider and model the thread's next message runs on, and what to call the provider. */
   readonly provider: {
     readonly instanceId: ProviderInstanceId;
@@ -312,7 +329,8 @@ export function machinePickRows(input: {
               option.moveWithMessage ?? input.connected.get(option.environmentId)?.movesWithMessage,
             )),
         projectId: option.projectId,
-        projectSelectionRequired: option.projectSelectionRequired === true,
+        projectSelectionRequired:
+          option.projectSelectionRequired === true && option.autoClone === undefined,
         ...(option.projectChoices === undefined ? {} : { projectChoices: option.projectChoices }),
         ...(option.conversationOnly === true ? { conversationOnly: true as const } : {}),
         ...(option.targetScratch === true ? { targetScratch: true as const } : {}),
@@ -320,6 +338,7 @@ export function machinePickRows(input: {
           ? { scratchChoiceAvailable: true as const }
           : {}),
         ...(option.scratchNotice === undefined ? {} : { scratchNotice: option.scratchNotice }),
+        ...(option.autoClone === undefined ? {} : { autoClone: option.autoClone }),
       };
     });
   const unlinked = input.unlinked
@@ -340,6 +359,37 @@ export function machinePickRows(input: {
           : null;
       const isScratch = input.transferKind === "scratch";
       const isNonGit = input.transferKind === "non_git" || input.transferKind === "unborn_git";
+      const sourceSupportsAutoClone = input.source.handoffAutoClone === true;
+      const targetSupportsAutoClone = targetFacts?.handoffAutoClone === true;
+      const unlinkedAutoClone: ThreadHandoffAutoCloneOption | undefined =
+        input.transferKind === "packable_git" &&
+        sourceSupportsAutoClone &&
+        targetSupportsAutoClone &&
+        input.canAutoClone !== false &&
+        input.sourceRepo !== undefined &&
+        !input.sourceRepo.subdirectory &&
+        (targetFacts?.activeRepoMatches ?? 0) === 0 &&
+        (targetFacts?.archivedRepoMatches ?? 0) <= 1
+          ? (() => {
+              const base = targetFacts?.cloneBaseDirectory?.trim() || "~/mTalk";
+              const relative = getCloneDirectoryPath(
+                input.sourceRepo.remoteUrl,
+                targetFacts?.ghqCloneLayout === true,
+                input.sourceRepo.repository,
+              );
+              const displayPath = getCloneDestinationPath(base, relative);
+              return {
+                repository: input.sourceRepo.repository,
+                remoteUrl: input.sourceRepo.remoteUrl,
+                destinationPath: displayPath,
+                displayPath,
+                title: input.sourceRepo.title,
+                ...(targetFacts?.archivedRepoMatches === 1
+                  ? { restoredArchived: true as const }
+                  : {}),
+              };
+            })()
+          : undefined;
       const noProjectBlock =
         isScratch || isNonGit
           ? !sourceSupportsNoProject
@@ -366,13 +416,14 @@ export function machinePickRows(input: {
                 resolve,
               )),
         projectId: null,
-        projectSelectionRequired: !isScratch,
+        projectSelectionRequired: !isScratch && unlinkedAutoClone === undefined,
         ...(isScratch ? { targetScratch: true as const } : {}),
         ...(isScratch && input.scratchNotice !== undefined
           ? { scratchNotice: input.scratchNotice }
           : {}),
         ...(isNonGit ? { conversationOnly: true as const } : {}),
         ...(isNonGit && targetSupportsNoProject ? { scratchChoiceAvailable: true as const } : {}),
+        ...(unlinkedAutoClone === undefined ? {} : { autoClone: unlinkedAutoClone }),
       };
     });
   return [
@@ -406,8 +457,10 @@ export function heldMachinePickBlockReason(
     row.projectSelectionRequired &&
     pick.projectId === undefined &&
     pick.scratch !== true &&
+    pick.autoClone !== true &&
     row.projectId === null &&
-    row.targetScratch !== true
+    row.targetScratch !== true &&
+    row.autoClone === undefined
   ) {
     return resolve(msg`Choose a project on ${{ machine: pick.label }}.`);
   }
@@ -479,12 +532,16 @@ export const pickOfMove = (move: {
   readonly projectId?: ProjectId | undefined;
   readonly scratch?: true | undefined;
   readonly conversationOnly?: true | undefined;
+  readonly autoClone?: unknown;
 }): HeldMachinePick => ({
   environmentId: move.environmentId,
   label: move.label,
   ...(move.projectId === undefined ? {} : { projectId: move.projectId }),
   ...(move.scratch === true ? { scratch: true as const } : {}),
   ...(move.conversationOnly === true ? { conversationOnly: true as const } : {}),
+  ...(move.projectId === undefined && move.autoClone !== undefined
+    ? { autoClone: true as const }
+    : {}),
 });
 
 /** The cancel that tells the thread this device has a failed move's message back. */
@@ -547,15 +604,21 @@ export function heldPickNow(
   // only when the machine actually answered (`row.reason === null`) so offline rows keep the pick.
   const staleConversationOnly =
     pick.conversationOnly === true && row.reason === null && row.conversationOnly !== true;
-  if (!dropLinksOnSend && !staleConversationOnly) return pick;
+  // If a held auto-clone pick's machine now answered with a matched repo (or no longer offers
+  // auto-clone), clear stale autoClone and adopt the resolved projectId when present.
+  const staleAutoClone =
+    pick.autoClone === true && row.reason === null && row.autoClone === undefined;
+  if (!dropLinksOnSend && !staleConversationOnly && !staleAutoClone) return pick;
   const {
     linksOnSend: _linksOnSend,
     conversationOnly: _conversationOnly,
     scratch: _scratch,
+    autoClone: _autoClone,
     projectId: _projectId,
     ...rest
   } = pick;
-  const nextProjectId = staleConversationOnly ? (row.projectId ?? undefined) : pick.projectId;
+  const nextProjectId =
+    staleConversationOnly || staleAutoClone ? (row.projectId ?? undefined) : pick.projectId;
   return {
     ...rest,
     ...(nextProjectId === undefined ? {} : { projectId: nextProjectId }),
@@ -564,6 +627,7 @@ export function heldPickNow(
       ? { conversationOnly: true as const }
       : {}),
     ...(!staleConversationOnly && pick.scratch === true ? { scratch: true as const } : {}),
+    ...(!staleAutoClone && pick.autoClone === true ? { autoClone: true as const } : {}),
   };
 }
 

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
-import type { FleetListReposResult, FleetStatusResult } from "@t3tools/contracts";
+import type { EnvironmentId, FleetListReposResult, FleetStatusResult } from "@t3tools/contracts";
 import { T, Var, useGT } from "gt-react";
 import {
   DownloadIcon,
@@ -15,8 +15,15 @@ import { useEffect, useState } from "react";
 
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
 import { toastManager } from "../components/ui/toast";
-import { usePrimaryEnvironmentId } from "../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { useAtomCommand } from "../state/use-atom-command";
 import { FleetSearchHostSection } from "./FleetSearchHostSection";
 import { fleetSearchRouteAtom, mtalkFleetEnvironment } from "./fleetState";
@@ -30,9 +37,23 @@ function formatBytes(bytes: number): string {
 export function FleetSettingsPanel() {
   const gt = useGT();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const { environments } = useEnvironments();
+  const connectedEnvironments = environments.filter(
+    (environment) => environment.connection.phase === "connected",
+  );
+  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
+  const activeEnvironmentId =
+    (selectedEnvironmentId !== null &&
+    connectedEnvironments.some((environment) => environment.environmentId === selectedEnvironmentId)
+      ? selectedEnvironmentId
+      : primaryEnvironmentId) ?? null;
+  const activeEnvironment =
+    connectedEnvironments.find(
+      (environment) => environment.environmentId === activeEnvironmentId,
+    ) ?? null;
   const route = useAtomValue(fleetSearchRouteAtom);
   const remoteHostId =
-    route.hostStatus === "connected" && route.environmentId !== primaryEnvironmentId
+    route.hostStatus === "connected" && route.environmentId !== activeEnvironmentId
       ? route.environmentId
       : null;
   const fetchStatus = useAtomCommand(mtalkFleetEnvironment.statusCommand, { reportFailure: false });
@@ -54,7 +75,7 @@ export function FleetSettingsPanel() {
   const [cloningRepo, setCloningRepo] = useState<string | null>(null);
 
   const [maxMirrorMb, setMaxMirrorMb] = useState("100");
-  const [defaultCloneRoot, setDefaultCloneRoot] = useState("~/Documents");
+  const [defaultCloneRoot, setDefaultCloneRoot] = useState("~/mTalk");
   const [cloneRootEdited, setCloneRootEdited] = useState(false);
   const [syncIntervalSec, setSyncIntervalSec] = useState("60");
 
@@ -67,13 +88,13 @@ export function FleetSettingsPanel() {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads Fleet status and catalog over RPC on mount and after mutations
   useEffect(() => {
-    if (!primaryEnvironmentId || refreshTick < 0) return;
+    if (!activeEnvironmentId || refreshTick < 0) return;
     let cancelled = false;
     // This Mac lays its own entries over the search host's catalog, so an add, import or clone
     // here shows at once instead of after the host's next pull.
     void Promise.all([
-      fetchStatus({ environmentId: primaryEnvironmentId, input: {} }),
-      fetchRepos({ environmentId: primaryEnvironmentId, input: {} }),
+      fetchStatus({ environmentId: activeEnvironmentId, input: {} }),
+      fetchRepos({ environmentId: activeEnvironmentId, input: {} }),
     ])
       .then(([s, r]) => {
         if (cancelled) return;
@@ -90,12 +111,14 @@ export function FleetSettingsPanel() {
     return () => {
       cancelled = true;
     };
-  }, [primaryEnvironmentId, fetchStatus, fetchRepos, refreshTick]);
+  }, [activeEnvironmentId, fetchStatus, fetchRepos, refreshTick]);
 
   const triggerRefresh = () => setRefreshTick((tick) => tick + 1);
 
-  if (!primaryEnvironmentId) return null;
+  if (!activeEnvironmentId) return null;
   const isSearchHost = status?.isSearchHost === true;
+  const inheritedCloneRoot =
+    activeEnvironment?.serverConfig?.settings.addProjectBaseDirectory.trim() || "~/mTalk";
 
   const showSaveError = (err: unknown) =>
     toastManager.add({
@@ -110,7 +133,7 @@ export function FleetSettingsPanel() {
       const mb = Math.max(5, Number.parseInt(maxMirrorMb, 10) || 100);
       const interval = Math.max(15, Number.parseInt(syncIntervalSec, 10) || 60);
       const res = await updateConfig({
-        environmentId: primaryEnvironmentId,
+        environmentId: activeEnvironmentId,
         input: {
           ...(cloneRootEdited ? { defaultCloneRoot: defaultCloneRoot.trim() || null } : {}),
           ...(isSearchHost
@@ -130,11 +153,30 @@ export function FleetSettingsPanel() {
     setSaving(false);
   };
 
+  const handleResetCloneRoot = async () => {
+    setSaving(true);
+    try {
+      const res = await updateConfig({
+        environmentId: activeEnvironmentId,
+        input: { defaultCloneRoot: null },
+      });
+      if (res._tag === "Failure") {
+        showSaveError(squashAtomCommandFailure(res));
+      } else {
+        toastManager.add({ type: "success", title: gt`Clone folder reset to default` });
+        triggerRefresh();
+      }
+    } catch (err) {
+      showSaveError(err);
+    }
+    setSaving(false);
+  };
+
   const handleSyncNow = async () => {
     setSyncing(true);
     try {
       const [res, hostRes] = await Promise.all([
-        syncNow({ environmentId: primaryEnvironmentId, input: {} }),
+        syncNow({ environmentId: activeEnvironmentId, input: {} }),
         remoteHostId ? syncNow({ environmentId: remoteHostId, input: {} }) : null,
       ]);
       const hostLabel = route.host?.label ?? route.host?.environmentId ?? "";
@@ -178,7 +220,7 @@ export function FleetSettingsPanel() {
     if (!repo) return;
     try {
       await upsertRepo({
-        environmentId: primaryEnvironmentId,
+        environmentId: activeEnvironmentId,
         input: {
           repository: repo,
           ...(newRepoDir.trim() ? { dir: newRepoDir.trim() } : {}),
@@ -204,7 +246,7 @@ export function FleetSettingsPanel() {
     if (!importText.trim()) return;
     try {
       const res = await importReposJson({
-        environmentId: primaryEnvironmentId,
+        environmentId: activeEnvironmentId,
         input: {
           jsonText: importText,
           ...(importMachineKey.trim() ? { machineKey: importMachineKey.trim() } : {}),
@@ -233,7 +275,7 @@ export function FleetSettingsPanel() {
     setCloningRepo(repository);
     try {
       const res = await ensureRepo({
-        environmentId: primaryEnvironmentId,
+        environmentId: activeEnvironmentId,
         input: {
           repository,
           ...(remoteUrl ? { remoteUrl } : {}),
@@ -286,20 +328,61 @@ export function FleetSettingsPanel() {
 
       {/* Config Card */}
       <div className="space-y-4 rounded-lg border border-border/70 bg-card/40 p-4">
+        {connectedEnvironments.length > 1 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              <T>Machine</T>
+            </span>
+            <Select
+              value={activeEnvironmentId}
+              onValueChange={(value) => {
+                if (value) setSelectedEnvironmentId(value as EnvironmentId);
+              }}
+            >
+              <SelectTrigger size="sm" className="w-56" aria-label={gt`Machine`}>
+                <SelectValue>
+                  {activeEnvironment?.entry.target.label ?? activeEnvironmentId}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup alignItemWithTrigger={false}>
+                {connectedEnvironments.map((environment) => (
+                  <SelectItem key={environment.environmentId} value={environment.environmentId}>
+                    {environment.entry.target.label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </div>
+        ) : null}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="space-y-1 text-xs">
             <span className="font-medium text-muted-foreground">
               <T>Default Clone Root</T>
             </span>
-            <Input
-              size="sm"
-              value={defaultCloneRoot}
-              onChange={(e) => {
-                setDefaultCloneRoot(e.target.value);
-                setCloneRootEdited(true);
-              }}
-              placeholder="~/Documents"
-            />
+            <div className="flex items-center gap-1.5">
+              <Input
+                size="sm"
+                value={defaultCloneRoot}
+                onChange={(e) => {
+                  setDefaultCloneRoot(e.target.value);
+                  setCloneRootEdited(true);
+                }}
+                placeholder={inheritedCloneRoot}
+              />
+              {defaultCloneRoot.trim() !== inheritedCloneRoot ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => void handleResetCloneRoot()}
+                >
+                  <T>Reset</T>
+                </Button>
+              ) : null}
+            </div>
+            <span className="block text-2xs text-muted-foreground">
+              {gt`Auto-cloned repos on handoff land here (defaults to ${{ path: inheritedCloneRoot }}).`}
+            </span>
           </label>
           {isSearchHost ? (
             <>
@@ -404,7 +487,7 @@ export function FleetSettingsPanel() {
             />
             <textarea
               className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-xs text-foreground"
-              placeholder={gt`{"roots": {"mac": "~/Documents"}, "repos": [{"repo": "owner/repo"}]}`}
+              placeholder={gt`{"roots": {"mac": "~/mTalk"}, "repos": [{"repo": "owner/repo"}]}`}
               value={importText}
               onChange={(e) => setImportText(e.target.value)}
             />
@@ -445,7 +528,7 @@ export function FleetSettingsPanel() {
         <div className="divide-y divide-border/50">
           {repoList && repoList.repos.length > 0 ? (
             repoList.repos.map((repo) => {
-              const isLocal = repo.presentOn.some((p) => p.environmentId === primaryEnvironmentId);
+              const isLocal = repo.presentOn.some((p) => p.environmentId === activeEnvironmentId);
               const machines = repo.presentOn.map((p) => p.machineLabel).join(", ");
               return (
                 <div

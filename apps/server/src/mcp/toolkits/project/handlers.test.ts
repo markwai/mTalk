@@ -193,6 +193,9 @@ const clientLaunchHarness = (input: {
       workspaceScanDirectory: Effect.succeed,
     }),
     Layer.mock(PeerForwarding.PeerForwarding)({}),
+    Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+      get: () => Effect.succeed(null),
+    }),
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
       namedProjectsRoot: "/projects",
       isScratchProject: () => Effect.succeed(false),
@@ -1183,4 +1186,78 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
       message: expect.stringMatching(/scratch|no project/i),
     });
   }),
+);
+
+it.effect(
+  "t3_thread_import rejects a fresh import into a project whose clone is running or failed",
+  () =>
+    Effect.gen(function* () {
+      for (const phase of ["running", "failed"] as const) {
+        const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+          runtimeModeCeiling: "full-access",
+          launched: [],
+          linked: true,
+        });
+        const cloneLayer = Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+          get: () =>
+            Effect.succeed({
+              projectId,
+              remoteUrl: "https://github.com/acme/repo.git",
+              destinationPath: "/projects/client-target",
+              repository: null,
+              phase,
+              stage: "receiving" as const,
+              detail: null,
+              percent: null,
+              startedAt: "2026-01-01T00:00:00.000Z",
+              updatedAt: "2026-01-01T00:00:00.000Z",
+              endedAt: phase === "running" ? null : "2026-01-01T00:00:01.000Z",
+              error: phase === "failed" ? "auth failed" : null,
+              sequence: 1,
+            }),
+        });
+        const importServiceLayer = Layer.mock(ThreadImportService.ThreadImportService)({
+          importThread: (input) =>
+            Effect.gen(function* () {
+              if (input.workspace !== undefined) {
+                yield* input.workspace;
+              }
+              return {
+                threadId: ThreadId.make("thread:import:test"),
+                projectId: input.projectId,
+                created: true,
+                runId: null,
+              };
+            }),
+        });
+        const merged = Layer.mergeAll(
+          dependencies,
+          cloneLayer,
+          importServiceLayer,
+          Layer.mock(HandoffImport.HandoffImport)({}),
+        );
+        const toolkit = yield* ProjectToolkit.pipe(
+          Effect.provide(
+            McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(merged)),
+          ),
+        );
+        const result = yield* toolkit
+          .handle("t3_thread_import", {
+            source: {
+              environmentId: EnvironmentId.make("elsewhere"),
+              threadId: ThreadId.make("thread-there"),
+              handoffId: "handoff-clone-race",
+            },
+            projectId,
+            title: "Moved",
+            modelSelection,
+            messages: [],
+          })
+          .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(merged));
+        expect(result.at(-1)?.result, phase).toMatchObject({
+          code: "invalid_request",
+          message: expect.stringMatching(/still being cloned|was not cloned/i),
+        });
+      }
+    }),
 );

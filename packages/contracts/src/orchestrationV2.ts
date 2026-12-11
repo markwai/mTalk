@@ -215,6 +215,16 @@ export type OrchestrationV2ThreadHandoffMessage = typeof OrchestrationV2ThreadHa
 /** What a thread's shell, sent to every client, says of the message a move carries. */
 const OrchestrationV2ThreadShellHandoffMessage = Schema.Struct({ messageId: MessageId });
 
+const OrchestrationV2ThreadHandoffAutoClone = Schema.Struct({
+  repository: TrimmedNonEmptyString,
+  remoteUrl: TrimmedNonEmptyString,
+  destinationPath: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  restoredArchived: Schema.optionalKey(Schema.Literal(true)),
+});
+export type OrchestrationV2ThreadHandoffAutoClone =
+  typeof OrchestrationV2ThreadHandoffAutoClone.Type;
+
 /**
  * A thread moving to a linked environment. `pending` waits for the thread's turn to end;
  * `departing` takes no new runs; `departed` continues there as `threadId` and only reads here.
@@ -231,6 +241,7 @@ const threadHandoff = <Message extends Schema.Top>(message: Message) =>
       projectId: Schema.optional(ProjectId),
       scratch: Schema.optionalKey(Schema.Literal(true)),
       conversationOnly: Schema.optionalKey(Schema.Literal(true)),
+      autoClone: Schema.optionalKey(OrchestrationV2ThreadHandoffAutoClone),
       continuationPrompt: Schema.optional(Schema.String),
       /** When the user accepted, as ISO text; a message after it keeps the thread here. */
       acceptedAt: Schema.optional(Schema.String),
@@ -245,6 +256,8 @@ const threadHandoff = <Message extends Schema.Top>(message: Message) =>
       projectId: Schema.optional(ProjectId),
       scratch: Schema.optionalKey(Schema.Literal(true)),
       conversationOnly: Schema.optionalKey(Schema.Literal(true)),
+      autoClone: Schema.optionalKey(OrchestrationV2ThreadHandoffAutoClone),
+      phase: Schema.optionalKey(Schema.Literals(["cloning", "moving"])),
       continuationPrompt: Schema.optional(Schema.String),
       confirmingImport: Schema.optionalKey(Schema.Literal(true)),
       sentBundle: Schema.optionalKey(OrchestrationV2ThreadHandoffBundle),
@@ -271,6 +284,7 @@ const threadHandoff = <Message extends Schema.Top>(message: Message) =>
       projectId: Schema.optionalKey(ProjectId),
       scratch: Schema.optionalKey(Schema.Literal(true)),
       conversationOnly: Schema.optionalKey(Schema.Literal(true)),
+      autoClone: Schema.optionalKey(OrchestrationV2ThreadHandoffAutoClone),
     }),
   ]);
 export const OrchestrationV2ThreadHandoff = threadHandoff(OrchestrationV2ThreadHandoffMessage);

@@ -2,6 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Local clone directory check.
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Path resolution for SQLite & clone targets.
 import * as NodePath from "node:path";
 
@@ -27,6 +28,8 @@ import {
   type FleetEnsureRepoResult,
   type FleetImportReposJsonInput,
   type FleetImportReposJsonResult,
+  type FleetPreviewCloneInput,
+  type FleetPreviewCloneResult,
   type FleetRepoEntry,
   type FleetSearchInput,
   type FleetSearchMatch,
@@ -35,7 +38,7 @@ import {
   type FleetUpsertRepoInput,
   type MtalkPublishedEnvironment,
 } from "@t3tools/contracts";
-import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
+import { cloneUrlRepositoryPath, withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import { carriesLinkCredentials } from "@t3tools/shared/hostClassification";
 import {
   isRedirectResponse,
@@ -192,6 +195,9 @@ export interface FleetServiceShape {
   readonly ensureRepo: (
     input: FleetEnsureRepoInput,
   ) => Effect.Effect<FleetEnsureRepoResult, FleetError>;
+  readonly previewCloneDestination: (
+    input: FleetPreviewCloneInput,
+  ) => Effect.Effect<FleetPreviewCloneResult, FleetError>;
 }
 
 export class FleetService extends Context.Service<FleetService, FleetServiceShape>()(
@@ -274,8 +280,20 @@ export function parseReposJsonText(jsonText: string): ParsedReposJson {
   return { roots, repos };
 }
 
+export function shortenHomeDir(resolvedPath: string): string {
+  const home = NodePath.resolve(NodeOS.homedir());
+  if (resolvedPath === home) return "~";
+  const prefix = home.endsWith(NodePath.sep) ? home : `${home}${NodePath.sep}`;
+  if (resolvedPath.startsWith(prefix)) {
+    return `~/${resolvedPath.slice(prefix.length)}`;
+  }
+  return resolvedPath;
+}
+
 export function resolveCloneDestination(input: {
   readonly repository: string;
+  readonly remoteUrl?: string | null;
+  readonly ghqCloneLayout?: boolean;
   readonly explicitDestinationPath?: string;
   readonly catalogDir?: string | null;
   readonly catalogPath?: string | null;
@@ -295,8 +313,12 @@ export function resolveCloneDestination(input: {
     return NodePath.resolve(expandHomeDir(input.catalogPath));
   }
   const repoName = input.repository.split("/").at(-1) ?? input.repository;
-  const dirName = override?.dir ?? input.catalogDir ?? repoName;
-  const base = input.addProjectBaseDirectory?.trim() || "~";
+  const ghqSubpath =
+    input.ghqCloneLayout === true && !override?.dir && !input.catalogDir
+      ? cloneUrlRepositoryPath(input.remoteUrl ?? defaultRemoteUrlForRepo(input.repository))
+      : null;
+  const dirName = override?.dir ?? input.catalogDir ?? ghqSubpath ?? repoName;
+  const base = input.addProjectBaseDirectory?.trim() || "~/mTalk";
   const anchored = NodePath.isAbsolute(base) || base.startsWith("~") || base.startsWith(".");
   const root = expandHomeDir(input.config.defaultCloneRoot || (anchored ? base : `~/${base}`));
   return NodePath.resolve(NodePath.join(root, dirName));
@@ -862,7 +884,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         (cause) => new FleetError({ message: "Failed to read the Add project folder.", cause }),
       ),
     );
-    const base = current.addProjectBaseDirectory.trim() || "~";
+    const base = current.addProjectBaseDirectory.trim() || "~/mTalk";
     return NodePath.isAbsolute(base) || base.startsWith("~") || base.startsWith(".")
       ? base
       : `~/${base}`;
@@ -1013,6 +1035,69 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       message: `An earlier clone did not finish, and ${folder} now holds a Git repository. Retrying the clone or removing that project deletes the folder, so move the checkout somewhere else first and add it as a project from there.${gitError ? ` Git said: ${gitError}` : ""}`,
     });
 
+  const hasUsableCheckoutSync = (folder: string): boolean => {
+    try {
+      const entries = NodeFS.readdirSync(folder);
+      return entries.includes(".git") && entries.length > 1;
+    } catch {
+      return false;
+    }
+  };
+
+  const previewCloneDestination: FleetServiceShape["previewCloneDestination"] = Effect.fn(
+    "FleetService.previewCloneDestination",
+  )(function* (input: FleetPreviewCloneInput) {
+    const normalized = normalizeRepoIdentifier(input.repository);
+    if (!normalized) {
+      return yield* new FleetError({
+        message: `Invalid repository "${input.repository}". Expected "owner/repo" or a git remote URL.`,
+      });
+    }
+    const config = db.getConfig();
+    const catalogEntry = db.listRepos().find((r) => r.repository === normalized);
+    const currentSettings = yield* settings.getSettings.pipe(
+      Effect.mapError(
+        (cause) => new FleetError({ message: "Failed to read server settings.", cause }),
+      ),
+    );
+    const destinationPath = resolveCloneDestination({
+      repository: normalized,
+      remoteUrl: input.remoteUrl ?? catalogEntry?.remoteUrl ?? null,
+      ghqCloneLayout: currentSettings.ghqCloneLayout,
+      catalogDir: catalogEntry?.dir ?? null,
+      catalogPath: catalogEntry?.path ?? null,
+      config: { ...config, defaultCloneRoot: yield* cloneRoot() },
+    });
+    const existingProjects = yield* projectStore.list().pipe(Effect.orElseSucceed(() => []));
+    const archivedMatches: Array<{
+      readonly projectId: ProjectId;
+      readonly usable: boolean;
+    }> = [];
+    for (const project of existingProjects) {
+      if (project.archivedAt === null) continue;
+      const identity: RepositoryIdentity | null = yield* repoResolver
+        .resolve(project.workspaceRoot)
+        .pipe(Effect.orElseSucceed(() => null));
+      if (fleetRepositoryIdentity(identity).repository === normalized) {
+        archivedMatches.push({
+          projectId: project.projectId,
+          usable: hasUsableCheckoutSync(project.workspaceRoot),
+        });
+      }
+    }
+    const singleArchived = archivedMatches.length === 1 ? archivedMatches[0] : undefined;
+    return {
+      destinationPath,
+      displayPath: shortenHomeDir(destinationPath),
+      ...(singleArchived === undefined
+        ? {}
+        : {
+            archivedProjectId: singleArchived.projectId,
+            archivedHasUsableCheckout: singleArchived.usable,
+          }),
+    };
+  });
+
   const ensureRepo: FleetServiceShape["ensureRepo"] = Effect.fn("FleetService.ensureRepo")(
     function* (input: FleetEnsureRepoInput) {
       const normalized = normalizeRepoIdentifier(input.repository);
@@ -1028,9 +1113,13 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
 
       // 1. Check if any local registered project already matches this repository.
       const existingProjects = yield* projectStore.list().pipe(Effect.orElseSucceed(() => []));
-      // A working checkout wins over an earlier clone attempt that is still running or failed.
+      // A working active checkout wins over archived matches or unfinished clone attempts.
       let unfinished: (typeof existingProjects)[number] | undefined;
       let occupied: { readonly projectId: ProjectId; readonly folder: string } | undefined;
+      const archivedUsable: Array<{
+        readonly project: (typeof existingProjects)[number];
+        readonly identity: RepositoryIdentity | null;
+      }> = [];
       for (const project of existingProjects) {
         const tracked = yield* cloneTracker.get(project.projectId);
         const clonedThisRepo: boolean =
@@ -1057,6 +1146,17 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
             ? normalized
             : fleetRepositoryIdentity(identity).repository;
         if (projectRepo === normalized) {
+          if (project.archivedAt !== null) {
+            if (hasUsableCheckoutSync(project.workspaceRoot)) {
+              const freshIdentity = yield* repoResolver
+                .resolve(project.workspaceRoot, { refresh: true })
+                .pipe(Effect.orElseSucceed(() => null));
+              if (fleetRepositoryIdentity(freshIdentity).repository === normalized) {
+                archivedUsable.push({ project, identity: freshIdentity });
+              }
+            }
+            continue;
+          }
           const nowIso = yield* nowIsoEffect;
           db.recordRepoPresence({
             repository: normalized,
@@ -1084,6 +1184,46 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       if (unfinished === undefined && occupied !== undefined) {
         const tracked = yield* cloneTracker.get(occupied.projectId);
         return yield* occupiedError(occupied.folder, tracked?.error);
+      }
+
+      // If no active checkout or in-flight clone exists and a single archived match has a usable
+      // checkout on disk, un-archive and reuse it instead of cloning a duplicate.
+      if (unfinished === undefined && archivedUsable.length === 1) {
+        const restored = archivedUsable[0]!;
+        yield* projectService
+          .update({
+            commandId: CommandId.make(`fleet-restore-archived:${restored.project.projectId}`),
+            projectId: restored.project.projectId,
+            archived: false,
+          })
+          .pipe(
+            Effect.mapError(
+              (cause) =>
+                new FleetError({
+                  message: "Failed to restore the archived repository project.",
+                  cause,
+                }),
+            ),
+          );
+        const nowIso = yield* nowIsoEffect;
+        db.recordRepoPresence({
+          repository: normalized,
+          environmentId,
+          projectId: restored.project.projectId,
+          workspaceRoot: restored.project.workspaceRoot,
+          title: restored.project.title,
+          remoteUrl:
+            fleetRepositoryIdentity(restored.identity).remoteUrl ?? catalogEntry?.remoteUrl ?? null,
+          nowIso,
+        });
+        return {
+          status: "already_present" as const,
+          repository: normalized,
+          projectId: restored.project.projectId,
+          workspaceRoot: restored.project.workspaceRoot,
+          title: restored.project.title,
+          restoredArchived: true as const,
+        };
       }
 
       if (unfinished !== undefined) {
@@ -1139,9 +1279,22 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         };
       }
 
-      // 2. Resolve destination path from explicit arg -> machine override -> catalog -> defaultCloneRoot.
+      // 2. Resolve destination path from explicit arg -> machine override -> catalog -> defaultCloneRoot (honoring ghqCloneLayout).
+      const currentSettings = yield* settings.getSettings.pipe(
+        Effect.mapError(
+          (cause) => new FleetError({ message: "Failed to read server settings.", cause }),
+        ),
+      );
+      const remoteUrl =
+        input.remoteUrl ??
+        catalogEntry?.remoteUrl ??
+        (input.repository.includes("://") || input.repository.startsWith("git@")
+          ? input.repository
+          : defaultRemoteUrlForRepo(normalized));
       const destinationPath = resolveCloneDestination({
         repository: normalized,
+        remoteUrl,
+        ghqCloneLayout: currentSettings.ghqCloneLayout,
         ...(input.destinationPath !== undefined
           ? { explicitDestinationPath: input.destinationPath }
           : {}),
@@ -1152,71 +1305,69 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       const refused = dotGitError(destinationPath);
       if (refused) return yield* refused;
 
-      const remoteUrl =
-        input.remoteUrl ??
-        catalogEntry?.remoteUrl ??
-        (input.repository.includes("://") || input.repository.startsWith("git@")
-          ? input.repository
-          : defaultRemoteUrlForRepo(normalized));
-
       const title =
         input.title ?? catalogEntry?.title ?? (normalized.split("/").at(-1) || normalized);
       let projectId = ProjectId.make(NodeCrypto.randomUUID());
       let cloned = false;
-      if (NodeFS.existsSync(NodePath.join(destinationPath, ".git"))) {
-        const identity = yield* repoResolver.resolve(destinationPath, { refresh: true });
-        if (fleetRepositoryIdentity(identity).repository !== normalized) {
-          return yield* new FleetError({
-            message: "The destination contains a different repository.",
-          });
+      const started = yield* startProjectClone({
+        projectId,
+        title,
+        remoteUrl,
+        destinationPath,
+        createdAt: yield* nowIsoEffect,
+        reuseExistingCheckout: true,
+      }).pipe(Effect.result);
+      if (Result.isFailure(started)) {
+        // Two concurrent ensureRepo calls can race into ProjectCloneStart: join the running clone.
+        const racedProjects = yield* projectStore.list().pipe(Effect.orElseSucceed(() => []));
+        for (const candidate of racedProjects) {
+          const tracked = yield* cloneTracker.get(candidate.projectId);
+          if (
+            tracked?.phase === "running" &&
+            (normalizeRepoIdentifier(tracked.remoteUrl) === normalized ||
+              sameFolder(tracked.destinationPath, destinationPath))
+          ) {
+            if (input.wait !== false) yield* waitForClone(candidate.projectId);
+            const after = yield* cloneTracker.get(candidate.projectId);
+            if (!after || after.phase === "failed" || after.phase === "cancelled") {
+              return yield* new FleetError({
+                message: after?.error || "The repository clone failed.",
+              });
+            }
+            return {
+              status:
+                after.phase === "running" ? ("cloning" as const) : ("already_present" as const),
+              repository: normalized,
+              projectId: candidate.projectId,
+              workspaceRoot: candidate.workspaceRoot,
+              title: candidate.title,
+            };
+          }
         }
-        const registered = yield* projectService
-          .create({
-            commandId: CommandId.make(`fleet-ensure-repo:${projectId}`),
-            projectId,
-            title,
-            workspaceRoot: destinationPath,
-            createWorkspaceRootIfMissing: false,
-          })
-          .pipe(
-            Effect.mapError(
-              (cause) =>
-                new FleetError({ message: "Failed to register the repository project.", cause }),
-            ),
-          );
-        projectId = registered.id;
-      } else {
-        const result = yield* startProjectClone({
+        const cause = started.failure;
+        const message = cause.message.includes(destinationPath)
+          ? cause.message
+          : `${destinationPath}: ${cause.message}`;
+        return yield* new FleetError({
+          message: `Failed to start the repository clone: ${message}`,
+          cause,
+        });
+      }
+      const result = started.success;
+      projectId = result.projectId;
+      if (result.existingCheckout) {
+        // Existing matching checkout was attached (and un-archived if needed) without cloning.
+      } else if (input.wait === false) {
+        return {
+          status: "cloning" as const,
+          repository: normalized,
           projectId,
+          workspaceRoot: result.cwd,
           title,
-          remoteUrl,
-          destinationPath,
-          createdAt: yield* nowIsoEffect,
-          reuseExistingCheckout: true,
-        }).pipe(
-          Effect.mapError(
-            (cause) =>
-              new FleetError({
-                message: `Failed to start the repository clone: ${cause.message}`,
-                cause,
-              }),
-          ),
-        );
-        projectId = result.projectId;
-        if (result.existingCheckout) {
-          // Existing matching checkout was attached without cloning.
-        } else if (input.wait === false) {
-          return {
-            status: "cloning" as const,
-            repository: normalized,
-            projectId,
-            workspaceRoot: result.cwd,
-            title,
-          };
-        } else {
-          yield* waitForClone(projectId);
-          cloned = true;
-        }
+        };
+      } else {
+        yield* waitForClone(projectId);
+        cloned = true;
       }
 
       const nowIso = yield* nowIsoEffect;
@@ -1269,6 +1420,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     upsertRepo,
     importReposJson,
     ensureRepo,
+    previewCloneDestination,
   });
 });
 

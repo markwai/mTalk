@@ -1102,3 +1102,66 @@ it.effect("requires both provider and settings permissions for hub routing save 
     expect(handled).toBe(2);
   }),
 );
+
+it.effect(
+  "threadHandoff.start requires source-control:write only when autoClone is requested",
+  () =>
+    Effect.gen(function* () {
+      const group = WsRpcGroup.omit(
+        ...[...WsRpcGroup.requests.keys()].filter(
+          (
+            tag,
+          ): tag is Exclude<
+            keyof typeof RPC_REQUIRED_SCOPES,
+            typeof WS_METHODS.threadHandoffStart
+          > => tag !== WS_METHODS.threadHandoffStart,
+        ),
+      );
+      let started = 0;
+      const handlers = group.toLayer({
+        [WS_METHODS.threadHandoffStart]: () =>
+          Effect.sync(() => {
+            started += 1;
+            return {
+              state: "departing" as const,
+              handoffId: "h-1",
+              environmentId: EnvironmentId.make("env-target"),
+              label: "Target",
+            };
+          }),
+      });
+      const baseInput = {
+        threadId: ThreadId.make("thread-1"),
+        environmentId: EnvironmentId.make("env-target"),
+      };
+      const operator = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(
+          Layer.mergeAll(handlers, RpcAuthorization.layer([AuthOrchestrationOperateScope])),
+        ),
+      );
+      // Normal handoff needs only orchestration:operate.
+      yield* operator[WS_METHODS.threadHandoffStart](baseInput);
+      expect(started).toBe(1);
+      // Auto-clone handoff additionally requires source-control:write.
+      expect(
+        yield* operator[WS_METHODS.threadHandoffStart]({ ...baseInput, autoClone: true }).pipe(
+          Effect.flip,
+        ),
+      ).toMatchObject({
+        _tag: "EnvironmentAuthorizationError",
+        requiredPermission: AuthSourceControlWriteScope,
+      });
+      expect(started).toBe(1);
+
+      const cloner = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            handlers,
+            RpcAuthorization.layer([AuthOrchestrationOperateScope, AuthSourceControlWriteScope]),
+          ),
+        ),
+      );
+      yield* cloner[WS_METHODS.threadHandoffStart]({ ...baseInput, autoClone: true });
+      expect(started).toBe(2);
+    }),
+);

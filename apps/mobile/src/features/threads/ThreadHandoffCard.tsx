@@ -84,6 +84,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   const openThread = useOpenLinkedThread();
   const openLinkedRead = useOpenLinkedThreadRead();
   const cancel = useAtomCommand(threadHandoffEnvironment.cancel, { reportFailure: false });
+  const retry = useAtomCommand(threadHandoffEnvironment.retry, { reportFailure: false });
   const canMove = useCanMoveThreads(thread.environmentId);
   // Adopting is local to this machine, so it does not need linked environments switched on.
   const canAdopt = useAtomValue(
@@ -91,6 +92,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   );
   const { presentationById } = useEnvironments();
   const [cancelling, setCancelling] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [dismissed, setDismissed] = useAtom(dismissedThreadHandoffsAtom);
   const handoff = thread.handoff;
   const moved = handoff?.state === "departed" ? handoff : null;
@@ -149,6 +151,21 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
     );
   };
 
+  const retryMove = async () => {
+    setRetrying(true);
+    const result = await retry({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, handoffId: handoff.handoffId },
+    });
+    setRetrying(false);
+    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    const failure = squashAtomCommandFailure(result);
+    Dialog.alert(
+      gt`Could not retry the move`,
+      failure instanceof Error ? failure.message : gt`Try again.`,
+    );
+  };
+
   const openThere = () => {
     if (handoff.state !== "departed") return;
     if (presentationById.get(handoff.environmentId)?.connection.phase === "connected") {
@@ -165,33 +182,41 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
 
   // A move that carries the user's message waits behind the queue, and removing it drops the message.
   const carriesMessage = handoff.state === "pending" && handoff.message !== undefined;
-  // A failed move's message waits on the server until desktop or web takes it back; until then a
-  // move without it is refused, and once taken back the move can be tried again from here.
+  // A failed move's message waits on the server until retried here or taken back on desktop/web.
   const returnsMessage = handoff.state === "failed" && handoff.message !== undefined;
-  const title =
-    handoff.state === "pending"
-      ? carriesMessage
-        ? gt`Moving to ${{ machine }} after this turn`
-        : gt`Moving to ${{ machine }} when this turn ends`
-      : handoff.state === "departing"
-        ? gt`Moving to ${{ machine }}…`
-        : handoff.state === "departed"
-          ? connection.state.phase === "connecting"
-            ? gt`Connecting to ${{ machine }}…`
-            : gt`This thread continues on ${{ machine }}`
-          : gt`Could not move to ${{ machine }}`;
-  const detail =
-    handoff.state === "pending"
-      ? !carriesMessage
-        ? gt`Sending a message keeps it here instead.`
-        : handoff.held === true
-          ? gt`Stopped. Resume to move it.`
-          : gt`Your message runs there once everything queued here is done.`
-      : handoff.state === "departed"
-        ? gt`This copy is read-only.`
-        : handoff.state === "failed"
-          ? handoff.lastError
-          : null;
+  const isCloning =
+    handoff.state === "departing" && handoff.phase === "cloning" && handoff.autoClone !== undefined;
+  const canCancelClone = isCloning && canMove && handoff.confirmingImport !== true;
+  let title = gt`Could not move to ${{ machine }}`;
+  if (handoff.state === "pending") {
+    title = carriesMessage
+      ? gt`Moving to ${{ machine }} after this turn`
+      : gt`Moving to ${{ machine }} when this turn ends`;
+  } else if (handoff.state === "departing") {
+    title =
+      handoff.phase === "cloning" && handoff.autoClone !== undefined
+        ? gt`Cloning ${{ repo: handoff.autoClone.title }} on ${{ machine }}…`
+        : gt`Moving to ${{ machine }}…`;
+  } else if (handoff.state === "departed") {
+    title =
+      connection.state.phase === "connecting"
+        ? gt`Connecting to ${{ machine }}…`
+        : gt`This thread continues on ${{ machine }}`;
+  }
+  let detail: string | null = null;
+  if (handoff.state === "pending") {
+    detail = !carriesMessage
+      ? gt`Sending a message keeps it here instead.`
+      : handoff.held === true
+        ? gt`Stopped. Resume to move it.`
+        : gt`Your message runs there once everything queued here is done.`;
+  } else if (isCloning) {
+    detail = handoff.autoClone.destinationPath;
+  } else if (handoff.state === "departed") {
+    detail = gt`This copy is read-only.`;
+  } else if (handoff.state === "failed") {
+    detail = handoff.lastError;
+  }
 
   return (
     <View className="mx-3 mb-2 gap-2 rounded-xl border border-border-subtle bg-screen p-3">
@@ -206,7 +231,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
       {detail === null ? null : <Text className="text-sm text-foreground-secondary">{detail}</Text>}
       {returnsMessage ? (
         <Text className="text-sm text-foreground-secondary">
-          {gt`Your message was not sent. It comes back in the composer on desktop or web.`}
+          {gt`Your message was not sent. Retry the move here, or edit it in the composer on desktop or web.`}
         </Text>
       ) : null}
       {handoff.state === "pending" ? (
@@ -215,6 +240,13 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
           size="compact"
           loading={cancelling}
           disabled={!canMove}
+          onPress={() => void keepHere()}
+        />
+      ) : canCancelClone ? (
+        <Button
+          label={gt`Cancel`}
+          size="compact"
+          loading={cancelling}
           onPress={() => void keepHere()}
         />
       ) : handoff.state === "departed" ? (
@@ -226,7 +258,14 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
         />
       ) : handoff.state === "failed" ? (
         <View className="flex-row gap-2">
-          {canMove && !returnsMessage ? (
+          {canMove && returnsMessage ? (
+            <Button
+              label={gt`Retry move`}
+              size="compact"
+              loading={retrying}
+              onPress={() => void retryMove()}
+            />
+          ) : canMove ? (
             <Button
               label={gt`Try again`}
               size="compact"

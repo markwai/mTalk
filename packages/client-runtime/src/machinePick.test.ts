@@ -25,6 +25,7 @@ import {
   linkPickOnSend,
   type MachinePickRow,
   moveSendOutcome,
+  pickOfMove,
   sendMoveWithMessage,
   strandedThreadForMove,
   strandedThreadMoveReason,
@@ -713,6 +714,123 @@ describe("a held pick as the machines answer it", () => {
     expect(
       heldPickNow(convPick, [row(studio, "Studio", { reason: "Not answering right now." })]),
     ).toBe(convPick);
+  });
+
+  it("handles auto-clone rows for linked and unlinked machines and reconciles held autoClone picks", () => {
+    const autoCloneOption = {
+      repository: "acme/app",
+      remoteUrl: "https://github.com/acme/app.git",
+      destinationPath: "/Users/me/mTalk/app",
+      displayPath: "~/mTalk/app",
+      title: "app",
+    };
+    const rows = machinePickRows({
+      source: {
+        environmentId: laptop,
+        label: "Laptop",
+        machine: "laptop",
+        movesWithMessage: true,
+        handoffAutoClone: true,
+      },
+      linked: [
+        {
+          environmentId: studio,
+          label: "Studio",
+          projectId: null,
+          reason: null,
+          moveWithMessage: true,
+          autoClone: autoCloneOption,
+        },
+      ],
+      unlinked: [
+        { environmentId: box, label: "Box", machine: "server", blocked: null },
+        { environmentId: vps, label: "VPS", machine: "server", blocked: null },
+      ],
+      machines: new Map([
+        [laptop, "laptop"],
+        [studio, "desktop"],
+        [box, "server"],
+        [vps, "server"],
+      ]),
+      connected: new Map([
+        [
+          box,
+          {
+            movesWithMessage: true,
+            handoffAutoClone: true,
+            ghqCloneLayout: true,
+            activeRepoMatches: 0,
+            archivedRepoMatches: 0,
+            providers: null,
+          },
+        ],
+        [
+          vps,
+          {
+            movesWithMessage: true,
+            handoffAutoClone: true,
+            activeRepoMatches: 1,
+            archivedRepoMatches: 0,
+            providers: null,
+          },
+        ],
+      ]),
+      transferKind: "packable_git",
+      sourceRepo: {
+        repository: "acme/app",
+        remoteUrl: "https://github.com/acme/app.git",
+        title: "app",
+      },
+      canAutoClone: true,
+      provider: { instanceId: ProviderInstanceId.make("codex"), label: "Codex" },
+    });
+    const studioRow = rows.find((candidate) => candidate.environmentId === studio)!;
+    const boxRow = rows.find((candidate) => candidate.environmentId === box)!;
+    const vpsRow = rows.find((candidate) => candidate.environmentId === vps)!;
+    expect(studioRow.autoClone).toEqual(autoCloneOption);
+    expect(studioRow.projectSelectionRequired).toBe(false);
+    expect(boxRow.autoClone).toMatchObject({
+      repository: "acme/app",
+      displayPath: "~/mTalk/github.com/acme/app",
+    });
+    expect(boxRow.projectSelectionRequired).toBe(false);
+    expect(vpsRow.autoClone).toBeUndefined();
+    expect(vpsRow.projectSelectionRequired).toBe(true);
+
+    const autoPick = {
+      environmentId: studio,
+      label: "Studio",
+      autoClone: true as const,
+    };
+    expect(heldMachinePickBlockReason(autoPick, rows)).toBeNull();
+    // Offline row keeps the held autoClone pick intact.
+    expect(
+      heldPickNow(autoPick, [row(studio, "Studio", { reason: "Not answering right now." })]),
+    ).toBe(autoPick);
+    // Answered row with matched project drops autoClone and adopts projectId.
+    expect(
+      heldPickNow(autoPick, [row(studio, "Studio", { projectId: ProjectId.make("p-cloned") })]),
+    ).toEqual({
+      environmentId: studio,
+      label: "Studio",
+      projectId: ProjectId.make("p-cloned"),
+    });
+    // pickOfMove retains autoClone only when projectId was not yet resolved.
+    expect(
+      pickOfMove({ environmentId: studio, label: "Studio", autoClone: autoCloneOption }),
+    ).toEqual(autoPick);
+    expect(
+      pickOfMove({
+        environmentId: studio,
+        label: "Studio",
+        projectId: ProjectId.make("p-cloned"),
+        autoClone: autoCloneOption,
+      }),
+    ).toEqual({
+      environmentId: studio,
+      label: "Studio",
+      projectId: ProjectId.make("p-cloned"),
+    });
   });
 });
 

@@ -749,20 +749,36 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         });
         const imports = yield* ThreadImportService.ThreadImportService;
         const handoffs = yield* HandoffImport.HandoffImport;
+        const cloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
         const bundle = input.bundle;
         const targetProjectId = project.id;
         const uploadOwner = McpInvocationContext.pendingUploadOwner(scope);
+        const requireCloneReady = Effect.gen(function* () {
+          const clone = yield* cloneTracker.get(targetProjectId);
+          if (clone === null || clone.phase === "done") return;
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message:
+              clone.phase === "running"
+                ? "The repository is still being cloned on this machine."
+                : "The repository was not cloned on this machine. Retry the clone first.",
+          });
+        });
         const workspace =
           bundle !== undefined
-            ? handoffs.applyBundle({
-                projectId: targetProjectId,
-                repoRoot: project.workspaceRoot,
-                handoffId: input.source.handoffId,
-                fenced: linkOrigin !== undefined && linkOriginIsFenced(linkOrigin),
-                bundle,
-                subagentBranches: input.subagentBranches,
-                uploadOwner,
-              })
+            ? requireCloneReady.pipe(
+                Effect.andThen(
+                  handoffs.applyBundle({
+                    projectId: targetProjectId,
+                    repoRoot: project.workspaceRoot,
+                    handoffId: input.source.handoffId,
+                    fenced: linkOrigin !== undefined && linkOriginIsFenced(linkOrigin),
+                    bundle,
+                    subagentBranches: input.subagentBranches,
+                    uploadOwner,
+                  }),
+                ),
+              )
             : worktreePath === undefined && isScratch
               ? Effect.gen(function* () {
                   const allocated = yield* folders
@@ -799,7 +815,15 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                   }
                   return { worktreePath: folder, branch: null, undo };
                 })
-              : undefined;
+              : !isScratch
+                ? requireCloneReady.pipe(
+                    Effect.as({
+                      worktreePath: worktreePath ?? null,
+                      branch: null,
+                      undo: Effect.void,
+                    }),
+                  )
+                : undefined;
         // A moved thread keeps its group only where Thread groups is on.
         const { group, ...moved } = input;
         return yield* imports

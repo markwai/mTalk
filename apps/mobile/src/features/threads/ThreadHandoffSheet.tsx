@@ -3,7 +3,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ThreadHandoffAutoCloneOption,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
@@ -55,6 +60,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
       readonly projectId?: ProjectId;
       readonly scratch?: boolean;
       readonly conversationOnly?: boolean;
+      readonly autoClone?: boolean;
     },
   ) => {
     void Haptics.selectionAsync();
@@ -68,6 +74,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
         ...(opts?.projectId === undefined ? {} : { projectId: opts.projectId }),
         ...(opts?.scratch === true ? { scratch: true } : {}),
         ...(opts?.conversationOnly === true ? { conversationOnly: true } : {}),
+        ...(opts?.autoClone === true ? { autoClone: true } : {}),
       },
     });
     setStarting(null);
@@ -156,12 +163,14 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
               outboxWaiting
             }
             onPress={() => {
-              if (option.projectSelectionRequired) setPicked(option.environmentId);
+              if (option.projectSelectionRequired && option.autoClone === undefined)
+                setPicked(option.environmentId);
               else
                 void choose(option.environmentId, {
                   ...(option.projectId === null ? {} : { projectId: option.projectId }),
                   ...(option.targetScratch === true ? { scratch: true } : {}),
                   ...(option.conversationOnly === true ? { conversationOnly: true } : {}),
+                  ...(option.autoClone !== undefined ? { autoClone: true } : {}),
                 });
             }}
           />
@@ -229,6 +238,7 @@ function HandoffOptionRow({
     readonly label: string;
     readonly reason: string | null;
     readonly projectSelectionRequired?: boolean | undefined;
+    readonly autoClone?: ThreadHandoffAutoCloneOption | undefined;
   };
   readonly starting: boolean;
   readonly disabled: boolean;
@@ -238,19 +248,24 @@ function HandoffOptionRow({
   const eligible = option.reason === null || option.projectSelectionRequired === true;
   const { load, summary } = useMobileMachineLoad(eligible ? option.environmentId : null);
   const title = starting ? gt`Moving to ${{ machine: option.label }}…` : option.label;
+  let subtitle = option.reason;
+  if (subtitle === null && option.autoClone !== undefined) {
+    subtitle =
+      option.autoClone.restoredArchived === true
+        ? gt`Restores archived project`
+        : gt`Clones to ${{ path: option.autoClone.displayPath }}`;
+  }
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, option.reason, summary].filter(Boolean).join(", ")}
+      accessibilityLabel={[title, subtitle, summary].filter(Boolean).join(", ")}
       accessibilityState={{ disabled, busy: starting }}
       disabled={disabled}
       onPress={onPress}
       className="gap-1 border-b border-border py-3.5 active:opacity-70 disabled:opacity-50"
     >
       <Text className="text-base font-t3-bold text-foreground">{title}</Text>
-      {option.reason === null ? null : (
-        <Text className="text-xs text-foreground-muted">{option.reason}</Text>
-      )}
+      {subtitle === null ? null : <Text className="text-xs text-foreground-muted">{subtitle}</Text>}
       {summary ? <MachineLoadBadgeContent load={load} summary={summary} /> : null}
     </Pressable>
   );

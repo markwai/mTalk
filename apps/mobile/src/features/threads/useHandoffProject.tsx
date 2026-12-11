@@ -5,6 +5,7 @@ import {
   AuthSourceControlWriteScope,
   type EnvironmentId,
   MTALK_APP_PROJECT_ID,
+  repositoryGroupingKeyOf,
   type ScopedThreadRef,
   type ThreadHandoffProjectChoice,
   type TurnItemId,
@@ -70,7 +71,6 @@ export function useHandoffProject(
               id: project.id,
               title: project.title,
               workspaceRoot: project.workspaceRoot,
-              ...(project.isScratch ? { isScratch: true as const } : {}),
             })),
         ]
       : synced
@@ -84,10 +84,17 @@ export function useHandoffProject(
           .sort((a, b) => Number(b.isScratch === true) - Number(a.isScratch === true));
   const hasExistingScratch = candidates.some((candidate) => candidate.isScratch === true);
   const showSyntheticScratch = needsProject && scratchChoiceAvailable && !hasExistingScratch;
-  const key = conversationOnly ? undefined : source?.repositoryIdentity?.canonicalKey;
+  const key =
+    !conversationOnly && source?.repositoryIdentity
+      ? repositoryGroupingKeyOf(source.repositoryIdentity)
+      : undefined;
   const matches =
     key && !projectChoices
-      ? synced.filter((project) => project.repositoryIdentity?.canonicalKey === key)
+      ? synced.filter(
+          (project) =>
+            project.repositoryIdentity != null &&
+            repositoryGroupingKeyOf(project.repositoryIdentity) === key,
+        )
       : [];
   const pickedValue =
     picked !== undefined && picked.environmentId === targetId ? picked.value : undefined;

@@ -139,9 +139,11 @@ function PendingHandoffRequest(props: {
   const isConversationOnly = chosen?.conversationOnly === true || isNonGitSource;
   const isTargetScratch =
     chosen?.targetScratch === true || (toLink !== undefined && isScratchSource);
+  const autoClone = suggestedProject === undefined ? chosen?.autoClone : undefined;
   const needsProject =
     !isTargetScratch &&
     suggestedProject === undefined &&
+    autoClone === undefined &&
     (toLink !== undefined || chosen?.projectSelectionRequired === true);
   const scratchNotice = chosen?.scratchNotice ?? targets.data?.scratchNotice;
   const project = useHandoffProject(
@@ -169,6 +171,9 @@ function PendingHandoffRequest(props: {
         ...(projectId === undefined ? {} : { projectId }),
         ...(scratch || isTargetScratch ? { scratch: true } : {}),
         ...(isConversationOnly ? { conversationOnly: true } : {}),
+        ...(projectId === undefined && !scratch && autoClone !== undefined
+          ? { autoClone: true }
+          : {}),
       },
     });
 
@@ -237,6 +242,18 @@ function PendingHandoffRequest(props: {
       );
   };
 
+  let moveLabel = gt`Link and move`;
+  if (project.clone) {
+    moveLabel = gt`Add project and move`;
+  } else if (toLink === undefined) {
+    if (isConversationOnly) {
+      moveLabel = gt`Move conversation`;
+    } else if (autoClone !== undefined) {
+      moveLabel = autoClone.restoredArchived === true ? gt`Restore and move` : gt`Clone and move`;
+    } else {
+      moveLabel = gt`Move`;
+    }
+  }
   return (
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="gap-1">
@@ -327,6 +344,13 @@ function PendingHandoffRequest(props: {
           </SettingsSection>
         </>
       ) : null}
+      {autoClone !== undefined ? (
+        <Text className="font-sans text-xs text-foreground-muted">
+          {autoClone.restoredArchived === true
+            ? gt`Restores archived project at ${{ path: autoClone.displayPath }}.`
+            : gt`Will clone ${{ remote: autoClone.remoteUrl }} to ${{ path: autoClone.displayPath }} on ${{ machine: chosen?.label ?? "" }}.`}
+        </Text>
+      ) : null}
       {project.picker}
       {needsProject && project.picker === null && project.clone === undefined ? (
         <Text className="font-sans text-xs text-foreground-muted">
@@ -334,15 +358,7 @@ function PendingHandoffRequest(props: {
         </Text>
       ) : null}
       <Button
-        label={
-          project.clone
-            ? gt`Add project and move`
-            : toLink === undefined
-              ? isConversationOnly
-                ? gt`Move conversation`
-                : gt`Move`
-              : gt`Link and move`
-        }
+        label={moveLabel}
         tone="primary"
         fullWidth
         loading={busy === "move"}

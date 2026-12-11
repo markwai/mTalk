@@ -264,7 +264,7 @@ export function buildAddProjectRemoteSourceReadiness(
 
 export function getAddProjectInitialQuery(baseDirectory: string | null | undefined): string {
   const trimmed = baseDirectory?.trim() ?? "";
-  if (trimmed.length === 0) return "~/";
+  if (trimmed.length === 0) return "~/mTalk/";
   // A bare relative setting such as `Desktop/dev` means a folder under home. The browser
   // navigates `~/` but not `~\` home paths.
   const isAnchored =
