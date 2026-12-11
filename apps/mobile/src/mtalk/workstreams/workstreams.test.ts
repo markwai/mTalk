@@ -9,18 +9,66 @@ import {
   type WorkstreamSendReceipt,
   type WorkstreamThread,
 } from "@t3tools/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
-import { describe, expect, it } from "vite-plus/test";
+import { Atom } from "effect/reactivity";
+import { describe, expect, it, vi } from "vite-plus/test";
 
+vi.mock("gt-react-native", () => ({
+  useGT: () => (strings: TemplateStringsArray) => strings.join(""),
+}));
+vi.mock("../../connection/runtime", () => ({
+  connectionAtomRuntime: {},
+}));
+vi.mock("@t3tools/client-runtime/mtalk/workstreamRpc", () => ({
+  createWorkstreamCommands: () => ({}),
+}));
+vi.mock("../../state/environments", () => ({
+  useEnvironments: () => ({ presentationById: new Map(), isReady: true }),
+}));
+vi.mock("../../state/preferences", () => ({
+  mobilePreferencesAtom: Atom.make({ _tag: "Initial", waiting: false }),
+  saveMobilePreferences: {},
+}));
+vi.mock("../../state/presentation", () => ({
+  environmentPresentations: {
+    presentationsAtom: Atom.make(new Map()),
+  },
+}));
+vi.mock("../../state/projects", () => ({
+  environmentProjects: {
+    projectsAtom: Atom.make([]),
+  },
+}));
+vi.mock("../../state/pull-request-observations", () => ({
+  pullRequestObservationKey: () => "",
+  pullRequestObservationsAtom: Atom.make(new Map()),
+}));
+vi.mock("../../state/session", () => ({
+  environmentSession: {
+    sessionStateAtom: () => Atom.make(null),
+  },
+  sessionHasScope: () => true,
+  useEnvironmentScope: () => true,
+}));
+vi.mock("../../state/threads", () => ({
+  environmentThreadShells: {
+    quietThreadShellsAtom: Atom.make([]),
+    hiddenThreadKeysAtom: Atom.make(new Set<string>()),
+  },
+}));
+
+import { appAtomRegistry } from "../../state/atom-registry";
 import {
   MAX_SNAPSHOT_MEMBERS,
   buildWorkstreamSnapshotMembers,
+  createWorkstreamSyncQueue,
   isExcludedWorkstreamShell,
   mergeWorkstreamReceipts,
+  nextWorkstreamWakeupDelayMs,
   resolveWorkstreamMainProjectId,
   shellSyncSignature,
   workstreamPendingSendKey,
 } from "./logic";
+import { updateWorkstreamComposerDraft, updateWorkstreamStore, workstreamsDataAtom } from "./state";
 
 const ENV_A = EnvironmentId.make("env-a");
 const ENV_B = EnvironmentId.make("env-b");
@@ -271,37 +319,76 @@ describe("mobile workstream logic", () => {
     expect(after).not.toBe(before);
   });
 
-  it("keeps narrow derived data atoms stable across receipt and brief store updates", () => {
-    const registry = AtomRegistry.make();
-    const storeAtom = Atom.make({
-      evidence: [] as readonly string[],
-      sends: dictionary<readonly string[]>(),
-      briefs: dictionary<string | null>(),
-    });
-    const evidenceAtom = Atom.map(storeAtom, (s) => s.evidence);
-    let recomputes = 0;
-    const derivedAtom = Atom.make((get) => {
-      recomputes += 1;
-      return { count: get(evidenceAtom).length };
-    });
+  it("keeps real workstreamsDataAtom stable across receipt, brief, and composer draft writes", () => {
+    const unmount = appAtomRegistry.mount(workstreamsDataAtom);
+    const first = appAtomRegistry.get(workstreamsDataAtom);
 
-    const unmount = registry.mount(derivedAtom);
-    const first = registry.get(derivedAtom);
-    expect(recomputes).toBe(1);
-
-    registry.update(storeAtom, (s) => ({
-      ...s,
-      sends: dictionary<readonly string[]>(s.sends, { Alpha: ["s1"] }),
-      briefs: dictionary<string | null>(s.briefs, { Alpha: "goal" }),
+    updateWorkstreamStore((s) => ({
+      sendsByWorkstream: dictionary<readonly WorkstreamSendReceipt[]>(s.sendsByWorkstream, {
+        Alpha: [makeReceipt({ sendId: "s1", createdAt: "2026-12-10T10:00:00.000Z" })],
+      }),
+      goals: dictionary<string | null>(s.goals, { Alpha: "Ship iOS workstreams" }),
     }));
-    const second = registry.get(derivedAtom);
+    updateWorkstreamComposerDraft("Alpha", { text: "Draft reply" });
+
+    const second = appAtomRegistry.get(workstreamsDataAtom);
     expect(second).toBe(first);
-    expect(recomputes).toBe(1);
     unmount();
-    registry.dispose();
   });
 
-  it("assigns inactive section to quiet workstreams and rejects reserved rename targets", () => {
+  it("queues overlapping ordinary and forced sync triggers without dropping mid-sync updates", async () => {
+    const calls: boolean[] = [];
+    let releaseFirst: (() => void) | null = null;
+    const queue = createWorkstreamSyncQueue(async (force) => {
+      calls.push(force);
+      if (calls.length === 1) {
+        await new Promise<void>((resolve) => {
+          releaseFirst = resolve;
+        });
+      }
+    });
+
+    const firstRun = queue.trigger(false);
+    // An ordinary trigger arriving during an active sync must queue a second pass.
+    await queue.trigger(false);
+    expect(calls).toEqual([false]);
+    releaseFirst!();
+    await firstRun;
+    expect(calls).toEqual([false, false]);
+
+    // A forced trigger arriving during an active sync must elevate the queued pass to force=true.
+    calls.length = 0;
+    const secondRun = queue.trigger(false);
+    await queue.trigger(false);
+    await queue.trigger(true);
+    releaseFirst!();
+    await secondRun;
+    expect(calls).toEqual([false, true]);
+  });
+
+  it("computes the earliest foreground wakeup delay for scheduled brief rechecks and retry backoffs", () => {
+    const now = 1_000_000;
+    expect(nextWorkstreamWakeupDelayMs(new Map(), new Map(), now)).toBeNull();
+    expect(
+      nextWorkstreamWakeupDelayMs(
+        new Map([
+          ["done", { remaining: 0, nextAt: now + 1_000 }],
+          ["alpha", { remaining: 3, nextAt: now + 30_000 }],
+        ]),
+        new Map([["d:env-a", now + 60_000]]),
+        now,
+      ),
+    ).toBe(30_000);
+    expect(
+      nextWorkstreamWakeupDelayMs(
+        new Map([["alpha", { remaining: 2, nextAt: now + 40_000 }]]),
+        new Map([["b:env-a", now + 10_000]]),
+        now,
+      ),
+    ).toBe(10_000);
+  });
+
+  it("assigns inactive section to quiet workstreams, exposes linkedThreads on multi-PR lanes, and rejects reserved rename targets", () => {
     const now = Date.parse("2026-12-10T12:00:00.000Z");
     const quiet = makeThread({
       threadId: "quiet-1",
@@ -310,6 +397,54 @@ describe("mobile workstream logic", () => {
     });
     const grouped = groupWorkstreams([quiet], [], now);
     expect(grouped.workstreams[0]?.section).toBe("inactive");
+
+    const multiPrThread = makeThread({
+      threadId: "multi-pr",
+      tags: ["ws:Multi"],
+      pullRequests: [
+        {
+          host: "github.com",
+          repository: "markwai/mTalk",
+          number: 101,
+          url: "https://github.com/markwai/mTalk/pull/101",
+          source: "created",
+          linkedAt: "2026-12-10T10:00:00.000Z",
+          stack: null,
+          snapshot: {
+            title: "First PR",
+            state: "open",
+            headBranch: "feat/one",
+            baseBranch: "main",
+            isDraft: false,
+            updatedAt: "2026-12-10T10:00:00.000Z",
+            syncedAt: "2026-12-10T10:00:00.000Z",
+          },
+        },
+        {
+          host: "github.com",
+          repository: "markwai/mTalk",
+          number: 102,
+          url: "https://github.com/markwai/mTalk/pull/102",
+          source: "created",
+          linkedAt: "2026-12-10T10:00:00.000Z",
+          stack: null,
+          snapshot: {
+            title: "Second PR",
+            state: "open",
+            headBranch: "feat/two",
+            baseBranch: "main",
+            isDraft: false,
+            updatedAt: "2026-12-10T10:00:00.000Z",
+            syncedAt: "2026-12-10T10:00:00.000Z",
+          },
+        },
+      ],
+    });
+    const multiGrouped = groupWorkstreams([multiPrThread], [], now);
+    const lanes = multiGrouped.workstreams[0]?.lanes ?? [];
+    expect(lanes).toHaveLength(2);
+    expect(lanes.some((l) => l.threads.length === 0 && l.linkedThreads.length === 1)).toBe(true);
+    expect(lanes.every((l) => (l.threads[0] ?? l.linkedThreads[0]) !== undefined)).toBe(true);
 
     expect(validWorkstreamName("-")).toBe(false);
     expect(validWorkstreamName("a/b")).toBe(false);

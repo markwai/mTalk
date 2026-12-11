@@ -43,6 +43,7 @@ import { environmentProjects, projectEnvironment } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { getComposerDraftSnapshot, setComposerDraftText } from "../../state/use-composer-drafts";
+import { resolveWorkstreamMainProjectId } from "./logic";
 import { useWorkstreamBriefRefresh, useWorkstreamRename, useWorkstreamSends } from "./operations";
 import {
   moveTone,
@@ -127,9 +128,19 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     onLoadSends(workstreamName, machine, memberActivityKey);
   }, [workstreamName, machine, memberActivityKey]);
 
+  const onDisabledRedirect = useEffectEvent(() => {
+    goBack();
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- redirect away from deep-linked workstream pages when Workstreams is turned off
+  useEffect(() => {
+    if (!data.enabled) onDisabledRedirect();
+  }, [data.enabled]);
+
   // Request a stale-only brief re-read when opening a workstream, matching web Brief.tsx.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening a workstream schedules a stale-only brief read without a model call
   useEffect(() => {
+    if (!data.enabled) return;
     updateWorkstreamStore((s) => {
       if ((s.briefRechecks.get(name)?.remaining ?? 0) > 0) return {};
       return {
@@ -140,7 +151,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
         }),
       };
     });
-  }, [name]);
+  }, [data.enabled, name]);
 
   const brief = data.briefs[name] ?? null;
   const goal = workstreamGoal(data.goals, data.briefs, name);
@@ -371,41 +382,45 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
   const handleNewThread = async () => {
     if (!workstream || operableIds.length === 0) return;
     const operableSet = new Set(operableIds);
-    const preferredMember = [...workstream.threads]
-      .filter((t) => !t.scheduled && operableSet.has(t.environmentId))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map((t) =>
-        data.shells.find((s) => s.environmentId === t.environmentId && s.id === t.threadId),
-      )
-      .find((s) => s !== undefined);
-    if (preferredMember) {
-      navigation.dispatch(
-        StackActions.push("Thread", {
-          draft: {
-            requestId: uuidv4(),
-            environmentId: String(preferredMember.environmentId),
-            projectId: String(preferredMember.projectId),
-            branch: preferredMember.branch,
-            worktreePath: preferredMember.worktreePath,
-            workstreamName: workstream.name,
-          },
-        }),
-      );
-      return;
-    }
-    const targetMachine = machine && operableSet.has(machine) ? machine : operableIds[0];
-    if (!targetMachine) return;
     const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
+    // Prefer the workstream's main project on an operable Mac without checking out a member's branch/worktree.
+    const candidateMachines = [
+      ...(machine && operableSet.has(machine) ? [machine] : []),
+      ...operableIds.filter((id) => id !== machine),
+    ];
+    for (const candidate of candidateMachines) {
+      const mainProjectId = resolveWorkstreamMainProjectId({
+        machine: candidate,
+        workstream,
+        shells: data.shells,
+        projects,
+      });
+      if (mainProjectId !== null) {
+        navigation.dispatch(
+          StackActions.push("Thread", {
+            draft: {
+              requestId: uuidv4(),
+              environmentId: String(candidate),
+              projectId: String(mainProjectId),
+              workstreamName: workstream.name,
+            },
+          }),
+        );
+        return;
+      }
+    }
+    const targetMachine = candidateMachines[0];
+    if (!targetMachine) return;
     let targetProject = projects.find((p) => p.environmentId === targetMachine && p.isScratch);
     if (!targetProject) {
       const opened = await openScratch({ environmentId: targetMachine, input: {} });
       if (opened._tag === "Success") targetProject = opened.value;
     }
     if (!targetProject) {
-      targetProject = projects.find((p) => p.environmentId === targetMachine);
-    }
-    if (!targetProject) {
-      Dialog.alert(gt`Could not open draft`, gt`No project is available on the connected Mac.`);
+      Dialog.alert(
+        gt`Could not open draft`,
+        gt`Could not open a scratch project on the connected Mac. Try again.`,
+      );
       return;
     }
     navigation.dispatch(
@@ -548,6 +563,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
       !t.scheduled &&
       !t.settledAt &&
       !t.snoozed &&
+      !t.working &&
       (t.waiting || t.reply || t.failed || t.interrupted) &&
       !data.dismissedUpdates.has(`${threadKey(t)}:${t.updatedAt}`),
   );
@@ -879,7 +895,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                           <Pressable
                             accessibilityRole="button"
                             onPress={() => {
-                              const first = lane.threads[0];
+                              const first = lane.threads[0] ?? lane.linkedThreads[0];
                               if (first && lane.pr) pushPullRequest(first, lane.pr);
                             }}
                             className="gap-0.5 active:opacity-70"

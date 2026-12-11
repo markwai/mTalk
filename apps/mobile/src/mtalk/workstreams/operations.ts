@@ -44,6 +44,7 @@ import {
   updateWorkstreamStore,
   useWorkstreams,
   workstreamCommands,
+  workstreamComposerDraftsAtom,
   workstreamStoreAtom,
   type WorkstreamComposerDraft,
 } from "./state";
@@ -153,8 +154,7 @@ export function useWorkstreamRename() {
           sessionHasScope(
             appAtomRegistry.get(environmentSession.sessionStateAtom(id)),
             AuthOrchestrationOperateScope,
-          ) &&
-          !threads.some((t) => t.environmentId === id && t.automaticEligible === false),
+          ),
       )
       .map(([id]) => id);
     const authority = input.authority ?? appAtomRegistry.get(workstreamStoreAtom).organizer;
@@ -205,23 +205,22 @@ export function useWorkstreamRename() {
           delete sendsByWorkstream[input.from];
         }
 
-        const composerDrafts = dictionary<WorkstreamComposerDraft>(st.composerDrafts);
-        if (
-          st.composerDrafts[input.from] !== undefined &&
-          (!input.merge || composerDrafts[trimmedTo] === undefined)
-        ) {
-          composerDrafts[trimmedTo] = st.composerDrafts[input.from]!;
-        }
-        delete composerDrafts[input.from];
-
         return {
           briefs: nextBriefs,
           goals: nextGoals,
           briefMissing,
           sendsByWorkstream,
-          composerDrafts,
           pendingRename: null,
         };
+      });
+      appAtomRegistry.update(workstreamComposerDraftsAtom, (current) => {
+        if (current[input.from] === undefined) return current;
+        const next = dictionary<WorkstreamComposerDraft>(current);
+        if (!input.merge || next[trimmedTo] === undefined) {
+          next[trimmedTo] = current[input.from]!;
+        }
+        delete next[input.from];
+        return next;
       });
     } else {
       updateWorkstreamStore({

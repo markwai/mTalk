@@ -2,6 +2,7 @@ import { reviewStatus, threadKey } from "@t3tools/client-runtime/mtalk/workstrea
 import type { WorkstreamThread } from "@t3tools/contracts";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { part, plural, useGT, useMessages } from "gt-react-native";
+import { useEffect, useEffectEvent } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -21,6 +22,14 @@ export function WorkstreamUngroupedScreen() {
   const navigation = useNavigation();
   const goBack = useWorkspaceBackNavigation();
   const data = useWorkstreams();
+  const onDisabledRedirect = useEffectEvent(() => {
+    goBack();
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- redirect away when Workstreams is turned off
+  useEffect(() => {
+    if (!data.enabled) onDisabledRedirect();
+  }, [data.enabled]);
 
   const openThread = (t: WorkstreamThread) => {
     navigation.dispatch(

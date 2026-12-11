@@ -6,9 +6,9 @@ import { groupWorkstreams, threadKey } from "@t3tools/client-runtime/mtalk/works
 import { reconcileThreadPullRequestSnapshots } from "@t3tools/client-runtime/state/pull-requests";
 import {
   AuthOrchestrationOperateScope,
+  EnvironmentId,
+  ThreadId,
   type CommandId,
-  type EnvironmentId,
-  type ThreadId,
   type WorkstreamBrief,
   type WorkstreamDigest,
   type WorkstreamEvidence,
@@ -38,6 +38,7 @@ import { environmentThreadShells } from "../../state/threads";
 export const workstreamCommands = createWorkstreamCommands(connectionAtomRuntime);
 
 const MAX_DISMISSED_UPDATES = 200;
+const MAX_PENDING_DRAFT_TAGS = 50;
 
 export interface WorkstreamComposerDraft {
   readonly text: string;
@@ -97,7 +98,6 @@ export interface WorkstreamClientState {
     { remaining: number; nextAt: number; staleOnly?: boolean }
   >;
   readonly sendsByWorkstream: Record<string, readonly WorkstreamSendReceipt[]>;
-  readonly composerDrafts: Record<string, WorkstreamComposerDraft>;
   readonly pendingRename: PendingWorkstreamRename | null;
   readonly pendingDraftTags: Record<string, PendingWorkstreamDraftTag>;
   readonly dismissedUpdates: ReadonlySet<string>;
@@ -125,7 +125,6 @@ export const INITIAL_WORKSTREAM_CLIENT_STATE: WorkstreamClientState = {
   briefMissing: new Map(),
   briefRechecks: new Map(),
   sendsByWorkstream: dictionary<readonly WorkstreamSendReceipt[]>(),
-  composerDrafts: dictionary<WorkstreamComposerDraft>(),
   pendingRename: null,
   pendingDraftTags: dictionary<PendingWorkstreamDraftTag>(),
   dismissedUpdates: new Set(),
@@ -135,6 +134,11 @@ export const INITIAL_WORKSTREAM_CLIENT_STATE: WorkstreamClientState = {
 export const workstreamStoreAtom = Atom.make<WorkstreamClientState>(
   INITIAL_WORKSTREAM_CLIENT_STATE,
 ).pipe(Atom.keepAlive, Atom.withLabel("mobile:mtalk:workstreams"));
+
+// Dedicated atom keeps composer keystrokes isolated from Overview and store subscribers.
+export const workstreamComposerDraftsAtom = Atom.make<Record<string, WorkstreamComposerDraft>>(
+  dictionary<WorkstreamComposerDraft>(),
+).pipe(Atom.keepAlive, Atom.withLabel("mobile:mtalk:workstreams-composer-drafts"));
 
 // Narrow derived atoms keep workstreamsDataAtom insulated from brief, receipt, and draft writes.
 const workstreamEvidenceAtom = Atom.map(workstreamStoreAtom, (s) => s.evidence);
@@ -159,15 +163,50 @@ export function updateWorkstreamComposerDraft(
     | Partial<WorkstreamComposerDraft>
     | ((current: WorkstreamComposerDraft) => WorkstreamComposerDraft),
 ) {
-  updateWorkstreamStore((s) => {
-    const prior = s.composerDrafts[name] ?? EMPTY_WORKSTREAM_COMPOSER_DRAFT;
+  appAtomRegistry.update(workstreamComposerDraftsAtom, (current) => {
+    const prior = current[name] ?? EMPTY_WORKSTREAM_COMPOSER_DRAFT;
     const next = typeof patch === "function" ? patch(prior) : { ...prior, ...patch };
-    return {
-      composerDrafts: dictionary<WorkstreamComposerDraft>(s.composerDrafts, {
-        [name]: next,
-      }),
-    };
+    return dictionary<WorkstreamComposerDraft>(current, { [name]: next });
   });
+}
+
+export const workstreamPendingDraftTagsAtom = Atom.make((get) => {
+  const preferences = get(mobilePreferencesAtom);
+  const persisted = AsyncResult.isSuccess(preferences)
+    ? (preferences.value.workstreamPendingDraftTags ?? [])
+    : [];
+  const mem = get(workstreamStoreAtom).pendingDraftTags;
+  if (persisted.length === 0) return mem;
+  const merged = dictionary<PendingWorkstreamDraftTag>();
+  for (const item of persisted) {
+    const environmentId = EnvironmentId.make(item.environmentId);
+    const threadId = ThreadId.make(item.threadId);
+    merged[threadKey({ environmentId, threadId })] = {
+      environmentId,
+      threadId,
+      workstreamName: item.workstreamName,
+    };
+  }
+  for (const [key, item] of Object.entries(mem)) {
+    merged[key] = item;
+  }
+  return merged;
+}).pipe(Atom.withLabel("mobile:mtalk:workstreams-pending-draft-tags"));
+
+function persistPendingDraftTags(tags: Readonly<Record<string, PendingWorkstreamDraftTag>>) {
+  const list = Object.values(tags)
+    .slice(-MAX_PENDING_DRAFT_TAGS)
+    .map((item) => ({
+      environmentId: String(item.environmentId),
+      threadId: String(item.threadId),
+      workstreamName: item.workstreamName,
+    }));
+  void runAtomCommand(
+    appAtomRegistry,
+    saveMobilePreferences,
+    { workstreamPendingDraftTags: list },
+    { reportFailure: false, reportDefect: false },
+  );
 }
 
 export function registerPendingWorkstreamTag(
@@ -176,20 +215,21 @@ export function registerPendingWorkstreamTag(
   workstreamName: string,
 ) {
   const key = threadKey({ environmentId, threadId });
-  updateWorkstreamStore((s) => ({
-    pendingDraftTags: dictionary<PendingWorkstreamDraftTag>(s.pendingDraftTags, {
-      [key]: { environmentId, threadId, workstreamName },
-    }),
-  }));
+  const current = appAtomRegistry.get(workstreamPendingDraftTagsAtom);
+  const next = dictionary<PendingWorkstreamDraftTag>(current, {
+    [key]: { environmentId, threadId, workstreamName },
+  });
+  updateWorkstreamStore({ pendingDraftTags: next });
+  persistPendingDraftTags(next);
 }
 
 export function clearPendingWorkstreamTag(key: string) {
-  updateWorkstreamStore((s) => {
-    if (s.pendingDraftTags[key] === undefined) return {};
-    const next = dictionary<PendingWorkstreamDraftTag>(s.pendingDraftTags);
-    delete next[key];
-    return { pendingDraftTags: next };
-  });
+  const current = appAtomRegistry.get(workstreamPendingDraftTagsAtom);
+  if (current[key] === undefined) return;
+  const next = dictionary<PendingWorkstreamDraftTag>(current);
+  delete next[key];
+  updateWorkstreamStore({ pendingDraftTags: next });
+  persistPendingDraftTags(next);
 }
 
 export const workstreamDismissedUpdatesAtom = Atom.make((get) => {

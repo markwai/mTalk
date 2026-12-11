@@ -187,6 +187,11 @@ export interface Preferences {
   readonly boringSidebarEnabled?: boolean;
   readonly workstreamsEnabled?: boolean;
   readonly workstreamDismissedUpdates?: ReadonlyArray<string>;
+  readonly workstreamPendingDraftTags?: ReadonlyArray<{
+    readonly environmentId: string;
+    readonly threadId: string;
+    readonly workstreamName: string;
+  }>;
   /** The kind of question the Workflows tab's Needs you list was last narrowed to. */
   readonly workflowQuestionKind?: string;
   readonly useLastProjectForNewThreads?: boolean;
@@ -296,6 +301,11 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     boringSidebarEnabled?: boolean;
     workstreamsEnabled?: boolean;
     workstreamDismissedUpdates?: ReadonlyArray<string>;
+    workstreamPendingDraftTags?: ReadonlyArray<{
+      readonly environmentId: string;
+      readonly threadId: string;
+      readonly workstreamName: string;
+    }>;
     workflowQuestionKind?: string;
     useLastProjectForNewThreads?: boolean;
     lastThreadProject?: typeof ThreadProject.Type;
@@ -487,6 +497,24 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.workstreamDismissedUpdates = parsed.workstreamDismissedUpdates
       .filter((entry): entry is string => typeof entry === "string")
       .slice(-200);
+  }
+  if (Array.isArray(parsed.workstreamPendingDraftTags)) {
+    preferences.workstreamPendingDraftTags = parsed.workstreamPendingDraftTags
+      .filter(
+        (
+          entry,
+        ): entry is {
+          readonly environmentId: string;
+          readonly threadId: string;
+          readonly workstreamName: string;
+        } =>
+          typeof entry === "object" &&
+          entry !== null &&
+          typeof (entry as { environmentId?: unknown }).environmentId === "string" &&
+          typeof (entry as { threadId?: unknown }).threadId === "string" &&
+          typeof (entry as { workstreamName?: unknown }).workstreamName === "string",
+      )
+      .slice(-50);
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;

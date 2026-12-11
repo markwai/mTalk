@@ -9,6 +9,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { environmentThreadShells } from "../../state/threads";
+import { isExcludedWorkstreamShell } from "../../mtalk/workstreams/logic";
 import { workstreamsEnabledAtom } from "../../mtalk/workstreams/state";
 import { serverEnvironment } from "../../state/server";
 import { shellEnvironment } from "../../state/shell";
@@ -141,7 +142,7 @@ export function ThreadHeader(props: {
       ? environmentThreadShells.threadShellAtom(threadShellRef)
       : EMPTY_THREAD_SHELL_ATOM,
   );
-  if (threadShellRef) {
+  if (threadShellRef && (!threadShell || !isExcludedWorkstreamShell(threadShell))) {
     const currentWs = readWorkstreamTag(threadShell?.source.tags ?? []);
     actions.push({
       accessibilityLabel: gt`Move to workstream…`,

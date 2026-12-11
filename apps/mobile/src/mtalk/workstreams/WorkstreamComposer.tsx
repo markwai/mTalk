@@ -27,7 +27,7 @@ import {
   EMPTY_WORKSTREAM_COMPOSER_DRAFT,
   updateWorkstreamComposerDraft,
   useWorkstreamAvailability,
-  workstreamStoreAtom,
+  workstreamComposerDraftsAtom,
 } from "./state";
 
 export function WorkstreamComposer(props: {
@@ -45,12 +45,12 @@ export function WorkstreamComposer(props: {
   const availability = useWorkstreamAvailability(props.machine);
   const linkedMap = useLinkedEnvironments(props.machine);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
-  const store = useAtomValue(workstreamStoreAtom);
+  const composerDrafts = useAtomValue(workstreamComposerDraftsAtom);
   const sendWorkstreamMessage = useWorkstreamSend();
   const [sendingFor, setSendingFor] = useState<string | null>(null);
 
   const workstreamName = props.workstream.name;
-  const draft = store.composerDrafts[workstreamName] ?? EMPTY_WORKSTREAM_COMPOSER_DRAFT;
+  const draft = composerDrafts[workstreamName] ?? EMPTY_WORKSTREAM_COMPOSER_DRAFT;
   const sending = sendingFor === workstreamName;
 
   // Match server delivery.ts: snoozed and waiting threads refuse direct sends.

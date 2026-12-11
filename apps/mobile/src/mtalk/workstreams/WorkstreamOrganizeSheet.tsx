@@ -66,6 +66,9 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
 
   const trimmedNew = newName.trim();
   const invalidNewName = trimmedNew.length > 0 && !validWorkstreamName(trimmedNew);
+  const matchesSettled =
+    trimmedNew.length > 0 &&
+    data.workstreams.some((w) => w.section === "settled" && w.name === trimmedNew);
   const canCreate = !busy && validWorkstreamName(trimmedNew);
   const existingNames = data.workstreams
     .filter((w) => w.section !== "settled" || w.name === props.route.params.currentName)
@@ -130,6 +133,10 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
           {invalidNewName ? (
             <Text textRole="caption" className="px-1 text-danger-foreground">
               {gt`Use 1–60 characters, with no line breaks or / \\ ? # %. The names "-", "ungrouped", "." and ".." are reserved.`}
+            </Text>
+          ) : matchesSettled ? (
+            <Text textRole="caption" className="px-1 text-foreground-muted">
+              {gt`Matches a settled workstream. Moving adds this thread to it.`}
             </Text>
           ) : null}
         </View>

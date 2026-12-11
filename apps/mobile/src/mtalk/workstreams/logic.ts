@@ -137,3 +137,57 @@ export function isExcludedWorkstreamShell(
 export function shellSyncSignature(shell: EnvironmentThreadShell): string {
   return `${shell.title}:${shell.latestUserAuthoredMessageAt ?? shell.latestUserMessageAt}:${shell.latestRun?.completedAt}:${shell.latestRun?.status}:${shell.source.pendingRuntimeRequest?.id}:${shell.source.pendingRuntimeRequest?.kind}:${shell.hasActionableProposedPlan}:${shell.settledAt}`;
 }
+
+/**
+ * Serializes foreground sync passes while ensuring both forced and non-forced triggers that arrive
+ * mid-sync always run another pass once the current pass completes.
+ */
+export function createWorkstreamSyncQueue(runOnce: (force: boolean) => Promise<void>) {
+  let running = false;
+  let pendingSync = false;
+  let pendingForce = false;
+
+  const trigger = async (force = false) => {
+    if (running) {
+      if (force) pendingForce = true;
+      else pendingSync = true;
+      return;
+    }
+    running = true;
+    try {
+      await runOnce(force);
+      while (pendingForce || pendingSync) {
+        const nextForce = pendingForce;
+        pendingForce = false;
+        pendingSync = false;
+        await runOnce(nextForce);
+      }
+    } finally {
+      running = false;
+    }
+  };
+
+  return {
+    trigger,
+    isRunning: () => running,
+  };
+}
+
+/** Earliest foreground wakeup delay (ms) for scheduled brief rechecks or retry backoffs, or null. */
+export function nextWorkstreamWakeupDelayMs(
+  briefRechecks: ReadonlyMap<string, { readonly remaining: number; readonly nextAt: number }>,
+  retryAt: ReadonlyMap<string, number>,
+  now: number,
+): number | null {
+  let earliest: number | null = null;
+  for (const entry of briefRechecks.values()) {
+    if (entry.remaining <= 0) continue;
+    const due = Math.max(0, entry.nextAt - now);
+    if (earliest === null || due < earliest) earliest = due;
+  }
+  for (const deadline of retryAt.values()) {
+    const due = Math.max(0, deadline - now);
+    if (earliest === null || due < earliest) earliest = due;
+  }
+  return earliest;
+}

@@ -28,13 +28,19 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
 import { environmentThreadShells } from "../../state/threads";
-import { isExcludedWorkstreamShell, shellSyncSignature } from "./logic";
+import {
+  createWorkstreamSyncQueue,
+  isExcludedWorkstreamShell,
+  nextWorkstreamWakeupDelayMs,
+  shellSyncSignature,
+} from "./logic";
 import {
   clearPendingWorkstreamTag,
   isWorkstreamsEnabled,
   operableEnvironmentIdsAtom,
   updateWorkstreamStore,
   workstreamCommands,
+  workstreamPendingDraftTagsAtom,
   workstreamsEnabledAtom,
   workstreamStoreAtom,
 } from "./state";
@@ -42,8 +48,7 @@ import {
 let readingStatus = false;
 const readingThreads = new Set<EnvironmentId>();
 let readingBriefs = false;
-let syncRunning = false;
-let pendingForceRefresh = false;
+let wakeupTimer: ReturnType<typeof setTimeout> | null = null;
 let connectedBefore: readonly EnvironmentId[] = [];
 let organizerBefore: EnvironmentId | null = null;
 const evidenceCovered = new Map<string, string>();
@@ -51,6 +56,30 @@ const digestCovered = new Map<string, string>();
 const briefReads = new Map<string, number>();
 const retryAt = new Map<string, number>();
 const applyingDraftTags = new Set<string>();
+
+function clearWakeupTimer() {
+  if (wakeupTimer !== null) {
+    clearTimeout(wakeupTimer);
+    wakeupTimer = null;
+  }
+}
+
+function scheduleNextWakeup() {
+  clearWakeupTimer();
+  if (AppState.currentState === "background" || !isWorkstreamsEnabled()) return;
+  const store = appAtomRegistry.get(workstreamStoreAtom);
+  const delay = nextWorkstreamWakeupDelayMs(store.briefRechecks, retryAt, Date.now());
+  if (delay === null) return;
+  wakeupTimer = setTimeout(
+    () => {
+      wakeupTimer = null;
+      if (AppState.currentState !== "background" && isWorkstreamsEnabled()) {
+        void syncAllWorkstreams(false);
+      }
+    },
+    Math.max(250, delay),
+  );
+}
 
 function activeWorkstreamNamesFromShells(shells: readonly EnvironmentThreadShell[]): string[] {
   const names = new Set<string>();
@@ -88,7 +117,7 @@ function invalidateReconnectedBriefs(
 }
 
 async function applyPendingDraftTags() {
-  const pending = appAtomRegistry.get(workstreamStoreAtom).pendingDraftTags;
+  const pending = appAtomRegistry.get(workstreamPendingDraftTagsAtom);
   const entries = Object.entries(pending);
   if (entries.length === 0) return;
   const shells = appAtomRegistry.get(environmentThreadShells.quietThreadShellsAtom);
@@ -364,23 +393,14 @@ async function runSyncOnce(force: boolean) {
       }
     }
   }
+
+  scheduleNextWakeup();
 }
 
+const syncQueue = createWorkstreamSyncQueue(runSyncOnce);
+
 async function syncAllWorkstreams(force = false) {
-  if (syncRunning) {
-    if (force) pendingForceRefresh = true;
-    return;
-  }
-  syncRunning = true;
-  try {
-    await runSyncOnce(force);
-    while (pendingForceRefresh) {
-      pendingForceRefresh = false;
-      await runSyncOnce(true);
-    }
-  } finally {
-    syncRunning = false;
-  }
+  await syncQueue.trigger(force);
 }
 
 /** Pull-to-refresh or post-write refresh: re-reads statuses, digests, and briefs from connected Macs. */
@@ -388,7 +408,6 @@ export async function refreshWorkstreamReader() {
   await syncAllWorkstreams(true);
 }
 
-const pendingDraftTagsAtom = Atom.map(workstreamStoreAtom, (s) => s.pendingDraftTags);
 const briefRechecksAtom = Atom.map(workstreamStoreAtom, (s) => s.briefRechecks);
 
 /** Cheap root-level trigger key that avoids subscribing to `workstreamsDataAtom` / `groupWorkstreams`. */
@@ -422,7 +441,7 @@ const readerSyncKeyAtom = Atom.make((get) => {
     }
     shellParts.push(`${s.environmentId}:${s.id}:${shellSyncSignature(s)}:${tags}`);
   }
-  const pendingDraftTags = get(pendingDraftTagsAtom);
+  const pendingDraftTags = get(workstreamPendingDraftTagsAtom);
   const briefRechecks = get(briefRechecksAtom);
   const pendingTagsKey = Object.keys(pendingDraftTags).sort().join(",");
   const recheckKey = [...briefRechecks.entries()]
@@ -442,7 +461,11 @@ export function WorkstreamReader() {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- foreground clock and AppState listener keep age labels and reads fresh while active
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      clearWakeupTimer();
+      connectedBefore = [];
+      return;
+    }
     const timer = setInterval(() => {
       if (AppState.currentState === "active") {
         updateWorkstreamStore({ now: Date.now() });
@@ -452,17 +475,24 @@ export function WorkstreamReader() {
       if (state === "active") {
         updateWorkstreamStore({ now: Date.now() });
         void syncAllWorkstreams(false);
+      } else if (state === "background") {
+        clearWakeupTimer();
       }
     });
     return () => {
       clearInterval(timer);
+      clearWakeupTimer();
       sub.remove();
     };
   }, [enabled]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- incremental sync when connections, providers, scopes, or non-excluded thread signatures change
   useEffect(() => {
-    if (!enabled || !syncKey) return;
+    if (!enabled || !syncKey) {
+      connectedBefore = [];
+      clearWakeupTimer();
+      return;
+    }
     const handle = setTimeout(() => {
       void syncAllWorkstreams(false);
     }, 150);
