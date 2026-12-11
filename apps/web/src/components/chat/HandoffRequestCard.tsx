@@ -92,6 +92,9 @@ function PendingHandoffRequest(props: {
   // Two clicks can land before a render.
   const inFlight = useRef(false);
   const options = targets.data?.options ?? [];
+  const transferKind = targets.data?.transferKind;
+  const isScratchSource = transferKind === "scratch";
+  const isNonGitSource = transferKind === "non_git" || transferKind === "unborn_git";
   // Machines this client is connected to and may link the thread's environment to itself.
   const candidates = handoffLinkCandidates(useLinkableMachines(props.environmentId, true));
   const mayLink = useEnvironmentsWithScope(candidates, AuthAccessWriteScope);
@@ -110,7 +113,12 @@ function PendingHandoffRequest(props: {
   const target = toLink ?? chosen;
   const suggestedProject =
     target?.environmentId === item.environmentId ? item.projectId : undefined;
+  const isConversationOnly =
+    chosen?.conversationOnly === true || (toLink !== undefined && isNonGitSource);
+  const isTargetScratch =
+    chosen?.targetScratch === true || (toLink !== undefined && isScratchSource);
   const needsProject =
+    !isTargetScratch &&
     suggestedProject === undefined &&
     (toLink !== undefined || chosen?.projectSelectionRequired === true);
   const project = useHandoffProject(
@@ -119,7 +127,13 @@ function PendingHandoffRequest(props: {
     needsProject,
     submitting || !canMove,
     chosen?.projectChoices,
+    {
+      conversationOnly: isConversationOnly,
+      scratchChoiceAvailable:
+        chosen?.scratchChoiceAvailable === true || (toLink !== undefined && isNonGitSource),
+    },
   );
+  const scratchNotice = chosen?.scratchNotice ?? targets.data?.scratchNotice;
 
   const answer = async (send: () => ReturnType<typeof start> | ReturnType<typeof cancel>) => {
     if (inFlight.current) return;
@@ -136,7 +150,7 @@ function PendingHandoffRequest(props: {
   };
   const disabled = submitting || !canMove;
 
-  const move = (environmentId: EnvironmentId, projectId?: ProjectId) =>
+  const move = (environmentId: EnvironmentId, projectId?: ProjectId, scratch = false) =>
     start({
       environmentId: props.environmentId,
       input: {
@@ -144,6 +158,8 @@ function PendingHandoffRequest(props: {
         environmentId,
         turnItemId: item.id,
         ...(projectId === undefined ? {} : { projectId }),
+        ...(scratch || isTargetScratch ? { scratch: true } : {}),
+        ...(isConversationOnly ? { conversationOnly: true } : {}),
       },
     });
 
@@ -169,7 +185,11 @@ function PendingHandoffRequest(props: {
   };
 
   /** Links to a machine this client is connected to, then moves the thread there. */
-  const linkAndMove = async (machine: (typeof linkable)[number], projectId?: ProjectId) => {
+  const linkAndMove = async (
+    machine: (typeof linkable)[number],
+    projectId?: ProjectId,
+    scratch = false,
+  ) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setSubmitting(true);
@@ -182,12 +202,13 @@ function PendingHandoffRequest(props: {
       return;
     }
     targets.refresh();
-    await answer(() => move(machine.environmentId, projectId));
+    await answer(() => move(machine.environmentId, projectId, scratch));
   };
 
-  const moveToTarget = (projectId?: ProjectId) => {
-    if (toLink !== undefined) void linkAndMove(toLink, projectId);
-    else if (chosen !== undefined) void answer(() => move(chosen.environmentId, projectId));
+  const moveToTarget = (projectId?: ProjectId, scratch = false) => {
+    if (toLink !== undefined) void linkAndMove(toLink, projectId, scratch);
+    else if (chosen !== undefined)
+      void answer(() => move(chosen.environmentId, projectId, scratch));
   };
 
   return (
@@ -202,11 +223,23 @@ function PendingHandoffRequest(props: {
           <T>Move this thread to another machine?</T>
         </h3>
         <p className="text-xs text-muted-foreground">
-          <T>
-            It moves with its conversation and its code, uncommitted changes included. This copy
-            becomes read-only.
-          </T>
+          {isConversationOnly ? (
+            <T>
+              Only the conversation moves. Files in this folder stay on this machine. This copy
+              becomes read-only.
+            </T>
+          ) : isScratchSource ? (
+            <T>It moves with its conversation and scratch files. This copy becomes read-only.</T>
+          ) : (
+            <T>
+              It moves with its conversation and its code, uncommitted changes included. This copy
+              becomes read-only.
+            </T>
+          )}
         </p>
+        {scratchNotice === undefined ? null : (
+          <p className="text-xs text-muted-foreground">{scratchNotice}</p>
+        )}
       </div>
       <Select
         value={target?.environmentId ?? null}
@@ -299,17 +332,21 @@ function PendingHandoffRequest(props: {
           disabled={
             disabled ||
             target === undefined ||
-            (needsProject && !project.projectId && !project.clone)
+            (needsProject && !project.projectId && !project.scratch && !project.clone)
           }
           onClick={() => {
-            if (project.clone) project.clone(moveToTarget);
-            else moveToTarget(project.projectId ?? suggestedProject);
+            if (project.clone) project.clone((projectId) => moveToTarget(projectId, false));
+            else moveToTarget(project.projectId ?? suggestedProject, project.scratch);
           }}
         >
           {project.clone ? (
             gt`Add project and move`
           ) : toLink === undefined ? (
-            <T>Move</T>
+            isConversationOnly ? (
+              <T>Move conversation</T>
+            ) : (
+              <T>Move</T>
+            )
           ) : (
             <T>Link and move</T>
           )}

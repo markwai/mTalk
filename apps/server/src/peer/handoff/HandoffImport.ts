@@ -22,6 +22,7 @@ import type * as ThreadImportService from "../../orchestration-v2/ThreadImportSe
 import * as ServerSettings from "../../serverSettings.ts";
 import { resolveWorktreesDirectory } from "../../worktreesDirectory.ts";
 import * as HandoffGit from "./HandoffGit.ts";
+import { unpackScratchFolder } from "./HandoffScratch.ts";
 
 /**
  * The checkout a handed-off thread works in here: its bundle, uploaded as a
@@ -40,6 +41,12 @@ export class HandoffImport extends Context.Service<
       readonly bundle: NonNullable<OrchestratorMcpThreadImportInput["bundle"]>;
       readonly subagentBranches?: OrchestratorMcpThreadImportInput["subagentBranches"];
     }) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
+    /** Extracts a pending scratch archive upload into `targetDir`, deleting the upload afterward. */
+    readonly unpackScratchArchive: (input: {
+      readonly attachmentId: string;
+      readonly uploadOwner: string;
+      readonly targetDir: string;
+    }) => Effect.Effect<number, OrchestratorMcpFailure>;
   }
 >()("t3/peer/handoff/HandoffImport") {}
 
@@ -151,7 +158,48 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.ensuring(cleanupPendingUpload));
   });
 
-  return HandoffImport.of({ applyBundle });
+  const unpackScratchArchive: HandoffImport["Service"]["unpackScratchArchive"] = Effect.fn(
+    "HandoffImport.unpackScratchArchive",
+  )(function* (input) {
+    if (parseThreadSegmentFromAttachmentId(input.attachmentId) !== "pending") {
+      return yield* new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: "The scratch archive must be a pending upload from t3_attachment_prepare_upload.",
+      });
+    }
+    if (!uploadOwners.owns(input.attachmentId, input.uploadOwner)) {
+      return yield* new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: "Only the caller that prepared a pending upload can import it.",
+      });
+    }
+    const archivePath = resolveAttachmentPathById({
+      attachmentsDir: config.attachmentsDir,
+      attachmentId: input.attachmentId,
+    });
+    if (archivePath === null) {
+      return yield* new OrchestratorMcpFailure({
+        code: "invalid_request",
+        message: "The scratch archive upload was not found. Upload it again.",
+      });
+    }
+    const cleanupPendingUpload = deletePendingAttachment(input.attachmentId).pipe(
+      Effect.provideService(ServerConfig.ServerConfig, config),
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.ignore,
+      Effect.andThen(uploadOwners.forget(input.attachmentId)),
+    );
+    return yield* Effect.try({
+      try: () => unpackScratchFolder(archivePath, input.targetDir),
+      catch: (cause) =>
+        new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: cause instanceof Error ? cause.message : "Could not unpack scratch files.",
+        }),
+    }).pipe(Effect.ensuring(cleanupPendingUpload));
+  });
+
+  return HandoffImport.of({ applyBundle, unpackScratchArchive });
 });
 
 export const layer = Layer.effect(HandoffImport, make).pipe(

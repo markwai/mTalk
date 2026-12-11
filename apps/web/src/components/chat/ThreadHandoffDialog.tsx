@@ -62,6 +62,7 @@ function ThreadHandoffDialog({
   const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const [picked, setPicked] = useState<EnvironmentId | null>(null);
   const options = targets.data?.options ?? [];
+  const transferKind = targets.data?.transferKind;
   const chosen = defaultHandoffTarget(options, picked);
   const needsProject = chosen?.projectSelectionRequired === true;
   const project = useHandoffProject(
@@ -70,10 +71,17 @@ function ThreadHandoffDialog({
     needsProject,
     false,
     chosen?.projectChoices,
+    {
+      conversationOnly: chosen?.conversationOnly === true,
+      scratchChoiceAvailable: chosen?.scratchChoiceAvailable === true,
+    },
   );
+  const isScratchMove = transferKind === "scratch" || chosen?.targetScratch === true;
+  const isConversationOnly = chosen?.conversationOnly === true;
+  const scratchNotice = chosen?.scratchNotice ?? targets.data?.scratchNotice;
 
   // The move outlasts the dialog: the thread's own notice shows how it goes.
-  const move = (projectId?: ProjectId) => {
+  const move = (projectId?: ProjectId, scratch = false) => {
     if (chosen === undefined) return;
     onClose();
     void start({
@@ -82,6 +90,8 @@ function ThreadHandoffDialog({
         threadId: threadRef.threadId,
         environmentId: chosen.environmentId,
         ...(projectId === undefined ? {} : { projectId }),
+        ...(scratch || chosen.targetScratch === true ? { scratch: true } : {}),
+        ...(chosen.conversationOnly === true ? { conversationOnly: true } : {}),
       },
     }).then((result) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
@@ -109,10 +119,22 @@ function ThreadHandoffDialog({
             <T>Continue on another machine</T>
           </DialogTitle>
           <DialogDescription>
-            <T>
-              The thread moves with its conversation and its code, including commits you have not
-              pushed and uncommitted changes. This copy becomes read-only.
-            </T>
+            {isConversationOnly ? (
+              <T>
+                Only the conversation moves. Files in this folder stay on this machine. This copy
+                becomes read-only.
+              </T>
+            ) : isScratchMove ? (
+              <T>
+                The thread moves with its conversation and scratch files. This copy becomes
+                read-only.
+              </T>
+            ) : (
+              <T>
+                The thread moves with its conversation and its code, including commits you have not
+                pushed and uncommitted changes. This copy becomes read-only.
+              </T>
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -169,6 +191,9 @@ function ThreadHandoffDialog({
               ))}
             </RadioGroup>
           )}
+          {scratchNotice === undefined ? null : (
+            <p className="text-muted-foreground text-xs">{scratchNotice}</p>
+          )}
           {project.picker}
         </DialogPanel>
         <DialogFooter>
@@ -178,18 +203,21 @@ function ThreadHandoffDialog({
           <Button
             size="sm"
             onClick={() => {
-              if (project.clone) project.clone(move);
-              else move(project.projectId);
+              if (project.clone) project.clone((projectId) => move(projectId, false));
+              else move(project.projectId, project.scratch);
             }}
             disabled={
-              chosen === undefined || (needsProject && !project.projectId && !project.clone)
+              chosen === undefined ||
+              (needsProject && !project.projectId && !project.scratch && !project.clone)
             }
           >
             {project.clone
               ? gt`Add project and move`
               : chosen === undefined
                 ? gt`Move thread`
-                : gt`Move to ${{ machine: chosen.label }}`}
+                : isConversationOnly
+                  ? gt`Move conversation to ${{ machine: chosen.label }}`
+                  : gt`Move to ${{ machine: chosen.label }}`}
           </Button>
         </DialogFooter>
       </DialogPopup>

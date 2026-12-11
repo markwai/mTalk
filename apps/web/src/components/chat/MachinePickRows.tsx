@@ -18,9 +18,19 @@ export function MachinePickRowBody(props: { readonly row: MachinePickRow }) {
         <EnvironmentName environmentId={row.environmentId} label={row.label} className="flex-1" />
         <MachineLoadPill environmentId={row.environmentId} srSummary={false} />
       </span>
-      {row.reason !== null || row.linksOnSend ? (
+      {row.reason !== null ||
+      row.linksOnSend ||
+      row.conversationOnly === true ||
+      row.scratchNotice !== undefined ? (
         <span className="ps-4.5 text-muted-foreground text-xs">
-          {row.reason ?? gt`Links on send`}
+          {row.reason ??
+            [
+              row.linksOnSend ? gt`Links on send` : null,
+              row.conversationOnly === true ? gt`Conversation only` : null,
+              row.scratchNotice ?? null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
         </span>
       ) : null}
     </span>

@@ -21,6 +21,7 @@ import {
   type ScopedThreadRef,
   type ThreadHandoffOption,
   type ThreadHandoffProjectChoice,
+  type ThreadHandoffTransferKind,
 } from "@t3tools/contracts";
 import type * as Cause from "effect/Cause";
 import * as Result from "effect/Result";
@@ -49,6 +50,14 @@ export interface MachinePickRow {
   readonly projectId: ProjectId | null;
   readonly projectSelectionRequired: boolean;
   readonly projectChoices?: ReadonlyArray<ThreadHandoffProjectChoice>;
+  /** True when the folder is outside Git (or has no commits), so only the conversation moves. */
+  readonly conversationOnly?: true;
+  /** True when this option moves into the target's "No project" (existing or created on demand). */
+  readonly targetScratch?: true;
+  /** Target supports creating "No project" on demand as a destination choice for non-Git threads. */
+  readonly scratchChoiceAvailable?: true;
+  /** Optional note for "No project" moves when some scratch entries cannot transfer. */
+  readonly scratchNotice?: string;
 }
 
 /** The pick a draft holds until its next message. */
@@ -56,6 +65,10 @@ export interface HeldMachinePick {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly projectId?: ProjectId;
+  /** Move into the target's "No project" (creating it on demand if absent). */
+  readonly scratch?: true;
+  /** User accepted moving a non-Git / 0-commit folder without its files. */
+  readonly conversationOnly?: true;
   /** Picked before the machines were linked: the send links them both ways first. */
   readonly linksOnSend?: true;
 }
@@ -69,6 +82,7 @@ interface MachinePickMachine {
 /** What this client sees of a machine it is connected to; unknown for one it only reaches by link. */
 interface ConnectedMachineFacts {
   readonly movesWithMessage: boolean;
+  readonly handoffNoProject?: boolean;
   readonly providers: ReadonlyArray<{
     readonly instanceId: ProviderInstanceId;
     readonly enabled: boolean;
@@ -215,11 +229,18 @@ function linkBlockReason(
  * thread stay listed, greyed out with why.
  */
 export function machinePickRows(input: {
-  readonly source: MachinePickMachine & { readonly movesWithMessage: boolean };
+  readonly source: MachinePickMachine & {
+    readonly movesWithMessage: boolean;
+    readonly handoffNoProject?: boolean;
+  };
   readonly linked: ReadonlyArray<ThreadHandoffOption>;
   readonly unlinked: ReadonlyArray<MachinePickMachine & { readonly blocked: LinkBlock | null }>;
   readonly machines: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
   readonly connected: ReadonlyMap<EnvironmentId, ConnectedMachineFacts>;
+  /** Source thread's transfer classification from `threadHandoffOptions`. */
+  readonly transferKind?: ThreadHandoffTransferKind;
+  readonly transferReason?: string;
+  readonly scratchNotice?: string;
   /** The provider and model the thread's next message runs on, and what to call the provider. */
   readonly provider: {
     readonly instanceId: ProviderInstanceId;
@@ -232,6 +253,7 @@ export function machinePickRows(input: {
   const sourceTooOld = input.source.movesWithMessage
     ? null
     : resolve(msg`Update mTalk on ${{ machine: input.source.label }}`);
+  const sourceSupportsNoProject = input.source.handoffNoProject ?? true;
   const targetReason = (
     target: MachinePickMachine,
     movesWithMessage: boolean | undefined,
@@ -273,19 +295,31 @@ export function machinePickRows(input: {
       };
       // A project still to choose is asked at pick time; any other reason greys it out.
       const blocked = option.reason !== null && option.projectSelectionRequired !== true;
+      const sourceNoProjectOld =
+        !sourceSupportsNoProject &&
+        (option.targetScratch === true || option.conversationOnly === true)
+          ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
+          : null;
       return {
         ...target,
         current: false,
         linksOnSend: false,
         reason: blocked
           ? option.reason
-          : targetReason(
+          : (sourceNoProjectOld ??
+            targetReason(
               target,
               option.moveWithMessage ?? input.connected.get(option.environmentId)?.movesWithMessage,
-            ),
+            )),
         projectId: option.projectId,
         projectSelectionRequired: option.projectSelectionRequired === true,
         ...(option.projectChoices === undefined ? {} : { projectChoices: option.projectChoices }),
+        ...(option.conversationOnly === true ? { conversationOnly: true as const } : {}),
+        ...(option.targetScratch === true ? { targetScratch: true as const } : {}),
+        ...(option.scratchChoiceAvailable === true
+          ? { scratchChoiceAvailable: true as const }
+          : {}),
+        ...(option.scratchNotice === undefined ? {} : { scratchNotice: option.scratchNotice }),
       };
     });
   const unlinked = input.unlinked
@@ -294,24 +328,54 @@ export function machinePickRows(input: {
         machine.environmentId !== input.source.environmentId &&
         !linkedIds.has(machine.environmentId),
     )
-    .map((machine): MachinePickRow => ({
-      environmentId: machine.environmentId,
-      label: machine.label,
-      machine: machine.machine,
-      current: false,
-      linksOnSend: true,
-      reason:
-        targetReason(machine, input.connected.get(machine.environmentId)?.movesWithMessage) ??
-        (machine.blocked === null
-          ? null
-          : linkBlockReason(
-              machine.blocked,
-              { source: input.source.label, machine: machine.label },
-              resolve,
-            )),
-      projectId: null,
-      projectSelectionRequired: true,
-    }));
+    .map((machine): MachinePickRow => {
+      const targetFacts = input.connected.get(machine.environmentId);
+      const targetSupportsNoProject = targetFacts?.handoffNoProject === true;
+      const transferBlocked =
+        input.transferKind === "reserved_app" ||
+        input.transferKind === "missing_folder" ||
+        input.transferKind === "git_error"
+          ? (input.transferReason ??
+            resolve(msg("This thread cannot move to another machine now.")))
+          : null;
+      const isScratch = input.transferKind === "scratch";
+      const isNonGit = input.transferKind === "non_git" || input.transferKind === "unborn_git";
+      const noProjectBlock = isScratch
+        ? !sourceSupportsNoProject
+          ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
+          : !targetSupportsNoProject
+            ? resolve(msg`Update mTalk on ${{ machine: machine.label }}`)
+            : null
+        : isNonGit && !sourceSupportsNoProject
+          ? resolve(msg`Update mTalk on ${{ machine: input.source.label }}`)
+          : null;
+      return {
+        environmentId: machine.environmentId,
+        label: machine.label,
+        machine: machine.machine,
+        current: false,
+        linksOnSend: true,
+        reason:
+          transferBlocked ??
+          noProjectBlock ??
+          targetReason(machine, targetFacts?.movesWithMessage) ??
+          (machine.blocked === null
+            ? null
+            : linkBlockReason(
+                machine.blocked,
+                { source: input.source.label, machine: machine.label },
+                resolve,
+              )),
+        projectId: null,
+        projectSelectionRequired: !isScratch,
+        ...(isScratch ? { targetScratch: true as const } : {}),
+        ...(isScratch && input.scratchNotice !== undefined
+          ? { scratchNotice: input.scratchNotice }
+          : {}),
+        ...(isNonGit ? { conversationOnly: true as const } : {}),
+        ...(isNonGit && targetSupportsNoProject ? { scratchChoiceAvailable: true as const } : {}),
+      };
+    });
   return [
     {
       ...input.source,
@@ -339,7 +403,13 @@ export function heldMachinePickBlockReason(
     return resolve(msg`${{ machine: pick.label }} can no longer take this thread.`);
   }
   if (row.reason !== null) return row.reason;
-  if (row.projectSelectionRequired && pick.projectId === undefined && row.projectId === null) {
+  if (
+    row.projectSelectionRequired &&
+    pick.projectId === undefined &&
+    pick.scratch !== true &&
+    row.projectId === null &&
+    row.targetScratch !== true
+  ) {
     return resolve(msg`Choose a project on ${{ machine: pick.label }}.`);
   }
   return null;
@@ -408,10 +478,14 @@ export const pickOfMove = (move: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly projectId?: ProjectId | undefined;
+  readonly scratch?: true | undefined;
+  readonly conversationOnly?: true | undefined;
 }): HeldMachinePick => ({
   environmentId: move.environmentId,
   label: move.label,
   ...(move.projectId === undefined ? {} : { projectId: move.projectId }),
+  ...(move.scratch === true ? { scratch: true as const } : {}),
+  ...(move.conversationOnly === true ? { conversationOnly: true as const } : {}),
 });
 
 /** The cancel that tells the thread this device has a failed move's message back. */

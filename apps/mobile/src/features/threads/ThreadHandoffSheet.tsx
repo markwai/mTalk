@@ -49,13 +49,26 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   const outboxWaiting = useQueuedThreadKeys().has(scopedThreadKey(environmentId, threadId));
   const close = () => navigation.goBack();
 
-  const choose = async (target: EnvironmentId, projectId?: ProjectId) => {
+  const choose = async (
+    target: EnvironmentId,
+    opts?: {
+      readonly projectId?: ProjectId;
+      readonly scratch?: boolean;
+      readonly conversationOnly?: boolean;
+    },
+  ) => {
     void Haptics.selectionAsync();
     setStarting(target);
     setError(null);
     const result = await start({
       environmentId,
-      input: { threadId, environmentId: target, ...(projectId === undefined ? {} : { projectId }) },
+      input: {
+        threadId,
+        environmentId: target,
+        ...(opts?.projectId === undefined ? {} : { projectId: opts.projectId }),
+        ...(opts?.scratch === true ? { scratch: true } : {}),
+        ...(opts?.conversationOnly === true ? { conversationOnly: true } : {}),
+      },
     });
     setStarting(null);
     if (result._tag === "Success") {
@@ -69,14 +82,27 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   };
 
   const options = targets.data?.options ?? [];
+  const transferKind = targets.data?.transferKind;
   const chosen = options.find((option) => option.environmentId === picked);
   const needsProject = chosen?.projectSelectionRequired === true;
+  const isConversationOnly =
+    chosen?.conversationOnly === true ||
+    transferKind === "non_git" ||
+    transferKind === "unborn_git";
+  const isScratchMove = transferKind === "scratch" || chosen?.targetScratch === true;
+  const scratchNotice = chosen?.scratchNotice ?? targets.data?.scratchNotice;
   const project = useHandoffProject(
     { environmentId, threadId },
     picked,
     needsProject,
     starting !== null || outboxWaiting,
     chosen?.projectChoices,
+    undefined,
+    undefined,
+    {
+      conversationOnly: chosen?.conversationOnly === true,
+      scratchChoiceAvailable: chosen?.scratchChoiceAvailable === true,
+    },
   );
   const content = (
     <ScrollView
@@ -86,11 +112,25 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
     >
       <Text className="pb-2 text-sm leading-normal text-foreground-secondary">
-        <T>
-          The thread moves with its conversation and its code, including commits you have not pushed
-          and uncommitted changes. This copy becomes read-only.
-        </T>
+        {isConversationOnly ? (
+          <T>
+            Only the conversation moves. Files in this folder stay on this machine. This copy
+            becomes read-only.
+          </T>
+        ) : isScratchMove ? (
+          <T>
+            The thread moves with its conversation and scratch files. This copy becomes read-only.
+          </T>
+        ) : (
+          <T>
+            The thread moves with its conversation and its code, including commits you have not
+            pushed and uncommitted changes. This copy becomes read-only.
+          </T>
+        )}
       </Text>
+      {scratchNotice === undefined ? null : (
+        <Text className="pb-2 text-xs text-foreground-muted">{scratchNotice}</Text>
+      )}
       {outboxWaiting ? (
         <Text accessibilityRole="alert" className="pt-2 text-sm text-danger-foreground">
           <T>A message is still waiting to send from this device. Send or discard it first.</T>
@@ -117,20 +157,38 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
             }
             onPress={() => {
               if (option.projectSelectionRequired) setPicked(option.environmentId);
-              else void choose(option.environmentId);
+              else
+                void choose(option.environmentId, {
+                  ...(option.projectId === null ? {} : { projectId: option.projectId }),
+                  ...(option.targetScratch === true ? { scratch: true } : {}),
+                  ...(option.conversationOnly === true ? { conversationOnly: true } : {}),
+                });
             }}
           />
         ))
       )}
       {project.picker}
-      {needsProject && picked !== undefined && (project.clone || project.projectId) ? (
+      {needsProject &&
+      picked !== undefined &&
+      (project.clone || project.projectId !== undefined || project.scratch) ? (
         <Button
-          label={project.clone ? gt`Add project and move` : gt`Move`}
+          label={
+            project.clone
+              ? gt`Add project and move`
+              : chosen?.conversationOnly === true
+                ? gt`Move conversation`
+                : gt`Move`
+          }
           tone="primary"
           disabled={starting !== null || outboxWaiting}
           onPress={() => {
             if (project.clone) project.clone();
-            else void choose(picked, project.projectId);
+            else
+              void choose(picked, {
+                ...(project.projectId === undefined ? {} : { projectId: project.projectId }),
+                ...(project.scratch ? { scratch: true } : {}),
+                ...(chosen?.conversationOnly === true ? { conversationOnly: true } : {}),
+              });
           }}
         />
       ) : null}
