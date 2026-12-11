@@ -192,7 +192,12 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
 
   const sourcesCheckedKey = (config?.usageLimitSources ?? [])
     .filter((source) => source.kind === "cliproxy")
-    .map((source) => `${source.id}:${source.checkedAt}`)
+    .map(
+      (source) =>
+        `${source.id}:${source.checkedAt}:${(source.hubAccountStates ?? [])
+          .map((s) => `${s.id}=${s.priority ?? ""}:${s.keptForFable ? 1 : 0}:${s.disabled ? 1 : 0}`)
+          .join(",")}`,
+    )
     .join("|");
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes routing status when background passes update usage source snapshots
@@ -223,6 +228,7 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
   const editable = canManage && (snapshot?.writable ?? false);
 
   const save = async () => {
+    const seq = ++loadSeqRef.current;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -238,6 +244,7 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
       },
     });
     setBusy(false);
+    if (seq !== loadSeqRef.current) return;
     if (result._tag === "Success") {
       hydrate(result.value);
       setNotice(
@@ -251,11 +258,13 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
   };
 
   const runNow = async () => {
+    const seq = ++loadSeqRef.current;
     setBusy(true);
     setError(null);
     setNotice(null);
     const result = await runCmd({ environmentId, input: {} });
     setBusy(false);
+    if (seq !== loadSeqRef.current) return;
     if (result._tag === "Success") {
       setSnapshot(result.value);
       setNotice(gt`Routing pass completed.`);

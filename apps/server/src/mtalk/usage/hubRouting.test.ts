@@ -1,5 +1,7 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- test manages local temp auth-file and owner-marker JSON files
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- test manages local temp auth-file and owner-marker JSON files
 import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -251,13 +253,17 @@ it.effect(
         );
         const lock = yield* Semaphore.make(1);
         const snapshotsRef = yield* Ref.make<ReadonlyArray<UsageLimitSourceSnapshot>>([]);
+        const publishedReads: string[] = [];
         const routing = yield* makeHubRouting({
           api,
           lock,
           readManagementKey: (config) =>
             Effect.succeed(typeof config.managementKey === "string" ? config.managementKey : ""),
           getSnapshots: Ref.get(snapshotsRef),
-          publishSourceSnapshot: () => Effect.void,
+          publishSourceSnapshot: (id) =>
+            Effect.sync(() => {
+              publishedReads.push(id);
+            }),
           patchLocalStates: () => Effect.void,
           allowInDev: true,
           startBackgroundLoops: false,
@@ -307,15 +313,17 @@ it.effect(
         yield* routing.runFullPass();
         expect(patches.length).toBe(beforeCount);
 
-        // Quick unkeep via localhost alias releases mark.json and updates snapshot immediately.
+        // Quick unkeep via localhost alias releases mark.json, refreshes models via publishSourceSnapshot, and updates snapshot immediately.
         authState.dev.cooldowns = [
           {
             model_key: "claude-opus-5-5",
             retry_at: DateTime.formatIso(DateTime.makeUnsafe(nowMs + 2 * 3_600_000)),
           },
         ];
+        const publishedBeforeUnkeep = publishedReads.length;
         const released = yield* routing.runQuickUnkeep("http://localhost:8318");
         expect(released).toBe(true);
+        expect(publishedReads.length).toBeGreaterThan(publishedBeforeUnkeep);
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
         const afterUnkeep = yield* routing.getSnapshot();
         expect(
@@ -615,7 +623,7 @@ it.effect(
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
         expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"]).toBeUndefined();
 
-        // 2g. Re-enable -> re-apply keep -> remove source completely -> releases keep and prunes owner marker.
+        // 2g. Re-enable -> re-apply keep -> remove source while PATCH fails -> retains claim & retries cleanly once recovered.
         yield* Ref.update(settingsRef, (s) => ({
           ...s,
           usageLimitSources: {
@@ -626,10 +634,298 @@ it.effect(
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
           ...NOT_FABLE_EXCLUDED_MODELS,
         ]);
+        failPatches = true;
         yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+        yield* routing.runFullPass();
+        // Keep still present and owner marker preserved while cleanup retries.
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
+          ...NOT_FABLE_EXCLUDED_MODELS,
+        ]);
+        expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"]).toBeDefined();
+        failPatches = false;
         yield* routing.runFullPass();
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
         expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"]).toBeUndefined();
+      } finally {
+        NodeFS.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    }),
+);
+
+it.effect(
+  "never touches unclaimed hubs when policy is off, protects active sibling hubs from disabled/replaced duplicates, preserves claim on policy-off, and cleans up repointed URLs",
+  () =>
+    Effect.gen(function* () {
+      const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-hub-routing-own-"));
+      const markPath = NodePath.join(tmpDir, "mark.json");
+      const devPath = NodePath.join(tmpDir, "dev.json");
+      const ownersPath = NodePath.join(tmpDir, "hub-routing-owners.json");
+      // Pre-existing legacy NOT_FABLE keep before mTalk ever opted in.
+      NodeFS.writeFileSync(
+        markPath,
+        JSON.stringify({ excluded_models: [...NOT_FABLE_EXCLUDED_MODELS] }),
+      );
+      NodeFS.writeFileSync(devPath, JSON.stringify({ excluded_models: [] }));
+
+      const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+      const futureReset = DateTime.formatIso(DateTime.makeUnsafe(nowMs + 24 * 3_600_000));
+      const soonReset = DateTime.formatIso(DateTime.makeUnsafe(nowMs + 2 * 3_600_000));
+
+      let apiCalls = 0;
+      const patches: Array<{ name: string; excluded_models?: readonly string[] | null }> = [];
+      const authState = { mark: { priority: 100 }, dev: { priority: 90 } };
+
+      const http = HttpClient.make((request) =>
+        Effect.sync(() => {
+          apiCalls += 1;
+          const url = new URL(request.url);
+          const respond = (body: unknown, status = 200) =>
+            HttpClientResponse.fromWeb(
+              request,
+              new Response(JSON.stringify(body), {
+                status,
+                headers: { "content-type": "application/json" },
+              }),
+            );
+          if (url.pathname.endsWith("/auth-files") && request.method === "GET") {
+            return respond({
+              files: [
+                {
+                  id: "mark.json",
+                  name: "mark.json",
+                  auth_index: "idx-mark",
+                  provider: "claude",
+                  email: "markw90@gmail.com",
+                  source: "file",
+                  path: markPath,
+                  disabled: false,
+                  priority: authState.mark.priority,
+                  cooldowns: [],
+                },
+                {
+                  id: "dev.json",
+                  name: "dev.json",
+                  auth_index: "idx-dev",
+                  provider: "claude",
+                  email: "dev1@hamming.ai",
+                  source: "file",
+                  path: devPath,
+                  disabled: false,
+                  priority: authState.dev.priority,
+                  cooldowns: [],
+                },
+              ],
+            });
+          }
+          if (url.pathname.endsWith("/auth-files/fields") && request.method === "PATCH") {
+            const text =
+              request.body._tag === "Uint8Array"
+                ? new TextDecoder().decode(request.body.body)
+                : "{}";
+            const payload = JSON.parse(text) as {
+              name: string;
+              priority?: number;
+              excluded_models?: readonly string[] | null;
+            };
+            patches.push(payload);
+            const targetPath = payload.name === "mark.json" ? markPath : devPath;
+            const targetState = payload.name === "mark.json" ? authState.mark : authState.dev;
+            if (payload.priority !== undefined) targetState.priority = payload.priority;
+            if (Object.hasOwn(payload, "excluded_models")) {
+              const disk = JSON.parse(NodeFS.readFileSync(targetPath, "utf8")) as Record<
+                string,
+                unknown
+              >;
+              disk.excluded_models = payload.excluded_models;
+              NodeFS.writeFileSync(targetPath, JSON.stringify(disk));
+            }
+            return respond({ status: "ok" });
+          }
+          if (url.pathname.endsWith("/api-call") && request.method === "POST") {
+            const text =
+              request.body._tag === "Uint8Array"
+                ? new TextDecoder().decode(request.body.body)
+                : "{}";
+            const payload = JSON.parse(text) as { auth_index: string };
+            const body =
+              payload.auth_index === "idx-mark"
+                ? {
+                    limits: [
+                      { kind: "weekly_all", percent: 80, resets_at: futureReset },
+                      {
+                        kind: "weekly_scoped",
+                        percent: 10,
+                        resets_at: futureReset,
+                        scope: { model: { display_name: "Fable" } },
+                      },
+                    ],
+                  }
+                : {
+                    limits: [
+                      { kind: "weekly_all", percent: 15, resets_at: soonReset },
+                      {
+                        kind: "weekly_scoped",
+                        percent: 0,
+                        resets_at: soonReset,
+                        scope: { model: { display_name: "Fable" } },
+                      },
+                    ],
+                  };
+            return respond({ status_code: 200, body: JSON.stringify(body) });
+          }
+          return respond({ models: [] });
+        }),
+      );
+
+      const SRC_A = UsageLimitSourceId.make("hub-a");
+      const SRC_B = UsageLimitSourceId.make("hub-b");
+      const SRC_DISABLED_DUP = UsageLimitSourceId.make("hub-disabled-dup");
+      const settingsRef = yield* Ref.make<ServerSettings>({
+        ...DEFAULT_SERVER_SETTINGS,
+        usageLimitSources: {
+          [SRC_A]: {
+            kind: "cliproxy",
+            enabled: true,
+            url: "http://127.0.0.1:8318",
+            managementKey: "test-key",
+            label: "Hub A",
+          },
+          [SRC_DISABLED_DUP]: {
+            kind: "cliproxy",
+            enabled: false,
+            url: "http://localhost:8318",
+            managementKey: "",
+            label: "Disabled dup",
+          },
+        },
+      });
+      const settingsLayer = Layer.succeed(Settings.ServerSettingsService, {
+        start: Effect.void,
+        ready: Effect.void,
+        getSettings: Ref.get(settingsRef),
+        updateSettings: (patch: Partial<ServerSettings>) =>
+          Ref.updateAndGet(settingsRef, (current) => ({ ...current, ...patch })),
+        subscribeChanges: Stream.empty,
+      } as unknown as Settings.ServerSettingsService["Service"]);
+
+      try {
+        const api = yield* makeCliproxyApi.pipe(
+          Effect.provideService(HttpClient.HttpClient, http),
+          Effect.provide(NodeCrypto.layerDigest),
+        );
+        const lock = yield* Semaphore.make(1);
+        const routing = yield* makeHubRouting({
+          api,
+          lock,
+          readManagementKey: (config) =>
+            Effect.succeed(typeof config.managementKey === "string" ? config.managementKey : ""),
+          getSnapshots: Effect.succeed([]),
+          publishSourceSnapshot: () => Effect.void,
+          patchLocalStates: () => Effect.void,
+          allowInDev: true,
+          startBackgroundLoops: false,
+          ownersFilePath: ownersPath,
+        }).pipe(
+          Effect.provide(settingsLayer),
+          Effect.provideService(HostProcess.UserId, 501),
+          Effect.provideService(UsageListenerOwnership, {
+            owners: () => Effect.succeed([501]),
+          }),
+        );
+
+        // 1. Default policy (enabled: false) on never-claimed hub: ZERO API calls, legacy NOT_FABLE untouched, no owners file.
+        yield* routing.runFullPass();
+        expect(apiCalls).toBe(0);
+        expect(patches).toHaveLength(0);
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
+          ...NOT_FABLE_EXCLUDED_MODELS,
+        ]);
+        expect(NodeFS.existsSync(ownersPath)).toBe(false);
+
+        // 2. Enable policy: active SRC_A keeps mark.json; disabled duplicate SRC_DISABLED_DUP must NOT strip keeps or fail.
+        const enabledSnap = yield* routing.savePolicy({
+          enabled: true,
+          tiers: { claude: ["mark*"], codex: [] },
+          fableReserve: true,
+        });
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
+          ...NOT_FABLE_EXCLUDED_MODELS,
+        ]);
+        expect(
+          enabledSnap.hubs.find((h) => h.sourceId === SRC_DISABLED_DUP)?.lastError,
+        ).toBeUndefined();
+
+        // 3. Replace SRC_A with SRC_B on the same port 8318: SRC_A removal cleanup must NOT strip SRC_B's keeps.
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: {
+            [SRC_B]: {
+              kind: "cliproxy" as const,
+              enabled: true,
+              url: "http://127.0.0.1:8318",
+              managementKey: "test-key",
+              label: "Hub B",
+            },
+          },
+        }));
+        yield* routing.runFullPass();
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
+          ...NOT_FABLE_EXCLUDED_MODELS,
+        ]);
+        expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8318"].sourceId).toBe(
+          SRC_B,
+        );
+
+        // 4. Turn routing policy OFF on claimed hub: releases keeps AND preserves claim with paused=true so legacy script stays retired.
+        yield* routing.savePolicy({
+          enabled: false,
+          tiers: { claude: ["mark*"], codex: [] },
+          fableReserve: true,
+        });
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
+        expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8318"].paused).toBe(true);
+
+        // 5. Re-enable -> re-apply keep -> repoint SRC_B to a remote URL -> releases old local hub and prunes marker.
+        yield* routing.savePolicy({
+          enabled: true,
+          tiers: { claude: ["mark*"], codex: [] },
+          fableReserve: true,
+        });
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
+          ...NOT_FABLE_EXCLUDED_MODELS,
+        ]);
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: {
+            [SRC_B]: {
+              kind: "cliproxy" as const,
+              enabled: true,
+              url: "https://remote-hub.example.com",
+              managementKey: "test-key",
+              label: "Hub B Remote",
+            },
+          },
+        }));
+        yield* routing.runFullPass();
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
+        expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8318"]).toBeUndefined();
+
+        // 6. Second pass on an already-released disabled source makes ZERO hub calls.
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: {
+            [SRC_DISABLED_DUP]: {
+              kind: "cliproxy" as const,
+              enabled: false,
+              url: "http://localhost:8318",
+              managementKey: "test-key",
+              label: "Disabled dup",
+            },
+          },
+        }));
+        const callsBeforeDisabled = apiCalls;
+        yield* routing.runFullPass();
+        expect(apiCalls).toBe(callsBeforeDisabled);
       } finally {
         NodeFS.rmSync(tmpDir, { recursive: true, force: true });
       }

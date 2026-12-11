@@ -240,19 +240,22 @@ function HubAccounts({
   useEffect(() => {
     void load();
   }, [load]);
-  const selectedSourceCheckedAt = config?.usageLimitSources?.find(
-    (source) => source.id === sourceId,
-  )?.checkedAt;
+  const selectedSource = config?.usageLimitSources?.find((source) => source.id === sourceId);
+  const selectedSourceSyncKey = selectedSource
+    ? `${selectedSource.checkedAt}:${(selectedSource.hubAccountStates ?? [])
+        .map((s) => `${s.id}=${s.priority ?? ""}:${s.keptForFable ? 1 : 0}:${s.disabled ? 1 : 0}`)
+        .join(",")}`
+    : undefined;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes account priorities and badges when background routing updates the hub snapshot
   useEffect(() => {
     if (lastSourceCheckedAtRef.current === undefined) {
-      lastSourceCheckedAtRef.current = selectedSourceCheckedAt;
+      lastSourceCheckedAtRef.current = selectedSourceSyncKey;
       return;
     }
-    if (selectedSourceCheckedAt === lastSourceCheckedAtRef.current) return;
-    lastSourceCheckedAtRef.current = selectedSourceCheckedAt;
-    if (!busy) void load();
-  }, [selectedSourceCheckedAt, busy, load]);
+    if (selectedSourceSyncKey === lastSourceCheckedAtRef.current || busy) return;
+    lastSourceCheckedAtRef.current = selectedSourceSyncKey;
+    void load();
+  }, [selectedSourceSyncKey, busy, load]);
   const run = useStableCallback(async (input: HubAccountsCommand) => {
     const polling = input.action === "status";
     if (!polling) {

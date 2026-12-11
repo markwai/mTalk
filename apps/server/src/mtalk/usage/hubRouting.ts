@@ -355,6 +355,23 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     UsageLimitSourceId,
     { readonly config: UsageLimitSourceConfig; readonly port: number; readonly host: string }
   >();
+  const pendingCleanups = new Map<
+    number,
+    {
+      readonly sourceId: UsageLimitSourceId;
+      readonly config: UsageLimitSourceConfig;
+      readonly port: number;
+      readonly host: string;
+    }
+  >();
+
+  function isClaimedByMtalk(sourceId: UsageLimitSourceId, port: number): boolean {
+    const managed = managedSources.get(sourceId);
+    if (managed && managed.port === port) return true;
+    if (!ownersPath) return false;
+    const entry = readOwnersFile(ownersPath).hubs[String(port)];
+    return entry !== undefined && entry.sourceId === sourceId;
+  }
 
   let lastFullAtMs = Number.NEGATIVE_INFINITY;
   let lastQuickAtMs = Number.NEGATIVE_INFINITY;
@@ -822,24 +839,29 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         }
 
         const prevKept = (yield* Ref.get(keptMapRef)).get(input.sourceId);
-        // Also ensure zero-write passes annotate already-kept accounts on startup and clear stale keeps.
+        // Ensure startup/zero-write passes annotate newly discovered keeps and clear stale/disabled keeps without no-op broadcasts.
         for (const [id, isKept] of confirmedKept) {
-          if (isKept && !localPatch.has(id)) {
+          const wasKept = prevKept?.has(id) ?? false;
+          if (isKept && !wasKept && !localPatch.has(id)) {
             localPatch.set(id, { keptForFable: true });
-          } else if (!isKept && (prevKept?.has(id) ?? false) && !localPatch.has(id)) {
+          } else if (!isKept && wasKept && !localPatch.has(id)) {
             localPatch.set(id, { keptForFable: false });
+          }
+        }
+        if (prevKept) {
+          for (const id of prevKept) {
+            if (!confirmedKept.get(id) && !localPatch.has(id)) {
+              localPatch.set(id, { keptForFable: false });
+            }
           }
         }
 
         const keptIds = new Set(
           [...confirmedKept.entries()].filter(([, isKept]) => isKept).map(([id]) => id),
         );
-        const keptChanged =
-          (prevKept?.size ?? 0) !== keptIds.size ||
-          [...keptIds].some((id) => !(prevKept?.has(id) ?? false));
         yield* setKeptForSource(input.sourceId, keptIds);
 
-        if (localPatch.size > 0 || keptChanged) {
+        if (localPatch.size > 0) {
           yield* options
             .patchLocalStates(input.sourceId, localPatch)
             .pipe(Effect.ignoreCause({ log: true }));
@@ -927,13 +949,38 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         const nextStatuses = new Map(yield* Ref.get(hubStatusesRef));
         const keepOwnerPorts = new Set<string>();
         const activeSourceIds = new Set<UsageLimitSourceId>();
+        const activeLoopbackPorts = new Set<number>(
+          classified
+            .filter(
+              (item) => item.eligible && item.loopback !== null && item.loopback !== undefined,
+            )
+            .map((item) => item.loopback!.port),
+        );
+
+        // If a previously managed source was repointed to a different port or remote URL, queue the old port for cleanup.
+        for (const item of classified) {
+          const prevManaged = managedSources.get(item.sourceId);
+          if (prevManaged && prevManaged.port !== item.loopback?.port) {
+            if (!activeLoopbackPorts.has(prevManaged.port)) {
+              pendingCleanups.set(prevManaged.port, {
+                sourceId: item.sourceId,
+                ...prevManaged,
+              });
+            }
+            managedSources.delete(item.sourceId);
+          }
+        }
 
         for (const item of classified) {
           activeSourceIds.add(item.sourceId);
           if (targetSourceId && item.sourceId !== targetSourceId) {
             if (
               item.loopback &&
-              (item.eligible || item.reason === "paused" || item.reason === "ownership-unverified")
+              (item.eligible ||
+                (isClaimedByMtalk(item.sourceId, item.loopback.port) &&
+                  (item.reason === "paused" ||
+                    item.reason === "policy-disabled" ||
+                    item.reason === "ownership-unverified")))
             ) {
               keepOwnerPorts.add(String(item.loopback.port));
             }
@@ -942,29 +989,55 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           if (!item.eligible) {
             let cleanupError: string | undefined;
             if (item.reason === "paused" && item.loopback) {
-              const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
-              if (cleanup.ok) {
+              if (
+                !activeLoopbackPorts.has(item.loopback.port) &&
+                isClaimedByMtalk(item.sourceId, item.loopback.port)
+              ) {
+                const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
                 keepOwnerPorts.add(String(item.loopback.port));
-                updateOwnerMarker(
-                  item.loopback.port,
-                  { sourceId: item.sourceId, url: item.config.url, paused: true },
-                  nowIso,
-                );
-              } else {
-                // Preserve any existing marker on transient auth/network failure without claiming paused=true.
-                keepOwnerPorts.add(String(item.loopback.port));
-                cleanupError = cleanup.error;
+                if (cleanup.ok) {
+                  updateOwnerMarker(
+                    item.loopback.port,
+                    { sourceId: item.sourceId, url: item.config.url, paused: true },
+                    nowIso,
+                  );
+                } else {
+                  cleanupError = cleanup.error;
+                }
               }
             } else if (item.reason === "policy-disabled" && item.loopback) {
-              const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
-              if (!cleanup.ok) cleanupError = cleanup.error;
-              managedSources.delete(item.sourceId);
+              // Never touch hubs mTalk never claimed (e.g. default policy before opt-in); on previously claimed hubs, release keeps and keep claim paused so legacy script stays retired.
+              if (
+                !activeLoopbackPorts.has(item.loopback.port) &&
+                isClaimedByMtalk(item.sourceId, item.loopback.port)
+              ) {
+                const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
+                keepOwnerPorts.add(String(item.loopback.port));
+                if (cleanup.ok) {
+                  updateOwnerMarker(
+                    item.loopback.port,
+                    { sourceId: item.sourceId, url: item.config.url, paused: true },
+                    nowIso,
+                  );
+                  managedSources.delete(item.sourceId);
+                } else {
+                  cleanupError = cleanup.error;
+                }
+              }
             } else if (item.reason === "disabled") {
               const prevManaged = managedSources.get(item.sourceId);
-              const candidateLoopback =
-                item.loopback ??
-                (prevManaged ? normalizedLoopbackEndpoint(prevManaged.config.url) : null);
-              if (!devServerBlocked && candidateLoopback) {
+              const candidateLoopback = prevManaged
+                ? { port: prevManaged.port, host: prevManaged.host }
+                : item.loopback;
+              if (candidateLoopback && activeLoopbackPorts.has(candidateLoopback.port)) {
+                // Another active source routes this same loopback port; never strip its keeps.
+                managedSources.delete(item.sourceId);
+                yield* setKeptForSource(item.sourceId, new Set());
+              } else if (
+                !devServerBlocked &&
+                candidateLoopback &&
+                isClaimedByMtalk(item.sourceId, candidateLoopback.port)
+              ) {
                 const owned = yield* isOwnedLoopbackPort(
                   candidateLoopback.port,
                   candidateLoopback.host,
@@ -974,14 +1047,22 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                     item.sourceId,
                     prevManaged?.config ?? item.config,
                   );
-                  if (!cleanup.ok) cleanupError = cleanup.error;
+                  if (cleanup.ok) {
+                    managedSources.delete(item.sourceId);
+                    yield* setKeptForSource(item.sourceId, new Set());
+                  } else {
+                    keepOwnerPorts.add(String(candidateLoopback.port));
+                    cleanupError = cleanup.error;
+                  }
+                } else {
+                  keepOwnerPorts.add(String(candidateLoopback.port));
                 }
               }
-              managedSources.delete(item.sourceId);
-              yield* setKeptForSource(item.sourceId, new Set());
             } else if (item.reason === "ownership-unverified" && item.loopback) {
               // Keep existing marker during transient hub restarts / lsof hiccups so legacy script doesn't race.
-              keepOwnerPorts.add(String(item.loopback.port));
+              if (isClaimedByMtalk(item.sourceId, item.loopback.port)) {
+                keepOwnerPorts.add(String(item.loopback.port));
+              }
             }
             nextStatuses.set(item.sourceId, {
               sourceId: item.sourceId,
@@ -995,6 +1076,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             });
             continue;
           }
+          pendingCleanups.delete(item.loopback!.port);
           keepOwnerPorts.add(String(item.loopback!.port));
           const status = yield* routeSingleHub({
             sourceId: item.sourceId,
@@ -1011,19 +1093,43 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         }
 
         if (!targetSourceId) {
-          // Release keeps for any previously managed hub source that was removed from settings.
+          // Move any previously managed hub source removed from settings into pendingCleanups until release succeeds.
           for (const [removedId, prev] of managedSources) {
             if (activeSourceIds.has(removedId)) continue;
-            if (!devServerBlocked) {
-              const owned = yield* isOwnedLoopbackPort(prev.port, prev.host);
-              if (owned) {
-                yield* releaseKeepsOnHub(removedId, prev.config).pipe(
-                  Effect.ignoreCause({ log: true }),
-                );
-              }
+            if (!activeLoopbackPorts.has(prev.port)) {
+              pendingCleanups.set(prev.port, { sourceId: removedId, ...prev });
+            } else {
+              yield* setKeptForSource(removedId, new Set());
             }
             managedSources.delete(removedId);
-            yield* setKeptForSource(removedId, new Set());
+          }
+          for (const [port, pending] of pendingCleanups) {
+            if (activeLoopbackPorts.has(port)) {
+              pendingCleanups.delete(port);
+              yield* setKeptForSource(pending.sourceId, new Set());
+              continue;
+            }
+            if (devServerBlocked) {
+              pendingCleanups.delete(port);
+              continue;
+            }
+            const owned = yield* isOwnedLoopbackPort(pending.port, pending.host);
+            if (!owned) {
+              keepOwnerPorts.add(String(port));
+              continue;
+            }
+            const cleanup = yield* releaseKeepsOnHub(pending.sourceId, pending.config);
+            if (cleanup.ok) {
+              pendingCleanups.delete(port);
+              yield* setKeptForSource(pending.sourceId, new Set());
+            } else {
+              keepOwnerPorts.add(String(port));
+              yield* Effect.logWarning("hub routing cleanup deferred after hub error", {
+                sourceId: pending.sourceId,
+                port,
+                error: cleanup.error,
+              });
+            }
           }
           for (const key of nextStatuses.keys()) {
             if (!activeSourceIds.has(key)) nextStatuses.delete(key);
@@ -1037,7 +1143,10 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     );
   });
 
-  const runQuickUnkeep = Effect.fn("HubRouting.runQuickUnkeep")(function* (targetOrigin?: string) {
+  const runQuickUnkeep = Effect.fn("HubRouting.runQuickUnkeep")(function* (
+    targetOrigin?: string,
+    quickOptions?: { readonly skipModelReread?: boolean | undefined },
+  ) {
     return yield* passLock.withPermits(1)(
       Effect.gen(function* () {
         const now = yield* DateTime.now;
@@ -1114,11 +1223,24 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                 yield* options
                   .patchLocalStates(item.sourceId, patch)
                   .pipe(Effect.ignoreCause({ log: true }));
+                yield* clearKeptInStatuses(item.sourceId, releasedIds);
               }
             }),
           );
-          if (releasedIds.size > 0) {
-            yield* clearKeptInStatuses(item.sourceId, releasedIds);
+          if (releasedIds.size > 0 && !quickOptions?.skipModelReread) {
+            // Refresh model lists outside refreshLock so pooled usage reflects newly unkept non-Fable models.
+            const rereadStartedAtIso = DateTime.formatIso(yield* DateTime.now);
+            const reread = yield* options.api.readAccounts(hub).pipe(Effect.result);
+            if (reread._tag === "Success") {
+              yield* options
+                .publishSourceSnapshot(
+                  item.sourceId,
+                  item.config,
+                  reread.success,
+                  rereadStartedAtIso,
+                )
+                .pipe(Effect.ignoreCause({ log: true }));
+            }
           }
         }
 

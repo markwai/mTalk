@@ -90,7 +90,10 @@ export class UsageLimitSources extends Context.Service<
     readonly hubRoutingRun: (
       input: HubRoutingRunInput,
     ) => Effect.Effect<HubRoutingSnapshot, HubRoutingError>;
-    readonly hubRoutingQuickUnkeep: (origin?: string) => Effect.Effect<boolean>;
+    readonly hubRoutingQuickUnkeep: (
+      origin?: string,
+      options?: { readonly skipModelReread?: boolean | undefined },
+    ) => Effect.Effect<boolean>;
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
@@ -461,7 +464,8 @@ export const make = Effect.gen(function* () {
     );
   }, refreshLock.withPermits(1));
 
-  // Called while the caller already holds refreshLock; updates in-memory states without network I/O.
+  // Called while the caller already holds refreshLock; updates in-memory states without network I/O
+  // and without bumping checkedAt (which represents the last usage poll timestamp).
   const patchLocalStates = Effect.fn("UsageLimitSources.patchLocalStates")(function* (
     id: UsageLimitSourceId,
     updates: ReadonlyMap<
@@ -473,7 +477,6 @@ export const make = Effect.gen(function* () {
     const previous = yield* Ref.get(stateRef);
     const existing = previous.find((source) => source.id === id);
     if (!existing?.hubAccountStates) return;
-    const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const nextStates = existing.hubAccountStates.map((state) => {
       const patch = updates.get(state.id);
       if (!patch) return state;
@@ -487,9 +490,10 @@ export const make = Effect.gen(function* () {
           : {}),
       };
     });
+    if (samePlainValue(existing.hubAccountStates, nextStates)) return;
     yield* publish(
       previous.map((source) =>
-        source.id === id ? { ...source, checkedAt, hubAccountStates: nextStates } : source,
+        source.id === id ? { ...source, hubAccountStates: nextStates } : source,
       ),
     );
   });
@@ -743,7 +747,7 @@ export const layerResetFallback = Layer.effect(
       resetAt: Effect.fn("UsageLimitResetFallback.resetAt")(function* (driver, endpoint, model) {
         if (driver === "claudeAgent") {
           yield* sources
-            .hubRoutingQuickUnkeep(endpoint)
+            .hubRoutingQuickUnkeep(endpoint, { skipModelReread: true })
             .pipe(Effect.timeout("2 seconds"), Effect.ignoreCause);
         }
         // Only the hub at the instance's endpoint serves its turns.
