@@ -1,6 +1,10 @@
 import { hideLeadSetup } from "@t3tools/client-runtime/mtalk/workstreamChatState";
 import { dictionary } from "@t3tools/client-runtime/mtalk/workstreamModel";
-import { groupWorkstreams, validWorkstreamName } from "@t3tools/client-runtime/mtalk/workstreams";
+import {
+  groupWorkstreams,
+  threadKey,
+  validWorkstreamName,
+} from "@t3tools/client-runtime/mtalk/workstreams";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   EnvironmentId,
@@ -9,8 +13,12 @@ import {
   type WorkstreamSendReceipt,
   type WorkstreamThread,
 } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
+
+const { mockPreferencesAtom } = vi.hoisted(() => ({
+  mockPreferencesAtom: { current: null as unknown },
+}));
 
 vi.mock("gt-react-native", () => ({
   useGT: () => (strings: TemplateStringsArray) => strings.join(""),
@@ -21,13 +29,21 @@ vi.mock("../../connection/runtime", () => ({
 vi.mock("@t3tools/client-runtime/mtalk/workstreamRpc", () => ({
   createWorkstreamCommands: () => ({}),
 }));
+vi.mock("@t3tools/client-runtime/state/runtime", () => ({
+  runAtomCommand: () => Promise.resolve(AsyncResult.initial()),
+}));
 vi.mock("../../state/environments", () => ({
   useEnvironments: () => ({ presentationById: new Map(), isReady: true }),
 }));
-vi.mock("../../state/preferences", () => ({
-  mobilePreferencesAtom: Atom.make({ _tag: "Initial", waiting: false }),
-  saveMobilePreferences: {},
-}));
+vi.mock("../../state/preferences", async () => {
+  const { AsyncResult: AR, Atom: A } = await import("effect/reactivity");
+  const atom = A.make(AR.initial());
+  mockPreferencesAtom.current = atom;
+  return {
+    mobilePreferencesAtom: atom,
+    saveMobilePreferences: {},
+  };
+});
 vi.mock("../../state/presentation", () => ({
   environmentPresentations: {
     presentationsAtom: Atom.make(new Map()),
@@ -68,7 +84,15 @@ import {
   shellSyncSignature,
   workstreamPendingSendKey,
 } from "./logic";
-import { updateWorkstreamComposerDraft, updateWorkstreamStore, workstreamsDataAtom } from "./state";
+import {
+  INITIAL_WORKSTREAM_CLIENT_STATE,
+  clearPendingWorkstreamTag,
+  updateWorkstreamComposerDraft,
+  updateWorkstreamStore,
+  workstreamPendingDraftTagsAtom,
+  workstreamsDataAtom,
+  workstreamStoreAtom,
+} from "./state";
 
 const ENV_A = EnvironmentId.make("env-a");
 const ENV_B = EnvironmentId.make("env-b");
@@ -334,9 +358,10 @@ describe("mobile workstream logic", () => {
     const second = appAtomRegistry.get(workstreamsDataAtom);
     expect(second).toBe(first);
     unmount();
+    appAtomRegistry.set(workstreamStoreAtom, INITIAL_WORKSTREAM_CLIENT_STATE);
   });
 
-  it("queues overlapping ordinary and forced sync triggers without dropping mid-sync updates", async () => {
+  it("queues overlapping ordinary and forced sync triggers and awaits the queued pass", async () => {
     const calls: boolean[] = [];
     let releaseFirst: (() => void) | null = null;
     const queue = createWorkstreamSyncQueue(async (force) => {
@@ -349,26 +374,50 @@ describe("mobile workstream logic", () => {
     });
 
     const firstRun = queue.trigger(false);
-    // An ordinary trigger arriving during an active sync must queue a second pass.
-    await queue.trigger(false);
+    // An ordinary trigger arriving during an active sync must queue a second pass and await it.
+    let secondSettled = false;
+    const overlappingRun = queue.trigger(false).then(() => {
+      secondSettled = true;
+    });
+    await Promise.resolve();
     expect(calls).toEqual([false]);
+    expect(secondSettled).toBe(false);
     releaseFirst!();
-    await firstRun;
+    await Promise.all([firstRun, overlappingRun]);
+    expect(secondSettled).toBe(true);
     expect(calls).toEqual([false, false]);
 
     // A forced trigger arriving during an active sync must elevate the queued pass to force=true.
     calls.length = 0;
     const secondRun = queue.trigger(false);
-    await queue.trigger(false);
-    await queue.trigger(true);
+    const forcedRun = queue.trigger(true);
     releaseFirst!();
-    await secondRun;
+    await Promise.all([secondRun, forcedRun]);
     expect(calls).toEqual([false, true]);
   });
 
-  it("computes the earliest foreground wakeup delay for scheduled brief rechecks and retry backoffs", () => {
+  it("schedules only strictly future wakeups and ignores expired retry or unconsumed recheck entries", () => {
     const now = 1_000_000;
     expect(nextWorkstreamWakeupDelayMs(new Map(), new Map(), now)).toBeNull();
+    // Expired retryAt and past/unconsumed briefRechecks must return null (never 0 -> 250ms loop).
+    expect(
+      nextWorkstreamWakeupDelayMs(
+        new Map([["archived", { remaining: 1, nextAt: 0 }]]),
+        new Map([
+          ["d:env-a", now - 10_000],
+          ["b:env-a", now],
+        ]),
+        now,
+      ),
+    ).toBeNull();
+    // Overdue recheck blocked by a future backoff schedules at the backoff deadline.
+    expect(
+      nextWorkstreamWakeupDelayMs(
+        new Map([["alpha", { remaining: 3, nextAt: now - 1_000 }]]),
+        new Map([["b:env-a", now + 300_000]]),
+        now,
+      ),
+    ).toBe(300_000);
     expect(
       nextWorkstreamWakeupDelayMs(
         new Map([
@@ -379,13 +428,31 @@ describe("mobile workstream logic", () => {
         now,
       ),
     ).toBe(30_000);
-    expect(
-      nextWorkstreamWakeupDelayMs(
-        new Map([["alpha", { remaining: 2, nextAt: now + 40_000 }]]),
-        new Map([["b:env-a", now + 10_000]]),
-        now,
-      ),
-    ).toBe(10_000);
+  });
+
+  it("tombstones cleared pending draft tags so consecutive clears cannot resurrect persisted entries", () => {
+    const prefsAtom = mockPreferencesAtom.current as Atom.Writable<unknown, unknown>;
+    const t1 = ThreadId.make("draft-t1");
+    const t2 = ThreadId.make("draft-t2");
+    const k1 = threadKey({ environmentId: ENV_A, threadId: t1 });
+    const k2 = threadKey({ environmentId: ENV_A, threadId: t2 });
+    appAtomRegistry.set(
+      prefsAtom,
+      AsyncResult.success({
+        workstreamPendingDraftTags: [
+          { environmentId: String(ENV_A), threadId: String(t1), workstreamName: "Alpha" },
+          { environmentId: String(ENV_A), threadId: String(t2), workstreamName: "Alpha" },
+        ],
+      }),
+    );
+
+    clearPendingWorkstreamTag(k1);
+    expect(Object.keys(appAtomRegistry.get(workstreamPendingDraftTagsAtom))).toEqual([k2]);
+    clearPendingWorkstreamTag(k2);
+    expect(Object.keys(appAtomRegistry.get(workstreamPendingDraftTagsAtom))).toEqual([]);
+
+    appAtomRegistry.set(prefsAtom, AsyncResult.initial());
+    appAtomRegistry.set(workstreamStoreAtom, INITIAL_WORKSTREAM_CLIENT_STATE);
   });
 
   it("assigns inactive section to quiet workstreams, exposes linkedThreads on multi-PR lanes, and rejects reserved rename targets", () => {

@@ -184,6 +184,13 @@ async function runSyncOnce(force: boolean) {
     return;
   }
 
+  // Prune backoff entries for disconnected machines.
+  const connectedIdsSet = new Set(ids);
+  for (const key of retryAt.keys()) {
+    const machineId = key.slice(2) as EnvironmentId;
+    if (!connectedIdsSet.has(machineId)) retryAt.delete(key);
+  }
+
   if (force) {
     briefReads.clear();
     retryAt.clear();
@@ -343,6 +350,7 @@ async function runSyncOnce(force: boolean) {
           }
         }
         if (!ok) retryAt.set(`d:${id}`, Date.now() + 60_000);
+        else retryAt.delete(`d:${id}`);
       } finally {
         readingThreads.delete(id);
       }
@@ -384,6 +392,7 @@ async function runSyncOnce(force: boolean) {
                 failBriefReads(briefReads, retryAt, id, batchNames.slice(i), Date.now());
                 break;
               }
+              retryAt.delete(`b:${id}`);
               updateWorkstreamStore((st) => briefReadState(name, id, r.value, st));
             }
           }),

@@ -140,40 +140,46 @@ export function shellSyncSignature(shell: EnvironmentThreadShell): string {
 
 /**
  * Serializes foreground sync passes while ensuring both forced and non-forced triggers that arrive
- * mid-sync always run another pass once the current pass completes.
+ * mid-sync always run another pass once the current pass completes, and callers await that pass.
  */
 export function createWorkstreamSyncQueue(runOnce: (force: boolean) => Promise<void>) {
-  let running = false;
+  let activePromise: Promise<void> | null = null;
   let pendingSync = false;
   let pendingForce = false;
 
-  const trigger = async (force = false) => {
-    if (running) {
+  const trigger = (force = false): Promise<void> => {
+    if (activePromise !== null) {
       if (force) pendingForce = true;
       else pendingSync = true;
-      return;
+      return activePromise;
     }
-    running = true;
-    try {
-      await runOnce(force);
-      while (pendingForce || pendingSync) {
-        const nextForce = pendingForce;
-        pendingForce = false;
-        pendingSync = false;
-        await runOnce(nextForce);
+    const run = (async () => {
+      try {
+        await runOnce(force);
+        while (pendingForce || pendingSync) {
+          const nextForce = pendingForce;
+          pendingForce = false;
+          pendingSync = false;
+          await runOnce(nextForce);
+        }
+      } finally {
+        activePromise = null;
       }
-    } finally {
-      running = false;
-    }
+    })();
+    activePromise = run;
+    return run;
   };
 
   return {
     trigger,
-    isRunning: () => running,
+    isRunning: () => activePromise !== null,
   };
 }
 
-/** Earliest foreground wakeup delay (ms) for scheduled brief rechecks or retry backoffs, or null. */
+/**
+ * Earliest future foreground wakeup delay (ms) for scheduled brief rechecks or retry backoffs.
+ * Deadlines at or before `now` are skipped because the just-completed pass already evaluated them.
+ */
 export function nextWorkstreamWakeupDelayMs(
   briefRechecks: ReadonlyMap<string, { readonly remaining: number; readonly nextAt: number }>,
   retryAt: ReadonlyMap<string, number>,
@@ -181,12 +187,13 @@ export function nextWorkstreamWakeupDelayMs(
 ): number | null {
   let earliest: number | null = null;
   for (const entry of briefRechecks.values()) {
-    if (entry.remaining <= 0) continue;
-    const due = Math.max(0, entry.nextAt - now);
+    if (entry.remaining <= 0 || entry.nextAt <= now) continue;
+    const due = entry.nextAt - now;
     if (earliest === null || due < earliest) earliest = due;
   }
   for (const deadline of retryAt.values()) {
-    const due = Math.max(0, deadline - now);
+    if (deadline <= now) continue;
+    const due = deadline - now;
     if (earliest === null || due < earliest) earliest = due;
   }
   return earliest;

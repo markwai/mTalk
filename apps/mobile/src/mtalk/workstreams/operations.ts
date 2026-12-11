@@ -10,6 +10,7 @@ import {
 } from "@t3tools/client-runtime/mtalk/workstreamOperations";
 import {
   coveredActivity,
+  threadKey,
   validWorkstreamName,
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
@@ -40,6 +41,7 @@ import {
   resolveWorkstreamMainProjectId,
 } from "./logic";
 import {
+  clearPendingWorkstreamTag,
   isWorkstreamsEnabled,
   updateWorkstreamStore,
   useWorkstreams,
@@ -84,6 +86,9 @@ export function useWorkstreamMoves() {
           },
         }),
       forget: async (succeeded) => {
+        if (!automatic) {
+          for (const t of succeeded) clearPendingWorkstreamTag(threadKey(t));
+        }
         if (!automatic && organizer) {
           const cleared = await forget({
             environmentId: organizer,

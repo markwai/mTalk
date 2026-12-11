@@ -140,18 +140,18 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
   // Request a stale-only brief re-read when opening a workstream, matching web Brief.tsx.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening a workstream schedules a stale-only brief read without a model call
   useEffect(() => {
-    if (!data.enabled) return;
+    if (!data.enabled || workstreamName === null) return;
     updateWorkstreamStore((s) => {
-      if ((s.briefRechecks.get(name)?.remaining ?? 0) > 0) return {};
+      if ((s.briefRechecks.get(workstreamName)?.remaining ?? 0) > 0) return {};
       return {
-        briefRechecks: new Map(s.briefRechecks).set(name, {
+        briefRechecks: new Map(s.briefRechecks).set(workstreamName, {
           remaining: 1,
           nextAt: 0,
           staleOnly: true,
         }),
       };
     });
-  }, [data.enabled, name]);
+  }, [data.enabled, workstreamName]);
 
   const brief = data.briefs[name] ?? null;
   const goal = workstreamGoal(data.goals, data.briefs, name);

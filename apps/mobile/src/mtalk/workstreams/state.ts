@@ -100,6 +100,7 @@ export interface WorkstreamClientState {
   readonly sendsByWorkstream: Record<string, readonly WorkstreamSendReceipt[]>;
   readonly pendingRename: PendingWorkstreamRename | null;
   readonly pendingDraftTags: Record<string, PendingWorkstreamDraftTag>;
+  readonly clearedDraftTags: ReadonlySet<string>;
   readonly dismissedUpdates: ReadonlySet<string>;
   readonly now: number;
 }
@@ -127,6 +128,7 @@ export const INITIAL_WORKSTREAM_CLIENT_STATE: WorkstreamClientState = {
   sendsByWorkstream: dictionary<readonly WorkstreamSendReceipt[]>(),
   pendingRename: null,
   pendingDraftTags: dictionary<PendingWorkstreamDraftTag>(),
+  clearedDraftTags: new Set(),
   dismissedUpdates: new Set(),
   now: Date.now(),
 };
@@ -175,13 +177,17 @@ export const workstreamPendingDraftTagsAtom = Atom.make((get) => {
   const persisted = AsyncResult.isSuccess(preferences)
     ? (preferences.value.workstreamPendingDraftTags ?? [])
     : [];
-  const mem = get(workstreamStoreAtom).pendingDraftTags;
+  const store = get(workstreamStoreAtom);
+  const mem = store.pendingDraftTags;
+  const cleared = store.clearedDraftTags;
   if (persisted.length === 0) return mem;
   const merged = dictionary<PendingWorkstreamDraftTag>();
   for (const item of persisted) {
     const environmentId = EnvironmentId.make(item.environmentId);
     const threadId = ThreadId.make(item.threadId);
-    merged[threadKey({ environmentId, threadId })] = {
+    const key = threadKey({ environmentId, threadId });
+    if (cleared.has(key)) continue;
+    merged[key] = {
       environmentId,
       threadId,
       workstreamName: item.workstreamName,
@@ -193,43 +199,80 @@ export const workstreamPendingDraftTagsAtom = Atom.make((get) => {
   return merged;
 }).pipe(Atom.withLabel("mobile:mtalk:workstreams-pending-draft-tags"));
 
-function persistPendingDraftTags(tags: Readonly<Record<string, PendingWorkstreamDraftTag>>) {
-  const list = Object.values(tags)
-    .slice(-MAX_PENDING_DRAFT_TAGS)
-    .map((item) => ({
-      environmentId: String(item.environmentId),
-      threadId: String(item.threadId),
-      workstreamName: item.workstreamName,
-    }));
-  void runAtomCommand(
-    appAtomRegistry,
-    saveMobilePreferences,
-    { workstreamPendingDraftTags: list },
-    { reportFailure: false, reportDefect: false },
-  );
-}
-
 export function registerPendingWorkstreamTag(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   workstreamName: string,
 ) {
   const key = threadKey({ environmentId, threadId });
-  const current = appAtomRegistry.get(workstreamPendingDraftTagsAtom);
-  const next = dictionary<PendingWorkstreamDraftTag>(current, {
-    [key]: { environmentId, threadId, workstreamName },
+  const entry = {
+    environmentId: String(environmentId),
+    threadId: String(threadId),
+    workstreamName,
+  };
+  updateWorkstreamStore((s) => {
+    const clearedDraftTags = new Set(s.clearedDraftTags);
+    clearedDraftTags.delete(key);
+    return {
+      pendingDraftTags: dictionary<PendingWorkstreamDraftTag>(s.pendingDraftTags, {
+        [key]: { environmentId, threadId, workstreamName },
+      }),
+      clearedDraftTags,
+    };
   });
-  updateWorkstreamStore({ pendingDraftTags: next });
-  persistPendingDraftTags(next);
+  void runAtomCommand(
+    appAtomRegistry,
+    saveMobilePreferences,
+    {
+      transform: (current) => {
+        const prior = (current.workstreamPendingDraftTags ?? []).filter(
+          (item) =>
+            !(item.environmentId === entry.environmentId && item.threadId === entry.threadId),
+        );
+        return {
+          workstreamPendingDraftTags: [...prior, entry].slice(-MAX_PENDING_DRAFT_TAGS),
+        };
+      },
+    },
+    { reportFailure: false, reportDefect: false },
+  );
 }
 
 export function clearPendingWorkstreamTag(key: string) {
-  const current = appAtomRegistry.get(workstreamPendingDraftTagsAtom);
-  if (current[key] === undefined) return;
-  const next = dictionary<PendingWorkstreamDraftTag>(current);
-  delete next[key];
-  updateWorkstreamStore({ pendingDraftTags: next });
-  persistPendingDraftTags(next);
+  let removed: PendingWorkstreamDraftTag | undefined;
+  updateWorkstreamStore((s) => {
+    const next = dictionary<PendingWorkstreamDraftTag>(s.pendingDraftTags);
+    removed = next[key];
+    delete next[key];
+    const clearedDraftTags = new Set(s.clearedDraftTags);
+    clearedDraftTags.add(key);
+    return { pendingDraftTags: next, clearedDraftTags };
+  });
+  void runAtomCommand(
+    appAtomRegistry,
+    saveMobilePreferences,
+    {
+      transform: (current) => {
+        const prior = current.workstreamPendingDraftTags ?? [];
+        const filtered = prior.filter((item) => {
+          const itemKey = threadKey({
+            environmentId: EnvironmentId.make(item.environmentId),
+            threadId: ThreadId.make(item.threadId),
+          });
+          return (
+            itemKey !== key &&
+            !(
+              removed &&
+              item.environmentId === String(removed.environmentId) &&
+              item.threadId === String(removed.threadId)
+            )
+          );
+        });
+        return { workstreamPendingDraftTags: filtered };
+      },
+    },
+    { reportFailure: false, reportDefect: false },
+  );
 }
 
 export const workstreamDismissedUpdatesAtom = Atom.make((get) => {
