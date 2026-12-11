@@ -1,0 +1,451 @@
+import { useAtomValue } from "@effect/atom-react";
+import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
+import {
+  hubRoutingReasonLabel,
+  normalizeHubRoutingPatterns,
+  previewAccountsFromStates,
+  previewHubRoutingMatches,
+  supportsHubRouting,
+} from "@t3tools/client-runtime/mtalk/usage/hubRouting";
+import type { EnvironmentId, HubRoutingProvider, HubRoutingSnapshot } from "@t3tools/contracts";
+import { T, useGT, useMessages } from "gt-react";
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Switch } from "../../components/ui/switch";
+import { SettingsRow } from "../../components/settings/settingsLayout";
+import { usePrimarySettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { useStableCallback } from "../../hooks/useStableCallback";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { formatDayAwareTimestamp } from "../../timestampFormat";
+import { usageSourceAtoms } from "./state";
+
+function PatternTierEditor({
+  provider,
+  title,
+  patterns,
+  onChange,
+  previewAccounts,
+  disabled,
+}: {
+  readonly provider: HubRoutingProvider;
+  readonly title: string;
+  readonly patterns: readonly string[];
+  readonly onChange: (next: readonly string[]) => void;
+  readonly previewAccounts: ReturnType<typeof previewAccountsFromStates>;
+  readonly disabled: boolean;
+}) {
+  const gt = useGT();
+  const [draft, setDraft] = useState("");
+  const preview = previewHubRoutingMatches(patterns, previewAccounts, provider);
+
+  const add = () => {
+    const next = normalizeHubRoutingPatterns([...patterns, draft]);
+    if (next.length !== patterns.length) {
+      onChange(next);
+    }
+    setDraft("");
+  };
+
+  const move = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= patterns.length) return;
+    const copy = [...patterns];
+    const [item] = copy.splice(index, 1);
+    copy.splice(target, 0, item!);
+    onChange(copy);
+  };
+
+  const remove = (index: number) => {
+    onChange(patterns.filter((_, current) => current !== index));
+  };
+
+  return (
+    <div className="space-y-2 rounded-lg border p-3">
+      <div className="text-xs font-medium">{title}</div>
+      {preview.tiers.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          <T>No tier rules yet. All accounts sort by soonest weekly reset.</T>
+        </p>
+      ) : (
+        <div className="space-y-1.5">
+          {preview.tiers.map((tier, index) => (
+            <div
+              key={`${provider}:${tier.pattern}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-1.5"
+            >
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="text-xs font-mono">{tier.pattern}</div>
+                {tier.matched.length > 0 ? (
+                  <p className="text-3xs text-muted-foreground break-words">
+                    {gt`Matches: ${{ accounts: tier.matched.join(", ") }}`}
+                  </p>
+                ) : (
+                  <p className="text-3xs text-warning">
+                    <T>Matches 0 accounts on this Mac</T>
+                  </p>
+                )}
+              </div>
+              {!disabled ? (
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={gt`Move ${{ pattern: tier.pattern }} up`}
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUpIcon className="size-3" aria-hidden />
+                  </Button>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={gt`Move ${{ pattern: tier.pattern }} down`}
+                    disabled={index === preview.tiers.length - 1}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDownIcon className="size-3" aria-hidden />
+                  </Button>
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={gt`Remove ${{ pattern: tier.pattern }}`}
+                    onClick={() => remove(index)}
+                  >
+                    <Trash2Icon className="size-3" aria-hidden />
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="rounded-md bg-muted/40 px-2.5 py-1.5 text-3xs text-muted-foreground">
+        <span className="font-medium">
+          <T>Other accounts (last):</T>
+        </span>{" "}
+        {preview.unmatched.length > 0 ? preview.unmatched.join(", ") : <T>none</T>}
+      </div>
+      {!disabled ? (
+        <div className="flex gap-2">
+          <Input
+            size="sm"
+            className="flex-1"
+            aria-label={gt`Add ${{ provider: title }} pattern`}
+            placeholder={gt`e.g. mark* or *@hamming.ai`}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && draft.trim()) {
+                event.preventDefault();
+                add();
+              }
+            }}
+          />
+          <Button size="xs" variant="outline" disabled={!draft.trim()} onClick={add}>
+            <PlusIcon className="size-3" aria-hidden />
+            <T>Add tier</T>
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function HubRoutingSettings({
+  environmentId,
+  readOnly,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly readOnly: boolean;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const canManage = useAtomValue(usageSourceAtoms.hubRoutingSave.permissionAtom(environmentId));
+  const loadCmd = useAtomCommand(usageSourceAtoms.hubRoutingGet, { reportFailure: false });
+  const saveCmd = useAtomCommand(usageSourceAtoms.hubRoutingSave, { reportFailure: false });
+  const runCmd = useAtomCommand(usageSourceAtoms.hubRoutingRun, { reportFailure: false });
+  const updateSettings = useUpdateEnvironmentSettings(environmentId);
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const clockMinute = useNowMinute();
+  const nowMs = Date.parse(`${clockMinute}:00Z`);
+
+  const [snapshot, setSnapshot] = useState<HubRoutingSnapshot | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [fableReserve, setFableReserve] = useState(true);
+  const [claudeTiers, setClaudeTiers] = useState<readonly string[]>([]);
+  const [codexTiers, setCodexTiers] = useState<readonly string[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const supported = supportsHubRouting(config);
+
+  const hydrate = useStableCallback((next: HubRoutingSnapshot) => {
+    setSnapshot(next);
+    setEnabled(next.policy.enabled);
+    setFableReserve(next.policy.fableReserve);
+    setClaudeTiers(next.policy.tiers.claude);
+    setCodexTiers(next.policy.tiers.codex);
+    setDirty(false);
+  });
+
+  const load = useStableCallback(async () => {
+    if (!supported) return;
+    const result = await loadCmd({ environmentId, input: undefined });
+    if (result._tag === "Success") {
+      hydrate(result.value);
+      setError(null);
+    } else {
+      setError(usageCommandError(result, m));
+    }
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches hub routing snapshot from the selected server when mounted
+  useEffect(() => {
+    if (!supported) return;
+    void load();
+  }, [supported, load]);
+
+  if (!supported) return null;
+
+  const states = (config?.usageLimitSources ?? []).flatMap((source) =>
+    source.kind === "cliproxy" ? (source.hubAccountStates ?? []) : [],
+  );
+  const previewAccounts = previewAccountsFromStates(states);
+  const editable = !readOnly && canManage && (snapshot?.writable ?? false);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const result = await saveCmd({
+      environmentId,
+      input: {
+        enabled,
+        tiers: {
+          claude: [...normalizeHubRoutingPatterns(claudeTiers)],
+          codex: [...normalizeHubRoutingPatterns(codexTiers)],
+        },
+        fableReserve,
+      },
+    });
+    setBusy(false);
+    if (result._tag === "Success") {
+      hydrate(result.value);
+      setNotice(
+        result.value.source === "fleet"
+          ? gt`Saved to fleet config repo and applied locally.`
+          : gt`Saved locally and applied.`,
+      );
+    } else {
+      setError(usageCommandError(result, m));
+    }
+  };
+
+  const runNow = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const result = await runCmd({ environmentId, input: {} });
+    setBusy(false);
+    if (result._tag === "Success") {
+      setSnapshot(result.value);
+      setNotice(gt`Routing pass completed.`);
+    } else {
+      setError(usageCommandError(result, m));
+    }
+  };
+
+  const togglePause = (paused: boolean) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    updateSettings(
+      { mtalkHubRoutingPaused: paused },
+      {
+        onSaved: () => {
+          setBusy(false);
+          void load();
+        },
+        onFailed: () => {
+          setBusy(false);
+        },
+      },
+    );
+  };
+
+  const formatTime = (iso: string) =>
+    formatDayAwareTimestamp(iso, timestampFormat, nowMs, undefined, m);
+
+  const policySourceLabel =
+    snapshot?.source === "fleet"
+      ? gt`Synced via fleet config repo`
+      : snapshot?.source === "local"
+        ? gt`Saved on this Mac only`
+        : gt`Not configured yet`;
+
+  return (
+    <div className="space-y-3 border-t pt-4">
+      <SettingsRow
+        title={gt`Hub routing priority`}
+        description={
+          <span>
+            {policySourceLabel}
+            {" · "}
+            <T>
+              Orders local CLIProxyAPI accounts by availability, your priority tiers, then soonest
+              weekly reset.
+            </T>
+          </span>
+        }
+        control={
+          <Switch
+            checked={enabled}
+            disabled={!editable || busy}
+            onCheckedChange={(checked) => {
+              setEnabled(checked);
+              setDirty(true);
+            }}
+          />
+        }
+      />
+
+      {snapshot ? (
+        <>
+          <SettingsRow
+            title={gt`Pause routing on this Mac`}
+            description={gt`Stops mTalk from updating priorities here and releases any Fable reservations on local hubs.`}
+            control={
+              <Switch
+                checked={snapshot.paused}
+                disabled={readOnly || !canManage || busy}
+                onCheckedChange={togglePause}
+              />
+            }
+          />
+
+          <SettingsRow
+            title={gt`Reserve Claude logins for Fable at 75% weekly`}
+            description={gt`Keeps Claude accounts at 75%+ weekly use for Fable while another enabled Claude account can serve other models.`}
+            control={
+              <Switch
+                checked={fableReserve}
+                disabled={!editable || busy}
+                onCheckedChange={(checked) => {
+                  setFableReserve(checked);
+                  setDirty(true);
+                }}
+              />
+            }
+          />
+
+          <p className="text-xs text-muted-foreground">
+            <T>
+              Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit
+              avoidance; if every Codex account is at 99%+, fill-first still spends credits on the
+              top account).
+            </T>
+          </p>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <PatternTierEditor
+              provider="claude"
+              title={gt`Claude tiers`}
+              patterns={claudeTiers}
+              onChange={(next) => {
+                setClaudeTiers(next);
+                setDirty(true);
+              }}
+              previewAccounts={previewAccounts}
+              disabled={!editable || busy}
+            />
+            <PatternTierEditor
+              provider="codex"
+              title={gt`Codex tiers`}
+              patterns={codexTiers}
+              onChange={(next) => {
+                setCodexTiers(next);
+                setDirty(true);
+              }}
+              previewAccounts={previewAccounts}
+              disabled={!editable || busy}
+            />
+          </div>
+
+          {!snapshot.writable && snapshot.fleetConnected ? (
+            <p className="text-xs text-muted-foreground">
+              <T>Connect GitHub on this Mac to edit the fleet routing policy.</T>
+            </p>
+          ) : null}
+
+          {error ? (
+            <p role="alert" className="text-xs text-destructive">
+              {error}
+            </p>
+          ) : null}
+          {notice ? (
+            <p role="status" className="text-xs text-muted-foreground">
+              {notice}
+            </p>
+          ) : null}
+
+          {!readOnly && canManage ? (
+            <div className="flex flex-wrap gap-2">
+              <Button size="xs" disabled={!editable || busy || !dirty} onClick={() => void save()}>
+                <T>Save routing policy</T>
+              </Button>
+              {!snapshot.devServerBlocked ? (
+                <Button size="xs" variant="outline" disabled={busy} onClick={() => void runNow()}>
+                  <T>Run routing now</T>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {snapshot.hubs.length > 0 ? (
+            <div className="space-y-1.5">
+              {snapshot.hubs.map((hub) => {
+                const reason = hubRoutingReasonLabel(hub.reason, m);
+                return (
+                  <div
+                    key={hub.sourceId}
+                    className="rounded-lg border px-3 py-2 text-xs space-y-0.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium">{hub.label}</span>
+                      <span className="text-muted-foreground">
+                        {reason ??
+                          (hub.lastRunAt
+                            ? gt`Last run ${{ time: formatTime(hub.lastRunAt) }}`
+                            : gt`Waiting for first pass`)}
+                      </span>
+                    </div>
+                    {hub.appliedPolicySavedAt ? (
+                      <p className="text-3xs text-muted-foreground">
+                        {gt`Policy revision: ${{ time: formatTime(hub.appliedPolicySavedAt) }}`}
+                      </p>
+                    ) : null}
+                    {hub.lastError ? (
+                      <p className="text-3xs text-destructive">{hub.lastError}</p>
+                    ) : null}
+                    {hub.warnings.map((warning) => (
+                      <p key={warning} className="text-3xs text-warning">
+                        {warning}
+                      </p>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}

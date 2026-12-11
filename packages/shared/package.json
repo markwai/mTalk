@@ -24,6 +24,10 @@
       "types": "./src/mtalk/workstreamPlacement.ts",
       "import": "./src/mtalk/workstreamPlacement.ts"
     },
+    "./mtalk/hubRouting": {
+      "types": "./src/mtalk/hubRouting.ts",
+      "import": "./src/mtalk/hubRouting.ts"
+    },
     "./png": {
       "types": "./src/png.ts",
       "import": "./src/png.ts"

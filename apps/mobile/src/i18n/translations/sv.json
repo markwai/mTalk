@@ -270,6 +270,11 @@
   "19f516bedbfd712b": ["Det gick inte att läsa den här tråden via ", ["via"]],
   "7f700cec3baf64a3": [["via"], " kan behöva uppdateras innan den kan läsa länkade trådar."],
   "7e59fcb08a09e02e": ["Länkade miljöer är avstängt på ", ["via"]],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], " är inte längre länkad till ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Länka den igen i Inställningar → Anslutningar på ",
@@ -5802,11 +5807,29 @@
   ],
   "2d5d9e64f883589c": ["Ta bort ändå: väntetiden återkommer till ", ["reset"]],
   "a6ef9390819c1e70": "Ta bort väntetid",
+  "d82bf8f661432ebd": "Not routed here (remote hub)",
+  "a10ef529146e1acf": "Not routed (hub process ownership unverified)",
+  "fab4466ae82a58eb": "Paused on this Mac",
+  "b7b146396f41e9b9": "Hub source disabled",
+  "9dc87ec3d47d9ad1": "Skipped in dev server",
+  "ccc619982e48d0ef": "Hub routing is turned off",
+  "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "3511278d5dd9baa7": "före takten",
   "0917c826a5fdee5a": "i takt",
   "6cd96f5df77bdddd": "under takten",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], " % kvar"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% om ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
+  "37666f923f5c0a7b": ["Per ", ["time"]],
+  "b60b78635bffafaa": ["Per ", ["time"], " · ", ["mac"], " kan inte nås sedan ", ["since"]],
+  "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
+  "d5841ca951e154b3": [
+    "Per ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " har pausat kontrollerna (låst, på batteri eller inaktiv)"
+  ],
   "0bb31efa69b62247": "Visa miljö",
   "f79fceddc0490be3": "Läsa trådar, status, kontrollpunkter och konfiguration.",
   "d4d523fadb7d9297": "Hantera uppgifter",
@@ -6395,6 +6418,14 @@
     " börjar spegla dem från början."
   ],
   "79f17d010439a5a9": "Gör till sökvärd",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6418,6 +6449,7 @@
   "e107903826a07521": "Aldrig synkad",
   "419309f8a00fca56": ["Synkad ", ["synced"]],
   "193f3869a9bd6057": ["Synkad ", ["synced"], " · speglat tillbaka till ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "Sökvärd",
   "6e7873c9631c9b20": [
     "Sökvärd: ",
@@ -6473,6 +6505,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "Ta bort",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6493,6 +6528,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "Ansluter…",
   "54696ff0d5fe1b8e": "Anslut",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6515,6 +6551,7 @@
   ],
   "78a1a02732fc74e8": "Logga ut",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "Punkt",
   "f92b4a0c6d770bb0": "Nästlad punkt",
   "28ea3e1a9f9cf7ad": ["Listobjekt ", ["n"]],
@@ -6971,7 +7008,6 @@
     " för att avregistrera den där."
   ],
   "25ea9413fd563724": "Kunde inte parkoppla med miljön.",
-  "795f6b613f378165": "Ta bort",
   "c90db88f9421b5ae": ["Öppna ", ["account"]],
   "744985ab3a0d1e4e": "Avbryt",
   "819a868b666b7c22": "Ta bort från den här enheten?",
@@ -7115,7 +7151,6 @@
   "8ad66136ad90dd4a": "Saknas",
   "f3eaa973466fdb02": ["Öppna ", ["app"]],
   "f26da703ea1d3843": "Inga prenumerationsgränser tillgängliga.",
-  "37666f923f5c0a7b": ["Per ", ["time"]],
   "49cdbde045bf626b": ["Tryck för att ansluta i ", ["app"]],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -7574,6 +7609,7 @@
     ]
   ],
   "b76bd86598f18228": "Nåbar",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "Inga miljöer anslutna än.",
   "28494052dfb4647a": [
     "Tryck på ",
@@ -13159,16 +13195,22 @@
   "15166c1be00d83be": "Inte tillgänglig",
   "969c6dfdfacd5f51": "Behöver uppmärksamhet",
   "0e36da0aa64af528": [["balance"], " krediter"],
+  "bbad6b4b1e4b0657": "Kept for Fable",
   "cdbc2b213394df54": [["requests"], " förfrågningar · ", ["failures"], " misslyckade"],
+  "80dc9f43cb069120": ["Konto på ", ["macs"]],
   "d33ab425ff18035f": ["Väntar till ", ["time"]],
   "1d1ff1445a04f5c0": ["Hantera i ", ["hub"], " på ", ["mac"]],
   "5defb8d12d593043": "Fullständigt fel",
+  "d84506957044dd87": "Välj en användningsvärd i Inställningar för att spara kontoordningen.",
+  "b7ab751b843ff425": "Återställ ordning",
+  "640ef61ba6165793": ["Ändra ordning på ", ["item"]],
   "bdbedf287b518e53": "Ange som användningsvärd",
   "86e4610e4992f0fb": "Ingen användningsvärd",
   "cdc7a3a82a76aa69": "Ansluten från den här enheten",
   "d9804a767d3ca658": "Inte ansluten från den här enheten",
   "01fc9b053ea83a67": "Användningsvärd",
   "bba2028df2049381": "Inga användningskällor konfigurerade",
+  "8a69b50605f341b7": "Föredragen insamlare; andra anslutna Mac-datorer tar över när den inte är tillgänglig.",
   "99dc2bc33b72657d": "Konton",
   "c7030296f01d2d14": ["Logga in som ", ["account"], "."],
   "433f2748fe544122": ["Väntar på ", ["provider"], "-inloggning. Upphör ", ["time"], "."],
@@ -13179,9 +13221,16 @@
   "dc3538d9ffd6a1f1": "Stänga av kontot?",
   "688280f8a1e75025": "Stäng av",
   "f10249027e25d81c": ["Konton i ", ["hub"]],
+  "dcbd71ce769c33c2": "Run routing now",
+  "069652bc1fe584b3": ["Last run ", ["time"]],
+  "5d91deb6e6c5cb88": "Ready",
+  "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
   "564c1e888336c98c": "Lägg till Claude-konto",
   "335b7b0a7fd097e5": "Lägg till Codex-konto",
   "e07f9354e39abd91": ["En ", ["provider"], "-inloggning väntar i ", ["hub"], "."],
+  "79e1e315bf9af111": ["Priority ", ["priority"]],
+  "0c95ad47d09ce414": ["Tier: ", ["tier"]],
+  "ea86390a27cd7d7f": "Other accounts",
   "b95f8cd60503ad77": ["Logga in igen som ", ["name"]],
   "e0ba31a8b02bd1a8": "Slå på",
   "45cb3e35e8555473": ["Aktivera ", ["name"]],
@@ -13192,11 +13241,39 @@
   "9b30b6b3bf211947": "Det gick inte att öppna eller kopiera länken. Markera den och kopiera den till webbläsaren.",
   "f4c9ed38c1d2b868": "Läser in konton…",
   "82c52733fc5f40dc": "Skrivskyddat. Kontohantering kräver behörighet att hantera leverantörer och ändra inställningar.",
+  "6af67a8df6c5e3e2": "Routing",
   "7545d3b2e504c7ff": "Den här hubben har inga konton än.",
   "8e73b883d41d4102": "Av",
   "d02d3885b7326a98": "På",
+  "7a196b06d993c894": "Kept for Fable (non-Fable models route elsewhere)",
   "9f84e9e4766dd3b5": "Anges i hubbens konfiguration",
   "4a35b53ac244b6f8": "Hanteras inte från mTalk",
+  "cf6a9d19804b5af2": "Up",
+  "d16bd38dfaba7cbf": "Down",
+  "77466fb3e83edd26": ["Matches: ", ["accounts"]],
+  "de1ac003fcf0c7ca": ["Other accounts (last): ", ["accounts"]],
+  "33f26ea7b031bbfb": "none",
+  "3a28fcfc80aacd12": ["Add ", ["provider"], " pattern"],
+  "8085247040cb1eef": "e.g. mark* or *@hamming.ai",
+  "936c9f9cdae5c3b3": "Add tier",
+  "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
+  "2b53541f3703cb39": "Saved locally and applied.",
+  "946bbc4ea3a0fc28": "Routing pass completed.",
+  "55734b64a986c11e": "Synced via fleet config repo",
+  "5e2b9aa7731e10fc": "Saved on this Mac only",
+  "81a272f676d2482d": "Not configured yet",
+  "6e8cd32cebbde641": "Claude tiers",
+  "5ae9f37ecc78c55d": "Codex tiers",
+  "346c97dc569be883": "Save routing policy",
+  "e0252ce3f9d8228e": "Waiting for first pass",
+  "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
+  "c880d0b9db7b50a1": "Matches 0 accounts on this Mac",
+  "65627697e643097f": "Hub routing priority",
+  "c942e2fc7800619d": "Pause routing on this Mac",
+  "9ff3d579e3c0dbbc": "Releases Fable keeps and pauses priority writes on this Mac.",
+  "c0cd2ea6033bbc82": "Reserve Claude logins for Fable at 75% weekly",
+  "0b38a379f788cd2a": "Keeps Claude accounts at 75%+ weekly for Fable while another account can serve other models.",
+  "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
   "cf9990d66f9f32b4": [
     "Användningsvärden ",
     {
@@ -13204,6 +13281,21 @@
       "v": "v"
     },
     " är inte ansluten från den här enheten."
+  ],
+  "467835d8037c5995": [
+    "Användningsvärden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " har ännu ingen insamlad ögonblicksbild. Direkta avläsningar visas."
+  ],
+  "a4865eb9cdfdeced": [
+    "Föredragen användningsvärd: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1642687e3e11a1b4": "Söker efter hubbar…",
   "78c569fedb7aa961": "Ta bort användningskälla?",
@@ -13411,7 +13503,6 @@
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Vad ska agenten göra varje gång?",
   "3c6e7b02cb4c62de": "Prompt",
-  "640ef61ba6165793": ["Ändra ordning på ", ["item"]],
   "cad1b4daa85f3b10": "Filtrera miljöer och projekt i inställningar",
   "2cc08647bf57a097": [
     [
@@ -13717,53 +13808,5 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "dd0d13afb0d894f2": [["label"], " återställdes ", ["time"], ", inte läst sedan dess"],
-  "0124224f61475edb": ["Per ", ["time"], " · ", ["mac"], " är inte ansluten"],
-  "d5841ca951e154b3": [
-    "Per ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " har pausat kontrollerna (låst, på batteri eller inaktiv)"
-  ],
-  "b60b78635bffafaa": ["Per ", ["time"], " · ", ["mac"], " kan inte nås sedan ", ["since"]],
-  "80dc9f43cb069120": ["Konto på ", ["macs"]],
-  "8a69b50605f341b7": "Föredragen insamlare; andra anslutna Mac-datorer tar över när den inte är tillgänglig.",
-  "a4865eb9cdfdeced": [
-    "Föredragen användningsvärd: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "467835d8037c5995": [
-    "Användningsvärden ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " har ännu ingen insamlad ögonblicksbild. Direkta avläsningar visas."
-  ],
-  "b7ab751b843ff425": "Återställ ordning",
-  "d84506957044dd87": "Välj en användningsvärd i Inställningar för att spara kontoordningen.",
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "5d462a08a1760132": "Use automatic search host?",
-  "ffd6a3dd72655ae9": [
-    "If another Mac is chosen automatically, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
-  "e5cbc395206aaa33": "Use automatic",
-  "41c6d3ee349648fe": "Search host (automatic)",
-  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
-  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
-  "f0d321812ac7d718": "Removing…",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
-  "ff1ac38dcb16dfd4": "Linked via fleet"
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

@@ -45,6 +45,12 @@ it("parses macOS owners per process and only for addresses reachable through IPv
     expect(macListenerOwners(row(address), 8317)).toEqual([1000]);
   for (const address of ["[::1]:8317", "192.0.2.1:8317", "127.0.0.1:8318"])
     expect(macListenerOwners(row(address), 8317)).toBeUndefined();
+  expect(macListenerOwners(row("[::1]:8317"), 8317, { includeIpv6: true })).toEqual([1000]);
+  expect(
+    linuxListenerOwners([table("00000000000000000000000001000000", "1000")], 8317, {
+      includeIpv6: true,
+    }),
+  ).toEqual([1000]);
   expect(macListenerOwners(row("[::1]:8317", "2000") + row("127.0.0.1:8317"), 8317)).toEqual([
     1000,
   ]);

@@ -110,6 +110,9 @@ function AccountRow({
         {state?.creditBalance ? (
           <Text className="text-xs text-foreground-muted">{gt`${{ balance: formatUsageNumber(state.creditBalance, locale) }} credits`}</Text>
         ) : null}
+        {state?.keptForFable ? (
+          <Text className="text-xs text-warning-foreground">{gt`Kept for Fable`}</Text>
+        ) : null}
       </View>
       {state && (state.success !== undefined || state.failed !== undefined) ? (
         <Text className="text-xs tabular-nums text-foreground-muted">{gt`${{ requests: formatUsageNumber((state.success ?? 0) + (state.failed ?? 0), locale) }} requests · ${{ failures: formatUsageNumber(state.failed ?? 0, locale) }} failed`}</Text>

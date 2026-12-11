@@ -27,6 +27,7 @@ import {
 } from "./baseSchemas.ts";
 import { canonicalJsonDigest } from "./canonicalDigest.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
+import { HubRoutingPolicy } from "./mtalk/usage/hubRouting.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
 import { containsSecretReference, SettingsSecretValue } from "./settingsSecretValue.ts";
@@ -1730,6 +1731,10 @@ export const ServerSettings = Schema.Struct({
   ),
   // User-chosen ids preserve rows across edits; undecodable entries round-trip untouched.
   mtalkUsageOwnAgySignIn: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  mtalkHubRoutingPaused: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  mtalkHubRoutingLocalPolicy: Schema.NullOr(HubRoutingPolicy).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   usageLimitSources: Schema.Record(UsageLimitSourceId, UsageLimitSourceConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
@@ -2377,6 +2382,8 @@ export const ServerSettingsPatch = Schema.Struct({
   providerInstances: Schema.optionalKey(Schema.Record(ProviderInstanceId, ProviderInstanceConfig)),
   // Merge per source to avoid racing other edits; null removes an entry.
   mtalkUsageOwnAgySignIn: Schema.optionalKey(Schema.Boolean),
+  mtalkHubRoutingPaused: Schema.optionalKey(Schema.Boolean),
+  mtalkHubRoutingLocalPolicy: Schema.optionalKey(Schema.NullOr(HubRoutingPolicy)),
   usageLimitSources: Schema.optionalKey(
     Schema.Record(UsageLimitSourceId, Schema.NullOr(UsageLimitSourceConfig)),
   ),
@@ -2432,7 +2439,12 @@ export function requiredScopesForServerSettingsPatch(
   let changesAccess = false;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    if (key === "mtalkUsageOwnAgySignIn") changesSettings = true;
+    if (
+      key === "mtalkUsageOwnAgySignIn" ||
+      key === "mtalkHubRoutingPaused" ||
+      key === "mtalkHubRoutingLocalPolicy"
+    )
+      changesSettings = true;
     if (key === "requireConnectDeviceApproval" || key === "enablePreviewTunnel") {
       changesAccess = true;
     } else if (
@@ -2440,6 +2452,8 @@ export function requiredScopesForServerSettingsPatch(
       key === "providerInstances" ||
       key === "usageLimitSources" ||
       key === "mtalkUsageOwnAgySignIn" ||
+      key === "mtalkHubRoutingPaused" ||
+      key === "mtalkHubRoutingLocalPolicy" ||
       key === "textGenerators" ||
       key === "secretProviders" ||
       // A server is a command T3 runs for every agent, like a provider binary.

@@ -7,9 +7,14 @@ import type {
   HubAccount,
   HubAccountsCommand,
   HubAccountsSnapshot,
+  HubRoutingSnapshot,
   HubSignIn,
   UsageLimitSourceId,
 } from "@t3tools/contracts";
+import {
+  hubRoutingReasonLabel,
+  supportsHubRouting,
+} from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import {
   hubAccountConfirmation,
   hubAccountDetails,
@@ -168,10 +173,15 @@ export function HubAccountsScreen({
   const { environmentId, sourceId } = route.params;
   const gt = useGT();
   const m = useMessages();
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const routingSupported = supportsHubRouting(config);
   const canManage = useAtomValue(usageSourceAtoms.accountCommand.permissionAtom(environmentId));
   const read = useAtomCommand(usageSourceAtoms.accounts, { reportFailure: false });
   const command = useAtomCommand(usageSourceAtoms.accountCommand, { reportFailure: false });
+  const readRouting = useAtomCommand(usageSourceAtoms.hubRoutingGet, { reportFailure: false });
+  const runRouting = useAtomCommand(usageSourceAtoms.hubRoutingRun, { reportFailure: false });
   const [snapshot, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
+  const [routingSnapshot, setRoutingSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const pollingRef = useRef(false);
   const formatTime = useMessageTimeFormatter();
@@ -181,13 +191,19 @@ export function HubAccountsScreen({
   const [notice, setNotice] = useState<string | null>(null);
   const now = useNowMinuteMs();
   const load = useStableCallback(async () => {
-    const result = await read({ environmentId, input: { sourceId } });
+    const [result, routingResult] = await Promise.all([
+      read({ environmentId, input: { sourceId } }),
+      routingSupported ? readRouting({ environmentId, input: undefined }) : Promise.resolve(null),
+    ]);
     setError(usageCommandError(result, m));
     setBlocked(result._tag !== "Success");
     if (result._tag === "Success") {
       setPollError(null);
       setSnapshot(result.value);
       setNotice(result.value.notice ?? null);
+    }
+    if (routingResult && routingResult._tag === "Success") {
+      setRoutingSnapshot(routingResult.value);
     }
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the selected hub's live account list when its native route opens
@@ -255,6 +271,22 @@ export function HubAccountsScreen({
       ],
     );
   };
+  const hubRoutingStatus = routingSnapshot?.hubs.find((hub) => hub.sourceId === sourceId);
+  const routingAccountById = new Map(
+    (hubRoutingStatus?.accounts ?? []).map((entry) => [entry.id, entry]),
+  );
+  const triggerRoutingNow = async () => {
+    setBusy(true);
+    setError(null);
+    const result = await runRouting({ environmentId, input: { sourceId } });
+    setBusy(false);
+    if (result._tag === "Success") {
+      setRoutingSnapshot(result.value);
+      await load();
+    } else {
+      setError(usageCommandError(result, m));
+    }
+  };
   return (
     <SettingsScreen title={gt`Hub accounts`}>
       <ScreenScrollView
@@ -290,7 +322,43 @@ export function HubAccountsScreen({
             </T>
           </Text>
         ) : null}
-        <Button label={gt`Refresh`} tone="text" disabled={busy} onPress={() => void load()} />
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Button label={gt`Refresh`} tone="text" disabled={busy} onPress={() => void load()} />
+          {canManage && routingSupported && hubRoutingStatus?.eligible ? (
+            <Button
+              label={gt`Run routing now`}
+              tone="text"
+              disabled={busy}
+              onPress={() => void triggerRoutingNow()}
+            />
+          ) : null}
+        </View>
+        {hubRoutingStatus ? (
+          <View className="gap-0.5 rounded-xl bg-grouped-card p-3">
+            <Text className="text-xs font-t3-medium text-foreground">
+              <T>Routing</T>
+            </Text>
+            <Text className="text-3xs text-foreground-muted">
+              {hubRoutingReasonLabel(hubRoutingStatus.reason, m) ??
+                (hubRoutingStatus.lastRunAt
+                  ? gt`Last run ${{ time: formatTime(hubRoutingStatus.lastRunAt, now) }}`
+                  : gt`Ready`)}
+            </Text>
+            {hubRoutingStatus.appliedPolicySavedAt ? (
+              <Text className="text-3xs text-foreground-muted">
+                {gt`Policy revision: ${{ time: formatTime(hubRoutingStatus.appliedPolicySavedAt, now) }}`}
+              </Text>
+            ) : null}
+            {hubRoutingStatus.lastError ? (
+              <Text className="text-3xs text-danger-foreground">{hubRoutingStatus.lastError}</Text>
+            ) : null}
+            {hubRoutingStatus.warnings.map((warning) => (
+              <Text key={warning} className="text-3xs text-warning-foreground">
+                {warning}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         {snapshot ? (
           <>
             {canManage && !blocked ? (
@@ -349,7 +417,22 @@ export function HubAccountsScreen({
                 </Text>
                 <Text className="text-xs text-foreground-muted">
                   {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
+                  {account.state
+                    ? ` · ${gt`Priority ${{ priority: account.state.priority }}`}`
+                    : ""}
+                  {routingAccountById.get(account.id)
+                    ? ` · ${
+                        routingAccountById.get(account.id)!.matchedTier
+                          ? gt`Tier: ${{ tier: routingAccountById.get(account.id)!.matchedTier! }}`
+                          : gt`Other accounts`
+                      }`
+                    : ""}
                 </Text>
+                {routingAccountById.get(account.id)?.keptForFable || account.state?.keptForFable ? (
+                  <Text className="text-xs text-warning-foreground">
+                    <T>Kept for Fable (non-Fable models route elsewhere)</T>
+                  </Text>
+                ) : null}
                 {hubCooldownCurrent(account, now) ? (
                   <Text className="text-xs text-foreground-muted">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</Text>
                 ) : null}

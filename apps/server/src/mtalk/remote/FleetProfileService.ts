@@ -53,7 +53,9 @@ import * as Stream from "effect/Stream";
 import {
   type EnvironmentId,
   type FleetSearchHostChoice,
+  type HubRoutingPolicy,
   type UsageHostChoice,
+  decodeHubRoutingPolicy,
   decodeUsageHostChoice,
 } from "@t3tools/contracts";
 import type { UsageHostReport } from "../usage/hostConfigStream.ts";
@@ -63,6 +65,11 @@ import {
   saveHostFile,
   usageHostRecord,
 } from "../usage/hostFile.ts";
+import {
+  newerHubRoutingPolicy,
+  readHubRoutingFile,
+  saveHubRoutingFile,
+} from "../usage/hubRoutingFile.ts";
 
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
@@ -84,6 +91,7 @@ const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 interface PersistedMtalkProfileState {
   readonly usageHost: UsageHostChoice | null;
   readonly searchHost: FleetSearchHostChoice | null;
+  readonly hubRoutingPolicy: HubRoutingPolicy | null;
   readonly githubClientId: string | null;
   readonly githubAppSlug: string | null;
   readonly ownerGithubId: number | null;
@@ -108,6 +116,7 @@ interface PersistedMtalkProfileState {
 const DEFAULT_PROFILE_STATE = (): PersistedMtalkProfileState => ({
   usageHost: null,
   searchHost: null,
+  hubRoutingPolicy: null,
   githubClientId:
     process.env.MTALK_GITHUB_CLIENT_ID?.trim() || readBundledBuildInfo().githubClientId || null,
   githubAppSlug: process.env.MTALK_GITHUB_APP_SLUG?.trim() || null,
@@ -134,6 +143,7 @@ function readProfileStateSync(profilePath: string): PersistedMtalkProfileState {
     return {
       usageHost: Option.getOrNull(decodeUsageHostChoice(raw.usageHost)),
       searchHost: Option.getOrNull(decodeUsageHostChoice(raw.searchHost)),
+      hubRoutingPolicy: Option.getOrNull(decodeHubRoutingPolicy(raw.hubRoutingPolicy)),
       githubClientId:
         typeof raw.githubClientId === "string" && raw.githubClientId.trim()
           ? raw.githubClientId.trim()
@@ -275,9 +285,20 @@ export interface FleetSearchHostView {
   readonly environments: ReadonlyArray<MtalkPublishedEnvironment>;
 }
 
+export interface HubRoutingFleetReport {
+  readonly policy: HubRoutingPolicy | null;
+  readonly fleetConnected: boolean;
+  readonly writable: boolean;
+}
+
 export interface FleetProfileServiceShape {
   readonly usageHostState: Effect.Effect<UsageHostReport>;
   readonly usageHostChanges: Stream.Stream<UsageHostReport>;
+  readonly hubRoutingState: Effect.Effect<HubRoutingFleetReport>;
+  readonly hubRoutingChanges: Stream.Stream<HubRoutingFleetReport>;
+  readonly saveHubRoutingPolicy: (
+    policy: HubRoutingPolicy,
+  ) => Effect.Effect<HubRoutingPolicy, MtalkRemoteError>;
   readonly setUsageHost: (
     environmentId: EnvironmentId | null,
   ) => Effect.Effect<UsageHostChoice, MtalkRemoteError>;
@@ -635,9 +656,10 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
             }
           }
 
-          const [usageHost, initialSearchHost] = await Promise.all([
+          const [usageHost, initialSearchHost, hubRoutingPolicy] = await Promise.all([
             readHostFile("usage", repoRef),
             readHostFile("search", repoRef),
+            readHubRoutingFile(repoRef),
           ]);
           let searchHost = initialSearchHost;
 
@@ -684,6 +706,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
             localRemoved,
             usageHost,
             searchHost,
+            hubRoutingPolicy,
             error: null,
           };
         },
@@ -761,6 +784,10 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
           searchHost: newerHostChoice(
             prevSameRepo ? prev.searchHost : null,
             synced.searchHost ?? null,
+          ),
+          hubRoutingPolicy: newerHubRoutingPolicy(
+            prevSameRepo ? prev.hubRoutingPolicy : null,
+            synced.hubRoutingPolicy ?? null,
           ),
           searchHostSyncedFor: synced.selectedRepo.fullName,
           removedFromFleet: prev.removedFromFleet || localRemoved,
@@ -897,6 +924,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         ...prev,
         usageHost: sameRepo ? prev.usageHost : null,
         searchHost: sameRepo ? prev.searchHost : null,
+        hubRoutingPolicy: sameRepo ? prev.hubRoutingPolicy : null,
         // Even switching back to a repo read before needs a fresh read of its search-host.json.
         searchHostSyncedFor: sameRepo ? prev.searchHostSyncedFor : null,
         githubClientId:
@@ -966,6 +994,33 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       ...prev,
       [key]: newerHostChoice(prev[key], saved),
       ...(kind === "search" ? { searchHostSyncedFor: state.configRepo!.fullName } : {}),
+      lastSyncError: null,
+    }));
+    return saved;
+  });
+
+  const saveHubRoutingPolicy: FleetProfileServiceShape["saveHubRoutingPolicy"] = Effect.fn(
+    "FleetProfileService.saveHubRoutingPolicy",
+  )(function* (policy) {
+    const accessToken = yield* getValidAccessToken();
+    const state = yield* SubscriptionRef.get(stateRef);
+    if (!accessToken || !state.configRepo) {
+      return yield* new MtalkRemoteError({
+        message: "Sign in to GitHub and select a config repository first.",
+      });
+    }
+    const saved = yield* Effect.tryPromise({
+      try: () =>
+        saveHubRoutingFile(
+          { accessToken, owner: state.configRepo!.owner, repo: state.configRepo!.repo },
+          policy,
+        ),
+      catch: (cause) =>
+        new MtalkRemoteError({ message: cause instanceof Error ? cause.message : String(cause) }),
+    });
+    yield* persistState((prev) => ({
+      ...prev,
+      hubRoutingPolicy: newerHubRoutingPolicy(prev.hubRoutingPolicy, saved),
       lastSyncError: null,
     }));
     return saved;
@@ -1137,6 +1192,7 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         ...prev,
         usageHost: null,
         searchHost: null,
+        hubRoutingPolicy: null,
         ownerGithubId: null,
         ownerLogin: null,
         configRepo: null,
@@ -1380,6 +1436,44 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       ),
       Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
     ),
+    hubRoutingState: SubscriptionRef.get(stateRef).pipe(
+      Effect.flatMap((state) =>
+        readStoredTokens().pipe(
+          Effect.map((tokens): HubRoutingFleetReport => {
+            const fleetConnected =
+              tokens !== null &&
+              state.ownerGithubId !== null &&
+              state.configRepo !== null &&
+              !state.removedFromFleet;
+            return {
+              policy: fleetConnected ? state.hubRoutingPolicy : null,
+              fleetConnected,
+              writable: fleetConnected,
+            };
+          }),
+        ),
+      ),
+    ),
+    hubRoutingChanges: SubscriptionRef.changes(stateRef).pipe(
+      Stream.mapEffect((state) =>
+        readStoredTokens().pipe(
+          Effect.map((tokens): HubRoutingFleetReport => {
+            const fleetConnected =
+              tokens !== null &&
+              state.ownerGithubId !== null &&
+              state.configRepo !== null &&
+              !state.removedFromFleet;
+            return {
+              policy: fleetConnected ? state.hubRoutingPolicy : null,
+              fleetConnected,
+              writable: fleetConnected,
+            };
+          }),
+        ),
+      ),
+      Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+    ),
+    saveHubRoutingPolicy,
   });
 });
 

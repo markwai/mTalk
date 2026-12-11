@@ -280,6 +280,11 @@
     " braucht möglicherweise ein Update, bevor es verknüpfte Threads lesen kann."
   ],
   "7e59fcb08a09e02e": ["Verknüpfte Umgebungen ist auf ", ["via"], " deaktiviert"],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], " ist nicht mehr mit ", ["label"], " verknüpft"],
   "3a6f11d4be6c0bfe": [
     "Verknüpfe es erneut in den Einstellungen → Verbindungen von ",
@@ -5889,11 +5894,37 @@
   ],
   "2d5d9e64f883589c": ["Trotzdem aufheben: erneute Abklingzeit bis ", ["reset"]],
   "a6ef9390819c1e70": "Abklingzeit aufheben",
+  "d82bf8f661432ebd": "Not routed here (remote hub)",
+  "a10ef529146e1acf": "Not routed (hub process ownership unverified)",
+  "fab4466ae82a58eb": "Paused on this Mac",
+  "b7b146396f41e9b9": "Hub source disabled",
+  "9dc87ec3d47d9ad1": "Skipped in dev server",
+  "ccc619982e48d0ef": "Hub routing is turned off",
+  "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "3511278d5dd9baa7": "über dem Tempo",
   "0917c826a5fdee5a": "im Tempo",
   "6cd96f5df77bdddd": "unter dem Tempo",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], " % übrig"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% in ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " zurückgesetzt um ", ["time"], ", seitdem nicht gelesen"],
+  "37666f923f5c0a7b": ["Stand ", ["time"]],
+  "b60b78635bffafaa": [
+    "Stand ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " seit ",
+    ["since"],
+    " nicht erreichbar"
+  ],
+  "0124224f61475edb": ["Stand ", ["time"], " · ", ["mac"], " ist nicht verbunden"],
+  "d5841ca951e154b3": [
+    "Stand ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " hat die Prüfung pausiert (gesperrt, im Akkubetrieb oder inaktiv)"
+  ],
   "0bb31efa69b62247": "Umgebung ansehen",
   "f79fceddc0490be3": "Threads, Status, Checkpoints und Konfiguration lesen.",
   "d4d523fadb7d9297": "Aufgaben steuern",
@@ -6492,6 +6523,14 @@
     " spiegelt sie von Anfang an neu."
   ],
   "79f17d010439a5a9": "Zum Suchhost machen",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6515,6 +6554,7 @@
   "e107903826a07521": "Nie synchronisiert",
   "419309f8a00fca56": ["Synchronisiert ", ["synced"]],
   "193f3869a9bd6057": ["Synchronisiert ", ["synced"], " · gespiegelt zurück bis ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "Suchhost",
   "6e7873c9631c9b20": [
     "Suchhost: ",
@@ -6575,6 +6615,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "Entfernen",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6595,6 +6638,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "Wird verbunden…",
   "54696ff0d5fe1b8e": "Verbinden",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6617,6 +6661,7 @@
   ],
   "78a1a02732fc74e8": "Abmelden",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "Aufzählungspunkt",
   "f92b4a0c6d770bb0": "Verschachtelter Aufzählungspunkt",
   "28ea3e1a9f9cf7ad": ["Listenelement ", ["n"]],
@@ -7073,7 +7118,6 @@
     "."
   ],
   "25ea9413fd563724": "Kopplung mit der Umgebung fehlgeschlagen.",
-  "795f6b613f378165": "Entfernen",
   "c90db88f9421b5ae": [["account"], " öffnen"],
   "744985ab3a0d1e4e": "Abbrechen",
   "819a868b666b7c22": "Von diesem Gerät entfernen?",
@@ -7223,7 +7267,6 @@
   "8ad66136ad90dd4a": "k. A.",
   "f3eaa973466fdb02": [["app"], " öffnen"],
   "f26da703ea1d3843": "Keine Abonnementlimits verfügbar.",
-  "37666f923f5c0a7b": ["Stand ", ["time"]],
   "49cdbde045bf626b": ["Tippen, um in ", ["app"], " zu verbinden"],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -7692,6 +7735,7 @@
     ]
   ],
   "b76bd86598f18228": "Erreichbar",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "Noch keine Umgebungen verbunden.",
   "28494052dfb4647a": [
     "Tippe auf ",
@@ -13331,16 +13375,22 @@
   "15166c1be00d83be": "Nicht verfügbar",
   "969c6dfdfacd5f51": "Erfordert Aufmerksamkeit",
   "0e36da0aa64af528": [["balance"], " Credits"],
+  "bbad6b4b1e4b0657": "Kept for Fable",
   "cdbc2b213394df54": [["requests"], " Anfragen · ", ["failures"], " fehlgeschlagen"],
+  "80dc9f43cb069120": ["Konto auf ", ["macs"]],
   "d33ab425ff18035f": ["Abkühlphase bis ", ["time"]],
   "1d1ff1445a04f5c0": ["In ", ["hub"], " auf ", ["mac"], " verwalten"],
   "5defb8d12d593043": "Vollständiger Fehler",
+  "d84506957044dd87": "Wähle in den Einstellungen einen Nutzungshost, um eine Kontoreihenfolge zu speichern.",
+  "b7ab751b843ff425": "Reihenfolge zurücksetzen",
+  "640ef61ba6165793": [["item"], " neu anordnen"],
   "bdbedf287b518e53": "Als Nutzungshost festlegen",
   "86e4610e4992f0fb": "Kein Nutzungshost",
   "cdc7a3a82a76aa69": "Von diesem Gerät verbunden",
   "d9804a767d3ca658": "Von diesem Gerät nicht verbunden",
   "01fc9b053ea83a67": "Nutzungshost",
   "bba2028df2049381": "Keine Nutzungsquellen eingerichtet",
+  "8a69b50605f341b7": "Bevorzugter Sammler; bei Nichterreichbarkeit übernehmen andere verbundene Macs.",
   "99dc2bc33b72657d": "Konten",
   "c7030296f01d2d14": ["Melde dich an als ", ["account"], "."],
   "433f2748fe544122": ["Warte auf ", ["provider"], "-Anmeldung. Läuft um ", ["time"], " ab."],
@@ -13351,9 +13401,16 @@
   "dc3538d9ffd6a1f1": "Konto ausschalten?",
   "688280f8a1e75025": "Ausschalten",
   "f10249027e25d81c": ["Konten in ", ["hub"]],
+  "dcbd71ce769c33c2": "Run routing now",
+  "069652bc1fe584b3": ["Last run ", ["time"]],
+  "5d91deb6e6c5cb88": "Ready",
+  "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
   "564c1e888336c98c": "Claude-Konto hinzufügen",
   "335b7b0a7fd097e5": "Codex-Konto hinzufügen",
   "e07f9354e39abd91": ["Eine ", ["provider"], "-Anmeldung wartet in ", ["hub"], "."],
+  "79e1e315bf9af111": ["Priority ", ["priority"]],
+  "0c95ad47d09ce414": ["Tier: ", ["tier"]],
+  "ea86390a27cd7d7f": "Other accounts",
   "b95f8cd60503ad77": ["Erneut anmelden für ", ["name"]],
   "e0ba31a8b02bd1a8": "Einschalten",
   "45cb3e35e8555473": ["Aktivieren: ", ["name"]],
@@ -13364,11 +13421,39 @@
   "9b30b6b3bf211947": "Der Link konnte nicht geöffnet oder kopiert werden. Markiere ihn und kopiere ihn in deinen Browser.",
   "f4c9ed38c1d2b868": "Konten werden geladen…",
   "82c52733fc5f40dc": "Nur Lesen. Die Kontoverwaltung erfordert Rechte zum Verwalten von Anbietern und Ändern von Einstellungen.",
+  "6af67a8df6c5e3e2": "Routing",
   "7545d3b2e504c7ff": "Dieser Hub hat noch keine Konten.",
   "8e73b883d41d4102": "Aus",
   "d02d3885b7326a98": "Ein",
+  "7a196b06d993c894": "Kept for Fable (non-Fable models route elsewhere)",
   "9f84e9e4766dd3b5": "In der Hub-Konfiguration festgelegt",
   "4a35b53ac244b6f8": "Nicht über mTalk verwaltet",
+  "cf6a9d19804b5af2": "Up",
+  "d16bd38dfaba7cbf": "Down",
+  "77466fb3e83edd26": ["Matches: ", ["accounts"]],
+  "de1ac003fcf0c7ca": ["Other accounts (last): ", ["accounts"]],
+  "33f26ea7b031bbfb": "none",
+  "3a28fcfc80aacd12": ["Add ", ["provider"], " pattern"],
+  "8085247040cb1eef": "e.g. mark* or *@hamming.ai",
+  "936c9f9cdae5c3b3": "Add tier",
+  "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
+  "2b53541f3703cb39": "Saved locally and applied.",
+  "946bbc4ea3a0fc28": "Routing pass completed.",
+  "55734b64a986c11e": "Synced via fleet config repo",
+  "5e2b9aa7731e10fc": "Saved on this Mac only",
+  "81a272f676d2482d": "Not configured yet",
+  "6e8cd32cebbde641": "Claude tiers",
+  "5ae9f37ecc78c55d": "Codex tiers",
+  "346c97dc569be883": "Save routing policy",
+  "e0252ce3f9d8228e": "Waiting for first pass",
+  "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
+  "c880d0b9db7b50a1": "Matches 0 accounts on this Mac",
+  "65627697e643097f": "Hub routing priority",
+  "c942e2fc7800619d": "Pause routing on this Mac",
+  "9ff3d579e3c0dbbc": "Releases Fable keeps and pauses priority writes on this Mac.",
+  "c0cd2ea6033bbc82": "Reserve Claude logins for Fable at 75% weekly",
+  "0b38a379f788cd2a": "Keeps Claude accounts at 75%+ weekly for Fable while another account can serve other models.",
+  "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
   "cf9990d66f9f32b4": [
     "Nutzungshost ",
     {
@@ -13376,6 +13461,21 @@
       "v": "v"
     },
     " ist von diesem Gerät nicht verbunden."
+  ],
+  "467835d8037c5995": [
+    "Nutzungshost ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " hat noch keine gesammelten Daten. Direkte Messwerte werden angezeigt."
+  ],
+  "a4865eb9cdfdeced": [
+    "Bevorzugter Nutzungshost: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1642687e3e11a1b4": "Suche nach Hubs…",
   "78c569fedb7aa961": "Nutzungsquelle entfernen?",
@@ -13587,7 +13687,6 @@
   "86d681e02962bb29": "Prompt",
   "386970de589b9a12": "Was soll der Agent jedes Mal tun?",
   "3c6e7b02cb4c62de": "Prompt",
-  "640ef61ba6165793": [["item"], " neu anordnen"],
   "cad1b4daa85f3b10": "Umgebungen und Projekte der Einstellungen filtern",
   "2cc08647bf57a097": [
     [
@@ -13896,61 +13995,5 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "dd0d13afb0d894f2": [["label"], " zurückgesetzt um ", ["time"], ", seitdem nicht gelesen"],
-  "0124224f61475edb": ["Stand ", ["time"], " · ", ["mac"], " ist nicht verbunden"],
-  "d5841ca951e154b3": [
-    "Stand ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " hat die Prüfung pausiert (gesperrt, im Akkubetrieb oder inaktiv)"
-  ],
-  "b60b78635bffafaa": [
-    "Stand ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " seit ",
-    ["since"],
-    " nicht erreichbar"
-  ],
-  "80dc9f43cb069120": ["Konto auf ", ["macs"]],
-  "8a69b50605f341b7": "Bevorzugter Sammler; bei Nichterreichbarkeit übernehmen andere verbundene Macs.",
-  "a4865eb9cdfdeced": [
-    "Bevorzugter Nutzungshost: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "467835d8037c5995": [
-    "Nutzungshost ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " hat noch keine gesammelten Daten. Direkte Messwerte werden angezeigt."
-  ],
-  "b7ab751b843ff425": "Reihenfolge zurücksetzen",
-  "d84506957044dd87": "Wähle in den Einstellungen einen Nutzungshost, um eine Kontoreihenfolge zu speichern.",
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "5d462a08a1760132": "Use automatic search host?",
-  "ffd6a3dd72655ae9": [
-    "If another Mac is chosen automatically, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
-  "e5cbc395206aaa33": "Use automatic",
-  "41c6d3ee349648fe": "Search host (automatic)",
-  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
-  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
-  "f0d321812ac7d718": "Removing…",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
-  "ff1ac38dcb16dfd4": "Linked via fleet"
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
 }

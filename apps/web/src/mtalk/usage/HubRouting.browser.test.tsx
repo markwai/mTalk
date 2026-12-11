@@ -1,0 +1,164 @@
+import "~/index.css";
+import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+import { EnvironmentId, UsageLimitSourceId, type HubRoutingSnapshot } from "@t3tools/contracts";
+import { render } from "../../../test/render";
+import { HubRoutingSettings } from "./HubRouting";
+import { usageSourceAtoms } from "./state";
+
+const ENV_ID = EnvironmentId.make("env-test-1");
+const SOURCE_ID = UsageLimitSourceId.make("cliproxy-127.0.0.1-8318");
+
+const mock = vi.hoisted(() => ({
+  snapshot: null as HubRoutingSnapshot | null,
+  savedInputs: [] as unknown[],
+  ranInputs: [] as unknown[],
+}));
+
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: unknown) => {
+    if (atom === "config") {
+      return {
+        mtalkHubRouting: true,
+        usageLimitSources: [
+          {
+            id: SOURCE_ID,
+            kind: "cliproxy",
+            label: "Claude hub",
+            checkedAt: "2026-12-10T20:00:00.000Z",
+            accounts: [],
+            hubAccountStates: [
+              {
+                id: "mark.json",
+                driver: "claudeAgent",
+                email: "markw90@gmail.com",
+                disabled: false,
+                priority: 1000,
+                unavailable: false,
+                windows: [],
+              },
+              {
+                id: "dev.json",
+                driver: "claudeAgent",
+                email: "dev1@hamming.ai",
+                disabled: false,
+                priority: 990,
+                unavailable: false,
+                windows: [],
+              },
+            ],
+          },
+        ],
+      };
+    }
+    return true;
+  },
+}));
+
+vi.mock("../../state/server", () => ({
+  serverEnvironment: {
+    configValueAtom: () => "config",
+  },
+}));
+
+vi.mock("../../state/environments", () => ({
+  usePrimaryEnvironmentId: () => ENV_ID,
+  usePrimaryEnvironment: () => ({ environmentId: ENV_ID, label: "Mac" }),
+}));
+
+vi.mock("../../hooks/useSettings", () => ({
+  usePrimarySettings: () => "24-hour",
+  usePrimarySettingsAvailable: () => true,
+  useUpdateEnvironmentSettings: () => vi.fn(),
+}));
+
+vi.mock("../../hooks/useNowMinute", () => ({
+  useNowMinute: () => "2026-12-10T20:05",
+}));
+
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: (command: unknown) => {
+    if (command === usageSourceAtoms.hubRoutingGet) {
+      return async () => ({ _tag: "Success" as const, value: mock.snapshot! });
+    }
+    if (command === usageSourceAtoms.hubRoutingSave) {
+      return async (args: { input: unknown }) => {
+        mock.savedInputs.push(args.input);
+        const input = args.input as HubRoutingSnapshot["policy"];
+        mock.snapshot = {
+          ...mock.snapshot!,
+          source: "fleet",
+          policy: {
+            version: 1,
+            enabled: input.enabled,
+            tiers: input.tiers,
+            fableReserve: input.fableReserve,
+            savedAt: "2026-12-10T20:06:00.000Z",
+          },
+        };
+        return { _tag: "Success" as const, value: mock.snapshot };
+      };
+    }
+    return async (args: { input: unknown }) => {
+      mock.ranInputs.push(args.input);
+      return { _tag: "Success" as const, value: mock.snapshot! };
+    };
+  },
+}));
+
+it("renders tier match preview, warns on zero-match patterns, and saves routing policy", async () => {
+  mock.savedInputs = [];
+  mock.ranInputs = [];
+  mock.snapshot = {
+    policy: {
+      version: 1,
+      enabled: true,
+      tiers: { claude: ["mark*"], codex: [] },
+      fableReserve: true,
+      savedAt: "2026-12-10T20:00:00.000Z",
+    },
+    source: "fleet",
+    fleetConnected: true,
+    writable: true,
+    paused: false,
+    devServerBlocked: false,
+    hubs: [
+      {
+        sourceId: SOURCE_ID,
+        label: "Claude hub",
+        url: "http://127.0.0.1:8318",
+        eligible: true,
+        lastRunAt: "2026-12-10T20:01:00.000Z",
+        appliedPolicySavedAt: "2026-12-10T20:00:00.000Z",
+        warnings: [],
+        accounts: [],
+      },
+    ],
+  };
+
+  await using _screen = await render(
+    <HubRoutingSettings environmentId={ENV_ID} readOnly={false} />,
+  );
+
+  await expect.element(page.getByText("Matches: markw90@gmail.com")).toBeVisible();
+  await expect.element(page.getByText(/dev1@hamming\.ai/)).toBeVisible();
+
+  const claudeInput = page.getByLabelText("Add Claude tiers pattern");
+  await claudeInput.fill("typo*");
+  await page.getByRole("button", { name: "Add tier" }).first().click();
+
+  await expect.element(page.getByText("Matches 0 accounts on this Mac")).toBeVisible();
+
+  await page.getByRole("button", { name: "Save routing policy" }).click();
+  await expect
+    .element(page.getByText("Saved to fleet config repo and applied locally."))
+    .toBeVisible();
+
+  expect(mock.savedInputs).toEqual([
+    {
+      enabled: true,
+      tiers: { claude: ["mark*", "typo*"], codex: [] },
+      fableReserve: true,
+    },
+  ]);
+});

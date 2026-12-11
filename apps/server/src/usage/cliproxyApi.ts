@@ -48,6 +48,7 @@ const AuthFile = Schema.Struct({
   id: Schema.String,
   auth_index: Schema.String,
   name: Schema.optional(Schema.String),
+  path: Schema.optional(Schema.String),
   source: Schema.optional(Schema.String),
   runtime_only: Schema.optional(Schema.Boolean),
   oauth_provider: Schema.optional(Schema.String),
@@ -419,9 +420,19 @@ const HUB_PROVIDERS = new Map<string, HubProvider>([
               ]
             : [],
         );
+        const weeklyAll = (usage.limits ?? []).find(
+          (limit) =>
+            limit.kind === "weekly_all" &&
+            typeof limit.percent === "number" &&
+            typeof limit.resets_at === "string" &&
+            limit.resets_at.length > 0,
+        );
+        const sevenDay = weeklyAll
+          ? { utilization: weeklyAll.percent!, resets_at: weeklyAll.resets_at! }
+          : (usage.seven_day ?? null);
         const rateLimits = {
           five_hour: usage.five_hour ?? null,
-          seven_day: usage.seven_day ?? null,
+          seven_day: sevenDay,
           model_scoped,
           spend: usage.spend,
           extra_usage: usage.extra_usage ?? null,
@@ -837,6 +848,26 @@ export const makeCliproxyApi = Effect.gen(function* () {
       { name, disabled },
       { method: "PATCH", v8, accounts: true },
     );
+  const setAccountFields = (
+    hub: CliproxyHub,
+    name: string,
+    fields: {
+      readonly priority?: number | undefined;
+      readonly excluded_models?: readonly string[] | null | undefined;
+    },
+  ) =>
+    management(
+      hub,
+      "auth-files/fields",
+      {
+        name,
+        ...(fields.priority !== undefined ? { priority: fields.priority } : {}),
+        ...(fields.excluded_models !== undefined
+          ? { excluded_models: fields.excluded_models }
+          : {}),
+      },
+      { method: "PATCH", accounts: true },
+    );
   const remove = (hub: CliproxyHub, name: string, v8: boolean) =>
     management(
       hub,
@@ -889,11 +920,13 @@ export const makeCliproxyApi = Effect.gen(function* () {
     );
   return {
     clearRefused,
+    authFiles,
     readAccounts,
     consume,
     cooldowns,
     accountFiles,
     setDisabled,
+    setAccountFields,
     remove,
     clearCooldown,
     startSignIn,

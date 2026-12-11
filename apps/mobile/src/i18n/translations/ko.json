@@ -244,6 +244,11 @@
   "19f516bedbfd712b": [["via"], "을(를) 통해 이 스레드를 읽지 못했습니다"],
   "7f700cec3baf64a3": ["연결된 스레드를 읽으려면 ", ["via"], "을(를) 업데이트해야 할 수 있습니다."],
   "7e59fcb08a09e02e": [["via"], "에서 연결된 환경이 꺼져 있습니다"],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], "이(가) 더 이상 ", ["label"], "에 연결되어 있지 않습니다"],
   "3a6f11d4be6c0bfe": [
     "여기에서 스레드를 읽으려면 ",
@@ -5419,11 +5424,29 @@
   ],
   "2d5d9e64f883589c": ["계속 해제: ", ["reset"], "까지 다시 대기 상태가 됩니다"],
   "a6ef9390819c1e70": "대기 시간 해제",
+  "d82bf8f661432ebd": "Not routed here (remote hub)",
+  "a10ef529146e1acf": "Not routed (hub process ownership unverified)",
+  "fab4466ae82a58eb": "Paused on this Mac",
+  "b7b146396f41e9b9": "Hub source disabled",
+  "9dc87ec3d47d9ad1": "Skipped in dev server",
+  "ccc619982e48d0ef": "Hub routing is turned off",
+  "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "3511278d5dd9baa7": "속도 초과",
   "0917c826a5fdee5a": "속도 적정",
   "6cd96f5df77bdddd": "속도 여유",
   "2e9a6585b67178ab": [["label"], ": ", ["remaining"], "% 남음"],
   "ed3d33ec5b19a162": [["duration"], " 후 +", ["percent"], "%"],
+  "dd0d13afb0d894f2": [["label"], " ", ["time"], "에 초기화됨, 이후 읽지 않음"],
+  "37666f923f5c0a7b": [["time"], " 기준"],
+  "b60b78635bffafaa": [["time"], " 기준 · ", ["mac"], "에 ", ["since"], "부터 연결할 수 없음"],
+  "0124224f61475edb": [["time"], " 기준", " · ", ["mac"], " 연결 안 됨"],
+  "d5841ca951e154b3": [
+    ["time"],
+    " 기준",
+    " · ",
+    ["mac"],
+    " 확인 일시 중지됨(잠김, 배터리 사용 중 또는 유휴 상태)"
+  ],
   "0bb31efa69b62247": "환경 보기",
   "f79fceddc0490be3": "스레드, 상태, 체크포인트, 구성을 읽습니다.",
   "d4d523fadb7d9297": "작업 운영",
@@ -5992,6 +6015,14 @@
     "이(가) 처음부터 미러링을 시작합니다."
   ],
   "79f17d010439a5a9": "검색 호스트로 설정",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -6013,6 +6044,7 @@
   "e107903826a07521": "동기화한 적 없음",
   "419309f8a00fca56": ["동기화 ", ["synced"]],
   "193f3869a9bd6057": ["동기화 ", ["synced"], " · ", ["since"], "까지 거슬러 미러링"],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "검색 호스트",
   "6e7873c9631c9b20": [
     "검색 호스트: ",
@@ -6063,6 +6095,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "제거",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -6083,6 +6118,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "연결 중…",
   "54696ff0d5fe1b8e": "연결",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -6105,6 +6141,7 @@
   ],
   "78a1a02732fc74e8": "로그아웃",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "글머리 기호",
   "f92b4a0c6d770bb0": "중첩된 글머리 기호",
   "28ea3e1a9f9cf7ad": ["목록 항목 ", ["n"]],
@@ -6474,7 +6511,6 @@
     "을(를) 사용하세요."
   ],
   "25ea9413fd563724": "환경과 페어링하지 못했습니다.",
-  "795f6b613f378165": "제거",
   "c90db88f9421b5ae": [["account"], " 열기"],
   "744985ab3a0d1e4e": "취소",
   "819a868b666b7c22": "이 기기에서 제거할까요?",
@@ -6613,7 +6649,6 @@
   "8ad66136ad90dd4a": "해당 없음",
   "f3eaa973466fdb02": [["app"], " 열기"],
   "f26da703ea1d3843": "사용 가능한 구독 한도가 없습니다.",
-  "37666f923f5c0a7b": [["time"], " 기준"],
   "49cdbde045bf626b": [["app"], "에서 탭하여 연결"],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -7052,6 +7087,7 @@
     ]
   ],
   "b76bd86598f18228": "연결 가능",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "아직 연결된 환경이 없습니다.",
   "28494052dfb4647a": [
     {
@@ -12455,16 +12491,22 @@
   "15166c1be00d83be": "사용 불가",
   "969c6dfdfacd5f51": "확인 필요",
   "0e36da0aa64af528": [["balance"], " 크레딧"],
+  "bbad6b4b1e4b0657": "Kept for Fable",
   "cdbc2b213394df54": ["요청 ", ["requests"], "개 · 실패 ", ["failures"], "개"],
+  "80dc9f43cb069120": ["계정이 있는 Mac: ", ["macs"]],
   "d33ab425ff18035f": [["time"], "까지 대기 중"],
   "1d1ff1445a04f5c0": [["mac"], "의 ", ["hub"], "에서 관리"],
   "5defb8d12d593043": "전체 오류",
+  "d84506957044dd87": "계정 순서를 저장하려면 설정에서 사용량 호스트를 선택하세요.",
+  "b7ab751b843ff425": "순서 초기화",
+  "640ef61ba6165793": [["item"], " 순서 변경"],
   "bdbedf287b518e53": "사용량 호스트로 설정",
   "86e4610e4992f0fb": "사용량 호스트 없음",
   "cdc7a3a82a76aa69": "이 기기에서 연결됨",
   "d9804a767d3ca658": "이 기기에서 연결되지 않음",
   "01fc9b053ea83a67": "사용량 호스트",
   "bba2028df2049381": "설정된 사용량 소스 없음",
+  "8a69b50605f341b7": "우선 수집 Mac입니다. 사용할 수 없으면 연결된 다른 Mac이 대신합니다.",
   "99dc2bc33b72657d": "계정",
   "c7030296f01d2d14": [["account"], "(으)로 로그인하세요."],
   "433f2748fe544122": [["provider"], " 로그인 대기 중. ", ["time"], "에 만료됩니다."],
@@ -12475,9 +12517,16 @@
   "dc3538d9ffd6a1f1": "계정을 끌까요?",
   "688280f8a1e75025": "끄기",
   "f10249027e25d81c": [["hub"], "의 계정"],
+  "dcbd71ce769c33c2": "Run routing now",
+  "069652bc1fe584b3": ["Last run ", ["time"]],
+  "5d91deb6e6c5cb88": "Ready",
+  "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
   "564c1e888336c98c": "Claude 계정 추가",
   "335b7b0a7fd097e5": "Codex 계정 추가",
   "e07f9354e39abd91": [["hub"], "에서 ", ["provider"], " 로그인이 대기 중입니다."],
+  "79e1e315bf9af111": ["Priority ", ["priority"]],
+  "0c95ad47d09ce414": ["Tier: ", ["tier"]],
+  "ea86390a27cd7d7f": "Other accounts",
   "b95f8cd60503ad77": ["다시 로그인: ", ["name"]],
   "e0ba31a8b02bd1a8": "켜기",
   "45cb3e35e8555473": ["켜기: ", ["name"]],
@@ -12488,11 +12537,39 @@
   "9b30b6b3bf211947": "링크를 열거나 복사하지 못했습니다. 선택하여 브라우저에 복사하세요.",
   "f4c9ed38c1d2b868": "계정 불러오는 중…",
   "82c52733fc5f40dc": "읽기 전용입니다. 계정 관리에는 제공업체 관리 및 설정 변경 권한이 필요합니다.",
+  "6af67a8df6c5e3e2": "Routing",
   "7545d3b2e504c7ff": "이 허브에는 아직 계정이 없습니다.",
   "8e73b883d41d4102": "꺼짐",
   "d02d3885b7326a98": "켜짐",
+  "7a196b06d993c894": "Kept for Fable (non-Fable models route elsewhere)",
   "9f84e9e4766dd3b5": "허브 설정에서 관리",
   "4a35b53ac244b6f8": "mTalk에서 관리하지 않음",
+  "cf6a9d19804b5af2": "Up",
+  "d16bd38dfaba7cbf": "Down",
+  "77466fb3e83edd26": ["Matches: ", ["accounts"]],
+  "de1ac003fcf0c7ca": ["Other accounts (last): ", ["accounts"]],
+  "33f26ea7b031bbfb": "none",
+  "3a28fcfc80aacd12": ["Add ", ["provider"], " pattern"],
+  "8085247040cb1eef": "e.g. mark* or *@hamming.ai",
+  "936c9f9cdae5c3b3": "Add tier",
+  "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
+  "2b53541f3703cb39": "Saved locally and applied.",
+  "946bbc4ea3a0fc28": "Routing pass completed.",
+  "55734b64a986c11e": "Synced via fleet config repo",
+  "5e2b9aa7731e10fc": "Saved on this Mac only",
+  "81a272f676d2482d": "Not configured yet",
+  "6e8cd32cebbde641": "Claude tiers",
+  "5ae9f37ecc78c55d": "Codex tiers",
+  "346c97dc569be883": "Save routing policy",
+  "e0252ce3f9d8228e": "Waiting for first pass",
+  "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
+  "c880d0b9db7b50a1": "Matches 0 accounts on this Mac",
+  "65627697e643097f": "Hub routing priority",
+  "c942e2fc7800619d": "Pause routing on this Mac",
+  "9ff3d579e3c0dbbc": "Releases Fable keeps and pauses priority writes on this Mac.",
+  "c0cd2ea6033bbc82": "Reserve Claude logins for Fable at 75% weekly",
+  "0b38a379f788cd2a": "Keeps Claude accounts at 75%+ weekly for Fable while another account can serve other models.",
+  "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
   "cf9990d66f9f32b4": [
     "사용량 호스트 ",
     {
@@ -12500,6 +12577,21 @@
       "v": "v"
     },
     "에 이 기기에서 연결되어 있지 않습니다."
+  ],
+  "467835d8037c5995": [
+    "사용량 호스트 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "에 아직 수집된 스냅샷이 없습니다. 직접 읽은 값을 표시합니다."
+  ],
+  "a4865eb9cdfdeced": [
+    "우선 사용량 호스트: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1642687e3e11a1b4": "허브를 찾는 중…",
   "78c569fedb7aa961": "사용량 소스를 삭제할까요?",
@@ -12704,7 +12796,6 @@
   "86d681e02962bb29": "프롬프트",
   "386970de589b9a12": "매번 에이전트가 무엇을 해야 하나요?",
   "3c6e7b02cb4c62de": "프롬프트",
-  "640ef61ba6165793": [["item"], " 순서 변경"],
   "cad1b4daa85f3b10": "설정 환경 및 프로젝트 필터",
   "2cc08647bf57a097": [
     [
@@ -13004,53 +13095,5 @@
   "729aee320c60dae6": "모두 숨기기",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "채팅의 도구 호출",
-  "8d545d54c0a9e950": "에이전트가 실행하는 명령, 편집, 검색을 숨깁니다. 성공한 항목 숨기기는 실패를 남겨 둡니다. Zen은 최종 답변만 표시합니다. 승인, 질문, 오류는 항상 표시됩니다.",
-  "dd0d13afb0d894f2": [["label"], " ", ["time"], "에 초기화됨, 이후 읽지 않음"],
-  "0124224f61475edb": [["time"], " 기준", " · ", ["mac"], " 연결 안 됨"],
-  "d5841ca951e154b3": [
-    ["time"],
-    " 기준",
-    " · ",
-    ["mac"],
-    " 확인 일시 중지됨(잠김, 배터리 사용 중 또는 유휴 상태)"
-  ],
-  "b60b78635bffafaa": [["time"], " 기준 · ", ["mac"], "에 ", ["since"], "부터 연결할 수 없음"],
-  "80dc9f43cb069120": ["계정이 있는 Mac: ", ["macs"]],
-  "8a69b50605f341b7": "우선 수집 Mac입니다. 사용할 수 없으면 연결된 다른 Mac이 대신합니다.",
-  "a4865eb9cdfdeced": [
-    "우선 사용량 호스트: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "467835d8037c5995": [
-    "사용량 호스트 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "에 아직 수집된 스냅샷이 없습니다. 직접 읽은 값을 표시합니다."
-  ],
-  "b7ab751b843ff425": "순서 초기화",
-  "d84506957044dd87": "계정 순서를 저장하려면 설정에서 사용량 호스트를 선택하세요.",
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "5d462a08a1760132": "Use automatic search host?",
-  "ffd6a3dd72655ae9": [
-    "If another Mac is chosen automatically, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
-  "e5cbc395206aaa33": "Use automatic",
-  "41c6d3ee349648fe": "Search host (automatic)",
-  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
-  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
-  "f0d321812ac7d718": "Removing…",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
-  "ff1ac38dcb16dfd4": "Linked via fleet"
+  "8d545d54c0a9e950": "에이전트가 실행하는 명령, 편집, 검색을 숨깁니다. 성공한 항목 숨기기는 실패를 남겨 둡니다. Zen은 최종 답변만 표시합니다. 승인, 질문, 오류는 항상 표시됩니다."
 }

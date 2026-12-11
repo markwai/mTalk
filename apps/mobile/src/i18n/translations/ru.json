@@ -272,6 +272,11 @@
   "19f516bedbfd712b": ["Не удалось прочитать этот тред через ", ["via"]],
   "7f700cec3baf64a3": ["Возможно, ", ["via"], " нужно обновить, чтобы читать привязанные треды."],
   "7e59fcb08a09e02e": ["Привязанные окружения отключены на ", ["via"]],
+  "9d70fca19b71e7c2": [
+    "Turn on \"Fleet links on this Mac\" in ",
+    ["via"],
+    "'s Settings → Environments to read threads on the machines it links to."
+  ],
   "8c390d604223f58f": [["via"], " больше не связан с ", ["label"]],
   "3a6f11d4be6c0bfe": [
     "Свяжите заново в разделе «Настройки → Подключения» на ",
@@ -6471,11 +6476,29 @@
   ],
   "2d5d9e64f883589c": ["Всё равно снять: пауза возобновится до ", ["reset"]],
   "a6ef9390819c1e70": "Снять паузу",
+  "d82bf8f661432ebd": "Not routed here (remote hub)",
+  "a10ef529146e1acf": "Not routed (hub process ownership unverified)",
+  "fab4466ae82a58eb": "Paused on this Mac",
+  "b7b146396f41e9b9": "Hub source disabled",
+  "9dc87ec3d47d9ad1": "Skipped in dev server",
+  "ccc619982e48d0ef": "Hub routing is turned off",
+  "1d2760f48f7b747e": "Managed via another entry for the same hub",
   "3511278d5dd9baa7": "опережение темпа",
   "0917c826a5fdee5a": "в темпе",
   "6cd96f5df77bdddd": "ниже темпа",
   "2e9a6585b67178ab": [["label"], ": осталось ", ["remaining"], "%"],
   "ed3d33ec5b19a162": ["+", ["percent"], "% через ", ["duration"]],
+  "dd0d13afb0d894f2": [["label"], " сброшен в ", ["time"], ", с тех пор не проверялся"],
+  "37666f923f5c0a7b": ["На ", ["time"]],
+  "b60b78635bffafaa": ["На ", ["time"], " · ", ["mac"], " недоступен с ", ["since"]],
+  "0124224f61475edb": ["На ", ["time"], " · ", ["mac"], " не подключён"],
+  "d5841ca951e154b3": [
+    "На ",
+    ["time"],
+    " · ",
+    ["mac"],
+    " приостановил проверки (заблокирован, работает от батареи или простаивает)"
+  ],
   "0bb31efa69b62247": "Просмотр окружения",
   "f79fceddc0490be3": "Чтение тредов, статуса, контрольных точек и конфигурации.",
   "d4d523fadb7d9297": "Управление задачами",
@@ -7088,6 +7111,14 @@
     " начнёт зеркалировать их с начала."
   ],
   "79f17d010439a5a9": "Сделать хостом поиска",
+  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
+  "5d462a08a1760132": "Use automatic search host?",
+  "ffd6a3dd72655ae9": [
+    "If another Mac is chosen automatically, ",
+    ["host"],
+    " stops mirroring the other Macs and drops what it mirrored."
+  ],
+  "e5cbc395206aaa33": "Use automatic",
   "4493c5d8db8854c5": [
     [
       "count",
@@ -7115,6 +7146,7 @@
   "e107903826a07521": "Ни разу не синхронизирован",
   "419309f8a00fca56": ["Синхронизация ", ["synced"]],
   "193f3869a9bd6057": ["Синхронизация ", ["synced"], " · зеркало с ", ["since"]],
+  "41c6d3ee349648fe": "Search host (automatic)",
   "45d7da3c3cd7b7bd": "Хост поиска",
   "6e7873c9631c9b20": [
     "Хост поиска: ",
@@ -7175,6 +7207,9 @@
   "19a8609b972a4852": ["No ", ["repo"], " repository installed for this GitHub App yet."],
   "05d71b757bbcfd5e": "GitHub sign-in expired.",
   "6c8d552ff2eb1e51": "GitHub sign-in was denied.",
+  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
+  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
+  "795f6b613f378165": "Удалить",
   "3690ca112f3d2e42": ["No endpoints published for ", ["label"], "."],
   "bcec195b968831a6": "mTalk Mobile",
   "9d81f915b7b0bdfc": ["Could not reach ", ["label"], "."],
@@ -7195,6 +7230,7 @@
   "9c75ae23f1b323d3": "No endpoints",
   "2972f2817ea47c52": "Подключение…",
   "54696ff0d5fe1b8e": "Подключить",
+  "f0d321812ac7d718": "Removing…",
   "438699a7e0ef251b": "Sign in with GitHub",
   "c070b1def98bd11c": [
     "Connect once to your private ",
@@ -7217,6 +7253,7 @@
   ],
   "78a1a02732fc74e8": "Выйти",
   "f1dcc8b635cc45f1": "No fleet machines published yet. Sign in with GitHub on a Mac to publish its endpoints automatically.",
+  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
   "5c096da59920f00f": "Маркер списка",
   "f92b4a0c6d770bb0": "Вложенный маркер списка",
   "28ea3e1a9f9cf7ad": ["Элемент списка ", ["n"]],
@@ -7685,7 +7722,6 @@
     "."
   ],
   "25ea9413fd563724": "Не удалось выполнить сопряжение с окружением.",
-  "795f6b613f378165": "Удалить",
   "c90db88f9421b5ae": ["Открыть ", ["account"]],
   "744985ab3a0d1e4e": "Отмена",
   "819a868b666b7c22": "Удалить с этого устройства?",
@@ -7853,7 +7889,6 @@
   "8ad66136ad90dd4a": "Н/Д",
   "f3eaa973466fdb02": ["Открыть ", ["app"]],
   "f26da703ea1d3843": "Лимиты подписки недоступны.",
-  "37666f923f5c0a7b": ["На ", ["time"]],
   "49cdbde045bf626b": ["Нажмите, чтобы подключиться в ", ["app"]],
   "d42409c87096a45e": [["provider"], ". ", ["detail"], "."],
   "a59773556d560c4a": [
@@ -8338,6 +8373,7 @@
     ]
   ],
   "b76bd86598f18228": "Доступно",
+  "ff1ac38dcb16dfd4": "Linked via fleet",
   "4c6b2d924da2c94d": "Пока нет подключённых окружений.",
   "28494052dfb4647a": [
     "Нажмите ",
@@ -14150,16 +14186,22 @@
   "15166c1be00d83be": "Недоступно",
   "969c6dfdfacd5f51": "Требует внимания",
   "0e36da0aa64af528": [["balance"], " кредитов"],
+  "bbad6b4b1e4b0657": "Kept for Fable",
   "cdbc2b213394df54": ["Запросов: ", ["requests"], " · сбоев: ", ["failures"]],
+  "80dc9f43cb069120": ["Аккаунт на ", ["macs"]],
   "d33ab425ff18035f": ["Ожидание до ", ["time"]],
   "1d1ff1445a04f5c0": ["Управлять в ", ["hub"], " на ", ["mac"]],
   "5defb8d12d593043": "Полный текст ошибки",
+  "d84506957044dd87": "Выберите хост статистики в настройках, чтобы сохранить порядок аккаунтов.",
+  "b7ab751b843ff425": "Сбросить порядок",
+  "640ef61ba6165793": ["Переместить ", ["item"]],
   "bdbedf287b518e53": "Назначить хостом статистики",
   "86e4610e4992f0fb": "Без хоста статистики",
   "cdc7a3a82a76aa69": "Подключено с этого устройства",
   "d9804a767d3ca658": "Не подключено с этого устройства",
   "01fc9b053ea83a67": "Хост статистики",
   "bba2028df2049381": "Источники статистики не настроены",
+  "8a69b50605f341b7": "Предпочтительный сборщик; если он недоступен, его заменяют другие подключённые Mac.",
   "99dc2bc33b72657d": "Аккаунты",
   "c7030296f01d2d14": ["Войдите как ", ["account"], "."],
   "433f2748fe544122": ["Ожидание входа в ", ["provider"], ". Истекает в ", ["time"], "."],
@@ -14170,9 +14212,16 @@
   "dc3538d9ffd6a1f1": "Выключить аккаунт?",
   "688280f8a1e75025": "Выключить",
   "f10249027e25d81c": ["Аккаунты в ", ["hub"]],
+  "dcbd71ce769c33c2": "Run routing now",
+  "069652bc1fe584b3": ["Last run ", ["time"]],
+  "5d91deb6e6c5cb88": "Ready",
+  "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
   "564c1e888336c98c": "Добавить аккаунт Claude",
   "335b7b0a7fd097e5": "Добавить аккаунт Codex",
   "e07f9354e39abd91": ["Вход в ", ["provider"], " ожидает в ", ["hub"], "."],
+  "79e1e315bf9af111": ["Priority ", ["priority"]],
+  "0c95ad47d09ce414": ["Tier: ", ["tier"]],
+  "ea86390a27cd7d7f": "Other accounts",
   "b95f8cd60503ad77": ["Войти снова как ", ["name"]],
   "e0ba31a8b02bd1a8": "Включить",
   "45cb3e35e8555473": ["Включить ", ["name"]],
@@ -14183,11 +14232,39 @@
   "9b30b6b3bf211947": "Не удалось открыть или скопировать ссылку. Выделите её и скопируйте в браузер.",
   "f4c9ed38c1d2b868": "Загрузка аккаунтов…",
   "82c52733fc5f40dc": "Только чтение. Для управления аккаунтами нужны права управления провайдерами и изменения настроек.",
+  "6af67a8df6c5e3e2": "Routing",
   "7545d3b2e504c7ff": "В этом хабе пока нет аккаунтов.",
   "8e73b883d41d4102": "Выключен",
   "d02d3885b7326a98": "Включён",
+  "7a196b06d993c894": "Kept for Fable (non-Fable models route elsewhere)",
   "9f84e9e4766dd3b5": "Задаётся в настройках хаба",
   "4a35b53ac244b6f8": "Не управляется из mTalk",
+  "cf6a9d19804b5af2": "Up",
+  "d16bd38dfaba7cbf": "Down",
+  "77466fb3e83edd26": ["Matches: ", ["accounts"]],
+  "de1ac003fcf0c7ca": ["Other accounts (last): ", ["accounts"]],
+  "33f26ea7b031bbfb": "none",
+  "3a28fcfc80aacd12": ["Add ", ["provider"], " pattern"],
+  "8085247040cb1eef": "e.g. mark* or *@hamming.ai",
+  "936c9f9cdae5c3b3": "Add tier",
+  "8e72f14d06451bca": "Saved to fleet config repo and applied locally.",
+  "2b53541f3703cb39": "Saved locally and applied.",
+  "946bbc4ea3a0fc28": "Routing pass completed.",
+  "55734b64a986c11e": "Synced via fleet config repo",
+  "5e2b9aa7731e10fc": "Saved on this Mac only",
+  "81a272f676d2482d": "Not configured yet",
+  "6e8cd32cebbde641": "Claude tiers",
+  "5ae9f37ecc78c55d": "Codex tiers",
+  "346c97dc569be883": "Save routing policy",
+  "e0252ce3f9d8228e": "Waiting for first pass",
+  "0c075f911bd820ee": "No tier rules yet. All accounts sort by soonest weekly reset.",
+  "c880d0b9db7b50a1": "Matches 0 accounts on this Mac",
+  "65627697e643097f": "Hub routing priority",
+  "c942e2fc7800619d": "Pause routing on this Mac",
+  "9ff3d579e3c0dbbc": "Releases Fable keeps and pauses priority writes on this Mac.",
+  "c0cd2ea6033bbc82": "Reserve Claude logins for Fable at 75% weekly",
+  "0b38a379f788cd2a": "Keeps Claude accounts at 75%+ weekly for Fable while another account can serve other models.",
+  "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
   "cf9990d66f9f32b4": [
     "Хост статистики ",
     {
@@ -14195,6 +14272,21 @@
       "v": "v"
     },
     " не подключён с этого устройства."
+  ],
+  "467835d8037c5995": [
+    "У хоста статистики ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ещё нет собранного снимка. Показаны прямые показания."
+  ],
+  "a4865eb9cdfdeced": [
+    "Предпочтительный хост статистики: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1642687e3e11a1b4": "Поиск хабов…",
   "78c569fedb7aa961": "Удалить источник данных об использовании?",
@@ -14406,7 +14498,6 @@
   "86d681e02962bb29": "Промпт",
   "386970de589b9a12": "Что агент должен делать каждый раз?",
   "3c6e7b02cb4c62de": "Промпт",
-  "640ef61ba6165793": ["Переместить ", ["item"]],
   "cad1b4daa85f3b10": "Фильтр окружений и проектов в настройках",
   "2cc08647bf57a097": [
     [
@@ -14723,53 +14814,5 @@
   "729aee320c60dae6": "Скрывать все",
   "85e05be6a9ae3c23": "Дзен",
   "9ef3a733ac26bb62": "Вызовы инструментов в чате",
-  "8d545d54c0a9e950": "Скрывать команды, правки и поиски, которые выполняют агенты. «Скрывать успешные» оставляет ошибки. «Дзен» показывает только итоговые ответы. Запросы подтверждения, вопросы и ошибки показываются всегда.",
-  "dd0d13afb0d894f2": [["label"], " сброшен в ", ["time"], ", с тех пор не проверялся"],
-  "0124224f61475edb": ["На ", ["time"], " · ", ["mac"], " не подключён"],
-  "d5841ca951e154b3": [
-    "На ",
-    ["time"],
-    " · ",
-    ["mac"],
-    " приостановил проверки (заблокирован, работает от батареи или простаивает)"
-  ],
-  "b60b78635bffafaa": ["На ", ["time"], " · ", ["mac"], " недоступен с ", ["since"]],
-  "80dc9f43cb069120": ["Аккаунт на ", ["macs"]],
-  "8a69b50605f341b7": "Предпочтительный сборщик; если он недоступен, его заменяют другие подключённые Mac.",
-  "a4865eb9cdfdeced": [
-    "Предпочтительный хост статистики: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "467835d8037c5995": [
-    "У хоста статистики ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ещё нет собранного снимка. Показаны прямые показания."
-  ],
-  "b7ab751b843ff425": "Сбросить порядок",
-  "d84506957044dd87": "Выберите хост статистики в настройках, чтобы сохранить порядок аккаунтов.",
-  "9d70fca19b71e7c2": [
-    "Turn on \"Fleet links on this Mac\" in ",
-    ["via"],
-    "'s Settings → Environments to read threads on the machines it links to."
-  ],
-  "4d9da1b6102b3ddf": [["host"], " (automatic)"],
-  "5d462a08a1760132": "Use automatic search host?",
-  "ffd6a3dd72655ae9": [
-    "If another Mac is chosen automatically, ",
-    ["host"],
-    " stops mirroring the other Macs and drops what it mirrored."
-  ],
-  "e5cbc395206aaa33": "Use automatic",
-  "41c6d3ee349648fe": "Search host (automatic)",
-  "43b55b8fbca016c7": ["Remove ", ["label"], " from fleet?"],
-  "aba1c17500a56ee5": "Writes a removal marker and deletes this Mac's fleet entry using your GitHub sign-in. Remaining Macs will revoke fleet sessions and relink within one sync.",
-  "f0d321812ac7d718": "Removing…",
-  "76a31796dbe42cb8": "Lost or stolen Mac? Remove it here, then revoke the mTalk GitHub app on GitHub and sign in again on your remaining Macs and phone.",
-  "ff1ac38dcb16dfd4": "Linked via fleet"
+  "8d545d54c0a9e950": "Скрывать команды, правки и поиски, которые выполняют агенты. «Скрывать успешные» оставляет ошибки. «Дзен» показывает только итоговые ответы. Запросы подтверждения, вопросы и ошибки показываются всегда."
 }

@@ -2661,6 +2661,7 @@ export const layerWsRpc = (
             ? { mtalkFleetUsage: yield* usageGathering.value.current }
             : {}),
           mtalkHubAccounts: true,
+          mtalkHubRouting: true,
           ...(yield* withProfile((profile) => profile.usageHostState).pipe(
             Effect.orElseSucceed(() => ({
               mtalkUsageHost: null,
@@ -3738,6 +3739,9 @@ export const layerWsRpc = (
         [WS_METHODS.mtalkHubAccountsList]: (input) => usageLimitSources.hubAccountsList(input),
         [WS_METHODS.mtalkHubAccountsCommand]: (input) =>
           usageLimitSources.hubAccountsCommand(input),
+        [WS_METHODS.mtalkHubRoutingGet]: () => usageLimitSources.hubRoutingGet,
+        [WS_METHODS.mtalkHubRoutingSave]: (input) => usageLimitSources.hubRoutingSave(input),
+        [WS_METHODS.mtalkHubRoutingRun]: (input) => usageLimitSources.hubRoutingRun(input),
         [WS_METHODS.mtalkUsageDetect]: (input) => usageDetection.detect(input),
         [WS_METHODS.mtalkUsageAddDetected]: (input) => usageDetection.addDetected(input),
         [WS_METHODS.mtalkConfigRead]: (input) => withAppConfig((s) => s.read(input)),

@@ -1,4 +1,5 @@
 import { makeHubAccounts } from "./HubAccounts.ts";
+import { makeHubRouting } from "../mtalk/usage/hubRouting.ts";
 import { readOwnAgyUsage } from "../mtalk/usage/ownAgyUsage.ts";
 import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
@@ -9,6 +10,10 @@ import {
   type HubAccountsCommand,
   type HubAccountsResult,
   type HubAccountsError,
+  type HubRoutingError,
+  type HubRoutingRunInput,
+  type HubRoutingSaveInput,
+  type HubRoutingSnapshot,
   type UsageLimitSourceConsumeResetCreditInput,
   type ProviderConsumeResetCreditResult,
   type ProviderDriverKind,
@@ -78,6 +83,14 @@ export class UsageLimitSources extends Context.Service<
     readonly hubAccountsCommand: (
       input: HubAccountsCommand,
     ) => Effect.Effect<HubAccountsResult, HubAccountsError>;
+    readonly hubRoutingGet: Effect.Effect<HubRoutingSnapshot, HubRoutingError>;
+    readonly hubRoutingSave: (
+      input: HubRoutingSaveInput,
+    ) => Effect.Effect<HubRoutingSnapshot, HubRoutingError>;
+    readonly hubRoutingRun: (
+      input: HubRoutingRunInput,
+    ) => Effect.Effect<HubRoutingSnapshot, HubRoutingError>;
+    readonly hubRoutingQuickUnkeep: (origin?: string) => Effect.Effect<boolean>;
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly refresh: Effect.Effect<void>;
@@ -214,6 +227,44 @@ export const make = Effect.gen(function* () {
     PubSub.shutdown,
   );
 
+  let annotateHubStates: (
+    sourceId: UsageLimitSourceId,
+    states: ReadonlyArray<
+      UsageLimitSourceSnapshot["hubAccountStates"] extends ReadonlyArray<infer T> | undefined
+        ? T
+        : never
+    >,
+  ) => Effect.Effect<
+    ReadonlyArray<
+      UsageLimitSourceSnapshot["hubAccountStates"] extends ReadonlyArray<infer T> | undefined
+        ? T
+        : never
+    >
+  > = (_sourceId, states) => Effect.succeed(states);
+
+  const buildCliproxySnapshot = Effect.fn("UsageLimitSources.buildCliproxySnapshot")(function* (
+    id: UsageLimitSourceId,
+    config: UsageLimitSourceConfig,
+    result: Effect.Success<ReturnType<typeof api.readAccounts>>,
+  ): Effect.fn.Return<UsageLimitSourceSnapshot> {
+    const checkedAt = DateTime.formatIso(yield* DateTime.now);
+    const url = URL.parse(config.url);
+    const { unreadProviders } = result;
+    const hubAccountStates = yield* annotateHubStates(id, result.hubAccountStates);
+    return {
+      id,
+      kind: config.kind,
+      label: sourceLabel(id, config),
+      ...(config.kind === "cliproxy" && url && /^https?:$/.test(url.protocol)
+        ? { origin: url.origin, endpoint: hubEndpoint(url) }
+        : {}),
+      checkedAt,
+      accounts: result.accounts,
+      hubAccountStates,
+      ...(unreadProviders.length > 0 ? { unreadProviders } : {}),
+    };
+  });
+
   const readSource = Effect.fn("UsageLimitSources.readSource")(function* (
     id: UsageLimitSourceId,
     config: UsageLimitSourceConfig,
@@ -277,10 +328,11 @@ export const make = Effect.gen(function* () {
       return { ...base, accounts: [], error: accounts.failure.detail };
     }
     const { unreadProviders } = accounts.success;
+    const hubAccountStates = yield* annotateHubStates(id, accounts.success.hubAccountStates);
     return {
       ...base,
       accounts: accounts.success.accounts,
-      hubAccountStates: accounts.success.hubAccountStates,
+      hubAccountStates,
       ...(unreadProviders.length > 0 ? { unreadProviders } : {}),
     };
   });
@@ -353,17 +405,46 @@ export const make = Effect.gen(function* () {
     return result;
   }, refreshLock.withPermits(1));
 
+  const publishOneSource = Effect.fn("UsageLimitSources.publishOneSource")(function* (
+    id: UsageLimitSourceId,
+    snapshot: UsageLimitSourceSnapshot,
+  ) {
+    const previous = yield* Ref.get(stateRef);
+    yield* publish(
+      previous.some((source) => source.id === id)
+        ? previous.map((source) => (source.id === id ? snapshot : source))
+        : [...previous, snapshot],
+    );
+  });
+
+  const hubRouting = yield* makeHubRouting({
+    api,
+    lock: refreshLock,
+    readManagementKey,
+    getSnapshots: Ref.get(stateRef),
+    publishSourceSnapshot: Effect.fn("UsageLimitSources.publishRoutingRead")(
+      function* (id, config, result) {
+        const snapshot = yield* buildCliproxySnapshot(id, config, result);
+        yield* publishOneSource(id, snapshot);
+      },
+    ),
+    changed: Effect.fn("UsageLimitSources.hubRoutingChanged")(function* (id, config) {
+      const snapshot = yield* readSource(id, config);
+      yield* publishOneSource(id, snapshot);
+    }),
+  });
+  annotateHubStates = hubRouting.annotateHubStates;
+
   const hubAccounts = yield* makeHubAccounts({
     api,
     lock: refreshLock,
     changed: Effect.fn("UsageLimitSources.hubAccountsChanged")(function* (id, config) {
       const snapshot = yield* readSource(id, config);
-      const previous = yield* Ref.get(stateRef);
-      yield* publish(
-        previous.some((source) => source.id === id)
-          ? previous.map((source) => (source.id === id ? snapshot : source))
-          : [...previous, snapshot],
-      );
+      yield* publishOneSource(id, snapshot);
+      // Fork outside refreshLock so HubAccounts never deadlocks waiting on routing writes.
+      yield* hubRouting
+        .runFullPass(id)
+        .pipe(Effect.ignoreCause({ log: true }), Effect.forkDetach, Effect.asVoid);
     }),
   });
 
@@ -461,6 +542,10 @@ export const make = Effect.gen(function* () {
   return {
     hubAccountsList: hubAccounts.list,
     hubAccountsCommand: hubAccounts.command,
+    hubRoutingGet: hubRouting.getSnapshot(),
+    hubRoutingSave: hubRouting.savePolicy,
+    hubRoutingRun: hubRouting.runNow,
+    hubRoutingQuickUnkeep: hubRouting.runQuickUnkeep,
     current: Ref.get(stateRef),
     consumeResetCredit,
     cooldownResetAt,
@@ -587,6 +672,11 @@ export const layerResetFallback = Layer.effect(
         Effect.orElseSucceed(() => false),
       ),
       resetAt: Effect.fn("UsageLimitResetFallback.resetAt")(function* (driver, endpoint, model) {
+        if (driver === "claudeAgent") {
+          yield* sources
+            .hubRoutingQuickUnkeep(endpoint)
+            .pipe(Effect.timeout("2 seconds"), Effect.ignoreCause);
+        }
         // Only the hub at the instance's endpoint serves its turns.
         const atEndpoint = Effect.map(sources.current, (current) =>
           current.filter((source) => source.origin === endpoint),

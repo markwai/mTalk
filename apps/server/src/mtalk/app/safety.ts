@@ -84,6 +84,8 @@ const forbiddenSettings = new Set([
   "projects",
   "threads",
   "mtalkUsageOwnAgySignIn",
+  "mtalkHubRoutingPaused",
+  "mtalkHubRoutingLocalPolicy",
 ]);
 const confirmSettings = new Set([
   "agentFeedback",
