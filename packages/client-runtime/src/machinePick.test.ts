@@ -709,6 +709,10 @@ describe("a held pick as the machines answer it", () => {
       environmentId: studio,
       label: "Studio",
     });
+    // An offline/unreachable row never answered, so keep the held conversation-only pick intact.
+    expect(
+      heldPickNow(convPick, [row(studio, "Studio", { reason: "Not answering right now." })]),
+    ).toBe(convPick);
   });
 });
 

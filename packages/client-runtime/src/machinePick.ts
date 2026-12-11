@@ -544,8 +544,9 @@ export function heldPickNow(
   if (row === undefined) return pick;
   const dropLinksOnSend = pick.linksOnSend === true && !row.linksOnSend;
   // If a non-Git / unborn folder gained its first commit, clear stale conversationOnly flags
-  // so sending either uses the matched repo or prompts to choose a project instead of failing late.
-  const staleConversationOnly = pick.conversationOnly === true && row.conversationOnly !== true;
+  // only when the machine actually answered (`row.reason === null`) so offline rows keep the pick.
+  const staleConversationOnly =
+    pick.conversationOnly === true && row.reason === null && row.conversationOnly !== true;
   if (!dropLinksOnSend && !staleConversationOnly) return pick;
   const {
     linksOnSend: _linksOnSend,

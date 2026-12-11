@@ -1445,7 +1445,7 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => null),
         );
         const looseRefExists =
-          refPath !== null &&
+          refPath === null ||
           (yield* fileSystem.exists(refPath).pipe(Effect.orElseSucceed(() => true)));
         if (!looseRefExists) {
           return { kind: "unborn_git" } as const;
@@ -2275,8 +2275,8 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           // A returning subagent branch follows strict fast-forward and checkout rules.
           // The thread's own branch leaves any existing checkout or diverged/ahead ref untouched
-          // and lands on a clean `moved/<branch>-<id4>` branch instead (falling back to detached
-          // only if the `moved/*` ref namespace itself is blocked).
+          // and lands on a clean `moved/<branch>-<id4>` (or flat `moved-<branch>-<id4>` if a
+          // `moved` branch blocks the namespace) branch instead.
           const isBranchAvailable = Effect.fn("HandoffGit.isBranchAvailable")(function* (
             ref: string,
           ) {
@@ -2295,7 +2295,7 @@ const make = Effect.gen(function* () {
             baseBranch: string,
             commit: string,
           ) {
-            const unwrapped = baseBranch.replace(/^moved\/(.+)-[0-9a-f]{4,12}$/, "$1");
+            const unwrapped = baseBranch.replace(/^moved[/-](.+)-[0-9a-f]{4,12}$/, "$1");
             const flatUnwrapped = unwrapped.replace(/\//g, "-");
             const idToken = input.handoffId.toLowerCase().replace(/[^a-z0-9]/g, "") || "move";
             const candidates = [

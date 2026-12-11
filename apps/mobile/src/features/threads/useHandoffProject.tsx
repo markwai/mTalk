@@ -64,8 +64,7 @@ export function useHandoffProject(
           ...synced
             .filter(
               (project) =>
-                !projectChoices.some(({ id }) => id === project.id) &&
-                (!conversationOnly || !project.isScratch),
+                !projectChoices.some(({ id }) => id === project.id) && !project.isScratch,
             )
             .map((project) => ({
               id: project.id,
