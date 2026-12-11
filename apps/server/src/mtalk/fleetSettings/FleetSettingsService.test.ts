@@ -1198,11 +1198,11 @@ describe("FleetSettingsService", () => {
 
         yield* Effect.gen(function* () {
           const settings = yield* ServerSettingsModule.ServerSettingsService;
-          yield* settings.updateSettings({ branchNamePrefix: "local-only-prefix" });
           const fleet = yield* FleetSettingsService.make({
             stateFilePath: stateFile,
             devServerBlockedOverride: false,
             skipStartupSync: true,
+            flushDebounceMs: 60_000,
             readRawPersisted: () =>
               settings.getSettings.pipe(
                 Effect.map((s) => ({
@@ -1220,6 +1220,11 @@ describe("FleetSettingsService", () => {
             saveRemoteFile: (repo, pending, opts) =>
               saveFleetSettingsFile(repo, pending, opts, seedFetch),
           });
+
+          // Queue branchNamePrefix into pendingWrites BEFORE starting the blocked join.
+          yield* settings.updateSettings({ branchNamePrefix: "local-only-prefix" });
+          yield* Effect.yieldNow;
+          expect((yield* fleet.getSnapshot()).pendingPushCount).toBe(1);
 
           const joinFiber = yield* Effect.forkScoped(fleet.syncNow());
           yield* Deferred.await(seedGetStarted);
