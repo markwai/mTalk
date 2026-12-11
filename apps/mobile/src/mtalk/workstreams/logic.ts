@@ -177,8 +177,8 @@ export function createWorkstreamSyncQueue(runOnce: (force: boolean) => Promise<v
 }
 
 /**
- * Earliest future foreground wakeup delay (ms) for scheduled brief rechecks or retry backoffs.
- * Deadlines at or before `now` are skipped because the just-completed pass already evaluated them.
+ * Earliest strictly future foreground wakeup delay (ms) for scheduled brief rechecks or retry
+ * backoffs; past/zero deadlines are skipped so unconsumed entries cannot spin a polling loop.
  */
 export function nextWorkstreamWakeupDelayMs(
   briefRechecks: ReadonlyMap<string, { readonly remaining: number; readonly nextAt: number }>,

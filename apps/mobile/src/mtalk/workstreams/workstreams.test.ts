@@ -14,10 +14,11 @@ import {
   type WorkstreamThread,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-const { mockPreferencesAtom } = vi.hoisted(() => ({
+const { mockPreferencesAtom, mockRunAtomCommand } = vi.hoisted(() => ({
   mockPreferencesAtom: { current: null as unknown },
+  mockRunAtomCommand: vi.fn(),
 }));
 
 vi.mock("gt-react-native", () => ({
@@ -30,7 +31,10 @@ vi.mock("@t3tools/client-runtime/mtalk/workstreamRpc", () => ({
   createWorkstreamCommands: () => ({}),
 }));
 vi.mock("@t3tools/client-runtime/state/runtime", () => ({
-  runAtomCommand: () => Promise.resolve(AsyncResult.initial()),
+  runAtomCommand: (...args: unknown[]) => {
+    mockRunAtomCommand(...args);
+    return Promise.resolve(AsyncResult.initial());
+  },
 }));
 vi.mock("../../state/environments", () => ({
   useEnvironments: () => ({ presentationById: new Map(), isReady: true }),
@@ -87,6 +91,8 @@ import {
 import {
   INITIAL_WORKSTREAM_CLIENT_STATE,
   clearPendingWorkstreamTag,
+  clearPendingWorkstreamTags,
+  registerPendingWorkstreamTag,
   updateWorkstreamComposerDraft,
   updateWorkstreamStore,
   workstreamPendingDraftTagsAtom,
@@ -159,6 +165,13 @@ function makeReceipt(
 }
 
 describe("mobile workstream logic", () => {
+  afterEach(() => {
+    mockRunAtomCommand.mockClear();
+    const prefsAtom = mockPreferencesAtom.current as Atom.Writable<unknown, unknown> | null;
+    if (prefsAtom) appAtomRegistry.set(prefsAtom, AsyncResult.initial());
+    appAtomRegistry.set(workstreamStoreAtom, INITIAL_WORKSTREAM_CLIENT_STATE);
+  });
+
   it("merges receipts newest-first, deduplicates by sendId, and preserves reference when unchanged", () => {
     const r1 = makeReceipt({ sendId: "s1", createdAt: "2026-12-10T10:00:00.000Z" });
     const r2 = makeReceipt({ sendId: "s2", createdAt: "2026-12-10T10:05:00.000Z" });
@@ -430,29 +443,55 @@ describe("mobile workstream logic", () => {
     ).toBe(30_000);
   });
 
-  it("tombstones cleared pending draft tags so consecutive clears cannot resurrect persisted entries", () => {
+  it("tombstones cleared pending draft tags, runs atomic preference transforms, and skips no-op clears", () => {
     const prefsAtom = mockPreferencesAtom.current as Atom.Writable<unknown, unknown>;
     const t1 = ThreadId.make("draft-t1");
     const t2 = ThreadId.make("draft-t2");
+    const t3 = ThreadId.make("draft-t3");
     const k1 = threadKey({ environmentId: ENV_A, threadId: t1 });
     const k2 = threadKey({ environmentId: ENV_A, threadId: t2 });
-    appAtomRegistry.set(
-      prefsAtom,
-      AsyncResult.success({
-        workstreamPendingDraftTags: [
-          { environmentId: String(ENV_A), threadId: String(t1), workstreamName: "Alpha" },
-          { environmentId: String(ENV_A), threadId: String(t2), workstreamName: "Alpha" },
-        ],
-      }),
-    );
+    const k3 = threadKey({ environmentId: ENV_A, threadId: t3 });
+    const savedList = [
+      { environmentId: String(ENV_A), threadId: String(t1), workstreamName: "Alpha" },
+      { environmentId: String(ENV_A), threadId: String(t2), workstreamName: "Alpha" },
+    ];
+    appAtomRegistry.set(prefsAtom, AsyncResult.success({ workstreamPendingDraftTags: savedList }));
 
+    // Clearing unrelated keys after hydration must not write preferences or add tombstones.
+    clearPendingWorkstreamTags([k3]);
+    expect(mockRunAtomCommand).not.toHaveBeenCalled();
+
+    // Register deduplicates and updates via transform against stored preferences.
+    registerPendingWorkstreamTag(ENV_A, t1, "Beta");
+    const regUpdate = mockRunAtomCommand.mock.calls.at(-1)?.[2] as {
+      transform: (current: { workstreamPendingDraftTags?: typeof savedList }) => {
+        workstreamPendingDraftTags?: typeof savedList;
+      };
+    };
+    expect(regUpdate.transform({ workstreamPendingDraftTags: savedList })).toEqual({
+      workstreamPendingDraftTags: [
+        { environmentId: String(ENV_A), threadId: String(t2), workstreamName: "Alpha" },
+        { environmentId: String(ENV_A), threadId: String(t1), workstreamName: "Beta" },
+      ],
+    });
+
+    // Consecutive clears must not resurrect k1 even while persisted preferences still list both.
+    mockRunAtomCommand.mockClear();
     clearPendingWorkstreamTag(k1);
     expect(Object.keys(appAtomRegistry.get(workstreamPendingDraftTagsAtom))).toEqual([k2]);
+    const clearUpdate = mockRunAtomCommand.mock.calls.at(-1)?.[2] as {
+      transform: (current: { workstreamPendingDraftTags?: typeof savedList }) => {
+        workstreamPendingDraftTags?: typeof savedList;
+      };
+    };
+    expect(clearUpdate.transform({ workstreamPendingDraftTags: savedList })).toEqual({
+      workstreamPendingDraftTags: [
+        { environmentId: String(ENV_A), threadId: String(t2), workstreamName: "Alpha" },
+      ],
+    });
+
     clearPendingWorkstreamTag(k2);
     expect(Object.keys(appAtomRegistry.get(workstreamPendingDraftTagsAtom))).toEqual([]);
-
-    appAtomRegistry.set(prefsAtom, AsyncResult.initial());
-    appAtomRegistry.set(workstreamStoreAtom, INITIAL_WORKSTREAM_CLIENT_STATE);
   });
 
   it("assigns inactive section to quiet workstreams, exposes linkedThreads on multi-PR lanes, and rejects reserved rename targets", () => {

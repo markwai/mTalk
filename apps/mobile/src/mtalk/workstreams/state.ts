@@ -238,14 +238,20 @@ export function registerPendingWorkstreamTag(
   );
 }
 
-export function clearPendingWorkstreamTag(key: string) {
-  let removed: PendingWorkstreamDraftTag | undefined;
+export function clearPendingWorkstreamTags(keys: readonly string[]) {
+  if (keys.length === 0) return;
+  const prefsLoaded = AsyncResult.isSuccess(appAtomRegistry.get(mobilePreferencesAtom));
+  const active = appAtomRegistry.get(workstreamPendingDraftTagsAtom);
+  const toClear = prefsLoaded ? keys.filter((key) => active[key] !== undefined) : keys;
+  if (toClear.length === 0) return;
+  const clearSet = new Set(toClear);
   updateWorkstreamStore((s) => {
     const next = dictionary<PendingWorkstreamDraftTag>(s.pendingDraftTags);
-    removed = next[key];
-    delete next[key];
     const clearedDraftTags = new Set(s.clearedDraftTags);
-    clearedDraftTags.add(key);
+    for (const key of clearSet) {
+      delete next[key];
+      clearedDraftTags.add(key);
+    }
     return { pendingDraftTags: next, clearedDraftTags };
   });
   void runAtomCommand(
@@ -259,20 +265,17 @@ export function clearPendingWorkstreamTag(key: string) {
             environmentId: EnvironmentId.make(item.environmentId),
             threadId: ThreadId.make(item.threadId),
           });
-          return (
-            itemKey !== key &&
-            !(
-              removed &&
-              item.environmentId === String(removed.environmentId) &&
-              item.threadId === String(removed.threadId)
-            )
-          );
+          return !clearSet.has(itemKey);
         });
         return { workstreamPendingDraftTags: filtered };
       },
     },
     { reportFailure: false, reportDefect: false },
   );
+}
+
+export function clearPendingWorkstreamTag(key: string) {
+  clearPendingWorkstreamTags([key]);
 }
 
 export const workstreamDismissedUpdatesAtom = Atom.make((get) => {

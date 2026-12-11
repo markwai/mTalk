@@ -41,7 +41,7 @@ import {
   resolveWorkstreamMainProjectId,
 } from "./logic";
 import {
-  clearPendingWorkstreamTag,
+  clearPendingWorkstreamTags,
   isWorkstreamsEnabled,
   updateWorkstreamStore,
   useWorkstreams,
@@ -87,7 +87,7 @@ export function useWorkstreamMoves() {
         }),
       forget: async (succeeded) => {
         if (!automatic) {
-          for (const t of succeeded) clearPendingWorkstreamTag(threadKey(t));
+          clearPendingWorkstreamTags(succeeded.map(threadKey));
         }
         if (!automatic && organizer) {
           const cleared = await forget({
