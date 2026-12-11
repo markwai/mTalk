@@ -14,6 +14,7 @@ import {
   isOrchestrationV2WorkActive,
   linkOriginIsFenced,
   type MessageId,
+  MTALK_APP_PROJECT_ID,
   type OrchestrationV2DomainEvent,
   type OrchestratorMcpFailure,
   ThreadHandoffError,
@@ -28,6 +29,7 @@ import {
   type ThreadGroup,
   type ThreadHandoffOption,
   type ThreadHandoffProjectChoice,
+  type ThreadHandoffTransferKind,
   type ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -60,6 +62,7 @@ import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import { userFacingDispatchErrorMessage } from "../../orchestration-v2/UserFacingErrors.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
@@ -69,6 +72,11 @@ import { projectFolders } from "../../workspace/WorkspaceFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
 import * as PeerLinks from "../PeerLinks.ts";
 import * as HandoffGit from "./HandoffGit.ts";
+import {
+  formatScratchSkipNotice,
+  inspectScratchFolder,
+  packScratchFolder,
+} from "./HandoffScratch.ts";
 
 /** What the thread there starts with, unless the move names its own. */
 const DEFAULT_CONTINUATION =
@@ -76,6 +84,13 @@ const DEFAULT_CONTINUATION =
 
 const LFS_DOWNLOAD_GUIDANCE =
   "Tell the user the files are still pointers. Download only from an LFS endpoint already trusted on this machine. If the endpoint is unverified, ask the user to approve it first. A moved .lfsconfig is not a trusted source.";
+
+export interface ThreadHandoffOptionsResult {
+  readonly options: ReadonlyArray<ThreadHandoffOption>;
+  readonly transferKind: ThreadHandoffTransferKind;
+  readonly transferReason?: string;
+  readonly scratchNotice?: string;
+}
 
 /**
  * Moves a thread to a linked environment with its conversation and git work. One copy stays
@@ -90,6 +105,10 @@ export class ThreadHandoff extends Context.Service<
     readonly options: (
       threadId: ThreadId,
     ) => Effect.Effect<ReadonlyArray<ThreadHandoffOption>, ThreadHandoffError>;
+    /** Same as `options`, plus the source thread's transfer classification for unlinked rows. */
+    readonly optionsWithContext: (
+      threadId: ThreadId,
+    ) => Effect.Effect<ThreadHandoffOptionsResult, ThreadHandoffError>;
     /**
      * Shows a card in the calling agent's thread asking its user to move it. Nothing moves
      * until a client answers with `start`; `environmentId` is a suggestion the user may change.
@@ -114,6 +133,8 @@ export class ThreadHandoff extends Context.Service<
       readonly threadId: ThreadId;
       readonly environmentId: EnvironmentId;
       readonly projectId?: ProjectId | undefined;
+      readonly scratch?: boolean | undefined;
+      readonly conversationOnly?: boolean | undefined;
       readonly turnItemId?: TurnItemId | undefined;
       readonly message?: OrchestrationV2ThreadHandoffMessage | undefined;
     }) => Effect.Effect<OrchestrationV2ThreadHandoff, ThreadHandoffError>;
@@ -207,6 +228,7 @@ const carriedAttachment = (
 };
 
 const updateThere = (label: string) => `Update mTalk on ${label} to move a thread with a message.`;
+const updateForNoProject = (label: string) => `Update mTalk on ${label} to move this thread.`;
 
 const fromRemote = (cause: OrchestratorMcpFailure) =>
   new ThreadHandoffError({
@@ -254,6 +276,7 @@ const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectService.ProjectService;
+  const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
   const forwarding = yield* PeerForwarding.PeerForwarding;
   const links = yield* PeerLinks.PeerLinks;
@@ -285,6 +308,95 @@ const make = Effect.gen(function* () {
           : Effect.fail(new ThreadHandoffError({ reason: "refused", message: updateThere(label) })),
       ),
     );
+
+  /** A machine too old for No project / conversation-only moves cannot isolate them safely. */
+  const requireNoProjectHandoff = (environmentId: EnvironmentId, label: string) =>
+    links.resolve(environmentId).pipe(
+      Effect.mapError(
+        (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
+      ),
+      Effect.flatMap((there) =>
+        there.capabilities.threadHandoffNoProject === true
+          ? Effect.void
+          : Effect.fail(
+              new ThreadHandoffError({ reason: "refused", message: updateForNoProject(label) }),
+            ),
+      ),
+    );
+
+  type WorkspaceClassification =
+    | { readonly kind: "reserved_app"; readonly reason: string }
+    | {
+        readonly kind: "scratch";
+        readonly cwd: string | undefined;
+        readonly scratchNotice: string | undefined;
+      }
+    | { readonly kind: "packable_git"; readonly cwd: string }
+    | { readonly kind: "unborn_git"; readonly cwd: string }
+    | { readonly kind: "non_git"; readonly cwd: string }
+    | { readonly kind: "missing_folder"; readonly reason: string }
+    | { readonly kind: "git_error"; readonly reason: string };
+
+  const classifyWorkspace = Effect.fn("ThreadHandoff.classifyWorkspace")(function* (
+    thread: {
+      readonly projectId: ProjectId;
+      readonly worktreePath: string | null;
+    },
+    opts?: { readonly inspectScratch?: boolean },
+  ) {
+    if (thread.projectId === MTALK_APP_PROJECT_ID) {
+      return {
+        kind: "reserved_app",
+        reason: "Your mTalk App stays on this machine, so it cannot move.",
+      } satisfies WorkspaceClassification;
+    }
+    const project = yield* projects.getById(thread.projectId).pipe(
+      Effect.map(Option.getOrUndefined),
+      Effect.orElseSucceed(() => undefined),
+    );
+    const cwd = thread.worktreePath ?? project?.workspaceRoot;
+    // Check scratch before git: a user who ran `git init` inside scratch still moves as No project.
+    if (yield* managedFolders.isScratchProject(thread.projectId)) {
+      const perThreadDir =
+        cwd !== undefined && project !== undefined && cwd !== project.workspaceRoot
+          ? cwd
+          : undefined;
+      const inspected =
+        opts?.inspectScratch === true && perThreadDir !== undefined
+          ? yield* Effect.tryPromise({
+              try: () => inspectScratchFolder(perThreadDir),
+              catch: () => undefined,
+            }).pipe(Effect.orElseSucceed(() => undefined))
+          : undefined;
+      return {
+        kind: "scratch",
+        cwd: perThreadDir,
+        scratchNotice: inspected?.notice,
+      } satisfies WorkspaceClassification;
+    }
+    if (cwd === undefined) {
+      return {
+        kind: "missing_folder",
+        reason: "This thread has no folder on disk, so it cannot move.",
+      } satisfies WorkspaceClassification;
+    }
+    const inspection = yield* git.inspectFolder(cwd);
+    switch (inspection.kind) {
+      case "packable_git":
+        return { kind: "packable_git", cwd } satisfies WorkspaceClassification;
+      case "unborn_git":
+        return { kind: "unborn_git", cwd } satisfies WorkspaceClassification;
+      case "non_git":
+        return { kind: "non_git", cwd } satisfies WorkspaceClassification;
+      case "missing_folder":
+        return {
+          kind: "missing_folder",
+          reason: inspection.reason,
+        } satisfies WorkspaceClassification;
+      case "git_error":
+        return { kind: "git_error", reason: inspection.reason } satisfies WorkspaceClassification;
+    }
+  });
 
   /** The thread's agent, acting on its own behalf there through the link. */
   const scopeFor = (thread: {
@@ -351,6 +463,8 @@ const make = Effect.gen(function* () {
     ...(handoff.message === undefined || handoff.projectId === undefined
       ? {}
       : { projectId: handoff.projectId }),
+    ...(handoff.scratch === true ? { scratch: true as const } : {}),
+    ...(handoff.conversationOnly === true ? { conversationOnly: true as const } : {}),
   });
 
   /**
@@ -374,6 +488,10 @@ const make = Effect.gen(function* () {
     scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
     projectId: ProjectId,
+    opts: {
+      readonly mode: "packable_git" | "scratch" | "non_git" | "unborn_git";
+      readonly supportsNoProject: boolean;
+    } = { mode: "packable_git", supportsNoProject: false },
   ) {
     const here = yield* projects.getById(projectId).pipe(
       Effect.map(Option.getOrUndefined),
@@ -381,10 +499,10 @@ const make = Effect.gen(function* () {
     );
     // The project's own identity reads blank while its cache is cold.
     const key =
-      here === undefined
+      here === undefined || opts.mode === "scratch" || opts.mode === "non_git"
         ? undefined
         : (yield* repositoryIdentities.resolve(here.workspaceRoot))?.canonicalKey;
-    if (key === undefined) {
+    if (opts.mode === "packable_git" && key === undefined) {
       return {
         projectId: null,
         projectSelectionRequired: true,
@@ -392,26 +510,76 @@ const make = Effect.gen(function* () {
       } as const;
     }
     const matchesById = new Map<ProjectId, ThreadHandoffProjectChoice>();
+    const activeChoices: Array<ThreadHandoffProjectChoice> = [];
+    let scratchProject: ThreadHandoffProjectChoice | undefined;
     let cursor: number | null = 0;
     while (cursor !== null) {
       const page: {
         readonly projects: ReadonlyArray<
-          ThreadHandoffProjectChoice & {
+          Omit<ThreadHandoffProjectChoice, "isScratch"> & {
             readonly repositoryIdentity?: { readonly canonicalKey: string } | null | undefined;
+            readonly isScratch?: true | undefined;
+            readonly archivedAt?: string | null | undefined;
           }
         >;
         readonly nextCursor: number | null;
       } = yield* forwarding
         .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, { limit: 100, cursor })
         .pipe(Effect.mapError(fromRemote));
-      for (const { id, title, workspaceRoot, repositoryIdentity } of page.projects) {
-        if (repositoryIdentity?.canonicalKey === key) {
-          matchesById.set(id, { id, title, workspaceRoot });
+      for (const listed of page.projects) {
+        const { id, title, workspaceRoot, repositoryIdentity, isScratch, archivedAt } = listed;
+        if (id === MTALK_APP_PROJECT_ID) continue;
+        const choice: ThreadHandoffProjectChoice = {
+          id,
+          title,
+          workspaceRoot,
+          ...(isScratch === true ? { isScratch: true as const } : {}),
+        };
+        if (isScratch === true && archivedAt == null) {
+          scratchProject = choice;
+        }
+        if (archivedAt == null) {
+          if (isScratch !== true || opts.supportsNoProject) {
+            activeChoices.push(choice);
+          }
+        }
+        if (key !== undefined && repositoryIdentity?.canonicalKey === key) {
+          if (opts.mode !== "unborn_git" || archivedAt == null) {
+            matchesById.set(id, choice);
+          }
         }
       }
       cursor = page.nextCursor;
     }
+    if (opts.mode === "scratch") {
+      return {
+        projectId: scratchProject?.id ?? null,
+        targetScratch: true as const,
+        reason: null,
+      } as const;
+    }
     const matches = [...matchesById.values()];
+    if (opts.mode === "non_git" || opts.mode === "unborn_git") {
+      activeChoices.sort((a, b) => Number(b.isScratch === true) - Number(a.isScratch === true));
+      if (opts.mode === "unborn_git" && matches.length === 1) {
+        return {
+          projectId: matches[0]!.id,
+          conversationOnly: true as const,
+          reason: null,
+          ...(activeChoices.length > 0 ? { projectChoices: activeChoices } : {}),
+        } as const;
+      }
+      return {
+        projectId: null,
+        projectSelectionRequired: true,
+        conversationOnly: true as const,
+        reason: "Choose the destination project for this thread.",
+        ...(activeChoices.length > 0 ? { projectChoices: activeChoices } : {}),
+        ...(opts.supportsNoProject && scratchProject === undefined
+          ? { scratchChoiceAvailable: true as const }
+          : {}),
+      } as const;
+    }
     if (matches.length === 1) return { projectId: matches[0]!.id, reason: null } as const;
     return {
       projectId: null,
@@ -430,11 +598,18 @@ const make = Effect.gen(function* () {
     environmentId: EnvironmentId,
     projectId: ProjectId,
     requested: ProjectId | undefined,
+    opts?: {
+      readonly mode: "packable_git" | "scratch" | "non_git" | "unborn_git";
+      readonly supportsNoProject: boolean;
+    },
   ) {
     if (requested !== undefined) return requested;
-    const match = yield* inspectRemoteProject(scope, environmentId, projectId);
+    const match = yield* inspectRemoteProject(scope, environmentId, projectId, opts);
     if (match.projectId !== null) return match.projectId;
-    return yield* new ThreadHandoffError({ reason: "project_required", message: match.reason });
+    return yield* new ThreadHandoffError({
+      reason: "project_required",
+      message: match.reason ?? "Choose the destination project for this thread.",
+    });
   });
 
   /** The thread's subagents, newest last, each with the thread it ran in. */
@@ -696,22 +871,55 @@ const make = Effect.gen(function* () {
     if (uncertain) recovering.set(threadId, handoff.handoffId);
     const scope = scopeFor(thread);
     const result = yield* Effect.gen(function* () {
-      const projectId = yield* remoteProject(
-        scope,
-        handoff.environmentId,
-        thread.projectId,
-        handoff.projectId,
-      );
+      const targetScratch = handoff.scratch === true;
+      const conversationOnly = handoff.conversationOnly === true;
+      const isNoProjectMove = targetScratch && !conversationOnly;
+      const projectId =
+        targetScratch && handoff.projectId === undefined
+          ? undefined
+          : yield* remoteProject(scope, handoff.environmentId, thread.projectId, handoff.projectId);
       const project = yield* projects.getById(thread.projectId).pipe(
         Effect.map(Option.getOrUndefined),
         Effect.orElseSucceed(() => undefined),
       );
       const cwd = thread.worktreePath ?? project?.workspaceRoot;
+      const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-handoff-" }).pipe(
+        Effect.mapError(
+          () =>
+            new ThreadHandoffError({
+              reason: "failed",
+              message: "No temp space for the move.",
+            }),
+        ),
+      );
+      const subagents = yield* subagentsOf(threadId);
+      const skipGitPack = isNoProjectMove || conversationOnly;
+      // Re-check queued conversation-only moves before first import so a turn that created
+      // the first Git commit does not silently drop code.
+      if (conversationOnly && handoff.confirmingImport !== true) {
+        const rechecked = yield* classifyWorkspace(thread);
+        if (rechecked.kind === "packable_git") {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: "This folder now has Git commits. Move it again to bring its code along.",
+          });
+        }
+        if (
+          rechecked.kind === "reserved_app" ||
+          rechecked.kind === "missing_folder" ||
+          rechecked.kind === "git_error"
+        ) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: rechecked.reason,
+          });
+        }
+      }
       // The other repositories the thread works in: its task folder's worktrees, or the
       // project's folders when it runs in the project folder itself. A retry confirming an
       // import skips them: the attempt that sent it already found them clean.
       const taskFolder =
-        thread.worktreePath === null || handoff.confirmingImport === true
+        skipGitPack || thread.worktreePath === null || handoff.confirmingImport === true
           ? null
           : yield* taskFolders
               .find(thread.worktreePath)
@@ -721,7 +929,7 @@ const make = Effect.gen(function* () {
                 ),
               );
       const trackedFolders =
-        handoff.confirmingImport === true
+        skipGitPack || handoff.confirmingImport === true
           ? []
           : taskFolder !== null
             ? taskFolder.repositories.map(({ worktreePath, name }) => ({
@@ -737,38 +945,32 @@ const make = Effect.gen(function* () {
                   Effect.provideService(Path.Path, path),
                 )
               : [];
-      const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-handoff-" }).pipe(
-        Effect.mapError(
-          () =>
-            new ThreadHandoffError({
-              reason: "failed",
-              message: "No temp space for the move.",
-            }),
-        ),
-      );
-      const subagents = yield* subagentsOf(threadId);
       const checkouts = new Map<string, string>();
-      for (const { child } of subagents.listed.toReversed()) {
-        if (
-          child?.worktreePath != null &&
-          child.worktreePath !== cwd &&
-          !checkouts.has(child.worktreePath)
-        ) {
-          checkouts.set(
-            child.worktreePath,
-            movedBranch(handoff.handoffId, checkouts.size, child.branch),
-          );
+      if (!skipGitPack) {
+        for (const { child } of subagents.listed.toReversed()) {
+          if (
+            child?.worktreePath != null &&
+            child.worktreePath !== cwd &&
+            !checkouts.has(child.worktreePath)
+          ) {
+            checkouts.set(
+              child.worktreePath,
+              movedBranch(handoff.handoffId, checkouts.size, child.branch),
+            );
+          }
         }
       }
-      const requested = [
-        ...(thread.movedSubagentBranches ?? []).map((branch) => ({ branch })),
-        ...[...checkouts].map(([cwd, branch]) => ({ cwd, branch })),
-      ];
+      const requested = skipGitPack
+        ? []
+        : [
+            ...(thread.movedSubagentBranches ?? []).map((branch) => ({ branch })),
+            ...[...checkouts].map(([cwd, branch]) => ({ cwd, branch })),
+          ];
       // A retry still confirms the import it sent when the checkout is gone since.
       const orSentBundle = <E>(error: E) =>
         handoff.sentBundle === undefined ? Effect.fail(error) : Effect.undefined;
       const packed =
-        cwd === undefined
+        skipGitPack || cwd === undefined
           ? undefined
           : yield* git
               .pack({
@@ -787,6 +989,9 @@ const make = Effect.gen(function* () {
               );
       if (handoff.message !== undefined) {
         yield* requireMoveWithMessage(handoff.environmentId, handoff.label);
+      }
+      if (targetScratch || conversationOnly) {
+        yield* requireNoProjectHandoff(handoff.environmentId, handoff.label);
       }
       const uploaded =
         packed === undefined
@@ -809,20 +1014,74 @@ const make = Effect.gen(function* () {
               Effect.catch(orSentBundle),
             );
       const bundle = uploaded ?? handoff.sentBundle;
+      let scratchSkipNotice: string | undefined;
+      let uploadedScratchArchive: { readonly attachmentId: string } | undefined;
+      // Mirror `orSentBundle`: re-pack and re-upload on retry so a spent/lost pending upload
+      // recovers cleanly, falling back to `sentScratchArchive` only if packing or upload fails.
+      const orSentScratch = <E>(error: E) =>
+        handoff.sentScratchArchive === undefined ? Effect.fail(error) : Effect.undefined;
+      if (
+        isNoProjectMove &&
+        (handoff.confirmingImport !== true || handoff.sentScratchArchive !== undefined) &&
+        cwd !== undefined &&
+        project !== undefined &&
+        cwd !== project.workspaceRoot
+      ) {
+        const packedScratch = yield* Effect.tryPromise({
+          try: () => packScratchFolder(cwd, path.join(tempDir, "scratch.gz")),
+          catch: (cause) =>
+            new ThreadHandoffError({
+              reason: "failed",
+              message: cause instanceof Error ? cause.message : "Could not pack scratch files.",
+            }),
+        }).pipe(Effect.catch(orSentScratch));
+        if (packedScratch !== undefined) {
+          scratchSkipNotice = formatScratchSkipNotice(
+            packedScratch.skipped,
+            "the previous machine",
+          );
+          if (packedScratch.archivePath !== null) {
+            uploadedScratchArchive = yield* upload(scope, handoff.environmentId, {
+              path: packedScratch.archivePath,
+              upload: {
+                type: "file",
+                name: "scratch.gz",
+                mimeType: "application/gzip",
+              },
+              unreadable: "Scratch files could not be read.",
+            }).pipe(
+              Effect.map((attachmentId) => ({ attachmentId })),
+              Effect.catch(orSentScratch),
+            );
+          }
+        }
+      }
+      const scratchArchive = uploadedScratchArchive ?? handoff.sentScratchArchive;
       const extras = packed?.extras ?? [];
       const subagentBranches = extras.flatMap(({ branch, commit }) =>
         commit === null ? [] : [{ branch, commit }],
       );
       const continuation =
         handoff.continuationPrompt ??
-        (bundle === undefined
-          ? "This thread was moved here with its conversation. Continue where it left off."
-          : DEFAULT_CONTINUATION);
-      const lfsNotice = packed?.lfs
-        ? ` Git LFS files in this checkout arrived as pointers. ${LFS_DOWNLOAD_GUIDANCE}`
-        : extras.some((extra) => extra.commit !== null && extra.lfs)
-          ? ` Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
-          : "";
+        (conversationOnly
+          ? "This thread was moved here with only its conversation; files from its previous folder stayed on the other machine. Continue where it left off."
+          : isNoProjectMove
+            ? scratchArchive !== undefined
+              ? "This No project thread was moved here with its conversation and scratch files. Continue where it left off."
+              : "This No project thread was moved here with its conversation. Continue where it left off."
+            : bundle === undefined
+              ? "This thread was moved here with its conversation. Continue where it left off."
+              : DEFAULT_CONTINUATION);
+      const extraNotice = [
+        packed?.lfs
+          ? `Git LFS files in this checkout arrived as pointers. ${LFS_DOWNLOAD_GUIDANCE}`
+          : extras.some((extra) => extra.commit !== null && extra.lfs)
+            ? `Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
+            : "",
+        scratchSkipNotice ?? "",
+      ]
+        .filter((part) => part !== "")
+        .join(" ");
       const carried =
         handoff.message === undefined
           ? undefined
@@ -833,17 +1092,25 @@ const make = Effect.gen(function* () {
           threadId,
           handoffId: handoff.handoffId,
         },
-        projectId,
+        ...(projectId === undefined ? {} : { projectId }),
+        ...(targetScratch ? { scratch: true as const } : {}),
+        ...(conversationOnly ? { conversationOnly: true as const } : {}),
+        ...(scratchArchive === undefined ? {} : { scratchArchive }),
         title: thread.title,
         modelSelection: handoff.message?.modelSelection ?? thread.modelSelection,
         runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
         interactionMode: thread.interactionMode,
         messages: yield* conversation(threadId, [
           ...subagentReports(subagents, extras),
-          ...(carried !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
+          ...(carried !== undefined && extraNotice !== "" ? [extraNotice] : []),
         ]),
         ...(carried === undefined
-          ? { continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice }
+          ? {
+              continuationPrompt:
+                extraNotice === ""
+                  ? continuation.slice(0, 120_000)
+                  : `${continuation.slice(0, 120_000 - extraNotice.length - 1)} ${extraNotice}`,
+            }
           : { message: carried }),
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
         ...(bundle === undefined ? {} : { bundle }),
@@ -869,6 +1136,7 @@ const make = Effect.gen(function* () {
             ...handoff,
             confirmingImport: true,
             ...(bundle === undefined ? {} : { sentBundle: bundle }),
+            ...(scratchArchive === undefined ? {} : { sentScratchArchive: scratchArchive }),
           },
           "confirming-import",
         ).pipe(
@@ -944,88 +1212,111 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => false),
     );
 
-  const options: ThreadHandoff["Service"]["options"] = Effect.fn("ThreadHandoff.options")(
-    function* (threadId) {
-      const records = yield* threads
-        .getThreadRecords(threadId, [])
-        .pipe(
-          Effect.mapError(
-            () =>
-              new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." }),
-          ),
-        );
-      const listed = yield* links.list.pipe(
+  const optionsWithContext: ThreadHandoff["Service"]["optionsWithContext"] = Effect.fn(
+    "ThreadHandoff.optionsWithContext",
+  )(function* (threadId) {
+    const records = yield* threads
+      .getThreadRecords(threadId, [])
+      .pipe(
         Effect.mapError(
-          (cause) => new ThreadHandoffError({ reason: "failed", message: cause.message, cause }),
+          () =>
+            new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." }),
         ),
       );
-      const cwd =
-        records.thread.worktreePath ??
-        (yield* projects.getById(records.thread.projectId).pipe(
-          Effect.map((project) => Option.getOrUndefined(project)?.workspaceRoot),
-          Effect.orElseSucceed(() => undefined),
-        ));
-      // The move would refuse it once accepted, so no destination is offered.
-      const notGit = cwd !== undefined && !(yield* git.canPack(cwd));
-      return yield* Effect.forEach(
-        listed,
-        (link) =>
-          Effect.gen(function* () {
-            const destination = { environmentId: link.environmentId, label: link.label };
-            if (link.status !== "reachable" || link.access === "read-only") {
+    const listed = yield* links.list.pipe(
+      Effect.mapError(
+        (cause) => new ThreadHandoffError({ reason: "failed", message: cause.message, cause }),
+      ),
+    );
+    const classification = yield* classifyWorkspace(records.thread, { inspectScratch: true });
+    const blockedReason =
+      classification.kind === "reserved_app" ||
+      classification.kind === "missing_folder" ||
+      classification.kind === "git_error"
+        ? classification.reason
+        : null;
+    const rows = yield* Effect.forEach(
+      listed,
+      (link) =>
+        Effect.gen(function* () {
+          const destination = { environmentId: link.environmentId, label: link.label };
+          if (link.status !== "reachable" || link.access === "read-only") {
+            return {
+              ...destination,
+              projectId: null,
+              reason:
+                link.status === "expired"
+                  ? "The link expired."
+                  : link.status !== "reachable"
+                    ? "Not answering right now."
+                    : "This link is read-only, so nothing can be moved over it.",
+            };
+          }
+          if (
+            classification.kind === "reserved_app" ||
+            classification.kind === "missing_folder" ||
+            classification.kind === "git_error"
+          ) {
+            return {
+              ...destination,
+              projectId: null,
+              reason: classification.reason,
+            };
+          }
+          return yield* Effect.gen(function* () {
+            const resolved = yield* links.resolve(link.environmentId);
+            const supportsMoveWithMessage = resolved.capabilities.threadMoveWithMessage === true;
+            const supportsNoProject = resolved.capabilities.threadHandoffNoProject === true;
+            if (
+              (classification.kind === "scratch" ||
+                classification.kind === "non_git" ||
+                classification.kind === "unborn_git") &&
+              !supportsNoProject
+            ) {
               return {
                 ...destination,
                 projectId: null,
-                reason:
-                  link.status === "expired"
-                    ? "The link expired."
-                    : link.status !== "reachable"
-                      ? "Not answering right now."
-                      : "This link is read-only, so nothing can be moved over it.",
+                reason: updateForNoProject(link.label),
+                ...(supportsMoveWithMessage ? { moveWithMessage: true } : {}),
               };
             }
-            if (notGit) {
-              return {
-                ...destination,
-                projectId: null,
-                reason:
-                  "This thread's folder is not a Git repository with a commit, so it cannot move.",
-              };
-            }
-            // Whether it can run a message a move carries, as it answers now; when it cannot be
-            // asked, the row says why rather than that it is too old. The project check resolves
-            // the link again inside each call; sharing one resolve would need the forwarding
-            // layer to take a resolved link.
-            const withMessage = links
-              .resolve(link.environmentId)
-              .pipe(
-                Effect.map((resolved) =>
-                  resolved.capabilities.threadMoveWithMessage === true
-                    ? { moveWithMessage: true }
-                    : {},
-                ),
-              );
-            return yield* Effect.all(
-              [
-                inspectRemoteProject(
-                  scopeFor(records.thread),
-                  link.environmentId,
-                  records.thread.projectId,
-                ),
-                withMessage,
-              ],
-              { concurrency: 2 },
-            ).pipe(
-              Effect.map(([match, message]) => ({ ...destination, ...match, ...message })),
-              Effect.catch((error) =>
-                Effect.succeed({ ...destination, projectId: null, reason: error.message }),
-              ),
+            const match = yield* inspectRemoteProject(
+              scopeFor(records.thread),
+              link.environmentId,
+              records.thread.projectId,
+              {
+                mode: classification.kind,
+                supportsNoProject,
+              },
             );
-          }),
-        { concurrency: 4 },
-      );
-    },
-  );
+            return {
+              ...destination,
+              ...match,
+              ...(supportsMoveWithMessage ? { moveWithMessage: true } : {}),
+              ...(classification.kind === "scratch" && classification.scratchNotice !== undefined
+                ? { scratchNotice: classification.scratchNotice }
+                : {}),
+            };
+          }).pipe(
+            Effect.catch((error) =>
+              Effect.succeed({ ...destination, projectId: null, reason: error.message }),
+            ),
+          );
+        }),
+      { concurrency: 4 },
+    );
+    return {
+      options: rows,
+      transferKind: classification.kind,
+      ...(blockedReason === null ? {} : { transferReason: blockedReason }),
+      ...(classification.kind === "scratch" && classification.scratchNotice !== undefined
+        ? { scratchNotice: classification.scratchNotice }
+        : {}),
+    };
+  });
+
+  const options: ThreadHandoff["Service"]["options"] = (threadId) =>
+    optionsWithContext(threadId).pipe(Effect.map((result) => result.options));
 
   const notFound = () =>
     new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." });
@@ -1103,6 +1394,18 @@ const make = Effect.gen(function* () {
         .getThreadRecords(threadId, ["runs"], { messageRoles: [] })
         .pipe(Effect.mapError(notFound));
       const thread = records.thread;
+      if (thread.projectId === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App stays on this machine, so it cannot move.",
+        });
+      }
+      if (input.projectId === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App cannot receive moved threads.",
+        });
+      }
       if (thread.archivedAt !== null) {
         return yield* new ThreadHandoffError({
           reason: "refused",
@@ -1200,6 +1503,18 @@ const make = Effect.gen(function* () {
         .getThreadRecords(input.threadId, ["runs"])
         .pipe(Effect.mapError(notFound));
       const thread = records.thread;
+      if (thread.projectId === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App stays on this machine, so it cannot move.",
+        });
+      }
+      if (input.projectId === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App cannot receive moved threads.",
+        });
+      }
       if (thread.archivedAt !== null) {
         return yield* new ThreadHandoffError({
           reason: "refused",
@@ -1291,16 +1606,103 @@ const make = Effect.gen(function* () {
       const projectHint =
         input.projectId ??
         (request?.environmentId === input.environmentId ? request.projectId : undefined);
+      if (projectHint === MTALK_APP_PROJECT_ID) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: "Your mTalk App cannot receive moved threads.",
+        });
+      }
       if (input.message !== undefined) {
         yield* requireMoveWithMessage(input.environmentId, link.label);
       }
-      // Resolved once and kept, so a restart mid-move lands in the same project.
-      const projectId = yield* remoteProject(
-        scopeFor(thread),
-        input.environmentId,
-        thread.projectId,
-        projectHint,
-      );
+      const classification = yield* classifyWorkspace(thread);
+      if (
+        classification.kind === "reserved_app" ||
+        classification.kind === "missing_folder" ||
+        classification.kind === "git_error"
+      ) {
+        return yield* new ThreadHandoffError({
+          reason: "refused",
+          message: classification.reason,
+        });
+      }
+      let projectId: ProjectId | undefined;
+      let targetScratch = false;
+      let conversationOnly = false;
+      if (classification.kind === "packable_git") {
+        if (input.conversationOnly === true || input.scratch === true) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message: "This thread is in a Git repository and moves with its code.",
+          });
+        }
+        // Resolved once and kept, so a restart mid-move lands in the same project.
+        projectId = yield* remoteProject(
+          scopeFor(thread),
+          input.environmentId,
+          thread.projectId,
+          projectHint,
+          { mode: "packable_git", supportsNoProject: false },
+        );
+      } else if (classification.kind === "scratch") {
+        yield* requireNoProjectHandoff(input.environmentId, link.label);
+        targetScratch = true;
+        const match = yield* inspectRemoteProject(
+          scopeFor(thread),
+          input.environmentId,
+          thread.projectId,
+          { mode: "scratch", supportsNoProject: true },
+        );
+        projectId = match.projectId ?? undefined;
+      } else {
+        if (input.conversationOnly !== true) {
+          return yield* new ThreadHandoffError({
+            reason: "refused",
+            message:
+              "This thread's folder is not a Git repository with a commit. Update mTalk on this device or confirm moving only the conversation.",
+          });
+        }
+        yield* requireNoProjectHandoff(input.environmentId, link.label);
+        conversationOnly = true;
+        if (input.scratch === true) {
+          targetScratch = true;
+          const match = yield* inspectRemoteProject(
+            scopeFor(thread),
+            input.environmentId,
+            thread.projectId,
+            { mode: "scratch", supportsNoProject: true },
+          );
+          projectId = match.projectId ?? undefined;
+        } else {
+          const inspected = yield* inspectRemoteProject(
+            scopeFor(thread),
+            input.environmentId,
+            thread.projectId,
+            { mode: classification.kind, supportsNoProject: true },
+          );
+          if (projectHint !== undefined) {
+            const choices = "projectChoices" in inspected ? inspected.projectChoices : undefined;
+            const matchedChoice = choices?.find((choice) => choice.id === projectHint);
+            if (matchedChoice === undefined && inspected.projectId !== projectHint) {
+              return yield* new ThreadHandoffError({
+                reason: "project_required",
+                message: "Choose an active destination project on that machine.",
+              });
+            }
+            if (matchedChoice?.isScratch === true) {
+              targetScratch = true;
+            }
+            projectId = projectHint;
+          } else if (inspected.projectId !== null) {
+            projectId = inspected.projectId;
+          } else {
+            return yield* new ThreadHandoffError({
+              reason: "project_required",
+              message: inspected.reason ?? "Choose the destination project for this thread.",
+            });
+          }
+        }
+      }
       const handoffId = (yield* random.uuidV4()).replaceAll("-", "");
       const busy = records.runs.some(
         (run) =>
@@ -1327,7 +1729,9 @@ const make = Effect.gen(function* () {
           handoffId,
           environmentId: input.environmentId,
           label: link.label,
-          projectId,
+          ...(projectId === undefined ? {} : { projectId }),
+          ...(targetScratch ? { scratch: true as const } : {}),
+          ...(conversationOnly ? { conversationOnly: true as const } : {}),
           ...(request?.continuationPrompt === undefined
             ? {}
             : { continuationPrompt: request.continuationPrompt }),
@@ -1602,7 +2006,16 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return ThreadHandoff.of({ options, propose, start, cancel, adopt, start_, settle });
+  return ThreadHandoff.of({
+    options,
+    optionsWithContext,
+    propose,
+    start,
+    cancel,
+    adopt,
+    start_,
+    settle,
+  });
 });
 
 export const layer = Layer.effect(ThreadHandoff, make);

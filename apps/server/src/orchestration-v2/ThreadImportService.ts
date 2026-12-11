@@ -43,6 +43,10 @@ const IMPORT_EVENT_PREFIX = "thread-import:v1";
 /** What the move's divider says to the agent, when the user's own message follows it. */
 const MOVED_HERE =
   "This thread was just moved here from another machine, with its conversation and with any code changes it had.";
+const MOVED_CONVERSATION_HERE =
+  "This thread was just moved here from another machine with only its conversation. Files from its previous folder stayed on the other machine.";
+const MOVED_SCRATCH_HERE =
+  "This No project thread was just moved here from another machine, with its conversation and any transferred scratch files.";
 
 /** The imported thread's events could not be written. */
 export class ThreadImportWriteError extends Schema.TaggedError<ThreadImportWriteError>()(
@@ -106,7 +110,8 @@ export class ThreadImportService extends Context.Service<
   ThreadImportService,
   {
     readonly importThread: <E = never>(
-      input: OrchestratorMcpThreadImportInput & {
+      input: Omit<OrchestratorMcpThreadImportInput, "projectId"> & {
+        readonly projectId: ProjectId;
         readonly runtimeMode: RuntimeMode;
         readonly interactionMode: ProviderInteractionMode;
         readonly linkOrigin: OrchestrationV2LinkOrigin | undefined;
@@ -251,7 +256,11 @@ const make = Effect.gen(function* () {
                       index: input.messages.length,
                       message: {
                         role: "user",
-                        text: MOVED_HERE,
+                        text: input.conversationOnly
+                          ? MOVED_CONVERSATION_HERE
+                          : input.scratch
+                            ? MOVED_SCRATCH_HERE
+                            : MOVED_HERE,
                         createdAt: DateTime.formatIso(now),
                       },
                       messageId: threadMoveMessageId(threadId),

@@ -190,6 +190,11 @@ const OrchestrationV2ThreadHandoffBundle = Schema.Struct({
   snapshot: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
 });
 
+/** Small scratch files uploaded for a "No project" move, kept across retries. */
+const OrchestrationV2ThreadHandoffScratchArchive = Schema.Struct({
+  attachmentId: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+});
+
 /**
  * The user's message a move carries: it runs as their own message where the thread lands,
  * and comes back to the composer when the move fails before it got there.
@@ -224,6 +229,8 @@ const threadHandoff = <Message extends Schema.Top>(message: Message) =>
       environmentId: EnvironmentId,
       label: Schema.String,
       projectId: Schema.optional(ProjectId),
+      scratch: Schema.optionalKey(Schema.Literal(true)),
+      conversationOnly: Schema.optionalKey(Schema.Literal(true)),
       continuationPrompt: Schema.optional(Schema.String),
       /** When the user accepted, as ISO text; a message after it keeps the thread here. */
       acceptedAt: Schema.optional(Schema.String),
@@ -236,9 +243,12 @@ const threadHandoff = <Message extends Schema.Top>(message: Message) =>
       environmentId: EnvironmentId,
       label: Schema.String,
       projectId: Schema.optional(ProjectId),
+      scratch: Schema.optionalKey(Schema.Literal(true)),
+      conversationOnly: Schema.optionalKey(Schema.Literal(true)),
       continuationPrompt: Schema.optional(Schema.String),
       confirmingImport: Schema.optionalKey(Schema.Literal(true)),
       sentBundle: Schema.optionalKey(OrchestrationV2ThreadHandoffBundle),
+      sentScratchArchive: Schema.optionalKey(OrchestrationV2ThreadHandoffScratchArchive),
       message: Schema.optionalKey(message),
     }),
     Schema.Struct({
@@ -259,6 +269,8 @@ const threadHandoff = <Message extends Schema.Top>(message: Message) =>
       /** A client took that message back; sending it again retries the move. */
       messageReturned: Schema.optionalKey(Schema.Literal(true)),
       projectId: Schema.optionalKey(ProjectId),
+      scratch: Schema.optionalKey(Schema.Literal(true)),
+      conversationOnly: Schema.optionalKey(Schema.Literal(true)),
     }),
   ]);
 export const OrchestrationV2ThreadHandoff = threadHandoff(OrchestrationV2ThreadHandoffMessage);

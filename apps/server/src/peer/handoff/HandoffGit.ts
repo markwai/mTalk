@@ -155,6 +155,13 @@ export type HandoffGitError =
   | HandoffBranchDivergedError
   | HandoffGitStepError;
 
+export type HandoffFolderInspection =
+  | { readonly kind: "packable_git" }
+  | { readonly kind: "unborn_git" }
+  | { readonly kind: "non_git" }
+  | { readonly kind: "missing_folder"; readonly reason: string }
+  | { readonly kind: "git_error"; readonly reason: string };
+
 /**
  * Moves a thread's git work as one bundle: commits no remote has, plus a snapshot commit of
  * the working tree. Applying it touches only the checkout it creates, moves an existing
@@ -165,6 +172,8 @@ export class HandoffGit extends Context.Service<
   {
     /** Whether `cwd` is a git checkout with a commit, which `pack` needs. */
     readonly canPack: (cwd: string) => Effect.Effect<boolean>;
+    /** Distinguishes packable Git repos from unborn repos, non-Git folders, missing paths, and Git errors. */
+    readonly inspectFolder: (cwd: string) => Effect.Effect<HandoffFolderInspection>;
     /**
      * Packages `cwd`'s branch and working tree into a bundle in `outDir`. Refuses when a
      * separate repository among `trackedFolders` has uncommitted changes the bundle leaves behind.
@@ -1339,6 +1348,119 @@ const make = Effect.gen(function* () {
   const canPack: HandoffGit["Service"]["canPack"] = (cwd) =>
     ok(cwd, ["rev-parse", "--verify", "HEAD"]).pipe(Effect.orElseSucceed(() => false));
 
+  const inspectFolder: HandoffGit["Service"]["inspectFolder"] = Effect.fn(
+    "HandoffGit.inspectFolder",
+  )(function* (cwd) {
+    const stat = yield* fileSystem.stat(cwd).pipe(Effect.asSome, Effect.orElseSucceed(Option.none));
+    if (Option.isNone(stat) || stat.value.type !== "Directory") {
+      return {
+        kind: "missing_folder",
+        reason: `This thread's folder (${cwd}) is missing on disk, so it cannot move.`,
+      } as const;
+    }
+    const inside = yield* git(cwd, ["rev-parse", "--is-inside-work-tree"], {
+      allowNonZeroExit: true,
+    }).pipe(
+      Effect.map((res) => ({ ok: true as const, res })),
+      Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
+    );
+    if (!inside.ok) {
+      return {
+        kind: "git_error",
+        reason: `Git could not inspect this thread's folder: ${inside.error.message}`,
+      } as const;
+    }
+    if (inside.res.exitCode !== 0) {
+      const detail = inside.res.stderr.trim();
+      if (
+        /not a git repository \(or any (?:of the parent directories|parent up to mount point)/i.test(
+          detail,
+        )
+      ) {
+        // Git emits the generic "not a git repository" message when `.git/HEAD` is corrupt.
+        // Walk up on the same filesystem so damaged Git metadata blocks with `git_error`.
+        const startDev = stat.value.dev;
+        let current = path.resolve(cwd);
+        while (true) {
+          if (
+            yield* fileSystem
+              .exists(path.join(current, ".git"))
+              .pipe(Effect.orElseSucceed(() => false))
+          ) {
+            return {
+              kind: "git_error",
+              reason: `Git metadata in ${current} is unreadable or corrupt, so this thread cannot move.`,
+            } as const;
+          }
+          const parent = path.dirname(current);
+          if (parent === current) break;
+          const parentStat = yield* fileSystem
+            .stat(parent)
+            .pipe(Effect.asSome, Effect.orElseSucceed(Option.none));
+          if (Option.isNone(parentStat) || parentStat.value.dev !== startDev) break;
+          current = parent;
+        }
+        return { kind: "non_git" } as const;
+      }
+      return {
+        kind: "git_error",
+        reason:
+          detail !== ""
+            ? `Git could not inspect this thread's folder: ${detail}`
+            : "Git could not inspect this thread's folder.",
+      } as const;
+    }
+    if (inside.res.stdout.trim() !== "true") {
+      return { kind: "non_git" } as const;
+    }
+    const head = yield* git(cwd, ["rev-parse", "--verify", "--quiet", "HEAD"], {
+      allowNonZeroExit: true,
+    }).pipe(
+      Effect.map((res) => ({ ok: true as const, res })),
+      Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
+    );
+    if (!head.ok) {
+      return {
+        kind: "git_error",
+        reason: `Git could not inspect HEAD: ${head.error.message}`,
+      } as const;
+    }
+    if (head.res.exitCode === 0) {
+      return { kind: "packable_git" } as const;
+    }
+    const headDetail = head.res.stderr.trim();
+    if (head.res.exitCode === 1 && headDetail === "") {
+      // Confirm HEAD is genuinely an unborn symbolic branch rather than a corrupt loose ref.
+      const symref = yield* git(cwd, ["symbolic-ref", "--quiet", "HEAD"], {
+        allowNonZeroExit: true,
+      }).pipe(
+        Effect.map((res) => (res.exitCode === 0 ? res.stdout.trim() : null)),
+        Effect.orElseSucceed(() => null),
+      );
+      if (symref !== null && symref.startsWith("refs/heads/")) {
+        const refPath = yield* git(cwd, ["rev-parse", "--git-path", symref], {
+          allowNonZeroExit: true,
+        }).pipe(
+          Effect.map((res) => (res.exitCode === 0 ? path.resolve(cwd, res.stdout.trim()) : null)),
+          Effect.orElseSucceed(() => null),
+        );
+        const looseRefExists =
+          refPath === null ||
+          (yield* fileSystem.exists(refPath).pipe(Effect.orElseSucceed(() => true)));
+        if (!looseRefExists) {
+          return { kind: "unborn_git" } as const;
+        }
+      }
+    }
+    return {
+      kind: "git_error",
+      reason:
+        headDetail !== ""
+          ? `Git could not inspect HEAD: ${headDetail}`
+          : "Git could not inspect HEAD: the current branch ref is unreadable or corrupt.",
+    } as const;
+  });
+
   const pack: HandoffGit["Service"]["pack"] = Effect.fn("HandoffGit.pack")(function* (input) {
     if (!(yield* canPack(input.cwd))) {
       return yield* new HandoffNotARepositoryError({ cwd: input.cwd });
@@ -2151,35 +2273,96 @@ const make = Effect.gen(function* () {
       const branch = yield* repoLocks.withLock(
         resolvedCommonDir,
         Effect.gen(function* () {
-          // A returning subagent branch follows the same fast-forward and rollback rules
-          // as the thread's own branch. The thread's branch stays with a checkout that already
-          // has it, whatever its commit there, and the moved work arrives detached.
+          // A returning subagent branch follows strict fast-forward and checkout rules.
+          // The thread's own branch leaves any existing checkout or diverged/ahead ref untouched
+          // and lands on a clean `moved/<branch>-<id4>` (or flat `moved-<branch>-<id4>` if a
+          // `moved` branch blocks the namespace) branch instead.
+          const isBranchAvailable = Effect.fn("HandoffGit.isBranchAvailable")(function* (
+            ref: string,
+          ) {
+            let available = true;
+            yield* streamNullRecords(
+              repoRoot,
+              ["worktree", "list", "--porcelain", "-z"],
+              (field) => {
+                if (field === `branch ${ref}`) available = false;
+              },
+            );
+            return available;
+          });
+
+          const allocateMovedBranch = Effect.fn("HandoffGit.allocateMovedBranch")(function* (
+            baseBranch: string,
+            commit: string,
+          ) {
+            const unwrapped = baseBranch.replace(/^moved[/-](.+)-[0-9a-f]{4,12}$/, "$1");
+            const flatUnwrapped = unwrapped.replace(/\//g, "-");
+            const idToken = input.handoffId.toLowerCase().replace(/[^a-z0-9]/g, "") || "move";
+            const candidates = [
+              `moved/${unwrapped}-${idToken.slice(0, 4)}`,
+              `moved/${unwrapped}-${idToken.slice(0, 8)}`,
+              `moved/${unwrapped}-${idToken.slice(0, 12)}`,
+              `moved-${flatUnwrapped}-${idToken.slice(0, 4)}`,
+              `moved-${flatUnwrapped}-${idToken.slice(0, 8)}`,
+              `moved-${flatUnwrapped}-${idToken.slice(0, 12)}`,
+            ];
+            for (const candidate of new Set(candidates)) {
+              const valid = yield* ok(repoRoot, ["check-ref-format", "--branch", candidate]);
+              if (!valid) continue;
+              const candidateRef = `refs/heads/${candidate}`;
+              const exists = yield* git(
+                repoRoot,
+                ["rev-parse", "--verify", "--quiet", candidateRef],
+                { allowNonZeroExit: true },
+              );
+              if (exists.exitCode === 0) continue;
+              const created = yield* Effect.uninterruptible(
+                git(repoRoot, [...NO_HOOKS_ARGS, "update-ref", candidateRef, commit, ""], {
+                  env: noHooksEnv,
+                  allowNonZeroExit: true,
+                }).pipe(
+                  Effect.tap((res) =>
+                    res.exitCode === 0
+                      ? Effect.sync(() => {
+                          undo.push(
+                            git(
+                              repoRoot,
+                              [...NO_HOOKS_ARGS, "update-ref", "-d", candidateRef, commit],
+                              { env: noHooksEnv },
+                            ).pipe(Effect.when(isBranchAvailable(candidateRef)), Effect.ignore),
+                          );
+                        })
+                      : Effect.void,
+                  ),
+                ),
+              );
+              if (created.exitCode === 0) return candidate;
+            }
+            return null;
+          });
+
           let targetBranch = input.branch;
-          const branches = [
-            ...extras,
-            ...(input.branch === null ? [] : [{ branch: input.branch, commit: input.tip }]),
+          const branches: ReadonlyArray<{
+            readonly branch: string;
+            readonly commit: string;
+            readonly isThreadBranch: boolean;
+          }> = [
+            ...extras.map((extra) => ({ ...extra, isThreadBranch: false })),
+            ...(input.branch === null
+              ? []
+              : [{ branch: input.branch, commit: input.tip, isThreadBranch: true }]),
           ];
-          for (const { branch: name, commit } of branches) {
+          for (const { branch: name, commit, isThreadBranch } of branches) {
             const ref = `refs/heads/${name}`;
             // A checkout can claim the branch without moving its tip. Check again on undo.
-            const branchAvailable = Effect.gen(function* () {
-              let available = true;
-              yield* streamNullRecords(
-                repoRoot,
-                ["worktree", "list", "--porcelain", "-z"],
-                (field) => {
-                  if (field === `branch ${ref}`) available = false;
-                },
-              );
-              return available;
-            });
+            const branchAvailable = isBranchAvailable(ref);
             const existing = yield* git(repoRoot, ["rev-parse", "--verify", "--quiet", ref], {
               allowNonZeroExit: true,
             });
             const previous = existing.exitCode === 0 ? existing.stdout.trim() : null;
             if (!(yield* branchAvailable)) {
-              if (name === targetBranch) {
-                targetBranch = null;
+              if (isThreadBranch) {
+                targetBranch = yield* allocateMovedBranch(name, commit);
                 continue;
               }
               if (previous === commit) continue;
@@ -2190,6 +2373,10 @@ const make = Effect.gen(function* () {
               previous === null ||
               (yield* ok(repoRoot, ["merge-base", "--is-ancestor", previous, commit]));
             if (!canAdvance) {
+              if (isThreadBranch) {
+                targetBranch = yield* allocateMovedBranch(name, commit);
+                continue;
+              }
               return yield* new HandoffBranchDivergedError({ branch: name });
             }
             // Register undo only for a successful compare-and-swap. A later change wins.
@@ -2335,7 +2522,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  return HandoffGit.of({ canPack, pack, apply });
+  return HandoffGit.of({ canPack, inspectFolder, pack, apply });
 });
 
 export const layer = Layer.effect(HandoffGit, make);

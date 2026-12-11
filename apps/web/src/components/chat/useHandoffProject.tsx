@@ -1,8 +1,9 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadHandoffProjectChoice,
+import {
+  type EnvironmentId,
+  MTALK_APP_PROJECT_ID,
+  type ProjectId,
+  type ScopedThreadRef,
+  type ThreadHandoffProjectChoice,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useState } from "react";
@@ -13,12 +14,18 @@ import { useProject, useProjects, useThreadShell } from "~/state/entities";
 import { openAddProjectToMachine } from "../AddProjectToMachineDialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
+const CREATE_SCRATCH_VALUE = "__mtalk_create_scratch__";
+
 export function useHandoffProject(
   threadRef: ScopedThreadRef,
   targetId: EnvironmentId | undefined,
   needsProject: boolean,
   disabled: boolean,
   projectChoices?: ReadonlyArray<ThreadHandoffProjectChoice>,
+  options?: {
+    readonly conversationOnly?: boolean;
+    readonly scratchChoiceAvailable?: boolean;
+  },
 ) {
   const gt = useGT();
   const thread = useThreadShell(threadRef);
@@ -27,30 +34,66 @@ export function useHandoffProject(
   );
   const projects = useProjects();
   const cloneTargets = useAddProjectTargets(source, useLogicalProjectEnvironments(source, false));
-  const [picked, setPicked] = useState<{ environmentId: EnvironmentId; projectId: ProjectId }>();
+  const [picked, setPicked] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly value: string;
+  }>();
+  const conversationOnly = options?.conversationOnly === true;
+  const scratchChoiceAvailable = options?.scratchChoiceAvailable === true;
   const synced = needsProject
-    ? projects.filter((project) => project.environmentId === targetId)
+    ? projects.filter(
+        (project) =>
+          project.environmentId === targetId &&
+          project.id !== MTALK_APP_PROJECT_ID &&
+          (!conversationOnly || project.archivedAt == null),
+      )
     : [];
-  const candidates =
+  const baseCandidates: ReadonlyArray<ThreadHandoffProjectChoice> =
     needsProject && projectChoices
       ? [
           ...projectChoices,
-          ...synced.filter((project) => !projectChoices.some(({ id }) => id === project.id)),
+          ...synced
+            .filter(
+              (project) =>
+                !projectChoices.some(({ id }) => id === project.id) && !project.isScratch,
+            )
+            .map((project) => ({
+              id: project.id,
+              title: project.title,
+              workspaceRoot: project.workspaceRoot,
+              ...(project.isScratch ? { isScratch: true as const } : {}),
+            })),
         ]
-      : synced;
-  const key = source?.repositoryIdentity?.canonicalKey;
+      : synced
+          .filter((project) => !project.isScratch || (conversationOnly && scratchChoiceAvailable))
+          .map((project) => ({
+            id: project.id,
+            title: project.title,
+            workspaceRoot: project.workspaceRoot,
+            ...(project.isScratch ? { isScratch: true as const } : {}),
+          }))
+          .toSorted((a, b) => Number(b.isScratch === true) - Number(a.isScratch === true));
+  const hasExistingScratch = baseCandidates.some((candidate) => candidate.isScratch === true);
+  const showSyntheticScratch = needsProject && scratchChoiceAvailable && !hasExistingScratch;
+  const key = conversationOnly ? undefined : source?.repositoryIdentity?.canonicalKey;
   const matches =
     key && !projectChoices
       ? synced.filter((project) => project.repositoryIdentity?.canonicalKey === key)
       : [];
-  const project =
-    candidates.find(
-      (candidate) => picked?.environmentId === targetId && picked?.projectId === candidate.id,
-    ) ?? (matches.length === 1 ? matches[0] : undefined);
+  const pickedValue =
+    picked !== undefined && picked.environmentId === targetId ? picked.value : undefined;
+  const pickedSyntheticScratch = showSyntheticScratch && pickedValue === CREATE_SCRATCH_VALUE;
+  const project = pickedSyntheticScratch
+    ? undefined
+    : (baseCandidates.find((candidate) => pickedValue === candidate.id) ??
+      (matches.length === 1 ? matches[0] : undefined));
+  const scratch = pickedSyntheticScratch || project?.isScratch === true;
 
   const clone =
+    !conversationOnly &&
     needsProject &&
     project === undefined &&
+    !scratch &&
     source !== null &&
     cloneTargets.some((target) => target.environmentId === targetId) &&
     targetId !== undefined
@@ -62,25 +105,36 @@ export function useHandoffProject(
           })
       : undefined;
 
+  const selectValue = pickedSyntheticScratch ? CREATE_SCRATCH_VALUE : (project?.id ?? null);
+  const selectLabel = pickedSyntheticScratch
+    ? gt`No project`
+    : (project?.title ?? gt`Choose a project`);
+
   return {
-    projectId: project?.id,
+    projectId: pickedSyntheticScratch ? undefined : project?.id,
+    scratch,
     clone,
     picker:
-      needsProject && candidates.length > 0 ? (
+      needsProject && (showSyntheticScratch || baseCandidates.length > 0) ? (
         <Select
-          value={project?.id ?? null}
+          value={selectValue}
           disabled={disabled}
-          onValueChange={(projectId) => {
-            if (projectId && targetId) setPicked({ environmentId: targetId, projectId });
+          onValueChange={(value) => {
+            if (value && targetId) setPicked({ environmentId: targetId, value });
           }}
         >
           <SelectTrigger size="sm" aria-label={gt`Choose a project`}>
-            <SelectValue>{project?.title ?? gt`Choose a project`}</SelectValue>
+            <SelectValue>{selectLabel}</SelectValue>
           </SelectTrigger>
           <SelectPopup alignItemWithTrigger={false}>
-            {candidates.map((candidate) => (
+            {showSyntheticScratch ? (
+              <SelectItem value={CREATE_SCRATCH_VALUE}>{gt`No project`}</SelectItem>
+            ) : null}
+            {baseCandidates.map((candidate) => (
               <SelectItem key={candidate.id} value={candidate.id}>
-                {candidate.title} · {candidate.workspaceRoot}
+                {candidate.isScratch
+                  ? candidate.title
+                  : `${candidate.title} · ${candidate.workspaceRoot}`}
               </SelectItem>
             ))}
           </SelectPopup>

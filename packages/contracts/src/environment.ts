@@ -225,6 +225,12 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
    */
   threadMoveWithMessage: Schema.optionalKey(Schema.Boolean),
   /**
+   * Supports moving "No project" and non-Git threads: `t3_project_list` marks `isScratch`,
+   * `t3_thread_import` accepts `scratch: true` (creating No project on demand with a fresh
+   * per-thread scratch folder), optional `scratchArchive`, and `conversationOnly`.
+   */
+  threadHandoffNoProject: Schema.optionalKey(Schema.Boolean),
+  /**
    * `peerLinks.link` takes `unlessLinked` and settles racing links to one machine, and
    * `peerLinks.unlink` takes `linkedAt`, so a client links on send and undoes only its own link.
    */

@@ -4,7 +4,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   type EnvironmentId,
-  type ProjectId,
+  MTALK_APP_PROJECT_ID,
   type ScopedThreadRef,
   type ThreadHandoffProjectChoice,
   type TurnItemId,
@@ -18,6 +18,8 @@ import { useProject, useProjects, useThreadShell } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
+const CREATE_SCRATCH_VALUE = "__mtalk_create_scratch__";
+
 export function useHandoffProject(
   threadRef: ScopedThreadRef,
   targetId: EnvironmentId | undefined,
@@ -27,6 +29,10 @@ export function useHandoffProject(
   turnItemId?: TurnItemId,
   /** Adding the project sets the composer's machine pick instead of moving the thread now. */
   holdUntilSend?: { readonly linksOnSend: boolean },
+  options?: {
+    readonly conversationOnly?: boolean;
+    readonly scratchChoiceAvailable?: boolean;
+  },
 ) {
   const gt = useGT();
   const navigation = useNavigation();
@@ -37,26 +43,60 @@ export function useHandoffProject(
   const projects = useProjects();
   const mayClone = useEnvironmentScope(targetId ?? null, AuthSourceControlWriteScope);
   const mayCreate = useEnvironmentScope(targetId ?? null, AuthOrchestrationOperateScope);
-  const [picked, setPicked] = useState<{ environmentId: EnvironmentId; projectId: ProjectId }>();
+  const [picked, setPicked] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly value: string;
+  }>();
+  const conversationOnly = options?.conversationOnly === true;
+  const scratchChoiceAvailable = options?.scratchChoiceAvailable === true;
   const synced = needsProject
-    ? projects.filter((project) => project.environmentId === targetId)
+    ? projects.filter(
+        (project) =>
+          project.environmentId === targetId &&
+          project.id !== MTALK_APP_PROJECT_ID &&
+          (!conversationOnly || project.archivedAt == null),
+      )
     : [];
-  const candidates =
+  const candidates: ReadonlyArray<ThreadHandoffProjectChoice> =
     needsProject && projectChoices
       ? [
           ...projectChoices,
-          ...synced.filter((project) => !projectChoices.some(({ id }) => id === project.id)),
+          ...synced
+            .filter(
+              (project) =>
+                !projectChoices.some(({ id }) => id === project.id) && !project.isScratch,
+            )
+            .map((project) => ({
+              id: project.id,
+              title: project.title,
+              workspaceRoot: project.workspaceRoot,
+              ...(project.isScratch ? { isScratch: true as const } : {}),
+            })),
         ]
-      : synced;
-  const key = source?.repositoryIdentity?.canonicalKey;
+      : synced
+          .filter((project) => !project.isScratch || (conversationOnly && scratchChoiceAvailable))
+          .map((project) => ({
+            id: project.id,
+            title: project.title,
+            workspaceRoot: project.workspaceRoot,
+            ...(project.isScratch ? { isScratch: true as const } : {}),
+          }))
+          .sort((a, b) => Number(b.isScratch === true) - Number(a.isScratch === true));
+  const hasExistingScratch = candidates.some((candidate) => candidate.isScratch === true);
+  const showSyntheticScratch = needsProject && scratchChoiceAvailable && !hasExistingScratch;
+  const key = conversationOnly ? undefined : source?.repositoryIdentity?.canonicalKey;
   const matches =
     key && !projectChoices
       ? synced.filter((project) => project.repositoryIdentity?.canonicalKey === key)
       : [];
-  const project =
-    candidates.find(
-      (candidate) => picked?.environmentId === targetId && picked?.projectId === candidate.id,
-    ) ?? (matches.length === 1 ? matches[0] : undefined);
+  const pickedValue =
+    picked !== undefined && picked.environmentId === targetId ? picked.value : undefined;
+  const pickedSyntheticScratch = showSyntheticScratch && pickedValue === CREATE_SCRATCH_VALUE;
+  const project = pickedSyntheticScratch
+    ? undefined
+    : (candidates.find((candidate) => pickedValue === candidate.id) ??
+      (matches.length === 1 ? matches[0] : undefined));
+  const scratch = pickedSyntheticScratch || project?.isScratch === true;
   const remoteUrl = withoutRemoteUrlCredentials(
     source?.repositoryIdentity?.origin?.remoteUrl ??
       source?.repositoryIdentity?.locator.remoteUrl ??
@@ -64,9 +104,17 @@ export function useHandoffProject(
   );
 
   return {
-    projectId: project?.id,
+    projectId: pickedSyntheticScratch ? undefined : project?.id,
+    scratch,
     clone:
-      needsProject && project === undefined && targetId && mayClone && mayCreate && remoteUrl
+      !conversationOnly &&
+      needsProject &&
+      project === undefined &&
+      !scratch &&
+      targetId &&
+      mayClone &&
+      mayCreate &&
+      remoteUrl
         ? () =>
             navigation.dispatch(
               StackActions.push("AddProjectDestination", {
@@ -83,18 +131,29 @@ export function useHandoffProject(
             )
         : undefined,
     picker:
-      needsProject && candidates.length > 0 ? (
+      needsProject && (showSyntheticScratch || candidates.length > 0) ? (
         <SettingsSection title={gt`Choose a project`}>
+          {showSyntheticScratch ? (
+            <ListChoiceRow
+              label={gt`No project`}
+              selected={pickedSyntheticScratch}
+              separated={false}
+              disabled={disabled}
+              onPress={() => {
+                if (targetId) setPicked({ environmentId: targetId, value: CREATE_SCRATCH_VALUE });
+              }}
+            />
+          ) : null}
           {candidates.map((candidate, index) => (
             <ListChoiceRow
               key={candidate.id}
               label={candidate.title}
-              description={candidate.workspaceRoot}
-              selected={project?.id === candidate.id}
-              separated={index > 0}
+              description={candidate.isScratch ? undefined : candidate.workspaceRoot}
+              selected={!pickedSyntheticScratch && project?.id === candidate.id}
+              separated={showSyntheticScratch || index > 0}
               disabled={disabled}
               onPress={() => {
-                if (targetId) setPicked({ environmentId: targetId, projectId: candidate.id });
+                if (targetId) setPicked({ environmentId: targetId, value: candidate.id });
               }}
             />
           ))}

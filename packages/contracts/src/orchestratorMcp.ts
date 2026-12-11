@@ -735,7 +735,20 @@ export const OrchestratorMcpThreadImportInput = Schema.Struct({
     threadId: ThreadId,
     handoffId: TrimmedNonEmptyString.check(Schema.isMaxLength(128)),
   }),
-  projectId: ProjectId,
+  projectId: Schema.optional(ProjectId),
+  /** Land in this environment's "No project" (creating it on demand) with a fresh scratch folder. */
+  scratch: Schema.optional(Schema.Literal(true)),
+  /** Only the conversation moved (source folder was outside Git); do not claim code moved. */
+  conversationOnly: Schema.optional(Schema.Literal(true)),
+  /**
+   * Optional tar.gz archive of regular files from a "No project" thread's scratch folder,
+   * uploaded with t3_attachment_prepare_upload. Extracted into the new scratch folder.
+   */
+  scratchArchive: Schema.optional(
+    Schema.Struct({
+      attachmentId: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+    }),
+  ),
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(512)),
   modelSelection: ModelSelection,
   runtimeMode: Schema.optional(RuntimeMode),

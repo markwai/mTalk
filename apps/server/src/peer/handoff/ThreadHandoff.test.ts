@@ -10,6 +10,7 @@ import {
   NodeId,
   linkOriginIsFenced,
   MessageId,
+  MTALK_APP_PROJECT_ID,
   OrchestratorMcpFailure,
   type OrchestrationV2ThreadProjection,
   PeerLinkError,
@@ -85,8 +86,14 @@ import * as PeerLinkRequests from "../PeerLinkRequests.ts";
 // and both with a real clone of the same repository. The thread arrives with
 // its conversation and its git work, and only one copy stays live.
 
-const laptop = descriptorOf("environment-laptop", "Laptop");
-const box = descriptorOf("environment-box", "Box", { threadMoveWithMessage: true });
+const laptop = descriptorOf("environment-laptop", "Laptop", {
+  threadMoveWithMessage: true,
+  threadHandoffNoProject: true,
+});
+const box = descriptorOf("environment-box", "Box", {
+  threadMoveWithMessage: true,
+  threadHandoffNoProject: true,
+});
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
 
 const git = (cwd: string, args: ReadonlyArray<string>) =>
@@ -223,7 +230,6 @@ const unusedServices = Layer.mergeAll(
   Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
   Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
-  Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/p" }),
   Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
   Layer.mock(RemoteDelegation.RemoteDelegation)({}),
   Layer.mock(PeerForwarding.PeerForwarding)({}),
@@ -233,6 +239,32 @@ const unusedServices = Layer.mergeAll(
   Layer.mock(ThreadHandoff.ThreadHandoff)({}),
 );
 
+const layerFolders = (scratch?: { readonly projectId: string; readonly root: string }) =>
+  Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+    namedProjectsRoot: "/p",
+    isScratchProject: (projectId) => Effect.succeed(projectId === scratch?.projectId),
+    ensureScratchProject:
+      scratch === undefined
+        ? Effect.failSync(
+            () =>
+              new ManagedProjectFolders.ScratchUnavailableError({
+                baseDir: "/p",
+                tried: [{ path: "/p", reason: "unavailable in test" }],
+              }),
+          )
+        : Effect.succeed({ projectId: ProjectId.make(scratch.projectId) }),
+    folderForThread: ({ threadId: id }) =>
+      Effect.gen(function* () {
+        if (scratch === undefined) return Option.none();
+        const folder = `${scratch.root}/${id.replace(/[^A-Za-z0-9]/g, "-")}`;
+        yield* FileSystem.FileSystem.pipe(
+          Effect.flatMap((fileSystem) => fileSystem.makeDirectory(folder, { recursive: true })),
+          Effect.orDie,
+        );
+        return Option.some(folder);
+      }).pipe(Effect.provide(NodeServices.layer)),
+  });
+
 /** The box: its real tools on a real /mcp, with uploads, on its own repo. */
 const serveBox = (
   boxRepo: string,
@@ -240,6 +272,7 @@ const serveBox = (
   captured: Ref.Ref<ReadonlyArray<CapturedTurn>>,
   projects: ReadonlyArray<Project> = [projectAt("project:box", boxRepo)],
   descriptor = box,
+  scratch?: { readonly projectId: string; readonly root: string },
 ) =>
   Effect.gen(function* () {
     const core = yield* Layer.mergeAll(
@@ -286,6 +319,7 @@ const serveBox = (
           listWorktreePaths: () => Effect.succeed([]),
         }),
       ),
+      Layer.provide(layerFolders(scratch)),
       Layer.provide(unusedServices),
       Layer.provide(layerCore),
       Layer.provide(layerUploads),
@@ -320,6 +354,7 @@ const makeLaptop = (
   failResolve?: PeerLinkError,
   // Runs after each settle reads a thread's turns, before it acts on them.
   afterSettleReadsTurns?: Effect.Effect<void>,
+  scratchProjectId?: string,
 ) =>
   Effect.gen(function* () {
     const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
@@ -439,6 +474,11 @@ const makeLaptop = (
       ),
       Layer.provide(
         layerProjects(laptopProjects).pipe(Layer.provideMerge(RepositoryIdentityResolver.layer)),
+      ),
+      Layer.provide(
+        layerFolders(
+          scratchProjectId === undefined ? undefined : { projectId: scratchProjectId, root: "" },
+        ),
       ),
       Layer.provide(
         Layer.succeed(ServerEnvironment.ServerEnvironment, {
@@ -838,15 +878,23 @@ it.live("a thread outside git does not arrive without its files", () =>
       yield* linkTo(a.links, b, "full-access");
       yield* seedThread(a, laptopFolder);
 
-      // The picker offers no destination it would refuse once accepted.
+      // Options mark a plain non-Git folder as conversation-only and offer non-archived destination projects.
       expect(yield* a.handoff.options(threadId)).toEqual([
         {
           environmentId: box.environmentId,
           label: "Box",
           projectId: null,
-          reason: "This thread's folder is not a Git repository with a commit, so it cannot move.",
+          projectSelectionRequired: true,
+          conversationOnly: true,
+          scratchChoiceAvailable: true,
+          reason: "Choose the destination project for this thread.",
+          projectChoices: [
+            { id: ProjectId.make("project:box"), title: "app", workspaceRoot: boxFolder },
+          ],
+          moveWithMessage: true,
         },
       ]);
+      // Without explicit opt-in (`conversationOnly: true`), moving outside Git is still refused.
       const started = yield* Effect.result(
         a.handoff.start({
           threadId,
@@ -854,17 +902,357 @@ it.live("a thread outside git does not arrive without its files", () =>
           projectId: ProjectId.make("project:box"),
         }),
       );
+      expect(started._tag).toBe("Failure");
       const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
-      // Either the move is refused, or the thread arrives with the folder's files.
-      if (moved?.state !== "departed") {
-        expect(started._tag).toBe("Failure");
-        return;
-      }
-      const there = yield* idle(b.orchestrator, moved.threadId);
-      const cwd = there.thread.worktreePath ?? boxFolder;
-      expect(yield* fileSystem.exists(path.join(cwd, "notes.md"))).toBe(true);
+      expect(moved?.state).not.toBe("departed");
+
+      // With explicit opt-in (`conversationOnly: true`), the conversation moves cleanly.
+      const optedIn = yield* a.handoff.start({
+        threadId,
+        environmentId: box.environmentId,
+        projectId: ProjectId.make("project:box"),
+        conversationOnly: true,
+      });
+      expect(optedIn.state).toBe("departed");
+      if (optedIn.state !== "departed") return;
+      const there = yield* idle(b.orchestrator, optedIn.threadId);
+      expect(there.thread.projectId).toBe("project:box");
+      expect(yield* fileSystem.exists(path.join(boxFolder, "notes.md"))).toBe(false);
     }),
   ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live(
+  'a "No project" thread moves with its scratch files into a fresh scratch folder on target',
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-scratch-handoff-" });
+        const laptopScratchRoot = path.join(root, "laptop-scratch-root");
+        const laptopThreadFolder = path.join(laptopScratchRoot, "2026-12-11-notes-abc");
+        const boxScratchRoot = path.join(root, "box-scratch-root");
+        const boxOther = path.join(root, "box-other");
+        for (const folder of [laptopScratchRoot, laptopThreadFolder, boxScratchRoot, boxOther]) {
+          yield* fileSystem.makeDirectory(folder, { recursive: true });
+        }
+        yield* fileSystem.writeFileString(
+          path.join(laptopThreadFolder, "findings.md"),
+          "# scratch findings\n",
+        );
+        yield* fileSystem.makeDirectory(path.join(laptopThreadFolder, "sub"), { recursive: true });
+        yield* fileSystem.writeFileString(path.join(laptopThreadFolder, "sub", "data.txt"), "42\n");
+        // A .git folder inside scratch is skipped rather than failing the move.
+        yield* fileSystem.makeDirectory(path.join(laptopThreadFolder, ".git"), { recursive: true });
+        yield* fileSystem.writeFileString(
+          path.join(laptopThreadFolder, ".git", "HEAD"),
+          "ref: refs/heads/main\n",
+        );
+
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(
+          boxScratchRoot,
+          path.join(root, "box-state"),
+          turns,
+          [
+            projectAt("project:box-other", boxOther),
+            projectAt("project:box-scratch", boxScratchRoot),
+          ],
+          box,
+          { projectId: "project:box-scratch", root: boxScratchRoot },
+        );
+        const a = yield* makeLaptop(
+          laptopScratchRoot,
+          turns,
+          undefined,
+          undefined,
+          undefined,
+          [projectAt("project:laptop", laptopScratchRoot)],
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          "project:laptop",
+        );
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopThreadFolder);
+
+        const opts = yield* a.handoff.optionsWithContext(threadId);
+        expect(opts.transferKind).toBe("scratch");
+        expect(opts.scratchNotice).toContain(".git");
+        expect(opts.options).toEqual([
+          {
+            environmentId: box.environmentId,
+            label: "Box",
+            projectId: ProjectId.make("project:box-scratch"),
+            targetScratch: true,
+            reason: null,
+            moveWithMessage: true,
+            scratchNotice: opts.scratchNotice,
+          },
+        ]);
+
+        const moved = yield* a.handoff.start({
+          threadId,
+          environmentId: box.environmentId,
+          scratch: true,
+        });
+        expect(moved.state).toBe("departed");
+        if (moved.state !== "departed") return;
+        const there = yield* idle(b.orchestrator, moved.threadId);
+        expect(there.thread.projectId).toBe("project:box-scratch");
+        expect(there.thread.worktreePath).not.toBeNull();
+        expect(there.thread.worktreePath).not.toBe(boxScratchRoot);
+        expect(
+          yield* fileSystem.readFileString(path.join(there.thread.worktreePath!, "findings.md")),
+        ).toBe("# scratch findings\n");
+        expect(
+          yield* fileSystem.readFileString(
+            path.join(there.thread.worktreePath!, "sub", "data.txt"),
+          ),
+        ).toBe("42\n");
+        expect(yield* fileSystem.exists(path.join(there.thread.worktreePath!, ".git"))).toBe(false);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live('a "No project" thread refuses an older peer that lacks threadHandoffNoProject', () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-scratch-old-" });
+      const laptopScratchRoot = path.join(root, "laptop-scratch-root");
+      const laptopThreadFolder = path.join(laptopScratchRoot, "thread-1");
+      const boxOther = path.join(root, "box-other");
+      for (const folder of [laptopScratchRoot, laptopThreadFolder, boxOther]) {
+        yield* fileSystem.makeDirectory(folder, { recursive: true });
+      }
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const oldBox = descriptorOf("environment-box", "Box", { threadMoveWithMessage: true });
+      const b = yield* serveBox(
+        boxOther,
+        path.join(root, "box-state"),
+        turns,
+        [projectAt("project:box", boxOther)],
+        oldBox,
+      );
+      const a = yield* makeLaptop(
+        laptopScratchRoot,
+        turns,
+        undefined,
+        undefined,
+        undefined,
+        [projectAt("project:laptop", laptopScratchRoot)],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        "project:laptop",
+      );
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, laptopThreadFolder);
+
+      const [option] = yield* a.handoff.options(threadId);
+      expect(option?.reason).toContain("Update mTalk on Box");
+      const failed = yield* Effect.flip(
+        a.handoff.start({ threadId, environmentId: oldBox.environmentId, scratch: true }),
+      );
+      expect(failed.message).toContain("Update mTalk on Box");
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live(
+  "refuses conversation-only moves on an older peer and refuses Your mTalk App as source or target",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-nongit-guards-" });
+        const laptopFolder = path.join(root, "laptop-plain");
+        const boxFolder = path.join(root, "box-plain");
+        yield* fileSystem.makeDirectory(laptopFolder, { recursive: true });
+        yield* fileSystem.makeDirectory(boxFolder, { recursive: true });
+
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const oldBox = descriptorOf("environment-box", "Box", { threadMoveWithMessage: true });
+        const b = yield* serveBox(
+          boxFolder,
+          path.join(root, "box-state"),
+          turns,
+          [projectAt("project:box", boxFolder), projectAt(MTALK_APP_PROJECT_ID, boxFolder)],
+          oldBox,
+        );
+        const a = yield* makeLaptop(laptopFolder, turns, undefined, undefined, undefined, [
+          projectAt("project:laptop", laptopFolder),
+          projectAt(MTALK_APP_PROJECT_ID, laptopFolder),
+        ]);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopFolder);
+
+        // Older peer lacking threadHandoffNoProject is blocked for non-Git moves.
+        const [opt] = yield* a.handoff.options(threadId);
+        expect(opt?.reason).toContain("Update mTalk on Box");
+        const oldRefused = yield* Effect.flip(
+          a.handoff.start({
+            threadId,
+            environmentId: oldBox.environmentId,
+            projectId: ProjectId.make("project:box"),
+            conversationOnly: true,
+          }),
+        );
+        expect(oldRefused.message).toContain("Update mTalk on Box");
+
+        // Upgrading peer still refuses MTALK_APP_PROJECT_ID as destination.
+        yield* Ref.set(
+          b.descriptor,
+          descriptorOf("environment-box", "Box", {
+            threadMoveWithMessage: true,
+            threadHandoffNoProject: true,
+          }),
+        );
+        const appDestRefused = yield* Effect.flip(
+          a.handoff.start({
+            threadId,
+            environmentId: oldBox.environmentId,
+            projectId: MTALK_APP_PROJECT_ID,
+            conversationOnly: true,
+          }),
+        );
+        expect(appDestRefused.message).toContain("Your mTalk App");
+
+        // An invalid explicit projectHint outside the target's active choices is rejected.
+        const unknownProjectRefused = yield* Effect.flip(
+          a.handoff.start({
+            threadId,
+            environmentId: oldBox.environmentId,
+            projectId: ProjectId.make("project:does-not-exist"),
+            conversationOnly: true,
+          }),
+        );
+        expect(unknownProjectRefused.reason).toBe("project_required");
+
+        // Proposing Your mTalk App as destination is refused.
+        const proposeTargetRefused = yield* Effect.flip(
+          a.handoff.propose(
+            {
+              environmentId: laptop.environmentId,
+              requestNamespace: "test",
+              thread: {
+                threadId,
+                providerSessionId: "session",
+                providerInstanceId: modelSelection.instanceId,
+              },
+              client: undefined,
+              capabilities: new Set(["orchestration"]),
+              issuedAt: 0,
+            },
+            {
+              environmentId: oldBox.environmentId,
+              projectId: MTALK_APP_PROJECT_ID,
+              continuationPrompt: "Continue",
+            },
+          ),
+        );
+        expect(proposeTargetRefused.message).toContain("Your mTalk App");
+
+        // A thread inside MTALK_APP_PROJECT_ID is classified as reserved_app and refused.
+        const appThreadId = ThreadId.make("thread:mtalk-app");
+        yield* a.orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("command:create:mtalk-app"),
+          threadId: appThreadId,
+          projectId: MTALK_APP_PROJECT_ID,
+          title: "App thread",
+          modelSelection,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: laptopFolder,
+        });
+        const appOpts = yield* a.handoff.optionsWithContext(appThreadId);
+        expect(appOpts.transferKind).toBe("reserved_app");
+        const appSourceRefused = yield* Effect.flip(
+          a.handoff.start({
+            threadId: appThreadId,
+            environmentId: oldBox.environmentId,
+            projectId: ProjectId.make("project:box"),
+            conversationOnly: true,
+          }),
+        );
+        expect(appSourceRefused.message).toContain("Your mTalk App");
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live(
+  "refuses a queued conversation-only move if the turn creates the folder's first Git commit",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-unborn-commit-" });
+        const laptopUnborn = path.join(root, "laptop-unborn");
+        const boxFolder = path.join(root, "box-folder");
+        yield* fileSystem.makeDirectory(laptopUnborn, { recursive: true });
+        yield* fileSystem.makeDirectory(boxFolder, { recursive: true });
+        yield* git(laptopUnborn, ["init", "--quiet", "--initial-branch=main"]);
+        yield* git(laptopUnborn, ["config", "user.email", "test@example.com"]);
+        yield* git(laptopUnborn, ["config", "user.name", "Test"]);
+
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxFolder, path.join(root, "box-state"), turns);
+        const releases = yield* Queue.unbounded<void>();
+        const a = yield* makeLaptop(laptopUnborn, turns, Queue.take(releases));
+        yield* linkTo(a.links, b, "full-access");
+        yield* a.handoff.start_();
+        yield* createThread(a, laptopUnborn);
+        yield* a.orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("command:send:unborn-turn"),
+          threadId,
+          messageId: MessageId.make("message:unborn-turn"),
+          text: "Init commit",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+        yield* until(a.orchestrator, threadId, (projection) =>
+          projection.runs.some((run) => run.status === "running"),
+        );
+        const queued = yield* a.handoff.start({
+          threadId,
+          environmentId: box.environmentId,
+          projectId: ProjectId.make("project:box"),
+          conversationOnly: true,
+          message: movingMessage("CARRY: run there."),
+        });
+        expect(queued.state).toBe("pending");
+
+        // While the turn ran, the repo received its first commit and became packable Git.
+        yield* fileSystem.writeFileString(path.join(laptopUnborn, "index.ts"), "export {};\n");
+        yield* git(laptopUnborn, ["add", "."]);
+        yield* git(laptopUnborn, ["commit", "--quiet", "-m", "initial commit"]);
+        yield* Queue.offer(releases, undefined);
+
+        const failed = (yield* until(
+          a.orchestrator,
+          threadId,
+          ({ thread }) => thread.handoff?.state === "failed",
+        )).thread.handoff;
+        expect(failed).toMatchObject({
+          state: "failed",
+          lastError: "This folder now has Git commits. Move it again to bring its code along.",
+        });
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
 );
 
 /** A second repository each side's project tracks beside its root, cloned from one origin. */
@@ -1092,9 +1480,9 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
   ).pipe(Effect.provide(layerTestHost)),
 );
 
-it.live.each(["branch diverged"] as const)(
+it.live.each(["checkout blocked"] as const)(
   "a move refused because the %s releases the source thread",
-  (reason) =>
+  (_reason) =>
     Effect.scoped(
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -1105,33 +1493,14 @@ it.live.each(["branch diverged"] as const)(
         const a = yield* makeLaptop(laptopRepo, turns);
         yield* linkTo(a.links, b, "full-access");
         yield* seedThread(a, laptopRepo);
-        if (reason === "branch diverged") {
-          // The box has its own commit on the branch the laptop's thread is on.
-          yield* git(laptopRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-          yield* fileSystem.writeFileString(
-            path.join(laptopRepo, "app.ts"),
-            "export const version = 2;\n",
-          );
-          yield* git(laptopRepo, ["commit", "--quiet", "-am", "laptop fix"]);
-          yield* git(boxRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-          yield* fileSystem.writeFileString(path.join(boxRepo, "box.ts"), "export const b = 1;\n");
-          yield* git(boxRepo, ["add", "."]);
-          yield* git(boxRepo, ["commit", "--quiet", "-m", "box fix"]);
-          yield* git(boxRepo, ["checkout", "--quiet", "main"]);
-        } else {
-          const checkoutParent = path.join(root, "blocked-checkout");
-          yield* fileSystem.writeFileString(checkoutParent, "not a directory");
-          yield* b.settings.updateSettings({ worktreesDirectory: checkoutParent });
-        }
+        const checkoutParent = path.join(root, "blocked-checkout");
+        yield* fileSystem.writeFileString(checkoutParent, "not a directory");
+        yield* b.settings.updateSettings({ worktreesDirectory: checkoutParent });
 
         const failed = yield* a.handoff
           .start({ threadId, environmentId: box.environmentId })
           .pipe(Effect.flip);
-        expect(failed.message).toContain(
-          reason === "branch diverged"
-            ? "commits the handed-off work lacks"
-            : "A checkout already sits where this one would go.",
-        );
+        expect(failed.message).toContain("A checkout already sits where this one would go.");
         const here = yield* a.orchestrator.getThreadProjection(threadId);
         expect(here.thread.handoff).toMatchObject({ state: "failed" });
         // Released: the thread takes turns here again.
@@ -1167,15 +1536,10 @@ it.live("a refused retry of a move whose import reply was lost releases the sour
       const a = yield* makeLaptop(laptopRepo, turns);
       yield* linkTo(a.links, b, "full-access");
       yield* seedThread(a, laptopRepo);
-      // The box has its own commit on the branch, so it refuses every import.
-      yield* git(laptopRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(path.join(laptopRepo, "app.ts"), "export const v = 2;\n");
-      yield* git(laptopRepo, ["commit", "--quiet", "-am", "laptop fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(path.join(boxRepo, "box.ts"), "export const b = 1;\n");
-      yield* git(boxRepo, ["add", "."]);
-      yield* git(boxRepo, ["commit", "--quiet", "-m", "box fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "main"]);
+      // A file occupies the box's worktrees directory, so it refuses every import cleanly.
+      const checkoutParent = path.join(root, "blocked-checkout");
+      yield* fileSystem.writeFileString(checkoutParent, "not a directory");
+      yield* b.settings.updateSettings({ worktreesDirectory: checkoutParent });
       // What an earlier attempt whose import reply was lost leaves behind.
       yield* a.orchestrator.dispatch({
         type: "thread.handoff.update",
@@ -1861,15 +2225,10 @@ it.live("a move that fails cleanly returns its message to the user", () =>
       const a = yield* makeLaptop(laptopRepo, turns);
       yield* linkTo(a.links, b, "full-access");
       yield* seedThread(a, laptopRepo);
-      // The box has its own commit on the branch the laptop's thread is on.
-      yield* git(laptopRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(path.join(laptopRepo, "app.ts"), "export const v = 2;\n");
-      yield* git(laptopRepo, ["commit", "--quiet", "-am", "laptop fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(path.join(boxRepo, "box.ts"), "export const b = 1;\n");
-      yield* git(boxRepo, ["add", "."]);
-      yield* git(boxRepo, ["commit", "--quiet", "-m", "box fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "main"]);
+      // A file occupies the box's worktrees directory, so the import is refused cleanly.
+      const checkoutParent = path.join(root, "blocked-checkout");
+      yield* fileSystem.writeFileString(checkoutParent, "not a directory");
+      yield* b.settings.updateSettings({ worktreesDirectory: checkoutParent });
 
       yield* Effect.flip(
         a.handoff.start({

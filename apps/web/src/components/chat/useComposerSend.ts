@@ -1260,7 +1260,9 @@ export function useComposerSend(input: ComposerSendInput) {
           .getComposerDraft(composerDraftTarget)?.machinePick;
         if (
           pickNow?.environmentId !== moveTarget.environmentId ||
-          pickNow.projectId !== moveTarget.projectId
+          pickNow.projectId !== moveTarget.projectId ||
+          pickNow.scratch !== moveTarget.scratch ||
+          pickNow.conversationOnly !== moveTarget.conversationOnly
         ) {
           // The reason shown was for the pick that is gone.
           setThreadError(threadIdForSend, null);
@@ -1323,6 +1325,8 @@ export function useComposerSend(input: ComposerSendInput) {
             threadId: threadIdForSend,
             environmentId: moveTarget.environmentId,
             ...(moveTarget.projectId === undefined ? {} : { projectId: moveTarget.projectId }),
+            ...(moveTarget.scratch === true ? { scratch: true } : {}),
+            ...(moveTarget.conversationOnly === true ? { conversationOnly: true } : {}),
             message: {
               messageId: movingMessageId,
               text: outgoingMessageText,

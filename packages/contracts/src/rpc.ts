@@ -1120,10 +1120,22 @@ const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStora
   error: EnvironmentAuthorizationError,
 });
 
+const ThreadHandoffTransferKind = Schema.Literals([
+  "scratch",
+  "non_git",
+  "unborn_git",
+  "packable_git",
+  "reserved_app",
+  "missing_folder",
+  "git_error",
+]);
+export type ThreadHandoffTransferKind = typeof ThreadHandoffTransferKind.Type;
+
 const ThreadHandoffProjectChoice = Schema.Struct({
   id: Project.fields.id,
   title: Project.fields.title,
   workspaceRoot: Project.fields.workspaceRoot,
+  isScratch: Schema.optionalKey(Schema.Literal(true)),
 });
 export type ThreadHandoffProjectChoice = typeof ThreadHandoffProjectChoice.Type;
 
@@ -1136,12 +1148,25 @@ const ThreadHandoffOption = Schema.Struct({
   projectChoices: Schema.optionalKey(Schema.Array(ThreadHandoffProjectChoice)),
   /** It runs the message a move carries there. Absent from older servers and toward older peers. */
   moveWithMessage: Schema.optionalKey(Schema.Boolean),
+  /** The folder is outside Git (or has no commits), so only the conversation moves. */
+  conversationOnly: Schema.optionalKey(Schema.Literal(true)),
+  /** Moves into the target's "No project" (creating it on demand if absent). */
+  targetScratch: Schema.optionalKey(Schema.Literal(true)),
+  /** Target supports creating "No project" on demand as a destination choice for non-Git threads. */
+  scratchChoiceAvailable: Schema.optionalKey(Schema.Literal(true)),
+  /** Shown on "No project" moves only when some scratch entries cannot transfer. */
+  scratchNotice: Schema.optionalKey(Schema.String),
 });
 export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
 
 const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
   payload: Schema.Struct({ threadId: ThreadId }),
-  success: Schema.Struct({ options: Schema.Array(ThreadHandoffOption) }),
+  success: Schema.Struct({
+    options: Schema.Array(ThreadHandoffOption),
+    transferKind: Schema.optionalKey(ThreadHandoffTransferKind),
+    transferReason: Schema.optionalKey(Schema.String),
+    scratchNotice: Schema.optionalKey(Schema.String),
+  }),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
 
@@ -1150,6 +1175,10 @@ const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
     threadId: ThreadId,
     environmentId: EnvironmentId,
     projectId: Schema.optional(ProjectId),
+    /** Move into the target's "No project" (creating it on demand if needed). */
+    scratch: Schema.optional(Schema.Boolean),
+    /** The user accepted moving a non-Git / 0-commit folder without its files. */
+    conversationOnly: Schema.optional(Schema.Boolean),
     /** The agent's request this accepts, when the move answers one. */
     turnItemId: Schema.optional(TurnItemId),
     /**

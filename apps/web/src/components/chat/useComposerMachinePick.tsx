@@ -24,6 +24,7 @@ import {
   type ProviderInstanceId,
   type ScopedThreadRef,
   type ThreadHandoffOption,
+  type ThreadHandoffTransferKind,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -287,6 +288,8 @@ export function useComposerMachinePick(input: {
         {
           movesWithMessage:
             environment.serverConfig?.environment.capabilities.threadMoveWithMessage === true,
+          handoffNoProject:
+            environment.serverConfig?.environment.capabilities.threadHandoffNoProject === true,
           providers: providersByEnvironment.get(environment.environmentId) ?? null,
         },
       ]),
@@ -295,8 +298,15 @@ export function useComposerMachinePick(input: {
   const linksUnlessLinked = (environmentId: EnvironmentId) =>
     environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
       ?.environment.capabilities.peerLinkUnlessLinked === true;
-  const rowsFor = (linked: ReadonlyArray<ThreadHandoffOption> | null) =>
-    !asking || source === undefined || linked === null
+  const rowsFor = (
+    data: {
+      readonly options: ReadonlyArray<ThreadHandoffOption>;
+      readonly transferKind?: ThreadHandoffTransferKind;
+      readonly transferReason?: string;
+      readonly scratchNotice?: string;
+    } | null,
+  ) =>
+    !asking || source === undefined || data === null
       ? null
       : machinePickRows({
           source: {
@@ -305,8 +315,13 @@ export function useComposerMachinePick(input: {
             machine: machines.get(source.environmentId) ?? "server",
             movesWithMessage:
               source.serverConfig?.environment.capabilities.threadMoveWithMessage === true,
+            handoffNoProject:
+              source.serverConfig?.environment.capabilities.threadHandoffNoProject === true,
           },
-          linked,
+          linked: data.options,
+          ...(data.transferKind === undefined ? {} : { transferKind: data.transferKind }),
+          ...(data.transferReason === undefined ? {} : { transferReason: data.transferReason }),
+          ...(data.scratchNotice === undefined ? {} : { scratchNotice: data.scratchNotice }),
           unlinked: linkOnSendCandidates({
             candidates,
             sourceId: source.environmentId,
@@ -322,7 +337,7 @@ export function useComposerMachinePick(input: {
           provider: input.provider,
           resolve: m,
         });
-  const rows = rowsFor(linkedQuery.data?.options ?? null);
+  const rows = rowsFor(linkedQuery.data ?? null);
   const held = heldPickNow(pick, rows);
   const optionsError = linkedQuery.data === null ? linkedQuery.error : null;
   const sourceLabel = source?.entry.target.label ?? null;
@@ -356,7 +371,7 @@ export function useComposerMachinePick(input: {
     }
     const fresh = await readOptions(optionsTarget);
     if (fresh._tag === "Failure") return formatEnvironmentQueryError(fresh.cause, m);
-    const freshRows = rowsFor(fresh.value.options);
+    const freshRows = rowsFor(fresh.value);
     const freshHeld = heldPickNow(pick, freshRows);
     return freshHeld === null ? null : heldMachinePickBlockReason(freshHeld, freshRows, m);
   };
@@ -365,11 +380,13 @@ export function useComposerMachinePick(input: {
     if (threadRef !== null) useComposerDraftStore.getState().setMachinePick(threadRef, next);
   };
   const keepHere = () => setPick(null);
-  const pickRow = (row: MachinePickRow, projectId: ProjectId | null) =>
+  const pickRow = (row: MachinePickRow, projectId: ProjectId | null, scratch = false) =>
     setPick({
       environmentId: row.environmentId,
       label: row.label,
       ...(projectId === null ? {} : { projectId }),
+      ...(scratch || row.targetScratch === true ? { scratch: true as const } : {}),
+      ...(row.conversationOnly === true ? { conversationOnly: true as const } : {}),
       ...(row.linksOnSend ? { linksOnSend: true } : {}),
     });
   const onPick = (environmentId: EnvironmentId) => {
@@ -377,8 +394,9 @@ export function useComposerMachinePick(input: {
     if (environmentId === sourceId) return setPick(null);
     const row = rows?.find((candidate) => candidate.environmentId === environmentId);
     if (row === undefined || row.reason !== null) return;
-    if (row.projectSelectionRequired && row.projectId === null) return setProjectFor(row);
-    pickRow(row, row.projectId);
+    if (row.projectSelectionRequired && row.projectId === null && row.targetScratch !== true)
+      return setProjectFor(row);
+    pickRow(row, row.projectId, row.targetScratch === true);
   };
 
   /** Links both machines with full access when the pick needs it; resolves to why not, or null. */
@@ -471,8 +489,8 @@ export function useComposerMachinePick(input: {
           threadRef={threadRef}
           row={projectFor}
           onClose={() => setProjectFor(null)}
-          onChoose={(projectId) => {
-            pickRow(projectFor, projectId);
+          onChoose={(projectId, scratch) => {
+            pickRow(projectFor, projectId, scratch);
             setProjectFor(null);
           }}
         />
@@ -485,7 +503,7 @@ function MachinePickProjectDialog(props: {
   readonly threadRef: ScopedThreadRef;
   readonly row: MachinePickRow;
   readonly onClose: () => void;
-  readonly onChoose: (projectId: ProjectId) => void;
+  readonly onChoose: (projectId: ProjectId | null, scratch: boolean) => void;
 }): ReactNode {
   const gt = useGT();
   const project = useHandoffProject(
@@ -494,8 +512,14 @@ function MachinePickProjectDialog(props: {
     true,
     false,
     props.row.projectChoices,
+    {
+      conversationOnly: props.row.conversationOnly === true,
+      scratchChoiceAvailable: props.row.scratchChoiceAvailable === true,
+    },
   );
   const machine = props.row.label;
+  const canConfirm =
+    project.projectId !== undefined || project.scratch || project.clone !== undefined;
   return (
     <Dialog
       open
@@ -507,7 +531,14 @@ function MachinePickProjectDialog(props: {
         <DialogHeader>
           <DialogTitle>{gt`Move to ${{ machine }} on next send`}</DialogTitle>
           <DialogDescription>
-            <T>Choose the project the thread continues in there.</T>
+            {props.row.conversationOnly === true ? (
+              <T>
+                Only the conversation moves. Files in this folder stay on this machine. Choose the
+                project the thread continues in there.
+              </T>
+            ) : (
+              <T>Choose the project the thread continues in there.</T>
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -524,14 +555,19 @@ function MachinePickProjectDialog(props: {
           </Button>
           <Button
             size="sm"
-            disabled={!project.projectId && !project.clone}
+            disabled={!canConfirm}
             onClick={() => {
-              if (project.projectId) props.onChoose(project.projectId);
-              // The project is added there first; the pick is set once it is ready.
-              else project.clone?.(props.onChoose);
+              if (project.projectId !== undefined || project.scratch) {
+                props.onChoose(project.projectId ?? null, project.scratch);
+              } else {
+                // The project is added there first; the pick is set once it is ready.
+                project.clone?.((projectId) => props.onChoose(projectId, false));
+              }
             }}
           >
-            {project.projectId || !project.clone ? gt`Use ${{ machine }}` : gt`Add project`}
+            {project.projectId !== undefined || project.scratch || !project.clone
+              ? gt`Use ${{ machine }}`
+              : gt`Add project`}
           </Button>
         </DialogFooter>
       </DialogPopup>

@@ -3,6 +3,7 @@ import {
   linkOriginIsFenced,
   MessageId,
   type ModelSelection,
+  MTALK_APP_PROJECT_ID,
   ThreadId,
   OrchestratorMcpFailure,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
@@ -637,14 +638,66 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             message: "A moved message accepts only pending attachment uploads.",
           });
         const projects = yield* access;
-        const project = yield* projects
-          .getById(input.projectId)
-          .pipe(Effect.mapError(unavailable), Effect.map(Option.getOrUndefined));
-        if (project === undefined)
-          return yield* new OrchestratorMcpFailure({
-            code: "invalid_request",
-            message: "The project was not found.",
-          });
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const fileSystem = yield* FileSystem.FileSystem;
+        let project: ProjectRecord | undefined;
+        let isScratch = false;
+        if (input.scratch === true) {
+          if (input.bundle !== undefined || input.worktreePath !== undefined) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "A No project move cannot carry a Git bundle or worktreePath.",
+            });
+          }
+          const ensured = yield* folders.ensureScratchProject.pipe(
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({
+                  code: "invalid_request",
+                  message: error.message,
+                }),
+            ),
+          );
+          if (input.projectId !== undefined && input.projectId !== ensured.projectId) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "scratch: true conflicts with the named projectId.",
+            });
+          }
+          project = yield* projects
+            .getById(ensured.projectId)
+            .pipe(Effect.mapError(unavailable), Effect.map(Option.getOrUndefined));
+          if (project === undefined) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "The No project workspace could not be loaded.",
+            });
+          }
+          isScratch = true;
+        } else {
+          if (input.projectId === undefined) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "projectId is required unless scratch is true.",
+            });
+          }
+          if (input.projectId === MTALK_APP_PROJECT_ID) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "Your mTalk App cannot receive moved threads.",
+            });
+          }
+          project = yield* projects
+            .getById(input.projectId)
+            .pipe(Effect.mapError(unavailable), Effect.map(Option.getOrUndefined));
+          if (project === undefined) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "The project was not found.",
+            });
+          }
+          isScratch = yield* folders.isScratchProject(project.id);
+        }
         if (input.subagentBranches?.length && input.bundle === undefined)
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
@@ -654,6 +707,16 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
             message: "A bundle lands in a new worktree; omit worktreePath.",
+          });
+        if (input.scratchArchive !== undefined && (!isScratch || input.bundle !== undefined))
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: "scratchArchive is only accepted for No project moves without a Git bundle.",
+          });
+        if (isScratch && input.bundle !== undefined)
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: "A Git bundle cannot be applied into No project.",
           });
         const worktreePath =
           input.worktreePath === undefined
@@ -687,23 +750,63 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         const imports = yield* ThreadImportService.ThreadImportService;
         const handoffs = yield* HandoffImport.HandoffImport;
         const bundle = input.bundle;
+        const targetProjectId = project.id;
+        const uploadOwner = McpInvocationContext.pendingUploadOwner(scope);
         const workspace =
-          bundle === undefined
-            ? undefined
-            : handoffs.applyBundle({
-                projectId: input.projectId,
+          bundle !== undefined
+            ? handoffs.applyBundle({
+                projectId: targetProjectId,
                 repoRoot: project.workspaceRoot,
                 handoffId: input.source.handoffId,
                 fenced: linkOrigin !== undefined && linkOriginIsFenced(linkOrigin),
                 bundle,
                 subagentBranches: input.subagentBranches,
-                uploadOwner: McpInvocationContext.pendingUploadOwner(scope),
-              });
+                uploadOwner,
+              })
+            : worktreePath === undefined && isScratch
+              ? Effect.gen(function* () {
+                  const allocated = yield* folders
+                    .folderForThread({
+                      projectId: targetProjectId,
+                      threadId: input.source.threadId,
+                      text: input.title,
+                    })
+                    .pipe(
+                      Effect.mapError(
+                        (error) =>
+                          new OrchestratorMcpFailure({
+                            code: "invalid_request",
+                            message: error.message,
+                          }),
+                      ),
+                    );
+                  if (Option.isNone(allocated)) {
+                    return yield* new OrchestratorMcpFailure({
+                      code: "invalid_request",
+                      message: "Could not create a No project folder on this machine.",
+                    });
+                  }
+                  const folder = allocated.value;
+                  const undo = fileSystem.remove(folder, { recursive: true }).pipe(Effect.ignore);
+                  if (input.scratchArchive !== undefined) {
+                    yield* handoffs
+                      .unpackScratchArchive({
+                        attachmentId: input.scratchArchive.attachmentId,
+                        uploadOwner,
+                        targetDir: folder,
+                      })
+                      .pipe(Effect.onError(() => undo));
+                  }
+                  return { worktreePath: folder, branch: null, undo };
+                })
+              : undefined;
         // A moved thread keeps its group only where Thread groups is on.
         const { group, ...moved } = input;
         return yield* imports
           .importThread({
             ...moved,
+            projectId: targetProjectId,
+            ...(isScratch ? { scratch: true as const } : {}),
             ...(scope.threadGroups === true && group !== undefined ? { group } : {}),
             // Only this server marks a message as a guest's; a peer cannot.
             ...(input.message === undefined
@@ -742,7 +845,22 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       const page = yield* projects
         .listPage({ cursor: input.cursor ?? 0, limit: input.limit ?? 20 })
         .pipe(Effect.mapError(unavailable));
-      return { ...page, projects: page.projects.map(yield* withSavedProjectSettings) };
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const withSettings = yield* withSavedProjectSettings;
+      return {
+        ...page,
+        projects: yield* Effect.forEach(page.projects, (project) =>
+          folders
+            .isScratchProject(project.id)
+            .pipe(
+              Effect.map((isScratch) =>
+                isScratch
+                  ? { ...withSettings(project), isScratch: true as const }
+                  : withSettings(project),
+              ),
+            ),
+        ),
+      };
     }),
   ),
   t3_project_read: McpToolAccess.reads((input) =>

@@ -53,15 +53,26 @@ export function ThreadMachinePickSheet({ route }: StaticScreenProps<MachinePickT
     projectFor?.projectChoices,
     undefined,
     projectFor === null ? undefined : { linksOnSend: projectFor.linksOnSend },
+    projectFor === null
+      ? undefined
+      : {
+          conversationOnly: projectFor.conversationOnly === true,
+          scratchChoiceAvailable: projectFor.scratchChoiceAvailable === true,
+        },
   );
   const close = () => navigation.goBack();
   const choose = (row: MachinePickRow) => {
     void Haptics.selectionAsync();
-    if (!row.current && row.projectSelectionRequired && row.projectId === null) {
+    if (
+      !row.current &&
+      row.projectSelectionRequired &&
+      row.projectId === null &&
+      row.targetScratch !== true
+    ) {
       setProjectFor(row);
       return;
     }
-    pick.pickRow(row, row.projectId);
+    pick.pickRow(row, row.projectId, row.targetScratch === true);
     close();
   };
   const picked = pick.held?.environmentId ?? null;
@@ -84,11 +95,26 @@ export function ThreadMachinePickSheet({ route }: StaticScreenProps<MachinePickT
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
     >
       <Text className="text-sm leading-normal text-foreground-secondary">
-        <T>
-          Your next message moves the thread there with its conversation and code, and runs there.
-          This copy becomes read-only.
-        </T>
+        {pick.transferKind === "non_git" || pick.transferKind === "unborn_git" ? (
+          <T>
+            Your next message moves only the conversation and runs there. Files in this folder stay
+            on this machine. This copy becomes read-only.
+          </T>
+        ) : pick.transferKind === "scratch" ? (
+          <T>
+            Your next message moves the thread there with its conversation and scratch files, and
+            runs there. This copy becomes read-only.
+          </T>
+        ) : (
+          <T>
+            Your next message moves the thread there with its conversation and code, and runs there.
+            This copy becomes read-only.
+          </T>
+        )}
       </Text>
+      {pick.scratchNotice === undefined ? null : (
+        <Text className="text-xs text-foreground-muted">{pick.scratchNotice}</Text>
+      )}
       {pick.unavailableReason !== null ? (
         // The thread stopped being able to move while this was open.
         <Text accessibilityRole="alert" className="text-sm text-foreground-muted">
@@ -140,13 +166,17 @@ export function ThreadMachinePickSheet({ route }: StaticScreenProps<MachinePickT
                 {gt`No project on ${{ machine: projectFor.label }} has this repository.`}
               </Text>
             ))}
-          {project.projectId || project.clone ? (
+          {project.projectId !== undefined || project.scratch || project.clone ? (
             <Button
-              label={project.projectId ? gt`Use ${{ machine: projectFor.label }}` : gt`Add project`}
+              label={
+                project.projectId !== undefined || project.scratch
+                  ? gt`Use ${{ machine: projectFor.label }}`
+                  : gt`Add project`
+              }
               tone="primary"
               onPress={() => {
-                if (project.projectId) {
-                  pick.pickRow(projectFor, project.projectId);
+                if (project.projectId !== undefined || project.scratch) {
+                  pick.pickRow(projectFor, project.projectId ?? null, project.scratch);
                   close();
                 } else {
                   // The project is added there first; the pick is set once it is ready.
@@ -191,6 +221,14 @@ function MachinePickChoiceRow({
 }) {
   const gt = useGT();
   const { load, summary } = useMobileMachineLoad(row.reason === null ? row.environmentId : null);
+  let description = row.reason ?? undefined;
+  if (description === undefined) {
+    const notes: Array<string> = [];
+    if (row.linksOnSend) notes.push(gt`Links on send`);
+    if (row.conversationOnly === true) notes.push(gt`Conversation only`);
+    if (row.scratchNotice !== undefined) notes.push(row.scratchNotice);
+    if (notes.length > 0) description = notes.join(" · ");
+  }
   return (
     <ListChoiceRow
       label={row.label}
@@ -202,7 +240,7 @@ function MachinePickChoiceRow({
           tintColorClassName="accent-icon-muted"
         />
       }
-      description={row.reason ?? (row.linksOnSend ? gt`Links on send` : undefined)}
+      description={description}
       meta={summary ? <MachineLoadBadgeContent load={load} summary={summary} /> : undefined}
       selected={selected}
       separated={separated}

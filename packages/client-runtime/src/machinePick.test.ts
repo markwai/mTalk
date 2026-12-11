@@ -687,6 +687,33 @@ describe("a held pick as the machines answer it", () => {
     expect(heldPickNow(pick, null)).toBe(pick);
     expect(heldPickNow(null, [row(studio, "Studio")])).toBeNull();
   });
+
+  it("clears stale conversationOnly flags once the folder gains commits", () => {
+    const convPick = {
+      environmentId: studio,
+      label: "Studio",
+      projectId: ProjectId.make("p-old"),
+      conversationOnly: true as const,
+      scratch: true as const,
+    };
+    expect(
+      heldPickNow(convPick, [row(studio, "Studio", { projectId: ProjectId.make("p-repo") })]),
+    ).toEqual({
+      environmentId: studio,
+      label: "Studio",
+      projectId: ProjectId.make("p-repo"),
+    });
+    expect(
+      heldPickNow(convPick, [row(studio, "Studio", { projectSelectionRequired: true })]),
+    ).toEqual({
+      environmentId: studio,
+      label: "Studio",
+    });
+    // An offline/unreachable row never answered, so keep the held conversation-only pick intact.
+    expect(
+      heldPickNow(convPick, [row(studio, "Studio", { reason: "Not answering right now." })]),
+    ).toBe(convPick);
+  });
 });
 
 describe("connected machines a pick could link on send", () => {
@@ -1012,5 +1039,125 @@ describe("the steps a message that moves the thread takes", () => {
     const moved = send({ saveModes: [async () => AsyncResult.success(undefined)] });
     expect((await moved.result).outcome).toBe("moving");
     expect(moved.start).toHaveBeenCalledOnce();
+  });
+});
+
+describe("No project, non-Git, and blocked transfer gating in machinePickRows", () => {
+  const baseConnected = (handoffNoProject: boolean) =>
+    new Map([
+      [
+        studio,
+        {
+          movesWithMessage: true,
+          handoffNoProject,
+          providers: null,
+        },
+      ],
+    ]);
+
+  it("gates unlinked scratch and non-Git machines on both source and target threadHandoffNoProject", () => {
+    const unlinked = [
+      { environmentId: studio, label: "Studio", machine: "laptop" as const, blocked: null },
+    ];
+    const provider = { instanceId: ProviderInstanceId.make("codex"), label: "Codex" };
+
+    const oldTargetScratch = machinePickRows({
+      source: {
+        environmentId: laptop,
+        label: "Laptop",
+        machine: "laptop",
+        movesWithMessage: true,
+        handoffNoProject: true,
+      },
+      linked: [],
+      unlinked,
+      machines: new Map(),
+      connected: baseConnected(false),
+      transferKind: "scratch",
+      provider,
+    });
+    expect(oldTargetScratch[1]?.reason).toBe("Update mTalk on Studio");
+
+    const oldTargetNonGit = machinePickRows({
+      source: {
+        environmentId: laptop,
+        label: "Laptop",
+        machine: "laptop",
+        movesWithMessage: true,
+        handoffNoProject: true,
+      },
+      linked: [],
+      unlinked,
+      machines: new Map(),
+      connected: baseConnected(false),
+      transferKind: "non_git",
+      provider,
+    });
+    expect(oldTargetNonGit[1]?.reason).toBe("Update mTalk on Studio");
+
+    const readyScratch = machinePickRows({
+      source: {
+        environmentId: laptop,
+        label: "Laptop",
+        machine: "laptop",
+        movesWithMessage: true,
+        handoffNoProject: true,
+      },
+      linked: [],
+      unlinked,
+      machines: new Map(),
+      connected: baseConnected(true),
+      transferKind: "scratch",
+      scratchNotice: "Some scratch items will stay on this machine: .git.",
+      provider,
+    });
+    expect(readyScratch[1]).toMatchObject({
+      reason: null,
+      targetScratch: true,
+      projectSelectionRequired: false,
+      scratchNotice: "Some scratch items will stay on this machine: .git.",
+    });
+
+    const readyNonGit = machinePickRows({
+      source: {
+        environmentId: laptop,
+        label: "Laptop",
+        machine: "laptop",
+        movesWithMessage: true,
+        handoffNoProject: true,
+      },
+      linked: [],
+      unlinked,
+      machines: new Map(),
+      connected: baseConnected(true),
+      transferKind: "non_git",
+      provider,
+    });
+    expect(readyNonGit[1]).toMatchObject({
+      reason: null,
+      conversationOnly: true,
+      scratchChoiceAvailable: true,
+      projectSelectionRequired: true,
+    });
+  });
+
+  it("blocks unlinked machines for reserved_app and git_error transfers", () => {
+    const rows = machinePickRows({
+      source: {
+        environmentId: laptop,
+        label: "Laptop",
+        machine: "laptop",
+        movesWithMessage: true,
+        handoffNoProject: true,
+      },
+      linked: [],
+      unlinked: [{ environmentId: studio, label: "Studio", machine: "laptop", blocked: null }],
+      machines: new Map(),
+      connected: baseConnected(true),
+      transferKind: "reserved_app",
+      transferReason: "Your mTalk App stays on this machine, so it cannot move.",
+      provider: { instanceId: ProviderInstanceId.make("codex"), label: "Codex" },
+    });
+    expect(rows[1]?.reason).toBe("Your mTalk App stays on this machine, so it cannot move.");
   });
 });

@@ -30,6 +30,7 @@ import {
   resolveEnvironmentMachineKind,
   type RuntimeMode,
   type ThreadHandoffOption,
+  type ThreadHandoffTransferKind,
 } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import { msg, useMessages } from "gt-react-native";
@@ -204,6 +205,8 @@ export function useComposerMachinePick(input: {
         {
           movesWithMessage:
             environment.serverConfig?.environment.capabilities.threadMoveWithMessage === true,
+          handoffNoProject:
+            environment.serverConfig?.environment.capabilities.threadHandoffNoProject === true,
           providers: serverConfigs.get(environment.environmentId)?.providers ?? null,
         },
       ]),
@@ -217,8 +220,15 @@ export function useComposerMachinePick(input: {
   const linksUnlessLinked = (environmentId: EnvironmentId) =>
     environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
       ?.environment.capabilities.peerLinkUnlessLinked === true;
-  const rowsFor = (linked: ReadonlyArray<ThreadHandoffOption> | null) =>
-    !asking || source === undefined || linked === null || selection === null
+  const rowsFor = (
+    data: {
+      readonly options: ReadonlyArray<ThreadHandoffOption>;
+      readonly transferKind?: ThreadHandoffTransferKind;
+      readonly transferReason?: string;
+      readonly scratchNotice?: string;
+    } | null,
+  ) =>
+    !asking || source === undefined || data === null || selection === null
       ? null
       : machinePickRows({
           source: {
@@ -227,8 +237,13 @@ export function useComposerMachinePick(input: {
             machine: resolveEnvironmentMachineKind(source.serverConfig),
             movesWithMessage:
               source.serverConfig?.environment.capabilities.threadMoveWithMessage === true,
+            handoffNoProject:
+              source.serverConfig?.environment.capabilities.threadHandoffNoProject === true,
           },
-          linked,
+          linked: data.options,
+          ...(data.transferKind === undefined ? {} : { transferKind: data.transferKind }),
+          ...(data.transferReason === undefined ? {} : { transferReason: data.transferReason }),
+          ...(data.scratchNotice === undefined ? {} : { scratchNotice: data.scratchNotice }),
           unlinked: linkOnSendCandidates({
             candidates,
             sourceId: source.environmentId,
@@ -248,7 +263,7 @@ export function useComposerMachinePick(input: {
           },
           resolve: m,
         });
-  const rows = rowsFor(linkedQuery.data?.options ?? null);
+  const rows = rowsFor(linkedQuery.data ?? null);
   const held = heldPickNow(pick, rows);
   const optionsError = linkedQuery.data === null ? linkedQuery.error : null;
   const unavailable = {
@@ -298,7 +313,7 @@ export function useComposerMachinePick(input: {
     }
     const fresh = await readOptions(optionsTarget);
     if (fresh._tag === "Failure") return formatEnvironmentQueryError(fresh.cause, m);
-    const freshRows = rowsFor(fresh.value.options);
+    const freshRows = rowsFor(fresh.value);
     return blockFor(heldPickNow(pick, freshRows), freshRows, null);
   };
   /** Why the chip offers no machines now, for a picker left open as that changed. */
@@ -336,7 +351,7 @@ export function useComposerMachinePick(input: {
   const setPick = (next: HeldMachinePick | null) => {
     if (threadKey !== null) setComposerDraftMachinePick(threadKey, next);
   };
-  const pickRow = (row: MachinePickRow, projectId: ProjectId | null) =>
+  const pickRow = (row: MachinePickRow, projectId: ProjectId | null, scratch = false) =>
     setPick(
       row.current
         ? null
@@ -344,6 +359,8 @@ export function useComposerMachinePick(input: {
             environmentId: row.environmentId,
             label: row.label,
             ...(projectId === null ? {} : { projectId }),
+            ...(scratch || row.targetScratch === true ? { scratch: true as const } : {}),
+            ...(row.conversationOnly === true ? { conversationOnly: true as const } : {}),
             ...(row.linksOnSend ? { linksOnSend: true as const } : {}),
           },
     );
@@ -427,6 +444,8 @@ export function useComposerMachinePick(input: {
             threadId: thread.id,
             environmentId: held.environmentId,
             ...(held.projectId === undefined ? {} : { projectId: held.projectId }),
+            ...(held.scratch === true ? { scratch: true } : {}),
+            ...(held.conversationOnly === true ? { conversationOnly: true } : {}),
             message,
           },
         }),
@@ -458,6 +477,8 @@ export function useComposerMachinePick(input: {
     /** The chip opens the list of machines; otherwise it is the machine's name alone. */
     interactive: available && (offersOtherMachines || held !== null),
     rows,
+    transferKind: linkedQuery.data?.transferKind,
+    scratchNotice: linkedQuery.data?.scratchNotice,
     error: optionsError,
     retry: linkedQuery.refresh,
     held,
