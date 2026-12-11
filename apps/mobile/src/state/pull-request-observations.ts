@@ -14,14 +14,16 @@ import { rememberBounded } from "./thread-pr-presentation";
 const MAX_OBSERVATIONS = 500;
 
 // Keyed by the host's own URL, so checkout selectors and linked references meet on one entry.
-const pullRequestObservationsAtom = Atom.make<ReadonlyMap<string, ObservedPullRequestStatus>>(
-  new Map(),
-).pipe(Atom.keepAlive, Atom.withLabel("mobile:pull-request-observations"));
+export const pullRequestObservationsAtom = Atom.make<
+  ReadonlyMap<string, ObservedPullRequestStatus>
+>(new Map()).pipe(Atom.keepAlive, Atom.withLabel("mobile:pull-request-observations"));
 
-const observationKey = (
+export const pullRequestObservationKey = (
   environmentId: EnvironmentId,
   link: Pick<ThreadPullRequestLink, "host" | "repository" | "number">,
 ) => JSON.stringify([environmentId, threadPullRequestKeyOf(link)]);
+
+const observationKey = pullRequestObservationKey;
 
 /** Records a host answer so linked rows, counts and badges show it over an older saved link. */
 export function observePullRequestSummary(

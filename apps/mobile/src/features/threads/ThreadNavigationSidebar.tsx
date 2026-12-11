@@ -114,7 +114,9 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
+import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
 import { withoutIdleMtalkAppProjects } from "@t3tools/client-runtime/mtalk/app";
+import { workstreamsEnabledAtom } from "../../mtalk/workstreams/state";
 
 type SidebarListItem =
   | ThreadListV2ListItem
@@ -177,10 +179,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   // The workspace keeps a hidden sidebar mounted. Search results read live rows, so the held
   // list is off screen and catches up meanwhile.
   useThreadListOnScreen(tabActive && props.visible && !searching);
-  const threads = useAtomValueWhileVisible(
+  const workstreamsEnabled = useAtomValue(workstreamsEnabledAtom);
+  const rawThreads = useAtomValueWhileVisible(
     searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
     tabActive,
   );
+  const threads = workstreamsEnabled
+    ? rawThreads.filter((t) => !workstreamLeadName(t.source.tags ?? []))
+    : rawThreads;
   const selectedThreadKey = useSidebarRowThreadKey(props.selectedThreadKey);
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const environmentLabelsById = useSavedEnvironmentLabels();

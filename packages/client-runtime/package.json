@@ -468,6 +468,22 @@
       "types": "./src/mtalk/workstreamRpc.ts",
       "default": "./src/mtalk/workstreamRpc.ts"
     },
+    "./mtalk/workstreamModel": {
+      "types": "./src/mtalk/workstreamModel.ts",
+      "default": "./src/mtalk/workstreamModel.ts"
+    },
+    "./mtalk/workstreamOperations": {
+      "types": "./src/mtalk/workstreamOperations.ts",
+      "default": "./src/mtalk/workstreamOperations.ts"
+    },
+    "./mtalk/workstreamEngine": {
+      "types": "./src/mtalk/workstreamEngine.ts",
+      "default": "./src/mtalk/workstreamEngine.ts"
+    },
+    "./mtalk/workstreamChatState": {
+      "types": "./src/mtalk/workstreamChatState.ts",
+      "default": "./src/mtalk/workstreamChatState.ts"
+    },
     "./mtalk/app": {
       "types": "./src/mtalk/app.ts",
       "default": "./src/mtalk/app.ts"

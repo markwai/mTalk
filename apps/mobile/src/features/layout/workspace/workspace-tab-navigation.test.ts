@@ -16,6 +16,11 @@ const pullRequest = {
   name: "PullRequest",
   params: { environmentId: "env", projectId: "project", repository: "o/r", number: 7 },
 };
+const workstream = {
+  key: "ws",
+  name: "Workstream",
+  params: { name: "mTalk" },
+};
 const settings = { key: "settings", name: "Settings" };
 const available = { thread: () => true, pullRequest: () => true, issue: () => true };
 const names = (state: { routes: readonly { name: string }[] }) =>
@@ -33,6 +38,8 @@ describe("workspace tab selections", () => {
       [home, settings, { key: "appearance", name: "SettingsAppearance" }],
       afterPullRequest,
     );
+    const afterWorkstream = workspaceSelectionsIn([home, workstream], afterSettings);
+    expect(afterWorkstream.workstreams).toMatchObject({ name: "mTalk", key: "ws" });
     expect(afterSettings.settings).toBe("SettingsAppearance");
     expect(workspaceSelectionsIn([home, thread], afterSettings)).toBe(afterSettings);
   });
@@ -43,7 +50,15 @@ describe("opening a workspace tab", () => {
 
   it("opens the remembered page beside the list with columns, and the list without", () => {
     const state = { routes: [home, thread] };
-    const selections = { threads: thread.params, pullRequests: pullRequest.params };
+    const selections = {
+      threads: thread.params,
+      workstreams: workstream.params,
+      pullRequests: pullRequest.params,
+    };
+    expect(names(workspaceTabNavigationState(state, "workstreams", selections, columns))).toEqual([
+      "Home",
+      "Workstream",
+    ]);
     expect(names(workspaceTabNavigationState(state, "pullRequests", selections, columns))).toEqual([
       "Home",
       "PullRequest",

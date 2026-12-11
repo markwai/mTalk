@@ -13,6 +13,7 @@ import {
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { LanguageSettingsSection } from "./SettingsLanguageRouteScreen";
 import { NewThreadSettingsSection, WorkingSectionSettings } from "./ThreadSettingsSections";
@@ -49,6 +50,9 @@ export function SettingsProjectGroupingRouteScreen() {
   const selectedMode = AsyncResult.isSuccess(preferencesResult)
     ? resolveMobileProjectGroupingSettings(preferencesResult.value).sidebarProjectGroupingMode
     : null;
+  const workstreamsEnabled = AsyncResult.isSuccess(preferencesResult)
+    ? preferencesResult.value.workstreamsEnabled !== false
+    : true;
 
   return (
     <SettingsScreen title={gt`General`}>
@@ -76,6 +80,17 @@ export function SettingsProjectGroupingRouteScreen() {
           ))}
         </SettingsSection>
         <WorkingSectionSettings />
+        <SettingsSection title={gt`Workstreams`}>
+          <ListToggleRow
+            label={gt`Show Workstreams`}
+            description={gt`Group related threads and pull requests by workstream. Saved on this device.`}
+            value={workstreamsEnabled}
+            disabled={!preferencesReady}
+            onValueChange={(value) => {
+              void savePreferences({ workstreamsEnabled: value });
+            }}
+          />
+        </SettingsSection>
         <NewThreadSettingsSection />
       </ScrollView>
     </SettingsScreen>

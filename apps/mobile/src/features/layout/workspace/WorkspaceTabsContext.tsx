@@ -69,6 +69,7 @@ function resolveWorkspaceTabsSelection(
     saved?.hiddenNavigationTabs,
     state.selectedTab,
     saved?.sharedSlotTab,
+    saved?.workstreamsEnabled !== false,
   );
   const selected = resolveSelectedNavigationTab(order, hidden, state.selectedTab);
   return selected && selected !== state.selectedTab
@@ -82,6 +83,7 @@ function createWorkspaceTabsModel(selectedTab?: WorkspaceTab) {
   const stored = Atom.make(initialWorkspaceTabsState(selectedTab));
   const scrollOffsets: Record<WorkspaceSearchTab, number> = {
     threads: 0,
+    workstreams: 0,
     pullRequests: 0,
     issues: 0,
     workflows: 0,

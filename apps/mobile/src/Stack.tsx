@@ -1,4 +1,7 @@
 import { HubAccountsScreen } from "./mtalk/usage/HubAccounts";
+import { WorkstreamDetailScreen } from "./mtalk/workstreams/WorkstreamDetailScreen";
+import { WorkstreamUngroupedScreen } from "./mtalk/workstreams/WorkstreamUngroupedScreen";
+import { WorkstreamOrganizeSheet } from "./mtalk/workstreams/WorkstreamOrganizeSheet";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -226,6 +229,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   AddProject: msg("Add project"),
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
+  WorkstreamUngrouped: msg("Ungrouped threads"),
+  WorkstreamOrganize: msg("Move to workstream"),
   SettingsLegal: msg("Legal"),
   ConnectOnboarding: msg`Set up ${{ product: "T3 Connect" }}`,
   Connections: msg("Environments"),
@@ -611,6 +616,20 @@ const RootStackConfig = createWorkspaceStackNavigator({
         contentStyle: { backgroundColor: "transparent" },
         ...compactBrandHeaderOptions,
       },
+    }),
+    Workstream: createNativeStackScreen({
+      screen: WorkstreamDetailScreen,
+      linking: "workstreams/:name",
+      options: pageRoute({ duoMinimize: "never" }),
+    }),
+    WorkstreamUngrouped: createNativeStackScreen({
+      screen: WorkstreamUngroupedScreen,
+      linking: "workstreams-ungrouped",
+      options: pageRoute({ duoMinimize: "never" }),
+    }),
+    WorkstreamOrganize: createNativeStackScreen({
+      screen: WorkstreamOrganizeSheet,
+      options: sheetRoute({ detent: 0.72, androidMaxDetent: 0.92 }),
     }),
     PullRequest: createNativeStackScreen({
       screen: PullRequestRouteScreen,

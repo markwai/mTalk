@@ -10,6 +10,7 @@ import { FLOATING_TABS } from "./floating-workspace-tabs";
 import { View } from "react-native";
 import { ScreenContent } from "../../../components/ui/ScreenContent";
 import { PullRequestsScreen } from "../../pull-requests/PullRequestsScreen";
+import { WorkstreamsScreen } from "../../../mtalk/workstreams/WorkstreamsScreen";
 import { ListSearchToolbar } from "./ListSearchToolbar.android";
 import { IssuesScreen } from "../../issues/IssuesScreen";
 import { selectedIssueKey } from "../../issues/issueParams";
@@ -37,6 +38,14 @@ export function AndroidWorkspaceSidebar() {
   const { revealPrimarySidebar, startNewTask } = useAdaptiveWorkspaceLayout();
   const selectedPullRequest = useNavigationState(selectedPullRequestKey);
   const selectedIssue = useNavigationState(selectedIssueKey);
+  const selectedWorkstream = useNavigationState((state) => {
+    const route = state.routes.findLast(
+      (r) => r.name === "Workstream" || r.name === "WorkstreamUngrouped",
+    );
+    if (route?.name === "WorkstreamUngrouped") return "__ungrouped__";
+    const name = (route?.params as { readonly name?: unknown } | undefined)?.name;
+    return typeof name === "string" ? name : null;
+  });
   // Settings and the one-page tabs cover the sidebar.
   const coveredByPage =
     (useAndroidWorkspaceRoot()?.settingsOpen ?? false) || !workspaceUsesColumns(selectedTab);
@@ -56,6 +65,22 @@ export function AndroidWorkspaceSidebar() {
               <WorkspaceThreadSidebar />
             ) : tab === "usage" || tab === "workflows" ? (
               <View className="flex-1 bg-screen" />
+            ) : tab === "workstreams" ? (
+              <WorkspaceTabsContext value={context}>
+                <WorkstreamsScreen
+                  sidebar
+                  selectedWorkstreamName={selectedWorkstream}
+                  renderFrame={(list) => (
+                    <View className="flex-1 bg-header">
+                      <ListSearchToolbar
+                        tab="workstreams"
+                        onRequestVisibility={revealPrimarySidebar}
+                      />
+                      <ScreenContent insetHorizontal>{list}</ScreenContent>
+                    </View>
+                  )}
+                />
+              </WorkspaceTabsContext>
             ) : tab === "issues" ? (
               <WorkspaceTabsContext value={context}>
                 <IssuesScreen

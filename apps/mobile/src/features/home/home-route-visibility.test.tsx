@@ -40,6 +40,7 @@ function setup() {
   const sidebar = {
     presented: true,
     selectedThreadKey: "env-1:thread-1",
+    selectedWorkstreamName: null,
     selectedPullRequestKey: null,
     selectedIssueKey: null,
   };

@@ -182,6 +182,14 @@ export function workspaceSelectionsIn(
   ) {
     next = { ...next, threadsDraft: { key: thread.key, params: thread.params } };
   }
+  const workstreamRoute = routes.findLast((route) => route.name === "Workstream");
+  const workstreamName = stringParam(workstreamRoute?.params, "name");
+  if (
+    workstreamName &&
+    (next.workstreams?.name !== workstreamName || next.workstreams.key !== workstreamRoute?.key)
+  ) {
+    next = { ...next, workstreams: { name: workstreamName, key: workstreamRoute?.key } };
+  }
   const pullRequestRoute = routes.findLast((route) => route.name === "PullRequest");
   const pullRequest = pullRequestSelection(pullRequestRoute?.params);
   if (
@@ -233,11 +241,25 @@ function keyedPage<Route extends RouteLike>(route: Route): Route & { readonly ke
 
 function detailRoute(
   state: { readonly routes: readonly RouteLike[] },
-  tab: "threads" | "pullRequests" | "issues",
+  tab: "threads" | "workstreams" | "pullRequests" | "issues",
   selections: WorkspaceSelections,
   check: WorkspaceSelectionCheck,
   seedPullRequest?: (identity: Omit<PullRequestSelection, "key">) => object,
 ): RouteLike | undefined {
+  if (tab === "workstreams") {
+    const workstream = selections.workstreams;
+    if (!workstream) return undefined;
+    return (
+      state.routes.find(
+        (route) =>
+          route.name === "Workstream" && stringParam(route.params, "name") === workstream.name,
+      ) ?? {
+        key: workstream.key,
+        name: "Workstream",
+        params: { name: workstream.name },
+      }
+    );
+  }
   if (tab === "threads") {
     const draft = selections.threadsDraft;
     if (draft) {
@@ -331,7 +353,8 @@ export function workspaceTabNavigationState<
     selections.threadsDraft === undefined &&
     selections.threads?.key !== undefined;
   const detail =
-    (options.columns && (tab === "threads" || tab === "pullRequests")) || returnsToChat
+    (options.columns && (tab === "threads" || tab === "workstreams" || tab === "pullRequests")) ||
+    returnsToChat
       ? detailRoute(state, tab, selections, options.check, options.seedPullRequest)
       : undefined;
   const routes = [keyed(home), ...(detail ? [keyedPage(detail)] : []), ...overlays];

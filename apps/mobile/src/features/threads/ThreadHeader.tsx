@@ -1,11 +1,16 @@
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { CommonActions, StackActions, useNavigation } from "@react-navigation/native";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
 import * as Dialog from "../../components/ui/Dialog";
+import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { environmentThreadShells } from "../../state/threads";
+import { workstreamsEnabledAtom } from "../../mtalk/workstreams/state";
 import { serverEnvironment } from "../../state/server";
 import { shellEnvironment } from "../../state/shell";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -52,6 +57,7 @@ export function ThreadHeader(props: {
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const workstreamsEnabled = useAtomValue(workstreamsEnabledAtom);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   // A thread spanning the folded Duo's rail has no workspace tabs beside it.
@@ -117,6 +123,27 @@ export function ThreadHeader(props: {
         if (AsyncResult.isFailure(result)) {
           Dialog.alert(gt`Open in ${{ editor: "Devin" }}`, String(Cause.squash(result.cause)));
         }
+      },
+    });
+  }
+  if (!props.draft && workstreamsEnabled && props.gitControls.threadId) {
+    const threadId = ThreadId.make(String(props.gitControls.threadId));
+    const currentWs = readWorkstreamTag(
+      appAtomRegistry.get(
+        environmentThreadShells.threadShellAtom(scopeThreadRef(environmentId, threadId)),
+      )?.source.tags ?? [],
+    );
+    actions.push({
+      accessibilityLabel: gt`Move to workstream…`,
+      icon: "target",
+      subtitle: typeof currentWs === "string" ? currentWs : undefined,
+      overflowOnly: true,
+      disabled: !canOperate,
+      onPress: () => {
+        navigation.navigate("WorkstreamOrganize", {
+          threads: [{ environmentId: String(environmentId), threadId: String(threadId) }],
+          ...(typeof currentWs === "string" ? { currentName: currentWs } : {}),
+        });
       },
     });
   }

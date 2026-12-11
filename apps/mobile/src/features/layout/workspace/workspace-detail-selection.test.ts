@@ -26,6 +26,8 @@ const options = {
     "Home",
     "Thread",
     "ThreadFiles",
+    "Workstream",
+    "WorkstreamUngrouped",
     "PullRequest",
     "PullRequestReviewers",
     "Settings",
@@ -40,6 +42,8 @@ type RouterAction = Parameters<typeof base.getStateForAction>[1];
 
 const threadA = { name: "Thread", params: { environmentId: "env", threadId: "a" } } as const;
 const threadB = { name: "Thread", params: { environmentId: "env", threadId: "b" } } as const;
+const workstreamA = { name: "Workstream", params: { name: "mTalk" } } as const;
+const workstreamB = { name: "Workstream", params: { name: "Billing" } } as const;
 const pullRequest = {
   name: "PullRequest",
   params: { environmentId: "env", projectId: "p", repository: "o/r", number: 1, host: "h" },
@@ -96,6 +100,14 @@ describe("selectWorkspaceDetail", () => {
     expect(selected.routes[0]?.key).toBe(settings.routes[0]?.key);
   });
 
+  it("swaps the open workstream in place instead of pushing another", () => {
+    const first = select(home(), workstreamA);
+    const second = select(first, workstreamB);
+    expect(page(second)).toEqual({ names: ["Home", "Workstream"], index: 1 });
+    expect(second.routes[1]?.key).toBe(first.routes[1]?.key);
+    expect(second.routes[1]?.params).toEqual(workstreamB.params);
+  });
+
   it("puts Home under a cold-linked page and a sheet over the selection", () => {
     const cold = apply(home(), { type: "RESET", payload: { index: 0, routes: [pullRequest] } });
     const selected = select(cold, pullRequest, {
@@ -116,6 +128,9 @@ describe("workspaceDetailLinkAction", () => {
     );
     expect(workspaceDetailLinkAction({ routes: [pullRequest] })).toEqual(
       selectWorkspaceDetail(pullRequest),
+    );
+    expect(workspaceDetailLinkAction({ routes: [workstreamA] })).toEqual(
+      selectWorkspaceDetail(workstreamA),
     );
     expect(
       workspaceDetailLinkAction({
