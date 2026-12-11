@@ -32,6 +32,7 @@ import {
   supportsSharedSettingsSync,
 } from "@t3tools/client-runtime/state/shared-settings";
 import { ensureLocalApi } from "~/localApi";
+import { isSidebarArtworkEnabled } from "../components/SidebarStageBackdrop";
 import { subscribeBrowserClientSettingsWrites } from "~/clientPersistenceStorage";
 import {
   getThemeDefinition,
@@ -418,9 +419,10 @@ function resolveEnvironmentIdentificationMode(input: {
   paletteThemeAllowsArtwork?: boolean;
 }): EnvironmentIdentificationMode {
   if (!input.settingsHydrated) return "none";
-  const isArtwork = input.mode !== "pill" && input.mode !== "none";
-  return input.paletteThemeActive && !input.paletteThemeAllowsArtwork && isArtwork
-    ? "pill"
+  return input.paletteThemeActive &&
+    !input.paletteThemeAllowsArtwork &&
+    isSidebarArtworkEnabled(input.mode)
+    ? "none"
     : input.mode;
 }
 

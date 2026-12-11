@@ -456,10 +456,11 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "environment-identification",
-    title: msg("Environment identification"),
+    title: msg("Artwork"),
     to: "/settings/appearance",
-    searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
-    targetId: "appearance-interface",
+    searchTerms: [
+      msg("sidebar header theme nightly light dark backdrop environment identification"),
+    ],
   },
   {
     id: "interface-font",
