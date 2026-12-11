@@ -16,10 +16,13 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-const { mockPreferencesAtom, mockRunAtomCommand } = vi.hoisted(() => ({
-  mockPreferencesAtom: { current: null as unknown },
-  mockRunAtomCommand: vi.fn(),
-}));
+const { mockPreferencesAtom, mockPresentationsAtom, mockShellsAtom, mockRunAtomCommand } =
+  vi.hoisted(() => ({
+    mockPreferencesAtom: { current: null as unknown },
+    mockPresentationsAtom: { current: null as unknown },
+    mockShellsAtom: { current: null as unknown },
+    mockRunAtomCommand: vi.fn(),
+  }));
 
 vi.mock("gt-react-native", () => ({
   useGT: () => (strings: TemplateStringsArray) => strings.join(""),
@@ -28,13 +31,33 @@ vi.mock("../../connection/runtime", () => ({
   connectionAtomRuntime: {},
 }));
 vi.mock("@t3tools/client-runtime/mtalk/workstreamRpc", () => ({
-  createWorkstreamCommands: () => ({}),
+  createWorkstreamCommands: () => ({
+    goals: { __cmd: "goals" },
+    suggestions: { __cmd: "suggestions" },
+    forget: { __cmd: "forget" },
+    briefRead: { __cmd: "briefRead" },
+    briefWrite: { __cmd: "briefWrite" },
+    rename: { __cmd: "rename" },
+    sends: { __cmd: "sends" },
+    snapshot: { __cmd: "snapshot" },
+    send: { __cmd: "send" },
+    build: { __cmd: "build" },
+  }),
 }));
 vi.mock("@t3tools/client-runtime/state/runtime", () => ({
   runAtomCommand: (...args: unknown[]) => {
-    mockRunAtomCommand(...args);
-    return Promise.resolve(AsyncResult.initial());
+    const res = mockRunAtomCommand(...args);
+    return res !== undefined ? res : Promise.resolve(AsyncResult.initial());
   },
+}));
+vi.mock("../../lib/uuid", () => ({
+  uuidv4: () => "uuid-test",
+}));
+vi.mock("../../state/orchestration", () => ({
+  orchestrationEnvironment: { v2: { dispatchCommand: {} } },
+}));
+vi.mock("../../state/use-atom-command", () => ({
+  useAtomCommand: () => vi.fn(),
 }));
 vi.mock("../../state/environments", () => ({
   useEnvironments: () => ({ presentationById: new Map(), isReady: true }),
@@ -48,14 +71,22 @@ vi.mock("../../state/preferences", async () => {
     saveMobilePreferences: {},
   };
 });
-vi.mock("../../state/presentation", () => ({
-  environmentPresentations: {
-    presentationsAtom: Atom.make(new Map()),
-  },
-}));
+vi.mock("../../state/presentation", async () => {
+  const { Atom: A } = await import("effect/reactivity");
+  const atom = A.make(new Map());
+  mockPresentationsAtom.current = atom;
+  return {
+    environmentPresentations: {
+      presentationsAtom: atom,
+    },
+  };
+});
 vi.mock("../../state/projects", () => ({
   environmentProjects: {
     projectsAtom: Atom.make([]),
+  },
+  projectEnvironment: {
+    openScratch: {},
   },
 }));
 vi.mock("../../state/pull-request-observations", () => ({
@@ -69,13 +100,20 @@ vi.mock("../../state/session", () => ({
   sessionHasScope: () => true,
   useEnvironmentScope: () => true,
 }));
-vi.mock("../../state/threads", () => ({
-  environmentThreadShells: {
-    quietThreadShellsAtom: Atom.make([]),
-    hiddenThreadKeysAtom: Atom.make(new Set<string>()),
-  },
-}));
+vi.mock("../../state/threads", async () => {
+  const { Atom: A } = await import("effect/reactivity");
+  const atom = A.make([]);
+  mockShellsAtom.current = atom;
+  return {
+    environmentThreadShells: {
+      quietThreadShellsAtom: atom,
+      hiddenThreadKeysAtom: A.make(new Set<string>()),
+      threadShellAtom: () => A.make(undefined),
+    },
+  };
+});
 
+import { READ_SUGGESTIONS_INPUT } from "@t3tools/client-runtime/mtalk/workstreamSuggestions";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   MAX_SNAPSHOT_MEMBERS,
@@ -83,6 +121,7 @@ import {
   buildProjectKey,
   buildWorkstreamCandidates,
   buildWorkstreamSnapshotMembers,
+  canCommitBuildPlan,
   createWorkstreamSyncQueue,
   isExcludedWorkstreamShell,
   mergeWorkstreamReceipts,
@@ -93,6 +132,7 @@ import {
   shellSyncSignature,
   workstreamPendingSendKey,
 } from "./logic";
+import { syncWorkstreamGoals } from "./operations";
 import {
   INITIAL_WORKSTREAM_CLIENT_STATE,
   clearPendingWorkstreamTag,
@@ -174,9 +214,13 @@ function makeReceipt(
 
 describe("mobile workstream logic", () => {
   afterEach(() => {
-    mockRunAtomCommand.mockClear();
+    mockRunAtomCommand.mockReset();
     const prefsAtom = mockPreferencesAtom.current as Atom.Writable<unknown, unknown> | null;
     if (prefsAtom) appAtomRegistry.set(prefsAtom, AsyncResult.initial());
+    const presAtom = mockPresentationsAtom.current as Atom.Writable<unknown, unknown> | null;
+    if (presAtom) appAtomRegistry.set(presAtom, new Map());
+    const shellsAtom = mockShellsAtom.current as Atom.Writable<unknown, unknown> | null;
+    if (shellsAtom) appAtomRegistry.set(shellsAtom, []);
     appAtomRegistry.set(workstreamStoreAtom, INITIAL_WORKSTREAM_CLIENT_STATE);
   });
 
@@ -620,13 +664,25 @@ describe("mobile workstream logic", () => {
       tags: [],
       updatedAt: "2026-12-10T11:10:00.000Z",
     });
+    const ungroupedWritten2 = makeThread({
+      threadId: "t-ungrouped-written-2",
+      title: "Written loose thread 2",
+      tags: [],
+      updatedAt: "2026-12-10T11:12:00.000Z",
+    });
     const ungroupedBlank = makeThread({
       threadId: "t-ungrouped-blank",
       title: "Blank loose thread",
       tags: [],
       updatedAt: "2026-12-10T11:15:00.000Z",
     });
-    const threads = [parentThread, childThread, ungroupedWritten, ungroupedBlank];
+    const threads = [
+      parentThread,
+      childThread,
+      ungroupedWritten,
+      ungroupedWritten2,
+      ungroupedBlank,
+    ];
     const shells = [
       makeShell({
         id: ThreadId.make("t-parent"),
@@ -653,6 +709,10 @@ describe("mobile workstream logic", () => {
         latestUserMessageAt: "2026-12-10T11:10:00.000Z",
       }),
       makeShell({
+        id: ThreadId.make("t-ungrouped-written-2"),
+        latestUserMessageAt: "2026-12-10T11:12:00.000Z",
+      }),
+      makeShell({
         id: ThreadId.make("t-ungrouped-blank"),
         latestUserMessageAt: null,
       }),
@@ -677,17 +737,28 @@ describe("mobile workstream logic", () => {
           },
         ],
       ]),
-      suggestions: [],
+      suggestions: [
+        {
+          id: "sug-1",
+          name: "Metrics Cleanup",
+          goal: "Clean up metrics pipeline",
+          source: "model",
+          threads: [
+            { environmentId: ENV_A, threadId: ungroupedWritten.threadId },
+            { environmentId: ENV_A, threadId: ungroupedWritten2.threadId },
+          ],
+        },
+      ],
     });
 
     const alphaNode = map.open.find((n) => n.workstream?.name === "Alpha");
     expect(alphaNode?.goal).toBe("Ship Slice 2");
     expect(alphaNode?.children[0]?.children[0]?.thread?.threadId).toBe(ThreadId.make("t-child"));
     expect(alphaNode?.children[0]?.children[0]?.tone).toBe("moving");
-    // Written ungrouped thread appears with its goal line; blank thread is omitted.
-    expect(map.open.some((n) => n.thread?.threadId === ThreadId.make("t-ungrouped-written"))).toBe(
-      true,
-    );
+    // Suggested group folds the two written loose threads; blank thread is omitted.
+    const sugNode = map.open.find((n) => n.suggestion?.id === "sug-1");
+    expect(sugNode?.label).toBe("Metrics Cleanup");
+    expect(sugNode?.children).toHaveLength(2);
     expect(map.open.some((n) => n.thread?.threadId === ThreadId.make("t-ungrouped-blank"))).toBe(
       false,
     );
@@ -818,22 +889,227 @@ describe("mobile workstream logic", () => {
   });
 
   it("keeps build draft, prompt, and goal zoom writes isolated from workstreamsDataAtom", () => {
-    const before = appAtomRegistry.get(workstreamsDataAtom);
-    appAtomRegistry.set(workstreamBuildPromptAtom, "Carry forward billing cleanup");
-    appAtomRegistry.set(workstreamGoalZoomAtom, 2);
-    appAtomRegistry.set(workstreamBuildDraftAtom, {
-      plan: { name: "Billing", goal: "Clean up billing", threads: [], start: [] },
-      name: "Billing",
-      projectKey: "",
-      gather: new Set<string>(),
-      start: new Set<number>(),
-      sendIds: [],
-      state: "planned",
-      refusal: "",
+    const unmount = appAtomRegistry.mount(workstreamsDataAtom);
+    try {
+      const before = appAtomRegistry.get(workstreamsDataAtom);
+      appAtomRegistry.set(workstreamBuildPromptAtom, "Carry forward billing cleanup");
+      appAtomRegistry.set(workstreamGoalZoomAtom, 2);
+      appAtomRegistry.set(workstreamBuildDraftAtom, {
+        plan: { name: "Billing", goal: "Clean up billing", threads: [], start: [] },
+        name: "Billing",
+        projectKey: "",
+        gather: new Set<string>(),
+        start: new Set<number>(),
+        sendIds: [],
+        state: "planned",
+        refusal: "",
+      });
+      expect(appAtomRegistry.get(workstreamsDataAtom)).toBe(before);
+    } finally {
+      appAtomRegistry.set(workstreamBuildPromptAtom, "");
+      appAtomRegistry.set(workstreamGoalZoomAtom, 1);
+      appAtomRegistry.set(workstreamBuildDraftAtom, null);
+      unmount();
+    }
+  });
+
+  it("syncWorkstreamGoals sends strictly read-only RPCs, re-reads on force, and drops stale organizer replies", async () => {
+    const presAtom = mockPresentationsAtom.current as Atom.Writable<unknown, unknown>;
+    const shellsAtom = mockShellsAtom.current as Atom.Writable<unknown, unknown>;
+    appAtomRegistry.set(
+      presAtom,
+      new Map([
+        [ENV_A, { connection: { phase: "connected" }, entry: { target: { label: "Mac A" } } }],
+        [ENV_B, { connection: { phase: "connected" }, entry: { target: { label: "Mac B" } } }],
+      ]),
+    );
+    const t1 = ThreadId.make("goal-t1");
+    appAtomRegistry.set(shellsAtom, [
+      {
+        environmentId: ENV_A,
+        id: t1,
+        projectId: PROJ_1,
+        title: "Goal thread",
+        createdAt: "2026-12-10T10:00:00.000Z",
+        updatedAt: "2026-12-10T10:00:00.000Z",
+        archivedAt: null,
+        deletedAt: null,
+        settledAt: null,
+        snoozedUntil: null,
+        latestUserMessageAt: "2026-12-10T10:00:00.000Z",
+        latestUserAuthoredMessageAt: "2026-12-10T10:00:00.000Z",
+        latestRun: null,
+        hasActionableProposedPlan: false,
+        pullRequests: [],
+        pendingBackgroundTasks: [],
+        runningSubagentCount: 0,
+        delegatedFrom: null,
+        workflowRun: null,
+        handoff: null,
+        scheduledTaskId: null,
+        branch: null,
+        worktreePath: null,
+        source: { tags: [], pendingRuntimeRequest: null },
+        lineage: { parentThreadId: null, relationshipToParent: null, sideChat: false },
+      },
+    ]);
+    updateWorkstreamStore({ organizer: ENV_A });
+
+    const goalCalls: Array<{
+      environmentId: EnvironmentId;
+      input: { read: unknown[]; label: unknown[] };
+    }> = [];
+    const suggestionCalls: Array<{ environmentId: EnvironmentId; input: unknown }> = [];
+    const deferred: { resolve: ((value: unknown) => void) | null } = { resolve: null };
+    let suggestionRound = 0;
+
+    mockRunAtomCommand.mockImplementation(
+      (
+        _registry: unknown,
+        cmd: { __cmd?: string },
+        req: { environmentId: EnvironmentId; input: unknown },
+      ) => {
+        if (cmd.__cmd === "goals") {
+          goalCalls.push(req as (typeof goalCalls)[number]);
+          return Promise.resolve({
+            _tag: "Success",
+            value: {
+              goals: [
+                {
+                  environmentId: ENV_A,
+                  threadId: t1,
+                  goal: "Ship iOS goals",
+                  covers: "c1",
+                  updatedAt: "2026-12-10T10:00:00.000Z",
+                },
+              ],
+            },
+          });
+        }
+        if (cmd.__cmd === "suggestions") {
+          suggestionCalls.push(req);
+          suggestionRound += 1;
+          if (suggestionRound === 3) {
+            return new Promise((resolve) => {
+              deferred.resolve = resolve;
+            });
+          }
+          return Promise.resolve({
+            _tag: "Success",
+            value: {
+              covers: `cov-${suggestionRound}`,
+              suggestions: [
+                {
+                  id: `sug-${suggestionRound}`,
+                  name: `Group ${suggestionRound}`,
+                  goal: "Group goal",
+                  source: "model",
+                  threads: [{ environmentId: ENV_A, threadId: t1 }],
+                },
+              ],
+            },
+          });
+        }
+        return Promise.resolve(AsyncResult.initial());
+      },
+    );
+
+    // First read: read-only goals (label: []) and read-only suggestions (READ_SUGGESTIONS_INPUT).
+    await syncWorkstreamGoals(false);
+    expect(goalCalls).toHaveLength(1);
+    expect(goalCalls[0]!.input.label).toEqual([]);
+    expect(goalCalls[0]!.input.read).toHaveLength(1);
+    expect(suggestionCalls).toHaveLength(1);
+    expect(suggestionCalls[0]!.input).toEqual(READ_SUGGESTIONS_INPUT);
+    expect(appAtomRegistry.get(workstreamStoreAtom).suggestions.map((s) => s.id)).toEqual([
+      "sug-1",
+    ]);
+
+    // Forced reopen read re-fetches both goal lines and suggestions with zero model calls.
+    await syncWorkstreamGoals(true);
+    expect(goalCalls).toHaveLength(2);
+    expect(goalCalls[1]!.input.label).toEqual([]);
+    expect(suggestionCalls).toHaveLength(2);
+    expect(suggestionCalls[1]!.input).toEqual(READ_SUGGESTIONS_INPUT);
+    expect(appAtomRegistry.get(workstreamStoreAtom).suggestions.map((s) => s.id)).toEqual([
+      "sug-2",
+    ]);
+
+    // If organizer switches while a read is in flight, the stale reply is dropped.
+    const inFlight = syncWorkstreamGoals(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    updateWorkstreamStore({ organizer: ENV_B });
+    deferred.resolve?.({
+      _tag: "Success",
+      value: {
+        covers: "stale-from-A",
+        suggestions: [{ id: "stale-A", name: "Stale", goal: "", source: "model", threads: [] }],
+      },
     });
-    expect(appAtomRegistry.get(workstreamsDataAtom)).toBe(before);
-    appAtomRegistry.set(workstreamBuildPromptAtom, "");
-    appAtomRegistry.set(workstreamGoalZoomAtom, 1);
-    appAtomRegistry.set(workstreamBuildDraftAtom, null);
+    await inFlight;
+    expect(appAtomRegistry.get(workstreamStoreAtom).suggestions.map((s) => s.id)).toEqual([
+      "sug-2",
+    ]);
+
+    // Next sync on ENV_B resets ENV_A's stored goal lines & suggestions before reading ENV_B.
+    await syncWorkstreamGoals(false);
+    expect(appAtomRegistry.get(workstreamStoreAtom).suggestionsOrganizer).toBe(ENV_B);
+    expect(appAtomRegistry.get(workstreamStoreAtom).suggestions.map((s) => s.id)).toEqual([
+      "sug-4",
+    ]);
+  });
+
+  it("canCommitBuildPlan rejects disabled workstreams, switched organizers, read-only organizers, and superseded requests", () => {
+    expect(
+      canCommitBuildPlan({
+        enabled: true,
+        expectedOrganizer: ENV_A,
+        liveOrganizer: ENV_A,
+        operableIds: [ENV_A],
+        request: 3,
+        newestRequest: 3,
+      }),
+    ).toBe(true);
+    expect(
+      canCommitBuildPlan({
+        enabled: false,
+        expectedOrganizer: ENV_A,
+        liveOrganizer: ENV_A,
+        operableIds: [ENV_A],
+        request: 3,
+        newestRequest: 3,
+      }),
+    ).toBe(false);
+    expect(
+      canCommitBuildPlan({
+        enabled: true,
+        expectedOrganizer: ENV_A,
+        liveOrganizer: ENV_B,
+        operableIds: [ENV_A, ENV_B],
+        request: 3,
+        newestRequest: 3,
+      }),
+    ).toBe(false);
+    expect(
+      canCommitBuildPlan({
+        enabled: true,
+        expectedOrganizer: ENV_A,
+        liveOrganizer: ENV_A,
+        operableIds: [ENV_B],
+        request: 3,
+        newestRequest: 3,
+      }),
+    ).toBe(false);
+    expect(
+      canCommitBuildPlan({
+        enabled: true,
+        expectedOrganizer: ENV_A,
+        liveOrganizer: ENV_A,
+        operableIds: [ENV_A],
+        request: 2,
+        newestRequest: 3,
+      }),
+    ).toBe(false);
   });
 });

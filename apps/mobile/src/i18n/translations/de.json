@@ -13702,8 +13702,8 @@
   ],
   "380d48f3e9be747f": ["Als Nächstes: ", ["step"]],
   "e7c5095532619ab5": "Vorgeschlagen",
-  "9fe82cc5ff72fe82": "Einklappen",
-  "73e8b461a9d43596": "Ausklappen",
+  "45765b3a1e675615": [["goal"], " einklappen"],
+  "2436c94d93b2bb65": [["goal"], " ausklappen"],
   "9a471246c0b75e69": "Subagenten",
   "dec7852da98a933b": "Verbinde einen Mac, um Zielzusammenfassungen und Vorschläge zu laden sowie Workstreams zu erstellen.",
   "593f093af657c0a8": "Schreibzugriff auf dem Organizer-Mac ist für Zielzusammenfassungen, Vorschläge und das Erstellen von Workstreams erforderlich.",
@@ -13763,9 +13763,11 @@
       }
     ]
   ],
-  "a9e0cdbb5ff0c12e": ["Ziele, ", ["count"]],
+  "e7014e3f8e445963": ["Ziele, ", ["summary"]],
   "9b8b4d0e0d88a7d1": "Zielkarte, Vorschläge & Erstellen",
   "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "ed53e2d37e4c8b68": "Noch keine Workstreams",
+  "d95de6646ab8b5d6": "Threads, die auf deinen Macs in Workstreams gruppiert sind, erscheinen hier automatisch.",
   "13ddd4b923640c0a": [
     [
       "count",
@@ -13777,9 +13779,7 @@
     ]
   ],
   "45ed456f420563d5": "Keine passenden Workstreams",
-  "ed53e2d37e4c8b68": "Noch keine Workstreams",
   "1362fc76a6cc04db": "Versuche einen anderen Namen, Thread-Titel oder eine PR-Nummer.",
-  "d95de6646ab8b5d6": "Threads, die auf deinen Macs in Workstreams gruppiert sind, erscheinen hier automatisch.",
   "ced230beee5d3191": "Der Mac konnte zum Synchronisieren des Workstream-Kontexts nicht erreicht werden.",
   "6c69f6841086a39d": "Der Mac konnte zum Senden dieser Nachricht nicht erreicht werden.",
   "6995104c5f38c79a": "Kein verbundener Mac verfügbar.",

@@ -352,3 +352,23 @@ export function resolveBuildModelSelection(input: {
     .sort((a, b) => started.get(b.id)!.localeCompare(started.get(a.id)!));
   return matching[0]?.modelSelection ?? project.defaultModelSelection ?? null;
 }
+
+/**
+ * Validates that an in-flight Build plan request is still wanted for the same operable organizer
+ * while Workstreams remains enabled (checked after async goal sync and after the model reply).
+ */
+export function canCommitBuildPlan(input: {
+  readonly enabled: boolean;
+  readonly expectedOrganizer: EnvironmentId;
+  readonly liveOrganizer: EnvironmentId | null;
+  readonly operableIds: readonly EnvironmentId[];
+  readonly request: number;
+  readonly newestRequest: number;
+}): boolean {
+  return (
+    input.enabled &&
+    input.request === input.newestRequest &&
+    input.liveOrganizer === input.expectedOrganizer &&
+    input.operableIds.includes(input.expectedOrganizer)
+  );
+}

@@ -437,12 +437,9 @@ async function runGoalsReadOnce(force: boolean) {
   const store = appAtomRegistry.get(workstreamStoreAtom);
   const organizer = store.organizer;
   const operable = appAtomRegistry.get(operableEnvironmentIdsAtom);
-  if (!organizer || !operable.includes(organizer)) return;
+  if (!organizer) return;
 
-  const now = Date.now();
-  if (force) goalsRetryAfter.clear();
-
-  // Reset stored goal lines / suggestions if organizer switched.
+  // Reset stored goal lines / suggestions whenever organizer switched, even if the new organizer is read-only.
   if (store.goalLinesOrganizer !== organizer) {
     updateWorkstreamStore({
       goalLines: new Map(),
@@ -458,13 +455,19 @@ async function runGoalsReadOnce(force: boolean) {
     });
   }
 
+  if (!operable.includes(organizer)) return;
+
+  const now = Date.now();
+  if (force) goalsRetryAfter.clear();
+
   // 1. Read stored goal lines in batches (label: [] so mobile never triggers model labeling).
   if (force || now >= (goalsRetryAfter.get(`g:${organizer}`) ?? 0)) {
     const localRead = force
       ? new Set<string>()
       : new Set(appAtomRegistry.get(workstreamStoreAtom).goalLinesRead);
-    // Drain up to 4 batches (1,200 threads) per pass so large workspaces load without looping.
-    for (let batch = 0; batch < 4; batch += 1) {
+    // Drain up to 10 batches (3,000 threads) per pass so large workspaces load without looping.
+    for (let batch = 0; batch < 10; batch += 1) {
+      if (!isWorkstreamsEnabled()) break;
       const liveStore = appAtomRegistry.get(workstreamStoreAtom);
       if (liveStore.organizer !== organizer) break;
       const liveData = appAtomRegistry.get(workstreamsDataAtom);
@@ -483,7 +486,11 @@ async function runGoalsReadOnce(force: boolean) {
         { environmentId: organizer, input: { read: plan.read, label: [] } },
         { reportFailure: false, reportDefect: false },
       );
-      if (appAtomRegistry.get(workstreamStoreAtom).organizer !== organizer) break;
+      if (
+        !isWorkstreamsEnabled() ||
+        appAtomRegistry.get(workstreamStoreAtom).organizer !== organizer
+      )
+        break;
       if (result._tag !== "Success") {
         goalsRetryAfter.set(`g:${organizer}`, Date.now() + 60_000);
         break;
@@ -506,6 +513,7 @@ async function runGoalsReadOnce(force: boolean) {
   // 2. Read stored suggestions (guarded by answersSent / receivedSuggestions).
   const liveStore = appAtomRegistry.get(workstreamStoreAtom);
   if (
+    isWorkstreamsEnabled() &&
     liveStore.organizer === organizer &&
     (force ||
       (liveStore.suggestionsCovers === null && now >= (goalsRetryAfter.get(`s:${organizer}`) ?? 0)))
@@ -517,7 +525,8 @@ async function runGoalsReadOnce(force: boolean) {
       { environmentId: organizer, input: READ_SUGGESTIONS_INPUT },
       { reportFailure: false, reportDefect: false },
     );
-    if (appAtomRegistry.get(workstreamStoreAtom).organizer !== organizer) return;
+    if (!isWorkstreamsEnabled() || appAtomRegistry.get(workstreamStoreAtom).organizer !== organizer)
+      return;
     if (result._tag !== "Success") {
       goalsRetryAfter.set(`s:${organizer}`, Date.now() + 60_000);
       return;

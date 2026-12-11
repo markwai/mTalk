@@ -13659,8 +13659,8 @@
   ],
   "380d48f3e9be747f": ["Próximo: ", ["step"]],
   "e7c5095532619ab5": "Sugerido",
-  "9fe82cc5ff72fe82": "Recolher",
-  "73e8b461a9d43596": "Expandir",
+  "45765b3a1e675615": ["Recolher ", ["goal"]],
+  "2436c94d93b2bb65": ["Expandir ", ["goal"]],
   "9a471246c0b75e69": "Subagentes",
   "dec7852da98a933b": "Conecte um Mac para carregar resumos de objetivos, sugestões e criar fluxos de trabalho.",
   "593f093af657c0a8": "O acesso de escrita no Mac organizador é necessário para resumos de objetivos, sugestões e criação de fluxos de trabalho.",
@@ -13720,9 +13720,11 @@
       }
     ]
   ],
-  "a9e0cdbb5ff0c12e": ["Objetivos, ", ["count"]],
+  "e7014e3f8e445963": ["Objetivos, ", ["summary"]],
   "9b8b4d0e0d88a7d1": "Mapa de objetivos, sugestões e criar",
   "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "ed53e2d37e4c8b68": "Nenhum fluxo de trabalho ainda",
+  "d95de6646ab8b5d6": "Threads agrupadas em fluxos de trabalho nos seus Macs aparecerão aqui automaticamente.",
   "13ddd4b923640c0a": [
     [
       "count",
@@ -13734,9 +13736,7 @@
     ]
   ],
   "45ed456f420563d5": "Nenhum fluxo de trabalho correspondente",
-  "ed53e2d37e4c8b68": "Nenhum fluxo de trabalho ainda",
   "1362fc76a6cc04db": "Tente outro nome, título de thread ou número de PR.",
-  "d95de6646ab8b5d6": "Threads agrupadas em fluxos de trabalho nos seus Macs aparecerão aqui automaticamente.",
   "ced230beee5d3191": "Não foi possível conectar ao Mac para sincronizar o contexto do fluxo de trabalho.",
   "6c69f6841086a39d": "Não foi possível conectar ao Mac para enviar esta mensagem.",
   "6995104c5f38c79a": "Nenhum Mac conectado disponível.",

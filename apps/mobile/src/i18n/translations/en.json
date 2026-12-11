@@ -13447,8 +13447,8 @@
   ],
   "380d48f3e9be747f": ["Next: ", ["step"]],
   "e7c5095532619ab5": "Suggested",
-  "9fe82cc5ff72fe82": "Collapse",
-  "73e8b461a9d43596": "Expand",
+  "45765b3a1e675615": ["Collapse ", ["goal"]],
+  "2436c94d93b2bb65": ["Expand ", ["goal"]],
   "9a471246c0b75e69": "Subagents",
   "dec7852da98a933b": "Connect a Mac to load goal summaries, suggestions, and build workstreams.",
   "593f093af657c0a8": "Write access on the organizer Mac is required for goal summaries, suggestions, and building workstreams.",
@@ -13508,9 +13508,11 @@
       }
     ]
   ],
-  "a9e0cdbb5ff0c12e": ["Goals, ", ["count"]],
+  "e7014e3f8e445963": ["Goals, ", ["summary"]],
   "9b8b4d0e0d88a7d1": "Goal map, suggestions & build",
   "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "ed53e2d37e4c8b68": "No workstreams yet",
+  "d95de6646ab8b5d6": "Threads grouped into workstreams on your Macs will appear here automatically.",
   "13ddd4b923640c0a": [
     [
       "count",
@@ -13522,9 +13524,7 @@
     ]
   ],
   "45ed456f420563d5": "No matching workstreams",
-  "ed53e2d37e4c8b68": "No workstreams yet",
   "1362fc76a6cc04db": "Try a different name, thread title, or PR number.",
-  "d95de6646ab8b5d6": "Threads grouped into workstreams on your Macs will appear here automatically.",
   "ced230beee5d3191": "Could not reach the Mac to sync workstream context.",
   "6c69f6841086a39d": "Could not reach the Mac to send this message.",
   "6995104c5f38c79a": "No connected Mac is available.",

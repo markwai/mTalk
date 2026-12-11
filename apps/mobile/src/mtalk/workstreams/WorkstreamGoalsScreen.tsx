@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { GoalNode, Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
 import type { WorkstreamThread } from "@t3tools/contracts";
-import { StackActions, useNavigation } from "@react-navigation/native";
+import { StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { AppState, Platform, Pressable, View } from "react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -15,7 +15,6 @@ import { RefreshControl } from "../../components/ui/RefreshControl";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useWorkspaceBackNavigation } from "../../features/layout/workspace/useAndroidWorkspaceNavigation";
-import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { relativeTime } from "../../lib/time";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { BuildWorkstreamCard } from "./BuildWorkstreamCard";
@@ -258,6 +257,8 @@ function GoalRow(props: {
     </View>
   );
 
+  const rowDisplayTitle = named ? node.goal : titleLabel;
+
   return (
     <View className={props.bordered ? "border-t border-border/60" : undefined}>
       <View className="flex-row items-start gap-1.5 py-2.5">
@@ -265,7 +266,11 @@ function GoalRow(props: {
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
-            accessibilityLabel={open ? gt`Collapse` : gt`Expand`}
+            accessibilityLabel={
+              open
+                ? gt`Collapse ${{ goal: rowDisplayTitle }}`
+                : gt`Expand ${{ goal: rowDisplayTitle }}`
+            }
             hitSlop={8}
             onPress={() => context.toggle(node.key, !open)}
             className="min-h-[44px] min-w-[32px] -my-2 -ml-1 items-center justify-center active:opacity-70"
@@ -320,8 +325,8 @@ function GoalRow(props: {
 export function WorkstreamGoalsScreen() {
   const gt = useGT();
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const goBack = useWorkspaceBackNavigation();
-  const selectDetail = useSelectWorkspaceDetail();
   const data = useWorkstreams();
   const operableIds = useAtomValue(operableEnvironmentIdsAtom);
   const depth = useAtomValue(workstreamGoalZoomAtom);
@@ -335,7 +340,10 @@ export function WorkstreamGoalsScreen() {
   const connectedCount = [...data.environments.presentationById.values()].filter(
     (p) => p.connection.phase === "connected",
   ).length;
-  const syncTriggerKey = `${organizer ?? ""}:${organizerOperable ? 1 : 0}:${data.threads.length}:${data.digests.length}`;
+  const missingWriteAccess =
+    connectedCount > 0 && (operableIds.length === 0 || (organizer !== null && !organizerOperable));
+  const digestVersionKey = data.digests.map((d) => d.latestMessageId ?? "").join(",");
+  const syncTriggerKey = `${organizer ?? ""}:${organizerOperable ? 1 : 0}:${data.threads.length}:${data.digests.length}:${digestVersionKey}`;
 
   const onRedirectDisabled = useEffectEvent(() => {
     goBack();
@@ -346,15 +354,34 @@ export function WorkstreamGoalsScreen() {
     if (!data.enabled) onRedirectDisabled();
   }, [data.enabled]);
 
+  const onForceSyncGoals = useEffectEvent((_organizerId: string) => {
+    void syncWorkstreamGoals(true);
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh stored goal lines and suggestions on entry, focus return, organizer reconnect, or app foreground (pure read-only RPCs)
+  useEffect(() => {
+    if (!data.enabled || !isFocused || !organizer || !organizerOperable) return;
+    onForceSyncGoals(organizer);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") onForceSyncGoals(organizer);
+    });
+    return () => sub.remove();
+  }, [data.enabled, isFocused, organizer, organizerOperable]);
+
   const onSyncGoals = useEffectEvent((_triggerKey: string) => {
     void syncWorkstreamGoals(false);
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- on-demand read-only load of stored goal lines and suggestions while Goals is open
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- incremental read-only load when new threads or digests arrive while Goals stays open
   useEffect(() => {
-    if (!data.enabled || !organizerOperable) return;
+    if (!data.enabled || !isFocused || !organizerOperable) return;
     onSyncGoals(syncTriggerKey);
-  }, [data.enabled, organizerOperable, syncTriggerKey]);
+  }, [data.enabled, isFocused, organizerOperable, syncTriggerKey]);
+
+  const activeSuggestions =
+    organizer !== null && data.suggestionsOrganizer === organizer ? data.suggestions : [];
+  const activeGoalLines =
+    organizer !== null && data.goalLinesOrganizer === organizer ? data.goalLines : new Map();
 
   const map = buildGoalMapData({
     shells: data.shells,
@@ -363,8 +390,8 @@ export function WorkstreamGoalsScreen() {
     ungrouped: data.ungrouped,
     goals: data.goals,
     briefs: data.briefs,
-    goalLines: data.goalLines,
-    suggestions: data.suggestions,
+    goalLines: activeGoalLines,
+    suggestions: activeSuggestions,
   });
 
   const shown = showAll ? map.open : map.open.slice(0, 40);
@@ -386,7 +413,7 @@ export function WorkstreamGoalsScreen() {
     nextStep: (name) => data.briefs[name]?.nextStep,
     now: data.now,
     canSettleSuggestions: organizerOperable,
-    onOpenWorkstream: (name) => selectDetail({ name: "Workstream", params: { name } }),
+    onOpenWorkstream: (name) => navigation.dispatch(StackActions.push("Workstream", { name })),
     onOpenThread: (thread) =>
       navigation.dispatch(
         StackActions.push("Thread", {
@@ -437,7 +464,7 @@ export function WorkstreamGoalsScreen() {
               {gt`Connect a Mac to load goal summaries, suggestions, and build workstreams.`}
             </Text>
           </View>
-        ) : connectedCount > 0 && !organizerOperable ? (
+        ) : missingWriteAccess ? (
           <View className="flex-row items-center gap-2.5 rounded-xl bg-subtle px-3.5 py-2.5">
             <SymbolView name="info.circle" size={16} tintColorClassName="accent-icon-muted" />
             <Text textRole="footnote" className="min-w-0 flex-1 text-foreground-muted">

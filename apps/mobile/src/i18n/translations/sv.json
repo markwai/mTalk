@@ -13522,8 +13522,8 @@
   ],
   "380d48f3e9be747f": ["Nästa: ", ["step"]],
   "e7c5095532619ab5": "Föreslagen",
-  "9fe82cc5ff72fe82": "Fäll ihop",
-  "73e8b461a9d43596": "Fäll ut",
+  "45765b3a1e675615": ["Fäll ihop ", ["goal"]],
+  "2436c94d93b2bb65": ["Expandera ", ["goal"]],
   "9a471246c0b75e69": "Subagenter",
   "dec7852da98a933b": "Anslut en Mac för att läsa in målsammanfattningar, förslag och skapa arbetsflöden.",
   "593f093af657c0a8": "Skrivåtkomst på organisatörs-Macen krävs för målsammanfattningar, förslag och för att skapa arbetsflöden.",
@@ -13583,9 +13583,11 @@
       }
     ]
   ],
-  "a9e0cdbb5ff0c12e": ["Mål, ", ["count"]],
+  "e7014e3f8e445963": ["Mål, ", ["summary"]],
   "9b8b4d0e0d88a7d1": "Målkarta, förslag och skapa",
   "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "ed53e2d37e4c8b68": "Inga arbetsflöden än",
+  "d95de6646ab8b5d6": "Trådar som grupperas i arbetsflöden på dina Mac-datorer visas här automatiskt.",
   "13ddd4b923640c0a": [
     [
       "count",
@@ -13597,9 +13599,7 @@
     ]
   ],
   "45ed456f420563d5": "Inga matchande arbetsflöden",
-  "ed53e2d37e4c8b68": "Inga arbetsflöden än",
   "1362fc76a6cc04db": "Prova ett annat namn, trådtitel eller PR-nummer.",
-  "d95de6646ab8b5d6": "Trådar som grupperas i arbetsflöden på dina Mac-datorer visas här automatiskt.",
   "ced230beee5d3191": "Det gick inte att nå Mac-datorn för att synkronisera arbetsflödets kontext.",
   "6c69f6841086a39d": "Det gick inte att nå Mac-datorn för att skicka meddelandet.",
   "6995104c5f38c79a": "Ingen ansluten Mac är tillgänglig.",

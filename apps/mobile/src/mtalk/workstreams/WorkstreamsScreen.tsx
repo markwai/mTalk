@@ -52,7 +52,8 @@ type WorkstreamsListItem =
       readonly key: string;
       readonly count: number;
       readonly inReviewCount: number;
-    };
+    }
+  | { readonly kind: "empty"; readonly key: string };
 
 export function WorkstreamsScreen(props: {
   readonly sidebar?: boolean;
@@ -130,10 +131,14 @@ export function WorkstreamsScreen(props: {
   }
 
   if (!trimmed && data.environments.isReady) {
+    const activeSuggestionCount =
+      data.organizer !== null && data.suggestionsOrganizer === data.organizer
+        ? data.suggestions.length
+        : 0;
     items.push({
       kind: "goals",
       key: "header:goals",
-      suggestionCount: data.suggestions.length,
+      suggestionCount: activeSuggestionCount,
     });
   }
 
@@ -178,6 +183,11 @@ export function WorkstreamsScreen(props: {
       count: data.ungrouped.length,
       inReviewCount: data.ungroupedInReview.length,
     });
+  } else if (!trimmed && data.environments.isReady && filtered.length === 0) {
+    items.push({
+      kind: "empty",
+      key: "empty:workstreams",
+    });
   }
 
   const onRefresh = () => {
@@ -212,7 +222,9 @@ export function WorkstreamsScreen(props: {
       return (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={suggestionText ? gt`Goals, ${{ count: suggestionText }}` : gt`Goals`}
+          accessibilityLabel={
+            suggestionText ? gt`Goals, ${{ summary: suggestionText }}` : gt`Goals`
+          }
           accessibilityState={{ selected: selected && sidebar }}
           onPress={() => selectDetail({ name: "WorkstreamGoals", params: undefined })}
           className={cn(
@@ -276,6 +288,18 @@ export function WorkstreamsScreen(props: {
           <Text textRole="caption" className="text-foreground-muted">
             {item.count}
           </Text>
+        </View>
+      );
+    }
+
+    if (item.kind === "empty") {
+      return (
+        <View className="px-8 py-12">
+          <EmptyState
+            title={gt`No workstreams yet`}
+            detail={gt`Threads grouped into workstreams on your Macs will appear here automatically.`}
+            variant="plain"
+          />
         </View>
       );
     }

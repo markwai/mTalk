@@ -13712,8 +13712,8 @@
   ],
   "380d48f3e9be747f": ["Ensuite : ", ["step"]],
   "e7c5095532619ab5": "Suggéré",
-  "9fe82cc5ff72fe82": "Replier",
-  "73e8b461a9d43596": "Déplier",
+  "45765b3a1e675615": ["Réduire ", ["goal"]],
+  "2436c94d93b2bb65": ["Développer ", ["goal"]],
   "9a471246c0b75e69": "Sous-agents",
   "dec7852da98a933b": "Connectez un Mac pour charger les résumés d’objectifs, les suggestions et créer des flux de travail.",
   "593f093af657c0a8": "Un accès en écriture sur le Mac organisateur est requis pour les résumés d’objectifs, les suggestions et la création de flux de travail.",
@@ -13773,9 +13773,11 @@
       }
     ]
   ],
-  "a9e0cdbb5ff0c12e": ["Objectifs, ", ["count"]],
+  "e7014e3f8e445963": ["Objectifs, ", ["summary"]],
   "9b8b4d0e0d88a7d1": "Carte des objectifs, suggestions et création",
   "6280052636db764d": [["title"], " (", ["count"], ")"],
+  "ed53e2d37e4c8b68": "Aucun flux de travail pour l’instant",
+  "d95de6646ab8b5d6": "Les fils regroupés en flux de travail sur vos Macs apparaîtront ici automatiquement.",
   "13ddd4b923640c0a": [
     [
       "count",
@@ -13787,9 +13789,7 @@
     ]
   ],
   "45ed456f420563d5": "Aucun flux de travail correspondant",
-  "ed53e2d37e4c8b68": "Aucun flux de travail pour l’instant",
   "1362fc76a6cc04db": "Essayez un autre nom, titre de fil ou numéro de PR.",
-  "d95de6646ab8b5d6": "Les fils regroupés en flux de travail sur vos Macs apparaîtront ici automatiquement.",
   "ced230beee5d3191": "Impossible de joindre le Mac pour synchroniser le contexte du flux de travail.",
   "6c69f6841086a39d": "Impossible de joindre le Mac pour envoyer ce message.",
   "6995104c5f38c79a": "Aucun Mac connecté disponible.",

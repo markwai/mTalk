@@ -230,9 +230,24 @@ async function runSyncOnce(force: boolean) {
         for (const { id, result } of responses) {
           if (result._tag === "Success") machineStatuses.set(id, result.value);
         }
+        const nextMachine = machineState(machineStatuses, liveConnected, operable);
+        const organizerSwitched =
+          nextMachine.organizer !== null &&
+          ((s.goalLinesOrganizer !== null && s.goalLinesOrganizer !== nextMachine.organizer) ||
+            (s.suggestionsOrganizer !== null && s.suggestionsOrganizer !== nextMachine.organizer));
         return {
           machineStatuses,
-          ...machineState(machineStatuses, liveConnected, operable),
+          ...nextMachine,
+          ...(organizerSwitched
+            ? {
+                goalLines: new Map(),
+                goalLinesRead: new Set(),
+                goalLinesOrganizer: nextMachine.organizer,
+                suggestions: [],
+                suggestionsCovers: null,
+                suggestionsOrganizer: nextMachine.organizer,
+              }
+            : {}),
         };
       });
     } finally {

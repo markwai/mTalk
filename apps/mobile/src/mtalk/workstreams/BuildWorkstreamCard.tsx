@@ -29,12 +29,14 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import {
   buildProjectKey,
   buildWorkstreamCandidates,
+  canCommitBuildPlan,
   MAX_SNAPSHOT_MEMBERS,
   resolveBuildModelSelection,
   resolveBuildProjectKey,
 } from "./logic";
 import { syncWorkstreamGoals, useWorkstreamMoves } from "./operations";
 import {
+  isWorkstreamsEnabled,
   operableEnvironmentIdsAtom,
   updateWorkstreamStore,
   useWorkstreams,
@@ -112,20 +114,29 @@ export function BuildWorkstreamCard() {
     setPlanning(true);
     setPlanFailed(false);
 
-    // Ensure stored goal lines from the organizer have been read at least once before planning.
-    const initialStore = appAtomRegistry.get(workstreamStoreAtom);
+    // Refresh stored goal lines from the organizer before planning so recently labeled threads are included.
+    await syncWorkstreamGoals(true);
+
+    const postSyncStore = appAtomRegistry.get(workstreamStoreAtom);
+    const postSyncOperable = appAtomRegistry.get(operableEnvironmentIdsAtom);
     if (
-      initialStore.goalLinesOrganizer !== organizer ||
-      (initialStore.goalLinesRead.size === 0 && initialStore.goalLines.size === 0)
+      !canCommitBuildPlan({
+        enabled: isWorkstreamsEnabled(),
+        expectedOrganizer: organizer,
+        liveOrganizer: postSyncStore.organizer,
+        operableIds: postSyncOperable,
+        request,
+        newestRequest: newestPlanRequest(),
+      })
     ) {
-      await syncWorkstreamGoals(false);
+      if (request === newestPlanRequest()) setPlanning(false);
+      return;
     }
 
-    const liveStore = appAtomRegistry.get(workstreamStoreAtom);
     const liveData = appAtomRegistry.get(workstreamsDataAtom);
     const candidates = buildWorkstreamCandidates({
       threads: liveData.threads,
-      goalLines: liveStore.goalLines,
+      goalLines: postSyncStore.goalLines,
     });
 
     const result = await planCmd({
@@ -137,7 +148,7 @@ export function BuildWorkstreamCard() {
           return {
             environmentId: t.environmentId,
             threadId: t.threadId,
-            goal: liveStore.goalLines.get(threadKey(t))!.goal,
+            goal: postSyncStore.goalLines.get(threadKey(t))!.goal,
             project: t.project,
             ...(typeof current === "string" ? { workstream: current } : {}),
           };
@@ -147,12 +158,27 @@ export function BuildWorkstreamCard() {
           .slice(0, 200)
           .map((w) => ({
             name: w.name,
-            goal: workstreamGoal(liveStore.goals, liveStore.briefs, w.name) ?? "",
+            goal: workstreamGoal(postSyncStore.goals, postSyncStore.briefs, w.name) ?? "",
           })),
       },
     });
-    setPlanning(false);
     if (request !== newestPlanRequest()) return;
+    setPlanning(false);
+
+    const postPlanStore = appAtomRegistry.get(workstreamStoreAtom);
+    const postPlanOperable = appAtomRegistry.get(operableEnvironmentIdsAtom);
+    if (
+      !canCommitBuildPlan({
+        enabled: isWorkstreamsEnabled(),
+        expectedOrganizer: organizer,
+        liveOrganizer: postPlanStore.organizer,
+        operableIds: postPlanOperable,
+        request,
+        newestRequest: newestPlanRequest(),
+      })
+    ) {
+      return;
+    }
 
     const standing = appAtomRegistry.get(workstreamBuildDraftAtom);
     const made = result._tag === "Success" ? result.value.plan : null;
@@ -161,7 +187,7 @@ export function BuildWorkstreamCard() {
       return;
     }
 
-    const liveOperable = new Set(appAtomRegistry.get(operableEnvironmentIdsAtom));
+    const liveOperable = new Set(postPlanOperable);
     const liveAvailable = appAtomRegistry
       .get(environmentProjects.projectsAtom)
       .filter((p) => liveOperable.has(p.environmentId) && !p.isScratch);
@@ -190,14 +216,21 @@ export function BuildWorkstreamCard() {
   const frozen = planning || attempted;
 
   const apply = async () => {
-    if (!draft) return;
-    const name = draft.name.trim();
+    const liveDraft = appAtomRegistry.get(workstreamBuildDraftAtom);
+    if (!liveDraft || liveDraft.state === "creating") return;
+    if (!isWorkstreamsEnabled()) return;
+    const liveStore = appAtomRegistry.get(workstreamStoreAtom);
+    const liveOperable = appAtomRegistry.get(operableEnvironmentIdsAtom);
+    const activeOrganizer = liveStore.organizer;
+    if (!activeOrganizer || !liveOperable.includes(activeOrganizer)) return;
+    const name = liveDraft.name.trim();
     if (!validWorkstreamName(name)) return;
-    if (starting.length > 0 && (!project || !modelSelection)) return;
+    const liveStarting = liveDraft.plan.start.filter((_, index) => liveDraft.start.has(index));
+    if (liveStarting.length > 0 && (!project || !modelSelection)) return;
 
     const settleDraft = (next: Pick<BuildWorkstreamDraft, "state" | "refusal"> | null) => {
       appAtomRegistry.update(workstreamBuildDraftAtom, (current) =>
-        current?.plan === draft.plan ? (next ? { ...current, ...next } : null) : current,
+        current?.plan === liveDraft.plan ? (next ? { ...current, ...next } : null) : current,
       );
     };
 
@@ -205,15 +238,14 @@ export function BuildWorkstreamCard() {
     settleDraft({ state: "creating", refusal: "" });
     let refusal = "";
     const liveData = appAtomRegistry.get(workstreamsDataAtom);
-    const liveStore = appAtomRegistry.get(workstreamStoreAtom);
     const prefs = appAtomRegistry.get(mobilePreferencesAtom);
     const followUpBehavior =
       AsyncResult.isSuccess(prefs) && prefs.value.followUpBehavior === "queue" ? "queue" : "steer";
 
-    const gathered = liveData.threads.filter((t) => draft.gather.has(threadKey(t)));
+    const gathered = liveData.threads.filter((t) => liveDraft.gather.has(threadKey(t)));
     const current = liveData.workstreams.find((w) => w.name === name);
     const members = [
-      ...(current?.threads ?? []).filter((t) => !draft.gather.has(threadKey(t))),
+      ...(current?.threads ?? []).filter((t) => !liveDraft.gather.has(threadKey(t))),
       ...gathered,
     ];
     const shellOf = (t: { readonly environmentId: string; readonly threadId: string }) =>
@@ -224,7 +256,7 @@ export function BuildWorkstreamCard() {
         environmentId: machine,
         input: {
           name,
-          goal: workstreamGoal(liveStore.goals, liveStore.briefs, name) ?? draft.plan.goal,
+          goal: workstreamGoal(liveStore.goals, liveStore.briefs, name) ?? liveDraft.plan.goal,
           members: members.slice(0, MAX_SNAPSHOT_MEMBERS).map((t) =>
             snapshotMember(t, {
               digest: liveStore.digests.find((d) => threadKey(d) === threadKey(t)),
@@ -239,18 +271,18 @@ export function BuildWorkstreamCard() {
       });
 
     let failed = (await move(gathered, name)).length > 0;
-    if (!failed) failed = (await saveSnapshot(organizer, true))._tag !== "Success";
-    if (!failed && starting.length > 0 && project) {
-      if (project.environmentId !== organizer) {
+    if (!failed) failed = (await saveSnapshot(activeOrganizer, true))._tag !== "Success";
+    if (!failed && liveStarting.length > 0 && project) {
+      if (project.environmentId !== activeOrganizer) {
         failed = (await saveSnapshot(project.environmentId, false))._tag !== "Success";
       }
-      for (const [index, thread] of draft.plan.start.entries()) {
-        if (failed || !draft.start.has(index)) continue;
+      for (const [index, thread] of liveDraft.plan.start.entries()) {
+        if (failed || !liveDraft.start.has(index)) continue;
         const sent = await sendCmd({
           environmentId: project.environmentId,
           input: {
             name,
-            sendId: draft.sendIds[index]!,
+            sendId: liveDraft.sendIds[index]!,
             target: { type: "new" },
             message: { text: thread.prompt, attachments: [] },
             projectId: project.id,
@@ -271,7 +303,7 @@ export function BuildWorkstreamCard() {
     updateWorkstreamStore((st) => ({
       goals: st.briefs[name]
         ? st.goals
-        : dictionary<string | null>(st.goals, { [name]: st.goals[name] ?? draft.plan.goal }),
+        : dictionary<string | null>(st.goals, { [name]: st.goals[name] ?? liveDraft.plan.goal }),
     }));
     settleDraft(null);
     setPromptText("");
@@ -443,15 +475,14 @@ export function BuildWorkstreamCard() {
               {starting.length > 0 ? (
                 <View className="gap-1.5 pt-1">
                   {available.length > 0 ? (
-                    <Menu
-                      title={gt`Machine and project`}
-                      actions={projectMenuActions}
-                      onPressAction={({ nativeEvent }) => {
-                        if (frozen) return;
-                        setDraft({ ...draft, projectKey: nativeEvent.event });
-                      }}
-                    >
-                      <View className="min-h-[44px] flex-row items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5">
+                    frozen ? (
+                      <View
+                        accessible
+                        accessibilityRole="button"
+                        accessibilityLabel={gt`Machine and project`}
+                        accessibilityState={{ disabled: true }}
+                        className="min-h-[44px] flex-row items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5 opacity-50"
+                      >
                         <Text
                           textRole="footnote"
                           numberOfLines={1}
@@ -469,7 +500,36 @@ export function BuildWorkstreamCard() {
                           tintColorClassName="accent-icon-muted"
                         />
                       </View>
-                    </Menu>
+                    ) : (
+                      <Menu
+                        accessibilityRole="button"
+                        accessibilityLabel={gt`Machine and project`}
+                        title={gt`Machine and project`}
+                        actions={projectMenuActions}
+                        onPressAction={({ nativeEvent }) => {
+                          setDraft({ ...draft, projectKey: nativeEvent.event });
+                        }}
+                      >
+                        <View className="min-h-[44px] flex-row items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2.5">
+                          <Text
+                            textRole="footnote"
+                            numberOfLines={1}
+                            className="min-w-0 flex-1 text-foreground"
+                          >
+                            {project
+                              ? `${project.title} · ${machineLabel(project.environmentId)}${
+                                  modelSelection ? ` · ${modelSelection.model}` : ""
+                                }`
+                              : gt`Choose a project`}
+                          </Text>
+                          <SymbolView
+                            name="chevron.down"
+                            size={12}
+                            tintColorClassName="accent-icon-muted"
+                          />
+                        </View>
+                      </Menu>
+                    )
                   ) : (
                     <Text textRole="caption" className="text-foreground-muted">
                       {gt`No operable projects are connected right now.`}
