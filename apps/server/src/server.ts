@@ -356,7 +356,7 @@ const layerDesktopAppUpdate = DesktopAppUpdate.layer.pipe(
 );
 
 const layerBackground = BackgroundPolicy.layer.pipe(
-  Layer.provide(layerHostPowerMonitor),
+  Layer.provideMerge(layerHostPowerMonitor),
   Layer.provideMerge(layerServerSettings),
 );
 
@@ -1042,7 +1042,7 @@ const layerMakeRoutes = Layer.mergeAll(
           Layer.mergeAll(
             FleetService.layer,
             FleetAutoLinkReconciler.layer,
-            FleetSettingsService.layer,
+            FleetSettingsService.layer.pipe(Layer.provide(layerHostPowerMonitor)),
           ).pipe(
             Layer.provideMerge(
               FleetProfileService.layer.pipe(Layer.provideMerge(CloudflareTunnelService.layer)),

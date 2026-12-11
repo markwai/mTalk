@@ -44,6 +44,9 @@ export type FleetSettingsFileWriteResult =
   | {
       readonly status: "raced-with-existing";
       readonly existing: FleetSettingsFileRead;
+    }
+  | {
+      readonly status: "aborted-fence";
     };
 
 function emptyDoc(): ParsedFleetSettingsDoc {
@@ -118,7 +121,10 @@ export async function readFleetSettingsFile(
 export async function saveFleetSettingsFile(
   repo: FleetSettingsRepo,
   pending: Readonly<Record<string, FleetSettingEntry>>,
-  options?: { readonly seedOnlyIfMissing?: boolean },
+  options?: {
+    readonly seedOnlyIfMissing?: boolean;
+    readonly beforeWrite?: () => Promise<boolean>;
+  },
   fetchImpl: typeof fetch = fetch,
 ): Promise<FleetSettingsFileWriteResult> {
   for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
@@ -134,6 +140,9 @@ export async function saveFleetSettingsFile(
         doc: current.doc,
         written: false,
       };
+    }
+    if (options?.beforeWrite && !(await options.beforeWrite())) {
+      return { status: "aborted-fence" };
     }
     const nextDoc: ParsedFleetSettingsDoc = {
       version: 1,

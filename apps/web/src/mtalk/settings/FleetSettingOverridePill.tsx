@@ -80,16 +80,12 @@ export function FleetSettingOverridePill({
   }
 
   if (overriddenKeys.length > 0) {
-    const clearOverride = async () => {
+    const clearOverride = () => {
       if (!canWrite || busy) return;
       setBusy(true);
-      try {
-        for (const entryKey of overriddenKeys) {
-          await resetFleetSettingOverride(environmentId, { entryKey });
-        }
-      } finally {
-        setBusy(false);
-      }
+      void Promise.all(
+        overriddenKeys.map((entryKey) => resetFleetSettingOverride(environmentId, { entryKey })),
+      ).finally(() => setBusy(false));
     };
 
     return (
@@ -106,7 +102,7 @@ export function FleetSettingOverridePill({
             variant="outline"
             disabled={!canWrite || busy}
             data-slot="fleet-setting-override-pill"
-            onClick={() => void clearOverride()}
+            onClick={clearOverride}
           >
             <LaptopIcon aria-hidden className="size-3" />
             <span>{gt`Local only`}</span>
@@ -117,16 +113,14 @@ export function FleetSettingOverridePill({
     );
   }
 
-  const markLocalOverride = async () => {
+  const markLocalOverride = () => {
     if (!canWrite || busy) return;
     setBusy(true);
-    try {
-      for (const entryKey of entryKeys) {
-        await setFleetSettingOverride(environmentId, { entryKey, override: true });
-      }
-    } finally {
-      setBusy(false);
-    }
+    void Promise.all(
+      entryKeys.map((entryKey) =>
+        setFleetSettingOverride(environmentId, { entryKey, override: true }),
+      ),
+    ).finally(() => setBusy(false));
   };
 
   return (
@@ -144,7 +138,7 @@ export function FleetSettingOverridePill({
             variant="ghost"
             disabled={!canWrite || busy}
             data-slot="fleet-setting-synced-pill"
-            onClick={() => void markLocalOverride()}
+            onClick={markLocalOverride}
           >
             <GlobeIcon aria-hidden className="size-3" />
             <span>{pendingSync ? gt`Syncing…` : gt`Override on this Mac`}</span>

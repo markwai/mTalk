@@ -25,12 +25,11 @@ export function FleetSettingsBanner() {
 
   const items = connectedEnvironments.flatMap((env) => {
     const snapshot = snapshots.get(env.environmentId);
-    if (!snapshot || !snapshot.fleetConnected || snapshot.devServerBlocked) return [];
-    const hasBanner =
-      snapshot.joinConflicts.length > 0 ||
-      snapshot.pausedReason !== null ||
-      snapshot.lastError !== null;
-    if (!hasBanner) return [];
+    if (!snapshot || snapshot.devServerBlocked) return [];
+    const hasPaused = snapshot.pausedReason !== null;
+    const hasConnectedBanner =
+      snapshot.fleetConnected && (snapshot.joinConflicts.length > 0 || snapshot.lastError !== null);
+    if (!hasPaused && !hasConnectedBanner) return [];
     return [{ env, snapshot }];
   });
 
@@ -46,7 +45,7 @@ export function FleetSettingsBanner() {
 
         return (
           <div key={env.environmentId} className="space-y-2 text-xs">
-            {snapshot.joinConflicts.length > 0 ? (
+            {snapshot.fleetConnected && snapshot.joinConflicts.length > 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-2">
                   <GlobeIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -122,49 +121,7 @@ export function FleetSettingsBanner() {
                     {env.label}: {snapshot.pausedReason}
                   </span>
                 </span>
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => {
-                    setBusyId(env.environmentId);
-                    void syncFleetSettingsNow(env.environmentId).finally(() => setBusyId(null));
-                  }}
-                >
-                  <RefreshCwIcon aria-hidden className="size-3" />
-                  {gt`Retry`}
-                </Button>
-              </div>
-            ) : null}
-
-            {snapshot.lastError ? (
-              <div className="flex items-center justify-between gap-3 text-muted-foreground">
-                <span className="flex items-center gap-2">
-                  <CloudOffIcon aria-hidden className="size-3.5 shrink-0" />
-                  <span>
-                    {snapshot.pendingPushCount > 0
-                      ? gt`${{ machine: env.label }}: Saved locally; waiting to sync to fleet (${{ error: snapshot.lastError }}).`
-                      : gt`${{ machine: env.label }}: Fleet settings sync issue (${{ error: snapshot.lastError }}).`}
-                  </span>
-                </span>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {snapshot.overrideKeys.length > 0 && canWrite ? (
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => {
-                        setBusyId(env.environmentId);
-                        void resetFleetSettingOverride(env.environmentId, {}).finally(() =>
-                          setBusyId(null),
-                        );
-                      }}
-                    >
-                      {gt`Follow fleet for all`}
-                    </Button>
-                  ) : null}
+                {canWrite && snapshot.fleetConnected ? (
                   <Button
                     type="button"
                     size="xs"
@@ -176,9 +133,55 @@ export function FleetSettingsBanner() {
                     }}
                   >
                     <RefreshCwIcon aria-hidden className="size-3" />
-                    {gt`Sync now`}
+                    {gt`Retry`}
                   </Button>
-                </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {snapshot.fleetConnected && snapshot.lastError ? (
+              <div className="flex items-center justify-between gap-3 text-muted-foreground">
+                <span className="flex items-center gap-2">
+                  <CloudOffIcon aria-hidden className="size-3.5 shrink-0" />
+                  <span>
+                    {snapshot.pendingPushCount > 0
+                      ? gt`${{ machine: env.label }}: Saved locally; waiting to sync to fleet (${{ error: snapshot.lastError }}).`
+                      : gt`${{ machine: env.label }}: Fleet settings sync issue (${{ error: snapshot.lastError }}).`}
+                  </span>
+                </span>
+                {canWrite ? (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {snapshot.overrideKeys.length > 0 ? (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => {
+                          setBusyId(env.environmentId);
+                          void resetFleetSettingOverride(env.environmentId, {}).finally(() =>
+                            setBusyId(null),
+                          );
+                        }}
+                      >
+                        {gt`Follow fleet for all`}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        setBusyId(env.environmentId);
+                        void syncFleetSettingsNow(env.environmentId).finally(() => setBusyId(null));
+                      }}
+                    >
+                      <RefreshCwIcon aria-hidden className="size-3" />
+                      {gt`Sync now`}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>

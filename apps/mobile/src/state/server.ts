@@ -1,3 +1,4 @@
+import { createFleetSettingsAtoms } from "@t3tools/client-runtime/mtalk/fleetSettings";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
 import {
   createOutdatedServerDescriptionCommand,
@@ -9,20 +10,23 @@ import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentSession } from "./session";
 
-export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
-  initialConfigValueAtom: environmentSession.initialConfigValueAtom,
-  omitKeybindings: true,
-  sparseSettings: true,
-  usageLimitSources: true,
-  mtalkFleetUsage: true,
-  hostPressure: true,
-  usageLimitsCommand: true,
-  providerCatalogsOnDemand: true,
-  providerCatalogDigests: true,
-  providerStatusDeltas: true,
-  modelCapabilityProfiles: true,
-  omitRefreshedProviders: true,
-});
+export const serverEnvironment = {
+  ...createServerEnvironmentAtoms(connectionAtomRuntime, {
+    initialConfigValueAtom: environmentSession.initialConfigValueAtom,
+    omitKeybindings: true,
+    sparseSettings: true,
+    usageLimitSources: true,
+    mtalkFleetUsage: true,
+    hostPressure: true,
+    usageLimitsCommand: true,
+    providerCatalogsOnDemand: true,
+    providerCatalogDigests: true,
+    providerStatusDeltas: true,
+    modelCapabilityProfiles: true,
+    omitRefreshedProviders: true,
+  }),
+  fleetSettings: createFleetSettingsAtoms(connectionAtomRuntime),
+};
 export const describeOutdatedServer = createOutdatedServerDescriptionCommand(connectionAtomRuntime);
 export const updateOutdatedServer = createOutdatedServerUpdateCommand(connectionAtomRuntime);
 export const environmentServerConfigsAtom = createEnvironmentServerConfigsAtom({

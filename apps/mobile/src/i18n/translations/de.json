@@ -13391,6 +13391,16 @@
   "a4a0d41b7b8aefed": "Auf dieser Maschine ein Projekt hinzufügen und den Unterordner auswählen.",
   "236ce07462b60377": "Den Zugriff dieses Geräts unter Einstellungen → Freigabe und Zugriff auf dieser Maschine ändern.",
   "4ac40c983e78ed7b": "Beim Hinzufügen wird das Repository dort mit der Git-Anmeldung dieser Maschine geklont.",
+  "25836cda5aa2a611": "This Mac only",
+  "fcd56eda29ef3caa": "Not available on this Mac",
+  "d4f151e4e21046b0": "Differs from fleet",
+  "58a43b8df06010db": "Overridden on this Mac. Tap to follow fleet again.",
+  "d83f496a31f607fe": "Overridden on this Mac.",
+  "dbb62ddae8b84684": "Local only ×",
+  "7e9756c206a36d27": "Local only",
+  "53bad3b15b9ab2d6": "Synced with your fleet (saving changes…). Tap to override on this Mac.",
+  "83017790ed140000": "Synced with your fleet. Tap to override on this Mac.",
+  "60b683eafde2edc5": "Override on this Mac",
   "943786f48d7873cf": [
     [
       "count",
@@ -13402,6 +13412,8 @@
     ]
   ],
   "db7868c44f031cdf": "Also apply fleet automatic cleanup rules",
+  "c4c8b5aab3fd01ec": "Included",
+  "c9b52596d9e065c0": "Skip",
   "7b7f5494eba68934": "Use fleet",
   "91bcd101c29a5ce7": "Keep local",
   "3e5b6a5e0de96595": "Retry sync",

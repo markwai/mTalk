@@ -80,7 +80,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.mtalkHubRoutingSave]: AuthProvidersManageScope,
   [WS_METHODS.mtalkHubRoutingRun]: AuthProvidersManageScope,
   [WS_METHODS.mtalkFleetSettingsGet]: AuthOrchestrationReadScope,
-  [WS_METHODS.mtalkFleetSettingsSyncNow]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkFleetSettingsSyncNow]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetSettingsSetOverride]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetSettingsReset]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetSettingsResolveJoin]: AuthSettingsWriteScope,

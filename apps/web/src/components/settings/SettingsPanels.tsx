@@ -69,8 +69,8 @@ import {
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
+import { supportsFleetSettings } from "@t3tools/client-runtime/mtalk/fleetSettings";
 import { isFleetSyncedRawServerSettingKey } from "@t3tools/shared/mtalk/fleetSettings";
-import { useFleetSettingsSnapshots } from "../../mtalk/settings/fleetSettingsStore";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
@@ -508,11 +508,13 @@ export function useSettingsRestore(onRestored?: () => void) {
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const scopeContext = useOptionalSettingsScope();
-  const fleetSnapshots = useFleetSettingsSnapshots(
-    scopeContext?.connectedEnvironments.map((env) => env.environmentId) ?? [],
-  );
-  // Protect Fleet-synced server preferences from accidental fleet-wide wipe via "Restore device defaults".
-  const fleetSyncedConnected = [...fleetSnapshots.values()].some((snap) => snap.fleetConnected);
+  // Fail closed for Fleet-synced keys whenever any selected environment supports fleet settings
+  // and is connected (or its snapshot has not hydrated yet).
+  const fleetSyncedConnected = (scopeContext?.connectedEnvironments ?? []).some((env) => {
+    if (!supportsFleetSettings(env.serverConfig)) return false;
+    const snap = env.serverConfig?.mtalkFleetSettingsSnapshot;
+    return snap === undefined || snap.fleetConnected;
+  });
 
   const isTextGenerationModelDirty = !Equal.equals(
     settings.textGenerationModelSelection ?? null,

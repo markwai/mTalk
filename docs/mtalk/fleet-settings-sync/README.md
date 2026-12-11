@@ -41,6 +41,6 @@ Checked `pingdotgg/t3code` on 2026-12-11:
 
 ## Implementation
 
-- **Contracts & Shared:** `packages/contracts/src/mtalk/fleetSettings.ts`, `packages/shared/src/mtalk/fleetSettings.ts`
-- **Server:** `apps/server/src/mtalk/fleetSettings/fleetSettingsFile.ts`, `apps/server/src/mtalk/fleetSettings/FleetSettingsService.ts`, plus poke route in `apps/server/src/mtalk/fleet/FleetFeedHttp.ts` and sync hook in `apps/server/src/mtalk/fleet/FleetProfileService.ts`
-- **Web & Mobile:** `apps/web/src/mtalk/settings/FleetSettingOverridePill.tsx`, `apps/web/src/mtalk/settings/FleetSettingsJoinBanner.tsx`, `apps/mobile/src/mtalk/settings/FleetSettingBadge.tsx`
+- **Contracts & Shared:** `packages/contracts/src/mtalk/fleetSettings.ts`, `packages/shared/src/mtalk/fleetSettings.ts`, `packages/client-runtime/src/mtalk/fleetSettings/` (live `mtalkFleetSettingsSnapshot` streamed on `ServerConfig`)
+- **Server:** `apps/server/src/mtalk/fleetSettings/fleetSettingsFile.ts`, `apps/server/src/mtalk/fleetSettings/FleetSettingsService.ts`, plus poke route in `apps/server/src/mtalk/fleet/FleetFeedHttp.ts` and sync/wake hooks in `apps/server/src/mtalk/remote/FleetProfileService.ts` and `apps/server/src/server.ts`
+- **Web & Mobile:** `apps/web/src/mtalk/settings/FleetSettingOverridePill.tsx`, `apps/web/src/mtalk/settings/FleetSettingsBanner.tsx`, `apps/mobile/src/mtalk/settings/FleetSettingBadge.tsx`, `apps/mobile/src/mtalk/settings/MobileFleetSettingsBanner.tsx`

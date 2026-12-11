@@ -41,6 +41,7 @@ import {
   decodeSparseServerSettings,
 } from "./settings.ts";
 import { DesktopUpdateChannelSchema } from "./ipc.ts";
+import { FleetSettingsSnapshot } from "./mtalk/fleetSettings.ts";
 
 const KeybindingsMalformedConfigIssue = Schema.Struct({
   kind: Schema.Literal("keybindings.malformed-config"),
@@ -1134,6 +1135,7 @@ export const ServerConfig = Schema.Struct({
   mtalkHubAccounts: Schema.optionalKey(Schema.Boolean),
   mtalkHubRouting: Schema.optionalKey(Schema.Boolean),
   mtalkFleetSettings: Schema.optionalKey(Schema.Boolean),
+  mtalkFleetSettingsSnapshot: Schema.optionalKey(FleetSettingsSnapshot),
   mtalkUsageDetection: Schema.optionalKey(Schema.Boolean),
   mtalkFleetUsage: Schema.optionalKey(Schema.Unknown),
   mtalkUsageGathering: Schema.optionalKey(Schema.Boolean),
@@ -1279,6 +1281,7 @@ export const ServerConfigSettingsUpdatedPayload = Schema.Struct({
   mtalkUsageHost: Schema.optionalKey(Schema.Unknown),
   mtalkUsageHostWritable: Schema.optionalKey(Schema.Boolean),
   mtalkSearchHost: Schema.optionalKey(Schema.Unknown),
+  mtalkFleetSettingsSnapshot: Schema.optionalKey(FleetSettingsSnapshot),
   settings: ServerSettings,
 });
 export type ServerConfigSettingsUpdatedPayload = typeof ServerConfigSettingsUpdatedPayload.Type;

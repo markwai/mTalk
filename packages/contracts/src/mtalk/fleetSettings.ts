@@ -136,6 +136,8 @@ export type FleetSettingsSetOverrideInput = typeof FleetSettingsSetOverrideInput
 
 export const FleetSettingsResetInput = Schema.Struct({
   entryKey: Schema.optionalKey(FleetServerSettingEntryKey),
+  /** Required when bulk-clearing overrides (`entryKey` omitted) to also adopt destructive `cleanup`. */
+  includeDestructive: Schema.optionalKey(Schema.Boolean),
 });
 export type FleetSettingsResetInput = typeof FleetSettingsResetInput.Type;
 

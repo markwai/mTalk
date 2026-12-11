@@ -8,21 +8,31 @@ import { it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  MTALK_FLEET_SETTINGS_POKE_ROUTE,
+  ProviderInstanceId,
   type FleetSettingEntry,
   type MtalkPublishedEnvironment,
 } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import { HttpRouter } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { TestClock } from "effect/testing";
 import { describe, expect } from "vite-plus/test";
 
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as ServerConfig from "../../config.ts";
+import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerSettingsModule from "../../serverSettings.ts";
+import * as FleetFeedHttp from "../fleet/FleetFeedHttp.ts";
+import * as FleetService from "../fleet/FleetService.ts";
 import * as FleetProfileService from "../remote/FleetProfileService.ts";
 import {
   parseFleetSettingsFileContent,
+  saveFleetSettingsFile,
   serializeFleetSettingsDoc,
   type FleetSettingsFileRead,
   type FleetSettingsFileWriteResult,
@@ -131,6 +141,110 @@ describe("fleetSettingsFile", () => {
     expect(roundTripped.client).toEqual(parsed!.extraTopLevel.client);
     expect(roundTripped.keybindings).toEqual({ custom: [] });
     expect(roundTripped.server.futureKey.value).toEqual({ nested: true });
+  });
+
+  it("retries 409/422 conflicts without re-stamping, detects seed races, and aborts on fence failure", async () => {
+    const repo = { accessToken: "tok", owner: "markwai", repo: "mtalk-config" };
+    let remoteBody: { content: string; sha: string } | null = {
+      sha: "sha-1",
+      content: JSON.stringify({
+        version: 1,
+        server: {
+          branchNamePrefix: {
+            value: "initial",
+            updatedAt: "2026-12-11T10:00:00.000Z",
+            by: "env-a",
+          },
+        },
+        client: { theme: "dark" },
+      }),
+    };
+    let putCalls = 0;
+    const pendingTimestamp = "2026-12-11T10:05:00.000Z";
+    const fetchStub = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (method === "GET") {
+        if (!remoteBody) return new Response("Not Found", { status: 404 });
+        return Response.json({
+          type: "file",
+          sha: remoteBody.sha,
+          content: Buffer.from(remoteBody.content, "utf8").toString("base64"),
+          encoding: "base64",
+        });
+      }
+      putCalls += 1;
+      if (putCalls === 1) {
+        // Concurrent Mac updated another key before our PUT landed.
+        remoteBody = {
+          sha: "sha-2",
+          content: JSON.stringify({
+            version: 1,
+            server: {
+              branchNamePrefix: {
+                value: "concurrent-peer",
+                updatedAt: "2026-12-11T10:02:00.000Z",
+                by: "env-b",
+              },
+            },
+            client: { theme: "dark" },
+          }),
+        };
+        return new Response("Conflict", { status: 409 });
+      }
+      const parsed = JSON.parse(String(init?.body)) as { content: string };
+      remoteBody = {
+        sha: "sha-3",
+        content: Buffer.from(parsed.content, "base64").toString("utf8"),
+      };
+      return Response.json({ content: { sha: "sha-3" } });
+    }) as typeof fetch;
+
+    const result = await saveFleetSettingsFile(
+      repo,
+      {
+        ghqCloneLayout: {
+          value: true,
+          updatedAt: pendingTimestamp,
+          by: "env-local",
+        },
+      },
+      undefined,
+      fetchStub,
+    );
+    expect(result.status).toBe("saved");
+    expect(putCalls).toBe(2);
+    if (result.status === "saved") {
+      expect(result.sha).toBe("sha-3");
+      expect(result.doc.server.branchNamePrefix?.value).toBe("concurrent-peer");
+      expect(result.doc.server.ghqCloneLayout?.updatedAt).toBe(pendingTimestamp);
+      expect(result.doc.extraTopLevel).toEqual({ client: { theme: "dark" } });
+    }
+
+    // seedOnlyIfMissing detects an existing remote file instead of overwriting it.
+    const raced = await saveFleetSettingsFile(
+      repo,
+      { ghqCloneLayout: { value: false, updatedAt: pendingTimestamp, by: "env-local" } },
+      { seedOnlyIfMissing: true },
+      fetchStub,
+    );
+    expect(raced.status).toBe("raced-with-existing");
+
+    // beforeWrite fence returning false aborts before sending PUT.
+    const putsBeforeFence = putCalls;
+    const fenced = await saveFleetSettingsFile(
+      repo,
+      {
+        ghqCloneLayout: {
+          value: false,
+          updatedAt: "2026-12-11T10:09:00.000Z",
+          by: "env-local",
+        },
+      },
+      { beforeWrite: async () => false },
+      fetchStub,
+    );
+    expect(fenced.status).toBe("aborted-fence");
+    expect(putCalls).toBe(putsBeforeFence);
   });
 });
 
@@ -459,6 +573,392 @@ describe("FleetSettingsService", () => {
           Effect.scoped,
           Effect.provide(Layer.merge(ServerSettingsModule.layerTest(), mockProfile.layer)),
         );
+      }),
+  );
+
+  it.effect(
+    "protects intervening local edits during a pull, aborts on fence failure, and skips provider-mutation fallbacks",
+    () =>
+      Effect.gen(function* () {
+        const stateFile = makeTempStateFile();
+        const pullBlocked = Promise.withResolvers<void>();
+        const pullStarted = yield* Deferred.make<void>();
+        let blockNextRead = false;
+        let bumpGenBeforeWrite = false;
+        let remoteServer: Record<string, FleetSettingEntry> = {
+          branchNamePrefix: {
+            value: "fleet-initial",
+            updatedAt: "2026-12-11T10:00:00.000Z",
+            by: "env-other",
+          },
+        };
+        let remoteSha = "sha-1";
+        const savedBatches: Array<Record<string, FleetSettingEntry>> = [];
+        const mockProfile = makeMockProfile({});
+
+        yield* Effect.gen(function* () {
+          const settings = yield* ServerSettingsModule.ServerSettingsService;
+          const fleet = yield* FleetSettingsService.make({
+            stateFilePath: stateFile,
+            devServerBlockedOverride: false,
+            skipStartupSync: true,
+            flushDebounceMs: 50,
+            readRawPersisted: () =>
+              Effect.succeed({
+                status: "ok",
+                rawKeys: new Set(),
+                settings: DEFAULT_SERVER_SETTINGS,
+              }),
+            readRemoteFile: async (): Promise<FleetSettingsFileRead> => {
+              if (blockNextRead) {
+                Deferred.doneUnsafe(pullStarted, Exit.void);
+                await pullBlocked.promise;
+              }
+              return {
+                exists: true,
+                sha: remoteSha,
+                doc: { version: 1, server: { ...remoteServer }, extraTopLevel: {} },
+              };
+            },
+            saveRemoteFile: async (_repo, pending, opts): Promise<FleetSettingsFileWriteResult> => {
+              if (bumpGenBeforeWrite) {
+                bumpGenBeforeWrite = false;
+                mockProfile.update({ authGeneration: 99 });
+              }
+              if (opts?.beforeWrite && !(await opts.beforeWrite())) {
+                return { status: "aborted-fence" };
+              }
+              savedBatches.push({ ...pending });
+              remoteServer = { ...remoteServer, ...pending };
+              remoteSha = `sha-saved-${savedBatches.length}`;
+              return {
+                status: "saved",
+                sha: remoteSha,
+                doc: { version: 1, server: { ...remoteServer }, extraTopLevel: {} },
+                written: true,
+              };
+            },
+          });
+
+          yield* fleet.syncNow();
+          expect((yield* settings.getSettings).branchNamePrefix).toBe("fleet-initial");
+
+          // Start a pull that returns an older/different fleet value while user edits locally.
+          blockNextRead = true;
+          remoteServer = {
+            branchNamePrefix: {
+              value: "fleet-stale-remote",
+              updatedAt: "2026-12-11T10:30:00.000Z",
+              by: "env-other",
+            },
+          };
+          remoteSha = "sha-2";
+          const pullFiber = yield* Effect.forkScoped(fleet.syncNow());
+          yield* Deferred.await(pullStarted);
+
+          // User edits branchNamePrefix while the pull is in flight.
+          yield* settings.updateSettings({ branchNamePrefix: "user-edit-during-pull" });
+          yield* Effect.yieldNow;
+          pullBlocked.resolve();
+          yield* Fiber.join(pullFiber);
+          blockNextRead = false;
+
+          // Local edit must NOT be clobbered by the stale pull!
+          expect((yield* settings.getSettings).branchNamePrefix).toBe("user-edit-during-pull");
+          yield* TestClock.adjust("100 millis");
+          yield* fleet.syncNow();
+          expect((yield* settings.getSettings).branchNamePrefix).toBe("user-edit-during-pull");
+
+          // Auth fence failure during flush must abort BEFORE applying remote entries locally.
+          remoteServer = {
+            branchNamePrefix: {
+              value: "applied-after-signout",
+              updatedAt: "2026-12-11T12:00:00.000Z",
+              by: "env-other",
+            },
+          };
+          remoteSha = "sha-3";
+          yield* settings.updateSettings({ ghqCloneLayout: true });
+          yield* Effect.yieldNow;
+          const savesBefore = savedBatches.length;
+          bumpGenBeforeWrite = true;
+          yield* fleet.syncNow();
+          expect(savedBatches.length).toBe(savesBefore);
+          expect((yield* settings.getSettings).branchNamePrefix).toBe("user-edit-during-pull");
+
+          // Provider-mutation fallback (disabling a local provider) must NOT push F* selection to fleet.
+          yield* fleet.syncNow();
+          const savesBeforeProvider = savedBatches.length;
+          yield* settings.updateProviderInstance(ProviderInstanceId.make("codex"), {
+            enabled: false,
+          });
+          yield* Effect.yieldNow;
+          yield* TestClock.adjust("100 millis");
+          expect(savedBatches.length).toBe(savesBeforeProvider);
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(Layer.merge(ServerSettingsModule.layerTest(), mockProfile.layer)),
+        );
+      }),
+  );
+
+  it.effect(
+    "prevents repo-switch re-seeding with real rawKeys, guards steady-state destructive cleanup, and keeps bulk reset safe",
+    () =>
+      Effect.gen(function* () {
+        const stateFile = makeTempStateFile();
+        let remoteExists = true;
+        let remoteSha: string | null = "sha-a-1";
+        let remoteServer: Record<string, FleetSettingEntry> = {
+          branchNamePrefix: {
+            value: "from-repo-a",
+            updatedAt: "2026-12-11T10:00:00.000Z",
+            by: "env-other",
+          },
+        };
+        const savedEntries: Array<{ repo: string; pending: Record<string, FleetSettingEntry> }> =
+          [];
+        const mockProfile = makeMockProfile({ repoFullName: "markwai/repo-a" });
+
+        yield* Effect.gen(function* () {
+          const settings = yield* ServerSettingsModule.ServerSettingsService;
+          const fleet = yield* FleetSettingsService.make({
+            stateFilePath: stateFile,
+            devServerBlockedOverride: false,
+            skipStartupSync: true,
+            flushDebounceMs: 50,
+            // Simulate REAL settings.json where materialized fleet keys appear in rawKeys!
+            readRawPersisted: () =>
+              settings.getSettings.pipe(
+                Effect.map((s) => {
+                  const rawKeys = new Set<string>();
+                  if (s.branchNamePrefix !== DEFAULT_SERVER_SETTINGS.branchNamePrefix) {
+                    rawKeys.add("branchNamePrefix");
+                  }
+                  if (s.ghqCloneLayout !== DEFAULT_SERVER_SETTINGS.ghqCloneLayout) {
+                    rawKeys.add("ghqCloneLayout");
+                  }
+                  return { status: "ok" as const, rawKeys, settings: s };
+                }),
+                Effect.orElseSucceed(() => ({ status: "error" as const, reason: "read error" })),
+              ),
+            readRemoteFile: async (): Promise<FleetSettingsFileRead> => ({
+              exists: remoteExists,
+              sha: remoteSha,
+              doc: { version: 1, server: { ...remoteServer }, extraTopLevel: {} },
+            }),
+            saveRemoteFile: async (repo, pending): Promise<FleetSettingsFileWriteResult> => {
+              savedEntries.push({ repo: `${repo.owner}/${repo.repo}`, pending: { ...pending } });
+              remoteExists = true;
+              remoteServer = { ...remoteServer, ...pending };
+              remoteSha = `sha-saved-${savedEntries.length}`;
+              return {
+                status: "saved",
+                sha: remoteSha,
+                doc: { version: 1, server: { ...remoteServer }, extraTopLevel: {} },
+                written: true,
+              };
+            },
+          });
+
+          // Join Repo A -> adopts "from-repo-a" (which now appears in rawKeys on disk).
+          yield* fleet.syncNow();
+          expect((yield* settings.getSettings).branchNamePrefix).toBe("from-repo-a");
+
+          // Switch to empty Repo B -> must NOT re-seed Repo A's materialized "from-repo-a"!
+          mockProfile.update({ repoFullName: "markwai/repo-b", authGeneration: 2 });
+          remoteExists = false;
+          remoteSha = null;
+          remoteServer = {};
+          const emptyJoin = yield* fleet.syncNow();
+          expect(emptyJoin.configRepoFullName).toBe("markwai/repo-b");
+          expect(savedEntries).toEqual([]);
+
+          // Later, another Mac publishes destructive cleanup rules to Repo B -> must NOT silently auto-adopt!
+          remoteExists = true;
+          remoteSha = "sha-b-cleanup";
+          remoteServer = {
+            cleanup: {
+              value: {
+                worktreeCleanup: { mode: "off" },
+                storageCleanup: {
+                  ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+                  worktreeOnMerge: true,
+                },
+              },
+              updatedAt: "2026-12-11T11:00:00.000Z",
+              by: "env-other",
+            },
+          };
+          const afterCleanupRemote = yield* fleet.syncNow();
+          expect(afterCleanupRemote.joinConflicts.map((c) => c.entryKey)).toEqual(["cleanup"]);
+          expect((yield* settings.getSettings).storageCleanup.worktreeOnMerge).toBe(false);
+
+          // Resolve join keeping cleanup local -> creates a cleanup override.
+          const resolved = yield* fleet.resolveJoin({
+            choice: "use-fleet",
+            includeDestructive: false,
+          });
+          expect(resolved.overrideKeys).toContain("cleanup");
+
+          // Bulk reset({}) must preserve destructive cleanup override unless includeDestructive: true!
+          yield* fleet.setOverride({ entryKey: "ghqCloneLayout", override: true });
+          yield* settings.updateSettings({ ghqCloneLayout: true });
+          const afterBulkReset = yield* fleet.reset({});
+          expect(afterBulkReset.overrideKeys).toContain("cleanup");
+          expect(afterBulkReset.overrideKeys).not.toContain("ghqCloneLayout");
+          // Absent from remote -> clearing ghqCloneLayout override falls back to built-in default (false).
+          expect((yield* settings.getSettings).ghqCloneLayout).toBe(false);
+          expect((yield* settings.getSettings).storageCleanup.worktreeOnMerge).toBe(false);
+
+          // Explicit includeDestructive: true clears cleanup override and applies fleet cleanup.
+          const afterDestructiveReset = yield* fleet.reset({ includeDestructive: true });
+          expect(afterDestructiveReset.overrideKeys).not.toContain("cleanup");
+          expect((yield* settings.getSettings).storageCleanup.worktreeOnMerge).toBe(true);
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(Layer.merge(ServerSettingsModule.layerTest(), mockProfile.layer)),
+        );
+      }),
+  );
+
+  it.effect(
+    "readRawPersistedSettings excludes managed policy overlays and flags corrupt JSON",
+    () =>
+      Effect.gen(function* () {
+        const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-raw-settings-test-"));
+
+        const managedPolicy = {
+          organization: "Acme",
+          sourcePath: "/etc/t3/managed.json",
+          defaults: { ghqCloneLayout: true },
+          locked: { defaultAutoPull: false },
+          lockedSettings: ["defaultAutoPull"],
+        } as const;
+
+        yield* Effect.gen(function* () {
+          const { settingsPath } = yield* ServerConfig.ServerConfig;
+          NodeFS.mkdirSync(NodePath.dirname(settingsPath), { recursive: true });
+          NodeFS.writeFileSync(settingsPath, JSON.stringify({ branchNamePrefix: "mw" }), "utf8");
+
+          const raw = yield* ServerSettingsModule.readRawPersistedSettings;
+          expect(raw.status).toBe("ok");
+          if (raw.status === "ok") {
+            expect(raw.rawKeys.has("branchNamePrefix")).toBe(true);
+            expect(raw.rawKeys.has("ghqCloneLayout")).toBe(false);
+            expect(raw.rawKeys.has("defaultAutoPull")).toBe(false);
+            expect(raw.settings.branchNamePrefix).toBe("mw");
+            expect(raw.settings.ghqCloneLayout).toBe(DEFAULT_SERVER_SETTINGS.ghqCloneLayout);
+          }
+
+          NodeFS.writeFileSync(settingsPath, "{ invalid json", "utf8");
+          const corrupt = yield* ServerSettingsModule.readRawPersistedSettings;
+          expect(corrupt.status).toBe("error");
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(
+            Layer.merge(
+              ServerConfig.layerTest(dir, { stateDir: dir }),
+              ServerSettingsModule.layerTest({
+                managedPolicy,
+              }),
+            ).pipe(Layer.provideMerge(NodeServices.layer)),
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "FleetFeedHttp poke route enforces feed-only bearer auth and rejects browser Origin",
+    () =>
+      Effect.gen(function* () {
+        const pokes: Array<{ readonly sha?: string | null }> = [];
+        const mockFleetService = Layer.mock(FleetService.FleetService)({});
+        const mockAuth = Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+          authenticateMcpClient: () => Effect.die("peer-link auth must not run on feedOnly poke"),
+        });
+        const mockProfile = Layer.mock(FleetProfileService.FleetProfileService)({
+          verifyFeedToken: (token) => Effect.succeed(token === "valid-feed-token"),
+        });
+        const mockFleetSettings = Layer.mock(FleetSettingsService.FleetSettingsService)({
+          handlePoke: (payload) =>
+            Effect.sync(() => {
+              pokes.push(payload);
+            }),
+        });
+
+        const webHandler = HttpRouter.toWebHandler(
+          FleetFeedHttp.layer.pipe(
+            Layer.provide(
+              Layer.mergeAll(
+                mockFleetService,
+                mockAuth,
+                mockProfile,
+                mockFleetSettings,
+                ServerSettingsModule.layerTest(),
+              ),
+            ),
+          ),
+        );
+
+        try {
+          const noAuth = yield* Effect.promise(() =>
+            webHandler.handler(
+              new Request(`http://localhost${MTALK_FLEET_SETTINGS_POKE_ROUTE}`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ sha: "sha-1" }),
+              }),
+            ),
+          );
+          expect(noAuth.status).toBe(401);
+
+          const wrongToken = yield* Effect.promise(() =>
+            webHandler.handler(
+              new Request(`http://localhost${MTALK_FLEET_SETTINGS_POKE_ROUTE}`, {
+                method: "POST",
+                headers: {
+                  authorization: "Bearer peer-link-token",
+                  "content-type": "application/json",
+                },
+                body: JSON.stringify({ sha: "sha-1" }),
+              }),
+            ),
+          );
+          expect(wrongToken.status).toBe(401);
+
+          const withOrigin = yield* Effect.promise(() =>
+            webHandler.handler(
+              new Request(`http://localhost${MTALK_FLEET_SETTINGS_POKE_ROUTE}`, {
+                method: "POST",
+                headers: {
+                  authorization: "Bearer valid-feed-token",
+                  origin: "https://evil.example",
+                  "content-type": "application/json",
+                },
+                body: JSON.stringify({ sha: "sha-1" }),
+              }),
+            ),
+          );
+          expect(withOrigin.status).toBe(403);
+
+          const ok = yield* Effect.promise(() =>
+            webHandler.handler(
+              new Request(`http://localhost${MTALK_FLEET_SETTINGS_POKE_ROUTE}`, {
+                method: "POST",
+                headers: {
+                  authorization: "Bearer valid-feed-token",
+                  "content-type": "application/json",
+                },
+                body: JSON.stringify({ sha: "sha-9" }),
+              }),
+            ),
+          );
+          expect(ok.status).toBe(200);
+          expect(pokes).toEqual([{ sha: "sha-9" }]);
+        } finally {
+          yield* Effect.promise(() => webHandler.dispose());
+        }
       }),
   );
 });

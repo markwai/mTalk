@@ -143,7 +143,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkFleetUpsertRepo]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetImportReposJson]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetEnsureRepo]: AuthSourceControlWriteScope,
-  [WS_METHODS.mtalkFleetSettingsSyncNow]: AuthOrchestrationReadScope,
+  [WS_METHODS.mtalkFleetSettingsSyncNow]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetSettingsSetOverride]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetSettingsReset]: AuthSettingsWriteScope,
   [WS_METHODS.mtalkFleetSettingsResolveJoin]: AuthSettingsWriteScope,

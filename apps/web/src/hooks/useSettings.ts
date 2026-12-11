@@ -32,7 +32,7 @@ import {
   supportsSharedSettingsSync,
 } from "@t3tools/client-runtime/state/shared-settings";
 import { ensureLocalApi } from "~/localApi";
-import { stripLocallyOverriddenKeys } from "../mtalk/settings/fleetSettingsStore";
+import { filterFanoutPatchForFleet } from "../mtalk/settings/fleetSettingsStore";
 import { isSidebarArtworkEnabled } from "../components/SidebarStageBackdrop";
 import { subscribeBrowserClientSettingsWrites } from "~/clientPersistenceStorage";
 import {
@@ -692,8 +692,8 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
         }
       }
       if (Object.keys(sharedPatch).length > 0) {
-        const sourceSettings = environments.find((target) => target.environmentId === environmentId)
-          ?.serverConfig?.settings;
+        const sourceEnv = environments.find((target) => target.environmentId === environmentId);
+        const sourceSettings = sourceEnv?.serverConfig?.settings;
         const targets = new Set(sharedSettingsSyncTargetIds);
         if (environmentId) {
           targets.add(environmentId);
@@ -710,15 +710,18 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
                   sourceSettings,
                   true,
                 )
-              : stripLocallyOverriddenKeys(
+              : filterFanoutPatchForFleet({
+                  sourceId: environmentId,
                   targetId,
-                  filterSharedServerPatch(
+                  sourceConfig: sourceEnv?.serverConfig,
+                  targetConfig: target?.serverConfig,
+                  patch: filterSharedServerPatch(
                     sharedPatch,
                     target?.serverConfig?.settings,
                     sourceSettings,
                     false,
                   ),
-                );
+                });
           if (Object.keys(targetPatch).length === 0) continue;
           const session = appAtomRegistry.get(environmentSession.sessionStateAtom(targetId));
           if (

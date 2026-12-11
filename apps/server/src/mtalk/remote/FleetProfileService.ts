@@ -311,6 +311,8 @@ export interface FleetProfileServiceShape {
     policy: HubRoutingPolicy,
   ) => Effect.Effect<HubRoutingPolicy, MtalkRemoteError>;
   readonly getFleetSettingsContext?: () => Effect.Effect<FleetSettingsAuthContext>;
+  /** Non-refreshing read of profile state for read-only snapshot building. */
+  readonly getFleetSettingsState?: () => Effect.Effect<FleetSettingsAuthContext>;
   readonly setUsageHost: (
     environmentId: EnvironmentId | null,
   ) => Effect.Effect<UsageHostChoice, MtalkRemoteError>;
@@ -1489,8 +1491,9 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     ),
     saveHubRoutingPolicy,
     getFleetSettingsContext: Effect.fn("FleetProfileService.getFleetSettingsContext")(function* () {
-      const state = yield* SubscriptionRef.get(stateRef);
       const accessToken = yield* getValidAccessToken().pipe(Effect.orElseSucceed(() => null));
+      // Re-read state AFTER token refresh so ownerGithubId and authGeneration belong to the same generation.
+      const state = yield* SubscriptionRef.get(stateRef);
       const fleetConnected =
         state.ownerGithubId !== null && state.configRepo !== null && !state.removedFromFleet;
       return {
@@ -1500,6 +1503,25 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
         removedFromFleet: state.removedFromFleet,
         configRepo: state.configRepo,
         accessToken: fleetConnected ? accessToken : null,
+        fence:
+          state.ownerGithubId !== null
+            ? { ownerGithubId: state.ownerGithubId, authGeneration }
+            : null,
+        environments: fleetConnected ? state.environments : [],
+      } satisfies FleetSettingsAuthContext;
+    }),
+    getFleetSettingsState: Effect.fn("FleetProfileService.getFleetSettingsState")(function* () {
+      const tokens = yield* readStoredTokens();
+      const state = yield* SubscriptionRef.get(stateRef);
+      const fleetConnected =
+        state.ownerGithubId !== null && state.configRepo !== null && !state.removedFromFleet;
+      return {
+        localEnvironmentId,
+        fleetConnected,
+        writable: fleetConnected && tokens !== null,
+        removedFromFleet: state.removedFromFleet,
+        configRepo: state.configRepo,
+        accessToken: null,
         fence:
           state.ownerGithubId !== null
             ? { ownerGithubId: state.ownerGithubId, authGeneration }

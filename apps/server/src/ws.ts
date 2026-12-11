@@ -15,6 +15,7 @@ import {
   AgentToolsListError,
   FleetError,
   FleetSettingsError,
+  type FleetSettingsSnapshot,
   MtalkRemoteError,
   GitCommandError,
   OrchestrationDispatchCommandError,
@@ -2686,6 +2687,12 @@ export const layerWsRpc = (
           mtalkHubAccounts: true,
           mtalkHubRouting: true,
           mtalkFleetSettings: Option.isSome(fleetSettingsServiceOption),
+          ...(Option.isSome(fleetSettingsServiceOption)
+            ? yield* fleetSettingsServiceOption.value.getSnapshot().pipe(
+                Effect.map((mtalkFleetSettingsSnapshot) => ({ mtalkFleetSettingsSnapshot })),
+                Effect.orElseSucceed(() => ({})),
+              )
+            : {}),
           ...(yield* withProfile((profile) => profile.usageHostState).pipe(
             Effect.orElseSucceed(() => ({
               mtalkUsageHost: null,
@@ -4801,8 +4808,44 @@ export const layerWsRpc = (
                     ),
                   ),
               });
+              const initialFleetSettingsSnapshot: FleetSettingsSnapshot | undefined = (
+                config as { readonly mtalkFleetSettingsSnapshot?: FleetSettingsSnapshot }
+              ).mtalkFleetSettingsSnapshot;
+              const fleetSettingsUpdates = Option.match(fleetSettingsServiceOption, {
+                onNone: () => Stream.empty,
+                onSome: (fleetSettings) =>
+                  Stream.concat(
+                    Stream.succeed<FleetSettingsSnapshot | undefined>(initialFleetSettingsSnapshot),
+                    fleetSettings.snapshotChanges,
+                  ).pipe(
+                    Stream.changesWith(
+                      (previous, next) => JSON.stringify(previous) === JSON.stringify(next),
+                    ),
+                    Stream.drop(1),
+                    Stream.mapEffect((mtalkFleetSettingsSnapshot) =>
+                      serverSettings.getSettings.pipe(
+                        Effect.map((settings) => ({
+                          version: 1 as const,
+                          type: "settingsUpdated" as const,
+                          payload: {
+                            settings: ServerSettings.redactServerSettingsForClient(
+                              settings,
+                              settingsClient,
+                            ),
+                            ...(mtalkFleetSettingsSnapshot === undefined
+                              ? {}
+                              : { mtalkFleetSettingsSnapshot }),
+                          },
+                        })),
+                      ),
+                    ),
+                  ),
+              });
               const liveUpdates = Stream.merge(
-                Stream.merge(Stream.merge(keybindingsUpdates, hostUpdates), usageGatheringUpdates),
+                Stream.merge(
+                  Stream.merge(Stream.merge(keybindingsUpdates, hostUpdates), fleetSettingsUpdates),
+                  usageGatheringUpdates,
+                ),
                 Stream.merge(
                   providerStatuses,
                   Stream.merge(

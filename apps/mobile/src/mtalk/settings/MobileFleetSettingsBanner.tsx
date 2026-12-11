@@ -1,14 +1,12 @@
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
-import { Switch, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import type { SettingsTarget } from "../../features/settings/settings-environment-filter";
 import {
-  resetMobileFleetSettingOverride,
-  resolveMobileFleetSettingsJoin,
-  syncMobileFleetSettingsNow,
-  useMobileFleetSettingsSnapshots,
+  getMobileFleetSettingsSnapshot,
+  useMobileFleetSettingsActions,
 } from "./fleetSettingsStore";
 
 export function MobileFleetSettingsBanner({
@@ -19,21 +17,22 @@ export function MobileFleetSettingsBanner({
   readonly writableIds: ReadonlySet<string>;
 }) {
   const gt = useGT();
-  const snapshots = useMobileFleetSettingsSnapshots(targets);
+  const actions = useMobileFleetSettingsActions();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [includeDestructiveByEnv, setIncludeDestructiveByEnv] = useState<Record<string, boolean>>(
     {},
   );
 
   const items = targets.flatMap((target) => {
-    const snapshot = snapshots.get(target.environmentId);
-    if (!snapshot || !snapshot.fleetConnected || snapshot.devServerBlocked) return [];
-    const show =
-      snapshot.joinConflicts.length > 0 ||
-      snapshot.pausedReason !== null ||
-      snapshot.lastError !== null ||
-      snapshot.overrideKeys.length > 0;
-    return show ? [{ target, snapshot }] : [];
+    const snapshot = getMobileFleetSettingsSnapshot(target);
+    if (!snapshot || snapshot.devServerBlocked) return [];
+    const hasPaused = snapshot.pausedReason !== null;
+    const hasConnectedBanner =
+      snapshot.fleetConnected &&
+      (snapshot.joinConflicts.length > 0 ||
+        snapshot.lastError !== null ||
+        snapshot.overrideKeys.length > 0);
+    return hasPaused || hasConnectedBanner ? [{ target, snapshot }] : [];
   });
 
   if (items.length === 0) return null;
@@ -51,7 +50,7 @@ export function MobileFleetSettingsBanner({
             key={target.environmentId}
             className="gap-2.5 rounded-xl border border-border-subtle bg-grouped-card p-3.5"
           >
-            {snapshot.joinConflicts.length > 0 ? (
+            {snapshot.fleetConnected && snapshot.joinConflicts.length > 0 ? (
               <View className="gap-2">
                 <Text className="text-sm font-t3-medium text-foreground">
                   {gt`${plural(
@@ -63,21 +62,29 @@ export function MobileFleetSettingsBanner({
                   )}`}
                 </Text>
                 {hasDestructive ? (
-                  <View className="flex-row items-center justify-between gap-2">
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    accessibilityState={{
+                      checked: includeDestructive,
+                      disabled: !canWrite || busy,
+                    }}
+                    accessibilityLabel={gt`Also apply fleet automatic cleanup rules`}
+                    disabled={!canWrite || busy}
+                    className="flex-row items-center justify-between gap-2 py-1 active:opacity-70"
+                    onPress={() =>
+                      setIncludeDestructiveByEnv((prev) => ({
+                        ...prev,
+                        [target.environmentId]: !includeDestructive,
+                      }))
+                    }
+                  >
                     <Text className="flex-1 text-xs text-foreground-muted">
                       {gt`Also apply fleet automatic cleanup rules`}
                     </Text>
-                    <Switch
-                      value={includeDestructive}
-                      disabled={!canWrite || busy}
-                      onValueChange={(value) =>
-                        setIncludeDestructiveByEnv((prev) => ({
-                          ...prev,
-                          [target.environmentId]: value,
-                        }))
-                      }
-                    />
-                  </View>
+                    <Text className="text-xs font-t3-medium text-foreground">
+                      {includeDestructive ? gt`Included` : gt`Skip`}
+                    </Text>
+                  </Pressable>
                 ) : null}
                 {canWrite ? (
                   <View className="flex-row flex-wrap gap-2">
@@ -87,10 +94,12 @@ export function MobileFleetSettingsBanner({
                       disabled={busy}
                       onPress={() => {
                         setBusyId(target.environmentId);
-                        void resolveMobileFleetSettingsJoin(target.environmentId, {
-                          choice: "use-fleet",
-                          includeDestructive,
-                        }).finally(() => setBusyId(null));
+                        void actions
+                          .resolveJoin(target.environmentId, {
+                            choice: "use-fleet",
+                            includeDestructive,
+                          })
+                          .finally(() => setBusyId(null));
                       }}
                     />
                     <Button
@@ -99,9 +108,11 @@ export function MobileFleetSettingsBanner({
                       disabled={busy}
                       onPress={() => {
                         setBusyId(target.environmentId);
-                        void resolveMobileFleetSettingsJoin(target.environmentId, {
-                          choice: "keep-local",
-                        }).finally(() => setBusyId(null));
+                        void actions
+                          .resolveJoin(target.environmentId, {
+                            choice: "keep-local",
+                          })
+                          .finally(() => setBusyId(null));
                       }}
                     />
                   </View>
@@ -114,42 +125,42 @@ export function MobileFleetSettingsBanner({
                 <Text className="text-xs text-warning">
                   {target.label}: {snapshot.pausedReason}
                 </Text>
-                <Button
-                  label={gt`Retry sync`}
-                  tone="secondary"
-                  disabled={busy}
-                  onPress={() => {
-                    setBusyId(target.environmentId);
-                    void syncMobileFleetSettingsNow(target.environmentId).finally(() =>
-                      setBusyId(null),
-                    );
-                  }}
-                />
+                {canWrite && snapshot.fleetConnected ? (
+                  <Button
+                    label={gt`Retry sync`}
+                    tone="secondary"
+                    disabled={busy}
+                    onPress={() => {
+                      setBusyId(target.environmentId);
+                      void actions.syncNow(target.environmentId).finally(() => setBusyId(null));
+                    }}
+                  />
+                ) : null}
               </View>
             ) : null}
 
-            {snapshot.lastError ? (
+            {snapshot.fleetConnected && snapshot.lastError ? (
               <View className="gap-2">
                 <Text className="text-xs text-foreground-muted">
                   {snapshot.pendingPushCount > 0
                     ? gt`${{ machine: target.label }}: Saved locally; waiting to sync (${{ error: snapshot.lastError }}).`
                     : gt`${{ machine: target.label }}: Fleet settings sync issue (${{ error: snapshot.lastError }}).`}
                 </Text>
-                <Button
-                  label={gt`Sync now`}
-                  tone="secondary"
-                  disabled={busy}
-                  onPress={() => {
-                    setBusyId(target.environmentId);
-                    void syncMobileFleetSettingsNow(target.environmentId).finally(() =>
-                      setBusyId(null),
-                    );
-                  }}
-                />
+                {canWrite ? (
+                  <Button
+                    label={gt`Sync now`}
+                    tone="secondary"
+                    disabled={busy}
+                    onPress={() => {
+                      setBusyId(target.environmentId);
+                      void actions.syncNow(target.environmentId).finally(() => setBusyId(null));
+                    }}
+                  />
+                ) : null}
               </View>
             ) : null}
 
-            {snapshot.overrideKeys.length > 0 ? (
+            {snapshot.fleetConnected && snapshot.overrideKeys.length > 0 ? (
               <View className="flex-row items-center justify-between gap-2">
                 <Text className="flex-1 text-xs text-foreground-muted">
                   {gt`${plural(
@@ -167,9 +178,7 @@ export function MobileFleetSettingsBanner({
                     disabled={busy}
                     onPress={() => {
                       setBusyId(target.environmentId);
-                      void resetMobileFleetSettingOverride(target.environmentId, {}).finally(() =>
-                        setBusyId(null),
-                      );
+                      void actions.reset(target.environmentId, {}).finally(() => setBusyId(null));
                     }}
                   />
                 ) : null}

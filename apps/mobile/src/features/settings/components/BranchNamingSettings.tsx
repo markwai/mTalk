@@ -1,6 +1,6 @@
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { BranchNamingMode, type ServerSettingsPatch } from "@t3tools/contracts";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
 import { View } from "react-native";
 
 import { AppText as Text, AppTextInput } from "../../../components/ui/AppText";
@@ -26,6 +26,7 @@ export function BranchNamingSettings(props: {
   mode: BranchNamingMode | null;
   prefix: string | null;
   instructions: string | null;
+  trailing?: ReactNode;
   /** Per setting, since a policy can lock one and leave the others to the user. */
   disabled: Readonly<Record<"mode" | "prefix" | "instructions", boolean>>;
   onChange: (patch: ServerSettingsPatch) => void;
@@ -67,7 +68,9 @@ export function BranchNamingSettings(props: {
           <Text className="text-xs text-foreground-muted">
             <T>Mixed</T>
           </Text>
-        ) : null
+        ) : (
+          props.trailing
+        )
       }
     >
       {BranchNamingMode.literals.map((mode, index) => (

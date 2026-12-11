@@ -38,7 +38,6 @@ export const FLEET_PROVIDER_SCOPED_ENTRY_KEYS: ReadonlySet<FleetServerSettingEnt
 const TEXT_GENERATOR_ELIGIBLE_ENTRY_KEYS: ReadonlySet<FleetServerSettingEntryKey> = new Set([
   "textGenerationModelSelection",
   "sourceControlWriterModelSelection",
-  "reviewGuideModelSelection",
   "speechPostProcessingModelSelection",
 ]);
 
@@ -514,6 +513,8 @@ export function computeFirstJoinPlan(input: {
   readonly localRawDiskKeys: ReadonlySet<string>;
   readonly localSettings: ServerSettings;
   readonly existingOverrides: ReadonlySet<FleetServerSettingEntryKey>;
+  /** Values last applied from a fleet; unchanged disk entries matching these are not local edits. */
+  readonly appliedFromFleetValues?: Readonly<Record<string, unknown>>;
   readonly managedPolicy?: ManagedPolicySummary;
   readonly nowMs: number;
   readonly by: string;
@@ -538,7 +539,12 @@ export function computeFirstJoinPlan(input: {
 
     const rawKeys = fleetEntryKeyToRawServerSettingKeys(entryKey);
     const localValue = extractFleetEntryValue(entryKey, input.localSettings);
+    const matchesPriorFleetValue =
+      input.appliedFromFleetValues !== undefined &&
+      Object.hasOwn(input.appliedFromFleetValues, entryKey) &&
+      sameFleetJsonValue(localValue, input.appliedFromFleetValues[entryKey]);
     const localCustomized =
+      !matchesPriorFleetValue &&
       rawKeys.some((k) => input.localRawDiskKeys.has(k)) &&
       !isDefaultFleetEntryValue(entryKey, localValue);
 
@@ -546,11 +552,13 @@ export function computeFirstJoinPlan(input: {
 
     if (!input.remoteExists || !remoteEntry) {
       if (localCustomized) {
-        const driver = resolveSelectionDriver(entryKey, localValue, input.localSettings);
+        const decodedLocal = decodeFleetEntryValue(entryKey, localValue);
+        if (Option.isNone(decodedLocal)) continue;
+        const driver = resolveSelectionDriver(entryKey, decodedLocal.value, input.localSettings);
         const updatedAt = mintFleetRevisionTimestamp(input.nowMs, lastSeenMs);
         lastSeenMs = Date.parse(updatedAt);
         seedToRemote[entryKey] = {
-          value: localValue,
+          value: decodedLocal.value,
           updatedAt,
           by: input.by,
           ...(driver !== undefined ? { driver } : {}),

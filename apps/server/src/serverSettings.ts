@@ -360,7 +360,7 @@ export interface PersistedSettingsWrite {
   readonly previous: ServerSettings;
   readonly next: ServerSettings;
   readonly patch: ServerSettingsPatch;
-  readonly source: "local" | "fleet";
+  readonly source: "local" | "fleet" | "provider-mutation";
 }
 
 export type RawPersistedSettingsRead =
@@ -452,7 +452,7 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
   const updateTestSettings = (
     patch: ServerSettingsPatch,
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
-    source: "local" | "fleet" = "local",
+    source: "local" | "fleet" | "provider-mutation" = "local",
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
@@ -499,7 +499,7 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
             const patched = applyServerSettingsPatch(currentSettings, patch);
             return applyProviderInstanceMutation(patched, mutation);
           }),
-        "local",
+        "provider-mutation",
       ),
     updateProjectMcpServer: (projectId, name, server) =>
       updateTestSettings(
@@ -1633,7 +1633,7 @@ const make = Effect.gen(function* () {
   const updateAndPersistSettings = (
     patch: ServerSettingsPatch,
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
-    source: "local" | "fleet" = "local",
+    source: "local" | "fleet" | "provider-mutation" = "local",
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
@@ -1897,13 +1897,16 @@ const make = Effect.gen(function* () {
         "fleet",
       ),
     updateProviderInstance: (mutation, patch = {}) =>
-      updateAndPersistSettings(patch, (current) =>
-        Effect.gen(function* () {
-          yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
-          yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
-          const patched = applyServerSettingsPatch(current, patch);
-          return applyProviderInstanceMutation(patched, mutation);
-        }),
+      updateAndPersistSettings(
+        patch,
+        (current) =>
+          Effect.gen(function* () {
+            yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
+            yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
+            const patched = applyServerSettingsPatch(current, patch);
+            return applyProviderInstanceMutation(patched, mutation);
+          }),
+        "provider-mutation",
       ),
     updateProjectMcpServer: (projectId, name, server) =>
       updateAndPersistSettings({}, (current) =>

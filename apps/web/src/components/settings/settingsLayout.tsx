@@ -355,13 +355,14 @@ export function SettingsRow({
   const context = useOptionalSettingsScope();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const primaryEnvironment = usePrimaryEnvironment();
+  const fleetScopeEnvironmentIds = context
+    ? context.connectedEnvironments.map((env) => env.environmentId)
+    : primaryEnvironmentId
+      ? [primaryEnvironmentId]
+      : [];
   const fleetTargetEnvironmentId =
-    context?.connectedEnvironments.length === 1
-      ? (context.connectedEnvironments[0]?.environmentId ?? null)
-      : primaryEnvironmentId;
-  const fleetSnapshots = useFleetSettingsSnapshots(
-    fleetTargetEnvironmentId ? [fleetTargetEnvironmentId] : [],
-  );
+    fleetScopeEnvironmentIds.length === 1 ? (fleetScopeEnvironmentIds[0] ?? null) : null;
+  const fleetSnapshots = useFleetSettingsSnapshots(fleetScopeEnvironmentIds);
   const fleetSnapshot = fleetTargetEnvironmentId
     ? (fleetSnapshots.get(fleetTargetEnvironmentId) ?? null)
     : null;
@@ -524,7 +525,7 @@ export function SettingsRow({
         environments={context.connectedEnvironments}
         keys={settingKeys}
         overridingProjects={overridingProjects}
-        fleetSnapshot={fleetSnapshot}
+        fleetSnapshots={fleetSnapshots}
         {...(canWriteSettings
           ? {
               onClearOverrides: (entries: readonly ProjectOverrideEntry[]) =>

@@ -1,6 +1,6 @@
-import { useAtomValue } from "@effect/atom-react";
 import {
   createFleetSettingsAtoms,
+  fleetSettingsSnapshotOf,
   supportsFleetSettings,
 } from "@t3tools/client-runtime/mtalk/fleetSettings";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -11,86 +11,73 @@ import {
   type FleetSettingsResolveJoinInput,
   type FleetSettingsSetOverrideInput,
   type FleetSettingsSnapshot,
+  type ServerConfig,
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetSettings";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { useEffect } from "react";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { AsyncResult } from "effect/reactivity";
 import { connectionAtomRuntime } from "../../connection/runtime";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useServerConfigs } from "../../state/entities";
+import { readEnvironment } from "../../state/environments";
 
 export const fleetSettingsAtoms = createFleetSettingsAtoms(connectionAtomRuntime);
 
-/** Cached snapshots per connected fleet-capable environment. */
-export const fleetSettingsSnapshotsAtom = Atom.make<
-  ReadonlyMap<EnvironmentId, FleetSettingsSnapshot>
->(new Map());
-
-const inflightLoads = new Map<EnvironmentId, Promise<FleetSettingsSnapshot | null>>();
-
-function setCachedSnapshot(environmentId: EnvironmentId, snapshot: FleetSettingsSnapshot) {
-  appAtomRegistry.update(fleetSettingsSnapshotsAtom, (prev) => {
-    const next = new Map(prev);
-    next.set(environmentId, snapshot);
-    return next;
-  });
-}
-
-export function getCachedFleetSettingsSnapshot(
+export function getLiveFleetSettingsSnapshot(
   environmentId: EnvironmentId,
 ): FleetSettingsSnapshot | null {
-  return appAtomRegistry.get(fleetSettingsSnapshotsAtom).get(environmentId) ?? null;
+  return fleetSettingsSnapshotOf(readEnvironment(environmentId)?.serverConfig);
 }
 
 /**
- * Strips Fleet-synced keys from `patch` that are explicitly marked `Local only` on `targetId`,
- * so connected-Mac fan-out never clobbers a Mac's local override.
+ * Drops Fleet-synced keys from client fan-out between fleet-capable Macs (poke-and-pull handles
+ * them) and never fans out source-overridden keys even toward older Macs.
  */
-export function stripLocallyOverriddenKeys(
-  targetId: EnvironmentId,
-  patch: ServerSettingsPatch,
-): ServerSettingsPatch {
-  const snapshot = getCachedFleetSettingsSnapshot(targetId);
-  if (!snapshot || !snapshot.fleetConnected || snapshot.overrideKeys.length === 0) return patch;
-  const overrides = new Set<string>(snapshot.overrideKeys);
+export function filterFanoutPatchForFleet(input: {
+  readonly sourceId: EnvironmentId | null;
+  readonly targetId: EnvironmentId;
+  readonly sourceConfig:
+    | Pick<ServerConfig, "mtalkFleetSettings" | "mtalkFleetSettingsSnapshot">
+    | null
+    | undefined;
+  readonly targetConfig:
+    | Pick<ServerConfig, "mtalkFleetSettings" | "mtalkFleetSettingsSnapshot">
+    | null
+    | undefined;
+  readonly patch: ServerSettingsPatch;
+}): ServerSettingsPatch {
+  if (input.sourceId === input.targetId) return input.patch;
+
+  const sourceSupports = supportsFleetSettings(input.sourceConfig);
+  const targetSupports = supportsFleetSettings(input.targetConfig);
+  const sourceSnap = fleetSettingsSnapshotOf(input.sourceConfig);
+  const targetSnap = fleetSettingsSnapshotOf(input.targetConfig);
+
+  // Fail closed when fleet settings are supported and connected (or snapshot not yet hydrated).
+  const dropAllFleetKeys =
+    sourceSupports &&
+    targetSupports &&
+    (sourceSnap === null || sourceSnap.fleetConnected) &&
+    (targetSnap === null || targetSnap.fleetConnected);
+
+  const sourceOverrides = new Set<string>(sourceSnap?.overrideKeys ?? []);
+  const targetOverrides = new Set<string>(targetSnap?.overrideKeys ?? []);
   const filtered: Record<string, unknown> = {};
-  let stripped = false;
-  for (const [key, value] of Object.entries(patch)) {
+  let changed = false;
+
+  for (const [key, value] of Object.entries(input.patch)) {
     const entryKey = rawServerSettingKeyToFleetEntryKey(key);
-    if (entryKey !== null && overrides.has(entryKey)) {
-      stripped = true;
+    if (
+      entryKey !== null &&
+      (dropAllFleetKeys || sourceOverrides.has(entryKey) || targetOverrides.has(entryKey))
+    ) {
+      changed = true;
       continue;
     }
     filtered[key] = value;
   }
-  return stripped ? (filtered as ServerSettingsPatch) : patch;
-}
 
-export async function refreshFleetSettingsSnapshot(
-  environmentId: EnvironmentId,
-): Promise<FleetSettingsSnapshot | null> {
-  const existing = inflightLoads.get(environmentId);
-  if (existing) return existing;
-  const task = (async () => {
-    try {
-      const result = await runAtomCommand(appAtomRegistry, fleetSettingsAtoms.get, {
-        environmentId,
-        input: undefined,
-      });
-      if (AsyncResult.isSuccess(result)) {
-        setCachedSnapshot(environmentId, result.value);
-        return result.value;
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      inflightLoads.delete(environmentId);
-    }
-  })();
-  inflightLoads.set(environmentId, task);
-  return task;
+  return changed ? (filtered as ServerSettingsPatch) : input.patch;
 }
 
 export async function setFleetSettingOverride(
@@ -101,11 +88,7 @@ export async function setFleetSettingOverride(
     environmentId,
     input,
   });
-  if (AsyncResult.isSuccess(result)) {
-    setCachedSnapshot(environmentId, result.value);
-    return result.value;
-  }
-  return null;
+  return AsyncResult.isSuccess(result) ? result.value : null;
 }
 
 export async function resetFleetSettingOverride(
@@ -116,11 +99,7 @@ export async function resetFleetSettingOverride(
     environmentId,
     input,
   });
-  if (AsyncResult.isSuccess(result)) {
-    setCachedSnapshot(environmentId, result.value);
-    return result.value;
-  }
-  return null;
+  return AsyncResult.isSuccess(result) ? result.value : null;
 }
 
 export async function resolveFleetSettingsJoin(
@@ -131,11 +110,7 @@ export async function resolveFleetSettingsJoin(
     environmentId,
     input,
   });
-  if (AsyncResult.isSuccess(result)) {
-    setCachedSnapshot(environmentId, result.value);
-    return result.value;
-  }
-  return null;
+  return AsyncResult.isSuccess(result) ? result.value : null;
 }
 
 export async function syncFleetSettingsNow(
@@ -145,30 +120,20 @@ export async function syncFleetSettingsNow(
     environmentId,
     input: undefined,
   });
-  if (AsyncResult.isSuccess(result)) {
-    setCachedSnapshot(environmentId, result.value);
-    return result.value;
-  }
-  return null;
+  return AsyncResult.isSuccess(result) ? result.value : null;
 }
 
-/** Subscribes to cached fleet-settings snapshots and loads missing ones for capable environments. */
+/** Reads live fleet-settings snapshots directly from streamed ServerConfig (zero polling). */
 export function useFleetSettingsSnapshots(
   environmentIds: readonly EnvironmentId[],
 ): ReadonlyMap<EnvironmentId, FleetSettingsSnapshot> {
-  const snapshots = useAtomValue(fleetSettingsSnapshotsAtom);
   const serverConfigs = useServerConfigs();
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hydrates the per-environment fleet settings RPC cache while Settings rows are mounted.
-  useEffect(() => {
-    for (const id of environmentIds) {
-      const config = serverConfigs.get(id);
-      if (!supportsFleetSettings(config)) continue;
-      void refreshFleetSettingsSnapshot(id);
-    }
-  }, [environmentIds, serverConfigs]);
-
-  return snapshots;
+  const map = new Map<EnvironmentId, FleetSettingsSnapshot>();
+  for (const id of environmentIds) {
+    const snap = fleetSettingsSnapshotOf(serverConfigs.get(id));
+    if (snap !== null) map.set(id, snap);
+  }
+  return map;
 }
 
 export function fleetEntryKeysForServerSettings(

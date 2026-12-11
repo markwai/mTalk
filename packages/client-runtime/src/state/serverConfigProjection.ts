@@ -257,12 +257,20 @@ export function applyServerConfigProjection(
           event.payload.mtalkSearchHost === undefined
             ? projection.config.mtalkSearchHost
             : reuseUnchanged(projection.config.mtalkSearchHost, event.payload.mtalkSearchHost);
+        const mtalkFleetSettingsSnapshot =
+          event.payload.mtalkFleetSettingsSnapshot === undefined
+            ? projection.config.mtalkFleetSettingsSnapshot
+            : reuseUnchanged(
+                projection.config.mtalkFleetSettingsSnapshot,
+                event.payload.mtalkFleetSettingsSnapshot,
+              );
         return {
           config:
             settings === projection.config.settings &&
             mtalkUsageHost === projection.config.mtalkUsageHost &&
             mtalkUsageHostWritable === projection.config.mtalkUsageHostWritable &&
-            mtalkSearchHost === projection.config.mtalkSearchHost
+            mtalkSearchHost === projection.config.mtalkSearchHost &&
+            mtalkFleetSettingsSnapshot === projection.config.mtalkFleetSettingsSnapshot
               ? projection.config
               : {
                   ...projection.config,
@@ -270,6 +278,9 @@ export function applyServerConfigProjection(
                   ...(mtalkUsageHost === undefined ? {} : { mtalkUsageHost }),
                   ...(mtalkUsageHostWritable === undefined ? {} : { mtalkUsageHostWritable }),
                   ...(mtalkSearchHost === undefined ? {} : { mtalkSearchHost }),
+                  ...(mtalkFleetSettingsSnapshot === undefined
+                    ? {}
+                    : { mtalkFleetSettingsSnapshot }),
                 },
           latestEvent: event,
           source: "live",

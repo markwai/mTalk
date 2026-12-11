@@ -16,10 +16,8 @@ import {
   type UnifiedSettings,
 } from "@t3tools/contracts";
 
-import {
-  refreshFleetSettingsSnapshot,
-  stripLocallyOverriddenKeys,
-} from "../../mtalk/settings/fleetSettingsStore";
+import { getLiveFleetSettingsSnapshot } from "../../mtalk/settings/fleetSettingsStore";
+import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetSettings";
 import { persistClientSettingsPatch, useMergedSettings } from "../../hooks/useSettings";
 import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -114,9 +112,6 @@ function useRunScopedPlan() {
               throw error;
             });
         settle(request.environmentId, result._tag === "Success" ? result.value : undefined);
-        if (result._tag === "Success") {
-          void refreshFleetSettingsSnapshot(request.environmentId);
-        }
         return result;
       },
       persistClientSettingsPatch,
@@ -156,13 +151,31 @@ export function useUpdateScopedSettings() {
       (current) => {
         const plan = planScopedSettingsPatch(scope, current, patch, { deviceOnly });
         if (scope.kind !== "all" || plan.serverWrites.length <= 1) return plan;
-        return {
-          ...plan,
-          serverWrites: plan.serverWrites.flatMap((write) => {
-            const filtered = stripLocallyOverriddenKeys(write.environmentId, write.patch);
-            return Object.keys(filtered).length > 0 ? [{ ...write, patch: filtered }] : [];
-          }),
-        };
+        // Skip targets that marked a Fleet-synced key `Local only`, and write each Fleet-synced key
+        // to at most one non-overridden Mac per config repo so poke-and-pull propagates cleanly.
+        const seenRepoKey = new Set<string>();
+        const serverWrites = plan.serverWrites.flatMap((write) => {
+          const snap = getLiveFleetSettingsSnapshot(write.environmentId);
+          if (!snap?.fleetConnected) return [write];
+          const overrides = new Set<string>(snap.overrideKeys);
+          const filtered: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(write.patch)) {
+            const entryKey = rawServerSettingKeyToFleetEntryKey(k);
+            if (entryKey !== null) {
+              if (overrides.has(entryKey)) continue;
+              if (snap.configRepoFullName) {
+                const repoSlot = `${snap.configRepoFullName}:${entryKey}`;
+                if (seenRepoKey.has(repoSlot)) continue;
+                seenRepoKey.add(repoSlot);
+              }
+            }
+            filtered[k] = v;
+          }
+          return Object.keys(filtered).length > 0
+            ? [{ ...write, patch: filtered as typeof write.patch }]
+            : [];
+        });
+        return { ...plan, serverWrites };
       },
       options?.onFailed,
     );

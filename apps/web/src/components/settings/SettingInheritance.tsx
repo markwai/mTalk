@@ -187,8 +187,20 @@ export function settingInheritanceLayers(
     fleetSnapshot?.fleetConnected && fleetEntryKey !== null
       ? fleetSnapshot.entries[fleetEntryKey]
       : undefined;
-  const hasFleetValue = fleetEntry !== undefined && fleetEntry.fleetValue !== undefined;
+  const rawFleetValue =
+    fleetEntry !== undefined && fleetEntry.fleetValue !== undefined
+      ? fleetEntryKey === "cleanup" &&
+        typeof fleetEntry.fleetValue === "object" &&
+        fleetEntry.fleetValue !== null &&
+        key in fleetEntry.fleetValue
+        ? (fleetEntry.fleetValue as Record<string, unknown>)[key]
+        : fleetEntry.fleetValue
+      : undefined;
+  const hasFleetValue = rawFleetValue !== undefined;
+  const fleetIsEffective =
+    hasFleetValue && fleetEntry?.status === "fleet" && fleetEntry.pendingSync !== true;
   const isLocalOverride = fleetEntry?.status === "local-override";
+  const localDiffersFromFleet = hasFleetValue && !fleetIsEffective;
   const layers: InheritanceLayer[] = [];
   if (target.projectId !== null && isProjectScopedSettingKey(key)) {
     layers.push({
@@ -202,24 +214,22 @@ export function settingInheritanceLayers(
       set: source === "project",
     });
   }
+  const envLayerSet = localDiffersFromFleet || (environmentSet && !hasFleetValue);
   layers.push({
     key: "environment",
     label: isLocalOverride
       ? resolve(msg`${{ machine: target.label }} (Local override)`)
       : target.label,
-    value:
-      isLocalOverride || (environmentSet && !hasFleetValue)
-        ? formatValue(key, environmentValue, resolve)
-        : resolve(msg("Inherits")),
-    effective: source === "environment" && (isLocalOverride || (environmentSet && !hasFleetValue)),
-    set: isLocalOverride || (environmentSet && !hasFleetValue),
+    value: envLayerSet ? formatValue(key, environmentValue, resolve) : resolve(msg("Inherits")),
+    effective: source === "environment" && envLayerSet,
+    set: envLayerSet,
   });
   if (hasFleetValue) {
     layers.push({
       key: "fleet",
       label: resolve(msg("Fleet")),
-      value: formatValue(key, fleetEntry.fleetValue, resolve),
-      effective: source === "environment" && !isLocalOverride,
+      value: formatValue(key, rawFleetValue, resolve),
+      effective: source === "environment" && fleetIsEffective,
       set: true,
     });
   }
@@ -272,7 +282,7 @@ export function SettingInheritance({
   environments,
   keys,
   overridingProjects = [],
-  fleetSnapshot = null,
+  fleetSnapshots,
   onClearOverrides,
 }: {
   state: SettingInheritanceState;
@@ -284,7 +294,7 @@ export function SettingInheritance({
   >[];
   keys: readonly (keyof ServerSettings)[];
   overridingProjects?: readonly SettingOverridingProject[];
-  fleetSnapshot?: FleetSettingsSnapshot | null;
+  fleetSnapshots?: ReadonlyMap<string, FleetSettingsSnapshot>;
   onClearOverrides?: (entries: readonly ProjectOverrideEntry[]) => void;
 }) {
   const messages = useMessages();
@@ -320,7 +330,9 @@ export function SettingInheritance({
       environment.serverConfig.settings,
       key,
       messages,
-      fleetSnapshot,
+      fleetSnapshots?.get(target.environmentId) ??
+        environment.serverConfig.mtalkFleetSettingsSnapshot ??
+        null,
     );
     const winningLayer = layers.find((layer) => layer.effective);
     return [
