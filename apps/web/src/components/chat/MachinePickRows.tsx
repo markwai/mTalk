@@ -16,7 +16,7 @@ export function MachinePickRowBody(props: { readonly row: MachinePickRow }) {
       <span className="flex w-full min-w-0 items-center gap-1.5">
         <EnvironmentMachineIcon aria-hidden kind={row.machine} className="size-3 shrink-0" />
         <EnvironmentName environmentId={row.environmentId} label={row.label} className="flex-1" />
-        <MachineLoadPill environmentId={row.environmentId} />
+        <MachineLoadPill environmentId={row.environmentId} srSummary={false} />
       </span>
       {row.reason !== null || row.linksOnSend ? (
         <span className="ps-4.5 text-muted-foreground text-xs">
@@ -52,7 +52,7 @@ export function MachinePickCurrentBody(props: {
           <T>Current</T>
         </span>
       ) : null}
-      <MachineLoadPill environmentId={props.current?.environmentId} />
+      <MachineLoadPill environmentId={props.current?.environmentId} srSummary={false} />
     </span>
   );
 }

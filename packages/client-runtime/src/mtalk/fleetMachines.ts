@@ -12,6 +12,7 @@ import {
 import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
+import { mFallback, msg, type M } from "gt-i18n";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { shellRuntime, threadRuntimeIsActive } from "../state/models.ts";
@@ -142,7 +143,6 @@ export function formatCompactBytes(bytes: number): string {
 }
 
 export type StrainTone = "warn" | "out" | null;
-export type MachineDotTone = "ok" | "warn" | "out" | "off";
 export type MachineLoadTone = "idle" | "active" | "busy" | "severe" | "offline";
 
 export const BUSY_ACTIVE_THREADS_THRESHOLD = 3;
@@ -187,18 +187,16 @@ export function isMachineThreadRunning(thread: OrchestrationV2ThreadShell): bool
   if (thread.blockedOnThreadWait === true) return false;
   if (
     thread.pendingRuntimeRequest !== null &&
-    thread.pendingRuntimeRequest.kind !== "auth_refresh"
+    thread.pendingRuntimeRequest.kind !== "auth_refresh" &&
+    thread.pendingRuntimeRequest.blocking !== false
   ) {
     return false;
   }
   if (backgroundWorkNeedsUserAction(thread.pendingBackgroundTasks ?? [])) return false;
+  if (activeBackgroundWorkOnHost(thread.pendingBackgroundTasks)) return true;
   const runtime = shellRuntime(thread);
   if (runtime === null) return false;
-  if (threadRuntimeIsActive(runtime)) return true;
-  if (runtime.status === "idle") {
-    return activeBackgroundWorkOnHost(thread.pendingBackgroundTasks);
-  }
-  return false;
+  return threadRuntimeIsActive(runtime);
 }
 
 export function countActiveMachineThreads(
@@ -352,22 +350,72 @@ export function createMachineLoadAtoms(input: {
   };
 }
 
-function strainToneOf(level: HostPressureLevel | undefined): StrainTone {
-  return level === "severe" ? "out" : level === "elevated" ? "warn" : null;
+function formatMachineLoadPressureItem(item: MachineLoadPressureItem, resolve: M): string {
+  if (item.level === "severe") {
+    switch (item.kind) {
+      case "cpu":
+        return resolve(msg({ context: "severe machine pressure summary" })`CPU overloaded`);
+      case "memory":
+        return resolve(msg({ context: "severe machine pressure summary" })`Low memory`);
+      case "disk":
+        return resolve(msg({ context: "severe machine pressure summary" })`Disk almost full`);
+      case "io":
+        return resolve(msg({ context: "severe machine pressure summary" })`Disk I/O stalled`);
+    }
+  }
+  switch (item.kind) {
+    case "cpu":
+      return resolve(msg({ context: "elevated machine pressure summary" })`CPU elevated`);
+    case "memory":
+      return resolve(msg({ context: "elevated machine pressure summary" })`Memory elevated`);
+    case "disk":
+      return resolve(msg({ context: "elevated machine pressure summary" })`Disk low`);
+    case "io":
+      return resolve(msg({ context: "elevated machine pressure summary" })`Disk I/O elevated`);
+  }
 }
 
-export function machineDotTone(input: {
-  readonly connected: boolean;
-  readonly pressure: HostPressure | undefined;
-  readonly supportsHostPressure: boolean;
-}): MachineDotTone {
-  if (!input.connected) return "off";
-  if (input.pressure === undefined) {
-    // ServerConfigProjection strips calm pressure; only servers advertising the capability read calm.
-    return input.supportsHostPressure ? "ok" : "off";
+export function formatMachineLoadActivity(
+  load: MachineLoad,
+  resolve: M = mFallback,
+): string | null {
+  if (load.tone === "offline") return null;
+  if (load.activeThreads === 0) {
+    return resolve(msg({ context: "machine load when no threads are running" })`Idle`);
   }
-  const worst = worstHostPressureLevel(input.pressure);
-  return worst === "severe" ? "out" : worst === "elevated" ? "warn" : "ok";
+  return resolve(
+    msg({ context: "count of active running threads on a machine" })`${{
+      count: load.activeThreads,
+    }} running`,
+  );
+}
+
+export function formatMachineLoadSummary(load: MachineLoad, resolve: M = mFallback): string | null {
+  if (load.tone === "offline") return null;
+  const parts: Array<string> = [];
+  if (load.activeThreads > 0) {
+    parts.push(
+      resolve(
+        msg({ context: "count of active running threads on a machine" })`${{
+          count: load.activeThreads,
+        }} running`,
+      ),
+    );
+  }
+  for (const item of load.pressuredKinds) {
+    parts.push(formatMachineLoadPressureItem(item, resolve));
+  }
+  if (parts.length === 0) {
+    return resolve(msg({ context: "machine load when no threads are running" })`Idle`);
+  }
+  if (load.pressuredKinds.length === 0 && load.pressureKnown) {
+    parts.push(resolve(msg({ context: "machine pressure is normal" })`Calm`));
+  }
+  return parts.join(" · ");
+}
+
+function strainToneOf(level: HostPressureLevel | undefined): StrainTone {
+  return level === "severe" ? "out" : level === "elevated" ? "warn" : null;
 }
 
 export interface FleetMachineReading {
@@ -392,7 +440,6 @@ export interface FleetMachineReading {
     readonly warningFreeBytes: number | null;
     readonly tone: StrainTone;
   };
-  readonly dotTone: MachineDotTone;
 }
 
 /** Derive a machine row's cells and strain tones from its connection state, live snapshot and pressure. */
@@ -402,7 +449,6 @@ export function deriveFleetMachineReading(input: {
   readonly pressure: HostPressure | undefined;
   readonly supportsHostPressure: boolean;
 }): FleetMachineReading {
-  const dotTone = machineDotTone(input);
   if (!input.connected) {
     return {
       cpu: { percent: null, count: null, tone: null, cpuPressured: false, ioPressured: false },
@@ -415,7 +461,6 @@ export function deriveFleetMachineReading(input: {
         warningFreeBytes: null,
         tone: null,
       },
-      dotTone,
     };
   }
 
@@ -466,7 +511,6 @@ export function deriveFleetMachineReading(input: {
       warningFreeBytes,
       tone: strainToneOf(pressure?.disk),
     },
-    dotTone,
   };
 }
 

@@ -484,30 +484,14 @@ const RunContextSelector = memo(function RunContextSelector({
                   return (
                     <Fragment key={env.environmentId}>
                       {showPinnedBreak ? <MenuSeparator /> : null}
-                      <MenuRadioItem
-                        data-pin-item-id={env.environmentId}
+                      <DraftEnvironmentMenuRadioItem
+                        env={env}
                         disabled={
                           envLocked || (!onEnvironmentChange && env.environmentId !== environmentId)
                         }
-                        value={env.environmentId}
-                        closeOnClick
-                      >
-                        <span className="flex w-full min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
-                          <EnvironmentName
-                            environmentId={env.environmentId}
-                            label={env.label}
-                            className="flex-1"
-                          />
-                          <MachineLoadPill environmentId={env.environmentId} />
-                          <ProjectPinButton
-                            name={env.label}
-                            pinned={env.pinned === true}
-                            shortcutLabel={pinShortcutLabel}
-                            onToggle={() => setEnvironmentPinned(env.environmentId, !env.pinned)}
-                          />
-                        </span>
-                      </MenuRadioItem>
+                        pinShortcutLabel={pinShortcutLabel}
+                        onTogglePinned={() => setEnvironmentPinned(env.environmentId, !env.pinned)}
+                      />
                     </Fragment>
                   );
                 })}
@@ -524,23 +508,11 @@ const RunContextSelector = memo(function RunContextSelector({
                   </MenuSubTrigger>
                   <MenuSubPopup {...(!isPanel ? composerFloatingLayerProps : {})}>
                     {addTargets.map((target) => (
-                      <MenuItem
+                      <AddTargetMenuItem
                         key={target.environmentId}
-                        onClick={() => onAddToMachine(target.environmentId)}
-                      >
-                        <span className="flex w-full min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon
-                            kind={target.machine}
-                            className="size-3 shrink-0"
-                          />
-                          <EnvironmentName
-                            environmentId={target.environmentId}
-                            label={target.label}
-                            className="flex-1"
-                          />
-                          <MachineLoadPill environmentId={target.environmentId} />
-                        </span>
-                      </MenuItem>
+                        target={target}
+                        onAdd={() => onAddToMachine(target.environmentId)}
+                      />
                     ))}
                   </MenuSubPopup>
                 </MenuSub>
@@ -1049,6 +1021,7 @@ export function MachinePickMenuGroup(props: {
 }) {
   const { control, current } = props;
   const currentValue = "machine:current";
+  const currentLoadSummary = useMachineLoadSummary(current?.environmentId);
   return (
     <MenuGroup className="max-w-80">
       <MenuGroupLabel>
@@ -1060,21 +1033,18 @@ export function MachinePickMenuGroup(props: {
           value === currentValue ? control.onKeepHere() : control.onPick(value as EnvironmentId)
         }
       >
-        <MenuRadioItem value={currentValue} closeOnClick>
+        <MenuRadioItem
+          value={currentValue}
+          closeOnClick
+          aria-description={currentLoadSummary ?? undefined}
+        >
           <MachinePickCurrentBody control={control} current={current} />
         </MenuRadioItem>
         <MachinePickStatus control={control} />
         {(control.rows ?? [])
           .filter((row) => !row.current)
           .map((row) => (
-            <MenuRadioItem
-              key={row.environmentId}
-              value={row.environmentId}
-              disabled={row.reason !== null}
-              closeOnClick
-            >
-              <MachinePickRowBody row={row} />
-            </MenuRadioItem>
+            <MachinePickMenuRadioItem key={row.environmentId} row={row} />
           ))}
       </MenuRadioGroup>
       {/* Outside the radio group, so it is an action the keyboard reaches, not a choice. */}
@@ -1084,5 +1054,81 @@ export function MachinePickMenuGroup(props: {
         </MenuItem>
       ) : null}
     </MenuGroup>
+  );
+}
+
+function DraftEnvironmentMenuRadioItem({
+  env,
+  disabled,
+  pinShortcutLabel,
+  onTogglePinned,
+}: {
+  readonly env: EnvironmentOption;
+  readonly disabled: boolean;
+  readonly pinShortcutLabel: string | null;
+  readonly onTogglePinned: () => void;
+}) {
+  const loadSummary = useMachineLoadSummary(env.environmentId);
+  return (
+    <MenuRadioItem
+      data-pin-item-id={env.environmentId}
+      disabled={disabled}
+      value={env.environmentId}
+      closeOnClick
+      aria-description={loadSummary ?? undefined}
+    >
+      <span className="flex w-full min-w-0 items-center gap-1.5">
+        <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
+        <EnvironmentName environmentId={env.environmentId} label={env.label} className="flex-1" />
+        <MachineLoadPill environmentId={env.environmentId} srSummary={false} />
+        <ProjectPinButton
+          name={env.label}
+          pinned={env.pinned === true}
+          shortcutLabel={pinShortcutLabel}
+          onToggle={onTogglePinned}
+        />
+      </span>
+    </MenuRadioItem>
+  );
+}
+
+function AddTargetMenuItem({
+  target,
+  onAdd,
+}: {
+  readonly target: Pick<EnvironmentOption, "environmentId" | "label" | "machine">;
+  readonly onAdd: () => void;
+}) {
+  const loadSummary = useMachineLoadSummary(target.environmentId);
+  return (
+    <MenuItem onClick={onAdd} aria-description={loadSummary ?? undefined}>
+      <span className="flex w-full min-w-0 items-center gap-1.5">
+        <EnvironmentMachineIcon kind={target.machine} className="size-3 shrink-0" />
+        <EnvironmentName
+          environmentId={target.environmentId}
+          label={target.label}
+          className="flex-1"
+        />
+        <MachineLoadPill environmentId={target.environmentId} srSummary={false} />
+      </span>
+    </MenuItem>
+  );
+}
+
+function MachinePickMenuRadioItem({
+  row,
+}: {
+  readonly row: NonNullable<MachinePickControl["rows"]>[number];
+}) {
+  const loadSummary = useMachineLoadSummary(row.environmentId);
+  return (
+    <MenuRadioItem
+      value={row.environmentId}
+      disabled={row.reason !== null}
+      closeOnClick
+      aria-description={loadSummary ?? undefined}
+    >
+      <MachinePickRowBody row={row} />
+    </MenuRadioItem>
   );
 }

@@ -6,7 +6,6 @@ import {
 } from "@t3tools/client-runtime/connection";
 import {
   deriveFleetMachineReading,
-  deriveMachineLoad,
   formatCompactBytes,
   type MachineLoad,
   type StrainTone,
@@ -18,12 +17,7 @@ import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { use } from "react";
 
 import { HiddenThreadContext } from "../../components/chat/backgroundThread";
-import {
-  formatMachineLoadActivity,
-  formatMachineLoadSummary,
-  MACHINE_LOAD_DOT_CLASS,
-} from "./MachineLoadIndicator";
-import { machineLoad } from "./machineLoadAtom";
+import { MACHINE_LOAD_DOT_CLASS, useMachineLoad } from "./MachineLoadIndicator";
 import { useDocumentVisible, useLiveHostResources } from "./useLiveHostResources";
 import { EnvironmentName } from "../../components/EnvironmentName";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../components/ui/collapsible";
@@ -34,7 +28,7 @@ import { cn } from "../../lib/utils";
 import { environmentHostPressureAtom } from "../../state/presentation";
 
 const COLLAPSED_KEY = "mtalk:thread-details-machines-collapsed";
-const GRID = "grid grid-cols-[minmax(0,1fr)_1.9em_repeat(3,2.5em)_3.3em] items-center gap-x-1";
+const GRID = "grid grid-cols-[minmax(0,1fr)_2.2em_repeat(3,2.75em)_3.3em] items-center gap-x-1";
 
 const CELL_FILL = {
   neutral: "bg-muted-foreground/28",
@@ -52,26 +46,11 @@ function strainTextClass(tone: StrainTone): string {
   return tone === "out" ? "text-error-foreground" : "text-warning-foreground";
 }
 
-function CollapsedMachineDot({
-  machine,
-  pressure,
-}: {
-  readonly machine: FleetMachineEntry;
-  readonly pressure: HostPressure | undefined;
-}) {
+function CollapsedMachineDot({ machine }: { readonly machine: FleetMachineEntry }) {
   const gt = useGT();
   const m = useMessages();
-  const activeThreads = useAtomValue(machineLoad.activeThreadCountAtom(machine.environmentId));
   const connected = machine.presentation.connection.phase === "connected";
-  const supportsHostPressure =
-    machine.presentation.serverConfig?.environment.capabilities.hostPressure === true;
-  const load = deriveMachineLoad({
-    connected,
-    activeThreads,
-    pressure,
-    supportsHostPressure,
-  });
-  const summary = formatMachineLoadSummary(gt, load);
+  const { load, summary } = useMachineLoad(connected ? machine.environmentId : null);
   const ariaLabel =
     !connected || summary === null
       ? gt`${{ name: machine.label }}: ${{ status: connectionStatusTitle(machine.presentation.connection, m) }}`
@@ -146,11 +125,7 @@ export function ThreadDetailsFleetMachines({
             ) : (
               <span className="col-[2/-1] flex flex-wrap justify-end gap-0.5">
                 {machines.map((machine) => (
-                  <CollapsedMachineDot
-                    key={machine.environmentId}
-                    machine={machine}
-                    pressure={pressures.get(machine.environmentId)}
-                  />
+                  <CollapsedMachineDot key={machine.environmentId} machine={machine} />
                 ))}
               </span>
             )}
@@ -194,7 +169,7 @@ function MachineRow({
   const gt = useGT();
   const m = useMessages();
   const connected = presentation.connection.phase === "connected";
-  const activeThreads = useAtomValue(machineLoad.activeThreadCountAtom(environmentId));
+  const { load, activity: activityLabel } = useMachineLoad(connected ? environmentId : null);
   const snapshot = useLiveHostResources(environmentId, {
     active: pollingActive,
     connected,
@@ -243,13 +218,6 @@ function MachineRow({
 
   const supportsHostPressure =
     presentation.serverConfig?.environment.capabilities.hostPressure === true;
-  const load = deriveMachineLoad({
-    connected,
-    activeThreads,
-    pressure,
-    supportsHostPressure,
-  });
-  const activityLabel = formatMachineLoadActivity(gt, load);
   const reading = deriveFleetMachineReading({
     connected,
     snapshot,

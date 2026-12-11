@@ -8,7 +8,7 @@ import { Platform, ScrollView, type ScrollViewInstance, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { MachineLoadBadgeLine } from "../../mtalk/MachineLoadSummary";
+import { MachineLoadBadgeContent, useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
 import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -114,22 +114,9 @@ export function ThreadMachinePickSheet({ route }: StaticScreenProps<MachinePickT
         <SettingsSection>
           {[...(current === undefined ? [] : [current]), ...rows.filter((row) => !row.current)].map(
             (row, index) => (
-              <ListChoiceRow
+              <MachinePickChoiceRow
                 key={row.environmentId}
-                label={row.label}
-                leading={
-                  <EnvironmentMachineSymbol
-                    kind={row.machine}
-                    size={16}
-                    tintColorClassName="accent-icon-muted"
-                  />
-                }
-                description={row.reason ?? (row.linksOnSend ? gt`Links on send` : undefined)}
-                meta={
-                  row.reason === null ? (
-                    <MachineLoadBadgeLine environmentId={row.environmentId} />
-                  ) : undefined
-                }
+                row={row}
                 selected={
                   projectFor !== null
                     ? projectFor.environmentId === row.environmentId
@@ -138,7 +125,6 @@ export function ThreadMachinePickSheet({ route }: StaticScreenProps<MachinePickT
                       : picked === row.environmentId
                 }
                 separated={index > 0}
-                disabled={row.reason !== null}
                 onPress={() => choose(row)}
               />
             ),
@@ -189,5 +175,39 @@ export function ThreadMachinePickSheet({ route }: StaticScreenProps<MachinePickT
       <AppBar sheet title={m(TITLE)} hideBottomBorder onBack={close} />
       <ScreenContent>{content}</ScreenContent>
     </View>
+  );
+}
+
+function MachinePickChoiceRow({
+  row,
+  selected,
+  separated,
+  onPress,
+}: {
+  readonly row: MachinePickRow;
+  readonly selected: boolean;
+  readonly separated: boolean;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const { load, summary } = useMobileMachineLoad(row.reason === null ? row.environmentId : null);
+  return (
+    <ListChoiceRow
+      label={row.label}
+      accessibilityLabel={summary ? `${row.label}, ${summary}` : row.label}
+      leading={
+        <EnvironmentMachineSymbol
+          kind={row.machine}
+          size={16}
+          tintColorClassName="accent-icon-muted"
+        />
+      }
+      description={row.reason ?? (row.linksOnSend ? gt`Links on send` : undefined)}
+      meta={summary ? <MachineLoadBadgeContent load={load} summary={summary} /> : undefined}
+      selected={selected}
+      separated={separated}
+      disabled={row.reason !== null}
+      onPress={onPress}
+    />
   );
 }

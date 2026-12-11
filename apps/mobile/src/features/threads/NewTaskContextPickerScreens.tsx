@@ -109,8 +109,15 @@ function EnvironmentPickerRow(props: {
                 <View
                   accessibilityElementsHidden
                   importantForAccessibility="no"
-                  className={cn("size-1.5 shrink-0 rounded-full", MOBILE_LOAD_DOT_CLASS[load.tone])}
-                />
+                  style={{ width: 14, height: 14, alignItems: "center", justifyContent: "center" }}
+                >
+                  <View
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full",
+                      MOBILE_LOAD_DOT_CLASS[load.tone],
+                    )}
+                  />
+                </View>
               ) : (
                 <ConnectionStatusDot
                   state={connection?.phase ?? "offline"}

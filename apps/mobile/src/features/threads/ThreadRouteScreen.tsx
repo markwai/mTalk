@@ -109,6 +109,7 @@ import { useSelectedThreadWorktree } from "../../state/use-selected-thread-workt
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { useComposerMachinePick } from "./useComposerMachinePick";
+import { useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
 import { resolveMergeBackTargetThreadId } from "@t3tools/client-runtime/state/thread-relationships";
 import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
 import {
@@ -732,6 +733,9 @@ function ThreadRouteContent(
     started: selectedThread !== null && selectedThreadCreation === null,
     listing: false,
   });
+  const machineChipEnvironmentId =
+    machinePick.held?.environmentId ?? selectedThread?.environmentId ?? null;
+  const { summary: machineChipLoadSummary } = useMobileMachineLoad(machineChipEnvironmentId);
   const composer = useThreadComposerState({
     startSideChat,
     workspaceMissing: missingWorkspace !== null,
@@ -1504,10 +1508,15 @@ function ThreadRouteContent(
                       )?.machine) ?? machinePick.sourceMachine,
                 picked: machinePick.held !== null,
                 offline: routeConnectionState !== "connected",
-                accessibilityLabel:
-                  machinePick.held === null
-                    ? gt`Runs on ${{ machine: machinePick.sourceLabel ?? gt`This machine` }}`
-                    : gt`Moves to ${{ machine: machinePick.held.label }} on next send`,
+                accessibilityLabel: (() => {
+                  const baseLabel =
+                    machinePick.held === null
+                      ? gt`Runs on ${{ machine: machinePick.sourceLabel ?? gt`This machine` }}`
+                      : gt`Moves to ${{ machine: machinePick.held.label }} on next send`;
+                  return routeConnectionState === "connected" && machineChipLoadSummary
+                    ? `${baseLabel}, ${machineChipLoadSummary}`
+                    : baseLabel;
+                })(),
                 onPress:
                   machinePick.interactive && !composer.movingWithPick
                     ? () => {

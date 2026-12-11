@@ -15,7 +15,7 @@ import { m as resolveMessage } from "../../i18n/messages";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { MachineLoadBadgeLine, useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
+import { MachineLoadBadgeContent, useMobileMachineLoad } from "../../mtalk/MachineLoadSummary";
 import { Button } from "../../components/ui/Button";
 import { IconButton } from "../../components/ui/IconButton";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
@@ -121,11 +121,13 @@ export function ConnectionEnvironmentRow(props: {
     );
   };
 
-  const toggleLabel = props.opensDetails
+  const baseToggleLabel = props.opensDetails
     ? gt`Manage ${{ environment: props.environment.environmentLabel }}`
     : props.expanded
       ? gt`Collapse details for ${{ environment: props.environment.environmentLabel }}`
       : gt`Expand details for ${{ environment: props.environment.environmentLabel }}`;
+  const toggleLabel =
+    machineLoadSummary !== null ? `${baseToggleLabel}, ${machineLoadSummary}` : baseToggleLabel;
 
   return (
     <View className="bg-grouped-card">
@@ -174,7 +176,11 @@ export function ConnectionEnvironmentRow(props: {
             statusTraceId === null &&
             machineLoad.tone !== "offline" &&
             machineLoadSummary !== null ? (
-            <MachineLoadBadgeLine environmentId={props.environment.environmentId} />
+            <MachineLoadBadgeContent
+              load={machineLoad}
+              summary={machineLoadSummary}
+              showDot={false}
+            />
           ) : statusLabel ? (
             <Text
               className={cn(

@@ -19,8 +19,8 @@ import {
   deriveFleetMachineReading,
   deriveMachineLoad,
   formatCompactBytes,
+  formatMachineLoadSummary,
   isMachineThreadRunning,
-  machineDotTone,
   sameMachineLoad,
   sortFleetMachines,
   type MachineLoadServerConfig,
@@ -68,7 +68,6 @@ describe("deriveFleetMachineReading", () => {
     });
     expect(reading.memory).toMatchObject({ percent: 94, tone: null });
     expect(reading.disk).toMatchObject({ percent: 94, freeBytes: 30 * GIB, tone: null });
-    expect(reading.dotTone).toBe("ok");
   });
 
   it("colours cells on pressure, carries io stalls on CPU, and picks the fuller disk warning", () => {
@@ -100,7 +99,6 @@ describe("deriveFleetMachineReading", () => {
       warningFreeBytes: 4 * GIB,
       tone: "out",
     });
-    expect(reading.dotTone).toBe("out");
   });
 
   it("ignores stale snapshot and pressure while not connected", () => {
@@ -131,7 +129,6 @@ describe("deriveFleetMachineReading", () => {
       warningFreeBytes: null,
       tone: null,
     });
-    expect(reading.dotTone).toBe("off");
   });
 
   it("keeps individual missing values null without dropping other readings", () => {
@@ -150,7 +147,6 @@ describe("deriveFleetMachineReading", () => {
     expect(olderServer.cpu).toMatchObject({ percent: null, count: 8 });
     expect(olderServer.memory).toMatchObject({ percent: 50 });
     expect(olderServer.disk).toMatchObject({ percent: null, freeBytes: null });
-    expect(olderServer.dotTone).toBe("off");
   });
 
   it("falls back to combined disks when primary mTalk storage fields are absent", () => {
@@ -175,24 +171,6 @@ describe("deriveFleetMachineReading", () => {
       freeBytes: 400 * GIB,
       totalBytes: 1000 * GIB,
     });
-  });
-});
-
-describe("machineDotTone", () => {
-  it("distinguishes calm pressure-capable hosts from hosts that send no pressure", () => {
-    expect(
-      machineDotTone({ connected: true, pressure: undefined, supportsHostPressure: true }),
-    ).toBe("ok");
-    expect(
-      machineDotTone({ connected: true, pressure: undefined, supportsHostPressure: false }),
-    ).toBe("off");
-    expect(
-      machineDotTone({
-        connected: true,
-        pressure: pressure({ cpu: "elevated" }),
-        supportsHostPressure: true,
-      }),
-    ).toBe("warn");
   });
 });
 
@@ -243,11 +221,27 @@ describe("countActiveMachineThreads", () => {
   it("counts active runs and local background tasks while excluding paused, waiting, and passive rows", () => {
     const running = shell({ id: ThreadId.make("t-run"), status: "running" });
     const preparing = shell({ id: ThreadId.make("t-prep"), status: "preparing" });
+    const nonblockingQuestion = shell({
+      id: ThreadId.make("t-async-q"),
+      status: "running",
+      pendingRuntimeRequest: {
+        id: RuntimeRequestId.make("req-async"),
+        kind: "user_input",
+        blocking: false,
+        createdAt: v2Now,
+      },
+    });
     const providerSubagent = shell({
       id: ThreadId.make("t-provider-subagent"),
       activeRunId: null,
       status: "completed",
       pendingBackgroundTasks: [{ taskId: "sub-1", kind: "subagent" }],
+    });
+    const failedWithSurvivingCommand = shell({
+      id: ThreadId.make("t-failed-cmd"),
+      activeRunId: null,
+      status: "failed",
+      pendingBackgroundTasks: [{ taskId: "cmd-2", kind: "command", awaited: true }],
     });
     const awaitedCommand = shell({
       id: ThreadId.make("t-cmd"),
@@ -307,7 +301,9 @@ describe("countActiveMachineThreads", () => {
 
     expect(isMachineThreadRunning(running)).toBe(true);
     expect(isMachineThreadRunning(preparing)).toBe(true);
+    expect(isMachineThreadRunning(nonblockingQuestion)).toBe(true);
     expect(isMachineThreadRunning(providerSubagent)).toBe(true);
+    expect(isMachineThreadRunning(failedWithSurvivingCommand)).toBe(true);
     expect(isMachineThreadRunning(awaitedCommand)).toBe(true);
 
     expect(isMachineThreadRunning(completed)).toBe(false);
@@ -323,7 +319,9 @@ describe("countActiveMachineThreads", () => {
       countActiveMachineThreads([
         running,
         preparing,
+        nonblockingQuestion,
         providerSubagent,
+        failedWithSurvivingCommand,
         awaitedCommand,
         completed,
         archived,
@@ -334,7 +332,7 @@ describe("countActiveMachineThreads", () => {
         appOwnedSubagentParent,
         prWatchMonitor,
       ]),
-    ).toBe(4);
+    ).toBe(6);
   });
 });
 
@@ -418,6 +416,19 @@ describe("deriveMachineLoad", () => {
       { kind: "cpu", level: "severe" },
       { kind: "memory", level: "elevated" },
     ]);
+    expect(
+      formatMachineLoadSummary(
+        deriveMachineLoad({
+          connected: true,
+          activeThreads: 2,
+          pressure: undefined,
+          supportsHostPressure: false,
+        }),
+      ),
+    ).toBe("2 running");
+    expect(formatMachineLoadSummary(severe)).toBe(
+      "1 running · Disk almost full · CPU overloaded · Memory elevated",
+    );
     expect(
       sameMachineLoad(severe, {
         ...severe,

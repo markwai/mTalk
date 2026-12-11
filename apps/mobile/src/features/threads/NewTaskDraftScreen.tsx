@@ -1080,7 +1080,9 @@ export function NewTaskDraftScreen(props: {
                 ? gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, ${{ load: selectedEnvironmentLoadSummary }}`
                 : gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Connected`
               : gt`Choose environment, ${{ label: selectedEnvironmentLabel }}, Offline`
-            : gt`Runs on ${{ machine: selectedEnvironmentLabel }}`,
+            : connectionState === "connected" && selectedEnvironmentLoadSummary
+              ? `${gt`Runs on ${{ machine: selectedEnvironmentLabel }}`}, ${selectedEnvironmentLoadSummary}`
+              : gt`Runs on ${{ machine: selectedEnvironmentLabel }}`,
           onPress: draftMachinePickable ? () => openContextPicker("NewTaskEnvironment") : null,
         }}
         canOperateThread={canOperate}

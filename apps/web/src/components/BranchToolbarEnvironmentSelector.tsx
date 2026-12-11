@@ -282,29 +282,14 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             return (
               <Fragment key={env.environmentId}>
                 {showPinnedBreak ? <SelectSeparator /> : null}
-                <SelectItem
-                  value={environmentValue(env.environmentId)}
-                  data-pin-item-id={env.environmentId}
+                <DraftEnvironmentSelectItem
+                  env={env}
                   disabled={
                     onEnvironmentChange === undefined && env.environmentId !== environmentId
                   }
-                >
-                  <span className="flex w-full min-w-0 items-center gap-1.5">
-                    <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
-                    <EnvironmentName
-                      environmentId={env.environmentId}
-                      label={env.label}
-                      className="flex-1"
-                    />
-                    <MachineLoadPill environmentId={env.environmentId} />
-                    <ProjectPinButton
-                      name={env.label}
-                      pinned={env.pinned === true}
-                      shortcutLabel={pinShortcutLabel}
-                      onToggle={() => setEnvironmentPinned(env.environmentId, !env.pinned)}
-                    />
-                  </span>
-                </SelectItem>
+                  pinShortcutLabel={pinShortcutLabel}
+                  onTogglePinned={() => setEnvironmentPinned(env.environmentId, !env.pinned)}
+                />
               </Fragment>
             );
           })}
@@ -345,6 +330,7 @@ function MachinePickSelect(props: {
       : gt`Moves to ${{ machine: control.pickedLabel }} on next send`,
   );
   const shownLoadSummary = useMachineLoadSummary(shownEnvironmentId);
+  const currentLoadSummary = useMachineLoadSummary(current?.environmentId);
   const items = [
     { value: CURRENT_VALUE, label: current?.label ?? gt`This machine` },
     ...(control.rows ?? [])
@@ -425,7 +411,7 @@ function MachinePickSelect(props: {
           <SelectGroupLabel>
             <T>Run on</T>
           </SelectGroupLabel>
-          <SelectItem value={CURRENT_VALUE}>
+          <SelectItem value={CURRENT_VALUE} aria-description={currentLoadSummary ?? undefined}>
             <MachinePickCurrentBody control={control} current={current} />
           </SelectItem>
           <MachinePickStatus control={control} />
@@ -437,16 +423,61 @@ function MachinePickSelect(props: {
           {(control.rows ?? [])
             .filter((row) => !row.current)
             .map((row) => (
-              <SelectItem
-                key={row.environmentId}
-                value={environmentValue(row.environmentId)}
-                disabled={row.reason !== null}
-              >
-                <MachinePickRowBody row={row} />
-              </SelectItem>
+              <MachinePickSelectItem key={row.environmentId} row={row} />
             ))}
         </SelectGroup>
       </SelectPopup>
     </Select>
+  );
+}
+
+function DraftEnvironmentSelectItem({
+  env,
+  disabled,
+  pinShortcutLabel,
+  onTogglePinned,
+}: {
+  readonly env: EnvironmentOption;
+  readonly disabled: boolean;
+  readonly pinShortcutLabel: string | null;
+  readonly onTogglePinned: () => void;
+}) {
+  const loadSummary = useMachineLoadSummary(env.environmentId);
+  return (
+    <SelectItem
+      value={environmentValue(env.environmentId)}
+      data-pin-item-id={env.environmentId}
+      disabled={disabled}
+      aria-description={loadSummary ?? undefined}
+    >
+      <span className="flex w-full min-w-0 items-center gap-1.5">
+        <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
+        <EnvironmentName environmentId={env.environmentId} label={env.label} className="flex-1" />
+        <MachineLoadPill environmentId={env.environmentId} srSummary={false} />
+        <ProjectPinButton
+          name={env.label}
+          pinned={env.pinned === true}
+          shortcutLabel={pinShortcutLabel}
+          onToggle={onTogglePinned}
+        />
+      </span>
+    </SelectItem>
+  );
+}
+
+function MachinePickSelectItem({
+  row,
+}: {
+  readonly row: NonNullable<MachinePickControl["rows"]>[number];
+}) {
+  const loadSummary = useMachineLoadSummary(row.environmentId);
+  return (
+    <SelectItem
+      value={environmentValue(row.environmentId)}
+      disabled={row.reason !== null}
+      aria-description={loadSummary ?? undefined}
+    >
+      <MachinePickRowBody row={row} />
+    </SelectItem>
   );
 }

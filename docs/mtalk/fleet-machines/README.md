@@ -1,6 +1,6 @@
 # Fleet machines: CPU, memory and disk for every machine
 
-Status: **Landed on `main` 2026-12-08. Web proven in the real app; the mobile line has not yet been seen on a device** (plan signed off 2026-12-08: D1 in the card, D2 colour on strain, D3 dimmed status, D4 mobile in this build).
+Status: **Landed on `main` 2026-12-08; extended 2026-12-10 with per-machine active-thread load indicators on web/desktop and iOS (both verified live).**
 
 ## Upstream Prior Art
 
@@ -10,6 +10,7 @@ Checked `pingdotgg/t3code` PRs on 2026-12-08 (`gh search prs`: "host resources",
 - pingdotgg/t3code#51360 (closed, opened upstream by mistake from a fork): a Machines page with one card per machine. Same idea on a separate page; not adopted.
 - pingdotgg/t3code#30610 (closed): free disk / RAM / pending OS updates in machine pickers. Not adopted.
 - Already merged and reused: `server.getHostResources`, the pressure stream, and the per-thread Machine load block.
+- Re-checked `pingdotgg/t3code` PRs on 2026-12-10 (`gh search prs`: "machine load", "hostPressure", "active threads"): no upstream per-machine load indicator in machine pickers, composer chips, or fleet lists.
 
 ## Options Considered
 
@@ -25,15 +26,17 @@ Web and desktop: a collapsible Machines section in the header card, fork-only co
 ## Implementation
 
 - **Shared pure logic & tests:**
-  - `packages/client-runtime/src/mtalk/fleetMachines.ts` — `deriveFleetMachineReading`, `machineDotTone`, `sortFleetMachines`, `formatCompactBytes`, plus `summarizeHostStorage` and `percentOf` (re-exported by `apps/web/src/components/chat/ThreadDetailsMachineLoad.logic.ts`).
-  - `packages/client-runtime/src/mtalk/fleetMachines.test.ts` — unit tests for neutral-vs-strain colouring, io stalls on CPU, multi-volume disk warnings, disconnected stale-data suppression, partial/older-server snapshots, collapsed dot states, sorting (including auto-balance), and compact byte formatting.
+  - `packages/client-runtime/src/mtalk/fleetMachines.ts` — `deriveFleetMachineReading`, `isMachineThreadRunning`, `countActiveMachineThreads`, `deriveMachineLoad`, `createMachineLoadAtoms`, `formatMachineLoadActivity`, `formatMachineLoadSummary`, `sortFleetMachines`, `formatCompactBytes`, plus `summarizeHostStorage` and `percentOf` (re-exported by `apps/web/src/components/chat/ThreadDetailsMachineLoad.logic.ts`).
+  - `packages/client-runtime/src/mtalk/fleetMachines.test.ts` — unit tests for neutral-vs-strain colouring, io stalls on CPU, multi-volume disk warnings, disconnected stale-data suppression, partial/older-server snapshots, active-thread counting (including non-blocking questions, surviving background work on failed runs, and passive PR-watch exclusions), `deriveMachineLoad` / `createMachineLoadAtoms` identity stability, sorting (including auto-balance), and compact byte formatting.
 - **Web / desktop:**
+  - `apps/web/src/mtalk/machines/machineLoadAtom.ts` & `MachineLoadIndicator.tsx` — reactive per-environment load atoms (`idle` / `active` / `busy` / `severe` / `offline` with zero extra polling), `MachineLoadDot`, and `MachineLoadPill` wired into `BranchToolbarEnvironmentSelector`, `BranchToolbar`, `MachinePickRows`, `ThreadHandoffDialog`, `EnvironmentRow`, and `RemoteFleetPanel`.
   - `apps/web/src/mtalk/machines/useLiveHostResources.ts` — polling hook gated on visibility and connection. Sync traps: upstream's `ThreadDetailsMachineLoad.tsx` carries one `mTalk:` change (it stops reading while its machine is disconnected); its `.logic.ts` only re-exports the shared storage summary, so an upstream edit there must be ported to `fleetMachines.ts`; and row C4 relies on `liveHostResources` keeping `idleTtlMs: 0` in `packages/client-runtime/src/state/server.ts`.
-  - `apps/web/src/mtalk/machines/ThreadDetailsFleetMachines.tsx` — collapsible Machines table with bar cells, free disk column, collapsed status dots with per-dot spoken labels, keyboard-focusable non-clickable rows with tooltips, and `localStorage`-persisted collapse state (`mtalk:thread-details-machines-collapsed`).
+  - `apps/web/src/mtalk/machines/ThreadDetailsFleetMachines.tsx` — collapsible Machines table with `Run` (active thread count + load dot), CPU/Mem/Disk bar cells, free disk column, collapsed load-tone dots with per-dot spoken labels, keyboard-focusable non-clickable rows with tooltips, and `localStorage`-persisted collapse state (`mtalk:thread-details-machines-collapsed`).
   - `apps/web/src/mtalk/machines/ThreadDetailsFleetHeader.tsx` — shared header card hosting account usage (`ThreadDetailsAccountUsageSections`) above Machines under one height cap and scroll container, rendering whenever either section has rows.
   - `apps/web/src/components/chat/ThreadDetailsPanel.tsx` — passes `ThreadDetailsFleetHeader` with `activeEnvironmentId={props.autoEnvironmentLabel ? null : props.environmentId}`.
 - **Mobile:**
-  - `apps/mobile/src/mtalk/FleetMachineReading.tsx` — single-line CPU %, memory %, and free disk reading coloured on strain for connected machines, using `serverEnvironment.liveHostResources`.
+  - `apps/mobile/src/mtalk/machineLoadAtom.ts` & `MachineLoadSummary.tsx` — shared-atom mobile load dot and inline summary wired into `ThreadMachinePickSheet`, `ThreadHandoffSheet`, `NewTaskContextPickerScreens`, `DraftEnvironmentControl`, `NewTaskDraftScreen`, `ThreadComposer`, `ThreadRouteScreen`, and `ConnectionEnvironmentRow`.
+  - `apps/mobile/src/mtalk/FleetMachineReading.tsx` — single-line active thread count, CPU %, memory %, and free disk reading coloured on strain for connected machines, using `serverEnvironment.liveHostResources`.
   - `apps/mobile/src/mtalk/GitHubFleetSection.tsx` — mounts `FleetMachineReading` on each machine row and gates polling on `useIsFocused() && useAppForeground()`.
 
 ## Local proof
@@ -68,12 +71,12 @@ Columns: When · Who chose · Type · Why.
 
 ## B. Colour
 
-| #   | Case                     | What happens                                                                                                                                                                                          | When       | Who chose       | Type            | Why                                                                                              |
-| --- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- | --------------- | ------------------------------------------------------------------------------------------------ |
-| B1  | Cell colour              | Neutral fill normally. Amber / red only when the machine itself reports that resource as elevated / severe: memory or CPU work is waiting, or disk is low on free space. A high % alone stays neutral | this build | agent chose     | **decision D2** | A Mac at 90% memory is healthy; the per-thread block and sidebar warning already colour this way |
-| B2  | CPU cell                 | Also turns amber / red for storage (io) stalls                                                                                                                                                        | this build | already existed | consequence     | Today's Machine load block does this                                                             |
-| B3  | Red Disk cell at a low % | Possible when a second volume is the full one; the tooltip names the free space that triggered it                                                                                                     | this build | already existed | consequence     | Disk pressure follows the fullest mTalk volume                                                   |
-| B4  | Collapsed dot            | Green calm, amber elevated, red severe; hollow when not connected or when the machine sends no pressure. Each dot has a spoken label with the machine name and state                                  | this build | agent chose     | consequence     | Missing data must not read as healthy                                                            |
+| #   | Case                     | What happens                                                                                                                                                                                                                                                                                                                     | When       | Who chose       | Type            | Why                                                                                                             |
+| --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- | --------------- | --------------------------------------------------------------------------------------------------------------- |
+| B1  | Cell colour              | Neutral fill normally. Amber / red only when the machine itself reports that resource as elevated / severe: memory or CPU work is waiting, or disk is low on free space. A high % alone stays neutral                                                                                                                            | this build | agent chose     | **decision D2** | A Mac at 90% memory is healthy; the per-thread block and sidebar warning already colour this way                |
+| B2  | CPU cell                 | Also turns amber / red for storage (io) stalls                                                                                                                                                                                                                                                                                   | this build | already existed | consequence     | Today's Machine load block does this                                                                            |
+| B3  | Red Disk cell at a low % | Possible when a second volume is the full one; the tooltip names the free space that triggered it                                                                                                                                                                                                                                | this build | already existed | consequence     | Disk pressure follows the fullest mTalk volume                                                                  |
+| B4  | Collapsed dot            | Combines active running thread count and host pressure via `deriveMachineLoad`: green idle (0 calm), blue active (1–2 calm), amber busy (3+ or elevated pressure), red severe, hollow when disconnected. When a host omits pressure support, the dot still reflects real running-thread counts and the spoken label omits "Calm" | this build | agent chose     | consequence     | Active thread count is always live on connected hosts, while disconnected hosts stay hollow with no fake 0/Idle |
 
 ## C. Not connected, old, or failing
 

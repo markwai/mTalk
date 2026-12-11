@@ -1,18 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  MachineLoad,
-  MachineLoadPressureItem,
-  MachineLoadTone,
+import {
+  formatMachineLoadActivity,
+  formatMachineLoadSummary,
+  type MachineLoad,
+  type MachineLoadTone,
 } from "@t3tools/client-runtime/mtalk/fleetMachines";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { useMessages } from "gt-react-native";
 import { View } from "react-native";
 
 import { AppText as Text } from "../components/ui/AppText";
 import { cn } from "../lib/cn";
 import { mobileMachineLoad } from "./machineLoadAtom";
 
-type GT = ReturnType<typeof useGT>;
 type ConnectedMachineLoadTone = Exclude<MachineLoadTone, "offline">;
 
 export const MOBILE_LOAD_DOT_CLASS: Record<ConnectedMachineLoadTone, string> = {
@@ -29,70 +29,17 @@ export const MOBILE_LOAD_TEXT_CLASS: Record<ConnectedMachineLoadTone, string> = 
   severe: "font-t3-semibold text-danger-foreground",
 };
 
-function formatPressureItem(gt: GT, item: MachineLoadPressureItem): string {
-  if (item.level === "severe") {
-    switch (item.kind) {
-      case "cpu":
-        return gt({ context: "severe machine pressure summary" })`CPU overloaded`;
-      case "memory":
-        return gt({ context: "severe machine pressure summary" })`Low memory`;
-      case "disk":
-        return gt({ context: "severe machine pressure summary" })`Disk almost full`;
-      case "io":
-        return gt({ context: "severe machine pressure summary" })`Disk I/O stalled`;
-    }
-  }
-  switch (item.kind) {
-    case "cpu":
-      return gt({ context: "elevated machine pressure summary" })`CPU elevated`;
-    case "memory":
-      return gt({ context: "elevated machine pressure summary" })`Memory elevated`;
-    case "disk":
-      return gt({ context: "elevated machine pressure summary" })`Disk low`;
-    case "io":
-      return gt({ context: "elevated machine pressure summary" })`Disk I/O elevated`;
-  }
-}
-
-export function formatMobileMachineLoadActivity(gt: GT, load: MachineLoad): string | null {
-  if (load.tone === "offline") return null;
-  if (load.activeThreads === 0) {
-    return gt({ context: "machine load when no threads are running" })`Idle`;
-  }
-  return gt({ context: "count of active running threads on a machine" })`${{
-    count: load.activeThreads,
-  }} running`;
-}
-
-export function formatMobileMachineLoadSummary(gt: GT, load: MachineLoad): string | null {
-  if (load.tone === "offline") return null;
-  const parts: Array<string> = [];
-  if (load.activeThreads > 0) {
-    parts.push(
-      gt({ context: "count of active running threads on a machine" })`${{
-        count: load.activeThreads,
-      }} running`,
-    );
-  }
-  for (const item of load.pressuredKinds) {
-    parts.push(formatPressureItem(gt, item));
-  }
-  if (parts.length === 0) {
-    return gt({ context: "machine load when no threads are running" })`Idle`;
-  }
-  if (load.pressuredKinds.length === 0 && load.pressureKnown) {
-    parts.push(gt({ context: "machine pressure is normal" })`Calm`);
-  }
-  return parts.join(" · ");
-}
-
-export function useMobileMachineLoad(environmentId: EnvironmentId | null | undefined) {
-  const gt = useGT();
+export function useMobileMachineLoad(environmentId: EnvironmentId | null | undefined): {
+  readonly load: MachineLoad;
+  readonly summary: string | null;
+  readonly activity: string | null;
+} {
+  const m = useMessages();
   const load = useAtomValue(mobileMachineLoad.loadAtom(environmentId));
   return {
     load,
-    summary: formatMobileMachineLoadSummary(gt, load),
-    activity: formatMobileMachineLoadActivity(gt, load),
+    summary: formatMachineLoadSummary(load, m),
+    activity: formatMachineLoadActivity(load, m),
   };
 }
 
@@ -115,20 +62,25 @@ export function MachineLoadDot({
   );
 }
 
-export function MachineLoadBadgeLine({
-  environmentId,
+export function MachineLoadBadgeContent({
+  load,
+  summary,
+  showDot = true,
 }: {
-  readonly environmentId: EnvironmentId | null | undefined;
+  readonly load: MachineLoad;
+  readonly summary: string | null;
+  readonly showDot?: boolean;
 }) {
-  const { load, summary } = useMobileMachineLoad(environmentId);
   if (load.tone === "offline" || summary === null) return null;
   return (
     <View className="flex-row items-center gap-1.5">
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-        className={cn("size-1.5 shrink-0 rounded-full", MOBILE_LOAD_DOT_CLASS[load.tone])}
-      />
+      {showDot ? (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          className={cn("size-1.5 shrink-0 rounded-full", MOBILE_LOAD_DOT_CLASS[load.tone])}
+        />
+      ) : null}
       <Text
         numberOfLines={1}
         className={cn("shrink text-xs tabular-nums", MOBILE_LOAD_TEXT_CLASS[load.tone])}
@@ -137,4 +89,15 @@ export function MachineLoadBadgeLine({
       </Text>
     </View>
   );
+}
+
+export function MachineLoadBadgeLine({
+  environmentId,
+  showDot = true,
+}: {
+  readonly environmentId: EnvironmentId | null | undefined;
+  readonly showDot?: boolean;
+}) {
+  const { load, summary } = useMobileMachineLoad(environmentId);
+  return <MachineLoadBadgeContent load={load} summary={summary} showDot={showDot} />;
 }

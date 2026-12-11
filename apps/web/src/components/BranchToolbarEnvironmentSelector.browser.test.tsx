@@ -220,6 +220,30 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
       [STUDIO, { target: remoteStudio }],
     ]),
   });
+  // Seed distinct connected loads up front (with VPS left offline) so held-pick, auto-balance, and offline guards are non-vacuous.
+  registry.set(
+    mocks.machineLoads!,
+    new Map<EnvironmentId, MachineLoad>([
+      [
+        PRIMARY,
+        deriveMachineLoad({
+          connected: true,
+          activeThreads: 1,
+          pressure: undefined,
+          supportsHostPressure: true,
+        }),
+      ],
+      [
+        STUDIO,
+        deriveMachineLoad({
+          connected: true,
+          activeThreads: 3,
+          pressure: { ...CALM_HOST_PRESSURE, cpu: "elevated" },
+          supportsHostPressure: true,
+        }),
+      ],
+    ]),
+  );
 
   const environments: readonly EnvironmentOption[] = [
     {
@@ -236,9 +260,16 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
       machine: "laptop",
       isPrimary: false,
     },
+    {
+      environmentId: VPS,
+      projectId: ProjectId.make("project-vps"),
+      label: "VPS",
+      machine: "server",
+      isPrimary: false,
+    },
   ];
 
-  // A held remote pick while options are still loading (rows: null) must not mislabel the remote machine as Here.
+  // A held remote pick while options are still loading (rows: null) must show the destination's load tone and never mislabel it as Here.
   await using screen = await render(
     <RegistryContext.Provider value={registry}>
       <BranchToolbarEnvironmentSelector
@@ -264,8 +295,14 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
 
   const trigger = screen.getByRole("combobox", { name: /^Run on:/ });
   await expect.poll(() => trigger.element().textContent?.trim()).toBe("M2 MacBook Pro");
+  expect(
+    trigger
+      .element()
+      .querySelector("[data-machine-load-tone]")
+      ?.getAttribute("data-machine-load-tone"),
+  ).toBe("busy");
 
-  // Conversely, a held pick back to this machine while rows are null must still label it Here.
+  // Conversely, a held pick back to this machine while rows are null must still label it Here with its own load tone.
   await screen.rerender(
     <RegistryContext.Provider value={registry}>
       <BranchToolbarEnvironmentSelector
@@ -288,8 +325,14 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
     </RegistryContext.Provider>,
   );
   await expect.poll(() => trigger.element().textContent?.trim()).toBe("Mark's MacBook ProHere");
+  expect(
+    trigger
+      .element()
+      .querySelector("[data-machine-load-tone]")
+      ?.getAttribute("data-machine-load-tone"),
+  ).toBe("active");
 
-  // Auto balance must suppress Here even when the fallback environmentId is the client host.
+  // Auto balance must suppress both Here and the load dot even while the fallback environmentId is connected.
   await screen.rerender(
     <RegistryContext.Provider value={registry}>
       <BranchToolbarEnvironmentSelector
@@ -305,30 +348,7 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
   await expect.poll(() => trigger.element().textContent?.trim()).toBe("Auto balance");
   expect(trigger.element().querySelector("[data-machine-load-tone]")).toBeNull();
 
-  // Connected machines show their load tone on the trigger dot and in the option list, while offline machines stay blank.
-  registry.set(
-    mocks.machineLoads!,
-    new Map<EnvironmentId, MachineLoad>([
-      [
-        PRIMARY,
-        deriveMachineLoad({
-          connected: true,
-          activeThreads: 1,
-          pressure: undefined,
-          supportsHostPressure: true,
-        }),
-      ],
-      [
-        STUDIO,
-        deriveMachineLoad({
-          connected: true,
-          activeThreads: 3,
-          pressure: { ...CALM_HOST_PRESSURE, cpu: "elevated" },
-          supportsHostPressure: true,
-        }),
-      ],
-    ]),
-  );
+  // Connected machines show their load tone, pill summary, and accessible option description; offline machines stay blank.
   await screen.rerender(
     <RegistryContext.Provider value={registry}>
       <BranchToolbarEnvironmentSelector
@@ -355,19 +375,18 @@ it("labels only the client host machine as Here across draft, auto-balance, and 
       page
         .getByRole("option")
         .elements()
-        .map((element) =>
-          element
-            .querySelector("[data-machine-load-tone]")
-            ?.getAttribute("data-machine-load-summary"),
-        ),
+        .map((element) => element.getAttribute("aria-description")),
     )
-    .toEqual(["1 running · Calm", "3 running · CPU elevated"]);
+    .toEqual(["1 running · Calm", "3 running · CPU elevated", null]);
   expect(
     page
       .getByRole("option")
       .elements()
-      .map((element) =>
-        element.querySelector("[data-machine-load-tone]")?.getAttribute("data-machine-load-tone"),
+      .map(
+        (element) =>
+          element
+            .querySelector("[data-machine-load-tone]")
+            ?.getAttribute("data-machine-load-tone") ?? null,
       ),
-  ).toEqual(["active", "busy"]);
+  ).toEqual(["active", "busy", null]);
 });
