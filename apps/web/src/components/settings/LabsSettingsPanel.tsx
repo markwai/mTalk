@@ -89,7 +89,7 @@ function ThreadGroupsRow() {
       serverScoped
       {...searchableSetting("thread-groups")}
       settingKeys={["threadGroupsEnabled"]}
-      description={gt`Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.`}
+      description={gt`Keep related threads together in the sidebar, with threads from other projects and machines. Agents can read and change groups. While off, threads keep their groups but nothing shows them.`}
       control={
         <ScopedSwitch
           settingKeys={["threadGroupsEnabled"]}

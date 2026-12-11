@@ -465,26 +465,149 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     return snapshot;
   });
 
-  const getLocalWriteRevision = (): Effect.Effect<number | undefined> =>
-    serverSettings.getLocalWriteRevision ? serverSettings.getLocalWriteRevision : Effect.undefined;
+  const getLocalKeyRevisions = (): Effect.Effect<Readonly<Record<string, number>> | undefined> =>
+    serverSettings.getLocalKeyRevisions ? serverSettings.getLocalKeyRevisions : Effect.undefined;
 
-  const applyFromFleet = (patch: ServerSettingsPatch, expectedLocalWriteRevision?: number) =>
+  const applyFromFleet = (
+    patch: ServerSettingsPatch,
+    expectedKeyRevisions?: Readonly<Record<string, number>>,
+  ) =>
     serverSettings.updateSettingsFromFleet
       ? serverSettings.updateSettingsFromFleet(
           patch,
-          expectedLocalWriteRevision !== undefined ? { expectedLocalWriteRevision } : undefined,
+          expectedKeyRevisions !== undefined ? { expectedKeyRevisions } : undefined,
         )
       : serverSettings.updateSettings(patch);
 
   interface LocalApplyGuard {
     readonly seq: Readonly<Record<string, number>>;
-    readonly localWriteRevision: number | undefined;
+    readonly keyRevisions: Readonly<Record<string, number>> | undefined;
   }
 
   /**
-   * Applies decoded Fleet entries under `stateLock`, atomically fenced against concurrent local
-   * writes via `ServerSettingsService.getLocalWriteRevision`.
+   * Caller must hold `stateLock`. Applies decoded Fleet entries fenced per raw key against
+   * concurrent local writes via `ServerSettingsService.getLocalKeyRevisions`.
    */
+  const applyEntriesToLocalLocked = Effect.fn("FleetSettingsService.applyEntriesToLocalLocked")(
+    function* (
+      items: ReadonlyArray<{
+        readonly entryKey: FleetServerSettingEntryKey;
+        readonly decodedValue: unknown;
+        readonly driver?: string;
+      }>,
+      guard?: LocalApplyGuard,
+    ): Effect.fn.Return<{ readonly intervened: boolean }> {
+      if (items.length === 0) return { intervened: false };
+      const expectedKeyRevs =
+        guard !== undefined ? guard.keyRevisions : yield* getLocalKeyRevisions();
+      const currentKeyRevsBefore = yield* getLocalKeyRevisions();
+      const currentSeq = yield* Ref.get(localWriteSeqRef);
+      const state = yield* Ref.get(stateRef);
+      const current = yield* serverSettings.getSettings.pipe(
+        Effect.orElseSucceed(() => DEFAULT_SERVER_SETTINGS),
+      );
+      const individualPatches: Array<{
+        readonly entryKey: FleetServerSettingEntryKey;
+        readonly decodedValue: unknown;
+        readonly patch: ServerSettingsPatch;
+      }> = [];
+      const combinedPatch: Record<string, unknown> = {};
+      const nextAppliedValues = { ...state.appliedFromFleetValues };
+      let appliedChanged = false;
+      let intervened = false;
+
+      const patchKeysRaced = (
+        patch: ServerSettingsPatch,
+        afterRevs: Readonly<Record<string, number>> | undefined,
+      ): boolean => {
+        if (expectedKeyRevs === undefined || afterRevs === undefined) return false;
+        return Object.keys(patch).some(
+          (rawKey) => (afterRevs[rawKey] ?? 0) !== (expectedKeyRevs[rawKey] ?? 0),
+        );
+      };
+
+      for (const item of items) {
+        if (guard !== undefined) {
+          if ((currentSeq[item.entryKey] ?? 0) !== (guard.seq[item.entryKey] ?? 0)) {
+            intervened = true;
+            continue;
+          }
+          if (state.pendingWrites[item.entryKey] !== undefined) continue;
+          if (state.localOverrides.includes(item.entryKey)) continue;
+        }
+        if (isFleetEntryManagedLocked(item.entryKey, serverSettings.managedPolicy)) continue;
+        if (
+          !isProviderScopedEntryCompatible(item.entryKey, item.decodedValue, current, item.driver)
+        ) {
+          continue;
+        }
+        const localVal = extractFleetEntryValue(item.entryKey, current);
+        if (sameFleetJsonValue(localVal, item.decodedValue)) {
+          if (!sameFleetJsonValue(nextAppliedValues[item.entryKey], item.decodedValue)) {
+            nextAppliedValues[item.entryKey] = item.decodedValue;
+            appliedChanged = true;
+          }
+          continue;
+        }
+        const entryPatch = buildPatchForFleetEntry(item.entryKey, item.decodedValue, current);
+        if (Object.keys(entryPatch).length === 0) continue;
+        if (patchKeysRaced(entryPatch, currentKeyRevsBefore)) {
+          intervened = true;
+          continue;
+        }
+        individualPatches.push({
+          entryKey: item.entryKey,
+          decodedValue: item.decodedValue,
+          patch: entryPatch,
+        });
+        Object.assign(combinedPatch, entryPatch);
+      }
+
+      if (individualPatches.length > 0) {
+        const batchExit = yield* Effect.exit(
+          applyFromFleet(combinedPatch as ServerSettingsPatch, expectedKeyRevs),
+        );
+        const revsAfterBatch = yield* getLocalKeyRevisions();
+        if (Exit.isSuccess(batchExit)) {
+          for (const item of individualPatches) {
+            if (patchKeysRaced(item.patch, revsAfterBatch)) {
+              intervened = true;
+              continue;
+            }
+            nextAppliedValues[item.entryKey] = item.decodedValue;
+            appliedChanged = true;
+          }
+        } else {
+          for (const item of individualPatches) {
+            const singleExit = yield* Effect.exit(applyFromFleet(item.patch, expectedKeyRevs));
+            const revsAfterSingle = yield* getLocalKeyRevisions();
+            if (patchKeysRaced(item.patch, revsAfterSingle)) {
+              intervened = true;
+              continue;
+            }
+            if (Exit.isSuccess(singleExit)) {
+              nextAppliedValues[item.entryKey] = item.decodedValue;
+              appliedChanged = true;
+            } else {
+              yield* Effect.logWarning("skipped fleet setting entry on apply", {
+                entryKey: item.entryKey,
+              });
+            }
+          }
+        }
+      }
+
+      if (appliedChanged) {
+        const latestState = yield* Ref.get(stateRef);
+        yield* persistLocalState({
+          ...latestState,
+          appliedFromFleetValues: nextAppliedValues,
+        });
+      }
+      return { intervened };
+    },
+  );
+
   const applyEntriesToLocal = Effect.fn("FleetSettingsService.applyEntriesToLocal")(function* (
     items: ReadonlyArray<{
       readonly entryKey: FleetServerSettingEntryKey;
@@ -492,113 +615,9 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       readonly driver?: string;
     }>,
     guard?: LocalApplyGuard,
-  ) {
-    if (items.length === 0) return;
-    yield* stateLock.withPermits(1)(
-      Effect.gen(function* () {
-        const expectedLocalRev =
-          guard !== undefined ? guard.localWriteRevision : yield* getLocalWriteRevision();
-        const currentRevBeforeRead = yield* getLocalWriteRevision();
-        if (
-          expectedLocalRev !== undefined &&
-          currentRevBeforeRead !== undefined &&
-          currentRevBeforeRead !== expectedLocalRev
-        ) {
-          return;
-        }
-        const currentSeq = yield* Ref.get(localWriteSeqRef);
-        const state = yield* Ref.get(stateRef);
-        const current = yield* serverSettings.getSettings.pipe(
-          Effect.orElseSucceed(() => DEFAULT_SERVER_SETTINGS),
-        );
-        const individualPatches: Array<{
-          readonly entryKey: FleetServerSettingEntryKey;
-          readonly decodedValue: unknown;
-          readonly patch: ServerSettingsPatch;
-        }> = [];
-        const combinedPatch: Record<string, unknown> = {};
-        const nextAppliedValues = { ...state.appliedFromFleetValues };
-        let appliedChanged = false;
-
-        for (const item of items) {
-          if (guard !== undefined) {
-            if ((currentSeq[item.entryKey] ?? 0) !== (guard.seq[item.entryKey] ?? 0)) continue;
-            if (state.pendingWrites[item.entryKey] !== undefined) continue;
-            if (state.localOverrides.includes(item.entryKey)) continue;
-          }
-          if (isFleetEntryManagedLocked(item.entryKey, serverSettings.managedPolicy)) continue;
-          if (
-            !isProviderScopedEntryCompatible(item.entryKey, item.decodedValue, current, item.driver)
-          ) {
-            continue;
-          }
-          const localVal = extractFleetEntryValue(item.entryKey, current);
-          if (sameFleetJsonValue(localVal, item.decodedValue)) {
-            if (!sameFleetJsonValue(nextAppliedValues[item.entryKey], item.decodedValue)) {
-              nextAppliedValues[item.entryKey] = item.decodedValue;
-              appliedChanged = true;
-            }
-            continue;
-          }
-          const entryPatch = buildPatchForFleetEntry(item.entryKey, item.decodedValue, current);
-          if (Object.keys(entryPatch).length === 0) continue;
-          individualPatches.push({
-            entryKey: item.entryKey,
-            decodedValue: item.decodedValue,
-            patch: entryPatch,
-          });
-          Object.assign(combinedPatch, entryPatch);
-        }
-
-        if (individualPatches.length > 0) {
-          const batchExit = yield* Effect.exit(
-            applyFromFleet(combinedPatch as ServerSettingsPatch, expectedLocalRev),
-          );
-          const revAfterBatch = yield* getLocalWriteRevision();
-          const intervened =
-            expectedLocalRev !== undefined &&
-            revAfterBatch !== undefined &&
-            revAfterBatch !== expectedLocalRev;
-          if (intervened) {
-            return;
-          }
-          if (Exit.isSuccess(batchExit)) {
-            for (const item of individualPatches) {
-              nextAppliedValues[item.entryKey] = item.decodedValue;
-              appliedChanged = true;
-            }
-          } else {
-            for (const item of individualPatches) {
-              const singleExit = yield* Effect.exit(applyFromFleet(item.patch, expectedLocalRev));
-              const revAfterSingle = yield* getLocalWriteRevision();
-              if (
-                expectedLocalRev !== undefined &&
-                revAfterSingle !== undefined &&
-                revAfterSingle !== expectedLocalRev
-              ) {
-                return;
-              }
-              if (Exit.isSuccess(singleExit)) {
-                nextAppliedValues[item.entryKey] = item.decodedValue;
-                appliedChanged = true;
-              } else {
-                yield* Effect.logWarning("skipped fleet setting entry on apply", {
-                  entryKey: item.entryKey,
-                });
-              }
-            }
-          }
-        }
-
-        if (appliedChanged) {
-          const latestState = yield* Ref.get(stateRef);
-          yield* persistLocalState({
-            ...latestState,
-            appliedFromFleetValues: nextAppliedValues,
-          });
-        }
-      }),
-    );
+  ): Effect.fn.Return<{ readonly intervened: boolean }> {
+    if (items.length === 0) return { intervened: false };
+    return yield* stateLock.withPermits(1)(applyEntriesToLocalLocked(items, guard));
   });
 
   const defaultPokePeer = Effect.fn("FleetSettingsService.pokePeer")(function* (input: {
@@ -758,7 +777,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       );
     }
 
-    yield* applyEntriesToLocal(toApply, guard);
+    return yield* applyEntriesToLocal(toApply, guard);
   });
 
   const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
@@ -767,6 +786,27 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     (ctx: FleetProfileService.FleetSettingsAuthContext): (() => Promise<boolean>) =>
     () =>
       runPromise(checkFence(ctx));
+
+  const makeFilterSeedBeforeWrite =
+    (
+      ctx: FleetProfileService.FleetSettingsAuthContext,
+    ): ((
+      currentSeed: Readonly<Record<string, FleetSettingEntry>>,
+    ) => Promise<Readonly<Record<string, FleetSettingEntry>> | null>) =>
+    (currentSeed) =>
+      runPromise(
+        Effect.gen(function* () {
+          if (!(yield* checkFence(ctx))) return null;
+          const latest = yield* Ref.get(stateRef);
+          const overrideSet = new Set<string>(latest.localOverrides);
+          const filtered: Record<string, FleetSettingEntry> = {};
+          for (const [key, entry] of Object.entries(currentSeed)) {
+            if (overrideSet.has(key)) continue;
+            filtered[key] = entry;
+          }
+          return filtered;
+        }),
+      );
 
   const makeFilterPendingBeforeWrite =
     (
@@ -804,12 +844,12 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     ctx: FleetProfileService.FleetSettingsAuthContext,
   ): Effect.fn.Return<FlushOutcome> {
     if (!ctx.accessToken || !ctx.configRepo) return { status: "noop" };
-    const [state, pullStartSeq, pullStartRev] = yield* Effect.all([
+    const [state, pullStartSeq, pullStartKeyRevs] = yield* Effect.all([
       Ref.get(stateRef),
       Ref.get(localWriteSeqRef),
-      getLocalWriteRevision(),
+      getLocalKeyRevisions(),
     ]);
-    const pullGuard: LocalApplyGuard = { seq: pullStartSeq, localWriteRevision: pullStartRev };
+    const pullGuard: LocalApplyGuard = { seq: pullStartSeq, keyRevisions: pullStartKeyRevs };
     const pendingEntries = { ...state.pendingWrites };
     if (Object.keys(pendingEntries).length === 0) return { status: "noop" };
 
@@ -934,6 +974,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
             saveRemote(repo, plan.seedToRemote, {
               seedOnlyIfMissing: true,
               beforeWrite: makeBeforeWriteFence(ctx),
+              filterPendingBeforeWrite: makeFilterSeedBeforeWrite(ctx),
             }),
           catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
         }).pipe(Effect.result);
@@ -949,7 +990,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         } else {
           nextRemoteEntries = seedResult.success.doc.server;
           nextRemoteSha = seedResult.success.sha;
-          markJoined = true;
+          markJoined = seedResult.success.written || seedResult.success.sha !== null;
           if (seedResult.success.written) {
             yield* pokePeersInBackground(ctx, nextRemoteSha);
           }
@@ -1007,11 +1048,11 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     }
     yield* Ref.set(pausedReasonRef, null);
 
-    const [pullStartSeq, pullStartRev] = yield* Effect.all([
+    const [pullStartSeq, pullStartKeyRevs] = yield* Effect.all([
       Ref.get(localWriteSeqRef),
-      getLocalWriteRevision(),
+      getLocalKeyRevisions(),
     ]);
-    const pullGuard: LocalApplyGuard = { seq: pullStartSeq, localWriteRevision: pullStartRev };
+    const pullGuard: LocalApplyGuard = { seq: pullStartSeq, keyRevisions: pullStartKeyRevs };
     const repo: FleetSettingsRepo = {
       accessToken: ctx.accessToken,
       owner: ctx.configRepo.owner,
@@ -1056,7 +1097,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
 
     if (!(yield* checkFence(ctx))) return yield* buildSnapshot();
 
-    yield* reconcileRemoteEntriesLocked(effectiveRemote, pullGuard);
+    const reconcileResult = yield* reconcileRemoteEntriesLocked(effectiveRemote, pullGuard);
 
     if (!(yield* checkFence(ctx))) return yield* buildSnapshot();
     const nowIso = DateTime.formatIso(yield* DateTime.now);
@@ -1066,7 +1107,8 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         yield* persistLocalState({
           ...latest,
           repoFullName: ctx.configRepo!.fullName,
-          remoteSha: effectiveSha,
+          // Keep previous remoteSha if a concurrent local edit raced the apply so pokes re-run cleanly.
+          remoteSha: reconcileResult.intervened ? latest.remoteSha : effectiveSha,
           lastSyncedAt: nowIso,
           remoteServerEntries: effectiveRemote,
         });
@@ -1260,7 +1302,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     input: FleetSettingsResetInput,
   ) {
     const isBulk = input.entryKey === undefined;
-    const toApply = yield* stateLock.withPermits(1)(
+    yield* stateLock.withPermits(1)(
       Effect.gen(function* () {
         const latest = yield* Ref.get(stateRef);
         const candidateKeys: readonly FleetServerSettingEntryKey[] = isBulk
@@ -1323,11 +1365,11 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
           pendingWrites: nextPending,
           joinConflicts: latest.joinConflicts.filter((c) => !targetSet.has(c.entryKey)),
         });
-        return items;
+        // Apply under the same stateLock so concurrent setOverride + local edits cannot race it.
+        yield* applyEntriesToLocalLocked(items);
       }),
     );
 
-    yield* applyEntriesToLocal(toApply);
     return yield* buildSnapshot();
   });
 
@@ -1366,10 +1408,10 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
   const resolveJoin: FleetSettingsServiceShape["resolveJoin"] = Effect.fn(
     "FleetSettingsService.resolveJoin",
   )(function* (input) {
-    const toApply = yield* stateLock.withPermits(1)(
+    yield* stateLock.withPermits(1)(
       Effect.gen(function* () {
         const latest = yield* Ref.get(stateRef);
-        if (latest.joinConflicts.length === 0) return [];
+        if (latest.joinConflicts.length === 0) return;
 
         const nextOverrideSet = new Set(latest.localOverrides);
         const items: Array<{
@@ -1409,13 +1451,12 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
           localOverrides: [...nextOverrideSet],
           joinConflicts: [],
         });
-        return items;
+        if (items.length > 0) {
+          yield* applyEntriesToLocalLocked(items);
+        }
       }),
     );
 
-    if (toApply.length > 0) {
-      yield* applyEntriesToLocal(toApply);
-    }
     return yield* buildSnapshot();
   });
 
@@ -1453,7 +1494,11 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     });
 
     yield* drainPokes.pipe(
-      Effect.onInterrupt(() => Ref.set(pokeStateRef, { running: false, pendingSha: undefined })),
+      Effect.onExit((exit) =>
+        Exit.isFailure(exit)
+          ? Ref.set(pokeStateRef, { running: false, pendingSha: undefined })
+          : Effect.void,
+      ),
       Effect.ignoreCause({ log: true }),
       Effect.asVoid,
       Effect.forkIn(bgScope),

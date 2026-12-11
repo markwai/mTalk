@@ -2541,3 +2541,43 @@ it.effect("publishes edits made before the restored settings watch is registered
     }).pipe(Effect.provide(settingsLayer));
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+
+it.effect(
+  "updateSettingsFromFleet fences per-key against intervening local writes on the real layer",
+  () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      yield* service.start;
+      const writes = yield* service.subscribePersistedWrites!;
+      const revsBefore = yield* service.getLocalKeyRevisions!;
+
+      // Local edit advances branchNamePrefix revision only.
+      yield* service.updateSettings({ branchNamePrefix: "local-win" });
+
+      // Fleet apply with stale revisions skips branchNamePrefix but still applies non-raced ghqCloneLayout.
+      const afterPartial = yield* service.updateSettingsFromFleet!(
+        { branchNamePrefix: "stale-fleet", ghqCloneLayout: true },
+        { expectedKeyRevisions: revsBefore },
+      );
+      assert.equal(afterPartial.branchNamePrefix, "local-win");
+      assert.equal(afterPartial.ghqCloneLayout, true);
+
+      // Fleet apply where ALL keys raced is a pure no-op and publishes no fleet write.
+      const afterSkipped = yield* service.updateSettingsFromFleet!(
+        { branchNamePrefix: "stale-fleet-2" },
+        { expectedKeyRevisions: revsBefore },
+      );
+      assert.equal(afterSkipped.branchNamePrefix, "local-win");
+
+      const collected = yield* writes.pipe(Stream.take(2), Stream.runCollect);
+      assert.equal(collected[0]?.source, "local");
+      assert.equal(collected[1]?.source, "fleet");
+      assert.deepEqual(collected[1]?.patch, { ghqCloneLayout: true });
+    }).pipe(
+      Effect.provide(
+        layerServerSettings().pipe(
+          Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
+    ),
+);

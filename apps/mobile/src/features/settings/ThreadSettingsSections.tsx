@@ -73,7 +73,7 @@ export function SettingsLabsRouteScreen() {
           icon="square.grid.2x2"
           capability="threadGroups"
           setting="threadGroupsEnabled"
-          description={gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Syncs across your fleet (or override per Mac). Create and edit groups on web or desktop.`}
+          description={gt`Keep related threads together in the thread list, with threads from other projects and machines. Agents can read and change groups. Create and edit groups on web or desktop.`}
         />
         <MachineBetaSection
           title={gt`Fast worktree checkout`}

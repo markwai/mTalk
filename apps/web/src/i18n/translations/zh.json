@@ -16686,7 +16686,7 @@
   "9d32746c0e493ffb": "测试版",
   "305873990baf4738": "按项目文件夹对侧边栏的会话分组。置顶会话保留在顶部，“稍后处理”和“已搞定”分组显示在文件夹下方。",
   "ccc1e5c173b087a2": "简洁侧边栏（按项目分组）",
-  "450a2adc716f74ab": "将这台机器上相关的会话与其他项目和机器的会话一起归拢在侧边栏中。这台机器上的智能体可以读取和更改分组。请为每台机器分别开启。关闭时，会话仍保留分组，但任何地方都不会显示。",
+  "359cf85c855db1c6": "Keep related threads together in the sidebar, with threads from other projects and machines. Agents can read and change groups. While off, threads keep their groups but nothing shows them.",
   "2f50aa20dc2b1bf0": "会话分组",
   "d15c3375b72fa1de": "将文件夹中的线程显示为两行：标题，以及你在“外观”中放到侧边栏线程卡片上的项目。",
   "6601877529f4e924": "双行文件夹列表",

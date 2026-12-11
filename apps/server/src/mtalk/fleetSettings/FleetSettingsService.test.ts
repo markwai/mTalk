@@ -252,6 +252,82 @@ describe("fleetSettingsFile", () => {
     );
     expect(fenced.status).toBe("aborted-fence");
     expect(putCalls).toBe(putsBeforeFence);
+
+    // filterPendingBeforeWrite returning null aborts before PUT.
+    const filterNull = await saveFleetSettingsFile(
+      repo,
+      { ghqCloneLayout: { value: false, updatedAt: "2026-12-11T10:10:00.000Z", by: "env-local" } },
+      { filterPendingBeforeWrite: async () => null },
+      fetchStub,
+    );
+    expect(filterNull.status).toBe("aborted-fence");
+    expect(putCalls).toBe(putsBeforeFence);
+
+    // filterPendingBeforeWrite returning {} skips PUT even when remote file does not yet exist.
+    remoteBody = null;
+    const filterEmpty = await saveFleetSettingsFile(
+      repo,
+      { ghqCloneLayout: { value: true, updatedAt: "2026-12-11T10:11:00.000Z", by: "env-local" } },
+      { seedOnlyIfMissing: true, filterPendingBeforeWrite: async () => ({}) },
+      fetchStub,
+    );
+    expect(filterEmpty.status).toBe("saved");
+    if (filterEmpty.status === "saved") {
+      expect(filterEmpty.written).toBe(false);
+    }
+    expect(putCalls).toBe(putsBeforeFence);
+
+    // filterPendingBeforeWrite re-runs on 409 retry and drops entries canceled mid-retry.
+    let retryFilterCalls = 0;
+    let retryPutCalls = 0;
+    const retryFetch = (async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (method === "GET") {
+        return Response.json({
+          type: "file",
+          sha: `sha-r-${retryPutCalls}`,
+          content: Buffer.from(JSON.stringify({ version: 1, server: {} }), "utf8").toString(
+            "base64",
+          ),
+          encoding: "base64",
+        });
+      }
+      retryPutCalls += 1;
+      if (retryPutCalls === 1) return new Response("Conflict", { status: 409 });
+      return Response.json({ content: { sha: "sha-r-final" } });
+    }) as typeof fetch;
+
+    const retryResult = await saveFleetSettingsFile(
+      repo,
+      {
+        branchNamePrefix: {
+          value: "canceled",
+          updatedAt: "2026-12-11T10:12:00.000Z",
+          by: "env-local",
+        },
+        ghqCloneLayout: {
+          value: true,
+          updatedAt: "2026-12-11T10:12:01.000Z",
+          by: "env-local",
+        },
+      },
+      {
+        filterPendingBeforeWrite: async (entries) => {
+          retryFilterCalls += 1;
+          if (retryFilterCalls === 1) return entries;
+          const { branchNamePrefix: _canceled, ...rest } = entries;
+          return rest;
+        },
+      },
+      retryFetch,
+    );
+    expect(retryFilterCalls).toBe(2);
+    expect(retryPutCalls).toBe(2);
+    expect(retryResult.status).toBe("saved");
+    if (retryResult.status === "saved") {
+      expect(retryResult.doc.server.branchNamePrefix).toBeUndefined();
+      expect(retryResult.doc.server.ghqCloneLayout?.value).toBe(true);
+    }
   });
 });
 
@@ -753,16 +829,19 @@ describe("FleetSettingsService", () => {
             model: "claude-sonnet-5-5",
           });
 
-          // Atomic localWriteRevision guard rejects stale fleet applies even before async subscribers run.
-          const revBeforeLocal = yield* settings.getLocalWriteRevision!;
-          yield* settings.updateSettings({ branchNamePrefix: "committed-before-fleet-apply" });
+          // Atomic per-key revision guard rejects raced fleet keys while unrelated local edits still let fleet keys apply.
+          const revsBeforeLocal = yield* settings.getLocalKeyRevisions!;
+          yield* settings.updateSettings({
+            branchNamePrefix: "committed-before-fleet-apply",
+            keepAwakeWhileAgentsWork: true,
+          });
           yield* settings.updateSettingsFromFleet!(
-            { branchNamePrefix: "stale-remote-value" },
-            { expectedLocalWriteRevision: revBeforeLocal },
+            { branchNamePrefix: "stale-remote-value", defaultAutoPull: false },
+            { expectedKeyRevisions: revsBeforeLocal },
           );
-          expect((yield* settings.getSettings).branchNamePrefix).toBe(
-            "committed-before-fleet-apply",
-          );
+          const afterFencedApply = yield* settings.getSettings;
+          expect(afterFencedApply.branchNamePrefix).toBe("committed-before-fleet-apply");
+          expect(afterFencedApply.defaultAutoPull).toBe(false);
         }).pipe(
           Effect.scoped,
           Effect.provide(Layer.merge(ServerSettingsModule.layerTest(), mockProfile.layer)),
@@ -1088,6 +1167,68 @@ describe("FleetSettingsService", () => {
           yield* fleet.syncNow();
           expect(remoteReadCount).toBeGreaterThanOrEqual(readsBeforePokes + 2);
           expect((yield* settings.getSettings).branchNamePrefix).toBe("poke-rev-3");
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(Layer.merge(ServerSettingsModule.layerTest(), mockProfile.layer)),
+        );
+      }),
+  );
+
+  it.effect(
+    "cancels initial seed upload through the real saveFleetSettingsFile when Local only is enabled mid-seed",
+    () =>
+      Effect.gen(function* () {
+        const stateFile = makeTempStateFile();
+        const seedGetStarted = yield* Deferred.make<void>();
+        const releaseSeedGet = Promise.withResolvers<void>();
+        let putCount = 0;
+
+        const seedFetch = (async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+          const method = (init?.method ?? "GET").toUpperCase();
+          if (method === "GET") {
+            Deferred.doneUnsafe(seedGetStarted, Exit.void);
+            await releaseSeedGet.promise;
+            return new Response("Not Found", { status: 404 });
+          }
+          putCount += 1;
+          return Response.json({ content: { sha: "sha-should-not-happen" } });
+        }) as typeof fetch;
+
+        const mockProfile = makeMockProfile({ repoFullName: "markwai/empty-repo" });
+
+        yield* Effect.gen(function* () {
+          const settings = yield* ServerSettingsModule.ServerSettingsService;
+          yield* settings.updateSettings({ branchNamePrefix: "local-only-prefix" });
+          const fleet = yield* FleetSettingsService.make({
+            stateFilePath: stateFile,
+            devServerBlockedOverride: false,
+            skipStartupSync: true,
+            readRawPersisted: () =>
+              settings.getSettings.pipe(
+                Effect.map((s) => ({
+                  status: "ok" as const,
+                  rawKeys: new Set(["branchNamePrefix"]),
+                  settings: s,
+                })),
+                Effect.orElseSucceed(() => ({ status: "error" as const, reason: "read error" })),
+              ),
+            readRemoteFile: async () => ({
+              exists: false,
+              sha: null,
+              doc: { version: 1, server: {}, extraTopLevel: {} },
+            }),
+            saveRemoteFile: (repo, pending, opts) =>
+              saveFleetSettingsFile(repo, pending, opts, seedFetch),
+          });
+
+          const joinFiber = yield* Effect.forkScoped(fleet.syncNow());
+          yield* Deferred.await(seedGetStarted);
+          yield* fleet.setOverride({ entryKey: "branchNamePrefix", override: true });
+          releaseSeedGet.resolve();
+          const snap = yield* Fiber.join(joinFiber);
+
+          expect(snap.overrideKeys).toContain("branchNamePrefix");
+          expect(putCount).toBe(0);
         }).pipe(
           Effect.scoped,
           Effect.provide(Layer.merge(ServerSettingsModule.layerTest(), mockProfile.layer)),

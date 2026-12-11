@@ -388,13 +388,13 @@ export class ServerSettingsService extends Context.Service<
       patch: ServerSettingsPatch,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
-    /** Monotonic counter incremented atomically on every non-fleet settings write. */
-    readonly getLocalWriteRevision?: Effect.Effect<number>;
+    /** Per-key monotonic counters incremented atomically on every non-fleet settings write. */
+    readonly getLocalKeyRevisions?: Effect.Effect<Readonly<Record<string, number>>>;
 
     /** Applies a fleet-sourced patch without re-emitting it as a local edit. */
     readonly updateSettingsFromFleet?: (
       patch: ServerSettingsPatch,
-      options?: { readonly expectedLocalWriteRevision?: number },
+      options?: { readonly expectedKeyRevisions?: Readonly<Record<string, number>> },
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
     readonly updateProviderInstance: (
@@ -449,35 +449,57 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
       : {}),
   });
   const currentSettingsRef = yield* Ref.make<ServerSettings>(initialSettings);
-  const localWriteRevisionRef = yield* Ref.make(0);
+  const localKeyRevisionsRef = yield* Ref.make<Readonly<Record<string, number>>>({});
   const persistedWritesPubSub = yield* PubSub.unbounded<PersistedSettingsWrite>();
   const writeSemaphore = yield* Semaphore.make(1);
   const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(resolveTextGenerationProvider));
 
   const updateTestSettings = (
     patch: ServerSettingsPatch,
-    update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
+    update: (
+      current: ServerSettings,
+      effectivePatch: ServerSettingsPatch,
+    ) => Effect.Effect<ServerSettings, ServerSettingsError>,
     source: "local" | "fleet" | "provider-mutation" = "local",
-    expectedLocalWriteRevision?: number,
+    expectedKeyRevisions?: Readonly<Record<string, number>>,
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
-        if (
-          expectedLocalWriteRevision !== undefined &&
-          (yield* Ref.get(localWriteRevisionRef)) !== expectedLocalWriteRevision
-        ) {
-          return yield* getSettings;
+        let effectivePatch = patch;
+        if (expectedKeyRevisions !== undefined) {
+          const currentRevs = yield* Ref.get(localKeyRevisionsRef);
+          const filtered: Record<string, unknown> = {};
+          for (const [key, value] of Object.entries(patch)) {
+            if ((currentRevs[key] ?? 0) === (expectedKeyRevisions[key] ?? 0)) {
+              filtered[key] = value;
+            }
+          }
+          effectivePatch = filtered as ServerSettingsPatch;
+          if (Object.keys(effectivePatch).length === 0) {
+            return yield* getSettings;
+          }
         }
         const previous = yield* Ref.get(currentSettingsRef);
-        const nextSettings = yield* update(previous).pipe(Effect.flatMap(normalizeServerSettings));
+        const nextSettings = yield* update(previous, effectivePatch).pipe(
+          Effect.flatMap(normalizeServerSettings),
+        );
         yield* Ref.set(currentSettingsRef, nextSettings);
         if (source !== "fleet") {
-          yield* Ref.update(localWriteRevisionRef, (rev) => rev + 1);
+          const patchKeys = Object.keys(effectivePatch);
+          if (patchKeys.length > 0) {
+            yield* Ref.update(localKeyRevisionsRef, (revs) => {
+              const next = { ...revs };
+              for (const key of patchKeys) {
+                next[key] = (next[key] ?? 0) + 1;
+              }
+              return next;
+            });
+          }
         }
         yield* PubSub.publish(persistedWritesPubSub, {
           previous,
           next: nextSettings,
-          patch,
+          patch: effectivePatch,
           source,
         }).pipe(Effect.asVoid);
         return resolveTextGenerationProvider(nextSettings);
@@ -489,19 +511,21 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     start: Effect.void,
     ready: Effect.void,
     getSettings,
-    getLocalWriteRevision: Ref.get(localWriteRevisionRef),
+    getLocalKeyRevisions: Ref.get(localKeyRevisionsRef),
     updateSettings: (patch) =>
       updateTestSettings(
         patch,
-        (currentSettings) => Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
+        (currentSettings, effectivePatch) =>
+          Effect.succeed(applyServerSettingsPatch(currentSettings, effectivePatch)),
         "local",
       ),
     updateSettingsFromFleet: (patch, options) =>
       updateTestSettings(
         patch,
-        (currentSettings) => Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
+        (currentSettings, effectivePatch) =>
+          Effect.succeed(applyServerSettingsPatch(currentSettings, effectivePatch)),
         "fleet",
-        options?.expectedLocalWriteRevision,
+        options?.expectedKeyRevisions,
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateTestSettings(
@@ -1416,7 +1440,7 @@ const make = Effect.gen(function* () {
   // Odd while a save changes secrets. A read overlapping one may pair the old settings with the
   // new secrets, so it returns the last whole snapshot instead, or waits when there is none.
   let secretWriteGeneration = 0;
-  const localWriteRevisionRef = yield* Ref.make(0);
+  const localKeyRevisionsRef = yield* Ref.make<Readonly<Record<string, number>>>({});
   const bumpSecretWriteGeneration = Effect.sync(() => {
     secretWriteGeneration++;
   });
@@ -1650,17 +1674,28 @@ const make = Effect.gen(function* () {
 
   const updateAndPersistSettings = (
     patch: ServerSettingsPatch,
-    update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
+    update: (
+      current: ServerSettings,
+      effectivePatch: ServerSettingsPatch,
+    ) => Effect.Effect<ServerSettings, ServerSettingsError>,
     source: "local" | "fleet" | "provider-mutation" = "local",
-    expectedLocalWriteRevision?: number,
+    expectedKeyRevisions?: Readonly<Record<string, number>>,
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
-        if (
-          expectedLocalWriteRevision !== undefined &&
-          (yield* Ref.get(localWriteRevisionRef)) !== expectedLocalWriteRevision
-        ) {
-          return yield* getMaterializedSettings;
+        let effectivePatch = patch;
+        if (expectedKeyRevisions !== undefined) {
+          const currentRevs = yield* Ref.get(localKeyRevisionsRef);
+          const filtered: Record<string, unknown> = {};
+          for (const [key, value] of Object.entries(patch)) {
+            if ((currentRevs[key] ?? 0) === (expectedKeyRevisions[key] ?? 0)) {
+              filtered[key] = value;
+            }
+          }
+          effectivePatch = filtered as ServerSettingsPatch;
+          if (Object.keys(effectivePatch).length === 0) {
+            return yield* getMaterializedSettings;
+          }
         }
         const { settings: current, parseFailure } = yield* reloadSettings;
         if (Option.isSome(parseFailure)) {
@@ -1676,11 +1711,15 @@ const make = Effect.gen(function* () {
           current,
           withEchoedObservabilityUrls(
             current,
-            withEchoedSecretReferences(current, yield* update(current)),
+            withEchoedSecretReferences(current, yield* update(current, effectivePatch)),
           ),
         );
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
-        const vetted = managed.vetWrite(current, yield* normalizeServerSettings(updated), patch);
+        const vetted = managed.vetWrite(
+          current,
+          yield* normalizeServerSettings(updated),
+          effectivePatch,
+        );
         if (vetted._tag === "Locked") {
           return yield* new ServerSettingsError({
             settingsPath,
@@ -1736,13 +1775,22 @@ const make = Effect.gen(function* () {
           }).pipe(Effect.ensuring(bumpSecretWriteGeneration)),
         );
         if (source !== "fleet") {
-          yield* Ref.update(localWriteRevisionRef, (rev) => rev + 1);
+          const patchKeys = Object.keys(effectivePatch);
+          if (patchKeys.length > 0) {
+            yield* Ref.update(localKeyRevisionsRef, (revs) => {
+              const next = { ...revs };
+              for (const key of patchKeys) {
+                next[key] = (next[key] ?? 0) + 1;
+              }
+              return next;
+            });
+          }
         }
         yield* emitChange(resolved);
         yield* PubSub.publish(persistedWritesPubSub, {
           previous: current,
           next,
-          patch,
+          patch: effectivePatch,
           source,
         }).pipe(Effect.asVoid);
         return resolved;
@@ -1906,25 +1954,25 @@ const make = Effect.gen(function* () {
     start,
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
-    getLocalWriteRevision: Ref.get(localWriteRevisionRef),
+    getLocalKeyRevisions: Ref.get(localKeyRevisionsRef),
     updateSettings: (patch) =>
       updateAndPersistSettings(
         patch,
-        (current) =>
-          ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
-            Effect.as(applyServerSettingsPatch(current, patch)),
+        (current, effectivePatch) =>
+          ensureSecretProviderWritesAllowed(effectivePatch, settingsPath).pipe(
+            Effect.as(applyServerSettingsPatch(current, effectivePatch)),
           ),
         "local",
       ),
     updateSettingsFromFleet: (patch, options) =>
       updateAndPersistSettings(
         patch,
-        (current) =>
-          ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
-            Effect.as(applyServerSettingsPatch(current, patch)),
+        (current, effectivePatch) =>
+          ensureSecretProviderWritesAllowed(effectivePatch, settingsPath).pipe(
+            Effect.as(applyServerSettingsPatch(current, effectivePatch)),
           ),
         "fleet",
-        options?.expectedLocalWriteRevision,
+        options?.expectedKeyRevisions,
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateAndPersistSettings(
