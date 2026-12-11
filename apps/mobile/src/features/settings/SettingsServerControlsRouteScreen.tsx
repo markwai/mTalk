@@ -175,7 +175,7 @@ function planServerSettingsWrites(
 function normalizeInheritedCloneRoot(rawBaseDirectory: string): string {
   const raw = rawBaseDirectory.trim();
   if (raw.length === 0) return "~/mTalk";
-  if (raw === "~" || raw.startsWith("~/") || raw.startsWith("/")) return raw;
+  if (raw.startsWith("~") || raw.startsWith("/") || raw.startsWith(".")) return raw;
   return `~/${raw}`;
 }
 

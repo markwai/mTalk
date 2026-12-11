@@ -758,7 +758,7 @@ describe("a held pick as the machines answer it", () => {
           {
             movesWithMessage: true,
             handoffAutoClone: true,
-            ghqCloneLayout: true,
+            autoClonePreview: "loading",
             activeRepoMatches: 0,
             archivedRepoMatches: 0,
             providers: null,
@@ -789,11 +789,52 @@ describe("a held pick as the machines answer it", () => {
     const vpsRow = rows.find((candidate) => candidate.environmentId === vps)!;
     expect(studioRow.autoClone).toEqual(autoCloneOption);
     expect(studioRow.projectSelectionRequired).toBe(false);
-    expect(boxRow.autoClone).toMatchObject({
-      repository: "acme/app",
-      displayPath: "~/mTalk/github.com/acme/app",
+    // Unlinked row stays checking (never guessing a local clone path) while target preview loads.
+    expect(boxRow.autoClone).toBeUndefined();
+    expect(boxRow.projectSelectionRequired).toBe(true);
+    expect(boxRow.reason).toBe("Checking Box…");
+    // Unlinked row with missing/failed preview never guesses a clone path either.
+    const withMissingPreview = machinePickRows({
+      source: {
+        environmentId: laptop,
+        label: "Laptop",
+        machine: "laptop",
+        movesWithMessage: true,
+        handoffAutoClone: true,
+      },
+      linked: [],
+      unlinked: [{ environmentId: box, label: "Box", machine: "server", blocked: null }],
+      machines: new Map([
+        [laptop, "laptop"],
+        [box, "server"],
+      ]),
+      connected: new Map([
+        [
+          box,
+          {
+            movesWithMessage: true,
+            handoffAutoClone: true,
+            autoClonePreview: null,
+            activeRepoMatches: 0,
+            archivedRepoMatches: 0,
+            providers: null,
+          },
+        ],
+      ]),
+      transferKind: "packable_git",
+      sourceRepo: {
+        repository: "acme/app",
+        remoteUrl: "https://github.com/acme/app.git",
+        title: "app",
+      },
+      canAutoClone: true,
+      provider: { instanceId: ProviderInstanceId.make("codex"), label: "Codex" },
     });
-    // When target supplies an authoritative Fleet preview, unlinked row uses it over local defaults.
+    expect(withMissingPreview.find((c) => c.environmentId === box)?.autoClone).toBeUndefined();
+    expect(withMissingPreview.find((c) => c.environmentId === box)?.projectSelectionRequired).toBe(
+      true,
+    );
+    // When target supplies an authoritative Fleet preview, unlinked row offers auto-clone.
     const withFleetPreview = machinePickRows({
       source: {
         environmentId: laptop,
@@ -833,11 +874,13 @@ describe("a held pick as the machines answer it", () => {
       canAutoClone: true,
       provider: { instanceId: ProviderInstanceId.make("codex"), label: "Codex" },
     });
-    expect(withFleetPreview.find((c) => c.environmentId === box)?.autoClone).toMatchObject({
+    const boxWithPreview = withFleetPreview.find((c) => c.environmentId === box)!;
+    expect(boxWithPreview.autoClone).toMatchObject({
       destinationPath: "/Volumes/Repos/app",
       displayPath: "/Volumes/Repos/app",
     });
-    expect(boxRow.projectSelectionRequired).toBe(false);
+    expect(boxWithPreview.projectSelectionRequired).toBe(false);
+    expect(boxWithPreview.reason).toBeNull();
     expect(vpsRow.autoClone).toBeUndefined();
     expect(vpsRow.projectSelectionRequired).toBe(true);
 

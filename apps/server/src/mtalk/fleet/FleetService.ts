@@ -1070,12 +1070,21 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       config: { ...config, defaultCloneRoot: yield* cloneRoot() },
     });
     const existingProjects = yield* projectStore.list().pipe(Effect.orElseSucceed(() => []));
+    let runningClonePath: string | undefined;
     const archivedMatches: Array<{
       readonly projectId: ProjectId;
       readonly workspaceRoot: string;
       readonly usable: boolean;
     }> = [];
     for (const project of existingProjects) {
+      const tracked = yield* cloneTracker.get(project.projectId);
+      if (
+        runningClonePath === undefined &&
+        tracked?.phase === "running" &&
+        normalizeRepoIdentifier(tracked.remoteUrl) === normalized
+      ) {
+        runningClonePath = tracked.destinationPath;
+      }
       if (project.archivedAt === null) continue;
       const identity: RepositoryIdentity | null = yield* repoResolver
         .resolve(project.workspaceRoot)
@@ -1090,11 +1099,12 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     }
     const singleArchived = archivedMatches.length === 1 ? archivedMatches[0] : undefined;
     const effectivePath =
-      singleArchived?.usable === true ? singleArchived.workspaceRoot : destinationPath;
+      runningClonePath ??
+      (singleArchived?.usable === true ? singleArchived.workspaceRoot : destinationPath);
     return {
       destinationPath: effectivePath,
       displayPath: shortenHomeDir(effectivePath),
-      ...(singleArchived === undefined
+      ...(runningClonePath !== undefined || singleArchived === undefined
         ? {}
         : {
             archivedProjectId: singleArchived.projectId,

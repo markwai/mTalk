@@ -30,7 +30,6 @@ import type * as Cause from "effect/Cause";
 import * as Result from "effect/Result";
 
 import { linkRequestFailureMessage } from "./linkRequest.ts";
-import { getCloneDestinationPath, getCloneDirectoryPath } from "./operations/projects.ts";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -92,9 +91,7 @@ interface ConnectedMachineFacts {
   readonly movesWithMessage: boolean;
   readonly handoffNoProject?: boolean;
   readonly handoffAutoClone?: boolean;
-  readonly autoClonePreview?: FleetPreviewCloneResult | null;
-  readonly cloneBaseDirectory?: string;
-  readonly ghqCloneLayout?: boolean;
+  readonly autoClonePreview?: FleetPreviewCloneResult | "loading" | "failed" | null;
   readonly activeRepoMatches?: number;
   readonly archivedRepoMatches?: number;
   readonly providers: ReadonlyArray<{
@@ -363,7 +360,7 @@ export function machinePickRows(input: {
       const isNonGit = input.transferKind === "non_git" || input.transferKind === "unborn_git";
       const sourceSupportsAutoClone = input.source.handoffAutoClone === true;
       const targetSupportsAutoClone = targetFacts?.handoffAutoClone === true;
-      const unlinkedAutoClone: ThreadHandoffAutoCloneOption | undefined =
+      const unlinkedAutoCloneEligible =
         input.transferKind === "packable_git" &&
         sourceSupportsAutoClone &&
         targetSupportsAutoClone &&
@@ -371,40 +368,30 @@ export function machinePickRows(input: {
         input.sourceRepo !== undefined &&
         !input.sourceRepo.subdirectory &&
         (targetFacts?.activeRepoMatches ?? 0) === 0 &&
-        (targetFacts?.archivedRepoMatches ?? 0) <= 1
-          ? (() => {
-              const targetPreview = targetFacts?.autoClonePreview;
-              if (targetPreview != null) {
-                return {
-                  repository: input.sourceRepo.repository,
-                  remoteUrl: input.sourceRepo.remoteUrl,
-                  destinationPath: targetPreview.destinationPath,
-                  displayPath: targetPreview.displayPath,
-                  title: input.sourceRepo.title,
-                  ...(targetPreview.archivedHasUsableCheckout === true
-                    ? { restoredArchived: true as const }
-                    : {}),
-                };
-              }
-              const base = targetFacts?.cloneBaseDirectory?.trim() || "~/mTalk";
-              const relative = getCloneDirectoryPath(
-                input.sourceRepo.remoteUrl,
-                targetFacts?.ghqCloneLayout === true,
-                input.sourceRepo.repository,
-              );
-              const displayPath = getCloneDestinationPath(base, relative);
-              return {
-                repository: input.sourceRepo.repository,
-                remoteUrl: input.sourceRepo.remoteUrl,
-                destinationPath: displayPath,
-                displayPath,
-                title: input.sourceRepo.title,
-                ...(targetFacts?.archivedRepoMatches === 1
-                  ? { restoredArchived: true as const }
-                  : {}),
-              };
-            })()
+        (targetFacts?.archivedRepoMatches ?? 0) <= 1;
+      const targetPreview = targetFacts?.autoClonePreview;
+      // Never guess a clone folder locally; only offer auto-clone once the target's authoritative
+      // Fleet preview succeeds, and keep the row checking while that preview is in flight.
+      const unlinkedAutoClone: ThreadHandoffAutoCloneOption | undefined =
+        unlinkedAutoCloneEligible &&
+        input.sourceRepo !== undefined &&
+        targetPreview != null &&
+        typeof targetPreview === "object"
+          ? {
+              repository: input.sourceRepo.repository,
+              remoteUrl: input.sourceRepo.remoteUrl,
+              destinationPath: targetPreview.destinationPath,
+              displayPath: targetPreview.displayPath,
+              title: input.sourceRepo.title,
+              ...(targetPreview.archivedHasUsableCheckout === true
+                ? { restoredArchived: true as const }
+                : {}),
+            }
           : undefined;
+      const autoClonePreviewBlock =
+        unlinkedAutoCloneEligible && targetPreview === "loading"
+          ? resolve(msg`Checking ${{ machine: machine.label }}…`)
+          : null;
       const noProjectBlock =
         isScratch || isNonGit
           ? !sourceSupportsNoProject
@@ -424,7 +411,7 @@ export function machinePickRows(input: {
           noProjectBlock ??
           targetReason(machine, targetFacts?.movesWithMessage) ??
           (machine.blocked === null
-            ? null
+            ? autoClonePreviewBlock
             : linkBlockReason(
                 machine.blocked,
                 { source: input.source.label, machine: machine.label },

@@ -870,19 +870,21 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         .listPage({ cursor: input.cursor ?? 0, limit: input.limit ?? 20 })
         .pipe(Effect.mapError(unavailable));
       const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const clones = yield* ProjectCloneTracker.ProjectCloneTracker;
       const withSettings = yield* withSavedProjectSettings;
       return {
         ...page,
         projects: yield* Effect.forEach(page.projects, (project) =>
-          folders
-            .isScratchProject(project.id)
-            .pipe(
-              Effect.map((isScratch) =>
-                isScratch
-                  ? { ...withSettings(project), isScratch: true as const }
-                  : withSettings(project),
-              ),
-            ),
+          Effect.gen(function* () {
+            const isScratch = yield* folders.isScratchProject(project.id);
+            const tracked = yield* clones.get(project.id);
+            const cloning = tracked !== null && tracked.phase !== "done";
+            return {
+              ...withSettings(project),
+              ...(isScratch ? { isScratch: true as const } : {}),
+              ...(cloning ? { cloning: true as const } : {}),
+            };
+          }),
         ),
       };
     }),

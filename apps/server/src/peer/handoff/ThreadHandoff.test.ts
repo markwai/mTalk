@@ -282,6 +282,7 @@ const serveBox = (
   descriptor = box,
   scratch?: { readonly projectId: string; readonly root: string },
   fleetLayer?: Layer.Layer<FleetService.FleetService>,
+  cloneTrackerLayer?: Layer.Layer<ProjectCloneTracker.ProjectCloneTracker>,
 ) =>
   Effect.gen(function* () {
     const core = yield* Layer.mergeAll(
@@ -331,9 +332,10 @@ const serveBox = (
         }),
       ),
       Layer.provide(
-        Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
-          get: () => Effect.succeed(null),
-        }),
+        cloneTrackerLayer ??
+          Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+            get: () => Effect.succeed(null),
+          }),
       ),
       Layer.provide(layerFolders(scratch)),
       Layer.provide(unusedServices),
@@ -3103,6 +3105,7 @@ it.live(
         const cloneStarted = yield* Deferred.make<void>();
         const clonedProjectId = ProjectId.make("project:box-cloned");
         let ensureCalls = 0;
+        const pollFlags: Array<boolean | undefined> = [];
 
         const fleetLayer = Layer.mock(FleetService.FleetService)({
           previewCloneDestination: () =>
@@ -3113,6 +3116,7 @@ it.live(
           ensureRepo: (input) =>
             Effect.gen(function* () {
               ensureCalls += 1;
+              pollFlags.push(input.poll);
               if (ensureCalls === 1) {
                 yield* Deferred.succeed(cloneStarted, undefined);
                 return {
@@ -3215,6 +3219,122 @@ it.live(
         expect(
           yield* fileSystem.readFileString(path.join(boxThread.thread.worktreePath!, "dirty.txt")),
         ).toBe("wip\n");
+        expect(pollFlags.length).toBeGreaterThanOrEqual(2);
+        expect(pollFlags[0]).toBeUndefined();
+        expect(pollFlags.slice(1).every((flag) => flag === true)).toBe(true);
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live(
+  "joins an in-progress clone whose repository identity already resolved instead of failing at import",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root, laptopRepo, boxRepo } = yield* makeRepos;
+        const httpsRemote = "https://github.com/acme/joining.git";
+        yield* git(laptopRepo, ["remote", "set-url", "origin", httpsRemote]);
+        yield* git(boxRepo, ["remote", "set-url", "origin", httpsRemote]);
+
+        const runningProjectId = ProjectId.make("project:box-running-clone");
+        // Target already has an active project whose git identity resolved while clone is running.
+        const boxProjects: Array<Project> = [projectAt(runningProjectId, boxRepo)];
+        let cloneRunning = true;
+        const cloneJoined = yield* Deferred.make<void>();
+        const cloneCompleted = yield* Deferred.make<void>();
+
+        const cloneTrackerLayer = Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+          get: (id) =>
+            Effect.succeed(
+              id === runningProjectId && cloneRunning
+                ? {
+                    projectId: runningProjectId,
+                    remoteUrl: httpsRemote,
+                    destinationPath: boxRepo,
+                    repository: null,
+                    phase: "running" as const,
+                    stage: "receiving" as const,
+                    detail: null,
+                    percent: 50,
+                    startedAt: "2026-01-01T00:00:00.000Z",
+                    endedAt: null,
+                    error: null,
+                    sequence: 1,
+                  }
+                : null,
+            ),
+        });
+        const fleetLayer = Layer.mock(FleetService.FleetService)({
+          previewCloneDestination: () =>
+            Effect.succeed({
+              destinationPath: boxRepo,
+              displayPath: "~/mTalk/joining",
+            }),
+          ensureRepo: (input) =>
+            Effect.gen(function* () {
+              yield* Deferred.succeed(cloneJoined, undefined).pipe(Effect.ignore);
+              const done = yield* Deferred.isDone(cloneCompleted);
+              if (!done) {
+                return {
+                  status: "cloning" as const,
+                  repository: input.repository,
+                  projectId: runningProjectId,
+                  workspaceRoot: boxRepo,
+                  title: "joining",
+                };
+              }
+              cloneRunning = false;
+              return {
+                status: "already_present" as const,
+                repository: input.repository,
+                projectId: runningProjectId,
+                workspaceRoot: boxRepo,
+                title: "joining",
+              };
+            }),
+        });
+
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(
+          boxRepo,
+          path.join(root, "box-state"),
+          turns,
+          boxProjects,
+          box,
+          undefined,
+          fleetLayer,
+          cloneTrackerLayer,
+        );
+        const a = yield* makeLaptop(laptopRepo, turns);
+        yield* linkTo(a.links, b, "full-access");
+        yield* createThread(a, laptopRepo);
+
+        // Running clone must offer autoClone (not direct projectId) so handoff joins it.
+        const opts = yield* a.handoff.optionsWithContext(threadId, { canAutoClone: true });
+        expect(opts.options[0]?.projectId).toBeNull();
+        expect(opts.options[0]?.autoClone).toMatchObject({
+          repository: "acme/joining",
+          displayPath: "~/mTalk/joining",
+        });
+
+        const started = yield* a.handoff.start(
+          { threadId, environmentId: box.environmentId, autoClone: true },
+          { canAutoClone: true },
+        );
+        expect(started).toMatchObject({ state: "departing", phase: "cloning" });
+        yield* Deferred.await(cloneJoined);
+        yield* Deferred.succeed(cloneCompleted, undefined);
+
+        const landed = yield* until(
+          a.orchestrator,
+          threadId,
+          (projection) => projection.thread.handoff?.state === "departed",
+        );
+        if (landed.thread.handoff?.state !== "departed")
+          return yield* Effect.die("expected departed");
+        const boxThread = yield* b.orchestrator.getThreadProjection(landed.thread.handoff.threadId);
+        expect(boxThread.thread.projectId).toBe(runningProjectId);
       }),
     ).pipe(Effect.provide(layerTestHost)),
 );
@@ -3340,19 +3460,40 @@ it.live(
             .cancel({ threadId, handoffId: fencedHandoffId, keepMessage: true })
             .pipe(Effect.flip),
         ).toMatchObject({ reason: "refused" });
+        // Direct orchestrator dispatch of the message-preserving departing -> failed transition
+        // with rejectIfConfirmingImport: true must also be rejected while confirmingImport is set.
+        const fencedMessage = {
+          messageId: MessageId.make("message:fence-preserved"),
+          text: "Do not cancel during import.",
+          attachments: [],
+          modelSelection,
+        };
         expect(
           yield* a.orchestrator
             .dispatch({
               type: "thread.handoff.update",
-              commandId: CommandId.make("command:handoff:fence-direct-cancel"),
+              commandId: CommandId.make("command:handoff:fence-direct-keep-message-cancel"),
               threadId,
               expected: "departing",
               expectedHandoffId: fencedHandoffId,
               rejectIfConfirmingImport: true,
-              handoff: null,
+              handoff: {
+                state: "failed",
+                handoffId: fencedHandoffId,
+                environmentId: box.environmentId,
+                label: box.label,
+                message: fencedMessage,
+                lastError: "Move cancelled.",
+              },
             })
             .pipe(Effect.flip),
         ).toBeDefined();
+        const stillFenced = yield* a.orchestrator.getThreadProjection(threadId);
+        expect(stillFenced.thread.handoff).toMatchObject({
+          state: "departing",
+          handoffId: fencedHandoffId,
+          confirmingImport: true,
+        });
         yield* a.orchestrator.dispatch({
           type: "thread.handoff.update",
           commandId: CommandId.make("command:handoff:fence-reset"),

@@ -70,11 +70,17 @@ const ProjectListTool = Tool.make("t3_project_list", {
         ...Project.fields,
         /** The built-in "No project" project, where threads get their own folder. */
         isScratch: Schema.optionalKey(Schema.Literal(true)),
+        /** True while an unfinished repository clone is still tracked for this project. */
+        cloning: Schema.optionalKey(Schema.Literal(true)),
       }),
     ),
     nextCursor: Schema.NullOr(NonNegativeInt),
   }),
-  dependencies: [...shared.dependencies, ManagedProjectFolders.ManagedProjectFolders],
+  dependencies: [
+    ...shared.dependencies,
+    ManagedProjectFolders.ManagedProjectFolders,
+    ProjectCloneTracker.ProjectCloneTracker,
+  ],
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);

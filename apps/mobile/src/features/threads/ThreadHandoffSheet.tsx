@@ -91,7 +91,7 @@ export function ThreadHandoffSheet({ route }: StaticScreenProps<HandoffTarget>) 
   const options = targets.data?.options ?? [];
   const transferKind = targets.data?.transferKind;
   const chosen = options.find((option) => option.environmentId === picked);
-  const needsProject = chosen?.projectSelectionRequired === true;
+  const needsProject = chosen?.projectSelectionRequired === true && chosen.autoClone === undefined;
   const isConversationOnly =
     chosen?.conversationOnly === true ||
     transferKind === "non_git" ||

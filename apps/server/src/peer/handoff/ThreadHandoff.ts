@@ -591,6 +591,7 @@ const make = Effect.gen(function* () {
               | null
               | undefined;
             readonly isScratch?: true | undefined;
+            readonly cloning?: true | undefined;
             readonly archivedAt?: string | null | undefined;
           }
         >;
@@ -599,8 +600,12 @@ const make = Effect.gen(function* () {
         .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, { limit: 100, cursor })
         .pipe(Effect.mapError(fromRemote));
       for (const listed of page.projects) {
-        const { id, title, workspaceRoot, repositoryIdentity, isScratch, archivedAt } = listed;
+        const { id, title, workspaceRoot, repositoryIdentity, isScratch, cloning, archivedAt } =
+          listed;
         if (id === MTALK_APP_PROJECT_ID) continue;
+        // Skip unfinished clones even if their git remote already resolved, so handoff joins
+        // them through ensureRepo instead of failing at import while the clone is still running.
+        if (cloning === true) continue;
         const choice: ThreadHandoffProjectChoice = {
           id,
           title,
@@ -2148,18 +2153,7 @@ const make = Effect.gen(function* () {
       // and the user can immediately tap Retry move.
       const nextHandoff: OrchestrationV2ThreadHandoff | null =
         handoff.state === "departing" && input.keepMessage === true && handoff.message !== undefined
-          ? {
-              state: "failed",
-              handoffId: handoff.handoffId,
-              environmentId: handoff.environmentId,
-              label: handoff.label,
-              ...(handoff.projectId === undefined ? {} : { projectId: handoff.projectId }),
-              ...(handoff.scratch === true ? { scratch: true as const } : {}),
-              ...(handoff.conversationOnly === true ? { conversationOnly: true as const } : {}),
-              ...(handoff.autoClone === undefined ? {} : { autoClone: handoff.autoClone }),
-              message: handoff.message,
-              lastError: "Move cancelled.",
-            }
+          ? failedWith(handoff, "Move cancelled.")
           : null;
       yield* setHandoff(
         input.threadId,

@@ -69,7 +69,10 @@ export function FleetSettingsPanel() {
   const ensureRepo = useAtomCommand(mtalkFleetEnvironment.ensureRepo, { reportFailure: false });
 
   const [status, setStatus] = useState<FleetStatusResult | null>(null);
-  const [loadedEnvironmentId, setLoadedEnvironmentId] = useState<EnvironmentId | null>(null);
+  const [statusLoad, setStatusLoad] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly ok: boolean;
+  } | null>(null);
   const [repoList, setRepoList] = useState<FleetListReposResult | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -105,15 +108,22 @@ export function FleetSettingsPanel() {
           setDefaultCloneRoot(s.value.config.defaultCloneRoot);
           setCloneRootEdited(false);
           setSyncIntervalSec(String(s.value.config.syncIntervalSeconds));
+          setStatusLoad({ environmentId: activeEnvironmentId, ok: true });
         } else {
           setStatus(null);
+          setDefaultCloneRoot("");
           setCloneRootEdited(false);
+          setStatusLoad({ environmentId: activeEnvironmentId, ok: false });
         }
-        setLoadedEnvironmentId(activeEnvironmentId);
         if (r._tag === "Success") setRepoList(r.value);
       })
       .catch(() => {
-        if (!cancelled) setLoadedEnvironmentId(activeEnvironmentId);
+        if (!cancelled) {
+          setStatus(null);
+          setDefaultCloneRoot("");
+          setCloneRootEdited(false);
+          setStatusLoad({ environmentId: activeEnvironmentId, ok: false });
+        }
       });
     return () => {
       cancelled = true;
@@ -123,13 +133,14 @@ export function FleetSettingsPanel() {
   const triggerRefresh = () => setRefreshTick((tick) => tick + 1);
 
   if (!activeEnvironmentId) return null;
-  const loadingStatus = loadedEnvironmentId !== activeEnvironmentId;
-  const isSearchHost = !loadingStatus && status?.isSearchHost === true;
+  const statusReady = statusLoad?.environmentId === activeEnvironmentId && statusLoad.ok;
+  const configDisabled = !statusReady;
+  const isSearchHost = statusReady && status?.isSearchHost === true;
   const rawBaseDir = activeEnvironment?.serverConfig?.settings.addProjectBaseDirectory.trim() ?? "";
   const inheritedCloneRoot =
     rawBaseDir.length === 0
       ? "~/mTalk"
-      : rawBaseDir === "~" || rawBaseDir.startsWith("~/") || rawBaseDir.startsWith("/")
+      : rawBaseDir.startsWith("~") || rawBaseDir.startsWith("/") || rawBaseDir.startsWith(".")
         ? rawBaseDir
         : `~/${rawBaseDir}`;
 
@@ -383,15 +394,15 @@ export function FleetSettingsPanel() {
                 id="fleet-default-clone-root"
                 aria-describedby="fleet-default-clone-root-hint"
                 size="sm"
-                disabled={loadingStatus}
-                value={defaultCloneRoot}
+                disabled={configDisabled}
+                value={statusReady ? defaultCloneRoot : ""}
                 onChange={(e) => {
                   setDefaultCloneRoot(e.target.value);
                   setCloneRootEdited(true);
                 }}
                 placeholder={inheritedCloneRoot}
               />
-              {!loadingStatus && defaultCloneRoot.trim() !== inheritedCloneRoot ? (
+              {statusReady && defaultCloneRoot.trim() !== inheritedCloneRoot ? (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -466,7 +477,7 @@ export function FleetSettingsPanel() {
           </div>
           <Button
             size="sm"
-            disabled={saving || loadingStatus}
+            disabled={saving || configDisabled}
             onClick={() => void handleSaveConfig()}
           >
             {saving ? gt`Saving…` : gt`Save Fleet Config`}

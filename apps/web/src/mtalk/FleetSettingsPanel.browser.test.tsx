@@ -12,6 +12,7 @@ const fixture = vi.hoisted(() => ({
   route: {} as unknown,
   repos: [] as Array<string>,
   failSyncOn: null as string | null,
+  failStatus: false,
   failUpdateConfig: false,
   calls: [] as Array<{ command: string; value: { environmentId: string } }>,
   toasts: [] as Array<{ type: string; title: string; description?: string }>,
@@ -85,7 +86,27 @@ vi.mock(import("../state/use-atom-command"), async () => ({
           value: { indexedLocalThreads: 3, indexedLocalItems: 9, syncedPeers: 2, failedPeers: 0 },
         };
       }
-      if (command === "status") return { _tag: "Failure", cause: new Error("unused") };
+      if (command === "status") {
+        if (fixture.failStatus) return { _tag: "Failure", cause: new Error("status failed") };
+        return {
+          _tag: "Success",
+          value: {
+            environmentId: value.environmentId,
+            label: value.environmentId,
+            isSearchHost: false,
+            dbBytes: 1024,
+            totalThreads: 3,
+            totalItems: 9,
+            totalRepos: fixture.repos.length,
+            config: {
+              maxMirrorBytes: 100 * 1024 * 1024,
+              defaultCloneRoot: "~/mTalk",
+              syncIntervalSeconds: 60,
+            },
+            peers: [],
+          },
+        };
+      }
       if (command === "update-config" && fixture.failUpdateConfig) {
         return { _tag: "Failure", cause: Cause.fail(new Error("Expected string")) };
       }
@@ -106,6 +127,7 @@ function reset(route: unknown) {
   fixture.route = route;
   fixture.repos = [];
   fixture.failSyncOn = null;
+  fixture.failStatus = false;
   fixture.failUpdateConfig = false;
   fixture.calls.length = 0;
   fixture.toasts.length = 0;
@@ -201,4 +223,15 @@ it("reports a rejected save instead of claiming the settings were saved", async 
     description: "Expected string",
   });
   expect(fixture.toasts.some((toast) => toast.title === "Fleet settings saved")).toBe(false);
+});
+
+it("keeps clone folder controls disabled and empty when status loading fails", async () => {
+  reset(hostRoute);
+  fixture.failStatus = true;
+  await using _screen = await mount();
+  const input = page.getByRole("textbox", { name: "Default Clone Root" });
+  const saveButton = page.getByRole("button", { name: "Save Fleet Config", exact: true });
+  await expect.element(input).toBeDisabled();
+  await expect.element(input).toHaveValue("");
+  await expect.element(saveButton).toBeDisabled();
 });

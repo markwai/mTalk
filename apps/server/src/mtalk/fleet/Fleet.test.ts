@@ -3023,11 +3023,14 @@ it.effect(
   () =>
     withServices(
       Effect.gen(function* () {
-        const ensuredCalls: Array<string> = [];
+        const ensuredCalls: Array<{
+          readonly remoteUrl: string;
+          readonly poll?: boolean | undefined;
+        }> = [];
         const fleetMock = Layer.mock(FleetService.FleetService)({
           ensureRepo: (input) =>
             Effect.sync(() => {
-              ensuredCalls.push(input.remoteUrl ?? "");
+              ensuredCalls.push({ remoteUrl: input.remoteUrl ?? "", poll: input.poll });
               return {
                 status: "cloning" as const,
                 repository: input.repository,
@@ -3042,6 +3045,7 @@ it.effect(
             | { readonly linked?: boolean; readonly access: "full-access" | "approval-required" }
             | undefined,
           remoteUrl: string,
+          poll?: boolean,
         ) =>
           Effect.gen(function* () {
             const scopeLayer = Layer.succeed(McpInvocationContext.McpInvocationContext, {
@@ -3076,6 +3080,7 @@ it.effect(
               .handle("mtalk_handoff_ensure_repo", {
                 repository: "acme/app",
                 remoteUrl,
+                ...(poll === undefined ? {} : { poll }),
               })
               .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(deps));
             return result.at(-1)?.result;
@@ -3111,11 +3116,21 @@ it.effect(
           });
         }
         expect(ensuredCalls).toEqual([]);
-        // Valid HTTPS URL succeeds over full-access link
+        // Valid HTTPS URL succeeds over full-access link and forwards poll flag
         expect(
           yield* callAs({ linked: true, access: "full-access" }, "https://github.com/acme/app.git"),
         ).toMatchObject({ status: "cloning", repository: "acme/app" });
-        expect(ensuredCalls).toEqual(["https://github.com/acme/app.git"]);
+        expect(
+          yield* callAs(
+            { linked: true, access: "full-access" },
+            "https://github.com/acme/app.git",
+            true,
+          ),
+        ).toMatchObject({ status: "cloning", repository: "acme/app" });
+        expect(ensuredCalls).toEqual([
+          { remoteUrl: "https://github.com/acme/app.git", poll: undefined },
+          { remoteUrl: "https://github.com/acme/app.git", poll: true },
+        ]);
 
         // mtalk_handoff_preview_clone also rejects unlinked callers at handler level.
         const unlinkedDeps = Layer.mergeAll(

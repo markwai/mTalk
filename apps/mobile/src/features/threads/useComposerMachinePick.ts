@@ -191,11 +191,17 @@ export function useComposerMachinePick(input: {
     .map((machine) => machine.environmentId);
   const lists = useAtomValue(peerLinkListsAtom(listed.join("\n")));
   const sourceRepo = linkedQuery.data?.sourceRepo;
+  const linkedEnvironmentIds = new Set(
+    (linkedQuery.data?.options ?? []).map((option) => option.environmentId),
+  );
+  // Only unlinked targets need a direct preview RPC; linked targets already return authoritative
+  // autoClone metadata from threadHandoffOptions.
   const previewIds =
     asking && sourceRepo !== undefined && !sourceRepo.subdirectory
       ? candidates
           .filter(
             (machine) =>
+              !linkedEnvironmentIds.has(machine.environmentId) &&
               environments.find((env) => env.environmentId === machine.environmentId)?.serverConfig
                 ?.environment.capabilities.threadHandoffAutoClone === true,
           )
@@ -212,8 +218,11 @@ export function useComposerMachinePick(input: {
   const clonePreviews = useAtomValue(fleetClonePreviewsAtom(previewKey));
   const clonePreviewFor = (environmentId: EnvironmentId) => {
     const idx = previewIds.indexOf(environmentId);
-    const entry = idx < 0 ? undefined : clonePreviews[idx];
-    return entry !== undefined && entry._tag === "Success" ? entry.value : null;
+    if (idx < 0) return null;
+    const entry = clonePreviews[idx];
+    if (entry === undefined || entry._tag === "Initial") return "loading" as const;
+    if (entry._tag === "Success") return entry.value;
+    return "failed" as const;
   };
   const linkBack = (environmentId: EnvironmentId) => {
     const list = lists[listed.indexOf(environmentId)];
@@ -267,10 +276,6 @@ export function useComposerMachinePick(input: {
             handoffAutoClone:
               environment.serverConfig?.environment.capabilities.threadHandoffAutoClone === true,
             autoClonePreview: clonePreviewFor(environment.environmentId),
-            ...(config?.settings.addProjectBaseDirectory === undefined
-              ? {}
-              : { cloneBaseDirectory: config.settings.addProjectBaseDirectory }),
-            ghqCloneLayout: config?.settings.ghqCloneLayout === true,
             activeRepoMatches,
             archivedRepoMatches,
             providers: config?.providers ?? null,
