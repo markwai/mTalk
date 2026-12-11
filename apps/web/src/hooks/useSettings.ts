@@ -32,6 +32,7 @@ import {
   supportsSharedSettingsSync,
 } from "@t3tools/client-runtime/state/shared-settings";
 import { ensureLocalApi } from "~/localApi";
+import { stripLocallyOverriddenKeys } from "../mtalk/settings/fleetSettingsStore";
 import { isSidebarArtworkEnabled } from "../components/SidebarStageBackdrop";
 import { subscribeBrowserClientSettingsWrites } from "~/clientPersistenceStorage";
 import {
@@ -701,12 +702,23 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
         const deniedLabels: string[] = [];
         for (const targetId of targets) {
           const target = environments.find((candidate) => candidate.environmentId === targetId);
-          const targetPatch = filterSharedServerPatch(
-            sharedPatch,
-            target?.serverConfig?.settings,
-            sourceSettings,
-            targetId === environmentId,
-          );
+          const targetPatch =
+            targetId === environmentId
+              ? filterSharedServerPatch(
+                  sharedPatch,
+                  target?.serverConfig?.settings,
+                  sourceSettings,
+                  true,
+                )
+              : stripLocallyOverriddenKeys(
+                  targetId,
+                  filterSharedServerPatch(
+                    sharedPatch,
+                    target?.serverConfig?.settings,
+                    sourceSettings,
+                    false,
+                  ),
+                );
           if (Object.keys(targetPatch).length === 0) continue;
           const session = appAtomRegistry.get(environmentSession.sessionStateAtom(targetId));
           if (

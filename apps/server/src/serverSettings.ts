@@ -356,6 +356,22 @@ function ensureProviderInstanceMutationAllowed(
   return Effect.void;
 }
 
+export interface PersistedSettingsWrite {
+  readonly previous: ServerSettings;
+  readonly next: ServerSettings;
+  readonly patch: ServerSettingsPatch;
+  readonly source: "local" | "fleet";
+}
+
+export type RawPersistedSettingsRead =
+  | { readonly status: "missing" }
+  | {
+      readonly status: "ok";
+      readonly rawKeys: ReadonlySet<string>;
+      readonly settings: ServerSettings;
+    }
+  | { readonly status: "error"; readonly reason: string };
+
 export class ServerSettingsService extends Context.Service<
   ServerSettingsService,
   {
@@ -369,6 +385,11 @@ export class ServerSettingsService extends Context.Service<
     readonly getSettings: Effect.Effect<ServerSettings, ServerSettingsError>;
 
     readonly updateSettings: (
+      patch: ServerSettingsPatch,
+    ) => Effect.Effect<ServerSettings, ServerSettingsError>;
+
+    /** Applies a fleet-sourced patch without re-emitting it as a local edit. */
+    readonly updateSettingsFromFleet?: (
       patch: ServerSettingsPatch,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
@@ -392,6 +413,13 @@ export class ServerSettingsService extends Context.Service<
 
     /** Subscribe before reading a snapshot to retain changes before lazy stream startup. */
     readonly subscribeChanges: Effect.Effect<Stream.Stream<ServerSettings>, never, Scope.Scope>;
+
+    /** Fires once per committed persisted settings write with raw pre/post snapshots and origin. */
+    readonly subscribePersistedWrites?: Effect.Effect<
+      Stream.Stream<PersistedSettingsWrite>,
+      never,
+      Scope.Scope
+    >;
   }
 >()("t3/serverSettings/ServerSettingsService") {
   static readonly layerTest = (
@@ -417,19 +445,28 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
       : {}),
   });
   const currentSettingsRef = yield* Ref.make<ServerSettings>(initialSettings);
+  const persistedWritesPubSub = yield* PubSub.unbounded<PersistedSettingsWrite>();
   const writeSemaphore = yield* Semaphore.make(1);
   const getSettings = Ref.get(currentSettingsRef).pipe(Effect.map(resolveTextGenerationProvider));
 
   const updateTestSettings = (
+    patch: ServerSettingsPatch,
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
+    source: "local" | "fleet" = "local",
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
-      Ref.get(currentSettingsRef).pipe(
-        Effect.flatMap(update),
-        Effect.flatMap(normalizeServerSettings),
-        Effect.tap((nextSettings) => Ref.set(currentSettingsRef, nextSettings)),
-        Effect.map(resolveTextGenerationProvider),
-      ),
+      Effect.gen(function* () {
+        const previous = yield* Ref.get(currentSettingsRef);
+        const nextSettings = yield* update(previous).pipe(Effect.flatMap(normalizeServerSettings));
+        yield* Ref.set(currentSettingsRef, nextSettings);
+        yield* PubSub.publish(persistedWritesPubSub, {
+          previous,
+          next: nextSettings,
+          patch,
+          source,
+        }).pipe(Effect.asVoid);
+        return resolveTextGenerationProvider(nextSettings);
+      }),
     );
 
   return {
@@ -438,25 +475,48 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     ready: Effect.void,
     getSettings,
     updateSettings: (patch) =>
-      updateTestSettings((currentSettings) =>
-        Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
+      updateTestSettings(
+        patch,
+        (currentSettings) => Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
+        "local",
+      ),
+    updateSettingsFromFleet: (patch) =>
+      updateTestSettings(
+        patch,
+        (currentSettings) => Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
+        "fleet",
       ),
     updateProviderInstance: (mutation, patch = {}) =>
-      updateTestSettings((currentSettings) =>
-        Effect.gen(function* () {
-          yield* ensureProviderInstanceMutationAllowed(currentSettings, mutation, "test settings");
-          const patched = applyServerSettingsPatch(currentSettings, patch);
-          return applyProviderInstanceMutation(patched, mutation);
-        }),
+      updateTestSettings(
+        patch,
+        (currentSettings) =>
+          Effect.gen(function* () {
+            yield* ensureProviderInstanceMutationAllowed(
+              currentSettings,
+              mutation,
+              "test settings",
+            );
+            const patched = applyServerSettingsPatch(currentSettings, patch);
+            return applyProviderInstanceMutation(patched, mutation);
+          }),
+        "local",
       ),
     updateProjectMcpServer: (projectId, name, server) =>
-      updateTestSettings((currentSettings) =>
-        Effect.succeed(setProjectMcpServer(currentSettings, projectId, name, server)),
+      updateTestSettings(
+        {},
+        (currentSettings) =>
+          Effect.succeed(setProjectMcpServer(currentSettings, projectId, name, server)),
+        "local",
       ),
     withSettingsSnapshot: (use) =>
       writeSemaphore.withPermits(1)(getSettings.pipe(Effect.flatMap(use))),
     streamChanges: Stream.empty,
     subscribeChanges: Effect.succeed(Stream.empty),
+    get subscribePersistedWrites() {
+      return PubSub.subscribe(persistedWritesPubSub).pipe(
+        Effect.map((subscription) => Stream.fromSubscription(subscription)),
+      );
+    },
   } satisfies ServerSettingsService["Service"];
 });
 
@@ -511,6 +571,71 @@ export const readServerSettingsFromDisk = Effect.gen(function* () {
     Option.isNone(raw) ? managed.defaults : decodeSettingsFile(raw.value, managed).settings,
   );
 }).pipe(Effect.withSpan("ServerSettings.readServerSettingsFromDisk"));
+
+/**
+ * Reads the raw persisted `settings.json` on disk without overlaying managed-policy defaults or
+ * locks, distinguishing missing files from I/O or parse errors.
+ */
+export const readRawPersistedSettings = Effect.gen(function* () {
+  const { settingsPath } = yield* ServerConfig.ServerConfig;
+  const fs = yield* FileSystem.FileSystem;
+  const existsResult = yield* fs.exists(settingsPath).pipe(Effect.result);
+  if (existsResult._tag === "Failure") {
+    return {
+      status: "error" as const,
+      reason:
+        existsResult.failure instanceof Error
+          ? existsResult.failure.message
+          : String(existsResult.failure),
+    } satisfies RawPersistedSettingsRead;
+  }
+  if (!existsResult.success) {
+    return { status: "missing" as const } satisfies RawPersistedSettingsRead;
+  }
+  const contentResult = yield* fs.readFileString(settingsPath).pipe(Effect.result);
+  if (contentResult._tag === "Failure") {
+    return {
+      status: "error" as const,
+      reason:
+        contentResult.failure instanceof Error
+          ? contentResult.failure.message
+          : String(contentResult.failure),
+    } satisfies RawPersistedSettingsRead;
+  }
+  const parsedExit = decodeSettingsFileJsonExit(contentResult.success);
+  if (Exit.isFailure(parsedExit)) {
+    const squashed = Cause.squash(parsedExit.cause);
+    return {
+      status: "error" as const,
+      reason: squashed instanceof Error ? squashed.message : String(squashed),
+    } satisfies RawPersistedSettingsRead;
+  }
+  const parsed = parsedExit.value;
+  if (!Predicate.isObject(parsed) || Array.isArray(parsed)) {
+    return {
+      status: "error" as const,
+      reason: "settings.json must be a JSON object.",
+    } satisfies RawPersistedSettingsRead;
+  }
+  const normalizedInput = readInstanceBinaryPaths(readMcpServerSnippets(parsed));
+  const decodedExit = decodePersistedServerSettingsExit(normalizedInput);
+  if (Exit.isFailure(decodedExit)) {
+    const squashed = Cause.squash(decodedExit.cause);
+    return {
+      status: "error" as const,
+      reason: squashed instanceof Error ? squashed.message : String(squashed),
+    } satisfies RawPersistedSettingsRead;
+  }
+  const settings = withIdleCompaction(
+    normalizeProviderInstances(decodedExit.value),
+    globalIdleCompaction(decodedExit.value),
+  );
+  return {
+    status: "ok" as const,
+    rawKeys: new Set(Object.keys(parsed)),
+    settings,
+  } satisfies RawPersistedSettingsRead;
+}).pipe(Effect.withSpan("ServerSettings.readRawPersistedSettings"));
 
 /** Why the server rejects the settings file on disk and runs on defaults, if it does. */
 export const readServerSettingsFileFailure = Effect.gen(function* () {
@@ -960,6 +1085,7 @@ const make = Effect.gen(function* () {
   const writeSemaphore = yield* Semaphore.make(1);
   const cacheKey = "settings" as const;
   const changesPubSub = yield* PubSub.unbounded<ServerSettings>();
+  const persistedWritesPubSub = yield* PubSub.unbounded<PersistedSettingsWrite>();
   const startedRef = yield* Ref.make(false);
   const startedDeferred = yield* Deferred.make<void, ServerSettingsError>();
   const watcherScope = yield* Scope.make("sequential");
@@ -1507,6 +1633,7 @@ const make = Effect.gen(function* () {
   const updateAndPersistSettings = (
     patch: ServerSettingsPatch,
     update: (current: ServerSettings) => Effect.Effect<ServerSettings, ServerSettingsError>,
+    source: "local" | "fleet" = "local",
   ): Effect.Effect<ServerSettings, ServerSettingsError> =>
     writeSemaphore.withPermits(1)(
       Effect.gen(function* () {
@@ -1584,6 +1711,12 @@ const make = Effect.gen(function* () {
           }).pipe(Effect.ensuring(bumpSecretWriteGeneration)),
         );
         yield* emitChange(resolved);
+        yield* PubSub.publish(persistedWritesPubSub, {
+          previous: current,
+          next,
+          patch,
+          source,
+        }).pipe(Effect.asVoid);
         return resolved;
       }),
     );
@@ -1746,10 +1879,22 @@ const make = Effect.gen(function* () {
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
     updateSettings: (patch) =>
-      updateAndPersistSettings(patch, (current) =>
-        ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
-          Effect.as(applyServerSettingsPatch(current, patch)),
-        ),
+      updateAndPersistSettings(
+        patch,
+        (current) =>
+          ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
+            Effect.as(applyServerSettingsPatch(current, patch)),
+          ),
+        "local",
+      ),
+    updateSettingsFromFleet: (patch) =>
+      updateAndPersistSettings(
+        patch,
+        (current) =>
+          ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(
+            Effect.as(applyServerSettingsPatch(current, patch)),
+          ),
+        "fleet",
       ),
     updateProviderInstance: (mutation, patch = {}) =>
       updateAndPersistSettings(patch, (current) =>
@@ -1770,6 +1915,11 @@ const make = Effect.gen(function* () {
     },
     get subscribeChanges() {
       return PubSub.subscribe(changesPubSub).pipe(
+        Effect.map((subscription) => Stream.fromSubscription(subscription)),
+      );
+    },
+    get subscribePersistedWrites() {
+      return PubSub.subscribe(persistedWritesPubSub).pipe(
         Effect.map((subscription) => Stream.fromSubscription(subscription)),
       );
     },

@@ -28,6 +28,10 @@
       "types": "./src/mtalk/hubRouting.ts",
       "import": "./src/mtalk/hubRouting.ts"
     },
+    "./mtalk/fleetSettings": {
+      "types": "./src/mtalk/fleetSettings.ts",
+      "import": "./src/mtalk/fleetSettings.ts"
+    },
     "./png": {
       "types": "./src/png.ts",
       "import": "./src/png.ts"

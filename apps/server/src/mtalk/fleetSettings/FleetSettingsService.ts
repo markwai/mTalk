@@ -1,0 +1,1095 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Local state dir resolution and atomic JSON persistence in ~/.mtalk/userdata/.
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Path helpers for local state dir and state file.
+import * as NodePath from "node:path";
+
+import {
+  DEFAULT_SERVER_SETTINGS,
+  FLEET_SERVER_SETTING_ENTRY_KEYS,
+  FleetSettingsError,
+  MTALK_FLEET_SETTINGS_POKE_ROUTE,
+  type FleetServerSettingEntryKey,
+  type FleetSettingEntry,
+  type FleetSettingKeyState,
+  type FleetSettingsJoinConflict,
+  type FleetSettingsResetInput,
+  type FleetSettingsResolveJoinInput,
+  type FleetSettingsSetOverrideInput,
+  type FleetSettingsSnapshot,
+  type MtalkPublishedEnvironment,
+  type ServerSettingsPatch,
+} from "@t3tools/contracts";
+import {
+  buildPatchForFleetEntry,
+  compareFleetEntries,
+  computeFirstJoinPlan,
+  decodeFleetEntryValue,
+  detectChangedFleetEntries,
+  extractFleetEntryValue,
+  isFleetEntryManagedLocked,
+  isFleetServerSettingEntryKey,
+  isProviderScopedEntryCompatible,
+  mintFleetRevisionTimestamp,
+  resolveSelectionDriver,
+  sameFleetJsonValue,
+} from "@t3tools/shared/mtalk/fleetSettings";
+import { isRedirectResponse, sortPublishedEndpoints } from "@t3tools/shared/mtalk/githubApp";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+
+import * as HostPowerMonitor from "../../background/HostPowerMonitor.ts";
+import * as ServerConfig from "../../config.ts";
+import * as ServerSettingsModule from "../../serverSettings.ts";
+import * as FleetProfileService from "../remote/FleetProfileService.ts";
+import {
+  readFleetSettingsFile,
+  saveFleetSettingsFile,
+  type FleetSettingsFileRead,
+  type FleetSettingsFileWriteResult,
+  type FleetSettingsRepo,
+} from "./fleetSettingsFile.ts";
+
+const LOCAL_STATE_FILENAME = "mtalk-fleet-settings.json";
+const DEFAULT_FLUSH_DEBOUNCE_MS = 2_500;
+const PEER_POKE_TIMEOUT_MS = 4_000;
+
+interface PersistedFleetSettingsState {
+  readonly version: 1;
+  readonly repoFullName: string | null;
+  readonly joinedRepoFullName: string | null;
+  readonly remoteSha: string | null;
+  readonly lastSyncedAt: string | null;
+  readonly remoteServerEntries: Record<string, FleetSettingEntry>;
+  readonly localOverrides: FleetServerSettingEntryKey[];
+  readonly pendingWrites: Record<string, FleetSettingEntry>;
+  readonly joinConflicts: FleetSettingsJoinConflict[];
+}
+
+function defaultStateDir(): string {
+  return NodePath.resolve(NodeOS.homedir(), ".mtalk", "userdata");
+}
+
+export function isFleetSettingsDevIsolatedServer(
+  config: Option.Option<ServerConfig.ServerConfig["Service"]>,
+): boolean {
+  if (process.env.MTALK_FLEET_SETTINGS_ALLOW_DEV === "1") return false;
+  if (Option.isNone(config)) return true;
+  if (config.value.devUrl !== undefined) return true;
+  return NodePath.resolve(config.value.stateDir) !== defaultStateDir();
+}
+
+function emptyPersistedState(): PersistedFleetSettingsState {
+  return {
+    version: 1,
+    repoFullName: null,
+    joinedRepoFullName: null,
+    remoteSha: null,
+    lastSyncedAt: null,
+    remoteServerEntries: {},
+    localOverrides: [],
+    pendingWrites: {},
+    joinConflicts: [],
+  };
+}
+
+function readLocalStateSync(filePath: string): PersistedFleetSettingsState {
+  try {
+    if (!NodeFS.existsSync(filePath)) return emptyPersistedState();
+    const raw = JSON.parse(
+      NodeFS.readFileSync(filePath, "utf8"),
+    ) as Partial<PersistedFleetSettingsState>;
+    if (raw.version !== 1) return emptyPersistedState();
+    const localOverrides = Array.isArray(raw.localOverrides)
+      ? raw.localOverrides.filter(
+          (k): k is FleetServerSettingEntryKey =>
+            typeof k === "string" && isFleetServerSettingEntryKey(k),
+        )
+      : [];
+    const filterEntries = (input: unknown): Record<string, FleetSettingEntry> => {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+      const out: Record<string, FleetSettingEntry> = {};
+      for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+        if (
+          v &&
+          typeof v === "object" &&
+          !Array.isArray(v) &&
+          typeof (v as { updatedAt?: unknown }).updatedAt === "string" &&
+          Number.isFinite(Date.parse((v as { updatedAt: string }).updatedAt)) &&
+          typeof (v as { by?: unknown }).by === "string" &&
+          (v as { by: string }).by.trim().length > 0
+        ) {
+          out[k] = v as FleetSettingEntry;
+        }
+      }
+      return out;
+    };
+    const joinConflicts = Array.isArray(raw.joinConflicts)
+      ? raw.joinConflicts.filter(
+          (c): c is FleetSettingsJoinConflict =>
+            Boolean(c) &&
+            typeof c === "object" &&
+            typeof c.entryKey === "string" &&
+            isFleetServerSettingEntryKey(c.entryKey) &&
+            typeof c.destructive === "boolean",
+        )
+      : [];
+    return {
+      version: 1,
+      repoFullName: typeof raw.repoFullName === "string" ? raw.repoFullName : null,
+      joinedRepoFullName:
+        typeof raw.joinedRepoFullName === "string" ? raw.joinedRepoFullName : null,
+      remoteSha: typeof raw.remoteSha === "string" ? raw.remoteSha : null,
+      lastSyncedAt: typeof raw.lastSyncedAt === "string" ? raw.lastSyncedAt : null,
+      remoteServerEntries: filterEntries(raw.remoteServerEntries),
+      localOverrides: [...new Set(localOverrides)],
+      pendingWrites: filterEntries(raw.pendingWrites),
+      joinConflicts,
+    };
+  } catch {
+    return emptyPersistedState();
+  }
+}
+
+function writeLocalStateAtomicallySync(
+  filePath: string,
+  state: PersistedFleetSettingsState,
+  nowMs: number,
+): void {
+  const dir = NodePath.dirname(filePath);
+  NodeFS.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${nowMs}.tmp`;
+  NodeFS.writeFileSync(tmpPath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+  NodeFS.renameSync(tmpPath, filePath);
+}
+
+async function postPeerPoke(url: string, token: string, sha: string | null): Promise<boolean> {
+  // @effect-diagnostics-next-line globalFetch:off -- Peer poke uses manual-redirect fetch with short AbortSignal timeout.
+  const response = await fetch(`${url.replace(/\/+$/, "")}${MTALK_FLEET_SETTINGS_POKE_ROUTE}`, {
+    method: "POST",
+    redirect: "manual",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ sha }),
+    signal: AbortSignal.timeout(PEER_POKE_TIMEOUT_MS),
+  });
+  return !isRedirectResponse(response) && response.ok;
+}
+
+export interface FleetSettingsServiceDeps {
+  readonly readRemoteFile?: (repo: FleetSettingsRepo) => Promise<FleetSettingsFileRead>;
+  readonly saveRemoteFile?: (
+    repo: FleetSettingsRepo,
+    pending: Readonly<Record<string, FleetSettingEntry>>,
+    options?: { readonly seedOnlyIfMissing?: boolean },
+  ) => Promise<FleetSettingsFileWriteResult>;
+  readonly pokePeer?: (input: {
+    readonly peer: MtalkPublishedEnvironment;
+    readonly sha: string | null;
+  }) => Effect.Effect<void>;
+  readonly readRawPersisted?: () => Effect.Effect<ServerSettingsModule.RawPersistedSettingsRead>;
+  readonly flushDebounceMs?: number;
+  readonly stateFilePath?: string;
+  readonly devServerBlockedOverride?: boolean;
+  readonly skipStartupSync?: boolean;
+}
+
+export interface FleetSettingsServiceShape {
+  readonly getSnapshot: () => Effect.Effect<FleetSettingsSnapshot, FleetSettingsError>;
+  readonly syncNow: () => Effect.Effect<FleetSettingsSnapshot, FleetSettingsError>;
+  readonly setOverride: (
+    input: FleetSettingsSetOverrideInput,
+  ) => Effect.Effect<FleetSettingsSnapshot, FleetSettingsError>;
+  readonly reset: (
+    input: FleetSettingsResetInput,
+  ) => Effect.Effect<FleetSettingsSnapshot, FleetSettingsError>;
+  readonly resolveJoin: (
+    input: FleetSettingsResolveJoinInput,
+  ) => Effect.Effect<FleetSettingsSnapshot, FleetSettingsError>;
+  readonly handlePoke: (input: { readonly sha?: string | null }) => Effect.Effect<void>;
+  readonly isKeyLocallyOverridden: (entryKey: FleetServerSettingEntryKey) => Effect.Effect<boolean>;
+  readonly snapshotChanges: Stream.Stream<FleetSettingsSnapshot>;
+}
+
+export class FleetSettingsService extends Context.Service<
+  FleetSettingsService,
+  FleetSettingsServiceShape
+>()("t3/mtalk/fleetSettings/FleetSettingsService") {}
+
+export const make = Effect.fn("FleetSettingsService.make")(function* (
+  deps: FleetSettingsServiceDeps = {},
+) {
+  const serverConfigOpt = yield* Effect.serviceOption(ServerConfig.ServerConfig);
+  const fsOpt = yield* Effect.serviceOption(FileSystem.FileSystem);
+  const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+  const profileOpt = yield* Effect.serviceOption(FleetProfileService.FleetProfileService);
+  const powerMonitorOpt = yield* Effect.serviceOption(HostPowerMonitor.HostPowerMonitor);
+
+  const devServerBlocked =
+    deps.devServerBlockedOverride ?? isFleetSettingsDevIsolatedServer(serverConfigOpt);
+  const stateFilePath =
+    deps.stateFilePath ??
+    NodePath.join(
+      Option.isSome(serverConfigOpt) ? serverConfigOpt.value.stateDir : defaultStateDir(),
+      LOCAL_STATE_FILENAME,
+    );
+  const flushDebounceMs = deps.flushDebounceMs ?? DEFAULT_FLUSH_DEBOUNCE_MS;
+  const readRemote = deps.readRemoteFile ?? ((repo) => readFleetSettingsFile(repo));
+  const saveRemote =
+    deps.saveRemoteFile ??
+    ((repo, pending, options) => saveFleetSettingsFile(repo, pending, options));
+
+  const readRawPersisted: () => Effect.Effect<ServerSettingsModule.RawPersistedSettingsRead> =
+    deps.readRawPersisted ??
+    (() =>
+      Option.isSome(serverConfigOpt) && Option.isSome(fsOpt)
+        ? ServerSettingsModule.readRawPersistedSettings.pipe(
+            Effect.provideService(ServerConfig.ServerConfig, serverConfigOpt.value),
+            Effect.provideService(FileSystem.FileSystem, fsOpt.value),
+          )
+        : Effect.succeed({
+            status: "missing" as const,
+          } satisfies ServerSettingsModule.RawPersistedSettingsRead));
+
+  const initialState = devServerBlocked ? emptyPersistedState() : readLocalStateSync(stateFilePath);
+
+  const stateRef = yield* Ref.make<PersistedFleetSettingsState>(initialState);
+  const pausedReasonRef = yield* Ref.make<string | null>(null);
+  const lastErrorRef = yield* Ref.make<string | null>(null);
+  const syncSemaphore = yield* Semaphore.make(1);
+  const flushFiberRef = yield* Ref.make<Option.Option<Fiber.Fiber<void, never>>>(Option.none());
+  const bgScope = yield* Scope.make("sequential");
+  yield* Effect.addFinalizer(() => Scope.close(bgScope, Exit.void));
+
+  const snapshotRef = yield* SubscriptionRef.make<FleetSettingsSnapshot>({
+    fleetConnected: false,
+    writable: false,
+    devServerBlocked,
+    pausedReason: null,
+    configRepoFullName: initialState.repoFullName,
+    lastSyncedAt: initialState.lastSyncedAt,
+    lastError: null,
+    pendingPushCount: Object.keys(initialState.pendingWrites).length,
+    overrideKeys: [...initialState.localOverrides],
+    entries: {},
+    joinConflicts: [...initialState.joinConflicts],
+  });
+
+  const getAuthContext = (): Effect.Effect<FleetProfileService.FleetSettingsAuthContext | null> =>
+    Option.isSome(profileOpt) && profileOpt.value.getFleetSettingsContext
+      ? profileOpt.value.getFleetSettingsContext()
+      : Effect.succeed(null);
+
+  const checkFence = (
+    ctx: FleetProfileService.FleetSettingsAuthContext,
+  ): Effect.Effect<boolean> => {
+    if (!Option.isSome(profileOpt) || !ctx.fence || !ctx.configRepo) {
+      return Effect.succeed(false);
+    }
+    return Effect.gen(function* () {
+      const stillValid = yield* profileOpt.value.checkAuthFence(ctx.fence!);
+      if (!stillValid) return false;
+      const latest = yield* getAuthContext();
+      return (
+        latest !== null &&
+        latest.fleetConnected &&
+        !latest.removedFromFleet &&
+        latest.configRepo?.fullName === ctx.configRepo!.fullName
+      );
+    });
+  };
+
+  const persistLocalState = Effect.fn("FleetSettingsService.persistLocalState")(function* (
+    next: PersistedFleetSettingsState,
+  ) {
+    yield* Ref.set(stateRef, next);
+    if (!devServerBlocked) {
+      const nowMs = yield* Clock.currentTimeMillis;
+      yield* Effect.try({
+        try: () => writeLocalStateAtomicallySync(stateFilePath, next, nowMs),
+        catch: (cause) =>
+          new FleetSettingsError({
+            message: cause instanceof Error ? cause.message : String(cause),
+          }),
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("failed to write mtalk-fleet-settings.json", {
+            message: error.message,
+          }),
+        ),
+      );
+    }
+  });
+
+  const buildSnapshot = Effect.fn("FleetSettingsService.buildSnapshot")(function* () {
+    const [state, pausedReason, lastError, ctx, currentSettings] = yield* Effect.all([
+      Ref.get(stateRef),
+      Ref.get(pausedReasonRef),
+      Ref.get(lastErrorRef),
+      getAuthContext(),
+      serverSettings.getSettings.pipe(Effect.orElseSucceed(() => DEFAULT_SERVER_SETTINGS)),
+    ]);
+
+    const fleetConnected = !devServerBlocked && (ctx?.fleetConnected ?? false);
+    const writable = !devServerBlocked && (ctx?.writable ?? false);
+    const effectivePaused =
+      pausedReason ?? (ctx?.removedFromFleet ? "This Mac was removed from the fleet." : null);
+
+    const overrideSet = new Set(state.localOverrides);
+    const conflictByKey = new Map(state.joinConflicts.map((c) => [c.entryKey, c]));
+    const entries: Record<string, FleetSettingKeyState> = {};
+
+    for (const entryKey of FLEET_SERVER_SETTING_ENTRY_KEYS) {
+      const pending = state.pendingWrites[entryKey];
+      const remote = state.remoteServerEntries[entryKey];
+      const conflict = conflictByKey.get(entryKey);
+
+      if (conflict) {
+        entries[entryKey] = {
+          status: "pending-join",
+          fleetValue: conflict.fleetValue,
+          ...(remote ? { fleetUpdatedAt: remote.updatedAt, fleetBy: remote.by } : {}),
+          localValue: conflict.localValue,
+          pendingSync: pending !== undefined,
+        };
+        continue;
+      }
+
+      if (overrideSet.has(entryKey)) {
+        entries[entryKey] = {
+          status: "local-override",
+          ...(remote
+            ? { fleetValue: remote.value, fleetUpdatedAt: remote.updatedAt, fleetBy: remote.by }
+            : {}),
+          pendingSync: false,
+        };
+        continue;
+      }
+
+      if (remote) {
+        const decoded = decodeFleetEntryValue(entryKey, remote.value);
+        if (
+          Option.isSome(decoded) &&
+          !isProviderScopedEntryCompatible(entryKey, decoded.value, currentSettings, remote.driver)
+        ) {
+          entries[entryKey] = {
+            status: "not-applicable",
+            fleetValue: decoded.value,
+            fleetUpdatedAt: remote.updatedAt,
+            fleetBy: remote.by,
+            pendingSync: false,
+          };
+          continue;
+        }
+      }
+
+      entries[entryKey] = {
+        status: "fleet",
+        ...(remote
+          ? { fleetValue: remote.value, fleetUpdatedAt: remote.updatedAt, fleetBy: remote.by }
+          : {}),
+        pendingSync: pending !== undefined,
+      };
+    }
+
+    const snapshot: FleetSettingsSnapshot = {
+      fleetConnected,
+      writable,
+      devServerBlocked,
+      pausedReason: effectivePaused,
+      configRepoFullName: fleetConnected ? (ctx?.configRepo?.fullName ?? state.repoFullName) : null,
+      lastSyncedAt: state.lastSyncedAt,
+      lastError,
+      pendingPushCount: Object.keys(state.pendingWrites).length,
+      overrideKeys: [...state.localOverrides],
+      entries,
+      joinConflicts: [...state.joinConflicts],
+    };
+    yield* SubscriptionRef.set(snapshotRef, snapshot);
+    return snapshot;
+  });
+
+  const applyFromFleet = (patch: ServerSettingsPatch) =>
+    serverSettings.updateSettingsFromFleet
+      ? serverSettings.updateSettingsFromFleet(patch)
+      : serverSettings.updateSettings(patch);
+
+  const applyEntriesToLocal = Effect.fn("FleetSettingsService.applyEntriesToLocal")(function* (
+    items: ReadonlyArray<{
+      readonly entryKey: FleetServerSettingEntryKey;
+      readonly decodedValue: unknown;
+      readonly driver?: string;
+    }>,
+  ) {
+    if (items.length === 0) return;
+    const current = yield* serverSettings.getSettings.pipe(
+      Effect.orElseSucceed(() => DEFAULT_SERVER_SETTINGS),
+    );
+    const individualPatches: Array<{
+      readonly entryKey: FleetServerSettingEntryKey;
+      readonly patch: ServerSettingsPatch;
+    }> = [];
+    const combinedPatch: Record<string, unknown> = {};
+
+    for (const item of items) {
+      if (isFleetEntryManagedLocked(item.entryKey, serverSettings.managedPolicy)) continue;
+      if (
+        !isProviderScopedEntryCompatible(item.entryKey, item.decodedValue, current, item.driver)
+      ) {
+        continue;
+      }
+      const localVal = extractFleetEntryValue(item.entryKey, current);
+      if (sameFleetJsonValue(localVal, item.decodedValue)) continue;
+      const entryPatch = buildPatchForFleetEntry(item.entryKey, item.decodedValue, current);
+      if (Object.keys(entryPatch).length === 0) continue;
+      individualPatches.push({ entryKey: item.entryKey, patch: entryPatch });
+      Object.assign(combinedPatch, entryPatch);
+    }
+
+    if (individualPatches.length === 0) return;
+
+    const batchExit = yield* Effect.exit(applyFromFleet(combinedPatch as ServerSettingsPatch));
+    if (Exit.isSuccess(batchExit)) return;
+
+    // Fallback: apply individually so one managed-policy-locked key never blocks the rest.
+    for (const item of individualPatches) {
+      yield* applyFromFleet(item.patch).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("skipped fleet setting entry on apply", {
+            entryKey: item.entryKey,
+            operation: error.operation,
+          }),
+        ),
+      );
+    }
+  });
+
+  const defaultPokePeer = Effect.fn("FleetSettingsService.pokePeer")(function* (input: {
+    readonly peer: MtalkPublishedEnvironment;
+    readonly sha: string | null;
+  }) {
+    if (Option.isNone(profileOpt)) return;
+    const endpoints = sortPublishedEndpoints(input.peer.endpoints);
+    for (const endpoint of endpoints) {
+      const cred = yield* profileOpt.value
+        .mintFeedCredential({
+          targetBaseUrl: endpoint.url,
+          expectedEnvironmentId: input.peer.environmentId,
+        })
+        .pipe(Effect.option);
+      if (Option.isNone(cred)) continue;
+      const ok = yield* Effect.tryPromise({
+        try: () => postPeerPoke(endpoint.url, cred.value.pairingCode, input.sha),
+        catch: () => false,
+      });
+      if (ok) return;
+    }
+  });
+
+  const pokePeersInBackground = (
+    ctx: FleetProfileService.FleetSettingsAuthContext,
+    sha: string | null,
+  ) => {
+    const peers = ctx.environments.filter(
+      (env) => env.environmentId !== ctx.localEnvironmentId && env.endpoints.length > 0,
+    );
+    if (peers.length === 0) return Effect.void;
+    const pokeOne = deps.pokePeer ?? defaultPokePeer;
+    return Effect.forEach(peers, (peer) => pokeOne({ peer, sha }).pipe(Effect.ignore), {
+      concurrency: 4,
+      discard: true,
+    }).pipe(Effect.forkIn(bgScope), Effect.asVoid);
+  };
+
+  const handleRepoOrAuthTransition = Effect.fn("FleetSettingsService.handleRepoOrAuthTransition")(
+    function* (ctx: FleetProfileService.FleetSettingsAuthContext | null) {
+      const state = yield* Ref.get(stateRef);
+      if (!ctx || !ctx.fleetConnected || ctx.removedFromFleet || !ctx.configRepo) {
+        const prevFiber = yield* Ref.getAndSet(flushFiberRef, Option.none());
+        if (Option.isSome(prevFiber)) {
+          yield* Fiber.interrupt(prevFiber.value).pipe(Effect.ignore);
+        }
+        if (
+          Object.keys(state.pendingWrites).length > 0 ||
+          state.joinConflicts.length > 0 ||
+          state.repoFullName !== null
+        ) {
+          yield* persistLocalState({
+            ...state,
+            repoFullName: null,
+            joinedRepoFullName: null,
+            remoteSha: null,
+            remoteServerEntries: {},
+            pendingWrites: {},
+            joinConflicts: [],
+          });
+        }
+        return false;
+      }
+
+      if (state.repoFullName !== null && state.repoFullName !== ctx.configRepo.fullName) {
+        // Repo switched: clear cached remote entries & pending queue so the old repo's
+        // materialized fleet settings are never seeded into the new repo.
+        const prevFiber = yield* Ref.getAndSet(flushFiberRef, Option.none());
+        if (Option.isSome(prevFiber)) {
+          yield* Fiber.interrupt(prevFiber.value).pipe(Effect.ignore);
+        }
+        yield* persistLocalState({
+          ...state,
+          repoFullName: ctx.configRepo.fullName,
+          joinedRepoFullName: null,
+          remoteSha: null,
+          lastSyncedAt: null,
+          remoteServerEntries: {},
+          pendingWrites: {},
+          joinConflicts: [],
+        });
+      }
+      return true;
+    },
+  );
+
+  const flushPendingLocked = Effect.fn("FleetSettingsService.flushPendingLocked")(function* (
+    ctx: FleetProfileService.FleetSettingsAuthContext,
+  ): Effect.fn.Return<{
+    readonly sha: string | null;
+    readonly server: Record<string, FleetSettingEntry>;
+  } | null> {
+    if (!ctx.accessToken || !ctx.configRepo) return null;
+    const state = yield* Ref.get(stateRef);
+    const pendingEntries = { ...state.pendingWrites };
+    if (Object.keys(pendingEntries).length === 0) return null;
+
+    const flushedTimestamps = new Map(
+      Object.entries(pendingEntries).map(([k, entry]) => [k, entry.updatedAt] as const),
+    );
+    const repo: FleetSettingsRepo = {
+      accessToken: ctx.accessToken,
+      owner: ctx.configRepo.owner,
+      repo: ctx.configRepo.repo,
+    };
+
+    const writeResult = yield* Effect.tryPromise({
+      try: () => saveRemote(repo, pendingEntries),
+      catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+    }).pipe(Effect.result);
+
+    if (writeResult._tag === "Failure") {
+      yield* Ref.set(lastErrorRef, `Could not push fleet settings: ${writeResult.failure}`);
+      return null;
+    }
+    if (!(yield* checkFence(ctx))) return null;
+    if (writeResult.success.status !== "saved") return null;
+
+    const nowIso = DateTime.formatIso(yield* DateTime.now);
+    const latestState = yield* Ref.get(stateRef);
+    const remainingPending: Record<string, FleetSettingEntry> = {};
+    for (const [k, entry] of Object.entries(latestState.pendingWrites)) {
+      // Keep any newer edit made while the GitHub PUT was in flight.
+      if (flushedTimestamps.get(k) !== entry.updatedAt) {
+        remainingPending[k] = entry;
+      }
+    }
+
+    yield* persistLocalState({
+      ...latestState,
+      repoFullName: ctx.configRepo.fullName,
+      remoteSha: writeResult.success.sha,
+      lastSyncedAt: nowIso,
+      remoteServerEntries: writeResult.success.doc.server,
+      pendingWrites: remainingPending,
+    });
+    yield* Ref.set(lastErrorRef, null);
+
+    if (writeResult.success.written) {
+      yield* pokePeersInBackground(ctx, writeResult.success.sha);
+    }
+    return { sha: writeResult.success.sha, server: writeResult.success.doc.server };
+  });
+
+  const scheduleDebouncedFlush = Effect.fn("FleetSettingsService.scheduleDebouncedFlush")(
+    function* () {
+      if (devServerBlocked) return;
+      const prevFiber = yield* Ref.getAndSet(flushFiberRef, Option.none());
+      if (Option.isSome(prevFiber)) {
+        yield* Fiber.interrupt(prevFiber.value).pipe(Effect.ignore);
+      }
+      const fiber = yield* Effect.sleep(Duration.millis(flushDebounceMs)).pipe(
+        Effect.andThen(
+          syncSemaphore.withPermits(1)(
+            Effect.gen(function* () {
+              const ctx = yield* getAuthContext();
+              if (!(yield* handleRepoOrAuthTransition(ctx)) || !ctx) return;
+              yield* flushPendingLocked(ctx);
+              yield* buildSnapshot();
+            }),
+          ),
+        ),
+        Effect.ignoreCause({ log: true }),
+        Effect.forkIn(bgScope),
+      );
+      yield* Ref.set(flushFiberRef, Option.some(fiber));
+    },
+  );
+
+  const runJoinFlowLocked = Effect.fn("FleetSettingsService.runJoinFlowLocked")(function* (
+    ctx: FleetProfileService.FleetSettingsAuthContext,
+    initialRemote: FleetSettingsFileRead,
+    rawRead: ServerSettingsModule.RawPersistedSettingsRead,
+  ) {
+    if (!ctx.configRepo || !ctx.accessToken) return;
+    const repo: FleetSettingsRepo = {
+      accessToken: ctx.accessToken,
+      owner: ctx.configRepo.owner,
+      repo: ctx.configRepo.repo,
+    };
+    const localRawKeys = rawRead.status === "ok" ? rawRead.rawKeys : new Set<string>();
+    const localSettings =
+      rawRead.status === "ok"
+        ? rawRead.settings
+        : yield* serverSettings.getSettings.pipe(
+            Effect.orElseSucceed(() => DEFAULT_SERVER_SETTINGS),
+          );
+
+    let remote = initialRemote;
+    for (let pass = 0; pass < 2; pass += 1) {
+      const state = yield* Ref.get(stateRef);
+      const nowMs = yield* Clock.currentTimeMillis;
+      const plan = computeFirstJoinPlan({
+        remoteExists: remote.exists,
+        remoteServerEntries: remote.doc.server,
+        localRawDiskKeys: localRawKeys,
+        localSettings,
+        existingOverrides: new Set(state.localOverrides),
+        ...(serverSettings.managedPolicy ? { managedPolicy: serverSettings.managedPolicy } : {}),
+        nowMs,
+        by: ctx.localEnvironmentId,
+      });
+
+      yield* applyEntriesToLocal(
+        plan.adoptFromRemote.map((item) => ({
+          entryKey: item.entryKey,
+          decodedValue: item.decodedValue,
+          ...(item.entry.driver !== undefined ? { driver: item.entry.driver } : {}),
+        })),
+      );
+
+      let nextRemoteEntries = remote.doc.server;
+      let nextRemoteSha = remote.sha;
+      const nextPending = { ...state.pendingWrites };
+
+      if (!remote.exists && Object.keys(plan.seedToRemote).length > 0) {
+        const seedResult = yield* Effect.tryPromise({
+          try: () => saveRemote(repo, plan.seedToRemote, { seedOnlyIfMissing: true }),
+          catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+        }).pipe(Effect.result);
+
+        if (seedResult._tag === "Failure") {
+          Object.assign(nextPending, plan.seedToRemote);
+          yield* Ref.set(lastErrorRef, `Could not seed fleet settings: ${seedResult.failure}`);
+        } else if (seedResult.success.status === "raced-with-existing") {
+          remote = seedResult.success.existing;
+          continue;
+        } else {
+          nextRemoteEntries = seedResult.success.doc.server;
+          nextRemoteSha = seedResult.success.sha;
+          if (seedResult.success.written) {
+            yield* pokePeersInBackground(ctx, nextRemoteSha);
+          }
+        }
+      } else if (Object.keys(plan.seedToRemote).length > 0) {
+        Object.assign(nextPending, plan.seedToRemote);
+      }
+
+      if (!(yield* checkFence(ctx))) return;
+
+      const nowIso = DateTime.formatIso(yield* DateTime.now);
+      yield* persistLocalState({
+        ...state,
+        repoFullName: ctx.configRepo.fullName,
+        joinedRepoFullName: ctx.configRepo.fullName,
+        remoteSha: nextRemoteSha,
+        lastSyncedAt: nowIso,
+        remoteServerEntries: nextRemoteEntries,
+        pendingWrites: nextPending,
+        joinConflicts: [...plan.conflicts],
+      });
+
+      if (Object.keys(nextPending).length > 0) {
+        yield* flushPendingLocked(ctx);
+      }
+      return;
+    }
+  });
+
+  const syncNowLocked = Effect.fn("FleetSettingsService.syncNowLocked")(function* () {
+    if (devServerBlocked) return yield* buildSnapshot();
+    const ctx = yield* getAuthContext();
+    if (!(yield* handleRepoOrAuthTransition(ctx)) || !ctx || !ctx.configRepo || !ctx.accessToken) {
+      return yield* buildSnapshot();
+    }
+
+    const rawRead = yield* readRawPersisted();
+    if (rawRead.status === "error") {
+      yield* Ref.set(pausedReasonRef, `Paused: settings.json is unreadable (${rawRead.reason}).`);
+      return yield* buildSnapshot();
+    }
+    yield* Ref.set(pausedReasonRef, null);
+
+    const repo: FleetSettingsRepo = {
+      accessToken: ctx.accessToken,
+      owner: ctx.configRepo.owner,
+      repo: ctx.configRepo.repo,
+    };
+    const remoteRead = yield* Effect.tryPromise({
+      try: () => readRemote(repo),
+      catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+    }).pipe(Effect.result);
+
+    if (remoteRead._tag === "Failure") {
+      yield* Ref.set(lastErrorRef, `Could not read fleet-settings.json: ${remoteRead.failure}`);
+      return yield* buildSnapshot();
+    }
+    if (!(yield* checkFence(ctx))) return yield* buildSnapshot();
+
+    const state = yield* Ref.get(stateRef);
+    if (state.joinedRepoFullName !== ctx.configRepo.fullName) {
+      yield* runJoinFlowLocked(ctx, remoteRead.success, rawRead);
+      yield* Ref.set(lastErrorRef, null);
+      return yield* buildSnapshot();
+    }
+
+    // Flush any queued local writes first so remote + pending converge cleanly.
+    const flushed =
+      Object.keys(state.pendingWrites).length > 0 ? yield* flushPendingLocked(ctx) : null;
+
+    const afterFlush = yield* Ref.get(stateRef);
+    const effectiveRemote = flushed ? flushed.server : remoteRead.success.doc.server;
+    const effectiveSha = flushed ? flushed.sha : remoteRead.success.sha;
+
+    const overrideSet = new Set(afterFlush.localOverrides);
+    const conflictSet = new Set(afterFlush.joinConflicts.map((c) => c.entryKey));
+    const toApply: Array<{
+      readonly entryKey: FleetServerSettingEntryKey;
+      readonly decodedValue: unknown;
+      readonly driver?: string;
+    }> = [];
+
+    for (const [rawKey, remoteEntry] of Object.entries(effectiveRemote)) {
+      if (!isFleetServerSettingEntryKey(rawKey)) continue;
+      if (overrideSet.has(rawKey) || conflictSet.has(rawKey)) continue;
+      const pending = afterFlush.pendingWrites[rawKey];
+      if (pending && compareFleetEntries(pending, remoteEntry) > 0) continue;
+      const decoded = decodeFleetEntryValue(rawKey, remoteEntry.value);
+      if (Option.isNone(decoded)) continue;
+      toApply.push({
+        entryKey: rawKey,
+        decodedValue: decoded.value,
+        ...(remoteEntry.driver !== undefined ? { driver: remoteEntry.driver } : {}),
+      });
+    }
+
+    yield* applyEntriesToLocal(toApply);
+
+    if (!(yield* checkFence(ctx))) return yield* buildSnapshot();
+    const nowIso = DateTime.formatIso(yield* DateTime.now);
+    const latest = yield* Ref.get(stateRef);
+    yield* persistLocalState({
+      ...latest,
+      repoFullName: ctx.configRepo.fullName,
+      remoteSha: effectiveSha,
+      lastSyncedAt: nowIso,
+      remoteServerEntries: effectiveRemote,
+    });
+    yield* Ref.set(lastErrorRef, null);
+    return yield* buildSnapshot();
+  });
+
+  const handleLocalPersistedWrite = Effect.fn("FleetSettingsService.handleLocalPersistedWrite")(
+    function* (write: ServerSettingsModule.PersistedSettingsWrite) {
+      if (write.source === "fleet" || devServerBlocked) return;
+      const changedKeys = detectChangedFleetEntries(write.patch, write.previous, write.next);
+      if (changedKeys.length === 0) return;
+
+      yield* syncSemaphore.withPermits(1)(
+        Effect.gen(function* () {
+          const ctx = yield* getAuthContext();
+          if (!ctx || !ctx.fleetConnected || ctx.removedFromFleet || !ctx.configRepo) return;
+          const paused = yield* Ref.get(pausedReasonRef);
+          if (paused !== null) return;
+
+          const state = yield* Ref.get(stateRef);
+          const overrideSet = new Set(state.localOverrides);
+          let lastSeenMs = 0;
+          for (const entry of [
+            ...Object.values(state.remoteServerEntries),
+            ...Object.values(state.pendingWrites),
+          ]) {
+            const ts = Date.parse(entry.updatedAt);
+            if (Number.isFinite(ts) && ts > lastSeenMs) lastSeenMs = ts;
+          }
+
+          const nextPending = { ...state.pendingWrites };
+          let nextConflicts = state.joinConflicts;
+          const nowMs = yield* Clock.currentTimeMillis;
+          let queuedAny = false;
+
+          for (const entryKey of changedKeys) {
+            if (overrideSet.has(entryKey)) continue;
+            const rawVal = extractFleetEntryValue(entryKey, write.next);
+            const decoded = decodeFleetEntryValue(entryKey, rawVal);
+            if (Option.isNone(decoded)) continue;
+            const updatedAt = mintFleetRevisionTimestamp(nowMs, lastSeenMs);
+            lastSeenMs = Date.parse(updatedAt);
+            const driver = resolveSelectionDriver(entryKey, decoded.value, write.next);
+            nextPending[entryKey] = {
+              value: decoded.value,
+              updatedAt,
+              by: ctx.localEnvironmentId,
+              ...(driver !== undefined ? { driver } : {}),
+            };
+            if (nextConflicts.some((c) => c.entryKey === entryKey)) {
+              nextConflicts = nextConflicts.filter((c) => c.entryKey !== entryKey);
+            }
+            queuedAny = true;
+          }
+
+          if (!queuedAny) return;
+
+          yield* persistLocalState({
+            ...state,
+            repoFullName: ctx.configRepo.fullName,
+            pendingWrites: nextPending,
+            joinConflicts: nextConflicts,
+          });
+          yield* buildSnapshot();
+          yield* scheduleDebouncedFlush();
+        }),
+      );
+    },
+  );
+
+  // Subscribe synchronously in bgScope BEFORE returning so zero early writes are missed.
+  if (serverSettings.subscribePersistedWrites) {
+    const writesStream = yield* serverSettings.subscribePersistedWrites.pipe(
+      Scope.provide(bgScope),
+    );
+    yield* writesStream.pipe(
+      Stream.runForEach((write) =>
+        handleLocalPersistedWrite(write).pipe(Effect.ignoreCause({ log: true })),
+      ),
+      Effect.forkIn(bgScope),
+    );
+  }
+
+  // Subscribe to FleetProfileService changes (5m syncs, sign-out, repo switch, removal/rejoin).
+  if (Option.isSome(profileOpt)) {
+    yield* profileOpt.value.fleetChanges.pipe(
+      Stream.debounce(Duration.millis(250)),
+      Stream.runForEach(() =>
+        syncSemaphore
+          .withPermits(1)(syncNowLocked())
+          .pipe(Effect.ignoreCause({ log: true }), Effect.asVoid),
+      ),
+      Effect.forkIn(bgScope),
+    );
+  }
+
+  // Catch up immediately on macOS wake (Desktop) when suspended transitions true -> false.
+  if (Option.isSome(powerMonitorOpt)) {
+    const wasSuspendedRef = yield* Ref.make(false);
+    yield* powerMonitorOpt.value.streamChanges.pipe(
+      Stream.runForEach((power) =>
+        Effect.gen(function* () {
+          const wasSuspended = yield* Ref.getAndSet(wasSuspendedRef, power.suspended);
+          if (wasSuspended && !power.suspended) {
+            yield* syncSemaphore
+              .withPermits(1)(syncNowLocked())
+              .pipe(Effect.ignoreCause({ log: true }), Effect.asVoid);
+          }
+        }),
+      ),
+      Effect.forkIn(bgScope),
+    );
+  }
+
+  // Startup catch-up sync (non-blocking).
+  if (!devServerBlocked && !deps.skipStartupSync) {
+    yield* syncSemaphore
+      .withPermits(1)(syncNowLocked())
+      .pipe(Effect.ignoreCause({ log: true }), Effect.asVoid, Effect.forkIn(bgScope));
+  }
+
+  const resetLocked = Effect.fn("FleetSettingsService.resetLocked")(function* (
+    input: FleetSettingsResetInput,
+  ) {
+    const state = yield* Ref.get(stateRef);
+    const targetKeys: readonly FleetServerSettingEntryKey[] =
+      input.entryKey !== undefined ? [input.entryKey] : [...state.localOverrides];
+    const targetSet = new Set(targetKeys);
+    const nextOverrides = state.localOverrides.filter((k) => !targetSet.has(k));
+    const nextPending = { ...state.pendingWrites };
+    for (const key of targetKeys) {
+      delete nextPending[key];
+    }
+
+    const toApply: Array<{
+      readonly entryKey: FleetServerSettingEntryKey;
+      readonly decodedValue: unknown;
+      readonly driver?: string;
+    }> = [];
+    for (const key of targetKeys) {
+      const remote = state.remoteServerEntries[key];
+      if (!remote) continue;
+      const decoded = decodeFleetEntryValue(key, remote.value);
+      if (Option.isNone(decoded)) continue;
+      toApply.push({
+        entryKey: key,
+        decodedValue: decoded.value,
+        ...(remote.driver !== undefined ? { driver: remote.driver } : {}),
+      });
+    }
+
+    yield* applyEntriesToLocal(toApply);
+    yield* persistLocalState({
+      ...state,
+      localOverrides: nextOverrides,
+      pendingWrites: nextPending,
+    });
+    return yield* buildSnapshot();
+  });
+
+  const setOverride: FleetSettingsServiceShape["setOverride"] = Effect.fn(
+    "FleetSettingsService.setOverride",
+  )(function* (input) {
+    return yield* syncSemaphore.withPermits(1)(
+      Effect.gen(function* () {
+        if (!input.override) {
+          return yield* resetLocked({ entryKey: input.entryKey });
+        }
+        const state = yield* Ref.get(stateRef);
+        const nextOverrides = state.localOverrides.includes(input.entryKey)
+          ? state.localOverrides
+          : [...state.localOverrides, input.entryKey];
+        const nextPending = { ...state.pendingWrites };
+        delete nextPending[input.entryKey];
+        const nextConflicts = state.joinConflicts.filter((c) => c.entryKey !== input.entryKey);
+        yield* persistLocalState({
+          ...state,
+          localOverrides: nextOverrides,
+          pendingWrites: nextPending,
+          joinConflicts: nextConflicts,
+        });
+        return yield* buildSnapshot();
+      }),
+    );
+  });
+
+  const reset: FleetSettingsServiceShape["reset"] = Effect.fn("FleetSettingsService.reset")(
+    function* (input) {
+      return yield* syncSemaphore.withPermits(1)(resetLocked(input));
+    },
+  );
+
+  const resolveJoin: FleetSettingsServiceShape["resolveJoin"] = Effect.fn(
+    "FleetSettingsService.resolveJoin",
+  )(function* (input) {
+    return yield* syncSemaphore.withPermits(1)(
+      Effect.gen(function* () {
+        const state = yield* Ref.get(stateRef);
+        if (state.joinConflicts.length === 0) return yield* buildSnapshot();
+
+        const nextOverrideSet = new Set(state.localOverrides);
+        const toApply: Array<{
+          readonly entryKey: FleetServerSettingEntryKey;
+          readonly decodedValue: unknown;
+          readonly driver?: string;
+        }> = [];
+
+        for (const conflict of state.joinConflicts) {
+          if (
+            input.choice === "keep-local" ||
+            (conflict.destructive && input.includeDestructive !== true)
+          ) {
+            nextOverrideSet.add(conflict.entryKey);
+            continue;
+          }
+          const remote = state.remoteServerEntries[conflict.entryKey];
+          const decoded = decodeFleetEntryValue(conflict.entryKey, conflict.fleetValue);
+          if (Option.isSome(decoded)) {
+            toApply.push({
+              entryKey: conflict.entryKey,
+              decodedValue: decoded.value,
+              ...(remote?.driver !== undefined ? { driver: remote.driver } : {}),
+            });
+          }
+        }
+
+        yield* applyEntriesToLocal(toApply);
+        yield* persistLocalState({
+          ...state,
+          localOverrides: [...nextOverrideSet],
+          joinConflicts: [],
+        });
+        return yield* buildSnapshot();
+      }),
+    );
+  });
+
+  const handlePoke: FleetSettingsServiceShape["handlePoke"] = Effect.fn(
+    "FleetSettingsService.handlePoke",
+  )(function* (input) {
+    if (devServerBlocked) return;
+    const state = yield* Ref.get(stateRef);
+    if (input.sha && state.remoteSha === input.sha) return;
+    yield* syncSemaphore
+      .withPermits(1)(syncNowLocked())
+      .pipe(Effect.ignoreCause({ log: true }), Effect.asVoid, Effect.forkIn(bgScope));
+  });
+
+  const getSnapshot: FleetSettingsServiceShape["getSnapshot"] = Effect.fn(
+    "FleetSettingsService.getSnapshot",
+  )(function* () {
+    return yield* buildSnapshot();
+  });
+
+  const syncNow: FleetSettingsServiceShape["syncNow"] = Effect.fn("FleetSettingsService.syncNow")(
+    function* () {
+      return yield* syncSemaphore.withPermits(1)(syncNowLocked());
+    },
+  );
+
+  const isKeyLocallyOverridden: FleetSettingsServiceShape["isKeyLocallyOverridden"] = Effect.fn(
+    "FleetSettingsService.isKeyLocallyOverridden",
+  )(function* (entryKey) {
+    return (yield* Ref.get(stateRef)).localOverrides.includes(entryKey);
+  });
+
+  return FleetSettingsService.of({
+    getSnapshot,
+    syncNow,
+    setOverride,
+    reset,
+    resolveJoin,
+    handlePoke,
+    isKeyLocallyOverridden,
+    snapshotChanges: SubscriptionRef.changes(snapshotRef),
+  });
+});
+
+export const layer = Layer.effect(FleetSettingsService, make());

@@ -4,11 +4,13 @@ import {
   globalIdleCompaction,
   IdleCompactionMode,
   PROJECT_FILE_BACKED_SETTINGS,
+  type FleetSettingsSnapshot,
   type ProjectFileBackedSettingKey,
   resolveEnvironmentMachineKind,
   type ServerSettings,
   type WorktreeSubmodules,
 } from "@t3tools/contracts";
+import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetSettings";
 import { CheckIcon, ChevronRightIcon, LayersIcon } from "lucide-react";
 import * as Equal from "effect/Equal";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
@@ -30,7 +32,7 @@ import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface InheritanceLayer {
-  readonly key: "project" | "environment" | "t3.json" | "built-in";
+  readonly key: "project" | "environment" | "fleet" | "t3.json" | "built-in";
   readonly label: string;
   readonly value: string;
   readonly effective: boolean;
@@ -173,12 +175,20 @@ export function settingInheritanceLayers(
   environmentSettings: ServerSettings,
   key: keyof ServerSettings,
   resolve: MessageResolver = m,
+  fleetSnapshot?: FleetSettingsSnapshot | null,
 ): readonly InheritanceLayer[] {
   const environmentValue = settingValueForLayer(environmentSettings, key);
   const defaultValue = settingValueForLayer(DEFAULT_SERVER_SETTINGS, key);
   const source = isProjectScopedSettingKey(key) ? target.sources[key] : "environment";
   const environmentSet = !Equal.equals(environmentValue, defaultValue);
   const fileBacked = isProjectFileBackedSettingKey(key);
+  const fleetEntryKey = rawServerSettingKeyToFleetEntryKey(key);
+  const fleetEntry =
+    fleetSnapshot?.fleetConnected && fleetEntryKey !== null
+      ? fleetSnapshot.entries[fleetEntryKey]
+      : undefined;
+  const hasFleetValue = fleetEntry !== undefined && fleetEntry.fleetValue !== undefined;
+  const isLocalOverride = fleetEntry?.status === "local-override";
   const layers: InheritanceLayer[] = [];
   if (target.projectId !== null && isProjectScopedSettingKey(key)) {
     layers.push({
@@ -194,11 +204,25 @@ export function settingInheritanceLayers(
   }
   layers.push({
     key: "environment",
-    label: target.label,
-    value: environmentSet ? formatValue(key, environmentValue, resolve) : resolve(msg("Inherits")),
-    effective: source === "environment" && environmentSet,
-    set: environmentSet,
+    label: isLocalOverride
+      ? resolve(msg`${{ machine: target.label }} (Local override)`)
+      : target.label,
+    value:
+      isLocalOverride || (environmentSet && !hasFleetValue)
+        ? formatValue(key, environmentValue, resolve)
+        : resolve(msg("Inherits")),
+    effective: source === "environment" && (isLocalOverride || (environmentSet && !hasFleetValue)),
+    set: isLocalOverride || (environmentSet && !hasFleetValue),
   });
+  if (hasFleetValue) {
+    layers.push({
+      key: "fleet",
+      label: resolve(msg("Fleet")),
+      value: formatValue(key, fleetEntry.fleetValue, resolve),
+      effective: source === "environment" && !isLocalOverride,
+      set: true,
+    });
+  }
   if (fileBacked && target.projectId !== null) {
     layers.push({
       key: "t3.json",
@@ -217,7 +241,7 @@ export function settingInheritanceLayers(
     key: "built-in",
     label: resolve(msg({ context: "built-in default value" })`Default`),
     value: formatValue(key, builtIn, resolve),
-    effective: source === "environment" && !environmentSet,
+    effective: source === "environment" && !environmentSet && !hasFleetValue,
     set: true,
   });
   return layers;
@@ -248,6 +272,7 @@ export function SettingInheritance({
   environments,
   keys,
   overridingProjects = [],
+  fleetSnapshot = null,
   onClearOverrides,
 }: {
   state: SettingInheritanceState;
@@ -259,6 +284,7 @@ export function SettingInheritance({
   >[];
   keys: readonly (keyof ServerSettings)[];
   overridingProjects?: readonly SettingOverridingProject[];
+  fleetSnapshot?: FleetSettingsSnapshot | null;
   onClearOverrides?: (entries: readonly ProjectOverrideEntry[]) => void;
 }) {
   const messages = useMessages();
@@ -294,6 +320,7 @@ export function SettingInheritance({
       environment.serverConfig.settings,
       key,
       messages,
+      fleetSnapshot,
     );
     const winningLayer = layers.find((layer) => layer.effective);
     return [

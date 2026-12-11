@@ -291,6 +291,17 @@ export interface HubRoutingFleetReport {
   readonly writable: boolean;
 }
 
+export interface FleetSettingsAuthContext {
+  readonly localEnvironmentId: EnvironmentId;
+  readonly fleetConnected: boolean;
+  readonly writable: boolean;
+  readonly removedFromFleet: boolean;
+  readonly configRepo: MtalkConfigRepoRef | null;
+  readonly accessToken: string | null;
+  readonly fence: OwnerAuthFence | null;
+  readonly environments: ReadonlyArray<MtalkPublishedEnvironment>;
+}
+
 export interface FleetProfileServiceShape {
   readonly usageHostState: Effect.Effect<UsageHostReport>;
   readonly usageHostChanges: Stream.Stream<UsageHostReport>;
@@ -299,6 +310,7 @@ export interface FleetProfileServiceShape {
   readonly saveHubRoutingPolicy: (
     policy: HubRoutingPolicy,
   ) => Effect.Effect<HubRoutingPolicy, MtalkRemoteError>;
+  readonly getFleetSettingsContext?: () => Effect.Effect<FleetSettingsAuthContext>;
   readonly setUsageHost: (
     environmentId: EnvironmentId | null,
   ) => Effect.Effect<UsageHostChoice, MtalkRemoteError>;
@@ -1476,6 +1488,25 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       Stream.changesWith((a, b) => JSON.stringify(a) === JSON.stringify(b)),
     ),
     saveHubRoutingPolicy,
+    getFleetSettingsContext: Effect.fn("FleetProfileService.getFleetSettingsContext")(function* () {
+      const state = yield* SubscriptionRef.get(stateRef);
+      const accessToken = yield* getValidAccessToken().pipe(Effect.orElseSucceed(() => null));
+      const fleetConnected =
+        state.ownerGithubId !== null && state.configRepo !== null && !state.removedFromFleet;
+      return {
+        localEnvironmentId,
+        fleetConnected,
+        writable: fleetConnected && accessToken !== null,
+        removedFromFleet: state.removedFromFleet,
+        configRepo: state.configRepo,
+        accessToken: fleetConnected ? accessToken : null,
+        fence:
+          state.ownerGithubId !== null
+            ? { ownerGithubId: state.ownerGithubId, authGeneration }
+            : null,
+        environments: fleetConnected ? state.environments : [],
+      } satisfies FleetSettingsAuthContext;
+    }),
   });
 });
 

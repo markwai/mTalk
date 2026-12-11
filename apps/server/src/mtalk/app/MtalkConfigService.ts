@@ -17,9 +17,12 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetSettings";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../../config.ts";
+import * as FleetSettingsService from "../fleetSettings/FleetSettingsService.ts";
 import { ConfigBackend } from "./ConfigBackend.ts";
 import { AppJournal } from "./AppJournal.ts";
 import { appDocs } from "./docs.ts";
@@ -153,6 +156,9 @@ const attempt = <A>(f: () => A) => Effect.try({ try: f, catch: storage });
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const backend = yield* ConfigBackend;
+  const fleetSettingsOption = yield* Effect.serviceOption(
+    FleetSettingsService.FleetSettingsService,
+  );
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   yield* fs.makeDirectory(config.stateDir, { recursive: true }).pipe(Effect.mapError(storage));
@@ -198,7 +204,35 @@ const make = Effect.gen(function* () {
       .write(diff.scope, diff.path, diff.afterExists ? diff.after : undefined)
       .pipe(Effect.tapError(() => attempt(() => db.discardIntent(change.changeId))));
     yield* attempt(() => db.finish(change));
-    return { status: "applied" as const, change: safeChange(change) };
+    let fleetNote:
+      | { readonly fleetScope: "fleet" | "local-override" | "local"; readonly note: string }
+      | undefined;
+    if (diff.scope === "serverSettings" && Option.isSome(fleetSettingsOption)) {
+      const topKey = diff.path.split(".")[0] ?? "";
+      const entryKey = rawServerSettingKeyToFleetEntryKey(topKey);
+      if (entryKey !== null) {
+        const snapshot = yield* fleetSettingsOption.value
+          .getSnapshot()
+          .pipe(Effect.orElseSucceed(() => null));
+        if (snapshot?.fleetConnected && !snapshot.devServerBlocked && !snapshot.pausedReason) {
+          const overridden = snapshot.overrideKeys.includes(entryKey);
+          fleetNote = overridden
+            ? {
+                fleetScope: "local-override",
+                note: "Applied on this Mac only (local override is active).",
+              }
+            : {
+                fleetScope: "fleet",
+                note: revertsChangeId ? "Reverted across fleet." : "Applied across fleet.",
+              };
+        }
+      }
+    }
+    return {
+      status: "applied" as const,
+      change: safeChange(change),
+      ...fleetNote,
+    };
   }, Effect.uninterruptible);
   const update = Effect.fn("MtalkConfigService.update")(
     function* (

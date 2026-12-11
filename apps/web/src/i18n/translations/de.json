@@ -19689,6 +19689,8 @@
   ],
   "d75009ff8e9d41d5": "Benutzerdefiniert",
   "636bd8a40cf879c5": "Übernimmt",
+  "f540ef6cde78e52a": [["machine"], " (Local override)"],
+  "aac13e88a6b87131": "Fleet",
   "3c99f6570374198e": "Standard",
   "4a83e6aa0f812ca9": [
     ["summary"],
@@ -23565,6 +23567,32 @@
   "de7d61eac62ac0f4": "offline",
   "5c6552ed91f683b8": "Auf den angezeigten Maschinen fehlen keine Projekte.",
   "59b9abb6d469c1a4": "Unter Einstellungen → Umgebungen koppeln",
+  "25836cda5aa2a611": "This Mac only",
+  "fcd56eda29ef3caa": "Not available on this Mac",
+  "d4f151e4e21046b0": "Differs from fleet",
+  "1f784ee8c8a66854": "Overridden on this Mac. Click to follow fleet again.",
+  "d83f496a31f607fe": "Overridden on this Mac.",
+  "7e9756c206a36d27": "Local only",
+  "25c39ed310c72d55": "Synced with your fleet (saving changes…). Click to keep a local override on this Mac.",
+  "14b5f5391dc555a1": "Synced with your fleet. Click to override on this Mac only.",
+  "60b683eafde2edc5": "Override on this Mac",
+  "943786f48d7873cf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 setting on ", ["machine"], " differs from your fleet."],
+        "other": [["count"], " settings on ", ["machine"], " differ from your fleet."]
+      }
+    ]
+  ],
+  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules",
+  "7b7f5494eba68934": "Use fleet",
+  "6a335babf7baff90": "Keep this Mac's as overrides",
+  "42ae98f8767504b9": [["machine"], ": Saved locally; waiting to sync to fleet (", ["error"], ")."],
+  "b6108ef0525def17": [["machine"], ": Fleet settings sync issue (", ["error"], ")."],
+  "7366c4a07c3db8dd": "Follow fleet for all",
+  "ea9332c4741b2afe": "Sync now",
   "4f034ece7efed4f8": ["Geprüft ", ["age"]],
   "07fae7a02a793ba4": [["summary"], ", ", ["paceLabel"]],
   "0e36da0aa64af528": [["balance"], " Credits"],

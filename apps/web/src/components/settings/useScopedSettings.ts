@@ -16,6 +16,10 @@ import {
   type UnifiedSettings,
 } from "@t3tools/contracts";
 
+import {
+  refreshFleetSettingsSnapshot,
+  stripLocallyOverriddenKeys,
+} from "../../mtalk/settings/fleetSettingsStore";
 import { persistClientSettingsPatch, useMergedSettings } from "../../hooks/useSettings";
 import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -110,6 +114,9 @@ function useRunScopedPlan() {
               throw error;
             });
         settle(request.environmentId, result._tag === "Success" ? result.value : undefined);
+        if (result._tag === "Success") {
+          void refreshFleetSettingsSnapshot(request.environmentId);
+        }
         return result;
       },
       persistClientSettingsPatch,
@@ -146,7 +153,17 @@ export function useUpdateScopedSettings() {
   return (patch: ScopedSettingsPatch, options?: { readonly onFailed?: () => void }) =>
     run(
       environments,
-      (current) => planScopedSettingsPatch(scope, current, patch, { deviceOnly }),
+      (current) => {
+        const plan = planScopedSettingsPatch(scope, current, patch, { deviceOnly });
+        if (scope.kind !== "all" || plan.serverWrites.length <= 1) return plan;
+        return {
+          ...plan,
+          serverWrites: plan.serverWrites.flatMap((write) => {
+            const filtered = stripLocallyOverriddenKeys(write.environmentId, write.patch);
+            return Object.keys(filtered).length > 0 ? [{ ...write, patch: filtered }] : [];
+          }),
+        };
+      },
       options?.onFailed,
     );
 }

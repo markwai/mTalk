@@ -28,6 +28,8 @@ import {
   scopedSettingsSource,
 } from "./scopedSettings";
 import { useClearProjectOverrides, useClearScopedSettings } from "./useScopedSettings";
+import { FleetSettingOverridePill } from "../../mtalk/settings/FleetSettingOverridePill";
+import { useFleetSettingsSnapshots } from "../../mtalk/settings/fleetSettingsStore";
 import {
   isEnvironmentSettingCustomized,
   SettingInheritance,
@@ -353,6 +355,16 @@ export function SettingsRow({
   const context = useOptionalSettingsScope();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const primaryEnvironment = usePrimaryEnvironment();
+  const fleetTargetEnvironmentId =
+    context?.connectedEnvironments.length === 1
+      ? (context.connectedEnvironments[0]?.environmentId ?? null)
+      : primaryEnvironmentId;
+  const fleetSnapshots = useFleetSettingsSnapshots(
+    fleetTargetEnvironmentId ? [fleetTargetEnvironmentId] : [],
+  );
+  const fleetSnapshot = fleetTargetEnvironmentId
+    ? (fleetSnapshots.get(fleetTargetEnvironmentId) ?? null)
+    : null;
   const primaryCanWrite = useEnvironmentScope(primaryEnvironmentId, AuthSettingsWriteScope);
   const writableIds = useEnvironmentsWithScope(
     context?.connectedEnvironments ?? [],
@@ -512,6 +524,7 @@ export function SettingsRow({
         environments={context.connectedEnvironments}
         keys={settingKeys}
         overridingProjects={overridingProjects}
+        fleetSnapshot={fleetSnapshot}
         {...(canWriteSettings
           ? {
               onClearOverrides: (entries: readonly ProjectOverrideEntry[]) =>
@@ -555,6 +568,15 @@ export function SettingsRow({
               >
                 {renderedInheritance}
               </span>
+            ) : null}
+            {!isProjectScope ? (
+              <FleetSettingOverridePill
+                environmentId={fleetTargetEnvironmentId}
+                snapshot={fleetSnapshot}
+                settingKeys={settingKeys}
+                serverScoped={serverScoped}
+                canWrite={canWriteSettings && managedBy === undefined && managed === undefined}
+              />
             ) : null}
           </div>
           {description ? (

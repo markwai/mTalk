@@ -88,7 +88,12 @@ export const MtalkConfigChange = Schema.Struct({
 });
 export type MtalkConfigChange = typeof MtalkConfigChange.Type;
 export const MtalkConfigUpdateResult = Schema.Union([
-  Schema.Struct({ status: Schema.Literal("applied"), change: MtalkConfigChange }),
+  Schema.Struct({
+    status: Schema.Literal("applied"),
+    change: MtalkConfigChange,
+    fleetScope: Schema.optionalKey(Schema.Literals(["fleet", "local-override", "local"])),
+    note: Schema.optionalKey(Schema.String),
+  }),
   Schema.Struct({ status: Schema.Literal("pending"), pending: MtalkPendingChange }),
   Schema.Struct({ status: Schema.Literal("valid"), tier: MtalkSafetyTier, diff: MtalkConfigDiff }),
 ]);

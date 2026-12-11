@@ -12594,6 +12594,34 @@
   "a4a0d41b7b8aefed": "そのマシンでプロジェクトを追加し、サブフォルダーを選択してください。",
   "236ce07462b60377": "そのマシンの「設定 → 共有とアクセス」でこのデバイスのアクセス権を変更してください。",
   "4ac40c983e78ed7b": "追加すると、そのマシン自身の Git 認証情報を使ってリポジトリがクローンされます。",
+  "943786f48d7873cf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 setting on ", ["machine"], " differs from your fleet."],
+        "other": [["count"], " settings on ", ["machine"], " differ from your fleet."]
+      }
+    ]
+  ],
+  "db7868c44f031cdf": "Also apply fleet automatic cleanup rules",
+  "7b7f5494eba68934": "Use fleet",
+  "91bcd101c29a5ce7": "Keep local",
+  "3e5b6a5e0de96595": "Retry sync",
+  "612422654aeeb8a6": [["machine"], ": Saved locally; waiting to sync (", ["error"], ")."],
+  "b6108ef0525def17": [["machine"], ": Fleet settings sync issue (", ["error"], ")."],
+  "ea9332c4741b2afe": "Sync now",
+  "23ac8d8665295470": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 Local only override on ", ["machine"]],
+        "other": [["count"], " Local only overrides on ", ["machine"]]
+      }
+    ]
+  ],
+  "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": [["age"], "前に確認"],
   "921e608e5fef7ef6": "エラー",
   "15166c1be00d83be": "利用不可",

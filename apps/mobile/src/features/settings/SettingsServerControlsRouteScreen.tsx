@@ -45,6 +45,11 @@ import {
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { AutoSettleSettingsRows } from "./ThreadSettingsSections";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
+import { MobileFleetSettingsBanner } from "../../mtalk/settings/MobileFleetSettingsBanner";
+import {
+  refreshMobileFleetSettingsSnapshot,
+  stripMobileLocallyOverriddenKeys,
+} from "../../mtalk/settings/fleetSettingsStore";
 
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
@@ -236,12 +241,22 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       )
     )
       return;
-    const writes = planServerSettingsWrites(targets, projectSelected, patch);
+    const plannedWrites = planServerSettingsWrites(targets, projectSelected, patch);
+    const writes =
+      !projectSelected && plannedWrites.length > 1
+        ? plannedWrites.flatMap((entry) => {
+            const filtered = stripMobileLocallyOverriddenKeys(entry.environmentId, entry.patch);
+            return Object.keys(filtered).length > 0 ? [{ ...entry, patch: filtered }] : [];
+          })
+        : plannedWrites;
     if (writes.length === 0) return;
     writeInFlight.current = true;
     setPendingTargets(targets);
     setPendingWrites((count) => count + 1);
     void writeSettings(targets, writes).finally(() => {
+      for (const entry of writes) {
+        void refreshMobileFleetSettingsSnapshot(entry.environmentId);
+      }
       writeInFlight.current = false;
       setPendingTargets(null);
       setPendingWrites((count) => count - 1);
@@ -309,6 +324,9 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
               : gt`Use the filter above to select a connected environment.`}
           </Text>
         ) : (
+          <MobileFleetSettingsBanner targets={selectedTargets} writableIds={writableEnvironments} />
+        )}
+        {!hasConnectedSelection || reference === null ? null : (
           <>
             <ManagedPolicyNotice targets={targets} />
             {projectSelected ? (
