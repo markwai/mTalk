@@ -4,7 +4,9 @@ import {
   FleetFeedPayload,
   FleetListReposResult,
   FleetSearchResult,
+  FleetSettingsPokePayload,
   MTALK_FLEET_FEED_ROUTE,
+  MTALK_FLEET_SETTINGS_POKE_ROUTE,
   MTALK_FLEET_USAGE_ROUTE,
   FleetUsageReading,
   MTALK_FLEET_REPOS_ROUTE,
@@ -20,6 +22,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import * as FleetSettingsService from "../fleetSettings/FleetSettingsService.ts";
 import * as FleetProfileService from "../remote/FleetProfileService.ts";
 import * as UsageGathering from "../usage/UsageGathering.ts";
 import * as FleetService from "./FleetService.ts";
@@ -185,13 +188,35 @@ const makeReposRoute = (
     }),
   );
 
+const decodePoke = Schema.decodeUnknownEffect(FleetSettingsPokePayload);
+
+/** Fork-only peer poke route telling this Mac to pull fresh `fleet-settings.json`. */
+const makeSettingsPokeRoute = (
+  fleetSettings: FleetSettingsService.FleetSettingsServiceShape,
+  profile: Option.Option<FleetProfileService.FleetProfileServiceShape>,
+) =>
+  HttpRouter.add(
+    "POST",
+    MTALK_FLEET_SETTINGS_POKE_ROUTE,
+    Effect.gen(function* () {
+      const admitted = yield* admitFleetReader(profile, true);
+      if ("refused" in admitted) return admitted.refused;
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const rawBody = yield* request.json.pipe(Effect.orElseSucceed(() => ({})));
+      const parsed = yield* decodePoke(rawBody).pipe(Effect.orElseSucceed(() => ({})));
+      yield* fleetSettings.handlePoke(parsed);
+      return respond({ ok: true }, admitted.linkExpiresAt);
+    }),
+  );
+
 export const layer = Layer.unwrap(
   Effect.all([
     FleetService.FleetService,
     Effect.serviceOption(UsageGathering.UsageGathering),
     Effect.serviceOption(FleetProfileService.FleetProfileService),
+    Effect.serviceOption(FleetSettingsService.FleetSettingsService),
   ]).pipe(
-    Effect.map(([fleet, usage, profile]) =>
+    Effect.map(([fleet, usage, profile, fleetSettings]) =>
       Layer.mergeAll(
         Option.isNone(usage)
           ? Layer.empty
@@ -209,6 +234,9 @@ export const layer = Layer.unwrap(
                 return respond(payload, admitted.linkExpiresAt);
               }),
             ),
+        Option.isNone(fleetSettings)
+          ? Layer.empty
+          : makeSettingsPokeRoute(fleetSettings.value, profile),
         makeFeedRoute(fleet, profile),
         makeSearchRoute(fleet, profile),
         makeReposRoute(fleet, profile),

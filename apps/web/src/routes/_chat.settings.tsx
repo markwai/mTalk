@@ -1,5 +1,6 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { AskMtalkButton } from "../mtalk/app/AskMtalkButton";
+import { FleetSettingsBanner } from "../mtalk/settings/FleetSettingsBanner";
 import { Outlet, createFileRoute, redirect, useLocation, useRouter } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -173,6 +174,7 @@ function SettingsContentLayout() {
               <AppRouteModalClose />
             </div>
           </header>
+          <FleetSettingsBanner />
           <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
             <SettingsScopeBoundary pathname={pathname}>
               <Outlet />

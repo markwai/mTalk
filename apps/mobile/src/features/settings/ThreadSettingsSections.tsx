@@ -28,6 +28,8 @@ import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { planAutoSettleSettingsSync, type AutoSettleSettings } from "./autoSettleSettingsSync";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
+import { FleetSettingBadge } from "../../mtalk/settings/FleetSettingBadge";
+import { getMobileFleetSettingsSnapshot } from "../../mtalk/settings/fleetSettingsStore";
 import {
   managedSettingReason,
   resolveMobileSettingsTargets,
@@ -71,7 +73,7 @@ export function SettingsLabsRouteScreen() {
           icon="square.grid.2x2"
           capability="threadGroups"
           setting="threadGroupsEnabled"
-          description={gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Create and edit groups on web or desktop.`}
+          description={gt`Keep related threads together in the thread list, with threads from other projects and machines. Agents can read and change groups. Create and edit groups on web or desktop.`}
         />
         <MachineBetaSection
           title={gt`Fast worktree checkout`}
@@ -147,6 +149,18 @@ export function AutoSettleSettingsRows(props: {
   const disabledFor = (...keys: string[]) =>
     disabled || managedSettingReason(displayTargets, keys) !== undefined;
   const afterDays = referenceSettings.sidebarAutoSettleAfterDays;
+  const singleFleetTarget =
+    !projectSelected && selectedTargets.length === 1 ? (selectedTargets[0] ?? null) : null;
+  const singleFleetSnapshot = getMobileFleetSettingsSnapshot(singleFleetTarget);
+  const fleetBadge = (settingKeys: readonly string[]) => (
+    <FleetSettingBadge
+      environmentId={singleFleetTarget?.environmentId ?? null}
+      snapshot={singleFleetSnapshot}
+      settingKeys={settingKeys}
+      serverScoped={!projectSelected}
+      canWrite={canWriteSettings}
+    />
+  );
 
   return (
     <View className="gap-6">
@@ -160,6 +174,11 @@ export function AutoSettleSettingsRows(props: {
             disabled={disabledFor("autoResumeLimitedThreads")}
             onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
           />
+          {singleFleetSnapshot?.fleetConnected ? (
+            <View className="flex-row justify-end px-4 pb-2">
+              {fleetBadge(["autoResumeLimitedThreads"])}
+            </View>
+          ) : null}
           <SettingsSwitchRow
             icon="clock"
             label={gt`Snooze until limits reset`}
@@ -168,6 +187,11 @@ export function AutoSettleSettingsRows(props: {
             disabled={disabledFor("snoozeLimitedThreads")}
             onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
           />
+          {singleFleetSnapshot?.fleetConnected ? (
+            <View className="flex-row justify-end px-4 pb-2">
+              {fleetBadge(["snoozeLimitedThreads"])}
+            </View>
+          ) : null}
         </SettingsSection>
       ) : null}
       <SettingsSection title={gt`Auto-settle`}>
@@ -178,6 +202,11 @@ export function AutoSettleSettingsRows(props: {
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => writeToAll({ sidebarAutoSettleOnMerge: value })}
         />
+        {singleFleetSnapshot?.fleetConnected ? (
+          <View className="flex-row justify-end px-4 pb-2">
+            {fleetBadge(["sidebarAutoSettleOnMerge"])}
+          </View>
+        ) : null}
         <SettingsSwitchRow
           icon="clock"
           label={gt`Auto-settle inactive threads`}
@@ -198,6 +227,11 @@ export function AutoSettleSettingsRows(props: {
               disabled={disabledFor("sidebarAutoSettleAfterDays")}
               onValueChange={(value) => writeToAll({ sidebarAutoSettleAfterDays: value })}
             />
+          </View>
+        ) : null}
+        {singleFleetSnapshot?.fleetConnected ? (
+          <View className="flex-row justify-end px-4 pb-2">
+            {fleetBadge(["sidebarAutoSettleAfterDays"])}
           </View>
         ) : null}
       </SettingsSection>
@@ -397,27 +431,43 @@ function MachineBetaSection({
         {supported.map((environment) => {
           const policy = environment.serverConfig?.managedPolicy;
           const managed = isManagedSettingPath(policy, setting);
+          const fleetSnapshot = getMobileFleetSettingsSnapshot(
+            environment.serverConfig ? { serverConfig: environment.serverConfig } : null,
+          );
+          const canWrite = writable.has(environment.environmentId);
           return (
-            <SettingsSwitchRow
-              key={environment.environmentId}
-              icon={icon}
-              label={environment.label}
-              {...(managed
-                ? {
-                    subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
-                  }
-                : {})}
-              value={environment.serverConfig?.settings[setting] === true}
-              disabled={managed || !writable.has(environment.environmentId)}
-              onValueChange={(value) =>
-                void updateSettings({
-                  environmentId: environment.environmentId,
-                  input: {
-                    patch: { [setting]: value },
-                  },
-                })
-              }
-            />
+            <View key={environment.environmentId}>
+              <SettingsSwitchRow
+                icon={icon}
+                label={environment.label}
+                {...(managed
+                  ? {
+                      subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
+                    }
+                  : {})}
+                value={environment.serverConfig?.settings[setting] === true}
+                disabled={managed || !canWrite}
+                onValueChange={(value) =>
+                  void updateSettings({
+                    environmentId: environment.environmentId,
+                    input: {
+                      patch: { [setting]: value },
+                    },
+                  })
+                }
+              />
+              {fleetSnapshot?.fleetConnected ? (
+                <View className="flex-row justify-end px-4 pb-2">
+                  <FleetSettingBadge
+                    environmentId={environment.environmentId}
+                    snapshot={fleetSnapshot}
+                    settingKeys={[setting]}
+                    serverScoped
+                    canWrite={canWrite}
+                  />
+                </View>
+              ) : null}
+            </View>
           );
         })}
       </SettingsSection>

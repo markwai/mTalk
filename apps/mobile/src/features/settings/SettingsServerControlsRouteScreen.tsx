@@ -50,6 +50,12 @@ import {
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { AutoSettleSettingsRows } from "./ThreadSettingsSections";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
+import { FleetSettingBadge } from "../../mtalk/settings/FleetSettingBadge";
+import { MobileFleetSettingsBanner } from "../../mtalk/settings/MobileFleetSettingsBanner";
+import {
+  filterMobileScopedFleetWrites,
+  getMobileFleetSettingsSnapshot,
+} from "../../mtalk/settings/fleetSettingsStore";
 
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
 
@@ -255,7 +261,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       )
     )
       return;
-    const writes = planServerSettingsWrites(targets, projectSelected, patch);
+    const plannedWrites = planServerSettingsWrites(targets, projectSelected, patch);
+    const writes =
+      !projectSelected && plannedWrites.length > 1
+        ? filterMobileScopedFleetWrites(selectedTargets, plannedWrites)
+        : plannedWrites;
     if (writes.length === 0) return;
     writeInFlight.current = true;
     setPendingTargets(targets);
@@ -312,6 +322,19 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
         key as (typeof PROJECT_SCOPED_SERVER_SETTING_KEYS)[number],
       ));
 
+  const singleFleetTarget =
+    !projectSelected && selectedTargets.length === 1 ? (selectedTargets[0] ?? null) : null;
+  const singleFleetSnapshot = getMobileFleetSettingsSnapshot(singleFleetTarget);
+  const fleetBadge = (settingKeys: readonly string[]) => (
+    <FleetSettingBadge
+      environmentId={singleFleetTarget?.environmentId ?? null}
+      snapshot={singleFleetSnapshot}
+      settingKeys={settingKeys}
+      serverScoped={!projectSelected}
+      canWrite={canWriteSettings}
+    />
+  );
+
   return (
     <SettingsScreen title={m(PAGE_TITLES[props.page])} menus={[environmentMenu]}>
       <ScrollView
@@ -328,6 +351,9 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
               : gt`Use the filter above to select a connected environment.`}
           </Text>
         ) : (
+          <MobileFleetSettingsBanner targets={selectedTargets} writableIds={writableEnvironments} />
+        )}
+        {!hasConnectedSelection || reference === null ? null : (
           <>
             <ManagedPolicyNotice targets={targets} />
             {projectSelected ? (
@@ -349,7 +375,9 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   trailing={
                     pendingWrites === 0 && isMixed("defaultThreadEnvMode") ? (
                       <MixedValuesLabel projectSelected={projectSelected} />
-                    ) : null
+                    ) : (
+                      fleetBadge(["defaultThreadEnvMode"])
+                    )
                   }
                 >
                   {WORKSPACE_CHOICES.filter(
@@ -375,7 +403,9 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   trailing={
                     pendingWrites === 0 && uniform("defaultRuntimeMode") === null ? (
                       <MixedValuesLabel projectSelected={projectSelected} />
-                    ) : null
+                    ) : (
+                      fleetBadge(["defaultRuntimeMode"])
+                    )
                   }
                 >
                   {runtimeModeChoices.map((choice, index) => (
@@ -398,7 +428,9 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   trailing={
                     pendingWrites === 0 && uniform("responseStreamingMode") === null ? (
                       <MixedValuesLabel projectSelected={projectSelected} />
-                    ) : null
+                    ) : (
+                      fleetBadge(["responseStreamingMode"])
+                    )
                   }
                 >
                   {STREAMING_CHOICES.map((choice, index) => (
@@ -413,7 +445,10 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     />
                   ))}
                 </SettingsSection>
-                <SettingsSection title={gt`Preview browser`}>
+                <SettingsSection
+                  title={gt`Preview browser`}
+                  trailing={fleetBadge(["enableAgentBrowserAccess"])}
+                >
                   <SettingsSwitchRow
                     icon="globe"
                     label={gt`Agent browser access`}
@@ -439,7 +474,10 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 )}
                 {projectSelected ? null : <IssueTrackerSection environments={selectedTargets} />}
-                <SettingsSection title={gt`Pull requests`}>
+                <SettingsSection
+                  title={gt`Pull requests`}
+                  trailing={fleetBadge(["removeAgentCreditsOnMerge"])}
+                >
                   <SettingsSwitchRow
                     icon={PullRequestGlyph.merged}
                     label={gt`Remove agent credits when merging`}
@@ -452,7 +490,10 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ removeAgentCreditsOnMerge: value })}
                   />
                 </SettingsSection>
-                <SettingsSection title={gt`Default branch`}>
+                <SettingsSection
+                  title={gt`Default branch`}
+                  trailing={fleetBadge(["defaultAutoPull"])}
+                >
                   <SettingsSwitchRow
                     icon="arrow.down.circle"
                     label={gt`Automatically pull`}
@@ -465,7 +506,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ defaultAutoPull: value })}
                   />
                 </SettingsSection>
-                <SettingsSection title={gt`Clones`}>
+                <SettingsSection title={gt`Clones`} trailing={fleetBadge(["ghqCloneLayout"])}>
                   {!projectSelected && targets.length === 1 && reference !== null ? (
                     <FleetCloneFolderRow
                       key={reference.environment.environmentId}
@@ -490,7 +531,10 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
 
             {props.page === "worktrees" ? (
               <>
-                <SettingsSection title={gt`New worktrees`}>
+                <SettingsSection
+                  title={gt`New worktrees`}
+                  trailing={fleetBadge(["newWorktreesStartFromOrigin"])}
+                >
                   <SettingsSwitchRow
                     icon="arrow.triangle.branch"
                     label={gt`Start from remote`}
@@ -509,7 +553,9 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   trailing={
                     pendingWrites === 0 && isMixed("worktreeSubmodules") ? (
                       <MixedValuesLabel projectSelected={projectSelected} />
-                    ) : null
+                    ) : (
+                      fleetBadge(["worktreeSubmodules"])
+                    )
                   }
                 >
                   {SUBMODULE_CHOICES.filter(
@@ -534,6 +580,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   mode={uniform("branchNamingMode")}
                   prefix={uniform("branchNamePrefix")}
                   instructions={uniform("branchNameInstructions")}
+                  trailing={fleetBadge([
+                    "branchNamingMode",
+                    "branchNamePrefix",
+                    "branchNameInstructions",
+                  ])}
                   disabled={{
                     mode: disabledFor("branchNamingMode"),
                     prefix: disabledFor("branchNamePrefix"),
@@ -585,6 +636,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     disabled={disabledFor("enableProviderUpdateChecks")}
                     onValueChange={(value) => write({ enableProviderUpdateChecks: value })}
                   />
+                  {singleFleetSnapshot?.fleetConnected ? (
+                    <View className="flex-row justify-end px-4 pb-2">
+                      {fleetBadge(["enableProviderUpdateChecks"])}
+                    </View>
+                  ) : null}
                   <View className="border-t border-border-subtle">
                     <SettingsSwitchRow
                       icon="arrow.uturn.forward"
@@ -597,6 +653,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       disabled={disabledFor("continueThreadsAfterServerUpdate")}
                       onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
                     />
+                    {singleFleetSnapshot?.fleetConnected ? (
+                      <View className="flex-row justify-end px-4 pb-2">
+                        {fleetBadge(["continueThreadsAfterServerUpdate"])}
+                      </View>
+                    ) : null}
                   </View>
                   <View className="border-t border-border-subtle">
                     <SettingsSwitchRow
@@ -612,6 +673,11 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       disabled={disabledFor("keepAwakeWhileAgentsWork")}
                       onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
                     />
+                    {singleFleetSnapshot?.fleetConnected ? (
+                      <View className="flex-row justify-end px-4 pb-2">
+                        {fleetBadge(["keepAwakeWhileAgentsWork"])}
+                      </View>
+                    ) : null}
                   </View>
                 </SettingsSection>
               </>

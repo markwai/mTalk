@@ -1,4 +1,9 @@
-import { DEFAULT_SERVER_SETTINGS, type ServerSettingsPatch } from "@t3tools/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
+  type FleetSettingsSnapshot,
+  type ServerSettingsPatch,
+} from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -108,7 +113,14 @@ vi.mock("./components/SettingsEnvironmentFilterHeader", () => ({
   }),
 }));
 vi.mock("./components/DatabaseStorageNotice", () => ({ DatabaseStorageNotice: () => null }));
-vi.mock("./components/SettingsSection", () => ({ SettingsSection: Children }));
+vi.mock("./components/SettingsSection", () => ({
+  SettingsSection: ({ children, trailing }: { children?: ReactNode; trailing?: ReactNode }) => (
+    <>
+      {trailing}
+      {children}
+    </>
+  ),
+}));
 vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: () => null }));
 vi.mock("./components/SettingsSwitchRow", () => ({
   SettingsSwitchRow: ({
@@ -155,6 +167,7 @@ vi.mock("./settings-environment-filter", () => ({
   }),
 }));
 
+import { filterMobileScopedFleetWrites } from "../../mtalk/settings/fleetSettingsStore";
 import {
   SettingsThreadsRouteScreen,
   SettingsWorktreesRouteScreen,
@@ -230,5 +243,92 @@ describe("SettingsServerControlsRouteScreen", () => {
       (button) => button.textContent === "Auto-settle merged threads",
     )!;
     expect(autoSettle.disabled).toBe(true);
+  });
+
+  it("renders per-row FleetSettingBadge controls and filters multi-Mac mobile fleet writes", () => {
+    const fleetSnapshot: FleetSettingsSnapshot = {
+      fleetConnected: true,
+      writable: true,
+      devServerBlocked: false,
+      pausedReason: null,
+      configRepoFullName: "markwai/mtalk-config",
+      lastSyncedAt: "2026-12-11T10:00:00.000Z",
+      lastError: null,
+      pendingPushCount: 0,
+      overrideKeys: ["defaultThreadEnvMode"],
+      entries: {
+        defaultThreadEnvMode: { status: "local-override", pendingSync: false },
+        responseStreamingMode: { status: "fleet", pendingSync: false },
+      },
+      joinConflicts: [],
+    };
+    const macA = environment("mac-a", "Mac A") as ReturnType<typeof environment> & {
+      serverConfig: {
+        mtalkFleetSettings?: boolean;
+        mtalkFleetSettingsSnapshot?: FleetSettingsSnapshot;
+      };
+    };
+    macA.serverConfig.mtalkFleetSettings = true;
+    macA.serverConfig.mtalkFleetSettingsSnapshot = fleetSnapshot;
+    mocks.targets = [macA];
+
+    act(() => root.render(<SettingsThreadsRouteScreen />));
+    const buttons = [...container.querySelectorAll<HTMLButtonElement>("button")].map(
+      (btn) => btn.textContent,
+    );
+    expect(buttons).toContain("Local only ×");
+    expect(buttons).toContain("Override on this Mac");
+
+    const macB = environment("mac-b", "Mac B") as typeof macA;
+    macB.serverConfig.mtalkFleetSettings = true;
+    macB.serverConfig.mtalkFleetSettingsSnapshot = {
+      ...fleetSnapshot,
+      overrideKeys: [],
+    };
+    const macC = environment("mac-c", "Mac C") as typeof macA;
+    macC.serverConfig.mtalkFleetSettings = true;
+    macC.serverConfig.mtalkFleetSettingsSnapshot = {
+      ...fleetSnapshot,
+      overrideKeys: [],
+    };
+
+    const filtered = filterMobileScopedFleetWrites([macA, macB, macC] as never, [
+      {
+        environmentId: EnvironmentId.make("mac-a"),
+        patch: { defaultThreadEnvMode: "worktree", keepAwakeWhileAgentsWork: true },
+      },
+      {
+        environmentId: EnvironmentId.make("mac-b"),
+        patch: {
+          defaultThreadEnvMode: "worktree",
+          storageCleanup: DEFAULT_SERVER_SETTINGS.storageCleanup,
+          worktreeCleanup: { mode: "off" as const },
+          keepAwakeWhileAgentsWork: true,
+        },
+      },
+      {
+        environmentId: EnvironmentId.make("mac-c"),
+        patch: {
+          defaultThreadEnvMode: "worktree",
+          storageCleanup: DEFAULT_SERVER_SETTINGS.storageCleanup,
+          worktreeCleanup: { mode: "off" as const },
+          keepAwakeWhileAgentsWork: true,
+        },
+      },
+    ]);
+    // mac-a skips overridden defaultThreadEnvMode; mac-b keeps BOTH composite cleanup fields; mac-c deduplicates fleet keys.
+    expect(filtered).toEqual([
+      { environmentId: EnvironmentId.make("mac-a"), patch: { keepAwakeWhileAgentsWork: true } },
+      {
+        environmentId: EnvironmentId.make("mac-b"),
+        patch: {
+          defaultThreadEnvMode: "worktree",
+          storageCleanup: DEFAULT_SERVER_SETTINGS.storageCleanup,
+          worktreeCleanup: { mode: "off" },
+          keepAwakeWhileAgentsWork: true,
+        },
+      },
+      { environmentId: EnvironmentId.make("mac-c"), patch: { keepAwakeWhileAgentsWork: true } },
+    ]);
   });
 });

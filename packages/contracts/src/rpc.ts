@@ -32,6 +32,14 @@ import { workstreamRpcs } from "./mtalk/workstreamRpc.ts";
 import { MTALK_WORKSTREAM_WS_METHODS } from "./mtalk/workstreams.ts";
 import { UsageHostChoice, UsageHostSetInput } from "./mtalk/usage/host.ts";
 import {
+  FleetSettingsError,
+  FleetSettingsResetInput,
+  FleetSettingsResolveJoinInput,
+  FleetSettingsSetOverrideInput,
+  FleetSettingsSnapshot,
+  MTALK_FLEET_SETTINGS_WS_METHODS,
+} from "./mtalk/fleetSettings.ts";
+import {
   MTALK_USAGE_WS_METHODS,
   UsageHubDetectInput,
   UsageHubAddInput,
@@ -871,6 +879,7 @@ export const WS_METHODS = {
   subscribeResourceTelemetry: "subscribeResourceTelemetry",
 
   ...MTALK_FLEET_WS_METHODS,
+  ...MTALK_FLEET_SETTINGS_WS_METHODS,
   ...MTALK_APP_WS_METHODS,
   ...MTALK_WORKSTREAM_WS_METHODS,
   ...MTALK_USAGE_WS_METHODS,
@@ -2903,6 +2912,31 @@ const WsMtalkHubRoutingRunRpc = Rpc.make(WS_METHODS.mtalkHubRoutingRun, {
   success: HubRoutingSnapshot,
   error: Schema.Union([HubRoutingError, EnvironmentAuthorizationError]),
 });
+const WsMtalkFleetSettingsGetRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsGet, {
+  payload: Schema.Void,
+  success: FleetSettingsSnapshot,
+  error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
+});
+const WsMtalkFleetSettingsSyncNowRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsSyncNow, {
+  payload: Schema.Void,
+  success: FleetSettingsSnapshot,
+  error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
+});
+const WsMtalkFleetSettingsSetOverrideRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsSetOverride, {
+  payload: FleetSettingsSetOverrideInput,
+  success: FleetSettingsSnapshot,
+  error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
+});
+const WsMtalkFleetSettingsResetRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsReset, {
+  payload: FleetSettingsResetInput,
+  success: FleetSettingsSnapshot,
+  error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
+});
+const WsMtalkFleetSettingsResolveJoinRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsResolveJoin, {
+  payload: FleetSettingsResolveJoinInput,
+  success: FleetSettingsSnapshot,
+  error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
+});
 const WsMtalkUsageDetectRpc = Rpc.make(WS_METHODS.mtalkUsageDetect, {
   payload: UsageHubDetectInput,
   success: UsageHubDetection,
@@ -3389,6 +3423,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsMtalkHubRoutingGetRpc,
   WsMtalkHubRoutingSaveRpc,
   WsMtalkHubRoutingRunRpc,
+  WsMtalkFleetSettingsGetRpc,
+  WsMtalkFleetSettingsSyncNowRpc,
+  WsMtalkFleetSettingsSetOverrideRpc,
+  WsMtalkFleetSettingsResetRpc,
+  WsMtalkFleetSettingsResolveJoinRpc,
   WsMtalkUsageDetectRpc,
   WsMtalkUsageAddDetectedRpc,
   WsMtalkAppReadRpc,

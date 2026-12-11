@@ -10174,7 +10174,7 @@
   "ccc1e5c173b087a2": "단순 사이드바(프로젝트별 그룹화)",
   "305873990baf4738": "사이드바 스레드를 프로젝트 폴더로 묶습니다. 고정된 스레드는 맨 위에, 다시 알림과 정리됨은 폴더 아래에 유지됩니다.",
   "2f50aa20dc2b1bf0": "스레드 그룹",
-  "af6b4f3907152a1f": "머신의 관련된 스레드를 다른 프로젝트와 머신의 스레드와 함께 스레드 목록에서 묶습니다. 해당 머신의 에이전트가 그룹을 읽고 변경할 수 있습니다. 머신마다 켜세요. 그룹은 웹이나 데스크톱에서 만들고 편집하세요.",
+  "dd365615bcfed0ae": "Keep related threads together in the thread list, with threads from other projects and machines. Agents can read and change groups. Create and edit groups on web or desktop.",
   "eaa192350a5a77de": "빠른 워크트리 체크아웃",
   "2647dcfe9ba03e6e": "Mac에서 모든 파일을 쓰는 대신 mTalk 홈 폴더에 캐시된 체크아웃에서 새 워크트리를 복제합니다. 불가능하면 Git의 일반 체크아웃을 사용합니다. 끄면 캐시가 삭제됩니다.",
   "053874d81eaeaa89": "사용량 한도",
@@ -12532,6 +12532,46 @@
   "a4a0d41b7b8aefed": "해당 머신에서 프로젝트를 추가하고 하위 폴더를 선택하세요.",
   "236ce07462b60377": "해당 머신의 설정 → 공유 및 접근에서 이 기기의 접근 권한을 변경하세요.",
   "4ac40c983e78ed7b": "추가하면 해당 머신의 Git 인증 정보로 그곳에 저장소를 복제합니다.",
+  "25836cda5aa2a611": "This Mac only",
+  "fcd56eda29ef3caa": "Not available on this Mac",
+  "d4f151e4e21046b0": "Differs from fleet",
+  "58a43b8df06010db": "Overridden on this Mac. Tap to follow fleet again.",
+  "d83f496a31f607fe": "Overridden on this Mac.",
+  "dbb62ddae8b84684": "Local only ×",
+  "7e9756c206a36d27": "Local only",
+  "53bad3b15b9ab2d6": "Synced with your fleet (saving changes…). Tap to override on this Mac.",
+  "83017790ed140000": "Synced with your fleet. Tap to override on this Mac.",
+  "60b683eafde2edc5": "Override on this Mac",
+  "943786f48d7873cf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 setting on ", ["machine"], " differs from your fleet."],
+        "other": [["count"], " settings on ", ["machine"], " differ from your fleet."]
+      }
+    ]
+  ],
+  "db7868c44f031cdf": "Also apply fleet automatic cleanup rules",
+  "c4c8b5aab3fd01ec": "Included",
+  "c9b52596d9e065c0": "Skip",
+  "7b7f5494eba68934": "Use fleet",
+  "91bcd101c29a5ce7": "Keep local",
+  "3e5b6a5e0de96595": "Retry sync",
+  "612422654aeeb8a6": [["machine"], ": Saved locally; waiting to sync (", ["error"], ")."],
+  "b6108ef0525def17": [["machine"], ": Fleet settings sync issue (", ["error"], ")."],
+  "ea9332c4741b2afe": "Sync now",
+  "23ac8d8665295470": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 Local only override on ", ["machine"]],
+        "other": [["count"], " Local only overrides on ", ["machine"]]
+      }
+    ]
+  ],
+  "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": [["age"], " 전에 확인"],
   "921e608e5fef7ef6": "오류",
   "15166c1be00d83be": "사용 불가",

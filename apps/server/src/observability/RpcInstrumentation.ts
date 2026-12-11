@@ -344,6 +344,11 @@ const RPC_AGGREGATES = {
   [WS_METHODS.mtalkHubRoutingGet]: "usage",
   [WS_METHODS.mtalkHubRoutingSave]: "usage",
   [WS_METHODS.mtalkHubRoutingRun]: "usage",
+  [WS_METHODS.mtalkFleetSettingsGet]: "settings",
+  [WS_METHODS.mtalkFleetSettingsSyncNow]: "settings",
+  [WS_METHODS.mtalkFleetSettingsSetOverride]: "settings",
+  [WS_METHODS.mtalkFleetSettingsReset]: "settings",
+  [WS_METHODS.mtalkFleetSettingsResolveJoin]: "settings",
   [WS_METHODS.subscribeAuthAccess]: "auth",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 

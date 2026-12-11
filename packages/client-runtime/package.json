@@ -847,6 +847,10 @@
     "./mtalk/projectParity": {
       "types": "./src/mtalk/projectParity.ts",
       "default": "./src/mtalk/projectParity.ts"
+    },
+    "./mtalk/fleetSettings": {
+      "types": "./src/mtalk/fleetSettings/atoms.ts",
+      "default": "./src/mtalk/fleetSettings/atoms.ts"
     }
   },
   "scripts": {

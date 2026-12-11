@@ -10951,7 +10951,7 @@
   "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
   "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
   "2f50aa20dc2b1bf0": "Groupes de fils",
-  "af6b4f3907152a1f": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Créez et modifiez les groupes sur le Web ou sur ordinateur.",
+  "dd365615bcfed0ae": "Keep related threads together in the thread list, with threads from other projects and machines. Agents can read and change groups. Create and edit groups on web or desktop.",
   "eaa192350a5a77de": "Checkout rapide des worktrees",
   "2647dcfe9ba03e6e": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier mTalk home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "053874d81eaeaa89": "Limites d’utilisation",
@@ -13430,6 +13430,46 @@
   "a4a0d41b7b8aefed": "Ajoutez un projet sur cette machine et choisissez le sous-dossier.",
   "236ce07462b60377": "Modifiez l’accès de cet appareil dans Réglages → Partage et accès sur cette machine.",
   "4ac40c983e78ed7b": "L’ajout clone le dépôt sur cette machine avec ses propres identifiants Git.",
+  "25836cda5aa2a611": "This Mac only",
+  "fcd56eda29ef3caa": "Not available on this Mac",
+  "d4f151e4e21046b0": "Differs from fleet",
+  "58a43b8df06010db": "Overridden on this Mac. Tap to follow fleet again.",
+  "d83f496a31f607fe": "Overridden on this Mac.",
+  "dbb62ddae8b84684": "Local only ×",
+  "7e9756c206a36d27": "Local only",
+  "53bad3b15b9ab2d6": "Synced with your fleet (saving changes…). Tap to override on this Mac.",
+  "83017790ed140000": "Synced with your fleet. Tap to override on this Mac.",
+  "60b683eafde2edc5": "Override on this Mac",
+  "943786f48d7873cf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 setting on ", ["machine"], " differs from your fleet."],
+        "other": [["count"], " settings on ", ["machine"], " differ from your fleet."]
+      }
+    ]
+  ],
+  "db7868c44f031cdf": "Also apply fleet automatic cleanup rules",
+  "c4c8b5aab3fd01ec": "Included",
+  "c9b52596d9e065c0": "Skip",
+  "7b7f5494eba68934": "Use fleet",
+  "91bcd101c29a5ce7": "Keep local",
+  "3e5b6a5e0de96595": "Retry sync",
+  "612422654aeeb8a6": [["machine"], ": Saved locally; waiting to sync (", ["error"], ")."],
+  "b6108ef0525def17": [["machine"], ": Fleet settings sync issue (", ["error"], ")."],
+  "ea9332c4741b2afe": "Sync now",
+  "23ac8d8665295470": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["1 Local only override on ", ["machine"]],
+        "other": [["count"], " Local only overrides on ", ["machine"]]
+      }
+    ]
+  ],
+  "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Vérifié il y a ", ["age"]],
   "921e608e5fef7ef6": "Erreur",
   "15166c1be00d83be": "Indisponible",

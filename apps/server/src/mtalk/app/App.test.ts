@@ -9,9 +9,12 @@ import {
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as ServerConfig from "../../config.ts";
+import * as FleetSettingsService from "../fleetSettings/FleetSettingsService.ts";
 import * as Backend from "./ConfigBackend.ts";
 import * as Config from "./MtalkConfigService.ts";
 import { generateWorkspace, configSchemas, appWorkspaceRoot } from "./workspace.ts";
@@ -428,3 +431,63 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
     }),
   );
 });
+
+it.effect("tags Tier 1 fleet-synced agent edits and reverts with D5 fleetScope and notes", () =>
+  Effect.gen(function* () {
+    const overridesRef = yield* Ref.make<ReadonlyArray<string>>([]);
+    const fleetMock = Layer.mock(FleetSettingsService.FleetSettingsService)({
+      getSnapshot: () =>
+        Ref.get(overridesRef).pipe(
+          Effect.map((overrideKeys) => ({
+            fleetConnected: true,
+            writable: true,
+            devServerBlocked: false,
+            pausedReason: null,
+            configRepoFullName: "acme/mtalk-config",
+            lastSyncedAt: "2026-12-11T10:00:00.000Z",
+            lastError: null,
+            pendingPushCount: 0,
+            overrideKeys: overrideKeys as ReadonlyArray<"branchNamePrefix">,
+            entries: {},
+            joinConflicts: [],
+          })),
+        ),
+    });
+
+    const layer = Layer.fresh(Config.layer).pipe(
+      Layer.provide(Layer.merge(appTestLayer, fleetMock)),
+    );
+
+    yield* Effect.gen(function* () {
+      const service = yield* Config.MtalkConfigService;
+      const fleetUpdate = yield* service.update(
+        { scope: "serverSettings", path: "branchNamePrefix", value: "mw" },
+        agent,
+      );
+      expect(fleetUpdate.status).toBe("applied");
+      if (fleetUpdate.status === "applied") {
+        expect(fleetUpdate.fleetScope).toBe("fleet");
+        expect(fleetUpdate.note).toBe("Applied across fleet.");
+        const fleetRevert = yield* service.revert(fleetUpdate.change.changeId, agent);
+        expect(fleetRevert.status).toBe("applied");
+        if (fleetRevert.status === "applied") {
+          expect(fleetRevert.fleetScope).toBe("fleet");
+          expect(fleetRevert.note).toBe("Reverted across fleet.");
+        }
+      }
+
+      yield* Ref.set(overridesRef, ["branchNamePrefix"]);
+      const localOverrideUpdate = yield* service.update(
+        { scope: "serverSettings", path: "branchNamePrefix", value: "laptop" },
+        agent,
+      );
+      expect(localOverrideUpdate.status).toBe("applied");
+      if (localOverrideUpdate.status === "applied") {
+        expect(localOverrideUpdate.fleetScope).toBe("local-override");
+        expect(localOverrideUpdate.note).toBe(
+          "Applied on this Mac only (local override is active).",
+        );
+      }
+    }).pipe(Effect.provide(layer));
+  }),
+);

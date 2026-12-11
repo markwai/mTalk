@@ -15,6 +15,8 @@ import { makeUsageDetection } from "./mtalk/usage/usageDetection.ts";
 import {
   AgentToolsListError,
   FleetError,
+  FleetSettingsError,
+  type FleetSettingsSnapshot,
   MtalkRemoteError,
   GitCommandError,
   OrchestrationDispatchCommandError,
@@ -40,6 +42,7 @@ import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as FleetService from "./mtalk/fleet/FleetService.ts";
+import * as FleetSettingsService from "./mtalk/fleetSettings/FleetSettingsService.ts";
 import * as CloudflareTunnelService from "./mtalk/remote/CloudflareTunnelService.ts";
 import * as FleetProfileService from "./mtalk/remote/FleetProfileService.ts";
 import * as MtalkUpdateService from "./mtalk/remote/MtalkUpdateService.ts";
@@ -1249,12 +1252,16 @@ type SplitWsRpc = Extract<
   ServerWsRpc,
   { readonly _tag: `${(typeof SPLIT_WS_RPC_PREFIXES)[number]}.${string}` }
 >;
+type MtalkWsRpc = Extract<ServerWsRpc, { readonly _tag: `mtalk.${string}` }>;
+type OtherWsRpc = Exclude<ServerWsRpc, SplitWsRpc | MtalkWsRpc>;
 const isSplitWsRpc = (rpc: ServerWsRpc): rpc is SplitWsRpc =>
   SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
-const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc> =>
-  !isSplitWsRpc(rpc);
+const isMtalkWsRpc = (rpc: ServerWsRpc): rpc is MtalkWsRpc => rpc._tag.startsWith("mtalk.");
+const isOtherWsRpc = (rpc: ServerWsRpc): rpc is OtherWsRpc =>
+  !isSplitWsRpc(rpc) && !isMtalkWsRpc(rpc);
 const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
 const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
+const MtalkWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isMtalkWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
 function toAuthAccessStreamEvent(
   change: Exclude<
@@ -2224,6 +2231,23 @@ export const layerWsRpc = (
       const profileServiceOption = yield* Effect.serviceOption(
         FleetProfileService.FleetProfileService,
       );
+      const fleetSettingsServiceOption = yield* Effect.serviceOption(
+        FleetSettingsService.FleetSettingsService,
+      );
+      const withFleetSettings = <A>(
+        fn: (
+          service: FleetSettingsService.FleetSettingsServiceShape,
+        ) => Effect.Effect<A, FleetSettingsError>,
+      ): Effect.Effect<A, FleetSettingsError> =>
+        Option.match(fleetSettingsServiceOption, {
+          onNone: () =>
+            Effect.fail(
+              new FleetSettingsError({
+                message: "mTalk fleet settings service is unavailable.",
+              }),
+            ),
+          onSome: fn,
+        });
       const withProfile = <A>(
         fn: (
           profile: FleetProfileService.FleetProfileServiceShape,
@@ -2663,6 +2687,13 @@ export const layerWsRpc = (
             : {}),
           mtalkHubAccounts: true,
           mtalkHubRouting: true,
+          mtalkFleetSettings: Option.isSome(fleetSettingsServiceOption),
+          ...(Option.isSome(fleetSettingsServiceOption)
+            ? yield* fleetSettingsServiceOption.value.getSnapshot().pipe(
+                Effect.map((mtalkFleetSettingsSnapshot) => ({ mtalkFleetSettingsSnapshot })),
+                Effect.orElseSucceed(() => ({})),
+              )
+            : {}),
           ...(yield* withProfile((profile) => profile.usageHostState).pipe(
             Effect.orElseSucceed(() => ({
               mtalkUsageHost: null,
@@ -3743,6 +3774,13 @@ export const layerWsRpc = (
         [WS_METHODS.mtalkHubRoutingGet]: () => usageLimitSources.hubRoutingGet,
         [WS_METHODS.mtalkHubRoutingSave]: (input) => usageLimitSources.hubRoutingSave(input),
         [WS_METHODS.mtalkHubRoutingRun]: (input) => usageLimitSources.hubRoutingRun(input),
+        [WS_METHODS.mtalkFleetSettingsGet]: () => withFleetSettings((s) => s.getSnapshot()),
+        [WS_METHODS.mtalkFleetSettingsSyncNow]: () => withFleetSettings((s) => s.syncNow()),
+        [WS_METHODS.mtalkFleetSettingsSetOverride]: (input) =>
+          withFleetSettings((s) => s.setOverride(input)),
+        [WS_METHODS.mtalkFleetSettingsReset]: (input) => withFleetSettings((s) => s.reset(input)),
+        [WS_METHODS.mtalkFleetSettingsResolveJoin]: (input) =>
+          withFleetSettings((s) => s.resolveJoin(input)),
         [WS_METHODS.mtalkUsageDetect]: (input) => usageDetection.detect(input),
         [WS_METHODS.mtalkUsageAddDetected]: (input) => usageDetection.addDetected(input),
         [WS_METHODS.mtalkConfigRead]: (input) => withAppConfig((s) => s.read(input)),
@@ -4788,8 +4826,44 @@ export const layerWsRpc = (
                     ),
                   ),
               });
+              const initialFleetSettingsSnapshot: FleetSettingsSnapshot | undefined = (
+                config as { readonly mtalkFleetSettingsSnapshot?: FleetSettingsSnapshot }
+              ).mtalkFleetSettingsSnapshot;
+              const fleetSettingsUpdates = Option.match(fleetSettingsServiceOption, {
+                onNone: () => Stream.empty,
+                onSome: (fleetSettings) =>
+                  Stream.concat(
+                    Stream.succeed<FleetSettingsSnapshot | undefined>(initialFleetSettingsSnapshot),
+                    fleetSettings.snapshotChanges,
+                  ).pipe(
+                    Stream.changesWith(
+                      (previous, next) => JSON.stringify(previous) === JSON.stringify(next),
+                    ),
+                    Stream.drop(1),
+                    Stream.mapEffect((mtalkFleetSettingsSnapshot) =>
+                      serverSettings.getSettings.pipe(
+                        Effect.map((settings) => ({
+                          version: 1 as const,
+                          type: "settingsUpdated" as const,
+                          payload: {
+                            settings: ServerSettings.redactServerSettingsForClient(
+                              settings,
+                              settingsClient,
+                            ),
+                            ...(mtalkFleetSettingsSnapshot === undefined
+                              ? {}
+                              : { mtalkFleetSettingsSnapshot }),
+                          },
+                        })),
+                      ),
+                    ),
+                  ),
+              });
               const liveUpdates = Stream.merge(
-                Stream.merge(Stream.merge(keybindingsUpdates, hostUpdates), usageGatheringUpdates),
+                Stream.merge(
+                  Stream.merge(Stream.merge(keybindingsUpdates, hostUpdates), fleetSettingsUpdates),
+                  usageGatheringUpdates,
+                ),
                 Stream.merge(
                   providerStatuses,
                   Stream.merge(
@@ -4937,10 +5011,13 @@ export const layerWsRpc = (
           ),
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
-      const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitWsRpc>["_tag"]> =
-        handlers;
+      const mtalkHandlers: Pick<typeof handlers, MtalkWsRpc["_tag"]> = handlers;
+      const otherHandlers: Pick<typeof handlers, OtherWsRpc["_tag"]> = handlers;
       return Context.merge(
-        yield* SplitWsRpcGroup.toHandlers(splitHandlers),
+        Context.merge(
+          yield* SplitWsRpcGroup.toHandlers(splitHandlers),
+          yield* MtalkWsRpcGroup.toHandlers(mtalkHandlers),
+        ),
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
       );
     }),
@@ -4976,12 +5053,15 @@ export const layer = Layer.unwrap(
     const profileServiceOption = yield* Effect.serviceOption(
       FleetProfileService.FleetProfileService,
     );
+    const fleetSettingsOption = yield* Effect.serviceOption(
+      FleetSettingsService.FleetSettingsService,
+    );
     const updateServiceOption = yield* Effect.serviceOption(MtalkUpdateService.MtalkUpdateService);
     const workstreamOption = yield* Effect.serviceOption(WorkstreamOrganizer.WorkstreamOrganizer);
     const usageGatheringOption = yield* Effect.serviceOption(UsageGathering.UsageGathering);
     // layerWsRpc is built per connection, so every optional service it reads with
     // serviceOption must be forwarded here or it silently disappears.
-    const mtalkServicesLayer = Layer.mergeAll(
+    const mtalkCoreServicesLayer = Layer.mergeAll(
       Option.isSome(usageGatheringOption)
         ? Layer.succeed(UsageGathering.UsageGathering, usageGatheringOption.value)
         : Layer.empty,
@@ -4994,16 +5074,22 @@ export const layer = Layer.unwrap(
       Option.isSome(fleetServiceOption)
         ? Layer.succeed(FleetService.FleetService, fleetServiceOption.value)
         : Layer.empty,
+    );
+    const mtalkRemoteServicesLayer = Layer.mergeAll(
       Option.isSome(tunnelServiceOption)
         ? Layer.succeed(CloudflareTunnelService.CloudflareTunnelService, tunnelServiceOption.value)
         : Layer.empty,
       Option.isSome(profileServiceOption)
         ? Layer.succeed(FleetProfileService.FleetProfileService, profileServiceOption.value)
         : Layer.empty,
+      Option.isSome(fleetSettingsOption)
+        ? Layer.succeed(FleetSettingsService.FleetSettingsService, fleetSettingsOption.value)
+        : Layer.empty,
       Option.isSome(updateServiceOption)
         ? Layer.succeed(MtalkUpdateService.MtalkUpdateService, updateServiceOption.value)
         : Layer.empty,
     );
+    const mtalkServicesLayer = Layer.merge(mtalkCoreServicesLayer, mtalkRemoteServicesLayer);
     const sql = yield* SqlClient.SqlClient;
     return HttpRouter.add(
       "GET",

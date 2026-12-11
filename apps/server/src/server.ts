@@ -220,6 +220,7 @@ import * as GuestHttp from "./guest/http.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
 import * as FleetFeedHttp from "./mtalk/fleet/FleetFeedHttp.ts";
 import * as FleetService from "./mtalk/fleet/FleetService.ts";
+import * as FleetSettingsService from "./mtalk/fleetSettings/FleetSettingsService.ts";
 import * as CloudflareTunnelService from "./mtalk/remote/CloudflareTunnelService.ts";
 import * as FleetAuthHttp from "./mtalk/remote/FleetAuthHttp.ts";
 import * as FleetAutoLinkReconciler from "./mtalk/remote/FleetAutoLinkReconciler.ts";
@@ -355,7 +356,7 @@ const layerDesktopAppUpdate = DesktopAppUpdate.layer.pipe(
 );
 
 const layerBackground = BackgroundPolicy.layer.pipe(
-  Layer.provide(layerHostPowerMonitor),
+  Layer.provideMerge(layerHostPowerMonitor),
   Layer.provideMerge(layerServerSettings),
 );
 
@@ -1037,8 +1038,12 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(MtalkAppBackend.layer),
       Layer.provideMerge(
         Layer.mergeAll(
-          // The search host and auto-link reconciler read their peers and credentials from the fleet profile.
-          Layer.merge(FleetService.layer, FleetAutoLinkReconciler.layer).pipe(
+          // The search host, fleet settings sync, and auto-link reconciler read peers and credentials from the fleet profile.
+          Layer.mergeAll(
+            FleetService.layer,
+            FleetAutoLinkReconciler.layer,
+            FleetSettingsService.layer.pipe(Layer.provide(layerHostPowerMonitor)),
+          ).pipe(
             Layer.provideMerge(
               FleetProfileService.layer.pipe(Layer.provideMerge(CloudflareTunnelService.layer)),
             ),
