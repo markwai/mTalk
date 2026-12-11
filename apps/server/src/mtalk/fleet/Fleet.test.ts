@@ -3290,3 +3290,63 @@ it.effect(
       }),
     ),
 );
+
+it.effect(
+  "previewCloneDestination advertises the tracked folder for both running and cancelled/failed clones",
+  () =>
+    withServices(
+      Effect.gen(function* () {
+        for (const phase of ["running", "cancelled", "failed"] as const) {
+          const projectId = ProjectId.make(`project:custom-${phase}`);
+          const customPath = `/review-custom-folder/${phase}-app`;
+          const snapshot: ProjectCloneSnapshot = {
+            projectId,
+            remoteUrl: "https://github.com/acme/app.git",
+            destinationPath: customPath,
+            repository: null,
+            phase,
+            stage: "receiving",
+            detail: null,
+            percent: phase === "running" ? 40 : null,
+            startedAt: timestamp(0),
+            endedAt: phase === "running" ? null : timestamp(1),
+            error: phase === "failed" ? "network reset" : null,
+            sequence: 1,
+          };
+          const preview = yield* Effect.gen(function* () {
+            const fleet = yield* makeFleet({ dbPath: ":memory:", startBackgroundLoop: false });
+            return yield* fleet.previewCloneDestination({
+              repository: "acme/app",
+              remoteUrl: "https://github.com/acme/app.git",
+            });
+          }).pipe(
+            Effect.provide(
+              Layer.mergeAll(
+                Layer.mock(ProjectStore.ProjectStoreV2)({
+                  list: () =>
+                    Effect.succeed([
+                      {
+                        projectId,
+                        title: "app",
+                        workspaceRoot: customPath,
+                        defaultModelSelection: null,
+                        scripts: [],
+                        createdAt: timestamp(0),
+                        updatedAt: timestamp(0),
+                        archivedAt: null,
+                        deletedAt: null,
+                      } as never,
+                    ]),
+                }),
+                Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({
+                  get: (id) => Effect.succeed(id === projectId ? snapshot : null),
+                }),
+              ),
+            ),
+          );
+          expect(preview.destinationPath, phase).toBe(customPath);
+          expect(preview.displayPath, phase).toBe(customPath);
+        }
+      }),
+    ),
+);

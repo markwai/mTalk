@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { getCloneDirectoryName } from "@t3tools/client-runtime/operations/projects";
 import {
@@ -16,6 +17,10 @@ import { useState } from "react";
 
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { useProject, useProjects, useThreadShell } from "../../state/entities";
+import {
+  EMPTY_PROJECT_CLONE_LIST_ATOM,
+  environmentProjectCloneListAtom,
+} from "../../state/projectClones";
 import { useEnvironmentScope } from "../../state/session";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
@@ -50,12 +55,21 @@ export function useHandoffProject(
   }>();
   const conversationOnly = options?.conversationOnly === true;
   const scratchChoiceAvailable = options?.scratchChoiceAvailable === true;
+  const targetClones = useAtomValue(
+    needsProject && targetId !== undefined
+      ? environmentProjectCloneListAtom(targetId)
+      : EMPTY_PROJECT_CLONE_LIST_ATOM,
+  );
+  const unfinishedCloneIds = new Set(
+    targetClones.filter((clone) => clone.phase !== "done").map((clone) => clone.projectId),
+  );
   const synced = needsProject
     ? projects.filter(
         (project) =>
           project.environmentId === targetId &&
           project.id !== MTALK_APP_PROJECT_ID &&
-          project.archivedAt == null,
+          project.archivedAt == null &&
+          !unfinishedCloneIds.has(project.id),
       )
     : [];
   const candidates: ReadonlyArray<ThreadHandoffProjectChoice> =

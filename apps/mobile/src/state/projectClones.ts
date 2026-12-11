@@ -38,6 +38,27 @@ export const environmentProjectCloneListAtom = Atom.family((environmentId: Envir
   }).pipe(Atom.withLabel(`mobile-project-clone-list:${environmentId}`)),
 );
 
+export const EMPTY_PROJECT_CLONE_LIST_ATOM = Atom.make<ReadonlyArray<ProjectCloneSnapshot>>(
+  EMPTY_CLONES,
+).pipe(Atom.withLabel("mobile-project-clone-list:empty"));
+
+export const unfinishedProjectClonesByEnvironmentAtom = Atom.family((idsKey: string) =>
+  Atom.make((get): ReadonlyMap<EnvironmentId, ReadonlySet<ProjectId>> => {
+    if (idsKey === "") return new Map();
+    const map = new Map<EnvironmentId, ReadonlySet<ProjectId>>();
+    for (const rawId of idsKey.split("\n")) {
+      if (rawId === "") continue;
+      const environmentId = rawId as EnvironmentId;
+      const unfinished = new Set<ProjectId>();
+      for (const clone of get(environmentProjectCloneListAtom(environmentId))) {
+        if (clone.phase !== "done") unfinished.add(clone.projectId);
+      }
+      if (unfinished.size > 0) map.set(environmentId, unfinished);
+    }
+    return map;
+  }).pipe(Atom.withLabel(`mobile-unfinished-project-clones:${idsKey}`)),
+);
+
 const projectCloneAtom = Atom.family((key: string) => {
   const ref = parseScopedProjectKey(key);
   return Atom.make((get): ProjectCloneState => {

@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import {
+  countTargetRepoMatches,
   type HeldMachinePick,
   heldPickNow,
   heldPickSendBlockReason,
@@ -23,7 +24,6 @@ import {
   AuthSourceControlWriteScope,
   type ComposerContextRecord,
   type EnvironmentId,
-  MTALK_APP_PROJECT_ID,
   mcpClientScopes,
   type OrchestrationV2ThreadHandoffMessage,
   type PeerLinkSummary,
@@ -67,6 +67,7 @@ import { environmentServerConfigsAtom } from "../../state/server";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { fleetClonePreviewsAtom } from "../../mtalk/fleetState";
+import { unfinishedProjectClonesByEnvironmentAtom } from "../../state/projectClones";
 
 /** Linking on send makes full-access links both ways, so this app needs these on each machine. */
 const LINK_ON_SEND_SCOPES = [AuthAccessWriteScope, ...mcpClientScopes("full-access")];
@@ -216,6 +217,11 @@ export function useComposerMachinePick(input: {
         })
       : "";
   const clonePreviews = useAtomValue(fleetClonePreviewsAtom(previewKey));
+  const unfinishedClonesByEnv = useAtomValue(
+    unfinishedProjectClonesByEnvironmentAtom(
+      asking ? candidates.map((machine) => machine.environmentId).join("\n") : "",
+    ),
+  );
   const clonePreviewFor = (environmentId: EnvironmentId) => {
     const idx = previewIds.indexOf(environmentId);
     if (idx < 0) return null;
@@ -249,22 +255,12 @@ export function useComposerMachinePick(input: {
     environments
       .filter((environment) => environment.connection.phase === "connected")
       .map((environment) => {
-        let activeRepoMatches = 0;
-        let archivedRepoMatches = 0;
-        if (sourceGroupKey !== undefined) {
-          for (const candidate of allProjects) {
-            if (
-              candidate.environmentId !== environment.environmentId ||
-              candidate.id === MTALK_APP_PROJECT_ID ||
-              candidate.repositoryIdentity == null ||
-              repositoryGroupingKeyOf(candidate.repositoryIdentity) !== sourceGroupKey
-            ) {
-              continue;
-            }
-            if (candidate.archivedAt == null) activeRepoMatches += 1;
-            else archivedRepoMatches += 1;
-          }
-        }
+        const { activeRepoMatches, archivedRepoMatches } = countTargetRepoMatches(
+          allProjects,
+          environment.environmentId,
+          sourceGroupKey,
+          unfinishedClonesByEnv.get(environment.environmentId),
+        );
         const config = serverConfigs.get(environment.environmentId);
         return [
           environment.environmentId,

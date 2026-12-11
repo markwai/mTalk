@@ -1,6 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedProjectKey, scopedProjectKey } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ProjectCloneSnapshot, ScopedProjectRef } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  ProjectCloneSnapshot,
+  ProjectId,
+  ScopedProjectRef,
+} from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { create } from "zustand";
 
@@ -18,6 +23,27 @@ export const environmentProjectClonesAtom = Atom.family((environmentId: Environm
     const result = get(sourceControlEnvironment.projectClones({ environmentId, input: {} }));
     return AsyncResult.getOrElse(result, () => EMPTY_CLONES);
   }).pipe(Atom.withLabel(`web-project-clones:${environmentId}`)),
+);
+
+export const EMPTY_PROJECT_CLONES_ATOM = Atom.make<ReadonlyArray<ProjectCloneSnapshot>>(
+  EMPTY_CLONES,
+).pipe(Atom.withLabel("web-project-clones:empty"));
+
+export const unfinishedProjectClonesByEnvironmentAtom = Atom.family((idsKey: string) =>
+  Atom.make((get): ReadonlyMap<EnvironmentId, ReadonlySet<ProjectId>> => {
+    if (idsKey === "") return new Map();
+    const map = new Map<EnvironmentId, ReadonlySet<ProjectId>>();
+    for (const rawId of idsKey.split("\n")) {
+      if (rawId === "") continue;
+      const environmentId = rawId as EnvironmentId;
+      const unfinished = new Set<ProjectId>();
+      for (const clone of get(environmentProjectClonesAtom(environmentId))) {
+        if (clone.phase !== "done") unfinished.add(clone.projectId);
+      }
+      if (unfinished.size > 0) map.set(environmentId, unfinished);
+    }
+    return map;
+  }).pipe(Atom.withLabel(`web-unfinished-project-clones:${idsKey}`)),
 );
 
 const projectCloneAtom = Atom.family((key: string) => {

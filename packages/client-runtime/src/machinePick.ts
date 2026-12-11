@@ -9,6 +9,7 @@ import {
   type FleetPreviewCloneResult,
   linkOriginIsFenced,
   type MessageId,
+  MTALK_APP_PROJECT_ID,
   type OrchestrationV2LinkOrigin,
   type ThreadContextRecord,
   type OrchestrationV2ThreadHandoff,
@@ -19,6 +20,8 @@ import {
   type PeerLinkRemoveResult,
   type ProjectId,
   type ProviderInstanceId,
+  type RepositoryIdentity,
+  repositoryGroupingKeyOf,
   type ScopedThreadRef,
   type ThreadHandoffAutoCloneOption,
   type ThreadHandoffOption,
@@ -232,6 +235,41 @@ function linkBlockReason(
     case "restricted-back":
       return restrictedLinkBackReason(names, resolve);
   }
+}
+
+/**
+ * Counts ready active and archived projects matching `sourceGroupKey` on `environmentId`,
+ * excluding projects with an unfinished clone so unlinked moves join/retry them via auto-clone
+ * instead of selecting the unfinished project and failing at import.
+ */
+export function countTargetRepoMatches(
+  projects: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly id: ProjectId;
+    readonly archivedAt?: string | null | undefined;
+    readonly repositoryIdentity?: RepositoryIdentity | null | undefined;
+  }>,
+  environmentId: EnvironmentId,
+  sourceGroupKey: string | undefined,
+  unfinishedCloneIds?: ReadonlySet<ProjectId>,
+): { readonly activeRepoMatches: number; readonly archivedRepoMatches: number } {
+  let activeRepoMatches = 0;
+  let archivedRepoMatches = 0;
+  if (sourceGroupKey === undefined) return { activeRepoMatches, archivedRepoMatches };
+  for (const candidate of projects) {
+    if (
+      candidate.environmentId !== environmentId ||
+      candidate.id === MTALK_APP_PROJECT_ID ||
+      unfinishedCloneIds?.has(candidate.id) === true ||
+      candidate.repositoryIdentity == null ||
+      repositoryGroupingKeyOf(candidate.repositoryIdentity) !== sourceGroupKey
+    ) {
+      continue;
+    }
+    if (candidate.archivedAt == null) activeRepoMatches += 1;
+    else archivedRepoMatches += 1;
+  }
+  return { activeRepoMatches, archivedRepoMatches };
 }
 
 /**

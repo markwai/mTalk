@@ -140,7 +140,10 @@ export function FleetSettingsPanel() {
   const inheritedCloneRoot =
     rawBaseDir.length === 0
       ? "~/mTalk"
-      : rawBaseDir.startsWith("~") || rawBaseDir.startsWith("/") || rawBaseDir.startsWith(".")
+      : rawBaseDir.startsWith("~") ||
+          rawBaseDir.startsWith("/") ||
+          rawBaseDir.startsWith(".") ||
+          /^[A-Za-z]:[\\/]/.test(rawBaseDir)
         ? rawBaseDir
         : `~/${rawBaseDir}`;
 

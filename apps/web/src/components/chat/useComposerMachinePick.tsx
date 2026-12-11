@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import {
+  countTargetRepoMatches,
   type HeldMachinePick,
   heldMachinePickBlockReason,
   heldPickNow,
@@ -18,7 +19,6 @@ import {
   AuthAccessWriteScope,
   AuthSourceControlWriteScope,
   type EnvironmentId,
-  MTALK_APP_PROJECT_ID,
   mcpClientScopes,
   type OrchestrationV2ThreadHandoff,
   type PeerLinkSummary,
@@ -61,6 +61,7 @@ import {
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
 import { fleetClonePreviewsAtom } from "~/mtalk/fleetState";
+import { unfinishedProjectClonesByEnvironmentAtom } from "~/state/projectClones";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Button } from "../ui/button";
@@ -304,6 +305,11 @@ export function useComposerMachinePick(input: {
         })
       : "";
   const clonePreviews = useAtomValue(fleetClonePreviewsAtom(previewKey));
+  const unfinishedClonesByEnv = useAtomValue(
+    unfinishedProjectClonesByEnvironmentAtom(
+      asking ? environmentIdsKey(candidates.map((machine) => machine.environmentId)) : "",
+    ),
+  );
   const clonePreviewFor = (environmentId: EnvironmentId) => {
     const idx = previewIds.indexOf(environmentId);
     if (idx < 0) return null;
@@ -337,22 +343,12 @@ export function useComposerMachinePick(input: {
     environments
       .filter((environment) => environment.connection.phase === "connected")
       .map((environment) => {
-        let activeRepoMatches = 0;
-        let archivedRepoMatches = 0;
-        if (sourceGroupKey !== undefined) {
-          for (const candidate of allProjects) {
-            if (
-              candidate.environmentId !== environment.environmentId ||
-              candidate.id === MTALK_APP_PROJECT_ID ||
-              candidate.repositoryIdentity == null ||
-              repositoryGroupingKeyOf(candidate.repositoryIdentity) !== sourceGroupKey
-            ) {
-              continue;
-            }
-            if (candidate.archivedAt == null) activeRepoMatches += 1;
-            else archivedRepoMatches += 1;
-          }
-        }
+        const { activeRepoMatches, archivedRepoMatches } = countTargetRepoMatches(
+          allProjects,
+          environment.environmentId,
+          sourceGroupKey,
+          unfinishedClonesByEnv.get(environment.environmentId),
+        );
         return [
           environment.environmentId,
           {

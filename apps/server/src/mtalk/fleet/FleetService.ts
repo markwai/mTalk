@@ -1071,6 +1071,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     });
     const existingProjects = yield* projectStore.list().pipe(Effect.orElseSucceed(() => []));
     let runningClonePath: string | undefined;
+    let retryClonePath: string | undefined;
     const archivedMatches: Array<{
       readonly projectId: ProjectId;
       readonly workspaceRoot: string;
@@ -1079,11 +1080,16 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     for (const project of existingProjects) {
       const tracked = yield* cloneTracker.get(project.projectId);
       if (
-        runningClonePath === undefined &&
-        tracked?.phase === "running" &&
-        normalizeRepoIdentifier(tracked.remoteUrl) === normalized
+        tracked !== null &&
+        tracked.phase !== "done" &&
+        normalizeRepoIdentifier(tracked.remoteUrl) === normalized &&
+        sameFolder(tracked.destinationPath, project.workspaceRoot)
       ) {
-        runningClonePath = tracked.destinationPath;
+        if (tracked.phase === "running") {
+          runningClonePath ??= tracked.destinationPath;
+        } else {
+          retryClonePath ??= tracked.destinationPath;
+        }
       }
       if (project.archivedAt === null) continue;
       const identity: RepositoryIdentity | null = yield* repoResolver
@@ -1097,14 +1103,15 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         });
       }
     }
+    const trackedClonePath = runningClonePath ?? retryClonePath;
     const singleArchived = archivedMatches.length === 1 ? archivedMatches[0] : undefined;
     const effectivePath =
-      runningClonePath ??
+      trackedClonePath ??
       (singleArchived?.usable === true ? singleArchived.workspaceRoot : destinationPath);
     return {
       destinationPath: effectivePath,
       displayPath: shortenHomeDir(effectivePath),
-      ...(runningClonePath !== undefined || singleArchived === undefined
+      ...(trackedClonePath !== undefined || singleArchived === undefined
         ? {}
         : {
             archivedProjectId: singleArchived.projectId,

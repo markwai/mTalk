@@ -16,6 +16,7 @@ import * as Result from "effect/Result";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  countTargetRepoMatches,
   heldMachinePickBlockReason,
   heldPickNow,
   heldPickSendBlockReason,
@@ -881,6 +882,78 @@ describe("a held pick as the machines answer it", () => {
     });
     expect(boxWithPreview.projectSelectionRequired).toBe(false);
     expect(boxWithPreview.reason).toBeNull();
+
+    // An unlinked target whose only matching project is an unfinished clone must count 0 ready
+    // matches so machinePickRows routes linksOnSend through auto-clone/join instead of failing at import.
+    const cloningProjectId = ProjectId.make("project:box-cloning");
+    const matchCounts = countTargetRepoMatches(
+      [
+        {
+          environmentId: box,
+          id: cloningProjectId,
+          archivedAt: null,
+          repositoryIdentity: {
+            canonicalKey: "github.com/acme/app",
+            rootPath: "/Volumes/Repos/app",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "https://github.com/acme/app.git",
+            },
+          },
+        },
+      ],
+      box,
+      "github.com/acme/app",
+      new Set([cloningProjectId]),
+    );
+    expect(matchCounts).toEqual({ activeRepoMatches: 0, archivedRepoMatches: 0 });
+    const joiningUnlinked = machinePickRows({
+      source: {
+        environmentId: laptop,
+        label: "Laptop",
+        machine: "laptop",
+        movesWithMessage: true,
+        handoffAutoClone: true,
+      },
+      linked: [],
+      unlinked: [{ environmentId: box, label: "Box", machine: "server", blocked: null }],
+      machines: new Map([
+        [laptop, "laptop"],
+        [box, "server"],
+      ]),
+      connected: new Map([
+        [
+          box,
+          {
+            movesWithMessage: true,
+            handoffAutoClone: true,
+            autoClonePreview: {
+              destinationPath: "/Volumes/Repos/app",
+              displayPath: "/Volumes/Repos/app",
+            },
+            ...matchCounts,
+            providers: null,
+          },
+        ],
+      ]),
+      transferKind: "packable_git",
+      sourceRepo: {
+        repository: "acme/app",
+        remoteUrl: "https://github.com/acme/app.git",
+        title: "app",
+      },
+      canAutoClone: true,
+      provider: { instanceId: ProviderInstanceId.make("codex"), label: "Codex" },
+    });
+    const joiningRow = joiningUnlinked.find((c) => c.environmentId === box)!;
+    expect(joiningRow.linksOnSend).toBe(true);
+    expect(joiningRow.projectSelectionRequired).toBe(false);
+    expect(joiningRow.autoClone).toMatchObject({
+      destinationPath: "/Volumes/Repos/app",
+      displayPath: "/Volumes/Repos/app",
+    });
+
     expect(vpsRow.autoClone).toBeUndefined();
     expect(vpsRow.projectSelectionRequired).toBe(true);
 

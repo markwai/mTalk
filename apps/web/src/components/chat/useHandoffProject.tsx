@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   type EnvironmentId,
   MTALK_APP_PROJECT_ID,
@@ -12,6 +13,7 @@ import { useState } from "react";
 import { useAddProjectTargets } from "~/hooks/useAddProjectTargets";
 import { useLogicalProjectEnvironments } from "~/hooks/useLogicalProjectEnvironments";
 import { useProject, useProjects, useThreadShell } from "~/state/entities";
+import { EMPTY_PROJECT_CLONES_ATOM, environmentProjectClonesAtom } from "~/state/projectClones";
 import { openAddProjectToMachine } from "../AddProjectToMachineDialog";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
@@ -41,12 +43,21 @@ export function useHandoffProject(
   }>();
   const conversationOnly = options?.conversationOnly === true;
   const scratchChoiceAvailable = options?.scratchChoiceAvailable === true;
+  const targetClones = useAtomValue(
+    needsProject && targetId !== undefined
+      ? environmentProjectClonesAtom(targetId)
+      : EMPTY_PROJECT_CLONES_ATOM,
+  );
+  const unfinishedCloneIds = new Set(
+    targetClones.filter((clone) => clone.phase !== "done").map((clone) => clone.projectId),
+  );
   const synced = needsProject
     ? projects.filter(
         (project) =>
           project.environmentId === targetId &&
           project.id !== MTALK_APP_PROJECT_ID &&
-          project.archivedAt == null,
+          project.archivedAt == null &&
+          !unfinishedCloneIds.has(project.id),
       )
     : [];
   const baseCandidates: ReadonlyArray<ThreadHandoffProjectChoice> =
