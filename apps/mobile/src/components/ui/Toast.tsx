@@ -150,6 +150,7 @@ function ToastContent(props: ToastProps & { readonly glassReady?: boolean }) {
           ) : null}
           {props.onDismiss && props.dismissMode !== "swipe" ? (
             <IconButton
+              className="min-h-[44px] min-w-[44px]"
               accessibilityLabel={gt`Dismiss message`}
               icon="xmark"
               onPress={props.onDismiss}

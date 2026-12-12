@@ -130,7 +130,7 @@ function PullRequestListError(props: { readonly message: string }) {
       // A long press selects the text; collapsing under that selection crashes Android's
       // smart-select animation, so it must not also count as a press.
       onLongPress={() => undefined}
-      className="min-h-11 flex-row items-center gap-3 px-4 py-2.5 active:opacity-70"
+      className="min-h-[44px] android:min-h-[48px] flex-row items-center gap-3 px-4 py-2.5 active:opacity-70"
     >
       <SymbolView
         name="exclamationmark.triangle"
@@ -413,8 +413,8 @@ export function PullRequestsScreen(
               }}
               className={
                 selected
-                  ? "min-h-11 flex-1 items-center justify-center rounded-xl bg-screen px-2"
-                  : "min-h-11 flex-1 items-center justify-center rounded-xl px-2 active:opacity-70"
+                  ? "min-h-[44px] android:min-h-[48px] flex-1 items-center justify-center rounded-xl bg-screen px-2"
+                  : "min-h-[44px] android:min-h-[48px] flex-1 items-center justify-center rounded-xl px-2 active:opacity-70"
               }
             >
               <Text
