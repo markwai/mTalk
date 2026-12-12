@@ -104,11 +104,7 @@ export function previewHubRoutingMatches(
   const buckets = patterns.map((pattern) => ({
     pattern,
     matched: [] as string[],
-    error: allowRegex
-      ? validateHubRoutingPattern(pattern)
-      : pattern.trim().length > 200
-        ? ("too_long" as const)
-        : null,
+    error: validateHubRoutingPattern(pattern),
   }));
   const unmatched: string[] = [];
   for (const account of providerAccounts) {

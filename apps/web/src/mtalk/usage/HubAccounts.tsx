@@ -799,7 +799,9 @@ export function HubAccounts({
                                       <T>Sign in again</T>
                                     </MenuItem>
                                   ) : null}
-                                  {account.provider === "claude" || account.provider === "codex" ? (
+                                  {supportsHubCapabilityProbe(config) &&
+                                  (account.provider === "claude" ||
+                                    account.provider === "codex") ? (
                                     <MenuItem
                                       disabled={busy || account.disabled}
                                       onClick={() =>

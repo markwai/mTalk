@@ -47,13 +47,7 @@ function MobileTierEditor({
   const gt = useGT();
   const m = useMessages();
   const preview = previewHubRoutingMatches(patterns, previewAccounts, provider, { allowRegex });
-  const draftErrorCode = draft.trim()
-    ? allowRegex
-      ? validateHubRoutingPattern(draft)
-      : draft.trim().length > 200
-        ? "too_long"
-        : null
-    : null;
+  const draftErrorCode = draft.trim() ? validateHubRoutingPattern(draft) : null;
   const draftError = hubRoutingPatternErrorLabel(draftErrorCode, m);
 
   const add = () => {
@@ -269,18 +263,12 @@ function HubRoutingSettingsBody({ environmentId }: { readonly environmentId: Env
       : [],
   );
   const previewAccounts = previewAccountsFromStates(states);
-  const checkPattern = (pattern: string) =>
-    regexSupported
-      ? validateHubRoutingPattern(pattern)
-      : pattern.trim().length > 200
-        ? "too_long"
-        : null;
   const hasInvalidPattern = [...claudeTiers, ...codexTiers].some(
-    (pattern) => checkPattern(pattern) !== null,
+    (pattern) => validateHubRoutingPattern(pattern) !== null,
   );
   const hasInvalidDraft =
-    (claudeDraft.trim().length > 0 && checkPattern(claudeDraft) !== null) ||
-    (codexDraft.trim().length > 0 && checkPattern(codexDraft) !== null);
+    (claudeDraft.trim().length > 0 && validateHubRoutingPattern(claudeDraft) !== null) ||
+    (codexDraft.trim().length > 0 && validateHubRoutingPattern(codexDraft) !== null);
   const editable = canManage && (snapshot?.writable ?? false);
 
   const save = async () => {

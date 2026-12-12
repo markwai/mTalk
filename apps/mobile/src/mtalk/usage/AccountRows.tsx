@@ -534,10 +534,8 @@ export function UsageAccountRows({
   const manageableEnvs = (() => {
     const list: { readonly environmentId: EnvironmentId; readonly label: string }[] = [];
     for (const [envId, presentation] of presentations) {
-      const cfg = presentation.serverConfig as
-        | { readonly mtalkHubRouting?: boolean; readonly mtalkHubAccounts?: boolean }
-        | undefined;
-      if (cfg?.mtalkHubRouting || cfg?.mtalkHubAccounts) {
+      const cfg = presentation.serverConfig as { readonly mtalkHubRouting?: boolean } | undefined;
+      if (cfg?.mtalkHubRouting) {
         list.push({ environmentId: envId, label: presentation.entry.target.label });
       }
     }
