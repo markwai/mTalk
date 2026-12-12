@@ -421,6 +421,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                             return (
                               <SidebarMenuItem key={to}>
                                 <SidebarMenuButton
+                                  ref={isActive ? scrollResultIntoView : undefined}
                                   data-settings-section={to}
                                   aria-current={isActive ? "page" : undefined}
                                   isActive={isActive}

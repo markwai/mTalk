@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { useSettingsSearchTargetId } from "./settingsLayout";
+import { useSettingsFold } from "./settingsResume";
 
 /**
  * Folds power-user rows at the end of a section. `targetIds` names the search targets inside, so a
@@ -18,7 +19,7 @@ export function AdvancedSettings({
   readonly preserveContent?: boolean;
   readonly children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useSettingsFold(`advanced:${targetIds.join(",")}`);
   const [mounted, setMounted] = useState(false);
   if (preserveContent && open && !mounted) setMounted(true);
   const searchTargetId = useSettingsSearchTargetId();

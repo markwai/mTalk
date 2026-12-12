@@ -11,6 +11,10 @@ import { useEffect, useState } from "react";
 
 import { SettingsSection } from "../components/settings/settingsLayout";
 import { useSearchableSetting } from "../components/settings/settingsSearch";
+import {
+  useRememberSettingsTarget,
+  useSettingsTarget,
+} from "../components/settings/settingsResume";
 import { ITEM_ROW_CLASSNAME } from "../components/settings/itemRows";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -46,12 +50,14 @@ export function FleetSettingsPanel() {
   const connectedEnvironments = environments.filter(
     (environment) => environment.connection.phase === "connected",
   );
-  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
+  const rememberedMachine = useSettingsTarget("machine");
+  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState(rememberedMachine ?? null);
   const activeEnvironmentId =
     (selectedEnvironmentId !== null &&
     connectedEnvironments.some((environment) => environment.environmentId === selectedEnvironmentId)
       ? selectedEnvironmentId
       : primaryEnvironmentId) ?? null;
+  useRememberSettingsTarget("machine", activeEnvironmentId);
   const activeEnvironment =
     connectedEnvironments.find(
       (environment) => environment.environmentId === activeEnvironmentId,

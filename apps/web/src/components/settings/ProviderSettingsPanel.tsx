@@ -117,6 +117,7 @@ import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import { getProviderReinstallCommand } from "./providerStatus";
 import { providerClients } from "./providerDriverMeta";
 import { useSearchableSetting } from "./settingsSearch";
+import { useRememberSettingsTarget, useSettingsScroll, useSettingsTarget } from "./settingsResume";
 import { ProviderHubAccounts } from "../../mtalk/usage/ProviderHubAccounts";
 import { CodexFleetAccounts } from "../../mtalk/usage/CodexFleetAccounts";
 import { CompactIdleThreadsRow } from "./SettingsPanels";
@@ -574,7 +575,7 @@ export function EnvironmentProviderSettings({
   environmentLabel,
   readOnly = false,
   deviceTabs,
-  targetInstanceId,
+  targetInstanceId: linkedInstanceId,
   projectIds = NO_PROJECT_IDS,
 }: {
   readonly environmentId: EnvironmentId;
@@ -619,6 +620,8 @@ export function EnvironmentProviderSettings({
   });
   const [isRefreshingProviders, setIsRefreshingProviders] = useState(false);
   const [isAddInstanceDialogOpen, setIsAddInstanceDialogOpen] = useState(false);
+  const rememberedInstanceId = useSettingsTarget("provider");
+  const [targetInstanceId] = useState(linkedInstanceId ?? rememberedInstanceId);
   const [selectedInstanceId, setSelectedInstanceId] = useState<ProviderInstanceId | null>(
     targetInstanceId ?? null,
   );
@@ -832,6 +835,9 @@ export function EnvironmentProviderSettings({
   const selectedRow =
     rows.find((row) => row.instanceId === selectedInstanceId) ??
     (targetInstanceMissing ? null : (rows[0] ?? null));
+  useRememberSettingsTarget("provider", selectedRow?.instanceId ?? targetInstanceId);
+  const listRef = useSettingsScroll("providers");
+  const detailRef = useSettingsScroll(`provider:${selectedRow?.instanceId}`);
 
   const persistInstance = async (
     instanceId: ProviderInstanceId,
@@ -1105,7 +1111,7 @@ export function EnvironmentProviderSettings({
               chainVerticalScroll
               className="@min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-1"
             >
-              <div className="divide-y divide-border/50">
+              <div ref={listRef} className="divide-y divide-border/50">
                 {rows.map((row) => renderProviderInstance(row, "list"))}
                 {canAddProvider ? (
                   <button
@@ -1130,7 +1136,7 @@ export function EnvironmentProviderSettings({
                 className="@min-[48rem]/providers:h-full"
               >
                 {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
-                <div className="space-y-6 py-4">
+                <div ref={detailRef} className="space-y-6 py-4">
                   {renderProviderInstance(selectedRow, "editor")}
                 </div>
               </ScrollArea>

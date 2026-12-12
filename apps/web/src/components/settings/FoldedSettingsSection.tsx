@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { cn } from "~/lib/utils";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { useSettingsSearchTarget, useSettingsSearchTargetId } from "./settingsLayout";
+import { useSettingsFold } from "./settingsResume";
 
 export function FoldedSettingsSection({
   id,
@@ -26,7 +27,7 @@ export function FoldedSettingsSection({
   readonly preserveContent?: boolean;
   readonly children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useSettingsFold(id);
   const [mounted, setMounted] = useState(false);
   if (preserveContent && open && !mounted) setMounted(true);
   const searchTargetId = useSettingsSearchTargetId();

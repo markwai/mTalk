@@ -171,6 +171,7 @@ vi.mock(import("../ProviderUpdatesAction"), async (original) => ({
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { providerManualRefreshStampAtom } from "../../state/server";
 import { EnvironmentProviderSettings } from "./ProviderSettingsPanel";
+import { settingsDestination, SettingsViewProvider } from "./settingsResume";
 
 const environmentId = EnvironmentId.make("remote-device");
 const codexId = ProviderInstanceId.make("codex");
@@ -277,10 +278,20 @@ describe("EnvironmentProviderSettings routing", () => {
   it("does not substitute another account when the requested instance was removed", async () => {
     await setup();
     await setProviders([provider()]);
-    await using _screen = await render(panel({ targetInstanceId: customId }));
-    await expect
-      .element(page.getByText("This provider instance is no longer available on this device."))
-      .toBeVisible();
+    const providers = (content: ReactNode) => (
+      <SettingsViewProvider pathname="/settings/providers" search={{ machine: environmentId }}>
+        {content}
+      </SettingsViewProvider>
+    );
+    await using screen = await render(providers(panel({ targetInstanceId: customId })));
+    const unavailable = page.getByText(
+      "This provider instance is no longer available on this device.",
+    );
+    await expect.element(unavailable).toBeVisible();
+    await screen.rerender(null);
+    await screen.router!.navigate(settingsDestination());
+    await screen.rerender(providers(panel()));
+    await expect.element(unavailable).toBeVisible();
     expect(state.updateSettings).not.toHaveBeenCalled();
   });
 

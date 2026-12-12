@@ -44,6 +44,11 @@ import {
 } from "./ConnectionsSettings.logic";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useAccessEnvironment } from "./useAccessEnvironment";
+import {
+  SettingsMachineContext,
+  useRememberSettingsTarget,
+  useSettingsTarget,
+} from "./settingsResume";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { ManagedByOrganization } from "../ManagedPolicy";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
@@ -208,10 +213,14 @@ function AccessSettings() {
     select: (search) =>
       typeof search.machine === "string" ? EnvironmentId.make(search.machine) : null,
   });
-  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState(linkedEnvironmentId);
+  const rememberedMachine = useSettingsTarget("machine");
+  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState(
+    rememberedMachine ?? linkedEnvironmentId,
+  );
   const { candidates, environment: accessEnvironment } =
     useAccessEnvironment(selectedEnvironmentId);
   const accessEnvironmentId = accessEnvironment?.environmentId ?? null;
+  useRememberSettingsTarget("machine", accessEnvironmentId);
   const picker =
     candidates.length > 1 && accessEnvironmentId !== null ? (
       <div className="flex min-w-0 items-center gap-1.5 px-3 text-sm text-muted-foreground sm:px-4">
@@ -270,12 +279,14 @@ function AccessSettings() {
     ) : null;
   // Keyed so pairing credentials and pending work never carry over to another environment.
   return (
-    <ConnectionsSettingsContent
-      key={accessEnvironmentId ?? "none"}
-      view="access"
-      accessEnvironmentId={accessEnvironmentId}
-      accessEnvironmentPicker={picker}
-    />
+    <SettingsMachineContext value={accessEnvironmentId}>
+      <ConnectionsSettingsContent
+        key={accessEnvironmentId ?? "none"}
+        view="access"
+        accessEnvironmentId={accessEnvironmentId}
+        accessEnvironmentPicker={picker}
+      />
+    </SettingsMachineContext>
   );
 }
 

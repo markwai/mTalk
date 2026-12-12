@@ -19,6 +19,7 @@ import { useEnvironments } from "../state/environments";
 import { SettingsScopeNotice } from "../components/settings/SettingsScopeNotice";
 import { SETTINGS_DEVICE_ONLY_PATHS } from "../components/settings/SettingsScopeSentence";
 import { SettingsPageContainer } from "../components/settings/settingsLayout";
+import { settingsDestination, SettingsViewProvider } from "../components/settings/settingsResume";
 import { useRenderedSettingsPathname } from "../components/settings/useRenderedSettingsPathname";
 import {
   retainSettingsScope,
@@ -175,10 +176,16 @@ function SettingsContentLayout() {
             </div>
           </header>
           <FleetSettingsBanner />
-          <div key={`${contentScopeKey}:${restoreSignal}`} className="min-h-0 flex flex-1 flex-col">
-            <SettingsScopeBoundary pathname={pathname}>
-              <Outlet />
-            </SettingsScopeBoundary>
+          <div className="min-h-0 flex flex-1 flex-col">
+            <SettingsViewProvider
+              key={`${pathname}:${contentScopeKey}:${restoreSignal}`}
+              pathname={pathname}
+              search={search}
+            >
+              <SettingsScopeBoundary pathname={pathname}>
+                <Outlet />
+              </SettingsScopeBoundary>
+            </SettingsViewProvider>
           </div>
         </div>
       </div>
@@ -226,7 +233,10 @@ export const Route = createFileRoute("/_chat/settings")({
   search: { middlewares: [retainSettingsScope] },
   beforeLoad: async ({ location }) => {
     if (location.pathname === "/settings") {
-      throw redirect({ to: "/settings/general", replace: true });
+      if (location.searchStr || location.hash) {
+        throw redirect({ to: "/settings/general", search: true, hash: true, replace: true });
+      }
+      throw redirect({ ...settingsDestination(), replace: true });
     }
     const moved = movedSettingsPath(location.pathname, location.hash);
     if (moved) throw redirect({ to: moved, search: true, hash: true, replace: true });
