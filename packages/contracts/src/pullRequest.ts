@@ -434,6 +434,15 @@ export type PullRequestVisibility = typeof PullRequestVisibility.Type;
 export const REVIEW_GATE_SNAPSHOT_MAX_AGE_MS = 70 * 60 * 1000;
 export const REVIEW_GATE_REPOSITORY = "hamminghq/signalspace";
 
+/** Individual opinions may differ from GitHub's aggregate branch protection decision. */
+export const PullRequestGateOpinion = Schema.Literals([
+  "none",
+  "bot-only",
+  "approved",
+  "changes-requested",
+]);
+export type PullRequestGateOpinion = typeof PullRequestGateOpinion.Type;
+
 export const PullRequestReviewGateState = Schema.Literals([
   "ready",
   "blocked",
@@ -478,8 +487,7 @@ export const PullRequestListEntry = Schema.Struct({
   checksState: Schema.optional(PullRequestChecksState),
   /** Absent where the host has no private pull requests or names no visibility. */
   visibility: Schema.optional(PullRequestVisibility),
-  /** Present only when the full set of current opinions consists of bot approvals. */
-  botApprovalOnly: Schema.optional(Schema.Literal(true)),
+  gateOpinion: ForwardCompatibleOptional(PullRequestGateOpinion),
   reviewGate: ForwardCompatibleOptional(PullRequestReviewGate),
 });
 export type PullRequestListEntry = typeof PullRequestListEntry.Type;

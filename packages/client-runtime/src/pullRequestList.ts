@@ -279,7 +279,7 @@ export function filterPullRequestList<
   localSearchHosts: ReadonlySet<string>,
   connectedEnvironmentIds?: ReadonlySet<string>,
   coveredRepositories?: ReadonlyMap<string, ReadonlySet<string>>,
-  preferEntry?: (held: Entry, candidate: Entry) => boolean,
+  selectDuplicate?: (entries: readonly [Entry, ...Entry[]]) => Entry,
 ) {
   const normalize = (value: string) => value.toLowerCase();
   const parsed = parsePullRequestQuery(query);
@@ -329,6 +329,7 @@ export function filterPullRequestList<
     !connectedEnvironmentIds ||
     (entry.environmentId !== undefined && connectedEnvironmentIds.has(entry.environmentId));
   const unique = new Map<string, Entry>();
+  const duplicates = selectDuplicate ? new Map<string, [Entry, ...Entry[]]>() : null;
   for (const entry of filtered) {
     if (coveredRepositories && !reachable(entry)) {
       const coveredViewers = coveredRepositories.get(pullRequestListEntryRepositoryKey(entry));
@@ -341,13 +342,17 @@ export function filterPullRequestList<
     }
     const key = pullRequestListKey(entry);
     const held = unique.get(key);
-    if (
-      !held ||
-      (!reachable(held) && reachable(entry)) ||
-      (reachable(held) === reachable(entry) && preferEntry?.(held, entry))
-    )
+    if (!held || (!reachable(held) && reachable(entry))) {
       unique.set(key, entry);
+      duplicates?.delete(key);
+    } else if (duplicates && reachable(held) === reachable(entry)) {
+      const group = duplicates.get(key);
+      if (group) group.push(entry);
+      else duplicates.set(key, [held, entry]);
+    }
   }
+  if (duplicates && selectDuplicate)
+    for (const [key, group] of duplicates) unique.set(key, selectDuplicate(group));
   return [...unique.values()].sort((a, b) =>
     controls.sort === "created"
       ? compareTimestamps(b.createdAt, a.createdAt)
@@ -407,7 +412,7 @@ export function pullRequestListRowsAreEqual(
       previous.mergeability === next.mergeability &&
       previous.rebaseRequired === next.rebaseRequired &&
       previous.headSha === next.headSha &&
-      previous.botApprovalOnly === next.botApprovalOnly &&
+      previous.gateOpinion === next.gateOpinion &&
       previous.reviewGate?.state === next.reviewGate?.state &&
       previous.reviewGate?.snapshotAt === next.reviewGate?.snapshotAt &&
       previous.baseBranch === next.baseBranch &&

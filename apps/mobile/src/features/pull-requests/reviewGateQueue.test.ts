@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { SourceControlProviderKind, type PullRequestListEntry } from "@t3tools/contracts";
 import {
-  preferGateEntry,
+  selectGateEntry,
   pullRequestIsAuthoredByViewer,
   reviewGateQueueKey,
   reviewGateQueueRevalidation,
@@ -35,6 +35,7 @@ function entry(patch: Partial<ReviewGateQueueEntry> = {}): ReviewGateQueueEntry 
     viewerReviewRequested: false,
     labels: [],
     checksState: "passing",
+    gateOpinion: "none",
     reviewGate: { state: "ready", snapshotAt: "2026-12-11T23:00:00Z" },
     ...patch,
   };
@@ -44,7 +45,7 @@ const NOW = Date.parse("2026-12-12T00:00:00Z");
 
 describe("review gate queue", () => {
   it("uses Fleet for bot-only approvals and respects a later human approval", () => {
-    const bot = entry({ reviewDecision: "approved", botApprovalOnly: true });
+    const bot = entry({ reviewDecision: "approved", gateOpinion: "bot-only" });
     expect(reviewGateQueueRow(bot, NOW)?.state).toBe("ready");
     expect(reviewGateQueueRow({ ...bot, reviewGate: undefined }, NOW)?.state).toBe("blocked");
     expect(
@@ -53,22 +54,55 @@ describe("review gate queue", () => {
     ).toBe("waiting");
     const human = entry({ reviewDecision: "approved", updatedAt: "2026-12-11T23:30:00Z" });
     expect(reviewGateQueueRow(human, NOW)?.state).toBe("approved");
-    expect(preferGateEntry(bot, human, NOW)).toBe(true);
-    expect(preferGateEntry(human, bot, NOW)).toBe(false);
+    expect(selectGateEntry([bot, human], NOW)).toBe(human);
+    expect(selectGateEntry([human, bot], NOW)).toBe(human);
     const newer = entry({
       headSha: "b".repeat(40),
       updatedAt: "2026-12-11T23:31:00Z",
       reviewGate: undefined,
     });
-    expect(preferGateEntry(bot, newer, NOW)).toBe(true);
-    expect(preferGateEntry(newer, bot, NOW)).toBe(false);
-    expect(
-      preferGateEntry(
-        entry({ observedAt: 9 }),
-        entry({ checksState: "pending", observedAt: 10 }),
+    expect(selectGateEntry([bot, newer], NOW)).toBe(newer);
+    expect(selectGateEntry([newer, bot], NOW)).toBe(newer);
+  });
+
+  it("does not copy a human opinion hidden by an aggregate review requirement", () => {
+    const before = reviewGateQueueRow(entry(), NOW)!;
+    for (const gateOpinion of ["approved", "changes-requested", undefined] as const) {
+      const after = reviewGateQueueRow(
+        entry({ reviewDecision: "review-required", gateOpinion }),
         NOW,
-      ),
-    ).toBe(true);
+      )!;
+      expect(after.state).toBe(gateOpinion === "approved" ? "approved" : "blocked");
+      expect(
+        reviewGateQueueRevalidation([before], new Map([[reviewGateQueueKey(before.entry), after]])),
+      ).toEqual({
+        ready: [],
+        changed: 1,
+        failed: 0,
+      });
+    }
+  });
+
+  it("chooses current evidence before looking for Fleet on any of three machines", () => {
+    const fleet = entry({ environmentId: "a", observedAt: 1 });
+    const pending = entry({
+      environmentId: "b",
+      observedAt: 2,
+      checksState: "pending",
+      reviewGate: undefined,
+    });
+    const latest = entry({ environmentId: "c", observedAt: 3, reviewGate: undefined });
+    for (const [a, b, c] of [
+      [fleet, pending, latest],
+      [pending, latest, fleet],
+      [latest, fleet, pending],
+    ] as const) {
+      expect(selectGateEntry([a, b, c], NOW)).toBe(fleet);
+      expect(selectGateEntry([c, b, a], NOW)).toBe(fleet);
+    }
+    expect(selectGateEntry([fleet, latest, { ...pending, observedAt: 4 }], NOW).checksState).toBe(
+      "pending",
+    );
   });
 
   it.each([

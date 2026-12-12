@@ -13,6 +13,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 type ListOverride = (
   input: PullRequestListInput,
+  environmentId: string,
 ) => Partial<PullRequestListResult> | Promise<Partial<PullRequestListResult>>;
 const mocks = vi.hoisted(() => ({
   failPage: false,
@@ -45,6 +46,20 @@ function listedEntry(number: number) {
     labels: [],
   };
 }
+
+vi.mock("../../state/workspace", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return {
+    workspaceConnections: {
+      environmentsAtom: Atom.make(
+        ["healthy", "first", "slow"].map((environmentId) => ({
+          environmentId,
+          connectionState: "connected",
+        })),
+      ),
+    },
+  };
+});
 
 vi.mock("../../connection/catalog", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -82,7 +97,7 @@ vi.mock("../../state/pull-requests", async () => {
           );
         if (target.input.cursors && mocks.failPage)
           return Effect.fail(new PullRequestListTestError({ message: "Page failed." }));
-        const answer = mocks.onList?.(target.input);
+        const answer = mocks.onList?.(target.input, target.environmentId);
         const merge = (patch: Partial<PullRequestListResult>) => ({ ...page({}), ...patch });
         return answer instanceof Promise
           ? Effect.promise(() => answer.then(merge))
@@ -99,8 +114,11 @@ vi.mock("../../state/pull-requests", async () => {
     pullRequestListPagesFamily: pages,
     pullRequestListStatsFamily: Atom.family(() => Atom.make(EMPTY_PULL_REQUEST_STATS_CACHE)),
     recheckPullRequestPage: {
-      run: (_registry: unknown, target: { input: PullRequestListInput }) =>
-        Effect.promise(async () => ({ ...page({}), ...(await mocks.onList?.(target.input)) })),
+      run: (_registry: unknown, target: { input: PullRequestListInput; environmentId: string }) =>
+        Effect.promise(async () => ({
+          ...page({}),
+          ...(await mocks.onList?.(target.input, target.environmentId)),
+        })),
     },
     composerPullRequests: {
       list: (target: unknown) => list(JSON.stringify(target)),
@@ -227,7 +245,7 @@ it("rechecks from page one and reconciles only the requested rows across loaded 
   await act(async () => {
     const fresh = await probe.latest.revalidate(new AbortController().signal, loaded);
     expect(fresh.errors).toEqual([]);
-    expect(fresh.entries.map((entry) => entry.number)).toEqual([1, 5, 2]);
+    expect(fresh.entries.map((entry) => entry.number)).toEqual([1, 2]);
   });
   expect(cursors).toEqual([undefined, "next"]);
   const displayed = () =>
@@ -249,6 +267,105 @@ it("rechecks from page one and reconciles only the requested rows across loaded 
   expect(cursors).toHaveLength(2);
   expect(displayed()).toEqual(reconciled);
 });
+
+it("a sibling can veto stale readiness but cannot supply a link to Copy", async () => {
+  const viewers = { "github.com": "markwai" };
+  const passing = { ...listedEntry(1), checksState: "passing" as const };
+  using probe = setup(["first", "slow"], (input, owner) => ({
+    viewers,
+    entries: [
+      owner === "first"
+        ? { ...passing, checksState: "pending" as const, observedAt: 3 }
+        : { ...passing, observedAt: input.projectIds ? 2 : 1 },
+    ],
+  }));
+  await act(async () => {
+    const recheck = await probe.latest.revalidate(
+      new AbortController().signal,
+      probe.latest.entries.filter((row) => row.environmentId === "slow"),
+    );
+    expect(recheck.entries).toEqual([]);
+    expect(recheck.errors).toEqual([]);
+  });
+});
+
+it.each(["pending", "newer passing", "removed", "viewer changed"])(
+  "withholds a superseded recheck while another owner finishes (%s)",
+  async (change) => {
+    const viewers = { "github.com": "markwai" };
+    const passing = { ...listedEntry(1), checksState: "passing" as const };
+    const other = listedEntry(2);
+    const slow = Promise.withResolvers<Partial<PullRequestListResult>>();
+    const started = Promise.withResolvers<void>();
+    let head: Partial<PullRequestListResult> = { viewers, entries: [passing] };
+    using probe = setup(["first", "slow"], (input, owner) => {
+      if (!input.projectIds) return owner === "slow" ? { viewers, entries: [other] } : head;
+      if (owner === "slow") {
+        started.resolve();
+        return slow.promise;
+      }
+      return { viewers, entries: [{ ...passing, observedAt: 2 }] };
+    });
+    const current = {
+      ...passing,
+      checksState: change === "pending" ? ("pending" as const) : passing.checksState,
+      observedAt: change === "viewer changed" ? 1 : 3,
+    };
+    let recheck: ReturnType<typeof probe.latest.revalidate>;
+    await act(async () => {
+      recheck = probe.latest.revalidate(new AbortController().signal, probe.latest.entries);
+      await started.promise;
+    });
+    await act(async () => {
+      head = {
+        viewers: change === "viewer changed" ? { "github.com": "other" } : viewers,
+        entries: change === "removed" ? [] : [current],
+      };
+      probe.refreshHead();
+      slow.resolve({ viewers, entries: [{ ...other, observedAt: 4 }] });
+      const fresh = await recheck;
+      expect(fresh.errors).toEqual([]);
+      expect(fresh.entries.map((row) => [row.environmentId, row.observedAt])).toEqual([
+        ["slow", 4],
+      ]);
+    });
+    expect(probe.latest.entries.filter((row) => row.environmentId === "first")).toEqual(
+      change === "removed" ? [] : [{ ...current, environmentId: "first" }],
+    );
+  },
+);
+
+it.each(["refreshHead", "onRefresh"] as const)(
+  "keeps a newer recheck when a delayed first page changes list membership (%s)",
+  async (refresh) => {
+    const viewers = { "github.com": "markwai" };
+    const passing = { ...listedEntry(1), checksState: "passing" as const };
+    const pending = { ...passing, checksState: "pending" as const, observedAt: 3 };
+    const delayed = Promise.withResolvers<Partial<PullRequestListResult>>();
+    let refreshing = false;
+    using probe = setup(["healthy"], (input) => {
+      if (input.projectIds) return { viewers, entries: [pending] };
+      return refreshing ? delayed.promise : { viewers, entries: [passing, listedEntry(2)] };
+    });
+    const requested = probe.latest.entries.slice(0, 1);
+    refreshing = true;
+    await act(async () => {
+      if (refresh === "refreshHead") probe.refreshHead();
+      else probe.latest.onRefresh();
+    });
+    await act(async () => {
+      await probe.latest.revalidate(new AbortController().signal, requested);
+    });
+    expect(probe.latest.entries[0]?.checksState).toBe("pending");
+    await act(async () => {
+      delayed.resolve({ viewers, entries: [listedEntry(4), { ...passing, observedAt: 2 }] });
+    });
+    expect(probe.latest.entries.map((row) => [row.number, row.checksState])).toEqual([
+      [4, undefined],
+      [1, "pending"],
+    ]);
+  },
+);
 
 it("reports a failed first page or stuck cursor instead of accepting partial rows", async () => {
   const row = listedEntry(1);

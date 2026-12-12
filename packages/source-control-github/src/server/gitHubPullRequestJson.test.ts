@@ -289,17 +289,39 @@ describe("pull request list decoding", () => {
         ),
       ),
     );
-    expect(batch.items.map((item) => item.botApprovalOnly ?? false)).toEqual([
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
+    expect(batch.items.map((item) => item.gateOpinion)).toEqual([
+      "bot-only",
+      "approved",
+      undefined,
+      undefined,
+      undefined,
+      "changes-requested",
+      "none",
+      undefined,
     ]);
     expect(batch.items.every((item) => item.reviewDecision === "approved")).toBe(true);
+  });
+
+  it("keeps a human opinion separate from a branch still requiring another review", () => {
+    const batch = expectSuccess(
+      decodePullRequestListJson(
+        listJson(
+          ["APPROVED", "CHANGES_REQUESTED"].map((state) => ({
+            reviewDecision: "REVIEW_REQUIRED",
+            latestOpinionatedReviews: {
+              pageInfo: LAST_PAGE,
+              nodes: [{ state, author: user("octocat") }],
+            },
+          })),
+        ),
+      ),
+    );
+    expect(
+      batch.items.map(({ reviewDecision, gateOpinion }) => [reviewDecision, gateOpinion]),
+    ).toEqual([
+      ["review-required", "approved"],
+      ["review-required", "changes-requested"],
+    ]);
   });
 
   it("takes the verdict from the latest reviews when GitHub summarizes none, as for a bot's approval", () => {

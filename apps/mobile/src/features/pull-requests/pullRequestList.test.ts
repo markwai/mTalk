@@ -19,7 +19,7 @@ import {
   scopedPullRequestListKey,
 } from "./pullRequestList";
 
-import { preferGateEntry } from "./reviewGateQueue";
+import { selectGateEntry } from "./reviewGateQueue";
 
 function entry(number: number, patch: Partial<PullRequestListEntry> = {}): PullRequestListEntry {
   const host = patch.host ?? "github.com";
@@ -155,7 +155,7 @@ describe("all-environment PR list", () => {
       merged.localSearchHosts,
       new Set([cups, mbp]),
       undefined,
-      (held, candidate) => preferGateEntry(held, candidate, Date.parse("2026-12-11T00:10:00Z")),
+      (group) => selectGateEntry(group, Date.parse("2026-12-11T00:10:00Z")),
     );
     expect(gateRows.map((row) => row.environmentId)).toEqual([mbp]);
     expect(scopedPullRequestListKey(rows[1]!)).toBe("mbp:github.com:org/repo:2");

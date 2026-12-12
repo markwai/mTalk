@@ -28,6 +28,7 @@ import type {
   PullRequestReaction,
   PullRequestReactionContent,
   PullRequestReviewCommentDraft,
+  PullRequestGateOpinion,
   PullRequestReviewDecision,
   PullRequestReviewSummary,
   PullRequestOverviewThread,
@@ -116,7 +117,7 @@ export interface ProviderChangeRequest {
 
 /** A listing row when the provider can identify the commit currently on the PR head. */
 export interface ProviderChangeRequestList extends ProviderChangeRequest {
-  readonly botApprovalOnly?: true;
+  readonly gateOpinion?: PullRequestGateOpinion;
   readonly headSha?: string | null;
 }
 

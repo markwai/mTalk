@@ -24,6 +24,7 @@ import type {
   PullRequestReaction,
   PullRequestReactionContent,
   PullRequestReviewCommentDraft,
+  PullRequestGateOpinion,
   PullRequestReviewDecision,
   PullRequestReviewSummary,
   PullRequestMergeState,
@@ -358,7 +359,7 @@ export function buildReviewSubmission(input: {
 }
 
 export interface GitHubPullRequestListItem {
-  readonly botApprovalOnly?: true;
+  readonly gateOpinion?: PullRequestGateOpinion;
   readonly headSha?: string | null;
   readonly stack?: PullRequestStackMembership;
   readonly number: number;
@@ -906,6 +907,28 @@ export function toPullRequestRows(
   };
 }
 
+// A repository may require multiple approvals. One human can have approved while
+// the aggregate decision is still REVIEW_REQUIRED. Incomplete evidence cannot clear a gate.
+function gateOpinionFor(
+  reviews: PullRequestRow["latestOpinionatedReviews"],
+): PullRequestGateOpinion | undefined {
+  if (reviews?.pageInfo.hasNextPage !== false || !reviews.nodes) return undefined;
+  if (reviews.nodes.some((review) => review?.state === "CHANGES_REQUESTED"))
+    return "changes-requested";
+  if (
+    reviews.nodes.some(
+      (review) => review?.state === "APPROVED" && review.author?.__typename === "User",
+    )
+  )
+    return "approved";
+  if (reviews.nodes.length === 0) return "none";
+  return reviews.nodes.every(
+    (review) => review?.state === "APPROVED" && review.author?.__typename === "Bot",
+  )
+    ? "bot-only"
+    : undefined;
+}
+
 function toRow(
   entry: unknown,
 ): { readonly item: GitHubPullRequestListItem; readonly repository: string | null } | null {
@@ -913,13 +936,7 @@ function toRow(
   if (!Exit.isSuccess(decodedNode)) return null;
   const node = decodedNode.value;
   const stack = toStackMembership(node);
-  const opinions = node.latestOpinionatedReviews;
-  const botApprovalOnly =
-    opinions?.pageInfo.hasNextPage === false &&
-    opinions.nodes?.length &&
-    opinions.nodes.every(
-      (review) => review?.state === "APPROVED" && review.author?.__typename === "Bot",
-    );
+  const gateOpinion = gateOpinionFor(node.latestOpinionatedReviews);
   const reviewRequests = nodesOf(node.reviewRequests).flatMap(
     (request): ReadonlyArray<ReviewRequestFields> => {
       const reviewer = request.requestedReviewer;
@@ -932,7 +949,7 @@ function toRow(
   );
   return {
     item: {
-      ...(botApprovalOnly ? { botApprovalOnly: true } : {}),
+      ...(gateOpinion ? { gateOpinion } : {}),
       ...toListItem({
         ...node,
         latestReviews: nodesOf(node.latestReviews),

@@ -19,6 +19,8 @@ import { msg, useMessages } from "gt-react-native";
 import { use, useMemo, useState } from "react";
 import { environmentCatalog } from "../../connection/catalog";
 import { m } from "../../i18n/messages";
+import { workspaceConnections } from "../../state/workspace";
+import { selectGateEntry } from "./reviewGateQueue";
 import {
   composerPullRequests,
   recheckPullRequestPage,
@@ -35,6 +37,7 @@ import {
   pullRequestListKey,
   readPullRequestStat,
   reconcileRecheckedPullRequests,
+  replacePullRequestListHead,
   shownPullRequestListPages,
   scopedPullRequestListKey,
   withShownPullRequestStats,
@@ -160,9 +163,8 @@ async function refreshHeads(
       );
       if (signal.aborted) return;
       if (response._tag === "Failure") throw squashAtomCommandFailure(response);
-      registry.set(
-        pullRequestListPagesFamily(pullRequestListPagesKey(target)),
-        pullRequestListHead(null, response.value),
+      registry.update(pullRequestListPagesFamily(pullRequestListPagesKey(target)), (previous) =>
+        replacePullRequestListHead(previous, response.value),
       );
     }),
   );
@@ -216,7 +218,7 @@ async function recheckProject(
     input = nextPullRequestListInput(pages, base);
   }
   if (!pages || signal.aborted) throw new Error("PR recheck cancelled");
-  return { environmentId, pages };
+  return pages;
 }
 
 // One load of each kind per list scope. The atoms are not kept alive, so leaving a scope (a
@@ -299,9 +301,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
     const results = await Promise.allSettled(
       owners.map(({ rows }) => recheckProject(registry, rows, signal)),
     );
-    const fresh = mergeEnvironmentPullRequestPages(
-      results.flatMap((answer) => (answer.status === "fulfilled" ? [answer.value] : [])),
-    );
+    const accepted = [];
     const errors = [];
     for (const [index, answer] of results.entries()) {
       const { target, rows } = owners[index]!;
@@ -311,13 +311,51 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
       }
       if (signal.aborted) continue;
       const pages = currentPages((atom) => registry.get(atom), target);
-      if (!pages) continue;
-      registry.set(
-        pullRequestListPagesFamily(pullRequestListPagesKey(target)),
-        reconcileRecheckedPullRequests(pages, rows, answer.value.pages.entries),
-      );
+      const host = rows[0]!.host;
+      const direct = answer.value;
+      if (!pages || pages.head.viewers[host] !== direct.head.viewers[host]) continue;
+      const reconciled = reconcileRecheckedPullRequests(pages, rows, direct.entries);
+      registry.set(pullRequestListPagesFamily(pullRequestListPagesKey(target)), reconciled.pages);
+      accepted.push({
+        environmentId: target.environmentId,
+        pages: { ...direct, entries: reconciled.accepted },
+      });
     }
-    return { entries: fresh.entries, viewers: fresh.viewers, errors };
+    const fresh = mergeEnvironmentPullRequestPages(accepted);
+    // A sibling may have received a newer GitHub decision while owners were responding.
+    // Current rows can veto a direct answer, never make a cached row eligible.
+    const connected = new Set(
+      registry
+        .get(workspaceConnections.environmentsAtom)
+        .filter((environment) => environment.connectionState === "connected")
+        .map((environment) => environment.environmentId),
+    );
+    const candidates = new Map(
+      fresh.entries.map((entry) => [
+        pullRequestListKey(entry),
+        [entry] as [EnvironmentPullRequestListEntry, ...EnvironmentPullRequestListEntry[]],
+      ]),
+    );
+    for (const { target, pages } of registry.get(sourcesFamily(scopeKey))) {
+      if (!pages || !connected.has(target.environmentId)) continue;
+      for (const row of pages.entries) {
+        const group = candidates.get(pullRequestListKey(row));
+        if (
+          !group ||
+          group[0].environmentId === target.environmentId ||
+          row.author?.login.toLowerCase() !== pages.head.viewers[row.host]?.toLowerCase()
+        )
+          continue;
+        group.push({ ...row, environmentId: target.environmentId });
+      }
+    }
+    const now = Date.now();
+    const entries = [...candidates.values()].flatMap((group) =>
+      connected.has(group[0].environmentId) && selectGateEntry(group, now) === group[0]
+        ? [group[0]]
+        : [],
+    );
+    return { entries, viewers: fresh.viewers, errors };
   };
 
   const data = useMemo(

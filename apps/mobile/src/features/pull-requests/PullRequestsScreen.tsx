@@ -61,7 +61,7 @@ import { useNowAfter, useNowMinuteMs } from "../../lib/clock";
 import { subscribeClipboardWriteStart } from "../../lib/clipboardWriteObserver";
 import { Toast } from "../../components/ui/Toast";
 import {
-  preferGateEntry,
+  selectGateEntry,
   reviewGateQueueRows,
   reviewGateQueueKey,
   reviewGateQueueRevalidation,
@@ -296,7 +296,7 @@ export function PullRequestsScreen(
       result.data.localSearchHosts,
       connectedEnvironmentIds,
       coveredRepositories,
-      queueMode ? (held, candidate) => preferGateEntry(held, candidate, now) : undefined,
+      queueMode ? (group) => selectGateEntry(group, now) : undefined,
     );
     const gateRows = queueMode
       ? [...reviewGateQueueRows(entries, result.data.viewers, now, connectedEnvironmentIds)].sort(

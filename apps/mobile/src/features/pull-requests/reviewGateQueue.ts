@@ -49,29 +49,37 @@ function gateTimestamp(entry: ReviewGateQueueEntry, now: number) {
     : null;
 }
 
-// A newer GitHub revision takes precedence over an older machine's Fleet decision.
-export function preferGateEntry(
-  held: ReviewGateQueueEntry,
-  candidate: ReviewGateQueueEntry,
+// Pick GitHub evidence across the entire group first. A pairwise choice can discard
+// the latest observation in favor of an older row that happens to carry Fleet data.
+export function selectGateEntry<Entry extends ReviewGateQueueEntry>(
+  group: readonly [Entry, ...Entry[]],
   now: number,
-) {
-  const updated = Date.parse(candidate.updatedAt) - Date.parse(held.updatedAt);
-  if (updated) return updated > 0;
-  // CI and reviews may change without a push. A more recent read wins on conflicting
-  // GitHub evidence, but a second machine with the same evidence need not run Fleet.
-  const observed = (candidate.observedAt ?? 0) - (held.observedAt ?? 0);
-  if (
-    observed &&
-    ((held.headSha && candidate.headSha && held.headSha !== candidate.headSha) ||
-      candidate.reviewDecision !== held.reviewDecision ||
-      candidate.botApprovalOnly !== held.botApprovalOnly ||
-      candidate.checksState !== held.checksState ||
-      candidate.isDraft !== held.isDraft ||
-      candidate.mergeability !== held.mergeability ||
-      candidate.rebaseRequired !== held.rebaseRequired)
-  )
-    return observed > 0;
-  return (gateTimestamp(candidate, now) ?? -1) > (gateTimestamp(held, now) ?? -1);
+): Entry {
+  const latest = group.reduce((a, b) => {
+    const order =
+      Date.parse(b.updatedAt) - Date.parse(a.updatedAt) ||
+      (b.observedAt ?? 0) - (a.observedAt ?? 0) ||
+      Number(Boolean(b.headSha)) - Number(Boolean(a.headSha)) ||
+      (b.environmentId ?? "").localeCompare(a.environmentId ?? "");
+    return order > 0 ? b : a;
+  });
+  return group.reduce((best, row) => {
+    if (
+      row.headSha !== latest.headSha ||
+      row.reviewDecision !== latest.reviewDecision ||
+      row.gateOpinion !== latest.gateOpinion ||
+      row.checksState !== latest.checksState ||
+      row.isDraft !== latest.isDraft ||
+      row.mergeability !== latest.mergeability ||
+      row.rebaseRequired !== latest.rebaseRequired
+    )
+      return best;
+    const order =
+      (gateTimestamp(row, now) ?? -1) - (gateTimestamp(best, now) ?? -1) ||
+      (row.observedAt ?? 0) - (best.observedAt ?? 0) ||
+      (row.environmentId ?? "").localeCompare(best.environmentId ?? "");
+    return order > 0 ? row : best;
+  }, latest);
 }
 
 export function reviewGateQueueRow<Entry extends ReviewGateQueueEntry>(
@@ -80,7 +88,7 @@ export function reviewGateQueueRow<Entry extends ReviewGateQueueEntry>(
 ): ReviewGateQueueRow<Entry> | null {
   if (entry.state !== "open") return null;
   if (entry.isDraft) return { entry, state: "blocked", reason: "draft" };
-  if (entry.reviewDecision === "changes-requested")
+  if (entry.reviewDecision === "changes-requested" || entry.gateOpinion === "changes-requested")
     return { entry, state: "blocked", reason: "changes-requested" };
   if (entry.mergeability === "conflicting")
     return { entry, state: "blocked", reason: "merge-conflicts" };
@@ -91,9 +99,16 @@ export function reviewGateQueueRow<Entry extends ReviewGateQueueEntry>(
     return { entry, state: "blocked", reason: "checks-unavailable" };
   if (entry.mergeability !== "mergeable")
     return { entry, state: "blocked", reason: "merge-state-unavailable" };
-  if (entry.reviewDecision === "approved" && !entry.botApprovalOnly)
+  if (
+    entry.gateOpinion === "approved" ||
+    (entry.reviewDecision === "approved" && entry.gateOpinion !== "bot-only")
+  )
     return { entry, state: "approved", reason: null };
-  if (!entry.reviewGate || gateTimestamp(entry, now) === null)
+  if (
+    !entry.reviewGate ||
+    gateTimestamp(entry, now) === null ||
+    (entry.reviewGate.state === "ready" && !entry.gateOpinion)
+  )
     return { entry, state: "blocked", reason: "review-gate-unavailable" };
   switch (entry.reviewGate.state) {
     case "approved":

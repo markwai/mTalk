@@ -180,6 +180,10 @@ export function mergeEnvironmentPullRequestPages(
   };
 }
 
+function newestListEntry(held: PullRequestListEntry | undefined, incoming: PullRequestListEntry) {
+  return held && (held.observedAt ?? 0) > (incoming.observedAt ?? 0) ? held : incoming;
+}
+
 export function mergePullRequestListEntries(
   previous: readonly PullRequestListEntry[],
   incoming: readonly PullRequestListEntry[],
@@ -187,8 +191,7 @@ export function mergePullRequestListEntries(
   const entries = new Map(previous.map((entry) => [pullRequestListKey(entry), entry]));
   for (const entry of incoming) {
     const key = pullRequestListKey(entry);
-    const held = entries.get(key);
-    if (!held || (entry.observedAt ?? 0) >= (held.observedAt ?? 0)) entries.set(key, entry);
+    entries.set(key, newestListEntry(entries.get(key), entry));
   }
   return [...entries.values()].sort((a, b) => compareTimestamps(b.updatedAt, a.updatedAt));
 }
@@ -209,14 +212,29 @@ export function pullRequestListHead(
   if (previous?.head === head) return previous;
   return previous?.continued
     ? { ...previous, head, entries: mergePullRequestListEntries(previous.entries, head.entries) }
-    : {
-        head,
-        entries: head.entries,
-        nextCursors: head.nextCursors,
-        truncated: head.truncated,
-        limit: PR_LIST_PAGE_SIZE,
-        continued: false,
-      };
+    : replacePullRequestListHead(previous, head);
+}
+
+// A delayed refresh determines membership, but a recheck may have read a shared row later.
+export function replacePullRequestListHead(
+  previous: PullRequestListPages | null,
+  head: PullRequestListResult,
+): PullRequestListPages {
+  const held = new Map(previous?.entries.map((entry) => [pullRequestListKey(entry), entry]));
+  return {
+    head,
+    entries: previous
+      ? head.entries.map((entry) =>
+          previous.head.viewers[entry.host] === head.viewers[entry.host]
+            ? newestListEntry(held.get(pullRequestListKey(entry)), entry)
+            : entry,
+        )
+      : head.entries,
+    nextCursors: head.nextCursors,
+    truncated: head.truncated,
+    limit: PR_LIST_PAGE_SIZE,
+    continued: false,
+  };
 }
 
 /** The recorded pages with the current list head on top; before any answer is recorded, the head alone. */
@@ -232,19 +250,20 @@ export function reconcileRecheckedPullRequests(
   pages: PullRequestListPages,
   requested: readonly PullRequestListEntry[],
   fresh: readonly PullRequestListEntry[],
-): PullRequestListPages {
+) {
   const keys = new Set(requested.map(pullRequestListKey));
   const byKey = new Map(fresh.map((entry) => [pullRequestListKey(entry), entry]));
-  return {
-    ...pages,
-    entries: pages.entries.flatMap((row) => {
-      const key = pullRequestListKey(row);
-      if (!keys.has(key)) return row;
-      const next = byKey.get(key);
-      if (!next) return [];
-      return (next.observedAt ?? 0) >= (row.observedAt ?? 0) ? next : row;
-    }),
-  };
+  const accepted: PullRequestListEntry[] = [];
+  const entries = pages.entries.flatMap((row) => {
+    const key = pullRequestListKey(row);
+    if (!keys.has(key)) return row;
+    const next = byKey.get(key);
+    if (!next) return [];
+    if (newestListEntry(row, next) !== next) return row;
+    accepted.push(next);
+    return next;
+  });
+  return { pages: { ...pages, entries }, accepted };
 }
 
 export function patchPullRequestListEntry(

@@ -33,8 +33,9 @@ A PR can be copied only if Fleet reports `review` with the exact `needs a gate r
 the current commit. The GitHub listing must also show passing checks, a mergeable head, no
 draft, no required rebase, and no human approval or request for changes. A GitHub approval
 counts as bot-only when every current opinion is a bot approval and the complete set is
-available. Browse keeps the original GitHub verdict. An offline or unverified
-decision cannot enable Copy. All reported checks count, including optional ones.
+available. A human approval still counts when the branch requires additional reviewers.
+Browse keeps the original GitHub verdict. An offline or unverified decision cannot enable
+Copy. All reported checks count, including optional ones.
 
 ## Implementation
 
@@ -52,8 +53,9 @@ decision cannot enable Copy. All reported checks count, including optional ones.
 
 **Copy ready links** rechecks the displayed candidates on their owning environments. It starts
 from a fresh list response, follows new cursors, and skips changed commits and failed reads.
-A notice reports how many links were copied and how many were skipped. Copying leaves the gate
-state unchanged. The user sends the request in Slack. Desktop keeps its existing PR browser.
+A partial copy reports counts. If no links can be copied, a warning explains why.
+Copying leaves the gate state unchanged. The user sends the request in Slack. Desktop keeps
+its existing PR browser.
 
 ## Verification
 
