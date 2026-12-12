@@ -9,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/pull-request-query";
 import {
   ProjectId,
+  REVIEW_GATE_SNAPSHOT_MAX_AGE_MS,
   type EnvironmentId,
   type PullRequestDiffStat,
   type PullRequestListEntry,
@@ -16,6 +17,7 @@ import {
   type PullRequestListResult,
   type PullRequestListStatsInput,
 } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { msg, plural, part } from "gt-react-native";
 import { compareTimestamps } from "../../lib/time";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -42,6 +44,12 @@ export {
 export type EnvironmentPullRequestListEntry = PullRequestListEntry & {
   readonly environmentId: EnvironmentId;
 };
+
+// The list menu checks permissions before dispatching the edit. Keep confirmations separate
+// from optimistic edits so the detail query used by that check still sees the real PR.
+export const confirmedDraftOrCloseActionsAtom = Atom.make<readonly { readonly key: string }[]>(
+  [],
+).pipe(Atom.keepAlive);
 
 export const scopedPullRequestListKey = (entry: EnvironmentPullRequestListEntry) =>
   `${entry.environmentId}:${pullRequestListKey(entry)}`;
@@ -180,6 +188,41 @@ export function mergeEnvironmentPullRequestPages(
   };
 }
 
+export function comparePullRequestFreshness(a: PullRequestListEntry, b: PullRequestListEntry) {
+  return compareTimestamps(a.updatedAt, b.updatedAt) || (a.observedAt ?? 0) - (b.observedAt ?? 0);
+}
+
+export function gateTimestamp(entry: PullRequestListEntry, now: number) {
+  if (!entry.headSha || !entry.reviewGate) return null;
+  const at = Date.parse(entry.reviewGate.snapshotAt);
+  return Number.isFinite(at) && at <= now && now - at <= REVIEW_GATE_SNAPSHOT_MAX_AGE_MS
+    ? at
+    : null;
+}
+
+// The server reads Fleet after GitHub. Their clocks can order two replies differently.
+// A newer decision for this commit can withhold a link, never make a stale row ready.
+export function withGateVeto<Entry extends PullRequestListEntry>(
+  current: Entry,
+  other: PullRequestListEntry,
+  now: number,
+): Entry {
+  if (!other.reviewGate || other.reviewGate.state === "ready" || other.headSha !== current.headSha)
+    return current;
+  const at = gateTimestamp(other, now);
+  const held = gateTimestamp(current, now);
+  if (at === null || (held !== null && at < held)) return current;
+  if (at === held && current.reviewGate?.state !== "ready") return current;
+  return { ...current, reviewGate: other.reviewGate };
+}
+
+function newestListEntry(held: PullRequestListEntry | undefined, incoming: PullRequestListEntry) {
+  if (!held) return incoming;
+  return comparePullRequestFreshness(held, incoming) > 0
+    ? withGateVeto(held, incoming, Date.now())
+    : withGateVeto(incoming, held, Date.now());
+}
+
 export function mergePullRequestListEntries(
   previous: readonly PullRequestListEntry[],
   incoming: readonly PullRequestListEntry[],
@@ -187,8 +230,7 @@ export function mergePullRequestListEntries(
   const entries = new Map(previous.map((entry) => [pullRequestListKey(entry), entry]));
   for (const entry of incoming) {
     const key = pullRequestListKey(entry);
-    const held = entries.get(key);
-    if (!held || (entry.observedAt ?? 0) >= (held.observedAt ?? 0)) entries.set(key, entry);
+    entries.set(key, newestListEntry(entries.get(key), entry));
   }
   return [...entries.values()].sort((a, b) => compareTimestamps(b.updatedAt, a.updatedAt));
 }
@@ -207,16 +249,32 @@ export function pullRequestListHead(
   head: PullRequestListResult,
 ): PullRequestListPages {
   if (previous?.head === head) return previous;
-  return previous?.continued
+  const complete = !head.errors.length && !head.truncated && !Object.keys(head.nextCursors).length;
+  return previous?.continued && !complete
     ? { ...previous, head, entries: mergePullRequestListEntries(previous.entries, head.entries) }
-    : {
-        head,
-        entries: head.entries,
-        nextCursors: head.nextCursors,
-        truncated: head.truncated,
-        limit: PR_LIST_PAGE_SIZE,
-        continued: false,
-      };
+    : replacePullRequestListHead(previous, head);
+}
+
+// A delayed refresh determines membership, but a recheck may have read a shared row later.
+export function replacePullRequestListHead(
+  previous: PullRequestListPages | null,
+  head: PullRequestListResult,
+): PullRequestListPages {
+  const held = new Map(previous?.entries.map((entry) => [pullRequestListKey(entry), entry]));
+  return {
+    head,
+    entries: previous
+      ? head.entries.map((entry) =>
+          previous.head.viewers[entry.host] === head.viewers[entry.host]
+            ? newestListEntry(held.get(pullRequestListKey(entry)), entry)
+            : entry,
+        )
+      : head.entries,
+    nextCursors: head.nextCursors,
+    truncated: head.truncated,
+    limit: PR_LIST_PAGE_SIZE,
+    continued: false,
+  };
 }
 
 /** The recorded pages with the current list head on top; before any answer is recorded, the head alone. */
@@ -225,6 +283,27 @@ export function shownPullRequestListPages(
   head: PullRequestListResult | null,
 ): PullRequestListPages | null {
   return head ? pullRequestListHead(recorded, head) : recorded;
+}
+
+// A project recheck covers only the requested rows, which can be anywhere in the loaded pages.
+export function reconcileRecheckedPullRequests(
+  pages: PullRequestListPages,
+  requested: readonly PullRequestListEntry[],
+  fresh: readonly PullRequestListEntry[],
+) {
+  const keys = new Set(requested.map(pullRequestListKey));
+  const byKey = new Map(fresh.map((entry) => [pullRequestListKey(entry), entry]));
+  const accepted: PullRequestListEntry[] = [];
+  const entries = pages.entries.flatMap((row) => {
+    const key = pullRequestListKey(row);
+    if (!keys.has(key)) return row;
+    const next = byKey.get(key);
+    if (!next) return [];
+    const current = newestListEntry(row, next);
+    if (current === next) accepted.push(next);
+    return current;
+  });
+  return { pages: { ...pages, entries }, accepted };
 }
 
 export function patchPullRequestListEntry(

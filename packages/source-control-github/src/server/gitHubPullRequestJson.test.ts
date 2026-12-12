@@ -61,6 +61,7 @@ const row = (fields: Record<string, unknown>) => ({
   url: "https://github.com/pingdotgg/t3code/pull/1",
   author: null,
   headRefName: "feat/page",
+  headRefOid: "a".repeat(40),
   baseRefName: "main",
   state: "OPEN",
   isDraft: false,
@@ -263,6 +264,80 @@ function expectSuccess<A>(result: Result.Result<A, unknown>): A {
 }
 
 describe("pull request list decoding", () => {
+  it("preserves GitHub list mergeability without inferring a required rebase", () => {
+    const batch = expectSuccess(
+      decodePullRequestListJson(
+        listJson(["MERGEABLE", "CONFLICTING", "UNKNOWN"].map((mergeable) => ({ mergeable }))),
+      ),
+    );
+    expect(batch.items.map((item) => item.mergeability)).toEqual([
+      "mergeable",
+      "conflicting",
+      "unknown",
+    ]);
+    for (const item of batch.items) expect(item).not.toHaveProperty("rebaseRequired");
+  });
+
+  it("distinguishes complete bot-only approvals from mixed, missing and truncated opinions", () => {
+    const bot = { author: { __typename: "Bot" }, state: "APPROVED" };
+    const opinions = (nodes: readonly unknown[], hasNextPage = false) => ({
+      nodes,
+      pageInfo: { hasNextPage },
+    });
+    const batch = expectSuccess(
+      decodePullRequestListJson(
+        listJson(
+          [
+            opinions([bot]),
+            opinions([bot, { author: user("octocat"), state: "APPROVED" }]),
+            opinions([bot], true),
+            opinions([bot, null]),
+            opinions([bot, { ...bot, author: null }]),
+            opinions([{ ...bot, state: "CHANGES_REQUESTED" }]),
+            opinions([]),
+            undefined,
+          ].map((latestOpinionatedReviews) => ({
+            reviewDecision: "APPROVED",
+            latestOpinionatedReviews,
+          })),
+        ),
+      ),
+    );
+    expect(batch.items.map((item) => item.gateOpinion)).toEqual([
+      "bot-only",
+      "approved",
+      undefined,
+      undefined,
+      undefined,
+      "changes-requested",
+      "none",
+      undefined,
+    ]);
+    expect(batch.items.every((item) => item.reviewDecision === "approved")).toBe(true);
+  });
+
+  it("keeps a human opinion separate from a branch still requiring another review", () => {
+    const batch = expectSuccess(
+      decodePullRequestListJson(
+        listJson(
+          ["APPROVED", "CHANGES_REQUESTED"].map((state) => ({
+            reviewDecision: "REVIEW_REQUIRED",
+            latestOpinionatedReviews: {
+              pageInfo: LAST_PAGE,
+              nodes: [{ state, author: user("octocat") }],
+            },
+          })),
+        ),
+      ),
+    );
+    expect(
+      batch.items.map(({ reviewDecision, gateOpinion }) => [reviewDecision, gateOpinion]),
+    ).toEqual([
+      ["review-required", "approved"],
+      ["review-required", "changes-requested"],
+    ]);
+  });
+
   it("takes the verdict from the latest reviews when GitHub summarizes none, as for a bot's approval", () => {
     const batch = expectSuccess(
       decodePullRequestListJson(
@@ -1399,6 +1474,9 @@ describe("pull request review summary", () => {
     });
     expect(toPullRequestSummary({ ...pr, timelineItems: { nodes: [] } }).review?.waitingSince).toBe(
       pr.createdAt,
+    );
+    expect(toPullRequestSummary({ ...pr, mergeStateStatus: "BEHIND" }).review?.mergeState).toBe(
+      "behind",
     );
     expect(toPullRequestSummary({ ...pr, mergeStateStatus: "UNKNOWN" }).review?.mergeState).toBe(
       "unknown",

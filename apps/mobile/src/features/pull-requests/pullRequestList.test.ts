@@ -19,6 +19,8 @@ import {
   scopedPullRequestListKey,
 } from "./pullRequestList";
 
+import { selectGateEntry } from "./reviewGateQueue";
+
 function entry(number: number, patch: Partial<PullRequestListEntry> = {}): PullRequestListEntry {
   const host = patch.host ?? "github.com";
   const repository = patch.repository ?? "org/repo";
@@ -90,6 +92,9 @@ describe("mobile PR list pagination", () => {
   });
   it("deduplicates page boundaries and never overwrites a fresh row with an older slice", () => {
     const current = entry(2, { title: "Retitled", observedAt: 20 });
+    const pending = entry(2, { updatedAt: "2026-10-03T00:00:00Z", checksState: "pending" });
+    expect(mergePullRequestListEntries([pending], [current])).toEqual([pending]);
+    expect(mergePullRequestListEntries([current], [pending])).toEqual([pending]);
     expect(
       mergePullRequestListEntries([current], [entry(2, { observedAt: 10 }), entry(1)]),
     ).toEqual([current, entry(1)]);
@@ -111,6 +116,16 @@ describe("mobile PR list pagination", () => {
     expect(updated.entries[1]?.title).toBe("New title");
     expect(updated.nextCursors).toEqual({ repo: "second" });
     expect(pullRequestListHead(updated, updated.head)).toBe(updated);
+    const partial = page([entry(4)]);
+    for (const head of [
+      { ...partial, truncated: true },
+      {
+        ...partial,
+        errors: [{ projectId: entry(3).projectId, projectTitle: "Project", message: "Offline" }],
+      },
+    ]) {
+      expect(pullRequestListHead(updated, head).entries).toEqual(updated.entries);
+    }
   });
 });
 
@@ -136,6 +151,26 @@ describe("all-environment PR list", () => {
       [2, mbp],
       [1, cups],
     ]);
+    const gateRows = filterPullRequestList(
+      [
+        { ...entry(1), environmentId: cups },
+        {
+          ...entry(1, {
+            headSha: "a".repeat(40),
+            reviewGate: { state: "ready", snapshotAt: "2026-12-11T00:00:00Z" },
+          }),
+          environmentId: mbp,
+        },
+      ],
+      DEFAULT_PR_LIST_CONTROLS,
+      merged.viewers,
+      "",
+      merged.localSearchHosts,
+      new Set([cups, mbp]),
+      undefined,
+      (group) => selectGateEntry(group, Date.parse("2026-12-11T00:10:00Z")),
+    );
+    expect(gateRows.map((row) => row.environmentId)).toEqual([mbp]);
     expect(scopedPullRequestListKey(rows[1]!)).toBe("mbp:github.com:org/repo:2");
     expect(nextPullRequestListInput(first, { state: "open" })?.cursors).toEqual({
       repo: "cups-next",

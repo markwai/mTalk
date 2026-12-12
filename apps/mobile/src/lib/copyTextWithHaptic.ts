@@ -30,6 +30,7 @@ export class CopyTextHapticFeedbackError extends Schema.TaggedError<CopyTextHapt
 
 interface CopyTextWithHapticOptions {
   readonly target?: string;
+  readonly html?: boolean;
   readonly feedback?: "light-impact" | "selection";
 }
 
@@ -43,8 +44,10 @@ export async function tryCopyTextWithHaptic(
 
   const clipboardWrite = (async () => {
     try {
-      await Clipboard.setStringAsync(value);
-      return true;
+      const written = options.html
+        ? await Clipboard.setStringAsync(value, { inputFormat: Clipboard.StringFormat.HTML })
+        : await Clipboard.setStringAsync(value);
+      return written !== false;
     } catch (cause) {
       const error = new CopyTextClipboardWriteError({ target, cause });
       console.error(error.message, { _tag: error._tag, target, stack: error.stack });

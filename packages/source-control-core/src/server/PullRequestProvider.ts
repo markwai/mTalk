@@ -28,6 +28,7 @@ import type {
   PullRequestReaction,
   PullRequestReactionContent,
   PullRequestReviewCommentDraft,
+  PullRequestGateOpinion,
   PullRequestReviewDecision,
   PullRequestReviewSummary,
   PullRequestOverviewThread,
@@ -114,6 +115,12 @@ export interface ProviderChangeRequest {
   readonly visibility?: PullRequestVisibility;
 }
 
+/** A listing row when the provider can identify the commit currently on the PR head. */
+export interface ProviderChangeRequestList extends ProviderChangeRequest {
+  readonly gateOpinion?: PullRequestGateOpinion;
+  readonly headSha?: string | null;
+}
+
 export interface ProviderChangeRequestSummary {
   readonly number: number;
   readonly title: string;
@@ -160,7 +167,7 @@ export interface ProviderChangeRequestStack {
 }
 
 export interface ProviderChangeRequestPage {
-  readonly items: ReadonlyArray<ProviderChangeRequest>;
+  readonly items: ReadonlyArray<ProviderChangeRequestList>;
   readonly truncated: boolean;
   /** Offset-paged hosts must include malformed raw rows in their advance count. */
   readonly cursorAdvance?: number;
@@ -195,7 +202,7 @@ export interface ProviderRepositoryNumber {
   readonly number: number;
 }
 
-export interface ProviderBatchedChangeRequest extends ProviderChangeRequest {
+export interface ProviderBatchedChangeRequest extends ProviderChangeRequestList {
   readonly repository: string;
 }
 

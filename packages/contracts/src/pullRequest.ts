@@ -6,6 +6,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import {
   GitRefName,
   ForwardCompatibleArray,
+  ForwardCompatibleOptional,
   IsoDateTime,
   NonNegativeInt,
   PositiveInt,
@@ -429,6 +430,33 @@ export type PullRequestStackMembership = typeof PullRequestStackMembership.Type;
 export const PullRequestVisibility = Schema.Literals(["public", "private"]);
 export type PullRequestVisibility = typeof PullRequestVisibility.Type;
 
+/** Fleet rewrites an unchanged digest hourly. Allow two more five-minute ticks. */
+export const REVIEW_GATE_SNAPSHOT_MAX_AGE_MS = 70 * 60 * 1000;
+export const REVIEW_GATE_REPOSITORY = "hamminghq/signalspace";
+
+/** Individual opinions may differ from GitHub's aggregate branch protection decision. */
+export const PullRequestGateOpinion = Schema.Literals([
+  "none",
+  "bot-only",
+  "approved",
+  "changes-requested",
+]);
+export type PullRequestGateOpinion = typeof PullRequestGateOpinion.Type;
+
+export const PullRequestReviewGateState = Schema.Literals([
+  "ready",
+  "blocked",
+  "approved",
+  "waiting",
+]);
+export type PullRequestReviewGateState = typeof PullRequestReviewGateState.Type;
+
+export const PullRequestReviewGate = Schema.Struct({
+  state: PullRequestReviewGateState,
+  snapshotAt: IsoDateTime,
+});
+export type PullRequestReviewGate = typeof PullRequestReviewGate.Type;
+
 export const PullRequestListEntry = Schema.Struct({
   stack: Schema.optional(PullRequestStackMembership),
   provider: SourceControlProviderKind,
@@ -446,6 +474,7 @@ export const PullRequestListEntry = Schema.Struct({
   isDraft: Schema.Boolean,
   mergeability: PullRequestMergeability,
   rebaseRequired: Schema.optional(Schema.Boolean),
+  headSha: Schema.optional(TrimmedNonEmptyString),
   /** Zero until fetched through `PullRequestListStatsInput`; GitHub listings omit counts. */
   additions: NonNegativeInt,
   deletions: NonNegativeInt,
@@ -458,6 +487,8 @@ export const PullRequestListEntry = Schema.Struct({
   checksState: Schema.optional(PullRequestChecksState),
   /** Absent where the host has no private pull requests or names no visibility. */
   visibility: Schema.optional(PullRequestVisibility),
+  gateOpinion: ForwardCompatibleOptional(PullRequestGateOpinion),
+  reviewGate: ForwardCompatibleOptional(PullRequestReviewGate),
 });
 export type PullRequestListEntry = typeof PullRequestListEntry.Type;
 

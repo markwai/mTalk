@@ -241,6 +241,7 @@ function graphqlQuota(remaining: number, resetAt = "2099-08-13T14:00:00Z") {
 }
 
 const rowDefaults = {
+  headRefOid: "a".repeat(40),
   author: null,
   state: "OPEN",
   isDraft: false,
@@ -1709,6 +1710,38 @@ layer("GitHubPullRequestApi.layer", (it) => {
       });
 
       assert.isNull(stack);
+    }),
+  );
+
+  it.effect("only requests gate opinions for authored open SignalSpace listings", () =>
+    Effect.gen(function* () {
+      mockedExecute.mockImplementation((call) =>
+        Effect.succeed(
+          call.kind === "graphql" && call.operationName === "PullRequestList"
+            ? emptyList()
+            : emptySearch(),
+        ),
+      );
+      const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+      const input = {
+        cwd: "/w",
+        host: "github.com",
+        state: "open",
+        involvement: "authored",
+        viewer: "octocat",
+        limit: 10,
+      } as const;
+      const repository = "HammingHQ/signalspace";
+      yield* cli.listPullRequests({ ...input, repository });
+      yield* cli.searchPullRequests({ ...input, repositories: ["acme/web", repository] });
+      yield* cli.searchPullRequests({ ...input, repositories: ["acme/web"] });
+      yield* cli.searchPullRequests({ ...input, involvement: "all", repositories: [repository] });
+      expect(
+        mockedExecute.mock.calls.map(
+          (_, index) =>
+            Object.entries(varsAt(index)).find(([key]) => key.endsWith("gateReviews"))?.[1],
+        ),
+      ).toEqual([true, true, true, false, false]);
     }),
   );
 

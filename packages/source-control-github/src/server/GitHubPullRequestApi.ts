@@ -22,6 +22,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import {
+  REVIEW_GATE_REPOSITORY,
   resolvePullRequestAuthorFilter,
   PositiveInt,
   TrimmedNonEmptyString,
@@ -1004,6 +1005,18 @@ function matchesUnsortedListing(
       : item.hasTeamReviewRequest ||
         item.reviewRequestLogins.some((login) => login.toLowerCase() === viewer));
   return matchesState && matchesInvolvement && matchesFilters(item, input.filters, input.viewer);
+}
+
+function includeGateReviews(
+  input: { host: string; state: PullRequestListState; involvement: PullRequestInvolvement },
+  repositories: readonly string[],
+) {
+  return (
+    input.host.toLowerCase() === "github.com" &&
+    input.state === "open" &&
+    input.involvement === "authored" &&
+    repositories.some((repo) => repo.trim().toLowerCase() === REVIEW_GATE_REPOSITORY)
+  );
 }
 
 const SEARCH_REPOSITORY = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
@@ -2054,6 +2067,7 @@ export const make = Effect.gen(function* () {
     }),
 
     listPullRequests: Effect.fn("GitHubPullRequestApi.listPullRequests")(function (input) {
+      const gateReviews = includeGateReviews(input, [input.repository]);
       const fallbackMaxRows = Math.max(input.limit + 1, PULL_REQUEST_FALLBACK_MAX_ROWS);
       const { owner, name } = parseRepositorySelector(input.repository);
       const query = searchQuery({ ...input, repositories: [input.repository] });
@@ -2094,6 +2108,7 @@ export const make = Effect.gen(function* () {
                   // Stack badges come from their own batched read below, for the rows that stay.
                   stacks: false,
                   stats: true,
+                  gateReviews,
                 })
                 .pipe(Effect.map((result) => toPage(toPullRequestRows(result.search))))
             : client
@@ -2105,6 +2120,7 @@ export const make = Effect.gen(function* () {
                   after,
                   stacks: false,
                   stats: true,
+                  gateReviews,
                 })
                 .pipe(
                   Effect.map((result) =>
@@ -2230,7 +2246,14 @@ export const make = Effect.gen(function* () {
         Math.min(input.limit + 1, PULL_REQUEST_SEARCH_MAX_ROWS) + seenAt.size,
         (after, rows) =>
           client
-            .PullRequestSearch({ q: query, first: pageRows(rows), after, stacks, stats: false })
+            .PullRequestSearch({
+              q: query,
+              first: pageRows(rows),
+              after,
+              stacks,
+              stats: false,
+              gateReviews: includeGateReviews(input, input.repositories),
+            })
             .pipe(
               graphql({ ...input, operation: "searchPullRequests" }),
               Effect.map(({ search }) => {

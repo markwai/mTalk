@@ -24,6 +24,7 @@ import type {
   PullRequestReaction,
   PullRequestReactionContent,
   PullRequestReviewCommentDraft,
+  PullRequestGateOpinion,
   PullRequestReviewDecision,
   PullRequestReviewSummary,
   PullRequestMergeState,
@@ -54,7 +55,7 @@ import type {
   PullRequestWatchFingerprintRepositoryPullRequestPullRequest as WatchedPullRequest,
 } from "./pullRequestBatches.graphql.ts";
 import {
-  PageInfo as ListingPageInfo,
+  SearchPageInfoPageInfo as ListingPageInfo,
   PullRequestList,
   PullRequestRow,
   PullRequestSearch,
@@ -102,6 +103,7 @@ interface ListItemFields {
   readonly url: string;
   readonly author?: ActorFields | null | undefined;
   readonly headRefName: string;
+  readonly headRefOid?: string | null | undefined;
   readonly baseRefName: string;
   readonly state?: string | null | undefined;
   readonly isDraft?: boolean | undefined;
@@ -357,6 +359,8 @@ export function buildReviewSubmission(input: {
 }
 
 export interface GitHubPullRequestListItem {
+  readonly gateOpinion?: PullRequestGateOpinion;
+  readonly headSha?: string | null;
   readonly stack?: PullRequestStackMembership;
   readonly number: number;
   readonly title: string;
@@ -382,7 +386,6 @@ export interface GitHubPullRequestDetail extends GitHubPullRequestListItem {
   readonly isCrossRepository?: boolean;
   readonly headRepositoryOwner: string | null;
   readonly headRepositoryNameWithOwner?: string | null;
-  readonly headSha?: string | null;
   readonly body: string;
   readonly changedFiles: number;
   readonly mergedAt: string | null;
@@ -796,7 +799,9 @@ function toCommits(
 }
 
 function toListItem(raw: ListItemFields): GitHubPullRequestListItem {
+  const headSha = raw.headRefOid?.trim();
   return {
+    ...(headSha ? { headSha } : {}),
     number: raw.number,
     title: raw.title,
     url: raw.url,
@@ -821,7 +826,6 @@ function toListItem(raw: ListItemFields): GitHubPullRequestListItem {
 interface DetailFields extends ListItemFields {
   readonly isCrossRepository?: boolean | undefined;
   readonly headRepositoryOwner?: { readonly login: string } | null | undefined;
-  readonly headRefOid?: string | null | undefined;
   readonly body?: string | undefined;
   readonly changedFiles?: number | undefined;
   readonly closedAt?: string | null | undefined;
@@ -903,6 +907,28 @@ export function toPullRequestRows(
   };
 }
 
+// A repository may require multiple approvals. One human can have approved while
+// the aggregate decision is still REVIEW_REQUIRED. Incomplete evidence cannot clear a gate.
+function gateOpinionFor(
+  reviews: PullRequestRow["latestOpinionatedReviews"],
+): PullRequestGateOpinion | undefined {
+  if (reviews?.pageInfo.hasNextPage !== false || !reviews.nodes) return undefined;
+  if (reviews.nodes.some((review) => review?.state === "CHANGES_REQUESTED"))
+    return "changes-requested";
+  if (
+    reviews.nodes.some(
+      (review) => review?.state === "APPROVED" && review.author?.__typename === "User",
+    )
+  )
+    return "approved";
+  if (reviews.nodes.length === 0) return "none";
+  return reviews.nodes.every(
+    (review) => review?.state === "APPROVED" && review.author?.__typename === "Bot",
+  )
+    ? "bot-only"
+    : undefined;
+}
+
 function toRow(
   entry: unknown,
 ): { readonly item: GitHubPullRequestListItem; readonly repository: string | null } | null {
@@ -910,6 +936,7 @@ function toRow(
   if (!Exit.isSuccess(decodedNode)) return null;
   const node = decodedNode.value;
   const stack = toStackMembership(node);
+  const gateOpinion = gateOpinionFor(node.latestOpinionatedReviews);
   const reviewRequests = nodesOf(node.reviewRequests).flatMap(
     (request): ReadonlyArray<ReviewRequestFields> => {
       const reviewer = request.requestedReviewer;
@@ -922,6 +949,7 @@ function toRow(
   );
   return {
     item: {
+      ...(gateOpinion ? { gateOpinion } : {}),
       ...toListItem({
         ...node,
         latestReviews: nodesOf(node.latestReviews),

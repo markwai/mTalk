@@ -21,7 +21,12 @@ import {
 } from "./pullRequestActions";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import { scopedPullRequestListKey, type EnvironmentPullRequestListEntry } from "./pullRequestList";
+import {
+  confirmedDraftOrCloseActionsAtom,
+  pullRequestListKey,
+  scopedPullRequestListKey,
+  type EnvironmentPullRequestListEntry,
+} from "./pullRequestList";
 import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { pullRequestTarget } from "./usePullRequestDiff";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -71,6 +76,10 @@ export function usePullRequestListActions(
     const terminology = sourceControlClients.get(entry.provider).changeRequest;
     if (pending.current) return;
     pending.current = true;
+    const confirmation =
+      action === "draft" || action === "close" ? { key: pullRequestListKey(entry) } : null;
+    if (confirmation)
+      registry.update(confirmedDraftOrCloseActionsAtom, (current) => [...current, confirmation]);
     setBusyKey(scopedPullRequestListKey(entry));
     const result = await settlePromise(async () => {
       const target = pullRequestTarget(params(entry));
@@ -130,6 +139,10 @@ export function usePullRequestListActions(
             : { isDraft: action === "draft" },
       );
     });
+    if (confirmation)
+      registry.update(confirmedDraftOrCloseActionsAtom, (current) =>
+        current.filter((item) => item !== confirmation),
+      );
     pending.current = false;
     setBusyKey(null);
     if (AsyncResult.isFailure(result)) {
