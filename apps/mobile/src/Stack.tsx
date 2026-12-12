@@ -141,7 +141,10 @@ import {
   ScheduledTaskThreadPickerRouteScreen,
 } from "./features/settings/ScheduledTaskPickerScreens";
 import { SettingsKeyboardRouteScreen } from "./features/settings/SettingsKeyboardRouteScreen";
-import { SettingsLegalRouteScreen } from "./features/settings/SettingsLegalRouteScreen";
+import {
+  LEGAL_DOCUMENT_TITLE,
+  SettingsLegalRouteScreen,
+} from "./features/settings/SettingsLegalRouteScreen";
 import { SettingsVoiceRouteScreen } from "./features/settings/SettingsVoiceRouteScreen";
 import { SettingsVoiceModelsRouteScreen } from "./features/settings/SettingsVoiceModelsRouteScreen";
 import {
@@ -233,7 +236,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   WorkstreamGoals: msg("Goals"),
   WorkstreamUngrouped: msg("Ungrouped threads"),
   WorkstreamOrganize: msg("Move to workstream"),
-  SettingsLegal: msg("Legal"),
+  SettingsLegal: LEGAL_DOCUMENT_TITLE,
   ConnectOnboarding: msg`Set up ${{ product: "T3 Connect" }}`,
   Connections: msg("Environments"),
   ConnectionsNew: msg("Add Environment"),

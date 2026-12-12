@@ -490,7 +490,7 @@ export function SettingsScheduledTasksRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-5 px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {visibleEnvironments.length > 0 ? (
@@ -630,7 +630,7 @@ function SettingsScheduledTaskEditorScreen({ title }: { readonly title: string }
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-5 px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {editor ? (
@@ -911,9 +911,9 @@ function TaskForm({
   };
 
   return (
-    <View className="gap-5">
+    <View className="gap-6">
       <View
-        className="gap-5"
+        className="gap-6"
         pointerEvents={saving ? "none" : "auto"}
         accessibilityElementsHidden={saving}
         importantForAccessibility={saving ? "no-hide-descendants" : "auto"}

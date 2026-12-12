@@ -47,15 +47,17 @@ export function SettingsNavigationRouteScreen() {
     <SettingsScreen title={gt`Navigation tabs`}>
       <ScreenScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-4 px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        <Text className="px-2 text-sm text-foreground-muted">
-          {customizable
-            ? gt`Phones show the first four enabled sections; Android tablet rails show all enabled sections. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.`
-            : gt`Choose which links appear in navigation. Settings always stays visible. Saved on this device.`}
-        </Text>
-        <SettingsSection title={customizable ? gt`Tab order` : gt`Navigation entries`}>
+        <SettingsSection
+          title={customizable ? gt`Tab order` : gt`Navigation entries`}
+          footer={
+            customizable
+              ? gt`Phones show the first four enabled sections; Android tablet rails show all enabled sections. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.`
+              : gt`Choose which links appear in navigation. Settings always stays visible. Saved on this device.`
+          }
+        >
           {order
             .filter(
               (tab) => customizable || OPTIONAL_NAVIGATION_ENTRIES.some((entry) => entry === tab),

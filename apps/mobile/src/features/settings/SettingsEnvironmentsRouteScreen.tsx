@@ -1,16 +1,15 @@
-import { T, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useNavigation } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
 import { managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useRef, useState } from "react";
-import { View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/ui/AppText";
-
+import { SettingsRow } from "./components/SettingsRow";
+import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
@@ -131,7 +130,7 @@ export function SettingsEnvironmentsRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
@@ -145,49 +144,39 @@ export function SettingsEnvironmentsRouteScreen() {
         }
       >
         {pinnedEnvironments.length > 0 ? (
-          <View collapsable={false} className="mb-5 gap-3">
-            <View className="px-1">
-              <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
-                <T context="section heading for pinned environments">Pinned</T>
-              </Text>
-            </View>
-            <LocalEnvironmentList
-              environments={pinnedEnvironments}
-              expandedId={null}
-              onToggle={openEnvironment}
-              opensDetails
-              onReconnect={onReconnectEnvironment}
-              onRemove={onRemoveEnvironmentPress}
-              onSetEnabled={onSetEnvironmentEnabled}
-              onSetPinned={onSetEnvironmentPinned}
-              onUpdate={handleUpdateEnvironment}
-            />
-          </View>
+          <LocalEnvironmentList
+            title={gt({ context: "section heading for pinned environments" })`Pinned`}
+            environments={pinnedEnvironments}
+            expandedId={null}
+            onToggle={openEnvironment}
+            opensDetails
+            onReconnect={onReconnectEnvironment}
+            onRemove={onRemoveEnvironmentPress}
+            onSetEnabled={onSetEnvironmentEnabled}
+            onSetPinned={onSetEnvironmentPinned}
+            onUpdate={handleUpdateEnvironment}
+          />
         ) : null}
 
         {/* Its empty state would claim nothing is connected while saved T3 Connect rows are listed below. */}
         {unpinnedLocalEnvironments.length > 0 ||
         (pinnedEnvironments.length === 0 && connectedCloudEnvironments.length === 0) ? (
-          <View collapsable={false} className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}>
-            {pinnedEnvironments.length > 0 ? (
-              <View className="px-1">
-                <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
-                  <T context="section heading for unpinned environments">Other environments</T>
-                </Text>
-              </View>
-            ) : null}
-            <LocalEnvironmentList
-              environments={unpinnedLocalEnvironments}
-              expandedId={null}
-              onToggle={openEnvironment}
-              opensDetails
-              onReconnect={onReconnectEnvironment}
-              onRemove={onRemoveEnvironmentPress}
-              onSetEnabled={onSetEnvironmentEnabled}
-              onSetPinned={onSetEnvironmentPinned}
-              onUpdate={handleUpdateEnvironment}
-            />
-          </View>
+          <LocalEnvironmentList
+            title={
+              pinnedEnvironments.length > 0
+                ? gt({ context: "section heading for unpinned environments" })`Other environments`
+                : undefined
+            }
+            environments={unpinnedLocalEnvironments}
+            expandedId={null}
+            onToggle={openEnvironment}
+            opensDetails
+            onReconnect={onReconnectEnvironment}
+            onRemove={onRemoveEnvironmentPress}
+            onSetEnabled={onSetEnvironmentEnabled}
+            onSetPinned={onSetEnvironmentPinned}
+            onUpdate={handleUpdateEnvironment}
+          />
         ) : null}
 
         {/* Keep connected relays visible and removable without cloud config or sign-in; this component gates discovery. */}
@@ -204,6 +193,14 @@ export function SettingsEnvironmentsRouteScreen() {
               }
             : {})}
         />
+        <SettingsSection>
+          <SettingsRow
+            icon="point.3.connected.trianglepath.dotted"
+            label={gt`Fleet setup`}
+            value="GitHub"
+            onPress={() => navigation.navigate("SettingsEnvironmentNew")}
+          />
+        </SettingsSection>
         <PullRequestRoutingSettings />
       </ScrollView>
     </SettingsScreen>

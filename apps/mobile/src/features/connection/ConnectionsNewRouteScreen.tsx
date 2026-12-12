@@ -240,13 +240,10 @@ function PairingForm({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerStyle={{
-          paddingHorizontal: 16,
-          paddingTop: 4,
-          paddingBottom: Math.max(insets.bottom, 18) + 18,
-        }}
+        contentContainerClassName="px-5 pt-4"
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <View collapsable={false} className="gap-6.5">
+        <View collapsable={false} className="gap-6">
           {!routeFor && !linked ? (
             <GitHubFleetSection
               savedEnvironments={connectedEnvironments}

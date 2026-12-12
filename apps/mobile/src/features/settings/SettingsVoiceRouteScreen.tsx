@@ -10,7 +10,6 @@ import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-na
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type AppSymbolName } from "../../components/ui/AppSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import { m } from "../../i18n/messages";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
@@ -292,10 +291,13 @@ export function SettingsVoiceRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt`Transcribe on`}>
+        <SettingsSection
+          title={gt`Transcribe on`}
+          footer={!grant && transcriber === null ? m(UNAVAILABLE_EXPLANATION) : undefined}
+        >
           <ListChoiceRow
             label={gt`This device`}
             description={gt`Audio stays on this device and is transcribed here.`}
@@ -340,28 +342,30 @@ export function SettingsVoiceRouteScreen() {
           />
         ) : null}
         {!grant && !sheetEnvironment ? <DeviceVoiceMethodSection /> : null}
-        {!grant && transcriber === null ? (
-          <Text className="px-2 text-sm text-foreground-muted">{m(UNAVAILABLE_EXPLANATION)}</Text>
-        ) : null}
         {permission === "ask" || permission === "denied" ? (
-          <>
-            <SettingsSection title={gt`Microphone access`}>
-              <SettingsActionRow
-                icon="mic"
-                label={permission === "ask" ? gt`Allow microphone access` : gt`Open Settings`}
-                onPress={
-                  permission === "ask" ? requestPermission : () => void Linking.openSettings()
-                }
-              />
-            </SettingsSection>
-            <Text className="px-2 text-sm text-foreground-muted">
-              {permission === "ask"
+          <SettingsSection
+            title={gt`Microphone access`}
+            footer={
+              permission === "ask"
                 ? gt`Allow microphone access to record and to see your microphones.`
-                : gt`Turn on microphone access for ${{ product: "mTalk" }} in Settings to use voice input.`}
-            </Text>
-          </>
+                : gt`Turn on microphone access for ${{ product: "mTalk" }} in Settings to use voice input.`
+            }
+          >
+            <SettingsActionRow
+              icon="mic"
+              label={permission === "ask" ? gt`Allow microphone access` : gt`Open Settings`}
+              onPress={permission === "ask" ? requestPermission : () => void Linking.openSettings()}
+            />
+          </SettingsSection>
         ) : null}
-        <SettingsSection title={gt`Preferred order`}>
+        <SettingsSection
+          title={gt`Preferred order`}
+          footer={
+            Platform.OS === "android"
+              ? gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.`
+              : gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.`
+          }
+        >
           {entries.map((entry, index) => {
             const key = microphoneEntryKey(entry);
             const shift =
@@ -395,11 +399,6 @@ export function SettingsVoiceRouteScreen() {
             );
           })}
         </SettingsSection>
-        <Text className="px-2 text-sm text-foreground-muted">
-          {Platform.OS === "android"
-            ? gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it. Android may still use a different microphone if the preferred one can’t be routed.`
-            : gt`Voice input uses the first connected microphone in this list. A wired or Bluetooth microphone is added by name the first time you dictate with it connected; until then it falls under Other. Swipe left on a named microphone to forget it.`}
-        </Text>
         <ReadAloudSection />
       </ScrollView>
     </SettingsScreen>

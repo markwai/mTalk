@@ -231,8 +231,9 @@ mode, since some providers pre-approve mTalk's own tools.
 - **Web and desktop:** an **Ask mTalk** button in the Settings header; "Your mTalk App" in the
   command palette; a **Recent changes** section under Settings → General with Undo. The project is
   left out of the sidebar's project list until it has an open thread (decision D7).
-- **Mobile:** a "Your mTalk App" row at the top of Settings, opening the new-task screen on that
-  project; Recent changes under the same row.
+- **Mobile** shows **Ask mTalk** at the top of Settings for each machine that can start a thread.
+  **Recent changes** appears at the bottom, including for read-only machines. Search by machine
+  name to see its actions together.
 - **Keybinding:** none in the first version.
 
 ## Design: fleet jobs
