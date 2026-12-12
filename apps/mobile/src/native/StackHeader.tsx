@@ -36,6 +36,7 @@ export type AppNativeStackNavigationOptions = Omit<
   readonly unstable_headerToolbarItems?: unknown;
   readonly unstable_navigationItemStyle?: unknown;
   readonly unstable_headerMinimizationBehavior?: unknown;
+  readonly unstable_hideHeaderItems?: unknown;
 };
 
 function useNativeStackNavigation(): NativeStackNavigationProp<ParamListBase> | null {

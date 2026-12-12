@@ -100,6 +100,7 @@ import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
+  use,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -150,6 +151,7 @@ import {
   useSpannedRail,
 } from "../../native/native-layout-metrics";
 import { useSoftKeyboardShowing } from "../keyboard/useSoftKeyboardShowing";
+import { ThreadRailVisibilityContext } from "./ThreadRailVisibilityContext";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
@@ -577,6 +579,23 @@ function ThreadDetailBody(
   const columnMetrics = useNativeColumnLayoutMetrics();
   const nativeMetrics = usesNativeWorkspaceColumns ? columnMetrics : screenMetrics;
   const spannedRail = useSpannedRail();
+  const railVisibility = use(ThreadRailVisibilityContext);
+  const hidesDuoRail = deviceType === "duo-folded" && spannedRail !== null;
+  const setDuoRailHidden = railVisibility?.setHidden;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- resets the host's native rail when this screen stops owning the folded Duo overlay
+  useEffect(() => {
+    if (!hidesDuoRail) {
+      setDuoRailHidden?.(false);
+      return;
+    }
+    return () => setDuoRailHidden?.(false);
+  }, [hidesDuoRail, setDuoRailHidden]);
+  const onDuoRailVisibilityChange = useCallback(
+    (hidden: boolean) => {
+      if (hidesDuoRail) setDuoRailHidden?.(hidden);
+    },
+    [hidesDuoRail, setDuoRailHidden],
+  );
   const softKeyboardShowing = useSoftKeyboardShowing();
   const spannedControlInsets = deriveBottomControlInsets(nativeMetrics);
   // The rail's keyboard dismiss sits level with the composer, over Send.
@@ -1814,6 +1833,7 @@ function ThreadDetailBody(
                     layoutVariant={layoutVariant}
                     usesAutomaticContentInsets={props.usesAutomaticContentInsets}
                     onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
+                    onDuoRailVisibilityChange={hidesDuoRail ? onDuoRailVisibilityChange : undefined}
                     onIsAtEndChange={setIsAtEnd}
                     skills={selectedProviderSkills}
                     onCiteAssistantText={canCiteAssistantText ? handleCiteAssistantText : undefined}

@@ -4,6 +4,7 @@ import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools
 import { CommonActions, StackActions, useNavigation } from "@react-navigation/native";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { use } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
@@ -18,6 +19,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
 import { useSpannedRail } from "../../native/native-layout-metrics";
+import { ThreadRailVisibilityContext } from "./ThreadRailVisibilityContext";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
 import {
@@ -56,6 +58,7 @@ export function ThreadHeader(props: {
   const goBack = useWorkspaceBackNavigation();
   const navigation = useNavigation();
   const spansRail = useSpannedRail() !== null;
+  const railHidden = use(ThreadRailVisibilityContext)?.hidden ?? false;
   const workspaceTabs = useWorkspaceTabControls();
   const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
@@ -182,6 +185,7 @@ export function ThreadHeader(props: {
       }
       actions={actions}
       menus={menus}
+      nativeHeaderItemsHidden={railHidden}
       hideBottomBorder
     />
   );

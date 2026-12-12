@@ -178,7 +178,9 @@ export function AppBar(props: AppBarProps) {
         optionsVersion={[props.optionsVersion, compactSearch ? menu : undefined, locale]}
         options={{
           headerShown: true,
+          unstable_hideHeaderItems: props.nativeHeaderItemsHidden,
           headerBackVisible:
+            !props.nativeHeaderItemsHidden &&
             props.onClose === undefined &&
             splitBack === null &&
             !listBeside &&

@@ -36,6 +36,7 @@ type ToolbarItem =
 type Options = NativeStackNavigationOptions & {
   readonly unstable_navigationItemStyle?: "editor" | "navigator";
   readonly unstable_headerMinimizationBehavior?: StackHeaderMinimizationBehaviorIOS;
+  readonly unstable_hideHeaderItems?: boolean;
   readonly headerSubtitle?: string;
   readonly unstable_headerSubtitle?: string;
   readonly headerSubtitleStyle?: { color?: string; fontSize?: number; fontFamily?: string };
@@ -263,6 +264,19 @@ export function V5StackHeader(props: {
     leading.push({ type: "item", id: "custom-left", render: () => left });
   if (!options.unstable_headerRightItems && isValidElement(right))
     trailing.push({ type: "item", id: "custom-right", render: () => right });
+  if (options.unstable_hideHeaderItems) {
+    leading.length = 0;
+    for (let index = trailing.length - 1; index >= 0; index -= 1) {
+      const item = trailing[index];
+      if (item === undefined) continue;
+      if (item.type !== "item" && item.id !== "dismiss-keyboard-space") {
+        trailing.splice(index, 1);
+      } else if (item.type === "item" && item.id !== "dismiss-keyboard") {
+        trailing.splice(index, 1);
+      }
+    }
+    bottom.length = 0;
+  }
   const title = typeof options.headerTitle === "string" ? options.headerTitle : options.title;
   const titleElement =
     typeof options.headerTitle === "function"
