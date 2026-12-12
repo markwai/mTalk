@@ -484,6 +484,8 @@ export interface ThreadFeedProps {
   readonly layoutVariant?: LayoutVariant;
   readonly usesAutomaticContentInsets?: boolean;
   readonly onHeaderMaterialVisibilityChange?: (visible: boolean) => void;
+  /** Folds the folded Duo's floating route controls away while reading thread history. */
+  readonly onDuoRailVisibilityChange?: (hidden: boolean) => void;
   readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
@@ -3332,7 +3334,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     },
     [readsHere],
   );
-  const { listRef, onIsAtEndChange, onHeaderMaterialVisibilityChange } = props;
+  const { listRef, onIsAtEndChange, onHeaderMaterialVisibilityChange, onDuoRailVisibilityChange } =
+    props;
   const workflowOpening = useWorkflowOpening(props.detailRef);
   const guestShare = useThreadGuestShare(props.detailRef);
   const deviceType = useDeviceType();
@@ -4093,10 +4096,21 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const autoLoadThreadKeyRef = useRef(feedThreadKey);
   const autoLoadSettleFrameRef = useRef<number | null>(null);
   const isDraggingRef = useRef(false);
+  const isMomentumScrollingRef = useRef(false);
+  const duoRailScrollAnchorRef = useRef<number | null>(null);
+  const duoRailHiddenRef = useRef(false);
   const keyboardDismissDragOriginRef = useRef<number | null>(null);
   const reflowScrollPendingRef = useRef(false);
   const reflowSettleFrameRef = useRef<number | null>(null);
   const headerSizeRef = useRef(usesNativeAutomaticInsets ? 0 : topContentInset);
+  // A thread can remain mounted while the folded Duo eligibility changes as the layout unfolds.
+  // The next folded pass must start from the visible rail state.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- resets these native scroll refs when folded Duo rail ownership ends while the feed remains mounted
+  useEffect(() => {
+    if (onDuoRailVisibilityChange !== undefined) return;
+    duoRailScrollAnchorRef.current = null;
+    duoRailHiddenRef.current = false;
+  }, [onDuoRailVisibilityChange]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the landing fallback timer when the feed unmounts
   useEffect(
     () => () => {
@@ -4350,6 +4364,40 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   });
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { nativeEvent } = event;
+    if (onDuoRailVisibilityChange !== undefined) {
+      const y = nativeEvent.contentOffset.y;
+      const topInset = nativeEvent.contentInset?.top ?? 0;
+      const bottomInset = nativeEvent.contentInset?.bottom ?? 0;
+      const atTop = y <= -topInset + 8;
+      const atEnd =
+        nativeEvent.contentSize.height <= 0 ||
+        nativeEvent.layoutMeasurement.height <= 0 ||
+        y + nativeEvent.layoutMeasurement.height >=
+          nativeEvent.contentSize.height + bottomInset - 20;
+      if (atTop || atEnd) {
+        duoRailScrollAnchorRef.current = y;
+        if (duoRailHiddenRef.current) {
+          duoRailHiddenRef.current = false;
+          onDuoRailVisibilityChange(false);
+        }
+      } else if (!isDraggingRef.current && !isMomentumScrollingRef.current) {
+        duoRailScrollAnchorRef.current = y;
+      } else if (duoRailScrollAnchorRef.current === null) {
+        duoRailScrollAnchorRef.current = y;
+      } else {
+        const delta = y - duoRailScrollAnchorRef.current;
+        // Thread history travels toward smaller offsets. Match the route's existing
+        // `onScrollUp` header minimization, with the Duo Browser's 24/16 thresholds.
+        if (delta < -24 || delta > 16) {
+          duoRailScrollAnchorRef.current = y;
+          const hidden = delta < -24;
+          if (duoRailHiddenRef.current !== hidden) {
+            duoRailHiddenRef.current = hidden;
+            onDuoRailVisibilityChange(hidden);
+          }
+        }
+      }
+    }
     reportHeaderMaterialVisibility(
       nativeEvent.contentOffset.y + (usesNativeAutomaticInsets ? barInset : 0) > 6,
     );
@@ -5054,6 +5102,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onScroll={handleScroll}
             onScrollBeginDrag={(event) => {
               isDraggingRef.current = true;
+              isMomentumScrollingRef.current = false;
+              duoRailScrollAnchorRef.current = event.nativeEvent.contentOffset.y;
               keyboardDismissDragOriginRef.current =
                 Platform.OS === "ios" && KeyboardController.isVisible()
                   ? event.nativeEvent.contentOffset.y
@@ -5069,6 +5119,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onScrollEndDrag={() => {
               isDraggingRef.current = false;
               keyboardDismissDragOriginRef.current = null;
+            }}
+            onMomentumScrollBegin={() => {
+              isMomentumScrollingRef.current = true;
+            }}
+            onMomentumScrollEnd={() => {
+              isMomentumScrollingRef.current = false;
             }}
             scrollEventThrottle={16}
             ListHeaderComponent={

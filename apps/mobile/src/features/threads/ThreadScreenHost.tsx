@@ -10,6 +10,7 @@ import { View } from "react-native";
 
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
+import { ThreadRailVisibilityContext } from "./ThreadRailVisibilityContext";
 
 type ThreadScreenContent =
   | { readonly props: ThreadDetailScreenProps; readonly header?: ReactNode }
@@ -131,13 +132,17 @@ function ThreadScreenOutlet() {
 // the keyboard host, or the editor. Publish before paint to avoid an intermediate frame.
 export function ThreadScreenHost({ children }: { readonly children: ReactNode }) {
   const [store] = useState(createThreadScreenStore);
+  const [railHidden, setRailHidden] = useState(false);
+  const railVisibility = { hidden: railHidden, setHidden: setRailHidden };
   return (
-    <ThreadScreenContext.Provider value={store}>
-      {children}
-      <View className="flex-1 bg-screen android:bg-header">
-        <ThreadScreenOutlet />
-      </View>
-    </ThreadScreenContext.Provider>
+    <ThreadRailVisibilityContext value={railVisibility}>
+      <ThreadScreenContext.Provider value={store}>
+        {children}
+        <View className="flex-1 bg-screen android:bg-header">
+          <ThreadScreenOutlet />
+        </View>
+      </ThreadScreenContext.Provider>
+    </ThreadRailVisibilityContext>
   );
 }
 
