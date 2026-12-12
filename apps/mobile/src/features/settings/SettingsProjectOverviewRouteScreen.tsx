@@ -146,10 +146,7 @@ export function SettingsProjectOverviewRouteScreen() {
       >
         {Platform.OS === "ios" && group && icons.representative ? (
           <ProjectIconRow
-            key={JSON.stringify([
-              group.key,
-              ...icons.members.map(({ environmentId, id }) => [environmentId, id]),
-            ])}
+            key={group.key}
             members={icons.members}
             total={allMembers.length}
             representative={icons.representative}

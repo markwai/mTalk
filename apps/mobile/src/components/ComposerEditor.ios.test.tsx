@@ -1,4 +1,10 @@
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  formatComposerContextReference,
+  threadContextRecord,
+} from "@t3tools/shared/composerContextReferences";
+import { Atom } from "effect/reactivity";
 import {
   act,
   createRef,
@@ -10,6 +16,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
+import { threadChipTargets } from "../lib/enrichedLinkPresentation";
 
 interface NativeEvent {
   readonly value: string;
@@ -119,6 +126,16 @@ vi.mock("./ComposerContextSheet", () => ({ ComposerContextSheet: () => null }));
 vi.mock("./AssistantCitationSheet", () => ({ AssistantCitationSheet: () => null }));
 vi.mock("../features/threads/useOpenThreadLink", () => ({ useOpenThreadLink: () => vi.fn() }));
 vi.mock("../state/peerLinks", () => ({ useLinkedEnvironments: () => [] }));
+const linkedIcon = Atom.make<string | null>(null);
+vi.mock("../state/entities", () => ({
+  useThreadChipIcons: (...args: Parameters<typeof threadChipTargets>) => {
+    const uri = useAtomValue(linkedIcon);
+    const target = threadChipTargets(...args).find(
+      (item) => item.environmentId === "linked" && item.threadId === "other",
+    );
+    return new Map(uri && target ? [[target.href, uri]] : []);
+  },
+}));
 vi.mock("../state/model-mentions", () => ({ useModelMentions: () => [] }));
 vi.mock("../state/preferences", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -154,6 +171,7 @@ import { appAtomRegistry } from "../state/atom-registry";
 import {
   clearComposerDraftContent,
   getComposerDraftSnapshot,
+  setComposerDraftContext,
   setComposerDraftText,
   useComposerDraft,
 } from "../state/use-composer-drafts";
@@ -271,4 +289,32 @@ it("sends the autocorrection the Send tap accepted, and its late event cannot re
     native.deliver!(lateCorrection);
   });
   expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe("");
+});
+
+it("refreshes a draft thread icon without replaying a caret or overwriting newer typing", async () => {
+  await using _screen = await renderFlushableComposer();
+  const record = threadContextRecord(
+    { environmentId: EnvironmentId.make("linked"), threadId: ThreadId.make("other") },
+    "Other thread",
+  );
+  const text = formatComposerContextReference(record);
+  await act(async () => {
+    setComposerDraftText(DRAFT_KEY, text);
+    setComposerDraftContext(DRAFT_KEY, { version: 1, records: [record] });
+  });
+  await act(async () => emit(text + " hello"));
+  const readDocument = () => JSON.parse(native.props!.controlledDocumentJson);
+  expect(JSON.parse(readDocument().tokensJson)).toMatchObject([{ tintsIcon: true }]);
+
+  const pending = pend(text + " hello!");
+  const iconUri =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  await act(async () => appAtomRegistry.set(linkedIcon, iconUri));
+  expect(native.text).toBe(pending.value);
+  expect(readDocument()).toMatchObject({ selection: null, isNativeEcho: true });
+  expect(JSON.parse(readDocument().tokensJson)).toMatchObject([{ iconUri, tintsIcon: false }]);
+
+  await act(async () => native.deliver!(pending));
+  expect(getComposerDraftSnapshot(DRAFT_KEY).text).toBe(pending.value);
+  expect(JSON.parse(readDocument().tokensJson)).toMatchObject([{ iconUri, tintsIcon: false }]);
 });

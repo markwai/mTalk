@@ -1,7 +1,12 @@
 import { icons } from "lucide";
 import { describe, expect, it } from "vite-plus/test";
 
-import { LUCIDE_SHAPE_TAGS, lucideIconByName, filterProjectIconNames } from "./lucideIconByName";
+import {
+  LUCIDE_SHAPE_TAGS,
+  lucideIconByName,
+  filterProjectIconNames,
+  isSameLucideIcon,
+} from "./lucideIconByName";
 
 describe("lucideIconByName", () => {
   it("resolves picker names and deprecated aliases, and falls back to folder-code", () => {
@@ -37,6 +42,14 @@ describe("lucideIconByName", () => {
     for (const names of [filterProjectIconNames("check"), filterProjectIconNames("", "code-xml")]) {
       expect(new Set(names.map(lucideIconByName)).size).toBe(names.length);
     }
+  });
+
+  it("keeps an alias selected in search without treating unknown names as folder-code", () => {
+    const matches = filterProjectIconNames("layer", "layers-3");
+    expect(matches.filter((name) => isSameLucideIcon("layers-3", name))).toEqual(["layers"]);
+    expect(isSameLucideIcon("camera-icon", "camera")).toBe(true);
+    expect(isSameLucideIcon("unknown-future-icon", "folder-code")).toBe(false);
+    expect(filterProjectIconNames("", "unknown-future-icon")).toContain("folder-code");
   });
 
   it("draws every shape Lucide ships", () => {

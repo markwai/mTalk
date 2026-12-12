@@ -31,7 +31,12 @@ export function useSettingsEnvironmentMenu(page?: "projects"): AppBarMenu {
         (entry) =>
           !availableTargets.some((target) => target.environmentId === entry.environmentId) &&
           (selectedIds?.has(entry.environmentId) === false ||
-            project?.members.some(({ project }) => project.environmentId === entry.environmentId)),
+            project?.members.some(({ project }) => project.environmentId === entry.environmentId) ||
+            (selectedIds !== null &&
+              selectedProjectKey === null &&
+              projectGroups.some((group) =>
+                group.members.some(({ project }) => project.environmentId === entry.environmentId),
+              ))),
       )
     : [];
   const selectedCount =

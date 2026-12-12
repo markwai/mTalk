@@ -304,15 +304,14 @@ export function resolveThreadLink(
 }
 
 export function useThreadChipIcons(
-  environmentId: EnvironmentId,
+  environmentId: EnvironmentId | null,
   markdown: string,
   records?: ReadonlyArray<ComposerContextRecord>,
 ): ReadonlyMap<string, string> {
-  const targets = threadChipTargets(environmentId, markdown, records);
+  const targets =
+    markdown || records?.length ? threadChipTargets(environmentId, markdown, records) : null;
   return useAtomValue(
-    targets.length === 0
-      ? EMPTY_THREAD_CHIP_ICONS_ATOM
-      : threadChipIconsAtom(JSON.stringify(targets)),
+    !targets?.length ? EMPTY_THREAD_CHIP_ICONS_ATOM : threadChipIconsAtom(JSON.stringify(targets)),
   );
 }
 

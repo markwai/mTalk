@@ -46,7 +46,11 @@ export function ProjectIconRow(props: {
   readonly renderOverview: (iconRow: ReactNode) => ReactNode;
 }) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
+  // A filter change can change the icon targets without changing the rename targets.
+  const scope = JSON.stringify(props.members.map(({ environmentId, id }) => [environmentId, id]));
+  const [openScope, setOpenScope] = useState<string | null>(null);
+  const open = openScope === scope;
+  if (openScope !== null && !open) setOpenScope(null);
   const saving = useAtomValue(pendingProjectIconsAtom, (pending) =>
     projectIconsPending(props.members, pending),
   );
@@ -135,7 +139,7 @@ export function ProjectIconRow(props: {
           accessibilityValue={{ text: summary }}
           accessibilityState={{ disabled: !!blocked || saving }}
           disabled={!!blocked || saving}
-          onPress={() => setOpen(true)}
+          onPress={() => setOpenScope(scope)}
         >
           <AppText className="font-t3-medium text-base text-primary-text">{gt`Choose icon`}</AppText>
           <AppText
@@ -169,7 +173,7 @@ export function ProjectIconRow(props: {
           current={current}
           saving={saving}
           blocked={blocked}
-          onDismiss={() => setOpen(false)}
+          onDismiss={() => setOpenScope(null)}
           onSave={save}
         />
       ) : null}

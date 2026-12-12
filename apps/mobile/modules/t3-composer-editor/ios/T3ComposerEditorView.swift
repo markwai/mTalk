@@ -1222,7 +1222,14 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       DispatchQueue.main.async {
         self.pendingIconUris.remove(uri)
         self.iconImages[uri] = image
-        self.applyControlledDocument(force: true)
+        guard self.renderedChipTokens().contains(where: { $0.iconUri == uri }) else { return }
+        // A native edit can move the chip before JS echoes its new offsets. Rebuilding
+        // from stale offsets would expand the chip into source text and move the caret.
+        if self.tokensMatchCurrentValue() {
+          self.applyControlledDocument(force: true)
+        } else {
+          self.tokensNeedRebuild = true
+        }
       }
     }.resume()
     return nil

@@ -205,7 +205,7 @@ function IconGrid(props: {
   readonly onSelect: (name: string) => void;
 }) {
   const gt = useGT();
-  const { filterProjectIconNames } = use(loadLucideIcons());
+  const { filterProjectIconNames, isSameLucideIcon } = use(loadLucideIcons());
   const names = filterProjectIconNames(props.query, props.name);
   return (
     <View className="w-full max-w-[420px] flex-row flex-wrap justify-center self-center">
@@ -216,7 +216,7 @@ function IconGrid(props: {
         <Choice
           key={name}
           label={name.replaceAll("-", " ")}
-          selected={props.name === name}
+          selected={isSameLucideIcon(props.name, name)}
           onPress={() => props.onSelect(name)}
         >
           <ProjectIconGlyphView glyph={{ kind: "lucide", name, color: props.color }} size={24} />

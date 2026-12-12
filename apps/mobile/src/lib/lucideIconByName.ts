@@ -27,14 +27,24 @@ function toPascalName(name: string): string {
     .join("");
 }
 
-export function lucideIconByName(name: string): IconNode {
+function findLucideIcon(name: string): IconNode | undefined {
   const pascalName = toPascalName(name);
   if (Object.hasOwn(iconNodes, pascalName)) return iconNodes[pascalName]!;
   // Desktop also accepts lucide-react's LucideCamera and CameraIcon exports.
   const alias = pascalName.startsWith("Lucide")
     ? pascalName.slice(6)
     : pascalName.replace(/Icon$/, "");
-  return Object.hasOwn(iconNodes, alias) ? iconNodes[alias]! : icons.FolderCode;
+  return Object.hasOwn(iconNodes, alias) ? iconNodes[alias] : undefined;
+}
+
+export function lucideIconByName(name: string): IconNode {
+  return findLucideIcon(name) ?? icons.FolderCode;
+}
+
+export function isSameLucideIcon(selected: string, name: string): boolean {
+  if (selected === name) return true;
+  const node = findLucideIcon(selected);
+  return node !== undefined && node === findLucideIcon(name);
 }
 
 const POPULAR_PROJECT_ICONS = [
@@ -69,7 +79,8 @@ export function filterProjectIconNames(query: string, selected = "folder-code"):
   const normalized = query.trim().toLowerCase().replaceAll(/\s+/g, "-");
   if (!normalized) {
     if (POPULAR_PROJECT_ICONS.some((name) => name === selected)) return POPULAR_PROJECT_ICONS;
-    const current = lucideIconByName(selected);
+    const current = findLucideIcon(selected);
+    if (!current) return POPULAR_PROJECT_ICONS;
     return [
       selected,
       ...POPULAR_PROJECT_ICONS.filter((name) => lucideIconByName(name) !== current),
