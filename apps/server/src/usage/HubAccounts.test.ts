@@ -261,6 +261,38 @@ it.effect("reports a save that won a cancel race and never exposes adoption erro
   }).pipe(Effect.provide(f.layers));
 });
 
+it.effect.each(["fleet", "recovery", "claude"] as const)(
+  "only links a new Codex session to a fleet row across list and status (%s)",
+  (mode) => {
+    const f = fixture();
+    return Effect.gen(function* () {
+      const { hub } = yield* f.service;
+      const provider = mode === "claude" ? "claude" : "codex";
+      f.setAccounts([{ ...credential, provider }]);
+      const view = yield* hub.list({ sourceId });
+      const source = { sourceId, hubRevision: view.hubRevision };
+      const fleetRef = "a".repeat(64);
+      const started = yield* hub.command({
+        ...source,
+        action: "start",
+        provider,
+        fleetRef,
+        ...(mode === "recovery" ? { target: view.accounts[0]! } : {}),
+      });
+      const session = started.snapshot.pending[0]!;
+      const listed = (yield* hub.list({ sourceId })).pending[0]!;
+      const resumed = (yield* hub.command({ ...source, action: "status", sessionId: session.id }))
+        .snapshot.pending[0]!;
+      for (const item of [session, listed, resumed]) {
+        expect(item.fleetRef).toBe(mode === "fleet" ? fleetRef : undefined);
+        expect(item.id).toBe(session.id);
+      }
+      expect(listed.url).toBeUndefined();
+      expect(resumed.url).toMatch(/^https:/);
+    }).pipe(Effect.provide(f.layers));
+  },
+);
+
 it.effect("expires waiting sessions on the Mac even with no client connected", () => {
   const f = fixture();
   return Effect.gen(function* () {

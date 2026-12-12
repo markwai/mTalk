@@ -1,7 +1,7 @@
 import { codexSignInRef } from "@t3tools/shared/mtalk/usage/sources";
 import {
   codexSignInPrompt,
-  signInState,
+  codexSignInView,
   type CodexSignInIntent,
 } from "@t3tools/client-runtime/mtalk/usage/codexFleet";
 import { useMessageTimeFormatter } from "../../features/threads/useMessageTimeFormatter";
@@ -208,7 +208,10 @@ export function HubAccountsScreen({
   const readRouting = useAtomCommand(usageSourceAtoms.hubRoutingGet, { reportFailure: false });
   const runRouting = useAtomCommand(usageSourceAtoms.hubRoutingRun, { reportFailure: false });
   const [current, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
-  const snapshot = current && hubAccountsForProvider(current, provider);
+  const selected =
+    current && hubAccountsForProvider(current, provider, config?.settings.usageLimitSources);
+  const signIn = intent && selected ? codexSignInView(intent, selected) : null;
+  const snapshot = signIn?.snapshot ?? selected;
   const [routingSnapshot, setRoutingSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const pollingRef = useRef(false);
@@ -281,7 +284,6 @@ export function HubAccountsScreen({
       if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
-  const intentBlocked = !!intent && (!snapshot || signInState(intent, snapshot) !== "missing");
   const waiting = hubWaitingProviders(snapshot);
   const addProviders: readonly HubAccountProvider[] = provider ? [provider] : ["claude", "codex"];
   const poll = useStableCallback(async () => {
@@ -426,19 +428,24 @@ export function HubAccountsScreen({
         ) : null}
         {snapshot ? (
           <>
-            {canManage && !blocked ? (
+            {signIn && signIn.state !== "missing" ? (
+              <Text accessibilityLiveRegion="polite" className="text-sm text-foreground">
+                {codexSignInPrompt(signIn.state, m)}
+              </Text>
+            ) : null}
+            {canManage && !blocked && (!signIn || signIn.canStart) ? (
               <View className="flex-row flex-wrap gap-2">
                 {addProviders.map((provider) => (
                   <Button
                     key={provider}
                     label={
                       intent
-                        ? codexSignInPrompt(intent, snapshot, m)
+                        ? gt`Sign in`
                         : provider === "claude"
                           ? gt`Add Claude account`
                           : gt`Add Codex account`
                     }
-                    disabled={busy || waiting.has(provider) || intentBlocked}
+                    disabled={busy || waiting.has(provider)}
                     onPress={() =>
                       void act({
                         action: "start",
@@ -484,7 +491,7 @@ export function HubAccountsScreen({
                   </View>
                 ))
               : null}
-            {provider && !snapshot.accounts.length ? (
+            {!intent && provider && !snapshot.accounts.length ? (
               <Text className="text-sm text-foreground-muted">
                 {gt`No ${{ provider: hubProviderLabel(provider) }} accounts on this hub yet.`}
               </Text>
@@ -532,7 +539,7 @@ export function HubAccountsScreen({
                       <T>Not managed from mTalk</T>
                     )}
                   </Text>
-                ) : canManage && !blocked ? (
+                ) : !intent && canManage && !blocked ? (
                   <View className="flex-row flex-wrap items-center gap-2">
                     {snapshot.targetedRecovery &&
                     (account.provider === "claude" || account.provider === "codex") ? (

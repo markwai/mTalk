@@ -399,6 +399,41 @@ it.effect(
     ),
 );
 
+it.effect(
+  "allows unchanged assignments to a departed Mac but rejects adding or retargeting it",
+  () =>
+    provided(
+      Effect.gen(function* () {
+        const f = yield* fixture();
+        yield* f.signIn;
+        const oldTarget = { environmentId: birch, sourceId: UsageLimitSourceId.make("old") };
+        const row = { email: "a@example.test", targets: [oldTarget] };
+        f.writeFile("codex-accounts.json", {
+          version: 1,
+          savedAt: "2026-12-11T00:00:00.000Z",
+          accounts: [row],
+        });
+        const { destination } = yield* f.service.codexAccounts();
+        const update = { action: "update", destination: destination!, previous: row } as const;
+        yield* f.service
+          .codexAccounts({ ...update, targets: [{ environmentId: birch }] })
+          .pipe(Effect.flip);
+        const targets = [oldTarget, { environmentId: cedar }];
+        const edited = yield* f.service.codexAccounts({ ...update, targets });
+        expect(edited.accounts).toEqual([{ ...row, targets }]);
+        const kept = yield* f.service.codexAccounts({
+          ...update,
+          previous: edited.accounts[0]!,
+          targets: [{ environmentId: cedar }],
+        });
+        yield* f.service
+          .codexAccounts({ ...update, previous: kept.accounts[0]!, targets })
+          .pipe(Effect.flip);
+        expect(f.read("codex-accounts.json").accounts).toEqual(kept.accounts);
+      }),
+    ),
+);
+
 it.effect("signing out while a roster edit is reading GitHub prevents its write", () =>
   provided(
     Effect.gen(function* () {

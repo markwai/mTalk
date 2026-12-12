@@ -45,10 +45,11 @@ export async function syncCodexAccounts(
     if (JSON.stringify(current ?? null) !== JSON.stringify(change.previous)) {
       throw new Error("The account targets changed. Refresh and try again.");
     }
-    const next = accounts.filter((account) => account !== current);
-    if (change.targets.length) {
-      next.push({ ...codexIdentity(current ?? change.identity), targets: change.targets });
-    }
+    const next = [...accounts];
+    const replacement = { ...codexIdentity(current ?? change.identity), targets: change.targets };
+    if (!current) next.push(replacement);
+    else if (change.targets.length) next[next.indexOf(current)] = replacement;
+    else next.splice(next.indexOf(current), 1);
     const file = decode({ version: 1, savedAt: change.savedAt, accounts: next });
     try {
       await writeGitHubRepoFile(

@@ -47,6 +47,8 @@ import {
   providerHubSources,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { HubAccountsButton } from "../../mtalk/usage/HubAccounts";
+import type { CodexFleetPanel } from "@t3tools/client-runtime/mtalk/usage/codexFleet";
+import { codexFleetPanelsAtom } from "../../mtalk/usage/state";
 import { CodexFleetAccounts } from "../../mtalk/usage/CodexFleetAccounts";
 
 export function SettingsProviderAccountsRouteScreen() {
@@ -54,6 +56,18 @@ export function SettingsProviderAccountsRouteScreen() {
   const environmentMenu = useSettingsEnvironmentMenu();
   const { selectedTargets } = useSettingsEnvironmentFilter();
   const permittedEnvironments = useEnvironmentsWithScope(selectedTargets, AuthProvidersManageScope);
+  const fleetPanels = useAtomValue(
+    codexFleetPanelsAtom(
+      selectedTargets
+        .filter(
+          ({ environmentId, serverConfig }) =>
+            permittedEnvironments.has(environmentId) &&
+            serverConfig.mtalkCodexFleetAccounts &&
+            isManagedDriverAllowed(serverConfig.managedPolicy, ProviderDriverKind.make("codex")),
+        )
+        .map(({ environmentId }) => environmentId),
+    ),
+  );
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const insets = useSafeAreaInsets();
   return (
@@ -85,6 +99,7 @@ export function SettingsProviderAccountsRouteScreen() {
                   <EnvironmentProviders
                     environment={environment}
                     providers={managedProviders(environment, providersByEnvironment)}
+                    fleet={fleetPanels.get(environment.environmentId)}
                   />
                 </>
               )}
@@ -100,7 +115,9 @@ export function SettingsProviderAccountsRouteScreen() {
 function EnvironmentProviders({
   environment,
   providers,
+  fleet,
 }: {
+  readonly fleet: CodexFleetPanel | undefined;
   readonly environment: SettingsTarget;
   readonly providers: ReadonlyArray<ServerProvider>;
 }) {
@@ -112,12 +129,6 @@ function EnvironmentProviders({
           environment.serverConfig.settings.usageLimitSources,
         )
       : [];
-  const fleet =
-    environment.serverConfig.mtalkCodexFleetAccounts &&
-    isManagedDriverAllowed(
-      environment.serverConfig.managedPolicy,
-      ProviderDriverKind.make("codex"),
-    );
   const accounts = providers.filter(
     (provider) =>
       canManageProvider(provider) ||
@@ -144,7 +155,7 @@ function EnvironmentProviders({
           divider={index > 0}
         />
       ))}
-      {fleet ? <CodexFleetAccounts environmentId={environment.environmentId} /> : null}
+      {fleet ? <CodexFleetAccounts {...fleet} /> : null}
       {!fleet && accounts.length === 0 && claudeAccounts.length === 0 ? (
         <Text className="p-4 text-foreground-muted">
           <T>Configure a provider with in-app sign-in in web or desktop Settings.</T>

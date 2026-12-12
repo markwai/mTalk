@@ -439,7 +439,9 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
             expiresAt: DateTime.formatIso(DateTime.makeUnsafe(startedAt + 295_000)),
             url: url.toString(),
             ...(target ? { targetId: target.id } : {}),
-            ...(input.provider === "codex" && input.fleetRef ? { fleetRef: input.fleetRef } : {}),
+            ...(input.provider === "codex" && !target && input.fleetRef
+              ? { fleetRef: input.fleetRef }
+              : {}),
           },
           // The hub waits five minutes and a callback save can still be in flight afterward.
           guardUntil: startedAt + 360_000,

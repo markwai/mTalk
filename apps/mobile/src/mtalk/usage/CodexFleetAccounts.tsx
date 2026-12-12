@@ -1,7 +1,8 @@
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { codexAccountKey, type EnvironmentId } from "@t3tools/contracts";
+import { useAtomRefresh } from "@effect/atom-react";
+import { codexAccountKey } from "@t3tools/contracts";
 import {
   codexStatusLabel,
+  type CodexFleetPanel,
   editTargets,
   enrollment,
   targetChoices,
@@ -33,10 +34,10 @@ function Identity({ email, workspace }: { email: string; workspace: string | und
   );
 }
 
-export function CodexFleetAccounts({ environmentId }: { environmentId: EnvironmentId }) {
+export function CodexFleetAccounts({ view, rows }: CodexFleetPanel) {
   const m = useMessages();
   const gt = useGT();
-  const view = useAtomValue(codexFleetAtom(environmentId));
+  const { environmentId } = view;
   const refresh = useAtomRefresh(codexFleetAtom(environmentId));
   const save = useAtomCommand(usageSourceAtoms.codexFleetSave, { reportFailure: false });
   const [edit, setEdit] = useState<CodexEdit | null>(null);
@@ -151,7 +152,7 @@ export function CodexFleetAccounts({ environmentId }: { environmentId: Environme
                 : gt`Connect a private fleet repository to choose Macs.`}
             </Text>
           ) : null}
-          {view.rows.map(({ account, targets, ambiguousEmail }) => (
+          {rows.map(({ account, targets }) => (
             <View className="border-t border-border-subtle" key={codexAccountKey(account)}>
               <View className="flex-row flex-wrap items-center justify-between">
                 <Identity email={account.email} workspace={account.workspaceId} />
@@ -163,7 +164,7 @@ export function CodexFleetAccounts({ environmentId }: { environmentId: Environme
                   />
                 ) : null}
               </View>
-              {targets.map(({ target, name, state, hub, actionable }) => (
+              {targets.map(({ target, name, state, hub, intent }) => (
                 <View
                   key={target.environmentId}
                   className="min-h-11 flex-row flex-wrap items-center justify-between gap-1"
@@ -171,21 +172,19 @@ export function CodexFleetAccounts({ environmentId }: { environmentId: Environme
                   <Text className="shrink text-sm text-foreground">
                     {[name, hub?.hub ?? target.sourceId].filter(Boolean).join(" · ")}
                   </Text>
-                  {actionable && hub?.snapshot ? (
+                  {intent && hub ? (
                     <HubAccountsButton
                       environmentId={target.environmentId}
                       sourceId={hub.sourceId}
                       provider="codex"
-                      label={state === "pending" ? gt`Resume sign-in` : gt`Sign in`}
-                      intent={{
-                        name,
-                        ambiguousEmail,
-                        identity: {
-                          email: account.email,
-                          ...(account.workspaceId ? { workspaceId: account.workspaceId } : {}),
-                        },
-                        revision: hub.snapshot.hubRevision,
-                      }}
+                      label={
+                        state === "unknown"
+                          ? codexStatusLabel(state, m)
+                          : state === "pending"
+                            ? gt`Resume sign-in`
+                            : gt`Sign in`
+                      }
+                      intent={intent}
                     />
                   ) : (
                     <Text className="text-sm text-foreground-muted">

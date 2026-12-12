@@ -9,6 +9,7 @@ import {
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import { codexSignInRef } from "@t3tools/shared/mtalk/usage/sources";
+import { mFallback } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 import {
   hubAccountConfirmation,
@@ -23,7 +24,19 @@ import {
   pollHubSignIns,
 } from "./hubAccounts.ts";
 
-import { codexPresence, targetStatus, signInState } from "./codexFleet.ts";
+import {
+  codexPresence,
+  codexFleetPanels,
+  codexFleetRows,
+  codexHubs,
+  codexSignInView,
+  codexSignInPrompt,
+  type CodexFleetView,
+  targetStatus,
+  signInState,
+  editTargets,
+  targetChoices,
+} from "./codexFleet.ts";
 
 const account = (overrides: Partial<HubAccount> = {}): HubAccount => ({
   id: "a.json",
@@ -47,6 +60,7 @@ describe("fleet Codex accounts", () => {
   const partial = account({ provider: "codex" });
   const live = (...accounts: HubAccount[]): HubAccountsSnapshot => ({
     ...snapshot(accounts),
+    sourceId: UsageLimitSourceId.make("local"),
     hubRevision: "r1",
     pending: [],
     waitingElsewhere: [],
@@ -61,9 +75,184 @@ describe("fleet Codex accounts", () => {
     expect(codexPresence(identity, live(partial), false)).toBe("present");
     expect(codexPresence(identity, live(partial, other), false)).toBe("unknown");
     expect(codexPresence({ email: identity.email }, live(codex, other), false)).toBe("unknown");
-    const intent = { identity, name: "Cedar", revision: "r1", ambiguousEmail: true };
+    const intent = { identity, name: "Cedar", hub: "Hub", revision: "r1", ambiguousEmail: true };
     expect(signInState(intent, live(partial))).toBe("unknown");
     expect(signInState({ ...intent, revision: "changed" }, live(codex))).toBe("changed");
+  });
+  it("checks unenrolled workspaces across loaded hubs and shows one editable roster per destination", () => {
+    const cedar = EnvironmentId.make("cedar");
+    const birch = EnvironmentId.make("birch");
+    const pine = EnvironmentId.make("pine");
+    const source = { kind: "cliproxy", enabled: true, url: "https://hub.test" };
+    const env = {
+      connection: { phase: "connected" },
+      serverConfig: {
+        mtalkHubAccounts: true,
+        mtalkCodexFleetAccounts: true,
+        settings: {
+          usageLimitSources: {
+            local: source,
+            team: { ...source, url: source.url + "/team/management.html" },
+            mirror: { ...source, url: source.url + "/team" },
+            work: { ...source, url: source.url + "/work/" },
+          },
+        },
+      },
+    } as unknown as NonNullable<Parameters<typeof codexHubs>[1]>;
+    const machines = [
+      { environmentId: cedar, label: "Cedar" },
+      { environmentId: birch, label: "Birch" },
+    ];
+    const choices = codexHubs(machines[1]!, env);
+    expect(choices.map((choice) => choice.hub)).toEqual([
+      "hub.test · /",
+      "hub.test · team",
+      "hub.test · mirror",
+      "hub.test · /work",
+    ]);
+    const origin = {
+      ...codexHubs(machines[0]!, env)[0]!,
+      manage: false,
+      loading: false,
+      snapshot: live(codex, other),
+    };
+    const target = { ...choices[0]!, manage: true, loading: false, snapshot: live(partial) };
+    const view: CodexFleetView = {
+      environmentId: birch,
+      destination: "fleet",
+      canSave: true,
+      machines,
+      envs: new Map([
+        [birch, env],
+        [cedar, env],
+      ]),
+      accounts: [{ ...identity, targets: [{ environmentId: birch, sourceId: target.sourceId }] }],
+      hubs: [target],
+      origin: [target],
+      available: [],
+      options: [],
+      loading: false,
+      failed: false,
+    };
+    const local = {
+      ...view,
+      environmentId: cedar,
+      canSave: false,
+      hubs: [origin, target],
+      origin: [origin],
+      available: [{ hub: origin, account: other }],
+    };
+    expect(codexFleetRows(local)[0]?.targets[0]?.state).toBe("unknown");
+    const repeated = { ...origin, snapshot: live(codex, { ...other, provider: "claude" }) };
+    expect(codexFleetRows({ ...view, hubs: [target, repeated] })[0]?.targets[0]?.state).toBe(
+      "present",
+    );
+    const panels = codexFleetPanels([
+      local,
+      view,
+      { ...view, environmentId: pine, destination: "separate" },
+    ]);
+    expect(panels.get(cedar)?.rows).toEqual([]);
+    expect(panels.get(cedar)?.view.available).toEqual(local.available);
+    expect(panels.get(pine)?.rows[0]?.targets[0]?.state).toBe("present");
+    const row = panels.get(birch)!.rows[0]!.targets[0]!;
+    expect(row.state).toBe("unknown");
+    expect(row.intent?.hub).toBe("hub.test · /");
+    const login = codexSignInView(row.intent!, live(partial));
+    expect(login.canStart).toBe(true);
+    expect(codexSignInPrompt(login.state, mFallback)).toBe("Check workspace");
+    expect(codexSignInView(row.intent!, live(codex)).state).toBe("present");
+    expect(codexFleetPanels([local]).get(cedar)?.rows).toHaveLength(1);
+  });
+
+  it("exposes and polls only the requested workspace's sign-in on the original hub revision", async () => {
+    const intent = {
+      identity,
+      name: "Cedar",
+      hub: "Hub · /work",
+      revision: "r1",
+      ambiguousEmail: true,
+    };
+    const session = {
+      id: "ours",
+      provider: "codex" as const,
+      sourceId: live().sourceId,
+      fleetRef: codexSignInRef(identity, "r1"),
+      url: "https://example.com/authorize",
+      expiresAt: "2026-12-11T00:00:00Z",
+    };
+    const active = { ...live(partial), pending: [session] };
+    const ordinary = {
+      id: "ordinary",
+      provider: session.provider,
+      sourceId: session.sourceId,
+      expiresAt: session.expiresAt,
+    };
+    const elsewhere = {
+      ...live(),
+      waitingElsewhere: [{ ...session, hubRevision: "r2", label: "Other" }],
+    };
+    const polls: string[] = [];
+    const poll = (view: HubAccountsSnapshot) =>
+      pollHubSignIns(
+        view,
+        async (input) => {
+          if (input.action === "status") polls.push(input.sessionId);
+        },
+        { current: false },
+      );
+    for (const wrong of [
+      {
+        ...active,
+        pending: [
+          { ...session, fleetRef: codexSignInRef({ ...identity, workspaceId: "personal" }, "r1") },
+        ],
+      },
+      { ...active, pending: [ordinary] },
+      { ...active, pending: [{ ...session, targetId: "recovery" }] },
+      { ...active, pending: [{ ...session, sourceId: UsageLimitSourceId.make("another") }] },
+      { ...active, hubRevision: "r2" },
+      elsewhere,
+    ]) {
+      const { snapshot: scoped, canStart } = codexSignInView(intent, wrong);
+      expect(canStart).toBe(false);
+      expect(scoped.pending).toEqual([]);
+      expect(scoped.waitingElsewhere).toEqual([]);
+      await poll(scoped);
+    }
+    expect(polls).toEqual([]);
+    const resume = codexSignInView(intent, active);
+    expect(resume.state).toBe("pending");
+    expect(resume.snapshot.label).toBe(intent.hub);
+    expect(resume.snapshot.pending).toEqual([session]);
+    await poll(resume.snapshot);
+    expect(polls).toEqual(["ours"]);
+    expect(hubAccountsForProvider(elsewhere, "codex").waitingElsewhere).toHaveLength(1);
+  });
+
+  it("chooses one hub per Mac, retaining disconnected assignments until explicitly removed", () => {
+    const cedar = EnvironmentId.make("cedar");
+    const birch = EnvironmentId.make("birch");
+    const first = { environmentId: cedar, sourceId: UsageLimitSourceId.make("local") };
+    const second = { environmentId: cedar, sourceId: UsageLimitSourceId.make("remote") };
+    const offline = { ...first, environmentId: birch };
+    const view = {
+      options: [
+        { target: first, label: "First" },
+        { target: second, label: "Second" },
+        { target: { environmentId: birch }, label: "Birch" },
+      ],
+    };
+    const draft = editTargets("fleet", { ...identity, targets: [first, offline] });
+    const rows = targetChoices(view, draft);
+    expect(rows.map((row) => row.checked)).toEqual([true, false, true]);
+    expect(rows[1]!.next.targets).toEqual([offline, second]);
+    expect(rows[2]!.next.targets).toEqual([first]);
+    const unspecified = targetChoices(view, { ...draft, targets: [{ environmentId: cedar }] });
+    const selected = unspecified.filter((row) => row.checked);
+    expect(selected).toHaveLength(1);
+    expect(selected[0]!.next.targets).toEqual([]);
+    expect(unspecified[1]!.next.targets).toEqual([second]);
   });
   it("distinguishes a pending sign-in from a disconnected, old or unconfigured Mac", () => {
     const target = { environmentId: EnvironmentId.make("cedar") };

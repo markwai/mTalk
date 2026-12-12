@@ -3,6 +3,7 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { codexAccountKey, type EnvironmentId } from "@t3tools/contracts";
 import {
   codexStatusLabel,
+  codexFleetRows,
   editTargets,
   enrollment,
   targetChoices,
@@ -131,7 +132,7 @@ export function CodexFleetAccounts({
             : gt`Connect a private fleet repository to choose Macs.`}
         </p>
       ) : null}
-      {view.rows.map(({ account, targets, ambiguousEmail }) => (
+      {codexFleetRows(view).map(({ account, targets }) => (
         <div key={codexAccountKey(account)} className="space-y-1.5 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2 text-xs">
@@ -148,7 +149,7 @@ export function CodexFleetAccounts({
               </Button>
             ) : null}
           </div>
-          {targets.map(({ target, state, name, hub, actionable }) => (
+          {targets.map(({ target, state, name, hub, intent }) => (
             <div
               key={target.environmentId}
               className="flex min-h-6 flex-wrap items-center justify-between gap-2 text-xs"
@@ -159,7 +160,7 @@ export function CodexFleetAccounts({
                   <span className="text-muted-foreground"> · {hub?.hub ?? target.sourceId}</span>
                 ) : null}
               </span>
-              {actionable && hub && hub.snapshot ? (
+              {intent && hub ? (
                 <Button
                   size="xs"
                   variant="outline"
@@ -168,19 +169,15 @@ export function CodexFleetAccounts({
                       environmentId: target.environmentId,
                       sourceId: hub.sourceId,
                       provider: "codex",
-                      intent: {
-                        name,
-                        ambiguousEmail,
-                        identity: {
-                          email: account.email,
-                          ...(account.workspaceId ? { workspaceId: account.workspaceId } : {}),
-                        },
-                        revision: hub.snapshot!.hubRevision,
-                      },
+                      intent,
                     })
                   }
                 >
-                  {state === "pending" ? gt`Resume sign-in` : gt`Sign in`}
+                  {state === "unknown"
+                    ? codexStatusLabel(state, m)
+                    : state === "pending"
+                      ? gt`Resume sign-in`
+                      : gt`Sign in`}
                 </Button>
               ) : (
                 <span className={state === "present" ? "text-success" : "text-muted-foreground"}>

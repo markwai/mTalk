@@ -9,6 +9,7 @@ import type {
   UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import { normalizedUsageHubUrl, usageHubOriginsMatch } from "@t3tools/shared/mtalk/usage/sources";
+import { parseUrl } from "@t3tools/shared/url";
 import { mFallback, msg, part, plural, type M } from "gt-i18n";
 
 type WithoutSource<T> = T extends unknown ? Omit<T, "sourceId" | "hubRevision"> : never;
@@ -51,36 +52,23 @@ function accountRows(snapshot: UsageLimitSourceSnapshot, driver: ServerProvider[
   });
 }
 
-/** Drivers report only an origin. Show each saved path there, but reuse readings only from that path. */
-export function providerHubSources(
-  provider: Pick<ServerProvider, "driver" | "auth">,
-  sources: UsageLimitSourceSnapshots,
+export function configuredHubSources(
   configuredSources: UnifiedSettings["usageLimitSources"],
+  endpoint?: string,
 ) {
-  const endpoint = provider.auth.endpoint;
-  if (!endpoint || !hubProviderForDriver(provider.driver)) return [];
   const matches = Object.entries(configuredSources).flatMap(([id, config]) => {
     if (
       config.kind !== "cliproxy" ||
       !config.enabled ||
-      !usageHubOriginsMatch(endpoint, config.url)
+      (endpoint && !usageHubOriginsMatch(endpoint, config.url))
     )
       return [];
-    const base = normalizedUsageHubUrl(config.url);
-    const snapshot = sources.find(
-      (source) =>
-        source.id === id &&
-        source.kind === "cliproxy" &&
-        source.endpoint !== undefined &&
-        normalizedUsageHubUrl(source.endpoint) === base,
-    );
     return [
       {
         id: id as UsageLimitSourceId,
-        label: config.label?.trim() || new URL(config.url).host,
-        path: new URL(base).pathname,
-        error: snapshot?.error,
-        accounts: snapshot && !snapshot.error ? accountRows(snapshot, provider.driver) : null,
+        label: config.label?.trim() || parseUrl(config.url)?.host || id,
+        path: parseUrl(normalizedUsageHubUrl(config.url))?.pathname ?? id,
+        url: config.url,
       },
     ];
   });
@@ -89,6 +77,31 @@ export function providerHubSources(
     if (same.length === 1) return source;
     const ambiguous = same.some((other) => other.id !== source.id && other.path === source.path);
     return { ...source, label: `${source.label} · ${ambiguous ? source.id : source.path}` };
+  });
+}
+
+/** Drivers report only an origin. Show each saved path there, but reuse readings only from that path. */
+export function providerHubSources(
+  provider: Pick<ServerProvider, "driver" | "auth">,
+  sources: UsageLimitSourceSnapshots,
+  configuredSources: UnifiedSettings["usageLimitSources"],
+) {
+  const endpoint = provider.auth.endpoint;
+  if (!endpoint || !hubProviderForDriver(provider.driver)) return [];
+  return configuredHubSources(configuredSources, endpoint).map(({ url, ...hub }) => {
+    const base = normalizedUsageHubUrl(url);
+    const snapshot = sources.find(
+      (source) =>
+        source.id === hub.id &&
+        source.kind === "cliproxy" &&
+        source.endpoint !== undefined &&
+        normalizedUsageHubUrl(source.endpoint) === base,
+    );
+    return {
+      ...hub,
+      error: snapshot?.error,
+      accounts: snapshot && !snapshot.error ? accountRows(snapshot, provider.driver) : null,
+    };
   });
 }
 
@@ -116,10 +129,14 @@ export function hubAccountSummary(sources: readonly ProviderHubSource[], resolve
 export function hubAccountsForProvider(
   snapshot: HubAccountsSnapshot,
   provider?: HubAccountProvider,
+  sources?: UnifiedSettings["usageLimitSources"],
 ): HubAccountsSnapshot {
   if (!provider) return snapshot;
+  const hub =
+    sources && configuredHubSources(sources).find((entry) => entry.id === snapshot.sourceId);
   return {
     ...snapshot,
+    label: hub?.label ?? snapshot.label,
     notice: undefined,
     accounts: snapshot.accounts.filter((account) => account.provider === provider),
     pending: snapshot.pending.filter((session) => session.provider === provider),

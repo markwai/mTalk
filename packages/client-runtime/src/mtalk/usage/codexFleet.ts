@@ -3,7 +3,6 @@ import {
   isCodexFleetIdentity,
   codexIdentity,
   codexAccountKey,
-  UsageLimitSourceId,
   type EnvironmentId,
   type CodexFleetAccount,
   type CodexFleetAccountsSaveInput,
@@ -11,6 +10,7 @@ import {
   type CodexFleetTarget,
   type HubAccount,
   type HubAccountsSnapshot,
+  type HubSignIn,
 } from "@t3tools/contracts";
 import { codexSignInRef } from "@t3tools/shared/mtalk/usage/sources";
 import { Atom } from "effect/reactivity";
@@ -18,6 +18,7 @@ import { msg, type M } from "gt-i18n";
 import { minuteTick } from "../../clock.ts";
 import type { EnvironmentPresentation } from "../../connection/presentation.ts";
 import type { createUsageSourceAtoms } from "./atoms.ts";
+import { configuredHubSources } from "./hubAccounts.ts";
 
 type Machines = ReadonlyMap<EnvironmentId, EnvironmentPresentation>;
 type Machine = CodexFleetAccountsSnapshot["machines"][number];
@@ -25,24 +26,34 @@ type Machine = CodexFleetAccountsSnapshot["machines"][number];
 export function codexHubs(machine: Machine, env: EnvironmentPresentation | undefined) {
   const config = env?.serverConfig;
   if (env?.connection.phase !== "connected" || !config?.mtalkHubAccounts) return [];
-  return Object.entries(config.settings.usageLimitSources).flatMap(([id, source]) => {
-    if (!source.enabled || source.kind !== "cliproxy") return [];
-    const sourceId = UsageLimitSourceId.make(id);
-    const host = URL.parse(source.url)?.host;
-    return [
-      {
-        environmentId: machine.environmentId,
-        sourceId,
-        hub: source.label?.trim() || host || id,
-        label: [machine.label, source.label?.trim() || host, id].filter(Boolean).join(" · "),
-        url: source.url,
-      },
-    ];
-  });
+  return configuredHubSources(config.settings.usageLimitSources).map(({ id, label, url }) => ({
+    environmentId: machine.environmentId,
+    sourceId: id,
+    hub: label,
+    label: machine.label + " · " + label,
+    url,
+  }));
 }
 
 type Hub = ReturnType<typeof codexHubs>[number];
-type LoadedHub = Hub & { readonly snapshot: HubAccountsSnapshot | null; readonly manage: boolean };
+type LoadedHub = Hub & {
+  readonly snapshot: HubAccountsSnapshot | null;
+  readonly manage: boolean;
+  readonly loading?: boolean;
+};
+
+function matchesSignIn(
+  session: HubSignIn,
+  identity: CodexFleetIdentity,
+  snapshot: HubAccountsSnapshot,
+) {
+  return (
+    session.provider === "codex" &&
+    session.sourceId === snapshot.sourceId &&
+    session.targetId === undefined &&
+    session.fleetRef === codexSignInRef(identity, snapshot.hubRevision)
+  );
+}
 
 export function codexPresence(
   identity: CodexFleetIdentity,
@@ -57,19 +68,16 @@ export function codexPresence(
   const candidates = exact.length
     ? exact
     : matches.filter((entry) => !identity.workspaceId || !entry.workspaceId);
-  if (candidates.length) {
-    if ((!identity.workspaceId || !exact.length) && (matches.length > 1 || ambiguousEmail))
-      return "unknown";
+  const uncertain =
+    (!identity.workspaceId || !exact.length) && (matches.length > 1 || ambiguousEmail);
+  if (candidates.length && !uncertain) {
     if (candidates.some((entry) => !entry.disabled && !entry.error)) return "present";
     return candidates.every((entry) => entry.disabled) ? "off" : "unavailable";
   }
   const pending = snapshot.pending.find((entry) => entry.provider === "codex");
-  if (pending)
-    return !pending.targetId && pending.fleetRef === codexSignInRef(identity, snapshot.hubRevision)
-      ? "pending"
-      : "busy";
+  if (pending) return matchesSignIn(pending, identity, snapshot) ? "pending" : "busy";
   if (snapshot.waitingElsewhere.some((entry) => entry.provider === "codex")) return "busy";
-  return "missing";
+  return candidates.length ? "unknown" : "missing";
 }
 
 export function targetStatus(
@@ -92,6 +100,7 @@ export function targetStatus(
   const hub = choices[0];
   if (!hub) return { state: "unconfigured" } as const;
   if (choices.length > 1) return { state: "choose" } as const;
+  if (hub.loading) return { state: "loading", hub } as const;
   if (!hub.snapshot) return { state: "unavailable", hub } as const;
   return { state: codexPresence(account, hub.snapshot, ambiguousEmail), hub } as const;
 }
@@ -104,6 +113,8 @@ export function codexStatusLabel(state: ReturnType<typeof targetStatus>["state"]
       return m(msg("Off"));
     case "unknown":
       return m(msg("Check workspace"));
+    case "loading":
+      return m(msg("Loading…"));
     case "unavailable":
       return m(msg("Unavailable"));
     case "unsupported":
@@ -138,20 +149,13 @@ export function createCodexFleetAtoms<R, E>(
       return commands.codexFleetGet.run(get.registry, { environmentId, input: undefined });
     }),
   );
-  const hubAccounts = Atom.family((environmentId: EnvironmentId) =>
-    Atom.family((sourceId: UsageLimitSourceId) => {
-      const sourceUrl = Atom.make((read) => {
-        const env = read(presentations).get(environmentId);
-        const source = env?.serverConfig?.settings.usageLimitSources[sourceId];
-        return env?.connection.phase === "connected" && source?.enabled ? source.url : undefined;
-      });
-      return Atom.make((get) => {
-        get(sourceUrl);
+  const hubAccounts = Atom.family(
+    ({ environmentId, sourceId }: Pick<Hub, "environmentId" | "sourceId" | "url">) =>
+      Atom.make((get) => {
         get(refreshHubs);
         get(commands.hubChanges(environmentId));
         return commands.accounts.run(get.registry, { environmentId, input: { sourceId } });
-      });
-    }),
+      }),
   );
   return Atom.family((environmentId: EnvironmentId) =>
     Atom.readable(
@@ -187,12 +191,20 @@ export function createCodexFleetAtoms<R, E>(
                 ),
               )) &&
             get(commands.codexFleetGet.permissionAtom(choice.environmentId));
-          const read = needed ? get(hubAccounts(choice.environmentId)(choice.sourceId)) : null;
+          const read = needed
+            ? get(
+                hubAccounts({
+                  environmentId: choice.environmentId,
+                  sourceId: choice.sourceId,
+                  url: choice.url,
+                }),
+              )
+            : null;
           return {
             ...choice,
             manage,
-            snapshot: read?._tag === "Success" && !read.waiting ? read.value : null,
-            loading: !!read && (read.waiting || read._tag === "Initial"),
+            snapshot: read?._tag === "Success" ? read.value : null,
+            loading: read?._tag === "Initial",
           };
         });
         const origin = hubs.filter((hub) => hub.environmentId === environmentId);
@@ -208,46 +220,12 @@ export function createCodexFleetAtoms<R, E>(
             )
             .map((account) => ({ hub, account })),
         );
-        const rows = accounts.map((account) => {
-          const ambiguousEmail = accounts.some(
-            (other) =>
-              other !== account && codexIdentity(other).email === codexIdentity(account).email,
-          );
-          return {
-            account,
-            ambiguousEmail,
-            targets: account.targets.map((target) => {
-              const { state, hub } = targetStatus(
-                target,
-                account,
-                machines.some((item) => item.environmentId === target.environmentId)
-                  ? envs.get(target.environmentId)
-                  : undefined,
-                hubs,
-                ambiguousEmail,
-              );
-              const name =
-                machines.find((machine) => machine.environmentId === target.environmentId)?.label ??
-                target.environmentId;
-              return {
-                name,
-                target,
-                state,
-                hub,
-                actionable: hub?.manage && (state === "pending" || state === "missing"),
-              };
-            }),
-          };
-        });
         const options = machines.flatMap((machine) => {
           const sources = choices.filter((hub) => hub.environmentId === machine.environmentId);
           return sources.length
-            ? sources.map(({ environmentId, sourceId, label, hub }) => ({
+            ? sources.map(({ environmentId, sourceId, label }) => ({
                 target: { environmentId, sourceId } as CodexFleetTarget,
-                label:
-                  sources.filter((item) => item.hub === hub).length > 1
-                    ? label
-                    : machine.label + " · " + hub,
+                label,
               }))
             : [
                 {
@@ -260,12 +238,16 @@ export function createCodexFleetAtoms<R, E>(
         return {
           origin,
           available,
-          rows,
+          environmentId,
+          accounts,
+          envs,
+          hubs,
+          machines,
           options,
           destination,
           canSave: !!destination && get(commands.codexFleetSave.permissionAtom(environmentId)),
           failed: result._tag === "Failure",
-          loading: result.waiting || result._tag === "Initial",
+          loading: result._tag === "Initial",
         };
       },
       (refresh) => {
@@ -276,6 +258,76 @@ export function createCodexFleetAtoms<R, E>(
 }
 
 export type CodexFleetView = Atom.Type<ReturnType<ReturnType<typeof createCodexFleetAtoms>>>;
+
+export function codexFleetRows(view: CodexFleetView, otherOrigins: readonly LoadedHub[] = []) {
+  const { accounts, hubs, machines, envs } = view;
+  const workspaces = new Map<string, string>();
+  const ambiguous = new Set<string>();
+  for (const account of accounts) {
+    const { email, workspaceId } = codexIdentity(account);
+    if (workspaces.has(email)) ambiguous.add(email);
+    workspaces.set(email, workspaceId ?? "");
+  }
+  for (const hub of [...hubs, ...otherOrigins]) {
+    for (const account of hub.snapshot?.accounts ?? []) {
+      if (account.provider !== "codex") continue;
+      const { email, workspaceId } = codexIdentity(account);
+      if (!workspaceId) continue;
+      const known = workspaces.get(email);
+      if (known && known !== workspaceId) ambiguous.add(email);
+      workspaces.set(email, workspaceId);
+    }
+  }
+  return accounts.map((account) => {
+    const identity = codexIdentity(account);
+    const ambiguousEmail = ambiguous.has(identity.email);
+    return {
+      account,
+      targets: account.targets.map((target) => {
+        const machine = machines.find((item) => item.environmentId === target.environmentId);
+        const { state, hub } = targetStatus(
+          target,
+          account,
+          machine ? envs.get(target.environmentId) : undefined,
+          hubs,
+          ambiguousEmail,
+        );
+        const name = machine?.label ?? target.environmentId;
+        const intent =
+          hub?.manage &&
+          hub.snapshot &&
+          (state === "pending" || state === "missing" || state === "unknown")
+            ? { name, hub: hub.hub, identity, ambiguousEmail, revision: hub.snapshot.hubRevision }
+            : undefined;
+        return { name, target, state, hub, intent };
+      }),
+    };
+  });
+}
+
+export type CodexFleetPanel = { view: CodexFleetView; rows: ReturnType<typeof codexFleetRows> };
+
+export function codexFleetPanels(
+  views: readonly CodexFleetView[],
+): Map<EnvironmentId, CodexFleetPanel> {
+  return new Map(
+    views.map((view) => {
+      const peers = views.filter(
+        (other) => view.destination && view.destination === other.destination,
+      );
+      const owner = peers.find((item) => item.canSave) ?? peers[0];
+      const rows =
+        owner === view
+          ? codexFleetRows(
+              view,
+              peers.filter((item) => item !== view).flatMap((item) => item.origin),
+            )
+          : [];
+      return [view.environmentId, { view, rows }] as const;
+    }),
+  );
+}
+
 export type CodexEdit = {
   readonly destination: string;
   readonly change:
@@ -309,7 +361,7 @@ export function editTargets(destination: string, previous: CodexFleetAccount): C
   };
 }
 
-export function targetChoices(view: CodexFleetView, edit: CodexEdit) {
+export function targetChoices(view: Pick<CodexFleetView, "options">, edit: CodexEdit) {
   const options = [...view.options];
   for (const target of edit.targets) {
     const choices = options.filter(
@@ -352,6 +404,7 @@ export function targetChoices(view: CodexFleetView, edit: CodexEdit) {
 
 export interface CodexSignInIntent {
   readonly name: string;
+  readonly hub: string;
   readonly identity: CodexFleetIdentity;
   readonly revision: string;
   readonly ambiguousEmail: boolean;
@@ -362,10 +415,26 @@ export function signInState(intent: CodexSignInIntent, snapshot: HubAccountsSnap
   return codexPresence(intent.identity, snapshot, intent.ambiguousEmail);
 }
 
-export function codexSignInPrompt(intent: CodexSignInIntent, snapshot: HubAccountsSnapshot, m: M) {
+export function codexSignInView(intent: CodexSignInIntent, snapshot: HubAccountsSnapshot) {
   const state = signInState(intent, snapshot);
+  return {
+    state,
+    canStart: state === "missing" || state === "unknown",
+    snapshot: {
+      ...snapshot,
+      label: intent.hub,
+      pending:
+        state === "changed"
+          ? []
+          : snapshot.pending.filter((entry) => matchesSignIn(entry, intent.identity, snapshot)),
+      waitingElsewhere: [],
+      accounts: state === "changed" ? [] : snapshot.accounts,
+    },
+  } as const;
+}
+
+export function codexSignInPrompt(state: ReturnType<typeof signInState>, m: M) {
   if (state === "changed") return m(msg("Hub changed. Refresh and try again."));
   if (state === "present" || state === "off") return m(msg("Account found"));
-  if (state !== "missing") return codexStatusLabel(state, m);
-  return m(msg("Sign in"));
+  return codexStatusLabel(state, m);
 }

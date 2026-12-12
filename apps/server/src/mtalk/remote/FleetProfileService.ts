@@ -1639,7 +1639,16 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
       action &&
       (action.destination !== destination ||
         action.targets.some(
-          (target) => !machines.some((machine) => machine.environmentId === target.environmentId),
+          (target) =>
+            !machines.some((machine) => machine.environmentId === target.environmentId) &&
+            !(
+              action.action === "update" &&
+              action.previous.targets.some(
+                (prior) =>
+                  prior.environmentId === target.environmentId &&
+                  prior.sourceId === target.sourceId,
+              )
+            ),
         ))
     )
       return yield* stale;
