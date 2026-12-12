@@ -27,15 +27,19 @@ eligibility. This is a fork-only addition backed by mTalk's local Fleet digest.
 
 Open **PRs → Needs action** to find ready links first and see what blocks the rest.
 **Authored** also shows waiting and approved rows. Both views list your open SignalSpace PRs
-across connected environments. **Browse** retains its saved filters and handles searches.
+across connected environments. Counts and Copy cover loaded PRs. Use **Load more** for later
+pages. **Browse** retains its saved filters and handles searches.
 
 A PR can be copied only if Fleet reports `review` with the exact `needs a gate run` note for
-the current commit. The GitHub listing must also show passing checks, a mergeable head, no
-draft, no required rebase, and no human approval or request for changes. A GitHub approval
-counts as bot-only when every current opinion is a bot approval and the complete set is
-available. A human approval still counts when the branch requires additional reviewers.
-Browse keeps the original GitHub verdict. An offline or unverified decision cannot enable
-Copy. All reported checks count, including optional ones.
+the current commit. The PR must be open, out of draft, mergeable, and passing all reported
+checks, including optional ones. A reported rebase requirement blocks Copy. GitHub listings
+report mergeability but omit branch update requirements. A mergeable PR behind its base
+branch can still need a gate, just as it can in Fleet.
+
+A human approval or request for changes rules out Copy. A GitHub approval counts as bot-only
+when every current opinion is a bot approval and the complete set is available. **Gate approved**
+can mean one human has approved while GitHub still requires additional reviewers. Browse keeps
+the original GitHub verdict. An offline or unverified decision cannot enable Copy.
 
 ## Implementation
 

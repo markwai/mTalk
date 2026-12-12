@@ -18,6 +18,7 @@ type ListOverride = (
 const mocks = vi.hoisted(() => ({
   failPage: false,
   failInvalidate: false,
+  disconnected: "",
   onList: null as ListOverride | null,
 }));
 
@@ -51,10 +52,10 @@ vi.mock("../../state/workspace", async () => {
   const { Atom } = await import("effect/reactivity");
   return {
     workspaceConnections: {
-      environmentsAtom: Atom.make(
+      environmentsAtom: Atom.make(() =>
         ["healthy", "first", "slow"].map((environmentId) => ({
           environmentId,
-          connectionState: "connected",
+          connectionState: environmentId === mocks.disconnected ? "disconnected" : "connected",
         })),
       ),
     },
@@ -139,6 +140,7 @@ import { usePullRequestList } from "./usePullRequestList";
 function setup(ids: readonly string[], onList: ListOverride | null = null) {
   mocks.failPage = false;
   mocks.failInvalidate = false;
+  mocks.disconnected = "";
   mocks.onList = onList;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const registry = AtomRegistry.make();
@@ -289,7 +291,109 @@ it("a sibling can veto stale readiness but cannot supply a link to Copy", async 
   });
 });
 
-it.each(["pending", "newer passing", "removed", "viewer changed"])(
+it.each(["success", "failure", "disconnect"])(
+  "uses undisplayed sibling replies only as vetoes on later page %s",
+  async (outcome) => {
+    using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T00:10:00Z"));
+    const viewers = { "github.com": "markwai" };
+    const passing = (number: number) => ({
+      ...listedEntry(number),
+      repository: "hamminghq/signalspace",
+      headSha: "a".repeat(40),
+      checksState: "passing" as const,
+      gateOpinion: "none" as const,
+      reviewGate: { state: "ready" as const, snapshotAt: "2026-12-11T00:00:00Z" },
+    });
+    const slow = Promise.withResolvers<Partial<PullRequestListResult>>();
+    const started = Promise.withResolvers<void>();
+    using probe = setup(["first", "slow"], (input, owner) => {
+      if (owner === "first") return { viewers, entries: [passing(1), passing(3), passing(4)] };
+      if (!input.projectIds) return { viewers, entries: [passing(2)] };
+      if (!input.cursors)
+        return {
+          viewers,
+          entries: [
+            { ...passing(1), checksState: "pending", observedAt: 4 },
+            { ...passing(3), title: "Sibling title", observedAt: 5 },
+            { ...passing(4), reviewGate: { state: "waiting", snapshotAt: "2026-12-11T00:01:00Z" } },
+          ],
+          nextCursors: { repo: "next" },
+        };
+      started.resolve();
+      return slow.promise;
+    });
+    await act(async () => {
+      const recheck = probe.latest.revalidate(new AbortController().signal, probe.latest.entries);
+      await started.promise;
+      const failed = outcome !== "success";
+      if (outcome === "disconnect") mocks.disconnected = "slow";
+      slow.resolve({
+        viewers,
+        entries: [passing(2)],
+        errors: failed
+          ? [{ projectId: passing(2).projectId, projectTitle: "Project", message: "Offline" }]
+          : [],
+      });
+      const fresh = await recheck;
+      expect(fresh.errors).toEqual(failed ? [{ environmentId: "slow" }] : []);
+      expect(fresh.entries.map((row) => [row.environmentId, row.title])).toEqual([
+        ["first", "Change 3"],
+        ...(failed ? [] : [["slow", "Change 2"]]),
+      ]);
+    });
+    expect(probe.latest.entries.filter((row) => row.environmentId === "slow")).toHaveLength(1);
+  },
+);
+
+it.each(["loaded", "in flight"])(
+  "respects a complete head during Copy with a continuation %s",
+  async (continuation) => {
+    const viewers = { "github.com": "markwai" };
+    const firstPage = Array.from({ length: 30 }, (_, index) => listedEntry(index + 1));
+    const removed = listedEntry(31);
+    const other = listedEntry(32);
+    const slow = Promise.withResolvers<Partial<PullRequestListResult>>();
+    const started = Promise.withResolvers<void>();
+    const page = Promise.withResolvers<Partial<PullRequestListResult>>();
+    let complete = false;
+    using probe = setup(["first", "slow"], (input, owner) => {
+      if (owner === "slow") {
+        if (!input.projectIds) return { viewers, entries: [other] };
+        started.resolve();
+        return slow.promise;
+      }
+      if (input.projectIds) return { viewers, entries: [removed] };
+      if (input.cursors) return page.promise;
+      const nextCursors: PullRequestListResult["nextCursors"] = complete ? {} : { repo: "next" };
+      return { viewers, entries: firstPage, nextCursors };
+    });
+    if (continuation === "loaded") page.resolve({ viewers, entries: [removed] });
+    await act(async () => probe.latest.loadMore());
+    expect(probe.latest.loadingMore).toBe(continuation === "in flight");
+    const requested = probe.latest.entries.filter((row) => row.number >= 31);
+    expect(requested).toHaveLength(continuation === "loaded" ? 2 : 1);
+    let recheck: ReturnType<typeof probe.latest.revalidate>;
+    await act(async () => {
+      recheck = probe.latest.revalidate(new AbortController().signal, requested);
+      await started.promise;
+    });
+    complete = true;
+    await act(async () => probe.refreshHead());
+    await act(async () => {
+      page.resolve({ viewers, entries: [removed] });
+    });
+    await act(async () => {
+      slow.resolve({ viewers, entries: [other] });
+      const fresh = await recheck;
+      expect(fresh.entries.map((row) => row.number)).toEqual([32]);
+    });
+    expect(probe.latest.entries.filter((row) => row.environmentId === "first")).toHaveLength(30);
+    expect(probe.latest.continued).toBe(false);
+    expect(probe.latest.hasMore).toBe(false);
+  },
+);
+
+it.each(["pending", "newer revision", "newer passing", "removed", "viewer changed"])(
   "withholds a superseded recheck while another owner finishes (%s)",
   async (change) => {
     const viewers = { "github.com": "markwai" };
@@ -308,8 +412,12 @@ it.each(["pending", "newer passing", "removed", "viewer changed"])(
     });
     const current = {
       ...passing,
-      checksState: change === "pending" ? ("pending" as const) : passing.checksState,
-      observedAt: change === "viewer changed" ? 1 : 3,
+      checksState:
+        change === "pending" || change === "newer revision"
+          ? ("pending" as const)
+          : passing.checksState,
+      updatedAt: change === "newer revision" ? "2026-12-11T00:01:00Z" : passing.updatedAt,
+      observedAt: change === "viewer changed" || change === "newer revision" ? 1 : 3,
     };
     let recheck: ReturnType<typeof probe.latest.revalidate>;
     await act(async () => {

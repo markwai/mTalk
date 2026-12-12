@@ -4,6 +4,7 @@ import {
   type PullRequestListEntry,
 } from "@t3tools/contracts";
 import { pullRequestListKey } from "@t3tools/client-runtime/pull-request-list";
+import { comparePullRequestFreshness } from "./pullRequestList";
 
 export type ReviewGateQueueState = "ready" | "blocked" | "approved" | "waiting";
 
@@ -49,6 +50,19 @@ function gateTimestamp(entry: ReviewGateQueueEntry, now: number) {
     : null;
 }
 
+export function sameGitHubGateEvidence(a: ReviewGateQueueEntry, b: ReviewGateQueueEntry) {
+  return (
+    a.state === b.state &&
+    a.headSha === b.headSha &&
+    a.reviewDecision === b.reviewDecision &&
+    a.gateOpinion === b.gateOpinion &&
+    a.checksState === b.checksState &&
+    a.isDraft === b.isDraft &&
+    a.mergeability === b.mergeability &&
+    a.rebaseRequired === b.rebaseRequired
+  );
+}
+
 // Pick GitHub evidence across the entire group first. A pairwise choice can discard
 // the latest observation in favor of an older row that happens to carry Fleet data.
 export function selectGateEntry<Entry extends ReviewGateQueueEntry>(
@@ -57,23 +71,13 @@ export function selectGateEntry<Entry extends ReviewGateQueueEntry>(
 ): Entry {
   const latest = group.reduce((a, b) => {
     const order =
-      Date.parse(b.updatedAt) - Date.parse(a.updatedAt) ||
-      (b.observedAt ?? 0) - (a.observedAt ?? 0) ||
+      comparePullRequestFreshness(b, a) ||
       Number(Boolean(b.headSha)) - Number(Boolean(a.headSha)) ||
       (b.environmentId ?? "").localeCompare(a.environmentId ?? "");
     return order > 0 ? b : a;
   });
   return group.reduce((best, row) => {
-    if (
-      row.headSha !== latest.headSha ||
-      row.reviewDecision !== latest.reviewDecision ||
-      row.gateOpinion !== latest.gateOpinion ||
-      row.checksState !== latest.checksState ||
-      row.isDraft !== latest.isDraft ||
-      row.mergeability !== latest.mergeability ||
-      row.rebaseRequired !== latest.rebaseRequired
-    )
-      return best;
+    if (!sameGitHubGateEvidence(row, latest)) return best;
     const order =
       (gateTimestamp(row, now) ?? -1) - (gateTimestamp(best, now) ?? -1) ||
       (row.observedAt ?? 0) - (best.observedAt ?? 0) ||

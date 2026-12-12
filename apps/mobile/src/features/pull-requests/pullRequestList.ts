@@ -180,8 +180,12 @@ export function mergeEnvironmentPullRequestPages(
   };
 }
 
+export function comparePullRequestFreshness(a: PullRequestListEntry, b: PullRequestListEntry) {
+  return compareTimestamps(a.updatedAt, b.updatedAt) || (a.observedAt ?? 0) - (b.observedAt ?? 0);
+}
+
 function newestListEntry(held: PullRequestListEntry | undefined, incoming: PullRequestListEntry) {
-  return held && (held.observedAt ?? 0) > (incoming.observedAt ?? 0) ? held : incoming;
+  return held && comparePullRequestFreshness(held, incoming) > 0 ? held : incoming;
 }
 
 export function mergePullRequestListEntries(
@@ -210,7 +214,8 @@ export function pullRequestListHead(
   head: PullRequestListResult,
 ): PullRequestListPages {
   if (previous?.head === head) return previous;
-  return previous?.continued
+  const complete = !head.errors.length && !head.truncated && !Object.keys(head.nextCursors).length;
+  return previous?.continued && !complete
     ? { ...previous, head, entries: mergePullRequestListEntries(previous.entries, head.entries) }
     : replacePullRequestListHead(previous, head);
 }

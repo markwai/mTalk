@@ -11,7 +11,12 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, PullRequestDiffStat, PullRequestListInput } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  PullRequestDiffStat,
+  PullRequestListInput,
+  PullRequestListResult,
+} from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
@@ -20,7 +25,11 @@ import { use, useMemo, useState } from "react";
 import { environmentCatalog } from "../../connection/catalog";
 import { m } from "../../i18n/messages";
 import { workspaceConnections } from "../../state/workspace";
-import { selectGateEntry } from "./reviewGateQueue";
+import {
+  pullRequestIsAuthoredByViewer,
+  sameGitHubGateEvidence,
+  selectGateEntry,
+} from "./reviewGateQueue";
 import {
   composerPullRequests,
   recheckPullRequestPage,
@@ -115,13 +124,12 @@ async function loadNextPages(
         },
       );
       if (signal.aborted) return;
+      // A complete head can retire this continuation while its request is in flight.
+      const current = currentPages((atom) => registry.get(atom), target);
+      if (!current || !nextPullRequestListInput(current, target.input)) return;
       if (response._tag === "Failure") throw squashAtomCommandFailure(response);
       const pagesAtom = pullRequestListPagesFamily(pullRequestListPagesKey(target));
-      const next = appendPullRequestListPage(
-        currentPages((atom) => registry.get(atom), target) ?? pages,
-        response.value,
-        input,
-      );
+      const next = appendPullRequestListPage(current, response.value, input);
       const sameAsSent =
         JSON.stringify(Object.entries(input.cursors ?? pages.nextCursors).sort()) ===
         JSON.stringify(Object.entries(next.nextCursors).sort());
@@ -177,6 +185,7 @@ async function recheckProject(
   registry: AtomRegistry.AtomRegistry,
   requested: readonly EnvironmentPullRequestListEntry[],
   signal: AbortSignal,
+  observe: (page: PullRequestListResult) => void,
 ) {
   const { environmentId, host } = requested[0]!;
   const projectIds = [...new Set(requested.map((entry) => entry.projectId))];
@@ -205,12 +214,10 @@ async function recheckProject(
     );
     if (answer._tag === "Failure") throw squashAtomCommandFailure(answer);
     const page = answer.value;
-    if (
-      page.errors.length ||
-      !page.viewers[host] ||
-      (pages && pages.head.viewers[host] !== page.viewers[host])
-    )
+    if (!page.viewers[host] || (pages && pages.head.viewers[host] !== page.viewers[host]))
       throw new Error("PR recheck failed");
+    observe(page);
+    if (page.errors.length) throw new Error("PR recheck failed");
     for (const row of page.entries) pending.delete(pullRequestListKey(row));
     pages = pages
       ? appendPullRequestListPage(pages, page, input)
@@ -298,8 +305,18 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
       const rows = requested.filter((entry) => entry.environmentId === target.environmentId);
       return rows.length ? [{ target, rows }] : [];
     });
+    // Keep each page's evidence even if the environment later disconnects or fails.
+    // Only a complete recheck from the requested owner can supply a link.
+    const observations: {
+      environmentId: EnvironmentId;
+      page: Pick<PullRequestListResult, "entries" | "viewers">;
+    }[] = [];
     const results = await Promise.allSettled(
-      owners.map(({ rows }) => recheckProject(registry, rows, signal)),
+      owners.map(({ target, rows }) =>
+        recheckProject(registry, rows, signal, (page) =>
+          observations.push({ environmentId: target.environmentId, page }),
+        ),
+      ),
     );
     const accepted = [];
     const errors = [];
@@ -322,39 +339,48 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
       });
     }
     const fresh = mergeEnvironmentPullRequestPages(accepted);
-    // A sibling may have received a newer GitHub decision while owners were responding.
-    // Current rows can veto a direct answer, never make a cached row eligible.
+    // Only connected environments can contribute their cached display rows.
     const connected = new Set(
       registry
         .get(workspaceConnections.environmentsAtom)
         .filter((environment) => environment.connectionState === "connected")
         .map((environment) => environment.environmentId),
     );
+    for (const { target, pages } of registry.get(sourcesFamily(scopeKey))) {
+      if (pages && connected.has(target.environmentId))
+        observations.push({
+          environmentId: target.environmentId,
+          page: { viewers: pages.head.viewers, entries: pages.entries },
+        });
+    }
     const candidates = new Map(
       fresh.entries.map((entry) => [
         pullRequestListKey(entry),
         [entry] as [EnvironmentPullRequestListEntry, ...EnvironmentPullRequestListEntry[]],
       ]),
     );
-    for (const { target, pages } of registry.get(sourcesFamily(scopeKey))) {
-      if (!pages || !connected.has(target.environmentId)) continue;
-      for (const row of pages.entries) {
+    for (const { environmentId, page } of observations) {
+      for (const row of page.entries) {
         const group = candidates.get(pullRequestListKey(row));
         if (
           !group ||
-          group[0].environmentId === target.environmentId ||
-          row.author?.login.toLowerCase() !== pages.head.viewers[row.host]?.toLowerCase()
+          group[0].environmentId === environmentId ||
+          !pullRequestIsAuthoredByViewer(row, page.viewers)
         )
           continue;
-        group.push({ ...row, environmentId: target.environmentId });
+        group.push({ ...row, environmentId });
       }
     }
     const now = Date.now();
-    const entries = [...candidates.values()].flatMap((group) =>
-      connected.has(group[0].environmentId) && selectGateEntry(group, now) === group[0]
-        ? [group[0]]
-        : [],
-    );
+    const entries = [...candidates.values()].flatMap((group) => {
+      const owner = group[0];
+      if (!connected.has(owner.environmentId)) return [];
+      const selected = selectGateEntry(group, now);
+      return sameGitHubGateEvidence(owner, selected) &&
+        owner.reviewGate?.state === selected.reviewGate?.state
+        ? [owner]
+        : [];
+    });
     return { entries, viewers: fresh.viewers, errors };
   };
 

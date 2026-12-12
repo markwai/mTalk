@@ -264,6 +264,20 @@ function expectSuccess<A>(result: Result.Result<A, unknown>): A {
 }
 
 describe("pull request list decoding", () => {
+  it("preserves GitHub list mergeability without inferring a required rebase", () => {
+    const batch = expectSuccess(
+      decodePullRequestListJson(
+        listJson(["MERGEABLE", "CONFLICTING", "UNKNOWN"].map((mergeable) => ({ mergeable }))),
+      ),
+    );
+    expect(batch.items.map((item) => item.mergeability)).toEqual([
+      "mergeable",
+      "conflicting",
+      "unknown",
+    ]);
+    for (const item of batch.items) expect(item).not.toHaveProperty("rebaseRequired");
+  });
+
   it("distinguishes complete bot-only approvals from mixed, missing and truncated opinions", () => {
     const bot = { author: { __typename: "Bot" }, state: "APPROVED" };
     const opinions = (nodes: readonly unknown[], hasNextPage = false) => ({
@@ -1460,6 +1474,9 @@ describe("pull request review summary", () => {
     });
     expect(toPullRequestSummary({ ...pr, timelineItems: { nodes: [] } }).review?.waitingSince).toBe(
       pr.createdAt,
+    );
+    expect(toPullRequestSummary({ ...pr, mergeStateStatus: "BEHIND" }).review?.mergeState).toBe(
+      "behind",
     );
     expect(toPullRequestSummary({ ...pr, mergeStateStatus: "UNKNOWN" }).review?.mergeState).toBe(
       "unknown",

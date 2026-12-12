@@ -56,6 +56,8 @@ describe("review gate queue", () => {
     expect(reviewGateQueueRow(human, NOW)?.state).toBe("approved");
     expect(selectGateEntry([bot, human], NOW)).toBe(human);
     expect(selectGateEntry([human, bot], NOW)).toBe(human);
+    const closed = entry({ ...bot, state: "closed", observedAt: 2, reviewGate: undefined });
+    expect(selectGateEntry([bot, closed], NOW)).toBe(closed);
     const newer = entry({
       headSha: "b".repeat(40),
       updatedAt: "2026-12-11T23:31:00Z",
