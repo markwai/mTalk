@@ -1219,20 +1219,22 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
         }
         return
       }
-      DispatchQueue.main.async {
-        self.pendingIconUris.remove(uri)
-        self.iconImages[uri] = image
-        guard self.renderedChipTokens().contains(where: { $0.iconUri == uri }) else { return }
-        // A native edit can move the chip before JS echoes its new offsets. Rebuilding
-        // from stale offsets would expand the chip into source text and move the caret.
-        if self.tokensMatchCurrentValue() {
-          self.applyControlledDocument(force: true)
-        } else {
-          self.tokensNeedRebuild = true
-        }
-      }
+      DispatchQueue.main.async { self.didLoadIcon(image, for: uri) }
     }.resume()
     return nil
+  }
+
+  private func didLoadIcon(_ image: UIImage, for uri: String) {
+    pendingIconUris.remove(uri)
+    iconImages[uri] = image
+    guard renderedChipTokens().contains(where: { $0.iconUri == uri }) else { return }
+    // A native edit can move the chip before JS echoes its new offsets. Rebuilding
+    // from stale offsets would expand the chip into source text and move the caret.
+    if tokensMatchCurrentValue() {
+      applyControlledDocument(force: true)
+    } else {
+      tokensNeedRebuild = true
+    }
   }
 
   private func baseAttributes() -> [NSAttributedString.Key: Any] {
