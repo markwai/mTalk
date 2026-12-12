@@ -1,3 +1,4 @@
+import { pullRequestPendingEditsAtom } from "@t3tools/client-runtime/state/pull-requests";
 import { RegistryContext } from "@effect/atom-react";
 import {
   EnvironmentId,
@@ -165,6 +166,7 @@ function setup(ids: readonly string[], onList: ListOverride | null = null) {
     );
   });
   return {
+    registry,
     refreshHead: () => registry.refresh(composerPullRequests.list(targets[0]!)),
     get latest() {
       return latest;
@@ -291,7 +293,7 @@ it("a sibling can veto stale readiness but cannot supply a link to Copy", async 
   });
 });
 
-it.each(["success", "failure", "disconnect"])(
+it.each(["success", "failure", "disconnect", "partial"])(
   "uses undisplayed sibling replies only as vetoes on later page %s",
   async (outcome) => {
     using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T00:10:00Z"));
@@ -313,9 +315,16 @@ it.each(["success", "failure", "disconnect"])(
         return {
           viewers,
           entries: [
-            { ...passing(1), checksState: "pending", observedAt: 4 },
+            ...(outcome === "partial"
+              ? []
+              : [{ ...passing(1), checksState: "pending" as const, observedAt: 4 }]),
             { ...passing(3), title: "Sibling title", observedAt: 5 },
-            { ...passing(4), reviewGate: { state: "waiting", snapshotAt: "2026-12-11T00:01:00Z" } },
+            {
+              ...passing(4),
+              observedAt: 1,
+              checksState: "pending",
+              reviewGate: { state: "waiting", snapshotAt: "2026-12-11T00:01:00Z" },
+            },
           ],
           nextCursors: { repo: "next" },
         };
@@ -329,7 +338,10 @@ it.each(["success", "failure", "disconnect"])(
       if (outcome === "disconnect") mocks.disconnected = "slow";
       slow.resolve({
         viewers,
-        entries: [passing(2)],
+        entries:
+          outcome === "partial"
+            ? [passing(2), { ...passing(1), checksState: "pending", observedAt: 4 }]
+            : [passing(2)],
         errors: failed
           ? [{ projectId: passing(2).projectId, projectTitle: "Project", message: "Offline" }]
           : [],
@@ -342,6 +354,73 @@ it.each(["success", "failure", "disconnect"])(
       ]);
     });
     expect(probe.latest.entries.filter((row) => row.environmentId === "slow")).toHaveLength(1);
+  },
+);
+
+it.each(["waiting", "draft", "closed", "settled draft"])(
+  "withholds a link when the owner changes to %s while another machine finishes",
+  async (change) => {
+    using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T00:10:00Z"));
+    const viewers = { "github.com": "markwai" };
+    const ready = {
+      ...listedEntry(1),
+      headSha: "a".repeat(40),
+      checksState: "passing" as const,
+      gateOpinion: "none" as const,
+      reviewGate: { state: "ready" as const, snapshotAt: "2026-12-11T00:00:00Z" },
+    };
+    const other = { ...ready, number: 2 };
+    let head: PullRequestListResult["entries"] = [ready];
+    const slow = Promise.withResolvers<Partial<PullRequestListResult>>();
+    const started = Promise.withResolvers<void>();
+    using probe = setup(["first", "slow"], (input, owner) => {
+      if (owner === "first")
+        return { viewers, entries: input.projectIds ? [{ ...ready, observedAt: 3 }] : head };
+      if (!input.projectIds) return { viewers, entries: [other] };
+      started.resolve();
+      return slow.promise;
+    });
+    let recheck: ReturnType<typeof probe.latest.revalidate>;
+    await act(async () => {
+      recheck = probe.latest.revalidate(new AbortController().signal, probe.latest.entries);
+      await started.promise;
+    });
+    await act(async () => {
+      if (change === "waiting") {
+        head = [
+          {
+            ...ready,
+            observedAt: 2,
+            checksState: "pending",
+            reviewGate: { state: "waiting", snapshotAt: "2026-12-11T00:01:00Z" },
+          },
+        ];
+        probe.refreshHead();
+      } else {
+        probe.registry.set(pullRequestPendingEditsAtom(EnvironmentId.make("first")), [
+          change === "closed"
+            ? { reference: ready, state: "closed" }
+            : { reference: ready, isDraft: true },
+        ]);
+      }
+    });
+    const shown = () => probe.latest.entries.find((row) => row.number === 1);
+    if (change === "settled draft") {
+      await act(async () => {
+        head = [{ ...ready, isDraft: true }];
+        probe.refreshHead();
+        probe.registry.set(pullRequestPendingEditsAtom(EnvironmentId.make("first")), []);
+      });
+    }
+    if (change.endsWith("draft")) expect(shown()?.isDraft).toBe(true);
+    if (change === "closed") expect(shown()).toBeUndefined();
+    await act(async () => {
+      slow.resolve({ viewers, entries: [other] });
+      expect((await recheck).entries.map((row) => row.number)).toEqual([2]);
+    });
+    if (change.endsWith("draft")) expect(shown()?.isDraft).toBe(true);
+    if (change === "waiting")
+      expect(shown()).toMatchObject({ checksState: "passing", reviewGate: { state: "waiting" } });
   },
 );
 

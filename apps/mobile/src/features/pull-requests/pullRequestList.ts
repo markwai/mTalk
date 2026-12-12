@@ -9,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/pull-request-query";
 import {
   ProjectId,
+  REVIEW_GATE_SNAPSHOT_MAX_AGE_MS,
   type EnvironmentId,
   type PullRequestDiffStat,
   type PullRequestListEntry,
@@ -184,8 +185,35 @@ export function comparePullRequestFreshness(a: PullRequestListEntry, b: PullRequ
   return compareTimestamps(a.updatedAt, b.updatedAt) || (a.observedAt ?? 0) - (b.observedAt ?? 0);
 }
 
+export function gateTimestamp(entry: PullRequestListEntry, now: number) {
+  if (!entry.headSha || !entry.reviewGate) return null;
+  const at = Date.parse(entry.reviewGate.snapshotAt);
+  return Number.isFinite(at) && at <= now && now - at <= REVIEW_GATE_SNAPSHOT_MAX_AGE_MS
+    ? at
+    : null;
+}
+
+// The server reads Fleet after GitHub. Their clocks can order two replies differently.
+// A newer decision for this commit can withhold a link, never make a stale row ready.
+export function withGateVeto<Entry extends PullRequestListEntry>(
+  current: Entry,
+  other: PullRequestListEntry,
+  now: number,
+): Entry {
+  if (!other.reviewGate || other.reviewGate.state === "ready" || other.headSha !== current.headSha)
+    return current;
+  const at = gateTimestamp(other, now);
+  const held = gateTimestamp(current, now);
+  if (at === null || (held !== null && at < held)) return current;
+  if (at === held && current.reviewGate?.state !== "ready") return current;
+  return { ...current, reviewGate: other.reviewGate };
+}
+
 function newestListEntry(held: PullRequestListEntry | undefined, incoming: PullRequestListEntry) {
-  return held && comparePullRequestFreshness(held, incoming) > 0 ? held : incoming;
+  if (!held) return incoming;
+  return comparePullRequestFreshness(held, incoming) > 0
+    ? withGateVeto(held, incoming, Date.now())
+    : withGateVeto(incoming, held, Date.now());
 }
 
 export function mergePullRequestListEntries(
@@ -264,9 +292,9 @@ export function reconcileRecheckedPullRequests(
     if (!keys.has(key)) return row;
     const next = byKey.get(key);
     if (!next) return [];
-    if (newestListEntry(row, next) !== next) return row;
-    accepted.push(next);
-    return next;
+    const current = newestListEntry(row, next);
+    if (current === next) accepted.push(next);
+    return current;
   });
   return { pages: { ...pages, entries }, accepted };
 }

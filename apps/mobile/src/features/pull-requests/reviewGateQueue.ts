@@ -1,10 +1,6 @@
-import {
-  REVIEW_GATE_REPOSITORY,
-  REVIEW_GATE_SNAPSHOT_MAX_AGE_MS,
-  type PullRequestListEntry,
-} from "@t3tools/contracts";
+import { REVIEW_GATE_REPOSITORY, type PullRequestListEntry } from "@t3tools/contracts";
 import { pullRequestListKey } from "@t3tools/client-runtime/pull-request-list";
-import { comparePullRequestFreshness } from "./pullRequestList";
+import { comparePullRequestFreshness, gateTimestamp, withGateVeto } from "./pullRequestList";
 
 export type ReviewGateQueueState = "ready" | "blocked" | "approved" | "waiting";
 
@@ -42,14 +38,6 @@ export function pullRequestIsAuthoredByViewer(
   return Boolean(viewer && entry.author?.login.toLowerCase() === viewer.toLowerCase());
 }
 
-function gateTimestamp(entry: ReviewGateQueueEntry, now: number) {
-  if (!entry.headSha || !entry.reviewGate) return null;
-  const at = Date.parse(entry.reviewGate.snapshotAt);
-  return Number.isFinite(at) && at <= now && now - at <= REVIEW_GATE_SNAPSHOT_MAX_AGE_MS
-    ? at
-    : null;
-}
-
 export function sameGitHubGateEvidence(a: ReviewGateQueueEntry, b: ReviewGateQueueEntry) {
   return (
     a.state === b.state &&
@@ -76,7 +64,7 @@ export function selectGateEntry<Entry extends ReviewGateQueueEntry>(
       (b.environmentId ?? "").localeCompare(a.environmentId ?? "");
     return order > 0 ? b : a;
   });
-  return group.reduce((best, row) => {
+  const selected = group.reduce((best, row) => {
     if (!sameGitHubGateEvidence(row, latest)) return best;
     const order =
       (gateTimestamp(row, now) ?? -1) - (gateTimestamp(best, now) ?? -1) ||
@@ -84,6 +72,7 @@ export function selectGateEntry<Entry extends ReviewGateQueueEntry>(
       (row.environmentId ?? "").localeCompare(best.environmentId ?? "");
     return order > 0 ? row : best;
   }, latest);
+  return group.reduce((row, other) => withGateVeto(row, other, now), selected);
 }
 
 export function reviewGateQueueRow<Entry extends ReviewGateQueueEntry>(

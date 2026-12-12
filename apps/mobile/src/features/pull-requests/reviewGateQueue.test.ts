@@ -102,6 +102,22 @@ describe("review gate queue", () => {
       expect(selectGateEntry([a, b, c], NOW)).toBe(fleet);
       expect(selectGateEntry([c, b, a], NOW)).toBe(fleet);
     }
+    const posted = entry({
+      ...pending,
+      reviewGate: { state: "waiting", snapshotAt: "2026-12-11T23:45:00Z" },
+    });
+    for (const group of [
+      [fleet, posted, latest],
+      [latest, posted, fleet],
+    ] as const) {
+      expect(selectGateEntry(group, NOW)).toMatchObject({
+        checksState: "passing",
+        reviewGate: { state: "waiting" },
+      });
+    }
+    expect(selectGateEntry([fleet, { ...posted, headSha: "b".repeat(40) }, latest], NOW)).toBe(
+      fleet,
+    );
     expect(selectGateEntry([fleet, latest, { ...pending, observedAt: 4 }], NOW).checksState).toBe(
       "pending",
     );

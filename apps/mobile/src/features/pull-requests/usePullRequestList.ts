@@ -228,6 +228,117 @@ async function recheckProject(
   return pages;
 }
 
+async function revalidateGateCandidates(
+  registry: AtomRegistry.AtomRegistry,
+  targets: readonly ListTarget[],
+  scopeKey: string,
+  signal: AbortSignal,
+  requested: readonly EnvironmentPullRequestListEntry[],
+) {
+  const owners = targets.flatMap((target) => {
+    const rows = requested.filter((entry) => entry.environmentId === target.environmentId);
+    return rows.length ? [{ target, rows }] : [];
+  });
+  // Keep each page's evidence even if the environment later disconnects or fails.
+  // Only a complete recheck from the requested owner can supply a link.
+  const observations: {
+    environmentId: EnvironmentId;
+    page: Pick<PullRequestListResult, "entries" | "viewers">;
+  }[] = [];
+  // A close can hide a row and a draft can finish before the last RPC returns.
+  // Leave those PRs to the edit, even if the action came from a different machine.
+  const edited = new Set<string>();
+  const unsubscribe = targets.map(({ environmentId }) =>
+    registry.subscribe(
+      pullRequestPendingEditsAtom(environmentId),
+      (edits) => {
+        for (const { reference, state, isDraft } of edits) {
+          if (reference.host && (isDraft || (state && state !== "open")))
+            edited.add(pullRequestListKey({ ...reference, host: reference.host }));
+        }
+      },
+      { immediate: true },
+    ),
+  );
+  let results;
+  try {
+    results = await Promise.allSettled(
+      owners.map(({ target, rows }) =>
+        recheckProject(registry, rows, signal, (page) =>
+          observations.push({ environmentId: target.environmentId, page }),
+        ),
+      ),
+    );
+  } finally {
+    for (const stop of unsubscribe) stop();
+  }
+  const accepted = [];
+  const errors = [];
+  for (const [index, answer] of results.entries()) {
+    const { target, rows } = owners[index]!;
+    if (answer.status === "rejected") {
+      errors.push({ environmentId: target.environmentId });
+      continue;
+    }
+    if (signal.aborted) continue;
+    const pages = currentPages((atom) => registry.get(atom), target);
+    const host = rows[0]!.host;
+    const direct = answer.value;
+    if (!pages || pages.head.viewers[host] !== direct.head.viewers[host]) continue;
+    const unchanged = rows.filter((row) => !edited.has(pullRequestListKey(row)));
+    const reconciled = reconcileRecheckedPullRequests(pages, unchanged, direct.entries);
+    registry.set(pullRequestListPagesFamily(pullRequestListPagesKey(target)), reconciled.pages);
+    accepted.push({
+      environmentId: target.environmentId,
+      pages: { ...direct, entries: reconciled.accepted },
+    });
+  }
+  const fresh = mergeEnvironmentPullRequestPages(accepted);
+  // Only connected environments can contribute their cached display rows.
+  const connected = new Set(
+    registry
+      .get(workspaceConnections.environmentsAtom)
+      .filter((environment) => environment.connectionState === "connected")
+      .map((environment) => environment.environmentId),
+  );
+  for (const { target, pages } of registry.get(sourcesFamily(scopeKey))) {
+    if (pages && connected.has(target.environmentId))
+      observations.push({
+        environmentId: target.environmentId,
+        page: { viewers: pages.head.viewers, entries: pages.entries },
+      });
+  }
+  const candidates = new Map(
+    fresh.entries.map((entry) => [
+      pullRequestListKey(entry),
+      [entry] as [EnvironmentPullRequestListEntry, ...EnvironmentPullRequestListEntry[]],
+    ]),
+  );
+  for (const { environmentId, page } of observations) {
+    for (const row of page.entries) {
+      const group = candidates.get(pullRequestListKey(row));
+      if (
+        !group ||
+        group[0].environmentId === environmentId ||
+        !pullRequestIsAuthoredByViewer(row, page.viewers)
+      )
+        continue;
+      group.push({ ...row, environmentId });
+    }
+  }
+  const now = Date.now();
+  const entries = [...candidates.values()].flatMap((group) => {
+    const owner = group[0];
+    if (!connected.has(owner.environmentId)) return [];
+    const selected = selectGateEntry(group, now);
+    return sameGitHubGateEvidence(owner, selected) &&
+      owner.reviewGate?.state === selected.reviewGate?.state
+      ? [owner]
+      : [];
+  });
+  return { entries, viewers: fresh.viewers, errors };
+}
+
 // One load of each kind per list scope. The atoms are not kept alive, so leaving a scope (a
 // filter change, unmount) interrupts its load and aborts the requests.
 const pageLoadFamily = Atom.family((scopeKey: string) => {
@@ -297,92 +408,8 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
     registry.set(refreshAtom, undefined);
   };
 
-  const revalidate = async (
-    signal: AbortSignal,
-    requested: readonly EnvironmentPullRequestListEntry[],
-  ) => {
-    const owners = targets.flatMap((target) => {
-      const rows = requested.filter((entry) => entry.environmentId === target.environmentId);
-      return rows.length ? [{ target, rows }] : [];
-    });
-    // Keep each page's evidence even if the environment later disconnects or fails.
-    // Only a complete recheck from the requested owner can supply a link.
-    const observations: {
-      environmentId: EnvironmentId;
-      page: Pick<PullRequestListResult, "entries" | "viewers">;
-    }[] = [];
-    const results = await Promise.allSettled(
-      owners.map(({ target, rows }) =>
-        recheckProject(registry, rows, signal, (page) =>
-          observations.push({ environmentId: target.environmentId, page }),
-        ),
-      ),
-    );
-    const accepted = [];
-    const errors = [];
-    for (const [index, answer] of results.entries()) {
-      const { target, rows } = owners[index]!;
-      if (answer.status === "rejected") {
-        errors.push({ environmentId: target.environmentId });
-        continue;
-      }
-      if (signal.aborted) continue;
-      const pages = currentPages((atom) => registry.get(atom), target);
-      const host = rows[0]!.host;
-      const direct = answer.value;
-      if (!pages || pages.head.viewers[host] !== direct.head.viewers[host]) continue;
-      const reconciled = reconcileRecheckedPullRequests(pages, rows, direct.entries);
-      registry.set(pullRequestListPagesFamily(pullRequestListPagesKey(target)), reconciled.pages);
-      accepted.push({
-        environmentId: target.environmentId,
-        pages: { ...direct, entries: reconciled.accepted },
-      });
-    }
-    const fresh = mergeEnvironmentPullRequestPages(accepted);
-    // Only connected environments can contribute their cached display rows.
-    const connected = new Set(
-      registry
-        .get(workspaceConnections.environmentsAtom)
-        .filter((environment) => environment.connectionState === "connected")
-        .map((environment) => environment.environmentId),
-    );
-    for (const { target, pages } of registry.get(sourcesFamily(scopeKey))) {
-      if (pages && connected.has(target.environmentId))
-        observations.push({
-          environmentId: target.environmentId,
-          page: { viewers: pages.head.viewers, entries: pages.entries },
-        });
-    }
-    const candidates = new Map(
-      fresh.entries.map((entry) => [
-        pullRequestListKey(entry),
-        [entry] as [EnvironmentPullRequestListEntry, ...EnvironmentPullRequestListEntry[]],
-      ]),
-    );
-    for (const { environmentId, page } of observations) {
-      for (const row of page.entries) {
-        const group = candidates.get(pullRequestListKey(row));
-        if (
-          !group ||
-          group[0].environmentId === environmentId ||
-          !pullRequestIsAuthoredByViewer(row, page.viewers)
-        )
-          continue;
-        group.push({ ...row, environmentId });
-      }
-    }
-    const now = Date.now();
-    const entries = [...candidates.values()].flatMap((group) => {
-      const owner = group[0];
-      if (!connected.has(owner.environmentId)) return [];
-      const selected = selectGateEntry(group, now);
-      return sameGitHubGateEvidence(owner, selected) &&
-        owner.reviewGate?.state === selected.reviewGate?.state
-        ? [owner]
-        : [];
-    });
-    return { entries, viewers: fresh.viewers, errors };
-  };
+  const revalidate = (signal: AbortSignal, requested: readonly EnvironmentPullRequestListEntry[]) =>
+    revalidateGateCandidates(registry, targets, scopeKey, signal, requested);
 
   const data = useMemo(
     () =>
