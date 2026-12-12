@@ -272,6 +272,7 @@ function UsageScreen(props: {
     void savePreferences({
       transform: (current) => ({ usage: { ...current.usage, hiddenProviders: [] } }),
     });
+  const largeAccountRows = saved?.largeAccountRows ?? false;
   const providerMenu = {
     title: gt`Providers`,
     icon: "slider.horizontal.3" as const,
@@ -296,6 +297,22 @@ function UsageScreen(props: {
             },
           }),
       })),
+      ...(showingLimits
+        ? [
+            {
+              id: "limits:large-rows",
+              title: gt`Larger account rows`,
+              icon: "textformat.size.larger",
+              selected: largeAccountRows,
+              onPress: () =>
+                void savePreferences({
+                  transform: (current) => ({
+                    usage: { ...current.usage, largeAccountRows: !current.usage?.largeAccountRows },
+                  }),
+                }),
+            },
+          ]
+        : []),
     ],
   };
   const showEnvironmentFilter = environments.length > 0 || selectedEnvironmentIds !== null;
@@ -368,39 +385,41 @@ function UsageScreen(props: {
             ) : undefined
           }
         >
-          <View className="w-full gap-6 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
-            {wide ? (
-              <View className="flex-row items-center gap-3">
-                {showingLimits ? (
-                  <View className="flex-1" />
-                ) : (
-                  <SegmentedControl
-                    options={windowOptions}
-                    selected={windowDays}
-                    onSelect={selectWindow}
-                    size="compact"
-                    className="flex-1"
-                  />
-                )}
+          <View
+            className={cn("w-full self-center", showingLimits ? "gap-3" : "gap-6")}
+            style={{ maxWidth: MAX_CONTENT_WIDTH }}
+          >
+            <View
+              className={cn(
+                "flex-row items-center gap-3",
+                showingLimits && "w-full max-w-[520px] self-center",
+              )}
+            >
+              {wide && !showingLimits ? (
                 <SegmentedControl
-                  options={viewOptions}
-                  selected={view}
-                  onSelect={setView}
-                  size="compact"
-                  role="tab"
+                  options={windowOptions}
+                  selected={windowDays}
+                  onSelect={selectWindow}
+                  size="large"
                   className="flex-1"
                 />
-              </View>
-            ) : (
+              ) : null}
               <SegmentedControl
                 options={viewOptions}
                 selected={view}
                 onSelect={setView}
+                size="large"
                 role="tab"
+                className="flex-1"
               />
-            )}
+            </View>
             {filtered ? (
-              <View className="flex-row items-center gap-2">
+              <View
+                className={cn(
+                  "flex-row items-center gap-2",
+                  showingLimits && "w-full max-w-[520px] self-center",
+                )}
+              >
                 <Text className="flex-1 text-sm text-foreground-muted" numberOfLines={2}>
                   {PROVIDER_ORDER.filter((kind) => !hiddenProviders.has(kind))
                     .map(providerLabel)
@@ -427,6 +446,7 @@ function UsageScreen(props: {
                   now={limits.now}
                   failedLabels={limits.failedLabels}
                   hiddenProviders={hiddenProviders}
+                  largeAccountRows={largeAccountRows}
                   selectedEnvironmentIds={selectedEnvironmentIds}
                   wide={wide}
                 />

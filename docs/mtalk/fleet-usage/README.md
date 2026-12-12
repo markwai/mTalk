@@ -37,14 +37,20 @@ usage-polling and fleet PRs/issues and recent Discussions. No fleet-usage gather
 ## Mobile Usage
 
 From a thread, open **… → Usage** to see the same account order, quota percentages and reset
-countdowns as the desktop sidebar. Expand a row for individual reset times, stale readings and
-account actions. The provider filter applies to Limits, Cost and Tokens alongside the environment
+countdowns as the desktop sidebar. The Limits table uses one header per provider. Each number
+and its fill show the percentage used. Tap a provider to switch between accounts and pooled totals.
+Tap a row for the full address, remaining quota, individual reset times, stale readings and the
+reorder menu. Choose **Larger account rows** from the provider menu for more space between rows.
+The provider filter applies to Limits, Cost and Tokens alongside the environment
 selection. The device remembers providers and the time window. On Cost or Tokens, expand a model
 for its trend and rates or switch to the hourly (24h) or daily breakdown.
 
 Upstream [#40241](https://github.com/pingdotgg/t3code/issues/40241),
 [#44073](https://github.com/pingdotgg/t3code/discussions/44073) and
 [#49622](https://github.com/pingdotgg/t3code/discussions/49622) cover related Usage requests.
+[Discussion #39038](https://github.com/pingdotgg/t3code/discussions/39038) covers hiding individual
+rows. [Issue #49510](https://github.com/pingdotgg/t3code/issues/49510) concerns accounts on other
+hosts and [#45872](https://github.com/pingdotgg/t3code/pull/45872) covers mobile refresh errors.
 The pooled mobile charts in [#54133](https://github.com/pingdotgg/t3code/pull/54133) serve a
 different purpose from the account rows. Keep those rows tied to the fleet host, with the same
 window selection and filtering rules as desktop.

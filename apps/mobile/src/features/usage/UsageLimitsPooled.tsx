@@ -452,12 +452,14 @@ export function UsageLimitsSection({
   failedLabels,
   selectedEnvironmentIds,
   hiddenProviders,
+  largeAccountRows,
   wide = false,
 }: {
   readonly now: number;
   readonly failedLabels: readonly string[];
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
   readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
+  readonly largeAccountRows: boolean;
   readonly wide?: boolean;
 }) {
   const presentations = useAtomValueWhileVisible(
@@ -478,11 +480,10 @@ export function UsageLimitsSection({
   const gt = useGT();
   return (
     <View className="gap-6">
-      <UsageHostNotice choice={hostView.choice} reason={hostView.reason} />
-      <Text className="text-xs text-foreground-muted">
-        <T>Account percentages show usage. Bars show what is left.</T>
-      </Text>
-      <UsageAccountRows presentations={selected} now={now} wide={wide} />
+      <View className="w-full max-w-[520px] gap-3 self-center">
+        <UsageHostNotice choice={hostView.choice} reason={hostView.reason} />
+        <UsageAccountRows presentations={selected} now={now} largeRows={largeAccountRows} />
+      </View>
       {pools.length === 0 &&
       notices.length === 0 &&
       failedLabels.length === 0 &&

@@ -12848,7 +12848,6 @@
     " ",
     "left"
   ],
-  "a3f556a219ed3c53": "Account percentages show usage. Bars show what is left.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -12939,6 +12938,7 @@
   "ee01a488c3181a26": "Loading usage…",
   "76e9afff0ee7238b": "Updating usage…",
   "ce252445ae0cc578": "Usage up to date",
+  "bc0d8711f322715c": "Larger account rows",
   "a271445be61b4592": "Filter usage environments",
   "8a34e6f68c332c58": "No providers",
   "7c77c69eb7aa0d05": "Connect an environment to see usage.",
@@ -13363,6 +13363,8 @@
   ],
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Checked ", ["age"], " ago"],
+  "640ef61ba6165793": ["Reorder ", ["item"]],
+  "b7ab751b843ff425": "Reset order",
   "921e608e5fef7ef6": "Error",
   "969c6dfdfacd5f51": "Needs attention",
   "146520b52fc8d0d7": "No reading",
@@ -13375,8 +13377,7 @@
   "1d1ff1445a04f5c0": ["Manage in ", ["hub"], " on ", ["mac"]],
   "5defb8d12d593043": "Full error",
   "d84506957044dd87": "Choose a usage host in Settings to save an account order.",
-  "b7ab751b843ff425": "Reset order",
-  "640ef61ba6165793": ["Reorder ", ["item"]],
+  "58b46ad6b7498b1a": "The table shows the percentage used. Details show what remains.",
   "0fe550aeda8063da": "Remove from fleet",
   "783bc75769839629": "Add account",
   "84bd5d4f0f431476": "Resume sign-in",

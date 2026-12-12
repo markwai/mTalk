@@ -12946,7 +12946,6 @@
     " ",
     "kvar"
   ],
-  "a3f556a219ed3c53": "Procentsatserna visar användningen per konto. Staplarna visar hur mycket som återstår.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -13037,6 +13036,7 @@
   "ee01a488c3181a26": "Läser in användning…",
   "76e9afff0ee7238b": "Uppdaterar användning…",
   "ce252445ae0cc578": "Användningen är aktuell",
+  "bc0d8711f322715c": "Större kontorader",
   "a271445be61b4592": "Filtrera användningsmiljöer",
   "8a34e6f68c332c58": "Inga leverantörer",
   "7c77c69eb7aa0d05": "Anslut en miljö för att se användning.",
@@ -13433,6 +13433,8 @@
   ],
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Kontrollerat för ", ["age"], " sedan"],
+  "640ef61ba6165793": ["Ändra ordning på ", ["item"]],
+  "b7ab751b843ff425": "Återställ ordning",
   "921e608e5fef7ef6": "Fel",
   "969c6dfdfacd5f51": "Behöver uppmärksamhet",
   "146520b52fc8d0d7": "Ingen avläsning",
@@ -13445,8 +13447,7 @@
   "1d1ff1445a04f5c0": ["Hantera i ", ["hub"], " på ", ["mac"]],
   "5defb8d12d593043": "Fullständigt fel",
   "d84506957044dd87": "Välj en användningsvärd i Inställningar för att spara kontoordningen.",
-  "b7ab751b843ff425": "Återställ ordning",
-  "640ef61ba6165793": ["Ändra ordning på ", ["item"]],
+  "58b46ad6b7498b1a": "Tabellen visar hur många procent som har använts. I detaljerna ser du hur mycket som återstår.",
   "0fe550aeda8063da": "Ta bort från flottan",
   "783bc75769839629": "Lägg till konto",
   "84bd5d4f0f431476": "Återuppta inloggning",

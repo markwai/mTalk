@@ -13107,7 +13107,6 @@
       ]
     }
   ],
-  "a3f556a219ed3c53": "Die Prozentwerte zeigen den Verbrauch pro Konto. Die Balken zeigen den Rest.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -13198,6 +13197,7 @@
   "ee01a488c3181a26": "Nutzung wird geladen…",
   "76e9afff0ee7238b": "Nutzung wird aktualisiert…",
   "ce252445ae0cc578": "Nutzung ist aktuell",
+  "bc0d8711f322715c": "Größere Kontozeilen",
   "a271445be61b4592": "Nutzungsumgebungen filtern",
   "8a34e6f68c332c58": "Keine Anbieter",
   "7c77c69eb7aa0d05": "Verbinde eine Umgebung, um die Nutzung zu sehen.",
@@ -13628,6 +13628,8 @@
   ],
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Vor ", ["age"], " geprüft"],
+  "640ef61ba6165793": [["item"], " neu anordnen"],
+  "b7ab751b843ff425": "Reihenfolge zurücksetzen",
   "921e608e5fef7ef6": "Fehler",
   "969c6dfdfacd5f51": "Erfordert Aufmerksamkeit",
   "146520b52fc8d0d7": "Kein Messwert",
@@ -13640,8 +13642,7 @@
   "1d1ff1445a04f5c0": ["In ", ["hub"], " auf ", ["mac"], " verwalten"],
   "5defb8d12d593043": "Vollständiger Fehler",
   "d84506957044dd87": "Wähle in den Einstellungen einen Nutzungshost, um eine Kontoreihenfolge zu speichern.",
-  "b7ab751b843ff425": "Reihenfolge zurücksetzen",
-  "640ef61ba6165793": [["item"], " neu anordnen"],
+  "58b46ad6b7498b1a": "Die Tabelle zeigt den verbrauchten Anteil in Prozent. In den Details siehst du, wie viel übrig ist.",
   "0fe550aeda8063da": "Aus Flotte entfernen",
   "783bc75769839629": "Konto hinzufügen",
   "84bd5d4f0f431476": "Anmeldung fortsetzen",

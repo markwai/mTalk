@@ -13114,7 +13114,6 @@
     " ",
     "restants"
   ],
-  "a3f556a219ed3c53": "Les pourcentages indiquent la consommation de chaque compte. Les barres indiquent le solde.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -13205,6 +13204,7 @@
   "ee01a488c3181a26": "Chargement de l’utilisation…",
   "76e9afff0ee7238b": "Mise à jour de l’utilisation…",
   "ce252445ae0cc578": "Utilisation à jour",
+  "bc0d8711f322715c": "Agrandir les lignes des comptes",
   "a271445be61b4592": "Filtrer les environnements d’utilisation",
   "8a34e6f68c332c58": "Aucun fournisseur",
   "7c77c69eb7aa0d05": "Connectez un environnement pour voir l’utilisation.",
@@ -13638,6 +13638,8 @@
   ],
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Vérifié il y a ", ["age"]],
+  "640ef61ba6165793": ["Réordonner ", ["item"]],
+  "b7ab751b843ff425": "Réinitialiser l’ordre",
   "921e608e5fef7ef6": "Erreur",
   "969c6dfdfacd5f51": "Nécessite une attention",
   "146520b52fc8d0d7": "Aucune mesure",
@@ -13650,8 +13652,7 @@
   "1d1ff1445a04f5c0": ["Gérer dans ", ["hub"], " sur ", ["mac"]],
   "5defb8d12d593043": "Erreur complète",
   "d84506957044dd87": "Choisissez un hôte d’utilisation dans les réglages pour enregistrer l’ordre des comptes.",
-  "b7ab751b843ff425": "Réinitialiser l’ordre",
-  "640ef61ba6165793": ["Réordonner ", ["item"]],
+  "58b46ad6b7498b1a": "Le tableau indique le pourcentage utilisé. Les détails indiquent ce qu’il reste.",
   "0fe550aeda8063da": "Retirer du parc",
   "783bc75769839629": "Ajouter un compte",
   "84bd5d4f0f431476": "Reprendre la connexion",

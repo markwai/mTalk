@@ -24,7 +24,7 @@ const labels = (windows: ServerProviderUsageWindow[]) =>
   labelWindows(windows).map((group) => [group.heading, group.windows.map((w) => w.label)]);
 
 describe("labelWindows", () => {
-  it("names a model window only where two would share a label", () => {
+  it("keeps a model window in the same column without a general weekly reading", () => {
     expect(
       labels([
         window("Session", "session"),
@@ -32,6 +32,7 @@ describe("labelWindows", () => {
         window("Weekly · Fable", "weekly"),
       ]),
     ).toEqual([[null, ["5h", "wk", "Fable"]]]);
+    expect(labels([window("Weekly · Fable", "weekly")])).toEqual([[null, ["Fable"]]]);
   });
 
   it("groups Antigravity's model pools so 5h and weekly stay apart", () => {
@@ -45,6 +46,17 @@ describe("labelWindows", () => {
     ).toEqual([
       ["Gemini Models", ["wk", "5h"]],
       ["Claude and GPT models", ["wk", "5h"]],
+    ]);
+    expect(
+      labels(
+        ["gemini", "3p"].flatMap((pool) => [
+          { ...window("Antigravity · 5-hour", "session", 300), id: pool + "-5h" },
+          { ...window("Antigravity · Weekly", "weekly", 10080), id: pool + "-weekly" },
+        ]),
+      ),
+    ).toEqual([
+      ["gemini", ["5h", "wk"]],
+      ["3p", ["5h", "wk"]],
     ]);
   });
 });
@@ -63,6 +75,7 @@ it("counts down like the sidebar", () => {
 
 it("orders a section's columns shortest window first", () => {
   const lines = [
+    labelWindows([window("Weekly · Fable", "weekly", 10080)]),
     labelWindows([window("Weekly", "weekly", 10080), window("Weekly · Fable", "weekly", 10080)]),
     labelWindows([window("Session", "session", 300), window("Weekly", "weekly", 10080)]),
   ].flatMap((groups) => groups.map((group) => group.windows));

@@ -13064,7 +13064,6 @@
     " ",
     "restante"
   ],
-  "a3f556a219ed3c53": "As porcentagens indicam o uso de cada conta. As barras mostram quanto resta.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -13155,6 +13154,7 @@
   "ee01a488c3181a26": "Carregando uso…",
   "76e9afff0ee7238b": "Atualizando uso…",
   "ce252445ae0cc578": "Uso atualizado",
+  "bc0d8711f322715c": "Linhas de conta maiores",
   "a271445be61b4592": "Filtrar ambientes do uso",
   "8a34e6f68c332c58": "Nenhum provedor",
   "7c77c69eb7aa0d05": "Conecte um ambiente para ver o uso.",
@@ -13585,6 +13585,8 @@
   ],
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Verificado há ", ["age"]],
+  "640ef61ba6165793": ["Reordenar ", ["item"]],
+  "b7ab751b843ff425": "Redefinir ordem",
   "921e608e5fef7ef6": "Erro",
   "969c6dfdfacd5f51": "Requer atenção",
   "146520b52fc8d0d7": "Sem leitura",
@@ -13597,8 +13599,7 @@
   "1d1ff1445a04f5c0": ["Gerenciar em ", ["hub"], " no ", ["mac"]],
   "5defb8d12d593043": "Erro completo",
   "d84506957044dd87": "Escolha um host de uso nas Configurações para salvar a ordem das contas.",
-  "b7ab751b843ff425": "Redefinir ordem",
-  "640ef61ba6165793": ["Reordenar ", ["item"]],
+  "58b46ad6b7498b1a": "A tabela mostra a porcentagem usada. Os detalhes mostram quanto resta.",
   "0fe550aeda8063da": "Remover da frota",
   "783bc75769839629": "Adicionar conta",
   "84bd5d4f0f431476": "Retomar login",

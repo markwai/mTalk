@@ -20,32 +20,26 @@ export interface WindowGroup {
 const WINDOW_WORD = /^(session|weekly|monthly|daily|\d+-hour)$/i;
 
 /**
- * The macOS sidebar's short labels: 5h, wk, or mo by window length. When two windows would share a
- * label, the one named for a model ("Weekly · Fable") shows that name. When those names repeat too
- * (Antigravity's model groups each have a 5-hour and a weekly window), the windows are grouped
- * under their name and keep their short labels.
+ * Model columns must keep the same name even on accounts missing the general weekly limit.
+ * Antigravity reports the pool first and may omit its name, leaving only the bucket id.
  */
 export function labelWindows(windows: readonly ServerProviderUsageWindow[]): WindowGroup[] {
-  const bases = windows.map(baseLabel);
-  const qualifiers = windows.map(qualifierOf);
-  if (new Set(bases).size === bases.length) {
-    return [{ heading: null, windows: windows.map((window, i) => ({ window, label: bases[i]! })) }];
-  }
-  const swapped = windows.map((_, i) =>
-    bases.filter((base) => base === bases[i]).length > 1 && qualifiers[i]
-      ? qualifiers[i]!.split(/\s+/)[0]!
-      : bases[i]!,
-  );
-  if (new Set(swapped).size === swapped.length) {
-    return [
-      { heading: null, windows: windows.map((window, i) => ({ window, label: swapped[i]! })) },
-    ];
-  }
   const groups = new Map<string | null, LabelledWindow[]>();
-  windows.forEach((window, i) => {
-    const heading = qualifiers[i] ?? null;
-    groups.set(heading, [...(groups.get(heading) ?? []), { window, label: bases[i]! }]);
-  });
+  for (const window of windows) {
+    const [first, second] = window.label.split(" · ");
+    const scoped = second && first && WINDOW_WORD.test(first);
+    let heading = second && !scoped ? (first ?? null) : null;
+    if (heading === "Antigravity") heading = window.id.replace(/-(5h|weekly)$/, "");
+    const label = scoped ? second : baseLabel(window);
+    const line = groups.get(heading) ?? [];
+    if (line.some((item) => item.label === label)) {
+      // A second quota with the same description still needs its own visible cell.
+      groups.set(window.id, [{ window, label }]);
+    } else {
+      line.push({ window, label });
+      groups.set(heading, line);
+    }
+  }
   return [...groups].map(([heading, grouped]) => ({ heading, windows: grouped }));
 }
 
@@ -99,7 +93,12 @@ export function sectionColumns(lines: readonly (readonly LabelledWindow[])[]) {
       minutes.set(label, window.windowDurationMins ?? KIND_MINUTES[window.kind]);
     }
   }
-  return [...minutes].sort((a, b) => a[1] - b[1]).map(([label]) => label);
+  return [...minutes]
+    .sort(
+      ([a, durationA], [b, durationB]) =>
+        durationA - durationB || Number(b === "wk") - Number(a === "wk"),
+    )
+    .map(([label]) => label);
 }
 
 /**

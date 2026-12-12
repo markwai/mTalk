@@ -59,6 +59,7 @@ const isIssueSavedView = Schema.is(IssueSavedView);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 
 const UsagePreferences = Schema.Struct({
+  largeAccountRows: Schema.optional(Schema.Boolean),
   windowDays: Schema.optional(Schema.Literals([1, 7, 30, 90])),
   hiddenProviders: Schema.optional(Schema.Array(UsageProviderKind)),
 });

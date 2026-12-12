@@ -14159,7 +14159,6 @@
     " ",
     "pozostało"
   ],
-  "a3f556a219ed3c53": "Wartości procentowe pokazują zużycie na koncie. Paski pokazują pozostały limit.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -14250,6 +14249,7 @@
   "ee01a488c3181a26": "Ładowanie użycia…",
   "76e9afff0ee7238b": "Aktualizowanie użycia…",
   "ce252445ae0cc578": "Użycie aktualne",
+  "bc0d8711f322715c": "Większe wiersze kont",
   "a271445be61b4592": "Filtruj środowiska użycia",
   "8a34e6f68c332c58": "Brak dostawców",
   "7c77c69eb7aa0d05": "Połącz środowisko, aby zobaczyć użycie.",
@@ -14666,6 +14666,8 @@
   ],
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Sprawdzono ", ["age"], " temu"],
+  "640ef61ba6165793": ["Zmień kolejność ", ["item"]],
+  "b7ab751b843ff425": "Zresetuj kolejność",
   "921e608e5fef7ef6": "Błąd",
   "969c6dfdfacd5f51": "Wymaga uwagi",
   "146520b52fc8d0d7": "Brak odczytu",
@@ -14678,8 +14680,7 @@
   "1d1ff1445a04f5c0": ["Zarządzaj w ", ["hub"], " na ", ["mac"]],
   "5defb8d12d593043": "Pełny błąd",
   "d84506957044dd87": "Wybierz hosta użycia w Ustawieniach, aby zapisać kolejność kont.",
-  "b7ab751b843ff425": "Zresetuj kolejność",
-  "640ef61ba6165793": ["Zmień kolejność ", ["item"]],
+  "58b46ad6b7498b1a": "Tabela pokazuje procent wykorzystanego limitu. W szczegółach zobaczysz, ile pozostało.",
   "0fe550aeda8063da": "Usuń z floty",
   "783bc75769839629": "Dodaj konto",
   "84bd5d4f0f431476": "Wznów logowanie",
