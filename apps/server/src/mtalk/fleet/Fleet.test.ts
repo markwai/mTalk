@@ -1600,6 +1600,81 @@ describe("search host credentials and routing", () => {
     ),
   );
 
+  it.effect("drops a departed host’s remote results before the next sync", () =>
+    withServices(
+      Effect.gen(function* () {
+        const service = yield* makeFleet({
+          dbPath: ":memory:",
+          startBackgroundLoop: false,
+          fetchFn: async () => peerPage(),
+        });
+        yield* service.syncNow();
+        expect((yield* service.searchLocalIndex({ query: "Message" })).matches).toHaveLength(1);
+        fleetView = {
+          ...fleetView,
+          departed: true,
+          searchHostKnown: false,
+          fleetKnown: false,
+          searchHost: null,
+          environments: [],
+        };
+        expect((yield* service.searchLocalIndex({ query: "Message" })).matches).toEqual([]);
+        expect((yield* service.status()).peers.some((peer) => peer.environmentId === peerEnv)).toBe(
+          false,
+        );
+      }),
+    ),
+  );
+
+  it.effect(
+    "shares one token for concurrent pokes, falls back on a thrown POST and keeps it on a non-host",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          viewFromNonHost();
+          answeringAs.set("offline.example", peerEnv);
+          const peer = {
+            ...publishedPeer(peerEnv),
+            endpoints: [
+              { kind: "lan" as const, url: "http://192.168.0.1:4773" },
+              { kind: "tailscale" as const, url: "https://offline.example" },
+              ...publishedPeer(peerEnv).endpoints,
+            ],
+          };
+          fleetView = {
+            ...fleetView,
+            environments: [peer, publishedPeer(hostEnv, "https://host.example")],
+          };
+          const posts: string[] = [];
+          const service = yield* makeFleet({
+            dbPath: ":memory:",
+            startBackgroundLoop: false,
+            fetchFn: async (url, init) => {
+              expect(init?.method).toBe("POST");
+              expect(init?.redirect).toBe("manual");
+              expect(init?.body).toBe('{"sha":"sha1"}');
+              const host = new URL(String(url)).hostname;
+              posts.push(host);
+              if (host === "offline.example") throw new Error("route failed");
+              return new Response(null, { status: 204 });
+            },
+          });
+          const poke = service.notifySettings({ peer, sha: "sha1" });
+          yield* Effect.all([poke, poke], { concurrency: 2 });
+          expect(posts.filter((host) => host === "peer.example")).toHaveLength(2);
+          expect(posts).toContain("offline.example");
+          expect(mintedFeedCredentials).toHaveLength(1);
+          yield* service.syncNow();
+          yield* poke;
+          expect(posts.at(-1)).toBe("peer.example");
+          expect(mintedFeedCredentials).toHaveLength(1);
+          fleetView = { ...fleetView, generation: 2 };
+          yield* poke;
+          expect(mintedFeedCredentials).toHaveLength(2);
+        }),
+      ),
+  );
+
   it.effect("keeps the mirror until search-host.json has been read for this config repo", () =>
     withServices(
       Effect.gen(function* () {
@@ -1798,6 +1873,17 @@ describe("search host credentials and routing", () => {
               .find((entry) => entry.repository === "example/shared")
               ?.presentOn.map((presence) => presence.environmentId),
           ).toEqual([peerEnv]);
+
+          // An online host may still have the removed peer's mirror.
+          fleetView = {
+            ...fleetView,
+            environments: fleetView.environments.filter((peer) => peer.environmentId !== peerEnv),
+          };
+          const pruned = yield* service.search({ query: "deploy", limit: 10 });
+          expect(pruned.matches.map((match) => match.environmentId)).toEqual([localEnv]);
+          expect(
+            (yield* service.listRepos()).repos.some((repo) => repo.repository === "example/shared"),
+          ).toBe(false);
 
           // Asking for this Mac's own rows never leaves this Mac.
           asked.length = 0;
@@ -3349,4 +3435,50 @@ it.effect(
         }
       }),
     ),
+);
+
+it.effect("a silent first address leaves time to query another host route", () =>
+  withServices(
+    Effect.gen(function* () {
+      viewFromNonHost();
+      fleetView = {
+        ...fleetView,
+        environments: fleetView.environments.map((peer) =>
+          peer.environmentId !== hostEnv
+            ? peer
+            : {
+                ...peer,
+                endpoints: [
+                  { kind: "tailscale" as const, url: "https://silent.example" },
+                  ...peer.endpoints,
+                ],
+              },
+        ),
+      };
+      answeringAs.set("silent.example", hostEnv);
+      const stalled = Promise.withResolvers<void>();
+      const service = yield* makeFleet({
+        dbPath: ":memory:",
+        startBackgroundLoop: false,
+        fetchFn: async (url, init) => {
+          if (String(url).includes("silent.example")) {
+            stalled.resolve();
+            return new Promise<Response>((_, reject) =>
+              init?.signal?.addEventListener("abort", () => reject(new Error("timeout"))),
+            );
+          }
+          return Response.json({
+            matches: [searchMatch(peerEnv, 2)],
+            indexUpdatedAt: timestamp(5000),
+          });
+        },
+      });
+      const query = yield* Effect.forkChild(service.search({ query: "deploy" }));
+      yield* Effect.promise(() => stalled.promise);
+      yield* TestClock.adjust("2501 millis");
+      const result = yield* Fiber.join(query);
+      expect(result.searchHost?.reachable).toBe(true);
+      expect(result.matches.map((match) => match.environmentId)).toEqual([peerEnv]);
+    }),
+  ),
 );

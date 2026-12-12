@@ -134,11 +134,11 @@ it.effect("links with a pairing code, and the peer holds its agents to the limit
         access: "auto",
         purpose: "peer-link",
       });
-      const linked = yield* a.links.link({
-        url: b.url,
-        pairingCode: pairing.credential,
-        access: "auto",
-      });
+      const request = { url: b.url, pairingCode: pairing.credential, access: "auto" as const };
+      const stale = yield* a.links.link(request, () => false).pipe(Effect.flip);
+      expect(stale.reason).toBe("pairing_rejected");
+      expect(yield* linkedSessions(b)).toEqual([]);
+      const linked = yield* a.links.link(request);
       expect(linked).toMatchObject({
         environmentId: box.environmentId,
         label: "Box",
@@ -333,6 +333,29 @@ it.effect("a peer that stalls signing in fails the link after a while and frees 
         access: "full-access",
       });
       expect(linked.environmentId).toBe(box.environmentId);
+    }),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.effect("removal waits for an admitted pairing and revokes its new session", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const b = yield* serveB(box);
+      const a = yield* makeA(laptop);
+      const pairing = yield* b.auth.issuePairingCredential();
+      const admitted = yield* Deferred.make<void>();
+      const linking = yield* a.links
+        .link({ url: b.url, pairingCode: pairing.credential, access: "full-access" }, () => {
+          Deferred.doneUnsafe(admitted, Effect.void);
+          return true;
+        })
+        .pipe(Effect.forkScoped);
+      yield* Deferred.await(admitted);
+      const removed = yield* a.links.unlink(box.environmentId);
+      yield* Fiber.join(linking);
+      expect(removed).toEqual({ removed: true, endedThere: true });
+      expect(yield* a.links.get(box.environmentId)).toEqual(Option.none());
+      expect(yield* linkedSessions(b)).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

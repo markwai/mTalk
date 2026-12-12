@@ -467,12 +467,12 @@ it.effect("tags Tier 1 fleet-synced agent edits and reverts with D5 fleetScope a
       expect(fleetUpdate.status).toBe("applied");
       if (fleetUpdate.status === "applied") {
         expect(fleetUpdate.fleetScope).toBe("fleet");
-        expect(fleetUpdate.note).toBe("Applied across fleet.");
+        expect(fleetUpdate.note).toBe("Saved on this Mac. Fleet sync pending.");
         const fleetRevert = yield* service.revert(fleetUpdate.change.changeId, agent);
         expect(fleetRevert.status).toBe("applied");
         if (fleetRevert.status === "applied") {
           expect(fleetRevert.fleetScope).toBe("fleet");
-          expect(fleetRevert.note).toBe("Reverted across fleet.");
+          expect(fleetRevert.note).toBe("Reverted on this Mac. Fleet sync pending.");
         }
       }
 

@@ -106,6 +106,7 @@ const make = Effect.fn("FleetAutoLinkReconciler.make")(function* (
 
   const reconcilePeer = Effect.fn("FleetAutoLinkReconciler.reconcilePeer")(function* (
     env: MtalkPublishedEnvironment,
+    isCurrent: (() => boolean) | undefined,
   ): Effect.fn.Return<MtalkFleetAutoLinkStatus> {
     const ordered = sortPublishedEndpoints(env.endpoints).map((endpoint) => endpoint.url);
     const safeUrls = ordered.filter(carriesLinkCredentials);
@@ -230,14 +231,17 @@ const make = Effect.fn("FleetAutoLinkReconciler.make")(function* (
       }
       const alternateUrls = safeUrls.filter((candidate) => candidate !== url);
       const linked = yield* peerLinks
-        .link({
-          url,
-          ...(alternateUrls.length > 0 ? { alternateUrls } : {}),
-          pairingCode: minted.success.pairingCode,
-          access: desiredAccess,
-          expectedEnvironmentId: env.environmentId,
-          expectedLabel: env.label,
-        })
+        .link(
+          {
+            url,
+            ...(alternateUrls.length > 0 ? { alternateUrls } : {}),
+            pairingCode: minted.success.pairingCode,
+            access: desiredAccess,
+            expectedEnvironmentId: env.environmentId,
+            expectedLabel: env.label,
+          },
+          isCurrent,
+        )
         .pipe(Effect.result);
       if (Result.isSuccess(linked)) {
         rememberedFencedAccess.delete(env.environmentId);
@@ -261,8 +265,8 @@ const make = Effect.fn("FleetAutoLinkReconciler.make")(function* (
   )(function* () {
     return yield* lock.withPermits(1)(
       Effect.gen(function* () {
-        const status = yield* profile.status().pipe(Effect.catchCause(() => Effect.succeed(null)));
-        if (!status || !status.signedIn || status.removedFromFleet) {
+        const view = yield* profile.searchHostView;
+        if (view.departed || !view.fleetKnown) {
           yield* profile.reportAutoLinkStatuses([]);
           return [];
         }
@@ -271,12 +275,16 @@ const make = Effect.fn("FleetAutoLinkReconciler.make")(function* (
           yield* profile.reportAutoLinkStatuses([]);
           return [];
         }
-        const peers = status.environments.filter(
-          (entry) => entry.environmentId !== status.localEnvironmentId,
+        const peers = view.environments.filter(
+          (entry) => entry.environmentId !== view.localEnvironmentId,
         );
-        const results = yield* Effect.forEach(peers, reconcilePeer, {
-          concurrency: RECONCILE_CONCURRENCY,
-        });
+        const results = yield* Effect.forEach(
+          peers,
+          (peer) => reconcilePeer(peer, view.isCurrent),
+          {
+            concurrency: RECONCILE_CONCURRENCY,
+          },
+        );
         yield* profile.reportAutoLinkStatuses(results);
         return results;
       }),

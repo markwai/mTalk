@@ -21,6 +21,7 @@ import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as UsageLimitSources from "../../usage/UsageLimitSources.ts";
+import * as FleetDiagnostics from "../FleetDiagnostics.ts";
 import * as FleetService from "../fleet/FleetService.ts";
 import * as FleetProfileService from "../remote/FleetProfileService.ts";
 
@@ -66,6 +67,7 @@ export class UsageGathering extends Context.Service<
 >()("t3/mtalk/usage/UsageGathering") {}
 
 const make = Effect.gen(function* () {
+  const record = yield* FleetDiagnostics.recorder;
   const config = yield* ServerConfig.ServerConfig;
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const sources = yield* UsageLimitSources.UsageLimitSources;
@@ -119,6 +121,46 @@ const make = Effect.gen(function* () {
     return lastLocal;
   }, localLock.withPermits(1));
 
+  const inScope = (snapshot: FleetUsageSnapshot, view: FleetProfileService.FleetSearchHostView) => {
+    if (!view.fleetKnown && !view.departed) return snapshot;
+    const ids = new Set(view.environments.map((peer) => peer.environmentId));
+    const machines = snapshot.machines.filter(
+      (machine) =>
+        machine.environmentId === view.localEnvironmentId ||
+        (!view.departed && ids.has(machine.environmentId)),
+    );
+    return machines.length === snapshot.machines.length ? snapshot : { ...snapshot, machines };
+  };
+
+  const save = Effect.fn("UsageGathering.save")(function* (next: FleetUsageSnapshot) {
+    const encoded = encode(next);
+    yield* fs.makeDirectory(config.stateDir, { recursive: true });
+    yield* fs.writeFileString(`${cachePath}.tmp`, encoded, { mode: 0o600 });
+    yield* fs.rename(`${cachePath}.tmp`, cachePath);
+    yield* SubscriptionRef.set(state, toJsonSnapshot(encoded));
+  });
+
+  const current = Effect.gen(function* () {
+    const snapshot = yield* SubscriptionRef.get(state);
+    return inScope(snapshot, yield* profile.searchHostView);
+  });
+  yield* profile.fleetChanges.pipe(
+    Stream.runForEach(() =>
+      gatherLock.withPermits(1)(
+        Effect.gen(function* () {
+          const previous = yield* SubscriptionRef.get(state);
+          const view = yield* profile.searchHostView;
+          const next = inScope(previous, view);
+          if (next === previous) return;
+          failed.clear();
+          lastGatherAt = Number.NEGATIVE_INFINITY;
+          yield* save(next).pipe(Effect.catch(() => record({ stage: "usage", result: "error" })));
+        }),
+      ),
+    ),
+    Effect.forkScoped,
+  );
+
   const gather = Effect.fn("UsageGathering.gather")(
     function* () {
       const now = yield* Effect.map(DateTime.now, DateTime.toEpochMillis);
@@ -135,11 +177,9 @@ const make = Effect.gen(function* () {
         lastReachedAt: own.readAt,
         unreachableSince: null,
       });
-      const peers = view.environments.filter((peer) => peer.environmentId !== own.environmentId);
-      if (view.fleetKnown) {
-        const ids = new Set([own.environmentId, ...peers.map((peer) => peer.environmentId)]);
-        for (const id of machines.keys()) if (!ids.has(id)) machines.delete(id);
-      }
+      const peers = view.departed
+        ? []
+        : view.environments.filter((peer) => peer.environmentId !== own.environmentId);
       yield* Effect.forEach(
         peers,
         (peer) =>
@@ -197,13 +237,19 @@ const make = Effect.gen(function* () {
             : nowIso,
         machines: nextMachines,
       };
-      const encoded = encode(next);
-      if (encode(previous) !== encoded) {
-        yield* fs.makeDirectory(config.stateDir, { recursive: true });
-        yield* fs.writeFileString(`${cachePath}.tmp`, encoded, { mode: 0o600 });
-        yield* fs.rename(`${cachePath}.tmp`, cachePath);
-        yield* SubscriptionRef.set(state, toJsonSnapshot(encoded));
-      }
+      const latestView = yield* profile.searchHostView;
+      const visible = inScope(
+        view.generation === latestView.generation ? next : previous,
+        latestView,
+      );
+      if (encode(previous) !== encode(visible)) yield* save(visible);
+      if (peers.length)
+        yield* record({
+          stage: "usage",
+          result: "ok",
+          peers: peers.length,
+          failed: visible.machines.filter((machine) => machine.unreachableSince !== null).length,
+        });
       lastGatherAt = yield* Effect.map(DateTime.now, DateTime.toEpochMillis);
     },
     gatherLock.withPermits(1),
@@ -211,8 +257,9 @@ const make = Effect.gen(function* () {
   );
 
   return UsageGathering.of({
-    current: SubscriptionRef.get(state),
+    current,
     changes: SubscriptionRef.changes(state).pipe(
+      Stream.mapEffect(() => current),
       Stream.changesWith((a, b) => encode(a) === encode(b)),
     ),
     gather: gather(),

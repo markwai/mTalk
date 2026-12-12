@@ -286,62 +286,130 @@ export async function fetchGitHubUser(
   return { id: data.id, login: data.login, oauthClientId };
 }
 
-/**
- * Auto-discovers repositories installed for the user's GitHub App via
- * `GET /user/installations` + `GET /user/installations/{id}/repositories`.
- */
+async function listInstallationPages<A extends { readonly id: number }>(
+  accessToken: string,
+  path: string,
+  field: "installations" | "repositories",
+  fetchImpl: typeof fetch,
+): Promise<A[]> {
+  const rows: A[] = [];
+  const seen = new Set<number>();
+  for (let page = 1; ; page++) {
+    const url = `${GITHUB_API_BASE}/user/installations${path}?per_page=100${page === 1 ? "" : `&page=${page}`}`;
+    const response = await fetchImpl(url, {
+      headers: githubApiHeaders(accessToken),
+      redirect: "error",
+    });
+    if (!response.ok) throw new Error(`Failed to list GitHub App ${field} (${response.status}).`);
+    const data = (await response.json()) as { total_count?: number } & Partial<
+      Record<typeof field, A[]>
+    >;
+    const entries = data[field];
+    if (!Array.isArray(entries)) throw new Error(`Missing GitHub App ${field}.`);
+    for (const entry of entries) {
+      if (!Number.isSafeInteger(entry.id) || seen.has(entry.id)) {
+        throw new Error(`Inconsistent GitHub App ${field}. Retry discovery.`);
+      }
+      seen.add(entry.id);
+      rows.push(entry);
+    }
+    if (entries.length < 100 && !response.headers.get("link")?.includes('rel="next"')) {
+      if (data.total_count !== undefined && data.total_count !== rows.length) {
+        throw new Error(`Incomplete GitHub App ${field}. Retry discovery.`);
+      }
+      return rows;
+    }
+  }
+}
+
 export async function discoverInstalledConfigRepos(
   accessToken: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ReadonlyArray<MtalkConfigRepoRef>> {
-  const installationsResp = await fetchImpl(`${GITHUB_API_BASE}/user/installations?per_page=100`, {
-    headers: githubApiHeaders(accessToken),
-  });
-  if (!installationsResp.ok) {
-    throw new Error(`Failed to list GitHub App installations (${installationsResp.status}).`);
-  }
-  const installationsData = (await installationsResp.json()) as {
-    installations?: ReadonlyArray<{ id?: number }>;
-  };
-  const reposByFullName = new Map<string, MtalkConfigRepoRef>();
-  for (const inst of installationsData.installations ?? []) {
-    if (typeof inst.id !== "number") continue;
-    const reposResp = await fetchImpl(
-      `${GITHUB_API_BASE}/user/installations/${inst.id}/repositories?per_page=100`,
-      { headers: githubApiHeaders(accessToken) },
-    );
-    if (!reposResp.ok) continue;
-    const reposData = (await reposResp.json()) as {
-      repositories?: ReadonlyArray<{
-        name?: string;
-        full_name?: string;
-        html_url?: string;
-        private?: boolean;
-        owner?: { login?: string };
-      }>;
-    };
-    for (const repo of reposData.repositories ?? []) {
-      const owner = repo.owner?.login?.trim();
-      const name = repo.name?.trim();
-      const fullName = repo.full_name?.trim();
-      const htmlUrl = repo.html_url?.trim();
-      if (!owner || !name || !fullName || !htmlUrl) continue;
-      reposByFullName.set(fullName, {
+  const installations = await listInstallationPages(accessToken, "", "installations", fetchImpl);
+  const repos = new Map<string, MtalkConfigRepoRef>();
+  for (const installation of installations) {
+    const entries = await listInstallationPages<{
+      id: number;
+      name: string;
+      full_name: string;
+      html_url: string;
+      private: boolean;
+      owner: { login: string };
+    }>(accessToken, `/${installation.id}/repositories`, "repositories", fetchImpl);
+    for (const entry of entries) {
+      if (entry.private === false) continue;
+      const owner = entry.owner?.login?.trim();
+      const repo = entry.name?.trim();
+      const fullName = entry.full_name?.trim();
+      if (
+        entry.private !== true ||
+        !owner ||
+        !repo ||
+        fullName !== `${owner}/${repo}` ||
+        !entry.html_url ||
+        (repos.has(fullName) && repos.get(fullName)?.repositoryId !== entry.id)
+      ) {
+        throw new Error("Inconsistent GitHub repository listing. Retry discovery.");
+      }
+      repos.set(fullName, {
         owner,
-        repo: name,
+        repo,
         fullName,
-        htmlUrl,
-        isPrivate: repo.private === true,
+        htmlUrl: entry.html_url,
+        isPrivate: true,
+        repositoryId: entry.id,
       });
     }
   }
-  return [...reposByFullName.values()].sort((a, b) => {
+  return [...repos.values()].sort((a, b) => {
     const aPreferred = a.repo.toLowerCase() === DEFAULT_MTALK_CONFIG_REPO_NAME ? 0 : 1;
     const bPreferred = b.repo.toLowerCase() === DEFAULT_MTALK_CONFIG_REPO_NAME ? 0 : 1;
-    if (aPreferred !== bPreferred) return aPreferred - bPreferred;
-    if (a.isPrivate !== b.isPrivate) return a.isPrivate ? -1 : 1;
-    return a.fullName.localeCompare(b.fullName);
+    return aPreferred - bPreferred || a.fullName.localeCompare(b.fullName);
   });
+}
+
+export function pickConfigRepo(
+  repos: ReadonlyArray<MtalkConfigRepoRef>,
+  previous: MtalkConfigRepoRef | null,
+): MtalkConfigRepoRef | null {
+  const eligible = repos.filter((repo) => repo.isPrivate && repo.repositoryId !== undefined);
+  if (previous) {
+    return (
+      eligible.find(
+        (repo) =>
+          repo.fullName === previous.fullName &&
+          (previous.repositoryId === undefined || previous.repositoryId === repo.repositoryId),
+      ) ?? null
+    );
+  }
+  const defaults = eligible.filter(
+    (repo) => repo.repo.toLowerCase() === DEFAULT_MTALK_CONFIG_REPO_NAME,
+  );
+  return defaults.length === 1 ? defaults[0]! : null;
+}
+
+/** Check a cached destination before using it outside a fresh installation listing. */
+export async function verifyConfigRepo(
+  accessToken: string,
+  repo: MtalkConfigRepoRef,
+  fetchImpl: typeof fetch = fetch,
+) {
+  const response = await fetchImpl(
+    `${GITHUB_API_BASE}/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`,
+    { headers: githubApiHeaders(accessToken), redirect: "error" },
+  );
+  if (!response.ok) throw new Error(`Cannot verify the fleet repository (${response.status}).`);
+  const data = (await response.json()) as { id: number; private: boolean; full_name: string };
+  if (
+    data.private !== true ||
+    !Number.isSafeInteger(data.id) ||
+    data.full_name !== repo.fullName ||
+    (repo.repositoryId !== undefined && repo.repositoryId !== data.id)
+  ) {
+    throw new Error("The private fleet repository changed. Select a repository again.");
+  }
+  return { ...repo, isPrivate: true, repositoryId: data.id };
 }
 
 export async function readGitHubRepoFile(
@@ -453,6 +521,7 @@ export async function deleteGitHubRepoFile(
     `${GITHUB_API_BASE}/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/contents/${encodedPath}`,
     {
       method: "DELETE",
+      redirect: "error",
       headers: {
         ...githubApiHeaders(input.accessToken),
         "Content-Type": "application/json",
@@ -494,6 +563,7 @@ export async function writeGitHubRepoFile(
     `${GITHUB_API_BASE}/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/contents/${encodedPath}`,
     {
       method: "PUT",
+      redirect: "error",
       headers: {
         ...githubApiHeaders(input.accessToken),
         "Content-Type": "application/json",
@@ -516,19 +586,19 @@ export async function writeGitHubRepoFile(
   return data.content?.sha ?? "";
 }
 
-export async function listRemovedEnvironmentsInRepo(
+export async function readFleetRemovals(
   input: {
     readonly accessToken: string;
     readonly owner: string;
     readonly repo: string;
   },
   fetchImpl: typeof fetch = fetch,
-): Promise<ReadonlyArray<MtalkRemovedEnvironment>> {
+) {
   const response = await fetchImpl(
     `${GITHUB_API_BASE}/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/contents/removed`,
     { headers: githubApiHeaders(input.accessToken) },
   );
-  if (response.status === 404) return [];
+  if (response.status === 404) return { markers: [], complete: true };
   if (!response.ok) {
     throw new Error(`Failed to list removed directory (${response.status}).`);
   }
@@ -537,7 +607,7 @@ export async function listRemovedEnvironmentsInRepo(
     name?: string;
     path?: string;
   }>;
-  if (!Array.isArray(entries)) return [];
+  if (!Array.isArray(entries)) throw new Error("Invalid fleet removal directory.");
 
   const jsonFiles = entries.filter(
     (entry) =>
@@ -547,38 +617,46 @@ export async function listRemovedEnvironmentsInRepo(
       entry.name.endsWith(".json"),
   );
 
-  const results = await Promise.all(
-    jsonFiles.map(async (entry) => {
-      const file = await readGitHubRepoFile(
-        {
-          accessToken: input.accessToken,
-          owner: input.owner,
-          repo: input.repo,
-          filePath: entry.path!,
-        },
-        fetchImpl,
-      );
-      if (!file) return null;
-      try {
-        const parsed = JSON.parse(file.content) as MtalkRemovedEnvironment;
-        if (
-          parsed &&
-          parsed.version === 1 &&
-          typeof parsed.environmentId === "string" &&
-          typeof parsed.removedAt === "string"
-        ) {
-          return parsed;
-        }
-        return null;
-      } catch {
-        return null;
-      }
-    }),
+  const results = await Promise.allSettled(
+    jsonFiles.map((entry) =>
+      readRemovalMarkerInRepo({ ...input, filePath: entry.path! }, fetchImpl),
+    ),
   );
+  const markers = results.flatMap((result) =>
+    result.status === "fulfilled" && result.value ? [result.value] : [],
+  );
+  markers.sort((a, b) => a.environmentId.localeCompare(b.environmentId));
+  return {
+    markers,
+    complete: results.every((result) => result.status === "fulfilled" && result.value !== null),
+  };
+}
 
-  return results
-    .filter((item): item is MtalkRemovedEnvironment => item !== null)
-    .sort((a, b) => a.environmentId.localeCompare(b.environmentId));
+export async function readRemovalMarkerInRepo(
+  input: Parameters<typeof readGitHubRepoFile>[0],
+  fetchImpl: typeof fetch = fetch,
+): Promise<MtalkRemovedEnvironment | null> {
+  const file = await readGitHubRepoFile(input, fetchImpl);
+  if (!file) return null;
+  const parsed = JSON.parse(file.content) as MtalkRemovedEnvironment;
+  if (
+    parsed?.version !== 1 ||
+    typeof parsed.environmentId !== "string" ||
+    typeof parsed.removedAt !== "string" ||
+    input.filePath !== `removed/${safeEnvironmentFileKey(parsed.environmentId)}.json`
+  ) {
+    throw new Error("Invalid fleet removal marker.");
+  }
+  return parsed;
+}
+
+export async function listRemovedEnvironmentsInRepo(
+  input: Parameters<typeof readFleetRemovals>[0],
+  fetchImpl: typeof fetch = fetch,
+): Promise<ReadonlyArray<MtalkRemovedEnvironment>> {
+  const { markers, complete } = await readFleetRemovals(input, fetchImpl);
+  if (!complete) throw new Error("Incomplete fleet removal directory.");
+  return markers;
 }
 
 export async function listFleetRepoDirectory(
@@ -588,13 +666,14 @@ export async function listFleetRepoDirectory(
     readonly repo: string;
   },
   fetchImpl: typeof fetch = fetch,
+  knownRemovals?: ReadonlyArray<MtalkRemovedEnvironment>,
 ): Promise<{
   readonly environments: ReadonlyArray<MtalkPublishedEnvironment>;
   readonly removed: ReadonlyArray<MtalkRemovedEnvironment>;
   readonly rawEnvironmentIds: ReadonlySet<string>;
 }> {
   const [removed, rawResponse] = await Promise.all([
-    listRemovedEnvironmentsInRepo(input, fetchImpl),
+    knownRemovals ?? listRemovedEnvironmentsInRepo(input, fetchImpl),
     fetchImpl(
       `${GITHUB_API_BASE}/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.repo)}/contents/environments`,
       { headers: githubApiHeaders(input.accessToken) },
@@ -816,7 +895,8 @@ export async function upsertProfileAndEnvironmentInRepo(
     readonly environmentDoc: MtalkPublishedEnvironment;
   },
   fetchImpl: typeof fetch = fetch,
-): Promise<void> {
+): Promise<boolean> {
+  let changed = false;
   // Ensure profile.json exists or stays up to date without noisy commits when unchanged.
   await withRepoWriteRetry(async () => {
     const existingProfile = await readGitHubRepoFile(
@@ -842,6 +922,7 @@ export async function upsertProfileAndEnvironmentInRepo(
       }
     }
     if (shouldWriteProfile) {
+      changed = true;
       await writeGitHubRepoFile(
         {
           accessToken: input.accessToken,
@@ -891,6 +972,7 @@ export async function upsertProfileAndEnvironmentInRepo(
       }
     }
     if (shouldWriteEnv) {
+      changed = true;
       await writeGitHubRepoFile(
         {
           accessToken: input.accessToken,
@@ -905,6 +987,7 @@ export async function upsertProfileAndEnvironmentInRepo(
       );
     }
   });
+  return changed;
 }
 
 const ENVIRONMENT_DESCRIPTOR_ROUTE = "/.well-known/t3/environment";
@@ -992,6 +1075,13 @@ export async function exchangeGitHubTokenForRemotePairing(
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<MtalkFleetAuthExchangeResponse> {
+  if (!carriesLinkCredentials(input.targetBaseUrl)) {
+    throw new FleetExchangeError({
+      message: "Use HTTPS, Tailscale or loopback for fleet sign-in.",
+      status: null,
+      code: "unsafe_transport",
+    });
+  }
   const timeoutMs = input.timeoutMs ?? 10_000;
   if (input.expectedEnvironmentId !== undefined) {
     const answeredAs = await probeEnvironmentIdentity(input.targetBaseUrl, fetchImpl, timeoutMs);
@@ -1044,6 +1134,16 @@ export async function exchangeGitHubTokenForRemotePairing(
     const payload = (await response.json()) as MtalkFleetAuthExchangeResponse;
     if (!payload.pairingCode || !payload.environmentId) {
       throw new Error("Remote environment returned an invalid pairing exchange payload.");
+    }
+    if (
+      input.expectedEnvironmentId !== undefined &&
+      payload.environmentId !== input.expectedEnvironmentId
+    ) {
+      throw new FleetExchangeError({
+        message: "Fleet exchange identity changed.",
+        status: response.status,
+        code: "identity_mismatch",
+      });
     }
     return payload;
   });

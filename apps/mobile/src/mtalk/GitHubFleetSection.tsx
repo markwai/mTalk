@@ -1,3 +1,4 @@
+import { carriesLinkCredentials } from "@t3tools/shared/hostClassification";
 import { needsFleetConnection } from "@t3tools/client-runtime/mtalk/usage/fleet";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
@@ -14,6 +15,8 @@ import {
   exchangeGitHubTokenForRemotePairing,
   fetchGitHubUser,
   listPublishedEnvironmentsInRepo,
+  pickConfigRepo,
+  verifyConfigRepo,
   pollGitHubDeviceFlow,
   refreshGitHubDeviceTokens,
   removeEnvironmentFromRepo,
@@ -38,19 +41,53 @@ const STORAGE_KEY_PROFILE = "mtalk.github.profile.v1";
 const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 const DEFAULT_GITHUB_CLIENT_ID = (process.env.EXPO_PUBLIC_MTALK_GITHUB_CLIENT_ID ?? "").trim();
 
+// SecureStore calls already in progress must finish before a sign-out deletes both keys.
+let signInGeneration = 0;
+let storageQueue = Promise.resolve();
+function invalidateSignIn() {
+  signInGeneration += 1;
+  return signInGeneration;
+}
+function persistIfCurrent(generation: number, write: () => Promise<void>) {
+  const saved = storageQueue.then(async () => {
+    if (generation === signInGeneration) await write();
+  });
+  storageQueue = saved.catch(() => {});
+  return saved;
+}
+
+const signedInFetch =
+  (generation: number): typeof fetch =>
+  async (request, init) => {
+    if (generation !== signInGeneration) throw new Error("GitHub sign-in changed.");
+    return fetch(request, init);
+  };
+
 interface CachedMobileProfile {
   readonly githubClientId: string;
   readonly ownerLogin: string;
+  readonly ownerGithubId?: number;
+  readonly availableRepos?: ReadonlyArray<MtalkConfigRepoRef>;
+  readonly selectionRequired?: boolean;
   readonly configRepo: MtalkConfigRepoRef | null;
   readonly environments: ReadonlyArray<MtalkPublishedEnvironment>;
   readonly lastSyncedAt: string | null;
 }
 
-async function loadGitHubProfile(activeClientId: string, accessToken: string) {
+async function loadGitHubProfile(
+  activeClientId: string,
+  accessToken: string,
+  previous: CachedMobileProfile | null,
+  selection?: MtalkConfigRepoRef,
+) {
   const user = await fetchGitHubUser(accessToken);
   const repos = await discoverInstalledConfigRepos(accessToken);
-  const configRepo =
-    repos.find((r) => r.repo.toLowerCase() === DEFAULT_MTALK_CONFIG_REPO_NAME) ?? repos[0] ?? null;
+  const sameOwner =
+    previous?.ownerGithubId === undefined
+      ? previous?.ownerLogin === user.login
+      : previous.ownerGithubId === user.id;
+  const pinned = selection ?? (sameOwner ? (previous?.configRepo ?? null) : null);
+  const configRepo = pickConfigRepo(repos, pinned);
   const environments = configRepo
     ? await listPublishedEnvironmentsInRepo({
         accessToken,
@@ -58,15 +95,18 @@ async function loadGitHubProfile(activeClientId: string, accessToken: string) {
         repo: configRepo.repo,
       })
     : [];
-  const nextProfile: CachedMobileProfile = {
+  const nextProfile = {
     githubClientId: activeClientId,
     ownerLogin: user.login,
-    configRepo,
+    ownerGithubId: user.id,
+    availableRepos: configRepo ? [] : repos,
+    selectionRequired: !configRepo,
+    configRepo: configRepo ?? pinned,
     environments,
     lastSyncedAt: new Date().toISOString(),
   };
 
-  return nextProfile;
+  return { nextProfile, noRepositories: repos.length === 0 };
 }
 
 export function GitHubFleetSection(props: {
@@ -110,38 +150,55 @@ export function GitHubFleetSection(props: {
   const pollInFlightRef = useRef(false);
 
   const completeSignIn = useCallback(
-    async (activeClientId: string, nextTokens: GitHubAuthTokens) => {
+    async (
+      activeClientId: string,
+      nextTokens: GitHubAuthTokens,
+      generation: number,
+      selection?: MtalkConfigRepoRef,
+    ) => {
       setBusy(true);
       setStatusError(null);
       try {
-        await SecureStore.setItemAsync(STORAGE_KEY_TOKENS, JSON.stringify(nextTokens));
+        const { nextProfile, noRepositories } = await loadGitHubProfile(
+          activeClientId,
+          nextTokens.accessToken,
+          profile,
+          selection,
+        );
+        await persistIfCurrent(generation, async () => {
+          await SecureStore.setItemAsync(STORAGE_KEY_TOKENS, JSON.stringify(nextTokens));
+          await SecureStore.setItemAsync(STORAGE_KEY_PROFILE, JSON.stringify(nextProfile));
+        });
+        if (generation !== signInGeneration) return;
         setTokens(nextTokens);
-        const nextProfile = await loadGitHubProfile(activeClientId, nextTokens.accessToken);
-        await SecureStore.setItemAsync(STORAGE_KEY_PROFILE, JSON.stringify(nextProfile));
         setProfile(nextProfile);
-        if (!nextProfile.configRepo) {
+        if (noRepositories) {
           setStatusError(
             gt`No ${{ repo: DEFAULT_MTALK_CONFIG_REPO_NAME }} repository installed for this GitHub App yet.`,
           );
         }
       } catch (err) {
-        setStatusError(err instanceof Error ? err.message : String(err));
+        if (generation === signInGeneration)
+          setStatusError(err instanceof Error ? err.message : String(err));
       }
-
-      setBusy(false);
+      if (generation === signInGeneration) setBusy(false);
     },
-    [gt],
+    [gt, profile],
   );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads cached GitHub profile & tokens from SecureStore on mount
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([
-      SecureStore.getItemAsync(STORAGE_KEY_PROFILE),
-      SecureStore.getItemAsync(STORAGE_KEY_TOKENS),
-    ])
+    const generation = signInGeneration;
+    void storageQueue
+      .then(() =>
+        Promise.all([
+          SecureStore.getItemAsync(STORAGE_KEY_PROFILE),
+          SecureStore.getItemAsync(STORAGE_KEY_TOKENS),
+        ]),
+      )
       .then(([rawProfile, rawTokens]) => {
-        if (cancelled) return;
+        if (cancelled || generation !== signInGeneration) return;
         if (rawProfile) {
           const parsed = JSON.parse(rawProfile) as CachedMobileProfile;
           setProfile(parsed);
@@ -163,6 +220,7 @@ export function GitHubFleetSection(props: {
   const runSinglePoll = useCallback(
     async (activeClientId: string, activeDeviceCode: string): Promise<"continue" | "done"> => {
       if (pollInFlightRef.current) return "continue";
+      const generation = signInGeneration;
       pollInFlightRef.current = true;
       lastPollAtRef.current = Date.now();
       setPollingNow(true);
@@ -171,9 +229,10 @@ export function GitHubFleetSection(props: {
           clientId: activeClientId,
           deviceCode: activeDeviceCode,
         });
+        if (generation !== signInGeneration) return "done";
         if (res.status === "authorized") {
           setDeviceAuth(null);
-          await completeSignIn(activeClientId, res.tokens);
+          await completeSignIn(activeClientId, res.tokens, generation);
           return "done";
         }
         if (res.status === "slow_down") {
@@ -245,6 +304,7 @@ export function GitHubFleetSection(props: {
   const ensureFreshAccessToken = async (
     currentClientId: string,
     currentTokens: GitHubAuthTokens,
+    generation: number,
   ): Promise<GitHubAuthTokens> => {
     const needsRefresh =
       currentTokens.expiresAtEpochMs !== null &&
@@ -254,7 +314,10 @@ export function GitHubFleetSection(props: {
       clientId: currentClientId,
       refreshToken: currentTokens.refreshToken,
     });
-    await SecureStore.setItemAsync(STORAGE_KEY_TOKENS, JSON.stringify(refreshed));
+    await persistIfCurrent(generation, () =>
+      SecureStore.setItemAsync(STORAGE_KEY_TOKENS, JSON.stringify(refreshed)),
+    );
+    if (generation !== signInGeneration) throw new Error("GitHub sign-in changed.");
     setTokens(refreshed);
     return refreshed;
   };
@@ -278,13 +341,15 @@ export function GitHubFleetSection(props: {
     setBusy(false);
   };
 
-  const handleRefreshFleet = async () => {
+  const handleRefreshFleet = async (selection?: MtalkConfigRepoRef) => {
     if (!profile || !tokens) return;
+    const generation = signInGeneration;
     setBusy(true);
     setStatusError(null);
     try {
-      const fresh = await ensureFreshAccessToken(profile.githubClientId, tokens);
-      await completeSignIn(profile.githubClientId, fresh);
+      const fresh = await ensureFreshAccessToken(profile.githubClientId, tokens, generation);
+      if (generation !== signInGeneration) return;
+      await completeSignIn(profile.githubClientId, fresh, generation, selection);
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : String(err));
     }
@@ -293,18 +358,23 @@ export function GitHubFleetSection(props: {
   };
 
   const handleSignOut = async () => {
-    await Promise.all([
-      SecureStore.deleteItemAsync(STORAGE_KEY_TOKENS),
-      SecureStore.deleteItemAsync(STORAGE_KEY_PROFILE),
-    ]).catch(() => {});
+    const generation = invalidateSignIn();
     setTokens(null);
     setProfile(null);
     setDeviceAuth(null);
     setStatusError(null);
+    setBusy(false);
+    await persistIfCurrent(generation, async () => {
+      await Promise.allSettled([
+        SecureStore.deleteItemAsync(STORAGE_KEY_TOKENS),
+        SecureStore.deleteItemAsync(STORAGE_KEY_PROFILE),
+      ]);
+    });
   };
 
   const handleRemoveEnvironment = (env: MtalkPublishedEnvironment) => {
     if (!profile?.configRepo || !tokens) return;
+    const generation = signInGeneration;
     const repo = profile.configRepo;
     confirm({
       title: gt`Remove ${{ label: env.label }} from fleet?`,
@@ -312,22 +382,28 @@ export function GitHubFleetSection(props: {
       confirmText: gt`Remove`,
       destructive: true,
       onConfirm: () => {
+        if (generation !== signInGeneration) return;
         setRemovingEnvId(env.environmentId);
         setStatusError(null);
         void (async () => {
-          const fresh = await ensureFreshAccessToken(profile.githubClientId, tokens);
-          await removeEnvironmentFromRepo({
-            accessToken: fresh.accessToken,
-            owner: repo.owner,
-            repo: repo.repo,
-            marker: {
-              version: 1,
-              environmentId: env.environmentId,
-              label: env.label,
-              removedAt: new Date().toISOString(),
-              removedBy: "mobile",
+          const fresh = await ensureFreshAccessToken(profile.githubClientId, tokens, generation);
+          const guarded = signedInFetch(generation);
+          await verifyConfigRepo(fresh.accessToken, repo, guarded);
+          await removeEnvironmentFromRepo(
+            {
+              accessToken: fresh.accessToken,
+              owner: repo.owner,
+              repo: repo.repo,
+              marker: {
+                version: 1,
+                environmentId: env.environmentId,
+                label: env.label,
+                removedAt: new Date().toISOString(),
+                removedBy: "mobile",
+              },
             },
-          });
+            guarded,
+          );
           const nextProfile: CachedMobileProfile = {
             ...profile,
             environments: profile.environments.filter(
@@ -335,8 +411,10 @@ export function GitHubFleetSection(props: {
             ),
             lastSyncedAt: new Date().toISOString(),
           };
-          await SecureStore.setItemAsync(STORAGE_KEY_PROFILE, JSON.stringify(nextProfile));
-          setProfile(nextProfile);
+          await persistIfCurrent(generation, () =>
+            SecureStore.setItemAsync(STORAGE_KEY_PROFILE, JSON.stringify(nextProfile)),
+          );
+          if (generation === signInGeneration) setProfile(nextProfile);
         })()
           .catch((err: unknown) => {
             setStatusError(err instanceof Error ? err.message : String(err));
@@ -354,7 +432,10 @@ export function GitHubFleetSection(props: {
   ): Promise<boolean> => {
     if (!profile || !tokens || !needsFleetConnection(env.environmentId, props.savedEnvironments))
       return false;
-    const ordered = sortPublishedEndpoints(env.endpoints);
+    const generation = signInGeneration;
+    const ordered = sortPublishedEndpoints(env.endpoints).filter((endpoint) =>
+      carriesLinkCredentials(endpoint.url),
+    );
     if (ordered.length === 0) {
       setStatusError(gt`No endpoints published for ${{ label: env.label }}.`);
       return false;
@@ -362,18 +443,22 @@ export function GitHubFleetSection(props: {
     setConnectingEnvId(env.environmentId);
     setStatusError(null);
     return await (async () => {
-      const fresh = await ensureFreshAccessToken(profile.githubClientId, tokens);
+      const fresh = await ensureFreshAccessToken(profile.githubClientId, tokens, generation);
       let connectedAny = false;
       let lastErr: string | null = null;
       for (const endpoint of ordered) {
         try {
-          const exchanged = await exchangeGitHubTokenForRemotePairing({
-            targetBaseUrl: endpoint.url,
-            githubAccessToken: fresh.accessToken,
-            clientLabel: gt`mTalk Mobile`,
-            // The address may since belong to another device; never send it the GitHub token.
-            expectedEnvironmentId: env.environmentId,
-          });
+          const exchanged = await exchangeGitHubTokenForRemotePairing(
+            {
+              targetBaseUrl: endpoint.url,
+              githubAccessToken: fresh.accessToken,
+              clientLabel: gt`mTalk Mobile`,
+              // The address may since belong to another device; never send it the GitHub token.
+              expectedEnvironmentId: env.environmentId,
+            },
+            signedInFetch(generation),
+          );
+          if (generation !== signInGeneration) return false;
           const pairingUrl = buildPairingUrl(endpoint.url, exchanged.pairingCode);
           const outcome = await props.onConnectPairingUrl(pairingUrl, env.environmentId);
           if (outcome.ok) {
@@ -399,12 +484,14 @@ export function GitHubFleetSection(props: {
   };
 
   const handleConnectAll = async () => {
+    const generation = signInGeneration;
     if (!profile) return;
     setConnectingAll(true);
     let anyConnected = false;
     await (async () => {
       for (const env of profile.environments) {
         if (!needsFleetConnection(env.environmentId, props.savedEnvironments)) continue;
+        if (generation !== signInGeneration) break;
         const ok = await handleConnectEnvironment(env, { notifyOnSuccess: false });
         if (ok) anyConnected = true;
       }
@@ -551,7 +638,11 @@ export function GitHubFleetSection(props: {
                   @{profile.ownerLogin}
                 </Text>
                 <Text className="text-xs text-foreground-muted">
-                  {profile.configRepo?.fullName ?? gt`No config repo installed`}
+                  {profile.availableRepos?.length
+                    ? gt`Choose an option`
+                    : profile.selectionRequired
+                      ? gt`No config repo installed`
+                      : (profile.configRepo?.fullName ?? gt`No config repo installed`)}
                 </Text>
               </View>
               <View className="flex-row items-center gap-3">
@@ -568,6 +659,17 @@ export function GitHubFleetSection(props: {
               </View>
             </View>
 
+            {profile.availableRepos?.map((repo) => (
+              <Pressable
+                key={repo.repositoryId}
+                disabled={busy}
+                onPress={() => void handleRefreshFleet(repo)}
+                accessibilityRole="button"
+                className="py-3"
+              >
+                <Text className="text-sm text-foreground underline">{repo.fullName}</Text>
+              </Pressable>
+            ))}
             {profile.environments.filter((env) =>
               needsFleetConnection(env.environmentId, props.savedEnvironments),
             ).length > 1 ? (

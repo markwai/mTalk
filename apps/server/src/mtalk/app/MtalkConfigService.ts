@@ -223,7 +223,9 @@ const make = Effect.gen(function* () {
               }
             : {
                 fleetScope: "fleet",
-                note: revertsChangeId ? "Reverted across fleet." : "Applied across fleet.",
+                note: revertsChangeId
+                  ? "Reverted on this Mac. Fleet sync pending."
+                  : "Saved on this Mac. Fleet sync pending.",
               };
         }
       }

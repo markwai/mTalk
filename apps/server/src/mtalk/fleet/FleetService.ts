@@ -13,6 +13,7 @@ import {
   FleetFeedPayload,
   FleetUsageReading,
   MTALK_FLEET_USAGE_ROUTE,
+  MTALK_FLEET_SETTINGS_POKE_ROUTE,
   FleetListReposResult,
   FleetSearchResult,
   MTALK_FLEET_FEED_ROUTE,
@@ -68,6 +69,7 @@ import * as PeerLinks from "../../peer/PeerLinks.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
+import * as FleetDiagnostics from "../FleetDiagnostics.ts";
 import * as FleetProfileService from "../remote/FleetProfileService.ts";
 import { FleetIndexDb, expandHomeDir } from "./FleetIndexDb.ts";
 import {
@@ -85,6 +87,9 @@ const decodeReposResult = Schema.decodeUnknownEffect(Schema.toCodecJson(FleetLis
 const isFleetError = Schema.is(FleetError);
 const nowIsoEffect = Effect.map(DateTime.now, DateTime.formatIso);
 
+const encodePoke = Schema.encodeSync(
+  Schema.fromJsonString(Schema.Struct({ sha: Schema.NullOr(Schema.String) })),
+);
 const encodeFeedCursor = Schema.encodeSync(Schema.fromJsonString(Schema.NullOr(FleetFeedCursor)));
 
 const PEER_FETCH_TIMEOUT_MS = 10_000;
@@ -170,6 +175,10 @@ function mergeRepoCatalogs(
 }
 
 export interface FleetServiceShape {
+  readonly notifySettings: (input: {
+    readonly peer: MtalkPublishedEnvironment;
+    readonly sha: string | null;
+  }) => Effect.Effect<void>;
   readonly readPeerUsage: (
     peer: MtalkPublishedEnvironment,
   ) => Effect.Effect<FleetUsageReading, FleetError>;
@@ -335,6 +344,7 @@ export interface FleetServiceOptions {
 }
 
 export const make = Effect.fn("FleetService.make")(function* (options: FleetServiceOptions = {}) {
+  const record = yield* FleetDiagnostics.recorder;
   const serverConfig = yield* ServerConfig.ServerConfig;
   const serverEnv = yield* ServerEnvironment.ServerEnvironment;
   const profileOption = yield* Effect.serviceOption(FleetProfileService.FleetProfileService);
@@ -396,35 +406,91 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
 
   // Feed tokens are per Mac and live in memory; a restart of either side mints a new one.
   const feedTokens = new Map<string, string>();
+  const mintLocks = new Map<string, Semaphore.Semaphore>();
+  let credentialGeneration: number | undefined;
   const workingBaseUrls = new Map<string, string>();
 
-  /** GET with a bearer, never following a redirect: it could carry the credential elsewhere. */
-  const getWithBearer = (url: URL, token: string, timeout: Duration.Duration) =>
-    Effect.tryPromise({
-      try: async (signal) => {
-        const res = await fetchImpl(url.toString(), {
-          method: "GET",
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-          redirect: "manual",
-          signal,
-        });
-        if (isRedirectResponse(res)) {
-          throw new Error(`${url.origin} redirected a fleet request; it was not followed`);
-        }
-        if (res.status === 401 || res.status === 403) return { unauthorized: true as const };
-        if (!res.ok) throw new Error(`HTTP ${res.status} from ${url.origin}`);
-        return { unauthorized: false as const, body: (await res.json()) as unknown };
-      },
-      catch: (cause) => (cause instanceof Error ? cause.message : `${url.origin} did not answer`),
-    }).pipe(
-      Effect.timeoutOption(timeout),
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.fail(`Timed out reaching ${url.origin}`),
-          onSome: Effect.succeed,
-        }),
-      ),
-    );
+  const hostBackoff = new Map<string, { readonly untilMs: number; readonly error: string }>();
+  const reconcileView = (view: FleetProfileService.FleetSearchHostView) => {
+    if (view.generation !== credentialGeneration || view.departed) {
+      feedTokens.clear();
+      mintLocks.clear();
+      workingBaseUrls.clear();
+      hostBackoff.clear();
+      credentialGeneration = view.generation;
+    }
+    const members = new Set<string>(view.environments.map((entry) => entry.environmentId));
+    if (view.fleetKnown) {
+      for (const cache of [feedTokens, mintLocks, workingBaseUrls, hostBackoff]) {
+        for (const id of cache.keys()) if (!members.has(id)) cache.delete(id);
+      }
+    }
+    if (
+      view.departed ||
+      (view.searchHostKnown && view.searchHost?.environmentId !== view.localEnvironmentId)
+    ) {
+      db.dropMirroredPeers();
+    } else if (view.fleetKnown) {
+      for (const id of db.listMirroredPeerIds()) if (!members.has(id)) db.dropPeer(id);
+    }
+  };
+  const reconcileMembership = Option.isSome(profileOption)
+    ? profileOption.value.searchHostView.pipe(Effect.map(reconcileView))
+    : Effect.void;
+
+  /** Never follow a redirect with a bearer. A settings hint has no response payload. */
+  const requestWithBearer = (
+    url: URL,
+    token: string,
+    timeout: Duration.Duration,
+    poke?: { sha: string | null },
+  ) =>
+    Effect.suspend(() => {
+      let status: number | undefined;
+      let redirected = false;
+      return Effect.tryPromise({
+        try: async (signal) => {
+          const res = await fetchImpl(url.toString(), {
+            method: poke ? "POST" : "GET",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/json",
+              ...(poke ? { "Content-Type": "application/json" } : {}),
+            },
+            ...(poke ? { body: encodePoke(poke) } : {}),
+            redirect: "manual",
+            signal,
+          });
+          status = res.status;
+          if (isRedirectResponse(res)) {
+            redirected = true;
+            throw new Error(`${url.origin} redirected a fleet request; it was not followed`);
+          }
+          if (res.status === 401 || res.status === 403) return { unauthorized: true as const };
+          if (!res.ok) throw new Error(`HTTP ${res.status} from ${url.origin}`);
+          return {
+            unauthorized: false as const,
+            body: poke ? null : ((await res.json()) as unknown),
+          };
+        },
+        catch: (cause) => (cause instanceof Error ? cause.message : `${url.origin} did not answer`),
+      }).pipe(
+        Effect.timeoutOption(timeout),
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.fail(`Timed out reaching ${url.origin}`),
+            onSome: Effect.succeed,
+          }),
+        ),
+        Effect.tapError(() =>
+          record({
+            stage: "feed-request",
+            result: redirected ? "redirect" : "error",
+            ...(status !== undefined ? { status } : {}),
+          }),
+        ),
+      );
+    });
 
   /** Fails unless `baseUrl` answers as `environmentId`, so a reassigned address gets no token. */
   const verifyAnswersAs = (baseUrl: string, environmentId: EnvironmentId, timeoutMs: number) =>
@@ -467,48 +533,106 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     );
   });
 
-  const mintFeedToken = (
-    profile: FleetProfileService.FleetProfileServiceShape,
-    environmentId: EnvironmentId,
-    baseUrl: string,
-  ) =>
-    profile
-      .mintFeedCredential({ targetBaseUrl: baseUrl, expectedEnvironmentId: environmentId })
-      .pipe(
-        Effect.map((issued) => {
-          feedTokens.set(environmentId, issued.pairingCode);
-          return issued.pairingCode;
-        }),
-        Effect.mapError((error): PullError =>
-          error._tag === "FeedPurposeUnsupported" ? error : error.message,
-        ),
-      );
-
-  /**
-   * Sends `request` with this Mac's feed token for `environmentId`. A Mac that restarted forgets
-   * its tokens, so a refused cached token is minted again, once per `attempt`.
-   */
   const withFeedToken = Effect.fn("FleetService.withFeedToken")(function* (
     profile: FleetProfileService.FleetProfileServiceShape,
     environmentId: EnvironmentId,
     baseUrl: string,
-    attempt: { reminted: boolean },
-    request: (token: string) => ReturnType<typeof getWithBearer>,
+    attempt: { reminted: boolean; loggedCache?: boolean },
+    request: (token: string) => ReturnType<typeof requestWithBearer>,
   ) {
-    const cached = feedTokens.get(environmentId);
-    if (cached === undefined) attempt.reminted = true;
-    const token = cached ?? (yield* mintFeedToken(profile, environmentId, baseUrl));
-    const first = yield* request(token);
-    if (!first.unauthorized) return first.body;
-    feedTokens.delete(environmentId);
-    if (attempt.reminted)
-      return yield* Effect.fail<PullError>("The Mac refused the feed credential");
-    attempt.reminted = true;
-    const second = yield* request(yield* mintFeedToken(profile, environmentId, baseUrl));
-    if (!second.unauthorized) return second.body;
-    feedTokens.delete(environmentId);
+    const initial = yield* profile.searchHostView;
+    if (initial.generation !== credentialGeneration || initial.departed) reconcileView(initial);
+    const stillMember = () =>
+      !initial.departed &&
+      (initial.isCurrent?.() ?? true) &&
+      initial.environments.some(
+        (peer) =>
+          peer.environmentId === environmentId &&
+          peer.endpoints.some((endpoint) => endpoint.url === baseUrl),
+      );
+    if (!stillMember()) return yield* Effect.fail("Fleet destination changed");
+    const lock = mintLocks.get(environmentId) ?? Semaphore.makeUnsafe(1);
+    mintLocks.set(environmentId, lock);
+    const acquire = lock.withPermits(1)(
+      Effect.gen(function* () {
+        if (!stillMember()) return yield* Effect.fail("Fleet membership changed");
+        const cached = feedTokens.get(environmentId);
+        if (cached !== undefined) {
+          if (!attempt.loggedCache) {
+            attempt.loggedCache = true;
+            yield* record({ stage: "feed-token", result: "cached" });
+          }
+          return cached;
+        }
+        if (attempt.reminted) return yield* Effect.fail("The Mac refused the feed credential");
+        const issued = yield* profile
+          .mintFeedCredential({ targetBaseUrl: baseUrl, expectedEnvironmentId: environmentId })
+          .pipe(
+            Effect.mapError((error): PullError =>
+              error._tag === "FeedPurposeUnsupported" ? error : error.message,
+            ),
+            Effect.tapError(() => record({ stage: "feed-token", result: "error" })),
+          );
+        attempt.reminted = true;
+        if (!stillMember()) return yield* Effect.fail("Fleet membership changed");
+        feedTokens.set(environmentId, issued.pairingCode);
+        yield* record({ stage: "feed-token", result: "ok" });
+        return issued.pairingCode;
+      }),
+    );
+    for (let pass = 0; pass < 2; pass++) {
+      const token = yield* acquire;
+      if (!stillMember()) return yield* Effect.fail("Fleet membership changed");
+      const response = yield* request(token);
+      if (!stillMember()) return yield* Effect.fail("Fleet membership changed");
+      if (!response.unauthorized) return response.body;
+      if (feedTokens.get(environmentId) === token) feedTokens.delete(environmentId);
+      yield* record({ stage: "feed-token", result: "rejected" });
+      if (attempt.reminted) break;
+    }
     return yield* Effect.fail<PullError>("The Mac refused the feed credential");
   });
+
+  const notifySettings: FleetServiceShape["notifySettings"] = Effect.fn(
+    "FleetService.notifySettings",
+  )(
+    function* ({ peer, sha }: { peer: MtalkPublishedEnvironment; sha: string | null }) {
+      if (Option.isNone(profileOption)) return;
+      const profile = profileOption.value;
+      const urls = yield* credentialSafeBaseUrls(peer);
+      const attempt = { reminted: false };
+      for (const [index, baseUrl] of urls.entries()) {
+        const result = yield* verifyAnswersAs(baseUrl, peer.environmentId, 2_000).pipe(
+          Effect.andThen(
+            withFeedToken(profile, peer.environmentId, baseUrl, attempt, (token) =>
+              requestWithBearer(
+                new URL(MTALK_FLEET_SETTINGS_POKE_ROUTE, baseUrl),
+                token,
+                Duration.seconds(4),
+                { sha },
+              ),
+            ),
+          ),
+          Effect.timeout("4 seconds"),
+          Effect.result,
+        );
+        if (Result.isSuccess(result)) {
+          workingBaseUrls.set(peer.environmentId, baseUrl);
+          yield* record({ stage: "settings-poke", result: "ok", attempt: index + 1 });
+          return;
+        }
+        if (workingBaseUrls.get(peer.environmentId) === baseUrl)
+          workingBaseUrls.delete(peer.environmentId);
+        yield* record({
+          stage: "settings-poke",
+          result: index + 1 < urls.length ? "fallback" : "error",
+          attempt: index + 1,
+        });
+      }
+    },
+    Effect.timeout("10 seconds"),
+    Effect.catch(() => record({ stage: "settings-poke", result: "skipped" })),
+  );
 
   const pullPages = Effect.fn("FleetService.pullPages")(function* (
     peer: MtalkPublishedEnvironment,
@@ -545,7 +669,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     const attempt = { reminted: false };
     yield* pullPages(peer, baseUrl, (url) =>
       withFeedToken(profile, peer.environmentId, baseUrl, attempt, (token) =>
-        getWithBearer(url, token, PEER_FETCH_TIMEOUT),
+        requestWithBearer(url, token, PEER_FETCH_TIMEOUT),
       ),
     );
   });
@@ -561,7 +685,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       .resolve(peer.environmentId)
       .pipe(Effect.mapError(() => FleetProfileService.FEED_PURPOSE_UNSUPPORTED_MESSAGE));
     yield* pullPages(peer, resolved.url, (url) =>
-      getWithBearer(url, resolved.token, PEER_FETCH_TIMEOUT).pipe(
+      requestWithBearer(url, resolved.token, PEER_FETCH_TIMEOUT).pipe(
         Effect.flatMap((response) =>
           response.unauthorized
             ? Effect.fail("The Mac refused this Mac's peer link; link it again")
@@ -620,7 +744,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
             peer.environmentId,
             baseUrl,
             { reminted: false },
-            (token) => getWithBearer(url, token, Duration.seconds(30)),
+            (token) => requestWithBearer(url, token, Duration.seconds(30)),
           );
           const reading = yield* decodeUsageReading(body).pipe(
             Effect.mapError(() => "Incompatible usage reading"),
@@ -646,58 +770,41 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     if (Option.isNone(profileOption)) return { syncedPeers: 0, failedPeers: 0 };
     const profile = profileOption.value;
     const view = yield* profile.searchHostView;
-    const hostId = view.searchHost?.environmentId ?? null;
-    if (hostId !== view.localEnvironmentId) {
-      // Only the search host keeps other Macs' rows. Wait until a sync has read
-      // search-host.json from this config repo, so an upgrade or repo switch never throws a
-      // mirror away before knowing who the host is.
-      if (view.searchHostKnown) {
-        const dropped = db.dropMirroredPeers();
-        for (const environmentId of [...feedTokens.keys(), ...workingBaseUrls.keys()]) {
-          if (environmentId === hostId) continue;
-          feedTokens.delete(environmentId);
-          workingBaseUrls.delete(environmentId);
-        }
-        if (dropped > 0) {
-          yield* Effect.logInfo(`[mtalk:fleet] not the search host; dropped ${dropped} mirrors`);
-        }
-      }
+    reconcileView(view);
+    if (view.departed || view.searchHost?.environmentId !== view.localEnvironmentId) {
       return { syncedPeers: 0, failedPeers: 0 };
     }
-
     const peers = view.environments.filter(
-      (environment) => environment.environmentId !== view.localEnvironmentId,
+      (peer) => peer.environmentId !== view.localEnvironmentId,
     );
-    if (view.fleetKnown) {
-      // A Mac that left the fleet is dropped from the mirror.
-      const fleetIds = new Set<string>(peers.map((peer) => peer.environmentId));
-      for (const environmentId of db.listMirroredPeerIds()) {
-        if (!fleetIds.has(environmentId)) {
-          db.dropPeer(environmentId);
-          feedTokens.delete(environmentId);
-          workingBaseUrls.delete(environmentId);
-        }
-      }
-    }
-
-    let syncedPeers = 0;
-    let failedPeers = 0;
-    for (const peer of peers) {
-      const result = yield* pullPeer(profile, peer).pipe(Effect.result);
-      if (Result.isSuccess(result)) {
-        syncedPeers += 1;
-      } else {
-        db.markPeerUnreachable(peer.environmentId, peer.label, result.failure);
-        failedPeers += 1;
-      }
-    }
-
+    const started = yield* Clock.currentTimeMillis;
+    const results = yield* Effect.forEach(
+      peers,
+      (peer) =>
+        pullPeer(profile, peer).pipe(
+          Effect.result,
+          Effect.map((result) => {
+            if (Result.isFailure(result))
+              db.markPeerUnreachable(peer.environmentId, peer.label, result.failure);
+            return Result.isSuccess(result);
+          }),
+        ),
+      { concurrency: 2 },
+    );
+    yield* reconcileMembership;
+    const syncedPeers = results.filter(Boolean).length;
+    const failedPeers = results.length - syncedPeers;
     db.enforceDiskBudget(config.maxMirrorBytes);
+    if (peers.length > 0)
+      yield* record({
+        stage: "mirror",
+        result: failedPeers ? "error" : "ok",
+        peers: peers.length,
+        failed: failedPeers,
+        elapsedMs: (yield* Clock.currentTimeMillis) - started,
+      });
     return { syncedPeers, failedPeers };
   }, syncLock.withPermits(1));
-
-  // A search host that just failed is not asked again for a while, so searches stay quick.
-  const hostBackoff = new Map<string, { readonly untilMs: number; readonly error: string }>();
 
   /** Asks the search host when this Mac is not it, over the same checks as a feed pull. */
   const askSearchHost = Effect.fn("FleetService.askSearchHost")(function* (
@@ -708,7 +815,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     const profile = profileOption.value;
     const view = yield* profile.searchHostView;
     const hostId = view.searchHost?.environmentId;
-    if (!hostId || hostId === view.localEnvironmentId) return null;
+    if (view.departed || !hostId || hostId === view.localEnvironmentId) return null;
     const environment = view.environments.find((entry) => entry.environmentId === hostId);
     const reach = {
       environmentId: hostId,
@@ -716,6 +823,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     };
     const unreachable = (error: string) => ({
       reach: { ...reach, reachable: false, error },
+      includes: () => false,
       body: null,
     });
 
@@ -729,15 +837,21 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
       }
       const baseUrls = yield* credentialSafeBaseUrls(environment);
       let lastError = "The search host did not answer";
-      for (const baseUrl of baseUrls) {
+      for (const [index, baseUrl] of baseUrls.entries()) {
         const url = new URL(route, baseUrl);
         url.search = params.toString();
-        const result = yield* verifyAnswersAs(baseUrl, hostId, HOST_QUERY_TIMEOUT_MS).pipe(
+        const remaining = HOST_QUERY_TIMEOUT_MS - ((yield* Clock.currentTimeMillis) - now);
+        const routeBudget = Math.max(1, Math.floor(remaining / (baseUrls.length - index)));
+        const result = yield* verifyAnswersAs(baseUrl, hostId, routeBudget).pipe(
           Effect.andThen(
             withFeedToken(profile, hostId, baseUrl, { reminted: false }, (token) =>
-              getWithBearer(url, token, HOST_QUERY_TIMEOUT),
+              requestWithBearer(url, token, HOST_QUERY_TIMEOUT),
             ),
           ),
+          Effect.timeoutOrElse({
+            duration: Duration.millis(routeBudget),
+            orElse: () => Effect.fail("Search host timed out"),
+          }),
           Effect.result,
         );
         if (Result.isSuccess(result)) {
@@ -747,16 +861,38 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
         if (typeof result.failure !== "string") return yield* Effect.fail(result.failure.message);
         lastError = result.failure;
         if (workingBaseUrls.get(hostId) === baseUrl) workingBaseUrls.delete(hostId);
+        if (index + 1 < baseUrls.length)
+          yield* record({ stage: "search", result: "fallback", attempt: index + 1 });
       }
       return yield* Effect.fail(lastError);
-    }).pipe(Effect.result);
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: HOST_QUERY_TIMEOUT,
+        orElse: () => Effect.fail("Search host timed out"),
+      }),
+      Effect.result,
+    );
 
     if (Result.isFailure(asked)) {
+      yield* record({
+        stage: "search",
+        result: asked.failure === "Search host timed out" ? "timeout" : "error",
+      });
       hostBackoff.set(hostId, { untilMs: now + HOST_BACKOFF_MS, error: asked.failure });
       return unreachable(asked.failure);
     }
     hostBackoff.delete(hostId);
-    return { reach: { ...reach, reachable: true, error: null }, body: asked.success };
+    const latest = yield* profile.searchHostView;
+    if (
+      latest.departed ||
+      latest.generation !== view.generation ||
+      latest.searchHost?.environmentId !== hostId
+    )
+      return null;
+    const members = new Set(latest.environments.map((peer) => peer.environmentId));
+    const includes = (id: EnvironmentId) => !latest.fleetKnown || members.has(id);
+    if (!includes(hostId)) return null;
+    return { reach: { ...reach, reachable: true, error: null }, body: asked.success, includes };
   });
 
   const syncNow: FleetServiceShape["syncNow"] = Effect.fn("FleetService.syncNow")(function* () {
@@ -777,6 +913,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     if (!db.hasIndexedPeer(environmentId)) {
       yield* indexLocalNow().pipe(Effect.ignore);
     }
+    yield* reconcileMembership;
     return {
       matches: db.search(input, environmentId),
       indexUpdatedAt: db.getIndexUpdatedAt(),
@@ -817,7 +954,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
           ? local.matches
           : mergeSearchMatches(
               local.matches,
-              hosted.value.matches,
+              hosted.value.matches.filter((match) => asked.includes(match.environmentId)),
               environmentId,
               Math.max(1, Math.min(input.limit ?? 30, 100)),
             ),
@@ -839,6 +976,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     const searchHost = Option.isSome(profileOption)
       ? (yield* profileOption.value.searchHostView).searchHost
       : null;
+    yield* reconcileMembership;
     const indexed = db.getStatus(environmentId, label);
     return {
       ...indexed,
@@ -898,6 +1036,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     if (!db.hasIndexedPeer(environmentId)) {
       yield* indexLocalNow().pipe(Effect.ignore);
     }
+    yield* reconcileMembership;
     return {
       defaultCloneRoot: yield* cloneRoot(),
       repos: db.listRepos(),
@@ -925,19 +1064,28 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
                 },
         };
       }
+      const { environmentId } = yield* getLocalIdentity;
       return {
         defaultCloneRoot: local.defaultCloneRoot,
         repos: mergeRepoCatalogs(
           local.repos,
-          hosted.value.repos,
-          (yield* getLocalIdentity).environmentId,
+          hosted.value.repos.flatMap((repo) => {
+            const presentOn = repo.presentOn.filter(
+              (presence) =>
+                presence.environmentId !== environmentId && asked.includes(presence.environmentId),
+            );
+            return presentOn.length || !repo.presentOn.length ? [{ ...repo, presentOn }] : [];
+          }),
+          environmentId,
         ),
         machines: [
           ...new Map(
-            [...(hosted.value.machines ?? []), ...(local.machines ?? [])].map((machine) => [
-              machine.environmentId,
-              machine,
-            ]),
+            [
+              ...(hosted.value.machines ?? []).filter((machine) =>
+                asked.includes(machine.environmentId),
+              ),
+              ...(local.machines ?? []),
+            ].map((machine) => [machine.environmentId, machine]),
           ).values(),
         ],
         searchHost: asked.reach,
@@ -1450,6 +1598,13 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
     },
   );
 
+  if (options.startBackgroundLoop !== false && Option.isSome(profileOption)) {
+    yield* profileOption.value.fleetChanges.pipe(
+      Stream.runForEach(() => reconcileMembership),
+      Effect.forkScoped,
+    );
+  }
+
   // Background periodic indexing + peer mirror pull loop.
   if (options.startBackgroundLoop !== false) {
     yield* Effect.gen(function* () {
@@ -1467,6 +1622,7 @@ export const make = Effect.fn("FleetService.make")(function* (options: FleetServ
   }
 
   return FleetService.of({
+    notifySettings,
     readPeerUsage,
     search,
     searchLocalIndex,

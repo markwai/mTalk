@@ -9,6 +9,7 @@ import {
   FleetExchangeError,
   listPublishedEnvironmentsInRepo,
   pickAutomaticSearchHost,
+  pickConfigRepo,
   pollGitHubDeviceFlow,
   refreshGitHubDeviceTokens,
   removeEnvironmentFromRepo,
@@ -230,6 +231,7 @@ describe("mTalk Remote Environments", () => {
           return jsonResponse({
             repositories: [
               {
+                id: 23,
                 name: "other-repo",
                 full_name: "alice/other-repo",
                 html_url: "https://github.com/alice/other-repo",
@@ -237,6 +239,7 @@ describe("mTalk Remote Environments", () => {
                 owner: { login: "alice" },
               },
               {
+                id: 24,
                 name: "mtalk-config",
                 full_name: "alice/mtalk-config",
                 html_url: "https://github.com/alice/mtalk-config",
@@ -333,6 +336,53 @@ describe("mTalk Remote Environments", () => {
       // Multi-route ordering prefers LAN -> Tailscale -> Cloudflare HTTPS.
       const ordered = sortPublishedEndpoints(discovered[0]!.endpoints);
       expect(ordered.map((e) => e.kind)).toEqual(["lan", "cloudflare"]);
+    });
+
+    it("requires a unique private default across pages and refuses a replacement with the same name", async () => {
+      const repository = (id: number, owner: string) => ({
+        id,
+        name: "mtalk-config",
+        owner: { login: owner },
+        full_name: owner + "/mtalk-config",
+        private: true,
+        html_url: "https://example.com/" + owner,
+      });
+      const paged: typeof fetch = async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname === "/user/installations")
+          return jsonResponse({ installations: [{ id: 1 }] });
+        if (url.searchParams.get("page") === "2")
+          return jsonResponse({ repositories: [repository(2, "bob")] });
+        return Response.json(
+          {
+            repositories: [repository(1, "alice"), { ...repository(3, "public"), private: false }],
+          },
+          { headers: { Link: '<https://api.github.com/next>; rel="next"' } },
+        );
+      };
+      const repos = await discoverInstalledConfigRepos("fake", paged);
+      expect(repos.map((repo) => repo.repositoryId)).toEqual([1, 2]);
+      expect(pickConfigRepo(repos, null)).toBeNull();
+      expect(pickConfigRepo(repos, { ...repos[0]!, repositoryId: 999 })).toBeNull();
+      const { repositoryId: _id, ...legacy } = repos[0]!;
+      expect(pickConfigRepo(repos, legacy)?.repositoryId).toBe(1);
+    });
+
+    it("blocks an ordinary HTTP LAN GitHub exchange before any request", async () => {
+      let requests = 0;
+      await expect(
+        exchangeGitHubTokenForRemotePairing(
+          {
+            targetBaseUrl: "http://192.168.1.99:4773",
+            githubAccessToken: "private-token",
+          },
+          async () => {
+            requests++;
+            return jsonResponse({});
+          },
+        ),
+      ).rejects.toMatchObject({ code: "unsafe_transport" });
+      expect(requests).toBe(0);
     });
 
     it("exchanges a GitHub token for a one-time remote pairing code", async () => {

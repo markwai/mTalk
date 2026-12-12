@@ -109,7 +109,10 @@ export class PeerLinks extends Context.Service<
   {
     /** Whether the Linked environments beta (Settings → Labs) is on here. */
     readonly enabled: Effect.Effect<boolean>;
-    readonly link: (input: PeerLinkCreateInput) => Effect.Effect<PeerLink, PeerLinkError>;
+    readonly link: (
+      input: PeerLinkCreateInput,
+      isCurrent?: () => boolean,
+    ) => Effect.Effect<PeerLink, PeerLinkError>;
     /**
      * Links like `link`, except that a machine whose link has not expired is
      * left as it is, with its pairing code unused. Of racing calls for one
@@ -560,6 +563,7 @@ const make = Effect.gen(function* () {
   const linkWith = Effect.fn("PeerLinks.link")(function* (
     input: PeerLinkCreateInput,
     keepLinked: boolean,
+    isCurrent?: () => boolean,
   ) {
     if (!(yield* enabled)) {
       return yield* new PeerLinkError({ reason: "disabled", message: LINKED_ENVIRONMENTS_OFF });
@@ -607,6 +611,13 @@ const make = Effect.gen(function* () {
           return yield* new PeerLinkError({
             reason: "incompatible",
             message: `${peer.label} runs a mTalk version that cannot keep a linked agent's limits. Update it, then link again.`,
+          });
+        }
+        // Check under the same lock as unlink. Removal either prevents sign-in or deletes the new row.
+        if (isCurrent && !isCurrent()) {
+          return yield* new PeerLinkError({
+            reason: "pairing_rejected",
+            message: "The fleet changed while linking.",
           });
         }
         const issued = yield* signIn(
@@ -677,8 +688,8 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const link: PeerLinks["Service"]["link"] = (input) =>
-    linkWith(input, false).pipe(Effect.map((result) => result.link));
+  const link: PeerLinks["Service"]["link"] = (input, isCurrent) =>
+    linkWith(input, false, isCurrent).pipe(Effect.map((result) => result.link));
   const linkUnlessLinked: PeerLinks["Service"]["linkUnlessLinked"] = (input) =>
     linkWith(input, true);
 
@@ -787,7 +798,7 @@ const make = Effect.gen(function* () {
                 AND linked_at = ${DateTime.formatIso(linkedAt)}
               RETURNING secret_name, urls_json
             `
-      ).pipe(Effect.catch(failStorage));
+      ).pipe(Effect.catch(failStorage), linkLock(environmentId).withPermit);
       let endedThere = false;
       for (const row of deleted) {
         // Unreadable only skips the revocation; the secret is still removed below.

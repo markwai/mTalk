@@ -8,7 +8,6 @@ import {
   DEFAULT_SERVER_SETTINGS,
   FLEET_SERVER_SETTING_ENTRY_KEYS,
   FleetSettingsError,
-  MTALK_FLEET_SETTINGS_POKE_ROUTE,
   type FleetServerSettingEntryKey,
   type FleetSettingEntry,
   type FleetSettingKeyState,
@@ -39,7 +38,8 @@ import {
   resolveSelectionDriver,
   sameFleetJsonValue,
 } from "@t3tools/shared/mtalk/fleetSettings";
-import { isRedirectResponse, sortPublishedEndpoints } from "@t3tools/shared/mtalk/githubApp";
+import * as FleetDiagnostics from "../FleetDiagnostics.ts";
+import * as FleetService from "../fleet/FleetService.ts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -64,17 +64,16 @@ import {
   readFleetSettingsFile,
   saveFleetSettingsFile,
   type FleetSettingsFileRead,
-  type FleetSettingsFileWriteResult,
   type FleetSettingsRepo,
 } from "./fleetSettingsFile.ts";
 
 const LOCAL_STATE_FILENAME = "mtalk-fleet-settings.json";
 const DEFAULT_FLUSH_DEBOUNCE_MS = 2_500;
-const PEER_POKE_TIMEOUT_MS = 4_000;
 
 interface PersistedFleetSettingsState {
   readonly version: 1;
   readonly repoFullName: string | null;
+  readonly repositoryId: number | null;
   readonly joinedRepoFullName: string | null;
   readonly remoteSha: string | null;
   readonly lastSyncedAt: string | null;
@@ -104,6 +103,7 @@ function emptyPersistedState(): PersistedFleetSettingsState {
   return {
     version: 1,
     repoFullName: null,
+    repositoryId: null,
     joinedRepoFullName: null,
     remoteSha: null,
     lastSyncedAt: null,
@@ -165,6 +165,7 @@ function readLocalStateSync(filePath: string): PersistedFleetSettingsState {
       : [];
     return {
       version: 1,
+      repositoryId: typeof raw.repositoryId === "number" ? raw.repositoryId : null,
       repoFullName: typeof raw.repoFullName === "string" ? raw.repoFullName : null,
       joinedRepoFullName:
         typeof raw.joinedRepoFullName === "string" ? raw.joinedRepoFullName : null,
@@ -194,34 +195,9 @@ function writeLocalStateAtomicallySync(
   NodeFS.renameSync(tmpPath, filePath);
 }
 
-async function postPeerPoke(url: string, token: string, sha: string | null): Promise<boolean> {
-  // @effect-diagnostics-next-line globalFetch:off -- Peer poke uses manual-redirect fetch with short AbortSignal timeout.
-  const response = await fetch(`${url.replace(/\/+$/, "")}${MTALK_FLEET_SETTINGS_POKE_ROUTE}`, {
-    method: "POST",
-    redirect: "manual",
-    headers: {
-      authorization: `Bearer ${token}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ sha }),
-    signal: AbortSignal.timeout(PEER_POKE_TIMEOUT_MS),
-  });
-  return !isRedirectResponse(response) && response.ok;
-}
-
 export interface FleetSettingsServiceDeps {
   readonly readRemoteFile?: (repo: FleetSettingsRepo) => Promise<FleetSettingsFileRead>;
-  readonly saveRemoteFile?: (
-    repo: FleetSettingsRepo,
-    pending: Readonly<Record<string, FleetSettingEntry>>,
-    options?: {
-      readonly seedOnlyIfMissing?: boolean;
-      readonly beforeWrite?: () => Promise<boolean>;
-      readonly filterPendingBeforeWrite?: (
-        currentPending: Readonly<Record<string, FleetSettingEntry>>,
-      ) => Promise<Readonly<Record<string, FleetSettingEntry>> | null>;
-    },
-  ) => Promise<FleetSettingsFileWriteResult>;
+  readonly saveRemoteFile?: typeof saveFleetSettingsFile;
   readonly pokePeer?: (input: {
     readonly peer: MtalkPublishedEnvironment;
     readonly sha: string | null;
@@ -258,6 +234,8 @@ export class FleetSettingsService extends Context.Service<
 export const make = Effect.fn("FleetSettingsService.make")(function* (
   deps: FleetSettingsServiceDeps = {},
 ) {
+  const record = yield* FleetDiagnostics.recorder;
+  const fleet = yield* Effect.serviceOption(FleetService.FleetService);
   const serverConfigOpt = yield* Effect.serviceOption(ServerConfig.ServerConfig);
   const fsOpt = yield* Effect.serviceOption(FileSystem.FileSystem);
   const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
@@ -370,9 +348,13 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
           }),
       }).pipe(
         Effect.catch((error) =>
-          Effect.logWarning("failed to write mtalk-fleet-settings.json", {
-            message: error.message,
-          }),
+          record({ stage: "settings-local", result: "error" }).pipe(
+            Effect.andThen(
+              Effect.logWarning("failed to write mtalk-fleet-settings.json", {
+                message: error.message,
+              }),
+            ),
+          ),
         ),
       );
     }
@@ -515,6 +497,8 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       const combinedPatch: Record<string, unknown> = {};
       const nextAppliedValues = { ...state.appliedFromFleetValues };
       let appliedChanged = false;
+      let applied = 0;
+      let failed = 0;
       let intervened = false;
 
       const patchKeysRaced = (
@@ -578,6 +562,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
             }
             nextAppliedValues[item.entryKey] = item.decodedValue;
             appliedChanged = true;
+            applied++;
           }
         } else {
           for (const item of individualPatches) {
@@ -590,7 +575,9 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
             if (Exit.isSuccess(singleExit)) {
               nextAppliedValues[item.entryKey] = item.decodedValue;
               appliedChanged = true;
+              applied++;
             } else {
+              failed++;
               yield* Effect.logWarning("skipped fleet setting entry on apply", {
                 entryKey: item.entryKey,
               });
@@ -604,6 +591,14 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         yield* persistLocalState({
           ...latestState,
           appliedFromFleetValues: nextAppliedValues,
+        });
+      }
+      if (applied || failed || intervened) {
+        yield* record({
+          stage: "settings-apply",
+          result: failed ? "error" : intervened ? "stale" : "ok",
+          applied,
+          failed,
         });
       }
       return { intervened };
@@ -622,28 +617,6 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     return yield* stateLock.withPermits(1)(applyEntriesToLocalLocked(items, guard));
   });
 
-  const defaultPokePeer = Effect.fn("FleetSettingsService.pokePeer")(function* (input: {
-    readonly peer: MtalkPublishedEnvironment;
-    readonly sha: string | null;
-  }) {
-    if (Option.isNone(profileOpt)) return;
-    const endpoints = sortPublishedEndpoints(input.peer.endpoints);
-    for (const endpoint of endpoints) {
-      const cred = yield* profileOpt.value
-        .mintFeedCredential({
-          targetBaseUrl: endpoint.url,
-          expectedEnvironmentId: input.peer.environmentId,
-        })
-        .pipe(Effect.option);
-      if (Option.isNone(cred)) continue;
-      const ok = yield* Effect.tryPromise({
-        try: () => postPeerPoke(endpoint.url, cred.value.pairingCode, input.sha),
-        catch: () => false,
-      });
-      if (ok) return;
-    }
-  });
-
   const pokePeersInBackground = (
     ctx: FleetProfileService.FleetSettingsAuthContext,
     sha: string | null,
@@ -652,7 +625,8 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       (env) => env.environmentId !== ctx.localEnvironmentId && env.endpoints.length > 0,
     );
     if (peers.length === 0) return Effect.void;
-    const pokeOne = deps.pokePeer ?? defaultPokePeer;
+    const pokeOne = deps.pokePeer ?? Option.getOrNull(fleet)?.notifySettings;
+    if (!pokeOne) return Effect.void;
     return Effect.forEach(peers, (peer) => pokeOne({ peer, sha }).pipe(Effect.ignore), {
       concurrency: 4,
       discard: true,
@@ -683,6 +657,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
               yield* persistLocalState({
                 ...state,
                 repoFullName: null,
+                repositoryId: null,
                 joinedRepoFullName: null,
                 remoteSha: null,
                 remoteServerEntries: {},
@@ -694,13 +669,18 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
             return false;
           }
 
-          if (state.repoFullName !== null && state.repoFullName !== ctx.configRepo.fullName) {
+          if (
+            state.repoFullName !== null &&
+            (state.repoFullName !== ctx.configRepo.fullName ||
+              (state.repositoryId !== null && state.repositoryId !== ctx.configRepo.repositoryId))
+          ) {
             // Repo switched: clear remote cache & pending queue while keeping appliedFromFleetValues
             // so the old repo's materialized values are not misclassified as local customizations.
             yield* cancelScheduledFlush();
             yield* persistLocalState({
               ...state,
               repoFullName: ctx.configRepo.fullName,
+              repositoryId: ctx.configRepo.repositoryId ?? null,
               joinedRepoFullName: null,
               remoteSha: null,
               lastSyncedAt: null,
@@ -787,7 +767,13 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
   const makeBeforeWriteFence =
     (ctx: FleetProfileService.FleetSettingsAuthContext): (() => Promise<boolean>) =>
     () =>
-      runPromise(checkFence(ctx));
+      runPromise(
+        Effect.gen(function* () {
+          if (!(yield* checkFence(ctx))) return false;
+          const validate = Option.getOrNull(profileOpt)?.validateSettingsAccess;
+          return validate ? yield* validate(ctx) : true;
+        }),
+      );
 
   const makeFilterSeedBeforeWrite =
     (
@@ -844,6 +830,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
 
   const flushPendingNetwork = Effect.fn("FleetSettingsService.flushPendingNetwork")(function* (
     ctx: FleetProfileService.FleetSettingsAuthContext,
+    initialRead?: FleetSettingsFileRead,
   ): Effect.fn.Return<FlushOutcome> {
     if (!ctx.accessToken || !ctx.configRepo) return { status: "noop" };
     const [state, pullStartSeq, pullStartKeyRevs] = yield* Effect.all([
@@ -867,6 +854,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     const writeResult = yield* Effect.tryPromise({
       try: () =>
         saveRemote(repo, pendingEntries, {
+          ...(initialRead ? { initialRead } : {}),
           beforeWrite: makeBeforeWriteFence(ctx),
           filterPendingBeforeWrite: makeFilterPendingBeforeWrite(ctx),
         }),
@@ -874,10 +862,12 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     }).pipe(Effect.result);
 
     if (writeResult._tag === "Failure") {
+      yield* record({ stage: "settings-write", result: "error", pending: flushedTimestamps.size });
       yield* Ref.set(lastErrorRef, `Could not push fleet settings: ${writeResult.failure}`);
       return { status: "error" };
     }
     if (writeResult.success.status === "aborted-fence" || !(yield* checkFence(ctx))) {
+      yield* record({ stage: "settings-write", result: "stale", pending: flushedTimestamps.size });
       return { status: "fenced" };
     }
     if (writeResult.success.status !== "saved") return { status: "noop" };
@@ -897,6 +887,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         yield* persistLocalState({
           ...latestState,
           repoFullName: ctx.configRepo!.fullName,
+          repositoryId: ctx.configRepo!.repositoryId ?? null,
           lastSyncedAt: nowIso,
           remoteServerEntries: saved.doc.server,
           pendingWrites: remainingPending,
@@ -918,7 +909,12 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       }
     }
 
-    if (saved.written) {
+    yield* record({
+      stage: "settings-write",
+      result: saved.written ? "ok" : "unchanged",
+      pending: Object.keys((yield* Ref.get(stateRef)).pendingWrites).length,
+    });
+    if (saved.written && (yield* checkFence(ctx))) {
       yield* pokePeersInBackground(ctx, saved.sha);
     }
     return { status: "saved", sha: saved.sha, server: saved.doc.server };
@@ -990,6 +986,11 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
 
         if (seedResult._tag === "Failure") {
           seedErrored = true;
+          yield* record({
+            stage: "settings-write",
+            result: "error",
+            pending: Object.keys(plan.seedToRemote).length,
+          });
           yield* Ref.set(lastErrorRef, `Could not seed fleet settings: ${seedResult.failure}`);
         } else if (seedResult.success.status === "aborted-fence") {
           return { ok: false };
@@ -1024,6 +1025,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
           yield* persistLocalState({
             ...latest,
             repoFullName: ctx.configRepo!.fullName,
+            repositoryId: ctx.configRepo!.repositoryId ?? null,
             // Only mark joined when a remote file actually exists or was successfully seeded.
             joinedRepoFullName: markJoined ? ctx.configRepo!.fullName : latest.joinedRepoFullName,
             remoteSha: nextRemoteSha,
@@ -1056,8 +1058,18 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       return yield* buildSnapshot();
     }
 
+    const validate = Option.getOrNull(profileOpt)?.validateSettingsAccess;
+    if (validate) {
+      const verified = yield* validate(ctx).pipe(Effect.result);
+      if (verified._tag === "Failure") {
+        yield* Ref.set(lastErrorRef, verified.failure.message);
+        return yield* buildSnapshot();
+      }
+      if (!verified.success) return yield* buildSnapshot();
+    }
     const rawRead = yield* readRawPersisted();
     if (rawRead.status === "error") {
+      yield* record({ stage: "settings-local", result: "paused" });
       yield* Ref.set(pausedReasonRef, `Paused: settings.json is unreadable (${rawRead.reason}).`);
       return yield* buildSnapshot();
     }
@@ -1079,15 +1091,22 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     }).pipe(Effect.result);
 
     if (remoteRead._tag === "Failure") {
+      yield* record({ stage: "settings-read", result: "error" });
       yield* Ref.set(lastErrorRef, `Could not read fleet-settings.json: ${remoteRead.failure}`);
       return yield* buildSnapshot();
     }
     if (!(yield* checkFence(ctx))) return yield* buildSnapshot();
 
     const state = yield* Ref.get(stateRef);
+    yield* record({
+      stage: "settings-read",
+      result: "ok",
+      pending: Object.keys(state.pendingWrites).length,
+    });
     if (state.joinedRepoFullName !== ctx.configRepo.fullName) {
       const joinResult = yield* runJoinFlowNetwork(ctx, remoteRead.success, rawRead, pullGuard);
       if (joinResult.ok) {
+        yield* record({ stage: "settings-read", result: "joined" });
         yield* Ref.set(lastErrorRef, null);
       }
       return yield* buildSnapshot();
@@ -1098,7 +1117,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
     let hadError = false;
 
     if (Object.keys(state.pendingWrites).length > 0) {
-      const flushOutcome = yield* flushPendingNetwork(ctx);
+      const flushOutcome = yield* flushPendingNetwork(ctx, remoteRead.success);
       if (flushOutcome.status === "fenced") {
         return yield* buildSnapshot();
       }
@@ -1122,6 +1141,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         yield* persistLocalState({
           ...latest,
           repoFullName: ctx.configRepo!.fullName,
+          repositoryId: ctx.configRepo!.repositoryId ?? null,
           // Keep previous remoteSha if a concurrent local edit raced the apply so pokes re-run cleanly.
           remoteSha: reconcileResult.intervened ? latest.remoteSha : effectiveSha,
           lastSyncedAt: nowIso,
@@ -1248,6 +1268,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
           yield* persistLocalState({
             ...state,
             repoFullName: ctx.configRepo!.fullName,
+            repositoryId: ctx.configRepo!.repositoryId ?? null,
             appliedFromFleetValues: nextAppliedValues,
             pendingWrites: nextPending,
             joinConflicts: nextConflicts,
@@ -1258,6 +1279,11 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
 
       yield* buildSnapshot();
       if (!shouldSchedule) return;
+      yield* record({
+        stage: "settings-local",
+        result: "queued",
+        pending: Object.keys((yield* Ref.get(stateRef)).pendingWrites).length,
+      });
       yield* scheduleDebouncedFlush();
     },
   );
@@ -1282,7 +1308,7 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
       Stream.runForEach(() =>
         networkSemaphore
           .withPermits(1)(syncNowNetwork())
-          .pipe(Effect.ignoreCause({ log: true }), Effect.asVoid),
+          .pipe(Effect.ignoreCause({ log: true })),
       ),
       Effect.forkIn(bgScope),
     );
@@ -1296,6 +1322,15 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         Effect.gen(function* () {
           const wasSuspended = yield* Ref.getAndSet(wasSuspendedRef, power.suspended);
           if (wasSuspended && !power.suspended) {
+            yield* record({
+              stage: "settings-wake",
+              result: "retry",
+              pending: Object.keys((yield* Ref.get(stateRef)).pendingWrites).length,
+            });
+            const state = yield* getReadOnlyAuthState();
+            if (state?.fleetConnected && !state.writable && Option.isSome(profileOpt)) {
+              yield* profileOpt.value.syncNow().pipe(Effect.ignore);
+            }
             yield* networkSemaphore
               .withPermits(1)(syncNowNetwork())
               .pipe(Effect.ignoreCause({ log: true }), Effect.asVoid);
@@ -1480,7 +1515,10 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
   )(function* (input) {
     if (devServerBlocked) return;
     const state = yield* Ref.get(stateRef);
-    if (input.sha && state.remoteSha === input.sha) return;
+    if (input.sha && state.remoteSha === input.sha) {
+      yield* record({ stage: "settings-poke", result: "unchanged" });
+      return;
+    }
 
     // Atomically claim the poke worker and loop until no newer poke arrived during the pull.
     const shouldStart = yield* Ref.modify(pokeStateRef, (current) => {
@@ -1501,7 +1539,11 @@ export const make = Effect.fn("FleetSettingsService.make")(function* (
         yield* networkSemaphore.withPermits(1)(
           Effect.gen(function* () {
             const latest = yield* Ref.get(stateRef);
-            if (nextSha && latest.remoteSha === nextSha) return;
+            if (nextSha && latest.remoteSha === nextSha) {
+              yield* record({ stage: "settings-poke", result: "unchanged" });
+              return;
+            }
+            yield* record({ stage: "settings-poke", result: "queued" });
             yield* syncNowNetwork();
           }),
         );

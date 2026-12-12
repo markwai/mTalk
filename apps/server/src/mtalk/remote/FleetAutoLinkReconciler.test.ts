@@ -119,28 +119,14 @@ const runReconcile = Effect.fn("test.FleetAutoLinkReconciler.run")(function* (
   });
 
   const profileLayer = Layer.mock(FleetProfileService.FleetProfileService)({
-    status: () =>
-      Effect.succeed({
-        signedIn: options.signedIn ?? true,
-        githubClientId: "Iv23test",
-        githubAppSlug: null,
-        ownerGithubId: 1,
-        ownerLogin: "mark",
-        configRepo: {
-          owner: "mark",
-          repo: "mtalk-config",
-          fullName: "mark/mtalk-config",
-          htmlUrl: "https://github.com/mark/mtalk-config",
-          isPrivate: true,
-        },
-        availableRepos: [],
-        requireDeviceApproval: false,
-        lastSyncedAt: "2026-12-08T00:00:00.000Z",
-        lastSyncError: null,
-        localEnvironmentId: selfId,
-        environments: options.environments,
-        removedFromFleet: options.removedFromFleet ?? false,
-      }),
+    searchHostView: Effect.succeed({
+      localEnvironmentId: selfId,
+      environments: options.environments,
+      fleetKnown: options.signedIn ?? true,
+      departed: options.removedFromFleet ?? false,
+      searchHost: null,
+      searchHostKnown: false,
+    }),
     fleetChanges: Stream.empty,
     reportAutoLinkStatuses: (statuses) =>
       Effect.sync(() => {

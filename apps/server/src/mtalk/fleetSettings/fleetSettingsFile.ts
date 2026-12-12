@@ -123,6 +123,7 @@ export async function saveFleetSettingsFile(
   pending: Readonly<Record<string, FleetSettingEntry>>,
   options?: {
     readonly seedOnlyIfMissing?: boolean;
+    readonly initialRead?: FleetSettingsFileRead;
     readonly beforeWrite?: () => Promise<boolean>;
     /** Revalidates which pending entries are still eligible (e.g. not overridden) before each PUT. */
     readonly filterPendingBeforeWrite?: (
@@ -132,7 +133,10 @@ export async function saveFleetSettingsFile(
   fetchImpl: typeof fetch = fetch,
 ): Promise<FleetSettingsFileWriteResult> {
   for (let attempt = 0; attempt < MAX_WRITE_ATTEMPTS; attempt += 1) {
-    const current = await readFleetSettingsFile(repo, fetchImpl);
+    const current =
+      attempt === 0 && options?.initialRead
+        ? options.initialRead
+        : await readFleetSettingsFile(repo, fetchImpl);
     if (options?.seedOnlyIfMissing && current.exists) {
       return { status: "raced-with-existing", existing: current };
     }

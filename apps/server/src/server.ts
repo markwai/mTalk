@@ -219,6 +219,7 @@ import * as CloudHttp from "./cloud/http.ts";
 import * as GuestHttp from "./guest/http.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
 import * as FleetFeedHttp from "./mtalk/fleet/FleetFeedHttp.ts";
+import * as FleetDiagnostics from "./mtalk/FleetDiagnostics.ts";
 import * as FleetService from "./mtalk/fleet/FleetService.ts";
 import * as FleetSettingsService from "./mtalk/fleetSettings/FleetSettingsService.ts";
 import * as CloudflareTunnelService from "./mtalk/remote/CloudflareTunnelService.ts";
@@ -1040,13 +1041,14 @@ const layerMakeRoutes = Layer.mergeAll(
         Layer.mergeAll(
           // The search host, fleet settings sync, and auto-link reconciler read peers and credentials from the fleet profile.
           Layer.mergeAll(
-            FleetService.layer,
             FleetAutoLinkReconciler.layer,
             FleetSettingsService.layer.pipe(Layer.provide(layerHostPowerMonitor)),
           ).pipe(
+            Layer.provideMerge(FleetService.layer),
             Layer.provideMerge(
               FleetProfileService.layer.pipe(Layer.provideMerge(CloudflareTunnelService.layer)),
             ),
+            Layer.provideMerge(FleetDiagnostics.layer),
           ),
           WorkstreamOrganizer.layer.pipe(
             Layer.provide(

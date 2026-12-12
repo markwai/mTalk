@@ -1,3 +1,4 @@
+import { carriesLinkCredentials } from "@t3tools/shared/hostClassification";
 import { useAtomValue } from "@effect/atom-react";
 import { needsFleetConnection } from "@t3tools/client-runtime/mtalk/usage/fleet";
 import { FleetUsage } from "./usage/FleetUsage";
@@ -285,7 +286,13 @@ export function RemoteFleetPanel() {
   if (!primaryEnvironmentId) return null;
 
   const remoteDiscovered = profile?.environments ?? [];
-  const step1Done = Boolean(profile?.signedIn && profile?.configRepo);
+  const selectedRepo = profile?.availableRepos.find(
+    (repo) =>
+      repo.isPrivate &&
+      repo.fullName === profile.configRepo?.fullName &&
+      repo.repositoryId === profile.configRepo.repositoryId,
+  );
+  const step1Done = Boolean(profile?.signedIn && selectedRepo);
   const step2Done = Boolean(tunnel?.configured && tunnel?.enabled);
   const allSetupDone = step1Done && step2Done;
   const hasBakedClientId = Boolean(profile?.githubClientId?.trim());
@@ -397,11 +404,19 @@ export function RemoteFleetPanel() {
       if (res._tag === "Success") {
         setProfile(res.value);
         refreshSharedProfile();
-        toastManager.add({
-          type: "success",
-          title: gt`Fleet synced with GitHub`,
-          description: res.value.configRepo?.fullName ?? undefined,
-        });
+        if (res.value.lastSyncError) {
+          toastManager.add({
+            type: "error",
+            title: gt`Sync failed`,
+            description: res.value.lastSyncError,
+          });
+        } else {
+          toastManager.add({
+            type: "success",
+            title: gt`Fleet synced with GitHub`,
+            description: res.value.configRepo?.fullName ?? undefined,
+          });
+        }
       } else {
         failCommand(res.cause);
       }
@@ -412,7 +427,6 @@ export function RemoteFleetPanel() {
         description: err instanceof Error ? err.message : String(err),
       });
     }
-
     setSyncBusy(false);
   };
 
@@ -521,6 +535,7 @@ export function RemoteFleetPanel() {
     if (res._tag === "Success") {
       setProfile(res.value);
       toastManager.add({ type: "success", title: gt`Selected config repository` });
+      await handleSyncNow();
     }
   };
 
@@ -529,7 +544,9 @@ export function RemoteFleetPanel() {
   ): Promise<{ readonly ok: boolean; readonly error: string | null }> => {
     if (!needsFleetConnection(env.environmentId, connectedEnvironments))
       return { ok: true, error: null };
-    const ordered = sortPublishedEndpoints(env.endpoints);
+    const ordered = sortPublishedEndpoints(env.endpoints).filter((endpoint) =>
+      carriesLinkCredentials(endpoint.url),
+    );
     let lastError: string | null = null;
     for (const ep of ordered) {
       const minted = await mintRemotePairing({
@@ -800,7 +817,7 @@ export function RemoteFleetPanel() {
                   </div>
                 )}
               </div>
-            ) : !profile.configRepo ? (
+            ) : profile.availableRepos.length === 0 ? (
               <div className="space-y-2 pl-7">
                 <p className="text-xs text-warning">
                   <T>
@@ -839,21 +856,29 @@ export function RemoteFleetPanel() {
                   </Button>
                 </div>
               </div>
-            ) : profile.availableRepos.length > 1 ? (
+            ) : profile.availableRepos.length > 1 || !selectedRepo ? (
               <div className="flex items-center gap-2 pl-7 text-xs">
                 <span className="text-muted-foreground">
                   <T>Repository:</T>
                 </span>
                 <select
                   className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground"
-                  value={profile.configRepo.fullName}
+                  disabled={syncBusy}
+                  value={selectedRepo?.fullName ?? ""}
                   onChange={(e) => void handleSelectRepo(e.target.value)}
                 >
-                  {profile.availableRepos.map((repo) => (
-                    <option key={repo.fullName} value={repo.fullName}>
-                      {repo.fullName}
+                  {!selectedRepo && (
+                    <option disabled value="">
+                      {gt`Select`}
                     </option>
-                  ))}
+                  )}
+                  {profile.availableRepos
+                    .filter((repo) => repo.isPrivate)
+                    .map((repo) => (
+                      <option key={repo.fullName} value={repo.fullName}>
+                        {repo.fullName}
+                      </option>
+                    ))}
                 </select>
               </div>
             ) : null}

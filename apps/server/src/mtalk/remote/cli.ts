@@ -4,7 +4,7 @@ import * as NodeOS from "node:os";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Path helpers for ~/.mtalk state dir.
 import * as NodePath from "node:path";
 
-import { EnvironmentId, MtalkRemoteError } from "@t3tools/contracts";
+import { EnvironmentId, MtalkRemoteError, type MtalkConfigRepoRef } from "@t3tools/contracts";
 import {
   buildCreateConfigRepoUrl,
   buildGitHubAppInstallUrl,
@@ -14,6 +14,8 @@ import {
   fetchGitHubUser,
   listPublishedEnvironmentsInRepo,
   pollGitHubDeviceFlow,
+  pickConfigRepo,
+  verifyConfigRepo,
   refreshGitHubDeviceTokens,
   removeEnvironmentFromRepo,
   startGitHubDeviceFlow,
@@ -273,7 +275,9 @@ const profileLoginCommand = Command.make("login", {
       const stateDir = yield* resolveStateDirFromFlag(flags.baseDir);
       const env = yield* HostProcess.Environment;
       const profilePath = NodePath.join(stateDir, "mtalk-profile.json");
-      const existing = readJsonFileSync<Record<string, unknown>>(profilePath, {});
+      const existing = readJsonFileSync<
+        Record<string, unknown> & { configRepo?: MtalkConfigRepoRef | null }
+      >(profilePath, {});
       const clientId =
         Option.getOrUndefined(flags.clientId)?.trim() ||
         env.MTALK_GITHUB_CLIENT_ID?.trim() ||
@@ -336,10 +340,14 @@ const profileLoginCommand = Command.make("login", {
       const authTokens = tokens;
       const user = yield* tryRemote(() => fetchGitHubUser(authTokens.accessToken));
       const repos = yield* tryRemote(() => discoverInstalledConfigRepos(authTokens.accessToken));
-      const selectedRepo =
-        repos.find((r) => r.repo.toLowerCase() === DEFAULT_MTALK_CONFIG_REPO_NAME) ??
-        repos[0] ??
-        null;
+      const previous = existing.ownerGithubId === user.id ? (existing.configRepo ?? null) : null;
+      const selectedRepo = pickConfigRepo(repos, previous);
+      if (!selectedRepo && previous) {
+        yield* Console.error(
+          "Cannot verify the previous private fleet repository. Restore access or choose a repository in Settings.",
+        );
+        return;
+      }
 
       NodeFS.mkdirSync(stateDir, { recursive: true });
       writeSecretJsonSync(stateDir, MTALK_GITHUB_AUTH_SECRET_NAME, authTokens);
@@ -403,7 +411,7 @@ const profileLoginCommand = Command.make("login", {
         : [];
 
       writeJsonFileSync(profilePath, {
-        ...existing,
+        ...(existing.ownerGithubId === user.id ? existing : {}),
         githubClientId: clientId,
         githubAppSlug: appSlug,
         ownerGithubId: user.id,
@@ -484,7 +492,7 @@ const profileRemoveCommand = Command.make("remove", {
       const profilePath = NodePath.join(stateDir, "mtalk-profile.json");
       const raw = readJsonFileSync<{
         githubClientId?: string | null;
-        configRepo?: { owner?: string; repo?: string; fullName?: string } | null;
+        configRepo?: MtalkConfigRepoRef | null;
         environments?: ReadonlyArray<{ environmentId: string; label?: string }>;
       } | null>(profilePath, null);
       if (!raw?.configRepo?.owner || !raw.configRepo.repo) {
@@ -511,6 +519,7 @@ const profileRemoveCommand = Command.make("remove", {
         return;
       }
       const nowIso = DateTime.formatIso(yield* DateTime.now);
+      const configRepo = yield* tryRemote(() => verifyConfigRepo(accessToken, raw.configRepo!));
       const targetEntry = raw.environments?.find((entry) => entry.environmentId === targetEnvId);
       const label =
         targetEntry?.label ??
@@ -531,6 +540,7 @@ const profileRemoveCommand = Command.make("remove", {
       );
       writeJsonFileSync(profilePath, {
         ...raw,
+        configRepo,
         removedFromFleet:
           targetEnvId === localEnvId
             ? true
@@ -558,7 +568,7 @@ const profileJoinCommand = Command.make("join", {
         githubClientId?: string | null;
         ownerGithubId?: number | null;
         ownerLogin?: string | null;
-        configRepo?: { owner?: string; repo?: string; fullName?: string } | null;
+        configRepo?: MtalkConfigRepoRef | null;
       } | null>(profilePath, null);
       if (!raw?.configRepo?.owner || !raw.configRepo.repo) {
         yield* Console.error("Not signed in to a GitHub fleet config repository.");
@@ -582,6 +592,7 @@ const profileJoinCommand = Command.make("join", {
         );
         return;
       }
+      const configRepo = yield* tryRemote(() => verifyConfigRepo(accessToken, raw.configRepo!));
       yield* tryRemote(() =>
         clearRemovalMarkerInRepo({
           accessToken,
@@ -592,6 +603,7 @@ const profileJoinCommand = Command.make("join", {
       );
       writeJsonFileSync(profilePath, {
         ...raw,
+        configRepo,
         removedFromFleet: false,
       });
       yield* Console.log(
@@ -612,7 +624,7 @@ const profileLogoutCommand = Command.make("logout", {
       const raw = readJsonFileSync<{
         githubClientId?: string | null;
         removedFromFleet?: boolean;
-        configRepo?: { owner?: string; repo?: string } | null;
+        configRepo?: MtalkConfigRepoRef | null;
       } | null>(profilePath, null);
       const envIdPath = NodePath.join(stateDir, "environment-id");
       const localEnvId = NodeFS.existsSync(envIdPath)
@@ -625,8 +637,9 @@ const profileLogoutCommand = Command.make("logout", {
         ).pipe(Effect.orElseSucceed(() => null));
         if (accessToken) {
           const nowIso = DateTime.formatIso(yield* DateTime.now);
-          yield* tryRemote(() =>
-            removeEnvironmentFromRepo({
+          yield* tryRemote(async () => {
+            await verifyConfigRepo(accessToken, raw.configRepo!);
+            await removeEnvironmentFromRepo({
               accessToken,
               owner: raw.configRepo!.owner!,
               repo: raw.configRepo!.repo!,
@@ -637,8 +650,8 @@ const profileLogoutCommand = Command.make("logout", {
                 removedAt: nowIso,
                 removedBy: localEnvId,
               },
-            }),
-          ).pipe(Effect.ignore);
+            });
+          }).pipe(Effect.ignore);
         }
       }
       removeSecretFileSync(stateDir, MTALK_GITHUB_AUTH_SECRET_NAME);

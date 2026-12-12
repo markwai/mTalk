@@ -3,11 +3,13 @@ import { expect, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  PeerLinkError,
   ServerConfigStreamEvent,
   type UsageHostChoice,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
+import * as Queue from "effect/Queue";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -21,6 +23,10 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { afterEach, vi } from "vite-plus/test";
+import * as FleetDiagnostics from "../FleetDiagnostics.ts";
+import * as FleetSettings from "../fleetSettings/FleetSettingsService.ts";
+import * as Settings from "../../serverSettings.ts";
+import * as Power from "../../background/HostPowerMonitor.ts";
 import * as ServerConfig from "../../config.ts";
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import { ServerSecretStore } from "../../auth/ServerSecretStore.ts";
@@ -86,7 +92,8 @@ function repoNetwork() {
       response = json({ installations: [{ id: 1 }] });
     else if (url.includes("/user/installations/1/repositories"))
       response = json({
-        repositories: ["mtalk-config", "alternate-config"].map((name) => ({
+        repositories: ["mtalk-config", "alternate-config"].map((name, index) => ({
+          id: index + 1,
           name,
           full_name: `example/${name}`,
           html_url: `https://example.com/${name}`,
@@ -96,6 +103,13 @@ function repoNetwork() {
       });
     else {
       const path = url.split("/repos/example/")[1];
+      if (path === "mtalk-config" || path === "alternate-config") {
+        return json({
+          id: path === "mtalk-config" ? 1 : 2,
+          private: true,
+          full_name: "example/" + path,
+        });
+      }
       if (!path) throw new Error(`Unexpected fixture request ${url}`);
       if (init?.method === "PUT") {
         const body = JSON.parse(String(init.body));
@@ -198,6 +212,7 @@ function repoNetwork() {
 
 const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* (options?: {
   readonly tunnelUrl?: string | null;
+  readonly failFirstUnlink?: boolean;
 }) {
   const network = repoNetwork();
   vi.stubGlobal("fetch", network.network);
@@ -238,8 +253,11 @@ const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* (options?: 
     }),
     Layer.mock(PeerLinks.PeerLinks)({
       unlink: (environmentId) =>
-        Effect.sync(() => {
+        Effect.gen(function* () {
           unlinkedPeers.push(environmentId);
+          if (options?.failFirstUnlink && unlinkedPeers.length === 1) {
+            return yield* new PeerLinkError({ reason: "storage", message: "Try again" });
+          }
           return { removed: true, endedThere: true };
         }),
     }),
@@ -265,10 +283,14 @@ const fixture = Effect.fn("test.fleetProfileHost.fixture")(function* (options?: 
       Scope.close(scope, Exit.void),
     );
     const context = yield* Layer.buildWithScope(
-      FleetProfile.layer.pipe(Layer.provide(dependencies)),
+      FleetProfile.layer.pipe(
+        Layer.provideMerge(FleetDiagnostics.layer),
+        Layer.provide(dependencies),
+      ),
       scope,
     );
     return {
+      context,
       service: Context.get(context, FleetProfile.FleetProfileService),
       stop: Scope.close(scope, Exit.void),
     };
@@ -885,6 +907,17 @@ it.effect(
         expect(f.revokedSessionIds).toEqual(["sess-peer-1"]);
         expect(yield* f.service.verifyFeedToken(feedToken.token)).toBe(false);
         expect(f.unlinkedPeers).toContain(birch);
+        const retry = yield* f.service
+          .mintRemotePairing({
+            purpose: "peer-link",
+            expectedEnvironmentId: birch,
+            targetBaseUrl: "https://birch.example.com",
+          })
+          .pipe(Effect.result);
+        expect(retry._tag).toBe("Failure");
+        expect(
+          f.network.mock.calls.some(([url]) => String(url).startsWith("https://birch.example.com")),
+        ).toBe(false);
         // D5 (row 5.2): automatic search host re-picked to cedar since birch was removed!
         expect((yield* f.service.searchHostView).searchHost).toMatchObject({
           environmentId: cedar,
@@ -963,6 +996,346 @@ it.effect("Use automatic switches an explicit search host back to automatic (row
       // "Use automatic" (setSearchHost(null)) switches back to birch (automatic).
       const auto = yield* f.service.setSearchHost(null);
       expect(auto).toMatchObject({ environmentId: birch, automatic: true });
+    }),
+  ),
+);
+
+it.effect(
+  "keeps the pending revision across a partial listing and verifies the pinned repository before retry",
+  () =>
+    provided(
+      Effect.gen(function* () {
+        const f = yield* fixture();
+        yield* f.signIn;
+        const fs = yield* FileSystem.FileSystem;
+        const config = yield* ServerConfig.ServerConfig;
+        const stateFilePath = config.stateDir + "/queue.json";
+        f.writeFile("fleet-settings.json", { version: 1, server: {} });
+        const settings = yield* Settings.ServerSettingsService;
+        const fleet = yield* FleetSettings.make({
+          stateFilePath,
+          devServerBlockedOverride: false,
+          skipStartupSync: true,
+          readRawPersisted: () => Effect.succeed({ status: "missing" }),
+        }).pipe(Effect.provide(f.context));
+        yield* fleet.syncNow();
+        yield* settings.updateSettings({ branchNamePrefix: "private-edit" });
+        yield* Effect.yieldNow;
+        const pending = JSON.parse(yield* fs.readFileString(stateFilePath)).pendingWrites;
+        expect(pending.branchNamePrefix.value).toBe("private-edit");
+        const original = f.network.getMockImplementation()!;
+        f.network.mockImplementation(async (url, init) =>
+          String(url).includes("/1/repositories")
+            ? new Response("unavailable", { status: 503 })
+            : original(url, init),
+        );
+        yield* f.service.syncNow().pipe(Effect.flip);
+        expect((yield* f.service.status()).configRepo?.repositoryId).toBe(1);
+        expect((yield* fleet.syncNow()).pendingPushCount).toBe(1);
+        expect(JSON.parse(yield* fs.readFileString(stateFilePath)).pendingWrites).toEqual(pending);
+        f.network.mockImplementation(original);
+        yield* f.service.syncNow();
+        f.network.mockClear();
+        expect((yield* fleet.syncNow()).pendingPushCount).toBe(0);
+        expect(f.read("fleet-settings.json").server).toEqual(pending);
+        expect(
+          f.network.mock.calls.filter(
+            ([url, init]) => String(url).endsWith("/fleet-settings.json") && !init?.method,
+          ),
+        ).toHaveLength(1);
+        f.network.mockImplementation(async (url, init) =>
+          String(url).endsWith("/repos/example/mtalk-config")
+            ? Response.json({ id: 99, private: true, full_name: "example/mtalk-config" })
+            : original(url, init),
+        );
+        f.writeFile("fleet-settings.json", {
+          version: 1,
+          server: {
+            branchNamePrefix: {
+              value: "replacement",
+              updatedAt: old.savedAt,
+              by: birch,
+            },
+          },
+        });
+        expect((yield* fleet.syncNow()).lastError).toContain("repository changed");
+        expect((yield* settings.getSettings).branchNamePrefix).toBe("private-edit");
+        f.network.mockImplementation(original);
+        f.writeFile("fleet-settings.json", {
+          version: 1,
+          server: {
+            branchNamePrefix: {
+              value: "from-another-mac",
+              updatedAt: "2099-01-01T00:00:00.000Z",
+              by: birch,
+            },
+          },
+        });
+        yield* fleet.syncNow();
+        expect((yield* settings.getSettings).branchNamePrefix).toBe("from-another-mac");
+        const log = yield* fs.readFileString(config.logsDir + "/fleet.ndjson");
+        expect(log).toContain('"stage":"settings-local","result":"queued"');
+        expect(log).toContain('"stage":"settings-write","result":"ok"');
+        expect(log).toContain('"stage":"settings-apply","result":"ok"');
+        expect(log).toContain('"applied":1');
+        expect(log).toContain('"stage":"discovery","result":"error"');
+        expect(log).toContain('"status":503');
+        expect(log).not.toMatch(
+          /private-edit|from-another-mac|fake-token|Cedar|example|mtalk-config|https:|branchNamePrefix/,
+        );
+      }).pipe(Effect.provide(Settings.layerTest())),
+    ),
+);
+
+it.effect("a removed Mac waking with pending settings cannot publish or issue a new token", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* f.signIn;
+      const issued = yield* f.issue;
+      const power = yield* Power.make();
+      const sample = yield* power.snapshot;
+      const events = yield* Queue.unbounded<typeof sample>();
+      const settings = yield* Settings.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      f.writeFile("fleet-settings.json", { version: 1, server: {} });
+      const fleet = yield* FleetSettings.make({
+        stateFilePath: config.stateDir + "/pending.json",
+        devServerBlockedOverride: false,
+        skipStartupSync: true,
+        readRawPersisted: () => Effect.succeed({ status: "missing" }),
+      }).pipe(
+        Effect.provide(f.context),
+        Effect.provideService(Power.HostPowerMonitor, {
+          ...power,
+          streamChanges: Stream.fromQueue(events),
+        }),
+      );
+      yield* fleet.syncNow();
+      yield* settings.updateSettings({ branchNamePrefix: "queued-on-sleeper" });
+      yield* Effect.yieldNow;
+      expect((yield* fleet.getSnapshot()).pendingPushCount).toBe(1);
+      yield* Queue.offer(events, { ...sample, suspended: true });
+      f.writeFile("removed/cedar.json", {
+        version: 1,
+        environmentId: cedar,
+        removedAt: old.savedAt,
+      });
+      yield* Queue.offer(events, sample);
+      yield* f.service.fleetChanges.pipe(
+        Stream.filter((view) => view.removedFromFleet === true),
+        Stream.runHead,
+      );
+      yield* fleet.syncNow();
+      expect(f.read("fleet-settings.json").server).toEqual({});
+      expect(yield* f.service.verifyFeedToken(issued.token)).toBe(false);
+      expect((yield* f.service.verifyOwnerToken("fake-token")).ok).toBe(false);
+      expect((yield* f.service.searchHostView).departed).toBe(true);
+      expect((yield* settings.getSettings).branchNamePrefix).toBe("queued-on-sleeper");
+    }).pipe(Effect.provide(Settings.layerTest())),
+  ),
+);
+
+it.effect("applies removal even when routing fails and keeps it across restart", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* f.signIn;
+      const token = yield* f.issue;
+      const original = f.network.getMockImplementation()!;
+      f.network.mockImplementation(async (url, init) =>
+        String(url).endsWith("/hub-routing.json")
+          ? new Response("", { status: 503 })
+          : original(url, init),
+      );
+      f.writeFile("removed/cedar.json", {
+        version: 1,
+        environmentId: cedar,
+        removedAt: old.savedAt,
+      });
+      yield* f.service.syncNow().pipe(Effect.flip);
+      expect(yield* f.service.verifyFeedToken(token.token)).toBe(false);
+      expect((yield* f.service.status()).removedFromFleet).toBe(true);
+      yield* f.stop;
+      const restarted = yield* f.start();
+      expect((yield* restarted.service.status()).removedFromFleet).toBe(true);
+    }),
+  ),
+);
+
+it.effect("coalesces refreshes, reads an unchanged directory once and fences a repo switch", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      for (const environmentId of ["birch", "maple"]) {
+        f.writeFile("environments/" + environmentId + ".json", {
+          version: 1,
+          environmentId,
+          label: environmentId,
+          endpoints: [],
+        });
+      }
+      yield* f.signIn;
+      f.network.mockClear();
+      yield* Effect.all([f.service.syncNow(), f.service.syncNow()], { concurrency: 2 });
+      expect(f.network.mock.calls).toHaveLength(13);
+      expect(f.network.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+      const gate = f.hold("/hub-routing.json");
+      const slow = yield* Effect.forkChild(f.service.syncNow());
+      yield* gate.entered;
+      yield* f.service.configure({ configRepoFullName: "example/alternate-config" });
+      gate.release();
+      expect((yield* Fiber.join(slow)).configRepo?.repo).toBe("alternate-config");
+      expect((yield* f.service.searchHostView).environments).toEqual([]);
+    }),
+  ),
+);
+
+it.effect("a failing peer marker cannot mask self-removal or let a pending exchange finish", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      f.writeFile("environments/birch.json", {
+        version: 1,
+        environmentId: birch,
+        label: "Birch",
+        endpoints: [{ kind: "cloudflare", url: "https://peer.example" }],
+      });
+      yield* f.signIn;
+      const token = yield* f.issue;
+      const original = f.network.getMockImplementation()!;
+      const entered = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const posts: string[] = [];
+      f.network.mockImplementation(async (url, init) => {
+        if (String(url).includes("peer.example")) {
+          if (init?.method === "POST") posts.push(String(url));
+          entered.resolve();
+          await release.promise;
+          return Response.json({ environmentId: birch, pairingCode: "fake-code" });
+        }
+        if (String(url).endsWith("/removed/birch.json")) return new Response("", { status: 503 });
+        return original(url, init);
+      });
+      const exchange = yield* Effect.forkChild(
+        f.service
+          .mintFeedCredential({
+            targetBaseUrl: "https://peer.example",
+            expectedEnvironmentId: birch,
+          })
+          .pipe(Effect.result),
+      );
+      yield* Effect.promise(() => entered.promise);
+      for (const id of [cedar, birch])
+        f.writeFile("removed/" + id + ".json", {
+          version: 1,
+          environmentId: id,
+          removedAt: old.savedAt,
+        });
+      yield* f.service.syncNow().pipe(Effect.flip);
+      release.resolve();
+      expect((yield* Fiber.join(exchange))._tag).toBe("Failure");
+      expect(posts).toEqual([]);
+      expect(yield* f.service.verifyFeedToken(token.token)).toBe(false);
+      expect((yield* f.service.status()).removedFromFleet).toBe(true);
+      yield* f.service.configure({ configRepoFullName: "example/alternate-config" });
+      const switched = yield* f.service.syncNow();
+      expect(switched.removedFromFleet).toBe(false);
+      expect(switched.environments.map((entry) => entry.environmentId)).toEqual([cedar]);
+    }),
+  ),
+);
+
+it.effect(
+  "switching repositories fences publication while keeping rotated GitHub credentials",
+  () =>
+    provided(
+      Effect.gen(function* () {
+        const f = yield* fixture();
+        yield* f.signIn;
+        f.secrets.set(
+          FleetProfile.MTALK_GITHUB_AUTH_SECRET_NAME,
+          Buffer.from(
+            JSON.stringify({
+              accessToken: "expiring",
+              refreshToken: "once",
+              expiresAtEpochMs: 1000,
+            }),
+          ),
+        );
+        const refreshes: string[] = [];
+        f.onRefresh((token) => {
+          refreshes.push(token);
+          return { access_token: "fresh", refresh_token: "rotated", expires_in: 28800 };
+        });
+        const gate = f.hold("/login/oauth/access_token");
+        const refresh = yield* Effect.forkChild(f.service.syncNow());
+        yield* gate.entered;
+        yield* f.service.configure({ configRepoFullName: "example/alternate-config" });
+        gate.release();
+        yield* Fiber.join(refresh);
+        expect((yield* f.service.syncNow()).configRepo?.repositoryId).toBe(2);
+        expect(refreshes).toEqual(["once"]);
+        expect((yield* f.service.getFleetSettingsContext!()).accessToken).toBe("fresh");
+      }),
+    ),
+);
+
+it.effect("retries failed unlinks after both Macs disappear from the directory", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture({ failFirstUnlink: true });
+      f.writeFile("environments/birch.json", {
+        version: 1,
+        environmentId: birch,
+        label: "Birch",
+        endpoints: [],
+      });
+      yield* f.signIn;
+      for (const environmentId of [birch, cedar]) {
+        f.writeFile("removed/" + environmentId + ".json", {
+          version: 1,
+          environmentId,
+          removedAt: old.savedAt,
+        });
+      }
+      yield* f.service.syncNow();
+      expect(f.unlinkedPeers).toEqual([birch]);
+      yield* f.service.syncNow();
+      expect(f.unlinkedPeers).toEqual([birch, birch]);
+      yield* f.service.syncNow();
+      expect(f.unlinkedPeers).toEqual([birch, birch]);
+    }),
+  ),
+);
+
+it.effect("a cancelled credential request still stores the rotated GitHub token", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* f.signIn;
+      f.secrets.set(
+        FleetProfile.MTALK_GITHUB_AUTH_SECRET_NAME,
+        Buffer.from(
+          JSON.stringify({
+            accessToken: "expiring",
+            refreshToken: "once",
+            expiresAtEpochMs: 1000,
+          }),
+        ),
+      );
+      const refreshes: string[] = [];
+      f.onRefresh((token) => {
+        refreshes.push(token);
+        return { access_token: "fresh", refresh_token: "rotated", expires_in: 28800 };
+      });
+      const gate = f.hold("/login/oauth/access_token");
+      const request = yield* Effect.forkChild(f.service.getFleetSettingsContext!());
+      yield* gate.entered;
+      yield* Fiber.interrupt(request);
+      gate.release();
+      expect((yield* f.service.getFleetSettingsContext!()).accessToken).toBe("fresh");
+      expect(refreshes).toEqual(["once"]);
     }),
   ),
 );

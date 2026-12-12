@@ -1,3 +1,4 @@
+import * as Stream from "effect/Stream";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
@@ -37,6 +38,7 @@ it.effect(
       let nativeReads = 0;
       let peerReads = 0;
       let sleeping = false;
+      let departed = false;
       const provider = (id: string, checkedAt: string): ServerProvider => ({
         instanceId: ProviderInstanceId.make(id),
         driver: ProviderDriverKind.make("codex"),
@@ -119,7 +121,9 @@ it.effect(
             }),
         }),
         Layer.mock(FleetProfileService.FleetProfileService)({
-          searchHostView: Effect.succeed({
+          fleetChanges: Stream.empty,
+          searchHostView: Effect.sync(() => ({
+            departed,
             localEnvironmentId: localId,
             searchHost: null,
             fleetKnown: true,
@@ -134,7 +138,7 @@ it.effect(
                 updatedAt: DateTime.formatIso(now),
               },
             ],
-          }),
+          })),
         }),
         Layer.mock(FleetService.FleetService)({
           readPeerUsage: () =>
@@ -219,6 +223,15 @@ it.effect(
         (yield* restarted.current).machines.find((m) => m.environmentId === peerId)
           ?.unreachableSince,
       ).toBeNull();
+      departed = true;
+      expect((yield* restarted.current).machines.map((machine) => machine.environmentId)).toEqual([
+        localId,
+      ]);
+      yield* TestClock.adjust("61 seconds");
+      yield* restarted.gather;
+      expect(
+        (yield* (yield* open).current).machines.map((machine) => machine.environmentId),
+      ).toEqual([localId]);
     }).pipe(
       Effect.provide(
         ServerConfig.layerTest("/test", { prefix: "mtalk-usage-config-" }).pipe(

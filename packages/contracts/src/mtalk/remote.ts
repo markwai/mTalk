@@ -132,6 +132,7 @@ export const MtalkUserProfileDoc = Schema.Struct({
 export type MtalkUserProfileDoc = typeof MtalkUserProfileDoc.Type;
 
 export const MtalkConfigRepoRef = Schema.Struct({
+  repositoryId: Schema.optionalKey(NonNegativeInt),
   owner: TrimmedNonEmptyString,
   repo: TrimmedNonEmptyString,
   fullName: TrimmedNonEmptyString,
