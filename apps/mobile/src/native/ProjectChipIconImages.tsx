@@ -2,16 +2,20 @@ import type { ProjectIconColor } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
-import { useRef, useSyncExternalStore } from "react";
-import { Platform, View } from "react-native";
+import { Suspense, useRef, useSyncExternalStore } from "react";
+import { Appearance, Platform, View } from "react-native";
 import Svg, { Rect, Text } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
+import { LucideProjectIcon } from "../components/LucideProjectIcon";
 import { countGlyphs, projectIconColorClassNames, type ProjectIconGlyph } from "../lib/projectIcon";
 
 const TILE_SIZE = 48;
 
+type AppearanceMode = "light" | "dark";
+
 interface PendingTile {
+  readonly appearance: AppearanceMode;
   readonly key: string;
   readonly glyph: ProjectIconGlyph;
   readonly promise: Promise<string>;
@@ -23,15 +27,18 @@ const tiles = new Map<string, PendingTile>();
 let pendingTiles: ReadonlyArray<PendingTile> = [];
 const listeners = new Set<() => void>();
 
-export function projectGlyphKey(glyph: ProjectIconGlyph): string {
-  return JSON.stringify(
-    glyph.kind === "emoji" ? ["emoji", glyph.emoji] : ["monogram", glyph.text, glyph.color],
+// iOS follows the native scheme, including the in-app override. Rasterized chips need a new PNG after a switch.
+export const projectGlyphAppearanceAtom = Atom.make((get): AppearanceMode => {
+  if (Platform.OS !== "ios") return "light";
+  const subscription = Appearance.addChangeListener(({ colorScheme }) =>
+    get.setSelf(colorScheme === "dark" ? "dark" : "light"),
   );
-}
+  get.addFinalizer(() => subscription.remove());
+  return Appearance.getColorScheme() === "dark" ? "dark" : "light";
+});
 
-function decodeGlyphKey(key: string): ProjectIconGlyph {
-  const [kind, text, color] = JSON.parse(key) as [string, string, ProjectIconColor];
-  return kind === "emoji" ? { kind: "emoji", emoji: text } : { kind: "monogram", text, color };
+export function projectGlyphKey(glyph: ProjectIconGlyph, appearance: AppearanceMode): string {
+  return JSON.stringify({ glyph, appearance: glyph.kind === "emoji" ? "light" : appearance });
 }
 
 function rasterize(key: string): Promise<string> {
@@ -43,7 +50,8 @@ function rasterize(key: string): Promise<string> {
     resolve = done;
     reject = fail;
   });
-  const tile = { key, glyph: decodeGlyphKey(key), promise, resolve, reject };
+  const { glyph, appearance } = JSON.parse(key) as Pick<PendingTile, "glyph" | "appearance">;
+  const tile = { key, glyph, appearance, promise, resolve, reject };
   tiles.set(key, tile);
   pendingTiles = [...pendingTiles, tile];
   queueMicrotask(notify);
@@ -110,31 +118,55 @@ function GlyphCapture(props: { readonly tile: PendingTile }) {
     started.current = true;
     requestAnimationFrame(() => captureTile(svg, props.tile));
   };
+  const { glyph } = props.tile;
   return (
     <View
       pointerEvents="none"
       style={{ position: "absolute", left: -TILE_SIZE * 4, top: 0, opacity: 0 }}
     >
-      <Svg ref={capture} width={TILE_SIZE} height={TILE_SIZE}>
-        {props.tile.glyph.kind === "emoji" ? (
-          <Text
-            x={TILE_SIZE / 2}
-            y={TILE_SIZE * 0.8}
-            textAnchor="middle"
-            fontSize={TILE_SIZE * 0.8}
-          >
-            {props.tile.glyph.emoji}
-          </Text>
-        ) : (
-          <MonogramTile text={props.tile.glyph.text} color={props.tile.glyph.color} />
-        )}
-      </Svg>
+      {glyph.kind === "lucide" ? (
+        <Suspense fallback={null}>
+          <LucideProjectIcon
+            onSvg={capture}
+            appearance={props.tile.appearance}
+            name={glyph.name}
+            color={glyph.color}
+            size={TILE_SIZE}
+          />
+        </Suspense>
+      ) : (
+        <Svg ref={capture} width={TILE_SIZE} height={TILE_SIZE}>
+          {glyph.kind === "emoji" ? (
+            <Text
+              x={TILE_SIZE / 2}
+              y={TILE_SIZE * 0.8}
+              textAnchor="middle"
+              fontSize={TILE_SIZE * 0.8}
+            >
+              {glyph.emoji}
+            </Text>
+          ) : (
+            <MonogramTile
+              appearance={props.tile.appearance}
+              text={glyph.text}
+              color={glyph.color}
+            />
+          )}
+        </Svg>
+      )}
     </View>
   );
 }
 
-function MonogramTile(props: { readonly text: string; readonly color: ProjectIconColor }) {
-  const classNames = projectIconColorClassNames(props.color);
+function MonogramTile(props: {
+  readonly appearance: AppearanceMode;
+  readonly text: string;
+  readonly color: ProjectIconColor;
+}) {
+  const classNames = projectIconColorClassNames(
+    props.color,
+    Platform.OS === "ios" ? props.appearance : undefined,
+  );
   const background = useResolveClassNames(classNames.background);
   const foreground = useResolveClassNames(`font-mono ${classNames.text}`);
   const fontSize = TILE_SIZE * (countGlyphs(props.text) === 1 ? 0.6 : 0.515625);

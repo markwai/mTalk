@@ -22,11 +22,10 @@ export function IconButton(props: IconButtonProps) {
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(props.disabled), selected: props.selected }}
       className={cn(
-        "size-12 items-center justify-center",
+        "size-12 min-h-[44px] min-w-[44px] items-center justify-center",
         props.disabled && variant !== "standard"
           ? "rounded-full bg-subtle-strong"
           : containerClassName,
-        props.className,
       )}
     >
       <SymbolView

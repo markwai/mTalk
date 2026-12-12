@@ -1,7 +1,7 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 
 /**
- * Toggles one connected environment in the Settings scope. `null` means every environment.
+ * Toggles one available environment in the Settings scope. `null` means every environment.
  * Known offline environments keep their selection when they reconnect.
  */
 export function toggleSettingsEnvironment(

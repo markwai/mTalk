@@ -109,6 +109,9 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`webhook`,
   ],
   SettingsProjectOverview: [
+    ...(process.env.EXPO_OS === "ios"
+      ? [msg("Choose project icon"), msg("Emoji"), msg("Monogram"), "Lucide"]
+      : []),
     msg({ context: "settings search keyword" })`project`,
     msg({ context: "settings search keyword" })`overview`,
     msg({ context: "settings search keyword" })`checkouts`,

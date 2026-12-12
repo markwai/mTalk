@@ -120,6 +120,7 @@
     "expo-web-browser": "~58.1.0",
     "expo-widgets": "58.0.29",
     "gt-react-native": "12.0.0-samsara.15",
+    "lucide": "0.564.0",
     "pele": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -139,6 +140,7 @@
     "remark-gfm": "catalog:",
     "remark-parse": "catalog:",
     "tailwind-merge": "^3.5.0",
+    "unicode-segmenter": "0.17.3",
     "unified": "catalog:",
     "uniwind": "1.13.2"
   },

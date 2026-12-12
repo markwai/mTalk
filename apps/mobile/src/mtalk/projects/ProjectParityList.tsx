@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -11,6 +11,7 @@ import { Menu } from "../../components/ui/Menu";
 import { SegmentedControl } from "../../components/ui/SegmentedControl.shared";
 import { SettingsSection } from "../../features/settings/components/SettingsSection";
 import { useSettingsEnvironmentFilter } from "../../features/settings/settings-environment-filter";
+import { projectIconScope } from "../../state/projectIconUpdates";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { parityRowSummary, shownParityMachines } from "./projectParity.logic";
@@ -19,7 +20,7 @@ import type { MobileParityRow, MobileProjectParity } from "./useProjectParity";
 
 export function ProjectParityList({ parity }: { readonly parity: MobileProjectParity }) {
   const gt = useGT();
-  const { selectProject, selectedIds, selectAll } = useSettingsEnvironmentFilter();
+  const { selectProject, selectedIds, selectedTargets, selectAll } = useSettingsEnvironmentFilter();
   const [filter, setFilter] = useState<"all" | "missing">("all");
   const preferences = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
@@ -54,10 +55,17 @@ export function ProjectParityList({ parity }: { readonly parity: MobileProjectPa
       .filter((machine) => !shown.includes(machine))
       .map((machine) => ({ id: `${index}:${machine.environmentId}`, index, machine, slot })),
   );
+  const connectedIds = new Set(selectedTargets.map((entry) => entry.environmentId));
   const renderRow = (row: MobileParityRow) => (
     <ProjectRow
       key={row.group.key}
       row={row}
+      project={
+        Platform.OS === "ios"
+          ? (projectIconScope(row.group.memberProjects, selectedIds, connectedIds).representative ??
+            row.group.representative)
+          : row.group.representative
+      }
       shown={shown}
       machines={parity.machines}
       onPress={() => {
@@ -68,7 +76,11 @@ export function ProjectParityList({ parity }: { readonly parity: MobileProjectPa
   );
   return (
     <View className="gap-4">
-      <Text className="px-2 text-base text-foreground-muted">{gt`Choose a project to manage its name, checkouts and removal.`}</Text>
+      <Text className="px-2 text-base text-foreground-muted">
+        {Platform.OS === "ios"
+          ? gt`Choose a project to change its icon or name, manage checkouts, or remove it.`
+          : gt`Choose a project to manage its name, checkouts and removal.`}
+      </Text>
       <SegmentedControl
         selected={filter}
         onSelect={setFilter}
@@ -141,18 +153,19 @@ export function ProjectParityList({ parity }: { readonly parity: MobileProjectPa
 
 function ProjectRow({
   row,
+  project,
   shown,
   machines,
   onPress,
 }: {
   readonly row: MobileParityRow;
+  readonly project: MobileParityRow["group"]["representative"];
   readonly shown: MobileProjectParity["machines"];
   readonly machines: MobileProjectParity["machines"];
   readonly onPress: () => void;
 }) {
   const gt = useGT();
   const { group } = row;
-  const project = group.representative;
   const summary = parityRowSummary(row.states, shown);
   const scratchMachine = machines.find(
     (machine) => machine.environmentId === project.environmentId,
@@ -197,6 +210,7 @@ function ProjectRow({
           workspaceRoot={project.workspaceRoot}
           faviconPath={project.faviconPath}
           projectIcon={project.projectIcon}
+          isScratch={project.isScratch}
           size={30}
         />
         <View className="min-w-0 flex-1 gap-1">

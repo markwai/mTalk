@@ -8,8 +8,6 @@ export interface IconButtonProps {
   readonly selected?: boolean;
   readonly variant?: "standard" | "primary" | "tonal" | "danger";
   readonly tintColorClassName?: string;
-  /** iOS only. Android uses the native control size. */
-  readonly className?: string;
   /** Android only. */
   readonly iconScale?: number;
 }
