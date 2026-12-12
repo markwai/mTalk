@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { Platform } from "react-native";
 import { deriveReportedModelSelection } from "@t3tools/client-runtime/state/thread-execution";
 
 import { appAtomRegistry } from "./atom-registry";
@@ -32,7 +33,11 @@ import { msg, useGT, useMessages } from "gt-react-native";
 
 import { threadChipTargets } from "../lib/enrichedLinkPresentation";
 import { resolveProjectChipIcon } from "../lib/projectIcon";
-import { projectGlyphImageAtom, projectGlyphKey } from "../native/ProjectChipIconImages";
+import {
+  projectGlyphAppearanceAtom,
+  projectGlyphImageAtom,
+  projectGlyphKey,
+} from "../native/ProjectChipIconImages";
 import { projectFaviconUrlAtom } from "./assets";
 import { orchestrationEnvironment } from "./orchestration";
 import { environmentProjects } from "./projects";
@@ -141,10 +146,14 @@ const threadProjectChipIconAtom = Atom.family((key: string) => {
               }),
             )
           : null,
+      Platform.OS === "ios",
     );
     if (!icon) return null;
     if (icon.kind === "favicon") return icon.uri;
-    return AsyncResult.getOrElse(get(projectGlyphImageAtom(projectGlyphKey(icon))), () => null);
+    return AsyncResult.getOrElse(
+      get(projectGlyphImageAtom(projectGlyphKey(icon, get(projectGlyphAppearanceAtom)))),
+      () => null,
+    );
   }).pipe(Atom.withLabel(`mobile-thread-project-chip-icon:${key}`));
 });
 

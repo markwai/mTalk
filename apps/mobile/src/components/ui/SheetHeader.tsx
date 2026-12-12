@@ -133,8 +133,8 @@ function InlineConfirmation({
       onPress={confirmation.onPress}
       className={
         confirmDisabled
-          ? "size-11 items-center justify-center rounded-full bg-subtle-strong"
-          : "size-11 items-center justify-center rounded-full bg-prominent-action"
+          ? "size-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-subtle-strong"
+          : "size-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-prominent-action"
       }
     >
       {confirmation.loading ? (

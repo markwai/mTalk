@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -68,7 +68,11 @@ export function ProjectParityList({ parity }: { readonly parity: MobileProjectPa
   );
   return (
     <View className="gap-4">
-      <Text className="px-2 text-base text-foreground-muted">{gt`Choose a project to manage its name, checkouts and removal.`}</Text>
+      <Text className="px-2 text-base text-foreground-muted">
+        {Platform.OS === "ios"
+          ? gt`Choose a project to change its icon or name, manage checkouts, or remove it.`
+          : gt`Choose a project to manage its name, checkouts and removal.`}
+      </Text>
       <SegmentedControl
         selected={filter}
         onSelect={setFilter}

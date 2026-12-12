@@ -9,6 +9,7 @@ import { T, useGT, plural, part } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { ProjectIconRow } from "./ProjectIconRow";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import * as Dialog from "../../components/ui/Dialog";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
@@ -107,6 +108,7 @@ export function SettingsProjectOverviewRouteScreen() {
     <SettingsScreen title={gt`Projects`} menus={[environmentMenu]}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps={Platform.OS === "ios" ? "handled" : undefined}
         showsVerticalScrollIndicator={false}
         className="flex-1"
         contentContainerClassName="gap-6 px-5 pt-4"
@@ -127,6 +129,7 @@ export function SettingsProjectOverviewRouteScreen() {
             onAllProjects={() => selectProject(null)}
             key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}
             members={members}
+            selectedIds={selectedIds}
             group={group}
             connectedTargets={availableTargets}
             environments={selectedTargets}
@@ -148,6 +151,7 @@ function ProjectOverviewContent(props: {
   readonly parity: MobileProjectParity;
   readonly onAllProjects: () => void;
   readonly members: readonly EnvironmentProject[];
+  readonly selectedIds: ReturnType<typeof useSettingsEnvironmentFilter>["selectedIds"];
   /** Pin and archive belong to the whole project, even when the filter picks one machine. */
   readonly group: ProjectGroup;
   readonly connectedTargets: readonly SettingsTarget[];
@@ -172,14 +176,18 @@ function ProjectOverviewContent(props: {
   const [isSaving, setIsSaving] = useState(false);
   const threads = useThreadShells();
   const allMembers = props.group.members.map((member) => member.project);
+  // Icon edits include selected offline checkouts, which the other settings rows omit.
+  const iconMembers = allMembers.filter(
+    (member) => props.selectedIds === null || props.selectedIds.has(member.environmentId),
+  );
   const checkoutMembers = allMembers.filter((member) =>
     props.connectedTargets.some((target) => target.environmentId === member.environmentId),
   );
   // Your mTalk App is reserved: no rename, archive or removal (A12).
   const reserved = allMembers.some(isMtalkAppProject);
-  const removableEnvironments = useEnvironmentsWithScope(allMembers, AuthOrchestrationOperateScope);
+  const writableEnvironments = useEnvironmentsWithScope(allMembers, AuthOrchestrationOperateScope);
   const canRemoveGroup = props.members.every((member) =>
-    removableEnvironments.has(member.environmentId),
+    writableEnvironments.has(member.environmentId),
   );
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
   const updateProject = useAtomCommand(projectEnvironment.update, {
@@ -200,7 +208,7 @@ function ProjectOverviewContent(props: {
   const canOrganize =
     allMembers.every(
       (member, index) =>
-        memberTargets[index] === undefined || removableEnvironments.has(member.environmentId),
+        memberTargets[index] === undefined || writableEnvironments.has(member.environmentId),
     ) &&
     memberTargets.every(
       (target) =>
@@ -396,6 +404,22 @@ function ProjectOverviewContent(props: {
             ) : null}
           </View>
         </View>
+        {Platform.OS === "ios" ? (
+          <ProjectIconRow
+            key={JSON.stringify(iconMembers.map(({ environmentId, id }) => [environmentId, id]))}
+            members={iconMembers}
+            total={allMembers.length}
+            representative={representative}
+            title={displayName}
+            writable={iconMembers.every(
+              (member) =>
+                writableEnvironments.has(member.environmentId) &&
+                props.connectedTargets.some(
+                  (target) => target.environmentId === member.environmentId,
+                ),
+            )}
+          />
+        ) : null}
       </SettingsSection>
 
       {canOrganize && !reserved ? (

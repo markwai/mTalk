@@ -245,6 +245,17 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
         })
       : null;
   const canStartScratch = scratchOption?.ready === true;
+  const scratchProject =
+    Platform.OS === "ios" && scratchOption
+      ? projects.find(
+          (project) =>
+            project.environmentId === scratchOption.environmentId &&
+            isScratchProject(
+              project,
+              serverConfigs.get(project.environmentId)?.scratchWorkspaceRoot,
+            ),
+        )
+      : undefined;
   const pendingScratchRef = useRef<AbortController | null>(null);
   const cancelPendingScratch = useCallback(() => {
     pendingScratchRef.current?.abort();
@@ -443,12 +454,24 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                   )}
                 >
                   <View className="h-7 w-7 items-center justify-center">
-                    <SymbolView
-                      name="text.bubble"
-                      size={18}
-                      tintColorClassName="accent-icon-muted"
-                      type="monochrome"
-                    />
+                    {scratchProject &&
+                    (scratchProject.projectIcon || scratchProject.faviconPath) ? (
+                      <ProjectFavicon
+                        environmentId={scratchProject.environmentId}
+                        faviconPath={scratchProject.faviconPath}
+                        projectIcon={scratchProject.projectIcon}
+                        size={20}
+                        projectTitle={scratchProject.title}
+                        workspaceRoot={scratchProject.workspaceRoot}
+                      />
+                    ) : (
+                      <SymbolView
+                        name="text.bubble"
+                        size={18}
+                        tintColorClassName="accent-icon-muted"
+                        type="monochrome"
+                      />
+                    )}
                   </View>
                   <View className="min-w-0 flex-1">
                     <Text className="text-base font-t3-bold leading-snug">
