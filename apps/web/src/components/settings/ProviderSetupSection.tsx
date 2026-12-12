@@ -58,9 +58,6 @@ export function readAntigravityAuthMethod(config: unknown): AntigravityAuthMetho
 export function ProviderSetupSection(props: ProviderSetupSectionProps) {
   const gt = useGT();
   const name = props.displayName;
-  // Codex skips the installation probe while disabled.
-  const disabledCodex =
-    props.provider?.driver === "codex" && (!props.enabled || !props.provider.enabled);
   return (
     <section
       aria-label={gt`${{ name }} setup`}
@@ -89,7 +86,7 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
       ) : null}
       {props.readOnly ? (
         <SettingsRow title={gt`Setup unavailable`} description={gt`Provider setup is read-only.`} />
-      ) : disabledCodex ? null : props.provider?.setup === undefined ? (
+      ) : props.provider?.setup === undefined ? (
         <SettingsRow
           title={gt`Update required`}
           description={gt`Update this environment to manage ${{ name }}.`}
@@ -103,7 +100,7 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
           provider={props.provider}
           binaryPath={props.binaryPath}
           authMethod={props.authMethod ?? "oauth-personal"}
-          enabled={props.enabled}
+          enabled={props.enabled && props.provider.enabled}
           name={name}
           managedRuntime={props.managedRuntime ?? false}
         />
@@ -243,6 +240,7 @@ function ProviderSetupActions({
 
   // The vendor scripts stop at an installed CLI and cannot reinstall it.
   const canInstall =
+    enabled &&
     provider.setup?.canInstall &&
     !usesCustomBinary &&
     (!installed ||
@@ -328,7 +326,7 @@ function ProviderSetupActions({
       <p className="sr-only" role="status">
         {pendingLabel ? `${pendingLabel}.` : null}
       </p>
-      {!installed || installActive ? (
+      {installActive || (!installed && (enabled || usesCustomBinary)) ? (
         <SettingsRow
           title={gt`Runtime`}
           className="@max-lg/setup:[&>div:first-child]:flex @max-lg/setup:[&>div:first-child]:items-stretch @max-lg/setup:[&>div:first-child]:gap-3"

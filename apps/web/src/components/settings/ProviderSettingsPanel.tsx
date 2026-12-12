@@ -1052,7 +1052,6 @@ export function EnvironmentProviderSettings({
         {...searchableSetting("providers")}
         variant="plain"
         headerAction={
-          // The ghost button's padding would inset its label, so pull the text to the card edge.
           <div className="-me-2 flex min-w-0 items-center gap-2">
             <SharedTooltipTrigger
               render={

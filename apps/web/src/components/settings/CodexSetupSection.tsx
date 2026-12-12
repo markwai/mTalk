@@ -245,6 +245,8 @@ function ManagedCodexSetup({
     installation?.phase === "verifying";
   const authActive =
     startingAutomatically || authInProgress || (autoStart && pending && !installActive);
+  const idle = !authActive && !installActive;
+  const needsEnable = idle && !autoStart && (!enabled || !provider?.enabled);
   const needsInstall = !autoStart && !installed && !authActive;
   const unavailable =
     readOnly || !enabled || pending || authQuery.error !== null || installQuery.error !== null;
@@ -690,7 +692,9 @@ function ManagedCodexSetup({
       {accountPicker}
       <SettingsRow
         title={needsInstall ? gt`Runtime` : gt`ChatGPT account`}
-        description={needsInstall ? runtimeDescription : accountDescription}
+        description={
+          needsEnable ? undefined : needsInstall ? runtimeDescription : accountDescription
+        }
         control={
           <div className="flex max-w-88 flex-wrap items-center justify-end gap-2">
             {authActive ? (
@@ -729,6 +733,15 @@ function ManagedCodexSetup({
                 }}
               >
                 <T>Cancel</T>
+              </Button>
+            ) : needsEnable ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={enabled || pending || readOnly}
+                onClick={() => onModeChange("managed")}
+              >
+                {gt`Enable ${{ name: "Codex" }}`}
               </Button>
             ) : needsInstall ? (
               <Button
@@ -791,7 +804,7 @@ function ManagedCodexSetup({
                 ) : null}
               </>
             )}
-            {allowExistingCli && !authenticated && !authActive && !installActive ? (
+            {idle && !needsEnable && allowExistingCli && !authenticated ? (
               <Button
                 size="sm"
                 variant="ghost"
@@ -801,7 +814,7 @@ function ManagedCodexSetup({
                 <T>Use existing CLI</T>
               </Button>
             ) : null}
-            {updateAvailable && !authActive && !installActive && provider?.setup?.canInstall ? (
+            {idle && !needsEnable && updateAvailable && provider?.setup?.canInstall ? (
               <RuntimePopover updateAvailable>
                 <p className="text-xs text-muted-foreground">{runtimeDescription}</p>
                 <Button
@@ -870,7 +883,13 @@ export function CodexManagedRuntimeFields({
               aria-label={gt`Codex binary path`}
               value={executablePath}
               title={executablePath}
-              placeholder={installation.error ? gt`Could not read runtime path` : gt`Not installed`}
+              placeholder={
+                installation.error
+                  ? gt`Could not read runtime path`
+                  : provider?.enabled
+                    ? gt`Not installed`
+                    : undefined
+              }
               disabled
             />
           </div>

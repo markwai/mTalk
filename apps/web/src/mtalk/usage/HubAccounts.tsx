@@ -25,6 +25,7 @@ import {
 } from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import {
   hubAccountsForProvider,
+  hubAccountSections,
   hubAccountConfirmation,
   hubAccountDetails,
   hubAccountName,
@@ -161,9 +162,10 @@ function PendingSignIn({
             <Button
               size="sm"
               variant="outline"
-              onClick={() =>
-                void writeTextToClipboard(session.url!).catch(() => setCopyError(true))
-              }
+              onClick={() => {
+                setCopyError(false);
+                void writeTextToClipboard(session.url!).catch(() => setCopyError(true));
+              }}
             >
               <T>Copy</T>
             </Button>
@@ -309,20 +311,21 @@ export function HubAccounts({
       if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
+  const { pending, accounts } = hubAccountSections(snapshot, provider, canManage && !blocked);
   const waiting = hubWaitingProviders(snapshot);
   const addProviders: readonly HubAccountProvider[] = provider ? [provider] : ["claude", "codex"];
   const poll = useStableCallback(async () => {
     if (!snapshot || busy || !canManage || pollingRef.current) return;
     await pollHubSignIns(snapshot, run, pollingRef);
   });
-  const pendingKey = snapshot?.pending.map((entry) => `${entry.id}:${!!entry.url}`).join(",") ?? "";
+  const pendingKey = pending.map((entry) => `${entry.id}:${!!entry.url}`).join(",");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while this screen is visible; the Mac never re-sends a refused key, so polling through errors is safe
   useEffect(() => {
-    if (!pendingKey || !canManage || blocked) return;
+    if (!pendingKey) return;
     void poll();
     const timer = setInterval(() => void poll(), 2000);
     return () => clearInterval(timer);
-  }, [pendingKey, canManage, blocked, poll]);
+  }, [pendingKey, poll]);
   const act = (input: HubAccountAction) => {
     if (!snapshot) return Promise.resolve();
     return run({ ...input, sourceId, hubRevision: snapshot.hubRevision });
@@ -489,17 +492,15 @@ export function HubAccounts({
                   ))}
                 </div>
               ) : null}
-              {canManage && !blocked
-                ? snapshot.pending.map((session) => (
-                    <PendingSignIn
-                      key={session.id}
-                      session={session}
-                      target={snapshot.accounts.find((account) => account.id === session.targetId)}
-                      busy={busy}
-                      run={(input) => act(input)}
-                    />
-                  ))
-                : null}
+              {pending.map((session) => (
+                <PendingSignIn
+                  key={session.id}
+                  session={session}
+                  target={snapshot.accounts.find((account) => account.id === session.targetId)}
+                  busy={busy}
+                  run={(input) => act(input)}
+                />
+              ))}
               {canManage
                 ? snapshot.waitingElsewhere.map((session) => (
                     <div key={session.id} className="flex items-center gap-2">
@@ -524,7 +525,7 @@ export function HubAccounts({
                     </div>
                   ))
                 : null}
-              {!intent && !snapshot.pending.length && !snapshot.accounts.length ? (
+              {!intent && !pending.length && !accounts.length ? (
                 <p className="text-sm text-muted-foreground">
                   {provider ? (
                     gt`No ${{ provider: hubProviderLabel(provider) }} accounts on this hub yet.`
@@ -534,8 +535,7 @@ export function HubAccounts({
                 </p>
               ) : null}
               {!intent &&
-                !(provider && snapshot.pending.length) &&
-                snapshot.accounts.map((account) => (
+                accounts.map((account) => (
                   <article
                     aria-label={hubAccountName(account)}
                     key={account.id}

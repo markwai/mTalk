@@ -144,6 +144,15 @@ export function hubAccountsForProvider(
   };
 }
 
+export function hubAccountSections(
+  snapshot: HubAccountsSnapshot | null,
+  provider: HubAccountProvider | undefined,
+  canInteract: boolean,
+) {
+  const pending = canInteract ? (snapshot?.pending ?? []) : [];
+  return { pending, accounts: provider && pending.length ? [] : (snapshot?.accounts ?? []) };
+}
+
 export function hubWaitingProviders(snapshot: HubAccountsSnapshot | null) {
   return new Set(
     [...(snapshot?.pending ?? []), ...(snapshot?.waitingElsewhere ?? [])].map(

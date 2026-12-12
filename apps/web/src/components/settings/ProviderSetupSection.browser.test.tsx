@@ -195,20 +195,27 @@ it("installs managed Codex separately from signing in, even when a later update 
   });
   setup.installation = { ...setup.installation!, driver, version: "1.0.0" };
   setup.startAuth.mockResolvedValue({ _tag: "Success", value: setup.auth });
-  await using screen = await render(
+  const onModeChange = vi.fn();
+  const managed = (enabled: boolean) => (
     <CodexSetupSection
       environmentId={environmentId}
       instanceId={codexId}
-      provider={{ ...provider, instanceId: codexId, driver, installed: false }}
+      provider={{ ...provider, instanceId: codexId, driver, installed: false, enabled }}
       mode="managed"
-      enabled
-      onModeChange={vi.fn()}
-    />,
+      enabled={enabled}
+      onModeChange={onModeChange}
+    />
   );
+  await using screen = await render(managed(false));
+  const install = screen.getByRole("button", { name: "Install Codex" });
+  await expect.element(install).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Enable Codex" }));
+  expect(onModeChange).toHaveBeenCalledWith("managed");
+  await screen.rerender(managed(true));
   const connect = screen.getByRole("button", { name: "Continue with ChatGPT" });
   await expect.element(connect).not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: "Use existing CLI" })).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Install Codex" }));
+  await userEvent.click(install);
   expect(setup.startInstall).toHaveBeenCalledWith({
     environmentId,
     input: { instanceId: codexId },
@@ -232,11 +239,61 @@ it("installs managed Codex separately from signing in, even when a later update 
   expect(setup.startInstall).toHaveBeenCalledTimes(1);
 });
 
+it("keeps Cancel available after disabling Codex and hides Retry until enabled", async () => {
+  resetSetup();
+  const codexId = ProviderInstanceId.make("codex_work");
+  const driver = ProviderDriverKind.make("codex");
+  setup.auth = authState({
+    instanceId: codexId,
+    phase: "idle",
+    flowId: null,
+    authorizationUrl: null,
+  });
+  setup.installation = { ...setup.installation!, driver };
+  const codex = (enabled: boolean) => (
+    <ProviderSetupSection
+      environmentId={environmentId}
+      environmentLabel="Remote device"
+      instanceId={codexId}
+      provider={{ ...provider, instanceId: codexId, driver, installed: false, enabled }}
+      enabled={enabled}
+      readOnly={false}
+      onEnable={vi.fn()}
+      displayName="Codex"
+    />
+  );
+  await using screen = await render(codex(true));
+  await userEvent.click(screen.getByRole("button", { name: "Install Codex" }));
+  setup.installation = { ...setup.installation, phase: "downloading", operationId: "install-1" };
+  await publish();
+  await screen.rerender(codex(false));
+  await expect.element(screen.getByText(/Downloading/)).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Cancel installation" }));
+  expect(setup.cancelInstall).toHaveBeenCalledWith({
+    environmentId,
+    input: { instanceId: codexId, operationId: "install-1" },
+  });
+  setup.installation = { ...setup.installation, phase: "cancelled" };
+  await publish();
+  await expect.element(screen.getByRole("button", { name: "Enable Codex" })).toBeEnabled();
+  await expect.element(screen.getByRole("button", { name: /install/i })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Not installed.")).not.toBeInTheDocument();
+  await screen.rerender(codex(true));
+  await expect.element(screen.getByRole("button", { name: "Retry installation" })).toBeEnabled();
+});
+
 describe("Antigravity setup", () => {
   it("offers installation before account setup on the selected device", async () => {
     resetSetup();
     setup.auth = authState({ phase: "idle", flowId: null, authorizationUrl: null });
-    await using screen = await renderSetup({ provider: { ...provider, installed: false } });
+    const unchecked = { ...provider, installed: false, enabled: false };
+    await using screen = await renderSetup({ provider: unchecked, enabled: false });
+    expect(screen.button("Enable Antigravity")).not.toBeNull();
+    expect(screen.button("Install Antigravity")).toBeNull();
+    expect(screen.occurrences("Not installed.")).toBe(0);
+    await screen.rerender(section({ provider: unchecked, enabled: true }));
+    expect(screen.button("Install Antigravity")).toBeNull();
+    await screen.rerender(section({ provider: { ...provider, installed: false } }));
     expect(screen.occurrences("Account")).toBe(0);
     await screen.click("Install Antigravity");
     expect(setup.startInstall).toHaveBeenCalledWith({ environmentId, input: { instanceId } });

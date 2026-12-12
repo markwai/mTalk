@@ -24,6 +24,7 @@ import {
 } from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import {
   hubAccountsForProvider,
+  hubAccountSections,
   hubAccountConfirmation,
   hubAccountDetails,
   hubAccountName,
@@ -346,20 +347,21 @@ export function HubAccountsScreen({
       if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
+  const { pending, accounts } = hubAccountSections(snapshot, provider, canManage && !blocked);
   const waiting = hubWaitingProviders(snapshot);
   const addProviders: readonly HubAccountProvider[] = provider ? [provider] : ["claude", "codex"];
   const poll = useStableCallback(async () => {
     if (!snapshot || busy || !canManage || pollingRef.current) return;
     await pollHubSignIns(snapshot, run, pollingRef);
   });
-  const pendingKey = snapshot?.pending.map((entry) => `${entry.id}:${!!entry.url}`).join(",") ?? "";
+  const pendingKey = pending.map((entry) => `${entry.id}:${!!entry.url}`).join(",");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes server-owned sign-ins while the native route is mounted; the Mac never re-sends a refused key, so polling through errors is safe
   useEffect(() => {
-    if (!pendingKey || !canManage || blocked) return;
+    if (!pendingKey) return;
     void poll();
     const timer = setInterval(() => void poll(), 2000);
     return () => clearInterval(timer);
-  }, [pendingKey, canManage, blocked, poll]);
+  }, [pendingKey, poll]);
   const act = (input: HubAccountAction) =>
     snapshot ? run({ ...input, sourceId, hubRevision: snapshot.hubRevision }) : Promise.resolve();
   const accountAction = (
@@ -523,17 +525,15 @@ export function HubAccountsScreen({
                 ))}
               </View>
             ) : null}
-            {canManage && !blocked
-              ? snapshot.pending.map((session) => (
-                  <PendingSignIn
-                    key={session.id}
-                    session={session}
-                    target={snapshot.accounts.find((account) => account.id === session.targetId)}
-                    busy={busy}
-                    run={(input) => act(input)}
-                  />
-                ))
-              : null}
+            {pending.map((session) => (
+              <PendingSignIn
+                key={session.id}
+                session={session}
+                target={snapshot.accounts.find((account) => account.id === session.targetId)}
+                busy={busy}
+                run={(input) => act(input)}
+              />
+            ))}
             {canManage
               ? snapshot.waitingElsewhere.map((session) => (
                   <View key={session.id} className="gap-2">
@@ -555,18 +555,17 @@ export function HubAccountsScreen({
                   </View>
                 ))
               : null}
-            {!intent && provider && !snapshot.pending.length && !snapshot.accounts.length ? (
+            {!intent && provider && !pending.length && !accounts.length ? (
               <Text className="text-sm text-foreground-muted">
                 {gt`No ${{ provider: hubProviderLabel(provider) }} accounts on this hub yet.`}
               </Text>
-            ) : !provider && !snapshot.accounts.length ? (
+            ) : !provider && !accounts.length ? (
               <Text className="text-sm text-foreground-muted">
                 <T>No accounts on this hub yet.</T>
               </Text>
             ) : null}
             {!intent &&
-              !(provider && snapshot.pending.length) &&
-              snapshot.accounts.map((account) => (
+              accounts.map((account) => (
                 <View key={account.id} className="gap-2 rounded-xl bg-grouped-card p-4">
                   <Text selectable className="text-sm font-t3-medium text-foreground">
                     {hubAccountName(account)}

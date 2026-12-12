@@ -15,6 +15,7 @@ import {
   hubAccountConfirmation,
   hubAccountSummary,
   hubAccountsForProvider,
+  hubAccountSections,
   providerHubSources,
   hubAccountDetails,
   hubCooldownLabel,
@@ -426,6 +427,9 @@ it("limits accounts, sign-in progress and polling to the selected provider", asy
   };
   const selected = hubAccountsForProvider(all, "codex");
   expect(selected.accounts).toEqual([codex]);
+  expect(hubAccountSections(selected, "codex", false)).toEqual({ accounts: [codex], pending: [] });
+  expect(hubAccountSections(selected, "codex", true)).toEqual({ accounts: [], pending: [session] });
+  expect(hubAccountSections(all, undefined, true).accounts).toEqual(all.accounts);
   expect(selected.notice).toBeUndefined();
   expect(selected.waitingElsewhere).toEqual([]);
   expect(hubWaitingProviders(selected)).toEqual(new Set(["codex"]));
