@@ -53,21 +53,17 @@ export function SettingsLabsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <View className="gap-3">
-          <SettingsSection title={gt`Sidebar`}>
-            <SettingsSwitchRow
-              icon="folder"
-              label={gt`Boring sidebar (group by project)`}
-              value={boringSidebarEnabled}
-              onValueChange={(value) => {
-                void savePreferences({ boringSidebarEnabled: value });
-              }}
-            />
-          </SettingsSection>
-          <Text className="px-2 text-sm text-foreground-muted">
-            {gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
-          </Text>
-        </View>
+        <SettingsSection title={gt`Sidebar`}>
+          <SettingsSwitchRow
+            icon="folder"
+            label={gt`Boring sidebar (group by project)`}
+            subtitle={gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
+            value={boringSidebarEnabled}
+            onValueChange={(value) => {
+              void savePreferences({ boringSidebarEnabled: value });
+            }}
+          />
+        </SettingsSection>
         <MachineBetaSection
           title={gt`Thread groups`}
           icon="square.grid.2x2"
@@ -254,58 +250,6 @@ export function AutoSettleSettingsRows(props: {
         </SettingsSection>
       ) : null}
     </View>
-  );
-}
-
-export function WorkingSectionSettings() {
-  const gt = useGT();
-  const savePreferences = useAtomCommand(saveMobilePreferences);
-  const preferences = useAtomValue(mobilePreferencesAtom);
-  const workingShelfEnabled =
-    AsyncResult.isSuccess(preferences) && preferences.value.workingShelfEnabled !== false;
-
-  return (
-    <View className="gap-3">
-      <SettingsSection title={gt`Sidebar`}>
-        <SettingsSwitchRow
-          icon="bolt.circle"
-          label={gt`Working section`}
-          value={workingShelfEnabled}
-          onValueChange={(value) => {
-            void savePreferences({ workingShelfEnabled: value });
-          }}
-        />
-      </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">
-        <T>
-          Fold working and monitoring threads into a Working section. They return to the top of the
-          list when they need you. While this is on, active threads are ordered by time and cannot
-          be moved.
-        </T>
-      </Text>
-    </View>
-  );
-}
-
-export function NewThreadSettingsSection() {
-  const gt = useGT();
-  const savePreferences = useAtomCommand(saveMobilePreferences);
-  const preferences = useAtomValue(mobilePreferencesAtom);
-  const useLastProject =
-    AsyncResult.isSuccess(preferences) && preferences.value.useLastProjectForNewThreads !== false;
-
-  return (
-    <SettingsSection title={gt`New threads`}>
-      <SettingsSwitchRow
-        icon="square.and.pencil"
-        label={gt`Use last project`}
-        subtitle={gt`Start new threads in the last project you used on this device.`}
-        value={useLastProject}
-        onValueChange={(value) => {
-          void savePreferences({ useLastProjectForNewThreads: value });
-        }}
-      />
-    </SettingsSection>
   );
 }
 

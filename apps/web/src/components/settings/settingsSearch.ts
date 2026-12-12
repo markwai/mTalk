@@ -1235,7 +1235,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "usage-providers",
-    title: msg("Usage providers"),
+    title: msg("Usage sources"),
     to: "/settings/providers",
     searchTerms: [
       msg(

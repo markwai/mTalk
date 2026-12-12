@@ -5,7 +5,6 @@ import { AsyncResult } from "effect/reactivity";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -75,41 +74,39 @@ export function DeviceVoiceMethodSection() {
     });
 
   return (
-    <>
-      <SettingsSection title={gt`Method on this device`}>
-        <ListChoiceRow
-          label={APPLE_SPEECH}
-          description={
-            apple === "checking"
-              ? gt`Checking…`
-              : apple === null
-                ? appleSpeechNeedsNewerSystem()
-                  ? gt`Needs iOS 26`
-                  : gt`Not available on this device`
-                : gt`Built into iOS, in many languages.`
-          }
-          selected={method === "apple-speech" && apple !== null}
-          disabled={apple === null}
-          onPress={() => setDeviceVoiceModel(null)}
-        />
-        <ParakeetRows
-          state={parakeet}
-          selected={parakeetSelected}
-          onDownload={() =>
-            Dialog.confirm({
-              title: gt`Download ${{ model: PARAKEET }}?`,
-              message: gt`About 480 MB. Keep ${{ product: "mTalk" }} open until it finishes; it then runs on this device without a connection.`,
-              confirmText: gt({ context: "verb" })`Download`,
-              onConfirm: startDownload,
-            })
-          }
-          onRemove={confirmRemove}
-        />
-      </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">
-        {gt`${{ model: PARAKEET }} transcribes 25 European languages on this device, and audio never leaves it. Use ${{ engine: APPLE_SPEECH }} for other languages.`}
-      </Text>
-    </>
+    <SettingsSection
+      title={gt`Method on this device`}
+      footer={gt`${{ model: PARAKEET }} transcribes 25 European languages on this device, and audio never leaves it. Use ${{ engine: APPLE_SPEECH }} for other languages.`}
+    >
+      <ListChoiceRow
+        label={APPLE_SPEECH}
+        description={
+          apple === "checking"
+            ? gt`Checking…`
+            : apple === null
+              ? appleSpeechNeedsNewerSystem()
+                ? gt`Needs iOS 26`
+                : gt`Not available on this device`
+              : gt`Built into iOS, in many languages.`
+        }
+        selected={method === "apple-speech" && apple !== null}
+        disabled={apple === null}
+        onPress={() => setDeviceVoiceModel(null)}
+      />
+      <ParakeetRows
+        state={parakeet}
+        selected={parakeetSelected}
+        onDownload={() =>
+          Dialog.confirm({
+            title: gt`Download ${{ model: PARAKEET }}?`,
+            message: gt`About 480 MB. Keep ${{ product: "mTalk" }} open until it finishes; it then runs on this device without a connection.`,
+            confirmText: gt({ context: "verb" })`Download`,
+            onConfirm: startDownload,
+          })
+        }
+        onRemove={confirmRemove}
+      />
+    </SettingsSection>
   );
 }
 

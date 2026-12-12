@@ -31,7 +31,7 @@ export function SettingsProviderRow(props: {
   const gt = useGT();
   const summary = (
     <View className="min-w-0 flex-1 gap-0.5">
-      <View className="flex-row items-center gap-2 overflow-hidden">
+      <View className="flex-row flex-wrap items-center gap-x-2 gap-y-0.5">
         <View className="size-5 items-center justify-center">
           {props.icon}
           <View className="absolute -top-1 -left-1">
@@ -42,7 +42,7 @@ export function SettingsProviderRow(props: {
             />
           </View>
         </View>
-        <Text className="shrink-0 text-base font-t3-bold leading-snug text-foreground">
+        <Text className="shrink text-base font-t3-bold leading-snug text-foreground">
           {props.label}
         </Text>
         {props.detail ? (
@@ -62,19 +62,25 @@ export function SettingsProviderRow(props: {
   return (
     <View
       className={cn(
-        "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
+        "min-h-18 flex-row items-center gap-3 bg-grouped-card px-4 py-3",
         props.separated && "border-t border-border-subtle",
       )}
     >
       {props.onPress ? (
         <Pressable
-          className="min-w-0 flex-1 active:opacity-70"
+          className="min-h-11 min-w-0 flex-1 flex-row items-center gap-3 active:opacity-70"
           accessibilityRole="button"
           accessibilityLabel={gt`Manage ${{ provider: props.label }}`}
           accessibilityHint={props.description}
           onPress={props.onPress}
         >
           {summary}
+          <SymbolView
+            name="chevron.right"
+            size={12}
+            tintColorClassName="accent-icon-subtle"
+            type="monochrome"
+          />
         </Pressable>
       ) : (
         summary
@@ -87,21 +93,6 @@ export function SettingsProviderRow(props: {
           onValueChange={props.toggle.onValueChange}
           value={props.toggle.value}
         />
-      ) : null}
-      {props.onPress ? (
-        <Pressable
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          onPress={props.onPress}
-          style={{ minWidth: 24, minHeight: 44, alignItems: "center", justifyContent: "center" }}
-        >
-          <SymbolView
-            name="chevron.right"
-            size={12}
-            tintColorClassName="accent-icon-subtle"
-            type="monochrome"
-          />
-        </Pressable>
       ) : null}
     </View>
   );

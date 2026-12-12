@@ -11,7 +11,7 @@ import { AppActivityIndicator } from "../../../components/ui/AppActivityIndicato
 import { AppText as Text } from "../../../components/ui/AppText";
 import { LoadingStrip } from "../../../components/ui/LoadingStrip";
 import { SymbolView } from "../../../components/ui/AppSymbol";
-import { isLegalDocumentUrl, LEGAL_URL } from "../lib/legal-document-url";
+import { isLegalDocumentUrl, LEGAL_URL, USE_PROJECT_README } from "../lib/legal-document-url";
 import { webViewDecelerationRate } from "../../../lib/webViewDecelerationRate";
 
 interface SettingsLegalDocumentRouteScreenProps {
@@ -33,11 +33,13 @@ export function SettingsLegalDocumentRouteScreen({
   const headerOptions = (
     <SheetHeader
       title={documentName}
-      accessibilityLabel={gt`Close legal document`}
+      accessibilityLabel={USE_PROJECT_README ? gt`Close README` : gt`Close legal document`}
       onClose={() => navigation.goBack()}
       actions={[
         {
-          accessibilityLabel: gt`Open legal documents in external browser`,
+          accessibilityLabel: USE_PROJECT_README
+            ? gt`Open README in browser`
+            : gt`Open legal documents in external browser`,
           icon: "safari",
           onPress: () => void tryOpenExternalUrl(safeExternalUrl),
         },

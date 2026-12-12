@@ -21729,7 +21729,6 @@
   "6cd876a197a18762": "Fångstblink",
   "5984818f07f6decd": "Fångstanimeringar",
   "7d8c4fc69eb08bd8": "agenter cli codex claude cursor grok fx kiro opencode antigravity google logga in logga ut installera prenumeration instanser autentisering api-nyckel modeller konfiguration binär sökväg konfigurationskatalog codex_home skugghem slutpunkt argument miljövariabler visningsnamn accentfärg anpassad favorit dold automatisk komprimering inbyggda sessioner importera återuppta",
-  "c7d523a8080278d1": "Användningsleverantörer",
   "5adabd515ad931c3": "användningskällor CLIProxyAPI CLI-proxy hubb kvot prenumeration gränser hanteringsnyckel lägg till ta bort",
   "9064800223f7e641": "Textgeneratorer",
   "4789486105d5b4aa": "modell api api-nyckel openai openrouter anthropic ollama lm studio anpassad slutpunkt bas-url trådtitlar commit-meddelanden",
@@ -23972,5 +23971,25 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "99dc2bc33b72657d": "Konton",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konto · ", ["on"], " aktiva"],
+        "other": [["count"], " konton · ", ["on"], " aktiva"]
+      }
+    ]
+  ],
+  "0c3903d3982c646f": "Inga källor konfigurerade",
+  "a7d0d6a53a6771ad": [
+    ["count", "plural", { "one": [["count"], " källa"], "other": [["count"], " källor"] }]
+  ],
+  "6979c1e59fade2f9": "Användningskällor",
+  "e05c51931a5460d0": [["provider"], "-konton i ", ["hub"]],
+  "4072ca2a4e08d4f7": ["Inga ", ["provider"], "-konton i denna hubb."],
+  "86a99c2fdac34df7": "Hantera",
+  "cd4e99bc6799e17b": ["Konton · ", ["hub"]]
 }

@@ -7,3 +7,13 @@ export function normalizedUsageHubUrl(value: string): string {
     return value.trim().replace(/\/+$/, "");
   }
 }
+
+export function usageHubOriginsMatch(left: string, right: string): boolean {
+  try {
+    return (
+      normalizedUsageHubUrl(new URL(left).origin) === normalizedUsageHubUrl(new URL(right).origin)
+    );
+  } catch {
+    return false;
+  }
+}

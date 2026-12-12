@@ -34,7 +34,7 @@ import { filterSettingsSections } from "./settings-search";
 import { usePaneRole } from "../../components/ui/Pane";
 import { useGT, useMessages } from "gt-react-native";
 import { useAppWindowId } from "../../lib/appWindows";
-import { useMtalkAppSettingsSections } from "../../mtalk/app/settingsSection";
+import { useMtalkAppSettingsRows } from "../../mtalk/app/settingsSection";
 
 export function SettingsRouteScreen() {
   const list = useSettingsListPlacement();
@@ -151,13 +151,14 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
   const indexSections = useSettingsIndexSections();
-  const mtalkAppSections = useMtalkAppSettingsSections();
+  const { askRows, historyRows } = useMtalkAppSettingsRows();
   const sections = filterSettingsSections(
     [
-      ...mtalkAppSections,
+      { title: gt`Your mTalk App`, rows: askRows },
       { rows: overflowRows },
       { title: gt`Connections`, rows: props.connections },
       ...indexSections,
+      { rows: historyRows },
     ],
     query,
     m,
@@ -170,7 +171,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className={`flex-1 ${listSurface}`}
-        contentContainerClassName="gap-4 px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{
           // The workspace's clearance keeps the last row above its search field and keyboard.
           paddingBottom:

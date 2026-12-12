@@ -1,5 +1,5 @@
 import { GitHubFleetSection } from "../../mtalk/GitHubFleetSection";
-import { T, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 
 import { useNavigation } from "@react-navigation/native";
@@ -9,7 +9,6 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
-import { AppText as Text } from "../../components/ui/AppText";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
@@ -72,53 +71,40 @@ export function ConnectionsRouteScreen() {
           paddingTop: 16,
         }}
       >
-        <View collapsable={false} className="gap-5">
+        <View collapsable={false} className="gap-6">
           {pinnedEnvironments.length > 0 ? (
-            <View collapsable={false} className="gap-3">
-              <View className="px-1">
-                <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
-                  <T context="section heading for pinned environments">Pinned</T>
-                </Text>
-              </View>
-              <LocalEnvironmentList
-                environments={pinnedEnvironments}
-                expandedId={expandedId}
-                draftUrls={draftUrls}
-                onDraftUrlChange={handleDraftUrlChange}
-                onToggle={handleToggle}
-                onReconnect={onReconnectEnvironment}
-                onRemove={onRemoveEnvironmentPress}
-                onSetEnabled={onSetEnvironmentEnabled}
-                onSetPinned={onSetEnvironmentPinned}
-                onUpdate={onUpdateEnvironment}
-              />
-            </View>
+            <LocalEnvironmentList
+              title={gt({ context: "section heading for pinned environments" })`Pinned`}
+              environments={pinnedEnvironments}
+              expandedId={expandedId}
+              draftUrls={draftUrls}
+              onDraftUrlChange={handleDraftUrlChange}
+              onToggle={handleToggle}
+              onReconnect={onReconnectEnvironment}
+              onRemove={onRemoveEnvironmentPress}
+              onSetEnabled={onSetEnvironmentEnabled}
+              onSetPinned={onSetEnvironmentPinned}
+              onUpdate={onUpdateEnvironment}
+            />
           ) : null}
           {unpinnedEnvironments.length > 0 || pinnedEnvironments.length === 0 ? (
-            <View
-              collapsable={false}
-              className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}
-            >
-              {pinnedEnvironments.length > 0 ? (
-                <View className="px-1">
-                  <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
-                    <T context="section heading for unpinned environments">Other environments</T>
-                  </Text>
-                </View>
-              ) : null}
-              <LocalEnvironmentList
-                environments={unpinnedEnvironments}
-                expandedId={expandedId}
-                draftUrls={draftUrls}
-                onDraftUrlChange={handleDraftUrlChange}
-                onToggle={handleToggle}
-                onReconnect={onReconnectEnvironment}
-                onRemove={onRemoveEnvironmentPress}
-                onSetEnabled={onSetEnvironmentEnabled}
-                onSetPinned={onSetEnvironmentPinned}
-                onUpdate={onUpdateEnvironment}
-              />
-            </View>
+            <LocalEnvironmentList
+              title={
+                pinnedEnvironments.length > 0
+                  ? gt({ context: "section heading for unpinned environments" })`Other environments`
+                  : undefined
+              }
+              environments={unpinnedEnvironments}
+              expandedId={expandedId}
+              draftUrls={draftUrls}
+              onDraftUrlChange={handleDraftUrlChange}
+              onToggle={handleToggle}
+              onReconnect={onReconnectEnvironment}
+              onRemove={onRemoveEnvironmentPress}
+              onSetEnabled={onSetEnvironmentEnabled}
+              onSetPinned={onSetEnvironmentPinned}
+              onUpdate={onUpdateEnvironment}
+            />
           ) : null}
         </View>
         {connectedEnvironments
@@ -135,11 +121,13 @@ export function ConnectionsRouteScreen() {
               />
             </Fragment>
           ))}
-        <GitHubFleetSection
-          savedEnvironments={connectedEnvironments}
-          onConnectPairingUrl={(url, id) => onConnectPress(url, id)}
-        />
-        <PullRequestRoutingSettings />
+        <View className="mt-6 gap-6">
+          <GitHubFleetSection
+            savedEnvironments={connectedEnvironments}
+            onConnectPairingUrl={(url, id) => onConnectPress(url, id)}
+          />
+          <PullRequestRoutingSettings />
+        </View>
       </ScrollView>
     </View>
   );

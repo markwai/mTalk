@@ -3,6 +3,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 
+import { ListSection } from "../../components/ui/ListSection";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ConnectionEnvironmentRow } from "./ConnectionEnvironmentRow";
@@ -11,6 +12,7 @@ type EnvironmentRowProps = ComponentProps<typeof ConnectionEnvironmentRow>;
 
 export function LocalEnvironmentList({
   environments,
+  title,
   expandedId,
   onToggle,
   draftUrls,
@@ -25,6 +27,7 @@ export function LocalEnvironmentList({
   | "onUpdate"
   | "opensDetails"
 > & {
+  readonly title?: string;
   readonly environments: ReadonlyArray<EnvironmentRowProps["environment"]>;
   readonly expandedId: EnvironmentId | null;
   readonly onToggle: (environmentId: EnvironmentId) => void;
@@ -56,7 +59,7 @@ export function LocalEnvironmentList({
   }
 
   return (
-    <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
+    <ListSection title={title}>
       {environments.map((environment) => (
         <View key={environment.environmentId} collapsable={false}>
           <ConnectionEnvironmentRow
@@ -68,6 +71,6 @@ export function LocalEnvironmentList({
           />
         </View>
       ))}
-    </View>
+    </ListSection>
   );
 }

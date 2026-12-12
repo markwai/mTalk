@@ -3,6 +3,7 @@ import { msg, type Msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
+import { USE_PROJECT_README } from "./lib/legal-document-url";
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 
 /** What each page holds besides its row's label, so search finds a setting by its own name. */
@@ -21,6 +22,10 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`add environment`,
     msg({ context: "settings search keyword" })`remote`,
     "tailscale",
+    "github",
+    msg("Fleet setup"),
+    msg("Search host"),
+    msg("Pull request routing"),
   ],
   SettingsNotifications: [
     msg({ context: "settings search keyword" })`push`,
@@ -121,6 +126,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`organization`,
     msg({ context: "settings search keyword" })`sidebar`,
     msg({ context: "settings search keyword" })`working section`,
+    msg("Workstreams"),
     msg({ context: "settings search keyword" })`new threads`,
     msg({ context: "settings search keyword" })`last project`,
   ],
@@ -156,6 +162,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`unarchive`,
   ],
   SettingsProviderAccounts: [
+    msg("Usage sources"),
     msg({ context: "settings search keyword" })`provider accounts`,
     "codex",
     "claude",
@@ -205,6 +212,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`config`,
   ],
   SettingsMtalkAppChanges: [
+    msg("Your mTalk App"),
     msg({ context: "settings search keyword" })`undo`,
     msg({ context: "settings search keyword" })`history`,
     msg({ context: "settings search keyword" })`revert`,
@@ -212,13 +220,15 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`config`,
   ],
   SettingsAbout: [
+    ...(USE_PROJECT_README
+      ? ["readme", msg("View README")]
+      : [msg({ context: "settings search keyword" })`terms`]),
     msg({ context: "settings search keyword" })`version`,
     msg({ context: "settings search keyword" })`diagnostics`,
     msg({ context: "settings search keyword" })`client storage`,
     msg({ context: "settings search keyword" })`cache`,
     msg({ context: "settings search keyword" })`legal`,
     msg({ context: "settings search keyword" })`privacy`,
-    msg({ context: "settings search keyword" })`terms`,
     msg({ context: "settings search keyword" })`open source licenses`,
   ],
 } satisfies Partial<
@@ -235,6 +245,7 @@ export interface SettingsSearchRow {
   readonly id: string;
   /** The keyword entry for rows that repeat per machine and so need distinct ids. */
   readonly searchId?: string;
+  readonly value?: string;
   readonly label: string;
 }
 
@@ -262,6 +273,7 @@ export function filterSettingsSections<
             normalizedQuery,
             [
               row.label,
+              ...(row.searchId && row.value ? [row.value] : []),
               ...(section ? [section] : []),
               ...(termsById.get(row.searchId ?? row.id) ?? []).map((term) => resolve(term)),
             ],

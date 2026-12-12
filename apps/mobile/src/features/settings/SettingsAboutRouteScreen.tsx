@@ -1,16 +1,17 @@
 import { appBuild } from "../../mtalk/buildInfo";
-import { T, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView } from "../../components/ui/AppSymbol";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { USE_PROJECT_README } from "./lib/legal-document-url";
 import { useDeadlinePassed } from "../../lib/clock";
 import {
   type AppUpdateCheckState,
@@ -35,13 +36,39 @@ export function SettingsAboutRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <AppSettingsSection />
+        <SettingsSection title={gt({ context: "settings section about this mobile app" })`App`}>
+          <VersionRow />
+          <SettingsRow
+            icon="internaldrive"
+            label={gt`Client Storage`}
+            target="SettingsClientStorage"
+          />
+          <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
+        </SettingsSection>
+        <SettingsSection title={USE_PROJECT_README ? gt`Legal` : undefined}>
+          {USE_PROJECT_README ? (
+            <SettingsRow
+              icon="doc.text"
+              label={gt`View README`}
+              value={gt`mTalk sends no telemetry. Read about privacy in the project README.`}
+              valuePosition="below"
+              fullScreenTarget="SettingsLegal"
+            />
+          ) : (
+            <SettingsRow icon="doc.text" label={gt`Legal`} fullScreenTarget="SettingsLegal" />
+          )}
+          <SettingsRow
+            icon="doc.on.doc"
+            label={gt`Open source licenses`}
+            target="SettingsOpenSourceLicenses"
+          />
+        </SettingsSection>
       </ScrollView>
     </SettingsScreen>
   );
 }
 
-function AppSettingsSection() {
+function VersionRow() {
   const gt = useGT();
   const [checkState, setCheckState] = useState<{
     readonly state: AppUpdateCheckState;
@@ -108,57 +135,40 @@ function AppSettingsSection() {
               : null;
 
   const versionRow = (
-    <View className="flex-row items-center gap-4 p-4">
-      <SymbolView
-        name="info.circle"
-        size={22}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-        weight="regular"
-      />
-      <Text className="flex-1 text-lg text-foreground">
-        <T>Version</T>
-      </Text>
-      <View className="items-end">
-        <Text className="text-lg text-foreground-muted">{versionLabel}</Text>
-        <Text selectable className="text-xs text-foreground-muted">
-          {appBuild.commit}
-        </Text>
-        {appBuild.builtAt ? (
-          <Text className="text-xs text-foreground-muted">
-            {new Date(appBuild.builtAt).toLocaleString()}
+    <ListRowLayout
+      icon="info.circle"
+      label={gt`Version`}
+      description={versionLabel}
+      meta={
+        <>
+          <Text selectable textRole="footnote" className="text-foreground-muted">
+            {appBuild.commit}
           </Text>
-        ) : null}
-        {statusLabel ? (
-          <Text className="text-xs text-foreground-muted/70">{statusLabel}</Text>
-        ) : null}
-      </View>
-    </View>
+          {appBuild.builtAt ? (
+            <Text textRole="footnote" className="text-foreground-muted">
+              {new Date(appBuild.builtAt).toLocaleString()}
+            </Text>
+          ) : null}
+          {statusLabel ? (
+            <Text textRole="footnote" className="text-foreground-muted">
+              {statusLabel}
+            </Text>
+          ) : null}
+        </>
+      }
+    />
   );
 
+  if (!updateCheckAvailable) return versionRow;
   return (
-    <SettingsSection title={gt({ context: "settings section about this mobile app" })`App`}>
-      <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
-      <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
-      <SettingsRow
-        icon="doc.on.doc"
-        label={gt`Open source licenses`}
-        target="SettingsOpenSourceLicenses"
-      />
-      <SettingsRow icon="doc.text" label={gt`Legal`} fullScreenTarget="SettingsLegal" />
-      {updateCheckAvailable ? (
-        <Pressable
-          accessibilityLabel={gt`Version ${{ version: versionLabel }}`}
-          accessibilityRole="text"
-          disabled={busy}
-          onPress={handleVersionPress}
-        >
-          {versionRow}
-        </Pressable>
-      ) : (
-        versionRow
-      )}
-    </SettingsSection>
+    <Pressable
+      accessibilityLabel={gt`Version ${{ version: versionLabel }}`}
+      accessibilityRole="text"
+      disabled={busy}
+      onPress={handleVersionPress}
+    >
+      {versionRow}
+    </Pressable>
   );
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { USE_PROJECT_README } from "./lib/legal-document-url";
 import { filterSettingsSections } from "./settings-search";
 
 const SECTIONS = [
@@ -14,12 +15,14 @@ const SECTIONS = [
   {
     title: "Interface",
     rows: [
+      { id: "SettingsOrganization", label: "General" },
       { id: "SettingsAppearance", label: "Appearance" },
       { id: "SettingsFollowUp", label: "Chat" },
       { id: "SettingsKeyboard", label: "Keyboard" },
       { id: "SettingsVoice", label: "Voice" },
     ],
   },
+  { rows: [{ id: "SettingsAbout", label: "About" }] },
   { title: "Code", rows: [{ id: "SettingsProjectOverview", label: "Projects" }] },
   {
     title: "Server settings",
@@ -46,6 +49,8 @@ describe("filterSettingsSections", () => {
         section.rows.map((row) => row.label),
       ]),
     },
+    { query: "workstreams", expected: [["Interface", ["General"]]] },
+    { query: "fleet setup", expected: [["Connections", ["Environments"]]] },
     { query: "appear", expected: [["Interface", ["Appearance"]]] },
     { query: "dark mode", expected: [["Interface", ["Appearance"]]] },
     { query: "vibration", expected: [["Interface", ["Chat"]]] },
@@ -59,22 +64,22 @@ describe("filterSettingsSections", () => {
     expect(visible(query)).toEqual(expected);
   });
 
-  it("matches rows repeated per machine by their shared keywords", () => {
+  it("indexes the About link shown by this build", () => {
+    expect(visible(USE_PROJECT_README ? "View README" : "terms")).toEqual([[null, ["About"]]]);
+  });
+
+  it("finds repeated actions by keyword and narrows them to the named machine", () => {
     const changes = (machine: string) => ({
       id: `SettingsMtalkAppChanges:${machine}`,
       searchId: "SettingsMtalkAppChanges",
-      label: `Recent changes · ${machine}`,
+      label: "Recent changes",
+      value: machine,
     });
-    const labels = (rows: ReadonlyArray<{ id: string; searchId?: string; label: string }>) =>
-      filterSettingsSections([{ title: "Your mTalk App", rows }], "revert").flatMap((section) =>
-        section.rows.map((row) => row.label),
-      );
-    expect(labels([changes("mac"), changes("laptop")])).toEqual([
-      "Recent changes · mac",
-      "Recent changes · laptop",
-    ]);
-    const { searchId: _, ...withoutSearchId } = changes("mac");
-    expect(labels([withoutSearchId])).toEqual([]);
+    const rows = [changes("Studio"), changes("Laptop")];
+    expect(filterSettingsSections([{ rows }], "revert")).toEqual([{ rows }]);
+    expect(filterSettingsSections([{ rows }], "laptop")).toEqual([{ rows: [rows[1]] }]);
+    const { searchId: _, ...withoutSearchId } = changes("Studio");
+    expect(filterSettingsSections([{ rows: [withoutSearchId] }], "revert")).toEqual([]);
   });
 
   it("drops sections that start empty", () => {

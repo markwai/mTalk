@@ -16,6 +16,7 @@ import {
   supportsHubRouting,
 } from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import {
+  hubAccountsForProvider,
   hubAccountConfirmation,
   hubAccountDetails,
   hubAccountName,
@@ -24,6 +25,7 @@ import {
   hubCooldownCurrent,
   hubWaitingProviders,
   pollHubSignIns,
+  type HubAccountProvider,
   type HubAccountAction,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
@@ -46,21 +48,32 @@ export function HubAccountsButton({
   environmentId,
   sourceId,
   label,
+  provider,
 }: {
   readonly environmentId: EnvironmentId;
   readonly sourceId: UsageLimitSourceId;
   readonly label?: string;
+  readonly provider?: HubAccountProvider;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
-  if (!config?.mtalkHubAccounts) return null;
+  const supported = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.mtalkHubAccounts,
+  );
+  if (!supported) return null;
   return (
     <Button
       label={label ?? gt`Accounts`}
       tone="text"
       onPress={() =>
-        navigation.dispatch(StackActions.push("SettingsHubAccounts", { environmentId, sourceId }))
+        navigation.dispatch(
+          StackActions.push("SettingsHubAccounts", {
+            environmentId,
+            sourceId,
+            ...(provider ? { provider } : {}),
+          }),
+        )
       }
     />
   );
@@ -169,8 +182,12 @@ function PendingSignIn({
 
 export function HubAccountsScreen({
   route,
-}: StaticScreenProps<{ environmentId: EnvironmentId; sourceId: UsageLimitSourceId }>) {
-  const { environmentId, sourceId } = route.params;
+}: StaticScreenProps<{
+  environmentId: EnvironmentId;
+  sourceId: UsageLimitSourceId;
+  provider?: HubAccountProvider;
+}>) {
+  const { environmentId, sourceId, provider } = route.params;
   const gt = useGT();
   const m = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
@@ -180,7 +197,8 @@ export function HubAccountsScreen({
   const command = useAtomCommand(usageSourceAtoms.accountCommand, { reportFailure: false });
   const readRouting = useAtomCommand(usageSourceAtoms.hubRoutingGet, { reportFailure: false });
   const runRouting = useAtomCommand(usageSourceAtoms.hubRoutingRun, { reportFailure: false });
-  const [snapshot, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
+  const [current, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
+  const snapshot = current && hubAccountsForProvider(current, provider);
   const [routingSnapshot, setRoutingSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const pollingRef = useRef(false);
@@ -196,7 +214,9 @@ export function HubAccountsScreen({
     const seq = ++loadSeqRef.current;
     const [result, routingResult] = await Promise.all([
       read({ environmentId, input: { sourceId } }),
-      routingSupported ? readRouting({ environmentId, input: undefined }) : Promise.resolve(null),
+      provider === undefined && routingSupported
+        ? readRouting({ environmentId, input: undefined })
+        : Promise.resolve(null),
     ]);
     if (seq !== loadSeqRef.current) return;
     setError(usageCommandError(result, m));
@@ -204,7 +224,7 @@ export function HubAccountsScreen({
     if (result._tag === "Success") {
       setPollError(null);
       setSnapshot(result.value);
-      setNotice(result.value.notice ?? null);
+      if (!provider) setNotice(result.value.notice ?? null);
     }
     if (routingResult && routingResult._tag === "Success") {
       setRoutingSnapshot(routingResult.value);
@@ -251,6 +271,8 @@ export function HubAccountsScreen({
       if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
+  const waiting = hubWaitingProviders(snapshot);
+  const addProviders: readonly HubAccountProvider[] = provider ? [provider] : ["claude", "codex"];
   const poll = useStableCallback(async () => {
     if (!snapshot || busy || !canManage || pollingRef.current) return;
     await pollHubSignIns(snapshot, run, pollingRef);
@@ -263,7 +285,6 @@ export function HubAccountsScreen({
     const timer = setInterval(() => void poll(), 2000);
     return () => clearInterval(timer);
   }, [pendingKey, canManage, blocked, poll]);
-  const waiting = hubWaitingProviders(snapshot);
   const act = (input: HubAccountAction) =>
     snapshot ? run({ ...input, sourceId, hubRevision: snapshot.hubRevision }) : Promise.resolve();
   const accountAction = (
@@ -308,7 +329,9 @@ export function HubAccountsScreen({
     }
   };
   return (
-    <SettingsScreen title={gt`Hub accounts`}>
+    <SettingsScreen
+      title={provider ? gt`${{ provider: hubProviderLabel(provider) }} accounts` : gt`Hub accounts`}
+    >
       <ScreenScrollView
         className="flex-1"
         keyboardShouldPersistTaps="handled"
@@ -317,7 +340,11 @@ export function HubAccountsScreen({
         contentContainerClassName="gap-4 p-5 pb-12"
       >
         {snapshot ? (
-          <Text className="text-base font-t3-medium text-foreground">{gt`Accounts in ${{ hub: snapshot.label }}`}</Text>
+          <Text className="text-base font-t3-medium text-foreground">
+            {provider
+              ? gt`${{ provider: hubProviderLabel(provider) }} accounts in ${{ hub: snapshot.label }}`
+              : gt`Accounts in ${{ hub: snapshot.label }}`}
+          </Text>
         ) : null}
         {error || pollError ? (
           <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
@@ -344,7 +371,7 @@ export function HubAccountsScreen({
         ) : null}
         <View className="flex-row flex-wrap items-center gap-2">
           <Button label={gt`Refresh`} tone="text" disabled={busy} onPress={() => void load()} />
-          {canManage && routingSupported && hubRoutingStatus?.eligible ? (
+          {provider === undefined && canManage && routingSupported && hubRoutingStatus?.eligible ? (
             <Button
               label={gt`Run routing now`}
               tone="text"
@@ -353,7 +380,7 @@ export function HubAccountsScreen({
             />
           ) : null}
         </View>
-        {hubRoutingStatus ? (
+        {provider === undefined && hubRoutingStatus ? (
           <View className="gap-0.5 rounded-xl bg-grouped-card p-3">
             <Text className="text-xs font-t3-medium text-foreground">
               <T>Routing</T>
@@ -383,7 +410,7 @@ export function HubAccountsScreen({
           <>
             {canManage && !blocked ? (
               <View className="flex-row flex-wrap gap-2">
-                {(["claude", "codex"] as const).map((provider) => (
+                {addProviders.map((provider) => (
                   <Button
                     key={provider}
                     label={provider === "claude" ? gt`Add Claude account` : gt`Add Codex account`}
@@ -425,7 +452,11 @@ export function HubAccountsScreen({
                   </View>
                 ))
               : null}
-            {!snapshot.accounts.length ? (
+            {provider && !snapshot.accounts.length ? (
+              <Text className="text-sm text-foreground-muted">
+                {gt`No ${{ provider: hubProviderLabel(provider) }} accounts on this hub yet.`}
+              </Text>
+            ) : !provider && !snapshot.accounts.length ? (
               <Text className="text-sm text-foreground-muted">
                 <T>No accounts on this hub yet.</T>
               </Text>
@@ -437,10 +468,10 @@ export function HubAccountsScreen({
                 </Text>
                 <Text className="text-xs text-foreground-muted">
                   {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
-                  {account.state
+                  {!provider && account.state
                     ? ` · ${gt`Priority ${{ priority: account.state.priority }}`}`
                     : ""}
-                  {routingAccountById.get(account.id)
+                  {!provider && routingAccountById.get(account.id)
                     ? ` · ${
                         routingAccountById.get(account.id)!.matchedTier
                           ? gt`Tier: ${{ tier: routingAccountById.get(account.id)!.matchedTier! }}`
@@ -448,7 +479,9 @@ export function HubAccountsScreen({
                       }`
                     : ""}
                 </Text>
-                {routingAccountById.get(account.id)?.keptForFable || account.state?.keptForFable ? (
+                {!provider &&
+                (routingAccountById.get(account.id)?.keptForFable ||
+                  account.state?.keptForFable) ? (
                   <Text className="text-xs text-warning-foreground">
                     <T>Kept for Fable (non-Fable models route elsewhere)</T>
                   </Text>

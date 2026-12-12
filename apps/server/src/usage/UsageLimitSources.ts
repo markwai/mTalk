@@ -25,6 +25,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import { hubModelIds, hubRoutes } from "@t3tools/shared/usageLimits";
+import { usageHubOriginsMatch } from "@t3tools/shared/mtalk/usage/sources";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -524,7 +525,9 @@ export const make = Effect.gen(function* () {
   const cooldownResetAt = Effect.fn("UsageLimitSources.cooldownResetAt")(
     function* (endpoint: string, driver: ProviderDriverKind, model: string | null) {
       const settings = yield* settingsService.getSettings;
-      const atEndpoint = (yield* Ref.get(stateRef)).filter((source) => source.origin === endpoint);
+      const atEndpoint = (yield* Ref.get(stateRef)).filter(
+        (source) => source.origin !== undefined && usageHubOriginsMatch(source.origin, endpoint),
+      );
       const hubs = yield* Effect.forEach(
         atEndpoint,
         (snapshot) =>
@@ -752,14 +755,18 @@ export const layerResetFallback = Layer.effect(
         }
         // Only the hub at the instance's endpoint serves its turns.
         const atEndpoint = Effect.map(sources.current, (current) =>
-          current.filter((source) => source.origin === endpoint),
+          current.filter(
+            (source) =>
+              source.origin !== undefined && usageHubOriginsMatch(source.origin, endpoint),
+          ),
         );
         if ((yield* atEndpoint).length === 0) {
           const configured = yield* settings.getSettings.pipe(
             Effect.map((current) =>
               Object.values(current.usageLimitSources).some((source) => {
                 if (!source.enabled || source.kind !== "cliproxy") return false;
-                return URL.parse(source.url)?.origin === endpoint;
+                const origin = URL.parse(source.url)?.origin;
+                return origin !== undefined && usageHubOriginsMatch(origin, endpoint);
               }),
             ),
             Effect.orElseSucceed(() => false),

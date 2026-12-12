@@ -156,7 +156,7 @@ vi.mock("./state", () => ({
 import { useRememberThreadProject } from "../../features/threads/useRememberThreadProject";
 import { MtalkRecentChangesRouteScreen } from "./RecentChangesScreen";
 import { settingsChatTargets } from "./settingsChatProject";
-import { useMtalkAppSettingsSections } from "./settingsSection";
+import { useMtalkAppSettingsRows } from "./settingsSection";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -192,17 +192,16 @@ afterEach(() => {
 });
 
 function SectionsProbe() {
+  const { askRows, historyRows } = useMtalkAppSettingsRows();
   return (
     <ul>
-      {useMtalkAppSettingsSections().flatMap((section) =>
-        section.rows.map((row) => (
-          <li key={row.id}>
-            <button onClick={row.onPress}>
-              {row.label} · {row.value}
-            </button>
-          </li>
-        )),
-      )}
+      {[...askRows, ...historyRows].map((row) => (
+        <li key={row.id}>
+          <button onClick={row.onPress}>
+            {row.label} · {row.value}
+          </button>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -299,8 +298,8 @@ describe("Settings: Your mTalk App", () => {
     act(() => root.render(<SectionsProbe />));
     expect(buttons().map((entry) => entry.textContent)).toEqual([
       "Ask mTalk · Studio",
-      "Recent changes · Studio",
       "Ask mTalk · Laptop",
+      "Recent changes · Studio",
       "Recent changes · Laptop",
     ]);
     act(() => button("Recent changes · Laptop")!.click());

@@ -21868,7 +21868,6 @@
   "6cd876a197a18762": "Flash de captura",
   "5984818f07f6decd": "Animações de captura",
   "7d8c4fc69eb08bd8": "agentes cli codex claude cursor grok fx kiro opencode antigravity google entrar sair instalar assinatura instâncias autenticação chave de api modelos configuração caminho do binário diretório de configuração codex_home shadow home endpoint argumentos variáveis de ambiente nome de exibição cor de destaque personalizado favorito oculto compactação automática sessões nativas importar retomar",
-  "c7d523a8080278d1": "Provedores de uso",
   "5adabd515ad931c3": "fontes de uso CLIProxyAPI proxy de CLI hub cota assinatura limites chave de gerenciamento adicionar remover",
   "9064800223f7e641": "Geradores de texto",
   "4789486105d5b4aa": "modelo api chave de api openai openrouter anthropic ollama lm studio endpoint personalizado url base títulos de threads mensagens de commit",
@@ -24146,5 +24145,25 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "99dc2bc33b72657d": "Contas",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " conta · ", ["on"], " ativas"],
+        "other": [["count"], " contas · ", ["on"], " ativas"]
+      }
+    ]
+  ],
+  "0c3903d3982c646f": "Nenhuma fonte configurada",
+  "a7d0d6a53a6771ad": [
+    ["count", "plural", { "one": [["count"], " fonte"], "other": [["count"], " fontes"] }]
+  ],
+  "6979c1e59fade2f9": "Fontes de uso",
+  "e05c51931a5460d0": [["provider"], " contas em ", ["hub"]],
+  "4072ca2a4e08d4f7": ["Nenhuma conta ", ["provider"], " neste hub."],
+  "86a99c2fdac34df7": "Gerenciar",
+  "cd4e99bc6799e17b": ["Contas · ", ["hub"]]
 }
