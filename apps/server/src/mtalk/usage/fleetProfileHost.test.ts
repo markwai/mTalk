@@ -378,6 +378,20 @@ it.effect(
         ]) {
           yield* sync({ ...action, ...change }, list).pipe(Effect.flip);
         }
+        for (const invalid of [
+          { provider: "claude" },
+          { configurable: false },
+          { error: "unavailable" },
+        ]) {
+          yield* sync(action, () =>
+            list().pipe(
+              Effect.map((view) => ({
+                ...view,
+                accounts: [{ ...entry, ...invalid }],
+              })),
+            ),
+          ).pipe(Effect.flip);
+        }
         expect(f.read("codex-accounts.json")).toBeNull();
         const row = { email: "work@example.test", workspaceId: "work", targets: action.targets };
         expect((yield* sync(action, list)).accounts).toEqual([row]);
