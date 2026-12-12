@@ -39,7 +39,15 @@ export function SegmentedControl<Value extends string | number>(
     Platform.OS,
     themeId,
   );
-  const minHeight = props.size === "compact" ? 32 : Platform.OS === "android" ? 40 : 36;
+  // Leave a 48dp pressable inside the large track's two 3dp insets.
+  const minHeight =
+    props.size === "large"
+      ? 54
+      : props.size === "compact"
+        ? 32
+        : Platform.OS === "android"
+          ? 40
+          : 36;
 
   return (
     <View collapsable={false} className={props.className}>

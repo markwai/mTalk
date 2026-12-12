@@ -112,7 +112,7 @@ function AccountRow({
           ]
             .filter(Boolean)
             .join(", ")}
-          className="min-h-11 min-w-0 flex-1 flex-row items-center gap-2 py-2 active:opacity-70"
+          className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2 py-2 active:opacity-70"
           onPress={() => setExpanded(!expanded)}
         >
           <View className="min-w-0 flex-1 gap-1">
@@ -415,7 +415,7 @@ export function UsageAccountRows({
                           accessibilityRole="button"
                           accessibilityLabel={gt`Reorder ${{ item: row.name }}`}
                           disabled={busy}
-                          className="min-h-11 min-w-11 items-center justify-center"
+                          className="min-h-[44px] min-w-[44px] items-center justify-center"
                         >
                           <SymbolView
                             name="ellipsis"

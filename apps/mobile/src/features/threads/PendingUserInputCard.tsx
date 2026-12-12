@@ -436,7 +436,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               {voice.label}
             </Text>
           ) : null}
-          <View className="h-11 flex-row items-center">
+          <View className="h-[44px] flex-row items-center">
             <ComposerDictationCancelAction presentation={presentation} onCancel={voice.cancel} />
             <ComposerDictationStatus
               audioLevels={voice.audioLevels}

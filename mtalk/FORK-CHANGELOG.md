@@ -22,8 +22,8 @@ Last synced with upstream: `763633210e` (2026-12-09).
 ## Mobile Usage and question dictation
 
 - **Behavior** — The thread menu opens compact account limits with reset timers. Usage filters providers across tabs and expands time and model totals. Each editable question uses the configured voice input and keeps submission manual.
-- **Upstream files touched** — Mobile `ThreadHeader`, `PendingUserInputCard`, `QuestionAttachments`, `ComposerDictationControl`, `voiceInputSession` and its test, `use-selected-thread-requests`, `thread-task-permissions.test`, `UsageRouteScreen`, `UsageLimitsPooled`, `mobile-preferences` and translations, both clients’ Usage state, and web `UsageLimits`, `UsageModelDialog` and `usageBreakdown`.
-- **On conflict** — Preserve the shared client-runtime Usage helpers, account actions and per-question voice targets. Check the live request before inserting text.
+- **Upstream files touched** — Mobile `ThreadHeader`, `PendingUserInputCard`, `QuestionAttachments`, `ComposerDictationControl`, `voiceInputSession` and its test, `use-selected-thread-requests`, `thread-task-permissions.test`, `UsageRouteScreen`, `UsageLimitsPooled`, `SegmentedControl.shared`, `mobile-preferences` and translations, both clients’ Usage state, and web `UsageLimits`, `UsageModelDialog` and `usageBreakdown`.
+- **On conflict** — Preserve the shared client-runtime Usage helpers, account actions and per-question voice targets. Keep 44-point touch targets for account rows and time breakdowns. Check the live request before inserting text.
 - **Still works when** — Filtering removes a provider from limits and totals, expanding a model shows its own trend, and dictating into the second answer leaves the first unchanged.
 
 ## PR review status line

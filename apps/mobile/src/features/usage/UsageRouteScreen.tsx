@@ -407,7 +407,7 @@ function UsageScreen(props: {
                     .join(", ") || gt`No providers`}
                 </Text>
                 <Pressable
-                  className="min-h-11 justify-center"
+                  className="min-h-[44px] justify-center"
                   accessibilityRole="button"
                   onPress={showAllProviders}
                 >
@@ -1007,6 +1007,7 @@ function Breakdown(props: BreakdownProps) {
     <View className="gap-3">
       <SegmentedControl
         role="tab"
+        size="large"
         options={[
           { value: "model", label: gt`By model` },
           { value: "time", label: props.hourly ? gt`By hour` : gt`By day` },
@@ -1049,7 +1050,7 @@ function TimeBreakdown({ periods, hourly, metric, timeZone, days }: BreakdownPro
         accessibilityState={{ expanded: open }}
         onPress={() => setExpanded(open ? null : period.day)}
         className={cn(
-          "gap-2 px-4 py-3 active:opacity-70",
+          "min-h-[44px] justify-center gap-2 px-4 py-3 active:opacity-70",
           index > 0 && "border-t border-border-subtle",
         )}
       >
