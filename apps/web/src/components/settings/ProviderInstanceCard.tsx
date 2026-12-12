@@ -64,6 +64,7 @@ import {
   seedRowsDraft,
 } from "./ProviderSettingsForm";
 import { ProviderModelsSection } from "./ProviderModelsSection";
+import { OwnAgyUsageRow } from "../../mtalk/usage/DetectedSources";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
@@ -1598,6 +1599,9 @@ export function ProviderInstanceCard({
               />
             }
           />
+        ) : null}
+        {instance.driver === "antigravity" && environmentId !== undefined ? (
+          <OwnAgyUsageRow environmentId={environmentId} readOnly={readOnly} />
         ) : null}
         {environmentFields.length > 0 ? (
           <SettingsSection title={gt`Setup`}>

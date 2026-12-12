@@ -3,13 +3,53 @@ import type {
   HubRoutingSourceReason,
   UsageHubAccountState,
 } from "@t3tools/contracts";
-import { matchHubRoutingTier } from "@t3tools/shared/mtalk/hubRouting";
+import {
+  matchHubRoutingTier,
+  validateHubRoutingPattern,
+  type HubRoutingPatternError,
+} from "@t3tools/shared/mtalk/hubRouting";
 import { mFallback, msg, type M } from "gt-i18n";
+
+export { validateHubRoutingPattern, type HubRoutingPatternError };
+
+export function hubRoutingPatternErrorLabel(
+  error: HubRoutingPatternError | null | undefined,
+  resolve: M = mFallback,
+): string | null {
+  switch (error) {
+    case "too_long":
+      return resolve(msg("Pattern must be 200 characters or fewer."));
+    case "unclosed_regex":
+      return resolve(msg("Close /regex/ patterns with a trailing slash."));
+    case "empty_regex":
+      return resolve(msg("Regex pattern cannot be empty."));
+    case "unsupported_flags":
+      return resolve(msg("Only the optional 'i' flag is supported on /regex/ patterns."));
+    case "unsafe_regex":
+      return resolve(msg("Avoid nested quantifiers, lookarounds, and backreferences."));
+    case "invalid_regex":
+      return resolve(msg("Invalid regular expression."));
+    default:
+      return null;
+  }
+}
 
 export function supportsHubRouting(
   config: { readonly mtalkHubRouting?: boolean } | null | undefined,
 ): boolean {
   return config?.mtalkHubRouting === true;
+}
+
+export function supportsHubRoutingRegex(
+  config: { readonly mtalkHubRoutingRegex?: boolean } | null | undefined,
+): boolean {
+  return config?.mtalkHubRoutingRegex === true;
+}
+
+export function supportsHubCapabilityProbe(
+  config: { readonly mtalkHubCapabilityProbe?: boolean } | null | undefined,
+): boolean {
+  return config?.mtalkHubCapabilityProbe === true;
 }
 
 export interface HubRoutingPreviewAccount {
@@ -50,15 +90,34 @@ export function previewHubRoutingMatches(
   patterns: readonly string[],
   accounts: readonly HubRoutingPreviewAccount[],
   provider: HubRoutingProvider,
+  options?: { readonly allowRegex?: boolean },
 ): {
-  readonly tiers: readonly { readonly pattern: string; readonly matched: readonly string[] }[];
+  readonly tiers: readonly {
+    readonly pattern: string;
+    readonly matched: readonly string[];
+    readonly error: HubRoutingPatternError | null;
+  }[];
   readonly unmatched: readonly string[];
 } {
+  const allowRegex = options?.allowRegex !== false;
   const providerAccounts = accounts.filter((account) => account.provider === provider);
-  const buckets = patterns.map((pattern) => ({ pattern, matched: [] as string[] }));
+  const buckets = patterns.map((pattern) => ({
+    pattern,
+    matched: [] as string[],
+    error: allowRegex
+      ? validateHubRoutingPattern(pattern)
+      : pattern.trim().length > 200
+        ? ("too_long" as const)
+        : null,
+  }));
   const unmatched: string[] = [];
   for (const account of providerAccounts) {
-    const match = matchHubRoutingTier(patterns, account);
+    const match = allowRegex
+      ? matchHubRoutingTier(patterns, account)
+      : matchHubRoutingTier(
+          patterns.map((pattern) => (pattern.trim().startsWith("/") ? "" : pattern)),
+          account,
+        );
     if (match.index < buckets.length) {
       buckets[match.index]!.matched.push(account.label);
     } else {
@@ -74,9 +133,9 @@ export function normalizeHubRoutingPatterns(patterns: readonly string[]): readon
   for (const raw of patterns) {
     const trimmed = raw.trim();
     if (!trimmed) continue;
-    const lower = trimmed.toLowerCase();
-    if (seen.has(lower)) continue;
-    seen.add(lower);
+    const key = trimmed.startsWith("/") ? trimmed : trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
     result.push(trimmed);
   }
   return result;

@@ -1,11 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import {
+  hubRoutingPatternErrorLabel,
   hubRoutingReasonLabel,
   normalizeHubRoutingPatterns,
   previewAccountsFromStates,
   previewHubRoutingMatches,
   supportsHubRouting,
+  supportsHubRoutingRegex,
+  validateHubRoutingPattern,
 } from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import type { EnvironmentId, HubRoutingProvider, HubRoutingSnapshot } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react-native";
@@ -24,25 +27,40 @@ function MobileTierEditor({
   provider,
   title,
   patterns,
+  draft,
+  onDraftChange,
   onChange,
   previewAccounts,
   disabled,
+  allowRegex,
 }: {
   readonly provider: HubRoutingProvider;
   readonly title: string;
   readonly patterns: readonly string[];
+  readonly draft: string;
+  readonly onDraftChange: (next: string) => void;
   readonly onChange: (next: readonly string[]) => void;
   readonly previewAccounts: ReturnType<typeof previewAccountsFromStates>;
   readonly disabled: boolean;
+  readonly allowRegex: boolean;
 }) {
   const gt = useGT();
-  const [draft, setDraft] = useState("");
-  const preview = previewHubRoutingMatches(patterns, previewAccounts, provider);
+  const m = useMessages();
+  const preview = previewHubRoutingMatches(patterns, previewAccounts, provider, { allowRegex });
+  const draftErrorCode = draft.trim()
+    ? allowRegex
+      ? validateHubRoutingPattern(draft)
+      : draft.trim().length > 200
+        ? "too_long"
+        : null
+    : null;
+  const draftError = hubRoutingPatternErrorLabel(draftErrorCode, m);
 
   const add = () => {
+    if (draftErrorCode) return;
     const next = normalizeHubRoutingPatterns([...patterns, draft]);
     if (next.length !== patterns.length) onChange(next);
-    setDraft("");
+    onDraftChange("");
   };
 
   const move = (index: number, delta: -1 | 1) => {
@@ -93,7 +111,11 @@ function MobileTierEditor({
                 </View>
               ) : null}
             </View>
-            {tier.matched.length > 0 ? (
+            {tier.error ? (
+              <Text accessibilityRole="alert" className="text-3xs text-danger-foreground">
+                {hubRoutingPatternErrorLabel(tier.error, m)}
+              </Text>
+            ) : tier.matched.length > 0 ? (
               <Text className="text-3xs text-foreground-muted">
                 {gt`Matches: ${{ accounts: tier.matched.join(", ") }}`}
               </Text>
@@ -109,24 +131,43 @@ function MobileTierEditor({
         {gt`Other accounts (last): ${{ accounts: preview.unmatched.length > 0 ? preview.unmatched.join(", ") : gt`none` }}`}
       </Text>
       {!disabled ? (
-        <View className="flex-row items-center gap-2">
-          <AppTextInput
-            className="min-h-10 flex-1 rounded-xl border border-border-subtle px-3 text-xs text-foreground"
-            accessibilityLabel={gt`Add ${{ provider: title }} pattern`}
-            placeholder={gt`e.g. mark* or *@hamming.ai`}
-            autoCapitalize="none"
-            autoCorrect={false}
-            value={draft}
-            onChangeText={setDraft}
-          />
-          <Button label={gt`Add tier`} disabled={!draft.trim()} onPress={add} />
+        <View className="gap-1">
+          <View className="flex-row items-center gap-2">
+            <AppTextInput
+              className="min-h-10 flex-1 rounded-xl border border-border-subtle px-3 text-xs text-foreground"
+              accessibilityLabel={gt`Add ${{ provider: title }} pattern`}
+              placeholder={
+                allowRegex
+                  ? gt`e.g. mark*, *@hamming.ai, or /^sumanyu\\+[79]/`
+                  : gt`e.g. mark* or *@hamming.ai`
+              }
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={draft}
+              onChangeText={onDraftChange}
+            />
+            <Button
+              label={gt`Add tier`}
+              disabled={!draft.trim() || draftErrorCode !== null}
+              onPress={add}
+            />
+          </View>
+          {draftError ? (
+            <Text accessibilityRole="alert" className="text-3xs text-danger-foreground">
+              {draftError}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>
   );
 }
 
-export function HubRoutingSettings({ environmentId }: { readonly environmentId: EnvironmentId }) {
+export function HubRoutingSettings(props: { readonly environmentId: EnvironmentId }) {
+  return <HubRoutingSettingsBody key={props.environmentId} {...props} />;
+}
+
+function HubRoutingSettingsBody({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const m = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
@@ -143,6 +184,8 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
   const [fableReserve, setFableReserve] = useState(true);
   const [claudeTiers, setClaudeTiers] = useState<readonly string[]>([]);
   const [codexTiers, setCodexTiers] = useState<readonly string[]>([]);
+  const [claudeDraft, setClaudeDraft] = useState("");
+  const [codexDraft, setCodexDraft] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -157,6 +200,7 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
   });
 
   const supported = supportsHubRouting(config);
+  const regexSupported = supportsHubRoutingRegex(config);
 
   const hydrate = useStableCallback((next: HubRoutingSnapshot) => {
     setSnapshot(next);
@@ -225,6 +269,18 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
       : [],
   );
   const previewAccounts = previewAccountsFromStates(states);
+  const checkPattern = (pattern: string) =>
+    regexSupported
+      ? validateHubRoutingPattern(pattern)
+      : pattern.trim().length > 200
+        ? "too_long"
+        : null;
+  const hasInvalidPattern = [...claudeTiers, ...codexTiers].some(
+    (pattern) => checkPattern(pattern) !== null,
+  );
+  const hasInvalidDraft =
+    (claudeDraft.trim().length > 0 && checkPattern(claudeDraft) !== null) ||
+    (codexDraft.trim().length > 0 && checkPattern(codexDraft) !== null);
   const editable = canManage && (snapshot?.writable ?? false);
 
   const save = async () => {
@@ -372,23 +428,29 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
             provider="claude"
             title={gt`Claude tiers`}
             patterns={claudeTiers}
+            draft={claudeDraft}
+            onDraftChange={setClaudeDraft}
             onChange={(next) => {
               setClaudeTiers(next);
               markDirty(true);
             }}
             previewAccounts={previewAccounts}
             disabled={!editable || busy}
+            allowRegex={regexSupported}
           />
           <MobileTierEditor
             provider="codex"
             title={gt`Codex tiers`}
             patterns={codexTiers}
+            draft={codexDraft}
+            onDraftChange={setCodexDraft}
             onChange={(next) => {
               setCodexTiers(next);
               markDirty(true);
             }}
             previewAccounts={previewAccounts}
             disabled={!editable || busy}
+            allowRegex={regexSupported}
           />
 
           {!snapshot.writable && snapshot.fleetConnected ? (
@@ -403,7 +465,7 @@ export function HubRoutingSettings({ environmentId }: { readonly environmentId: 
             <View className="flex-row flex-wrap gap-2">
               <Button
                 label={gt`Save routing policy`}
-                disabled={!editable || busy || !dirty}
+                disabled={!editable || busy || !dirty || hasInvalidPattern || hasInvalidDraft}
                 onPress={() => void save()}
               />
               {!snapshot.devServerBlocked ? (

@@ -20,6 +20,7 @@ import type {
 } from "@t3tools/contracts";
 import {
   hubRoutingReasonLabel,
+  supportsHubCapabilityProbe,
   supportsHubRouting,
 } from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import {
@@ -36,6 +37,15 @@ import {
   type HubAccountProvider,
   type HubAccountAction,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
+import {
+  defaultSortDirection,
+  hubAccountRemainingPercent,
+  matchHubSourceAccount,
+  sortHubAccounts,
+  summarizeAccountCapabilities,
+  type SortDirection,
+  type UsageAccountSortKey,
+} from "@t3tools/client-runtime/mtalk/usage/accountTable";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { T, useGT, useMessages } from "gt-react-native";
 import * as Clipboard from "expo-clipboard";
@@ -44,6 +54,7 @@ import { Pressable, View } from "react-native";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
+import { Menu } from "../../components/ui/Menu";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useProviderAccountEnvironments } from "../../features/settings/useProviderAccountEnvironments";
 import { SettingsScreen } from "../../features/settings/components/SettingsScreen";
@@ -285,6 +296,8 @@ export function HubAccountsScreen({
   const [pollError, setPollError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<UsageAccountSortKey>("priority");
+  const [sortDir, setSortDir] = useState<SortDirection>("desc");
   const now = useNowMinuteMs();
   const load = useStableCallback(async () => {
     const seq = ++loadSeqRef.current;
@@ -393,6 +406,15 @@ export function HubAccountsScreen({
   const routingAccountById = new Map(
     (hubRoutingStatus?.accounts ?? []).map((entry) => [entry.id, entry]),
   );
+  const sortedAccounts = sortHubAccounts(accounts, selectedSource?.accounts, sortBy, sortDir, now);
+  const sortLabels: Record<UsageAccountSortKey, string> = {
+    priority: gt`Priority`,
+    recent: gt`Recently added`,
+    name: gt`Name`,
+    usage: gt`Usage left`,
+    reset: gt`Soonest reset`,
+    status: gt`Status`,
+  };
   const triggerRoutingNow = async () => {
     setBusy(true);
     setError(null);
@@ -452,15 +474,66 @@ export function HubAccountsScreen({
             </T>
           </Text>
         ) : null}
-        <View className="flex-row flex-wrap items-center gap-2">
-          <Button label={gt`Refresh`} tone="text" disabled={busy} onPress={() => void load()} />
-          {provider === undefined && canManage && routingSupported && hubRoutingStatus?.eligible ? (
-            <Button
-              label={gt`Run routing now`}
-              tone="text"
-              disabled={busy}
-              onPress={() => void triggerRoutingNow()}
-            />
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Button label={gt`Refresh`} tone="text" disabled={busy} onPress={() => void load()} />
+            {canManage && !blocked && accounts.length > 0 && supportsHubCapabilityProbe(config) ? (
+              <Button
+                label={gt`Check features`}
+                tone="text"
+                disabled={busy}
+                onPress={() =>
+                  void act({
+                    action: "probeCapabilities",
+                    ...(provider ? { provider } : {}),
+                  })
+                }
+              />
+            ) : null}
+            {provider === undefined &&
+            canManage &&
+            routingSupported &&
+            hubRoutingStatus?.eligible ? (
+              <Button
+                label={gt`Run routing now`}
+                tone="text"
+                disabled={busy}
+                onPress={() => void triggerRoutingNow()}
+              />
+            ) : null}
+          </View>
+          {!intent && accounts.length > 1 ? (
+            <View className="flex-row items-center gap-1.5">
+              <Menu
+                accessibilityLabel={gt`Sort accounts`}
+                actions={(["priority", "recent", "name", "usage", "reset", "status"] as const).map(
+                  (key) => ({
+                    id: key,
+                    title: sortLabels[key],
+                    state: sortBy === key ? "on" : "off",
+                  }),
+                )}
+                onPressAction={({ nativeEvent }) => {
+                  const next = nativeEvent.event as UsageAccountSortKey;
+                  setSortBy(next);
+                  setSortDir(defaultSortDirection(next));
+                }}
+              >
+                <Button
+                  tone="secondary"
+                  size="compact"
+                  label={gt`Sort: ${{ sort: sortLabels[sortBy] }}`}
+                  onPress={() => {}}
+                />
+              </Menu>
+              <Button
+                tone="secondary"
+                size="compact"
+                label={sortDir === "asc" ? "↑" : "↓"}
+                accessibilityLabel={sortDir === "asc" ? gt`Sort ascending` : gt`Sort descending`}
+                onPress={() => setSortDir((prev) => (prev === "asc" ? "desc" : "asc"))}
+              />
+            </View>
           ) : null}
         </View>
         {provider === undefined && hubRoutingStatus ? (
@@ -565,96 +638,149 @@ export function HubAccountsScreen({
               </Text>
             ) : null}
             {!intent &&
-              accounts.map((account) => (
-                <View key={account.id} className="gap-2 rounded-xl bg-grouped-card p-4">
-                  <Text selectable className="text-sm font-t3-medium text-foreground">
-                    {hubAccountName(account)}
-                  </Text>
-                  <Text className="text-xs text-foreground-muted">
-                    {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
-                    {!provider && account.state
-                      ? ` · ${gt`Priority ${{ priority: account.state.priority }}`}`
-                      : ""}
-                    {!provider && routingAccountById.get(account.id)
-                      ? ` · ${
-                          routingAccountById.get(account.id)!.matchedTier
-                            ? gt`Tier: ${{ tier: routingAccountById.get(account.id)!.matchedTier! }}`
-                            : gt`Other accounts`
-                        }`
-                      : ""}
-                  </Text>
-                  {!provider &&
-                  (routingAccountById.get(account.id)?.keptForFable ||
-                    account.state?.keptForFable) ? (
-                    <Text className="text-xs text-warning-foreground">
-                      <T>Kept for Fable (non-Fable models route elsewhere)</T>
-                    </Text>
-                  ) : null}
-                  {hubCooldownCurrent(account, now) ? (
-                    <Text className="text-xs text-foreground-muted">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</Text>
-                  ) : null}
-                  {account.error ? (
-                    <Text className="text-xs text-danger-foreground">{account.error}</Text>
-                  ) : null}
-                  {!account.configurable ? (
+              sortedAccounts.map((account) => {
+                const routing = routingAccountById.get(account.id);
+                const reading = matchHubSourceAccount(account, selectedSource?.accounts);
+                const remaining = hubAccountRemainingPercent(account, reading, now);
+                const keptForFable = Boolean(routing?.keptForFable || account.state?.keptForFable);
+                const badges = summarizeAccountCapabilities(
+                  {
+                    capabilities: account.capabilities ?? account.state?.capabilities,
+                    routedModels: reading?.models,
+                    keptForFable,
+                  },
+                  m,
+                );
+                return (
+                  <View
+                    key={account.id}
+                    className={
+                      account.disabled
+                        ? "gap-1.5 rounded-xl bg-grouped-card p-3 opacity-60"
+                        : "gap-1.5 rounded-xl bg-grouped-card p-3"
+                    }
+                  >
+                    <View className="flex-row items-center justify-between gap-2">
+                      <Text
+                        selectable
+                        className="min-w-0 flex-1 text-sm font-t3-medium text-foreground"
+                      >
+                        {hubAccountName(account)}
+                      </Text>
+                      <View className="flex-row items-center gap-2">
+                        {account.state ? (
+                          <Text className="text-xs font-t3-medium tabular-nums text-foreground">
+                            {gt`P${{ priority: account.state.priority }}`}
+                          </Text>
+                        ) : null}
+                        {remaining !== null ? (
+                          <Text className="text-xs tabular-nums text-foreground-muted">
+                            {gt`${{ remaining }}% left`}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
                     <Text className="text-xs text-foreground-muted">
-                      {account.readOnly === "config" ? (
-                        <T>Set in hub config</T>
-                      ) : (
-                        <T>Not managed from mTalk</T>
-                      )}
+                      {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
+                      {account.createdAt
+                        ? ` · ${gt`Added ${{ time: formatTime(account.createdAt, now) }}`}`
+                        : ""}
+                      {!provider && routing
+                        ? ` · ${
+                            routing.matchedTier
+                              ? gt`Tier: ${{ tier: routing.matchedTier }}`
+                              : gt`Other accounts`
+                          }`
+                        : ""}
                     </Text>
-                  ) : canManage && !blocked ? (
-                    <View className="flex-row flex-wrap items-center gap-2">
-                      {snapshot.targetedRecovery &&
-                      (account.provider === "claude" || account.provider === "codex") ? (
+                    {badges.length > 0 ? (
+                      <View className="flex-row flex-wrap gap-1.5">
+                        {badges.map((badge) => (
+                          <Text
+                            key={badge.id}
+                            className={
+                              badge.tone === "warning"
+                                ? "rounded-full bg-warning-surface px-2 py-0.5 text-3xs font-t3-medium text-warning-foreground"
+                                : badge.tone === "accent"
+                                  ? "rounded-full bg-accent-surface px-2 py-0.5 text-3xs font-t3-medium text-foreground"
+                                  : "rounded-full bg-muted-surface px-2 py-0.5 text-3xs text-foreground-muted"
+                            }
+                          >
+                            {badge.label}
+                          </Text>
+                        ))}
+                      </View>
+                    ) : null}
+                    {hubCooldownCurrent(account, now) ? (
+                      <Text className="text-xs text-foreground-muted">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</Text>
+                    ) : null}
+                    {account.error ? (
+                      <Text className="text-xs text-danger-foreground">{account.error}</Text>
+                    ) : null}
+                    {!account.configurable ? (
+                      <Text className="text-xs text-foreground-muted">
+                        {account.readOnly === "config" ? (
+                          <T>Set in hub config</T>
+                        ) : (
+                          <T>Not managed from mTalk</T>
+                        )}
+                      </Text>
+                    ) : canManage && !blocked ? (
+                      <View className="flex-row flex-wrap items-center gap-2">
+                        {snapshot.targetedRecovery &&
+                        (account.provider === "claude" || account.provider === "codex") ? (
+                          <Button
+                            size="compact"
+                            label={gt`Sign in again`}
+                            accessibilityLabel={gt`Sign in again for ${{ name: hubAccountName(account) }}`}
+                            disabled={busy || waiting.has(account.provider)}
+                            onPress={() =>
+                              void act({
+                                action: "start",
+                                provider: account.provider === "claude" ? "claude" : "codex",
+                                target: account,
+                              })
+                            }
+                          />
+                        ) : null}
                         <Button
-                          label={gt`Sign in again`}
-                          accessibilityLabel={gt`Sign in again for ${{ name: hubAccountName(account) }}`}
-                          disabled={busy || waiting.has(account.provider)}
+                          size="compact"
+                          label={account.disabled ? gt`Turn on` : gt`Turn off`}
+                          accessibilityLabel={
+                            account.disabled
+                              ? gt`Turn on ${{ name: hubAccountName(account) }}`
+                              : gt`Turn off ${{ name: hubAccountName(account) }}`
+                          }
+                          disabled={busy}
                           onPress={() =>
-                            void act({
-                              action: "start",
-                              provider: account.provider === "claude" ? "claude" : "codex",
-                              target: account,
-                            })
+                            account.disabled
+                              ? void accountAction(account, "setDisabled", false)
+                              : confirm(account, false)
                           }
                         />
-                      ) : null}
-                      <Button
-                        label={account.disabled ? gt`Turn on` : gt`Turn off`}
-                        accessibilityLabel={
-                          account.disabled
-                            ? gt`Turn on ${{ name: hubAccountName(account) }}`
-                            : gt`Turn off ${{ name: hubAccountName(account) }}`
-                        }
-                        disabled={busy}
-                        onPress={() =>
-                          account.disabled
-                            ? void accountAction(account, "setDisabled", false)
-                            : confirm(account, false)
-                        }
-                      />
-                      {hubCooldownCurrent(account, now) ? (
+                        {hubCooldownCurrent(account, now) ? (
+                          <Button
+                            size="compact"
+                            label={hubCooldownLabel(account, formatTime, now, m)}
+                            accessibilityLabel={gt`Clear cooldown for ${{ name: hubAccountName(account) }}`}
+                            accessibilityHint={hubCooldownLabel(account, formatTime, now, m)}
+                            disabled={busy}
+                            onPress={() => void accountAction(account, "clearCooldown")}
+                          />
+                        ) : null}
                         <Button
-                          label={hubCooldownLabel(account, formatTime, now, m)}
-                          accessibilityLabel={gt`Clear cooldown for ${{ name: hubAccountName(account) }}`}
-                          accessibilityHint={hubCooldownLabel(account, formatTime, now, m)}
+                          size="compact"
+                          label={gt`Remove`}
+                          accessibilityLabel={gt`Remove ${{ name: hubAccountName(account) }}`}
+                          tone="text"
                           disabled={busy}
-                          onPress={() => void accountAction(account, "clearCooldown")}
+                          onPress={() => confirm(account, true)}
                         />
-                      ) : null}
-                      <Button
-                        label={gt`Remove`}
-                        accessibilityLabel={gt`Remove ${{ name: hubAccountName(account) }}`}
-                        tone="text"
-                        disabled={busy}
-                        onPress={() => confirm(account, true)}
-                      />
-                    </View>
-                  ) : null}
-                </View>
-              ))}
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
           </>
         ) : null}
       </ScreenScrollView>

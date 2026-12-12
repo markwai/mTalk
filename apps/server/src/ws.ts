@@ -2686,8 +2686,10 @@ export const layerWsRpc = (
             ? { mtalkFleetUsage: yield* usageGathering.value.current }
             : {}),
           mtalkHubAccounts: true,
+          mtalkHubCapabilityProbe: true,
           mtalkCodexFleetAccounts: Option.isSome(profileServiceOption),
           mtalkHubRouting: true,
+          mtalkHubRoutingRegex: true,
           mtalkFleetSettings: Option.isSome(fleetSettingsServiceOption),
           ...(Option.isSome(fleetSettingsServiceOption)
             ? yield* fleetSettingsServiceOption.value.getSnapshot().pipe(

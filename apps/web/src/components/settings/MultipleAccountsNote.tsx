@@ -36,8 +36,8 @@ export function MultipleAccountsNote({
       <AlertDescription>
         <p>
           <T>
-            For a pool of <Var>{providerName}</Var> accounts, add a hub under Usage sources and open
-            Accounts.{" "}
+            For a pool of <Var>{providerName}</Var> accounts, add a hub under Usage → Limits → Hubs
+            &amp; routing and open Accounts.{" "}
             <a
               href={MULTIPLE_ACCOUNTS_FAQ_URL}
               target="_blank"

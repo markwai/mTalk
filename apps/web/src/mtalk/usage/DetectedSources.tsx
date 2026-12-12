@@ -25,9 +25,11 @@ import { usageSourceAtoms } from "./state";
 export function DetectedUsageSources({
   environmentId,
   readOnly,
+  showOwnAgy = true,
 }: {
   readonly environmentId: EnvironmentId;
   readonly readOnly: boolean;
+  readonly showOwnAgy?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -197,30 +199,70 @@ export function DetectedUsageSources({
           }
         />
       ) : null}
-      <SettingsRow
-        title={gt`Use this Mac's own agy sign-in`}
-        description={
-          found?.ownAgyAvailable !== false ? undefined : gt`agy is not installed on this Mac.`
-        }
-        control={
-          <Switch
-            checked={ownSignIn}
-            disabled={readOnly || !canAdd || running.includes("agy")}
-            onCheckedChange={(checked) => {
-              start("agy");
-              update(
-                { mtalkUsageOwnAgySignIn: checked },
-                { onSaved: () => finish("agy"), onFailed: () => finish("agy") },
-              );
-              setPortMessage(null);
-            }}
-          />
-        }
-      />
+      {showOwnAgy ? (
+        <SettingsRow
+          title={gt`Use this Mac's own agy sign-in`}
+          description={
+            found?.ownAgyAvailable !== false ? undefined : gt`agy is not installed on this Mac.`
+          }
+          control={
+            <Switch
+              checked={ownSignIn}
+              disabled={readOnly || !canAdd || running.includes("agy")}
+              onCheckedChange={(checked) => {
+                start("agy");
+                update(
+                  { mtalkUsageOwnAgySignIn: checked },
+                  { onSaved: () => finish("agy"), onFailed: () => finish("agy") },
+                );
+                setPortMessage(null);
+              }}
+            />
+          }
+        />
+      ) : null}
       {/* Always mounted and last, so the card's first-row border rule never sees it. */}
       <p role="status" className="sr-only">
         {scanning ? <T>Looking for hubs…</T> : null}
       </p>
     </>
+  );
+}
+
+export function OwnAgyUsageRow({
+  environmentId,
+  readOnly,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly readOnly: boolean;
+}) {
+  const gt = useGT();
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const canAdd = useAtomValue(usageSourceAtoms.addDetected.permissionAtom(environmentId));
+  const ownSignIn = useEnvironmentSettings(
+    environmentId,
+    (settings) => settings.mtalkUsageOwnAgySignIn,
+  );
+  const update = useUpdateEnvironmentSettings(environmentId);
+  const [saving, setSaving] = useState(false);
+  if (!supportsUsageDetection(config) || readOnly || !canAdd) return null;
+  return (
+    <SettingsRow
+      title={gt`Use this Mac's own agy sign-in`}
+      description={gt`Reads quota directly from local agy CLI authentication on this Mac.`}
+      control={
+        <Switch
+          checked={ownSignIn}
+          disabled={saving}
+          onCheckedChange={(checked) => {
+            setSaving(true);
+            update(
+              { mtalkUsageOwnAgySignIn: checked },
+              { onSaved: () => setSaving(false), onFailed: () => setSaving(false) },
+            );
+          }}
+        />
+      }
+    />
   );
 }

@@ -4,6 +4,7 @@ import {
   UsageLimitSourceConfig,
   settingsSecretLiteral,
   type HubAccount,
+  type HubAccountCapabilities,
   type HubAccountsCommand,
   type HubAccountsInput,
   type HubAccountsResult,
@@ -72,11 +73,24 @@ export function validateHubCallback(raw: string, state: string): string | null {
   return null;
 }
 
+export interface ProbedAccountCapability {
+  readonly driver: "claudeAgent" | "codex";
+  readonly email?: string | undefined;
+  readonly workspaceId?: string | undefined;
+  readonly createdAt?: string | undefined;
+  readonly capabilities: HubAccountCapabilities;
+}
+
 /** Shares usage refresh serialization so an older reading cannot overwrite a completed mutation. */
 export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options: {
   readonly api: Effect.Success<typeof makeCliproxyApi>;
   readonly lock: Semaphore.Semaphore;
   readonly changed: (id: UsageLimitSourceId, config: UsageLimitSourceConfig) => Effect.Effect<void>;
+  readonly capabilitiesUpdated?: (
+    id: UsageLimitSourceId,
+    config: UsageLimitSourceConfig,
+    capabilitiesByAccountId: ReadonlyMap<string, ProbedAccountCapability>,
+  ) => Effect.Effect<void>;
 }) {
   const api = options.api;
   const snapshots = new Map<UsageLimitSourceId, HubAccountsSnapshot>();
@@ -131,8 +145,13 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
       account.id_token?.chatgpt_account_id,
       account.disabled ?? false,
     ]);
-  const accountView = (account: Credential, at: number): HubAccount => {
+  const accountView = (
+    hub: Effect.Success<ReturnType<typeof getHub>>["hub"],
+    account: Credential,
+    at: number,
+  ): HubAccount => {
     const state = hubAccountState(account, at);
+    const capabilities = api.cachedCapabilities(hub, account, at);
     const configurable =
       !account.runtime_only &&
       account.source === "file" &&
@@ -156,6 +175,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
       email: account.email,
       workspaceId: account.id_token?.chatgpt_account_id,
       plan: state?.plan,
+      ...(state?.createdAt ? { createdAt: state.createdAt } : {}),
       disabled: account.disabled ?? false,
       configurable,
       ...(!configurable
@@ -163,7 +183,15 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
         : {}),
       ...(until && Date.parse(until) > at ? { cooldownUntil: until } : {}),
       revision: credentialRevision(account),
-      state: state ? { ...state, statusMessage: undefined, errorText: undefined } : undefined,
+      state: state
+        ? {
+            ...state,
+            ...(capabilities ? { capabilities } : {}),
+            statusMessage: undefined,
+            errorText: undefined,
+          }
+        : undefined,
+      ...(capabilities ? { capabilities } : {}),
       ...(account.status === "error" || (account.unavailable === true && !account.disabled)
         ? { error: "The hub reports an account error." }
         : {}),
@@ -194,7 +222,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
           label: entry.label,
         })),
       accounts: files.files.map((account) => ({
-        ...accountView(account, at),
+        ...accountView(hub.hub, account, at),
         ...(files.files.some(
           (other) =>
             !!account.email?.trim() &&
@@ -404,7 +432,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
           target &&
           (!actual ||
             !files.targetedRecovery ||
-            !accountView(actual, yield* now).configurable ||
+            !accountView(hub.hub, actual, yield* now).configurable ||
             actual.provider !== input.provider)
         )
           return yield* new HubAccountsError({ message: changedMessage });
@@ -451,7 +479,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
           hubUrl: normalizedHubUrl(hub.hub.url),
           v8: !!actual,
           before: files.files.filter((account) => account.provider === input.provider),
-          target: actual ? accountView(actual, yield* now) : undefined,
+          target: actual ? accountView(hub.hub, actual, yield* now) : undefined,
           cancelling: false,
           timedOut: false,
         });
@@ -498,13 +526,64 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
           message = yield* poll(entry, Date.parse(entry.signIn.expiresAt) <= (yield* now));
           if (!message && submitted) message = "Finishing sign-in…";
         }
+      } else if (input.action === "probeCapabilities") {
+        const targets = files.files.filter(
+          (account) =>
+            !account.disabled &&
+            (account.provider === "codex" || account.provider === "claude") &&
+            (input.provider === undefined || account.provider === input.provider) &&
+            (input.accountId === undefined || account.id === input.accountId),
+        );
+        const results = yield* Effect.forEach(
+          targets,
+          (account) =>
+            api
+              .probeCapabilities(hub.hub, account, { force: true })
+              .pipe(Effect.map((capabilities) => ({ account, capabilities }))),
+          { concurrency: 4 },
+        );
+        const updated = new Map<string, ProbedAccountCapability>();
+        for (const entry of results) {
+          if (entry.capabilities) {
+            const state = hubAccountState(entry.account, yield* now);
+            updated.set(entry.account.id, {
+              driver: entry.account.provider === "claude" ? "claudeAgent" : "codex",
+              email: entry.account.email,
+              workspaceId: entry.account.id_token?.chatgpt_account_id,
+              createdAt: state?.createdAt,
+              capabilities: entry.capabilities,
+            });
+          }
+        }
+        const checked = updated.size;
+        const failed = targets.length - checked;
+        if (checked > 0 && options.capabilitiesUpdated) {
+          yield* options.capabilitiesUpdated(input.sourceId, hub.config, updated);
+        }
+        const probeMessage =
+          targets.length === 0
+            ? "No active Codex or Claude accounts to check."
+            : checked === 0
+              ? failed === 1
+                ? "Could not check features for 1 account."
+                : `Could not check features for ${failed} accounts.`
+              : failed > 0
+                ? `Checked features for ${checked} of ${targets.length} accounts (${failed} failed).`
+                : checked === 1
+                  ? "Checked features for 1 account."
+                  : `Checked features for ${checked} accounts.`;
+        return {
+          snapshot: yield* snapshot(input.sourceId, hub, files, true),
+          message: probeMessage,
+          probeSummary: { checked, failed },
+        };
       } else {
         const at = yield* now;
         const account = files.files.find(
           (account) =>
             account.id === input.accountId && credentialRevision(account) === input.revision,
         );
-        if (!account || !accountView(account, yield* now).configurable)
+        if (!account || !accountView(hub.hub, account, yield* now).configurable)
           return yield* new HubAccountsError({ message: changedMessage });
         if (input.action === "remove" || input.action === "setDisabled") {
           const targetsAccount = (entry: Pending) =>

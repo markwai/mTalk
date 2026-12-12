@@ -944,6 +944,24 @@ it.effect(
           SRC_B,
         );
 
+        // Invalid regex or unsafe backtracking patterns are rejected before persistence.
+        const rejected = yield* routing
+          .savePolicy({
+            enabled: true,
+            tiers: { claude: ["/[unclosed/"], codex: [] },
+            fableReserve: true,
+          })
+          .pipe(Effect.flip);
+        expect(rejected.message).toContain("Invalid routing pattern");
+        const rejectedUnsafe = yield* routing
+          .savePolicy({
+            enabled: true,
+            tiers: { claude: ["/(a+)+/"], codex: [] },
+            fableReserve: true,
+          })
+          .pipe(Effect.flip);
+        expect(rejectedUnsafe.message).toContain("unsafe regex");
+
         // 4. Turn routing policy OFF on claimed hub: releases keeps AND preserves claim with paused=true so legacy script stays retired.
         yield* routing.savePolicy({
           enabled: false,

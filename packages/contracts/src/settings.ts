@@ -27,7 +27,7 @@ import {
 } from "./baseSchemas.ts";
 import { canonicalJsonDigest } from "./canonicalDigest.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
-import { HubRoutingPolicy } from "./mtalk/usage/hubRouting.ts";
+import { HubRoutingPolicy, HubRoutingWritePolicy } from "./mtalk/usage/hubRouting.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
 import { containsSecretReference, SettingsSecretValue } from "./settingsSecretValue.ts";
@@ -2382,7 +2382,7 @@ export const ServerSettingsPatch = Schema.Struct({
   // Merge per source to avoid racing other edits; null removes an entry.
   mtalkUsageOwnAgySignIn: Schema.optionalKey(Schema.Boolean),
   mtalkHubRoutingPaused: Schema.optionalKey(Schema.Boolean),
-  mtalkHubRoutingLocalPolicy: Schema.optionalKey(Schema.NullOr(HubRoutingPolicy)),
+  mtalkHubRoutingLocalPolicy: Schema.optionalKey(Schema.NullOr(HubRoutingWritePolicy)),
   usageLimitSources: Schema.optionalKey(
     Schema.Record(UsageLimitSourceId, Schema.NullOr(UsageLimitSourceConfig)),
   ),

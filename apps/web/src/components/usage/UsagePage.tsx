@@ -184,8 +184,17 @@ function UsageModelDialogHost({
   );
 }
 
-export function UsagePage() {
-  const [preferences, setPreferences] = useState(readUsagePagePreferences);
+export function UsagePage({
+  initialView,
+  initialEnvironmentId,
+}: {
+  readonly initialView?: UsageMetric | undefined;
+  readonly initialEnvironmentId?: EnvironmentId | undefined;
+} = {}) {
+  const [preferences, setPreferences] = useState<UsagePagePreferences>(() => {
+    const saved = readUsagePagePreferences();
+    return initialView ? { ...saved, metric: initialView } : saved;
+  });
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));
   const gt = useGT();
@@ -215,7 +224,9 @@ export function UsagePage() {
   const modalActionsRef = useRef<DialogPrimitive.Root.Actions | null>(null);
   const [priceDialog, setPriceDialog] = useState<{ readonly model?: string } | null>(null);
   const [selectedEnvironmentIds, setSelectedEnvironmentIds] =
-    useState<ReadonlySet<EnvironmentId> | null>(null);
+    useState<ReadonlySet<EnvironmentId> | null>(() =>
+      initialEnvironmentId ? new Set([initialEnvironmentId]) : null,
+    );
   const hiddenProviders = new Set(preferences.hiddenProviders);
   const { days: windowDays, window } = windowSelection;
   const isPast24Hours = windowDays === 1;

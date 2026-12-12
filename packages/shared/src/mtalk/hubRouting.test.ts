@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import * as Schema from "effect/Schema";
+import { HubRoutingPolicy, HubRoutingWritePolicy } from "@t3tools/contracts";
 import {
   NOT_FABLE_EXCLUDED_MODELS,
   matchHubRoutingTier,
@@ -6,6 +8,7 @@ import {
   planHubQuickUnkeep,
   planHubReleaseAllKeeps,
   planHubRouting,
+  validateHubRoutingPattern,
   type HubRoutingInputAccount,
 } from "./hubRouting.ts";
 
@@ -265,5 +268,54 @@ describe("planHubQuickUnkeep & planHubReleaseAllKeeps", () => {
     });
     expect(planHubQuickUnkeep([kept, spareLong], NOW)).toEqual([{ id: "kept", name: "kept.json" }]);
     expect(planHubReleaseAllKeeps([kept, spareShort])).toEqual([{ id: "kept", name: "kept.json" }]);
+  });
+});
+
+describe("regex hub routing patterns", () => {
+  const sumanyu9 = {
+    name: "codex-afb241cf-sumanyu+9@hamming.ai-pro.json",
+    email: "sumanyu+9@hamming.ai",
+    workspaceId: "ba473e26-83f9-4091-89bb-1c9646659992",
+  };
+  const markWai = {
+    name: "codex-42228ce8-mark.wai@hamming.ai-pro.json",
+    email: "mark.wai@hamming.ai",
+    workspaceId: "50ef098f-06e6-472e-92d7-e07394f7f176",
+  };
+
+  it("matches /regex/ patterns, respects the i flag, and rejects malformed, too-long, or unsafe patterns", () => {
+    expect(validateHubRoutingPattern("/^sumanyu\\+[79]/")).toBeNull();
+    expect(validateHubRoutingPattern("/^mark/i")).toBeNull();
+    expect(validateHubRoutingPattern("/^(?:sumanyu)+/")).toBeNull();
+    expect(validateHubRoutingPattern("/[unclosed/")).toBe("invalid_regex");
+    expect(validateHubRoutingPattern("/unclosed")).toBe("unclosed_regex");
+    expect(validateHubRoutingPattern("//")).toBe("empty_regex");
+    expect(validateHubRoutingPattern("/foo/g")).toBe("unsupported_flags");
+    expect(validateHubRoutingPattern("/(a+)+/")).toBe("unsafe_regex");
+    expect(validateHubRoutingPattern("/(a|aa)+/")).toBe("unsafe_regex");
+    expect(validateHubRoutingPattern("/.*.*.*/")).toBe("unsafe_regex");
+    expect(validateHubRoutingPattern("/(?=mark)/")).toBe("unsafe_regex");
+    expect(validateHubRoutingPattern("/(a)\\1/")).toBe("unsafe_regex");
+    expect(validateHubRoutingPattern(`/${"a".repeat(198)}/`)).toBeNull();
+    expect(validateHubRoutingPattern(`/${"a".repeat(199)}/`)).toBe("too_long");
+    expect(validateHubRoutingPattern("mark*")).toBeNull();
+
+    expect(matchesHubRoutingPattern("/^sumanyu\\+[79]/", sumanyu9)).toBe(true);
+    expect(matchesHubRoutingPattern("/^sumanyu\\+[79]/", markWai)).toBe(false);
+    expect(matchesHubRoutingPattern("/^Mark/", markWai)).toBe(false);
+    expect(matchesHubRoutingPattern("/^Mark/i", markWai)).toBe(true);
+    expect(matchesHubRoutingPattern("/@hamming\\.ai$/i", markWai)).toBe(true);
+    expect(matchesHubRoutingPattern("/[unclosed/", sumanyu9)).toBe(false);
+
+    // Persisted policy schema preserves legacy slash-prefixed patterns on read, while write schema rejects them.
+    const legacy = {
+      version: 1,
+      enabled: true,
+      tiers: { claude: ["/work*"], codex: [] },
+      fableReserve: true,
+      savedAt: "2026-12-10T20:00:00.000Z",
+    };
+    expect(Schema.decodeUnknownOption(HubRoutingPolicy)(legacy)._tag).toBe("Some");
+    expect(Schema.decodeUnknownOption(HubRoutingWritePolicy)(legacy)._tag).toBe("None");
   });
 });

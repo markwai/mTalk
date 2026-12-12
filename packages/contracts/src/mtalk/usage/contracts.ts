@@ -9,12 +9,22 @@ const HubWindow = Schema.Struct({
   resetsAt: Schema.optional(IsoDateTime),
 });
 
+export const HubAccountCapabilities = Schema.Struct({
+  checkedAt: IsoDateTime,
+  models: ForwardCompatibleArray(Schema.String),
+  speedTiers: Schema.optional(ForwardCompatibleArray(Schema.String)),
+  cyberAccess: Schema.optional(ForwardCompatibleArray(Schema.String)),
+  daybreak: Schema.optional(Schema.String),
+});
+export type HubAccountCapabilities = typeof HubAccountCapabilities.Type;
+
 export const UsageHubAccountState = Schema.Struct({
   id: Schema.String,
   driver: Schema.Literals(["claudeAgent", "codex"]),
   email: Schema.optional(Schema.String),
   workspaceId: Schema.optional(Schema.String),
   plan: Schema.optional(Schema.String),
+  createdAt: Schema.optional(IsoDateTime),
   disabled: Schema.Boolean,
   priority: Schema.Number,
   success: Schema.optional(Schema.Number),
@@ -27,6 +37,7 @@ export const UsageHubAccountState = Schema.Struct({
   observedAt: Schema.optional(IsoDateTime),
   creditBalance: Schema.optional(Schema.String),
   keptForFable: Schema.optional(Schema.Boolean),
+  capabilities: Schema.optional(HubAccountCapabilities),
   windows: ForwardCompatibleArray(HubWindow),
 });
 export type UsageHubAccountState = typeof UsageHubAccountState.Type;

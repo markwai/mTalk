@@ -21,6 +21,7 @@ import type {
 } from "@t3tools/contracts";
 import {
   hubRoutingReasonLabel,
+  supportsHubCapabilityProbe,
   supportsHubRouting,
 } from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import {
@@ -37,12 +38,31 @@ import {
   type HubAccountProvider,
   type HubAccountAction,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
+import {
+  defaultSortDirection,
+  hubAccountRemainingPercent,
+  matchHubSourceAccount,
+  sortHubAccounts,
+  summarizeAccountCapabilities,
+  type SortDirection,
+  type UsageAccountSortKey,
+} from "@t3tools/client-runtime/mtalk/usage/accountTable";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { T, useGT, useMessages } from "gt-react";
+import { ArrowDownIcon, ArrowUpIcon, EllipsisIcon, ShieldCheckIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { RedactedSensitiveText } from "../../components/settings/RedactedSensitiveText";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../components/ui/menu";
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
+import { Switch } from "../../components/ui/switch";
 import {
   Dialog,
   DialogHeader,
@@ -101,7 +121,7 @@ export function HubAccountsButton({
       ) : null}
       {open ? (
         <Dialog open onOpenChange={setOpen}>
-          <DialogPopup className="max-w-2xl">
+          <DialogPopup className="max-w-4xl">
             <HubAccounts
               environmentId={environmentId}
               sourceId={sourceId}
@@ -248,6 +268,8 @@ export function HubAccounts({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ account: HubAccount; removing: boolean } | null>(null);
+  const [sortBy, setSortBy] = useState<UsageAccountSortKey>("priority");
+  const [sortDir, setSortDir] = useState<SortDirection>("desc");
   const clockMinute = useNowMinute();
   const now = Date.parse(`${clockMinute}:00Z`);
   const load = useStableCallback(async () => {
@@ -344,6 +366,19 @@ export function HubAccounts({
   const routingAccountById = new Map(
     (hubRoutingStatus?.accounts ?? []).map((entry) => [entry.id, entry]),
   );
+  const sortedAccounts = sortHubAccounts(accounts, selectedSource?.accounts, sortBy, sortDir, now);
+  const sortLabels: Record<UsageAccountSortKey, string> = {
+    priority: gt`Priority`,
+    recent: gt`Recently added`,
+    name: gt`Name`,
+    usage: gt`Usage left`,
+    reset: gt`Soonest reset`,
+    status: gt`Status`,
+  };
+  const changeSort = (next: UsageAccountSortKey) => {
+    setSortBy(next);
+    setSortDir(defaultSortDirection(next));
+  };
   const triggerRoutingNow = async () => {
     setBusy(true);
     setError(null);
@@ -408,22 +443,86 @@ export function HubAccounts({
               </T>
             </p>
           ) : null}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => void load()}>
-              <T>Refresh</T>
-            </Button>
-            {provider === undefined &&
-            canManage &&
-            routingSupported &&
-            hubRoutingStatus?.eligible ? (
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void triggerRoutingNow()}
-              >
-                <T>Run routing now</T>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="xs" variant="ghost" disabled={busy} onClick={() => void load()}>
+                <T>Refresh</T>
               </Button>
+              {canManage &&
+              !blocked &&
+              accounts.length > 0 &&
+              supportsHubCapabilityProbe(config) ? (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    void act({
+                      action: "probeCapabilities",
+                      ...(provider ? { provider } : {}),
+                    })
+                  }
+                >
+                  <ShieldCheckIcon className="size-3" aria-hidden />
+                  <T>Check features</T>
+                </Button>
+              ) : null}
+              {provider === undefined &&
+              canManage &&
+              routingSupported &&
+              hubRoutingStatus?.eligible ? (
+                <Button
+                  size="xs"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void triggerRoutingNow()}
+                >
+                  <T>Run routing now</T>
+                </Button>
+              ) : null}
+            </div>
+            {!intent && accounts.length > 1 ? (
+              <div className="flex items-center gap-1.5">
+                <Select
+                  value={sortBy}
+                  onValueChange={(value) => {
+                    if (
+                      value === "priority" ||
+                      value === "recent" ||
+                      value === "name" ||
+                      value === "usage" ||
+                      value === "reset" ||
+                      value === "status"
+                    ) {
+                      changeSort(value);
+                    }
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt`Sort accounts`}>
+                    <SelectValue>{sortLabels[sortBy]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    <SelectItem value="priority">{sortLabels.priority}</SelectItem>
+                    <SelectItem value="recent">{sortLabels.recent}</SelectItem>
+                    <SelectItem value="name">{sortLabels.name}</SelectItem>
+                    <SelectItem value="usage">{sortLabels.usage}</SelectItem>
+                    <SelectItem value="reset">{sortLabels.reset}</SelectItem>
+                    <SelectItem value="status">{sortLabels.status}</SelectItem>
+                  </SelectPopup>
+                </Select>
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  aria-label={sortDir === "asc" ? gt`Sort ascending` : gt`Sort descending`}
+                  onClick={() => setSortDir((prev) => (prev === "asc" ? "desc" : "asc"))}
+                >
+                  {sortDir === "asc" ? (
+                    <ArrowUpIcon className="size-3" aria-hidden />
+                  ) : (
+                    <ArrowDownIcon className="size-3" aria-hidden />
+                  )}
+                </Button>
+              </div>
             ) : null}
           </div>
           {provider === undefined && hubRoutingStatus ? (
@@ -534,101 +633,211 @@ export function HubAccounts({
                   )}
                 </p>
               ) : null}
-              {!intent &&
-                accounts.map((account) => (
-                  <article
-                    aria-label={hubAccountName(account)}
-                    key={account.id}
-                    className="space-y-2 rounded-xl border p-4"
-                  >
-                    <p className="break-words text-sm font-medium">{hubAccountName(account)}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
-                      {!provider && account.state
-                        ? ` · ${gt`Priority ${{ priority: account.state.priority }}`}`
-                        : ""}
-                      {!provider && routingAccountById.get(account.id)
-                        ? ` · ${
-                            routingAccountById.get(account.id)!.matchedTier
-                              ? gt`Tier: ${{ tier: routingAccountById.get(account.id)!.matchedTier! }}`
-                              : gt`Other accounts`
-                          }`
-                        : ""}
-                    </p>
-                    {!provider &&
-                    (routingAccountById.get(account.id)?.keptForFable ||
-                      account.state?.keptForFable) ? (
-                      <p className="text-xs text-warning">
-                        <T>Kept for Fable (non-Fable models route elsewhere)</T>
-                      </p>
-                    ) : null}
-                    {hubCooldownCurrent(account, now) ? (
-                      <p className="text-xs">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</p>
-                    ) : null}
-                    {account.error ? (
-                      <p className="text-xs text-destructive">{account.error}</p>
-                    ) : null}
-                    {!account.configurable ? (
-                      <p className="text-xs text-muted-foreground">
-                        {account.readOnly === "config" ? (
-                          <T>Set in hub config</T>
-                        ) : (
-                          <T>Not managed from mTalk</T>
-                        )}
-                      </p>
-                    ) : canManage && !blocked ? (
-                      <div className="flex flex-wrap gap-2">
-                        {snapshot.targetedRecovery &&
-                        (account.provider === "claude" || account.provider === "codex") ? (
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            disabled={busy || waiting.has(account.provider)}
-                            onClick={() =>
-                              void act({
-                                action: "start",
-                                provider: account.provider === "claude" ? "claude" : "codex",
-                                target: account,
-                              })
-                            }
-                          >
-                            <T>Sign in again</T>
-                          </Button>
-                        ) : null}
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() =>
-                            account.disabled
-                              ? void accountAction(account, "setDisabled", false)
-                              : setConfirm({ account, removing: false })
-                          }
-                        >
-                          {account.disabled ? <T>Turn on</T> : <T>Turn off</T>}
-                        </Button>
-                        {hubCooldownCurrent(account, now) ? (
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => void accountAction(account, "clearCooldown")}
-                          >
-                            {hubCooldownLabel(account, formatTime, now, m)}
-                          </Button>
-                        ) : null}
-                        <Button
-                          size="xs"
-                          variant="destructive"
-                          disabled={busy}
-                          onClick={() => setConfirm({ account, removing: true })}
-                        >
-                          <T>Remove</T>
-                        </Button>
-                      </div>
-                    ) : null}
-                  </article>
-                ))}
+              {!intent && sortedAccounts.length > 0 ? (
+                <div className="divide-y rounded-lg border">
+                  <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,0.85fr)_minmax(0,0.9fr)_auto] items-center gap-3 bg-muted/30 px-3 py-1.5 text-3xs font-medium text-muted-foreground sm:grid">
+                    <span>
+                      <T>Account</T>
+                    </span>
+                    <span>
+                      <T>Usage & priority</T>
+                    </span>
+                    <span>
+                      <T>Features & status</T>
+                    </span>
+                    <span className="text-right">
+                      <T>Actions</T>
+                    </span>
+                  </div>
+                  {sortedAccounts.map((account) => {
+                    const routing = routingAccountById.get(account.id);
+                    const reading = matchHubSourceAccount(account, selectedSource?.accounts);
+                    const remaining = hubAccountRemainingPercent(account, reading, now);
+                    const cooling = hubCooldownCurrent(account, now);
+                    const keptForFable = Boolean(
+                      routing?.keptForFable || account.state?.keptForFable,
+                    );
+                    const badges = summarizeAccountCapabilities(
+                      {
+                        capabilities: account.capabilities ?? account.state?.capabilities,
+                        routedModels: reading?.models,
+                        keptForFable,
+                      },
+                      m,
+                    );
+                    return (
+                      <article
+                        aria-label={hubAccountName(account)}
+                        key={account.id}
+                        className={
+                          account.disabled
+                            ? "grid gap-2 px-3 py-2 opacity-60 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,0.85fr)_minmax(0,0.9fr)_auto] sm:items-center sm:gap-3"
+                            : "grid gap-2 px-3 py-2 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,0.85fr)_minmax(0,0.9fr)_auto] sm:items-center sm:gap-3"
+                        }
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-medium">{hubAccountName(account)}</p>
+                          <p className="truncate text-3xs text-muted-foreground">
+                            {hubAccountDetails(account)}
+                            {account.createdAt
+                              ? ` · ${gt`Added ${{ time: formatTime(account.createdAt) }}`}`
+                              : ""}
+                          </p>
+                        </div>
+
+                        <div className="min-w-0 space-y-0.5 text-3xs">
+                          <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground tabular-nums">
+                            {account.state ? (
+                              <span className="font-medium text-foreground">
+                                {gt`P${{ priority: account.state.priority }}`}
+                              </span>
+                            ) : null}
+                            {routing ? (
+                              <span>
+                                {routing.matchedTier ? routing.matchedTier : <T>Other</T>}
+                              </span>
+                            ) : null}
+                            {remaining !== null && !account.disabled ? (
+                              <span>{gt`${{ remaining }}% left`}</span>
+                            ) : null}
+                          </div>
+                          {remaining !== null && !account.disabled ? (
+                            <div className="h-1 w-full max-w-28 overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full bg-primary"
+                                style={{ width: `${remaining}%` }}
+                              />
+                            </div>
+                          ) : null}
+                        </div>
+
+                        <div className="min-w-0 space-y-0.5 text-3xs">
+                          {badges.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {badges.map((badge) => (
+                                <span
+                                  key={badge.id}
+                                  className={
+                                    badge.tone === "warning"
+                                      ? "rounded bg-warning/15 px-1.5 py-0.5 text-warning"
+                                      : badge.tone === "accent"
+                                        ? "rounded bg-primary/15 px-1.5 py-0.5 text-primary"
+                                        : "rounded bg-muted px-1.5 py-0.5 text-muted-foreground"
+                                  }
+                                >
+                                  {badge.label}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                          {cooling ? (
+                            <p className="text-warning">
+                              {gt`Cooling until ${{ time: formatTime(account.cooldownUntil!) }}`}
+                            </p>
+                          ) : account.error ? (
+                            <p className="text-destructive">{account.error}</p>
+                          ) : account.disabled ? (
+                            <p className="text-muted-foreground">
+                              <T>Off</T>
+                            </p>
+                          ) : badges.length === 0 ? (
+                            <p className="text-muted-foreground">
+                              <T>On</T>
+                            </p>
+                          ) : null}
+                        </div>
+
+                        <div className="flex items-center justify-end gap-1.5">
+                          {!account.configurable ? (
+                            <span className="text-3xs text-muted-foreground">
+                              {account.readOnly === "config" ? <T>Config</T> : <T>Read-only</T>}
+                            </span>
+                          ) : canManage && !blocked ? (
+                            <>
+                              <Switch
+                                checked={!account.disabled}
+                                disabled={busy}
+                                aria-label={
+                                  account.disabled
+                                    ? gt`Turn on ${{ account: hubAccountName(account) }}`
+                                    : gt`Turn off ${{ account: hubAccountName(account) }}`
+                                }
+                                onCheckedChange={(checked) =>
+                                  checked
+                                    ? void accountAction(account, "setDisabled", false)
+                                    : setConfirm({ account, removing: false })
+                                }
+                              />
+                              <Menu>
+                                <MenuTrigger
+                                  render={
+                                    <Button
+                                      size="icon-xs"
+                                      variant="ghost"
+                                      disabled={busy}
+                                      aria-label={gt`Actions for ${{ account: hubAccountName(account) }}`}
+                                    />
+                                  }
+                                >
+                                  <EllipsisIcon className="size-3.5" aria-hidden />
+                                </MenuTrigger>
+                                <MenuPopup align="end">
+                                  {snapshot.targetedRecovery &&
+                                  (account.provider === "claude" ||
+                                    account.provider === "codex") ? (
+                                    <MenuItem
+                                      disabled={busy || waiting.has(account.provider)}
+                                      onClick={() =>
+                                        void act({
+                                          action: "start",
+                                          provider:
+                                            account.provider === "claude" ? "claude" : "codex",
+                                          target: account,
+                                        })
+                                      }
+                                    >
+                                      <T>Sign in again</T>
+                                    </MenuItem>
+                                  ) : null}
+                                  {account.provider === "claude" || account.provider === "codex" ? (
+                                    <MenuItem
+                                      disabled={busy || account.disabled}
+                                      onClick={() =>
+                                        void act({
+                                          action: "probeCapabilities",
+                                          accountId: account.id,
+                                        })
+                                      }
+                                    >
+                                      <T>Check features</T>
+                                    </MenuItem>
+                                  ) : null}
+                                  {cooling ? (
+                                    <MenuItem
+                                      disabled={busy}
+                                      onClick={() => void accountAction(account, "clearCooldown")}
+                                    >
+                                      {hubCooldownLabel(account, formatTime, now, m)}
+                                    </MenuItem>
+                                  ) : null}
+                                  <MenuSeparator />
+                                  <MenuItem
+                                    variant="destructive"
+                                    disabled={busy}
+                                    onClick={() => setConfirm({ account, removing: true })}
+                                  >
+                                    <T>Remove</T>
+                                  </MenuItem>
+                                </MenuPopup>
+                              </Menu>
+                            </>
+                          ) : null}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : null}
             </>
           ) : null}
         </div>

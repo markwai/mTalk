@@ -763,3 +763,179 @@ it.live("refuses a real HTTP 307 without sending the callback body to its target
     expect(targetRequests).toBe(0);
   }).pipe(Effect.provide(Layer.mergeAll(FetchHttpClient.layer, NodeCrypto.layer))),
 );
+
+it.effect("probes and caches Codex account capabilities and carries createdAt", () => {
+  let modelCalls = 0;
+  const http = HttpClient.make((request) =>
+    Effect.sync(() => {
+      const url = new URL(request.url);
+      if (url.pathname === "/v0/management/auth-files") {
+        return HttpClientResponse.fromWeb(
+          request,
+          Response.json({
+            files: [
+              {
+                id: "codex-a.json",
+                name: "codex-a.json",
+                provider: "codex",
+                email: "alice@example.com",
+                auth_index: "idx-a",
+                created_at: "2026-12-10T10:00:00.000Z",
+                account_id: "acct-a",
+              },
+            ],
+          }),
+        );
+      }
+      if (url.pathname === "/v0/management/api-call") {
+        const body =
+          request.body._tag === "Uint8Array"
+            ? JSON.parse(new TextDecoder().decode(request.body.body))
+            : {};
+        if (typeof body.url === "string" && body.url.includes("/codex/models")) {
+          modelCalls += 1;
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({
+              status_code: 200,
+              body: JSON.stringify({
+                models: [
+                  {
+                    slug: "gpt-6.3-astra",
+                    visibility: "list",
+                    service_tiers: [{ id: "priority" }, { id: "ultrafast" }],
+                    additional_speed_tiers: ["fast", "ultrafast"],
+                    available_access_programs: {
+                      cyber: ["standard", "redteam"],
+                      daybreak_availability: "eligible",
+                    },
+                  },
+                  {
+                    slug: "hidden-internal",
+                    visibility: "hide",
+                    service_tiers: [{ id: "secret-tier" }],
+                    additional_speed_tiers: ["ultrafast-hidden"],
+                    available_access_programs: {
+                      cyber: ["hidden-cyber"],
+                      daybreak_availability: "hidden-eligible",
+                    },
+                  },
+                ],
+              }),
+            }),
+          );
+        }
+        return HttpClientResponse.fromWeb(request, Response.json({ status_code: 200, body: "{}" }));
+      }
+      if (url.pathname.includes("/auth-files/models")) {
+        return HttpClientResponse.fromWeb(
+          request,
+          Response.json({ models: [{ id: "claude-fable-5-2" }, { id: "claude-opus-5-5" }] }),
+        );
+      }
+      return HttpClientResponse.fromWeb(request, new Response("not found", { status: 404 }));
+    }),
+  );
+
+  return Effect.gen(function* () {
+    const api = yield* makeCliproxyApi;
+    const hub = { url: "http://127.0.0.1:8317", managementKey: "secret" };
+    const { files } = yield* api.accountFiles(hub);
+    expect(files).toHaveLength(1);
+    expect(files[0]!.created_at).toBe("2026-12-10T10:00:00.000Z");
+
+    const first = yield* api.probeCapabilities(hub, files[0]!);
+    expect(first?.models).toEqual(["gpt-6.3-astra"]);
+    expect([...(first?.speedTiers ?? [])].toSorted()).toEqual(["fast", "priority", "ultrafast"]);
+    expect([...(first?.cyberAccess ?? [])].toSorted()).toEqual(["redteam", "standard"]);
+    expect(first?.daybreak).toBe("eligible");
+    expect(modelCalls).toBe(1);
+
+    // Cached within TTL without force.
+    const cached = yield* api.probeCapabilities(hub, files[0]!);
+    expect(cached?.models).toEqual(["gpt-6.3-astra"]);
+    expect(modelCalls).toBe(1);
+
+    // Replacing the login under the same filename does not inherit cached capabilities.
+    const replaced = {
+      ...files[0]!,
+      email: "bob@example.com",
+      auth_index: "idx-b",
+    };
+    expect(api.cachedCapabilities(hub, replaced, 0)).toBeUndefined();
+
+    // TTL expiry after 31 minutes triggers a fresh probe.
+    yield* TestClock.adjust("31 minutes");
+    yield* api.probeCapabilities(hub, files[0]!);
+    expect(modelCalls).toBe(2);
+
+    // Claude probe uses routed models.
+    const claudeCap = yield* api.probeCapabilities(hub, {
+      ...files[0]!,
+      id: "claude-a.json",
+      name: "claude-a.json",
+      provider: "claude",
+      auth_index: "idx-c",
+    });
+    expect(claudeCap?.models).toEqual(["claude-fable-5-2", "claude-opus-5-5"]);
+
+    // readAccounts attaches createdAt and cached capabilities on hubAccountStates.
+    const read = yield* api.readAccounts(hub);
+    expect(read.hubAccountStates[0]?.createdAt).toBe("2026-12-10T10:00:00.000Z");
+    expect(read.hubAccountStates[0]?.capabilities?.models).toEqual(["gpt-6.3-astra"]);
+  }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+});
+
+it.effect(
+  "prefers fresh Claude routed models over stale cached capabilities during readAccounts",
+  () => {
+    let claudeModels: readonly { readonly id: string }[] = [
+      { id: "claude-fable-5-2" },
+      { id: "claude-opus-5-5" },
+    ];
+    const http = HttpClient.make((request) =>
+      Effect.sync(() => {
+        const url = new URL(request.url);
+        if (url.pathname === "/v0/management/auth-files") {
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({
+              files: [
+                {
+                  id: "claude-a.json",
+                  name: "claude-a.json",
+                  provider: "claude",
+                  email: "alice@example.com",
+                  auth_index: "idx-c",
+                },
+              ],
+            }),
+          );
+        }
+        if (url.pathname.includes("/auth-files/models")) {
+          return HttpClientResponse.fromWeb(request, Response.json({ models: claudeModels }));
+        }
+        if (url.pathname === "/v0/management/api-call") {
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({ status_code: 200, body: "{}" }),
+          );
+        }
+        return HttpClientResponse.fromWeb(request, new Response("not found", { status: 404 }));
+      }),
+    );
+
+    return Effect.gen(function* () {
+      const api = yield* makeCliproxyApi;
+      const hub = { url: "http://127.0.0.1:8318", managementKey: "secret" };
+      const { files } = yield* api.accountFiles(hub);
+      const probed = yield* api.probeCapabilities(hub, files[0]!);
+      expect(probed?.models).toEqual(["claude-fable-5-2", "claude-opus-5-5"]);
+
+      // Subsequent refresh removes Fable from routed models; readAccounts must show the fresh list.
+      claudeModels = [{ id: "claude-opus-5-5" }];
+      const refreshed = yield* api.readAccounts(hub);
+      expect(refreshed.hubAccountStates[0]?.capabilities?.models).toEqual(["claude-opus-5-5"]);
+    }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.provide(NodeCrypto.layer));
+  },
+);

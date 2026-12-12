@@ -29,6 +29,7 @@ import {
   planHubQuickUnkeep,
   planHubReleaseAllKeeps,
   planHubRouting,
+  validateHubRoutingPattern,
   type HubRoutingCooldown,
   type HubRoutingInputAccount,
   type HubRoutingUnroutedEntry,
@@ -1309,6 +1310,14 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   const savePolicy = Effect.fn("HubRouting.savePolicy")(function* (
     input: HubRoutingSaveInput,
   ): Effect.fn.Return<HubRoutingSnapshot, HubRoutingError> {
+    for (const pattern of [...input.tiers.claude, ...input.tiers.codex]) {
+      const invalid = validateHubRoutingPattern(pattern);
+      if (invalid) {
+        return yield* new HubRoutingError({
+          message: `Invalid routing pattern "${pattern}": ${invalid.replaceAll("_", " ")}.`,
+        });
+      }
+    }
     const resolved = yield* resolvePolicyState();
     const nowIso = DateTime.formatIso(yield* DateTime.now);
     const nextPolicy: HubRoutingPolicy = {

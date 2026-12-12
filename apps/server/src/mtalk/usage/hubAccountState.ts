@@ -11,6 +11,7 @@ const Quota = Schema.Struct({
 const decodeQuota = Schema.decodeUnknownOption(Quota);
 
 export const hubAuthFileFields = {
+  created_at: Schema.optional(Schema.Unknown),
   success: Schema.optional(Schema.Unknown),
   failed: Schema.optional(Schema.Unknown),
   priority: Schema.optional(Schema.Unknown),
@@ -188,6 +189,8 @@ export function hubAccountState(
   const signals = quota?.signals;
   const cooldownUntil = cooldownEnd(account.cooldowns);
   const observedAt = DateTime.make(quota?.observed_at ?? "");
+  const createdAt =
+    typeof account.created_at === "string" ? DateTime.make(account.created_at) : Option.none();
   const planType =
     signals?.["X-Codex-Plan-Type"] ??
     account.id_token?.plan_type ??
@@ -217,6 +220,7 @@ export function hubAccountState(
       ? { workspaceId: account.id_token.chatgpt_account_id.trim() }
       : {}),
     ...(plan ? { plan } : driver === "claudeAgent" ? { plan: "Claude Subscription" } : {}),
+    ...(Option.isSome(createdAt) ? { createdAt: DateTime.formatIso(createdAt.value) } : {}),
     disabled: account.disabled ?? false,
     priority: numeric(account.priority) ?? 0,
     success: numeric(account.success),

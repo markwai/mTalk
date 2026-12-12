@@ -6,6 +6,7 @@ import {
 import {
   ProviderDriverKind,
   UsageLimitSourceError,
+  type HubAccountCapabilities,
   type ProviderConsumeResetCreditResult,
   type ServerProviderUsageWindow,
   type UsageLimitSourceAccount,
@@ -83,6 +84,26 @@ const AuthFileCooldowns = Schema.Struct({
 const AuthFileModels = Schema.Struct({
   models: Schema.Array(Schema.Struct({ id: Schema.String })),
 });
+const CodexModelsCatalog = Schema.Struct({
+  models: Schema.Array(
+    Schema.Struct({
+      slug: Schema.String,
+      visibility: Schema.optional(Schema.NullOr(Schema.String)),
+      service_tiers: Schema.optional(
+        Schema.NullOr(Schema.Array(Schema.Struct({ id: Schema.String }))),
+      ),
+      additional_speed_tiers: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
+      available_access_programs: Schema.optional(
+        Schema.NullOr(
+          Schema.Struct({
+            cyber: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
+            daybreak_availability: Schema.optional(Schema.NullOr(Schema.String)),
+          }),
+        ),
+      ),
+    }),
+  ),
+});
 const ApiResponse = Schema.Struct({ status_code: Schema.Number, body: Schema.String });
 const CodexWindow = Schema.Struct({
   used_percent: Schema.Number,
@@ -149,6 +170,12 @@ const CreditList = Schema.Struct({
 const decodeAuthFiles = Schema.decodeUnknownEffect(AuthFiles);
 const decodeAuthFileCooldowns = Schema.decodeUnknownEffect(AuthFileCooldowns);
 const decodeAuthFileModels = Schema.decodeUnknownEffect(AuthFileModels);
+const decodeCodexModelsCatalog = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(CodexModelsCatalog),
+);
+const CAPABILITIES_CACHE_TTL_MS = 30 * 60_000;
+const CODEX_MODELS_CATALOG_URL =
+  "https://chatgpt.com/backend-api/codex/models?client_version=0.177.1";
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const decodeApiResponse = Schema.decodeUnknownEffect(ApiResponse);
 const decodeCreditList = Schema.decodeUnknownEffect(Schema.fromJsonString(CreditList));
@@ -698,6 +725,112 @@ export const makeCliproxyApi = Effect.gen(function* () {
     return { reading: { id: account.id, driver: provider.driver, ...reading }, errorText };
   });
 
+  const capabilitiesCache = new Map<
+    string,
+    { readonly capabilities: HubAccountCapabilities; readonly expiresAt: number }
+  >();
+  const capabilityCacheKey = (hub: CliproxyHub, account: AuthFile) =>
+    [
+      normalizedHubUrl(hub.url),
+      account.id,
+      account.provider,
+      account.auth_index,
+      account.email?.trim().toLowerCase() ?? "",
+      account.id_token?.chatgpt_account_id?.trim() ?? "",
+      typeof account.created_at === "string" ? account.created_at.trim() : "",
+    ].join("\0");
+  const cachedCapabilities = (
+    hub: CliproxyHub,
+    account: AuthFile,
+    nowMs: number,
+  ): HubAccountCapabilities | undefined => {
+    const key = capabilityCacheKey(hub, account);
+    const entry = capabilitiesCache.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt <= nowMs) {
+      capabilitiesCache.delete(key);
+      return undefined;
+    }
+    return entry.capabilities;
+  };
+  const probeCapabilities = Effect.fn("CliproxyApi.probeCapabilities")(function* (
+    hub: CliproxyHub,
+    account: AuthFile,
+    options?: { readonly force?: boolean },
+  ): Effect.fn.Return<HubAccountCapabilities | undefined> {
+    const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+    if (!options?.force) {
+      const existing = cachedCapabilities(hub, account, nowMs);
+      if (existing) return existing;
+    }
+    const checkedAt = DateTime.formatIso(DateTime.makeUnsafe(nowMs));
+    let capabilities: HubAccountCapabilities | undefined;
+    if (account.provider === "codex") {
+      const raw = yield* apiCall(
+        hub,
+        account,
+        CODEX_HUB.header(account),
+        CODEX_MODELS_CATALOG_URL,
+      ).pipe(
+        Effect.flatMap(decodeCodexModelsCatalog),
+        Effect.timeoutOption("10 seconds"),
+        Effect.map(Option.getOrUndefined),
+        Effect.orElseSucceed(() => undefined),
+      );
+      if (raw) {
+        const listed = raw.models.filter(
+          (model) => !model.visibility || model.visibility === "list",
+        );
+        const eligibleModels = listed.length > 0 ? listed : raw.models;
+        const modelSlugs = [...new Set(eligibleModels.map((model) => model.slug))];
+        const speedTiers = [
+          ...new Set(
+            eligibleModels.flatMap((model) => [
+              ...(model.additional_speed_tiers ?? []),
+              ...(model.service_tiers?.map((tier) => tier.id) ?? []),
+            ]),
+          ),
+        ];
+        const cyberAccess = [
+          ...new Set(
+            eligibleModels.flatMap((model) => model.available_access_programs?.cyber ?? []),
+          ),
+        ];
+        const daybreakValues = eligibleModels.flatMap((model) => {
+          const val = model.available_access_programs?.daybreak_availability?.trim();
+          return val ? [val] : [];
+        });
+        const daybreak =
+          daybreakValues.find(
+            (val) => val !== "unavailable_for_model" && val !== "enrollment_required",
+          ) ?? daybreakValues[0];
+        capabilities = {
+          checkedAt,
+          models: modelSlugs,
+          ...(speedTiers.length > 0 ? { speedTiers } : {}),
+          ...(cyberAccess.length > 0 ? { cyberAccess } : {}),
+          ...(daybreak ? { daybreak } : {}),
+        };
+      }
+    } else if (account.provider === "claude") {
+      const listed = yield* routedModels(hub, account).pipe(
+        Effect.timeoutOption("5 seconds"),
+        Effect.map(Option.getOrUndefined),
+        Effect.orElseSucceed(() => undefined),
+      );
+      if (listed !== undefined) {
+        capabilities = { checkedAt, models: [...new Set(listed)] };
+      }
+    }
+    if (capabilities) {
+      capabilitiesCache.set(capabilityCacheKey(hub, account), {
+        capabilities,
+        expiresAt: nowMs + CAPABILITIES_CACHE_TTL_MS,
+      });
+    }
+    return capabilities;
+  });
+
   const readAccounts = Effect.fn("CliproxyApi.readAccounts")(function* (
     hub: CliproxyHub,
   ): Effect.fn.Return<
@@ -748,12 +881,42 @@ export const makeCliproxyApi = Effect.gen(function* () {
       { concurrency: 2 },
     );
     const stateNow = DateTime.toEpochMillis(yield* DateTime.now);
+    const checkedAtIso = DateTime.formatIso(DateTime.makeUnsafe(stateNow));
     return {
       hubAccountStates: accounts.flatMap((account) => {
         const state = hubAccountState(account, stateNow);
         if (!state) return [];
-        const read = readings.find((entry) => entry.reading.id === account.id);
-        return [{ ...state, ...(read?.errorText ? { errorText: read.errorText } : {}) }];
+        const readIndex = readings.findIndex((entry) => entry.reading.id === account.id);
+        const read = readIndex >= 0 ? readings[readIndex] : undefined;
+        const listedModels =
+          readIndex >= 0 ? Option.getOrUndefined(models[readIndex] ?? Option.none()) : undefined;
+        const cached = cachedCapabilities(hub, account, stateNow);
+        let capabilities: HubAccountCapabilities | undefined;
+        if (account.provider === "claude" && listedModels !== undefined) {
+          if (listedModels.length > 0) {
+            capabilities = { checkedAt: checkedAtIso, models: [...new Set(listedModels)] };
+            capabilitiesCache.set(capabilityCacheKey(hub, account), {
+              capabilities,
+              expiresAt: stateNow + CAPABILITIES_CACHE_TTL_MS,
+            });
+          } else {
+            capabilitiesCache.delete(capabilityCacheKey(hub, account));
+            capabilities = undefined;
+          }
+        } else {
+          capabilities =
+            cached ??
+            (listedModels && listedModels.length > 0
+              ? { checkedAt: checkedAtIso, models: [...new Set(listedModels)] }
+              : undefined);
+        }
+        return [
+          {
+            ...state,
+            ...(capabilities ? { capabilities } : {}),
+            ...(read?.errorText ? { errorText: read.errorText } : {}),
+          },
+        ];
       }),
       accounts: readings.map(({ reading }, index) => {
         const listed = models[index];
@@ -922,6 +1085,8 @@ export const makeCliproxyApi = Effect.gen(function* () {
     clearRefused,
     authFiles,
     readAccounts,
+    cachedCapabilities,
+    probeCapabilities,
     consume,
     cooldowns,
     accountFiles,

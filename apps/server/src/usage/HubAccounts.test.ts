@@ -33,6 +33,7 @@ function fixture(
     callbackWait?: boolean;
     fileStatus?: number;
     v8?: boolean;
+    models?: readonly { readonly id: string }[];
   } = {},
 ) {
   let accounts: (typeof credential & {
@@ -45,6 +46,8 @@ function fixture(
   let status: Record<string, unknown> = { status: "wait" };
   const calls: { method: string; path: string; body: unknown }[] = [];
   let changes = 0;
+  let capabilityUpdates = 0;
+  let lastCapabilityPayload: ReadonlyMap<string, unknown> | undefined;
   const http = HttpClient.make((request) =>
     Effect.sync(() => {
       if (hubDown) return HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }));
@@ -96,6 +99,8 @@ function fixture(
         };
       } else if (path.endsWith("/credentials/status"))
         accounts = accounts.map((account) => ({ ...account, disabled: true }));
+      else if (path.endsWith("/auth-files/models") && options.models)
+        response = { models: options.models };
       return HttpClientResponse.fromWeb(
         request,
         Response.json(response, { headers: { "X-CPA-VERSION": options.version ?? "8.0.61" } }),
@@ -138,6 +143,11 @@ function fixture(
         Effect.sync(() => {
           changes += 1;
         }).pipe(Effect.andThen(Deferred.succeed(changed, undefined)), Effect.asVoid),
+      capabilitiesUpdated: (_id, _config, map) =>
+        Effect.sync(() => {
+          capabilityUpdates += 1;
+          lastCapabilityPayload = map;
+        }),
     });
     return { hub, changed, api };
   });
@@ -147,6 +157,12 @@ function fixture(
     calls,
     get changes() {
       return changes;
+    },
+    get capabilityUpdates() {
+      return capabilityUpdates;
+    },
+    get lastCapabilityPayload() {
+      return lastCapabilityPayload;
     },
     setFilesDown: (value: boolean) => {
       filesDown = value;
@@ -875,6 +891,44 @@ it.effect.each([
         { method: "POST", path, body: { auth_index: "idx" } },
       ]);
       expect(f.changes).toBe(1);
+    }).pipe(Effect.provide(f.layers));
+  },
+);
+
+it.effect(
+  "probes capabilities via capabilitiesUpdated with identity metadata, honors provider scope, and skips routing writes",
+  () => {
+    const f = fixture({ models: [{ id: "claude-fable-5-2" }] });
+    return Effect.gen(function* () {
+      const { hub } = yield* f.service;
+      f.setAccounts([{ ...credential, disabled: false }]);
+      const view = yield* hub.list({ sourceId });
+
+      // Provider-scoped probe for codex skips the claude account.
+      const scoped = yield* hub.command({
+        sourceId,
+        hubRevision: view.hubRevision,
+        action: "probeCapabilities",
+        provider: "codex",
+      });
+      expect(scoped.probeSummary).toEqual({ checked: 0, failed: 0 });
+      expect(f.capabilityUpdates).toBe(0);
+
+      // Matching provider probe succeeds and passes identity metadata to capabilitiesUpdated.
+      const res = yield* hub.command({
+        sourceId,
+        hubRevision: view.hubRevision,
+        action: "probeCapabilities",
+        provider: "claude",
+      });
+      expect(res.probeSummary).toEqual({ checked: 1, failed: 0 });
+      expect(f.changes).toBe(0);
+      expect(f.capabilityUpdates).toBe(1);
+      expect(f.lastCapabilityPayload?.get(credential.id)).toMatchObject({
+        driver: "claudeAgent",
+        email: credential.email,
+        capabilities: { models: ["claude-fable-5-2"] },
+      });
     }).pipe(Effect.provide(f.layers));
   },
 );

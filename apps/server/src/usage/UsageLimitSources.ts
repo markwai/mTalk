@@ -137,6 +137,9 @@ function keepLastGoodReadings(
     if (!before) return source;
     return {
       ...source,
+      ...(source.error && !source.hubAccountStates?.length && before.hubAccountStates?.length
+        ? { hubAccountStates: before.hubAccountStates }
+        : {}),
       accounts: source.accounts.map((account) => {
         if (account.usageLimits.unavailable?.reason !== "probeFailed") return account;
         // Without a listed login, a reused auth file name cannot be told apart from the old one.
@@ -520,6 +523,53 @@ export const make = Effect.gen(function* () {
         .runFullPass(id)
         .pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope), Effect.asVoid);
     }),
+    capabilitiesUpdated: Effect.fn("UsageLimitSources.hubCapabilitiesUpdated")(
+      function* (id, config, capabilitiesByAccountId) {
+        if (capabilitiesByAccountId.size === 0) return;
+        const previous = yield* Ref.get(stateRef);
+        const existing = previous.find((source) => source.id === id);
+        if (existing?.hubAccountStates) {
+          const normalizeEmail = (value?: string) => value?.trim().toLowerCase() || undefined;
+          const normalizeWorkspace = (value?: string) => value?.trim() || undefined;
+          let identityMismatch = false;
+          const nextStates = existing.hubAccountStates.map((state) => {
+            const entry = capabilitiesByAccountId.get(state.id);
+            if (!entry) return state;
+            const stateEmail = normalizeEmail(state.email);
+            const entryEmail = normalizeEmail(entry.email);
+            const stateWorkspace = normalizeWorkspace(state.workspaceId);
+            const entryWorkspace = normalizeWorkspace(entry.workspaceId);
+            const hasAffirmativeIdentity = entryEmail !== undefined || entryWorkspace !== undefined;
+            if (
+              !hasAffirmativeIdentity ||
+              state.driver !== entry.driver ||
+              stateEmail !== entryEmail ||
+              stateWorkspace !== entryWorkspace ||
+              (state.createdAt ?? undefined) !== (entry.createdAt ?? undefined)
+            ) {
+              identityMismatch = true;
+              return state;
+            }
+            return { ...state, capabilities: entry.capabilities };
+          });
+          const allPresent = [...capabilitiesByAccountId.keys()].every((accountId) =>
+            existing.hubAccountStates!.some((state) => state.id === accountId),
+          );
+          if (!identityMismatch && allPresent) {
+            if (samePlainValue(existing.hubAccountStates, nextStates)) return;
+            yield* publish(
+              previous.map((source) =>
+                source.id === id ? { ...source, hubAccountStates: nextStates } : source,
+              ),
+            );
+            return;
+          }
+        }
+        const snapshot = yield* readSource(id, config);
+        const merged = keepLastGoodReadings(previous, [snapshot])[0] ?? snapshot;
+        yield* publishOneSource(id, merged);
+      },
+    ),
   });
 
   const cooldownResetAt = Effect.fn("UsageLimitSources.cooldownResetAt")(
@@ -618,7 +668,21 @@ export const make = Effect.gen(function* () {
   return {
     hubAccountsList: hubAccounts.list,
     hubAccountsCommand: hubAccounts.command,
-    hubRoutingGet: hubRouting.getSnapshot(),
+    hubRoutingGet: Effect.gen(function* () {
+      const currentSnapshots = yield* Ref.get(stateRef);
+      if (currentSnapshots.length === 0) {
+        const settings = yield* settingsService.getSettings.pipe(
+          Effect.orElseSucceed((): ServerSettings | null => null),
+        );
+        const hasEnabledHub = Object.values(settings?.usageLimitSources ?? {}).some(
+          (source) => source.enabled && source.kind === "cliproxy",
+        );
+        if (hasEnabledHub) {
+          yield* refreshIfOlderThan(0).pipe(Effect.forkIn(scope), Effect.asVoid);
+        }
+      }
+      return yield* hubRouting.getSnapshot();
+    }),
     hubRoutingSave: hubRouting.savePolicy,
     hubRoutingRun: hubRouting.runNow,
     hubRoutingQuickUnkeep: hubRouting.runQuickUnkeep,

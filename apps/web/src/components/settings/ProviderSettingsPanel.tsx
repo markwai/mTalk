@@ -43,6 +43,7 @@ import {
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Result from "effect/Result";
+import { Link } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useContext, useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
@@ -109,7 +110,6 @@ import { IntervalSecondsField } from "./IntervalSecondsField";
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
 import { useSecretSources } from "./SecretSourceInput";
 import { TextGeneratorsSettings } from "./TextGeneratorsSettings";
-import { UsageProviderSettings } from "./UsageProviderSettings";
 import { ProviderSetupSection, readAntigravityAuthMethod } from "./ProviderSetupSection";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
 import { CodexSetupSection, CodexManagedRuntimeFields } from "./CodexSetupSection";
@@ -1141,10 +1141,22 @@ export function EnvironmentProviderSettings({
                 </div>
               </ScrollArea>
             ) : (
-              <div className="p-6 text-sm text-muted-foreground">
-                {targetInstanceMissing
-                  ? gt`This provider instance is no longer available on this device.`
-                  : gt`No providers configured.`}
+              <div className="flex flex-col items-start gap-3 p-6 text-sm text-muted-foreground">
+                <p>
+                  {targetInstanceMissing
+                    ? gt`This provider instance is no longer available on this device.`
+                    : gt`No providers configured yet. Add a provider to install its CLI and connect accounts.`}
+                </p>
+                {!targetInstanceMissing && canAddProvider ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsAddInstanceDialogOpen(true)}
+                  >
+                    <PlusIcon className="size-3.5" aria-hidden />
+                    <T>Add provider</T>
+                  </Button>
+                ) : null}
               </div>
             )}
           </div>
@@ -1161,13 +1173,22 @@ export function EnvironmentProviderSettings({
         ]}
       >
         <div className="space-y-6 py-4">
-          <UsageProviderSettings
-            key={environmentId}
-            environmentId={environmentId}
-            environmentLabel={environmentLabel}
-            sources={settings.usageLimitSources}
-            readOnly={readOnly}
-          />
+          <SettingsSection title={gt`Usage & hubs`}>
+            <SettingsRow
+              id={searchableSetting("usage-providers").id}
+              title={gt`Hub accounts, usage & routing`}
+              description={gt`Manage CLIProxyAPI hubs, account priorities, feature checks, and usage limits in Usage.`}
+              control={
+                <Button
+                  size="xs"
+                  variant="outline"
+                  render={<Link to="/usage" search={{ view: "limits", environmentId }} />}
+                >
+                  <T>Open Usage</T>
+                </Button>
+              }
+            />
+          </SettingsSection>
 
           {/* The server drops text generators under a provider allow-list. */}
           {managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (

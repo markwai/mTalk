@@ -1,11 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import {
+  hubRoutingPatternErrorLabel,
   hubRoutingReasonLabel,
   normalizeHubRoutingPatterns,
   previewAccountsFromStates,
   previewHubRoutingMatches,
   supportsHubRouting,
+  supportsHubRoutingRegex,
+  validateHubRoutingPattern,
 } from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import type { EnvironmentId, HubRoutingProvider, HubRoutingSnapshot } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
@@ -27,27 +30,42 @@ function PatternTierEditor({
   provider,
   title,
   patterns,
+  draft,
+  onDraftChange,
   onChange,
   previewAccounts,
   disabled,
+  allowRegex,
 }: {
   readonly provider: HubRoutingProvider;
   readonly title: string;
   readonly patterns: readonly string[];
+  readonly draft: string;
+  readonly onDraftChange: (next: string) => void;
   readonly onChange: (next: readonly string[]) => void;
   readonly previewAccounts: ReturnType<typeof previewAccountsFromStates>;
   readonly disabled: boolean;
+  readonly allowRegex: boolean;
 }) {
   const gt = useGT();
-  const [draft, setDraft] = useState("");
-  const preview = previewHubRoutingMatches(patterns, previewAccounts, provider);
+  const m = useMessages();
+  const preview = previewHubRoutingMatches(patterns, previewAccounts, provider, { allowRegex });
+  const draftErrorCode = draft.trim()
+    ? allowRegex
+      ? validateHubRoutingPattern(draft)
+      : draft.trim().length > 200
+        ? "too_long"
+        : null
+    : null;
+  const draftError = hubRoutingPatternErrorLabel(draftErrorCode, m);
 
   const add = () => {
+    if (draftErrorCode) return;
     const next = normalizeHubRoutingPatterns([...patterns, draft]);
     if (next.length !== patterns.length) {
       onChange(next);
     }
-    setDraft("");
+    onDraftChange("");
   };
 
   const move = (index: number, delta: -1 | 1) => {
@@ -79,7 +97,11 @@ function PatternTierEditor({
             >
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="text-xs font-mono">{tier.pattern}</div>
-                {tier.matched.length > 0 ? (
+                {tier.error ? (
+                  <p role="alert" className="text-3xs text-destructive">
+                    {hubRoutingPatternErrorLabel(tier.error, m)}
+                  </p>
+                ) : tier.matched.length > 0 ? (
                   <p className="text-3xs text-muted-foreground break-words">
                     {gt`Matches: ${{ accounts: tier.matched.join(", ") }}`}
                   </p>
@@ -130,32 +152,55 @@ function PatternTierEditor({
         {preview.unmatched.length > 0 ? preview.unmatched.join(", ") : <T>none</T>}
       </div>
       {!disabled ? (
-        <div className="flex gap-2">
-          <Input
-            size="sm"
-            className="flex-1"
-            aria-label={gt`Add ${{ provider: title }} pattern`}
-            placeholder={gt`e.g. mark* or *@hamming.ai`}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && draft.trim()) {
-                event.preventDefault();
-                add();
+        <div className="space-y-1">
+          <div className="flex gap-2">
+            <Input
+              size="sm"
+              className="flex-1"
+              aria-label={gt`Add ${{ provider: title }} pattern`}
+              placeholder={
+                allowRegex
+                  ? gt`e.g. mark*, *@hamming.ai, or /^sumanyu\\+[79]/`
+                  : gt`e.g. mark* or *@hamming.ai`
               }
-            }}
-          />
-          <Button size="xs" variant="outline" disabled={!draft.trim()} onClick={add}>
-            <PlusIcon className="size-3" aria-hidden />
-            <T>Add tier</T>
-          </Button>
+              value={draft}
+              onChange={(event) => onDraftChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && draft.trim() && !draftErrorCode) {
+                  event.preventDefault();
+                  add();
+                }
+              }}
+            />
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={!draft.trim() || draftErrorCode !== null}
+              onClick={add}
+            >
+              <PlusIcon className="size-3" aria-hidden />
+              <T>Add tier</T>
+            </Button>
+          </div>
+          {draftError ? (
+            <p role="alert" className="text-3xs text-destructive">
+              {draftError}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>
   );
 }
 
-export function HubRoutingSettings({
+export function HubRoutingSettings(props: {
+  readonly environmentId: EnvironmentId;
+  readonly readOnly: boolean;
+}) {
+  return <HubRoutingSettingsBody key={props.environmentId} {...props} />;
+}
+
+function HubRoutingSettingsBody({
   environmentId,
   readOnly,
 }: {
@@ -179,6 +224,8 @@ export function HubRoutingSettings({
   const [fableReserve, setFableReserve] = useState(true);
   const [claudeTiers, setClaudeTiers] = useState<readonly string[]>([]);
   const [codexTiers, setCodexTiers] = useState<readonly string[]>([]);
+  const [claudeDraft, setClaudeDraft] = useState("");
+  const [codexDraft, setCodexDraft] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -193,6 +240,7 @@ export function HubRoutingSettings({
   });
 
   const supported = supportsHubRouting(config);
+  const regexSupported = supportsHubRoutingRegex(config);
 
   const hydrate = useStableCallback((next: HubRoutingSnapshot) => {
     setSnapshot(next);
@@ -261,6 +309,18 @@ export function HubRoutingSettings({
       : [],
   );
   const previewAccounts = previewAccountsFromStates(states);
+  const checkPattern = (pattern: string) =>
+    regexSupported
+      ? validateHubRoutingPattern(pattern)
+      : pattern.trim().length > 200
+        ? "too_long"
+        : null;
+  const hasInvalidPattern = [...claudeTiers, ...codexTiers].some(
+    (pattern) => checkPattern(pattern) !== null,
+  );
+  const hasInvalidDraft =
+    (claudeDraft.trim().length > 0 && checkPattern(claudeDraft) !== null) ||
+    (codexDraft.trim().length > 0 && checkPattern(codexDraft) !== null);
   const editable = !readOnly && canManage && (snapshot?.writable ?? false);
 
   const save = async () => {
@@ -411,23 +471,29 @@ export function HubRoutingSettings({
               provider="claude"
               title={gt`Claude tiers`}
               patterns={claudeTiers}
+              draft={claudeDraft}
+              onDraftChange={setClaudeDraft}
               onChange={(next) => {
                 setClaudeTiers(next);
                 markDirty(true);
               }}
               previewAccounts={previewAccounts}
               disabled={!editable || busy}
+              allowRegex={regexSupported}
             />
             <PatternTierEditor
               provider="codex"
               title={gt`Codex tiers`}
               patterns={codexTiers}
+              draft={codexDraft}
+              onDraftChange={setCodexDraft}
               onChange={(next) => {
                 setCodexTiers(next);
                 markDirty(true);
               }}
               previewAccounts={previewAccounts}
               disabled={!editable || busy}
+              allowRegex={regexSupported}
             />
           </div>
 
@@ -445,7 +511,11 @@ export function HubRoutingSettings({
 
           {!readOnly && canManage ? (
             <div className="flex flex-wrap gap-2">
-              <Button size="xs" disabled={!editable || busy || !dirty} onClick={() => void save()}>
+              <Button
+                size="xs"
+                disabled={!editable || busy || !dirty || hasInvalidPattern || hasInvalidDraft}
+                onClick={() => void save()}
+              >
                 <T>Save routing policy</T>
               </Button>
               {!snapshot.devServerBlocked ? (

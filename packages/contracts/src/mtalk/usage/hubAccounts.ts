@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 import { IsoDateTime } from "../../baseSchemas.ts";
 import { UsageLimitSourceId } from "../../usageLimitSourceId.ts";
-import { UsageHubAccountState } from "./contracts.ts";
+import { HubAccountCapabilities, UsageHubAccountState } from "./contracts.ts";
 
 export const HubAccount = Schema.Struct({
   id: Schema.String,
@@ -10,6 +10,7 @@ export const HubAccount = Schema.Struct({
   email: Schema.optional(Schema.String),
   workspaceId: Schema.optional(Schema.String),
   plan: Schema.optional(Schema.String),
+  createdAt: Schema.optional(IsoDateTime),
   tag: Schema.optional(Schema.String),
   cooldownUntil: Schema.optional(IsoDateTime),
   readOnly: Schema.optional(Schema.Literals(["config", "unsupported"])),
@@ -17,6 +18,7 @@ export const HubAccount = Schema.Struct({
   configurable: Schema.Boolean,
   revision: Schema.String,
   state: Schema.optional(UsageHubAccountState),
+  capabilities: Schema.optional(HubAccountCapabilities),
   error: Schema.optional(Schema.String),
 });
 export type HubAccount = typeof HubAccount.Type;
@@ -71,11 +73,23 @@ export const HubAccountsCommand = Schema.Union([
   }),
   Schema.Struct({ ...Account, action: Schema.Literal("setDisabled"), disabled: Schema.Boolean }),
   Schema.Struct({ ...Account, action: Schema.Literals(["remove", "clearCooldown"]) }),
+  Schema.Struct({
+    ...Source,
+    action: Schema.Literal("probeCapabilities"),
+    accountId: Schema.optional(Schema.String),
+    provider: Schema.optional(Schema.Literals(["claude", "codex"])),
+  }),
 ]);
 export type HubAccountsCommand = typeof HubAccountsCommand.Type;
+export const HubAccountsProbeSummary = Schema.Struct({
+  checked: Schema.Number,
+  failed: Schema.Number,
+});
+export type HubAccountsProbeSummary = typeof HubAccountsProbeSummary.Type;
 export const HubAccountsResult = Schema.Struct({
   snapshot: HubAccountsSnapshot,
   message: Schema.optional(Schema.String),
+  probeSummary: Schema.optional(HubAccountsProbeSummary),
 });
 export type HubAccountsResult = typeof HubAccountsResult.Type;
 export class HubAccountsError extends Schema.TaggedError<HubAccountsError>()("HubAccountsError", {

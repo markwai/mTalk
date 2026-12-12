@@ -1,8 +1,14 @@
-import type {
-  HubRoutingAccountStatus,
-  HubRoutingPolicy,
-  HubRoutingProvider,
+import {
+  MAX_HUB_ROUTING_PATTERN_LENGTH,
+  parseHubRoutingRegex,
+  validateHubRoutingPattern,
+  type HubRoutingAccountStatus,
+  type HubRoutingPatternError,
+  type HubRoutingPolicy,
+  type HubRoutingProvider,
 } from "@t3tools/contracts";
+
+export { MAX_HUB_ROUTING_PATTERN_LENGTH, validateHubRoutingPattern, type HubRoutingPatternError };
 
 export const NOT_FABLE_EXCLUDED_MODELS = ["*haiku*", "*opus*", "*sonnet*"] as const;
 export const FABLE_RESERVE_AT = 0.75;
@@ -106,10 +112,27 @@ export function matchesHubRoutingPattern(
   const pattern = rawPattern.trim();
   if (!pattern) return false;
   const email = account.email?.trim() ?? "";
+  const localPart = email.includes("@") ? email.slice(0, email.indexOf("@")) : email;
+
+  const parsedRegex = parseHubRoutingRegex(pattern);
+  if (parsedRegex) {
+    if ("error" in parsedRegex) return false;
+    const targets = parsedRegex.source.includes("@")
+      ? [email, account.name]
+      : [
+          email,
+          localPart,
+          account.name,
+          account.workspaceId?.trim() ?? "",
+          account.workspaceId?.trim().slice(0, 8) ?? "",
+          account.tag?.trim() ?? "",
+        ];
+    return targets.some((candidate) => candidate.length > 0 && parsedRegex.regex.test(candidate));
+  }
+
   if (pattern.includes("@")) {
     return (email.length > 0 && globMatch(pattern, email)) || globMatch(pattern, account.name);
   }
-  const localPart = email.includes("@") ? email.slice(0, email.indexOf("@")) : email;
   const candidates = [
     localPart,
     account.name,

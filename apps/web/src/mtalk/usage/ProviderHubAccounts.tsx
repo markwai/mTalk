@@ -4,8 +4,10 @@ import {
   hubProviderForDriver,
   providerHubSources,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
+import { Link } from "@tanstack/react-router";
 import { T, useMessages, useGT } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
+import { Button } from "../../components/ui/button";
 import { serverEnvironment } from "../../state/server";
 import { HubAccountsButton } from "./HubAccounts";
 import { SettingsRow, SettingsSection } from "../../components/settings/settingsLayout";
@@ -43,12 +45,21 @@ export function ProviderHubAccounts({
       {sources.map((source) => {
         const summary = hubAccountSummary([source], m);
         const manage = source.error ? null : (
-          <HubAccountsButton
-            environmentId={environmentId}
-            sourceId={source.id}
-            provider={provider}
-            label={gt`Manage`}
-          />
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="xs"
+              variant="ghost"
+              render={<Link to="/usage" search={{ view: "limits", environmentId }} />}
+            >
+              <T>Usage</T>
+            </Button>
+            <HubAccountsButton
+              environmentId={environmentId}
+              sourceId={source.id}
+              provider={provider}
+              label={gt`Manage`}
+            />
+          </div>
         );
         const error = source.error ? (
           <span className="text-destructive">{source.error}</span>

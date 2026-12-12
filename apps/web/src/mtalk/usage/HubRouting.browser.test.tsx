@@ -24,6 +24,7 @@ vi.mock("@effect/atom-react", () => ({
     if (atom === "config") {
       return {
         mtalkHubRouting: true,
+        mtalkHubRoutingRegex: true,
         usageLimitSources: [
           {
             id: SOURCE_ID,
@@ -242,4 +243,84 @@ it("keeps Save confirmation and clears dirty when hubAccountStates updates while
     .toBeVisible();
   await expect.element(saveButton).toBeDisabled();
   mock.onSaveInFlight = null;
+});
+
+it("previews /regex/ patterns and blocks adding invalid regexes", async () => {
+  mock.savedInputs = [];
+  mock.ranInputs = [];
+  mock.snapshot = {
+    policy: {
+      version: 1,
+      enabled: true,
+      tiers: { claude: ["/^markw90@/"], codex: [] },
+      fableReserve: true,
+      savedAt: "2026-12-10T20:00:00.000Z",
+    },
+    source: "fleet",
+    fleetConnected: true,
+    writable: true,
+    paused: false,
+    devServerBlocked: false,
+    hubs: [
+      {
+        sourceId: SOURCE_ID,
+        label: "Claude hub",
+        url: "http://127.0.0.1:8318",
+        eligible: true,
+        lastRunAt: "2026-12-10T20:01:00.000Z",
+        appliedPolicySavedAt: "2026-12-10T20:00:00.000Z",
+        warnings: [],
+        accounts: [],
+      },
+    ],
+  };
+
+  await using _screen = await render(
+    <HubRoutingSettings environmentId={ENV_ID} readOnly={false} />,
+  );
+
+  await expect.element(page.getByText("Matches: markw90@gmail.com")).toBeVisible();
+  const claudeInput = page.getByLabelText("Add Claude tiers pattern");
+  const saveButton = page.getByRole("button", { name: "Save routing policy" });
+  // Make the form dirty first, then enter an invalid draft and confirm Save is also blocked.
+  await claudeInput.fill("dev*");
+  await page.getByRole("button", { name: "Add tier" }).first().click();
+  await expect.element(saveButton).toBeEnabled();
+
+  await claudeInput.fill("/[unclosed/");
+  await expect.element(page.getByRole("button", { name: "Add tier" }).first()).toBeDisabled();
+  await expect.element(saveButton).toBeDisabled();
+  await expect.element(page.getByText("Invalid regular expression.")).toBeVisible();
+});
+
+it("resets unsaved routing drafts when switching to another environment", async () => {
+  mock.savedInputs = [];
+  mock.ranInputs = [];
+  mock.snapshot = {
+    policy: {
+      version: 1,
+      enabled: true,
+      tiers: { claude: ["mark*"], codex: [] },
+      fableReserve: true,
+      savedAt: "2026-12-10T20:00:00.000Z",
+    },
+    source: "local",
+    fleetConnected: false,
+    writable: true,
+    paused: false,
+    devServerBlocked: false,
+    hubs: [],
+  };
+
+  await using screen = await render(<HubRoutingSettings environmentId={ENV_ID} readOnly={false} />);
+  const claudeInput = page.getByLabelText("Add Claude tiers pattern");
+  await claudeInput.fill("unsaved-mac-a*");
+  await page.getByRole("button", { name: "Add tier" }).first().click();
+  await expect.element(page.getByText("unsaved-mac-a*")).toBeVisible();
+
+  await screen.rerender(
+    <HubRoutingSettings environmentId={EnvironmentId.make("env-test-2")} readOnly={false} />,
+  );
+  await expect.element(page.getByText("unsaved-mac-a*")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Save routing policy" })).toBeDisabled();
 });
