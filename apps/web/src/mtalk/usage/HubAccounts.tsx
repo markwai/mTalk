@@ -2,6 +2,7 @@ import { codexSignInRef } from "@t3tools/shared/mtalk/usage/sources";
 import {
   codexSignInPrompt,
   codexSignInView,
+  type CodexFleetPanel,
   type CodexSignInIntent,
 } from "@t3tools/client-runtime/mtalk/usage/codexFleet";
 import { usePrimarySettings } from "../../hooks/useSettings";
@@ -207,11 +208,13 @@ function PendingSignIn({
 
 export function HubAccounts({
   intent,
+  rows,
   environmentId,
   sourceId,
   provider,
 }: {
   readonly intent?: CodexSignInIntent;
+  readonly rows?: CodexFleetPanel["rows"] | undefined;
   readonly environmentId: EnvironmentId;
   readonly sourceId: UsageLimitSourceId;
   readonly provider?: HubAccountProvider;
@@ -228,7 +231,7 @@ export function HubAccounts({
   const [current, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
   const selected =
     current && hubAccountsForProvider(current, provider, config?.settings.usageLimitSources);
-  const signIn = intent && selected ? codexSignInView(intent, selected) : null;
+  const signIn = intent && selected ? codexSignInView(intent, selected, rows) : null;
   const snapshot = signIn?.snapshot ?? selected;
   const [routingSnapshot, setRoutingSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -441,7 +444,7 @@ export function HubAccounts({
           ) : null}
           {snapshot ? (
             <>
-              {signIn && signIn.state !== "missing" ? (
+              {signIn && (signIn.state !== "missing" || notice) ? (
                 <p role="status" className="text-sm">
                   {codexSignInPrompt(signIn.state, m)}
                 </p>

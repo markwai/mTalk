@@ -8,8 +8,6 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import {
-  AuthProvidersManageScope,
-  ProviderDriverKind,
   isManagedDriverAllowed,
   type ProviderAuthResponse,
   type ServerProvider,
@@ -31,7 +29,6 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
@@ -39,7 +36,7 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
-import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
+import type { SettingsTarget } from "./settings-environment-filter";
 import {
   hubProviderForDriver,
   hubAccountSummary,
@@ -48,26 +45,14 @@ import {
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { HubAccountsButton } from "../../mtalk/usage/HubAccounts";
 import type { CodexFleetPanel } from "@t3tools/client-runtime/mtalk/usage/codexFleet";
-import { codexFleetPanelsAtom } from "../../mtalk/usage/state";
+import { useProviderAccountEnvironments } from "./useProviderAccountEnvironments";
 import { CodexFleetAccounts } from "../../mtalk/usage/CodexFleetAccounts";
 
 export function SettingsProviderAccountsRouteScreen() {
   const gt = useGT();
   const environmentMenu = useSettingsEnvironmentMenu();
-  const { selectedTargets } = useSettingsEnvironmentFilter();
-  const permittedEnvironments = useEnvironmentsWithScope(selectedTargets, AuthProvidersManageScope);
-  const fleetPanels = useAtomValue(
-    codexFleetPanelsAtom(
-      selectedTargets
-        .filter(
-          ({ environmentId, serverConfig }) =>
-            permittedEnvironments.has(environmentId) &&
-            serverConfig.mtalkCodexFleetAccounts &&
-            isManagedDriverAllowed(serverConfig.managedPolicy, ProviderDriverKind.make("codex")),
-        )
-        .map(({ environmentId }) => environmentId),
-    ),
-  );
+  const { selectedTargets, permittedEnvironments, fleetPanels } =
+    useProviderAccountEnvironments(true);
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const insets = useSafeAreaInsets();
   return (

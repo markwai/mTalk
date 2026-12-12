@@ -64,7 +64,12 @@ export function CodexFleetAccounts({ view, rows }: CodexFleetPanel) {
         <Text className="font-t3-medium text-foreground">
           <T>CLIProxy Codex accounts</T>
         </Text>
-        <Button tone="text" label={gt`Refresh`} disabled={busy || view.loading} onPress={refresh} />
+        <Button
+          tone="text"
+          label={gt`Refresh`}
+          disabled={busy || !!edit || view.loading}
+          onPress={refresh}
+        />
       </View>
       {edit ? (
         <>
@@ -93,7 +98,7 @@ export function CodexFleetAccounts({ view, rows }: CodexFleetPanel) {
           </Text>
           {failed ? (
             <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
-              <T>Could not save. Close and refresh before trying again.</T>
+              <T>Could not save. Cancel, refresh and try again.</T>
             </Text>
           ) : null}
           <View className="flex-row flex-wrap gap-2">

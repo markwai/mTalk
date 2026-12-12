@@ -33,7 +33,7 @@ import {
   codexSignInPrompt,
   type CodexFleetView,
   targetStatus,
-  signInState,
+  availableCodexAccounts,
   editTargets,
   targetChoices,
 } from "./codexFleet.ts";
@@ -75,9 +75,6 @@ describe("fleet Codex accounts", () => {
     expect(codexPresence(identity, live(partial), false)).toBe("present");
     expect(codexPresence(identity, live(partial, other), false)).toBe("unknown");
     expect(codexPresence({ email: identity.email }, live(codex, other), false)).toBe("unknown");
-    const intent = { identity, name: "Cedar", hub: "Hub", revision: "r1", ambiguousEmail: true };
-    expect(signInState(intent, live(partial))).toBe("unknown");
-    expect(signInState({ ...intent, revision: "changed" }, live(codex))).toBe("changed");
   });
   it("checks unenrolled workspaces across loaded hubs and shows one editable roster per destination", () => {
     const cedar = EnvironmentId.make("cedar");
@@ -158,10 +155,46 @@ describe("fleet Codex accounts", () => {
     const row = panels.get(birch)!.rows[0]!.targets[0]!;
     expect(row.state).toBe("unknown");
     expect(row.intent?.hub).toBe("hub.test · /");
-    const login = codexSignInView(row.intent!, live(partial));
-    expect(login.canStart).toBe(true);
-    expect(codexSignInPrompt(login.state, mFallback)).toBe("Check workspace");
-    expect(codexSignInView(row.intent!, live(codex)).state).toBe("present");
+    const opening = codexFleetRows({
+      ...view,
+      hubs: [
+        { ...target, snapshot: live() },
+        { ...origin, snapshot: null, loading: true },
+      ],
+    });
+    const intent = opening[0]!.targets[0]!.intent!;
+    expect(opening[0]!.targets[0]!.state).toBe("missing");
+    const rosterConflict = codexFleetRows({
+      ...view,
+      accounts: [...view.accounts, { ...view.accounts[0]!, workspaceId: "other" }],
+    });
+    for (const rows of [codexFleetRows(local), panels.get(birch)!.rows, rosterConflict]) {
+      const login = codexSignInView(intent, live(partial), rows);
+      expect(login.canStart).toBe(true);
+      expect(codexSignInPrompt(login.state, mFallback)).toBe("Check workspace");
+      expect(codexSignInView(intent, live(codex), rows).state).toBe("present");
+      expect(codexSignInView(intent, { ...live(codex), hubRevision: "r2" }, rows).state).toBe(
+        "changed",
+      );
+    }
+    expect(codexSignInView(intent, live(partial), codexFleetRows(view)).state).toBe("present");
+    const emailOnly = codexFleetRows({
+      ...view,
+      accounts: [{ email: identity.email, targets: view.accounts[0]!.targets }],
+      hubs: [{ ...target, snapshot: live() }, repeated],
+    });
+    const emailIntent = emailOnly[0]!.targets[0]!.intent!;
+    expect(codexSignInView(emailIntent, live(other), emailOnly).state).toBe("unknown");
+    expect(codexSignInView(emailIntent, live(codex), emailOnly).state).toBe("present");
+    const available = [{ ...origin, snapshot: live(partial, codex, other) }];
+    expect(availableCodexAccounts(available, view.accounts).map(({ account }) => account)).toEqual([
+      other,
+    ]);
+    expect(
+      availableCodexAccounts(available, [
+        { email: identity.email, targets: view.accounts[0]!.targets },
+      ]),
+    ).toEqual([]);
     expect(codexFleetPanels([local]).get(cedar)?.rows).toHaveLength(1);
   });
 
@@ -171,7 +204,7 @@ describe("fleet Codex accounts", () => {
       name: "Cedar",
       hub: "Hub · /work",
       revision: "r1",
-      ambiguousEmail: true,
+      destination: "fleet",
     };
     const session = {
       id: "ours",
@@ -214,14 +247,14 @@ describe("fleet Codex accounts", () => {
       { ...active, hubRevision: "r2" },
       elsewhere,
     ]) {
-      const { snapshot: scoped, canStart } = codexSignInView(intent, wrong);
+      const { snapshot: scoped, canStart } = codexSignInView(intent, wrong, undefined);
       expect(canStart).toBe(false);
       expect(scoped.pending).toEqual([]);
       expect(scoped.waitingElsewhere).toEqual([]);
       await poll(scoped);
     }
     expect(polls).toEqual([]);
-    const resume = codexSignInView(intent, active);
+    const resume = codexSignInView(intent, active, undefined);
     expect(resume.state).toBe("pending");
     expect(resume.snapshot.label).toBe(intent.hub);
     expect(resume.snapshot.pending).toEqual([session]);
@@ -237,6 +270,10 @@ describe("fleet Codex accounts", () => {
     const second = { environmentId: cedar, sourceId: UsageLimitSourceId.make("remote") };
     const offline = { ...first, environmentId: birch };
     const view = {
+      machines: [
+        { environmentId: cedar, label: "Cedar" },
+        { environmentId: birch, label: "Birch" },
+      ],
       options: [
         { target: first, label: "First" },
         { target: second, label: "Second" },
@@ -248,6 +285,7 @@ describe("fleet Codex accounts", () => {
     expect(rows.map((row) => row.checked)).toEqual([true, false, true]);
     expect(rows[1]!.next.targets).toEqual([offline, second]);
     expect(rows[2]!.next.targets).toEqual([first]);
+    expect(targetChoices(view, rows[2]!.next)[2]!.next.targets).toEqual([first, offline]);
     const unspecified = targetChoices(view, { ...draft, targets: [{ environmentId: cedar }] });
     const selected = unspecified.filter((row) => row.checked);
     expect(selected).toHaveLength(1);

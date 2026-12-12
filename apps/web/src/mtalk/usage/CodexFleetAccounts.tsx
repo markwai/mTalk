@@ -79,6 +79,10 @@ export function CodexFleetAccounts({
     />
   );
   const { destination } = view;
+  const rows = codexFleetRows(view);
+  const matchingHubs = endpoint
+    ? view.origin.filter((hub) => usageHubOriginsMatch(endpoint, hub.url))
+    : [];
   return (
     <SettingsSection
       title={gt`CLIProxy Codex accounts`}
@@ -107,7 +111,7 @@ export function CodexFleetAccounts({
                 ? gt`Loading…`
                 : !hub.snapshot
                   ? gt`Unavailable`
-                  : endpoint && usageHubOriginsMatch(endpoint, hub.url)
+                  : matchingHubs.length === 1 && matchingHubs[0] === hub
                     ? gt`Provider endpoint`
                     : null}
             </span>
@@ -132,7 +136,7 @@ export function CodexFleetAccounts({
             : gt`Connect a private fleet repository to choose Macs.`}
         </p>
       ) : null}
-      {codexFleetRows(view).map(({ account, targets }) => (
+      {rows.map(({ account, targets }) => (
         <div key={codexAccountKey(account)} className="space-y-1.5 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2 text-xs">
@@ -230,7 +234,10 @@ export function CodexFleetAccounts({
           }}
         >
           <DialogPopup className="max-w-2xl">
-            <HubAccounts {...login} />
+            <HubAccounts
+              {...login}
+              rows={login.intent?.destination === destination ? rows : undefined}
+            />
           </DialogPopup>
         </Dialog>
       ) : null}
@@ -273,7 +280,7 @@ export function CodexFleetAccounts({
                 </p>
                 {failed ? (
                   <p role="alert" className="text-sm text-destructive">
-                    <T>Could not save. Close and refresh before trying again.</T>
+                    <T>Could not save. Cancel, refresh and try again.</T>
                   </p>
                 ) : null}
               </div>

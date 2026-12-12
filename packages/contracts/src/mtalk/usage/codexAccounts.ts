@@ -42,6 +42,18 @@ export function codexAccountKey(account: Parameters<typeof codexIdentity>[0]) {
   return JSON.stringify([email, workspaceId]);
 }
 
+// Only two known, different workspaces can establish separate accounts for one email.
+export function codexIdentitiesOverlap(
+  left: Parameters<typeof codexIdentity>[0],
+  right: Parameters<typeof codexIdentity>[0],
+) {
+  const a = codexIdentity(left);
+  const b = codexIdentity(right);
+  return (
+    a.email === b.email && (!a.workspaceId || !b.workspaceId || a.workspaceId === b.workspaceId)
+  );
+}
+
 export const CodexFleetAccount = Schema.Struct({ ...CodexFleetIdentity.fields, targets });
 export type CodexFleetAccount = typeof CodexFleetAccount.Type;
 

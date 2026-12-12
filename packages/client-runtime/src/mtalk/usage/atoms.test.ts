@@ -5,9 +5,10 @@ import {
   type AuthSessionState,
   type ServerSettings,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { refreshHubs } from "./codexFleet.ts";
+import { createCodexFleetAtoms, refreshHubs } from "./codexFleet.ts";
 import { minuteTick } from "../../clock.ts";
 import { createUsageAccountOrderAtom } from "./atoms.ts";
 
@@ -119,5 +120,61 @@ it("refreshes a mounted fleet view without resubscribing during clock delivery",
   } finally {
     registry.dispose();
     tick.mockRestore();
+  }
+});
+
+it("keeps readings during refresh but never reuses them for a different hub URL", () => {
+  const environmentId = EnvironmentId.make("cedar");
+  const machines = [{ environmentId, label: "Cedar" }];
+  const presentations = (url: string) =>
+    new Map([
+      [
+        environmentId,
+        {
+          connection: { phase: "connected" },
+          serverConfig: {
+            mtalkHubAccounts: true,
+            mtalkCodexFleetAccounts: true,
+            settings: { usageLimitSources: { local: { kind: "cliproxy", enabled: true, url } } },
+          },
+        },
+      ],
+    ]);
+  const envs = Atom.make(presentations("https://hub.test/home"));
+  const permissionAtom = () => Atom.make(true);
+  const read = vi
+    .fn()
+    .mockReturnValueOnce(
+      Effect.succeed({
+        hubRevision: "home",
+        accounts: [],
+      }),
+    )
+    .mockReturnValue(Effect.never);
+  const commands = {
+    codexFleetGet: { permissionAtom, run: () => Effect.succeed({ machines, accounts: [] }) },
+    accountCommand: { permissionAtom },
+    accounts: { run: read },
+    hubChanges: Atom.family(() => Atom.make(0)),
+  };
+  type Inputs = Parameters<typeof createCodexFleetAtoms>;
+  const view = createCodexFleetAtoms(
+    commands as unknown as Inputs[0],
+    envs as unknown as Inputs[1],
+  )(environmentId);
+  const registry = AtomRegistry.make();
+  try {
+    registry.mount(view);
+    expect(registry.get(view).origin[0]?.snapshot?.hubRevision).toBe("home");
+    registry.refresh(view);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(registry.get(view).origin[0]).toMatchObject({
+      loading: false,
+      snapshot: { hubRevision: "home" },
+    });
+    registry.set(envs, presentations("https://hub.test/work"));
+    expect(registry.get(view).origin[0]).toMatchObject({ loading: true, snapshot: null });
+  } finally {
+    registry.dispose();
   }
 });

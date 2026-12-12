@@ -3,6 +3,7 @@ import {
   isCodexFleetIdentity,
   codexIdentity,
   codexAccountKey,
+  codexIdentitiesOverlap,
   type EnvironmentId,
   type CodexFleetAccount,
   type CodexFleetAccountsSaveInput,
@@ -25,7 +26,12 @@ type Machine = CodexFleetAccountsSnapshot["machines"][number];
 
 export function codexHubs(machine: Machine, env: EnvironmentPresentation | undefined) {
   const config = env?.serverConfig;
-  if (env?.connection.phase !== "connected" || !config?.mtalkHubAccounts) return [];
+  if (
+    env?.connection.phase !== "connected" ||
+    !config?.mtalkHubAccounts ||
+    !config.mtalkCodexFleetAccounts
+  )
+    return [];
   return configuredHubSources(config.settings.usageLimitSources).map(({ id, label, url }) => ({
     environmentId: machine.environmentId,
     sourceId: id,
@@ -59,6 +65,7 @@ export function codexPresence(
   identity: CodexFleetIdentity,
   snapshot: HubAccountsSnapshot,
   ambiguousEmail: boolean,
+  knownWorkspaceId?: string,
 ) {
   const matches = snapshot.accounts.filter(
     (entry) =>
@@ -67,9 +74,14 @@ export function codexPresence(
   const exact = matches.filter((entry) => codexAccountKey(entry) === codexAccountKey(identity));
   const candidates = exact.length
     ? exact
-    : matches.filter((entry) => !identity.workspaceId || !entry.workspaceId);
+    : matches.filter((entry) => codexIdentitiesOverlap(identity, entry));
+  // An OAuth response can include a new workspace before the fleet's hub read catches up.
+  const workspace = knownWorkspaceId && { email: identity.email, workspaceId: knownWorkspaceId };
   const uncertain =
-    (!identity.workspaceId || !exact.length) && (matches.length > 1 || ambiguousEmail);
+    (!identity.workspaceId || !exact.length) &&
+    (matches.length > 1 ||
+      ambiguousEmail ||
+      (workspace && matches.some((entry) => !codexIdentitiesOverlap(workspace, entry))));
   if (candidates.length && !uncertain) {
     if (candidates.some((entry) => !entry.disabled && !entry.error)) return "present";
     return candidates.every((entry) => entry.disabled) ? "off" : "unavailable";
@@ -138,6 +150,24 @@ export const refreshHubs = Atom.make((get) => {
   get.addFinalizer(minuteTick.subscribe(() => get.setSelf({})));
   return {};
 });
+
+export function availableCodexAccounts(
+  origin: readonly LoadedHub[],
+  accounts: readonly CodexFleetAccount[],
+) {
+  return origin.flatMap((hub) =>
+    (hub.snapshot?.accounts ?? [])
+      .filter(
+        (account) =>
+          account.provider === "codex" &&
+          account.configurable &&
+          !account.error &&
+          isCodexFleetIdentity(codexIdentity(account)) &&
+          !accounts.some((row) => codexIdentitiesOverlap(row, account)),
+      )
+      .map((account) => ({ hub, account })),
+  );
+}
 
 export function createCodexFleetAtoms<R, E>(
   commands: ReturnType<typeof createUsageSourceAtoms<R, E>>,
@@ -208,18 +238,7 @@ export function createCodexFleetAtoms<R, E>(
           };
         });
         const origin = hubs.filter((hub) => hub.environmentId === environmentId);
-        const available = origin.flatMap((hub) =>
-          (hub.snapshot?.accounts ?? [])
-            .filter(
-              (account) =>
-                account.provider === "codex" &&
-                account.configurable &&
-                !account.error &&
-                isCodexFleetIdentity(codexIdentity(account)) &&
-                !accounts.some((row) => codexAccountKey(row) === codexAccountKey(account)),
-            )
-            .map((account) => ({ hub, account })),
-        );
+        const available = availableCodexAccounts(origin, accounts);
         const options = machines.flatMap((machine) => {
           const sources = choices.filter((hub) => hub.environmentId === machine.environmentId);
           return sources.length
@@ -283,6 +302,8 @@ export function codexFleetRows(view: CodexFleetView, otherOrigins: readonly Load
     const ambiguousEmail = ambiguous.has(identity.email);
     return {
       account,
+      ambiguousEmail,
+      knownWorkspaceId: workspaces.get(identity.email),
       targets: account.targets.map((target) => {
         const machine = machines.find((item) => item.environmentId === target.environmentId);
         const { state, hub } = targetStatus(
@@ -297,7 +318,13 @@ export function codexFleetRows(view: CodexFleetView, otherOrigins: readonly Load
           hub?.manage &&
           hub.snapshot &&
           (state === "pending" || state === "missing" || state === "unknown")
-            ? { name, hub: hub.hub, identity, ambiguousEmail, revision: hub.snapshot.hubRevision }
+            ? {
+                name,
+                hub: hub.hub,
+                identity,
+                destination: view.destination,
+                revision: hub.snapshot.hubRevision,
+              }
             : undefined;
         return { name, target, state, hub, intent };
       }),
@@ -361,9 +388,16 @@ export function editTargets(destination: string, previous: CodexFleetAccount): C
   };
 }
 
-export function targetChoices(view: Pick<CodexFleetView, "options">, edit: CodexEdit) {
-  const options = [...view.options];
-  for (const target of edit.targets) {
+export function targetChoices(view: Pick<CodexFleetView, "options" | "machines">, edit: CodexEdit) {
+  const previous = edit.change.action === "update" ? edit.change.previous.targets : [];
+  const options = view.options.map((option) => {
+    if (option.target.sourceId) return option;
+    const saved = previous.find((item) => item.environmentId === option.target.environmentId);
+    return saved?.sourceId
+      ? { target: saved, label: [option.label, saved.sourceId].join(" · ") }
+      : option;
+  });
+  for (const target of [...edit.targets, ...previous]) {
     const choices = options.filter(
       (option) => option.target.environmentId === target.environmentId,
     );
@@ -377,7 +411,13 @@ export function targetChoices(view: Pick<CodexFleetView, "options">, edit: Codex
     ) {
       options.push({
         target,
-        label: [target.environmentId, target.sourceId].filter(Boolean).join(" · "),
+        label: [
+          view.machines.find((machine) => machine.environmentId === target.environmentId)?.label ??
+            target.environmentId,
+          target.sourceId,
+        ]
+          .filter(Boolean)
+          .join(" · "),
       });
     }
   }
@@ -407,16 +447,25 @@ export interface CodexSignInIntent {
   readonly hub: string;
   readonly identity: CodexFleetIdentity;
   readonly revision: string;
-  readonly ambiguousEmail: boolean;
+  readonly destination: CodexFleetView["destination"];
 }
 
-export function signInState(intent: CodexSignInIntent, snapshot: HubAccountsSnapshot) {
-  if (snapshot.hubRevision !== intent.revision) return "changed";
-  return codexPresence(intent.identity, snapshot, intent.ambiguousEmail);
-}
-
-export function codexSignInView(intent: CodexSignInIntent, snapshot: HubAccountsSnapshot) {
-  const state = signInState(intent, snapshot);
+export function codexSignInView(
+  intent: CodexSignInIntent,
+  snapshot: HubAccountsSnapshot,
+  rows: CodexFleetPanel["rows"] | undefined,
+) {
+  const key = codexAccountKey(intent.identity);
+  const row = rows?.find(({ account }) => codexAccountKey(account) === key);
+  const state =
+    snapshot.hubRevision !== intent.revision
+      ? "changed"
+      : codexPresence(
+          intent.identity,
+          snapshot,
+          row?.ambiguousEmail ?? true,
+          row?.knownWorkspaceId,
+        );
   return {
     state,
     canStart: state === "missing" || state === "unknown",
@@ -433,8 +482,10 @@ export function codexSignInView(intent: CodexSignInIntent, snapshot: HubAccounts
   } as const;
 }
 
-export function codexSignInPrompt(state: ReturnType<typeof signInState>, m: M) {
-  if (state === "changed") return m(msg("Hub changed. Refresh and try again."));
+export function codexSignInPrompt(state: ReturnType<typeof codexSignInView>["state"], m: M) {
+  if (state === "changed")
+    return m(msg("Hub changed. Close this view and refresh the account list."));
+  if (state === "missing") return m(msg("The requested account is still missing."));
   if (state === "present" || state === "off") return m(msg("Account found"));
   return codexStatusLabel(state, m);
 }

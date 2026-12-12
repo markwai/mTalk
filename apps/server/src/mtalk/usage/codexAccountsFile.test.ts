@@ -54,6 +54,48 @@ describe("codex fleet account file", () => {
     ).rejects.toThrow(/changed/);
     expect(network).toHaveBeenCalledTimes(1);
   });
+  it("rejects partial identity duplicates on every attempt while preserving distinct workspaces", async () => {
+    const work = { ...existing, workspaceId: "work" };
+    const current = { version: 1, savedAt: change.savedAt, accounts: [work] };
+    const network = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response("", { status: 404 }))
+      .mockResolvedValueOnce(new Response("conflict", { status: 409 }))
+      .mockResolvedValueOnce(file(current, "second"));
+    await expect(syncCodexAccounts(repo, network, change)).rejects.toThrow(/changed/);
+    expect(network).toHaveBeenCalledTimes(3);
+
+    const personal = { ...change.identity, workspaceId: "personal" };
+    const enroll = { ...change, identity: personal };
+    const partial = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(file({ ...current, accounts: [existing] }));
+    await expect(syncCodexAccounts(repo, partial, enroll)).rejects.toThrow(/changed/);
+    expect(partial).toHaveBeenCalledTimes(1);
+
+    const distinct = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(file(current))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ content: { sha: "second" } })));
+    expect(await syncCodexAccounts(repo, distinct, enroll)).toEqual([
+      work,
+      { ...existing, workspaceId: "personal" },
+    ]);
+  });
+  it("removes the selected row of a legacy overlapping pair without changing the other", async () => {
+    const work = { ...existing, workspaceId: "work" };
+    const legacy = { version: 1, savedAt: change.savedAt, accounts: [work, existing] };
+    const network = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(file(legacy))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ content: { sha: "second" } })));
+    const removed = await syncCodexAccounts(repo, network, {
+      ...change,
+      previous: existing,
+      targets: [],
+    });
+    expect(removed).toEqual([work]);
+  });
   it("re-reads after a conflict and preserves the other account", async () => {
     const current = {
       version: 1 as const,

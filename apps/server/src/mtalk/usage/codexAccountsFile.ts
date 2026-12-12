@@ -2,6 +2,7 @@ import {
   CodexFleetAccountsFile,
   codexAccountKey,
   codexIdentity,
+  codexIdentitiesOverlap,
   type CodexFleetTarget,
   type CodexFleetAccount,
   type CodexFleetIdentity,
@@ -41,7 +42,12 @@ export async function syncCodexAccounts(
     const { sha, accounts } = await read(repo, transport);
     if (!change) return accounts;
     const key = codexAccountKey(change.identity);
-    const current = accounts.find((account) => codexAccountKey(account) === key);
+    // Updates must still address either exact row in a legacy, overlapping pair.
+    const current = accounts.find((account) =>
+      change.previous
+        ? codexAccountKey(account) === key
+        : codexIdentitiesOverlap(account, change.identity),
+    );
     if (JSON.stringify(current ?? null) !== JSON.stringify(change.previous)) {
       throw new Error("The account targets changed. Refresh and try again.");
     }

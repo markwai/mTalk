@@ -1,12 +1,13 @@
 import { codexSignInRef } from "@t3tools/shared/mtalk/usage/sources";
 import {
+  refreshHubs,
   codexSignInPrompt,
   codexSignInView,
   type CodexSignInIntent,
 } from "@t3tools/client-runtime/mtalk/usage/codexFleet";
 import { useMessageTimeFormatter } from "../../features/threads/useMessageTimeFormatter";
 import { useNowMinuteMs } from "../../lib/clock";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type {
   EnvironmentId,
@@ -43,6 +44,7 @@ import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
+import { useProviderAccountEnvironments } from "../../features/settings/useProviderAccountEnvironments";
 import { SettingsScreen } from "../../features/settings/components/SettingsScreen";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { serverEnvironment } from "../../state/server";
@@ -198,6 +200,9 @@ export function HubAccountsScreen({
   intent?: CodexSignInIntent;
 }>) {
   const { environmentId, sourceId, provider, intent } = route.params;
+  const refreshFleet = useAtomRefresh(refreshHubs);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a callback may finish outside the app just as the sign-in screen closes
+  useEffect(() => (intent ? refreshFleet : undefined), [intent, refreshFleet]);
   const gt = useGT();
   const m = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
@@ -210,7 +215,13 @@ export function HubAccountsScreen({
   const [current, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
   const selected =
     current && hubAccountsForProvider(current, provider, config?.settings.usageLimitSources);
-  const signIn = intent && selected ? codexSignInView(intent, selected) : null;
+  const { fleetPanels } = useProviderAccountEnvironments(!!intent);
+  const rows =
+    intent &&
+    Array.from(fleetPanels.values()).find(
+      (panel) => panel.view.destination === intent.destination && panel.rows.length,
+    )?.rows;
+  const signIn = intent && selected ? codexSignInView(intent, selected, rows) : null;
   const snapshot = signIn?.snapshot ?? selected;
   const [routingSnapshot, setRoutingSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -428,7 +439,7 @@ export function HubAccountsScreen({
         ) : null}
         {snapshot ? (
           <>
-            {signIn && signIn.state !== "missing" ? (
+            {signIn && (signIn.state !== "missing" || notice) ? (
               <Text accessibilityLiveRegion="polite" className="text-sm text-foreground">
                 {codexSignInPrompt(signIn.state, m)}
               </Text>
