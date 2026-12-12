@@ -15,12 +15,13 @@ const bridge = vi.hoisted(() => ({
     horizontalSizeClass: "compact" | "regular";
     verticalBarEdge: "none" | "left" | "right";
   } | null,
+  keyboardVisible: false,
 }));
 
 vi.mock("react-native", () => ({ StyleSheet: { flatten: (style: unknown) => style } }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: { dismiss: vi.fn() },
-  useKeyboardState: () => false,
+  useKeyboardState: () => bridge.keyboardVisible,
 }));
 vi.mock("../lib/useMobileNavigationTheme", () => ({
   useMobileNavigationTheme: () => ({ colors: { card: "white" } }),
@@ -183,6 +184,64 @@ it("does not subtract vertical-rail items from title itemsWidth on folded Duo", 
     );
     expect(bridge.itemsWidth).toBe(32 + 4 * 44);
   } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("hides folded Duo rail items while keeping keyboard dismiss available", () => {
+  bridge.ios = undefined;
+  bridge.deviceType = "duo-folded";
+  bridge.metrics = {
+    width: 466,
+    height: 678,
+    horizontalSizeClass: "compact",
+    verticalBarEdge: "right",
+  };
+  bridge.keyboardVisible = true;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  const onPress = () => {};
+  try {
+    act(() =>
+      root.render(
+        <V5StackHeader
+          canGoBack
+          column="detail"
+          options={{
+            unstable_hideHeaderItems: true,
+            unstable_headerRightItems: () => [{ type: "button", label: "More", onPress }],
+            unstable_headerToolbarItems: () => [{ type: "button", label: "Compose", onPress }],
+          }}
+        />,
+      ),
+    );
+    const withKeyboard = (bridge.ios as StackHeaderConfigProps["ios"])?.trailingItems ?? [];
+    expect(withKeyboard).toHaveLength(2);
+    expect(withKeyboard.map((item) => item.id)).toEqual([
+      "dismiss-keyboard",
+      "dismiss-keyboard-space",
+    ]);
+
+    bridge.keyboardVisible = false;
+    act(() =>
+      root.render(
+        <V5StackHeader
+          canGoBack
+          column="detail"
+          options={{
+            unstable_hideHeaderItems: true,
+            unstable_headerRightItems: () => [{ type: "button", label: "More", onPress }],
+            unstable_headerToolbarItems: () => [{ type: "button", label: "Compose", onPress }],
+          }}
+        />,
+      ),
+    );
+    const hiddenIos = bridge.ios as StackHeaderConfigProps["ios"];
+    expect(hiddenIos?.trailingItems).toHaveLength(0);
+    expect(hiddenIos?.toolbarItems).toHaveLength(0);
+  } finally {
+    bridge.keyboardVisible = false;
     act(() => root.unmount());
     vi.unstubAllGlobals();
   }

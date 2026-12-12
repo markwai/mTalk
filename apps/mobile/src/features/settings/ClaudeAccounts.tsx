@@ -11,7 +11,7 @@ import {
   type ProviderInstanceMutation,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { TextInput, View } from "react-native";
 import { m } from "../../i18n/messages";
 
@@ -67,9 +67,11 @@ function useProviderInstanceMutation(environment: SettingsTarget) {
 export function ClaudeAccount({
   environment,
   provider,
+  hubAccountRow,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
+  readonly hubAccountRow?: ReactNode;
 }) {
   const gt = useGT();
   const [editing, setEditing] = useState(false);
@@ -80,9 +82,13 @@ export function ClaudeAccount({
   const status = !provider.enabled
     ? gt`Turned off`
     : provider.auth.status === "authenticated"
-      ? gt`Signed in`
+      ? hubAccountRow
+        ? gt`CLI · Signed in`
+        : gt`Signed in`
       : provider.auth.status === "unauthenticated"
-        ? gt`Not signed in`
+        ? hubAccountRow
+          ? gt`CLI · Not signed in`
+          : gt`Not signed in`
         : !provider.installed
           ? gt`Not installed`
           : null;
@@ -153,6 +159,7 @@ export function ClaudeAccount({
           </Menu>
         )}
       </View>
+      {hubAccountRow}
       {editing ? (
         <ClaudeAccountForm
           environment={environment}

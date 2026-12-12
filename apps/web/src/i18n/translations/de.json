@@ -21936,7 +21936,6 @@
   "6cd876a197a18762": "Aufblitzen bei Aufnahme",
   "5984818f07f6decd": "Aufnahmeanimationen",
   "7d8c4fc69eb08bd8": "agenten cli codex claude cursor grok fx kiro opencode antigravity google anmelden abmelden installieren abonnement instanzen authentifizierung api-schlüssel modelle konfiguration binärdatei pfad konfigurationsverzeichnis codex_home shadow home endpunkt argumente umgebungsvariablen anzeigename akzentfarbe benutzerdefiniert favorit ausgeblendet automatisch komprimieren native sitzungen import fortsetzen",
-  "c7d523a8080278d1": "Nutzungsanbieter",
   "5adabd515ad931c3": "nutzungsquellen CLIProxyAPI cli proxy hub kontingent abonnement limits verwaltung schlüssel hinzufügen entfernen",
   "9064800223f7e641": "Textgeneratoren",
   "4789486105d5b4aa": "modell api api-schlüssel openai openrouter anthropic ollama lm studio eigener endpunkt basis-url thread-titel commit-nachrichten",
@@ -24232,5 +24231,25 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "99dc2bc33b72657d": "Konten",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Konto · ", ["on"], " aktiv"],
+        "other": [["count"], " Konten · ", ["on"], " aktiv"]
+      }
+    ]
+  ],
+  "0c3903d3982c646f": "Keine Quellen konfiguriert",
+  "a7d0d6a53a6771ad": [
+    ["count", "plural", { "one": [["count"], " Quelle"], "other": [["count"], " Quellen"] }]
+  ],
+  "6979c1e59fade2f9": "Nutzungsquellen",
+  "e05c51931a5460d0": [["provider"], " Konten in ", ["hub"]],
+  "4072ca2a4e08d4f7": ["Keine ", ["provider"], "-Konten in diesem Hub."],
+  "86a99c2fdac34df7": "Verwalten",
+  "cd4e99bc6799e17b": ["Konten · ", ["hub"]]
 }

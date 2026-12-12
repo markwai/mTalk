@@ -3,6 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { EnvironmentId, UsageLimitSourceId, type HubRoutingSnapshot } from "@t3tools/contracts";
 import { render } from "../../../test/render";
+import { FoldedSettingsSection } from "../../components/settings/FoldedSettingsSection";
 import { HubRoutingSettings } from "./HubRouting";
 import { usageSourceAtoms } from "./state";
 
@@ -56,6 +57,8 @@ vi.mock("@effect/atom-react", () => ({
     return true;
   },
 }));
+
+vi.mock("../../state/entities", () => ({ useServerConfigs: () => new Map() }));
 
 vi.mock("../../state/server", () => ({
   serverEnvironment: {
@@ -144,14 +147,22 @@ it("renders tier match preview, warns on zero-match patterns, and saves routing 
   };
 
   await using _screen = await render(
-    <HubRoutingSettings environmentId={ENV_ID} readOnly={false} />,
+    <FoldedSettingsSection id="usage-providers" title="Usage sources" preserveContent>
+      <HubRoutingSettings environmentId={ENV_ID} readOnly={false} />
+    </FoldedSettingsSection>,
   );
 
+  const fold = page.getByRole("button", { name: "Usage sources" });
+  await fold.click();
   await expect.element(page.getByText("Matches: markw90@gmail.com")).toBeVisible();
   await expect.element(page.getByText(/dev1@hamming\.ai/)).toBeVisible();
 
   const claudeInput = page.getByLabelText("Add Claude tiers pattern");
   await claudeInput.fill("typo*");
+  await fold.click();
+  await expect.element(claudeInput).not.toBeVisible();
+  await fold.click();
+  await expect.element(claudeInput).toHaveValue("typo*");
   await page.getByRole("button", { name: "Add tier" }).first().click();
 
   await expect.element(page.getByText("Matches 0 accounts on this Mac")).toBeVisible();

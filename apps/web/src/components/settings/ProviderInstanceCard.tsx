@@ -765,6 +765,7 @@ interface ProviderInstanceCardProps {
   readonly onUpdate: (nextInstance: ProviderInstanceConfig) => Promise<boolean>;
   readonly onDelete?: (() => void) | undefined;
   readonly headerAction?: ReactNode | undefined;
+  readonly hubAccounts?: ReactNode;
   readonly setup?: ReactNode;
   readonly runtime?: ReactNode;
   readonly hiddenModels: ReadonlyArray<string>;
@@ -839,6 +840,7 @@ export function ProviderInstanceCard({
   onUpdate,
   onDelete,
   headerAction,
+  hubAccounts,
   setup,
   runtime,
   hiddenModels,
@@ -1331,6 +1333,7 @@ export function ProviderInstanceCard({
                 </span>
               </ProviderStatusDiagnostic>
             </span>
+            {hubAccounts}
           </span>
         </div>
         <span className="pointer-events-none relative flex h-5 shrink-0 items-center gap-1 *:pointer-events-auto">
@@ -1582,6 +1585,8 @@ export function ProviderInstanceCard({
           />
         ) : null}
       </SettingsSection>
+
+      {hubAccounts}
 
       {setup || environmentFields.length > 0 ? (
         <SettingsSection title={gt`Setup`}>

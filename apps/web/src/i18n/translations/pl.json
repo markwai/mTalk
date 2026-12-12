@@ -23359,7 +23359,6 @@
   "6cd876a197a18762": "Błysk przy przechwytywaniu",
   "5984818f07f6decd": "Animacje przechwytywania",
   "7d8c4fc69eb08bd8": "agenci cli codex claude cursor grok fx kiro opencode antigravity google zaloguj się wyloguj się instalacja subskrypcja instancje uwierzytelnianie klucz api modele konfiguracja ścieżka binarna katalog konfiguracji codex_home shadow home punkt końcowy argumenty zmienne środowiskowe nazwa wyświetlana kolor akcentu własne ulubione ukryte auto compact natywne sesje import wznów",
-  "c7d523a8080278d1": "Dostawcy użycia",
   "5adabd515ad931c3": "użycie źródła CLIProxyAPI CLI proxy hub limit subskrypcja limity zarządzanie klucz dodaj usuń",
   "9064800223f7e641": "Generatory tekstu",
   "4789486105d5b4aa": "model api klucz api openai openrouter anthropic ollama lm studio własny punkt końcowy bazowy url tytuły wątków komunikaty commitów",
@@ -25799,5 +25798,36 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "99dc2bc33b72657d": "Konta",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konto · ", ["on"], " aktywne"],
+        "few": [["count"], " konta · ", ["on"], " aktywne"],
+        "many": [["count"], " kont · ", ["on"], " aktywne"],
+        "other": [["count"], " konta · ", ["on"], " aktywne"]
+      }
+    ]
+  ],
+  "0c3903d3982c646f": "Nie skonfigurowano źródeł",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " źródło"],
+        "few": [["count"], " źródła"],
+        "many": [["count"], " źródeł"],
+        "other": [["count"], " źródła"]
+      }
+    ]
+  ],
+  "6979c1e59fade2f9": "Źródła użycia",
+  "e05c51931a5460d0": [["provider"], " kont w ", ["hub"]],
+  "4072ca2a4e08d4f7": ["Brak kont ", ["provider"], " w tym hubie."],
+  "86a99c2fdac34df7": "Zarządzaj",
+  "cd4e99bc6799e17b": ["Konta · ", ["hub"]]
 }

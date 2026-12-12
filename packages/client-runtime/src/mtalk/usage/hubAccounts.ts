@@ -1,8 +1,131 @@
-import type { HubAccount, HubAccountsCommand, HubAccountsSnapshot } from "@t3tools/contracts";
-import { mFallback, msg, type M } from "gt-i18n";
+import type {
+  HubAccount,
+  HubAccountsCommand,
+  HubAccountsSnapshot,
+  ServerProvider,
+  UnifiedSettings,
+  UsageLimitSourceId,
+  UsageLimitSourceSnapshot,
+  UsageLimitSourceSnapshots,
+} from "@t3tools/contracts";
+import { normalizedUsageHubUrl, usageHubOriginsMatch } from "@t3tools/shared/mtalk/usage/sources";
+import { mFallback, msg, part, plural, type M } from "gt-i18n";
 
 type WithoutSource<T> = T extends unknown ? Omit<T, "sourceId" | "hubRevision"> : never;
 export type HubAccountAction = WithoutSource<HubAccountsCommand>;
+
+export type HubAccountProvider = "claude" | "codex";
+
+export function hubProviderForDriver(driver: ServerProvider["driver"]): HubAccountProvider | null {
+  if (driver === "claudeAgent") return "claude";
+  if (driver === "codex") return "codex";
+  return null;
+}
+
+function accountRows(snapshot: UsageLimitSourceSnapshot, driver: ServerProvider["driver"]) {
+  const states = snapshot.hubAccountStates?.filter((account) => account.driver === driver);
+  const accounts = states?.length
+    ? states
+    : snapshot.accounts.filter((account) => account.driver === driver);
+  const emails = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const account of accounts) {
+    const email = account.email?.trim();
+    if (!email) continue;
+    if (emails.has(email)) duplicates.add(email);
+    emails.add(email);
+  }
+  return accounts.map((account) => {
+    const email = account.email?.trim();
+    const tag =
+      account.workspaceId?.slice(0, 8) ??
+      (email && duplicates.has(email)
+        ? (/^claude-([0-9a-f]{8})-/.exec(account.id)?.[1] ?? account.id)
+        : undefined);
+    return {
+      id: account.id,
+      identity: [email || account.id, tag].filter(Boolean).join(" · "),
+      plan: account.plan,
+      disabled: "disabled" in account && account.disabled,
+    };
+  });
+}
+
+/** Drivers report only an origin. Show each saved path there, but reuse readings only from that path. */
+export function providerHubSources(
+  provider: Pick<ServerProvider, "driver" | "auth">,
+  sources: UsageLimitSourceSnapshots,
+  configuredSources: UnifiedSettings["usageLimitSources"],
+) {
+  const endpoint = provider.auth.endpoint;
+  if (!endpoint || !hubProviderForDriver(provider.driver)) return [];
+  const matches = Object.entries(configuredSources).flatMap(([id, config]) => {
+    if (
+      config.kind !== "cliproxy" ||
+      !config.enabled ||
+      !usageHubOriginsMatch(endpoint, config.url)
+    )
+      return [];
+    const base = normalizedUsageHubUrl(config.url);
+    const snapshot = sources.find(
+      (source) =>
+        source.id === id &&
+        source.kind === "cliproxy" &&
+        source.endpoint !== undefined &&
+        normalizedUsageHubUrl(source.endpoint) === base,
+    );
+    return [
+      {
+        id: id as UsageLimitSourceId,
+        label: config.label?.trim() || new URL(config.url).host,
+        path: new URL(base).pathname,
+        error: snapshot?.error,
+        accounts: snapshot && !snapshot.error ? accountRows(snapshot, provider.driver) : null,
+      },
+    ];
+  });
+  return matches.map((source) => {
+    const same = matches.filter((other) => other.label === source.label);
+    if (same.length === 1) return source;
+    const ambiguous = same.some((other) => other.id !== source.id && other.path === source.path);
+    return { ...source, label: `${source.label} · ${ambiguous ? source.id : source.path}` };
+  });
+}
+
+export type ProviderHubSource = ReturnType<typeof providerHubSources>[number];
+
+export function hubAccountSummary(sources: readonly ProviderHubSource[], resolve: M = mFallback) {
+  let count = 0;
+  let on = 0;
+  for (const source of sources) {
+    if (!source.accounts) return resolve(msg("Accounts"));
+    count += source.accounts.length;
+    on += source.accounts.filter((account) => !account.disabled).length;
+  }
+  return resolve(
+    msg`${plural(
+      { count },
+      {
+        one: part`${{ count }} account · ${{ on }} on`,
+        other: part`${{ count }} accounts · ${{ on }} on`,
+      },
+    )}`,
+  );
+}
+
+export function hubAccountsForProvider(
+  snapshot: HubAccountsSnapshot,
+  provider?: HubAccountProvider,
+): HubAccountsSnapshot {
+  if (!provider) return snapshot;
+  return {
+    ...snapshot,
+    notice: undefined,
+    accounts: snapshot.accounts.filter((account) => account.provider === provider),
+    pending: snapshot.pending.filter((session) => session.provider === provider),
+    waitingElsewhere: snapshot.waitingElsewhere.filter((session) => session.provider === provider),
+  };
+}
 
 export function hubWaitingProviders(snapshot: HubAccountsSnapshot | null) {
   return new Set(

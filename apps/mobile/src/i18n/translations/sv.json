@@ -14175,5 +14175,25 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konto · ", ["on"], " aktiva"],
+        "other": [["count"], " konton · ", ["on"], " aktiva"]
+      }
+    ]
+  ],
+  "4bfcef2ba1dd9c6a": "CLI · Inloggad",
+  "175948416284284c": "CLI · Inte inloggad",
+  "86a99c2fdac34df7": "Hantera",
+  "914bf636798c21c7": [["provider"], "-konton"],
+  "e05c51931a5460d0": [["provider"], "-konton i ", ["hub"]],
+  "4072ca2a4e08d4f7": ["Inga ", ["provider"], "-konton i denna hubb."],
+  "0c3903d3982c646f": "Inga källor konfigurerade",
+  "a7d0d6a53a6771ad": [
+    ["count", "plural", { "one": [["count"], " källa"], "other": [["count"], " källor"] }]
+  ]
 }

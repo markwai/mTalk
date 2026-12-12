@@ -21969,7 +21969,6 @@
   "6cd876a197a18762": "Flash de capture",
   "5984818f07f6decd": "Animations de capture",
   "7d8c4fc69eb08bd8": "agents cli codex claude cursor grok fx kiro opencode antigravity google se connecter se déconnecter installer abonnement instances authentification clé d’api modèles configuration chemin du binaire répertoire de configuration codex_home home fantôme point de terminaison arguments variables d’environnement nom d’affichage couleur d’accent personnalisé favori masqué compactage auto sessions natives importer reprendre",
-  "c7d523a8080278d1": "Fournisseurs d’utilisation",
   "5adabd515ad931c3": "sources d’utilisation CLIProxyAPI proxy CLI hub quota abonnement limites clé de gestion ajouter supprimer",
   "9064800223f7e641": "Générateurs de texte",
   "4789486105d5b4aa": "modèle api clé d’api openai openrouter anthropic ollama lm studio point de terminaison personnalisé url de base titres de fils messages de commit",
@@ -24250,5 +24249,25 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "99dc2bc33b72657d": "Comptes",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " compte · ", ["on"], " actifs"],
+        "other": [["count"], " comptes · ", ["on"], " actifs"]
+      }
+    ]
+  ],
+  "0c3903d3982c646f": "Aucune source configurée",
+  "a7d0d6a53a6771ad": [
+    ["count", "plural", { "one": [["count"], " source"], "other": [["count"], " sources"] }]
+  ],
+  "6979c1e59fade2f9": "Sources d’utilisation",
+  "e05c51931a5460d0": [["provider"], " comptes dans ", ["hub"]],
+  "4072ca2a4e08d4f7": ["Aucun compte ", ["provider"], " dans ce hub."],
+  "86a99c2fdac34df7": "Gérer",
+  "cd4e99bc6799e17b": ["Comptes · ", ["hub"]]
 }

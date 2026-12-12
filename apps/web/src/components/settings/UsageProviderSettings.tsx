@@ -3,7 +3,7 @@ import { HubRoutingSettings } from "../../mtalk/usage/HubRouting";
 import type { UsageLimitSourceId } from "@t3tools/contracts";
 import { DetectedUsageSources } from "../../mtalk/usage/DetectedSources";
 import type { EnvironmentId, UnifiedSettings } from "@t3tools/contracts";
-import { T, useGT, Var } from "gt-react";
+import { T, part, plural, useGT, Var } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -20,7 +20,8 @@ import {
 import { Button } from "../ui/button";
 import { AddUsageLimitSourceDialog } from "./AddUsageLimitSourceDialog";
 import { useSearchableSetting } from "./settingsSearch";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsRow } from "./settingsLayout";
+import { FoldedSettingsSection } from "./FoldedSettingsSection";
 
 const CLI_PROXY_NAME = "CLI Proxy";
 
@@ -40,26 +41,37 @@ export function UsageProviderSettings({
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [adding, setAdding] = useState<"cliproxy" | "http" | null>(null);
   const entries = Object.entries(sources);
+  const sourceSummary =
+    entries.length === 0
+      ? gt`No sources configured`
+      : gt`${plural(
+          { count: entries.length },
+          {
+            one: part`${{ count: entries.length }} source`,
+            other: part`${{ count: entries.length }} sources`,
+          },
+        )}`;
 
   return (
     <>
-      <SettingsSection
-        {...searchableSetting("usage-providers")}
-        headerAction={
-          !readOnly ? (
-            <div className="flex gap-2">
-              <Button size="xs" variant="outline" onClick={() => setAdding("cliproxy")}>
-                <PlusIcon className="size-3" aria-hidden />
-                <T>Add hub</T>
-              </Button>
-              <Button size="xs" variant="outline" onClick={() => setAdding("http")}>
-                <PlusIcon className="size-3" aria-hidden />
-                <T>Add HTTP source</T>
-              </Button>
-            </div>
-          ) : null
-        }
+      <FoldedSettingsSection
+        id={searchableSetting("usage-providers").id}
+        title={gt`Usage sources`}
+        summary={sourceSummary}
+        preserveContent
       >
+        {!readOnly ? (
+          <div className="flex flex-wrap gap-2 px-3 py-3 sm:px-4">
+            <Button size="xs" variant="outline" onClick={() => setAdding("cliproxy")}>
+              <PlusIcon className="size-3" aria-hidden />
+              <T>Add hub</T>
+            </Button>
+            <Button size="xs" variant="outline" onClick={() => setAdding("http")}>
+              <PlusIcon className="size-3" aria-hidden />
+              <T>Add HTTP source</T>
+            </Button>
+          </div>
+        ) : null}
         <DetectedUsageSources environmentId={environmentId} readOnly={readOnly} />
         {entries.length === 0 ? (
           <SettingsRow title={gt`No usage sources configured.`} />
@@ -98,7 +110,7 @@ export function UsageProviderSettings({
           })
         )}
         <HubRoutingSettings environmentId={environmentId} readOnly={readOnly} />
-      </SettingsSection>
+      </FoldedSettingsSection>
       {adding && !readOnly ? (
         <AddUsageLimitSourceDialog
           open

@@ -14,9 +14,10 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, UsageHubDetection, UsageLimitSourceId } from "@t3tools/contracts";
 import { sourceIdFromUrl } from "@t3tools/client-runtime/mtalk/usage/sources";
 import { useEffect, useRef, useState } from "react";
-import { T, useGT, useMessages } from "gt-react-native";
-import { AccessibilityInfo, Platform, Switch, TextInput, View } from "react-native";
+import { T, part, plural, useGT, useMessages } from "gt-react-native";
+import { AccessibilityInfo, Platform, Pressable, Switch, TextInput, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { Button } from "../../components/ui/Button";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { serverEnvironment } from "../../state/server";
@@ -49,6 +50,8 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
   const [scanError, setScanError] = useState<string | null>(null);
   const [addError, setAddError] = useState<{ port: number; message: string } | null>(null);
   const [manual, setManual] = useState<"cliproxy" | "http" | null>(null);
+  const [fold, setFold] = useState<"initial" | "open" | "closed">("initial");
+  const expanded = fold === "open";
   const [address, setAddress] = useState("");
   const [key, setKey] = useState("");
   const supported = supportsUsageDetection(config);
@@ -60,7 +63,8 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
     usageCommandError(result, m),
   );
   const scanKey = JSON.stringify([environmentId, sourceIds]);
-  const scanning = settingsReady && supported && canManage && completedScanKey !== scanKey;
+  const scanning =
+    expanded && settingsReady && supported && canManage && completedScanKey !== scanKey;
   const looking = running.includes("look");
   const announcedScan = useRef<string | null>(null);
   const announceScan = useStableCallback(() =>
@@ -76,9 +80,10 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
     announcedScan.current = scanKey;
     if (Platform.OS === "ios") announceScan();
   }, [scanning, scanKey, announceScan, announcedScan]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query the selected Mac's listeners on mount and when its configured source list changes
+  const sources = settings?.usageLimitSources ?? {};
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query the selected Mac's listeners when the folded section is opened and when its configured source list changes
   useEffect(() => {
-    if (!settingsReady || !canManage || !supported) return;
+    if (!scanning) return;
     const controller = new AbortController();
     void readUsageDetection({ mtalkUsageDetection: supported }, () =>
       detect({ environmentId, input: {} }, { signal: controller.signal }),
@@ -91,37 +96,19 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
       } else setScanError(commandError(result));
     });
     return () => controller.abort();
-  }, [environmentId, supported, canManage, detect, scanKey, commandError, settingsReady]);
+  }, [environmentId, scanning, supported, detect, scanKey, commandError]);
   if (!settings) return null;
-  if (!canManage)
-    return (
-      <View className="gap-2 border-t border-border-subtle p-4">
-        <Text className="text-base font-t3-medium text-foreground">
-          <T>Usage sources</T>
-        </Text>
-        <Text className="text-sm text-foreground">
-          <T>Limited permissions</T>
-        </Text>
-        <Text className="text-xs text-foreground-muted">
-          <T>Changing usage sources requires permission to manage providers and write settings.</T>
-        </Text>
-        {Object.entries(settings.usageLimitSources).map(([id, source]) => (
-          <View key={id} className="flex-row items-center justify-between gap-2">
-            <Text className="min-w-0 flex-1 text-sm text-foreground-muted">
-              {source.label ?? source.url}
-            </Text>
-            {source.kind === "cliproxy" ? (
-              <HubAccountsButton
-                environmentId={environmentId}
-                sourceId={id as UsageLimitSourceId}
-              />
-            ) : null}
-          </View>
-        ))}
-        <HubRoutingSettings environmentId={environmentId} />
-      </View>
-    );
-  const sources = settings.usageLimitSources;
+  const sourceCount = Object.keys(sources).length;
+  const sourceSummary =
+    sourceCount === 0
+      ? gt`No sources configured`
+      : gt`${plural(
+          { count: sourceCount },
+          {
+            one: part`${{ count: sourceCount }} source`,
+            other: part`${{ count: sourceCount }} sources`,
+          },
+        )}`;
   const portMessage = feedback?.sourceIds === sourceIds ? feedback.text : null;
   const setPortMessage = (text: string | null, error = false) =>
     setFeedback(text === null ? null : { text, sourceIds, error });
@@ -165,237 +152,306 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
       ],
     );
   return (
-    <View className="gap-4 border-t border-border-subtle p-4">
-      <Text className="text-base font-t3-medium text-foreground">
-        <T>Usage sources</T>
-      </Text>
-      {scanning ? (
-        <Text
-          accessibilityRole="text"
-          accessibilityLiveRegion="polite"
-          className="text-xs text-foreground-muted"
-        >
-          <T>Looking for hubs…</T>
+    <View className="border-t border-border-subtle p-4">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setFold(expanded ? "closed" : "open")}
+        className="min-h-11 flex-row items-center justify-between gap-3"
+        style={{ minHeight: 44 }}
+      >
+        <Text className="text-base font-t3-medium text-foreground">
+          <T>Usage sources</T>
         </Text>
-      ) : null}
-      {scanError ? (
-        <Text accessibilityRole="alert" className="text-xs text-danger-foreground">
-          {scanError}
-        </Text>
-      ) : null}
-      {ownershipNotices.map((notice) => (
-        <Text
-          key={notice.port}
-          accessibilityRole="alert"
-          className="text-xs text-danger-foreground"
-        >
-          {notice.message}
-        </Text>
-      ))}
-      {error ? (
-        <Text accessibilityRole="alert" className="text-xs text-danger-foreground">
-          {error}
-        </Text>
-      ) : null}
-      {supported ? (
-        <>
-          {view.hubs.length ? (
-            <Text className="text-sm text-foreground-muted">
-              <T>Detected on this Mac</T>
-            </Text>
-          ) : null}
-          {view.empty ? (
-            <Text className="text-xs text-foreground-muted">
-              <T>No hubs found on this Mac</T>
-            </Text>
-          ) : null}
-          {view.hubs.map((hub) => {
-            return (
-              <View key={hub.port} className="flex-row items-center justify-between gap-3">
-                <View className="min-w-0 flex-1">
-                  <Text className="text-sm text-foreground">{hub.label}</Text>
-                  {addError?.port === hub.port ? (
-                    <Text accessibilityRole="alert" className="text-xs text-danger-foreground">
-                      {addError.message}
-                    </Text>
+        <Text className="text-xs text-foreground-muted">{sourceSummary}</Text>
+        <SymbolView
+          name={expanded ? "chevron.up" : "chevron.down"}
+          size={16}
+          tintColorClassName="accent-icon-muted"
+        />
+      </Pressable>
+      {fold !== "initial" ? (
+        <View className="mt-4 gap-4" style={{ display: expanded ? "flex" : "none" }}>
+          {!canManage ? (
+            <View className="gap-2">
+              <Text className="text-sm text-foreground">
+                <T>Limited permissions</T>
+              </Text>
+              <Text className="text-xs text-foreground-muted">
+                <T>
+                  Changing usage sources requires permission to manage providers and write settings.
+                </T>
+              </Text>
+              {Object.entries(sources).map(([id, source]) => (
+                <View key={id} className="flex-row items-center justify-between gap-2">
+                  <Text className="min-w-0 flex-1 text-sm text-foreground-muted">
+                    {source.label ?? source.url}
+                  </Text>
+                  {source.kind === "cliproxy" ? (
+                    <HubAccountsButton
+                      environmentId={environmentId}
+                      sourceId={id as UsageLimitSourceId}
+                    />
                   ) : null}
                 </View>
-                <Button
-                  label={gt`Add`}
-                  disabled={running.includes(`add:${hub.port}`)}
-                  loading={running.includes(`add:${hub.port}`)}
-                  onPress={async () => {
-                    start(`add:${hub.port}`);
-                    const result = await addDetected({ environmentId, input: { port: hub.port } });
-                    const message = usageCommandError(result, m);
-                    setAddError(message ? { port: hub.port, message } : null);
-                    if (result._tag === "Success") {
-                      setScanError(null);
-                      setPortMessage(null);
-                      setFound((previous) => mergeUsageDetection(previous, result.value, hub.port));
-                    }
-                    finish(`add:${hub.port}`);
-                  }}
+              ))}
+            </View>
+          ) : (
+            <>
+              {scanning ? (
+                <Text
+                  accessibilityRole="text"
+                  accessibilityLiveRegion="polite"
+                  className="text-xs text-foreground-muted"
+                >
+                  <T>Looking for hubs…</T>
+                </Text>
+              ) : null}
+              {scanError ? (
+                <Text accessibilityRole="alert" className="text-xs text-danger-foreground">
+                  {scanError}
+                </Text>
+              ) : null}
+              {ownershipNotices.map((notice) => (
+                <Text
+                  key={notice.port}
+                  accessibilityRole="alert"
+                  className="text-xs text-danger-foreground"
+                >
+                  {notice.message}
+                </Text>
+              ))}
+              {error ? (
+                <Text accessibilityRole="alert" className="text-xs text-danger-foreground">
+                  {error}
+                </Text>
+              ) : null}
+              {supported ? (
+                <>
+                  {view.hubs.length ? (
+                    <Text className="text-sm text-foreground-muted">
+                      <T>Detected on this Mac</T>
+                    </Text>
+                  ) : null}
+                  {view.empty ? (
+                    <Text className="text-xs text-foreground-muted">
+                      <T>No hubs found on this Mac</T>
+                    </Text>
+                  ) : null}
+                  {view.hubs.map((hub) => {
+                    return (
+                      <View key={hub.port} className="flex-row items-center justify-between gap-3">
+                        <View className="min-w-0 flex-1">
+                          <Text className="text-sm text-foreground">{hub.label}</Text>
+                          {addError?.port === hub.port ? (
+                            <Text
+                              accessibilityRole="alert"
+                              className="text-xs text-danger-foreground"
+                            >
+                              {addError.message}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <Button
+                          label={gt`Add`}
+                          disabled={running.includes(`add:${hub.port}`)}
+                          loading={running.includes(`add:${hub.port}`)}
+                          onPress={async () => {
+                            start(`add:${hub.port}`);
+                            const result = await addDetected({
+                              environmentId,
+                              input: { port: hub.port },
+                            });
+                            const message = usageCommandError(result, m);
+                            setAddError(message ? { port: hub.port, message } : null);
+                            if (result._tag === "Success") {
+                              setScanError(null);
+                              setPortMessage(null);
+                              setFound((previous) =>
+                                mergeUsageDetection(previous, result.value, hub.port),
+                              );
+                            }
+                            finish(`add:${hub.port}`);
+                          }}
+                        />
+                      </View>
+                    );
+                  })}
+                  <Text className="text-sm text-foreground-muted">
+                    <T>Look on another port</T>
+                  </Text>
+                  <View className="flex-row items-center gap-2">
+                    <View className="min-w-0 flex-1">
+                      <TextInput
+                        className={fieldClass}
+                        style={{ minHeight: 44 }}
+                        accessibilityLabel={gt`Loopback port`}
+                        placeholder={gt`Loopback port`}
+                        value={port}
+                        onChangeText={(value) => {
+                          setPort(value);
+                          setPortMessage(null);
+                        }}
+                        keyboardType="number-pad"
+                      />
+                    </View>
+                    <Button
+                      label={gt`Look`}
+                      loading={looking || scanning}
+                      disabled={looking || scanning || !validPort}
+                      onPress={async () => {
+                        start("look");
+                        const result = await detect({ environmentId, input: { port: parsedPort } });
+                        if (result._tag === "Success") {
+                          setPortMessage(
+                            result.value.ownershipUnverifiedPorts?.length
+                              ? null
+                              : usagePortFeedback(result.value, m),
+                          );
+                          setScanError(null);
+                          setAddError(null);
+                          setFound((previous) =>
+                            mergeUsageDetection(previous, result.value, parsedPort),
+                          );
+                        } else setPortMessage(usageCommandError(result, m), true);
+                        finish("look");
+                      }}
+                    />
+                  </View>
+                  {portMessage ? (
+                    <Text
+                      accessibilityRole={feedback?.error ? "alert" : undefined}
+                      accessibilityLiveRegion="polite"
+                      className={
+                        feedback?.error
+                          ? "text-xs text-danger-foreground"
+                          : "text-xs text-foreground-muted"
+                      }
+                    >
+                      {portMessage}
+                    </Text>
+                  ) : null}
+                  <View className="flex-row items-center justify-between gap-3">
+                    <Text className="shrink text-sm text-foreground">
+                      <T>Use this Mac's own agy sign-in</T>
+                    </Text>
+                    <Switch
+                      accessibilityLabel={gt`Use this Mac's own agy sign-in`}
+                      value={settings.mtalkUsageOwnAgySignIn}
+                      disabled={running.includes("agy")}
+                      onValueChange={(value) => {
+                        void write({ mtalkUsageOwnAgySignIn: value }, "agy");
+                      }}
+                    />
+                  </View>
+                  {found?.ownAgyAvailable === false ? (
+                    <Text className="text-xs text-foreground-muted">
+                      <T>agy is not installed on this Mac.</T>
+                    </Text>
+                  ) : null}
+                </>
+              ) : null}
+              {Object.entries(sources).map(([id, source]) => (
+                <View key={id} className="flex-row items-center justify-between gap-2">
+                  <View className="min-w-0 flex-1">
+                    <Text className="text-sm text-foreground">{source.label ?? source.url}</Text>
+                    {source.label ? (
+                      <Text className="text-xs text-foreground-muted">{source.url}</Text>
+                    ) : null}
+                  </View>
+                  {source.kind === "cliproxy" ? (
+                    <HubAccountsButton
+                      environmentId={environmentId}
+                      sourceId={id as UsageLimitSourceId}
+                    />
+                  ) : null}
+                  <Button
+                    label={gt`Remove`}
+                    tone="text"
+                    disabled={running.includes(`remove:${id}`)}
+                    loading={running.includes(`remove:${id}`)}
+                    onPress={() => remove(id as UsageLimitSourceId)}
+                  />
+                </View>
+              ))}
+              <View>
+                <ListActionRow
+                  icon="plus"
+                  label={gt`Add hub`}
+                  onPress={() => setManual("cliproxy")}
+                />
+                <ListActionRow
+                  icon="plus"
+                  label={gt`Add HTTP source`}
+                  onPress={() => setManual("http")}
                 />
               </View>
-            );
-          })}
-          <Text className="text-sm text-foreground-muted">
-            <T>Look on another port</T>
-          </Text>
-          <View className="flex-row items-center gap-2">
-            <View className="min-w-0 flex-1">
-              <TextInput
-                className={fieldClass}
-                style={{ minHeight: 44 }}
-                accessibilityLabel={gt`Loopback port`}
-                placeholder={gt`Loopback port`}
-                value={port}
-                onChangeText={(value) => {
-                  setPort(value);
-                  setPortMessage(null);
-                }}
-                keyboardType="number-pad"
-              />
-            </View>
-            <Button
-              label={gt`Look`}
-              loading={looking || scanning}
-              disabled={looking || scanning || !validPort}
-              onPress={async () => {
-                start("look");
-                const result = await detect({ environmentId, input: { port: parsedPort } });
-                if (result._tag === "Success") {
-                  setPortMessage(
-                    result.value.ownershipUnverifiedPorts?.length
-                      ? null
-                      : usagePortFeedback(result.value, m),
-                  );
-                  setScanError(null);
-                  setAddError(null);
-                  setFound((previous) => mergeUsageDetection(previous, result.value, parsedPort));
-                } else setPortMessage(usageCommandError(result, m), true);
-                finish("look");
-              }}
-            />
-          </View>
-          {portMessage ? (
-            <Text
-              accessibilityRole={feedback?.error ? "alert" : undefined}
-              accessibilityLiveRegion="polite"
-              className={
-                feedback?.error ? "text-xs text-danger-foreground" : "text-xs text-foreground-muted"
-              }
-            >
-              {portMessage}
-            </Text>
-          ) : null}
-          <View className="flex-row items-center justify-between gap-3">
-            <Text className="shrink text-sm text-foreground">
-              <T>Use this Mac's own agy sign-in</T>
-            </Text>
-            <Switch
-              accessibilityLabel={gt`Use this Mac's own agy sign-in`}
-              value={settings.mtalkUsageOwnAgySignIn}
-              disabled={running.includes("agy")}
-              onValueChange={(value) => {
-                void write({ mtalkUsageOwnAgySignIn: value }, "agy");
-              }}
-            />
-          </View>
-          {found?.ownAgyAvailable === false ? (
-            <Text className="text-xs text-foreground-muted">
-              <T>agy is not installed on this Mac.</T>
-            </Text>
-          ) : null}
-        </>
-      ) : null}
-      {Object.entries(sources).map(([id, source]) => (
-        <View key={id} className="flex-row items-center justify-between gap-2">
-          <View className="min-w-0 flex-1">
-            <Text className="text-sm text-foreground">{source.label ?? source.url}</Text>
-            {source.label ? (
-              <Text className="text-xs text-foreground-muted">{source.url}</Text>
-            ) : null}
-          </View>
-          {source.kind === "cliproxy" ? (
-            <HubAccountsButton environmentId={environmentId} sourceId={id as UsageLimitSourceId} />
-          ) : null}
-          <Button
-            label={gt`Remove`}
-            tone="text"
-            disabled={running.includes(`remove:${id}`)}
-            loading={running.includes(`remove:${id}`)}
-            onPress={() => remove(id as UsageLimitSourceId)}
-          />
-        </View>
-      ))}
-      <View>
-        <ListActionRow icon="plus" label={gt`Add hub`} onPress={() => setManual("cliproxy")} />
-        <ListActionRow icon="plus" label={gt`Add HTTP source`} onPress={() => setManual("http")} />
-      </View>
-      {manual ? (
-        <View className="gap-3">
-          <TextInput
-            className={fieldClass}
-            accessibilityLabel={gt`Address`}
-            placeholder={gt`Address`}
-            autoCapitalize="none"
-            autoCorrect={false}
-            value={address}
-            onChangeText={setAddress}
-            keyboardType="url"
-          />
-          <TextInput
-            className={fieldClass}
-            accessibilityLabel={gt`Management key or token`}
-            placeholder={gt`Management key or token`}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            value={key}
-            onChangeText={setKey}
-          />
-          <View className="flex-row gap-2">
-            <Button
-              label={gt`Save`}
-              disabled={!canSave || running.includes("save")}
-              loading={running.includes("save")}
-              onPress={async () => {
-                const url = address.trim();
-                const id = sourceIdFromUrl(url, sources, manual);
-                const saved = await write(
-                  {
-                    usageLimitSources: {
-                      [id]: {
-                        kind: manual,
-                        url,
-                        managementKey: key.trim(),
-                        enabled: true,
-                      },
-                    },
-                  },
-                  "save",
-                );
-                if (saved) {
-                  setManual(null);
-                  setKey("");
-                  setAddress("");
-                }
-              }}
-            />
-            <Button
-              label={gt`Cancel`}
-              onPress={() => {
-                setManual(null);
-                setKey("");
-                setAddress("");
-              }}
-            />
-          </View>
+              {manual ? (
+                <View className="gap-3">
+                  <TextInput
+                    className={fieldClass}
+                    accessibilityLabel={gt`Address`}
+                    placeholder={gt`Address`}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    value={address}
+                    onChangeText={setAddress}
+                    keyboardType="url"
+                  />
+                  <TextInput
+                    className={fieldClass}
+                    accessibilityLabel={gt`Management key or token`}
+                    placeholder={gt`Management key or token`}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    secureTextEntry
+                    value={key}
+                    onChangeText={setKey}
+                  />
+                  <View className="flex-row gap-2">
+                    <Button
+                      label={gt`Save`}
+                      disabled={!canSave || running.includes("save")}
+                      loading={running.includes("save")}
+                      onPress={async () => {
+                        const url = address.trim();
+                        const id = sourceIdFromUrl(url, sources, manual);
+                        const saved = await write(
+                          {
+                            usageLimitSources: {
+                              [id]: {
+                                kind: manual,
+                                url,
+                                managementKey: key.trim(),
+                                enabled: true,
+                              },
+                            },
+                          },
+                          "save",
+                        );
+                        if (saved) {
+                          setManual(null);
+                          setKey("");
+                          setAddress("");
+                        }
+                      }}
+                    />
+                    <Button
+                      label={gt`Cancel`}
+                      onPress={() => {
+                        setManual(null);
+                        setKey("");
+                        setAddress("");
+                      }}
+                    />
+                  </View>
+                </View>
+              ) : null}
+            </>
+          )}
+          <HubRoutingSettings environmentId={environmentId} />
         </View>
       ) : null}
-      <HubRoutingSettings environmentId={environmentId} />
     </View>
   );
 }
