@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { useGT, plural, part } from "gt-react-native";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
 
@@ -6,9 +7,11 @@ import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../components/EnvironmentMach
 import { useSettingsEnvironmentFilter } from "../settings-environment-filter";
 
 /** The settings scope filter, as an `AppBar` menu. */
-export function useSettingsEnvironmentMenu(): AppBarMenu {
+export function useSettingsEnvironmentMenu(page?: "projects"): AppBarMenu {
   const gt = useGT();
   const {
+    environments,
+    projectGroups,
     availableTargets,
     selectedTargets,
     selectedIds,
@@ -18,6 +21,27 @@ export function useSettingsEnvironmentMenu(): AppBarMenu {
     selectedProjectKey,
     selectProject,
   } = useSettingsEnvironmentFilter();
+  const showOffline = Platform.OS === "ios" && page === "projects";
+  const project =
+    showOffline && selectedProjectKey !== null
+      ? projectGroups.find((group) => group.key === selectedProjectKey)
+      : undefined;
+  const offline = showOffline
+    ? environments.filter(
+        (entry) =>
+          !availableTargets.some((target) => target.environmentId === entry.environmentId) &&
+          (selectedIds?.has(entry.environmentId) === false ||
+            project?.members.some(({ project }) => project.environmentId === entry.environmentId) ||
+            (selectedIds !== null &&
+              selectedProjectKey === null &&
+              projectGroups.some((group) =>
+                group.members.some(({ project }) => project.environmentId === entry.environmentId),
+              ))),
+      )
+    : [];
+  const selectedCount =
+    selectedTargets.length +
+    offline.filter((entry) => selectedIds?.has(entry.environmentId)).length;
   return {
     title: gt`Filter settings environments and projects`,
     icon:
@@ -31,16 +55,16 @@ export function useSettingsEnvironmentMenu(): AppBarMenu {
           selectedIds === null
             ? gt`All environments`
             : gt`${plural(
-                { count: selectedTargets.length },
+                { count: selectedCount },
                 {
-                  one: part`${{ count: selectedTargets.length }} environment`,
-                  other: part`${{ count: selectedTargets.length }} environments`,
+                  one: part`${{ count: selectedCount }} environment`,
+                  other: part`${{ count: selectedCount }} environments`,
                 },
               )}`,
         items: [
           {
             id: "all",
-            title: gt`All connected environments`,
+            title: offline.length ? gt`All environments` : gt`All connected environments`,
             selected: selectedIds === null,
             onPress: selectAll,
           },
@@ -51,6 +75,13 @@ export function useSettingsEnvironmentMenu(): AppBarMenu {
             subtitle: entry.displayUrl ?? undefined,
             selected: selectedIds === null || selectedIds.has(entry.environmentId),
             onPress: () => toggleEnvironment(entry.environmentId),
+          })),
+          ...offline.map((entry) => ({
+            id: `environment:${entry.environmentId}`,
+            title: entry.label,
+            subtitle: gt`Offline`,
+            selected: selectedIds === null || selectedIds.has(entry.environmentId),
+            onPress: () => toggleEnvironment(entry.environmentId, true),
           })),
         ],
       },

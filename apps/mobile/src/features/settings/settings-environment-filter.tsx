@@ -154,6 +154,7 @@ export function useSettingsEnvironmentFilter() {
   );
   return useMemo(
     () => ({
+      environments,
       availableTargets,
       selectedTargets,
       selectedIds,
@@ -163,9 +164,14 @@ export function useSettingsEnvironmentFilter() {
       selectProject,
       getSelectedProjectKey,
       selectAll: () => setSelectedIds(null),
-      toggleEnvironment: (environmentId: EnvironmentId) =>
+      toggleEnvironment: (environmentId: EnvironmentId, includeOffline = false) =>
         setSelectedIds((current) =>
-          toggleSettingsEnvironment(current, availableTargets, environmentId, environments),
+          toggleSettingsEnvironment(
+            current,
+            includeOffline ? environments : availableTargets,
+            environmentId,
+            environments,
+          ),
         ),
     }),
     [

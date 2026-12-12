@@ -36,8 +36,9 @@ func replace(_ view: T3ComposerEditorView, _ target: String, with replacement: S
   editor.replace(editor.textRange(from: start, to: end)!, withText: replacement)
 }
 
-func mention(_ label: String, at start: Int, source: String = "@README.md") -> String {
-  #"[{"type":"mention","source":"\#(source)","label":"\#(label)","start":\#(start),"end":\#(start + source.utf16.count)}]"#
+func mention(_ label: String, at start: Int, source: String = "@README.md", iconUri: String? = nil) -> String {
+  let icon = iconUri.map { #","iconUri":"\#($0)""# } ?? ""
+  return #"[{"type":"mention","source":"\#(source)","label":"\#(label)","start":\#(start),"end":\#(start + source.utf16.count)\#(icon)}]"#
 }
 
 func makeEditor(_ value: String, tokensJson: String = "[]") -> T3ComposerEditorView {
@@ -193,6 +194,31 @@ private let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).i
   UIColor.red.setFill()
   context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
 }
+
+// Finish the image request between UIKit's edit and the matching JS echo.
+extension T3ComposerEditorView {
+  func checkLateChipIcon(_ image: UIImage) {
+    let uri = "test://project-icon"
+    pendingIconUris.insert(uri)
+    let original = mention("README.md", at: 3, iconUri: uri)
+    setControlledDocumentJson(document("hi @README.md", revision: 0, tokensJson: original))
+    let chipBeforeLoad = chip(at: 3)!
+    editor.selectedRange = NSRange(location: 2, length: 0)
+    editor.insertText("!")
+    let caret = editor.selectedRange
+    didLoadIcon(image, for: uri)
+    check(chip(at: 4) === chipBeforeLoad, "A late icon expanded the moved chip into source text")
+    check(text == "hi! @README.md" && editor.selectedRange == caret, "A late icon changed the edit or caret")
+    let revision = onComposerChange.payloads.last?["eventCount"] as? Int ?? 0
+    let moved = mention("README.md", at: 4, iconUri: uri)
+    setControlledDocumentJson(document(text, revision: revision, isNativeEcho: true, tokensJson: moved))
+    check(chip(at: 4)!.bounds.width > chipBeforeLoad.bounds.width, "The echo did not render the deferred icon")
+    check(text == "hi! @README.md" && editor.selectedRange == caret, "The echo changed the edit or caret")
+  }
+}
+makeEditor("").checkLateChipIcon(image)
+print("Composer late chip icon check passed")
+
 private let imageProvider = NSItemProvider(object: image)
 private let pngProvider = NSItemProvider(item: image.pngData()! as NSData, typeIdentifier: UTType.png.identifier)
 private let textProvider = NSItemProvider(object: "plain text" as NSString)

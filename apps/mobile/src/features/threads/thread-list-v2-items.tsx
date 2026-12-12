@@ -580,6 +580,7 @@ const ThreadListV2ProjectFolderHeader = memo(function ThreadListV2ProjectFolderH
           environmentId={project.environmentId}
           faviconPath={project.faviconPath}
           projectIcon={project.projectIcon}
+          isScratch={project.isScratch}
           size={20}
           projectTitle={project.title}
           workspaceRoot={project.workspaceRoot}
@@ -888,6 +889,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
               environmentId={pendingTask.environmentId}
               faviconPath={props.project.faviconPath}
               projectIcon={props.project.projectIcon}
+              isScratch={props.project.isScratch}
               size={projectIconSize}
               projectTitle={props.project.title}
               workspaceRoot={props.project.workspaceRoot}
@@ -2219,6 +2221,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                 environmentId={thread.environmentId}
                 faviconPath={props.project.faviconPath}
                 projectIcon={props.project.projectIcon}
+                isScratch={props.project.isScratch}
                 size={metrics.projectIconSize}
                 projectTitle={props.project.title}
                 workspaceRoot={props.project.workspaceRoot}
@@ -2417,7 +2420,7 @@ export interface ThreadRowItemContent {
   readonly project:
     | (Pick<
         ComponentProps<typeof ProjectFavicon>,
-        "faviconPath" | "projectIcon" | "workspaceRoot"
+        "faviconPath" | "projectIcon" | "workspaceRoot" | "isScratch"
       > & {
         readonly title: string;
       })
@@ -2506,6 +2509,7 @@ export function threadRowItemNode(
           environmentId={content.environmentId}
           faviconPath={project.faviconPath}
           projectIcon={project.projectIcon}
+          isScratch={project.isScratch}
           size={metrics.projectIconSize}
           projectTitle={project.title}
           workspaceRoot={project.workspaceRoot}

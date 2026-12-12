@@ -60,12 +60,12 @@ export interface ThreadChipTarget {
 }
 
 export function threadChipTargets(
-  environmentId: EnvironmentId,
+  environmentId: EnvironmentId | null,
   markdown: string,
   records?: ReadonlyArray<ComposerContextRecord>,
 ): ReadonlyArray<ThreadChipTarget> {
   const targets = new Map<string, ThreadChipTarget>();
-  if (hasThreadLinks(markdown)) {
+  if (environmentId !== null && hasThreadLinks(markdown)) {
     for (const [, href = ""] of markdown.matchAll(/\]\(<?(t3-thread:\/\/v[12]\/[^\s>)]+)>?\)/g)) {
       const link = parseThreadLinkHref(href);
       if (link) {

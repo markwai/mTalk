@@ -11,6 +11,12 @@ describe("settings selection across disconnected environments", () => {
   const all = [a, b, c, d].map((environmentId) => ({ environmentId }));
   const connected = all.filter((entry) => entry.environmentId !== b);
 
+  it("can explicitly exclude and reselect an offline project machine", () => {
+    const selected = toggleSettingsEnvironment(null, all, b);
+    expect(selected).toEqual(new Set([a, c, d]));
+    expect(toggleSettingsEnvironment(selected, all, b)).toBeNull();
+  });
+
   it.each([
     {
       name: "keeps offline environments selected from All",

@@ -2,8 +2,8 @@ import { useGT } from "gt-react-native";
 import { SymbolView } from "./ui/AppSymbol";
 import { AppText } from "./ui/AppText";
 import { Image } from "expo-image";
-import { memo, useLayoutEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { memo, Suspense, useLayoutEffect, useMemo, useState } from "react";
+import { Platform, View } from "react-native";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId, ProjectIconOverride } from "@t3tools/contracts";
 import {
@@ -15,12 +15,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { projectFaviconUrlAtom } from "../state/assets";
+import { LucideProjectIcon } from "./LucideProjectIcon";
 import {
   countGlyphs,
+  isAutomaticProjectIcon,
   projectAutoMonogram,
   projectIconColorClassNames,
   resolveProjectIconGlyph,
-  resolveProjectIconSymbol,
   type ProjectIconGlyph,
 } from "../lib/projectIcon";
 import { resolveProjectFaviconColorScheme } from "@t3tools/shared/projectFaviconColorScheme";
@@ -43,12 +44,16 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
   readonly workspaceRoot?: string | null;
   readonly faviconPath?: string | null;
   readonly projectIcon?: ProjectIconOverride | null;
+  readonly isScratch?: true;
   /** Projects whose icon to show, in order, when this project has none. */
   readonly fallbackProjects?: ReadonlyArray<ProjectFaviconSource>;
 }) {
   const size = props.size ?? 42;
-  const symbol = resolveProjectIconSymbol(props.projectIcon);
-  const glyph = resolveProjectIconGlyph(props.projectIcon, props.projectTitle);
+  const glyph = resolveProjectIconGlyph(
+    props.projectIcon,
+    props.projectTitle,
+    Platform.OS === "ios",
+  );
   const faviconUrl = useAtomValue(
     props.workspaceRoot == null || glyph !== null
       ? EMPTY_FAVICON_URL
@@ -67,17 +72,21 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
         : getProjectFaviconCacheKey(props.environmentId, props.workspaceRoot, renderableFaviconUrl)
       : null;
 
-  if (symbol !== null) {
+  if (
+    props.projectIcon?.kind === "lucide" &&
+    (Platform.OS === "android"
+      ? props.projectIcon.name === "message-square-dashed"
+      : props.isScratch && isAutomaticProjectIcon(props))
+  ) {
     return (
       <SymbolView
-        name={symbol.name}
+        name="text.bubble"
         size={size}
-        tintColorClassName={projectIconColorClassNames(symbol.color).tint}
+        tintColorClassName={projectIconColorClassNames(props.projectIcon.color).tint}
         type="monochrome"
       />
     );
   }
-
   if (glyph !== null) {
     return <ProjectIconGlyphView glyph={glyph} size={size} />;
   }
@@ -107,7 +116,7 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
 
 type ProjectFaviconSource = Pick<
   EnvironmentProject,
-  "environmentId" | "workspaceRoot" | "faviconPath" | "projectIcon"
+  "environmentId" | "workspaceRoot" | "faviconPath" | "projectIcon" | "isScratch"
 >;
 
 function FallbackProjectFavicon(props: {
@@ -124,6 +133,7 @@ function FallbackProjectFavicon(props: {
       workspaceRoot={project.workspaceRoot}
       faviconPath={project.faviconPath}
       projectIcon={project.projectIcon}
+      isScratch={project.isScratch}
       projectTitle={props.projectTitle}
       size={props.size}
       fallbackProjects={laterProjects}
@@ -132,8 +142,24 @@ function FallbackProjectFavicon(props: {
   );
 }
 
-function ProjectIconGlyphView(props: { readonly glyph: ProjectIconGlyph; readonly size: number }) {
+export function ProjectIconGlyphView(props: {
+  readonly glyph: ProjectIconGlyph;
+  readonly size: number;
+}) {
   const { glyph, size } = props;
+  const { themeAppearance } = useAppearancePreferences();
+  if (glyph.kind === "lucide") {
+    return (
+      <Suspense fallback={<View style={{ width: size, height: size }} />}>
+        <LucideProjectIcon
+          appearance={themeAppearance}
+          name={glyph.name}
+          color={glyph.color}
+          size={size}
+        />
+      </Suspense>
+    );
+  }
   if (glyph.kind === "emoji") {
     return (
       <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
@@ -152,7 +178,10 @@ function ProjectIconGlyphView(props: { readonly glyph: ProjectIconGlyph; readonl
     );
   }
 
-  const colors = projectIconColorClassNames(glyph.color);
+  const colors = projectIconColorClassNames(
+    glyph.color,
+    Platform.OS === "ios" ? themeAppearance : undefined,
+  );
   return (
     <View
       className={colors.background}

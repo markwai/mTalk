@@ -176,6 +176,7 @@ function PaletteRow(props: {
                 environmentId={props.item.project.environmentId}
                 faviconPath={props.item.project.faviconPath}
                 projectIcon={props.item.project.projectIcon}
+                isScratch={props.item.project.isScratch}
                 projectTitle={props.item.project.title}
                 size={20}
                 workspaceRoot={props.item.project.workspaceRoot}
