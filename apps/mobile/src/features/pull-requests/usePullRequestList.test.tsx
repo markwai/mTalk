@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   failInvalidate: false,
   disconnected: "",
   onList: null as ListOverride | null,
+  detail: vi.fn<() => Promise<unknown>>(),
+  confirm: null as (() => void) | null,
 }));
 
 function listedEntry(number: number) {
@@ -48,6 +50,18 @@ function listedEntry(number: number) {
     labels: [],
   };
 }
+
+vi.mock("../../components/ui/Dialog", () => ({
+  alert: (_title: string, _body: string, buttons?: { onPress?: () => void }[]) => {
+    mocks.confirm = buttons?.[1]?.onPress ?? null;
+  },
+}));
+vi.mock("../layout/workspace/useSelectWorkspaceDetail", () => ({
+  useSelectWorkspaceDetail: () => null,
+}));
+vi.mock("../layout/useOpenWorkspaceDetail", () => ({ useOpenWorkspaceDetail: () => null }));
+vi.mock("../../lib/openExternalUrl", () => ({}));
+vi.mock("./pullRequestLink", () => ({}));
 
 vi.mock("../../state/workspace", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -123,6 +137,8 @@ vi.mock("../../state/pull-requests", async () => {
         })),
     },
     composerPullRequests: {
+      detail: () => Atom.make(Effect.promise(() => mocks.detail())),
+      runAction: { permissionAtom: Atom.family(() => Atom.make(true)), run: () => Effect.void },
       list: (target: unknown) => list(JSON.stringify(target)),
       listStats: Atom.family(() => Atom.make(AsyncResult.success({ stats: [] }))),
       invalidate: {
@@ -137,6 +153,7 @@ vi.mock("../../state/pull-requests", async () => {
 
 import { composerPullRequests } from "../../state/pull-requests";
 import { usePullRequestList } from "./usePullRequestList";
+import { usePullRequestListActions } from "./usePullRequestListActions";
 
 function setup(ids: readonly string[], onList: ListOverride | null = null) {
   mocks.failPage = false;
@@ -150,9 +167,15 @@ function setup(ids: readonly string[], onList: ListOverride | null = null) {
     input: { state: "open" as const },
   }));
   let latest: ReturnType<typeof usePullRequestList>;
+  let menu: ReturnType<typeof usePullRequestListActions>;
   function Probe() {
     const result = usePullRequestList(targets);
+    const actions = usePullRequestListActions(
+      targets.map((target) => target.environmentId),
+      result.updateEntry,
+    );
     useLayoutEffect(() => {
+      menu = actions;
       latest = result;
     });
     return null;
@@ -168,6 +191,9 @@ function setup(ids: readonly string[], onList: ListOverride | null = null) {
   return {
     registry,
     refreshHead: () => registry.refresh(composerPullRequests.list(targets[0]!)),
+    get menu() {
+      return menu;
+    },
     get latest() {
       return latest;
     },
@@ -293,19 +319,20 @@ it("a sibling can veto stale readiness but cannot supply a link to Copy", async 
   });
 });
 
+const passing = (number: number) => ({
+  ...listedEntry(number),
+  repository: "hamminghq/signalspace",
+  headSha: "a".repeat(40),
+  checksState: "passing" as const,
+  gateOpinion: "none" as const,
+  reviewGate: { state: "ready" as const, snapshotAt: "2026-12-11T00:00:00Z" },
+});
+
 it.each(["success", "failure", "disconnect", "partial"])(
   "uses undisplayed sibling replies only as vetoes on later page %s",
   async (outcome) => {
     using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T00:10:00Z"));
     const viewers = { "github.com": "markwai" };
-    const passing = (number: number) => ({
-      ...listedEntry(number),
-      repository: "hamminghq/signalspace",
-      headSha: "a".repeat(40),
-      checksState: "passing" as const,
-      gateOpinion: "none" as const,
-      reviewGate: { state: "ready" as const, snapshotAt: "2026-12-11T00:00:00Z" },
-    });
     const slow = Promise.withResolvers<Partial<PullRequestListResult>>();
     const started = Promise.withResolvers<void>();
     using probe = setup(["first", "slow"], (input, owner) => {
@@ -343,7 +370,13 @@ it.each(["success", "failure", "disconnect", "partial"])(
             ? [passing(2), { ...passing(1), checksState: "pending", observedAt: 4 }]
             : [passing(2)],
         errors: failed
-          ? [{ projectId: passing(2).projectId, projectTitle: "Project", message: "Offline" }]
+          ? [
+              {
+                projectId: passing(2).projectId,
+                projectTitle: "Project",
+                message: "Offline",
+              },
+            ]
           : [],
       });
       const fresh = await recheck;
@@ -357,18 +390,49 @@ it.each(["success", "failure", "disconnect", "partial"])(
   },
 );
 
+it.each(["draft", "close"])(
+  "withholds a confirmed %s while the list menu is still checking permissions",
+  async (action) => {
+    using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T00:10:00Z"));
+    const page = {
+      viewers: { "github.com": "markwai" },
+      entries: [passing(1), passing(2)],
+    };
+    const detail = Promise.withResolvers<unknown>();
+    const pending = Promise.withResolvers<Partial<PullRequestListResult>>();
+    mocks.detail.mockReset().mockReturnValue(detail.promise);
+    using probe = setup(["first"], (input) => (input.projectIds ? pending.promise : page));
+    const recheck = () =>
+      probe.latest.revalidate(new AbortController().signal, probe.latest.entries);
+    const row = probe.latest.entries[0]!;
+    probe.menu.select(row, action);
+    expect(probe.menu.busyKey).toBeNull();
+    const earlier = recheck();
+    await act(async () => mocks.confirm!());
+    expect(probe.menu.busyKey).not.toBeNull();
+    expect(mocks.detail).toHaveBeenCalled();
+    await act(async () => {
+      pending.resolve(page);
+      for (const result of [await earlier, await recheck()])
+        expect(result.entries.map((entry) => entry.number)).toEqual([2]);
+    });
+    // A denied action must not leave the next Copy blocked.
+    await act(async () => {
+      detail.resolve({ capabilities: { actions: [] } });
+    });
+    expect(probe.menu.busyKey).toBeNull();
+    await act(async () => {
+      expect((await recheck()).entries.map((entry) => entry.number)).toEqual([1, 2]);
+    });
+  },
+);
+
 it.each(["waiting", "draft", "closed", "settled draft"])(
   "withholds a link when the owner changes to %s while another machine finishes",
   async (change) => {
     using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T00:10:00Z"));
     const viewers = { "github.com": "markwai" };
-    const ready = {
-      ...listedEntry(1),
-      headSha: "a".repeat(40),
-      checksState: "passing" as const,
-      gateOpinion: "none" as const,
-      reviewGate: { state: "ready" as const, snapshotAt: "2026-12-11T00:00:00Z" },
-    };
+    const ready = passing(1);
     const other = { ...ready, number: 2 };
     let head: PullRequestListResult["entries"] = [ready];
     const slow = Promise.withResolvers<Partial<PullRequestListResult>>();

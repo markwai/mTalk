@@ -17,6 +17,7 @@ import {
   type PullRequestListResult,
   type PullRequestListStatsInput,
 } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { msg, plural, part } from "gt-react-native";
 import { compareTimestamps } from "../../lib/time";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -43,6 +44,12 @@ export {
 export type EnvironmentPullRequestListEntry = PullRequestListEntry & {
   readonly environmentId: EnvironmentId;
 };
+
+// The list menu checks permissions before dispatching the edit. Keep confirmations separate
+// from optimistic edits so the detail query used by that check still sees the real PR.
+export const confirmedDraftOrCloseActionsAtom = Atom.make<readonly { readonly key: string }[]>(
+  [],
+).pipe(Atom.keepAlive);
 
 export const scopedPullRequestListKey = (entry: EnvironmentPullRequestListEntry) =>
   `${entry.environmentId}:${pullRequestListKey(entry)}`;

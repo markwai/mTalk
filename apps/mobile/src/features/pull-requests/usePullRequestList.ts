@@ -39,6 +39,7 @@ import {
 } from "../../state/pull-requests";
 import {
   appendPullRequestListPage,
+  confirmedDraftOrCloseActionsAtom,
   mergeEnvironmentPullRequestPages,
   nextPullRequestListInput,
   patchPullRequestListEntry,
@@ -256,6 +257,15 @@ async function revalidateGateCandidates(
           if (reference.host && (isDraft || (state && state !== "open")))
             edited.add(pullRequestListKey({ ...reference, host: reference.host }));
         }
+      },
+      { immediate: true },
+    ),
+  );
+  unsubscribe.push(
+    registry.subscribe(
+      confirmedDraftOrCloseActionsAtom,
+      (actions) => {
+        for (const { key } of actions) edited.add(key);
       },
       { immediate: true },
     ),
