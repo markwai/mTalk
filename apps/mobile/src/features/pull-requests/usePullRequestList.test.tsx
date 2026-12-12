@@ -427,6 +427,25 @@ it.each(["draft", "close"])(
   },
 );
 
+it("remembers a sibling draft already pending when Copy starts", async () => {
+  const viewers = { "github.com": "markwai" };
+  const row = passing(1);
+  const sibling = pullRequestPendingEditsAtom(EnvironmentId.make("slow"));
+  using probe = setup(["first", "slow"], (_, owner) => ({
+    viewers,
+    entries: owner === "first" ? [row, passing(2)] : [],
+  }));
+  await act(async () => {
+    probe.registry.set(sibling, [{ reference: row, isDraft: true }]);
+  });
+  expect(probe.latest.entries.map((entry) => entry.number)).toEqual([1, 2]);
+  await act(async () => {
+    const recheck = probe.latest.revalidate(new AbortController().signal, probe.latest.entries);
+    probe.registry.set(sibling, []);
+    expect((await recheck).entries.map((entry) => entry.number)).toEqual([2]);
+  });
+});
+
 it.each(["waiting", "draft", "closed", "settled draft"])(
   "withholds a link when the owner changes to %s while another machine finishes",
   async (change) => {
