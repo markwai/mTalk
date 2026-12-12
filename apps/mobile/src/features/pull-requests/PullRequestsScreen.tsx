@@ -9,7 +9,7 @@ import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { use, useMemo, useRef, useState, type ReactNode } from "react";
+import { use, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import { Keyboard, Platform, Pressable, View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
@@ -37,6 +37,7 @@ import { usePullRequestList } from "./usePullRequestList";
 import { usePullRequestListControls } from "./usePullRequestListControls";
 import { usePullRequestListActions } from "./usePullRequestListActions";
 import {
+  DEFAULT_PR_LIST_CONTROLS,
   distinctIgnoringCase,
   filterPullRequestList,
   pullRequestListCoveredRepositories,
@@ -55,6 +56,68 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { useNowAfter, useNowMinuteMs } from "../../lib/clock";
+import { subscribeClipboardWriteStart } from "../../lib/clipboardWriteObserver";
+import { Toast } from "../../components/ui/Toast";
+import {
+  preferGateEntry,
+  reviewGateQueueRows,
+  reviewGateQueueKey,
+  reviewGateQueueRevalidation,
+  reviewGateRequestHtml,
+  type ReviewGateQueueBlockReason,
+  type ReviewGateQueueRow,
+} from "./reviewGateQueue";
+
+const queueControls = { ...DEFAULT_PR_LIST_CONTROLS, involvement: "authored" } as const;
+
+type PullRequestScreenView = "browse" | "needs-action" | "authored";
+
+type CopyReadyReviewGateResult =
+  | { readonly kind: "aborted" }
+  | {
+      readonly kind: "copied";
+      readonly copied: boolean;
+      readonly count: number;
+      readonly changed: number;
+      readonly failed: number;
+    }
+  | { readonly kind: "empty"; readonly failed: boolean };
+
+async function copyReadyReviewGateLinks(
+  rows: readonly ReviewGateQueueRow<EnvironmentPullRequestListEntry>[],
+  revalidate: ReturnType<typeof usePullRequestList>["revalidate"],
+  signal: AbortSignal,
+  release: () => void,
+): Promise<CopyReadyReviewGateResult> {
+  const fresh = await revalidate(
+    signal,
+    rows.map((row) => row.entry),
+  );
+  if (signal.aborted) return { kind: "aborted" };
+  const freshByKey = new Map(
+    reviewGateQueueRows(fresh.entries, fresh.viewers).map((row) => [
+      reviewGateQueueKey(row.entry),
+      row,
+    ]),
+  );
+  const failedEnvironmentIds = new Set(fresh.errors.map((error) => String(error.environmentId)));
+  const revalidated = reviewGateQueueRevalidation(rows, freshByKey, failedEnvironmentIds);
+  if (!revalidated.ready.length) return { kind: "empty", failed: revalidated.failed > 0 };
+  release();
+  const copied = await tryCopyTextWithHaptic(reviewGateRequestHtml(revalidated.ready), {
+    target: "review gate links",
+    html: true,
+  });
+  return {
+    kind: "copied",
+    copied,
+    count: revalidated.ready.length,
+    changed: revalidated.changed,
+    failed: revalidated.failed,
+  };
+}
 
 function PullRequestListError(props: { readonly message: string }) {
   const [expanded, setExpanded] = useState(false);
@@ -155,22 +218,31 @@ export function PullRequestsScreen(
     () => withoutScratchProjectScope(savedControls, allProjects),
     [allProjects, savedControls],
   );
+  const [selectedView, setScreenView] = useState<PullRequestScreenView>("browse");
+  const screenView = tab.searchMode === "resting" ? selectedView : "browse";
+  const queueMode = screenView !== "browse";
+  const activeControls = queueMode ? queueControls : controls;
+  const activeEnvironmentId = queueMode ? null : environmentId;
+  const activeQuery = queueMode ? "" : query;
   const targets = useMemo(
     () =>
       environments
         .filter(
           (environment) =>
             configs.get(environment.environmentId) !== undefined &&
-            (environmentId === null || environment.environmentId === environmentId) &&
-            (!controls.projectEnvironmentId ||
-              environment.environmentId === controls.projectEnvironmentId),
+            (activeEnvironmentId === null || environment.environmentId === activeEnvironmentId) &&
+            (!activeControls.projectEnvironmentId ||
+              environment.environmentId === activeControls.projectEnvironmentId),
         )
         .sort((left, right) => left.environmentId.localeCompare(right.environmentId))
         .map((environment) => ({
           environmentId: environment.environmentId,
-          input: pullRequestListInput(controls, query),
+          input: {
+            ...pullRequestListInput(activeControls, activeQuery),
+            ...(queueMode ? { host: "github.com" } : {}),
+          },
         })),
-    [environments, environmentId, configs, controls, query],
+    [environments, activeEnvironmentId, configs, activeControls, activeQuery, queueMode],
   );
   const result = usePullRequestList(targets);
   const connectedTargets = targets.filter((target) =>
@@ -201,20 +273,253 @@ export function PullRequestsScreen(
       ),
     [result.answeredHeads, allProjects, connectedEnvironmentIds],
   );
-  const entries = useMemo(
+  const minute = useNowMinuteMs(queueMode);
+  // A new digest can arrive partway through the current minute.
+  const latestSnapshotMs = useMemo(
     () =>
-      filterPullRequestList(
-        result.entries,
-        controls,
-        result.data?.viewers ?? {},
-        query,
-        result.data.localSearchHosts,
-        connectedEnvironmentIds,
-        coveredRepositories,
-      ),
-    [result.entries, controls, query, result.data, connectedEnvironmentIds, coveredRepositories],
+      queueMode
+        ? result.entries.reduce(
+            (latest, entry) =>
+              Math.max(latest, entry.reviewGate ? Date.parse(entry.reviewGate.snapshotAt) || 0 : 0),
+            0,
+          )
+        : null,
+    [queueMode, result.entries],
   );
-  const facets = pullRequestListFacets(result.entries);
+  const now = Math.max(minute, useNowAfter(latestSnapshotMs));
+  const { entries, gateRows } = useMemo(() => {
+    const entries = filterPullRequestList(
+      result.entries,
+      activeControls,
+      result.data.viewers,
+      activeQuery,
+      result.data.localSearchHosts,
+      connectedEnvironmentIds,
+      coveredRepositories,
+      queueMode ? (held, candidate) => preferGateEntry(held, candidate, now) : undefined,
+    );
+    const gateRows = queueMode
+      ? [...reviewGateQueueRows(entries, result.data.viewers, now, connectedEnvironmentIds)].sort(
+          (left, right) =>
+            Number(right.state === "ready") - Number(left.state === "ready") ||
+            Number(right.state === "blocked") - Number(left.state === "blocked"),
+        )
+      : [];
+    return { entries, gateRows };
+  }, [
+    now,
+    result.entries,
+    activeControls,
+    result.data,
+    activeQuery,
+    connectedEnvironmentIds,
+    coveredRepositories,
+    queueMode,
+  ]);
+  const gateStatusByKey = useMemo(
+    () => new Map(gateRows.map((row) => [pullRequestKey(row.entry), row] as const)),
+    [gateRows],
+  );
+  const readyGateRows = useMemo(() => gateRows.filter((row) => row.state === "ready"), [gateRows]);
+  const listEntries = useMemo(() => {
+    if (!queueMode) return entries;
+    return gateRows
+      .filter(
+        (row) => screenView === "authored" || row.state === "ready" || row.state === "blocked",
+      )
+      .map((row) => row.entry);
+  }, [entries, gateRows, queueMode, screenView]);
+  const [copying, setCopying] = useState(false);
+  const [copyNotice, setCopyNotice] = useState<{
+    readonly message: string;
+    readonly tone: "success" | "warning" | "danger";
+  } | null>(null);
+  const copyAbort = useRef<AbortController | null>(null);
+  const selectionRevision = useWorkspaceTabsSelector((state) => state.selectionRevision);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel a pending clipboard write when leaving its queue.
+  useLayoutEffect(() => {
+    const cancel = () => copyAbort.current?.abort();
+    const unsubscribe = navigation.addListener("blur", cancel);
+    return () => {
+      unsubscribe();
+      cancel();
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Changing tabs or selection ends ownership of the clipboard.
+  }, [navigation, selectionRevision, screenView, selectedKey]);
+  const reviewGateReasonLabel = (reason: ReviewGateQueueBlockReason | null) => {
+    switch (reason) {
+      case "draft":
+        return gt`Draft PR`;
+      case "changes-requested":
+        return gt`Changes requested`;
+      case "merge-conflicts":
+        return gt`Merge conflicts`;
+      case "needs-rebase":
+        return gt`Needs rebase`;
+      case "checks-failing":
+        return gt`Checks failing`;
+      case "checks-running":
+        return gt`Checks running`;
+      case "checks-unavailable":
+        return gt`Checks unavailable`;
+      case "merge-state-unavailable":
+        return gt`Merge state unavailable`;
+      case "review-gate-unavailable":
+        return gt`Review gate status unavailable`;
+      case "review-gate-blocked":
+        return gt`Not marked ready by Fleet`;
+      default:
+        return gt`Blocked`;
+    }
+  };
+  const gateStateLabel = (row: ReviewGateQueueRow) => {
+    if (row.state === "ready") return gt`Gate ready`;
+    if (row.state === "approved") return gt`Gate approved`;
+    if (row.state === "waiting") return gt`Gate waiting`;
+    return gt`Gate blocked: ${{ reason: reviewGateReasonLabel(row.reason) }}`;
+  };
+  const gateOptions = [
+    {
+      value: "browse" as const,
+      label: gt`Browse`,
+    },
+    {
+      value: "needs-action" as const,
+      label: gt`Needs action`,
+    },
+    {
+      value: "authored" as const,
+      label: gt`Authored`,
+    },
+  ];
+  const gateHeader = (
+    <View className="gap-3 px-4 pb-3 pt-2">
+      <View accessibilityRole="tablist" className="flex-row gap-1 rounded-2xl bg-subtle p-1">
+        {gateOptions.map((option) => {
+          const selected = option.value === screenView;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="tab"
+              accessibilityLabel={option.label}
+              accessibilityState={{ selected }}
+              onPress={() => {
+                if (option.value === screenView) return;
+                copyAbort.current?.abort();
+                setCopyNotice(null);
+                if (option.value !== "browse" && tab.searchMode !== "resting")
+                  workspace.dispatch({ type: "cancel", tab: "pullRequests", scrollToTop: true });
+                setScreenView(option.value);
+              }}
+              className={
+                selected
+                  ? "min-h-11 flex-1 items-center justify-center rounded-xl bg-screen px-2"
+                  : "min-h-11 flex-1 items-center justify-center rounded-xl px-2 active:opacity-70"
+              }
+            >
+              <Text
+                className={
+                  selected
+                    ? "text-xs font-t3-bold text-foreground"
+                    : "text-xs font-t3-medium text-foreground-muted"
+                }
+                numberOfLines={2}
+                style={{ textAlign: "center" }}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {copyNotice && screenView === "needs-action" ? (
+        <Toast
+          message={copyNotice.message}
+          tone={copyNotice.tone}
+          onDismiss={() => setCopyNotice(null)}
+        />
+      ) : null}
+      {screenView === "needs-action" ? (
+        <View className="gap-2 rounded-2xl border border-border-subtle bg-subtle p-3">
+          <View className="gap-0.5">
+            <Text className="text-sm font-t3-semibold text-foreground">{gt`Review gates`}</Text>
+            <Text className="text-xs text-foreground-muted">
+              {gt`${{ ready: readyGateRows.length }} ready · ${{ blocked: gateRows.filter((row) => row.state === "blocked").length }} blocked · ${{ waiting: gateRows.filter((row) => row.state === "waiting").length }} waiting · ${{ approved: gateRows.filter((row) => row.state === "approved").length }} approved`}
+            </Text>
+          </View>
+          <Button
+            label={gt`Copy ready links`}
+            accessibilityLabel={gt`Copy ready review-gate links`}
+            accessibilityHint={gt`Copies Slack links without requesting a review gate.`}
+            icon="doc.on.doc"
+            fullWidth
+            loading={copying}
+            disabled={copying || !readyGateRows.length}
+            onPress={() => {
+              if (copyAbort.current) return;
+              const abortController = new AbortController();
+              copyAbort.current = abortController;
+              setCopying(true);
+              setCopyNotice(null);
+              const release = subscribeClipboardWriteStart(() => abortController.abort());
+              void copyReadyReviewGateLinks(
+                readyGateRows,
+                result.revalidate,
+                abortController.signal,
+                release,
+              )
+                .then((outcome) => {
+                  if (outcome.kind === "aborted" || abortController.signal.aborted) return;
+                  if (outcome.kind === "empty") {
+                    setCopyNotice({
+                      message: outcome.failed
+                        ? gt`Couldn’t recheck review-gate PRs.`
+                        : gt`The queue changed. No links copied.`,
+                      tone: "warning",
+                    });
+                    return;
+                  }
+                  setCopyNotice(
+                    outcome.copied
+                      ? {
+                          message: [
+                            gt`Copied ${{ count: outcome.count }}`,
+                            outcome.changed ? gt`${{ changed: outcome.changed }} changed` : null,
+                            outcome.failed
+                              ? gt`Unable to recheck ${{ failed: outcome.failed }}`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · "),
+                          tone: outcome.changed > 0 || outcome.failed > 0 ? "warning" : "success",
+                        }
+                      : { message: gt`Couldn’t copy review-gate links.`, tone: "danger" },
+                  );
+                })
+                .catch(() => {
+                  if (!abortController.signal.aborted)
+                    setCopyNotice({
+                      message: gt`Couldn’t recheck review-gate PRs.`,
+                      tone: "danger",
+                    });
+                })
+                .then(() => {
+                  release();
+                  if (copyAbort.current === abortController) {
+                    copyAbort.current = null;
+                    setCopying(false);
+                  }
+                });
+            }}
+          />
+          <Text className="text-xs leading-4 text-foreground-muted">
+            {gt`Copying prepares a Slack message. It does not request a review gate or change PR state. Gate pickup and results are not tracked here.`}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+  const facets = useMemo(() => pullRequestListFacets(result.entries), [result.entries]);
   const [knownFacets, setKnownFacets] = useState({ environmentId, source: facets, ...facets });
   if (knownFacets.environmentId !== environmentId || knownFacets.source !== facets) {
     setKnownFacets((previous) => ({
@@ -278,23 +583,28 @@ export function PullRequestsScreen(
         labelColors,
       }),
   });
-  const renderPullRequest = ({ item }: { readonly item: EnvironmentPullRequestListEntry }) => (
-    <PullRequestListRow
-      item={item}
-      onSelect={selectPullRequest}
-      getActions={actions}
-      onAction={select}
-      busy={busyKey === pullRequestKey(item)}
-      selected={selectedKey === pullRequestKey(item)}
-      sidebar={sidebar}
-    />
-  );
+  const renderPullRequest = ({ item }: { readonly item: EnvironmentPullRequestListEntry }) => {
+    const gateStatus =
+      screenView === "browse" ? undefined : gateStatusByKey.get(pullRequestKey(item));
+    return (
+      <PullRequestListRow
+        item={item}
+        onSelect={selectPullRequest}
+        getActions={actions}
+        onAction={select}
+        gateStatusLabel={gateStatus ? gateStateLabel(gateStatus) : undefined}
+        busy={busyKey === pullRequestKey(item)}
+        selected={selectedKey === pullRequestKey(item)}
+        sidebar={sidebar}
+      />
+    );
+  };
   const list = (
     <View className={sidebar ? "flex-1 bg-drawer" : "flex-1 bg-screen"}>
       <LegendList
         ref={listRef}
-        data={entries}
-        extraData={`${selectedKey}:${busyKey}`}
+        data={listEntries}
+        extraData={`${selectedKey}:${busyKey}:${screenView}:${now}:${connectedKey}`}
         keyExtractor={pullRequestKey}
         itemsAreEqual={pullRequestListRowsAreEqual}
         estimatedItemSize={88}
@@ -340,43 +650,47 @@ export function PullRequestsScreen(
         ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
-            <PullRequestListFilters
-              sidebar={sidebar}
-              savedViewsMenu={
-                <SavedViewsMenu
-                  read={(preferences) => preferences.pullRequestSavedViews}
-                  write={(pullRequestSavedViews) => ({ pullRequestSavedViews })}
-                  list="pullRequest"
-                  suggestedName={
-                    controls.involvement === "reviewing" ? gt`PRs Requesting My Review` : ""
-                  }
-                  matches={pullRequestViewMatches}
-                  scope={{
-                    environmentId,
-                    controls,
-                    query: tab.searchMode === "resting" ? "" : tab.query,
-                  }}
-                  onApply={async (view) => {
-                    await listControls.applyView(view);
-                    workspace.dispatch(
-                      view.query.trim()
-                        ? { type: "search", tab: "pullRequests" }
-                        : { type: "cancel", tab: "pullRequests", scrollToTop: true },
-                    );
-                    workspace.dispatch({
-                      type: "query",
-                      tab: "pullRequests",
-                      query: view.query.trim(),
-                    });
-                    void listRef.current?.scrollToOffset({
-                      offset: Platform.OS === "ios" ? -insets.top : 0,
-                      animated: false,
-                    });
-                  }}
-                />
-              }
-              filters={filters}
-            />
+            {gateHeader}
+            {screenView === "browse" ? (
+              <PullRequestListFilters
+                sidebar={sidebar}
+                savedViewsMenu={
+                  <SavedViewsMenu
+                    read={(preferences) => preferences.pullRequestSavedViews}
+                    write={(pullRequestSavedViews) => ({ pullRequestSavedViews })}
+                    list="pullRequest"
+                    suggestedName={
+                      controls.involvement === "reviewing" ? gt`PRs Requesting My Review` : ""
+                    }
+                    matches={pullRequestViewMatches}
+                    scope={{
+                      environmentId,
+                      controls,
+                      query: tab.searchMode === "resting" ? "" : tab.query,
+                    }}
+                    onApply={async (view) => {
+                      await listControls.applyView(view);
+                      setScreenView("browse");
+                      workspace.dispatch(
+                        view.query.trim()
+                          ? { type: "search", tab: "pullRequests" }
+                          : { type: "cancel", tab: "pullRequests", scrollToTop: true },
+                      );
+                      workspace.dispatch({
+                        type: "query",
+                        tab: "pullRequests",
+                        query: view.query.trim(),
+                      });
+                      void listRef.current?.scrollToOffset({
+                        offset: Platform.OS === "ios" ? -insets.top : 0,
+                        animated: false,
+                      });
+                    }}
+                  />
+                }
+                filters={filters}
+              />
+            ) : null}
             {result.data?.errors.length ? (
               <View key={JSON.stringify(targets)}>
                 {result.data.errors.map((error) => (
@@ -430,19 +744,27 @@ export function PullRequestsScreen(
                     ? gt`Couldn't load pull requests`
                     : targets.length && connectedTargets.length === 0
                       ? gt`Environment offline`
-                      : targets.length
-                        ? query
-                          ? gt`No results`
-                          : gt`No matching pull requests`
-                        : gt`Connect an environment`
+                      : !targets.length
+                        ? gt`Connect an environment`
+                        : screenView === "needs-action"
+                          ? gt`No PRs need a review gate`
+                          : screenView === "authored"
+                            ? gt`No authored pull requests`
+                            : query
+                              ? gt`No results`
+                              : gt`No matching pull requests`
                 }
                 detail={
                   result.error ??
                   (targets.length && connectedTargets.length === 0
                     ? gt`Reconnect to load pull requests that aren't saved on this device.`
-                    : targets.length
-                      ? gt`Pull requests from the selected environments' projects appear here.`
-                      : gt`Add an environment in Settings to browse its pull requests.`)
+                    : !targets.length
+                      ? gt`Add an environment in Settings to browse its pull requests.`
+                      : screenView === "needs-action"
+                        ? gt`Open authored PRs appear here when they are ready for a review gate or blocked by a prerequisite.`
+                        : screenView === "authored"
+                          ? gt`Pull requests authored by you appear here.`
+                          : gt`Pull requests from the selected environments' projects appear here.`)
                 }
                 variant="plain"
               />
@@ -452,5 +774,5 @@ export function PullRequestsScreen(
       />
     </View>
   );
-  return props.renderFrame ? props.renderFrame(filters.headerMenu, list) : list;
+  return props.renderFrame ? props.renderFrame(queueMode ? null : filters.headerMenu, list) : list;
 }

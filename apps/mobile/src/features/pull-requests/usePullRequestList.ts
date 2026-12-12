@@ -21,6 +21,7 @@ import { environmentCatalog } from "../../connection/catalog";
 import { m } from "../../i18n/messages";
 import {
   composerPullRequests,
+  recheckPullRequestPage,
   pullRequestListPagesFamily,
   pullRequestListPagesKey,
   pullRequestListStatsFamily,
@@ -31,6 +32,7 @@ import {
   nextPullRequestListInput,
   patchPullRequestListEntry,
   pullRequestListHead,
+  pullRequestListKey,
   readPullRequestStat,
   shownPullRequestListPages,
   scopedPullRequestListKey,
@@ -166,6 +168,56 @@ async function refreshHeads(
   return requestErrors(responses);
 }
 
+// A copy must not join a pre-invalidation list request or consume a persisted page.
+// Read only the owning project and follow its new cursors, independent of scroll position.
+async function recheckProject(
+  registry: AtomRegistry.AtomRegistry,
+  requested: readonly EnvironmentPullRequestListEntry[],
+  signal: AbortSignal,
+) {
+  const { environmentId, host } = requested[0]!;
+  const projectIds = [...new Set(requested.map((entry) => entry.projectId))];
+  const options = { signal, reportFailure: false };
+  const invalidated = await runAtomCommand(
+    registry,
+    composerPullRequests.invalidate,
+    { environmentId, input: {} },
+    options,
+  );
+  if (invalidated._tag === "Failure") throw squashAtomCommandFailure(invalidated);
+  const pending = new Set(requested.map(pullRequestListKey));
+  const base = { state: "open", involvement: "authored", host, projectIds, limit: 100 } as const;
+  let input: PullRequestListInput | null = base;
+  let pages: PullRequestListPages | null = null;
+  const seen = new Set<string>();
+  while (input && !signal.aborted && pending.size) {
+    const key = JSON.stringify(input);
+    if (seen.has(key) || seen.size >= 10) throw new Error("Incomplete PR recheck");
+    seen.add(key);
+    const answer = await runAtomCommand(
+      registry,
+      recheckPullRequestPage,
+      { environmentId, input },
+      options,
+    );
+    if (answer._tag === "Failure") throw squashAtomCommandFailure(answer);
+    const page = answer.value;
+    if (
+      page.errors.length ||
+      !page.viewers[host] ||
+      (pages && pages.head.viewers[host] !== page.viewers[host])
+    )
+      throw new Error("PR recheck failed");
+    for (const row of page.entries) pending.delete(pullRequestListKey(row));
+    pages = pages
+      ? appendPullRequestListPage(pages, page, input)
+      : { ...pullRequestListHead(null, page), limit: base.limit };
+    input = nextPullRequestListInput(pages, base);
+  }
+  if (!pages || signal.aborted) throw new Error("PR recheck cancelled");
+  return { environmentId, pages };
+}
+
 // One load of each kind per list scope. The atoms are not kept alive, so leaving a scope (a
 // filter change, unmount) interrupts its load and aborts the requests.
 const pageLoadFamily = Atom.family((scopeKey: string) => {
@@ -233,6 +285,32 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
     if (!targets.length || registry.get(refreshAtom).waiting) return;
     registry.set(pageAtom, Atom.Reset);
     registry.set(refreshAtom, undefined);
+  };
+
+  const revalidate = async (
+    signal: AbortSignal,
+    requested: readonly EnvironmentPullRequestListEntry[],
+  ) => {
+    const owners = targets.flatMap(({ environmentId }) => {
+      const rows = requested.filter((entry) => entry.environmentId === environmentId);
+      return rows.length ? [rows] : [];
+    });
+    const results = await Promise.allSettled(
+      owners.map((rows) => recheckProject(registry, rows, signal)),
+    );
+    const fresh = mergeEnvironmentPullRequestPages(
+      results.flatMap((answer) => (answer.status === "fulfilled" ? [answer.value] : [])),
+    );
+    const errors = results.flatMap((answer, index) =>
+      answer.status === "rejected" ? [{ environmentId: owners[index]![0]!.environmentId }] : [],
+    );
+    if (!signal.aborted) {
+      for (const target of targets) {
+        if (owners.some(([row]) => row?.environmentId === target.environmentId))
+          registry.refresh(composerPullRequests.list(target));
+      }
+    }
+    return { entries: fresh.entries, viewers: fresh.viewers, errors };
   };
 
   const data = useMemo(
@@ -386,6 +464,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
     continued: data.continued,
     loadMore,
     onRefresh,
+    revalidate,
     onViewableItemsChanged,
     updateEntry,
     refreshing: refresh.waiting,

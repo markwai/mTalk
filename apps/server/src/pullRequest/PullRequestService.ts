@@ -19,6 +19,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import {
   PullRequestOperationError,
   PullRequestUnavailableError,
+  REVIEW_GATE_REPOSITORY,
   resolvePullRequestAuthorFilter,
   type OrchestrationProjectShell,
   type ProjectId,
@@ -84,6 +85,7 @@ import {
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -94,6 +96,7 @@ import type { SourceControlProviderContext } from "@t3tools/source-control-core/
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import {
   type ProviderChangeRequest,
+  type ProviderChangeRequestList,
   type ProviderChangeRequestDetail,
   type ProviderCheckLog,
   type ProviderCheckRerun,
@@ -109,6 +112,11 @@ import * as PullRequestReadCache from "./PullRequestReadCache.ts";
 import * as PullRequestProviderRegistry from "./PullRequestProviderRegistry.ts";
 import * as ViewedFiles from "./pullRequestViewedFiles.ts";
 import { toChangeBreakdown } from "./pullRequestChangeBreakdown.ts";
+import {
+  type ReviewGateSnapshot,
+  readReviewGateSnapshot,
+  reviewGateForPullRequest,
+} from "../mtalk/fleet/ReviewGateSnapshot.ts";
 
 export interface PullRequestMergeEvent extends PullRequestRef {
   readonly mergedAt: string;
@@ -1614,7 +1622,7 @@ export const make = Effect.gen(function* () {
 
   const toEntry = (input: {
     readonly project: SupportedProject;
-    readonly item: ProviderChangeRequest;
+    readonly item: ProviderChangeRequestList;
     readonly viewer: string;
     readonly observedAt: number;
   }): PullRequestListEntry => {
@@ -1638,6 +1646,7 @@ export const make = Effect.gen(function* () {
       ...(input.item.rebaseRequired === undefined
         ? {}
         : { rebaseRequired: input.item.rebaseRequired }),
+      ...(input.item.headSha ? { headSha: input.item.headSha } : {}),
       additions: input.item.additions,
       deletions: input.item.deletions,
       createdAt: input.item.createdAt,
@@ -1898,7 +1907,7 @@ export const make = Effect.gen(function* () {
       }).pipe(
         observeRead,
         Effect.flatMap(({ value: page, observedAt }) => {
-          const rows = new Map<string, Array<ProviderChangeRequest>>();
+          const rows = new Map<string, Array<ProviderChangeRequestList>>();
           for (const item of page.items) {
             const key = item.repository.trim().toLowerCase();
             const held = rows.get(key);
@@ -1979,9 +1988,27 @@ export const make = Effect.gen(function* () {
     for (const batch of batches) {
       if (batch.nextCursor !== null) nextCursors[batch.key] = batch.nextCursor;
     }
-    const entries = batches
-      .flatMap((batch) => batch.entries)
-      .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+    const entries = batches.flatMap((batch) => batch.entries);
+    let snapshot: ReviewGateSnapshot | undefined;
+    for (const [index, entry] of entries.entries()) {
+      const viewer = viewers[entry.host];
+      if (
+        entry.host.toLowerCase() !== "github.com" ||
+        entry.repository.toLowerCase() !== REVIEW_GATE_REPOSITORY ||
+        !entry.headSha ||
+        !viewer ||
+        entry.author?.login.toLowerCase() !== viewer.toLowerCase()
+      )
+        continue;
+      snapshot ??= readReviewGateSnapshot({
+        homeDirectory: yield* HostProcess.HomeDirectory,
+        environment: yield* HostProcess.Environment,
+        now: yield* Clock.currentTimeMillis,
+      });
+      const reviewGate = reviewGateForPullRequest(snapshot, entry);
+      if (reviewGate) entries[index] = { ...entry, reviewGate };
+    }
+    entries.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
     // Hover cards on listed rows read from here. A pinned account or a mid-read refresh is another
     // scope; half the cache stays free for previews read directly.
     if ((yield* routingCredential) === null && epochCounter === epochAtStart) {

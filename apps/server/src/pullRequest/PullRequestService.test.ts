@@ -1,3 +1,4 @@
+import * as NodeSqlite from "node:sqlite";
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -8,8 +9,10 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import type {
@@ -28,6 +31,7 @@ import * as PullRequestFilesViewed from "../persistence/PullRequestFilesViewed.t
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import type { SourceControlProvider } from "@t3tools/source-control-core/server/SourceControlProvider";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
@@ -420,6 +424,116 @@ it.effect("lists GitHub Enterprise PRs for a stored unknown repository after hos
 function batchedChangeRequest(number: number, repository: string, updatedAt: string) {
   return { ...changeRequest(number, updatedAt), repository };
 }
+
+it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
+  "%s attaches Fleet decisions only to the viewer's exact GitHub repository and head",
+  (method) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "mtalk-pr-gate-" });
+      const state = path.join(home, "state");
+      yield* fs.makeDirectory(path.join(state, "fleet"), { recursive: true });
+      const repo = "HammingHQ/signalspace";
+      const headSha = "a".repeat(40);
+      const at = "2026-07-02T00:00:00.000Z";
+      yield* TestClock.setTime(Date.parse(at) + 60_000);
+      {
+        using database = new NodeSqlite.DatabaseSync(path.join(state, "fleet", "fleet.db"));
+        database.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+        database.prepare("INSERT INTO meta (key, value) VALUES ('digest:snapshot', ?)").run(
+          JSON.stringify({
+            v: 2,
+            source: "digest",
+            at,
+            entries: [1, 2, 3, 4].map((number) => ({
+              repo,
+              number,
+              head: headSha,
+              stage: "review",
+              notes: ["needs a gate run"],
+            })),
+          }),
+        );
+      }
+      const rows = (host: string, repository: string) => {
+        const row = (number: number) => ({
+          ...batchedChangeRequest(number, repository, at),
+          headSha,
+        });
+        if (host !== "github.com" || repository.toLowerCase() !== repo.toLowerCase())
+          return [row(1)];
+        return [
+          row(1),
+          { ...row(2), author: { login: "other", name: null, avatarUrl: null } },
+          { ...row(3), headSha: "a".repeat(39) + "b" },
+          { ...row(4), headSha: null },
+        ];
+      };
+      const service = yield* makeService({
+        projects: [
+          project({ id: "target", title: "Target", workspaceRoot: "/a", repository: repo }),
+          project({
+            id: "other",
+            title: "Other",
+            workspaceRoot: "/b",
+            repository: "HammingHQ/other",
+          }),
+          project({
+            id: "enterprise",
+            title: "Enterprise",
+            workspaceRoot: "/c",
+            host: "code.example.test",
+            repository: repo,
+          }),
+        ],
+        providers: [
+          fakePullRequestProvider("github", {
+            getViewer: () => Effect.succeed("Octocat"),
+            ...(method === "listChangeRequestsAcross"
+              ? {
+                  listChangeRequestsAcross: ({ host, repositories }) =>
+                    Effect.succeed({
+                      items: repositories.flatMap((repository) => rows(host, repository)),
+                      truncated: false,
+                    }),
+                }
+              : {
+                  listChangeRequests: ({ host, repository }) =>
+                    Effect.succeed({
+                      items: rows(host, repository),
+                      truncated: false,
+                      continues: false,
+                    }),
+                }),
+          }),
+        ],
+      });
+      const result = yield* service
+        .list({ state: "open" })
+        .pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
+        );
+      assert.deepStrictEqual(result.errors, []);
+      assert.deepStrictEqual(
+        Object.fromEntries(
+          result.entries.map((row) => [
+            `${row.projectId}#${row.number}`,
+            [row.headSha, row.reviewGate],
+          ]),
+        ),
+        {
+          "target#1": [headSha, { state: "ready", snapshotAt: at }],
+          "target#2": [headSha, undefined],
+          "target#3": ["a".repeat(39) + "b", undefined],
+          "target#4": [undefined, undefined],
+          "other#1": [headSha, undefined],
+          "enterprise#1": [headSha, undefined],
+        },
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 it.effect("reads nothing from a host with no implementation, but reports it", () =>
   Effect.gen(function* () {

@@ -19,6 +19,8 @@ import {
   scopedPullRequestListKey,
 } from "./pullRequestList";
 
+import { preferGateEntry } from "./reviewGateQueue";
+
 function entry(number: number, patch: Partial<PullRequestListEntry> = {}): PullRequestListEntry {
   const host = patch.host ?? "github.com";
   const repository = patch.repository ?? "org/repo";
@@ -136,6 +138,26 @@ describe("all-environment PR list", () => {
       [2, mbp],
       [1, cups],
     ]);
+    const gateRows = filterPullRequestList(
+      [
+        { ...entry(1), environmentId: cups },
+        {
+          ...entry(1, {
+            headSha: "a".repeat(40),
+            reviewGate: { state: "ready", snapshotAt: "2026-12-11T00:00:00Z" },
+          }),
+          environmentId: mbp,
+        },
+      ],
+      DEFAULT_PR_LIST_CONTROLS,
+      merged.viewers,
+      "",
+      merged.localSearchHosts,
+      new Set([cups, mbp]),
+      undefined,
+      (held, candidate) => preferGateEntry(held, candidate, Date.parse("2026-12-11T00:10:00Z")),
+    );
+    expect(gateRows.map((row) => row.environmentId)).toEqual([mbp]);
     expect(scopedPullRequestListKey(rows[1]!)).toBe("mbp:github.com:org/repo:2");
     expect(nextPullRequestListInput(first, { state: "open" })?.cursors).toEqual({
       repo: "cups-next",

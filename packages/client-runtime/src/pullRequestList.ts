@@ -279,6 +279,7 @@ export function filterPullRequestList<
   localSearchHosts: ReadonlySet<string>,
   connectedEnvironmentIds?: ReadonlySet<string>,
   coveredRepositories?: ReadonlyMap<string, ReadonlySet<string>>,
+  preferEntry?: (held: Entry, candidate: Entry) => boolean,
 ) {
   const normalize = (value: string) => value.toLowerCase();
   const parsed = parsePullRequestQuery(query);
@@ -340,7 +341,12 @@ export function filterPullRequestList<
     }
     const key = pullRequestListKey(entry);
     const held = unique.get(key);
-    if (!held || (!reachable(held) && reachable(entry))) unique.set(key, entry);
+    if (
+      !held ||
+      (!reachable(held) && reachable(entry)) ||
+      (reachable(held) === reachable(entry) && preferEntry?.(held, entry))
+    )
+      unique.set(key, entry);
   }
   return [...unique.values()].sort((a, b) =>
     controls.sort === "created"
@@ -399,6 +405,10 @@ export function pullRequestListRowsAreEqual(
       previous.visibility === next.visibility &&
       previous.isDraft === next.isDraft &&
       previous.mergeability === next.mergeability &&
+      previous.rebaseRequired === next.rebaseRequired &&
+      previous.headSha === next.headSha &&
+      previous.reviewGate?.state === next.reviewGate?.state &&
+      previous.reviewGate?.snapshotAt === next.reviewGate?.snapshotAt &&
       previous.baseBranch === next.baseBranch &&
       previous.updatedAt === next.updatedAt &&
       previous.additions === next.additions &&

@@ -61,6 +61,7 @@ const row = (fields: Record<string, unknown>) => ({
   url: "https://github.com/pingdotgg/t3code/pull/1",
   author: null,
   headRefName: "feat/page",
+  headRefOid: "a".repeat(40),
   baseRefName: "main",
   state: "OPEN",
   isDraft: false,

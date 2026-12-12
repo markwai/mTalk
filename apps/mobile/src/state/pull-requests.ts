@@ -5,7 +5,13 @@ import {
   patchPullRequestListEntries,
   pullRequestPendingEditsAtom,
 } from "@t3tools/client-runtime/state/pull-requests";
-import type { EnvironmentId, PullRequestListInput, PullRequestRef } from "@t3tools/contracts";
+import { createEnvironmentRpcCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  WS_METHODS,
+  type EnvironmentId,
+  type PullRequestListInput,
+  type PullRequestRef,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -53,6 +59,11 @@ export const filesViewedReadsKey = (target: {
 export const filesViewedReadsFamily = Atom.family((_key: string) =>
   Atom.make(0).pipe(Atom.setIdleTTL(5 * 60_000)),
 );
+
+export const recheckPullRequestPage = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "mobile:pull-requests:recheck-page",
+  tag: WS_METHODS.pullRequestsList,
+});
 
 export const composerPullRequests = createPullRequestEnvironmentAtoms(connectionAtomRuntime, {
   // Rows on pages past each listing's head; the head itself is patched where it is cached.

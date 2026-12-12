@@ -28,6 +28,7 @@ Each initiative gets its own folder (`docs/mtalk/<workstream>/`) capturing the p
 | [composer-machine-selector](composer-machine-selector/README.md) | In progress                    | Change a started thread's machine from a chip beside the composer's model picker, on every client: the pick is held until the next message, then the thread moves and the message runs there. Web, desktop and mobile built.                           |
 | [sub-apps](sub-apps/README.md)                                   | Exploring                      | Small tools described once in the config repo and shown on every device without a new build. Options and open decisions only; nothing built.                                                                                                           |
 | [project-parity](project-parity/README.md)                       | Shipped                        | Settings → Projects shows which machines have each project, on web, desktop and phone, and adds a missing project to a machine with the tracked clone. Agents get the same through the fleet tools.                                                    |
+| [review-gate-queue](review-gate-queue/README.md)                 | iPad simulator tested          | Fleet-backed authored SignalSpace PR queue in mobile Pull requests with conservative head matching and Slack-ready clipboard links.                                                                                                                    |
 
 ### Recommended Workstream Layout
 

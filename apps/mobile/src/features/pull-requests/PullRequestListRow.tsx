@@ -61,6 +61,7 @@ export const PullRequestListRow = memo(
     readonly selected: boolean;
     readonly sidebar: boolean;
     readonly busy: boolean;
+    readonly gateStatusLabel?: string;
     readonly getActions: (item: EnvironmentPullRequestListEntry) => MenuProps["actions"];
     readonly onAction: (item: EnvironmentPullRequestListEntry, action: string) => void;
   }) {
@@ -130,6 +131,7 @@ export const PullRequestListRow = memo(
               conflict ? conflict.label.toLowerCase() : null,
               gt`by ${{ author: item.author?.login ?? gt`unknown author` }}`,
               review ? review.accessibleLabel : null,
+              props.gateStatusLabel ?? null,
               checksSpoken,
               item.stack
                 ? gt`stack ${{ position: item.stack.position }} of ${{ size: item.stack.size }}`
@@ -175,7 +177,13 @@ export const PullRequestListRow = memo(
               <View className="flex-row items-center gap-1.5">
                 <PullRequestAvatar actor={item.author} size={16} />
                 <Text className={cn("min-w-0 flex-1 text-xs", mutedForeground)} numberOfLines={1}>
-                  {item.repository} <Text className={tertiaryForeground}>#{item.number}</Text>
+                  {props.gateStatusLabel ? (
+                    `#${item.number} · ${item.repository}`
+                  ) : (
+                    <>
+                      {item.repository} <Text className={tertiaryForeground}>#{item.number}</Text>
+                    </>
+                  )}
                 </Text>
                 {item.visibility === "private" ? (
                   <View>
@@ -217,6 +225,11 @@ export const PullRequestListRow = memo(
               >
                 {item.title}
               </Text>
+              {props.gateStatusLabel ? (
+                <Text className={cn("text-2xs font-t3-medium", foreground)}>
+                  {props.gateStatusLabel}
+                </Text>
+              ) : null}
               <View className="flex-row items-center gap-1.5">
                 <View className="min-w-0 flex-1 flex-row items-center gap-1">
                   {item.labels.slice(0, 2).map((label) => (
@@ -257,6 +270,7 @@ export const PullRequestListRow = memo(
     previous.selected === next.selected &&
     previous.sidebar === next.sidebar &&
     previous.busy === next.busy &&
+    previous.gateStatusLabel === next.gateStatusLabel &&
     previous.onSelect === next.onSelect &&
     previous.onAction === next.onAction &&
     previous.getActions === next.getActions,

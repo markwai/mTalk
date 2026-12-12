@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
   EnvironmentId,
+  SourceControlProviderKind,
   type PullRequestListInput,
   type PullRequestListResult,
 } from "@t3tools/contracts";
@@ -12,7 +13,37 @@ import { expect, it, vi } from "vite-plus/test";
 type ListOverride = (
   input: PullRequestListInput,
 ) => Partial<PullRequestListResult> | Promise<Partial<PullRequestListResult>>;
-const mocks = vi.hoisted(() => ({ failPage: false, onList: null as ListOverride | null }));
+const mocks = vi.hoisted(() => ({
+  failPage: false,
+  failInvalidate: false,
+  onList: null as ListOverride | null,
+}));
+
+function listedEntry(number: number) {
+  return {
+    number,
+    provider: SourceControlProviderKind.make("github"),
+    host: "github.com",
+    projectId: "project" as PullRequestListResult["entries"][number]["projectId"],
+    projectTitle: "Project",
+    repository: "org/repo",
+    title: `Change ${number}`,
+    url: `https://github.com/org/repo/pull/${number}`,
+    author: { login: "markwai", name: null, avatarUrl: null },
+    headBranch: `change-${number}`,
+    baseBranch: "main",
+    state: "open" as const,
+    isDraft: false,
+    mergeability: "mergeable" as const,
+    additions: 1,
+    deletions: 0,
+    createdAt: "2026-12-01T00:00:00Z",
+    updatedAt: "2026-12-11T00:00:00Z",
+    observedAt: number,
+    viewerReviewRequested: false,
+    labels: [],
+  };
+}
 
 vi.mock("../../connection/catalog", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -66,11 +97,18 @@ vi.mock("../../state/pull-requests", async () => {
     pullRequestListPagesKey: (target: unknown) => JSON.stringify(target),
     pullRequestListPagesFamily: pages,
     pullRequestListStatsFamily: Atom.family(() => Atom.make(EMPTY_PULL_REQUEST_STATS_CACHE)),
+    recheckPullRequestPage: {
+      run: (_registry: unknown, target: { input: PullRequestListInput }) =>
+        Effect.promise(async () => ({ ...page({}), ...(await mocks.onList?.(target.input)) })),
+    },
     composerPullRequests: {
       list: (target: unknown) => list(JSON.stringify(target)),
       listStats: Atom.family(() => Atom.make(AsyncResult.success({ stats: [] }))),
       invalidate: {
-        run: async () => AsyncResult.success({}),
+        run: () =>
+          mocks.failInvalidate
+            ? Effect.fail(new PullRequestListTestError({ message: "invalidate failed" }))
+            : Effect.void,
       },
     },
   };
@@ -81,6 +119,7 @@ import { usePullRequestList } from "./usePullRequestList";
 
 function setup(ids: readonly string[], onList: ListOverride | null = null) {
   mocks.failPage = false;
+  mocks.failInvalidate = false;
   mocks.onList = onList;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const registry = AtomRegistry.make();
@@ -145,4 +184,67 @@ it("keeps load-more failures retryable", async () => {
   expect(probe.latest.loadMoreError).toBeNull();
   expect(probe.latest.hasMore).toBe(false);
   expect(probe.latest.continued).toBe(true);
+});
+
+it("rechecks from page one after scrolling to the end, excluding removed rows and unrelated machines", async () => {
+  let changed = false;
+  const cursors: (string | undefined)[] = [];
+  using probe = setup(["healthy", "offline"], (input) => {
+    const cursor = input.cursors?.["github.com org/repo"];
+    if (input.projectIds) cursors.push(cursor);
+    const nextCursors: PullRequestListResult["nextCursors"] = cursor
+      ? {}
+      : { "github.com org/repo": "next" };
+    return {
+      viewers: { "github.com": "markwai" },
+      entries: cursor
+        ? changed
+          ? [listedEntry(2)]
+          : [listedEntry(2), listedEntry(3)]
+        : [listedEntry(1)],
+      nextCursors,
+    };
+  });
+  await act(async () => probe.latest.loadMore());
+  expect(probe.latest.hasMore).toBe(false);
+  const loaded = probe.latest.entries;
+  expect(loaded).toHaveLength(3);
+  changed = true;
+  await act(async () => {
+    const fresh = await probe.latest.revalidate(new AbortController().signal, loaded);
+    expect(fresh.errors).toEqual([]);
+    expect(fresh.entries.map((entry) => entry.number)).toEqual([1, 2]);
+  });
+  expect(cursors).toEqual([undefined, "next"]);
+  mocks.failInvalidate = true;
+  await act(async () => {
+    const failed = await probe.latest.revalidate(new AbortController().signal, loaded);
+    expect(failed.entries).toEqual([]);
+    expect(failed.errors).toEqual([{ environmentId: "healthy" }]);
+  });
+  expect(cursors).toHaveLength(2);
+});
+
+it("reports a failed first page or stuck cursor instead of accepting partial rows", async () => {
+  const row = listedEntry(1);
+  let stalled = false;
+  using probe = setup(["healthy"], (input) => ({
+    entries: [row],
+    viewers: { "github.com": "markwai" },
+    errors:
+      stalled || !input.projectIds
+        ? []
+        : [{ projectId: row.projectId, projectTitle: "Project", message: "Unavailable" }],
+    nextCursors: { "github.com org/repo": "stuck" },
+  }));
+  for (const number of [1, 2]) {
+    stalled = number === 2;
+    await act(async () => {
+      const fresh = await probe.latest.revalidate(new AbortController().signal, [
+        { ...row, number, environmentId: EnvironmentId.make("healthy") },
+      ]);
+      expect(fresh.errors).toEqual([{ environmentId: "healthy" }]);
+      expect(fresh.entries).toEqual([]);
+    });
+  }
 });

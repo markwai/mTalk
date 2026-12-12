@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("expo-clipboard", () => ({
   setStringAsync: mocks.setStringAsync,
+  StringFormat: { HTML: "html" },
 }));
 
 vi.mock("expo-haptics", () => ({
@@ -31,6 +32,12 @@ describe("copyTextWithHaptic", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("writes rich links as HTML and respects a refused clipboard write", async () => {
+    mocks.setStringAsync.mockResolvedValueOnce(false);
+    expect(await tryCopyTextWithHaptic("<b>link</b>", { html: true })).toBe(false);
+    expect(mocks.setStringAsync).toHaveBeenCalledWith("<b>link</b>", { inputFormat: "html" });
   });
 
   it("reports structured failures without including clipboard contents", async () => {

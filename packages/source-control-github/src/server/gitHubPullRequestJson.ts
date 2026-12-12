@@ -102,6 +102,7 @@ interface ListItemFields {
   readonly url: string;
   readonly author?: ActorFields | null | undefined;
   readonly headRefName: string;
+  readonly headRefOid?: string | null | undefined;
   readonly baseRefName: string;
   readonly state?: string | null | undefined;
   readonly isDraft?: boolean | undefined;
@@ -357,6 +358,7 @@ export function buildReviewSubmission(input: {
 }
 
 export interface GitHubPullRequestListItem {
+  readonly headSha?: string | null;
   readonly stack?: PullRequestStackMembership;
   readonly number: number;
   readonly title: string;
@@ -382,7 +384,6 @@ export interface GitHubPullRequestDetail extends GitHubPullRequestListItem {
   readonly isCrossRepository?: boolean;
   readonly headRepositoryOwner: string | null;
   readonly headRepositoryNameWithOwner?: string | null;
-  readonly headSha?: string | null;
   readonly body: string;
   readonly changedFiles: number;
   readonly mergedAt: string | null;
@@ -796,7 +797,9 @@ function toCommits(
 }
 
 function toListItem(raw: ListItemFields): GitHubPullRequestListItem {
+  const headSha = raw.headRefOid?.trim();
   return {
+    ...(headSha ? { headSha } : {}),
     number: raw.number,
     title: raw.title,
     url: raw.url,
@@ -821,7 +824,6 @@ function toListItem(raw: ListItemFields): GitHubPullRequestListItem {
 interface DetailFields extends ListItemFields {
   readonly isCrossRepository?: boolean | undefined;
   readonly headRepositoryOwner?: { readonly login: string } | null | undefined;
-  readonly headRefOid?: string | null | undefined;
   readonly body?: string | undefined;
   readonly changedFiles?: number | undefined;
   readonly closedAt?: string | null | undefined;
