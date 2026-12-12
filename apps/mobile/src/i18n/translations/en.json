@@ -14087,5 +14087,25 @@
   "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " account · ", ["on"], " on"],
+        "other": [["count"], " accounts · ", ["on"], " on"]
+      }
+    ]
+  ],
+  "4bfcef2ba1dd9c6a": "CLI · Signed in",
+  "175948416284284c": "CLI · Not signed in",
+  "86a99c2fdac34df7": "Manage",
+  "914bf636798c21c7": [["provider"], " accounts"],
+  "e05c51931a5460d0": [["provider"], " accounts in ", ["hub"]],
+  "4072ca2a4e08d4f7": ["No ", ["provider"], " accounts on this hub yet."],
+  "0c3903d3982c646f": "No sources configured",
+  "a7d0d6a53a6771ad": [
+    ["count", "plural", { "one": [["count"], " source"], "other": [["count"], " sources"] }]
+  ]
 }

@@ -20779,7 +20779,6 @@
   "6cd876a197a18762": "캡처 깜박임",
   "5984818f07f6decd": "캡처 애니메이션",
   "7d8c4fc69eb08bd8": "에이전트 CLI Codex Claude Cursor Grok fx Kiro OpenCode Antigravity Google 로그인 로그아웃 설치 구독 인스턴스 인증 API 키 모델 구성 바이너리 경로 구성 디렉터리 codex_home 섀도 홈 엔드포인트 인수 환경 변수 표시 이름 강조 색상 사용자 지정 즐겨찾기 숨김 자동 압축 네이티브 세션 가져오기 재개",
-  "c7d523a8080278d1": "사용량 제공자",
   "5adabd515ad931c3": "사용량 소스 CLIProxyAPI CLI 프록시 허브 할당량 구독 한도 관리 키 추가 제거",
   "9064800223f7e641": "텍스트 생성기",
   "4789486105d5b4aa": "모델 API API 키 OpenAI OpenRouter Anthropic Ollama LM Studio 사용자 지정 엔드포인트 기본 URL 스레드 제목 커밋 메시지",
@@ -22943,5 +22942,25 @@
   "8a7fde7c3ead39fc": "검토 가이드 준비됨",
   "6d7f7e9d1c304fbf": "검토 가이드 실패",
   "3c0251c48f1b09b1": "가이드 열기",
-  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다"
+  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다",
+  "99dc2bc33b72657d": "계정",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 계정 · ", ["on"], "개 활성"],
+        "other": [["count"], " 계정 · ", ["on"], "개 활성"]
+      }
+    ]
+  ],
+  "0c3903d3982c646f": "구성된 소스 없음",
+  "a7d0d6a53a6771ad": [
+    ["count", "plural", { "one": [["count"], " 소스"], "other": [["count"], "개 소스"] }]
+  ],
+  "6979c1e59fade2f9": "사용 소스",
+  "e05c51931a5460d0": [["hub"], "의 ", ["provider"], " 계정"],
+  "4072ca2a4e08d4f7": ["이 허브에 ", ["provider"], " 계정이 없습니다."],
+  "86a99c2fdac34df7": "관리",
+  "cd4e99bc6799e17b": ["계정 · ", ["hub"]]
 }

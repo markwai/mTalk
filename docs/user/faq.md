@@ -51,7 +51,7 @@ No. T3 Code stays within the TOS of Claude Code, Codex, Google Antigravity, Grok
 
 ## Can I add a bunch of accounts for one provider?
 
-mTalk intentionally does not include an automatic multi-account switcher to avoid risking provider TOS bans. Adding a separate work/personal account is supported ([Codex](./providers-codex.md#use-multiple-accounts), [Claude](./providers-claude.md#multiple-accounts-and-presets)). For larger pools managed externally (e.g. via [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), mTalk displays pooled limits under Usage ([Connect a hub](./usage.md#connect-a-cliproxyapi-hub)). Open Accounts beside a hub in Usage sources to add Claude or Codex accounts, sign in again, turn accounts off or on, remove an account, or clear a cooldown. Hubs stay externally installed and configured.
+mTalk intentionally does not include an automatic multi-account switcher to avoid risking provider TOS bans. Adding a separate work/personal account is supported ([Codex](./providers-codex.md#use-multiple-accounts), [Claude](./providers-claude.md#multiple-accounts-and-presets)). For larger pools managed externally (e.g. via [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), mTalk displays pooled limits under Usage ([Connect a hub](./usage.md#connect-a-cliproxyapi-hub)). A provider pointed at a hub shows its account list in Settings → Providers. Open its Accounts action, or the source row in Usage sources, to add Claude or Codex accounts, sign in again, turn accounts off or on, remove an account, or clear a cooldown. Hubs stay externally installed and configured.
 
 ## Can I use an API key or OpenRouter instead of a subscription?
 

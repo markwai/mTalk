@@ -45,11 +45,11 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
 
 ## Connect a CLIProxyAPI hub
 
-Open **Settings → Providers → Usage providers → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits. Open **Accounts** on the hub to add, sign in again, turn accounts on or off, remove them, or clear a cooldown.
+Open **Settings → Providers → Usage sources → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits. A matching Claude or Codex provider shows its accounts and an **Accounts** action in the provider settings. The source row also opens the full hub account screen, where you can add, sign in again, turn accounts on or off, remove them, or clear a cooldown.
 
 ## Connect an HTTP quota source
 
-Open **Settings → Providers → Usage providers → Add HTTP source** with a GET endpoint (and optional bearer token) returning:
+Open **Settings → Providers → Usage sources → Add HTTP source** with a GET endpoint (and optional bearer token) returning:
 
 ```json
 {

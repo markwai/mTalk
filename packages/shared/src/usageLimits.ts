@@ -21,6 +21,7 @@ import {
 
 import * as DateTime from "effect/DateTime";
 import { selectUsageHost } from "./mtalk/usage/host.ts";
+import { usageHubOriginsMatch } from "./mtalk/usage/sources.ts";
 
 import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
 
@@ -1054,7 +1055,11 @@ export function instanceHubs(
   sources: UsageLimitSourceSnapshots,
 ): UsageLimitSourceSnapshots {
   const endpoint = provider.auth.endpoint;
-  return endpoint === undefined ? [] : sources.filter((source) => source.origin === endpoint);
+  return endpoint === undefined
+    ? []
+    : sources.filter(
+        (source) => source.origin !== undefined && usageHubOriginsMatch(source.origin, endpoint),
+      );
 }
 
 /** The model ids a hub may route a selection by: the full id, then its base model. */

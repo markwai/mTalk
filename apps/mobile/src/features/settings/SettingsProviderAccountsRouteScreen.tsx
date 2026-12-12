@@ -1,6 +1,6 @@
 import { UsageSources } from "../../mtalk/usage/UsageSources";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { T, useGT, Var } from "gt-react-native";
+import { T, useMessages, useGT, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import {
   isAtomCommandInterrupted,
@@ -39,6 +39,13 @@ import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
+import {
+  hubProviderForDriver,
+  hubAccountSummary,
+  type ProviderHubSource,
+  providerHubSources,
+} from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
+import { HubAccountsButton } from "../../mtalk/usage/HubAccounts";
 
 export function SettingsProviderAccountsRouteScreen() {
   const gt = useGT();
@@ -95,7 +102,19 @@ function EnvironmentProviders({
   readonly environment: SettingsTarget;
   readonly providers: ReadonlyArray<ServerProvider>;
 }) {
-  const accounts = providers.filter(canManageProvider);
+  const hubs = (provider: ServerProvider) =>
+    environment.serverConfig.mtalkHubAccounts
+      ? providerHubSources(
+          provider,
+          environment.serverConfig.usageLimitSources ?? [],
+          environment.serverConfig.settings.usageLimitSources,
+        )
+      : [];
+  const accounts = providers.filter(
+    (provider) =>
+      canManageProvider(provider) ||
+      (provider.driver !== CLAUDE_DRIVER && hubs(provider).length > 0),
+  );
   // Claude on an older server has no in-app sign-in; each account is its own instance on a signed-in config folder.
   const claudeAccounts = providers.filter(
     (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
@@ -111,16 +130,30 @@ function EnvironmentProviders({
           key={provider.instanceId}
           environment={environment}
           provider={provider}
+          sources={hubs(provider)}
           divider={index > 0}
         />
       ))}
-      {accounts.length === 0 ? (
+      {accounts.length === 0 && claudeAccounts.length === 0 ? (
         <Text className="p-4 text-foreground-muted">
           <T>Configure a provider with in-app sign-in in web or desktop Settings.</T>
         </Text>
       ) : null}
       {claudeAccounts.map((provider) => (
-        <ClaudeAccount key={provider.instanceId} environment={environment} provider={provider} />
+        <ClaudeAccount
+          key={provider.instanceId}
+          environment={environment}
+          provider={provider}
+          hubAccountRow={
+            hubs(provider).length > 0 ? (
+              <ProviderHubAccountsRow
+                environment={environment}
+                provider={provider}
+                sources={hubs(provider)}
+              />
+            ) : undefined
+          }
+        />
       ))}
       {canAddClaude ? <AddClaudeAccount environment={environment} /> : null}
     </>
@@ -147,7 +180,9 @@ function ProviderAccount({
   environment,
   provider,
   divider,
+  sources,
 }: {
+  readonly sources: readonly ProviderHubSource[];
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
   readonly divider: boolean;
@@ -156,7 +191,9 @@ function ProviderAccount({
   const environmentId = environment.environmentId;
   const instanceId = provider.instanceId;
   const target = { environmentId, input: { instanceId } };
-  const auth = useEnvironmentQuery(serverEnvironment.providerAuthState(target));
+  const auth = useEnvironmentQuery(
+    canManageProvider(provider) ? serverEnvironment.providerAuthState(target) : null,
+  );
   const options = { reportFailure: false, reportDefect: false };
   const start = useAtomCommand(serverEnvironment.startProviderAuth, options);
   const respond = useAtomCommand(serverEnvironment.respondProviderAuth, options);
@@ -250,12 +287,15 @@ function ProviderAccount({
   const canSignIn =
     !active &&
     !needsExternalSetup &&
-    provider.setup?.canAuthenticate !== false &&
+    canManageProvider(provider) &&
     provider.enabled &&
     provider.installed;
   const signInDisabled = disabled || state === null;
   const canSignOut =
-    !active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate);
+    !active &&
+    signedIn &&
+    canManageProvider(provider) &&
+    (provider.auth.canLogout ?? provider.setup?.canAuthenticate);
   const showCallback =
     Boolean(url) && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction);
   const usesCredentials =
@@ -267,16 +307,20 @@ function ProviderAccount({
       : !provider.enabled
         ? gt`Turned off`
         : signedIn
-          ? gt`Signed in`
+          ? sources.length
+            ? gt`CLI · Signed in`
+            : gt`Signed in`
           : isDiscovering
             ? gt`Discovering sign-in methods…`
             : needsExternalSetup
               ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
               : !provider.installed
                 ? gt`Not installed`
-                : usesCredentials
-                  ? gt`Connect to load models`
-                  : gt`Not signed in`;
+                : sources.length
+                  ? gt`CLI · Not signed in`
+                  : usesCredentials
+                    ? gt`Connect to load models`
+                    : gt`Not signed in`;
   // A provider with several sign-in methods picks one from a menu on the same control.
   const methodActions: MenuAction[] = methods.map((method) => ({
     id: `method:${method.id}`,
@@ -434,6 +478,7 @@ function ProviderAccount({
         <ProviderAccountSummary key={email} name={name} status={status} email={email} />
         {trailing}
       </View>
+      <ProviderHubAccountsRow environment={environment} provider={provider} sources={sources} />
       {interaction?.type === "deviceCode" ||
       interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||
@@ -533,6 +578,77 @@ function ProviderAccount({
         />
       ) : null}
     </View>
+  );
+}
+
+function ProviderHubAccountsRow({
+  environment,
+  provider,
+  sources,
+}: {
+  readonly environment: SettingsTarget;
+  readonly provider: ServerProvider;
+  readonly sources: readonly ProviderHubSource[];
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const hubProvider = hubProviderForDriver(provider.driver);
+  if (!hubProvider || !sources.length) return null;
+  return (
+    <>
+      {sources.map((source) => (
+        <View key={source.id} className="px-4 pb-2">
+          <View className="flex-row flex-wrap items-center justify-between">
+            <Text textRole="footnote" className="shrink text-foreground-muted">
+              {sources.length > 1 ? source.label + " · " : null}
+              {hubAccountSummary([source], m)}
+            </Text>
+            {source.error ? null : (
+              <HubAccountsButton
+                environmentId={environment.environmentId}
+                sourceId={source.id}
+                provider={hubProvider}
+                label={gt`Manage`}
+              />
+            )}
+          </View>
+          {source.error ? (
+            <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
+              {source.error}
+            </Text>
+          ) : null}
+          {source.accounts?.map((account) => (
+            <ProviderHubAccountState key={account.identity + account.id} account={account} />
+          ))}
+        </View>
+      ))}
+    </>
+  );
+}
+
+function ProviderHubAccountState({
+  account,
+}: {
+  readonly account: NonNullable<ProviderHubSource["accounts"]>[number];
+}) {
+  const gt = useGT();
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={revealed ? gt`Hides the account email` : gt`Reveals the account email`}
+      onPress={() => setRevealed((value) => !value)}
+      className="flex-row flex-wrap items-center justify-between gap-x-2 border-t border-border-subtle py-1"
+      style={{ minHeight: 44 }}
+    >
+      <Text textRole="footnote" className="min-w-0 shrink text-foreground">
+        {revealed ? account.identity : account.identity.includes("@") ? "••••••@••••••" : "••••••"}
+      </Text>
+      <Text textRole="footnote" className="shrink text-foreground-muted">
+        {account.plan ? account.plan + " · " : null}
+        {account.disabled ? <T>Off</T> : <T>On</T>}
+      </Text>
+    </Pressable>
   );
 }
 

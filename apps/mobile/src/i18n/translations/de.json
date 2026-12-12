@@ -14359,5 +14359,25 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Konto · ", ["on"], " aktiv"],
+        "other": [["count"], " Konten · ", ["on"], " aktiv"]
+      }
+    ]
+  ],
+  "4bfcef2ba1dd9c6a": "CLI · Angemeldet",
+  "175948416284284c": "CLI · Nicht angemeldet",
+  "86a99c2fdac34df7": "Verwalten",
+  "914bf636798c21c7": [["provider"], "-Konten"],
+  "e05c51931a5460d0": [["provider"], " Konten in ", ["hub"]],
+  "4072ca2a4e08d4f7": ["Keine ", ["provider"], "-Konten in diesem Hub."],
+  "0c3903d3982c646f": "Keine Quellen konfiguriert",
+  "a7d0d6a53a6771ad": [
+    ["count", "plural", { "one": [["count"], " Quelle"], "other": [["count"], " Quellen"] }]
+  ]
 }

@@ -114,6 +114,7 @@ import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import { getProviderReinstallCommand } from "./providerStatus";
 import { providerClients } from "./providerDriverMeta";
 import { useSearchableSetting } from "./settingsSearch";
+import { ProviderHubAccounts } from "../../mtalk/usage/ProviderHubAccounts";
 import { CompactIdleThreadsRow } from "./SettingsPanels";
 import {
   backgroundActivityOverrideSettings,
@@ -1382,6 +1383,11 @@ function ProviderInstanceRow({
     Boolean(recommendedVersion) &&
     liveProvider.versionAdvisory?.canInstallVersion === true;
 
+  const hubAccounts =
+    liveProvider?.auth.endpoint && (driver === "codex" || driver === "claudeAgent") ? (
+      <ProviderHubAccounts environmentId={environmentId} liveProvider={liveProvider} mode={mode} />
+    ) : null;
+
   return (
     <ProviderInstanceCard
       environmentId={environmentId}
@@ -1396,6 +1402,7 @@ function ProviderInstanceRow({
       driverOption={driverOption}
       liveProvider={liveProvider}
       mode={mode}
+      hubAccounts={hubAccounts}
       selected={selected}
       onSelect={mode === "list" ? () => actions.selectInstance(instanceId) : undefined}
       readOnly={readOnly}

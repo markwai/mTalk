@@ -21570,7 +21570,6 @@
   "6cd876a197a18762": "Capture flash",
   "5984818f07f6decd": "Capture animations",
   "7d8c4fc69eb08bd8": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color custom favorite hidden auto compact native sessions import resume",
-  "c7d523a8080278d1": "Usage providers",
   "5adabd515ad931c3": "usage sources CLIProxyAPI CLI proxy hub quota subscription limits management key add remove",
   "9064800223f7e641": "Text generators",
   "4789486105d5b4aa": "model api api key openai openrouter anthropic ollama lm studio custom endpoint base url thread titles commit messages",
@@ -23823,5 +23822,25 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "99dc2bc33b72657d": "Accounts",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " account · ", ["on"], " on"],
+        "other": [["count"], " accounts · ", ["on"], " on"]
+      }
+    ]
+  ],
+  "0c3903d3982c646f": "No sources configured",
+  "a7d0d6a53a6771ad": [
+    ["count", "plural", { "one": [["count"], " source"], "other": [["count"], " sources"] }]
+  ],
+  "6979c1e59fade2f9": "Usage sources",
+  "e05c51931a5460d0": [["provider"], " accounts in ", ["hub"]],
+  "4072ca2a4e08d4f7": ["No ", ["provider"], " accounts on this hub yet."],
+  "86a99c2fdac34df7": "Manage",
+  "cd4e99bc6799e17b": ["Accounts · ", ["hub"]]
 }

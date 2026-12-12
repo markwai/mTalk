@@ -16,6 +16,7 @@ import {
   supportsHubRouting,
 } from "@t3tools/client-runtime/mtalk/usage/hubRouting";
 import {
+  hubAccountsForProvider,
   hubAccountConfirmation,
   hubAccountDetails,
   hubAccountName,
@@ -24,6 +25,7 @@ import {
   hubCooldownCurrent,
   hubWaitingProviders,
   pollHubSignIns,
+  type HubAccountProvider,
   type HubAccountAction,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
@@ -66,15 +68,20 @@ export function HubAccountsButton({
   sourceId,
   label,
   showButton = true,
+  provider,
 }: {
   readonly environmentId: EnvironmentId;
   readonly sourceId: UsageLimitSourceId;
   readonly label?: string;
   readonly showButton?: boolean;
+  readonly provider?: HubAccountProvider;
 }) {
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const supported = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.mtalkHubAccounts,
+  );
   const [open, setOpen] = useState(false);
-  if (!config?.mtalkHubAccounts) return null;
+  if (!supported) return null;
   return (
     <>
       {showButton ? (
@@ -85,7 +92,11 @@ export function HubAccountsButton({
       {open ? (
         <Dialog open onOpenChange={setOpen}>
           <DialogPopup className="max-w-2xl">
-            <HubAccounts environmentId={environmentId} sourceId={sourceId} />
+            <HubAccounts
+              environmentId={environmentId}
+              sourceId={sourceId}
+              {...(provider ? { provider } : {})}
+            />
           </DialogPopup>
         </Dialog>
       ) : null}
@@ -191,9 +202,11 @@ function PendingSignIn({
 function HubAccounts({
   environmentId,
   sourceId,
+  provider,
 }: {
   readonly environmentId: EnvironmentId;
   readonly sourceId: UsageLimitSourceId;
+  readonly provider?: HubAccountProvider;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -204,7 +217,8 @@ function HubAccounts({
   const command = useAtomCommand(usageSourceAtoms.accountCommand, { reportFailure: false });
   const readRouting = useAtomCommand(usageSourceAtoms.hubRoutingGet, { reportFailure: false });
   const runRouting = useAtomCommand(usageSourceAtoms.hubRoutingRun, { reportFailure: false });
-  const [snapshot, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
+  const [current, setSnapshot] = useState<HubAccountsSnapshot | null>(null);
+  const snapshot = current && hubAccountsForProvider(current, provider);
   const [routingSnapshot, setRoutingSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const pollingRef = useRef(false);
@@ -222,7 +236,9 @@ function HubAccounts({
     const seq = ++loadSeqRef.current;
     const [result, routingResult] = await Promise.all([
       read({ environmentId, input: { sourceId } }),
-      routingSupported ? readRouting({ environmentId, input: undefined }) : Promise.resolve(null),
+      provider === undefined && routingSupported
+        ? readRouting({ environmentId, input: undefined })
+        : Promise.resolve(null),
     ]);
     if (seq !== loadSeqRef.current) return;
     setError(usageCommandError(result, m));
@@ -230,7 +246,7 @@ function HubAccounts({
     if (result._tag === "Success") {
       setPollError(null);
       setSnapshot(result.value);
-      setNotice(result.value.notice ?? null);
+      if (!provider) setNotice(result.value.notice ?? null);
     }
     if (routingResult && routingResult._tag === "Success") {
       setRoutingSnapshot(routingResult.value);
@@ -277,6 +293,8 @@ function HubAccounts({
       if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
+  const waiting = hubWaitingProviders(snapshot);
+  const addProviders: readonly HubAccountProvider[] = provider ? [provider] : ["claude", "codex"];
   const poll = useStableCallback(async () => {
     if (!snapshot || busy || !canManage || pollingRef.current) return;
     await pollHubSignIns(snapshot, run, pollingRef);
@@ -289,7 +307,6 @@ function HubAccounts({
     const timer = setInterval(() => void poll(), 2000);
     return () => clearInterval(timer);
   }, [pendingKey, canManage, blocked, poll]);
-  const waiting = hubWaitingProviders(snapshot);
   const act = (input: HubAccountAction) => {
     if (!snapshot) return Promise.resolve();
     return run({ ...input, sourceId, hubRevision: snapshot.hubRevision });
@@ -324,7 +341,11 @@ function HubAccounts({
     <>
       <DialogHeader>
         <DialogTitle>
-          {snapshot ? gt`Accounts in ${{ hub: snapshot.label }}` : gt`Hub accounts`}
+          {snapshot
+            ? provider
+              ? gt`${{ provider: hubProviderLabel(provider) }} accounts in ${{ hub: snapshot.label }}`
+              : gt`Accounts in ${{ hub: snapshot.label }}`
+            : gt`Hub accounts`}
         </DialogTitle>
         <DialogDescription>
           <T>Manage the accounts this hub uses for requests.</T>
@@ -359,7 +380,10 @@ function HubAccounts({
             <Button size="xs" variant="ghost" disabled={busy} onClick={() => void load()}>
               <T>Refresh</T>
             </Button>
-            {canManage && routingSupported && hubRoutingStatus?.eligible ? (
+            {provider === undefined &&
+            canManage &&
+            routingSupported &&
+            hubRoutingStatus?.eligible ? (
               <Button
                 size="xs"
                 variant="outline"
@@ -370,7 +394,7 @@ function HubAccounts({
               </Button>
             ) : null}
           </div>
-          {hubRoutingStatus ? (
+          {provider === undefined && hubRoutingStatus ? (
             <div className="rounded-lg border px-3 py-2 text-xs space-y-0.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">
@@ -402,7 +426,7 @@ function HubAccounts({
             <>
               {canManage && !blocked ? (
                 <div className="flex flex-wrap gap-2">
-                  {(["claude", "codex"] as const).map((provider) => (
+                  {addProviders.map((provider) => (
                     <Button
                       key={provider}
                       size="sm"
@@ -451,7 +475,11 @@ function HubAccounts({
                 : null}
               {!snapshot.accounts.length ? (
                 <p className="text-sm text-muted-foreground">
-                  <T>No accounts on this hub yet.</T>
+                  {provider ? (
+                    gt`No ${{ provider: hubProviderLabel(provider) }} accounts on this hub yet.`
+                  ) : (
+                    <T>No accounts on this hub yet.</T>
+                  )}
                 </p>
               ) : null}
               {snapshot.accounts.map((account) => (
@@ -463,10 +491,10 @@ function HubAccounts({
                   <p className="break-words text-sm font-medium">{hubAccountName(account)}</p>
                   <p className="text-xs text-muted-foreground">
                     {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
-                    {account.state
+                    {!provider && account.state
                       ? ` · ${gt`Priority ${{ priority: account.state.priority }}`}`
                       : ""}
-                    {routingAccountById.get(account.id)
+                    {!provider && routingAccountById.get(account.id)
                       ? ` · ${
                           routingAccountById.get(account.id)!.matchedTier
                             ? gt`Tier: ${{ tier: routingAccountById.get(account.id)!.matchedTier! }}`
@@ -474,8 +502,9 @@ function HubAccounts({
                         }`
                       : ""}
                   </p>
-                  {routingAccountById.get(account.id)?.keptForFable ||
-                  account.state?.keptForFable ? (
+                  {!provider &&
+                  (routingAccountById.get(account.id)?.keptForFable ||
+                    account.state?.keptForFable) ? (
                     <p className="text-xs text-warning">
                       <T>Kept for Fable (non-Fable models route elsewhere)</T>
                     </p>
