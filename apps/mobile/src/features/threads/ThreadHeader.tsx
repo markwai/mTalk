@@ -136,6 +136,12 @@ export function ThreadHeader(props: {
       },
     });
   }
+  actions.push({
+    accessibilityLabel: gt({ context: "screen title" })`Usage`,
+    icon: "chart.bar.xaxis",
+    overflowOnly: true,
+    onPress: () => navigation.dispatch(StackActions.push("SettingsUsage")),
+  });
   const threadShellRef =
     !props.draft && workstreamsEnabled && props.gitControls.threadId
       ? scopeThreadRef(environmentId, ThreadId.make(String(props.gitControls.threadId)))

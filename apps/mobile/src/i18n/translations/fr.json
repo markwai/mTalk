@@ -12362,6 +12362,7 @@
   "195408eb265c7db4": "Fermer les fichiers",
   "5f0a36b3db7db055": "Ouvrir les fichiers",
   "e24e37b097fc521a": ["Ouvrir dans ", ["editor"]],
+  "85cec19205032d9a": "Utilisation",
   "0636e402567fc201": "Déplacer vers un chantier…",
   "0470729a34dd357e": [
     "Utilise ",
@@ -13113,7 +13114,7 @@
     " ",
     "restants"
   ],
-  "5e11ff0d5ef8c6e4": "Les barres indiquent ce qu’il reste.",
+  "a3f556a219ed3c53": "Les pourcentages indiquent la consommation de chaque compte. Les barres indiquent le solde.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -13205,13 +13206,9 @@
   "76e9afff0ee7238b": "Mise à jour de l’utilisation…",
   "ce252445ae0cc578": "Utilisation à jour",
   "a271445be61b4592": "Filtrer les environnements d’utilisation",
-  "85cec19205032d9a": "Utilisation",
+  "8a34e6f68c332c58": "Aucun fournisseur",
   "7c77c69eb7aa0d05": "Connectez un environnement pour voir l’utilisation.",
   "9f69134e21a5865e": "Sélectionnez un environnement pour voir l’utilisation.",
-  "f1c45cccbcfd7a51": "Coût par heure",
-  "68fe54fc4a6d82fb": "Tokens traités par heure",
-  "49d64133cd934a93": "Coût par jour",
-  "0c581a229e4b9f18": "Tokens traités par jour",
   "7b93ae1a94cbf801": "Coût brut des tokens",
   "1970dd579f8318a4": "Tokens traités",
   "5adf08393a398d50": "* si facturé au tarif API complet",
@@ -13275,6 +13272,24 @@
   "3c3cbf29e6cffcaa": "Par vitesse",
   "482bf515e244b65c": [["cost"], " de supplément"],
   "6c9aa89730dc32f3": "Par modèle",
+  "4a18e3d53d2836f1": "Par heure",
+  "9bad67e184936fd6": "Par jour",
+  "f22f04439026c7a9": "Tokens",
+  "d57eef71f53204b9": "Coût",
+  "2f3938b87c64406c": "Sans prix",
+  "ccc3d1ee721610e0": "Pour 1 M de tokens",
+  "d2ab31a194e6bdba": "Succès de cache",
+  "aba7794d3615402e": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["tokens"], " token n’a pas de prix connu"],
+        "other": [["tokens"], " tokens n’ont pas de prix connu"]
+      }
+    ]
+  ],
+  "9be2f7b6831b596e": "Tokens par type",
   "fa9f7f538b97854d": [["share"], " des tokens · aucun tarif connu"],
   "cf2ff8847f78cd79": [
     "aucun tarif connu · ",
@@ -13289,7 +13304,10 @@
       }
     ]
   ],
-  "2f3938b87c64406c": "Sans prix",
+  "f1c45cccbcfd7a51": "Coût par heure",
+  "68fe54fc4a6d82fb": "Tokens traités par heure",
+  "49d64133cd934a93": "Coût par jour",
+  "0c581a229e4b9f18": "Tokens traités par jour",
   "6ae2efb2b48d3ff6": [
     "Compté une seule fois pour les environnements qui partagent un répertoire de transcriptions :",
     " ",
@@ -13622,6 +13640,8 @@
   "85003b82bafd73a6": ["Vérifié il y a ", ["age"]],
   "921e608e5fef7ef6": "Erreur",
   "969c6dfdfacd5f51": "Nécessite une attention",
+  "146520b52fc8d0d7": "Aucune mesure",
+  "ce5c14971ba74aae": [["label"], " : ", ["used"], " % utilisé"],
   "0e36da0aa64af528": [["balance"], " crédits"],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "cdbc2b213394df54": [["requests"], " requêtes · ", ["failures"], " échecs"],

@@ -1,6 +1,5 @@
-import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
 import { UsageHostNotice } from "../../mtalk/usage/UsageHostNotice";
-import { filterUsageSource } from "../../mtalk/usage/filterLimits";
+import { selectUsageLimits } from "@t3tools/client-runtime/mtalk/usage/filterLimits";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
@@ -388,33 +387,10 @@ export function UsageLimitsSection({
   readonly now: number;
 }) {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  const hiddenDrivers = new Set<string>(
-    [...hiddenProviders].map((provider) => PROVIDER_PRESENTATION[provider].driverKind),
-  );
-  const isVisible = (driver: string) => !hiddenDrivers.has(driver);
-  const hostView = selectUsageHost(presentations, selectedEnvironmentIds !== null);
-  const selected = new Map(
-    [...hostView.presentations].flatMap(([id, presentation]) => {
-      if (selectedEnvironmentIds !== null && !selectedEnvironmentIds.has(id)) return [];
-      const config = presentation.serverConfig;
-      if (hiddenDrivers.size === 0 || config === null) return [[id, presentation] as const];
-      return [
-        [
-          id,
-          {
-            ...presentation,
-            serverConfig: {
-              ...config,
-              providers: config.providers.filter((provider) => isVisible(provider.driver)),
-              usageLimitSources: config.usageLimitSources?.flatMap((source) => {
-                const visible = filterUsageSource(source, hiddenDrivers);
-                return visible ? [visible] : [];
-              }),
-            },
-          },
-        ] as const,
-      ];
-    }),
+  const { hostView, selected } = selectUsageLimits(
+    presentations,
+    selectedEnvironmentIds,
+    hiddenProviders,
   );
   return (
     <>

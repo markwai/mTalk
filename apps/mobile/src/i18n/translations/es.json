@@ -12314,6 +12314,7 @@
   "195408eb265c7db4": "Cerrar archivos",
   "5f0a36b3db7db055": "Abrir archivos",
   "e24e37b097fc521a": ["Abrir en ", ["editor"]],
+  "85cec19205032d9a": "Uso",
   "0636e402567fc201": "Mover al flujo…",
   "0470729a34dd357e": [
     "Usa ",
@@ -13069,7 +13070,7 @@
       ]
     }
   ],
-  "5e11ff0d5ef8c6e4": "Las barras muestran lo que queda.",
+  "a3f556a219ed3c53": "Los porcentajes indican el uso de cada cuenta. Las barras muestran lo que queda.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -13162,13 +13163,9 @@
   "76e9afff0ee7238b": "Actualizando el uso…",
   "ce252445ae0cc578": "Uso actualizado",
   "a271445be61b4592": "Filtrar entornos de uso",
-  "85cec19205032d9a": "Uso",
+  "8a34e6f68c332c58": "No hay proveedores",
   "7c77c69eb7aa0d05": "Conecta un entorno para ver el uso.",
   "9f69134e21a5865e": "Selecciona un entorno para ver el uso.",
-  "f1c45cccbcfd7a51": "Coste por hora",
-  "68fe54fc4a6d82fb": "Tokens procesados por hora",
-  "49d64133cd934a93": "Coste por día",
-  "0c581a229e4b9f18": "Tokens procesados por día",
   "7b93ae1a94cbf801": "Coste bruto de tokens",
   "1970dd579f8318a4": "Tokens procesados",
   "5adf08393a398d50": "* si se facturara a la tarifa completa de la API",
@@ -13232,6 +13229,24 @@
   "3c3cbf29e6cffcaa": "Por velocidad",
   "482bf515e244b65c": [["cost"], " de recargo"],
   "6c9aa89730dc32f3": "Por modelo",
+  "4a18e3d53d2836f1": "Por hora",
+  "9bad67e184936fd6": "Por día",
+  "f22f04439026c7a9": "Tokens",
+  "d57eef71f53204b9": "Coste",
+  "2f3938b87c64406c": "Sin precio",
+  "ccc3d1ee721610e0": "Por 1 M de tokens",
+  "d2ab31a194e6bdba": "Acierto de caché",
+  "aba7794d3615402e": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["tokens"], " token no tiene precio conocido"],
+        "other": [["tokens"], " tokens no tienen precio conocido"]
+      }
+    ]
+  ],
+  "9be2f7b6831b596e": "Tokens por tipo",
   "fa9f7f538b97854d": [["share"], " de los tokens · sin tarifas conocidas"],
   "cf2ff8847f78cd79": [
     "sin tarifas conocidas · ",
@@ -13246,7 +13261,10 @@
       }
     ]
   ],
-  "2f3938b87c64406c": "Sin precio",
+  "f1c45cccbcfd7a51": "Coste por hora",
+  "68fe54fc4a6d82fb": "Tokens procesados por hora",
+  "49d64133cd934a93": "Coste por día",
+  "0c581a229e4b9f18": "Tokens procesados por día",
   "6ae2efb2b48d3ff6": [
     "Contado una sola vez entre los entornos que comparten un directorio de transcripciones:",
     " ",
@@ -13579,6 +13597,8 @@
   "85003b82bafd73a6": ["Comprobado hace ", ["age"]],
   "921e608e5fef7ef6": "Error",
   "969c6dfdfacd5f51": "Requiere atención",
+  "146520b52fc8d0d7": "Sin datos",
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "0e36da0aa64af528": [["balance"], " créditos"],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "cdbc2b213394df54": [["requests"], " solicitudes · ", ["failures"], " fallidas"],

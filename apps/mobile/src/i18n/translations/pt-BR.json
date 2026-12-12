@@ -12314,6 +12314,7 @@
   "195408eb265c7db4": "Fechar arquivos",
   "5f0a36b3db7db055": "Abrir arquivos",
   "e24e37b097fc521a": ["Abrir no ", ["editor"]],
+  "85cec19205032d9a": "Uso",
   "0636e402567fc201": "Mover para uma frente…",
   "0470729a34dd357e": [
     "Usando ",
@@ -13063,7 +13064,7 @@
     " ",
     "restante"
   ],
-  "5e11ff0d5ef8c6e4": "As barras mostram o que resta.",
+  "a3f556a219ed3c53": "As porcentagens indicam o uso de cada conta. As barras mostram quanto resta.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -13155,13 +13156,9 @@
   "76e9afff0ee7238b": "Atualizando uso…",
   "ce252445ae0cc578": "Uso atualizado",
   "a271445be61b4592": "Filtrar ambientes do uso",
-  "85cec19205032d9a": "Uso",
+  "8a34e6f68c332c58": "Nenhum provedor",
   "7c77c69eb7aa0d05": "Conecte um ambiente para ver o uso.",
   "9f69134e21a5865e": "Selecione um ambiente para ver o uso.",
-  "f1c45cccbcfd7a51": "Custo por hora",
-  "68fe54fc4a6d82fb": "Tokens processados por hora",
-  "49d64133cd934a93": "Custo por dia",
-  "0c581a229e4b9f18": "Tokens processados por dia",
   "7b93ae1a94cbf801": "Custo bruto de tokens",
   "1970dd579f8318a4": "Tokens processados",
   "5adf08393a398d50": "* se cobrado pela taxa cheia da API",
@@ -13225,6 +13222,24 @@
   "3c3cbf29e6cffcaa": "Por velocidade",
   "482bf515e244b65c": [["cost"], " de adicional"],
   "6c9aa89730dc32f3": "Por modelo",
+  "4a18e3d53d2836f1": "Por hora",
+  "9bad67e184936fd6": "Por dia",
+  "f22f04439026c7a9": "Tokens",
+  "d57eef71f53204b9": "Custo",
+  "2f3938b87c64406c": "Sem preço",
+  "ccc3d1ee721610e0": "Por 1M de tokens",
+  "d2ab31a194e6bdba": "Acerto de cache",
+  "aba7794d3615402e": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["tokens"], " token não tem preço conhecido"],
+        "other": [["tokens"], " tokens não têm preço conhecido"]
+      }
+    ]
+  ],
+  "9be2f7b6831b596e": "Tokens por tipo",
   "fa9f7f538b97854d": [["share"], " dos tokens · sem taxas conhecidas"],
   "cf2ff8847f78cd79": [
     "sem taxas conhecidas · ",
@@ -13239,7 +13254,10 @@
       }
     ]
   ],
-  "2f3938b87c64406c": "Sem preço",
+  "f1c45cccbcfd7a51": "Custo por hora",
+  "68fe54fc4a6d82fb": "Tokens processados por hora",
+  "49d64133cd934a93": "Custo por dia",
+  "0c581a229e4b9f18": "Tokens processados por dia",
   "6ae2efb2b48d3ff6": [
     "Contado uma vez entre ambientes que compartilham um diretório de transcrições:",
     " ",
@@ -13569,6 +13587,8 @@
   "85003b82bafd73a6": ["Verificado há ", ["age"]],
   "921e608e5fef7ef6": "Erro",
   "969c6dfdfacd5f51": "Requer atenção",
+  "146520b52fc8d0d7": "Sem leitura",
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "0e36da0aa64af528": [["balance"], " créditos"],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "cdbc2b213394df54": [["requests"], " solicitações · ", ["failures"], " falhas"],

@@ -71,6 +71,25 @@ function seededDraft(
   return seedUserInputDraftAnswers([question], drafts ?? {})[question.id];
 }
 
+/** A recording can finish after navigation, an answer on another device or a permission change. */
+export function readQuestionAnswer(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  requestId: RuntimeRequestId,
+  questionId: string,
+): string | null {
+  if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return null;
+  const request = appAtomRegistry
+    .get(environmentThreadDetails.pendingRequestsAtom({ environmentId, threadId }))
+    ?.userInputs.find((entry) => entry.requestId === requestId);
+  if (!request || request.responseCapability === "not_resumable") return null;
+  const question = request.questions.find((entry) => entry.id === questionId);
+  if (!question || question.allowCustomAnswer === false) return null;
+  const key = userInputDraftKey(environmentId, threadId, requestId);
+  const drafts = appAtomRegistry.get(userInputDraftsByRequestKeyAtom)[key];
+  return seededDraft(drafts, question)?.customAnswer ?? "";
+}
+
 function setUserInputDraftOption(
   requestKey: string,
   question: ThreadUserInputQuestion,

@@ -99,7 +99,7 @@ export function sectionColumns(lines: readonly (readonly LabelledWindow[])[]) {
       minutes.set(label, window.windowDurationMins ?? KIND_MINUTES[window.kind]);
     }
   }
-  return [...minutes].toSorted((a, b) => a[1] - b[1]).map(([label]) => label);
+  return [...minutes].sort((a, b) => a[1] - b[1]).map(([label]) => label);
 }
 
 /**
@@ -114,9 +114,9 @@ export function decidingWindow(windows: readonly ServerProviderUsageWindow[]) {
   if (spent.length > 0) {
     const resetAt = (window: ServerProviderUsageWindow) =>
       window.resetsAt ? Date.parse(window.resetsAt) : Number.POSITIVE_INFINITY;
-    return { window: spent.toSorted((a, b) => resetAt(b) - resetAt(a))[0]!, blocked: true };
+    return { window: spent.sort((a, b) => resetAt(b) - resetAt(a))[0]!, blocked: true };
   }
-  const window = windows.toSorted((a, b) => b.usedPercent - a.usedPercent)[0];
+  const window = [...windows].sort((a, b) => b.usedPercent - a.usedPercent)[0];
   return window ? { window, blocked: false } : null;
 }
 

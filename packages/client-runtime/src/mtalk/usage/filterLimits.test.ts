@@ -2,9 +2,10 @@ import { expect, it } from "vite-plus/test";
 import {
   UsageLimitSourceId,
   ProviderDriverKind,
+  ProviderInstanceId,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
-import { filterUsageSource } from "./filterLimits";
+import { filterUsageSource } from "./filterLimits.ts";
 const limits = { checkedAt: "2026-12-04T00:00:00.000Z", windows: [] };
 const base: UsageLimitSourceSnapshot = {
   id: UsageLimitSourceId.make("test"),
@@ -51,4 +52,15 @@ it("hides own agy and off/error hub rows as well as readable accounts, without h
       new Set(["claudeAgent"]),
     ),
   ).toBeNull();
+});
+
+it("hides only HTTP quotas tied to a filtered provider instance", () => {
+  const codex = ProviderInstanceId.make("work-codex");
+  const quota = { id: "codex", label: "Work", providerInstanceId: codex, windows: [] };
+  const unbound = { id: "other", label: "Other", windows: [] };
+  const source = { ...base, kind: "http" as const, quotaAccounts: [quota, unbound] };
+  const hidden = new Set(["codex"]);
+  const providers = [{ instanceId: codex, driver: ProviderDriverKind.make("codex") }];
+  expect(filterUsageSource(source, hidden, providers)?.quotaAccounts).toEqual([unbound]);
+  expect(filterUsageSource({ ...source, quotaAccounts: [quota] }, hidden, providers)).toBeNull();
 });

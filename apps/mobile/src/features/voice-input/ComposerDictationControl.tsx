@@ -535,17 +535,19 @@ export function ComposerDictationStartAction({
   readonly ref?: Ref<ViewInstance>;
   readonly size?: "regular" | "large";
   readonly state: VoiceInputState;
+  readonly targetLabel?: string;
   readonly disabled?: boolean;
   readonly onStart: () => void;
   readonly onCancel: () => void;
 }) {
   const gt = useGT();
   const openSettings = props.state.phase === "error" && props.state.errorAction === "settings";
+  const label = openSettings ? gt`Open microphone settings` : gt`Start dictation`;
   return (
     <VoiceActionButton
       ref={ref}
       size={props.size}
-      accessibilityLabel={openSettings ? gt`Open microphone settings` : gt`Start dictation`}
+      accessibilityLabel={props.targetLabel ? `${label}, ${props.targetLabel}` : label}
       disabled={props.disabled}
       icon="mic"
       onPress={

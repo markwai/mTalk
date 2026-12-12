@@ -12104,6 +12104,7 @@
   "195408eb265c7db4": "Close files",
   "5f0a36b3db7db055": "Open files",
   "e24e37b097fc521a": ["Open in ", ["editor"]],
+  "85cec19205032d9a": "Usage",
   "0636e402567fc201": "Move to workstream…",
   "0470729a34dd357e": [
     "Using ",
@@ -12847,7 +12848,7 @@
     " ",
     "left"
   ],
-  "5e11ff0d5ef8c6e4": "Bars show what is left.",
+  "a3f556a219ed3c53": "Account percentages show usage. Bars show what is left.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -12939,13 +12940,9 @@
   "76e9afff0ee7238b": "Updating usage…",
   "ce252445ae0cc578": "Usage up to date",
   "a271445be61b4592": "Filter usage environments",
-  "85cec19205032d9a": "Usage",
+  "8a34e6f68c332c58": "No providers",
   "7c77c69eb7aa0d05": "Connect an environment to see usage.",
   "9f69134e21a5865e": "Select an environment to see usage.",
-  "f1c45cccbcfd7a51": "Hourly cost",
-  "68fe54fc4a6d82fb": "Hourly processed tokens",
-  "49d64133cd934a93": "Daily cost",
-  "0c581a229e4b9f18": "Daily processed tokens",
   "7b93ae1a94cbf801": "Raw token cost",
   "1970dd579f8318a4": "Processed tokens",
   "5adf08393a398d50": "* if billed at full API rate",
@@ -13009,6 +13006,24 @@
   "3c3cbf29e6cffcaa": "By speed",
   "482bf515e244b65c": [["cost"], " premium"],
   "6c9aa89730dc32f3": "By model",
+  "4a18e3d53d2836f1": "By hour",
+  "9bad67e184936fd6": "By day",
+  "f22f04439026c7a9": "Tokens",
+  "d57eef71f53204b9": "Cost",
+  "2f3938b87c64406c": "Unpriced",
+  "ccc3d1ee721610e0": "Per 1M tokens",
+  "d2ab31a194e6bdba": "Cache hit",
+  "aba7794d3615402e": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["tokens"], " token has no known price"],
+        "other": [["tokens"], " tokens have no known price"]
+      }
+    ]
+  ],
+  "9be2f7b6831b596e": "Tokens by type",
   "fa9f7f538b97854d": [["share"], " of tokens · no known rates"],
   "cf2ff8847f78cd79": [
     "no known rates · ",
@@ -13023,7 +13038,10 @@
       }
     ]
   ],
-  "2f3938b87c64406c": "Unpriced",
+  "f1c45cccbcfd7a51": "Hourly cost",
+  "68fe54fc4a6d82fb": "Hourly processed tokens",
+  "49d64133cd934a93": "Daily cost",
+  "0c581a229e4b9f18": "Daily processed tokens",
   "6ae2efb2b48d3ff6": [
     "Counted once across environments sharing a transcript directory:",
     " ",
@@ -13347,6 +13365,8 @@
   "85003b82bafd73a6": ["Checked ", ["age"], " ago"],
   "921e608e5fef7ef6": "Error",
   "969c6dfdfacd5f51": "Needs attention",
+  "146520b52fc8d0d7": "No reading",
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% used"],
   "0e36da0aa64af528": [["balance"], " credits"],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "cdbc2b213394df54": [["requests"], " requests · ", ["failures"], " failed"],

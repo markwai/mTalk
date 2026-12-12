@@ -1,4 +1,4 @@
-import { ReadAloudSettings } from "@t3tools/contracts";
+import { ReadAloudSettings, UsageProviderKind } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -57,6 +57,12 @@ export const IssueSavedView = Schema.Struct({
 export type IssueSavedView = typeof IssueSavedView.Type;
 const isIssueSavedView = Schema.is(IssueSavedView);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
+
+const UsagePreferences = Schema.Struct({
+  windowDays: Schema.optional(Schema.Literals([1, 7, 30, 90])),
+  hiddenProviders: Schema.optional(Schema.Array(UsageProviderKind)),
+});
+const isUsagePreferences = Schema.is(UsagePreferences);
 
 const ThreadListFilters = Schema.Struct({
   environmentId: Schema.NullOr(EnvironmentId),
@@ -204,6 +210,7 @@ export interface Preferences {
   readonly threadListSnoozedShelfExpanded?: boolean;
   readonly threadListWorkingShelfExpanded?: boolean;
   readonly threadListCollapsedProjectFolders?: readonly string[];
+  readonly usage?: typeof UsagePreferences.Type;
   readonly threadListFilters?: ThreadListFilters;
   readonly threadSearchHistory?: ReadonlyArray<string>;
   readonly pullRequestListFilters?: PullRequestListPreferences;
@@ -314,6 +321,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListSnoozedShelfExpanded?: boolean;
     threadListWorkingShelfExpanded?: boolean;
     threadListCollapsedProjectFolders?: readonly string[];
+    usage?: typeof UsagePreferences.Type;
     threadListFilters?: ThreadListFilters;
     threadSearchHistory?: ReadonlyArray<string>;
     pullRequestListFilters?: PullRequestListPreferences;
@@ -557,6 +565,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
       ),
     ];
   }
+  if (isUsagePreferences(parsed.usage)) preferences.usage = parsed.usage;
   if (isThreadListFilters(parsed.threadListFilters)) {
     preferences.threadListFilters = parsed.threadListFilters;
   }

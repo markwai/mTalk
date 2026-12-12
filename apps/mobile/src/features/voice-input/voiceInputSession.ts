@@ -127,7 +127,8 @@ export class VoiceInputSession {
   }
 
   retry(): Promise<void> {
-    return this.target ? this.start(this.target) : Promise.resolve();
+    // Retry keeps the original selection, so keep the matching text snapshot too.
+    return this.target ? this.controller.start() : Promise.resolve();
   }
 
   start(target: VoiceInputTarget): Promise<void> {

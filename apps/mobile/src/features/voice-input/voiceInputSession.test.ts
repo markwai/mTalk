@@ -181,6 +181,33 @@ describe("global voice input", () => {
     },
   );
 
+  it("does not retry an old selection against a newly edited answer", async () => {
+    const { session, prepare, recorder } = createSession();
+    let text = "Hello world";
+    const commit = vi.fn();
+    prepare.mockResolvedValueOnce({ locale: "en-US", transcribe: async () => "" });
+    await session.start(
+      createVoiceInputTarget("question", () => text, commit, { start: 0, end: 5 }),
+    );
+    await session.controller.stop();
+    expect(session.controller.currentState.phase).toBe("error");
+
+    text = "Do not replace this";
+    await session.retry();
+    await session.controller.stop();
+    expect(commit).not.toHaveBeenCalled();
+    expect(recorder.record).toHaveBeenCalledOnce();
+
+    await session.start(
+      createVoiceInputTarget("question", () => text, commit, {
+        start: text.length,
+        end: text.length,
+      }),
+    );
+    await session.controller.stop();
+    expect(commit).toHaveBeenCalledWith("Do not replace this spoken text", { start: 31, end: 31 });
+  });
+
   it("finishes the original draft at the recording limit while it is off screen", async () => {
     const { session, recorder } = createSession();
     const commit = vi.fn();

@@ -34,6 +34,21 @@ usage-polling and fleet PRs/issues and recent Discussions. No fleet-usage gather
 - Antigravity limits: #43788 reads `agy -p /usage` a different way; #46232, #48595 open.
 - New places that will show limits: #45119 (sidebar preview), #45914 (Codex limits in Providers).
 
+## Mobile Usage
+
+From a thread, open **… → Usage** to see the same account order, quota percentages and reset
+countdowns as the desktop sidebar. Expand a row for individual reset times, stale readings and
+account actions. The provider filter applies to Limits, Cost and Tokens alongside the environment
+selection. The device remembers providers and the time window. On Cost or Tokens, expand a model
+for its trend and rates or switch to the hourly (24h) or daily breakdown.
+
+Upstream [#40241](https://github.com/pingdotgg/t3code/issues/40241),
+[#44073](https://github.com/pingdotgg/t3code/discussions/44073) and
+[#49622](https://github.com/pingdotgg/t3code/discussions/49622) cover related Usage requests.
+The pooled mobile charts in [#54133](https://github.com/pingdotgg/t3code/pull/54133) serve a
+different purpose from the account rows. Keep those rows tied to the fleet host, with the same
+window selection and filtering rules as desktop.
+
 ## Account ordering
 
 Usage → Limits and the thread details Usage card share one display sort on web, desktop and mobile.

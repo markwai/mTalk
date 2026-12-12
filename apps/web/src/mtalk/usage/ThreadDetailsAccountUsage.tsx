@@ -37,7 +37,7 @@ import {
   sectionColumns,
   usageTone,
   type WindowGroup,
-} from "./threadDetailsAccountUsage.logic";
+} from "@t3tools/client-runtime/mtalk/usage/compactWindows";
 
 const DRIVERS = ["claudeAgent", "codex", "antigravity"] as const;
 const COLLAPSED_KEY = "mtalk:thread-details-usage-collapsed";

@@ -1,10 +1,11 @@
+import { selectUsageLimits } from "@t3tools/client-runtime/mtalk/usage/filterLimits";
 import { isUsageCardDriver } from "@t3tools/client-runtime/mtalk/usage/rows";
 import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
 import { UsageHostNotice } from "../../mtalk/usage/UsageHostNotice";
 import { UsageAccountRows } from "../../mtalk/usage/AccountRows";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, type UsageProviderKind } from "@t3tools/contracts";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
@@ -450,22 +451,24 @@ export function UsageLimitsSection({
   now,
   failedLabels,
   selectedEnvironmentIds,
+  hiddenProviders,
   wide = false,
 }: {
   readonly now: number;
   readonly failedLabels: readonly string[];
   readonly selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
+  readonly hiddenProviders: ReadonlySet<UsageProviderKind>;
   readonly wide?: boolean;
 }) {
   const presentations = useAtomValueWhileVisible(
     environmentPresentations.presentationsWithProvidersAtom,
     use(NativeWorkspaceTabActivityContext)?.active ?? true,
   );
-  const hostView = selectUsageHost(presentations, selectedEnvironmentIds !== null);
-  const selected =
-    selectedEnvironmentIds === null
-      ? hostView.presentations
-      : new Map([...hostView.presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
+  const { hostView, selected } = selectUsageLimits(
+    presentations,
+    selectedEnvironmentIds,
+    hiddenProviders,
+  );
   const pools = collectLimitPools(collectLimitAccounts(selected), now);
   const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
@@ -477,7 +480,7 @@ export function UsageLimitsSection({
     <View className="gap-6">
       <UsageHostNotice choice={hostView.choice} reason={hostView.reason} />
       <Text className="text-xs text-foreground-muted">
-        <T>Bars show what is left.</T>
+        <T>Account percentages show usage. Bars show what is left.</T>
       </Text>
       <UsageAccountRows presentations={selected} now={now} wide={wide} />
       {pools.length === 0 &&

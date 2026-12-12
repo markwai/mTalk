@@ -233,3 +233,16 @@ Built 2026-12-04. Every "this build" row in §6 is implemented; rows that need a
 - A memory warning during a recording unloads the model, which then loads again at ✓ (A22 says "once no dictation is using it").
 - `i18n:check` and `knip:check` already failed before this change (catalog keys for strings renamed to mTalk no longer match their hashes). This change adds only its own keys, translated in every catalog.
 - Live words while speaking (A13), English-only v2 (A34), and a button that opens Settings → Voice from the error (B9).
+
+## Dictating model answers
+
+Each editable question uses the transcription method selected in **Settings → Voice**. Tap its
+microphone and finish to insert text into that draft, or cancel to keep it intact. Review the
+answers before submitting. Choice-only questions have no microphone. A late result needs the
+same pending request, question, unchanged text and permission to respond.
+
+Upstream [#51363](https://github.com/pingdotgg/t3code/issues/51363) and
+[#38678](https://github.com/pingdotgg/t3code/discussions/38678) describe the need.
+[#42132](https://github.com/pingdotgg/t3code/pull/42132) provides floating recording controls
+when the editor is hidden. The mobile question uses that session with a separate draft per question,
+as in the web flow in [#52134](https://github.com/pingdotgg/t3code/pull/52134).

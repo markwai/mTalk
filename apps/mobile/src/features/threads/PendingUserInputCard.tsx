@@ -1,4 +1,14 @@
 import { Button } from "../../components/ui/Button";
+import { questionAttachmentDraftKey } from "../../state/question-attachments";
+import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
+import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import {
+  ComposerDictationCancelAction,
+  ComposerDictationError,
+  ComposerDictationPrimaryAction,
+  ComposerDictationStatus,
+  useDictationAccessibilityFocus,
+} from "../voice-input/ComposerDictationControl";
 import { QuestionAttachments } from "./QuestionAttachments";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
@@ -7,9 +17,9 @@ import {
   textDirection,
   type TextDirection,
 } from "@t3tools/shared/textDirection";
-import { useNavigation } from "@react-navigation/native";
-import { Plural, T, useGT, Var, plural, part } from "gt-react-native";
-import { useRef } from "react";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
+import { Plural, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { Platform, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -123,6 +133,38 @@ function QuestionText(props: {
 
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
+  const voice = useGlobalVoiceInput();
+  const messages = useMessages();
+  const ownerKey = (id: string) =>
+    questionAttachmentDraftKey(
+      props.environmentId,
+      props.threadId,
+      props.pendingUserInput.requestId,
+      id,
+    );
+  const owningQuestion = props.pendingUserInput.questions.find(
+    (question) => voice.ownerKey === ownerKey(question.id),
+  );
+  const dictating = owningQuestion !== undefined && voice.isBusy;
+  const { startRef, finishRef, focusStart, focusFinish } = useDictationAccessibilityFocus();
+  const isFocused = useIsFocused();
+  const wasDictating = useRef(false);
+  const moveVoiceFocus = useEffectEvent(() => {
+    if (!isFocused || props.collapsed) return;
+    if (dictating) focusFinish();
+    else focusStart();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- move native screen reader focus between the question mic and the fixed recording controls
+  useEffect(() => {
+    if (wasDictating.current === dictating) return;
+    wasDictating.current = dictating;
+    moveVoiceFocus();
+  }, [dictating]);
+  const presentation = resolveVoiceComposerPresentation(
+    voice.state,
+    voice.elapsedSeconds,
+    messages,
+  );
   const questionCount = props.pendingUserInput.questions.length;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
   const isResponding = props.respondingUserInputId === props.pendingUserInput.requestId;
@@ -285,6 +327,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         ) : null}
         {props.pendingUserInput.questions.map((question) => {
           const draft = props.drafts[question.id];
+          const optionDisabled = responseDisabled || (dictating && owningQuestion === question);
           return (
             <View key={question.id} className="gap-2 pt-1">
               <Text
@@ -311,8 +354,8 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                     <View key={optionValue} className="gap-1.5">
                       <Pressable
                         accessibilityRole={question.multiSelect ? "checkbox" : "radio"}
-                        accessibilityState={{ checked: selected, disabled: responseDisabled }}
-                        disabled={responseDisabled}
+                        accessibilityState={{ checked: selected, disabled: optionDisabled }}
+                        disabled={optionDisabled}
                         className={cn(
                           "min-h-12 w-full rounded-2xl border px-3.5 py-3",
                           selected ? "border-primary bg-primary/10" : "border-border bg-input",
@@ -363,7 +406,11 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               </View>
               {question.allowCustomAnswer !== false ? (
                 <QuestionAttachments
-                  key={`${props.pendingUserInput.requestId}:${question.id}`}
+                  key={ownerKey(question.id)}
+                  ownerKey={ownerKey(question.id)}
+                  micRef={owningQuestion === question ? startRef : undefined}
+                  collapsed={props.collapsed}
+                  canDictate={props.canOperateThread && !responseDisabled}
                   requestId={props.pendingUserInput.requestId}
                   question={question}
                   questions={props.pendingUserInput.questions}
@@ -379,18 +426,48 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           );
         })}
       </ScrollView>
-      <Button
-        label={gt`Submit answers`}
-        fullWidth
-        tone={props.answers ? "primary" : "secondary"}
-        disabled={!props.canOperateThread || responseDisabled || props.answers === null}
-        onPress={() => void props.onSubmit()}
-      />
+      {owningQuestion && voice.state.phase === "error" ? (
+        <ComposerDictationError error={voice.state.error} onDismiss={voice.cancel} />
+      ) : null}
+      {dictating ? (
+        <View>
+          {questionCount > 1 ? (
+            <Text className="text-center text-xs text-foreground-muted" numberOfLines={1}>
+              {voice.label}
+            </Text>
+          ) : null}
+          <View className="h-11 flex-row items-center">
+            <ComposerDictationCancelAction presentation={presentation} onCancel={voice.cancel} />
+            <ComposerDictationStatus
+              audioLevels={voice.audioLevels}
+              elapsedSeconds={voice.elapsedSeconds}
+              phase={voice.state.phase}
+              presentation={presentation}
+            />
+            <ComposerDictationPrimaryAction
+              ref={finishRef}
+              state={voice.state}
+              presentation={presentation}
+              onStart={() => void voice.session.retry()}
+              onConfirm={voice.stop}
+              onCancel={voice.cancel}
+            />
+          </View>
+        </View>
+      ) : (
+        <Button
+          label={gt`Submit answers`}
+          fullWidth
+          tone={props.answers ? "primary" : "secondary"}
+          disabled={!props.canOperateThread || responseDisabled || props.answers === null}
+          onPress={() => void props.onSubmit()}
+        />
+      )}
       {props.pendingUserInput.dismissible ? (
         <Button
           label={gt`Dismiss without answering`}
           tone="text"
-          disabled={isResponding}
+          disabled={isResponding || dictating}
           onPress={() => void props.onDismiss()}
         />
       ) : null}

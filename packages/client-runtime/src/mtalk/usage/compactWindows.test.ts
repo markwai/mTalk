@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -6,7 +7,7 @@ import {
   decidingWindow,
   labelWindows,
   sectionColumns,
-} from "./threadDetailsAccountUsage.logic";
+} from "./compactWindows.ts";
 
 const window = (
   label: string,
@@ -52,7 +53,7 @@ it("counts down like the sidebar", () => {
   const now = Date.parse("2026-12-08T12:00:00Z");
   const at = (minutes: number) => ({
     ...window("Session", "session"),
-    resetsAt: new Date(now + minutes * 60_000).toISOString(),
+    resetsAt: DateTime.formatIso(DateTime.makeUnsafe(now + minutes * 60_000)),
   });
   expect(compactCountdown(at(36), now)).toBe("36m");
   expect(compactCountdown(at(125), now)).toBe("2h05");
@@ -72,7 +73,7 @@ it("shows when a used-up line serves again, else its busiest window", () => {
   const at = (label: string, usedPercent: number, hours: number) => ({
     ...window(label, "weekly"),
     usedPercent,
-    resetsAt: new Date(Date.UTC(2026, 11, 8, hours)).toISOString(),
+    resetsAt: DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 11, 8, hours))),
   });
   expect(decidingWindow([at("a", 100, 1), at("b", 100, 9), at("c", 40, 2)])).toMatchObject({
     window: { label: "b" },

@@ -69,6 +69,7 @@ const state = vi.hoisted(() => ({
   },
   thread: {
     id: "thread",
+    source: { tags: [] },
     environmentId: "secondary",
     lineage: { rootThreadId: "thread", parentThreadId: null, relationshipToParent: null },
     projectId: "project",
@@ -147,6 +148,10 @@ vi.mock("./queued-run-edit", async () => ({
   startQueuedRunEditSave: () => () => true,
   resolveQueuedEditPayload: () => ({ attachments: [] }),
 }));
+vi.mock("../mtalk/workstreams/state", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return { workstreamsEnabledAtom: Atom.make(true) };
+});
 vi.mock("./preferences", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
   return { mobilePreferencesAtom: Atom.make(AsyncResult.success({})) };
@@ -255,7 +260,7 @@ import { Alert } from "react-native";
 import { useThreadComposerState } from "./use-thread-composer-state";
 import { prepareTurnAttachments } from "../lib/attachmentUpload";
 import * as Effect from "effect/Effect";
-import { useSelectedThreadRequests } from "./use-selected-thread-requests";
+import { readQuestionAnswer, useSelectedThreadRequests } from "./use-selected-thread-requests";
 import { appAtomRegistry } from "./atom-registry";
 import {
   questionAttachmentDraftKey,
@@ -837,6 +842,40 @@ describe("mobile task permissions", () => {
       environmentId: "secondary",
       input: { threadId: "thread", requestId: "approval", decision: "accept" },
     });
+  });
+
+  it("rechecks the original question draft and grant before applying late dictation", () => {
+    const environmentId = EnvironmentId.make("secondary");
+    const threadId = ThreadId.make("thread");
+    const requestId = RuntimeRequestId.make("voice-question");
+    state.grantedEnvironments.add(environmentId);
+    state.pendingRequests = {
+      approvals: [],
+      userInputs: [
+        {
+          requestId,
+          responseCapability: "live",
+          dismissible: false,
+          createdAt: "2026-09-05T00:00:00.000Z",
+          questions: [
+            state.question,
+            { ...state.question, id: "notes", initialAnswer: "Suggested" },
+          ],
+        },
+      ],
+    };
+    const read = () => readQuestionAnswer(environmentId, threadId, requestId, "notes");
+    const requests = useSelectedThreadRequests();
+    expect(read()).toBe("Suggested");
+    requests.onChangeUserInputCustomAnswer(requestId, state.question.id, "Other answer");
+    expect(read()).toBe("Suggested");
+    requests.onChangeUserInputCustomAnswer(requestId, "notes", "Edited");
+    expect(read()).toBe("Edited");
+    state.grantedEnvironments.clear();
+    expect(read()).toBeNull();
+    state.grantedEnvironments.add(environmentId);
+    state.pendingRequests = { approvals: [], userInputs: [] };
+    expect(read()).toBeNull();
   });
 
   it.each([

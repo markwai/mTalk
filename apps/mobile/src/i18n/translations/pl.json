@@ -13374,6 +13374,7 @@
   "195408eb265c7db4": "Zamknij pliki",
   "5f0a36b3db7db055": "Otwórz pliki",
   "e24e37b097fc521a": ["Otwórz w ", ["editor"]],
+  "85cec19205032d9a": "Użycie",
   "0636e402567fc201": "Przenieś do strumienia…",
   "0470729a34dd357e": [
     "Zajmuje ",
@@ -14158,7 +14159,7 @@
     " ",
     "pozostało"
   ],
-  "5e11ff0d5ef8c6e4": "Paski pokazują pozostały limit.",
+  "a3f556a219ed3c53": "Wartości procentowe pokazują zużycie na koncie. Paski pokazują pozostały limit.",
   "ef6f24ec951d5f6b": [
     {
       "i": 1,
@@ -14250,13 +14251,9 @@
   "76e9afff0ee7238b": "Aktualizowanie użycia…",
   "ce252445ae0cc578": "Użycie aktualne",
   "a271445be61b4592": "Filtruj środowiska użycia",
-  "85cec19205032d9a": "Użycie",
+  "8a34e6f68c332c58": "Brak dostawców",
   "7c77c69eb7aa0d05": "Połącz środowisko, aby zobaczyć użycie.",
   "9f69134e21a5865e": "Wybierz środowisko, aby zobaczyć użycie.",
-  "f1c45cccbcfd7a51": "Koszt godzinny",
-  "68fe54fc4a6d82fb": "Przetworzone tokeny godzinne",
-  "49d64133cd934a93": "Koszt dzienny",
-  "0c581a229e4b9f18": "Przetworzone tokeny dzienne",
   "7b93ae1a94cbf801": "Koszt surowych tokenów",
   "1970dd579f8318a4": "Przetworzone tokeny",
   "5adf08393a398d50": "* przy rozliczaniu w pełnej stawce API",
@@ -14315,6 +14312,15 @@
   "3c3cbf29e6cffcaa": "Wg prędkości",
   "482bf515e244b65c": [["cost"], " dopłaty"],
   "6c9aa89730dc32f3": "Wg modelu",
+  "4a18e3d53d2836f1": "Według godziny",
+  "9bad67e184936fd6": "Według dnia",
+  "f22f04439026c7a9": "Tokeny",
+  "d57eef71f53204b9": "Koszt",
+  "2f3938b87c64406c": "Niewycenione",
+  "ccc3d1ee721610e0": "Za 1M tokenów",
+  "d2ab31a194e6bdba": "Trafienie w cache",
+  "aba7794d3615402e": ["Tokeny: ", ["tokens"], " bez znanej ceny"],
+  "9be2f7b6831b596e": "Tokeny według typu",
   "fa9f7f538b97854d": [["share"], " tokenów · brak znanych stawek"],
   "cf2ff8847f78cd79": [
     "brak znanych stawek · ",
@@ -14331,7 +14337,10 @@
       }
     ]
   ],
-  "2f3938b87c64406c": "Niewycenione",
+  "f1c45cccbcfd7a51": "Koszt godzinny",
+  "68fe54fc4a6d82fb": "Przetworzone tokeny godzinne",
+  "49d64133cd934a93": "Koszt dzienny",
+  "0c581a229e4b9f18": "Przetworzone tokeny dzienne",
   "6ae2efb2b48d3ff6": [
     "Liczone raz w środowiskach współdzielących katalog transkrypcji:",
     " ",
@@ -14659,6 +14668,8 @@
   "85003b82bafd73a6": ["Sprawdzono ", ["age"], " temu"],
   "921e608e5fef7ef6": "Błąd",
   "969c6dfdfacd5f51": "Wymaga uwagi",
+  "146520b52fc8d0d7": "Brak odczytu",
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% wykorzystane"],
   "0e36da0aa64af528": [["balance"], " kredytów"],
   "bbad6b4b1e4b0657": "Kept for Fable",
   "cdbc2b213394df54": [["requests"], " żądań · ", ["failures"], " nieudanych"],
