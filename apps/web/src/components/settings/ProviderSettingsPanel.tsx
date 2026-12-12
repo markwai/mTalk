@@ -1146,6 +1146,7 @@ export function EnvironmentProviderSettings({
       </SettingsSection>
 
       <AdvancedSettings
+        preserveContent
         targetIds={[
           searchableSetting("usage-providers").id,
           searchableSetting("text-generators").id,

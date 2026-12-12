@@ -691,7 +691,7 @@ function ManagedCodexSetup({
     <section aria-label={gt`Codex setup`} className="divide-y divide-border/50">
       {accountPicker}
       <SettingsRow
-        title={needsInstall ? gt`Runtime` : gt`ChatGPT account`}
+        title={needsInstall && !needsEnable ? gt`Runtime` : gt`ChatGPT account`}
         description={
           needsEnable ? undefined : needsInstall ? runtimeDescription : accountDescription
         }

@@ -11,12 +11,16 @@ import { useSettingsSearchTargetId } from "./settingsLayout";
  */
 export function AdvancedSettings({
   targetIds,
+  preserveContent = false,
   children,
 }: {
   readonly targetIds: ReadonlyArray<string>;
+  readonly preserveContent?: boolean;
   readonly children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  if (preserveContent && open && !mounted) setMounted(true);
   const searchTargetId = useSettingsSearchTargetId();
   const [seenSearchTargetId, setSeenSearchTargetId] = useState<string | null>(null);
   if (seenSearchTargetId !== searchTargetId) {
@@ -33,7 +37,7 @@ export function AdvancedSettings({
         />
         <T>Advanced</T>
       </CollapsibleTrigger>
-      <CollapsiblePanel>
+      <CollapsiblePanel keepMounted={mounted}>
         <div className="border-t border-border/50 *:not-first:border-t *:not-first:border-border/50 [&_[data-slot=settings-row]]:rounded-none">
           {children}
         </div>
