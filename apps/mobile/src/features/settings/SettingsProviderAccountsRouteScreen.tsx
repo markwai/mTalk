@@ -9,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   isManagedDriverAllowed,
+  defaultInstanceIdForDriver,
   type ProviderAuthResponse,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -106,6 +107,7 @@ function EnvironmentProviders({
   readonly environment: SettingsTarget;
   readonly providers: ReadonlyArray<ServerProvider>;
 }) {
+  const gt = useGT();
   const hubs = (provider: ServerProvider) =>
     environment.serverConfig.mtalkHubAccounts
       ? providerHubSources(
@@ -114,16 +116,27 @@ function EnvironmentProviders({
           environment.serverConfig.settings.usageLimitSources,
         )
       : [];
+  const [showFleet, setShowFleet] = useState(false);
+  const missingCodex = providers.some(
+    (provider) =>
+      provider.driver === "codex" &&
+      provider.instanceId === defaultInstanceIdForDriver(provider.driver) &&
+      needsInstallation(provider),
+  );
   const accounts = providers.filter(
     (provider) =>
       canManageProvider(provider) ||
+      needsInstallation(provider) ||
       (provider.driver !== CLAUDE_DRIVER &&
         !(fleet && provider.driver === "codex") &&
         hubs(provider).length > 0),
   );
   // Claude on an older server has no in-app sign-in; each account is its own instance on a signed-in config folder.
   const claudeAccounts = providers.filter(
-    (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
+    (provider) =>
+      provider.driver === CLAUDE_DRIVER &&
+      !canManageProvider(provider) &&
+      !needsInstallation(provider),
   );
   const canAddClaude = isManagedDriverAllowed(
     environment.serverConfig.managedPolicy,
@@ -140,7 +153,14 @@ function EnvironmentProviders({
           divider={index > 0}
         />
       ))}
-      {fleet ? <CodexFleetAccounts {...fleet} /> : null}
+      {fleet && missingCodex ? (
+        <SettingsActionRow
+          label={gt`CLIProxy Codex accounts`}
+          icon={showFleet ? "chevron.down" : "chevron.right"}
+          onPress={() => setShowFleet(!showFleet)}
+        />
+      ) : null}
+      {fleet && (!missingCodex || showFleet) ? <CodexFleetAccounts {...fleet} /> : null}
       {!fleet && accounts.length === 0 && claudeAccounts.length === 0 ? (
         <Text className="p-4 text-foreground-muted">
           <T>Configure a provider with in-app sign-in in web or desktop Settings.</T>
@@ -177,6 +197,10 @@ function managedProviders(
   );
 }
 
+function needsInstallation(provider: ServerProvider) {
+  return provider.enabled && !provider.installed && provider.setup?.canInstall;
+}
+
 function canManageProvider(provider: ServerProvider) {
   return Boolean(
     provider.setup?.canAuthenticate || (provider.driver === "acpRegistry" && provider.installed),
@@ -202,6 +226,11 @@ function ProviderAccount({
     canManageProvider(provider) ? serverEnvironment.providerAuthState(target) : null,
   );
   const options = { reportFailure: false, reportDefect: false };
+  const install = useEnvironmentQuery(
+    needsInstallation(provider) ? serverEnvironment.providerInstallState(target) : null,
+  );
+  const startInstall = useAtomCommand(serverEnvironment.startProviderInstall, options);
+  const cancelInstall = useAtomCommand(serverEnvironment.cancelProviderInstall, options);
   const start = useAtomCommand(serverEnvironment.startProviderAuth, options);
   const respond = useAtomCommand(serverEnvironment.respondProviderAuth, options);
   const complete = useAtomCommand(serverEnvironment.completeProviderAuth, options);
@@ -308,8 +337,15 @@ function ProviderAccount({
   const usesCredentials =
     provider.driver === "antigravity" &&
     (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
-  const status =
-    active || state?.phase === "failed" || state?.phase === "cancelled"
+  const installation = install.data;
+  const installing =
+    installation?.phase === "downloading" ||
+    installation?.phase === "extracting" ||
+    installation?.phase === "verifying";
+  const offerInstall = needsInstallation(provider) && !active;
+  const status = offerInstall
+    ? (install.error ?? installation?.message ?? (installing ? gt`Installing…` : gt`Not installed`))
+    : active || state?.phase === "failed" || state?.phase === "cancelled"
       ? state.message
       : !provider.enabled
         ? gt`Turned off`
@@ -414,6 +450,23 @@ function ProviderAccount({
     <View className="h-11 w-11 items-center justify-center">
       <AppActivityIndicator colorClassName="accent-icon" />
     </View>
+  ) : offerInstall ? (
+    <ControlPill
+      variant={installing ? "pill" : "primary"}
+      label={install.error ? gt`Retry` : installing ? gt`Cancel` : gt`Install`}
+      accessibilityLabel={
+        install.error ? gt`Retry` : installing ? gt`Cancel installation` : gt`Install ${{ name }}`
+      }
+      disabled={!install.error && (!installation || (installing && !installation.operationId))}
+      onPress={() => {
+        if (install.error) return install.refresh();
+        const operationId = installation?.operationId;
+        if (installing) {
+          if (operationId)
+            void run(() => cancelInstall({ environmentId, input: { instanceId, operationId } }));
+        } else void run(() => startInstall(target));
+      }}
+    />
   ) : needsExternalSetup && provider.setup?.documentationUrl ? (
     <ControlPill
       variant="pill"
@@ -485,7 +538,9 @@ function ProviderAccount({
         <ProviderAccountSummary key={email} name={name} status={status} email={email} />
         {trailing}
       </View>
-      <ProviderHubAccountsRow environment={environment} provider={provider} sources={sources} />
+      {!offerInstall ? (
+        <ProviderHubAccountsRow environment={environment} provider={provider} sources={sources} />
+      ) : null}
       {interaction?.type === "deviceCode" ||
       interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||

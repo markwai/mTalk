@@ -183,6 +183,18 @@ function resetSetup() {
 }
 
 describe("Antigravity setup", () => {
+  it("offers installation before account setup on the selected device", async () => {
+    resetSetup();
+    setup.auth = authState({ phase: "idle", flowId: null, authorizationUrl: null });
+    await using screen = await renderSetup({ provider: { ...provider, installed: false } });
+    expect(screen.occurrences("Account")).toBe(0);
+    await screen.click("Install Antigravity");
+    expect(setup.startInstall).toHaveBeenCalledWith({ environmentId, input: { instanceId } });
+    expect(setup.startAuth).not.toHaveBeenCalled();
+    await screen.rerender(section());
+    expect(screen.button("Sign in")).not.toBeNull();
+  });
+
   it("waits for verified auth after submitting a callback to the selected environment", async () => {
     resetSetup();
     const callbackUrl = "http://127.0.0.1:5555/?state=test-only&code=test-only";

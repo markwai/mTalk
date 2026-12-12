@@ -38,6 +38,7 @@ import {
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
+import { RedactedSensitiveText } from "../../components/settings/RedactedSensitiveText";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import {
@@ -363,9 +364,16 @@ export function HubAccounts({
         </DialogTitle>
         <DialogDescription>
           {intent ? (
-            [intent.name, intent.identity.email, intent.identity.workspaceId]
-              .filter(Boolean)
-              .join(" · ")
+            <span className="flex flex-wrap items-center gap-2">
+              {intent.name}
+              <RedactedSensitiveText
+                value={intent.identity.email}
+                ariaLabel={gt`Toggle account email visibility`}
+                revealTooltip={gt`Click to reveal email`}
+                hideTooltip={gt`Click to hide email`}
+              />
+              {intent.identity.workspaceId}
+            </span>
           ) : (
             <T>Manage the accounts this hub uses for requests.</T>
           )}
@@ -449,7 +457,10 @@ export function HubAccounts({
                   {codexSignInPrompt(signIn.state, m)}
                 </p>
               ) : null}
-              {canManage && !blocked && (!signIn || signIn.canStart) ? (
+              {canManage &&
+              !blocked &&
+              (!provider || !waiting.has(provider)) &&
+              (!signIn || signIn.canStart) ? (
                 <div className="flex flex-wrap gap-2">
                   {addProviders.map((provider) => (
                     <Button
@@ -512,7 +523,7 @@ export function HubAccounts({
                     </div>
                   ))
                 : null}
-              {!intent && !snapshot.accounts.length ? (
+              {!intent && !snapshot.pending.length && !snapshot.accounts.length ? (
                 <p className="text-sm text-muted-foreground">
                   {provider ? (
                     gt`No ${{ provider: hubProviderLabel(provider) }} accounts on this hub yet.`
@@ -521,100 +532,102 @@ export function HubAccounts({
                   )}
                 </p>
               ) : null}
-              {snapshot.accounts.map((account) => (
-                <article
-                  aria-label={hubAccountName(account)}
-                  key={account.id}
-                  className="space-y-2 rounded-xl border p-4"
-                >
-                  <p className="break-words text-sm font-medium">{hubAccountName(account)}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
-                    {!provider && account.state
-                      ? ` · ${gt`Priority ${{ priority: account.state.priority }}`}`
-                      : ""}
-                    {!provider && routingAccountById.get(account.id)
-                      ? ` · ${
-                          routingAccountById.get(account.id)!.matchedTier
-                            ? gt`Tier: ${{ tier: routingAccountById.get(account.id)!.matchedTier! }}`
-                            : gt`Other accounts`
-                        }`
-                      : ""}
-                  </p>
-                  {!provider &&
-                  (routingAccountById.get(account.id)?.keptForFable ||
-                    account.state?.keptForFable) ? (
-                    <p className="text-xs text-warning">
-                      <T>Kept for Fable (non-Fable models route elsewhere)</T>
-                    </p>
-                  ) : null}
-                  {hubCooldownCurrent(account, now) ? (
-                    <p className="text-xs">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</p>
-                  ) : null}
-                  {account.error ? (
-                    <p className="text-xs text-destructive">{account.error}</p>
-                  ) : null}
-                  {!account.configurable ? (
+              {!intent &&
+                !(provider && snapshot.pending.length) &&
+                snapshot.accounts.map((account) => (
+                  <article
+                    aria-label={hubAccountName(account)}
+                    key={account.id}
+                    className="space-y-2 rounded-xl border p-4"
+                  >
+                    <p className="break-words text-sm font-medium">{hubAccountName(account)}</p>
                     <p className="text-xs text-muted-foreground">
-                      {account.readOnly === "config" ? (
-                        <T>Set in hub config</T>
-                      ) : (
-                        <T>Not managed from mTalk</T>
-                      )}
+                      {hubAccountDetails(account)} · {account.disabled ? <T>Off</T> : <T>On</T>}
+                      {!provider && account.state
+                        ? ` · ${gt`Priority ${{ priority: account.state.priority }}`}`
+                        : ""}
+                      {!provider && routingAccountById.get(account.id)
+                        ? ` · ${
+                            routingAccountById.get(account.id)!.matchedTier
+                              ? gt`Tier: ${{ tier: routingAccountById.get(account.id)!.matchedTier! }}`
+                              : gt`Other accounts`
+                          }`
+                        : ""}
                     </p>
-                  ) : !intent && canManage && !blocked ? (
-                    <div className="flex flex-wrap gap-2">
-                      {snapshot.targetedRecovery &&
-                      (account.provider === "claude" || account.provider === "codex") ? (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          disabled={busy || waiting.has(account.provider)}
-                          onClick={() =>
-                            void act({
-                              action: "start",
-                              provider: account.provider === "claude" ? "claude" : "codex",
-                              target: account,
-                            })
-                          }
-                        >
-                          <T>Sign in again</T>
-                        </Button>
-                      ) : null}
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                          account.disabled
-                            ? void accountAction(account, "setDisabled", false)
-                            : setConfirm({ account, removing: false })
-                        }
-                      >
-                        {account.disabled ? <T>Turn on</T> : <T>Turn off</T>}
-                      </Button>
-                      {hubCooldownCurrent(account, now) ? (
+                    {!provider &&
+                    (routingAccountById.get(account.id)?.keptForFable ||
+                      account.state?.keptForFable) ? (
+                      <p className="text-xs text-warning">
+                        <T>Kept for Fable (non-Fable models route elsewhere)</T>
+                      </p>
+                    ) : null}
+                    {hubCooldownCurrent(account, now) ? (
+                      <p className="text-xs">{gt`Cooling down until ${{ time: formatTime(account.cooldownUntil!) }}`}</p>
+                    ) : null}
+                    {account.error ? (
+                      <p className="text-xs text-destructive">{account.error}</p>
+                    ) : null}
+                    {!account.configurable ? (
+                      <p className="text-xs text-muted-foreground">
+                        {account.readOnly === "config" ? (
+                          <T>Set in hub config</T>
+                        ) : (
+                          <T>Not managed from mTalk</T>
+                        )}
+                      </p>
+                    ) : canManage && !blocked ? (
+                      <div className="flex flex-wrap gap-2">
+                        {snapshot.targetedRecovery &&
+                        (account.provider === "claude" || account.provider === "codex") ? (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            disabled={busy || waiting.has(account.provider)}
+                            onClick={() =>
+                              void act({
+                                action: "start",
+                                provider: account.provider === "claude" ? "claude" : "codex",
+                                target: account,
+                              })
+                            }
+                          >
+                            <T>Sign in again</T>
+                          </Button>
+                        ) : null}
                         <Button
                           size="xs"
                           variant="outline"
                           disabled={busy}
-                          onClick={() => void accountAction(account, "clearCooldown")}
+                          onClick={() =>
+                            account.disabled
+                              ? void accountAction(account, "setDisabled", false)
+                              : setConfirm({ account, removing: false })
+                          }
                         >
-                          {hubCooldownLabel(account, formatTime, now, m)}
+                          {account.disabled ? <T>Turn on</T> : <T>Turn off</T>}
                         </Button>
-                      ) : null}
-                      <Button
-                        size="xs"
-                        variant="destructive"
-                        disabled={busy}
-                        onClick={() => setConfirm({ account, removing: true })}
-                      >
-                        <T>Remove</T>
-                      </Button>
-                    </div>
-                  ) : null}
-                </article>
-              ))}
+                        {hubCooldownCurrent(account, now) ? (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void accountAction(account, "clearCooldown")}
+                          >
+                            {hubCooldownLabel(account, formatTime, now, m)}
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="xs"
+                          variant="destructive"
+                          disabled={busy}
+                          onClick={() => setConfirm({ account, removing: true })}
+                        >
+                          <T>Remove</T>
+                        </Button>
+                      </div>
+                    ) : null}
+                  </article>
+                ))}
             </>
           ) : null}
         </div>

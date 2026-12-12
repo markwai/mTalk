@@ -16,13 +16,15 @@ If provider status checks time out on a slower machine, set `T3CODE_CODEX_PROBE_
 ## Use a CLIProxy Codex account on several Macs
 
 1. In mTalk, open **Settings → Providers → Codex** and find **CLIProxy Codex accounts**. Select the Mac that already uses the account. Use **Add hub** on desktop to connect an existing CLIProxyAPI hub. Each Mac keeps its own management key. Adding a hub leaves Codex’s current endpoint unchanged.
-2. Choose **Manage → Add Codex account** to sign in on that hub. If the account is already listed, skip this step. Check the workspace when two accounts use the same email.
+2. Choose **Add account** to sign in. If the Mac has multiple hubs, choose one. On desktop, open **Account options** (•••) to manage a hub or connect another one. If the account is already listed, skip this step. Check the workspace when two accounts use the same email.
 3. Choose **Add to fleet** beside the verified account, select the Macs and hubs that should have it, and save. This requires a private fleet repository. It stores the email, workspace ID when available, and selected Mac and hub IDs. Credentials stay with each hub.
 4. Choose **Sign in** beside a missing Mac. Open or copy the link. If sign-in does not finish automatically, paste the entire final localhost address into that same sign-in panel. Repeat for each missing hub. You can return to **Resume sign-in** until the link expires.
 
-**Off** means the hub already has the login disabled. If you signed into another account, its login stays on that hub and you can retry the missing account. Use **Refresh** to check again after a Mac reconnects. **Edit Macs** changes the selection. Clear every Mac and choose **Remove from fleet** to stop tracking the account while keeping all logins.
+**Off** means the hub already has the login disabled. If you signed into another account, its login stays on that hub and you can retry the missing account. Use **Refresh** in **Account options** on desktop or beside the account list on mobile to check again after a Mac reconnects. **Edit Macs** changes the selection. Clear every Mac and choose **Remove from fleet** to stop tracking the account while keeping all logins.
 
 ## Use multiple accounts
+
+Open **Provider settings** under the selected provider to find paths, launch arguments, environment variables and model preferences. For device-wide hub settings, expand **Advanced** below the provider list.
 
 Configure multiple CLI logins with a **shadow home** so work and personal accounts can continue the same threads:
 

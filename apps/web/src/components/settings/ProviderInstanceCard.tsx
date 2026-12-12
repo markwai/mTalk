@@ -72,7 +72,6 @@ import { UsageAccessReads } from "../usage/UsageAccessReads";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
-import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import {
   type CustomModelSave,
   customModelsKey,
@@ -241,18 +240,15 @@ type ProviderVersionAdvisory = NonNullable<
   ReturnType<typeof getProviderVersionAdvisoryPresentation>
 >;
 
-// The popover and the Status row both offer the same update action, so the
-// label, busy state and progress line live in one place.
 function ProviderVersionUpdateAction(props: {
   readonly advisory: ProviderVersionAdvisory;
   readonly isReinstall: boolean;
   readonly isUpdating: boolean;
   readonly progress: string | null;
   readonly problem: string | null;
-  readonly stretch: boolean;
   readonly onRun: () => void;
 }) {
-  const { advisory, isReinstall, isUpdating, progress, problem, stretch, onRun } = props;
+  const { advisory, isReinstall, isUpdating, progress, problem, onRun } = props;
   const gt = useGT();
   return (
     <>
@@ -260,7 +256,7 @@ function ProviderVersionUpdateAction(props: {
         type="button"
         size="xs"
         variant="outline"
-        className={cn(stretch ? "w-full" : "w-fit")}
+        className="w-full"
         disabled={isUpdating}
         onClick={onRun}
       >
@@ -766,6 +762,7 @@ interface ProviderInstanceCardProps {
   readonly onDelete?: (() => void) | undefined;
   readonly headerAction?: ReactNode | undefined;
   readonly hubAccounts?: ReactNode;
+  readonly prioritizeHub?: boolean;
   readonly setup?: ReactNode;
   readonly runtime?: ReactNode;
   readonly hiddenModels: ReadonlyArray<string>;
@@ -841,6 +838,7 @@ export function ProviderInstanceCard({
   onDelete,
   headerAction,
   hubAccounts,
+  prioritizeHub,
   setup,
   runtime,
   hiddenModels,
@@ -1216,7 +1214,6 @@ export function ProviderInstanceCard({
               isUpdating={isUpdating}
               progress={updateProgress}
               problem={updateProblem}
-              stretch
               onRun={onRunVersionAction}
             />
           ) : null}
@@ -1305,12 +1302,6 @@ export function ProviderInstanceCard({
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
-              {versionLabel ? (
-                <code className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">
-                  {versionLabel}
-                </code>
-              ) : null}
-              {versionAdvisoryNode}
             </span>
             <span className="mt-0.5 flex items-start gap-1.5 text-xs leading-normal text-muted-foreground/80">
               {statusDotNode && !updateProgress ? (
@@ -1401,7 +1392,6 @@ export function ProviderInstanceCard({
     </div>
   );
 
-  // Provider status gets its own row instead of hanging under the name field.
   const statusContent = (
     <>
       <ProviderStatusDiagnostic detail={statusDiagnostic}>
@@ -1417,31 +1407,10 @@ export function ProviderInstanceCard({
           {restartNotice}
         </p>
       ) : null}
-      {(versionAdvisory && onRunVersionAction) || (canShowInlineTerminal && updateCommand) ? (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          {versionAdvisory && onRunVersionAction ? (
-            <ProviderVersionUpdateAction
-              advisory={versionAdvisory}
-              isReinstall={isReinstall}
-              isUpdating={isUpdating}
-              progress={updateProgress}
-              problem={updateProblem}
-              stretch={false}
-              onRun={onRunVersionAction}
-            />
-          ) : null}
-          {canShowInlineTerminal && updateCommand ? (
-            <Button
-              type="button"
-              size="xs"
-              variant="outline"
-              onClick={() => openInlineTerminal(updateCommand)}
-            >
-              <TerminalIcon className="size-3.5" />
-              <T>Run update in terminal</T>
-            </Button>
-          ) : null}
-        </div>
+      {updateProblem ? (
+        <p role="alert" className="text-xs text-warning">
+          {updateProblem}
+        </p>
       ) : null}
       {urlAuthAction && onAcceptUrlAuth ? (
         <div className="grid max-w-xl gap-1.5 pt-1 text-xs">
@@ -1523,24 +1492,68 @@ export function ProviderInstanceCard({
     </Button>
   ) : null;
 
+  const missing = liveProvider?.installed === false;
+  const installer = missing && setup && liveProvider.setup?.canInstall;
+  const showTerminal =
+    activeInlineTerminal !== null ||
+    (!setup && (missing || suggestedTerminalAction.kind !== "shell"));
+  const needsLogin =
+    setup && liveProvider?.auth.status === "unauthenticated" && liveProvider.setup?.canAuthenticate;
+  const showStatus =
+    (!installer &&
+      (missing ||
+        (needsAttention && !needsLogin) ||
+        hasCompatibilityWarning ||
+        (!setup && !prioritizeHub) ||
+        !driverOption)) ||
+    restartNotice ||
+    updateProblem ||
+    urlAuthAction ||
+    activeInlineTerminal;
+  const foldNativeSetup = prioritizeHub && !missing;
   return (
     <>
-      <SettingsSection title={displayName} icon={titleIconNode} headerAction={editorHeaderAction}>
-        <SettingsRow title={gt`Status`} status={statusContent} control={statusTerminalControl}>
-          {activeInlineTerminal !== null && environmentId !== undefined ? (
-            <InlineTerminal
-              key={`${terminalScopeKey}:${activeInlineTerminal.nonce}`}
-              environmentId={environmentId}
-              terminalIdPrefix={`provider-${instance.driver}`}
-              label={gt`${{ provider: displayName }} terminal`}
-              providerInstanceId={liveProvider ? instanceId : undefined}
-              command={activeInlineTerminal.command}
-              className="mb-2 mt-3"
-              onCommandFinished={refreshProviderStatus}
-              onClose={closeInlineTerminal}
-            />
-          ) : null}
-        </SettingsRow>
+      <SettingsSection
+        title={displayName}
+        icon={titleIconNode}
+        headerAction={editorHeaderAction}
+        variant={showStatus || (setup && !foldNativeSetup) ? "grouped" : "plain"}
+      >
+        {showStatus ? (
+          <SettingsRow
+            title={gt`Status`}
+            status={statusContent}
+            control={showTerminal ? statusTerminalControl : null}
+          >
+            {activeInlineTerminal !== null && environmentId !== undefined ? (
+              <InlineTerminal
+                key={`${terminalScopeKey}:${activeInlineTerminal.nonce}`}
+                environmentId={environmentId}
+                terminalIdPrefix={`provider-${instance.driver}`}
+                label={gt`${{ provider: displayName }} terminal`}
+                providerInstanceId={liveProvider ? instanceId : undefined}
+                command={activeInlineTerminal.command}
+                className="mb-2 mt-3"
+                onCommandFinished={refreshProviderStatus}
+                onClose={closeInlineTerminal}
+              />
+            ) : null}
+          </SettingsRow>
+        ) : null}
+        {!foldNativeSetup ? setup : null}
+      </SettingsSection>
+      {!missing ? hubAccounts : null}
+      <FoldedSettingsSection
+        key={terminalScopeKey}
+        id={`provider-instance-${instanceId}-settings`}
+        title={gt`Provider settings`}
+        preserveContent
+      >
+        {missing ? hubAccounts : null}
+        {foldNativeSetup ? setup : null}
+        {!showTerminal && statusTerminalControl ? (
+          <SettingsRow title={gt`Terminal`} control={statusTerminalControl} />
+        ) : null}
         <SettingsRow
           title={gt`Display name`}
           control={
@@ -1584,14 +1597,8 @@ export function ProviderInstanceCard({
             }
           />
         ) : null}
-      </SettingsSection>
-
-      {hubAccounts}
-
-      {setup || environmentFields.length > 0 ? (
-        <SettingsSection title={gt`Setup`}>
-          {setup}
-          {environmentFields.length > 0 ? (
+        {environmentFields.length > 0 ? (
+          <SettingsSection title={gt`Setup`}>
             <div
               inert={readOnly}
               aria-disabled={readOnly || undefined}
@@ -1617,98 +1624,85 @@ export function ProviderInstanceCard({
                 />
               ))}
             </div>
-          ) : null}
-        </SettingsSection>
-      ) : null}
+          </SettingsSection>
+        ) : null}
 
-      {instance.driver === "codex" && readCodexSetupMode(instance.config) === "managed" ? (
-        <div
-          inert={readOnly}
-          aria-disabled={readOnly || undefined}
-          className={readOnly ? "opacity-50 select-none" : undefined}
-        >
-          <FoldedSettingsSection
-            key={instanceId}
-            id={`provider-instance-${instanceId}-runtime`}
+        {runtime ||
+        !driverOption ||
+        deriveProviderSettingsFields(driverOption, undefined, m).length > 0 ? (
+          <SettingsSection
             title={gt`Runtime`}
-            headerPlacement="outside"
+            inert={readOnly}
+            aria-disabled={readOnly || undefined}
+            className={readOnly ? "opacity-50 select-none" : undefined}
           >
             {runtime ?? runtimeFields}
-          </FoldedSettingsSection>
-        </div>
-      ) : !driverOption || deriveProviderSettingsFields(driverOption, undefined, m).length > 0 ? (
+          </SettingsSection>
+        ) : null}
+
         <SettingsSection
-          title={gt`Runtime`}
-          inert={readOnly}
-          aria-disabled={readOnly || undefined}
+          title={gt`Environment`}
+          inert={readOnly || instanceLocks?.wholeEnvironment}
+          aria-disabled={readOnly || instanceLocks?.wholeEnvironment || undefined}
           className={readOnly ? "opacity-50 select-none" : undefined}
         >
-          {runtimeFields}
-        </SettingsSection>
-      ) : null}
-
-      <SettingsSection
-        title={gt`Environment`}
-        inert={readOnly || instanceLocks?.wholeEnvironment}
-        aria-disabled={readOnly || instanceLocks?.wholeEnvironment || undefined}
-        className={readOnly ? "opacity-50 select-none" : undefined}
-      >
-        {instanceLocks?.wholeEnvironment ? (
-          <ManagedNotice>{instanceLocks.reason}</ManagedNotice>
-        ) : null}
-        <div className={instanceLocks?.wholeEnvironment ? "opacity-50" : undefined}>
-          <ProviderEnvironmentSection
-            environment={genericEnvironment}
-            onChange={updateGenericEnvironment}
-            secretSources={secretSources}
-            environmentId={environmentId}
-            managed={
-              instanceLocks && {
-                names: instanceLocks.environmentNames,
-                reason: instanceLocks.reason,
+          {instanceLocks?.wholeEnvironment ? (
+            <ManagedNotice>{instanceLocks.reason}</ManagedNotice>
+          ) : null}
+          <div className={instanceLocks?.wholeEnvironment ? "opacity-50" : undefined}>
+            <ProviderEnvironmentSection
+              environment={genericEnvironment}
+              onChange={updateGenericEnvironment}
+              secretSources={secretSources}
+              environmentId={environmentId}
+              managed={
+                instanceLocks && {
+                  names: instanceLocks.environmentNames,
+                  reason: instanceLocks.reason,
+                }
               }
-            }
-          />
-        </div>
-      </SettingsSection>
-      {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
-        <AcpSessionManagementSection
-          environmentId={environmentId}
-          instanceId={instanceId}
-          provider={liveProvider}
-          projects={acpProjects}
-          readOnly={readOnly}
-        />
-      ) : null}
-
-      {driverOption !== undefined ? (
-        <SettingsSection title={gt`Models`}>
-          <div className="px-3 py-3 sm:px-4">
-            <p className="mb-3 text-xs text-muted-foreground">
-              <T>
-                Model preferences and custom models are saved on the selected environment and shared
-                across connected devices.
-              </T>
-            </p>
-            <ProviderModelsSection
-              canManageCustomModels={!readOnly}
-              canWritePreferences={canWriteSettings}
-              instanceId={instanceId}
-              driverKind={driverKind}
-              models={modelsForDisplay}
-              customModels={customModels}
-              hiddenModels={hiddenModels}
-              favoriteModels={favoriteModels}
-              modelOrder={modelOrder}
-              onChange={updateCustomModels}
-              onHiddenModelsChange={onHiddenModelsChange}
-              onFavoriteModelsChange={onFavoriteModelsChange}
-              onToggleFavorite={onToggleFavorite}
-              onModelOrderChange={onModelOrderChange}
             />
           </div>
         </SettingsSection>
-      ) : null}
+        {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
+          <AcpSessionManagementSection
+            environmentId={environmentId}
+            instanceId={instanceId}
+            provider={liveProvider}
+            projects={acpProjects}
+            readOnly={readOnly}
+          />
+        ) : null}
+
+        {driverOption !== undefined ? (
+          <SettingsSection title={gt`Models`}>
+            <div className="px-3 py-3 sm:px-4">
+              <p className="mb-3 text-xs text-muted-foreground">
+                <T>
+                  Model preferences and custom models are saved on the selected environment and
+                  shared across connected devices.
+                </T>
+              </p>
+              <ProviderModelsSection
+                canManageCustomModels={!readOnly}
+                canWritePreferences={canWriteSettings}
+                instanceId={instanceId}
+                driverKind={driverKind}
+                models={modelsForDisplay}
+                customModels={customModels}
+                hiddenModels={hiddenModels}
+                favoriteModels={favoriteModels}
+                modelOrder={modelOrder}
+                onChange={updateCustomModels}
+                onHiddenModelsChange={onHiddenModelsChange}
+                onFavoriteModelsChange={onFavoriteModelsChange}
+                onToggleFavorite={onToggleFavorite}
+                onModelOrderChange={onModelOrderChange}
+              />
+            </div>
+          </SettingsSection>
+        ) : null}
+      </FoldedSettingsSection>
     </>
   );
 }

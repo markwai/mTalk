@@ -1,3 +1,6 @@
+import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
+import { EllipsisIcon, PlusIcon } from "lucide-react";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../../components/ui/menu";
 import { usageHubOriginsMatch } from "@t3tools/shared/mtalk/usage/sources";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { codexAccountKey, type EnvironmentId } from "@t3tools/contracts";
@@ -28,7 +31,7 @@ import {
 import { useAtomCommand } from "../../state/use-atom-command";
 import { serverEnvironment } from "../../state/server";
 import { codexFleetAtom, usageSourceAtoms } from "./state";
-import { HubAccounts, HubAccountsButton } from "./HubAccounts";
+import { HubAccounts } from "./HubAccounts";
 
 export function CodexFleetAccounts({
   environmentId,
@@ -45,6 +48,8 @@ export function CodexFleetAccounts({
   const refresh = useAtomRefresh(codexFleetAtom(environmentId));
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const manage = useAtomValue(usageSourceAtoms.accountCommand.permissionAtom(environmentId));
+  const command = useAtomCommand(usageSourceAtoms.accountCommand, { reportFailure: false });
+  const [startError, setStartError] = useState<string | null>(null);
   const save = useAtomCommand(usageSourceAtoms.codexFleetSave, { reportFailure: false });
   const [edit, setEdit] = useState<CodexEdit | null>(null);
   const [adding, setAdding] = useState(false);
@@ -78,7 +83,66 @@ export function CodexFleetAccounts({
       className="max-w-full truncate"
     />
   );
-  const { destination } = view;
+  const { destination, origin } = view;
+  const pending = origin.find((hub) =>
+    hub.snapshot?.pending.some((session) => session.provider === "codex"),
+  );
+  const openHub = (hub: (typeof origin)[number]) =>
+    setLogin({ environmentId, sourceId: hub.sourceId, provider: "codex" });
+  const addAccount = async (hub: (typeof origin)[number]) => {
+    if (!hub.manage || !hub.snapshot || busy || pending) return;
+    setStartError(null);
+    setBusy(true);
+    const result = await command({
+      environmentId,
+      input: {
+        action: "start",
+        provider: "codex",
+        sourceId: hub.sourceId,
+        hubRevision: hub.snapshot.hubRevision,
+      },
+    });
+    setBusy(false);
+    if (result._tag === "Success") openHub(hub);
+    else {
+      setStartError(usageCommandError(result, m));
+      refresh();
+    }
+  };
+  const onlyHub = origin.length === 1 ? origin[0] : undefined;
+  const add = !manage ? null : pending ? (
+    <Button size="sm" onClick={() => openHub(pending)}>
+      {gt`Resume sign-in`}
+      <span className="max-w-36 truncate">{pending.hub}</span>
+    </Button>
+  ) : !origin.length ? (
+    <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
+      <T>Add hub</T>
+    </Button>
+  ) : onlyHub ? (
+    <Button size="sm" disabled={busy || !onlyHub.snapshot} onClick={() => void addAccount(onlyHub)}>
+      <PlusIcon />
+      <T>Add account</T>
+    </Button>
+  ) : (
+    <Menu>
+      <MenuTrigger render={<Button size="sm" disabled={busy} />}>
+        <PlusIcon />
+        <T>Add account</T>
+      </MenuTrigger>
+      <MenuPopup align="end">
+        {origin.map((hub) => (
+          <MenuItem
+            key={hub.sourceId}
+            disabled={!hub.snapshot || !hub.manage}
+            onClick={() => void addAccount(hub)}
+          >
+            {hub.hub}
+          </MenuItem>
+        ))}
+      </MenuPopup>
+    </Menu>
+  );
   const rows = codexFleetRows(view);
   const matchingHubs = endpoint
     ? view.origin.filter((hub) => usageHubOriginsMatch(endpoint, hub.url))
@@ -86,44 +150,60 @@ export function CodexFleetAccounts({
   return (
     <SettingsSection
       title={gt`CLIProxy Codex accounts`}
+      description={onlyHub?.hub}
       headerAction={
         <div className="flex items-center gap-1">
-          <Button size="xs" variant="ghost" disabled={view.loading} onClick={refresh}>
-            <T>Refresh</T>
-          </Button>
-          {manage ? (
-            <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
-              <T>Add hub</T>
-            </Button>
-          ) : null}
+          {add}
+          <Menu>
+            <MenuTrigger
+              render={
+                <Button size="icon-sm" variant="ghost-muted" aria-label={gt`Account options`} />
+              }
+            >
+              <EllipsisIcon />
+            </MenuTrigger>
+            <MenuPopup align="end">
+              {origin.map((hub) => (
+                <MenuItem key={hub.sourceId} onClick={() => openHub(hub)}>
+                  <T>Manage</T> · {hub.hub}
+                  {matchingHubs.length === 1 && matchingHubs[0] === hub
+                    ? ` · ${gt`Provider endpoint`}`
+                    : null}
+                </MenuItem>
+              ))}
+              {manage && origin.length ? (
+                <MenuItem onClick={() => setAdding(true)}>
+                  <T>Add hub</T>
+                </MenuItem>
+              ) : null}
+              {origin.length ? <MenuSeparator /> : null}
+              <MenuItem disabled={view.loading} onClick={refresh}>
+                <T>Refresh</T>
+              </MenuItem>
+            </MenuPopup>
+          </Menu>
         </div>
       }
     >
-      {view.origin.map((hub) => (
-        <div
-          key={hub.sourceId}
-          className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
-        >
-          <span className="min-w-0 text-sm wrap-anywhere">
-            {hub.hub}{" "}
-            <span className="text-xs text-muted-foreground">
-              {hub.loading
-                ? gt`Loading…`
-                : !hub.snapshot
-                  ? gt`Unavailable`
-                  : matchingHubs.length === 1 && matchingHubs[0] === hub
-                    ? gt`Provider endpoint`
-                    : null}
-            </span>
-          </span>
-          <HubAccountsButton
-            environmentId={environmentId}
-            sourceId={hub.sourceId}
-            provider="codex"
-            label={gt`Manage`}
-          />
-        </div>
-      ))}
+      {startError ? (
+        <p role="alert" className="px-4 py-2 text-xs text-destructive">
+          {startError}
+        </p>
+      ) : null}
+      {origin.map((hub) =>
+        !hub.snapshot ? (
+          <p role="status" key={hub.sourceId} className="px-4 py-2 text-xs text-muted-foreground">
+            {hub.hub} · {hub.loading ? gt`Loading…` : gt`Unavailable`}
+          </p>
+        ) : null,
+      )}
+      {!view.loading &&
+      !rows.length &&
+      !view.available.length &&
+      origin.length &&
+      origin.every((hub) => hub.snapshot) ? (
+        <p className="px-4 py-3 text-xs text-muted-foreground">{gt`No Codex accounts yet.`}</p>
+      ) : null}
       {!view.origin.length ? (
         <p className="px-4 py-3 text-xs text-muted-foreground">
           <T>Add a CLIProxyAPI hub to manage accounts on this Mac.</T>
@@ -177,11 +257,16 @@ export function CodexFleetAccounts({
                     })
                   }
                 >
-                  {state === "unknown"
-                    ? codexStatusLabel(state, m)
-                    : state === "pending"
-                      ? gt`Resume sign-in`
-                      : gt`Sign in`}
+                  <span>
+                    {state === "unknown"
+                      ? codexStatusLabel(state, m)
+                      : state === "pending"
+                        ? gt`Resume sign-in`
+                        : gt`Sign in`}
+                  </span>
+                  <span className="sr-only">
+                    {name} · {hub.hub}
+                  </span>
                 </Button>
               ) : (
                 <span className={state === "present" ? "text-success" : "text-muted-foreground"}>
@@ -254,7 +339,7 @@ export function CodexFleetAccounts({
                 {edit.change.action === "enroll" ? gt`Add to fleet` : gt`Edit Macs`}
               </DialogTitle>
               <DialogDescription>
-                {edit.identity.email} {edit.identity.workspaceId}
+                {identity(edit.identity.email)} {edit.identity.workspaceId}
               </DialogDescription>
             </DialogHeader>
             <DialogPanel>

@@ -1,6 +1,6 @@
 # Codex accounts across Macs
 
-In Settings → Providers, add a verified Codex account to selected Macs and finish each sign-in from any connected owner device. Each Mac uses its own configured CLIProxyAPI connection, including an existing remote hub. This does not install hubs, rewrite standalone Codex routing, copy credentials, or change Claude and other providers.
+In Settings → Providers, add a verified Codex account to selected Macs and finish each sign-in from any connected owner device. Each Mac uses its own configured CLIProxyAPI connection, including an existing remote hub. This does not install hubs, rewrite standalone Codex routing, copy credentials, or change how other providers route requests.
 
 ## What users will hit
 
@@ -15,8 +15,14 @@ In Settings → Providers, add a verified Codex account to selected Macs and fin
 | B · Sign in                     | Pick a missing Mac, open or copy its fresh link and paste the final localhost address if needed. Repeat from the same page until complete. Resume or cancel pending sessions, reject unrelated callbacks and retry expired ones. | This build | User      | Consequence | One independent authorization per hub.                        |
 | C · Access and sync             | Respect each Mac’s permissions. Keep existing local management usable when fleet sync fails. Reject stale edits, surface a refresh path and preserve concurrent changes.                                                         | This build | Agent     | Consequence | No silent loss or wrong destination.                          |
 
+## Provider setup
+
+Select a provider to see the next action. When its CLI is missing, offer installation where the driver supports it and keep manual setup available. An installed provider shows its account actions. A Codex provider connected to CLIProxyAPI leads with **Add account** and asks for a hub only when there are several. Native sign-in stays separate because changing it can replace the login a running thread uses. Device settings and per-provider configuration are optional. Update commands appear in a popover when an advisory exists.
+
 ## Upstream research
 
 On December 11, 2026, searched open and closed issues, pull requests and discussions for CLIProxyAPI accounts. [Discussion 40982](https://github.com/pingdotgg/t3code/discussions/40982) proposes connecting harnesses to hubs. [PR 10395](https://github.com/pingdotgg/t3code/pull/10395) merged per-hub reset handling. [Issue 20375](https://github.com/pingdotgg/t3code/issues/20375) covered cooldowns. None supplies per-account Mac selection. Reuse mTalk’s hub management and private config instead.
+
+On December 12, 2026, a second search of upstream issues, pull requests and discussions covered setup and account selection. [PR 25524](https://github.com/pingdotgg/t3code/pull/25524) separated the setup flows and [PR 8504](https://github.com/pingdotgg/t3code/pull/8504) cleaned up the provider editor. [Discussion 42728](https://github.com/pingdotgg/t3code/discussions/42728) covers multiple accounts and [discussion 33817](https://github.com/pingdotgg/t3code/discussions/33817) covers identifying the signed-in account. Keep the existing installers and authentication commands. Fold optional fields and retain a compact account summary.
 
 One change directly to main. Verify with isolated clients, simulated GitHub and OAuth network responses, real hub command handling, and targeted permission, identity and concurrency checks.

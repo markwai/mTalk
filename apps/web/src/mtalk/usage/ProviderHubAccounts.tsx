@@ -31,7 +31,7 @@ export function ProviderHubAccounts({
   if (!provider || !configured) return null;
   const sources = providerHubSources(liveProvider, readings ?? [], configured);
   if (!sources.length) return null;
-  if (provider === "codex" && mode === "list")
+  if (mode === "list")
     return (
       <span className="mt-1 block text-xs text-muted-foreground">
         {hubAccountSummary(sources, m)}
@@ -79,18 +79,7 @@ export function ProviderHubAccounts({
             </span>
           </span>
         ));
-        return mode === "list" ? (
-          <span key={source.id} className="mt-1 block text-xs text-muted-foreground">
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span>{summary}</span>
-              {manage ? (
-                <span className="pointer-events-auto relative min-w-0">{manage}</span>
-              ) : null}
-            </span>
-            {error}
-            {rows}
-          </span>
-        ) : (
+        return (
           <SettingsSection
             key={source.id}
             title={sources.length === 1 ? gt`Accounts` : gt`Accounts · ${{ hub: source.label }}`}

@@ -224,8 +224,6 @@ function panel(options?: {
   );
 }
 
-// The section header and the end of the provider list both offer Add provider.
-
 async function setup() {
   await page.viewport(1280, 900);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
@@ -249,6 +247,19 @@ async function setup() {
 }
 
 describe("EnvironmentProviderSettings routing", () => {
+  it("keeps provider fields folded and update actions in the advisory", async () => {
+    await setup();
+    await setProviders([provider()]);
+    await using _screen = await render(panel({ targetInstanceId: codexId }));
+    expect(page.getByText("Display name", { exact: true }).elements()).toHaveLength(0);
+    expect(page.getByRole("button", { name: "Update now" }).elements()).toHaveLength(0);
+    await userEvent.click(page.getByRole("button", { name: /Update available, view details/ }));
+    await expect.element(page.getByRole("button", { name: "Update now" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(page.getByRole("button", { name: "Provider settings", exact: true }));
+    await expect.element(page.getByText("Display name", { exact: true })).toBeVisible();
+  });
+
   it("does not substitute another account when the requested instance was removed", async () => {
     await setup();
     await setProviders([provider()]);

@@ -1,3 +1,5 @@
+import { configuredHubSources } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
+import { AdvancedSettings } from "./AdvancedSettings";
 import { usageSourceAtoms } from "../../mtalk/usage/state";
 import { SettingsGroup } from "./SettingsGroup";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -237,7 +239,7 @@ function providerEnvironmentDetail(
 }
 
 const providerCardHeightClassName =
-  "@min-[48rem]/providers:h-[min(44rem,calc(100dvh-11rem))] @min-[48rem]/providers:min-h-[32rem]";
+  "@min-[48rem]/providers:max-h-[min(44rem,calc(100dvh-11rem))] @min-[48rem]/providers:min-h-[18rem] @min-[48rem]/providers:grid-rows-[minmax(0,1fr)]";
 
 function ProviderSettingsPlaceholder({
   deviceTabs,
@@ -1049,35 +1051,13 @@ export function EnvironmentProviderSettings({
       <SettingsSection
         {...searchableSetting("providers")}
         variant="plain"
-        titleAction={
-          canAddProvider ? (
+        headerAction={
+          // The ghost button's padding would inset its label, so pull the text to the card edge.
+          <div className="-me-2 flex min-w-0 items-center gap-2">
             <SharedTooltipTrigger
               render={
                 <Button
                   size="icon-xs"
-                  variant="ghost-muted"
-                  onClick={() => setIsAddInstanceDialogOpen(true)}
-                  aria-label={gt`Add provider`}
-                >
-                  <PlusIcon />
-                </Button>
-              }
-              label={
-                <>
-                  <T>Add provider</T>
-                </>
-              }
-            />
-          ) : null
-        }
-        headerAction={
-          // The ghost button's padding would inset its label, so pull the text to the card edge.
-          <div className="-me-2 flex min-w-0 items-center gap-2">
-            <ProviderUpdatesAction />
-            <SharedTooltipTrigger
-              render={
-                <Button
-                  size="xs"
                   variant="ghost-muted"
                   disabled={isRefreshingProviders || !canRefreshProviders}
                   aria-busy={isRefreshingProviders}
@@ -1087,18 +1067,15 @@ export function EnvironmentProviderSettings({
                   <span className="sr-only">
                     <T>Refresh provider status</T>
                   </span>
-                  <span className="hidden min-w-0 truncate sm:inline">
-                    {isRefreshingProviders ? (
-                      gt`Refreshing providers`
-                    ) : (
-                      <ProviderLastChecked environmentId={environmentId} />
-                    )}
-                  </span>
                 </Button>
               }
               label={
                 <>
-                  <T>Refresh provider status</T>
+                  {isRefreshingProviders ? (
+                    gt`Refreshing providers`
+                  ) : (
+                    <ProviderLastChecked environmentId={environmentId} />
+                  )}
                 </>
               }
             />
@@ -1147,7 +1124,12 @@ export function EnvironmentProviderSettings({
 
           <div data-provider-detail className="min-w-0 @min-[48rem]/providers:min-h-0">
             {selectedRow ? (
-              <ScrollArea scrollFade chainVerticalScroll className="@min-[48rem]/providers:h-full">
+              <ScrollArea
+                key={selectedRow.instanceId}
+                scrollFade
+                chainVerticalScroll
+                className="@min-[48rem]/providers:h-full"
+              >
                 {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
                 <div className="space-y-6 py-4">
                   {renderProviderInstance(selectedRow, "editor")}
@@ -1164,95 +1146,107 @@ export function EnvironmentProviderSettings({
         </SettingsGroup>
       </SettingsSection>
 
-      <UsageProviderSettings
-        key={environmentId}
-        environmentId={environmentId}
-        environmentLabel={environmentLabel}
-        sources={settings.usageLimitSources}
-        readOnly={readOnly}
-      />
+      <AdvancedSettings
+        targetIds={[
+          searchableSetting("usage-providers").id,
+          searchableSetting("text-generators").id,
+          searchableSetting("provider-health-check-interval").id,
+          searchableSetting("compact-idle-threads").id,
+        ]}
+      >
+        <div className="space-y-6 py-4">
+          <UsageProviderSettings
+            key={environmentId}
+            environmentId={environmentId}
+            environmentLabel={environmentLabel}
+            sources={settings.usageLimitSources}
+            readOnly={readOnly}
+          />
 
-      {/* The server drops text generators under a provider allow-list. */}
-      {managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (
-        <TextGeneratorsSettings
-          key={`text-generators:${environmentId}`}
-          environmentId={environmentId}
-          environmentLabel={environmentLabel}
-          providers={serverProviders}
-          readOnly={readOnly}
-        />
-      ) : null}
+          {/* The server drops text generators under a provider allow-list. */}
+          {managedPolicy?.limits?.providers?.allowedDrivers === undefined ? (
+            <TextGeneratorsSettings
+              key={`text-generators:${environmentId}`}
+              environmentId={environmentId}
+              environmentLabel={environmentLabel}
+              providers={serverProviders}
+              readOnly={readOnly}
+            />
+          ) : null}
 
-      <SettingsSection title={gt`Advanced`}>
-        <SettingsRow
-          id={searchableSetting("provider-health-check-interval").id}
-          title={
-            <span className="inline-flex items-center gap-1.5">
-              {searchableSetting("provider-health-check-interval").title}
-              <PolicyTooltip>
-                {gt`This interval is configured here, then the shared Background activity policy decides whether provider probes may run when the timer fires. Custom intervals appear as Advanced in Maintenance settings.`}
-              </PolicyTooltip>
-            </span>
-          }
-          description={gt`Refresh provider status, versions, and models in the background. Set to 0 to disable.`}
-          resetAction={
-            providerHealthRefreshIntervalSeconds !== defaultProviderHealthRefreshIntervalSeconds ? (
-              <span
-                inert={!canWriteSettings}
-                className={!canWriteSettings ? "opacity-50" : undefined}
-              >
-                <SettingResetButton
-                  ariaLabel={gt`Reset provider health check interval to default`}
-                  onClick={() =>
-                    updateSettings(
-                      backgroundActivityOverrideSettings(
-                        settings.backgroundActivity,
-                        resolvedBackgroundActivity,
-                        { providerHealthRefreshInterval: undefined },
-                      ),
-                    )
-                  }
-                />
-              </span>
-            ) : null
-          }
-          control={
-            <div
-              inert={!canWriteSettings}
-              aria-disabled={!canWriteSettings || undefined}
-              className={cn(
-                "flex shrink-0 items-center gap-2",
-                !canWriteSettings && "opacity-50 select-none",
-              )}
-            >
-              <IntervalSecondsField
-                labels={{
-                  decrease: gt`Decrease provider health check interval`,
-                  input: gt`Provider health check interval in seconds`,
-                  increase: gt`Increase provider health check interval`,
-                }}
-                value={providerHealthRefreshIntervalSeconds}
-                min={0}
-                step={PROVIDER_HEALTH_INTERVAL_STEP_SECONDS}
-                onCommit={(seconds, options) =>
-                  updateSettings(
-                    backgroundActivityOverrideSettings(
-                      settings.backgroundActivity,
-                      resolvedBackgroundActivity,
-                      { providerHealthRefreshInterval: Duration.seconds(seconds) },
-                    ),
-                    options,
-                  )
-                }
-              />
-              <span className="text-xs text-muted-foreground">
-                <T>seconds</T>
-              </span>
-            </div>
-          }
-        />
-        <CompactIdleThreadsRow />
-      </SettingsSection>
+          <SettingsSection title={gt`Maintenance`} headerAction={<ProviderUpdatesAction />}>
+            <SettingsRow
+              id={searchableSetting("provider-health-check-interval").id}
+              title={
+                <span className="inline-flex items-center gap-1.5">
+                  {searchableSetting("provider-health-check-interval").title}
+                  <PolicyTooltip>
+                    {gt`This interval is configured here, then the shared Background activity policy decides whether provider probes may run when the timer fires. Custom intervals appear as Advanced in Maintenance settings.`}
+                  </PolicyTooltip>
+                </span>
+              }
+              description={gt`Refresh provider status, versions, and models in the background. Set to 0 to disable.`}
+              resetAction={
+                providerHealthRefreshIntervalSeconds !==
+                defaultProviderHealthRefreshIntervalSeconds ? (
+                  <span
+                    inert={!canWriteSettings}
+                    className={!canWriteSettings ? "opacity-50" : undefined}
+                  >
+                    <SettingResetButton
+                      ariaLabel={gt`Reset provider health check interval to default`}
+                      onClick={() =>
+                        updateSettings(
+                          backgroundActivityOverrideSettings(
+                            settings.backgroundActivity,
+                            resolvedBackgroundActivity,
+                            { providerHealthRefreshInterval: undefined },
+                          ),
+                        )
+                      }
+                    />
+                  </span>
+                ) : null
+              }
+              control={
+                <div
+                  inert={!canWriteSettings}
+                  aria-disabled={!canWriteSettings || undefined}
+                  className={cn(
+                    "flex shrink-0 items-center gap-2",
+                    !canWriteSettings && "opacity-50 select-none",
+                  )}
+                >
+                  <IntervalSecondsField
+                    labels={{
+                      decrease: gt`Decrease provider health check interval`,
+                      input: gt`Provider health check interval in seconds`,
+                      increase: gt`Increase provider health check interval`,
+                    }}
+                    value={providerHealthRefreshIntervalSeconds}
+                    min={0}
+                    step={PROVIDER_HEALTH_INTERVAL_STEP_SECONDS}
+                    onCommit={(seconds, options) =>
+                      updateSettings(
+                        backgroundActivityOverrideSettings(
+                          settings.backgroundActivity,
+                          resolvedBackgroundActivity,
+                          { providerHealthRefreshInterval: Duration.seconds(seconds) },
+                        ),
+                        options,
+                      )
+                    }
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    <T>seconds</T>
+                  </span>
+                </div>
+              }
+            />
+            <CompactIdleThreadsRow />
+          </SettingsSection>
+        </div>
+      </AdvancedSettings>
 
       {isAddInstanceDialogOpen && !readOnly ? (
         <AddProviderInstanceDialog
@@ -1385,6 +1379,16 @@ function ProviderInstanceRow({
     Boolean(recommendedVersion) &&
     liveProvider.versionAdvisory?.canInstallVersion === true;
 
+  const usesHub = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) =>
+      driver === "codex" &&
+      isDefault &&
+      !!config?.mtalkHubAccounts &&
+      !!liveProvider?.auth.endpoint &&
+      configuredHubSources(config.settings.usageLimitSources, liveProvider.auth.endpoint).length >
+        0,
+  );
   const fleetSupported = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.mtalkCodexFleetAccounts,
@@ -1417,6 +1421,9 @@ function ProviderInstanceRow({
       liveProvider={liveProvider}
       mode={mode}
       hubAccounts={hubAccounts}
+      prioritizeHub={
+        usesHub && fleetSupported === true && canReadFleet && codexSetupMode !== "managed"
+      }
       selected={selected}
       onSelect={mode === "list" ? () => actions.selectInstance(instanceId) : undefined}
       readOnly={readOnly}
@@ -1481,9 +1488,8 @@ function ProviderInstanceRow({
           />
         ) : mode === "editor" &&
           !readOnly &&
-          liveProvider &&
-          (liveProvider.setup?.canAuthenticate ||
-            (liveProvider.driver === "acpRegistry" && liveProvider.installed)) ? (
+          liveProvider?.installed &&
+          (liveProvider.setup?.canAuthenticate || liveProvider.driver === "acpRegistry") ? (
           <ProviderAuthenticationSection
             key={`${environmentId}:${instanceId}`}
             environmentId={environmentId}

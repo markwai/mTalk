@@ -10,29 +10,12 @@ import {
 } from "@t3tools/client-runtime/mtalk/usage/codexFleet";
 import { useGT, useMessages, T } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, View, Switch } from "react-native";
+import { View, Switch } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { HubAccountsButton } from "./HubAccounts";
+import { CodexIdentity, HubAccountsButton } from "./HubAccounts";
 import { codexFleetAtom, usageSourceAtoms } from "./state";
-
-function Identity({ email, workspace }: { email: string; workspace: string | undefined }) {
-  const gt = useGT();
-  const [show, setShow] = useState(false);
-  return (
-    <Pressable
-      className="min-h-11 min-w-0 shrink justify-center"
-      accessibilityRole="button"
-      accessibilityHint={show ? gt`Hides the account email` : gt`Reveals the account email`}
-      onPress={() => setShow(!show)}
-    >
-      <Text className="text-sm text-foreground">
-        {show ? email : "••••••@••••••"} {workspace?.slice(0, 8)}
-      </Text>
-    </Pressable>
-  );
-}
 
 export function CodexFleetAccounts({ view, rows }: CodexFleetPanel) {
   const m = useMessages();
@@ -44,6 +27,9 @@ export function CodexFleetAccounts({ view, rows }: CodexFleetPanel) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const { destination } = view;
+  const pending = view.origin.find((hub) =>
+    hub.snapshot?.pending.some((session) => session.provider === "codex"),
+  );
   const commit = async () => {
     if (!edit || busy) return;
     setBusy(true);
@@ -73,9 +59,7 @@ export function CodexFleetAccounts({ view, rows }: CodexFleetPanel) {
       </View>
       {edit ? (
         <>
-          <Text className="text-sm text-foreground">
-            {edit.identity.email} {edit.identity.workspaceId}
-          </Text>
+          <CodexIdentity email={edit.identity.email} workspace={edit.identity.workspaceId} />
           {targetChoices(view, edit).map(({ target, label, checked, next }) => (
             <View
               key={JSON.stringify(target)}
@@ -137,11 +121,22 @@ export function CodexFleetAccounts({ view, rows }: CodexFleetPanel) {
               <Text className="shrink text-sm text-foreground">
                 {hub.hub} {hub.loading ? gt`Loading…` : !hub.snapshot ? gt`Unavailable` : null}
               </Text>
+              {hub.snapshot && hub.manage && !pending ? (
+                <HubAccountsButton
+                  environmentId={environmentId}
+                  sourceId={hub.sourceId}
+                  provider="codex"
+                  label={gt`Add account`}
+                  startRevision={hub.snapshot.hubRevision}
+                  hubLabel={hub.hub}
+                />
+              ) : null}
               <HubAccountsButton
                 environmentId={environmentId}
                 sourceId={hub.sourceId}
                 provider="codex"
-                label={gt`Manage`}
+                hubLabel={hub.hub}
+                label={pending === hub && hub.manage ? gt`Resume sign-in` : gt`Manage`}
               />
             </View>
           ))}
@@ -160,7 +155,7 @@ export function CodexFleetAccounts({ view, rows }: CodexFleetPanel) {
           {rows.map(({ account, targets }) => (
             <View className="border-t border-border-subtle" key={codexAccountKey(account)}>
               <View className="flex-row flex-wrap items-center justify-between">
-                <Identity email={account.email} workspace={account.workspaceId} />
+                <CodexIdentity email={account.email} workspace={account.workspaceId} />
                 {destination && view.canSave ? (
                   <Button
                     tone="text"
@@ -207,7 +202,7 @@ export function CodexFleetAccounts({ view, rows }: CodexFleetPanel) {
                 className="flex-row flex-wrap items-center justify-between gap-1 border-t border-border-subtle"
               >
                 <View className="min-w-0 shrink">
-                  <Identity email={account.email!} workspace={account.workspaceId} />
+                  <CodexIdentity email={account.email!} workspace={account.workspaceId} />
                   <Text className="text-xs text-foreground-muted">
                     {hub.hub} · {account.disabled ? gt`Off` : destination ? gt`Local only` : gt`On`}
                   </Text>

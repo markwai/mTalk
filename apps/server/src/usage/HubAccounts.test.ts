@@ -293,26 +293,32 @@ it.effect.each(["fleet", "recovery", "claude"] as const)(
   },
 );
 
-it.effect("expires waiting sessions on the Mac even with no client connected", () => {
-  const f = fixture();
-  return Effect.gen(function* () {
-    const { hub, changed } = yield* f.service;
-    const view = yield* hub.list({ sourceId });
-    const source = { sourceId, hubRevision: view.hubRevision };
-    const started = yield* hub.command({ ...source, action: "start", provider: "claude" });
-    yield* TestClock.adjust("5 minutes");
-    yield* TestClock.adjust("2 seconds");
-    yield* Deferred.await(changed);
-    const done = yield* hub.command({
-      ...source,
-      action: "status",
-      sessionId: started.snapshot.pending[0]!.id,
-    });
-    expect(done.message).toBe("The sign-in timed out; start again.");
-    expect(done.snapshot.pending).toHaveLength(0);
-    expect(f.calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
-  }).pipe(Effect.provide(f.layers));
-});
+it.effect.each(["claude", "codex"] as const)(
+  "expires a waiting %s session with no client connected and allows retry",
+  (provider) => {
+    const f = fixture();
+    return Effect.gen(function* () {
+      const { hub, changed } = yield* f.service;
+      const view = yield* hub.list({ sourceId });
+      const source = { sourceId, hubRevision: view.hubRevision };
+      const started = yield* hub.command({ ...source, action: "start", provider });
+      yield* TestClock.adjust("5 minutes");
+      yield* TestClock.adjust("2 seconds");
+      yield* Deferred.await(changed);
+      const done = yield* hub.command({
+        ...source,
+        action: "status",
+        sessionId: started.snapshot.pending[0]!.id,
+      });
+      expect(done.message).toBe("The sign-in timed out; start again.");
+      expect(done.snapshot.pending).toHaveLength(0);
+      expect(f.calls.filter((call) => call.method === "DELETE")).toHaveLength(1);
+      const retry = yield* hub.command({ ...source, action: "start", provider });
+      expect(retry.snapshot.pending).toHaveLength(1);
+      expect(retry.snapshot.pending[0]!.id).not.toBe(started.snapshot.pending[0]!.id);
+    }).pipe(Effect.provide(f.layers));
+  },
+);
 
 it.effect("keeps a sign-in waiting while its hub restarts, then says to start again", () => {
   const f = fixture();
