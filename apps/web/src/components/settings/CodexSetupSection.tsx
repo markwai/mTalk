@@ -33,8 +33,10 @@ import { ChatGptConnectionButton } from "./ChatGptConnectionButton";
 import { ChatGptUsageButton } from "./ChatGptUsageButton";
 import { ChatGptAccountPicker } from "./ChatGptAccountPicker";
 import { Input } from "../ui/input";
+import { PopoverClose } from "../ui/popover";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SettingsRow } from "./settingsLayout";
+import { RuntimePopover } from "./ProviderSetupSection";
 import { AddCodexAccountDialog } from "./AddCodexAccountDialog";
 import {
   isLocalConnection,
@@ -201,7 +203,8 @@ function ManagedCodexSetup({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the in-flight setup or sign-in AbortController on unmount
   useEffect(() => () => operation.current?.abort(), []);
   const [autoStartHandled, setAutoStartHandled] = useState(false);
-  const installed = installation?.installedVersion != null;
+  const installed =
+    installation === null ? provider?.installed === true : installation.installedVersion !== null;
   const authenticated = provider?.auth.status === "authenticated";
   const updateAvailable =
     installed &&
@@ -240,7 +243,9 @@ function ManagedCodexSetup({
     installation?.phase === "downloading" ||
     installation?.phase === "extracting" ||
     installation?.phase === "verifying";
-  const authActive = startingAutomatically || authInProgress || (pending && !installActive);
+  const authActive =
+    startingAutomatically || authInProgress || (autoStart && pending && !installActive);
+  const needsInstall = !autoStart && !installed && !authActive;
   const unavailable =
     readOnly || !enabled || pending || authQuery.error !== null || installQuery.error !== null;
   const busy = pending || authInProgress || installActive;
@@ -424,9 +429,9 @@ function ManagedCodexSetup({
   };
 
   const setup = async (methodId = "chatgpt") => {
-    if (unavailable || busy) return;
+    if (unavailable || busy || needsInstall) return;
     const signal = beginOperation();
-    if (installed && !updateAvailable) {
+    if (!autoStart || (installed && !updateAvailable)) {
       await signIn(methodId, signal);
       return;
     }
@@ -491,7 +496,9 @@ function ManagedCodexSetup({
               : installation?.source === "local"
                 ? gt`Using your installed Codex.`
                 : gt`Managed by mTalk.`
-            : (installation?.message ?? gt`mTalk downloads and manages Codex for you.`);
+            : installation?.phase === "cancelled" && installation.message
+              ? installation.message
+              : gt`mTalk downloads and manages Codex for you.`;
   const accountDescription = finishingSignIn ? (
     gt`Finishing sign-in...`
   ) : installActive ? (
@@ -682,8 +689,8 @@ function ManagedCodexSetup({
     <section aria-label={gt`Codex setup`} className="divide-y divide-border/50">
       {accountPicker}
       <SettingsRow
-        title={gt`ChatGPT account`}
-        description={accountDescription}
+        title={needsInstall ? gt`Runtime` : gt`ChatGPT account`}
+        description={needsInstall ? runtimeDescription : accountDescription}
         control={
           <div className="flex max-w-88 flex-wrap items-center justify-end gap-2">
             {authActive ? (
@@ -723,20 +730,18 @@ function ManagedCodexSetup({
               >
                 <T>Cancel</T>
               </Button>
+            ) : needsInstall ? (
+              <Button
+                size="sm"
+                disabled={unavailable || !provider?.setup?.canInstall}
+                onClick={() => void run(() => startInstall(target))}
+              >
+                {installation?.phase === "failed" || installation?.phase === "cancelled"
+                  ? gt`Retry installation`
+                  : gt`Install ${{ name: "Codex" }}`}
+              </Button>
             ) : authenticated ? (
               <>
-                {updateAvailable ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={unavailable || busy}
-                    onClick={() =>
-                      void run(() => startInstall({ environmentId, input: { instanceId } }))
-                    }
-                  >
-                    <T>Update Codex</T>
-                  </Button>
-                ) : null}
                 <Button
                   size="sm"
                   variant="outline"
@@ -784,18 +789,32 @@ function ManagedCodexSetup({
                     <T>Use a different account</T>
                   </Button>
                 ) : null}
-                {allowExistingCli ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={readOnly || busy}
-                    onClick={() => onModeChange("existing")}
-                  >
-                    <T>Use existing CLI</T>
-                  </Button>
-                ) : null}
               </>
             )}
+            {allowExistingCli && !authenticated && !authActive && !installActive ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={readOnly || busy}
+                onClick={() => onModeChange("existing")}
+              >
+                <T>Use existing CLI</T>
+              </Button>
+            ) : null}
+            {updateAvailable && !authActive && !installActive && provider?.setup?.canInstall ? (
+              <RuntimePopover updateAvailable>
+                <p className="text-xs text-muted-foreground">{runtimeDescription}</p>
+                <Button
+                  render={<PopoverClose />}
+                  size="sm"
+                  variant="outline"
+                  disabled={unavailable || busy}
+                  onClick={() => void run(() => startInstall(target))}
+                >
+                  <T>Update Codex</T>
+                </Button>
+              </RuntimePopover>
+            ) : null}
           </div>
         }
       />
@@ -814,7 +833,7 @@ function ManagedCodexSetup({
         <p role="alert" className="px-3 py-2 text-xs text-destructive sm:px-4">
           {error ??
             (installation?.phase === "failed"
-              ? installation.message
+              ? (installation.message ?? gt`Codex setup failed. Try again.`)
               : gt`Could not read Codex setup status. Reconnect and try again.`)}
         </p>
       ) : null}

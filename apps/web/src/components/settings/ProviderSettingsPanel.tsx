@@ -198,7 +198,7 @@ function ProviderLastChecked({ environmentId }: { environmentId: EnvironmentId }
   const gt = useGT();
 
   if (lastCheckedRelative.status === "missing") {
-    return null;
+    return <T>Refresh provider status</T>;
   }
 
   if (lastCheckedRelative.status === "invalid") {
@@ -1383,7 +1383,6 @@ function ProviderInstanceRow({
     serverEnvironment.configValueAtom(environmentId),
     (config) =>
       driver === "codex" &&
-      isDefault &&
       !!config?.mtalkHubAccounts &&
       !!liveProvider?.auth.endpoint &&
       configuredHubSources(config.settings.usageLimitSources, liveProvider.auth.endpoint).length >
@@ -1395,7 +1394,11 @@ function ProviderInstanceRow({
   );
   const canReadFleet = useAtomValue(usageSourceAtoms.codexFleetGet.permissionAtom(environmentId));
   const hubAccounts =
-    driver === "codex" && isDefault && mode === "editor" && fleetSupported && canReadFleet ? (
+    driver === "codex" &&
+    (isDefault || usesHub) &&
+    mode === "editor" &&
+    fleetSupported &&
+    canReadFleet ? (
       <CodexFleetAccounts
         key={environmentId}
         environmentId={environmentId}

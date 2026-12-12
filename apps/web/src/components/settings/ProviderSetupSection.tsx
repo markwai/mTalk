@@ -14,8 +14,8 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { useRef, useState } from "react";
-import { Trash2Icon } from "lucide-react";
+import { type ReactNode, useRef, useState } from "react";
+import { ArrowUpCircleIcon, ChevronDownIcon, Trash2Icon } from "lucide-react";
 
 import { ensureLocalApi } from "../../localApi";
 import { useEnvironmentQuery } from "../../state/query";
@@ -23,6 +23,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { EnvironmentName } from "../EnvironmentName";
 import { Button } from "../ui/button";
+import { Popover, PopoverClose, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SettingsRow } from "./settingsLayout";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -57,6 +58,9 @@ export function readAntigravityAuthMethod(config: unknown): AntigravityAuthMetho
 export function ProviderSetupSection(props: ProviderSetupSectionProps) {
   const gt = useGT();
   const name = props.displayName;
+  // Codex skips the installation probe while disabled.
+  const disabledCodex =
+    props.provider?.driver === "codex" && (!props.enabled || !props.provider.enabled);
   return (
     <section
       aria-label={gt`${{ name }} setup`}
@@ -85,7 +89,7 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
       ) : null}
       {props.readOnly ? (
         <SettingsRow title={gt`Setup unavailable`} description={gt`Provider setup is read-only.`} />
-      ) : props.provider?.setup === undefined ? (
+      ) : disabledCodex ? null : props.provider?.setup === undefined ? (
         <SettingsRow
           title={gt`Update required`}
           description={gt`Update this environment to manage ${{ name }}.`}
@@ -105,6 +109,29 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
         />
       )}
     </section>
+  );
+}
+
+export function RuntimePopover({
+  updateAvailable,
+  children,
+}: {
+  readonly updateAvailable: boolean;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const label = updateAvailable ? gt`Update available` : gt`Runtime`;
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button size="xs" variant="ghost-muted" />}>
+        {updateAvailable ? <ArrowUpCircleIcon /> : null}
+        {label}
+        <ChevronDownIcon />
+      </PopoverTrigger>
+      <PopoverPopup align="end" width="sm" aria-label={label}>
+        <div className="grid gap-3 text-xs">{children}</div>
+      </PopoverPopup>
+    </Popover>
   );
 }
 
@@ -167,15 +194,13 @@ function ProviderSetupActions({
           ? gt`Extracting ${{ name }}.`
           : installation?.phase === "verifying"
             ? gt`Checking ${{ name }}.`
-            : installed
-              ? gt`Installed.`
-              : usesCustomBinary
-                ? enabled
-                  ? gt`The configured ${{ name }} binary is unavailable.`
-                  : gt`The configured ${{ name }} binary has not been checked.`
-                : installation?.totalBytes
-                  ? gt`${{ size: Math.ceil(installation.totalBytes / 1_000_000) }} MB download.`
-                  : gt`Not installed.`;
+            : usesCustomBinary
+              ? enabled
+                ? gt`The configured ${{ name }} binary is unavailable.`
+                : gt`The configured ${{ name }} binary has not been checked.`
+              : installation?.totalBytes
+                ? gt`${{ size: Math.ceil(installation.totalBytes / 1_000_000) }} MB download.`
+                : gt`Not installed.`;
 
   async function runCommand<A, E>(
     label: string,
@@ -216,6 +241,86 @@ function ProviderSetupActions({
     }
   }
 
+  // The vendor scripts stop at an installed CLI and cannot reinstall it.
+  const canInstall =
+    provider.setup?.canInstall &&
+    !usesCustomBinary &&
+    (!installed ||
+      managedRuntime ||
+      (installation?.installedVersion &&
+        provider.driver !== "claudeAgent" &&
+        provider.driver !== "codex"));
+  const updateAvailable = Boolean(
+    canInstall &&
+    installation?.installedVersion &&
+    installation.version &&
+    installation.version !== installation.installedVersion,
+  );
+  const installActions = (
+    <div className="grid min-h-7 grid-cols-[1.75rem_minmax(0,1fr)] gap-2">
+      <div className="col-start-2 row-start-1 grid">
+        {installActive && installation.operationId ? (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={actionsDisabled}
+            onClick={() => {
+              const operationId = installation.operationId;
+              if (!operationId) return;
+              void runCommand(gt`Cancelling installation`, () =>
+                cancelInstall({ environmentId, input: { instanceId, operationId } }),
+              );
+            }}
+          >
+            <T>Cancel installation</T>
+          </Button>
+        ) : !installActive && canInstall ? (
+          <Button
+            render={installed ? <PopoverClose /> : undefined}
+            size="sm"
+            variant={installed ? "outline" : "default"}
+            disabled={actionsDisabled || authActive}
+            onClick={() => void runCommand(gt`Starting installation`, () => startInstall(target))}
+          >
+            {installation?.installedVersion
+              ? updateAvailable
+                ? gt`Update ${{ name }}`
+                : gt`Reinstall ${{ name }}`
+              : installation?.phase === "failed" || installation?.phase === "cancelled"
+                ? gt`Retry installation`
+                : installed
+                  ? gt`Install managed runtime`
+                  : gt`Install ${{ name }}`}
+          </Button>
+        ) : null}
+      </div>
+      {installation?.canRemove && !installActive ? (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              render={installed ? <PopoverClose /> : undefined}
+              size="icon-sm"
+              variant="ghost"
+              className="col-start-1 row-start-1"
+              aria-label={gt`Remove downloaded runtime`}
+              disabled={actionsDisabled || authActive}
+              onClick={() => void removeRuntime()}
+            />
+          }
+          label={
+            <>
+              <T>Remove downloaded runtime</T>
+            </>
+          }
+        >
+          <Trash2Icon className="size-3.5" />
+        </SharedTooltipTrigger>
+      ) : null}
+    </div>
+  );
+  const installFailure =
+    installation?.phase === "failed" ? (installation.message ?? gt`Provider setup failed.`) : null;
+
   return (
     <div className="divide-y divide-border/50">
       {/* Keep the live region first so sibling divider rules do not add a divider after the last visible
@@ -223,14 +328,7 @@ function ProviderSetupActions({
       <p className="sr-only" role="status">
         {pendingLabel ? `${pendingLabel}.` : null}
       </p>
-      {!installed ||
-      managedRuntime ||
-      installActive ||
-      installation?.phase === "failed" ||
-      installation?.canRemove ||
-      (installation?.installedVersion &&
-        provider.driver !== "claudeAgent" &&
-        provider.driver !== "codex") ? (
+      {!installed || installActive ? (
         <SettingsRow
           title={gt`Runtime`}
           className="@max-lg/setup:[&>div:first-child]:flex @max-lg/setup:[&>div:first-child]:items-stretch @max-lg/setup:[&>div:first-child]:gap-3"
@@ -274,82 +372,14 @@ function ProviderSetupActions({
                 ) : null}
               </div>
               {!installActive &&
+              !installFailure &&
               installation?.message &&
               installation.message !== installationStatusMessage ? (
                 <p className="text-muted-foreground [overflow-wrap:anywhere]">
                   {installation.message}
                 </p>
               ) : null}
-              <div className="grid min-h-7 grid-cols-[1.75rem_minmax(0,1fr)] gap-2">
-                <div className="col-start-2 row-start-1 grid">
-                  {installActive && installation.operationId ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={actionsDisabled}
-                      onClick={() => {
-                        const operationId = installation.operationId;
-                        if (!operationId) return;
-                        void runCommand(gt`Cancelling installation`, () =>
-                          cancelInstall({ environmentId, input: { instanceId, operationId } }),
-                        );
-                      }}
-                    >
-                      <T>Cancel installation</T>
-                    </Button>
-                  ) : !installActive &&
-                    provider.setup?.canInstall &&
-                    !usesCustomBinary &&
-                    (managedRuntime ||
-                      !installed ||
-                      // The vendor scripts (Claude Code, and Codex outside ChatGPT account mode)
-                      // stop at an installed CLI, so they cannot reinstall it.
-                      (installation?.installedVersion &&
-                        provider.driver !== "claudeAgent" &&
-                        provider.driver !== "codex")) ? (
-                    <Button
-                      size="sm"
-                      variant={installed ? "outline" : "default"}
-                      disabled={actionsDisabled || authActive}
-                      onClick={() =>
-                        void runCommand(gt`Starting installation`, () => startInstall(target))
-                      }
-                    >
-                      {installation?.installedVersion
-                        ? installation.version &&
-                          installation.version !== installation.installedVersion
-                          ? gt`Update ${{ name }}`
-                          : gt`Reinstall ${{ name }}`
-                        : installation?.phase === "failed" || installation?.phase === "cancelled"
-                          ? gt`Retry installation`
-                          : installed
-                            ? gt`Install managed runtime`
-                            : gt`Install ${{ name }}`}
-                    </Button>
-                  ) : null}
-                </div>
-                {installation?.canRemove && !installActive ? (
-                  <SharedTooltipTrigger
-                    render={
-                      <Button
-                        size="icon-sm"
-                        variant="ghost"
-                        className="col-start-1 row-start-1"
-                        aria-label={gt`Remove downloaded runtime`}
-                        disabled={actionsDisabled || authActive}
-                        onClick={() => void removeRuntime()}
-                      />
-                    }
-                    label={
-                      <>
-                        <T>Remove downloaded runtime</T>
-                      </>
-                    }
-                  >
-                    <Trash2Icon className="size-3.5" />
-                  </SharedTooltipTrigger>
-                ) : null}
-              </div>
+              {installActions}
             </div>
           }
         />
@@ -365,10 +395,27 @@ function ProviderSetupActions({
         />
       ) : null}
 
-      {error || queryError ? (
+      {installed && !installActive && (canInstall || installation?.canRemove) ? (
+        <div className="flex justify-end px-3 py-1 sm:px-4">
+          <RuntimePopover
+            updateAvailable={
+              updateAvailable && provider.versionAdvisory?.status !== "behind_latest"
+            }
+          >
+            <p className="text-muted-foreground">
+              {installation?.installedVersion
+                ? gt`Installed.`
+                : gt`Install and manage ${{ name }}.`}
+            </p>
+            {installActions}
+          </RuntimePopover>
+        </div>
+      ) : null}
+
+      {error || queryError || installFailure ? (
         <div className="grid gap-2 px-3 py-3 sm:px-4">
           <p role="alert" className="text-destructive [overflow-wrap:anywhere]">
-            {error ?? queryError}
+            {error ?? queryError ?? installFailure}
           </p>
           {queryError ? (
             <Button

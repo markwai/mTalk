@@ -250,10 +250,24 @@ describe("EnvironmentProviderSettings routing", () => {
   it("keeps provider fields folded and update actions in the advisory", async () => {
     await setup();
     await setProviders([provider()]);
-    await using _screen = await render(panel({ targetInstanceId: codexId }));
+    await using _screen = await render(
+      panel({ targetInstanceId: ProviderInstanceId.make("claudeAgent") }),
+    );
+    const selectCodex = page.getByRole("button", { name: "Select Codex" });
+    const advisory = page.getByRole("button", { name: "Update available, view details" });
+    await expect.element(selectCodex).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(advisory);
+    await expect.element(page.getByRole("button", { name: "Update now" })).toBeVisible();
+    await expect.element(selectCodex).toHaveAttribute("aria-pressed", "false");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("button", { name: "Update now" })).not.toBeInTheDocument();
+    await userEvent.click(selectCodex);
+    await expect.element(selectCodex).toHaveAttribute("aria-pressed", "true");
+    expect(advisory.elements()).toHaveLength(1);
+    expect(advisory.element().closest("[data-provider-detail]")).not.toBeNull();
     expect(page.getByText("Display name", { exact: true }).elements()).toHaveLength(0);
     expect(page.getByRole("button", { name: "Update now" }).elements()).toHaveLength(0);
-    await userEvent.click(page.getByRole("button", { name: /Update available, view details/ }));
+    await userEvent.click(advisory);
     await expect.element(page.getByRole("button", { name: "Update now" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await userEvent.click(page.getByRole("button", { name: "Provider settings", exact: true }));

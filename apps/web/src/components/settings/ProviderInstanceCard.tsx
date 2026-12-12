@@ -944,8 +944,9 @@ export function ProviderInstanceCard({
     environmentId !== undefined &&
     canOperateTerminal &&
     serverConfig !== undefined;
+  const enabledProvider = enabled && liveProvider?.enabled ? liveProvider : undefined;
   const suggestedTerminalAction = resolveProviderSuggestedTerminalAction(
-    liveProvider,
+    enabledProvider,
     serverConfig?.settings,
     serverConfig?.environment.platform.os,
   );
@@ -1302,6 +1303,7 @@ export function ProviderInstanceCard({
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
+              {!selected ? versionAdvisoryNode : null}
             </span>
             <span className="mt-0.5 flex items-start gap-1.5 text-xs leading-normal text-muted-foreground/80">
               {statusDotNode && !updateProgress ? (
@@ -1492,8 +1494,8 @@ export function ProviderInstanceCard({
     </Button>
   ) : null;
 
-  const missing = liveProvider?.installed === false;
-  const installer = missing && setup && liveProvider.setup?.canInstall;
+  const missing = enabledProvider?.installed === false;
+  const installer = missing && setup && enabledProvider.setup?.canInstall;
   const showTerminal =
     activeInlineTerminal !== null ||
     (!setup && (missing || suggestedTerminalAction.kind !== "shell"));
@@ -1510,7 +1512,7 @@ export function ProviderInstanceCard({
     updateProblem ||
     urlAuthAction ||
     activeInlineTerminal;
-  const foldNativeSetup = prioritizeHub && !missing;
+  const foldNativeSetup = prioritizeHub && enabledProvider?.installed;
   return (
     <>
       <SettingsSection

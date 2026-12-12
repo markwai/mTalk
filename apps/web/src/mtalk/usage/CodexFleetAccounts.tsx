@@ -11,6 +11,7 @@ import {
   enrollment,
   targetChoices,
   type CodexEdit,
+  type CodexSignInIntent,
 } from "@t3tools/client-runtime/mtalk/usage/codexFleet";
 import { useGT, useMessages, T } from "gt-react";
 import { useState } from "react";
@@ -87,8 +88,18 @@ export function CodexFleetAccounts({
   const pending = origin.find((hub) =>
     hub.snapshot?.pending.some((session) => session.provider === "codex"),
   );
-  const openHub = (hub: (typeof origin)[number]) =>
-    setLogin({ environmentId, sourceId: hub.sourceId, provider: "codex" });
+  const openHub = (
+    hub: Pick<(typeof origin)[number], "sourceId" | "environmentId">,
+    intent?: CodexSignInIntent,
+  ) => {
+    setStartError(null);
+    setLogin({
+      environmentId: hub.environmentId,
+      sourceId: hub.sourceId,
+      provider: "codex",
+      ...(intent ? { intent } : {}),
+    });
+  };
   const addAccount = async (hub: (typeof origin)[number]) => {
     if (!hub.manage || !hub.snapshot || busy || pending) return;
     setStartError(null);
@@ -177,7 +188,13 @@ export function CodexFleetAccounts({
                 </MenuItem>
               ) : null}
               {origin.length ? <MenuSeparator /> : null}
-              <MenuItem disabled={view.loading} onClick={refresh}>
+              <MenuItem
+                disabled={view.loading}
+                onClick={() => {
+                  setStartError(null);
+                  refresh();
+                }}
+              >
                 <T>Refresh</T>
               </MenuItem>
             </MenuPopup>
@@ -190,18 +207,39 @@ export function CodexFleetAccounts({
           {startError}
         </p>
       ) : null}
-      {origin.map((hub) =>
-        !hub.snapshot ? (
-          <p role="status" key={hub.sourceId} className="px-4 py-2 text-xs text-muted-foreground">
-            {hub.hub} · {hub.loading ? gt`Loading…` : gt`Unavailable`}
-          </p>
-        ) : null,
-      )}
+      {origin.map((hub) => {
+        if (!hub.snapshot) {
+          return (
+            <p role="status" key={hub.sourceId} className="px-4 py-2 text-xs text-muted-foreground">
+              {hub.hub} · {hub.loading ? gt`Loading…` : gt`Unavailable`}
+            </p>
+          );
+        }
+        if (view.loading || rows.length || view.available.length) return null;
+        const accounts = hub.snapshot.accounts.filter((account) => account.provider === "codex");
+        if (!accounts.length) return null;
+        return (
+          <div
+            key={hub.sourceId}
+            className="flex items-center justify-between gap-2 px-4 py-2 text-xs"
+          >
+            <span className="min-w-0 truncate text-muted-foreground">
+              {hub.hub}
+              {accounts.every((account) => account.error) ? ` · ${gt`Unavailable`}` : null}
+            </span>
+            <Button size="xs" variant="outline" onClick={() => openHub(hub)}>
+              <T>Manage</T>
+            </Button>
+          </div>
+        );
+      })}
       {!view.loading &&
+      !view.failed &&
       !rows.length &&
-      !view.available.length &&
-      origin.length &&
-      origin.every((hub) => hub.snapshot) ? (
+      origin.length > 0 &&
+      origin.every((hub) =>
+        hub.snapshot?.accounts.every((account) => account.provider !== "codex"),
+      ) ? (
         <p className="px-4 py-3 text-xs text-muted-foreground">{gt`No Codex accounts yet.`}</p>
       ) : null}
       {!view.origin.length ? (
@@ -245,18 +283,7 @@ export function CodexFleetAccounts({
                 ) : null}
               </span>
               {intent && hub ? (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() =>
-                    setLogin({
-                      environmentId: target.environmentId,
-                      sourceId: hub.sourceId,
-                      provider: "codex",
-                      intent,
-                    })
-                  }
-                >
+                <Button size="xs" variant="outline" onClick={() => openHub(hub, intent)}>
                   <span>
                     {state === "unknown"
                       ? codexStatusLabel(state, m)

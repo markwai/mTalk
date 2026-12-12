@@ -6,7 +6,7 @@ import {
   type ProviderInstallState,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -61,7 +61,7 @@ vi.mock(import("../../state/query"), async (original) => {
     ...(await original()),
     useEnvironmentQuery: ((atom: string) => ({
       data: useSyncExternalStore(subscribe, () =>
-        atom === "auth" ? setup.auth : setup.installation,
+        atom === "auth" ? setup.auth : atom === "installation" ? setup.installation : null,
       ),
       error: null,
       isPending: false,
@@ -78,6 +78,7 @@ vi.mock(import("../../localApi"), async (original) => ({
   ensureLocalApi: () => ({ dialogs: { confirm: setup.confirm } }) as never,
 }));
 
+import { CodexSetupSection } from "./CodexSetupSection";
 import { ProviderSetupSection } from "./ProviderSetupSection";
 
 const environmentId = EnvironmentId.make("remote-google");
@@ -182,6 +183,55 @@ function resetSetup() {
   setup.confirm.mockReset().mockResolvedValue(false);
 }
 
+it("installs managed Codex separately from signing in, even when a later update is offered", async () => {
+  resetSetup();
+  const codexId = ProviderInstanceId.make("codex_work");
+  const driver = ProviderDriverKind.make("codex");
+  setup.auth = authState({
+    instanceId: codexId,
+    phase: "idle",
+    flowId: null,
+    authorizationUrl: null,
+  });
+  setup.installation = { ...setup.installation!, driver, version: "1.0.0" };
+  setup.startAuth.mockResolvedValue({ _tag: "Success", value: setup.auth });
+  await using screen = await render(
+    <CodexSetupSection
+      environmentId={environmentId}
+      instanceId={codexId}
+      provider={{ ...provider, instanceId: codexId, driver, installed: false }}
+      mode="managed"
+      enabled
+      onModeChange={vi.fn()}
+    />,
+  );
+  const connect = screen.getByRole("button", { name: "Continue with ChatGPT" });
+  await expect.element(connect).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Use existing CLI" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Install Codex" }));
+  expect(setup.startInstall).toHaveBeenCalledWith({
+    environmentId,
+    input: { instanceId: codexId },
+  });
+  setup.installation = { ...setup.installation, phase: "succeeded", installedVersion: "1.0.0" };
+  await publish();
+  await expect.element(connect).toBeVisible();
+  expect(setup.startAuth).not.toHaveBeenCalled();
+  await expect
+    .element(screen.getByRole("button", { name: "Update available" }))
+    .not.toBeInTheDocument();
+
+  setup.installation = { ...setup.installation, version: "1.1.0" };
+  await publish();
+  await expect.element(screen.getByRole("button", { name: "Update available" })).toBeVisible();
+  await userEvent.click(connect);
+  expect(setup.startAuth).toHaveBeenCalledWith({
+    environmentId,
+    input: expect.objectContaining({ instanceId: codexId, methodId: "chatgpt" }),
+  });
+  expect(setup.startInstall).toHaveBeenCalledTimes(1);
+});
+
 describe("Antigravity setup", () => {
   it("offers installation before account setup on the selected device", async () => {
     resetSetup();
@@ -191,8 +241,22 @@ describe("Antigravity setup", () => {
     await screen.click("Install Antigravity");
     expect(setup.startInstall).toHaveBeenCalledWith({ environmentId, input: { instanceId } });
     expect(setup.startAuth).not.toHaveBeenCalled();
+    setup.installation = { ...setup.installation!, installedVersion: "1.0.0", version: "1.1.0" };
     await screen.rerender(section());
-    expect(screen.button("Sign in")).not.toBeNull();
+    await expect.element(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    const update = page.getByRole("button", { name: "Update Antigravity" });
+    await expect.element(update).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Update available" }));
+    await userEvent.click(update);
+    expect(setup.startInstall).toHaveBeenCalledTimes(2);
+
+    setup.installation = { ...setup.installation, phase: "downloading", operationId: "update-1" };
+    await publish();
+    await screen.click("Cancel installation");
+    expect(setup.cancelInstall).toHaveBeenCalledWith({
+      environmentId,
+      input: { instanceId, operationId: "update-1" },
+    });
   });
 
   it("waits for verified auth after submitting a callback to the selected environment", async () => {

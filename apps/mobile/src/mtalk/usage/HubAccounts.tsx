@@ -100,6 +100,7 @@ export function HubAccountsButton({
   );
   const m = useMessages();
   const command = useAtomCommand(usageSourceAtoms.accountCommand, { reportFailure: false });
+  const refreshFleet = useAtomRefresh(refreshHubs);
   const [busy, setBusy] = useState(false);
   if (!supported) return null;
   const title = label ?? gt`Accounts`;
@@ -113,6 +114,7 @@ export function HubAccountsButton({
       });
       setBusy(false);
       if (result._tag !== "Success") {
+        refreshFleet();
         Dialog.alert(title, usageCommandError(result, m) ?? gt`Refresh`);
         return;
       }

@@ -5,6 +5,7 @@ import {
   type CodexFleetPanel,
   type CodexSignInIntent,
 } from "@t3tools/client-runtime/mtalk/usage/codexFleet";
+import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -161,7 +162,7 @@ function PendingSignIn({
               size="sm"
               variant="outline"
               onClick={() =>
-                void navigator.clipboard.writeText(session.url!).catch(() => setCopyError(true))
+                void writeTextToClipboard(session.url!).catch(() => setCopyError(true))
               }
             >
               <T>Copy</T>
