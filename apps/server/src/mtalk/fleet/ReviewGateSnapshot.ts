@@ -53,7 +53,7 @@ export function readReviewGateSnapshot(input: {
     NodePath.join(input.homeDirectory, ".local", "state");
   const path = NodePath.join(stateDirectory, "fleet", "fleet.db");
   try {
-    using database = new NodeSqlite.DatabaseSync(path, { readOnly: true, timeout: 1_000 });
+    using database = new NodeSqlite.DatabaseSync(path, { readOnly: true, timeout: 50 });
     const row = database.prepare("SELECT value FROM meta WHERE key = 'digest:snapshot'").get();
     if (typeof row?.value !== "string") return new Map();
     const snapshot: unknown = JSON.parse(row.value);

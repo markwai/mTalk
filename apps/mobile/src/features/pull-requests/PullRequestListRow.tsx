@@ -85,7 +85,10 @@ export const PullRequestListRow = memo(
     const m = useMessages();
     const status = pullRequestStatus(item, m);
     const conflict = pullRequestConflict(item, m);
-    const review = pullRequestListReviewStatus(item, m);
+    const review =
+      props.gateStatusLabel && item.reviewDecision === "approved" && item.botApprovalOnly
+        ? null
+        : pullRequestListReviewStatus(item, m);
     const checksSpoken = item.checksState
       ? {
           passing: gt`checks passing`,

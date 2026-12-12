@@ -116,6 +116,7 @@ export interface ProviderChangeRequest {
 
 /** A listing row when the provider can identify the commit currently on the PR head. */
 export interface ProviderChangeRequestList extends ProviderChangeRequest {
+  readonly botApprovalOnly?: true;
   readonly headSha?: string | null;
 }
 

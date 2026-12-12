@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { SourceControlProviderKind, type PullRequestListEntry } from "@t3tools/contracts";
 import {
+  preferGateEntry,
   pullRequestIsAuthoredByViewer,
   reviewGateQueueKey,
   reviewGateQueueRevalidation,
@@ -42,7 +43,46 @@ function entry(patch: Partial<ReviewGateQueueEntry> = {}): ReviewGateQueueEntry 
 const NOW = Date.parse("2026-12-12T00:00:00Z");
 
 describe("review gate queue", () => {
-  it("only offers an open, clean, passing PR without an approval", () => {
+  it("uses Fleet for bot-only approvals and respects a later human approval", () => {
+    const bot = entry({ reviewDecision: "approved", botApprovalOnly: true });
+    expect(reviewGateQueueRow(bot, NOW)?.state).toBe("ready");
+    expect(reviewGateQueueRow({ ...bot, reviewGate: undefined }, NOW)?.state).toBe("blocked");
+    expect(
+      reviewGateQueueRow({ ...bot, reviewGate: { ...bot.reviewGate!, state: "waiting" } }, NOW)
+        ?.state,
+    ).toBe("waiting");
+    const human = entry({ reviewDecision: "approved", updatedAt: "2026-12-11T23:30:00Z" });
+    expect(reviewGateQueueRow(human, NOW)?.state).toBe("approved");
+    expect(preferGateEntry(bot, human, NOW)).toBe(true);
+    expect(preferGateEntry(human, bot, NOW)).toBe(false);
+    const newer = entry({
+      headSha: "b".repeat(40),
+      updatedAt: "2026-12-11T23:31:00Z",
+      reviewGate: undefined,
+    });
+    expect(preferGateEntry(bot, newer, NOW)).toBe(true);
+    expect(preferGateEntry(newer, bot, NOW)).toBe(false);
+    expect(
+      preferGateEntry(
+        entry({ observedAt: 9 }),
+        entry({ checksState: "pending", observedAt: 10 }),
+        NOW,
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    [{ reviewDecision: "changes-requested" }, "changes-requested"],
+    [{ mergeability: "conflicting" }, "merge-conflicts"],
+    [{ rebaseRequired: true }, "needs-rebase"],
+    [{ checksState: undefined }, "checks-unavailable"],
+    [{ mergeability: "unknown" }, "merge-state-unavailable"],
+    [{ checksState: "pending" }, "checks-running"],
+  ] as const)("blocks %s even when Fleet reports ready", (patch, reason) => {
+    expect(reviewGateQueueRow(entry(patch), NOW)).toMatchObject({ state: "blocked", reason });
+  });
+
+  it("only offers an open, clean, passing PR without a human approval", () => {
     expect(reviewGateQueueRow(entry(), NOW)).toMatchObject({ state: "ready" });
     expect(reviewGateQueueRow(entry({ checksState: "failing" }), NOW)).toMatchObject({
       state: "blocked",
@@ -158,6 +198,19 @@ describe("review gate queue", () => {
       changed: 1,
       failed: 0,
     });
+    const otherAuthor = reviewGateQueueRow(
+      entry({
+        environmentId: "mbp",
+        author: { login: "other", name: null, avatarUrl: null },
+      }),
+      NOW,
+    )!;
+    expect(
+      reviewGateQueueRevalidation(
+        [first],
+        new Map([[reviewGateQueueKey(first.entry), otherAuthor]]),
+      ),
+    ).toEqual({ ready: [], changed: 1, failed: 0 });
     const moved = reviewGateQueueRow(
       entry({ environmentId: "mbp", headSha: "b".repeat(40) }),
       NOW,

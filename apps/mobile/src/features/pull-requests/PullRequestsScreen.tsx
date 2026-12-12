@@ -404,7 +404,7 @@ export function PullRequestsScreen(
               accessibilityLabel={option.label}
               accessibilityState={{ selected }}
               onPress={() => {
-                if (option.value === screenView) return;
+                if (option.value === screenView && option.value === selectedView) return;
                 copyAbort.current?.abort();
                 setCopyNotice(null);
                 if (option.value !== "browse" && tab.searchMode !== "resting")
@@ -519,7 +519,10 @@ export function PullRequestsScreen(
       ) : null}
     </View>
   );
-  const facets = useMemo(() => pullRequestListFacets(result.entries), [result.entries]);
+  const facets = useMemo(
+    () => pullRequestListFacets(queueMode ? [] : result.entries),
+    [queueMode, result.entries],
+  );
   const [knownFacets, setKnownFacets] = useState({ environmentId, source: facets, ...facets });
   if (knownFacets.environmentId !== environmentId || knownFacets.source !== facets) {
     setKnownFacets((previous) => ({
@@ -736,7 +739,7 @@ export function PullRequestsScreen(
             <View className="items-center py-12">
               <AppActivityIndicator colorClassName="accent-icon" />
             </View>
-          ) : (
+          ) : queueMode && result.hasMore && connectedTargets.length > 0 ? null : (
             <View className="px-8 py-12">
               <EmptyState
                 title={

@@ -407,6 +407,7 @@ export function pullRequestListRowsAreEqual(
       previous.mergeability === next.mergeability &&
       previous.rebaseRequired === next.rebaseRequired &&
       previous.headSha === next.headSha &&
+      previous.botApprovalOnly === next.botApprovalOnly &&
       previous.reviewGate?.state === next.reviewGate?.state &&
       previous.reviewGate?.snapshotAt === next.reviewGate?.snapshotAt &&
       previous.baseBranch === next.baseBranch &&

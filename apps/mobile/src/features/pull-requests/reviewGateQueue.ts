@@ -55,8 +55,22 @@ export function preferGateEntry(
   candidate: ReviewGateQueueEntry,
   now: number,
 ) {
-  if (held.headSha && candidate.headSha && held.headSha !== candidate.headSha)
-    return Date.parse(candidate.updatedAt) > Date.parse(held.updatedAt);
+  const updated = Date.parse(candidate.updatedAt) - Date.parse(held.updatedAt);
+  if (updated) return updated > 0;
+  // CI and reviews may change without a push. A more recent read wins on conflicting
+  // GitHub evidence, but a second machine with the same evidence need not run Fleet.
+  const observed = (candidate.observedAt ?? 0) - (held.observedAt ?? 0);
+  if (
+    observed &&
+    ((held.headSha && candidate.headSha && held.headSha !== candidate.headSha) ||
+      candidate.reviewDecision !== held.reviewDecision ||
+      candidate.botApprovalOnly !== held.botApprovalOnly ||
+      candidate.checksState !== held.checksState ||
+      candidate.isDraft !== held.isDraft ||
+      candidate.mergeability !== held.mergeability ||
+      candidate.rebaseRequired !== held.rebaseRequired)
+  )
+    return observed > 0;
   return (gateTimestamp(candidate, now) ?? -1) > (gateTimestamp(held, now) ?? -1);
 }
 
@@ -77,7 +91,8 @@ export function reviewGateQueueRow<Entry extends ReviewGateQueueEntry>(
     return { entry, state: "blocked", reason: "checks-unavailable" };
   if (entry.mergeability !== "mergeable")
     return { entry, state: "blocked", reason: "merge-state-unavailable" };
-  if (entry.reviewDecision === "approved") return { entry, state: "approved", reason: null };
+  if (entry.reviewDecision === "approved" && !entry.botApprovalOnly)
+    return { entry, state: "approved", reason: null };
   if (!entry.reviewGate || gateTimestamp(entry, now) === null)
     return { entry, state: "blocked", reason: "review-gate-unavailable" };
   switch (entry.reviewGate.state) {

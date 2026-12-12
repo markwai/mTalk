@@ -227,6 +227,26 @@ export function shownPullRequestListPages(
   return head ? pullRequestListHead(recorded, head) : recorded;
 }
 
+// A project recheck covers only the requested rows, which can be anywhere in the loaded pages.
+export function reconcileRecheckedPullRequests(
+  pages: PullRequestListPages,
+  requested: readonly PullRequestListEntry[],
+  fresh: readonly PullRequestListEntry[],
+): PullRequestListPages {
+  const keys = new Set(requested.map(pullRequestListKey));
+  const byKey = new Map(fresh.map((entry) => [pullRequestListKey(entry), entry]));
+  return {
+    ...pages,
+    entries: pages.entries.flatMap((row) => {
+      const key = pullRequestListKey(row);
+      if (!keys.has(key)) return row;
+      const next = byKey.get(key);
+      if (!next) return [];
+      return (next.observedAt ?? 0) >= (row.observedAt ?? 0) ? next : row;
+    }),
+  };
+}
+
 export function patchPullRequestListEntry(
   recorded: PullRequestListPages | null,
   head: PullRequestListResult | null,

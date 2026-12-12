@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
   EnvironmentId,
+  ProjectId,
   SourceControlProviderKind,
   type PullRequestListInput,
   type PullRequestListResult,
@@ -186,8 +187,20 @@ it("keeps load-more failures retryable", async () => {
   expect(probe.latest.continued).toBe(true);
 });
 
-it("rechecks from page one after scrolling to the end, excluding removed rows and unrelated machines", async () => {
-  let changed = false;
+it("rechecks from page one and reconciles only the requested rows across loaded pages", async () => {
+  const otherProject = {
+    ...listedEntry(4),
+    projectId: ProjectId.make("other"),
+    repository: "org/other",
+  };
+  const ready = (number: number) => ({
+    ...listedEntry(number),
+    reviewGate: { state: "ready" as const, snapshotAt: "2026-12-11T00:00:00Z" },
+  });
+  const waiting = (number: number) => ({
+    ...listedEntry(number),
+    reviewGate: { state: "waiting" as const, snapshotAt: "2026-12-11T00:01:00Z" },
+  });
   const cursors: (string | undefined)[] = [];
   using probe = setup(["healthy", "offline"], (input) => {
     const cursor = input.cursors?.["github.com org/repo"];
@@ -197,25 +210,36 @@ it("rechecks from page one after scrolling to the end, excluding removed rows an
       : { "github.com org/repo": "next" };
     return {
       viewers: { "github.com": "markwai" },
-      entries: cursor
-        ? changed
-          ? [listedEntry(2)]
-          : [listedEntry(2), listedEntry(3)]
-        : [listedEntry(1)],
+      entries: input.projectIds
+        ? cursor
+          ? [waiting(2)]
+          : [waiting(1), listedEntry(5)]
+        : cursor
+          ? [ready(2), ready(3), listedEntry(6)]
+          : [ready(1), otherProject],
       nextCursors,
     };
   });
   await act(async () => probe.latest.loadMore());
   expect(probe.latest.hasMore).toBe(false);
-  const loaded = probe.latest.entries;
+  const loaded = probe.latest.entries.filter((entry) => entry.reviewGate?.state === "ready");
   expect(loaded).toHaveLength(3);
-  changed = true;
   await act(async () => {
     const fresh = await probe.latest.revalidate(new AbortController().signal, loaded);
     expect(fresh.errors).toEqual([]);
-    expect(fresh.entries.map((entry) => entry.number)).toEqual([1, 2]);
+    expect(fresh.entries.map((entry) => entry.number)).toEqual([1, 5, 2]);
   });
   expect(cursors).toEqual([undefined, "next"]);
+  const displayed = () =>
+    probe.latest.entries.map((entry) => [entry.number, entry.reviewGate?.state]);
+  const reconciled = displayed();
+  expect(reconciled).toEqual([
+    [1, "waiting"],
+    [4, undefined],
+    [2, "waiting"],
+    [6, undefined],
+  ]);
+  expect(probe.latest.hasMore).toBe(false);
   mocks.failInvalidate = true;
   await act(async () => {
     const failed = await probe.latest.revalidate(new AbortController().signal, loaded);
@@ -223,6 +247,7 @@ it("rechecks from page one after scrolling to the end, excluding removed rows an
     expect(failed.errors).toEqual([{ environmentId: "healthy" }]);
   });
   expect(cursors).toHaveLength(2);
+  expect(displayed()).toEqual(reconciled);
 });
 
 it("reports a failed first page or stuck cursor instead of accepting partial rows", async () => {

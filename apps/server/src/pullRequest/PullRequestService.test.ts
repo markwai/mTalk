@@ -464,7 +464,7 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
         if (host !== "github.com" || repository.toLowerCase() !== repo.toLowerCase())
           return [row(1)];
         return [
-          row(1),
+          { ...row(1), reviewDecision: "approved" as const, botApprovalOnly: true as const },
           { ...row(2), author: { login: "other", name: null, avatarUrl: null } },
           { ...row(3), headSha: "a".repeat(39) + "b" },
           { ...row(4), headSha: null },
@@ -516,6 +516,9 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
           Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
         );
       assert.deepStrictEqual(result.errors, []);
+      const ready = result.entries.find((row) => row.reviewGate);
+      assert.strictEqual(ready?.reviewDecision, "approved");
+      assert.strictEqual(ready?.botApprovalOnly, true);
       assert.deepStrictEqual(
         Object.fromEntries(
           result.entries.map((row) => [

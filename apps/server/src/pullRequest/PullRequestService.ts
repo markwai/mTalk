@@ -1647,6 +1647,7 @@ export const make = Effect.gen(function* () {
         ? {}
         : { rebaseRequired: input.item.rebaseRequired }),
       ...(input.item.headSha ? { headSha: input.item.headSha } : {}),
+      ...(input.item.botApprovalOnly ? { botApprovalOnly: true } : {}),
       additions: input.item.additions,
       deletions: input.item.deletions,
       createdAt: input.item.createdAt,

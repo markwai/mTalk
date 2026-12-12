@@ -35,6 +35,19 @@ fragment PullRequestRow on PullRequest {
   isDraft
   mergeable
   reviewDecision
+  # A bot can satisfy GitHub's reviewDecision without satisfying a human review gate.
+  # latestReviews can omit a re-requested reviewer or show a later comment instead.
+  latestOpinionatedReviews(first: 20) @include(if: $gateReviews) {
+    pageInfo {
+      hasNextPage
+    }
+    nodes {
+      state
+      author {
+        __typename
+      }
+    }
+  }
   latestReviews(first: 20) {
     nodes {
       state
@@ -93,6 +106,7 @@ query PullRequestSearch(
   $after: String
   $stacks: Boolean!
   $stats: Boolean!
+  $gateReviews: Boolean!
 ) {
   search(query: $q, type: ISSUE, first: $first, after: $after) {
     pageInfo {
@@ -115,6 +129,7 @@ query PullRequestList(
   $after: String
   $stacks: Boolean!
   $stats: Boolean!
+  $gateReviews: Boolean!
 ) {
   repository(owner: $owner, name: $name) {
     pullRequests(

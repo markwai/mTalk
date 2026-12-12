@@ -6,6 +6,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import {
   GitRefName,
   ForwardCompatibleArray,
+  ForwardCompatibleOptional,
   IsoDateTime,
   NonNegativeInt,
   PositiveInt,
@@ -477,7 +478,9 @@ export const PullRequestListEntry = Schema.Struct({
   checksState: Schema.optional(PullRequestChecksState),
   /** Absent where the host has no private pull requests or names no visibility. */
   visibility: Schema.optional(PullRequestVisibility),
-  reviewGate: Schema.optional(PullRequestReviewGate),
+  /** Present only when the full set of current opinions consists of bot approvals. */
+  botApprovalOnly: Schema.optional(Schema.Literal(true)),
+  reviewGate: ForwardCompatibleOptional(PullRequestReviewGate),
 });
 export type PullRequestListEntry = typeof PullRequestListEntry.Type;
 

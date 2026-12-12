@@ -54,7 +54,7 @@ import type {
   PullRequestWatchFingerprintRepositoryPullRequestPullRequest as WatchedPullRequest,
 } from "./pullRequestBatches.graphql.ts";
 import {
-  PageInfo as ListingPageInfo,
+  SearchPageInfoPageInfo as ListingPageInfo,
   PullRequestList,
   PullRequestRow,
   PullRequestSearch,
@@ -358,6 +358,7 @@ export function buildReviewSubmission(input: {
 }
 
 export interface GitHubPullRequestListItem {
+  readonly botApprovalOnly?: true;
   readonly headSha?: string | null;
   readonly stack?: PullRequestStackMembership;
   readonly number: number;
@@ -912,6 +913,13 @@ function toRow(
   if (!Exit.isSuccess(decodedNode)) return null;
   const node = decodedNode.value;
   const stack = toStackMembership(node);
+  const opinions = node.latestOpinionatedReviews;
+  const botApprovalOnly =
+    opinions?.pageInfo.hasNextPage === false &&
+    opinions.nodes?.length &&
+    opinions.nodes.every(
+      (review) => review?.state === "APPROVED" && review.author?.__typename === "Bot",
+    );
   const reviewRequests = nodesOf(node.reviewRequests).flatMap(
     (request): ReadonlyArray<ReviewRequestFields> => {
       const reviewer = request.requestedReviewer;
@@ -924,6 +932,7 @@ function toRow(
   );
   return {
     item: {
+      ...(botApprovalOnly ? { botApprovalOnly: true } : {}),
       ...toListItem({
         ...node,
         latestReviews: nodesOf(node.latestReviews),

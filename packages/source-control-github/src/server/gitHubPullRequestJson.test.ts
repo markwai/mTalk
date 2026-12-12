@@ -264,6 +264,44 @@ function expectSuccess<A>(result: Result.Result<A, unknown>): A {
 }
 
 describe("pull request list decoding", () => {
+  it("distinguishes complete bot-only approvals from mixed, missing and truncated opinions", () => {
+    const bot = { author: { __typename: "Bot" }, state: "APPROVED" };
+    const opinions = (nodes: readonly unknown[], hasNextPage = false) => ({
+      nodes,
+      pageInfo: { hasNextPage },
+    });
+    const batch = expectSuccess(
+      decodePullRequestListJson(
+        listJson(
+          [
+            opinions([bot]),
+            opinions([bot, { author: user("octocat"), state: "APPROVED" }]),
+            opinions([bot], true),
+            opinions([bot, null]),
+            opinions([bot, { ...bot, author: null }]),
+            opinions([{ ...bot, state: "CHANGES_REQUESTED" }]),
+            opinions([]),
+            undefined,
+          ].map((latestOpinionatedReviews) => ({
+            reviewDecision: "APPROVED",
+            latestOpinionatedReviews,
+          })),
+        ),
+      ),
+    );
+    expect(batch.items.map((item) => item.botApprovalOnly ?? false)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(batch.items.every((item) => item.reviewDecision === "approved")).toBe(true);
+  });
+
   it("takes the verdict from the latest reviews when GitHub summarizes none, as for a bot's approval", () => {
     const batch = expectSuccess(
       decodePullRequestListJson(

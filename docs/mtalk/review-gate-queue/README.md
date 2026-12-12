@@ -31,7 +31,9 @@ across connected environments. **Browse** retains its saved filters and handles 
 
 A PR can be copied only if Fleet reports `review` with the exact `needs a gate run` note for
 the current commit. The GitHub listing must also show passing checks, a mergeable head, no
-draft, no required rebase, and no approval or request for changes. An offline or unverified
+draft, no required rebase, and no human approval or request for changes. A GitHub approval
+counts as bot-only when every current opinion is a bot approval and the complete set is
+available. Browse keeps the original GitHub verdict. An offline or unverified
 decision cannot enable Copy. All reported checks count, including optional ones.
 
 ## Implementation
@@ -55,8 +57,11 @@ state unchanged. The user sends the request in Slack. Desktop keeps its existing
 
 ## Verification
 
-On an iPad simulator, live authored PRs with unmet prerequisites left Copy disabled. An isolated
-digest and synthetic rows exercised ready, waiting, approved, and partial-copy states with three
+On an iPad simulator, live authored PRs with unmet prerequisites left Copy disabled. After a
+PR with only a bot approval became eligible in Fleet, the queue showed one ready and three
+blocked. Copy rechecked the real PR, and the clipboard contained its number and title.
+
+An isolated digest and synthetic rows exercised ready, waiting, approved, and partial-copy states with three
 unreachable sibling environments. The iOS clipboard carried two GitHub links. After one row
 became posted, the next copy kept just the other link. Local plain-text paste preserved Unicode
 and punctuation. Slack rendering and physical-device installation were outside this test.

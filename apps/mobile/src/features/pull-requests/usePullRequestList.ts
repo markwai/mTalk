@@ -34,6 +34,7 @@ import {
   pullRequestListHead,
   pullRequestListKey,
   readPullRequestStat,
+  reconcileRecheckedPullRequests,
   shownPullRequestListPages,
   scopedPullRequestListKey,
   withShownPullRequestStats,
@@ -291,24 +292,30 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
     signal: AbortSignal,
     requested: readonly EnvironmentPullRequestListEntry[],
   ) => {
-    const owners = targets.flatMap(({ environmentId }) => {
-      const rows = requested.filter((entry) => entry.environmentId === environmentId);
-      return rows.length ? [rows] : [];
+    const owners = targets.flatMap((target) => {
+      const rows = requested.filter((entry) => entry.environmentId === target.environmentId);
+      return rows.length ? [{ target, rows }] : [];
     });
     const results = await Promise.allSettled(
-      owners.map((rows) => recheckProject(registry, rows, signal)),
+      owners.map(({ rows }) => recheckProject(registry, rows, signal)),
     );
     const fresh = mergeEnvironmentPullRequestPages(
       results.flatMap((answer) => (answer.status === "fulfilled" ? [answer.value] : [])),
     );
-    const errors = results.flatMap((answer, index) =>
-      answer.status === "rejected" ? [{ environmentId: owners[index]![0]!.environmentId }] : [],
-    );
-    if (!signal.aborted) {
-      for (const target of targets) {
-        if (owners.some(([row]) => row?.environmentId === target.environmentId))
-          registry.refresh(composerPullRequests.list(target));
+    const errors = [];
+    for (const [index, answer] of results.entries()) {
+      const { target, rows } = owners[index]!;
+      if (answer.status === "rejected") {
+        errors.push({ environmentId: target.environmentId });
+        continue;
       }
+      if (signal.aborted) continue;
+      const pages = currentPages((atom) => registry.get(atom), target);
+      if (!pages) continue;
+      registry.set(
+        pullRequestListPagesFamily(pullRequestListPagesKey(target)),
+        reconcileRecheckedPullRequests(pages, rows, answer.value.pages.entries),
+      );
     }
     return { entries: fresh.entries, viewers: fresh.viewers, errors };
   };
