@@ -18,6 +18,7 @@ import { projectFaviconUrlAtom } from "../state/assets";
 import { LucideProjectIcon } from "./LucideProjectIcon";
 import {
   countGlyphs,
+  isAutomaticProjectIcon,
   projectAutoMonogram,
   projectIconColorClassNames,
   resolveProjectIconGlyph,
@@ -43,6 +44,7 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
   readonly workspaceRoot?: string | null;
   readonly faviconPath?: string | null;
   readonly projectIcon?: ProjectIconOverride | null;
+  readonly isScratch?: true;
   /** Projects whose icon to show, in order, when this project has none. */
   readonly fallbackProjects?: ReadonlyArray<ProjectFaviconSource>;
 }) {
@@ -71,9 +73,10 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
       : null;
 
   if (
-    Platform.OS === "android" &&
     props.projectIcon?.kind === "lucide" &&
-    props.projectIcon.name === "message-square-dashed"
+    (Platform.OS === "android"
+      ? props.projectIcon.name === "message-square-dashed"
+      : props.isScratch && isAutomaticProjectIcon(props))
   ) {
     return (
       <SymbolView
@@ -113,7 +116,7 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
 
 type ProjectFaviconSource = Pick<
   EnvironmentProject,
-  "environmentId" | "workspaceRoot" | "faviconPath" | "projectIcon"
+  "environmentId" | "workspaceRoot" | "faviconPath" | "projectIcon" | "isScratch"
 >;
 
 function FallbackProjectFavicon(props: {
@@ -130,6 +133,7 @@ function FallbackProjectFavicon(props: {
       workspaceRoot={project.workspaceRoot}
       faviconPath={project.faviconPath}
       projectIcon={project.projectIcon}
+      isScratch={project.isScratch}
       projectTitle={props.projectTitle}
       size={props.size}
       fallbackProjects={laterProjects}

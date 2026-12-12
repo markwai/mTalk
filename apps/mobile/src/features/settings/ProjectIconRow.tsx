@@ -1,32 +1,39 @@
+import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { projectFaviconResource } from "@t3tools/client-runtime/state/assets";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { AuthOrchestrationOperateScope, type ProjectIconOverride } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useRef, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
-import { isAutomaticProjectIcon, updateProjectIcons } from "../../lib/projectIcon";
+import { isAutomaticProjectIcon } from "../../lib/projectIcon";
 import { assetEnvironment } from "../../state/assets";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
 import { projectEnvironment } from "../../state/projects";
-import { readEnvironmentScope } from "../../state/session";
+import {
+  canWriteProjectIcon,
+  pendingProjectIconsAtom,
+  projectIconsPending,
+  updateProjectIcons,
+} from "../../state/projectIconUpdates";
+import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import type { SettingsTarget } from "./settings-environment-filter";
 import { ProjectIconPickerSheet } from "./ProjectIconPickerSheet";
 
 function writable(member: EnvironmentProject) {
   const machine = appAtomRegistry.get(
     environmentPresentations.presentationAtom(member.environmentId),
   );
-  return (
-    machine?.connection.phase === "connected" &&
-    machine.serverConfig !== null &&
-    readEnvironmentScope(member.environmentId, AuthOrchestrationOperateScope)
+  return canWriteProjectIcon(
+    machine,
+    readEnvironmentScope(member.environmentId, AuthOrchestrationOperateScope),
   );
 }
 
@@ -35,62 +42,74 @@ export function ProjectIconRow(props: {
   readonly total: number;
   readonly representative: EnvironmentProject;
   readonly title: string;
-  readonly writable: boolean;
+  readonly connectedTargets: readonly SettingsTarget[];
+  readonly renderOverview: (iconRow: ReactNode) => ReactNode;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const pending = useRef(false);
+  const saving = useAtomValue(pendingProjectIconsAtom, (pending) =>
+    projectIconsPending(props.members, pending),
+  );
+  const permitted = useEnvironmentsWithScope(props.members, AuthOrchestrationOperateScope);
   const update = useAtomCommand(projectEnvironment.update, { reportFailure: false });
-  const blocked = props.writable
+  const blocked = props.members.every(({ environmentId }) =>
+    canWriteProjectIcon(
+      props.connectedTargets.find((target) => target.environmentId === environmentId),
+      permitted.has(environmentId),
+    ),
+  )
     ? null
     : gt`Connect all selected machines with write access or narrow the filter.`;
   const save = async (choice: ProjectIconOverride | null) => {
-    if (pending.current || blocked) return false;
-    pending.current = true;
-    setSaving(true);
-    try {
-      const failed = await updateProjectIcons(
-        props.members,
-        choice,
-        writable,
-        async (member, input) => {
-          const { environmentId } = member;
-          const result = await update({ environmentId, input: { projectId: member.id, ...input } });
-          if (result._tag === "Failure") {
-            const error = squashAtomCommandFailure(result);
-            return error instanceof Error
-              ? (errorDisplayMessage(error, m) ?? error.message)
-              : gt`An error occurred.`;
-          }
-          if (!input.projectIcon) {
-            appAtomRegistry.refresh(
-              assetEnvironment.createUrl({
-                environmentId,
-                input: { resource: projectFaviconResource(member.workspaceRoot, null) },
-              }),
-            );
-          }
-          return null;
-        },
+    if (saving || blocked) return false;
+    const failed = await updateProjectIcons(
+      props.members,
+      choice,
+      writable,
+      async (member, input) => {
+        const { environmentId } = member;
+        const result = await update({ environmentId, input: { projectId: member.id, ...input } });
+        if (result._tag === "Failure") {
+          const error = squashAtomCommandFailure(result);
+          return error instanceof Error
+            ? (errorDisplayMessage(error, m) ?? error.message)
+            : gt`An error occurred.`;
+        }
+        if (!input.projectIcon) {
+          appAtomRegistry.refresh(
+            assetEnvironment.createUrl({
+              environmentId,
+              input: { resource: projectFaviconResource(member.workspaceRoot, null) },
+            }),
+          );
+        }
+        return null;
+      },
+    );
+    if (failed === "pending") return false;
+    if (failed) {
+      const machine = appAtomRegistry.get(
+        environmentPresentations.presentationAtom(failed.member.environmentId),
       );
-      if (failed) {
-        const reason =
-          failed.error ?? gt`Connect all selected machines with write access or narrow the filter.`;
-        const detail = failed.completed
-          ? gt`Updated ${{ count: failed.completed }} of ${{ total: props.members.length }} checkouts.`
-          : "";
-        Dialog.alert(
-          gt`Failed to update project icon`,
-          [detail, failed.member.workspaceRoot, reason].filter(Boolean).join("\n"),
-        );
-        return false;
-      }
-      return true;
-    } finally {
-      pending.current = false;
-      setSaving(false);
+      const reason =
+        failed.error ?? gt`Connect all selected machines with write access or narrow the filter.`;
+      const detail = failed.completed
+        ? gt`Updated ${{ count: failed.completed }} of ${{ total: props.members.length }} checkouts.`
+        : "";
+      Dialog.alert(
+        gt`Failed to update project icon`,
+        [
+          detail,
+          machine?.entry.target.label ?? failed.member.environmentId,
+          failed.member.workspaceRoot,
+          reason,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      );
+      return false;
     }
+    return true;
   };
   const current = props.representative.projectIcon;
   const iconLabel = isAutomaticProjectIcon(props.representative)
@@ -106,7 +125,7 @@ export function ProjectIconRow(props: {
     props.total > props.members.length
       ? gt`${{ icon: iconLabel }} · ${{ count: props.members.length }} of ${{ total: props.total }} checkouts`
       : iconLabel;
-  return (
+  const row = (
     <View className="gap-2 border-t border-border-subtle px-4 py-2">
       <View className="flex-row items-center gap-2">
         <Pressable
@@ -139,6 +158,11 @@ export function ProjectIconRow(props: {
         ) : null}
       </View>
       {blocked ? <AppText className="pb-2 text-sm text-foreground-muted">{blocked}</AppText> : null}
+    </View>
+  );
+  return (
+    <>
+      {props.renderOverview(row)}
       {open ? (
         <ProjectIconPickerSheet
           projectTitle={props.title}
@@ -149,6 +173,6 @@ export function ProjectIconRow(props: {
           onSave={save}
         />
       ) : null}
-    </View>
+    </>
   );
 }

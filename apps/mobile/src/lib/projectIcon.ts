@@ -226,25 +226,3 @@ export function projectIconColorClassNames(color: ProjectIconColor, appearance?:
   const colors = PROJECT_ICON_COLOR_CLASSES[color];
   return appearance ? { ...colors, text: colors[appearance] } : colors;
 }
-
-export async function updateProjectIcons<Member extends { readonly isScratch?: true }>(
-  members: readonly Member[],
-  choice: ProjectIconOverride | null,
-  writable: (member: Member) => boolean,
-  write: (
-    member: Member,
-    input: { projectIcon: ProjectIconOverride | null; faviconPath: null },
-  ) => Promise<string | null>,
-) {
-  const blocked = members.find((member) => !writable(member));
-  if (blocked) return { member: blocked, completed: 0, error: null };
-  for (const [completed, member] of members.entries()) {
-    if (!writable(member)) return { member, completed, error: null };
-    const error = await write(member, {
-      projectIcon: choice ?? defaultProjectIcon(member),
-      faviconPath: null,
-    });
-    if (error !== null) return { member, completed, error };
-  }
-  return null;
-}

@@ -25,10 +25,11 @@ import {
 } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useNavigation } from "@react-navigation/native";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { projectIconScope } from "../../state/projectIconUpdates";
 import { projectEnvironment } from "../../state/projects";
 import { useThreadShells } from "../../state/entities";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -59,7 +60,7 @@ import { m } from "../../i18n/messages";
 
 export function SettingsProjectOverviewRouteScreen() {
   const gt = useGT();
-  const environmentMenu = useSettingsEnvironmentMenu();
+  const environmentMenu = useSettingsEnvironmentMenu("projects");
   const parity = useProjectParity();
   const insets = useSafeAreaInsets();
   const [isRemoving, setIsRemoving] = useState(false);
@@ -93,16 +94,45 @@ export function SettingsProjectOverviewRouteScreen() {
   };
   const group = projectGroups.find((entry) => entry.key === selectedProjectKey);
   const selectedEnvironmentIds = new Set(selectedTargets.map((entry) => entry.environmentId));
-  const scopedMembers =
-    group?.members
-      .map((entry) => entry.project)
-      .filter((project) => selectedEnvironmentIds.has(project.environmentId)) ?? [];
+  const allMembers = group?.members.map((entry) => entry.project) ?? [];
+  const scopedMembers = allMembers.filter((project) =>
+    selectedEnvironmentIds.has(project.environmentId),
+  );
+  const icons = projectIconScope(allMembers, selectedIds, selectedEnvironmentIds);
 
   // With no machine picked, a project known only from offline machines still opens.
-  const members =
-    scopedMembers.length > 0 || selectedIds !== null
-      ? scopedMembers
-      : (group?.members.map((entry) => entry.project) ?? []);
+  const members = scopedMembers.length > 0 || selectedIds !== null ? scopedMembers : allMembers;
+
+  // The picker belongs to the selected checkouts. Only the other settings remount on disconnect.
+  const renderOverview = (iconRow: ReactNode) =>
+    selectedProjectKey === null ? (
+      <ProjectParityList parity={parity} />
+    ) : !group || members.length === 0 ? (
+      <Text className="px-2 text-base text-foreground-muted">
+        <T>
+          This project has no checkout on the selected connected environments. Change the filter
+          above.
+        </T>
+      </Text>
+    ) : (
+      <ProjectOverviewContent
+        parity={parity}
+        onAllProjects={() => selectProject(null)}
+        key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}
+        members={members}
+        iconRow={iconRow}
+        group={group}
+        connectedTargets={availableTargets}
+        environments={selectedTargets}
+        hasOtherMembers={members.length < (group?.members.length ?? 0)}
+        isRemoving={isRemoving}
+        setIsRemoving={setIsRemoving}
+        startRemoval={startRemoval}
+        finishRemoval={finishRemoval}
+        projectKey={selectedProjectKey}
+        onProjectRemoved={finishProjectRemoval}
+      />
+    );
 
   return (
     <SettingsScreen title={gt`Projects`} menus={[environmentMenu]}>
@@ -114,33 +144,25 @@ export function SettingsProjectOverviewRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        {selectedProjectKey === null ? (
-          <ProjectParityList parity={parity} />
-        ) : !group || members.length === 0 ? (
-          <Text className="px-2 text-base text-foreground-muted">
-            <T>
-              This project has no checkout on the selected connected environments. Change the filter
-              above.
-            </T>
-          </Text>
-        ) : (
-          <ProjectOverviewContent
-            parity={parity}
-            onAllProjects={() => selectProject(null)}
-            key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}
-            members={members}
-            selectedIds={selectedIds}
-            group={group}
+        {Platform.OS === "ios" && group && icons.representative ? (
+          <ProjectIconRow
+            key={JSON.stringify([
+              group.key,
+              ...icons.members.map(({ environmentId, id }) => [environmentId, id]),
+            ])}
+            members={icons.members}
+            total={allMembers.length}
+            representative={icons.representative}
+            title={deriveProjectGroupLabel({
+              groupKey: group.key,
+              representative: icons.representative,
+              members: icons.members,
+            })}
             connectedTargets={availableTargets}
-            environments={selectedTargets}
-            hasOtherMembers={members.length < (group?.members.length ?? 0)}
-            isRemoving={isRemoving}
-            setIsRemoving={setIsRemoving}
-            startRemoval={startRemoval}
-            finishRemoval={finishRemoval}
-            projectKey={selectedProjectKey}
-            onProjectRemoved={finishProjectRemoval}
+            renderOverview={renderOverview}
           />
+        ) : (
+          renderOverview(null)
         )}
       </ScrollView>
     </SettingsScreen>
@@ -151,7 +173,7 @@ function ProjectOverviewContent(props: {
   readonly parity: MobileProjectParity;
   readonly onAllProjects: () => void;
   readonly members: readonly EnvironmentProject[];
-  readonly selectedIds: ReturnType<typeof useSettingsEnvironmentFilter>["selectedIds"];
+  readonly iconRow: ReactNode;
   /** Pin and archive belong to the whole project, even when the filter picks one machine. */
   readonly group: ProjectGroup;
   readonly connectedTargets: readonly SettingsTarget[];
@@ -176,10 +198,6 @@ function ProjectOverviewContent(props: {
   const [isSaving, setIsSaving] = useState(false);
   const threads = useThreadShells();
   const allMembers = props.group.members.map((member) => member.project);
-  // Icon edits include selected offline checkouts, which the other settings rows omit.
-  const iconMembers = allMembers.filter(
-    (member) => props.selectedIds === null || props.selectedIds.has(member.environmentId),
-  );
   const checkoutMembers = allMembers.filter((member) =>
     props.connectedTargets.some((target) => target.environmentId === member.environmentId),
   );
@@ -364,6 +382,7 @@ function ProjectOverviewContent(props: {
           workspaceRoot={representative.workspaceRoot}
           faviconPath={representative.faviconPath}
           projectIcon={representative.projectIcon}
+          isScratch={representative.isScratch}
           size={48}
         />
         <View className="min-w-0 flex-1">
@@ -404,22 +423,7 @@ function ProjectOverviewContent(props: {
             ) : null}
           </View>
         </View>
-        {Platform.OS === "ios" ? (
-          <ProjectIconRow
-            key={JSON.stringify(iconMembers.map(({ environmentId, id }) => [environmentId, id]))}
-            members={iconMembers}
-            total={allMembers.length}
-            representative={representative}
-            title={displayName}
-            writable={iconMembers.every(
-              (member) =>
-                writableEnvironments.has(member.environmentId) &&
-                props.connectedTargets.some(
-                  (target) => target.environmentId === member.environmentId,
-                ),
-            )}
-          />
-        ) : null}
+        {props.iconRow}
       </SettingsSection>
 
       {canOrganize && !reserved ? (

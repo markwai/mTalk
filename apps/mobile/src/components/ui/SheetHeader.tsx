@@ -24,14 +24,12 @@ export function SheetCloseButton(props: SheetCloseButtonProps) {
 }
 
 export function SheetHeader(props: SheetHeaderProps) {
+  // The pane owns inline dismissal. Setting stack options here would change swipe-back on the parent route.
+  if (props.presentation === "inline") return <InlineSheetHeader {...props} />;
   return (
     <>
       <SheetDismissGuard dismissDisabled={props.dismissDisabled} />
-      {props.presentation !== "inline" ? (
-        <NativeSheetHeader {...props} />
-      ) : (
-        <InlineSheetHeader {...props} />
-      )}
+      <NativeSheetHeader {...props} />
     </>
   );
 }

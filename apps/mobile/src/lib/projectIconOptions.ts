@@ -7,34 +7,6 @@ import * as Schema from "effect/Schema";
 const isProjectMonogramText = Schema.is(ProjectMonogramText);
 const graphemeSegmenter = new Segmenter();
 
-const POPULAR_PROJECT_ICONS = [
-  "folder-code",
-  "code-2",
-  "terminal",
-  "globe-2",
-  "server",
-  "database",
-  "bot",
-  // oxlint-disable-next-line t3code/no-sparkles-icon -- persisted popular list matches desktop
-  "sparkles",
-  "smartphone",
-  "monitor",
-  "cloud-cog",
-  "package",
-  "book-open",
-  "flask-conical",
-  "shield-check",
-  "rocket",
-  "gamepad-2",
-  "music",
-  "image",
-  "shopping-bag",
-  "git-branch",
-  "workflow",
-  "wrench",
-  "layers-3",
-] as const;
-
 export const PROJECT_ICON_COLORS: ReadonlyArray<{
   readonly value: ProjectIconColor;
   readonly label: string | Msg;
@@ -167,19 +139,6 @@ export const PROJECT_EMOJIS: ReadonlyArray<{
   { emoji: "🐙", label: msg({ context: "emoji name, project icon" })`Octopus` },
   { emoji: "🌱", label: msg({ context: "emoji name, project icon" })`Seedling` },
 ];
-
-export function filterProjectIconNames(
-  query: string,
-  names: ReadonlyArray<string>,
-  selected = "folder-code",
-): ReadonlyArray<string> {
-  const normalized = query.trim().toLowerCase().replaceAll(/\s+/g, "-");
-  if (!normalized)
-    return POPULAR_PROJECT_ICONS.some((name) => name === selected)
-      ? POPULAR_PROJECT_ICONS
-      : [selected, ...POPULAR_PROJECT_ICONS];
-  return names.filter((name) => name.includes(normalized)).slice(0, 60);
-}
 
 export function isValidProjectMonogram(text: string): boolean {
   return isProjectMonogramText(text) && countProjectMonogramGraphemes(text, graphemeSegmenter) <= 2;

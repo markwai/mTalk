@@ -11,7 +11,6 @@ import { SheetScrollView } from "../../components/ui/SheetScrollView";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import {
-  filterProjectIconNames,
   singleEmoji,
   isValidProjectMonogram,
   PROJECT_EMOJIS,
@@ -206,8 +205,8 @@ function IconGrid(props: {
   readonly onSelect: (name: string) => void;
 }) {
   const gt = useGT();
-  const { lucideIconNames } = use(loadLucideIcons());
-  const names = filterProjectIconNames(props.query, lucideIconNames, props.name);
+  const { filterProjectIconNames } = use(loadLucideIcons());
+  const names = filterProjectIconNames(props.query, props.name);
   return (
     <View className="w-full max-w-[420px] flex-row flex-wrap justify-center self-center">
       {names.length === 0 ? (

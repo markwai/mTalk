@@ -15,6 +15,7 @@ import {
 import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   groupIconFallbacks,
+  memberIconFallbacks,
   pickableProjectGroups,
 } from "@t3tools/client-runtime/state/project-grouping";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
@@ -460,6 +461,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                         environmentId={scratchProject.environmentId}
                         faviconPath={scratchProject.faviconPath}
                         projectIcon={scratchProject.projectIcon}
+                        isScratch
                         size={20}
                         projectTitle={scratchProject.title}
                         workspaceRoot={scratchProject.workspaceRoot}
@@ -638,15 +640,17 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                     >
                       <View className="h-7 w-7 items-center justify-center">
                         <ProjectFavicon
-                          environmentId={scope.representative.environmentId}
-                          faviconPath={scope.representative.faviconPath}
-                          projectIcon={scope.representative.projectIcon}
+                          environmentId={selectionTarget.environmentId}
+                          faviconPath={selectionTarget.faviconPath}
+                          projectIcon={selectionTarget.projectIcon}
+                          isScratch={selectionTarget.isScratch}
                           size={20}
-                          projectTitle={scope.representative.title}
-                          workspaceRoot={scope.representative.workspaceRoot}
-                          fallbackProjects={groupIconFallbacks(
+                          projectTitle={selectionTarget.title}
+                          workspaceRoot={selectionTarget.workspaceRoot}
+                          fallbackProjects={memberIconFallbacks(
                             scope.projects,
                             scope.representative,
+                            selectionTarget,
                           )}
                         />
                       </View>

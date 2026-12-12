@@ -149,6 +149,7 @@ function ProjectGroupLabel(props: {
         environmentId={props.project.environmentId}
         faviconPath={props.project.faviconPath}
         projectIcon={props.project.projectIcon}
+        isScratch={props.project.isScratch}
         projectTitle={props.project.title}
         size={18}
         workspaceRoot={props.project.workspaceRoot}

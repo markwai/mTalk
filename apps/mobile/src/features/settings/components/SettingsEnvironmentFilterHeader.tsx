@@ -7,7 +7,7 @@ import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../components/EnvironmentMach
 import { useSettingsEnvironmentFilter } from "../settings-environment-filter";
 
 /** The settings scope filter, as an `AppBar` menu. */
-export function useSettingsEnvironmentMenu(): AppBarMenu {
+export function useSettingsEnvironmentMenu(page?: "projects"): AppBarMenu {
   const gt = useGT();
   const {
     environments,
@@ -21,15 +21,17 @@ export function useSettingsEnvironmentMenu(): AppBarMenu {
     selectedProjectKey,
     selectProject,
   } = useSettingsEnvironmentFilter();
+  const showOffline = Platform.OS === "ios" && page === "projects";
   const project =
-    Platform.OS === "ios" && selectedProjectKey !== null
+    showOffline && selectedProjectKey !== null
       ? projectGroups.find((group) => group.key === selectedProjectKey)
       : undefined;
-  const offline = project
+  const offline = showOffline
     ? environments.filter(
         (entry) =>
-          project.members.some(({ project }) => project.environmentId === entry.environmentId) &&
-          !availableTargets.some((target) => target.environmentId === entry.environmentId),
+          !availableTargets.some((target) => target.environmentId === entry.environmentId) &&
+          (selectedIds?.has(entry.environmentId) === false ||
+            project?.members.some(({ project }) => project.environmentId === entry.environmentId)),
       )
     : [];
   const selectedCount =
