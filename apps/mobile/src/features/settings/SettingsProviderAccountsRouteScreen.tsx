@@ -227,7 +227,9 @@ function ProviderAccount({
   );
   const options = { reportFailure: false, reportDefect: false };
   const install = useEnvironmentQuery(
-    needsInstallation(provider) ? serverEnvironment.providerInstallState(target) : null,
+    !provider.installed && provider.setup?.canInstall
+      ? serverEnvironment.providerInstallState(target)
+      : null,
   );
   const startInstall = useAtomCommand(serverEnvironment.startProviderInstall, options);
   const cancelInstall = useAtomCommand(serverEnvironment.cancelProviderInstall, options);
@@ -342,7 +344,7 @@ function ProviderAccount({
     installation?.phase === "downloading" ||
     installation?.phase === "extracting" ||
     installation?.phase === "verifying";
-  const offerInstall = needsInstallation(provider) && !active;
+  const offerInstall = installing || (needsInstallation(provider) && !active);
   const status = offerInstall
     ? (install.error ?? installation?.message ?? (installing ? gt`Installing…` : gt`Not installed`))
     : active || state?.phase === "failed" || state?.phase === "cancelled"
