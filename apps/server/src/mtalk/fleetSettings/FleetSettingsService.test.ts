@@ -72,6 +72,7 @@ function makeMockProfile(input: {
     usageHostChanges: Stream.empty,
     hubRoutingState: Effect.die("unused"),
     hubRoutingChanges: Stream.empty,
+    codexAccounts: () => Effect.die("unused"),
     saveHubRoutingPolicy: () => Effect.die("unused"),
     setUsageHost: () => Effect.die("unused"),
     setSearchHost: () => Effect.die("unused"),

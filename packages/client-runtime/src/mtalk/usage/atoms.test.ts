@@ -6,7 +6,9 @@ import {
   type ServerSettings,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
+import { refreshHubs } from "./codexFleet.ts";
+import { minuteTick } from "../../clock.ts";
 import { createUsageAccountOrderAtom } from "./atoms.ts";
 
 it("reads and writes the chosen host, requiring connectivity, capability and settings scope", () => {
@@ -101,5 +103,21 @@ it("reads and writes the chosen host, requiring connectivity, capability and set
   } finally {
     unmount();
     registry.dispose();
+  }
+});
+
+it("refreshes a mounted fleet view without resubscribing during clock delivery", () => {
+  const tick = vi.spyOn(minuteTick, "subscribe");
+  const registry = AtomRegistry.make();
+  try {
+    const onRefresh = vi.fn();
+    registry.subscribe(refreshHubs, onRefresh);
+    expect(tick).toHaveBeenCalledTimes(1);
+    tick.mock.calls[0]![0]();
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(tick).toHaveBeenCalledTimes(1);
+  } finally {
+    registry.dispose();
+    tick.mockRestore();
   }
 });

@@ -1133,6 +1133,7 @@ export const ServerConfig = Schema.Struct({
     Schema.Struct({ commit: Schema.NullOr(Schema.String), builtAt: Schema.NullOr(Schema.String) }),
   ),
   mtalkHubAccounts: Schema.optionalKey(Schema.Boolean),
+  mtalkCodexFleetAccounts: Schema.optionalKey(Schema.Boolean),
   mtalkHubRouting: Schema.optionalKey(Schema.Boolean),
   mtalkFleetSettings: Schema.optionalKey(Schema.Boolean),
   mtalkFleetSettingsSnapshot: Schema.optionalKey(FleetSettingsSnapshot),

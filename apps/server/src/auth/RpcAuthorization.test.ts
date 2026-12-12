@@ -1035,6 +1035,52 @@ it.effect("requires both provider and settings permissions for hub account comma
   }),
 );
 
+it.effect("guards fleet Codex identity reads and requires settings write to change targets", () =>
+  Effect.gen(function* () {
+    const read = WS_METHODS.mtalkCodexFleetAccountsGet;
+    const save = WS_METHODS.mtalkCodexFleetAccountsSave;
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, typeof read | typeof save> =>
+          tag !== read && tag !== save,
+      ),
+    );
+    const snapshot = { destination: "fleet", accounts: [], machines: [] };
+    let writes = 0;
+    const handlers = group.toLayer({
+      [read]: () => Effect.succeed(snapshot),
+      [save]: () =>
+        Effect.sync(() => {
+          writes++;
+          return snapshot;
+        }),
+    });
+    const input = {
+      action: "update",
+      destination: "fleet",
+      previous: {
+        email: "work@example.test",
+        targets: [{ environmentId: EnvironmentId.make("cedar") }],
+      },
+      targets: [],
+    } as const;
+    for (const scopes of [
+      [AuthSettingsWriteScope],
+      [AuthProvidersManageScope],
+      [AuthProvidersManageScope, AuthSettingsWriteScope],
+    ] as const) {
+      const client = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(Layer.merge(handlers, RpcAuthorization.layer(scopes))),
+      );
+      if (scopes[0] === AuthSettingsWriteScope) yield* client[read]().pipe(Effect.flip);
+      else expect(yield* client[read]()).toEqual(snapshot);
+      if (scopes.length === 1) yield* client[save](input).pipe(Effect.flip);
+      else yield* client[save](input);
+    }
+    expect(writes).toBe(1);
+  }),
+);
+
 it.effect("requires both provider and settings permissions for hub routing save and run", () =>
   Effect.gen(function* () {
     const kept = new Set<string>([WS_METHODS.mtalkHubRoutingSave, WS_METHODS.mtalkHubRoutingRun]);

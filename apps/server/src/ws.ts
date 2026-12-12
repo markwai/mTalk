@@ -2686,6 +2686,7 @@ export const layerWsRpc = (
             ? { mtalkFleetUsage: yield* usageGathering.value.current }
             : {}),
           mtalkHubAccounts: true,
+          mtalkCodexFleetAccounts: Option.isSome(profileServiceOption),
           mtalkHubRouting: true,
           mtalkFleetSettings: Option.isSome(fleetSettingsServiceOption),
           ...(Option.isSome(fleetSettingsServiceOption)
@@ -3774,6 +3775,10 @@ export const layerWsRpc = (
         [WS_METHODS.mtalkHubRoutingGet]: () => usageLimitSources.hubRoutingGet,
         [WS_METHODS.mtalkHubRoutingSave]: (input) => usageLimitSources.hubRoutingSave(input),
         [WS_METHODS.mtalkHubRoutingRun]: (input) => usageLimitSources.hubRoutingRun(input),
+        [WS_METHODS.mtalkCodexFleetAccountsGet]: () =>
+          withProfile((profile) => profile.codexAccounts()),
+        [WS_METHODS.mtalkCodexFleetAccountsSave]: (input) =>
+          withProfile((profile) => profile.codexAccounts(input, usageLimitSources.hubAccountsList)),
         [WS_METHODS.mtalkFleetSettingsGet]: () => withFleetSettings((s) => s.getSnapshot()),
         [WS_METHODS.mtalkFleetSettingsSyncNow]: () => withFleetSettings((s) => s.syncNow()),
         [WS_METHODS.mtalkFleetSettingsSetOverride]: (input) =>

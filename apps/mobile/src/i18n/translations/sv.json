@@ -5796,6 +5796,20 @@
   "baeb1c0595509188": "ZIP64-katalogen stöds inte.",
   "fd84b9005becf313": "Den här ZIP64-katalogen är för stor eller skadad.",
   "cc563f6e2a0129a4": "Den här ZIP-katalogen är skadad.",
+  "b447d6cc43e835b5": "På",
+  "30744965b7824336": "Av",
+  "533066663574a1fd": "Kontrollera arbetsytan",
+  "15166c1be00d83be": "Inte tillgänglig",
+  "e747dd80b0dd4898": "Uppdatera mTalk",
+  "63017a5a1c6eb4e8": "Offline",
+  "ccdab9e4ade265d5": "Ställ in hubb",
+  "b5041d59905ba988": "Välj hubb",
+  "8df57b2f005b8408": "Väntar på inloggning",
+  "f214744b8172554a": "En annan inloggning väntar",
+  "e2bb3b43072f2845": "Saknas",
+  "a64d3e7fcee3ef15": "Hubben har ändrats. Uppdatera och försök igen.",
+  "b71aa143fc14a001": "Konto hittat",
+  "d2c60c72dce56502": "Logga in",
   "1b81b5020415a27d": [
     "Det gick inte att verifiera vem som äger lyssnaren på port ",
     ["port"],
@@ -5808,6 +5822,17 @@
     "Vänta tills den avbrutna inloggningen för det här kontot löper ut (cirka ",
     ["time"],
     ")."
+  ],
+  "99dc2bc33b72657d": "Konton",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konto · ", ["on"], " aktiva"],
+        "other": [["count"], " konton · ", ["on"], " aktiva"]
+      }
+    ]
   ],
   "d4c8d6035c7d244a": ["Ta bort ", ["name"], " från ", ["hub"], "?"],
   "ad0bd1137897497a": ["Stänga av ", ["name"], " i ", ["hub"], "?"],
@@ -9871,7 +9896,9 @@
   "dc729a93802e996c": "Den här anslutningen kan inte läsa lokala diffar.",
   "14e2cedff2cdec36": ["Kunde inte spara ", ["provider"], "-kontot."],
   "2b2a670d42a82cb0": "Avstängd",
+  "4bfcef2ba1dd9c6a": "CLI · Inloggad",
   "2c5ad3233c3687d6": "Inloggad",
+  "175948416284284c": "CLI · Inte inloggad",
   "2da10feda785e931": "Inte inloggad",
   "0ff2465b58b32b0c": "Inte installerad",
   "be53fcb88a74fd09": "Redigera",
@@ -10454,13 +10481,13 @@
   "59c47b8b26ebf553": ["Kontoalternativ för ", ["provider"]],
   "0f76020eb2fe072e": ["Logga in på ", ["provider"]],
   "6807a49afa0a3a1a": "Logga in med",
-  "d2c60c72dce56502": "Logga in",
   "ee2a86b9e8fc959c": ["Anslut till ", ["provider"]],
   "19c9f7874920b6af": "Terminalsvar",
   "589f0207741dde84": "Skicka svar",
   "5124470f73c12ee5": "Slutlig localhost-URL",
   "667cfc8bcb7590ba": "Öppna inloggningssidan",
   "46537f0d9f731ba8": "Kunde inte öppna inloggningssidan.",
+  "86a99c2fdac34df7": "Hantera",
   "f40cc9d7837350f8": "Döljer kontots e-postadress",
   "0adc7b8dee7ac46e": "Visar kontots e-postadress",
   "16bc6f6dc21e6167": "Välj en ansluten miljö.",
@@ -10474,6 +10501,8 @@
     },
     " på inloggningssidan."
   ],
+  "8e73b883d41d4102": "Av",
+  "d02d3885b7326a98": "På",
   "b10ae6065e6c2f3f": "Inte tillgängligt på den här plattformen",
   "776b57ff6b80a04d": "Sök i inställningar",
   "140d294a5acdf408": "Your mTalk App",
@@ -10825,7 +10854,6 @@
   "0679c5c182b11ff5": ["Beta: återkoppling från agenter · ", ["label"]],
   "004b2b37fbbf025e": ["Hanteras av ", ["organization"], "."],
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "30744965b7824336": "Av",
   "7ec0b13f9ec978d0": "Agenter skickar ingen återkoppling.",
   "67b629d0f2dcabdb": "När jag ber om det",
   "879a0292ebec226d": "När du ber om det visas en kort rapport för ditt godkännande. Rapporter stannar på värddatorn.",
@@ -11523,7 +11551,6 @@
   "292cccd1075abd6e": "Leverantören har ingen uppgift om vilka subagenter det här anropet startade.",
   "9c1ae7fa9c9b2d0d": "Tidigare steg visas inte.",
   "19074843c7d134dc": "Ingen transkription än.",
-  "63017a5a1c6eb4e8": "Offline",
   "3b4b7b3a42fdd919": ["Lossa ", ["title"]],
   "d026e4c5624bd14c": ["Fäst ", ["title"]],
   "49c9b8a07b7e7cf2": ["Dölj anslutningsdetaljer för ", ["title"]],
@@ -13283,7 +13310,6 @@
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Kontrollerat för ", ["age"], " sedan"],
   "921e608e5fef7ef6": "Fel",
-  "15166c1be00d83be": "Inte tillgänglig",
   "969c6dfdfacd5f51": "Behöver uppmärksamhet",
   "0e36da0aa64af528": [["balance"], " krediter"],
   "bbad6b4b1e4b0657": "Kept for Fable",
@@ -13295,6 +13321,16 @@
   "d84506957044dd87": "Välj en användningsvärd i Inställningar för att spara kontoordningen.",
   "b7ab751b843ff425": "Återställ ordning",
   "640ef61ba6165793": ["Ändra ordning på ", ["item"]],
+  "0fe550aeda8063da": "Ta bort från flottan",
+  "2afdea08d28e3291": "Flottan är inte tillgänglig. Uppdatera för att försöka igen.",
+  "da6a2e390176601b": "Anslut ett privat arkiv för flottan för att välja Mac-datorer.",
+  "2692cb4cd2e746cf": "Redigera Mac-datorer",
+  "84bd5d4f0f431476": "Återuppta inloggning",
+  "874bd524abaa85ed": "Lägg till i flottan",
+  "ab7c875c1e7bc9ee": "Codex-konton i CLIProxy",
+  "86406aed2a38cbfd": "Flottans privata arkiv sparar e-postadressen, arbetsytan och valda Mac-datorer. En Mac som tas bort är fortfarande inloggad.",
+  "8465245aac41e73e": "Det gick inte att spara. Stäng och uppdatera innan du försöker igen.",
+  "cff5a7f7d13ccb4d": "Lägg till en CLIProxyAPI-hubb för att hantera konton på den här datorn.",
   "bdbedf287b518e53": "Ange som användningsvärd",
   "86e4610e4992f0fb": "Ingen användningsvärd",
   "cdc7a3a82a76aa69": "Ansluten från den här enheten",
@@ -13302,7 +13338,6 @@
   "01fc9b053ea83a67": "Användningsvärd",
   "bba2028df2049381": "Inga användningskällor konfigurerade",
   "8a69b50605f341b7": "Föredragen insamlare; andra anslutna Mac-datorer tar över när den inte är tillgänglig.",
-  "99dc2bc33b72657d": "Konton",
   "c7030296f01d2d14": ["Logga in som ", ["account"], "."],
   "433f2748fe544122": ["Väntar på ", ["provider"], "-inloggning. Upphör ", ["time"], "."],
   "7b0aa21dde485b57": "Öppna",
@@ -13311,6 +13346,8 @@
   "876845af7eedf2a0": "Ta bort kontot?",
   "dc3538d9ffd6a1f1": "Stänga av kontot?",
   "688280f8a1e75025": "Stäng av",
+  "914bf636798c21c7": [["provider"], "-konton"],
+  "e05c51931a5460d0": [["provider"], "-konton i ", ["hub"]],
   "f10249027e25d81c": ["Konton i ", ["hub"]],
   "dcbd71ce769c33c2": "Run routing now",
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -13319,6 +13356,7 @@
   "564c1e888336c98c": "Lägg till Claude-konto",
   "335b7b0a7fd097e5": "Lägg till Codex-konto",
   "e07f9354e39abd91": ["En ", ["provider"], "-inloggning väntar i ", ["hub"], "."],
+  "4072ca2a4e08d4f7": ["Inga ", ["provider"], "-konton i denna hubb."],
   "79e1e315bf9af111": ["Priority ", ["priority"]],
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "ea86390a27cd7d7f": "Other accounts",
@@ -13334,8 +13372,6 @@
   "82c52733fc5f40dc": "Skrivskyddat. Kontohantering kräver behörighet att hantera leverantörer och ändra inställningar.",
   "6af67a8df6c5e3e2": "Routing",
   "7545d3b2e504c7ff": "Den här hubben har inga konton än.",
-  "8e73b883d41d4102": "Av",
-  "d02d3885b7326a98": "På",
   "7a196b06d993c894": "Kept for Fable (non-Fable models route elsewhere)",
   "9f84e9e4766dd3b5": "Anges i hubbens konfiguration",
   "4a35b53ac244b6f8": "Hanteras inte från mTalk",
@@ -13390,6 +13426,17 @@
     }
   ],
   "1642687e3e11a1b4": "Söker efter hubbar…",
+  "0c3903d3982c646f": "Inga källor konfigurerade",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " källa"],
+        "other": [["count"], " källor"]
+      }
+    ]
+  ],
   "78c569fedb7aa961": "Ta bort användningskälla?",
   "e2f9d96f5fc65723": "Den sparade anslutningen och dess inloggningsuppgifter tas bort från denna miljö.",
   "2c85087e081fedbe": "Loopback-port",
@@ -14175,25 +14222,5 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
-  "d4ea04bcfed735c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konto · ", ["on"], " aktiva"],
-        "other": [["count"], " konton · ", ["on"], " aktiva"]
-      }
-    ]
-  ],
-  "4bfcef2ba1dd9c6a": "CLI · Inloggad",
-  "175948416284284c": "CLI · Inte inloggad",
-  "86a99c2fdac34df7": "Hantera",
-  "914bf636798c21c7": [["provider"], "-konton"],
-  "e05c51931a5460d0": [["provider"], "-konton i ", ["hub"]],
-  "4072ca2a4e08d4f7": ["Inga ", ["provider"], "-konton i denna hubb."],
-  "0c3903d3982c646f": "Inga källor konfigurerade",
-  "a7d0d6a53a6771ad": [
-    ["count", "plural", { "one": [["count"], " källa"], "other": [["count"], " källor"] }]
-  ]
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
 }

@@ -1,3 +1,9 @@
+import { codexSignInRef } from "@t3tools/shared/mtalk/usage/sources";
+import {
+  codexSignInPrompt,
+  signInState,
+  type CodexSignInIntent,
+} from "@t3tools/client-runtime/mtalk/usage/codexFleet";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -199,11 +205,13 @@ function PendingSignIn({
   );
 }
 
-function HubAccounts({
+export function HubAccounts({
+  intent,
   environmentId,
   sourceId,
   provider,
 }: {
+  readonly intent?: CodexSignInIntent;
   readonly environmentId: EnvironmentId;
   readonly sourceId: UsageLimitSourceId;
   readonly provider?: HubAccountProvider;
@@ -293,6 +301,7 @@ function HubAccounts({
       if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
+  const intentBlocked = !!intent && (!snapshot || signInState(intent, snapshot) !== "missing");
   const waiting = hubWaitingProviders(snapshot);
   const addProviders: readonly HubAccountProvider[] = provider ? [provider] : ["claude", "codex"];
   const poll = useStableCallback(async () => {
@@ -348,7 +357,13 @@ function HubAccounts({
             : gt`Hub accounts`}
         </DialogTitle>
         <DialogDescription>
-          <T>Manage the accounts this hub uses for requests.</T>
+          {intent ? (
+            [intent.name, intent.identity.email, intent.identity.workspaceId]
+              .filter(Boolean)
+              .join(" · ")
+          ) : (
+            <T>Manage the accounts this hub uses for requests.</T>
+          )}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -430,10 +445,24 @@ function HubAccounts({
                     <Button
                       key={provider}
                       size="sm"
-                      disabled={busy || waiting.has(provider)}
-                      onClick={() => void act({ action: "start", provider })}
+                      disabled={busy || waiting.has(provider) || intentBlocked}
+                      onClick={() =>
+                        void act({
+                          action: "start",
+                          provider,
+                          ...(intent
+                            ? { fleetRef: codexSignInRef(intent.identity, intent.revision) }
+                            : {}),
+                        })
+                      }
                     >
-                      {provider === "claude" ? <T>Add Claude account</T> : <T>Add Codex account</T>}
+                      {intent ? (
+                        codexSignInPrompt(intent, snapshot, m)
+                      ) : provider === "claude" ? (
+                        <T>Add Claude account</T>
+                      ) : (
+                        <T>Add Codex account</T>
+                      )}
                     </Button>
                   ))}
                 </div>

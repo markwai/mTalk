@@ -31,6 +31,12 @@ export function ProviderHubAccounts({
   if (!provider || !configured) return null;
   const sources = providerHubSources(liveProvider, readings ?? [], configured);
   if (!sources.length) return null;
+  if (provider === "codex" && mode === "list")
+    return (
+      <span className="mt-1 block text-xs text-muted-foreground">
+        {hubAccountSummary(sources, m)}
+      </span>
+    );
 
   return (
     <>

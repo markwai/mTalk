@@ -5,6 +5,7 @@ import {
   EnvironmentId,
   PeerLinkError,
   ServerConfigStreamEvent,
+  UsageLimitSourceId,
   type UsageHostChoice,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -328,6 +329,100 @@ const provided = <A, E, R>(effect: Effect.Effect<A, E, R | ServerConfig.ServerCo
     ),
     Effect.scoped,
   );
+
+it.effect(
+  "enrolls only a current verified Codex credential and rejects edits after a fleet switch",
+  () =>
+    provided(
+      Effect.gen(function* () {
+        const f = yield* fixture();
+        const sync = f.service.codexAccounts;
+        expect((yield* sync()).destination).toBeNull();
+        yield* f.signIn;
+        const { destination, machines } = yield* sync();
+        expect(machines.map((item) => item.environmentId)).toContain(cedar);
+        const sourceId = UsageLimitSourceId.make("local");
+        const entry = {
+          id: "private.json",
+          revision: "r1",
+          name: "private.json",
+          provider: "codex",
+          email: " Work@Example.test ",
+          workspaceId: "work",
+          configurable: true,
+          disabled: true,
+        };
+        const list = () =>
+          Effect.succeed({
+            sourceId,
+            hubRevision: "v1",
+            label: "Local",
+            targetedRecovery: false,
+            accounts: [entry],
+            pending: [],
+            waitingElsewhere: [],
+          });
+        const action = {
+          action: "enroll",
+          destination: destination!,
+          sourceId,
+          hubRevision: "v1",
+          accountId: entry.id,
+          revision: entry.revision,
+          targets: [{ environmentId: cedar, sourceId }],
+        } as const;
+        for (const change of [
+          { hubRevision: "stale" },
+          { revision: "stale" },
+          { targets: [{ environmentId: birch }] },
+        ]) {
+          yield* sync({ ...action, ...change }, list).pipe(Effect.flip);
+        }
+        expect(f.read("codex-accounts.json")).toBeNull();
+        const row = { email: "work@example.test", workspaceId: "work", targets: action.targets };
+        expect((yield* sync(action, list)).accounts).toEqual([row]);
+        expect(f.read("codex-accounts.json").accounts).toEqual([row]);
+        const remove = {
+          action: "update",
+          previous: row,
+          targets: [],
+          destination: destination!,
+        } as const;
+        expect((yield* sync(remove)).accounts).toEqual([]);
+        yield* sync(remove).pipe(Effect.flip);
+        yield* f.service.configure({ configRepoFullName: "example/alternate-config" });
+        yield* sync().pipe(Effect.flip);
+        yield* f.service.syncNow();
+        yield* sync(action, list).pipe(Effect.flip);
+        expect((yield* sync()).accounts).toEqual([]);
+      }),
+    ),
+);
+
+it.effect("signing out while a roster edit is reading GitHub prevents its write", () =>
+  provided(
+    Effect.gen(function* () {
+      const f = yield* fixture();
+      yield* f.signIn;
+      const row = { email: "work@example.test", targets: [{ environmentId: cedar }] };
+      f.writeFile("codex-accounts.json", {
+        version: 1,
+        savedAt: "2026-12-11T00:00:00.000Z",
+        accounts: [row],
+      });
+      const { destination } = yield* f.service.codexAccounts();
+      const gate = f.hold("/contents/codex-accounts.json");
+      const write = yield* f.service
+        .codexAccounts({ action: "update", previous: row, targets: [], destination: destination! })
+        .pipe(Effect.flip, Effect.forkChild);
+      yield* gate.entered;
+      yield* f.service.signOut();
+      gate.release();
+      yield* Fiber.join(write);
+      expect(f.read("codex-accounts.json").accounts).toEqual([row]);
+    }),
+  ),
+);
 
 it.effect(
   "hides host and write eligibility while signed out or sync failed, and clears on sign-out and repo change",

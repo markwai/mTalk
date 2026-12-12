@@ -6,6 +6,13 @@ import * as NodePath from "node:path";
 
 import {
   MtalkRemoteError,
+  codexIdentity,
+  isCodexFleetIdentity,
+  type CodexFleetAccountsSaveInput,
+  type CodexFleetAccountsSnapshot,
+  type HubAccountsInput,
+  type HubAccountsSnapshot,
+  type HubAccountsError,
   type MtalkConfigRepoRef,
   type MtalkFleetAuthExchangeResponse,
   type MtalkFleetAutoLinkStatus,
@@ -66,6 +73,7 @@ import {
   decodeHubRoutingPolicy,
   decodeUsageHostChoice,
 } from "@t3tools/contracts";
+import { syncCodexAccounts, type CodexRosterChange } from "../usage/codexAccountsFile.ts";
 import type { UsageHostReport } from "../usage/hostConfigStream.ts";
 import {
   type HostFileKind,
@@ -317,6 +325,10 @@ export interface FleetProfileServiceShape {
   readonly usageHostChanges: Stream.Stream<UsageHostReport>;
   readonly hubRoutingState: Effect.Effect<HubRoutingFleetReport>;
   readonly hubRoutingChanges: Stream.Stream<HubRoutingFleetReport>;
+  readonly codexAccounts: (
+    action?: CodexFleetAccountsSaveInput,
+    list?: (input: HubAccountsInput) => Effect.Effect<HubAccountsSnapshot, HubAccountsError>,
+  ) => Effect.Effect<CodexFleetAccountsSnapshot, MtalkRemoteError>;
   readonly saveHubRoutingPolicy: (
     policy: HubRoutingPolicy,
   ) => Effect.Effect<HubRoutingPolicy, MtalkRemoteError>;
@@ -1583,6 +1595,108 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     };
   });
 
+  const getFleetSettingsContext = Effect.fn("FleetProfileService.getFleetSettingsContext")(
+    function* () {
+      const generationBefore = authGeneration;
+      const accessToken = yield* getValidAccessToken().pipe(Effect.orElseSucceed(() => null));
+      // Re-read state AFTER token refresh and discard token if authGeneration changed mid-refresh.
+      const state = yield* SubscriptionRef.get(stateRef);
+      const validToken =
+        authGeneration === generationBefore && destinationVerified ? accessToken : null;
+      const fleetConnected =
+        state.ownerGithubId !== null && state.configRepo !== null && !state.removedFromFleet;
+      return {
+        localEnvironmentId,
+        fleetConnected,
+        writable: fleetConnected && validToken !== null,
+        removedFromFleet: state.removedFromFleet,
+        configRepo: state.configRepo,
+        accessToken: fleetConnected ? validToken : null,
+        fence:
+          state.ownerGithubId !== null
+            ? { ownerGithubId: state.ownerGithubId, authGeneration }
+            : null,
+        environments: fleetConnected ? state.environments : [],
+      } satisfies FleetSettingsAuthContext;
+    },
+  );
+
+  const codexAccounts: FleetProfileServiceShape["codexAccounts"] = Effect.fn(
+    "FleetProfileService.codexAccounts",
+  )(function* (action, list) {
+    const ctx = yield* getFleetSettingsContext();
+    if (!ctx.fleetConnected && !action) return { accounts: [], machines: [], destination: null };
+    const { configRepo, accessToken, fence } = ctx;
+    const stale = new MtalkRemoteError({
+      message: "Refresh the fleet before editing Codex accounts.",
+    });
+    if (!configRepo || !accessToken || !fence || !ctx.writable) return yield* stale;
+    const destination = [fence.ownerGithubId, configRepo.repositoryId, configRepo.fullName].join(
+      ":",
+    );
+    const machines = ctx.environments.map(({ environmentId, label }) => ({ environmentId, label }));
+    if (
+      action &&
+      (action.destination !== destination ||
+        action.targets.some(
+          (target) => !machines.some((machine) => machine.environmentId === target.environmentId),
+        ))
+    )
+      return yield* stale;
+
+    let change: CodexRosterChange | undefined;
+    if (action) {
+      const savedAt = DateTime.formatIso(yield* DateTime.now);
+      if (action.action === "enroll") {
+        if (!list) return yield* stale;
+        const snapshot = yield* list({ sourceId: action.sourceId }).pipe(
+          Effect.mapError(() => stale),
+        );
+        const account = snapshot.accounts.find(
+          (entry) =>
+            entry.provider === "codex" &&
+            entry.id === action.accountId &&
+            entry.revision === action.revision,
+        );
+        if (
+          snapshot.hubRevision !== action.hubRevision ||
+          !account?.configurable ||
+          account.error ||
+          !isCodexFleetIdentity(codexIdentity(account))
+        )
+          return yield* stale;
+        change = {
+          identity: codexIdentity(account),
+          previous: null,
+          targets: action.targets,
+          savedAt,
+        };
+      } else {
+        change = {
+          identity: action.previous,
+          previous: action.previous,
+          targets: action.targets,
+          savedAt,
+        };
+      }
+    }
+    if (!(yield* validateSettingsAccess(ctx))) return yield* stale;
+    const accounts = yield* Effect.tryPromise({
+      try: () =>
+        syncCodexAccounts(
+          { owner: configRepo.owner, repo: configRepo.repo, accessToken },
+          guardedFetch(fence.authGeneration),
+          change,
+        ),
+      catch: () =>
+        new MtalkRemoteError({
+          message: "Could not sync Codex accounts. Refresh and check the private fleet repository.",
+        }),
+    });
+    if (!(yield* fenceHolds(fence))) return yield* stale;
+    return { accounts, destination, machines };
+  });
+
   return FleetProfileService.of({
     status,
     startDeviceAuth,
@@ -1718,29 +1832,8 @@ const make = Effect.fn("FleetProfileService.make")(function* () {
     ),
     saveHubRoutingPolicy,
     validateSettingsAccess,
-    getFleetSettingsContext: Effect.fn("FleetProfileService.getFleetSettingsContext")(function* () {
-      const generationBefore = authGeneration;
-      const accessToken = yield* getValidAccessToken().pipe(Effect.orElseSucceed(() => null));
-      // Re-read state AFTER token refresh and discard token if authGeneration changed mid-refresh.
-      const state = yield* SubscriptionRef.get(stateRef);
-      const validToken =
-        authGeneration === generationBefore && destinationVerified ? accessToken : null;
-      const fleetConnected =
-        state.ownerGithubId !== null && state.configRepo !== null && !state.removedFromFleet;
-      return {
-        localEnvironmentId,
-        fleetConnected,
-        writable: fleetConnected && validToken !== null,
-        removedFromFleet: state.removedFromFleet,
-        configRepo: state.configRepo,
-        accessToken: fleetConnected ? validToken : null,
-        fence:
-          state.ownerGithubId !== null
-            ? { ownerGithubId: state.ownerGithubId, authGeneration }
-            : null,
-        environments: fleetConnected ? state.environments : [],
-      } satisfies FleetSettingsAuthContext;
-    }),
+    codexAccounts,
+    getFleetSettingsContext,
     getFleetSettingsState: Effect.fn("FleetProfileService.getFleetSettingsState")(function* () {
       const tokens = yield* readStoredTokens();
       const state = yield* SubscriptionRef.get(stateRef);

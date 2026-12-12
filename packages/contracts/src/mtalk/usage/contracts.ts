@@ -38,6 +38,8 @@ export const MTALK_USAGE_WS_METHODS = {
   mtalkHubRoutingGet: "mtalk.usage.hubRouting.get",
   mtalkHubRoutingSave: "mtalk.usage.hubRouting.save",
   mtalkHubRoutingRun: "mtalk.usage.hubRouting.run",
+  mtalkCodexFleetAccountsGet: "mtalk.usage.codexFleetAccounts.get",
+  mtalkCodexFleetAccountsSave: "mtalk.usage.codexFleetAccounts.save",
   mtalkUsageDetect: "mtalk.usage.detect",
   mtalkUsageAddDetected: "mtalk.usage.addDetected",
 } as const;

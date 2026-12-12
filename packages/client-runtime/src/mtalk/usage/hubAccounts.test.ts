@@ -1,4 +1,5 @@
 import {
+  EnvironmentId,
   ProviderDriverKind,
   UsageLimitSourceId,
   type HubAccount,
@@ -7,6 +8,7 @@ import {
   type UsageHubAccountState,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
+import { codexSignInRef } from "@t3tools/shared/mtalk/usage/sources";
 import { describe, expect, it } from "vite-plus/test";
 import {
   hubAccountConfirmation,
@@ -20,6 +22,8 @@ import {
   hubWaitingProviders,
   pollHubSignIns,
 } from "./hubAccounts.ts";
+
+import { codexPresence, targetStatus, signInState } from "./codexFleet.ts";
 
 const account = (overrides: Partial<HubAccount> = {}): HubAccount => ({
   id: "a.json",
@@ -35,6 +39,67 @@ const snapshot = (accounts: HubAccount[]) =>
   ({ label: "Claude hub", accounts }) as unknown as HubAccountsSnapshot;
 
 const at = (iso: string) => `at ${iso}`;
+
+describe("fleet Codex accounts", () => {
+  const identity = { email: "a@example.com", workspaceId: "work" };
+  const codex = account({ provider: "codex", email: " A@Example.COM ", workspaceId: "work" });
+  const other = { ...codex, workspaceId: "other" };
+  const partial = account({ provider: "codex" });
+  const live = (...accounts: HubAccount[]): HubAccountsSnapshot => ({
+    ...snapshot(accounts),
+    hubRevision: "r1",
+    pending: [],
+    waitingElsewhere: [],
+  });
+  it("checks actual credentials after OAuth, including same-email workspaces and disabled accounts", () => {
+    expect(codexPresence(identity, live(account(), other), false)).toBe("missing");
+    expect(codexPresence(identity, live(other, { ...codex, disabled: true }), true)).toBe("off");
+    expect(codexPresence(identity, live({ ...codex, error: "unavailable" }), false)).toBe(
+      "unavailable",
+    );
+    expect(codexPresence(identity, live(codex, other), true)).toBe("present");
+    expect(codexPresence(identity, live(partial), false)).toBe("present");
+    expect(codexPresence(identity, live(partial, other), false)).toBe("unknown");
+    expect(codexPresence({ email: identity.email }, live(codex, other), false)).toBe("unknown");
+    const intent = { identity, name: "Cedar", revision: "r1", ambiguousEmail: true };
+    expect(signInState(intent, live(partial))).toBe("unknown");
+    expect(signInState({ ...intent, revision: "changed" }, live(codex))).toBe("changed");
+  });
+  it("distinguishes a pending sign-in from a disconnected, old or unconfigured Mac", () => {
+    const target = { environmentId: EnvironmentId.make("cedar") };
+    const row = { ...identity, targets: [target] };
+    const connected = (enabled: boolean) =>
+      ({
+        connection: { phase: "connected" },
+        serverConfig: { mtalkHubAccounts: enabled, mtalkCodexFleetAccounts: enabled },
+      }) as Parameters<typeof targetStatus>[2];
+    expect(targetStatus(target, row, undefined, [], false).state).toBe("offline");
+    expect(targetStatus(target, row, connected(false), [], false).state).toBe("unsupported");
+    expect(targetStatus(target, row, connected(true), [], false).state).toBe("unconfigured");
+    const pending = {
+      id: "pending",
+      fleetRef: codexSignInRef(identity, "r1"),
+      sourceId: UsageLimitSourceId.make("local"),
+      provider: "codex" as const,
+      expiresAt: "2026-12-11T00:00:00Z",
+    };
+    expect(codexPresence(identity, { ...live(other), pending: [pending] }, false)).toBe("pending");
+    expect(
+      codexPresence(
+        { ...identity, workspaceId: "third" },
+        { ...live(other), pending: [pending] },
+        false,
+      ),
+    ).toBe("busy");
+    expect(
+      codexPresence(
+        identity,
+        { ...live(other), pending: [{ ...pending, targetId: other.id }] },
+        false,
+      ),
+    ).toBe("busy");
+  });
+});
 
 describe("hub account copy", () => {
   it("warns only when the provider's last working account would go", () => {

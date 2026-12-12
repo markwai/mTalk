@@ -7,6 +7,7 @@ import {
   type ServerSettings,
 } from "@t3tools/contracts";
 import { WS_METHODS } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import type { EnvironmentRegistry } from "../../connection/registry.ts";
 import { createEnvironmentRpcCommand } from "../../state/runtime.ts";
@@ -14,7 +15,10 @@ import { createEnvironmentRpcCommand } from "../../state/runtime.ts";
 export function createUsageSourceAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  // A pending sign-in blocks the same provider on every hub of this Mac.
+  const hubChanges = Atom.family((_id: EnvironmentId) => Atom.make(0));
   return {
+    hubChanges,
     gather: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:usage:gather",
       tag: WS_METHODS.mtalkUsageGather,
@@ -26,6 +30,22 @@ export function createUsageSourceAtoms<R, E>(
     accountCommand: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:usage:accounts:command",
       tag: WS_METHODS.mtalkHubAccountsCommand,
+      onSuccess: ({ environmentId, input }, registry, result) =>
+        Effect.sync(() => {
+          if (
+            input.action !== "status" ||
+            !result.snapshot.pending.some((session) => session.id === input.sessionId)
+          )
+            registry.update(hubChanges(environmentId), (value) => value + 1);
+        }),
+    }),
+    codexFleetGet: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:usage:codexFleet:get",
+      tag: WS_METHODS.mtalkCodexFleetAccountsGet,
+    }),
+    codexFleetSave: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:usage:codexFleet:save",
+      tag: WS_METHODS.mtalkCodexFleetAccountsSave,
     }),
     hubRoutingGet: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:usage:hubRouting:get",

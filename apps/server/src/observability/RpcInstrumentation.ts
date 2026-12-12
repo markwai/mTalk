@@ -344,6 +344,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.mtalkHubRoutingGet]: "usage",
   [WS_METHODS.mtalkHubRoutingSave]: "usage",
   [WS_METHODS.mtalkHubRoutingRun]: "usage",
+  [WS_METHODS.mtalkCodexFleetAccountsGet]: "usage",
+  [WS_METHODS.mtalkCodexFleetAccountsSave]: "usage",
   [WS_METHODS.mtalkFleetSettingsGet]: "settings",
   [WS_METHODS.mtalkFleetSettingsSyncNow]: "settings",
   [WS_METHODS.mtalkFleetSettingsSetOverride]: "settings",

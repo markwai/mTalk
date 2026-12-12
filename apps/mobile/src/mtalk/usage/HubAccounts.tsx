@@ -1,3 +1,9 @@
+import { codexSignInRef } from "@t3tools/shared/mtalk/usage/sources";
+import {
+  codexSignInPrompt,
+  signInState,
+  type CodexSignInIntent,
+} from "@t3tools/client-runtime/mtalk/usage/codexFleet";
 import { useMessageTimeFormatter } from "../../features/threads/useMessageTimeFormatter";
 import { useNowMinuteMs } from "../../lib/clock";
 import { useAtomValue } from "@effect/atom-react";
@@ -48,10 +54,12 @@ export function HubAccountsButton({
   environmentId,
   sourceId,
   label,
+  intent,
   provider,
 }: {
   readonly environmentId: EnvironmentId;
   readonly sourceId: UsageLimitSourceId;
+  readonly intent?: CodexSignInIntent;
   readonly label?: string;
   readonly provider?: HubAccountProvider;
 }) {
@@ -72,6 +80,7 @@ export function HubAccountsButton({
             environmentId,
             sourceId,
             ...(provider ? { provider } : {}),
+            ...(intent ? { intent } : {}),
           }),
         )
       }
@@ -186,8 +195,9 @@ export function HubAccountsScreen({
   environmentId: EnvironmentId;
   sourceId: UsageLimitSourceId;
   provider?: HubAccountProvider;
+  intent?: CodexSignInIntent;
 }>) {
-  const { environmentId, sourceId, provider } = route.params;
+  const { environmentId, sourceId, provider, intent } = route.params;
   const gt = useGT();
   const m = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
@@ -271,6 +281,7 @@ export function HubAccountsScreen({
       if (refreshed._tag === "Success") setSnapshot(refreshed.value);
     }
   });
+  const intentBlocked = !!intent && (!snapshot || signInState(intent, snapshot) !== "missing");
   const waiting = hubWaitingProviders(snapshot);
   const addProviders: readonly HubAccountProvider[] = provider ? [provider] : ["claude", "codex"];
   const poll = useStableCallback(async () => {
@@ -346,6 +357,13 @@ export function HubAccountsScreen({
               : gt`Accounts in ${{ hub: snapshot.label }}`}
           </Text>
         ) : null}
+        {intent ? (
+          <Text className="text-sm text-foreground">
+            {[intent.name, intent.identity.email, intent.identity.workspaceId]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+        ) : null}
         {error || pollError ? (
           <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
             {error ?? pollError}
@@ -413,9 +431,23 @@ export function HubAccountsScreen({
                 {addProviders.map((provider) => (
                   <Button
                     key={provider}
-                    label={provider === "claude" ? gt`Add Claude account` : gt`Add Codex account`}
-                    disabled={busy || waiting.has(provider)}
-                    onPress={() => void act({ action: "start", provider })}
+                    label={
+                      intent
+                        ? codexSignInPrompt(intent, snapshot, m)
+                        : provider === "claude"
+                          ? gt`Add Claude account`
+                          : gt`Add Codex account`
+                    }
+                    disabled={busy || waiting.has(provider) || intentBlocked}
+                    onPress={() =>
+                      void act({
+                        action: "start",
+                        provider,
+                        ...(intent
+                          ? { fleetRef: codexSignInRef(intent.identity, intent.revision) }
+                          : {}),
+                      })
+                    }
                   />
                 ))}
               </View>

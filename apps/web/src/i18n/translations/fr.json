@@ -5860,6 +5860,20 @@
   "baeb1c0595509188": "Répertoire ZIP64 non pris en charge.",
   "fd84b9005becf313": "Ce répertoire ZIP64 est trop volumineux ou endommagé.",
   "cc563f6e2a0129a4": "Ce répertoire ZIP est endommagé.",
+  "b447d6cc43e835b5": "Activé",
+  "30744965b7824336": "Désactivé",
+  "533066663574a1fd": "Vérifier l’espace de travail",
+  "15166c1be00d83be": "Indisponible",
+  "e747dd80b0dd4898": "Mettre à jour mTalk",
+  "63017a5a1c6eb4e8": "Hors ligne",
+  "ccdab9e4ade265d5": "Configurer le hub",
+  "b5041d59905ba988": "Choisir un hub",
+  "8df57b2f005b8408": "Connexion en attente",
+  "f214744b8172554a": "Autre connexion en attente",
+  "e2bb3b43072f2845": "Absent",
+  "a64d3e7fcee3ef15": "Le hub a changé. Actualisez la page et réessayez.",
+  "b71aa143fc14a001": "Compte trouvé",
+  "d2c60c72dce56502": "Se connecter",
   "1b81b5020415a27d": [
     "Impossible de vérifier à qui appartient le processus en écoute sur le port ",
     ["port"],
@@ -5872,6 +5886,17 @@
     "Attendez que la connexion annulée pour ce compte expire (environ ",
     ["time"],
     ")."
+  ],
+  "99dc2bc33b72657d": "Comptes",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " compte · ", ["on"], " actifs"],
+        "other": [["count"], " comptes · ", ["on"], " actifs"]
+      }
+    ]
   ],
   "d4c8d6035c7d244a": ["Supprimer ", ["name"], " de ", ["hub"], " ?"],
   "ad0bd1137897497a": ["Désactiver ", ["name"], " dans ", ["hub"], " ?"],
@@ -8133,7 +8158,6 @@
   "058666c8064ee0d4": "Demande d’invité",
   "81637e5d81ca080e": "Connexion",
   "290697130e4e1406": "Reconnexion",
-  "63017a5a1c6eb4e8": "Hors ligne",
   "6268469827bc3657": "Plan prêt",
   "1afc6188772d29dd": "Impossible de reporter le fil",
   "feb74aaaa671c005": "Cette heure de report est passée. Choisissez-en une autre.",
@@ -9620,8 +9644,8 @@
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
   "e07dcc83d4d497cc": "Code copied to clipboard",
   "97d43e24fdd51945": "Could not start GitHub sign-in",
-  "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
+  "124c3231405a3d68": "Fleet synced with GitHub",
   "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
   "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
   "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
@@ -11368,7 +11392,6 @@
   "8c4d63afc3ec27fc": "Espace disque faible",
   "6db1a671fe0d556c": "Charge de la machine",
   "a249c54a2e2de3b4": "Processeur",
-  "15166c1be00d83be": "Indisponible",
   "9086c514bf648d6b": [
     [
       "count",
@@ -13789,7 +13812,6 @@
   "1c91c20dd24869e1": ["Impossible d’activer ", ["agent"]],
   "3389f948f6b748a9": [["action"], " : ", ["agent"]],
   "1f0fe4c400e5f57d": ["Activer : ", ["agent"]],
-  "d2c60c72dce56502": "Se connecter",
   "c3d8d2c3bec5635f": "Configurer",
   "441292fac46ad155": "Cette connexion ne peut pas gérer les agents.",
   "ee4d104c54e60bd3": "Agents",
@@ -18086,7 +18108,6 @@
   "d3866ead082d14e5": "Ajouter un raccourci clavier",
   "d4345c90894a3220": "Ouvrir keybindings.json",
   "e56a8d51219efaa0": "Aucun raccourci clavier ne correspond à votre recherche.",
-  "30744965b7824336": "Désactivé",
   "67b629d0f2dcabdb": "À ma demande",
   "7649181bd2173f19": "Automatique",
   "7ec0b13f9ec978d0": "Les agents n'envoient aucun retour.",
@@ -21526,6 +21547,18 @@
       "v": "v"
     }
   ],
+  "0c3903d3982c646f": "Aucune source configurée",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " source"],
+        "other": [["count"], " sources"]
+      }
+    ]
+  ],
+  "6979c1e59fade2f9": "Sources d’utilisation",
   "72c93eccca3a0af2": "Aucune source de suivi de l’utilisation configurée.",
   "2a942f0bc16dcc63": "Source de quotas HTTP",
   "d0c48c036ea14b08": [["name"], " · Désactivé"],
@@ -23604,7 +23637,6 @@
   "0653f5125d15bab2": ["Ajouter ", ["project"], " sur ", ["machine"]],
   "f0bf23ae5b327044": "Ajouter à cette machine…",
   "f59291457362e7d0": "Ajouter",
-  "e2bb3b43072f2845": "Absent",
   "47c8d9d20bdf26cc": "Aucune progression depuis un moment",
   "e659e8b5452e8b40": "Choisir un autre dossier…",
   "1b576837e9e6a5fa": "Copie des fichiers…",
@@ -23654,6 +23686,20 @@
   "b7ab751b843ff425": "Réinitialiser l’ordre",
   "1b8c4b484c787ace": "Kept for Fable",
   "6fe98493d2697fb2": "Erreur complète",
+  "c3881b6fbb1dab3e": "Comptes Codex dans CLIProxy",
+  "b6d9696d5f155d10": "Point de terminaison du fournisseur",
+  "86a99c2fdac34df7": "Gérer",
+  "2afdea08d28e3291": "Parc indisponible. Actualisez la page pour réessayer.",
+  "da6a2e390176601b": "Connectez un dépôt privé pour choisir les Mac du parc.",
+  "84bd5d4f0f431476": "Reprendre la connexion",
+  "874bd524abaa85ed": "Ajouter au parc",
+  "2692cb4cd2e746cf": "Modifier les Mac",
+  "0fe550aeda8063da": "Retirer du parc",
+  "cff5a7f7d13ccb4d": "Ajoutez un hub CLIProxyAPI pour gérer les comptes sur ce Mac.",
+  "51356117c7ecc633": "Modifier les Mac",
+  "b966a743cd7b9e81": "Ajouter au parc",
+  "86406aed2a38cbfd": "Le dépôt privé du parc conserve l’adresse e-mail, l’espace de travail et les Mac sélectionnés. Retirer un Mac le laisse connecté.",
+  "8465245aac41e73e": "Échec de l’enregistrement. Fermez cette vue et actualisez la page avant de réessayer.",
   "376623eb0aa062f3": "Détecté sur ce Mac",
   "3bccd13defab6f9a": "Aucun hub trouvé sur ce Mac",
   "bd9a1823751150c8": "Chercher sur un autre port",
@@ -23673,12 +23719,14 @@
   "433f2748fe544122": ["En attente de connexion ", ["provider"], ". Expire à ", ["time"], "."],
   "871145a56d744670": "Lien de connexion",
   "6935c2db23e386b8": "Collez l’adresse finale du navigateur",
+  "e05c51931a5460d0": [["provider"], " comptes dans ", ["hub"]],
   "f10249027e25d81c": ["Comptes dans ", ["hub"]],
   "90fb644851d46fb2": "Comptes du hub",
   "069652bc1fe584b3": ["Last run ", ["time"]],
   "5d91deb6e6c5cb88": "Ready",
   "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
   "e07f9354e39abd91": ["Une connexion ", ["provider"], " attend dans ", ["hub"], "."],
+  "4072ca2a4e08d4f7": ["Aucun compte ", ["provider"], " dans ce hub."],
   "79e1e315bf9af111": ["Priority ", ["priority"]],
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "ea86390a27cd7d7f": "Other accounts",
@@ -23732,6 +23780,7 @@
   "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
   "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
   "e2ac62ac9e2aa0f9": "Save routing policy",
+  "cd4e99bc6799e17b": ["Comptes · ", ["hub"]],
   "dc51cb3e36e48473": [["peaks"], " % utilisé"],
   "146520b52fc8d0d7": "Aucune mesure",
   "7b00a33b128fa34d": [["label"], " : ", ["used"], " % utilisé, ", ["left"], " % restant"],
@@ -24249,25 +24298,5 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
-  "99dc2bc33b72657d": "Comptes",
-  "d4ea04bcfed735c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " compte · ", ["on"], " actifs"],
-        "other": [["count"], " comptes · ", ["on"], " actifs"]
-      }
-    ]
-  ],
-  "0c3903d3982c646f": "Aucune source configurée",
-  "a7d0d6a53a6771ad": [
-    ["count", "plural", { "one": [["count"], " source"], "other": [["count"], " sources"] }]
-  ],
-  "6979c1e59fade2f9": "Sources d’utilisation",
-  "e05c51931a5460d0": [["provider"], " comptes dans ", ["hub"]],
-  "4072ca2a4e08d4f7": ["Aucun compte ", ["provider"], " dans ce hub."],
-  "86a99c2fdac34df7": "Gérer",
-  "cd4e99bc6799e17b": ["Comptes · ", ["hub"]]
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
 }

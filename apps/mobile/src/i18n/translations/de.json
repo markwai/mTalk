@@ -5883,6 +5883,20 @@
   "baeb1c0595509188": "Nicht unterstütztes ZIP64-Verzeichnis.",
   "fd84b9005becf313": "Dieses ZIP64-Verzeichnis ist zu groß oder beschädigt.",
   "cc563f6e2a0129a4": "Dieses ZIP-Verzeichnis ist beschädigt.",
+  "b447d6cc43e835b5": "Ein",
+  "30744965b7824336": "Aus",
+  "533066663574a1fd": "Arbeitsbereich prüfen",
+  "15166c1be00d83be": "Nicht verfügbar",
+  "e747dd80b0dd4898": "mTalk aktualisieren",
+  "63017a5a1c6eb4e8": "Offline",
+  "ccdab9e4ade265d5": "Hub einrichten",
+  "b5041d59905ba988": "Hub wählen",
+  "8df57b2f005b8408": "Anmeldung ausstehend",
+  "f214744b8172554a": "Weitere Anmeldung ausstehend",
+  "e2bb3b43072f2845": "Fehlt",
+  "a64d3e7fcee3ef15": "Der Hub hat sich geändert. Aktualisiere die Ansicht und versuche es erneut.",
+  "b71aa143fc14a001": "Konto gefunden",
+  "d2c60c72dce56502": "Anmelden",
   "1b81b5020415a27d": [
     "Es konnte nicht überprüft werden, wem der Listener an Port ",
     ["port"],
@@ -5895,6 +5909,17 @@
     "Warte, bis die abgebrochene Anmeldung für dieses Konto abgelaufen ist (etwa ",
     ["time"],
     ")."
+  ],
+  "99dc2bc33b72657d": "Konten",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Konto · ", ["on"], " aktiv"],
+        "other": [["count"], " Konten · ", ["on"], " aktiv"]
+      }
+    ]
   ],
   "d4c8d6035c7d244a": [["name"], " aus ", ["hub"], " entfernen?"],
   "ad0bd1137897497a": [["name"], " in ", ["hub"], " ausschalten?"],
@@ -9981,7 +10006,9 @@
   "dc729a93802e996c": "Diese Verbindung kann keine lokalen Diffs lesen.",
   "14e2cedff2cdec36": ["Das ", ["provider"], "-Konto konnte nicht gespeichert werden."],
   "2b2a670d42a82cb0": "Ausgeschaltet",
+  "4bfcef2ba1dd9c6a": "CLI · Angemeldet",
   "2c5ad3233c3687d6": "Angemeldet",
+  "175948416284284c": "CLI · Nicht angemeldet",
   "2da10feda785e931": "Nicht angemeldet",
   "0ff2465b58b32b0c": "Nicht installiert",
   "be53fcb88a74fd09": "Bearbeiten",
@@ -10569,13 +10596,13 @@
   "59c47b8b26ebf553": ["Kontooptionen für ", ["provider"]],
   "0f76020eb2fe072e": ["Bei ", ["provider"], " anmelden"],
   "6807a49afa0a3a1a": "Anmelden mit",
-  "d2c60c72dce56502": "Anmelden",
   "ee2a86b9e8fc959c": ["Mit ", ["provider"], " verbinden"],
   "19c9f7874920b6af": "Terminal-Antwort",
   "589f0207741dde84": "Antwort senden",
   "5124470f73c12ee5": "Abschließende localhost-URL",
   "667cfc8bcb7590ba": "Anmeldeseite öffnen",
   "46537f0d9f731ba8": "Die Anmeldeseite konnte nicht geöffnet werden.",
+  "86a99c2fdac34df7": "Verwalten",
   "f40cc9d7837350f8": "Blendet die Konto-E-Mail aus",
   "0adc7b8dee7ac46e": "Zeigt die Konto-E-Mail an",
   "16bc6f6dc21e6167": "Wähle eine verbundene Umgebung.",
@@ -10589,6 +10616,8 @@
     },
     " auf der Anmeldeseite ein."
   ],
+  "8e73b883d41d4102": "Aus",
+  "d02d3885b7326a98": "Ein",
   "b10ae6065e6c2f3f": "Auf dieser Plattform nicht verfügbar",
   "776b57ff6b80a04d": "Einstellungen durchsuchen",
   "140d294a5acdf408": "Your mTalk App",
@@ -10946,7 +10975,6 @@
   "0679c5c182b11ff5": ["Beta: Agenten-Feedback · ", ["label"]],
   "004b2b37fbbf025e": ["Verwaltet von ", ["organization"], "."],
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "30744965b7824336": "Aus",
   "7ec0b13f9ec978d0": "Agenten senden kein Feedback.",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "879a0292ebec226d": "Wenn du darum bittest, siehst du einen kurzen Bericht zur Genehmigung. Berichte bleiben auf dem Host-Rechner.",
@@ -11658,7 +11686,6 @@
   "292cccd1075abd6e": "Der Anbieter hat keine Aufzeichnung darüber, welche Subagenten dieser Aufruf gestartet hat.",
   "9c1ae7fa9c9b2d0d": "Frühere Schritte werden nicht angezeigt.",
   "19074843c7d134dc": "Noch kein Transkript.",
-  "63017a5a1c6eb4e8": "Offline",
   "3b4b7b3a42fdd919": [["title"], " loslösen"],
   "d026e4c5624bd14c": [["title"], " anheften"],
   "49c9b8a07b7e7cf2": ["Verbindungsdetails für ", ["title"], " ausblenden"],
@@ -13469,7 +13496,6 @@
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Vor ", ["age"], " geprüft"],
   "921e608e5fef7ef6": "Fehler",
-  "15166c1be00d83be": "Nicht verfügbar",
   "969c6dfdfacd5f51": "Erfordert Aufmerksamkeit",
   "0e36da0aa64af528": [["balance"], " Credits"],
   "bbad6b4b1e4b0657": "Kept for Fable",
@@ -13481,6 +13507,16 @@
   "d84506957044dd87": "Wähle in den Einstellungen einen Nutzungshost, um eine Kontoreihenfolge zu speichern.",
   "b7ab751b843ff425": "Reihenfolge zurücksetzen",
   "640ef61ba6165793": [["item"], " neu anordnen"],
+  "0fe550aeda8063da": "Aus Flotte entfernen",
+  "2afdea08d28e3291": "Flotte nicht verfügbar. Aktualisiere die Ansicht, um es erneut zu versuchen.",
+  "da6a2e390176601b": "Verbinde ein privates Flotten-Repository, um Macs auszuwählen.",
+  "2692cb4cd2e746cf": "Macs bearbeiten",
+  "84bd5d4f0f431476": "Anmeldung fortsetzen",
+  "874bd524abaa85ed": "Zur Flotte hinzufügen",
+  "ab7c875c1e7bc9ee": "Codex-Konten in CLIProxy",
+  "86406aed2a38cbfd": "Das private Flotten-Repository speichert die E-Mail-Adresse, den Arbeitsbereich und die ausgewählten Macs. Entfernte Macs bleiben angemeldet.",
+  "8465245aac41e73e": "Speichern fehlgeschlagen. Schließe die Ansicht und aktualisiere sie vor dem nächsten Versuch.",
+  "cff5a7f7d13ccb4d": "Füge einen CLIProxyAPI-Hub hinzu, um Konten auf diesem Mac zu verwalten.",
   "bdbedf287b518e53": "Als Nutzungshost festlegen",
   "86e4610e4992f0fb": "Kein Nutzungshost",
   "cdc7a3a82a76aa69": "Von diesem Gerät verbunden",
@@ -13488,7 +13524,6 @@
   "01fc9b053ea83a67": "Nutzungshost",
   "bba2028df2049381": "Keine Nutzungsquellen eingerichtet",
   "8a69b50605f341b7": "Bevorzugter Sammler; bei Nichterreichbarkeit übernehmen andere verbundene Macs.",
-  "99dc2bc33b72657d": "Konten",
   "c7030296f01d2d14": ["Melde dich an als ", ["account"], "."],
   "433f2748fe544122": ["Warte auf ", ["provider"], "-Anmeldung. Läuft um ", ["time"], " ab."],
   "7b0aa21dde485b57": "Öffnen",
@@ -13497,6 +13532,8 @@
   "876845af7eedf2a0": "Konto entfernen?",
   "dc3538d9ffd6a1f1": "Konto ausschalten?",
   "688280f8a1e75025": "Ausschalten",
+  "914bf636798c21c7": [["provider"], "-Konten"],
+  "e05c51931a5460d0": [["provider"], " Konten in ", ["hub"]],
   "f10249027e25d81c": ["Konten in ", ["hub"]],
   "dcbd71ce769c33c2": "Run routing now",
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -13505,6 +13542,7 @@
   "564c1e888336c98c": "Claude-Konto hinzufügen",
   "335b7b0a7fd097e5": "Codex-Konto hinzufügen",
   "e07f9354e39abd91": ["Eine ", ["provider"], "-Anmeldung wartet in ", ["hub"], "."],
+  "4072ca2a4e08d4f7": ["Keine ", ["provider"], "-Konten in diesem Hub."],
   "79e1e315bf9af111": ["Priority ", ["priority"]],
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "ea86390a27cd7d7f": "Other accounts",
@@ -13520,8 +13558,6 @@
   "82c52733fc5f40dc": "Nur Lesen. Die Kontoverwaltung erfordert Rechte zum Verwalten von Anbietern und Ändern von Einstellungen.",
   "6af67a8df6c5e3e2": "Routing",
   "7545d3b2e504c7ff": "Dieser Hub hat noch keine Konten.",
-  "8e73b883d41d4102": "Aus",
-  "d02d3885b7326a98": "Ein",
   "7a196b06d993c894": "Kept for Fable (non-Fable models route elsewhere)",
   "9f84e9e4766dd3b5": "In der Hub-Konfiguration festgelegt",
   "4a35b53ac244b6f8": "Nicht über mTalk verwaltet",
@@ -13576,6 +13612,17 @@
     }
   ],
   "1642687e3e11a1b4": "Suche nach Hubs…",
+  "0c3903d3982c646f": "Keine Quellen konfiguriert",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Quelle"],
+        "other": [["count"], " Quellen"]
+      }
+    ]
+  ],
   "78c569fedb7aa961": "Nutzungsquelle entfernen?",
   "e2f9d96f5fc65723": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
   "2c85087e081fedbe": "Loopback-Port",
@@ -14368,25 +14415,5 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
-  "d4ea04bcfed735c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Konto · ", ["on"], " aktiv"],
-        "other": [["count"], " Konten · ", ["on"], " aktiv"]
-      }
-    ]
-  ],
-  "4bfcef2ba1dd9c6a": "CLI · Angemeldet",
-  "175948416284284c": "CLI · Nicht angemeldet",
-  "86a99c2fdac34df7": "Verwalten",
-  "914bf636798c21c7": [["provider"], "-Konten"],
-  "e05c51931a5460d0": [["provider"], " Konten in ", ["hub"]],
-  "4072ca2a4e08d4f7": ["Keine ", ["provider"], "-Konten in diesem Hub."],
-  "0c3903d3982c646f": "Keine Quellen konfiguriert",
-  "a7d0d6a53a6771ad": [
-    ["count", "plural", { "one": [["count"], " Quelle"], "other": [["count"], " Quellen"] }]
-  ]
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
 }

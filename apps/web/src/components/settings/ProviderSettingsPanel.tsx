@@ -1,3 +1,4 @@
+import { usageSourceAtoms } from "../../mtalk/usage/state";
 import { SettingsGroup } from "./SettingsGroup";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
@@ -115,6 +116,7 @@ import { getProviderReinstallCommand } from "./providerStatus";
 import { providerClients } from "./providerDriverMeta";
 import { useSearchableSetting } from "./settingsSearch";
 import { ProviderHubAccounts } from "../../mtalk/usage/ProviderHubAccounts";
+import { CodexFleetAccounts } from "../../mtalk/usage/CodexFleetAccounts";
 import { CompactIdleThreadsRow } from "./SettingsPanels";
 import {
   backgroundActivityOverrideSettings,
@@ -1383,8 +1385,20 @@ function ProviderInstanceRow({
     Boolean(recommendedVersion) &&
     liveProvider.versionAdvisory?.canInstallVersion === true;
 
+  const fleetSupported = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.mtalkCodexFleetAccounts,
+  );
+  const canReadFleet = useAtomValue(usageSourceAtoms.codexFleetGet.permissionAtom(environmentId));
   const hubAccounts =
-    liveProvider?.auth.endpoint && (driver === "codex" || driver === "claudeAgent") ? (
+    driver === "codex" && isDefault && mode === "editor" && fleetSupported && canReadFleet ? (
+      <CodexFleetAccounts
+        key={environmentId}
+        environmentId={environmentId}
+        environmentLabel={environmentLabel}
+        endpoint={liveProvider?.auth.endpoint ?? undefined}
+      />
+    ) : liveProvider?.auth.endpoint && (driver === "codex" || driver === "claudeAgent") ? (
       <ProviderHubAccounts environmentId={environmentId} liveProvider={liveProvider} mode={mode} />
     ) : null;
 

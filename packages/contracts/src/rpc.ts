@@ -12,6 +12,10 @@ import {
   HubRoutingError,
 } from "./mtalk/usage/hubRouting.ts";
 import {
+  CodexFleetAccountsSaveInput,
+  CodexFleetAccountsSnapshot,
+} from "./mtalk/usage/codexAccounts.ts";
+import {
   MTALK_APP_WS_METHODS,
   MtalkConfigError,
   MtalkDocsSearchInput,
@@ -2912,6 +2916,16 @@ const WsMtalkHubRoutingRunRpc = Rpc.make(WS_METHODS.mtalkHubRoutingRun, {
   success: HubRoutingSnapshot,
   error: Schema.Union([HubRoutingError, EnvironmentAuthorizationError]),
 });
+const WsMtalkCodexFleetAccountsGetRpc = Rpc.make(WS_METHODS.mtalkCodexFleetAccountsGet, {
+  payload: Schema.Void,
+  success: CodexFleetAccountsSnapshot,
+  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+});
+const WsMtalkCodexFleetAccountsSaveRpc = Rpc.make(WS_METHODS.mtalkCodexFleetAccountsSave, {
+  payload: CodexFleetAccountsSaveInput,
+  success: CodexFleetAccountsSnapshot,
+  error: Schema.Union([MtalkRemoteError, EnvironmentAuthorizationError]),
+});
 const WsMtalkFleetSettingsGetRpc = Rpc.make(WS_METHODS.mtalkFleetSettingsGet, {
   payload: Schema.Void,
   success: FleetSettingsSnapshot,
@@ -3423,6 +3437,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsMtalkHubRoutingGetRpc,
   WsMtalkHubRoutingSaveRpc,
   WsMtalkHubRoutingRunRpc,
+  WsMtalkCodexFleetAccountsGetRpc,
+  WsMtalkCodexFleetAccountsSaveRpc,
   WsMtalkFleetSettingsGetRpc,
   WsMtalkFleetSettingsSyncNowRpc,
   WsMtalkFleetSettingsSetOverrideRpc,

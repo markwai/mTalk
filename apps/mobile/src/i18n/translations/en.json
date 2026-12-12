@@ -5726,6 +5726,20 @@
   "baeb1c0595509188": "Unsupported ZIP64 directory.",
   "fd84b9005becf313": "This ZIP64 directory is too large or damaged.",
   "cc563f6e2a0129a4": "This ZIP directory is damaged.",
+  "b447d6cc43e835b5": "On",
+  "30744965b7824336": "Off",
+  "533066663574a1fd": "Check workspace",
+  "15166c1be00d83be": "Unavailable",
+  "e747dd80b0dd4898": "Update mTalk",
+  "63017a5a1c6eb4e8": "Offline",
+  "ccdab9e4ade265d5": "Set up hub",
+  "b5041d59905ba988": "Choose hub",
+  "8df57b2f005b8408": "Sign-in pending",
+  "f214744b8172554a": "Another sign-in pending",
+  "e2bb3b43072f2845": "Missing",
+  "a64d3e7fcee3ef15": "Hub changed. Refresh and try again.",
+  "b71aa143fc14a001": "Account found",
+  "d2c60c72dce56502": "Sign in",
   "1b81b5020415a27d": ["Could not verify who owns the listener on port ", ["port"], "."],
   "a860c4345ebe7222": "That hub is already added",
   "73be143d5107a033": "No hub with a standard management key was found on that port.",
@@ -5734,6 +5748,17 @@
     "Wait for the cancelled sign-in for this account to time out (about ",
     ["time"],
     ")."
+  ],
+  "99dc2bc33b72657d": "Accounts",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " account · ", ["on"], " on"],
+        "other": [["count"], " accounts · ", ["on"], " on"]
+      }
+    ]
   ],
   "d4c8d6035c7d244a": ["Remove ", ["name"], " from ", ["hub"], "?"],
   "ad0bd1137897497a": ["Turn off ", ["name"], " in ", ["hub"], "?"],
@@ -9804,7 +9829,9 @@
   "dc729a93802e996c": "This connection cannot read local diffs.",
   "14e2cedff2cdec36": ["Could not save the ", ["provider"], " account."],
   "2b2a670d42a82cb0": "Turned off",
+  "4bfcef2ba1dd9c6a": "CLI · Signed in",
   "2c5ad3233c3687d6": "Signed in",
+  "175948416284284c": "CLI · Not signed in",
   "2da10feda785e931": "Not signed in",
   "0ff2465b58b32b0c": "Not installed",
   "be53fcb88a74fd09": "Edit",
@@ -10369,13 +10396,13 @@
   "59c47b8b26ebf553": [["provider"], " account options"],
   "0f76020eb2fe072e": ["Sign in to ", ["provider"]],
   "6807a49afa0a3a1a": "Sign in with",
-  "d2c60c72dce56502": "Sign in",
   "ee2a86b9e8fc959c": ["Connect to ", ["provider"]],
   "19c9f7874920b6af": "Terminal response",
   "589f0207741dde84": "Send response",
   "5124470f73c12ee5": "Final localhost URL",
   "667cfc8bcb7590ba": "Open sign-in page",
   "46537f0d9f731ba8": "Could not open the sign-in page.",
+  "86a99c2fdac34df7": "Manage",
   "f40cc9d7837350f8": "Hides the account email",
   "0adc7b8dee7ac46e": "Reveals the account email",
   "16bc6f6dc21e6167": "Select a connected environment.",
@@ -10389,6 +10416,8 @@
     },
     " on the sign-in page."
   ],
+  "8e73b883d41d4102": "Off",
+  "d02d3885b7326a98": "On",
   "b10ae6065e6c2f3f": "Unavailable on this platform",
   "776b57ff6b80a04d": "Search settings",
   "140d294a5acdf408": "Your mTalk App",
@@ -10733,7 +10762,6 @@
   "0679c5c182b11ff5": ["Beta: Agent feedback · ", ["label"]],
   "004b2b37fbbf025e": ["Managed by ", ["organization"], "."],
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "30744965b7824336": "Off",
   "7ec0b13f9ec978d0": "Agents send no feedback.",
   "67b629d0f2dcabdb": "When I ask",
   "879a0292ebec226d": "When you ask, you see a short report for your approval. Reports stay on the host machine.",
@@ -11429,7 +11457,6 @@
   "292cccd1075abd6e": "The provider has no record of which subagents this call started.",
   "9c1ae7fa9c9b2d0d": "Earlier steps are not shown.",
   "19074843c7d134dc": "No transcript yet.",
-  "63017a5a1c6eb4e8": "Offline",
   "3b4b7b3a42fdd919": ["Unpin ", ["title"]],
   "d026e4c5624bd14c": ["Pin ", ["title"]],
   "49c9b8a07b7e7cf2": ["Hide connection details for ", ["title"]],
@@ -13204,7 +13231,6 @@
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Checked ", ["age"], " ago"],
   "921e608e5fef7ef6": "Error",
-  "15166c1be00d83be": "Unavailable",
   "969c6dfdfacd5f51": "Needs attention",
   "0e36da0aa64af528": [["balance"], " credits"],
   "bbad6b4b1e4b0657": "Kept for Fable",
@@ -13216,6 +13242,16 @@
   "d84506957044dd87": "Choose a usage host in Settings to save an account order.",
   "b7ab751b843ff425": "Reset order",
   "640ef61ba6165793": ["Reorder ", ["item"]],
+  "0fe550aeda8063da": "Remove from fleet",
+  "2afdea08d28e3291": "Fleet unavailable. Refresh to try again.",
+  "da6a2e390176601b": "Connect a private fleet repository to choose Macs.",
+  "2692cb4cd2e746cf": "Edit Macs",
+  "84bd5d4f0f431476": "Resume sign-in",
+  "874bd524abaa85ed": "Add to fleet",
+  "ab7c875c1e7bc9ee": "CLIProxy Codex accounts",
+  "86406aed2a38cbfd": "The private fleet repository stores the email, workspace and selected Macs. Removing a Mac keeps its sign-in.",
+  "8465245aac41e73e": "Could not save. Close and refresh before trying again.",
+  "cff5a7f7d13ccb4d": "Add a CLIProxyAPI hub to manage accounts on this Mac.",
   "bdbedf287b518e53": "Make usage host",
   "86e4610e4992f0fb": "No usage host",
   "cdc7a3a82a76aa69": "Connected from this device",
@@ -13223,7 +13259,6 @@
   "01fc9b053ea83a67": "Usage host",
   "bba2028df2049381": "No usage sources configured",
   "8a69b50605f341b7": "Preferred gatherer; other connected Macs take over when unavailable.",
-  "99dc2bc33b72657d": "Accounts",
   "c7030296f01d2d14": ["Sign in as ", ["account"], "."],
   "433f2748fe544122": ["Waiting for ", ["provider"], " sign-in. Expires at ", ["time"], "."],
   "7b0aa21dde485b57": "Open",
@@ -13232,6 +13267,8 @@
   "876845af7eedf2a0": "Remove account?",
   "dc3538d9ffd6a1f1": "Turn off account?",
   "688280f8a1e75025": "Turn off",
+  "914bf636798c21c7": [["provider"], " accounts"],
+  "e05c51931a5460d0": [["provider"], " accounts in ", ["hub"]],
   "f10249027e25d81c": ["Accounts in ", ["hub"]],
   "dcbd71ce769c33c2": "Run routing now",
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -13240,6 +13277,7 @@
   "564c1e888336c98c": "Add Claude account",
   "335b7b0a7fd097e5": "Add Codex account",
   "e07f9354e39abd91": ["A ", ["provider"], " sign-in is waiting in ", ["hub"], "."],
+  "4072ca2a4e08d4f7": ["No ", ["provider"], " accounts on this hub yet."],
   "79e1e315bf9af111": ["Priority ", ["priority"]],
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "ea86390a27cd7d7f": "Other accounts",
@@ -13255,8 +13293,6 @@
   "82c52733fc5f40dc": "Read only. Managing accounts requires permission to manage providers and write settings.",
   "6af67a8df6c5e3e2": "Routing",
   "7545d3b2e504c7ff": "No accounts on this hub yet.",
-  "8e73b883d41d4102": "Off",
-  "d02d3885b7326a98": "On",
   "7a196b06d993c894": "Kept for Fable (non-Fable models route elsewhere)",
   "9f84e9e4766dd3b5": "Set in hub config",
   "4a35b53ac244b6f8": "Not managed from mTalk",
@@ -13311,6 +13347,17 @@
     }
   ],
   "1642687e3e11a1b4": "Looking for hubs…",
+  "0c3903d3982c646f": "No sources configured",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " source"],
+        "other": [["count"], " sources"]
+      }
+    ]
+  ],
   "78c569fedb7aa961": "Remove usage source?",
   "e2f9d96f5fc65723": "The saved connection and its credentials are removed from this environment.",
   "2c85087e081fedbe": "Loopback port",
@@ -14096,25 +14143,5 @@
   "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
-  "d4ea04bcfed735c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " account · ", ["on"], " on"],
-        "other": [["count"], " accounts · ", ["on"], " on"]
-      }
-    ]
-  ],
-  "4bfcef2ba1dd9c6a": "CLI · Signed in",
-  "175948416284284c": "CLI · Not signed in",
-  "86a99c2fdac34df7": "Manage",
-  "914bf636798c21c7": [["provider"], " accounts"],
-  "e05c51931a5460d0": [["provider"], " accounts in ", ["hub"]],
-  "4072ca2a4e08d4f7": ["No ", ["provider"], " accounts on this hub yet."],
-  "0c3903d3982c646f": "No sources configured",
-  "a7d0d6a53a6771ad": [
-    ["count", "plural", { "one": [["count"], " source"], "other": [["count"], " sources"] }]
-  ]
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
 }

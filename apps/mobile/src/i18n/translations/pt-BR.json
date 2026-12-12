@@ -5837,6 +5837,20 @@
   "baeb1c0595509188": "Diretório ZIP64 não suportado.",
   "fd84b9005becf313": "Este diretório ZIP64 é grande demais ou está danificado.",
   "cc563f6e2a0129a4": "Este diretório ZIP está danificado.",
+  "b447d6cc43e835b5": "Ativada",
+  "30744965b7824336": "Desativado",
+  "533066663574a1fd": "Verificar espaço de trabalho",
+  "15166c1be00d83be": "Indisponível",
+  "e747dd80b0dd4898": "Atualizar mTalk",
+  "63017a5a1c6eb4e8": "Offline",
+  "ccdab9e4ade265d5": "Configurar hub",
+  "b5041d59905ba988": "Escolher hub",
+  "8df57b2f005b8408": "Login pendente",
+  "f214744b8172554a": "Outro login pendente",
+  "e2bb3b43072f2845": "Ausente",
+  "a64d3e7fcee3ef15": "O hub mudou. Atualize a página e tente de novo.",
+  "b71aa143fc14a001": "Conta encontrada",
+  "d2c60c72dce56502": "Entrar",
   "1b81b5020415a27d": [
     "Não foi possível verificar a quem pertence o processo que escuta na porta ",
     ["port"],
@@ -5849,6 +5863,17 @@
     "Aguarde até que o login cancelado desta conta expire (cerca de ",
     ["time"],
     ")."
+  ],
+  "99dc2bc33b72657d": "Contas",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " conta · ", ["on"], " ativas"],
+        "other": [["count"], " contas · ", ["on"], " ativas"]
+      }
+    ]
   ],
   "d4c8d6035c7d244a": ["Remover ", ["name"], " de ", ["hub"], "?"],
   "ad0bd1137897497a": ["Desativar ", ["name"], " em ", ["hub"], "?"],
@@ -9960,7 +9985,9 @@
   "dc729a93802e996c": "Esta conexão não pode ler diffs locais.",
   "14e2cedff2cdec36": ["Não foi possível salvar a conta do ", ["provider"], "."],
   "2b2a670d42a82cb0": "Desativado",
+  "4bfcef2ba1dd9c6a": "CLI · Conectado",
   "2c5ad3233c3687d6": "Conectado",
+  "175948416284284c": "CLI · Não conectado",
   "2da10feda785e931": "Não conectado",
   "0ff2465b58b32b0c": "Não instalado",
   "be53fcb88a74fd09": "Editar",
@@ -10544,13 +10571,13 @@
   "59c47b8b26ebf553": ["Opções da conta do ", ["provider"]],
   "0f76020eb2fe072e": ["Entrar no ", ["provider"]],
   "6807a49afa0a3a1a": "Entrar com",
-  "d2c60c72dce56502": "Entrar",
   "ee2a86b9e8fc959c": ["Conectar ao ", ["provider"]],
   "19c9f7874920b6af": "Resposta do terminal",
   "589f0207741dde84": "Enviar resposta",
   "5124470f73c12ee5": "URL final em localhost",
   "667cfc8bcb7590ba": "Abrir a página de login",
   "46537f0d9f731ba8": "Não foi possível abrir a página de login.",
+  "86a99c2fdac34df7": "Gerenciar",
   "f40cc9d7837350f8": "Oculta o e-mail da conta",
   "0adc7b8dee7ac46e": "Mostra o e-mail da conta",
   "16bc6f6dc21e6167": "Selecione um ambiente conectado.",
@@ -10564,6 +10591,8 @@
     },
     " na página de login."
   ],
+  "8e73b883d41d4102": "Desativado",
+  "d02d3885b7326a98": "Ativado",
   "b10ae6065e6c2f3f": "Indisponível nesta plataforma",
   "776b57ff6b80a04d": "Buscar configurações",
   "140d294a5acdf408": "Your mTalk App",
@@ -10918,7 +10947,6 @@
   "0679c5c182b11ff5": ["Beta: Feedback dos agentes · ", ["label"]],
   "004b2b37fbbf025e": ["Gerenciado por ", ["organization"], "."],
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "30744965b7824336": "Desativado",
   "7ec0b13f9ec978d0": "Os agentes não enviam feedback.",
   "67b629d0f2dcabdb": "Quando eu pedir",
   "879a0292ebec226d": "Quando você pede, vê um breve relatório para sua aprovação. Os relatórios ficam na máquina host.",
@@ -11624,7 +11652,6 @@
   "292cccd1075abd6e": "O provedor não tem registro de quais subagentes esta chamada iniciou.",
   "9c1ae7fa9c9b2d0d": "As etapas anteriores não são mostradas.",
   "19074843c7d134dc": "Nenhuma transcrição ainda.",
-  "63017a5a1c6eb4e8": "Offline",
   "3b4b7b3a42fdd919": ["Desafixar ", ["title"]],
   "d026e4c5624bd14c": ["Fixar ", ["title"]],
   "49c9b8a07b7e7cf2": ["Ocultar detalhes da conexão de ", ["title"]],
@@ -13426,7 +13453,6 @@
   "d3dea87e98115bb3": "Follow fleet",
   "85003b82bafd73a6": ["Verificado há ", ["age"]],
   "921e608e5fef7ef6": "Erro",
-  "15166c1be00d83be": "Indisponível",
   "969c6dfdfacd5f51": "Requer atenção",
   "0e36da0aa64af528": [["balance"], " créditos"],
   "bbad6b4b1e4b0657": "Kept for Fable",
@@ -13438,6 +13464,16 @@
   "d84506957044dd87": "Escolha um host de uso nas Configurações para salvar a ordem das contas.",
   "b7ab751b843ff425": "Redefinir ordem",
   "640ef61ba6165793": ["Reordenar ", ["item"]],
+  "0fe550aeda8063da": "Remover da frota",
+  "2afdea08d28e3291": "Frota indisponível. Atualize a página para tentar de novo.",
+  "da6a2e390176601b": "Conecte um repositório privado da frota para escolher os Macs.",
+  "2692cb4cd2e746cf": "Editar Macs",
+  "84bd5d4f0f431476": "Retomar login",
+  "874bd524abaa85ed": "Adicionar à frota",
+  "ab7c875c1e7bc9ee": "Contas do Codex no CLIProxy",
+  "86406aed2a38cbfd": "O repositório privado da frota armazena o e-mail, o espaço de trabalho e os Macs selecionados. Remover um Mac mantém a sessão dele aberta.",
+  "8465245aac41e73e": "Não foi possível salvar. Feche e atualize a página antes de tentar de novo.",
+  "cff5a7f7d13ccb4d": "Adicione um hub do CLIProxyAPI para gerenciar contas neste Mac.",
   "bdbedf287b518e53": "Definir como host de uso",
   "86e4610e4992f0fb": "Sem host de uso",
   "cdc7a3a82a76aa69": "Conectado deste dispositivo",
@@ -13445,7 +13481,6 @@
   "01fc9b053ea83a67": "Host de uso",
   "bba2028df2049381": "Nenhuma fonte de uso configurada",
   "8a69b50605f341b7": "Coletor preferido; outros Macs conectados assumem quando ele está indisponível.",
-  "99dc2bc33b72657d": "Contas",
   "c7030296f01d2d14": ["Entre como ", ["account"], "."],
   "433f2748fe544122": ["Aguardando login de ", ["provider"], ". Expira às ", ["time"], "."],
   "7b0aa21dde485b57": "Abrir",
@@ -13454,6 +13489,8 @@
   "876845af7eedf2a0": "Remover conta?",
   "dc3538d9ffd6a1f1": "Desativar conta?",
   "688280f8a1e75025": "Desativar",
+  "914bf636798c21c7": [["provider"], " contas"],
+  "e05c51931a5460d0": [["provider"], " contas em ", ["hub"]],
   "f10249027e25d81c": ["Contas em ", ["hub"]],
   "dcbd71ce769c33c2": "Run routing now",
   "069652bc1fe584b3": ["Last run ", ["time"]],
@@ -13462,6 +13499,7 @@
   "564c1e888336c98c": "Adicionar conta Claude",
   "335b7b0a7fd097e5": "Adicionar conta Codex",
   "e07f9354e39abd91": ["Um login do ", ["provider"], " está aguardando em ", ["hub"], "."],
+  "4072ca2a4e08d4f7": ["Nenhuma conta ", ["provider"], " neste hub."],
   "79e1e315bf9af111": ["Priority ", ["priority"]],
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "ea86390a27cd7d7f": "Other accounts",
@@ -13477,8 +13515,6 @@
   "82c52733fc5f40dc": "Somente leitura. Gerenciar contas exige permissão para gerenciar provedores e alterar configurações.",
   "6af67a8df6c5e3e2": "Routing",
   "7545d3b2e504c7ff": "Este hub ainda não tem contas.",
-  "8e73b883d41d4102": "Desativado",
-  "d02d3885b7326a98": "Ativado",
   "7a196b06d993c894": "Kept for Fable (non-Fable models route elsewhere)",
   "9f84e9e4766dd3b5": "Definido na configuração do hub",
   "4a35b53ac244b6f8": "Não gerenciado pelo mTalk",
@@ -13533,6 +13569,17 @@
     }
   ],
   "1642687e3e11a1b4": "Procurando hubs…",
+  "0c3903d3982c646f": "Nenhuma fonte configurada",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fonte"],
+        "other": [["count"], " fontes"]
+      }
+    ]
+  ],
   "78c569fedb7aa961": "Remover fonte de uso?",
   "e2f9d96f5fc65723": "A conexão salva e suas credenciais serão removidas deste ambiente.",
   "2c85087e081fedbe": "Porta de loopback",
@@ -14318,25 +14365,5 @@
   "729aee320c60dae6": "Ocultar todas",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
-  "d4ea04bcfed735c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " conta · ", ["on"], " ativas"],
-        "other": [["count"], " contas · ", ["on"], " ativas"]
-      }
-    ]
-  ],
-  "4bfcef2ba1dd9c6a": "CLI · Conectado",
-  "175948416284284c": "CLI · Não conectado",
-  "86a99c2fdac34df7": "Gerenciar",
-  "914bf636798c21c7": [["provider"], " contas"],
-  "e05c51931a5460d0": [["provider"], " contas em ", ["hub"]],
-  "4072ca2a4e08d4f7": ["Nenhuma conta ", ["provider"], " neste hub."],
-  "0c3903d3982c646f": "Nenhuma fonte configurada",
-  "a7d0d6a53a6771ad": [
-    ["count", "plural", { "one": [["count"], " fonte"], "other": [["count"], " fontes"] }]
-  ]
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
 }

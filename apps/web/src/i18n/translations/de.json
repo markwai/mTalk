@@ -5883,6 +5883,20 @@
   "baeb1c0595509188": "Nicht unterstütztes ZIP64-Verzeichnis.",
   "fd84b9005becf313": "Dieses ZIP64-Verzeichnis ist zu groß oder beschädigt.",
   "cc563f6e2a0129a4": "Dieses ZIP-Verzeichnis ist beschädigt.",
+  "b447d6cc43e835b5": "Ein",
+  "30744965b7824336": "Aus",
+  "533066663574a1fd": "Arbeitsbereich prüfen",
+  "15166c1be00d83be": "Nicht verfügbar",
+  "e747dd80b0dd4898": "mTalk aktualisieren",
+  "63017a5a1c6eb4e8": "Offline",
+  "ccdab9e4ade265d5": "Hub einrichten",
+  "b5041d59905ba988": "Hub wählen",
+  "8df57b2f005b8408": "Anmeldung ausstehend",
+  "f214744b8172554a": "Weitere Anmeldung ausstehend",
+  "e2bb3b43072f2845": "Fehlt",
+  "a64d3e7fcee3ef15": "Der Hub hat sich geändert. Aktualisiere die Ansicht und versuche es erneut.",
+  "b71aa143fc14a001": "Konto gefunden",
+  "d2c60c72dce56502": "Anmelden",
   "1b81b5020415a27d": [
     "Es konnte nicht überprüft werden, wem der Listener an Port ",
     ["port"],
@@ -5895,6 +5909,17 @@
     "Warte, bis die abgebrochene Anmeldung für dieses Konto abgelaufen ist (etwa ",
     ["time"],
     ")."
+  ],
+  "99dc2bc33b72657d": "Konten",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Konto · ", ["on"], " aktiv"],
+        "other": [["count"], " Konten · ", ["on"], " aktiv"]
+      }
+    ]
   ],
   "d4c8d6035c7d244a": [["name"], " aus ", ["hub"], " entfernen?"],
   "ad0bd1137897497a": [["name"], " in ", ["hub"], " ausschalten?"],
@@ -8146,7 +8171,6 @@
   "058666c8064ee0d4": "Gastanfrage",
   "81637e5d81ca080e": "Verbinde",
   "290697130e4e1406": "Verbindung wird wiederhergestellt",
-  "63017a5a1c6eb4e8": "Offline",
   "6268469827bc3657": "Plan bereit",
   "1afc6188772d29dd": "Thread konnte nicht zurückgestellt werden",
   "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
@@ -9654,8 +9678,8 @@
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
   "e07dcc83d4d497cc": "Code copied to clipboard",
   "97d43e24fdd51945": "Could not start GitHub sign-in",
-  "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
+  "124c3231405a3d68": "Fleet synced with GitHub",
   "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
   "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
   "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
@@ -11409,7 +11433,6 @@
   "8c4d63afc3ec27fc": "Wenig Speicherplatz",
   "6db1a671fe0d556c": "Rechnerauslastung",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "Nicht verfügbar",
   "9086c514bf648d6b": [
     [
       "count",
@@ -13860,7 +13883,6 @@
   "1c91c20dd24869e1": [["agent"], " konnte nicht aktiviert werden"],
   "3389f948f6b748a9": [["action"], ": ", ["agent"]],
   "1f0fe4c400e5f57d": ["Aktivieren: ", ["agent"]],
-  "d2c60c72dce56502": "Anmelden",
   "c3d8d2c3bec5635f": "Einrichten",
   "441292fac46ad155": "Diese Verbindung kann keine Agenten verwalten.",
   "ee4d104c54e60bd3": "Agenten",
@@ -18094,7 +18116,6 @@
   "d3866ead082d14e5": "Tastenkürzel hinzufügen",
   "d4345c90894a3220": "keybindings.json öffnen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
-  "30744965b7824336": "Aus",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "7649181bd2173f19": "Automatisch",
   "7ec0b13f9ec978d0": "Agenten senden kein Feedback.",
@@ -21497,6 +21518,18 @@
     },
     " wechseln"
   ],
+  "0c3903d3982c646f": "Keine Quellen konfiguriert",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Quelle"],
+        "other": [["count"], " Quellen"]
+      }
+    ]
+  ],
+  "6979c1e59fade2f9": "Nutzungsquellen",
   "72c93eccca3a0af2": "Keine Nutzungsquellen konfiguriert.",
   "2a942f0bc16dcc63": "HTTP-Kontingentquelle",
   "d0c48c036ea14b08": [["name"], " · Deaktiviert"],
@@ -23578,7 +23611,6 @@
   "0653f5125d15bab2": [["project"], " zu ", ["machine"], " hinzufügen"],
   "f0bf23ae5b327044": "Zu dieser Maschine hinzufügen…",
   "f59291457362e7d0": "Hinzufügen",
-  "e2bb3b43072f2845": "Fehlt",
   "47c8d9d20bdf26cc": "Seit einiger Zeit kein Fortschritt",
   "e659e8b5452e8b40": "Anderen Ordner wählen…",
   "1b576837e9e6a5fa": "Dateien werden kopiert…",
@@ -23628,6 +23660,20 @@
   "b7ab751b843ff425": "Reihenfolge zurücksetzen",
   "1b8c4b484c787ace": "Kept for Fable",
   "6fe98493d2697fb2": "Vollständiger Fehler",
+  "c3881b6fbb1dab3e": "Codex-Konten in CLIProxy",
+  "b6d9696d5f155d10": "Anbieter-Endpunkt",
+  "86a99c2fdac34df7": "Verwalten",
+  "2afdea08d28e3291": "Flotte nicht verfügbar. Aktualisiere die Ansicht, um es erneut zu versuchen.",
+  "da6a2e390176601b": "Verbinde ein privates Flotten-Repository, um Macs auszuwählen.",
+  "84bd5d4f0f431476": "Anmeldung fortsetzen",
+  "874bd524abaa85ed": "Zur Flotte hinzufügen",
+  "2692cb4cd2e746cf": "Macs bearbeiten",
+  "0fe550aeda8063da": "Aus Flotte entfernen",
+  "cff5a7f7d13ccb4d": "Füge einen CLIProxyAPI-Hub hinzu, um Konten auf diesem Mac zu verwalten.",
+  "51356117c7ecc633": "Macs bearbeiten",
+  "b966a743cd7b9e81": "Zur Flotte hinzufügen",
+  "86406aed2a38cbfd": "Das private Flotten-Repository speichert die E-Mail-Adresse, den Arbeitsbereich und die ausgewählten Macs. Entfernte Macs bleiben angemeldet.",
+  "8465245aac41e73e": "Speichern fehlgeschlagen. Schließe die Ansicht und aktualisiere sie vor dem nächsten Versuch.",
   "376623eb0aa062f3": "Auf diesem Mac erkannt",
   "3bccd13defab6f9a": "Keine Hubs auf diesem Mac gefunden",
   "bd9a1823751150c8": "Anderen Port prüfen",
@@ -23647,12 +23693,14 @@
   "433f2748fe544122": ["Warte auf ", ["provider"], "-Anmeldung. Läuft um ", ["time"], " ab."],
   "871145a56d744670": "Anmeldelink",
   "6935c2db23e386b8": "Die zuletzt im Browser angezeigte Adresse einfügen",
+  "e05c51931a5460d0": [["provider"], " Konten in ", ["hub"]],
   "f10249027e25d81c": ["Konten in ", ["hub"]],
   "90fb644851d46fb2": "Hub-Konten",
   "069652bc1fe584b3": ["Last run ", ["time"]],
   "5d91deb6e6c5cb88": "Ready",
   "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
   "e07f9354e39abd91": ["Eine ", ["provider"], "-Anmeldung wartet in ", ["hub"], "."],
+  "4072ca2a4e08d4f7": ["Keine ", ["provider"], "-Konten in diesem Hub."],
   "79e1e315bf9af111": ["Priority ", ["priority"]],
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "ea86390a27cd7d7f": "Other accounts",
@@ -23706,6 +23754,7 @@
   "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
   "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
   "e2ac62ac9e2aa0f9": "Save routing policy",
+  "cd4e99bc6799e17b": ["Konten · ", ["hub"]],
   "dc51cb3e36e48473": [["peaks"], " % genutzt"],
   "146520b52fc8d0d7": "Keine Messung",
   "7b00a33b128fa34d": [["label"], ": ", ["used"], " % genutzt, ", ["left"], " % übrig"],
@@ -24231,25 +24280,5 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
-  "99dc2bc33b72657d": "Konten",
-  "d4ea04bcfed735c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Konto · ", ["on"], " aktiv"],
-        "other": [["count"], " Konten · ", ["on"], " aktiv"]
-      }
-    ]
-  ],
-  "0c3903d3982c646f": "Keine Quellen konfiguriert",
-  "a7d0d6a53a6771ad": [
-    ["count", "plural", { "one": [["count"], " Quelle"], "other": [["count"], " Quellen"] }]
-  ],
-  "6979c1e59fade2f9": "Nutzungsquellen",
-  "e05c51931a5460d0": [["provider"], " Konten in ", ["hub"]],
-  "4072ca2a4e08d4f7": ["Keine ", ["provider"], "-Konten in diesem Hub."],
-  "86a99c2fdac34df7": "Verwalten",
-  "cd4e99bc6799e17b": ["Konten · ", ["hub"]]
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
 }

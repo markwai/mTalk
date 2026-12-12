@@ -5279,11 +5279,36 @@
   "baeb1c0595509188": "不支持的 ZIP64 目录。",
   "fd84b9005becf313": "此 ZIP64 目录过大或已损坏。",
   "cc563f6e2a0129a4": "此 ZIP 目录已损坏。",
+  "b447d6cc43e835b5": "已启用",
+  "30744965b7824336": "关闭",
+  "533066663574a1fd": "检查工作区",
+  "15166c1be00d83be": "不可用",
+  "e747dd80b0dd4898": "更新 mTalk",
+  "63017a5a1c6eb4e8": "离线",
+  "ccdab9e4ade265d5": "设置中心",
+  "b5041d59905ba988": "选择中心",
+  "8df57b2f005b8408": "等待登录",
+  "f214744b8172554a": "有其他登录正在等待",
+  "e2bb3b43072f2845": "缺少",
+  "a64d3e7fcee3ef15": "中心已更改。请刷新后重试。",
+  "b71aa143fc14a001": "已找到账号",
+  "d2c60c72dce56502": "登录",
   "1b81b5020415a27d": ["无法确认端口 ", ["port"], " 上监听进程的所有者。"],
   "a860c4345ebe7222": "该中枢已添加",
   "73be143d5107a033": "未在此端口找到使用标准位置管理密钥的中枢。",
   "3d799f1cb8173d21": [["minutes"], " 分钟"],
   "3e1d836b900ce190": ["请等待此账户已取消的登录超时（约 ", ["time"], "）。"],
+  "99dc2bc33b72657d": "账户",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 个账户 · ", ["on"], " 个已启用"],
+        "other": [["count"], " 个账户 · ", ["on"], " 个已启用"]
+      }
+    ]
+  ],
   "d4c8d6035c7d244a": ["从 ", ["hub"], " 移除 ", ["name"], "？"],
   "ad0bd1137897497a": ["关闭 ", ["hub"], " 中的 ", ["name"], "？"],
   "453b1b57bc436297": ["添加另一个账号之前，通过此中枢发送的新 ", ["provider"], " 请求将失败。"],
@@ -7391,7 +7416,6 @@
   "058666c8064ee0d4": "访客请求",
   "81637e5d81ca080e": "正在连接",
   "290697130e4e1406": "正在重新连接",
-  "63017a5a1c6eb4e8": "离线",
   "6268469827bc3657": "计划已就绪",
   "1afc6188772d29dd": "无法将会话设为稍后处理",
   "feb74aaaa671c005": "所选时间已过，请选择其他时间。",
@@ -8729,8 +8753,8 @@
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
   "e07dcc83d4d497cc": "Code copied to clipboard",
   "97d43e24fdd51945": "Could not start GitHub sign-in",
-  "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
+  "124c3231405a3d68": "Fleet synced with GitHub",
   "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
   "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
   "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
@@ -10379,7 +10403,6 @@
   "8c4d63afc3ec27fc": "磁盘空间不足",
   "6db1a671fe0d556c": "机器负载",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "不可用",
   "9086c514bf648d6b": [["count"], " 个 CPU"],
   "84abaaf04253aea5": "工作在等待空闲的 CPU 或磁盘，因此智能体运行缓慢。",
   "74e11fa4858279e7": "内存",
@@ -12655,7 +12678,6 @@
   "1c91c20dd24869e1": ["无法开启 ", ["agent"]],
   "3389f948f6b748a9": [["action"], "：", ["agent"]],
   "1f0fe4c400e5f57d": ["开启：", ["agent"]],
-  "d2c60c72dce56502": "登录",
   "c3d8d2c3bec5635f": "设置",
   "441292fac46ad155": "此连接无法管理智能体。",
   "ee4d104c54e60bd3": "智能体",
@@ -16698,7 +16720,6 @@
   "d3866ead082d14e5": "添加快捷键",
   "d4345c90894a3220": "打开 keybindings.json",
   "e56a8d51219efaa0": "没有匹配的快捷键。",
-  "30744965b7824336": "关闭",
   "67b629d0f2dcabdb": "当我要求时",
   "7649181bd2173f19": "自动",
   "7ec0b13f9ec978d0": "智能体不会发送反馈。",
@@ -19970,6 +19991,18 @@
       "v": "v"
     }
   ],
+  "0c3903d3982c646f": "未配置来源",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 个来源"],
+        "other": [["count"], " 个来源"]
+      }
+    ]
+  ],
+  "6979c1e59fade2f9": "使用来源",
   "72c93eccca3a0af2": "未配置用量来源。",
   "2a942f0bc16dcc63": "HTTP 配额来源",
   "d0c48c036ea14b08": [["name"], " · 已停用"],
@@ -21861,7 +21894,6 @@
   "0653f5125d15bab2": ["将", ["project"], "添加到", ["machine"]],
   "f0bf23ae5b327044": "添加到此机器…",
   "f59291457362e7d0": "添加",
-  "e2bb3b43072f2845": "缺少",
   "47c8d9d20bdf26cc": "已有一段时间没有进度",
   "e659e8b5452e8b40": "选择其他文件夹…",
   "1b576837e9e6a5fa": "正在复制文件…",
@@ -21911,6 +21943,20 @@
   "b7ab751b843ff425": "重置顺序",
   "1b8c4b484c787ace": "Kept for Fable",
   "6fe98493d2697fb2": "完整错误",
+  "c3881b6fbb1dab3e": "CLIProxy 的 Codex 账号",
+  "b6d9696d5f155d10": "提供商端点",
+  "86a99c2fdac34df7": "管理",
+  "2afdea08d28e3291": "设备群不可用。请刷新后重试。",
+  "da6a2e390176601b": "连接设备群的私有仓库以选择 Mac。",
+  "84bd5d4f0f431476": "继续登录",
+  "874bd524abaa85ed": "添加到设备群",
+  "2692cb4cd2e746cf": "编辑 Mac",
+  "0fe550aeda8063da": "从设备群移除",
+  "cff5a7f7d13ccb4d": "请添加 CLIProxyAPI 中心以管理这台 Mac 上的账号。",
+  "51356117c7ecc633": "编辑 Mac",
+  "b966a743cd7b9e81": "添加到设备群",
+  "86406aed2a38cbfd": "设备群的私有仓库会保存邮箱、工作区和所选的 Mac。移除 Mac 后，该设备仍保持登录状态。",
+  "8465245aac41e73e": "无法保存。请关闭并刷新后重试。",
   "376623eb0aa062f3": "在此 Mac 上检测到",
   "3bccd13defab6f9a": "此 Mac 上未找到中枢",
   "bd9a1823751150c8": "查找其他端口",
@@ -21930,12 +21976,14 @@
   "433f2748fe544122": ["正在等待 ", ["provider"], " 登录。将于 ", ["time"], " 过期。"],
   "871145a56d744670": "登录链接",
   "6935c2db23e386b8": "粘贴浏览器最终显示的地址",
+  "e05c51931a5460d0": [["hub"], "中的", ["provider"], "账户"],
   "f10249027e25d81c": [["hub"], " 中的账号"],
   "90fb644851d46fb2": "中枢账号",
   "069652bc1fe584b3": ["Last run ", ["time"]],
   "5d91deb6e6c5cb88": "Ready",
   "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
   "e07f9354e39abd91": [["hub"], " 中有一个 ", ["provider"], " 登录正在等待。"],
+  "4072ca2a4e08d4f7": ["此中心没有", ["provider"], "账户。"],
   "79e1e315bf9af111": ["Priority ", ["priority"]],
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "ea86390a27cd7d7f": "Other accounts",
@@ -21989,6 +22037,7 @@
   "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
   "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
   "e2ac62ac9e2aa0f9": "Save routing policy",
+  "cd4e99bc6799e17b": ["账户 · ", ["hub"]],
   "dc51cb3e36e48473": [["peaks"], "% 已用"],
   "146520b52fc8d0d7": "暂无读数",
   "7b00a33b128fa34d": [["label"], "：", ["used"], "% 已用，剩余 ", ["left"], "%"],
@@ -22494,25 +22543,5 @@
   "8a7fde7c3ead39fc": "审查导览已就绪",
   "6d7f7e9d1c304fbf": "审查导览生成失败",
   "3c0251c48f1b09b1": "打开导览",
-  "f105ebba00bd4f07": "无法开始生成审查导览",
-  "99dc2bc33b72657d": "账户",
-  "d4ea04bcfed735c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " 个账户 · ", ["on"], " 个已启用"],
-        "other": [["count"], " 个账户 · ", ["on"], " 个已启用"]
-      }
-    ]
-  ],
-  "0c3903d3982c646f": "未配置来源",
-  "a7d0d6a53a6771ad": [
-    ["count", "plural", { "one": [["count"], " 个来源"], "other": [["count"], " 个来源"] }]
-  ],
-  "6979c1e59fade2f9": "使用来源",
-  "e05c51931a5460d0": [["hub"], "中的", ["provider"], "账户"],
-  "4072ca2a4e08d4f7": ["此中心没有", ["provider"], "账户。"],
-  "86a99c2fdac34df7": "管理",
-  "cd4e99bc6799e17b": ["账户 · ", ["hub"]]
+  "f105ebba00bd4f07": "无法开始生成审查导览"
 }

@@ -22,6 +22,7 @@ export const HubAccount = Schema.Struct({
 export type HubAccount = typeof HubAccount.Type;
 export const HubAccountsInput = Schema.Struct({ sourceId: UsageLimitSourceId });
 export type HubAccountsInput = typeof HubAccountsInput.Type;
+const fleetRef = Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/)));
 export const HubSignIn = Schema.Struct({
   id: Schema.String,
   provider: Schema.Literals(["claude", "codex"]),
@@ -29,6 +30,7 @@ export const HubSignIn = Schema.Struct({
   expiresAt: IsoDateTime,
   url: Schema.optional(Schema.String),
   targetId: Schema.optional(Schema.String),
+  fleetRef,
 });
 export type HubSignIn = typeof HubSignIn.Type;
 export const HubAccountsSnapshot = Schema.Struct({
@@ -59,6 +61,7 @@ export const HubAccountsCommand = Schema.Union([
     action: Schema.Literal("start"),
     provider: Schema.Literals(["claude", "codex"]),
     target: Schema.optional(HubAccount),
+    fleetRef,
   }),
   Schema.Struct({ ...Session, action: Schema.Literals(["status", "cancel"]) }),
   Schema.Struct({

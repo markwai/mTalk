@@ -6536,6 +6536,20 @@
   "baeb1c0595509188": "Nieobsługiwany katalog ZIP64.",
   "fd84b9005becf313": "Ten katalog ZIP64 jest za duży lub uszkodzony.",
   "cc563f6e2a0129a4": "Ten katalog ZIP jest uszkodzony.",
+  "b447d6cc43e835b5": "Włączone",
+  "30744965b7824336": "Wyłączone",
+  "533066663574a1fd": "Sprawdź obszar roboczy",
+  "15166c1be00d83be": "Niedostępne",
+  "e747dd80b0dd4898": "Uaktualnij mTalk",
+  "63017a5a1c6eb4e8": "Offline",
+  "ccdab9e4ade265d5": "Skonfiguruj koncentrator",
+  "b5041d59905ba988": "Wybierz koncentrator",
+  "8df57b2f005b8408": "Oczekiwanie na logowanie",
+  "f214744b8172554a": "Trwa inne logowanie",
+  "e2bb3b43072f2845": "Brak",
+  "a64d3e7fcee3ef15": "Koncentrator uległ zmianie. Odśwież widok i spróbuj ponownie.",
+  "b71aa143fc14a001": "Znaleziono konto",
+  "d2c60c72dce56502": "Zaloguj się",
   "1b81b5020415a27d": [
     "Nie udało się zweryfikować właściciela procesu nasłuchującego na porcie ",
     ["port"],
@@ -6548,6 +6562,19 @@
     "Poczekaj, aż anulowane logowanie do tego konta wygaśnie (około ",
     ["time"],
     ")."
+  ],
+  "99dc2bc33b72657d": "Konta",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " konto · ", ["on"], " aktywne"],
+        "few": [["count"], " konta · ", ["on"], " aktywne"],
+        "many": [["count"], " kont · ", ["on"], " aktywne"],
+        "other": [["count"], " konta · ", ["on"], " aktywne"]
+      }
+    ]
   ],
   "d4c8d6035c7d244a": ["Usunąć ", ["name"], " z ", ["hub"], "?"],
   "ad0bd1137897497a": ["Wyłączyć ", ["name"], " w ", ["hub"], "?"],
@@ -8854,7 +8881,6 @@
   "058666c8064ee0d4": "Prośba gościa",
   "81637e5d81ca080e": "Łączenie",
   "290697130e4e1406": "Ponowne łączenie",
-  "63017a5a1c6eb4e8": "Offline",
   "6268469827bc3657": "Plan gotowy",
   "1afc6188772d29dd": "Nie udało się uśpić wątku",
   "feb74aaaa671c005": "Ten czas uśpienia już minął. Wybierz inny czas.",
@@ -10514,8 +10540,8 @@
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
   "e07dcc83d4d497cc": "Code copied to clipboard",
   "97d43e24fdd51945": "Could not start GitHub sign-in",
-  "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
+  "124c3231405a3d68": "Fleet synced with GitHub",
   "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
   "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
   "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
@@ -12290,7 +12316,6 @@
   "8c4d63afc3ec27fc": "Mało miejsca na dysku",
   "6db1a671fe0d556c": "Obciążenie maszyny",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "Niedostępne",
   "9086c514bf648d6b": [
     [
       "count",
@@ -14805,7 +14830,6 @@
   "1c91c20dd24869e1": ["Nie udało się włączyć: ", ["agent"]],
   "3389f948f6b748a9": [["action"], ": ", ["agent"]],
   "1f0fe4c400e5f57d": ["Włącz: ", ["agent"]],
-  "d2c60c72dce56502": "Zaloguj się",
   "c3d8d2c3bec5635f": "Skonfiguruj",
   "441292fac46ad155": "To połączenie nie może zarządzać agentami.",
   "ee4d104c54e60bd3": "Agenci",
@@ -19425,7 +19449,6 @@
   "d3866ead082d14e5": "Dodaj skrót klawiszowy",
   "d4345c90894a3220": "Otwórz keybindings.json",
   "e56a8d51219efaa0": "Żaden skrót nie pasuje do Twojego wyszukiwania.",
-  "30744965b7824336": "Wyłączone",
   "67b629d0f2dcabdb": "Kiedy o to poproszę",
   "7649181bd2173f19": "Automatyczne",
   "7ec0b13f9ec978d0": "Agenci nie wysyłają żadnych informacji zwrotnych.",
@@ -22910,6 +22933,20 @@
       "v": "v"
     }
   ],
+  "0c3903d3982c646f": "Nie skonfigurowano źródeł",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " źródło"],
+        "few": [["count"], " źródła"],
+        "many": [["count"], " źródeł"],
+        "other": [["count"], " źródła"]
+      }
+    ]
+  ],
+  "6979c1e59fade2f9": "Źródła użycia",
   "72c93eccca3a0af2": "Nie skonfigurowano żadnych źródeł użycia.",
   "2a942f0bc16dcc63": "Źródło limitów HTTP",
   "d0c48c036ea14b08": [["name"], " · Wyłączony"],
@@ -25127,7 +25164,6 @@
   "0653f5125d15bab2": ["Dodaj ", ["project"], " do ", ["machine"]],
   "f0bf23ae5b327044": "Dodaj na tej maszynie…",
   "f59291457362e7d0": "Dodaj",
-  "e2bb3b43072f2845": "Brak",
   "47c8d9d20bdf26cc": "Od pewnego czasu brak postępu",
   "e659e8b5452e8b40": "Wybierz inny folder…",
   "1b576837e9e6a5fa": "Kopiowanie plików…",
@@ -25177,6 +25213,20 @@
   "b7ab751b843ff425": "Zresetuj kolejność",
   "1b8c4b484c787ace": "Kept for Fable",
   "6fe98493d2697fb2": "Pełny błąd",
+  "c3881b6fbb1dab3e": "Konta Codex w CLIProxy",
+  "b6d9696d5f155d10": "Punkt końcowy dostawcy",
+  "86a99c2fdac34df7": "Zarządzaj",
+  "2afdea08d28e3291": "Flota niedostępna. Odśwież widok, aby spróbować ponownie.",
+  "da6a2e390176601b": "Połącz prywatne repozytorium floty, aby wybrać komputery Mac.",
+  "84bd5d4f0f431476": "Wznów logowanie",
+  "874bd524abaa85ed": "Dodaj do floty",
+  "2692cb4cd2e746cf": "Edytuj komputery Mac",
+  "0fe550aeda8063da": "Usuń z floty",
+  "cff5a7f7d13ccb4d": "Dodaj koncentrator CLIProxyAPI, aby zarządzać kontami na tym Macu.",
+  "51356117c7ecc633": "Edytuj komputery Mac",
+  "b966a743cd7b9e81": "Dodaj do floty",
+  "86406aed2a38cbfd": "Prywatne repozytorium floty przechowuje adres e-mail, obszar roboczy i wybrane komputery Mac. Usunięcie Maca nie wylogowuje z konta.",
+  "8465245aac41e73e": "Nie udało się zapisać. Zamknij i odśwież widok przed kolejną próbą.",
   "376623eb0aa062f3": "Wykryto na tym Macu",
   "3bccd13defab6f9a": "Nie znaleziono hubów na tym Macu",
   "bd9a1823751150c8": "Sprawdź inny port",
@@ -25196,12 +25246,14 @@
   "433f2748fe544122": ["Oczekiwanie na logowanie ", ["provider"], ". Wygasa o ", ["time"], "."],
   "871145a56d744670": "Link logowania",
   "6935c2db23e386b8": "Wklej końcowy adres z przeglądarki",
+  "e05c51931a5460d0": [["provider"], " kont w ", ["hub"]],
   "f10249027e25d81c": ["Konta w ", ["hub"]],
   "90fb644851d46fb2": "Konta huba",
   "069652bc1fe584b3": ["Last run ", ["time"]],
   "5d91deb6e6c5cb88": "Ready",
   "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
   "e07f9354e39abd91": ["Logowanie do ", ["provider"], " czeka w ", ["hub"], "."],
+  "4072ca2a4e08d4f7": ["Brak kont ", ["provider"], " w tym hubie."],
   "79e1e315bf9af111": ["Priority ", ["priority"]],
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "ea86390a27cd7d7f": "Other accounts",
@@ -25255,6 +25307,7 @@
   "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
   "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
   "e2ac62ac9e2aa0f9": "Save routing policy",
+  "cd4e99bc6799e17b": ["Konta · ", ["hub"]],
   "dc51cb3e36e48473": [["peaks"], "% wykorzystane"],
   "146520b52fc8d0d7": "Brak odczytu",
   "7b00a33b128fa34d": [["label"], ": ", ["used"], "% wykorzystane, ", ["left"], "% pozostało"],
@@ -25798,36 +25851,5 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "99dc2bc33b72657d": "Konta",
-  "d4ea04bcfed735c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " konto · ", ["on"], " aktywne"],
-        "few": [["count"], " konta · ", ["on"], " aktywne"],
-        "many": [["count"], " kont · ", ["on"], " aktywne"],
-        "other": [["count"], " konta · ", ["on"], " aktywne"]
-      }
-    ]
-  ],
-  "0c3903d3982c646f": "Nie skonfigurowano źródeł",
-  "a7d0d6a53a6771ad": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " źródło"],
-        "few": [["count"], " źródła"],
-        "many": [["count"], " źródeł"],
-        "other": [["count"], " źródła"]
-      }
-    ]
-  ],
-  "6979c1e59fade2f9": "Źródła użycia",
-  "e05c51931a5460d0": [["provider"], " kont w ", ["hub"]],
-  "4072ca2a4e08d4f7": ["Brak kont ", ["provider"], " w tym hubie."],
-  "86a99c2fdac34df7": "Zarządzaj",
-  "cd4e99bc6799e17b": ["Konta · ", ["hub"]]
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
 }

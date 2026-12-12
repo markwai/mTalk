@@ -5833,6 +5833,20 @@
   "baeb1c0595509188": "Directorio ZIP64 no compatible.",
   "fd84b9005becf313": "Este directorio ZIP64 es demasiado grande o está dañado.",
   "cc563f6e2a0129a4": "Este directorio ZIP está dañado.",
+  "b447d6cc43e835b5": "Activada",
+  "30744965b7824336": "Desactivado",
+  "533066663574a1fd": "Comprobar espacio de trabajo",
+  "15166c1be00d83be": "No disponible",
+  "e747dd80b0dd4898": "Actualizar mTalk",
+  "63017a5a1c6eb4e8": "Sin conexión",
+  "ccdab9e4ade265d5": "Configurar central",
+  "b5041d59905ba988": "Elegir central",
+  "8df57b2f005b8408": "Inicio de sesión pendiente",
+  "f214744b8172554a": "Hay otro inicio de sesión pendiente",
+  "e2bb3b43072f2845": "Falta",
+  "a64d3e7fcee3ef15": "La central ha cambiado. Actualiza la vista y vuelve a intentarlo.",
+  "b71aa143fc14a001": "Cuenta encontrada",
+  "d2c60c72dce56502": "Iniciar sesión",
   "1b81b5020415a27d": [
     "No se pudo verificar a quién pertenece el proceso que escucha en el puerto ",
     ["port"],
@@ -5845,6 +5859,17 @@
     "Espera a que caduque el inicio de sesión cancelado de esta cuenta (aproximadamente ",
     ["time"],
     ")."
+  ],
+  "99dc2bc33b72657d": "Cuentas",
+  "d4ea04bcfed735c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " cuenta · ", ["on"], " activas"],
+        "other": [["count"], " cuentas · ", ["on"], " activas"]
+      }
+    ]
   ],
   "d4c8d6035c7d244a": ["¿Eliminar ", ["name"], " de ", ["hub"], "?"],
   "ad0bd1137897497a": ["¿Desactivar ", ["name"], " en ", ["hub"], "?"],
@@ -8088,7 +8113,6 @@
   "058666c8064ee0d4": "Solicitud de invitado",
   "81637e5d81ca080e": "Conectando",
   "290697130e4e1406": "Reconectando",
-  "63017a5a1c6eb4e8": "Sin conexión",
   "6268469827bc3657": "Plan listo",
   "1afc6188772d29dd": "No se pudo posponer el hilo",
   "feb74aaaa671c005": "Esa hora para posponer ya pasó. Elige otra.",
@@ -9563,8 +9587,8 @@
   "d283dfd322eadc4c": "Cloudflare Tunnel disconnected",
   "e07dcc83d4d497cc": "Code copied to clipboard",
   "97d43e24fdd51945": "Could not start GitHub sign-in",
-  "124c3231405a3d68": "Fleet synced with GitHub",
   "cfab4492c4e1d9a2": "Sync failed",
+  "124c3231405a3d68": "Fleet synced with GitHub",
   "3b22cf1397f16adb": "Sign out of GitHub Fleet? This removes this Mac from the fleet, unlinks its fleet links, and clears its GitHub sign-in.",
   "0b74364274628ec2": "Removed from fleet and signed out of GitHub",
   "cd570aa81c811957": "Remove this Mac from the fleet? It stops publishing, unlinks its fleet links, and other fleet Macs will revoke fleet sessions and relink within one sync.",
@@ -11293,7 +11317,6 @@
   "8c4d63afc3ec27fc": "Poco espacio en disco",
   "6db1a671fe0d556c": "Carga del equipo",
   "a249c54a2e2de3b4": "CPU",
-  "15166c1be00d83be": "No disponible",
   "9086c514bf648d6b": [
     [
       "count",
@@ -13711,7 +13734,6 @@
   "1c91c20dd24869e1": ["No se pudo activar ", ["agent"]],
   "3389f948f6b748a9": [["action"], ": ", ["agent"]],
   "1f0fe4c400e5f57d": ["Activar: ", ["agent"]],
-  "d2c60c72dce56502": "Iniciar sesión",
   "c3d8d2c3bec5635f": "Configurar",
   "441292fac46ad155": "Esta conexión no puede gestionar agentes.",
   "ee4d104c54e60bd3": "Agentes",
@@ -17996,7 +18018,6 @@
   "d3866ead082d14e5": "Añadir atajo de teclado",
   "d4345c90894a3220": "Abrir keybindings.json",
   "e56a8d51219efaa0": "Ningún atajo de teclado coincide con tu búsqueda.",
-  "30744965b7824336": "Desactivado",
   "67b629d0f2dcabdb": "Cuando lo pida",
   "7649181bd2173f19": "Automático",
   "7ec0b13f9ec978d0": "Los agentes no envían comentarios.",
@@ -21405,6 +21426,18 @@
       "v": "v"
     }
   ],
+  "0c3903d3982c646f": "No hay fuentes configuradas",
+  "a7d0d6a53a6771ad": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fuente"],
+        "other": [["count"], " fuentes"]
+      }
+    ]
+  ],
+  "6979c1e59fade2f9": "Fuentes de uso",
   "72c93eccca3a0af2": "No hay fuentes de uso configuradas.",
   "2a942f0bc16dcc63": "Fuente de cuotas HTTP",
   "d0c48c036ea14b08": [["name"], " · Deshabilitado"],
@@ -23489,7 +23522,6 @@
   "0653f5125d15bab2": ["Añadir ", ["project"], " a ", ["machine"]],
   "f0bf23ae5b327044": "Añadir a esta máquina…",
   "f59291457362e7d0": "Añadir",
-  "e2bb3b43072f2845": "Falta",
   "47c8d9d20bdf26cc": "Sin progreso desde hace un rato",
   "e659e8b5452e8b40": "Elegir otra carpeta…",
   "1b576837e9e6a5fa": "Copiando archivos…",
@@ -23539,6 +23571,20 @@
   "b7ab751b843ff425": "Restablecer orden",
   "1b8c4b484c787ace": "Kept for Fable",
   "6fe98493d2697fb2": "Error completo",
+  "c3881b6fbb1dab3e": "Cuentas de Codex en CLIProxy",
+  "b6d9696d5f155d10": "Punto de conexión del proveedor",
+  "86a99c2fdac34df7": "Gestionar",
+  "2afdea08d28e3291": "Flota no disponible. Actualiza la vista para volver a intentarlo.",
+  "da6a2e390176601b": "Conecta un repositorio privado de la flota para elegir los Mac.",
+  "84bd5d4f0f431476": "Reanudar inicio de sesión",
+  "874bd524abaa85ed": "Añadir a la flota",
+  "2692cb4cd2e746cf": "Editar los Mac",
+  "0fe550aeda8063da": "Quitar de la flota",
+  "cff5a7f7d13ccb4d": "Añade una central de CLIProxyAPI para gestionar cuentas en este Mac.",
+  "51356117c7ecc633": "Editar los Mac",
+  "b966a743cd7b9e81": "Añadir a la flota",
+  "86406aed2a38cbfd": "El repositorio privado de la flota guarda el correo, el espacio de trabajo y los Mac seleccionados. Al quitar un Mac, su sesión sigue abierta.",
+  "8465245aac41e73e": "No se pudo guardar. Cierra y actualiza la vista antes de volver a intentarlo.",
   "376623eb0aa062f3": "Detectado en este Mac",
   "3bccd13defab6f9a": "No se encontraron hubs en este Mac",
   "bd9a1823751150c8": "Buscar en otro puerto",
@@ -23564,12 +23610,14 @@
   ],
   "871145a56d744670": "Enlace de inicio de sesión",
   "6935c2db23e386b8": "Pega la dirección final del navegador",
+  "e05c51931a5460d0": [["provider"], " cuentas en ", ["hub"]],
   "f10249027e25d81c": ["Cuentas en ", ["hub"]],
   "90fb644851d46fb2": "Cuentas del hub",
   "069652bc1fe584b3": ["Last run ", ["time"]],
   "5d91deb6e6c5cb88": "Ready",
   "ee21bc96ae328e35": ["Policy revision: ", ["time"]],
   "e07f9354e39abd91": ["Hay un inicio de sesión de ", ["provider"], " esperando en ", ["hub"], "."],
+  "4072ca2a4e08d4f7": ["No hay cuentas de ", ["provider"], " en este hub."],
   "79e1e315bf9af111": ["Priority ", ["priority"]],
   "0c95ad47d09ce414": ["Tier: ", ["tier"]],
   "ea86390a27cd7d7f": "Other accounts",
@@ -23623,6 +23671,7 @@
   "59f3be48bfeaf711": "Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit avoidance; if every Codex account is at 99%+, fill-first still spends credits on the top account).",
   "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
   "e2ac62ac9e2aa0f9": "Save routing policy",
+  "cd4e99bc6799e17b": ["Cuentas · ", ["hub"]],
   "dc51cb3e36e48473": [["peaks"], "% usado"],
   "146520b52fc8d0d7": "Sin lectura",
   "7b00a33b128fa34d": [["label"], ": ", ["used"], "% usado, ", ["left"], "% restante"],
@@ -24151,25 +24200,5 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
-  "99dc2bc33b72657d": "Cuentas",
-  "d4ea04bcfed735c4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " cuenta · ", ["on"], " activas"],
-        "other": [["count"], " cuentas · ", ["on"], " activas"]
-      }
-    ]
-  ],
-  "0c3903d3982c646f": "No hay fuentes configuradas",
-  "a7d0d6a53a6771ad": [
-    ["count", "plural", { "one": [["count"], " fuente"], "other": [["count"], " fuentes"] }]
-  ],
-  "6979c1e59fade2f9": "Fuentes de uso",
-  "e05c51931a5460d0": [["provider"], " cuentas en ", ["hub"]],
-  "4072ca2a4e08d4f7": ["No hay cuentas de ", ["provider"], " en este hub."],
-  "86a99c2fdac34df7": "Gestionar",
-  "cd4e99bc6799e17b": ["Cuentas · ", ["hub"]]
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
 }

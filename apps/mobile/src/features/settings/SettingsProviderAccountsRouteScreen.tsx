@@ -9,6 +9,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthProvidersManageScope,
+  ProviderDriverKind,
   isManagedDriverAllowed,
   type ProviderAuthResponse,
   type ServerProvider,
@@ -46,6 +47,7 @@ import {
   providerHubSources,
 } from "@t3tools/client-runtime/mtalk/usage/hubAccounts";
 import { HubAccountsButton } from "../../mtalk/usage/HubAccounts";
+import { CodexFleetAccounts } from "../../mtalk/usage/CodexFleetAccounts";
 
 export function SettingsProviderAccountsRouteScreen() {
   const gt = useGT();
@@ -110,10 +112,18 @@ function EnvironmentProviders({
           environment.serverConfig.settings.usageLimitSources,
         )
       : [];
+  const fleet =
+    environment.serverConfig.mtalkCodexFleetAccounts &&
+    isManagedDriverAllowed(
+      environment.serverConfig.managedPolicy,
+      ProviderDriverKind.make("codex"),
+    );
   const accounts = providers.filter(
     (provider) =>
       canManageProvider(provider) ||
-      (provider.driver !== CLAUDE_DRIVER && hubs(provider).length > 0),
+      (provider.driver !== CLAUDE_DRIVER &&
+        !(fleet && provider.driver === "codex") &&
+        hubs(provider).length > 0),
   );
   // Claude on an older server has no in-app sign-in; each account is its own instance on a signed-in config folder.
   const claudeAccounts = providers.filter(
@@ -130,11 +140,12 @@ function EnvironmentProviders({
           key={provider.instanceId}
           environment={environment}
           provider={provider}
-          sources={hubs(provider)}
+          sources={fleet && provider.driver === "codex" ? [] : hubs(provider)}
           divider={index > 0}
         />
       ))}
-      {accounts.length === 0 && claudeAccounts.length === 0 ? (
+      {fleet ? <CodexFleetAccounts environmentId={environment.environmentId} /> : null}
+      {!fleet && accounts.length === 0 && claudeAccounts.length === 0 ? (
         <Text className="p-4 text-foreground-muted">
           <T>Configure a provider with in-app sign-in in web or desktop Settings.</T>
         </Text>
