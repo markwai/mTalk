@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 import { HubRoutingPolicy, HubRoutingWritePolicy } from "@t3tools/contracts";
+
+const decodePersistedPolicy = Schema.decodeUnknownOption(HubRoutingPolicy);
+const decodeWritePolicy = Schema.decodeUnknownOption(HubRoutingWritePolicy);
 import {
   NOT_FABLE_EXCLUDED_MODELS,
   matchHubRoutingTier,
@@ -315,7 +318,7 @@ describe("regex hub routing patterns", () => {
       fableReserve: true,
       savedAt: "2026-12-10T20:00:00.000Z",
     };
-    expect(Schema.decodeUnknownOption(HubRoutingPolicy)(legacy)._tag).toBe("Some");
-    expect(Schema.decodeUnknownOption(HubRoutingWritePolicy)(legacy)._tag).toBe("None");
+    expect(decodePersistedPolicy(legacy)._tag).toBe("Some");
+    expect(decodeWritePolicy(legacy)._tag).toBe("None");
   });
 });

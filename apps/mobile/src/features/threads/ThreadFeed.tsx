@@ -484,7 +484,7 @@ export interface ThreadFeedProps {
   readonly layoutVariant?: LayoutVariant;
   readonly usesAutomaticContentInsets?: boolean;
   readonly onHeaderMaterialVisibilityChange?: (visible: boolean) => void;
-  /** Folds the folded Duo's floating route controls away while reading thread history. */
+  /** Hide the folded Duo's floating controls when scrolling toward newer messages. */
   readonly onDuoRailVisibilityChange?: (hidden: boolean) => void;
   readonly onIsAtEndChange?: (isAtEnd: boolean) => void;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
@@ -4386,11 +4386,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         duoRailScrollAnchorRef.current = y;
       } else {
         const delta = y - duoRailScrollAnchorRef.current;
-        // Thread history travels toward smaller offsets. Match the route's existing
-        // `onScrollUp` header minimization, with the Duo Browser's 24/16 thresholds.
-        if (delta < -24 || delta > 16) {
+        // Match Duo Browser: scrolling down increases the content offset.
+        if (delta > 24 || delta < -16) {
           duoRailScrollAnchorRef.current = y;
-          const hidden = delta < -24;
+          const hidden = delta > 0;
           if (duoRailHiddenRef.current !== hidden) {
             duoRailHiddenRef.current = hidden;
             onDuoRailVisibilityChange(hidden);

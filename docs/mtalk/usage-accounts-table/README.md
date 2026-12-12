@@ -1,6 +1,6 @@
 # Unified Usage, Accounts & Routing Table
 
-Status: **In review for `main` (Dec 12, 2026).**
+Status: **Landed on `main` (Dec 12, 2026).**
 
 ## Problem & Goal
 
