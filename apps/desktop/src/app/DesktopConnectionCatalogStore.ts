@@ -379,8 +379,7 @@ export const make = Effect.gen(function* () {
   const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
   const random = yield* SecureRandom.SecureRandom;
   const savedEnvironments = yield* DesktopSavedEnvironments.DesktopSavedEnvironments;
-  const hostExecPath = yield* Effect.serviceOption(HostProcess.ExecutablePath);
-  const execPath = Option.getOrElse(hostExecPath, () => process.execPath);
+  const execPath = yield* HostProcess.ExecutablePath;
   const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
   let loggedEncryptionUnavailable = false;
   const checkEncryptionAvailable = Effect.fn(

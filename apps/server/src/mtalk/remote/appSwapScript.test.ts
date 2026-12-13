@@ -98,6 +98,8 @@ if [ "$count" -gt "$STUB_OPEN_NOOP_COUNT" ]; then
   echo "$launched" >"$STUB_NEW_PID_FILE"
   if [ "$STUB_STALE_OPEN_ONCE" = 1 ] && [ "$count" -eq 1 ]; then
     printf '%s\t0\tapplication.com.markwai.mtalk.1.2\n' "$launched" >>"$STUB_LAUNCHCTL_LIST_FILE"
+  elif [ "$STUB_OMIT_LAUNCHCTL_ON_OPEN" = 1 ]; then
+    :
   elif [ -f "$target/Contents/MacOS/mTalk" ]; then
     if [ "$(uname -s)" = Darwin ]; then
       app_ino="$(stat -f '%i' "$target")"
@@ -112,6 +114,7 @@ fi
 exit 0`,
   xattr: "exit 0",
   ditto: `case "$2" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
+[ "\${STUB_SLOW_DITTO:-0}" = 1 ] && /bin/sleep 0.6
 cp -R "$1" "$2"`,
   // Fails moving the new bundle into place, and optionally fails the rollback too.
   mv: `case "$1" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
@@ -152,7 +155,10 @@ function runSwap(options: {
   readonly sendHupOnQuit?: boolean;
   readonly withExecutable?: boolean;
   readonly stalePostSwapInstance?: boolean;
+  readonly immortalStalePostSwapInstance?: boolean;
   readonly staleOpenOnce?: boolean;
+  readonly omitLaunchctlOnOpen?: boolean;
+  readonly runningDevBuild?: boolean;
   readonly existingLockHolder?: "live" | "dead";
 }) {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-test-"));
@@ -176,7 +182,13 @@ function runSwap(options: {
     const sourceApp = NodePath.join(root, "download", "mTalk.app");
     NodeFS.mkdirSync(sourceApp, { recursive: true });
     NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
-    if (options.withExecutable || options.stalePostSwapInstance || options.staleOpenOnce) {
+    if (
+      options.withExecutable ||
+      options.stalePostSwapInstance ||
+      options.immortalStalePostSwapInstance ||
+      options.staleOpenOnce ||
+      options.omitLaunchctlOnOpen
+    ) {
       for (const dir of [appPath, sourceApp]) {
         NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
         NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
@@ -185,6 +197,15 @@ function runSwap(options: {
       }
     }
     NodeFS.writeFileSync(launchctlListFile, "");
+    let devBuildPid = "";
+    if (options.runningDevBuild) {
+      devBuildPid = spawnOrphanSleep(false);
+      extraPids.push(devBuildPid);
+      NodeFS.appendFileSync(
+        launchctlListFile,
+        `${devBuildPid}\t0\tapplication.com.markwai.mtalk.dev.worktree.123.456\n`,
+      );
+    }
     if (options.existingLockHolder) {
       const lockDir = NodePath.join(NodePath.dirname(appPath), ".mtalk-app-swap.lock");
       NodeFS.mkdirSync(lockDir, { recursive: true });
@@ -214,9 +235,17 @@ function runSwap(options: {
       `REOPEN=${options.reopen}`,
       `UPDATE_TMP_DIR='${updateTmpDir}'`,
     ].join("\n");
+    const immortalPrelude = options.immortalStalePostSwapInstance
+      ? `kill() {
+  if [ -f "$STUB_STALE_PID_FILE" ] && [ "$2" = "$(cat "$STUB_STALE_PID_FILE")" ]; then
+    return 0
+  fi
+  command kill "$@"
+}`
+      : "";
     const result = NodeChildProcess.spawnSync(
       "/bin/sh",
-      ["-c", `set -eu\n${inputs}\n${APP_SWAP_SCRIPT}`],
+      ["-c", `set -eu\n${immortalPrelude}\n${inputs}\n${APP_SWAP_SCRIPT}`],
       {
         encoding: "utf8",
         env: {
@@ -237,14 +266,18 @@ function runSwap(options: {
           STUB_IGNORE_QUIT: options.ignoreQuit ? "1" : "0",
           STUB_DOCK_CLICK_ON_QUIT: options.dockClickOnQuit ? "1" : "0",
           STUB_SEND_HUP: options.sendHupOnQuit ? "1" : "0",
-          STUB_SPAWN_STALE_ON_INSTALL: options.stalePostSwapInstance ? "1" : "0",
+          STUB_SPAWN_STALE_ON_INSTALL:
+            options.stalePostSwapInstance || options.immortalStalePostSwapInstance ? "1" : "0",
           STUB_STALE_OPEN_ONCE: options.staleOpenOnce ? "1" : "0",
+          STUB_OMIT_LAUNCHCTL_ON_OPEN: options.omitLaunchctlOnOpen ? "1" : "0",
           STUB_FAST_SLEEP:
             options.ignoreQuit ||
             options.lsLagPolls ||
             options.openNoopCount ||
             options.staleOpenOnce ||
+            options.omitLaunchctlOnOpen ||
             options.stalePostSwapInstance ||
+            options.immortalStalePostSwapInstance ||
             options.existingLockHolder
               ? "1"
               : "0",
@@ -286,6 +319,15 @@ function runSwap(options: {
         return false;
       }
     });
+    let devBuildAlive = false;
+    if (devBuildPid) {
+      try {
+        process.kill(Number(devBuildPid), 0);
+        devBuildAlive = true;
+      } catch {
+        devBuildAlive = false;
+      }
+    }
     return {
       status: result.status,
       output: result.stdout + result.stderr,
@@ -298,6 +340,7 @@ function runSwap(options: {
       leftovers,
       reappearedAlive,
       staleAlive,
+      devBuildAlive,
     };
   } finally {
     const pidsToKill = [
@@ -427,6 +470,205 @@ it("clears a stale swap lock left by an exited process and finishes normally", (
   expect(run.version).toBe("new");
   expect(run.output).toContain("Clearing stale update lock");
   expect(run.leftovers).toEqual([]);
+});
+
+it("preserves the previous bundle if a stale-inode process refuses to exit", () => {
+  const run = runSwap({
+    running: false,
+    reopen: "always",
+    immortalStalePostSwapInstance: true,
+  });
+  expect(run.status).not.toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.preservedBackupVersion).toBe("old");
+  expect(run.output).toContain("Previous bundle kept at");
+});
+
+it("rejects a relaunched pid that cannot be verified against the new bundle inode", () => {
+  const run = runSwap({
+    running: true,
+    reopen: "always",
+    withExecutable: true,
+    omitLaunchctlOnOpen: true,
+  });
+  expect(run.status).not.toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.output).toContain("could not be verified against");
+  expect(run.output).toContain("Couldn't reopen mTalk");
+});
+
+it("does not terminate development builds during a production swap", () => {
+  const run = runSwap({
+    running: false,
+    reopen: "always",
+    withExecutable: true,
+    runningDevBuild: true,
+  });
+  expect(run.status, run.output).toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.devBuildAlive).toBe(true);
+});
+
+it("serializes concurrent stale-lock reclamation so only one updater proceeds", async () => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-race-"));
+  const newPidFile = NodePath.join(root, "new-gui.pid");
+  const launchctlListFile = NodePath.join(root, "launchctl-list.txt");
+  const openCountFile = NodePath.join(root, "open-count");
+  const log = NodePath.join(root, "calls.log");
+  try {
+    const bin = NodePath.join(root, "bin");
+    NodeFS.mkdirSync(bin);
+    for (const [name, body] of Object.entries(STUBS)) {
+      NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    }
+    const appPath = NodePath.join(root, "Applications", "mTalk.app");
+    NodeFS.mkdirSync(appPath, { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
+    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    NodeFS.mkdirSync(sourceApp, { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
+    const lockDir = NodePath.join(NodePath.dirname(appPath), ".mtalk-app-swap.lock");
+    NodeFS.mkdirSync(lockDir, { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(lockDir, "pid"), "999999\n");
+    NodeFS.writeFileSync(launchctlListFile, "");
+    NodeFS.writeFileSync(log, "");
+    const inputs = [
+      `SOURCE_APP='${sourceApp}'`,
+      `APP_PATH='${appPath}'`,
+      "REOPEN=never",
+      "UPDATE_TMP_DIR=''",
+    ].join("\n");
+    const runOne = () =>
+      new Promise<{ status: number | null; output: string }>((resolve) => {
+        const child = NodeChildProcess.spawn(
+          "/bin/sh",
+          ["-c", `set -eu\n${inputs}\n${APP_SWAP_SCRIPT}`],
+          {
+            env: {
+              PATH: `${bin}:/usr/bin:/bin`,
+              HOME: root,
+              STUB_LOG: log,
+              STUB_GUI_PID: "",
+              STUB_NEW_PID_FILE: newPidFile,
+              STUB_LAUNCHCTL_LIST_FILE: launchctlListFile,
+              STUB_OPEN_COUNT_FILE: openCountFile,
+              STUB_OPEN_NOOP_COUNT: "0",
+              STUB_IGNORE_QUIT: "0",
+              STUB_FAST_SLEEP: "0",
+              STUB_DESKTOP: "1",
+              STUB_SERVICE_PRINT: "1",
+              STUB_FAIL_INSTALL: "0",
+              STUB_FAIL_ROLLBACK: "0",
+              STUB_SLOW_DITTO: "1",
+            },
+          },
+        );
+        let output = "";
+        child.stdout.on("data", (d) => (output += String(d)));
+        child.stderr.on("data", (d) => (output += String(d)));
+        child.on("close", (status) => resolve({ status, output }));
+      });
+    const results = await Promise.all([runOne(), runOne()]);
+    const succeeded = results.filter((r) => r.status === 0);
+    const failed = results.filter((r) => r.status !== 0);
+    expect(succeeded.length, JSON.stringify(results)).toBe(1);
+    expect(failed.length, JSON.stringify(results)).toBe(1);
+    expect(failed[0]?.output).toContain("Another mTalk update is already in progress");
+    expect(NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")).toBe("new");
+  } finally {
+    NodeFS.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("falls back to the durable update log when stdout/stderr closes mid-swap (PTY close)", () => {
+  for (const shell of ["/bin/sh", "/bin/bash"]) {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-pty-"));
+    const newPidFile = NodePath.join(root, "new-gui.pid");
+    const launchctlListFile = NodePath.join(root, "launchctl-list.txt");
+    const openCountFile = NodePath.join(root, "open-count");
+    const log = NodePath.join(root, "calls.log");
+    let guiPid = "";
+    try {
+      const bin = NodePath.join(root, "bin");
+      NodeFS.mkdirSync(bin);
+      for (const [name, body] of Object.entries(STUBS)) {
+        NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      }
+      const appPath = NodePath.join(root, "Applications", "mTalk.app");
+      NodeFS.mkdirSync(appPath, { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
+      const sourceApp = NodePath.join(root, "download", "mTalk.app");
+      NodeFS.mkdirSync(sourceApp, { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
+      guiPid = spawnOrphanSleep(false);
+      NodeFS.writeFileSync(launchctlListFile, "");
+      NodeFS.writeFileSync(log, "");
+      const scriptFile = NodePath.join(root, "swap.sh");
+      const inputs = [
+        `SOURCE_APP='${sourceApp}'`,
+        `APP_PATH='${appPath}'`,
+        "REOPEN=always",
+        "UPDATE_TMP_DIR=''",
+      ].join("\n");
+      NodeFS.writeFileSync(scriptFile, `set -eu\n${inputs}\n${APP_SWAP_SCRIPT}\n`, { mode: 0o755 });
+      const env = {
+        PATH: `${bin}:/usr/bin:/bin`,
+        HOME: root,
+        STUB_LOG: log,
+        STUB_GUI_PID: guiPid,
+        STUB_NEW_PID_FILE: newPidFile,
+        STUB_LAUNCHCTL_LIST_FILE: launchctlListFile,
+        STUB_OPEN_COUNT_FILE: openCountFile,
+        STUB_OPEN_NOOP_COUNT: "0",
+        STUB_IGNORE_QUIT: "0",
+        STUB_SEND_HUP: "1",
+        STUB_FAST_SLEEP: "0",
+        STUB_DESKTOP: "1",
+        STUB_SERVICE_PRINT: "1",
+        STUB_FAIL_INSTALL: "0",
+        STUB_FAIL_ROLLBACK: "0",
+      };
+      // Exercise a real closed PTY (EIO on slave writes) when python3 is available, otherwise closed fds.
+      const pythonProbe = NodeChildProcess.spawnSync(
+        "python3",
+        [
+          "-c",
+          `import os, pty, subprocess, sys
+m, s = pty.openpty()
+os.close(m)
+p = subprocess.run([sys.argv[1], sys.argv[2]], stdin=s, stdout=s, stderr=s)
+os.close(s)
+sys.exit(p.returncode)`,
+          shell,
+          scriptFile,
+        ],
+        { encoding: "utf8", env },
+      );
+      const status = pythonProbe.error?.message.includes("ENOENT")
+        ? NodeChildProcess.spawnSync(shell, ["-c", `exec >&- 2>&-\n. '${scriptFile}'`], {
+            encoding: "utf8",
+            env,
+          }).status
+        : pythonProbe.status;
+      expect(status, `${shell} failed: ${pythonProbe.stderr ?? ""}`).toBe(0);
+      expect(NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")).toBe("new");
+      const fallbackLog = NodePath.join(root, ".mtalk", "userdata", "logs", "mtalk-update.log");
+      expect(NodeFS.existsSync(fallbackLog)).toBe(true);
+      expect(NodeFS.readFileSync(fallbackLog, "utf8")).toContain("Updated");
+    } finally {
+      for (const pidText of [
+        guiPid,
+        NodeFS.existsSync(newPidFile) ? NodeFS.readFileSync(newPidFile, "utf8").trim() : "",
+      ]) {
+        if (pidText) {
+          try {
+            process.kill(Number(pidText), "SIGKILL");
+          } catch {}
+        }
+      }
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  }
 });
 
 it("does a single unverified open when MTALK_ALLOW_NO_DESKTOP_SESSION=1 hides the desktop session", () => {
