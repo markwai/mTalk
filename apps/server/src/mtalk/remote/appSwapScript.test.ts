@@ -64,10 +64,11 @@ exit 0`,
   xattr: "exit 0",
   ditto: `case "$2" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
 cp -R "$1" "$2"`,
-  // Fails only moving the new bundle into place, not the rollback.
+  // Fails moving the new bundle into place, and optionally fails the rollback too.
   mv: `case "$1" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
 case "$2" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
 case "$1" in */.mtalk-update.*/staged) [ "$STUB_FAIL_INSTALL" = 1 ] && exit 1 ;; esac
+case "$1" in */.mtalk-update.*/previous) [ "$STUB_FAIL_ROLLBACK" = 1 ] && exit 1 ;; esac
 exec /bin/mv "$@"`,
 };
 
@@ -77,6 +78,7 @@ function runSwap(options: {
   readonly desktop?: boolean;
   readonly allowNoDesktopSession?: boolean;
   readonly failInstall?: boolean;
+  readonly failRollback?: boolean;
   readonly ignoreQuit?: boolean;
   readonly lsLagPolls?: number;
   readonly openNoopCount?: number;
@@ -157,20 +159,26 @@ function runSwap(options: {
           ...(options.allowNoDesktopSession ? { MTALK_ALLOW_NO_DESKTOP_SESSION: "1" } : {}),
           STUB_SERVICE_PRINT: "0",
           STUB_FAIL_INSTALL: options.failInstall ? "1" : "0",
+          STUB_FAIL_ROLLBACK: options.failRollback ? "1" : "0",
         },
       },
     );
+    const leftovers = NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
+      (name) => name !== "mTalk.app",
+    );
+    const preservedBackup = leftovers
+      .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
+      .find((candidate) => NodeFS.existsSync(candidate));
     return {
       status: result.status,
       output: result.stdout + result.stderr,
       version: NodeFS.existsSync(appPath)
         ? NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")
         : null,
+      preservedBackupVersion: preservedBackup ? NodeFS.readFileSync(preservedBackup, "utf8") : null,
       victimIntact: NodeFS.existsSync(NodePath.join(victim, "README")),
       calls: NodeFS.readFileSync(log, "utf8").trim().split("\n").filter(Boolean),
-      leftovers: NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
-        (name) => name !== "mTalk.app",
-      ),
+      leftovers,
     };
   } finally {
     for (const pidText of [
@@ -273,6 +281,21 @@ it("puts the old app back and reopens it when the install fails", () => {
   expect(run.version).toBe("old");
   expect(run.calls).toEqual(["osascript", "lsregister -f", "open"]);
   expect(run.leftovers).toEqual([]);
+});
+
+it("preserves the previous app backup and skips reopen if rollback also fails", () => {
+  const run = runSwap({
+    running: true,
+    reopen: "if-running",
+    failInstall: true,
+    failRollback: true,
+  });
+  expect(run.status).not.toBe(0);
+  expect(run.version).toBeNull();
+  expect(run.preservedBackupVersion).toBe("old");
+  expect(run.output).toContain("previous app kept at");
+  expect(run.output).toContain("previous app could not be restored automatically");
+  expect(run.calls).toEqual(["osascript"]);
 });
 
 it("refuses to touch the app from outside the desktop session", () => {
