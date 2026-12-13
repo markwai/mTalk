@@ -8037,6 +8037,8 @@
   "9ca21d8f7622f31a": "Załączniki nie są gotowe",
   "42e35a6d1296e101": "Za dużo załączników",
   "e8e508394f9ae7ab": "Poczekaj, aż wysyłki się zakończą, albo ponów nieudane wysyłki.",
+  "d5c3087874b4aaba": "Nie udało się wysłać odpowiedzi",
+  "52dc93a40982a2a0": "Nie udało się zaktualizować wątku",
   "477da4673de3dc5d": "Za dużo elementów kontekstu",
   "b8e9427dcf37abec": "Usuń część kontekstu ze szkicu i spróbuj ponownie.",
   "7f900c33fec31cf9": [
@@ -13145,7 +13147,6 @@
       }
     ]
   ],
-  "52dc93a40982a2a0": "Nie udało się zaktualizować wątku",
   "4ae5ac137a95b084": "Nie udało się zaktualizować celu",
   "2ac326714c36ea39": "Zatrzymaj",
   "8464aaadfb90bbfd": "Zatrzymaj pracę w tle",
@@ -13387,6 +13388,7 @@
   "e24e37b097fc521a": ["Otwórz w ", ["editor"]],
   "85cec19205032d9a": "Użycie",
   "0636e402567fc201": "Przenieś do strumienia…",
+  "adb2fcd66efeadc6": "Rozwiń",
   "0470729a34dd357e": [
     "Zajmuje ",
     ["usage"],
@@ -14389,7 +14391,6 @@
   "7277226d259ce206": "Apple Speech wymaga iOS 26. Pobierz Parakeet w Ustawienia → Głos.",
   "a0e3bdce805a6717": "Apple Speech nie jest tu dostępne. Wybierz Parakeet w Ustawienia → Głos.",
   "aa8a2303603a510f": "Apple Speech nie jest tu dostępne. Pobierz Parakeet w Ustawienia → Głos.",
-  "d5c3087874b4aaba": "Nie udało się wysłać odpowiedzi",
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
   "b309ef79a47395cb": "Dlaczego, w jednym zdaniu. Towarzyszy dowolnej odpowiedzi, którą wybierzesz.",
   "c1b3a8d67bf48697": "Najpierw zapytaj agenta",

@@ -104,6 +104,13 @@ export function useFoldedDuoRailEdge(): "none" | "left" | "right" {
   return use(DeviceTypeContext) === "duo-folded" ? (metrics?.verticalBarEdge ?? "none") : "none";
 }
 
+/** True when this column's route can span a folded Duo's rail (whether expanded or fitted). */
+export const CanSpanRailContext = createContext<boolean>(false);
+
+export function useCanSpanRail() {
+  return use(CanSpanRailContext);
+}
+
 /**
  * The rail this column's page spans, and how wide it is. Such a page has no workspace tabs beside
  * it and keeps its own controls off the rail's buttons. Null where the column insets for the rail.

@@ -7132,6 +7132,8 @@
   "9ca21d8f7622f31a": "Bilagorna är inte klara",
   "42e35a6d1296e101": "För många bilagor",
   "e8e508394f9ae7ab": "Vänta tills uppladdningarna är klara, eller försök igen med misslyckade uppladdningar.",
+  "d5c3087874b4aaba": "Kunde inte skicka svaret",
+  "52dc93a40982a2a0": "Kunde inte uppdatera tråden",
   "477da4673de3dc5d": "För många kontextobjekt",
   "b8e9427dcf37abec": "Ta bort viss kontext från utkastet och försök igen.",
   "7f900c33fec31cf9": [
@@ -11975,7 +11977,6 @@
       }
     ]
   ],
-  "52dc93a40982a2a0": "Kunde inte uppdatera tråden",
   "4ae5ac137a95b084": "Det gick inte att uppdatera målet",
   "2ac326714c36ea39": "Stoppa",
   "8464aaadfb90bbfd": "Stoppa bakgrundsarbete",
@@ -12215,6 +12216,7 @@
   "e24e37b097fc521a": ["Öppna i ", ["editor"]],
   "85cec19205032d9a": "Användning",
   "0636e402567fc201": "Flytta till arbetsström…",
+  "adb2fcd66efeadc6": "Expandera",
   "0470729a34dd357e": [
     "Använder ",
     ["usage"],
@@ -13154,7 +13156,6 @@
   "7277226d259ce206": "Apple Speech kräver iOS 26. Ladda ned Parakeet under Inställningar → Röst.",
   "a0e3bdce805a6717": "Apple Speech är inte tillgängligt här. Välj Parakeet under Inställningar → Röst.",
   "aa8a2303603a510f": "Apple Speech är inte tillgängligt här. Ladda ned Parakeet under Inställningar → Röst.",
-  "d5c3087874b4aaba": "Kunde inte skicka svaret",
   "60fbd9ca94b40a70": ["Skäl för ", ["title"]],
   "b309ef79a47395cb": "Varför, i en mening. Det följer med vilket svar du än väljer.",
   "c1b3a8d67bf48697": "Fråga agenten först",

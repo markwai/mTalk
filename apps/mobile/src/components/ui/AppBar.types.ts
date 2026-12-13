@@ -81,6 +81,8 @@ export interface AppBarProps {
   readonly title: string;
   /** Hides this page's native rail actions while keeping the keyboard dismiss action available. */
   readonly nativeHeaderItemsHidden?: boolean;
+  /** Overrides the route's Duo scroll-minimization behavior when a screen toggles rail spanning. */
+  readonly nativeHeaderMinimizationBehavior?: "never" | "onScrollUp";
   /** Android: replaces the title text, such as the brand title. iOS ignores it. */
   readonly titleContent?: ReactNode;
   readonly subtitle?: string | null;

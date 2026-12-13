@@ -179,6 +179,9 @@ export function AppBar(props: AppBarProps) {
         options={{
           headerShown: true,
           unstable_hideHeaderItems: props.nativeHeaderItemsHidden,
+          ...(props.nativeHeaderMinimizationBehavior === undefined
+            ? undefined
+            : { unstable_headerMinimizationBehavior: props.nativeHeaderMinimizationBehavior }),
           headerBackVisible:
             !props.nativeHeaderItemsHidden &&
             props.onClose === undefined &&

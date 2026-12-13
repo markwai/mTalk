@@ -1,6 +1,8 @@
 # Folded iPhone Duo thread rail
 
-Scrolling toward newer messages hides Back, More, and the iOS status bar. Scrolling toward older messages or reaching either end restores them. The keyboard dismiss button stays available. The thread keeps its full width throughout.
+By default, a thread expands across the folded Duo's vertical rail: scrolling toward newer messages hides Back, More, the rail layout toggle, and the iOS status bar, while scrolling toward older messages or reaching either end restores them. The keyboard dismiss button stays available.
+
+A **Fit to screen** / **Expand** button in the thread rail switches between that full-width mode and giving the system rail dedicated horizontal space. When fitted to the screen, the thread resizes beside the rail and keeps the rail buttons and iOS status bar visible while scrolling. The choice persists in mobile preferences (`foldedDuoThreadFitToScreen`).
 
 ## Native status bar
 

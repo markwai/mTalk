@@ -7045,6 +7045,8 @@
   "9ca21d8f7622f31a": "Attachments are not ready",
   "42e35a6d1296e101": "Too many attachments",
   "e8e508394f9ae7ab": "Wait for uploads to finish, or retry failed uploads.",
+  "d5c3087874b4aaba": "Could not send the answer",
+  "52dc93a40982a2a0": "Could not update thread",
   "477da4673de3dc5d": "Too many context items",
   "b8e9427dcf37abec": "Remove some context from the draft and try again.",
   "7f900c33fec31cf9": [
@@ -11877,7 +11879,6 @@
       }
     ]
   ],
-  "52dc93a40982a2a0": "Could not update thread",
   "4ae5ac137a95b084": "Could not update goal",
   "2ac326714c36ea39": "Stop",
   "8464aaadfb90bbfd": "Stop background work",
@@ -12117,6 +12118,7 @@
   "e24e37b097fc521a": ["Open in ", ["editor"]],
   "85cec19205032d9a": "Usage",
   "0636e402567fc201": "Move to workstream…",
+  "adb2fcd66efeadc6": "Expand",
   "0470729a34dd357e": [
     "Using ",
     ["usage"],
@@ -13090,7 +13092,6 @@
   "7277226d259ce206": "Apple Speech needs iOS 26. Download Parakeet in Settings → Voice.",
   "a0e3bdce805a6717": "Apple Speech isn't available here. Choose Parakeet in Settings → Voice.",
   "aa8a2303603a510f": "Apple Speech isn't available here. Download Parakeet in Settings → Voice.",
-  "d5c3087874b4aaba": "Could not send the answer",
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
   "b309ef79a47395cb": "Why, in a sentence. It goes with whichever answer you pick.",
   "c1b3a8d67bf48697": "Ask the agent first",

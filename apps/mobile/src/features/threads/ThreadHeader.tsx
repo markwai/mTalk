@@ -18,7 +18,12 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
-import { useSpannedRail } from "../../native/native-layout-metrics";
+import { Toolbar } from "../../components/ui/Toolbar";
+import {
+  useFoldedDuoThreadFitToScreen,
+  useToggleFoldedDuoThreadFitToScreen,
+} from "../../mtalk/duoRailLayout";
+import { useCanSpanRail, useSpannedRail } from "../../native/native-layout-metrics";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { ThreadRailVisibilityContext } from "./ThreadRailVisibilityContext";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
@@ -58,7 +63,10 @@ export function ThreadHeader(props: {
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
   const navigation = useNavigation();
+  const canSpanRail = useCanSpanRail();
   const spansRail = useSpannedRail() !== null;
+  const fitToScreen = useFoldedDuoThreadFitToScreen();
+  const toggleFitToScreen = useToggleFoldedDuoThreadFitToScreen();
   const railHidden = use(ThreadRailVisibilityContext)?.hidden ?? false;
   const focused = useIsFocused();
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
@@ -80,8 +88,8 @@ export function ThreadHeader(props: {
   const workstreamsEnabled = useAtomValue(workstreamsEnabledAtom);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
-  // A thread spanning the folded Duo's rail has no workspace tabs beside it.
-  const actions: AppBarAction[] = spansRail
+  // A folded Duo thread has no workspace tabs beside it, whether it spans or reserves the rail.
+  const actions: AppBarAction[] = canSpanRail
     ? [
         {
           accessibilityLabel: gt`Search threads`,
@@ -183,6 +191,21 @@ export function ThreadHeader(props: {
     });
   }
   const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
+  const duoRailLayoutToggle = canSpanRail ? (
+    <Toolbar.Button
+      identifier="duo-rail-layout-toggle"
+      accessibilityLabel={
+        fitToScreen
+          ? gt({ context: "button to expand thread over the iPhone Duo rail" })`Expand`
+          : gt`Fit to screen`
+      }
+      icon={
+        fitToScreen ? "arrow.up.left.and.arrow.down.right" : "arrow.down.right.and.arrow.up.left"
+      }
+      onPress={toggleFitToScreen}
+      separateBackground
+    />
+  ) : undefined;
 
   return (
     <AppBar
@@ -201,7 +224,9 @@ export function ThreadHeader(props: {
       }
       actions={actions}
       menus={menus}
-      nativeHeaderItemsHidden={railHidden}
+      trailing={duoRailLayoutToggle}
+      nativeHeaderItemsHidden={spansRail && railHidden}
+      nativeHeaderMinimizationBehavior={canSpanRail && fitToScreen ? "never" : "onScrollUp"}
       hideBottomBorder
     />
   );

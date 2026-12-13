@@ -7221,6 +7221,8 @@
   "9ca21d8f7622f31a": "Les pièces jointes ne sont pas prêtes",
   "42e35a6d1296e101": "Trop de pièces jointes",
   "e8e508394f9ae7ab": "Attendez la fin des envois, ou relancez les envois échoués.",
+  "d5c3087874b4aaba": "Impossible d’envoyer la réponse",
+  "52dc93a40982a2a0": "Impossible de mettre à jour le fil",
   "477da4673de3dc5d": "Trop d’éléments de contexte",
   "b8e9427dcf37abec": "Retirez du contexte du brouillon et réessayez.",
   "7f900c33fec31cf9": [
@@ -12135,7 +12137,6 @@
       }
     ]
   ],
-  "52dc93a40982a2a0": "Impossible de mettre à jour le fil",
   "4ae5ac137a95b084": "Impossible de mettre à jour l’objectif",
   "2ac326714c36ea39": "Arrêter",
   "8464aaadfb90bbfd": "Arrêter le travail en arrière-plan",
@@ -12375,6 +12376,7 @@
   "e24e37b097fc521a": ["Ouvrir dans ", ["editor"]],
   "85cec19205032d9a": "Utilisation",
   "0636e402567fc201": "Déplacer vers un chantier…",
+  "adb2fcd66efeadc6": "Agrandir",
   "0470729a34dd357e": [
     "Utilise ",
     ["usage"],
@@ -13359,7 +13361,6 @@
   "7277226d259ce206": "Apple Speech nécessite iOS 26. Téléchargez Parakeet dans Paramètres → Voix.",
   "a0e3bdce805a6717": "Apple Speech n’est pas disponible ici. Choisissez Parakeet dans Paramètres → Voix.",
   "aa8a2303603a510f": "Apple Speech n’est pas disponible ici. Téléchargez Parakeet dans Paramètres → Voix.",
-  "d5c3087874b4aaba": "Impossible d’envoyer la réponse",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
   "b309ef79a47395cb": "Pourquoi, en une phrase. Elle accompagne la réponse que vous choisissez.",
   "c1b3a8d67bf48697": "Demander d’abord à l’agent",

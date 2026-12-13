@@ -3,10 +3,13 @@ import { use, useState, type ReactNode } from "react";
 import { View, type ColorValue } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import {
+  CanSpanRailContext,
   NativeColumnLayoutMetricsContext,
   SpannedRailContext,
   useFoldedDuoRailEdge,
+  useNativeLayoutMetrics,
 } from "./native-layout-metrics";
+import { useFoldedDuoThreadFitToScreen } from "../mtalk/duoRailLayout";
 import type { NativeLayoutMetrics } from "../lib/reserved-regions";
 import { NativeLayoutObserver } from "./NativeLayoutObserver";
 import {
@@ -25,7 +28,10 @@ export function NativeColumnContent(props: {
   const tabActivity = use(NativeWorkspaceTabActivityContext);
   const shared = use(WorkspaceColumnMetricsContext);
   const foldedRailEdge = useFoldedDuoRailEdge();
-  const railEdge = props.insetHorizontally === "exceptRail" ? foldedRailEdge : "none";
+  const windowMetrics = useNativeLayoutMetrics();
+  const fitToScreen = useFoldedDuoThreadFitToScreen();
+  const canSpanRail = props.insetHorizontally === "exceptRail" && foldedRailEdge !== "none";
+  const railEdge = canSpanRail && !fitToScreen ? foldedRailEdge : "none";
   const [measured, setMeasured] = useState<NativeLayoutMetrics | null>(null);
   const onMetrics = (next: NativeLayoutMetrics) => {
     // A hidden tab's insets lack the bars UIKit lays out only for the selected tab.
@@ -36,14 +42,19 @@ export function NativeColumnContent(props: {
   const columnMetrics =
     measured ?? (props.column === undefined ? null : (shared?.byColumn.get(props.column) ?? null));
   // UIKit still reports the spanned bar in this body's safe area; pages would inset for it again.
+  // When switching back to dedicated rail space, SafeAreaView insets that edge before UIKit
+  // reports the narrower metrics, so keep it zeroed here too.
   const metrics =
-    columnMetrics === null || railEdge === "none"
+    columnMetrics === null || !canSpanRail
       ? columnMetrics
-      : { ...columnMetrics, safeArea: { ...columnMetrics.safeArea, [railEdge]: 0 } };
+      : { ...columnMetrics, safeArea: { ...columnMetrics.safeArea, [foldedRailEdge]: 0 } };
   const spannedRail =
     columnMetrics === null || railEdge === "none"
       ? null
-      : { edge: railEdge, width: columnMetrics.safeArea[railEdge] };
+      : {
+          edge: railEdge,
+          width: columnMetrics.safeArea[railEdge] || windowMetrics?.safeArea[railEdge] || 0,
+        };
   return (
     <View
       className={props.primary ? "flex-1 bg-drawer" : "flex-1 bg-screen"}
@@ -68,11 +79,13 @@ export function NativeColumnContent(props: {
           <View style={{ flex: 1 }}>
             <NativeLayoutObserver onChange={onMetrics} />
             <NativeColumnLayoutMetricsContext value={metrics}>
-              <SpannedRailContext value={spannedRail}>
-                <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
-                  {props.children}
-                </HeaderHeightContext>
-              </SpannedRailContext>
+              <CanSpanRailContext value={canSpanRail}>
+                <SpannedRailContext value={spannedRail}>
+                  <HeaderHeightContext value={metrics?.safeArea.top ?? undefined}>
+                    {props.children}
+                  </HeaderHeightContext>
+                </SpannedRailContext>
+              </CanSpanRailContext>
             </NativeColumnLayoutMetricsContext>
           </View>
         </SafeAreaView>

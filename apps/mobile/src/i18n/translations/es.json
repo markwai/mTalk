@@ -7188,6 +7188,8 @@
   "9ca21d8f7622f31a": "Los adjuntos no están listos",
   "42e35a6d1296e101": "Demasiados adjuntos",
   "e8e508394f9ae7ab": "Espera a que terminen las subidas o reintenta las fallidas.",
+  "d5c3087874b4aaba": "No se pudo enviar la respuesta",
+  "52dc93a40982a2a0": "No se pudo actualizar el hilo",
   "477da4673de3dc5d": "Demasiados elementos de contexto",
   "b8e9427dcf37abec": "Quita parte del contexto del borrador e inténtalo de nuevo.",
   "7f900c33fec31cf9": [
@@ -12087,7 +12089,6 @@
       }
     ]
   ],
-  "52dc93a40982a2a0": "No se pudo actualizar el hilo",
   "4ae5ac137a95b084": "No se pudo actualizar el objetivo",
   "2ac326714c36ea39": "Detener",
   "8464aaadfb90bbfd": "Detener el trabajo en segundo plano",
@@ -12327,6 +12328,7 @@
   "e24e37b097fc521a": ["Abrir en ", ["editor"]],
   "85cec19205032d9a": "Uso",
   "0636e402567fc201": "Mover al flujo…",
+  "adb2fcd66efeadc6": "Expandir",
   "0470729a34dd357e": [
     "Usa ",
     ["usage"],
@@ -13316,7 +13318,6 @@
   "7277226d259ce206": "Apple Speech requiere iOS 26. Descarga Parakeet en Ajustes → Voz.",
   "a0e3bdce805a6717": "Apple Speech no está disponible aquí. Elige Parakeet en Ajustes → Voz.",
   "aa8a2303603a510f": "Apple Speech no está disponible aquí. Descarga Parakeet en Ajustes → Voz.",
-  "d5c3087874b4aaba": "No se pudo enviar la respuesta",
   "60fbd9ca94b40a70": ["Motivo de ", ["title"]],
   "b309ef79a47395cb": "El porqué, en una frase. Acompaña a la respuesta que elijas.",
   "c1b3a8d67bf48697": "Preguntar antes al agente",
