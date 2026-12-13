@@ -55,10 +55,10 @@ OLD_APP=""
 GUI_PID=""
 LOCK_DIR=""
 LOCK_OWNED=0
-RECLAIM_LOCK_FILE=""
 KEEP_STAGE_DIR=0
 STALE_QUIT_FAILED=0
 UNVERIFIED_PID_SEEN=0
+UNVERIFIED_PIDS=""
 STDIO_REDIRECTED=0
 EXPECTED_LABEL=""
 mtalk_redirect_broken_stdio() {
@@ -233,48 +233,75 @@ mtalk_quit_stale_instances() {
         return 1
       fi
     else
+      mtalk_record_unverified_pid "$ls_pid"
       UNVERIFIED_PID_SEEN=1
       mtalk_err "mTalk (pid $ls_pid) bundle identity could not be verified against $expected_label."
       return 1
     fi
   fi
 }
-mtalk_set_reclaim_lock_file() {
-  [ -z "$RECLAIM_LOCK_FILE" ] || return 0
-  base_dir="${MTALK_HOME:-${T3CODE_HOME:-$HOME/.mtalk}}"
-  log_dir="$base_dir/userdata/logs"
-  if mkdir -p "$log_dir" 2>/dev/null; then
-    lock_base="$log_dir"
-  else
-    lock_base="/tmp"
-  fi
-  dir_key="$(mtalk_inode "$(dirname "$APP_PATH")")"
-  if [ -z "$dir_key" ]; then
-    dir_key="$(printf '%s' "$(dirname "$APP_PATH")" | cksum | awk '{ print $1 }')"
-  fi
-  RECLAIM_LOCK_FILE="$lock_base/mtalk-swap-reclaim-$(id -u)-$dir_key.lock"
+mtalk_record_unverified_pid() {
+  case " $UNVERIFIED_PIDS " in
+    *" $1 "*) ;;
+    *) UNVERIFIED_PIDS="$UNVERIFIED_PIDS $1" ;;
+  esac
+}
+mtalk_has_live_unverified_pid() {
+  [ "$DESKTOP_VISIBLE" -eq 1 ] || return 1
+  for tracked_pid in $UNVERIFIED_PIDS; do
+    if kill -0 "$tracked_pid" 2>/dev/null; then
+      tracked_label="$(mtalk_pid_label "$tracked_pid")"
+      if [ "$tracked_label" != "$EXPECTED_LABEL" ]; then
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+mtalk_verify_tracked_pids() {
+  expected_label="${1:-}"
+  [ "$DESKTOP_VISIBLE" -eq 1 ] || return 0
+  for tracked_pid in $UNVERIFIED_PIDS; do
+    if ! kill -0 "$tracked_pid" 2>/dev/null; then
+      continue
+    fi
+    tracked_label="$(mtalk_pid_label "$tracked_pid")"
+    if [ "$tracked_label" = "$expected_label" ]; then
+      continue
+    elif [ -n "$tracked_label" ]; then
+      mtalk_log "==> Stopping mTalk (pid $tracked_pid) still running previous bundle ($tracked_label != $expected_label)..."
+      if ! mtalk_quit_pid "$tracked_pid" 1; then
+        STALE_QUIT_FAILED=1
+        return 1
+      fi
+    else
+      UNVERIFIED_PID_SEEN=1
+      mtalk_err "mTalk (pid $tracked_pid) is still running and could not be verified against $expected_label."
+      return 1
+    fi
+  done
 }
 mtalk_acquire_reclaim_flock() {
-  mtalk_set_reclaim_lock_file
-  exec 9>>"$RECLAIM_LOCK_FILE"
+  # Flock the installation directory itself so all callers share one lock regardless of HOME or MTALK_HOME.
+  exec 9<"$(dirname "$APP_PATH")"
   if command -v flock >/dev/null 2>&1; then
     if ! flock -w 10 9; then
-      exec 9>&-
+      exec 9<&-
       return 1
     fi
   elif command -v perl >/dev/null 2>&1; then
-    if ! perl -e 'use Fcntl ":flock"; open(my $fh, "+<&=", 9) or exit 2; $SIG{ALRM}=sub{exit 1}; alarm(10); flock($fh, LOCK_EX) or exit 1;' 2>/dev/null; then
-      exec 9>&-
+    if ! perl -e 'use Fcntl ":flock"; open(my $fh, "<&=", 9) or exit 2; $SIG{ALRM}=sub{exit 1}; alarm(10); flock($fh, LOCK_EX) or exit 1;' 2>/dev/null; then
+      exec 9<&-
       return 1
     fi
   else
-    exec 9>&-
+    exec 9<&-
     mtalk_err "Could not acquire update lock: neither flock nor perl is available."
     return 1
   fi
 }
 mtalk_release_reclaim_flock() {
-  exec 9>&-
+  exec 9<&-
 }
 mtalk_release_lock() {
   if [ "$LOCK_OWNED" -eq 1 ] && [ -n "$LOCK_DIR" ]; then
@@ -396,6 +423,8 @@ mtalk_reopen() {
           old_pid="$new_pid"
           stale_restarted=1
           break
+        else
+          mtalk_record_unverified_pid "$new_pid"
         fi
       fi
       sleep 0.25
@@ -494,21 +523,46 @@ if launchctl print "$SERVICE" >/dev/null 2>&1; then
   mtalk_log "==> Restarting the background service..."
   launchctl kickstart -k "$SERVICE" || SERVICE_RESTART_FAILED=1
 fi
-REOPEN_FAILED=0
+SHOULD_REOPEN=0
 if [ "$REOPEN" = always ] || { [ "$REOPEN" = if-running ] && [ "$WAS_RUNNING" -eq 1 ]; }; then
+  SHOULD_REOPEN=1
+fi
+REOPEN_FAILED=0
+if [ "$SHOULD_REOPEN" -eq 1 ]; then
   if ! mtalk_reopen "$GUI_PID" "$EXPECTED_LABEL"; then
     mtalk_err "Couldn't reopen mTalk; open it from Applications."
     REOPEN_FAILED=1
   fi
 fi
 if [ "$REOPEN_FAILED" -eq 0 ]; then
-  # Re-verify no stale-inode process appeared during reopen before removing OLD_APP.
+  # Re-verify no stale or unresolved process appeared during reopen before removing OLD_APP.
   mtalk_quit_stale_instances "$EXPECTED_LABEL"
+  mtalk_verify_tracked_pids "$EXPECTED_LABEL"
+  if [ "$SHOULD_REOPEN" -eq 1 ] && [ "$DESKTOP_VISIBLE" -eq 1 ]; then
+    verified_pid="$(mtalk_pid_for_label "$EXPECTED_LABEL")"
+    if [ -z "$verified_pid" ] || ! kill -0 "$verified_pid" 2>/dev/null; then
+      mtalk_log "==> Newly launched mTalk exited during stale-instance cleanup; relaunching..."
+      if ! mtalk_reopen "$GUI_PID" "$EXPECTED_LABEL"; then
+        mtalk_err "Couldn't reopen mTalk; open it from Applications."
+        REOPEN_FAILED=1
+      else
+        mtalk_quit_stale_instances "$EXPECTED_LABEL"
+        mtalk_verify_tracked_pids "$EXPECTED_LABEL"
+        verified_pid="$(mtalk_pid_for_label "$EXPECTED_LABEL")"
+        if [ -z "$verified_pid" ] || ! kill -0 "$verified_pid" 2>/dev/null; then
+          mtalk_err "mTalk exited immediately after relaunch; open it from Applications."
+          REOPEN_FAILED=1
+        fi
+      fi
+    fi
+  fi
+fi
+if [ "$REOPEN_FAILED" -eq 0 ]; then
   KEEP_STAGE_DIR=0
   rm -rf "$OLD_APP" || true
   rm -rf "$STAGE_DIR" || true
   STAGE_DIR=""
-elif [ "$STALE_QUIT_FAILED" -eq 0 ] && [ "$UNVERIFIED_PID_SEEN" -eq 0 ] && [ -z "$(mtalk_live_gui_pids)" ]; then
+elif [ "$STALE_QUIT_FAILED" -eq 0 ] && [ "$UNVERIFIED_PID_SEEN" -eq 0 ] && ! mtalk_has_live_unverified_pid && [ -z "$(mtalk_live_gui_pids)" ]; then
   KEEP_STAGE_DIR=0
   rm -rf "$OLD_APP" || true
   rm -rf "$STAGE_DIR" || true

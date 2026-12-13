@@ -668,15 +668,20 @@ it("serializes concurrent stale-lock reclamation so only one updater proceeds", 
       "REOPEN=never",
       "UPDATE_TMP_DIR=''",
     ].join("\n");
-    const runOne = () =>
+    const runOne = (callerName: string) =>
       new Promise<{ status: number | null; output: string }>((resolve) => {
+        const callerHome = NodePath.join(root, `home-${callerName}`);
+        const callerMtalkHome = NodePath.join(root, `mtalk-${callerName}`);
+        NodeFS.mkdirSync(callerHome, { recursive: true });
+        NodeFS.mkdirSync(callerMtalkHome, { recursive: true });
         const child = NodeChildProcess.spawn(
           "/bin/sh",
           ["-c", `set -eu\n${inputs}\n${APP_SWAP_SCRIPT}`],
           {
             env: {
               PATH: `${bin}:/usr/bin:/bin`,
-              HOME: root,
+              HOME: callerHome,
+              MTALK_HOME: callerMtalkHome,
               STUB_LOG: log,
               STUB_GUI_PID: "",
               STUB_NEW_PID_FILE: newPidFile,
@@ -698,7 +703,7 @@ it("serializes concurrent stale-lock reclamation so only one updater proceeds", 
         child.stderr.on("data", (d) => (output += String(d)));
         child.on("close", (status) => resolve({ status, output }));
       });
-    const results = await Promise.all([runOne(), runOne()]);
+    const results = await Promise.all([runOne("a"), runOne("b")]);
     const succeeded = results.filter((r) => r.status === 0);
     const failed = results.filter((r) => r.status !== 0);
     expect(succeeded.length, JSON.stringify(results)).toBe(1);
@@ -706,6 +711,363 @@ it("serializes concurrent stale-lock reclamation so only one updater proceeds", 
     expect(failed[0]?.output).toContain("Another mTalk update is already in progress");
     expect(NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")).toBe("new");
   } finally {
+    NodeFS.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("preserves the backup and reports post-install failure on SIGTERM right after replacement rename", () => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-sigterm-mv-"));
+  try {
+    const bin = NodePath.join(root, "bin");
+    NodeFS.mkdirSync(bin);
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "lsappinfo"),
+      '#!/bin/sh\ncase "$*" in *com.apple.dock*) echo " pid = 1 !cgsConnection";; esac\n',
+      { mode: 0o755 },
+    );
+    NodeFS.writeFileSync(NodePath.join(bin, "launchctl"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "ditto"), '#!/bin/sh\ncp -R "$1" "$2"\n', {
+      mode: 0o755,
+    });
+    NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "mv"),
+      '#!/bin/sh\n/bin/mv "$@"\nrc=$?\ncase "$1" in */.mtalk-update.*/staged) kill -TERM "$SWAP_PID"; /bin/sleep 0.1 ;; esac\nexit $rc\n',
+      { mode: 0o755 },
+    );
+    const appPath = NodePath.join(root, "Applications", "mTalk.app");
+    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    for (const [dir, ver] of [
+      [appPath, "old"],
+      [sourceApp, "new"],
+    ] as const) {
+      NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+        mode: 0o755,
+      });
+    }
+    const result = NodeChildProcess.spawnSync(
+      "/bin/sh",
+      [
+        "-c",
+        `set -eu\nexport SWAP_PID="$$"\nSOURCE_APP='${sourceApp}'\nAPP_PATH='${appPath}'\nREOPEN=always\nUPDATE_TMP_DIR=''\n${APP_SWAP_SCRIPT}`,
+      ],
+      { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin`, HOME: root } },
+    );
+    const output = result.stdout + result.stderr;
+    const leftovers = NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
+      (name) => name !== "mTalk.app",
+    );
+    const backup = leftovers
+      .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
+      .find((p) => NodeFS.existsSync(p));
+    expect(result.status).not.toBe(0);
+    expect(NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")).toBe("new");
+    expect(backup ? NodeFS.readFileSync(backup, "utf8") : null).toBe("old");
+    expect(output).toContain("The new mTalk is installed, but a step after that failed");
+    expect(output).not.toContain("installed app is unchanged");
+  } finally {
+    NodeFS.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("preserves the backup unconditionally when an unkillable stale pid vanishes from registries", () => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-vanish-stale-"));
+  const stalePid = spawnOrphanSleep(false);
+  try {
+    const bin = NodePath.join(root, "bin");
+    NodeFS.mkdirSync(bin);
+    const stateFile = NodePath.join(root, "state");
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "lsappinfo"),
+      `#!/bin/sh
+case "$*" in
+  *com.apple.dock*) echo " pid = 1 !cgsConnection" ;;
+  *com.markwai.mtalk*)
+    if [ -f "${stateFile}" ] && [ "$(cat "${stateFile}")" = "shown" ]; then
+      echo " pid = ${stalePid} !cgsConnection"
+    fi
+    ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "launchctl"),
+      `#!/bin/sh
+if [ "$1" = list ]; then
+  if [ -f "${stateFile}" ] && [ "$(cat "${stateFile}")" = "shown" ]; then
+    printf '${stalePid}\\t0\\tapplication.com.markwai.mtalk.1.2\\n'
+  fi
+  exit 0
+fi
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    NodeFS.writeFileSync(NodePath.join(bin, "open"), `#!/bin/sh\necho shown >"${stateFile}"\n`, {
+      mode: 0o755,
+    });
+    NodeFS.writeFileSync(NodePath.join(bin, "ditto"), '#!/bin/sh\ncp -R "$1" "$2"\n', {
+      mode: 0o755,
+    });
+    NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const appPath = NodePath.join(root, "Applications", "mTalk.app");
+    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    for (const [dir, ver] of [
+      [appPath, "old"],
+      [sourceApp, "new"],
+    ] as const) {
+      NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+        mode: 0o755,
+      });
+    }
+    const prelude = `kill() {
+  if [ "$2" = "${stalePid}" ]; then
+    if [ "$1" = "-KILL" ]; then echo vanished >"${stateFile}"; fi
+    return 0
+  fi
+  command kill "$@"
+}`;
+    const result = NodeChildProcess.spawnSync(
+      "/bin/sh",
+      [
+        "-c",
+        `set -eu\n${prelude}\nSOURCE_APP='${sourceApp}'\nAPP_PATH='${appPath}'\nREOPEN=always\nUPDATE_TMP_DIR=''\n${APP_SWAP_SCRIPT}`,
+      ],
+      { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin`, HOME: root } },
+    );
+    const output = result.stdout + result.stderr;
+    const leftovers = NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
+      (name) => name !== "mTalk.app",
+    );
+    const backup = leftovers
+      .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
+      .find((p) => NodeFS.existsSync(p));
+    expect(result.status).not.toBe(0);
+    expect(backup ? NodeFS.readFileSync(backup, "utf8") : null).toBe("old");
+    expect(output).not.toContain("Updated /");
+  } finally {
+    try {
+      process.kill(Number(stalePid), "SIGKILL");
+    } catch {}
+    NodeFS.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("retains the backup and refuses success when an unverified live pid appears before a later verified launch", () => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-unverified-track-"));
+  const unverifiedPid = spawnOrphanSleep(false);
+  const verifiedPid = spawnOrphanSleep(false);
+  try {
+    const bin = NodePath.join(root, "bin");
+    NodeFS.mkdirSync(bin);
+    const openCountFile = NodePath.join(root, "open-count");
+    const lsCountFile = NodePath.join(root, "ls-count");
+    const appPath = NodePath.join(root, "Applications", "mTalk.app");
+    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    for (const [dir, ver] of [
+      [appPath, "old"],
+      [sourceApp, "new"],
+    ] as const) {
+      NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+        mode: 0o755,
+      });
+    }
+    // Attempt 1: lsappinfo shows unverifiedPid on poll 1 only (empty launchctl), then hides it.
+    // Attempt 2: launchctl reports verifiedPid with matching inode while unverifiedPid is still alive.
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "lsappinfo"),
+      `#!/bin/sh
+case "$*" in
+  *com.apple.dock*) echo " pid = 1 !cgsConnection" ;;
+  *com.markwai.mtalk*)
+    if [ -f "${openCountFile}" ] && [ "$(cat "${openCountFile}")" = "1" ]; then
+      c=0
+      [ -f "${lsCountFile}" ] && c="$(cat "${lsCountFile}")"
+      c=$((c + 1))
+      echo "$c" >"${lsCountFile}"
+      if [ "$c" -eq 1 ]; then echo " pid = ${unverifiedPid} !cgsConnection"; fi
+    fi
+    ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "launchctl"),
+      `#!/bin/sh
+if [ "$1" = list ]; then
+  if [ -f "${openCountFile}" ] && [ "$(cat "${openCountFile}")" -ge 2 ]; then
+    if [ "$(uname -s)" = Darwin ]; then
+      a="$(stat -f '%i' "${appPath}")"
+      e="$(stat -f '%i' "${appPath}/Contents/MacOS/mTalk")"
+    else
+      a="$(stat -c '%i' "${appPath}")"
+      e="$(stat -c '%i' "${appPath}/Contents/MacOS/mTalk")"
+    fi
+    printf '${verifiedPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s\\n' "$a" "$e"
+  fi
+  exit 0
+fi
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "open"),
+      `#!/bin/sh
+c=0
+[ -f "${openCountFile}" ] && c="$(cat "${openCountFile}")"
+c=$((c + 1))
+echo "$c" >"${openCountFile}"
+`,
+      { mode: 0o755 },
+    );
+    NodeFS.writeFileSync(NodePath.join(bin, "ditto"), '#!/bin/sh\ncp -R "$1" "$2"\n', {
+      mode: 0o755,
+    });
+    NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const result = NodeChildProcess.spawnSync(
+      "/bin/sh",
+      [
+        "-c",
+        `set -eu\nSOURCE_APP='${sourceApp}'\nAPP_PATH='${appPath}'\nREOPEN=always\nUPDATE_TMP_DIR=''\n${APP_SWAP_SCRIPT}`,
+      ],
+      { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin`, HOME: root } },
+    );
+    const output = result.stdout + result.stderr;
+    const leftovers = NodeFS.readdirSync(NodePath.dirname(appPath)).filter(
+      (name) => name !== "mTalk.app",
+    );
+    const backup = leftovers
+      .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
+      .find((p) => NodeFS.existsSync(p));
+    expect(result.status).not.toBe(0);
+    expect(backup ? NodeFS.readFileSync(backup, "utf8") : null).toBe("old");
+    expect(output).toContain("still running and could not be verified");
+    expect(output).not.toContain("Updated /");
+  } finally {
+    for (const pid of [unverifiedPid, verifiedPid]) {
+      try {
+        process.kill(Number(pid), "SIGKILL");
+      } catch {}
+    }
+    NodeFS.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("relaunches when a newly verified process exits during stale-instance cleanup", () => {
+  const root = NodeFS.mkdtempSync(
+    NodePath.join(NodeOS.tmpdir(), "mtalk-swap-relaunch-after-stale-"),
+  );
+  const firstNewPid = spawnOrphanSleep(false);
+  const secondNewPid = spawnOrphanSleep(false);
+  const stalePid = spawnOrphanSleep(false);
+  try {
+    const bin = NodePath.join(root, "bin");
+    NodeFS.mkdirSync(bin);
+    const openCountFile = NodePath.join(root, "open-count");
+    const firstKilledFile = NodePath.join(root, "first-killed");
+    const appPath = NodePath.join(root, "Applications", "mTalk.app");
+    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    for (const [dir, ver] of [
+      [appPath, "old"],
+      [sourceApp, "new"],
+    ] as const) {
+      NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+        mode: 0o755,
+      });
+    }
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "lsappinfo"),
+      '#!/bin/sh\ncase "$*" in *com.apple.dock*) echo " pid = 1 !cgsConnection";; esac\n',
+      { mode: 0o755 },
+    );
+    // On attempt 1: reports both firstNewPid (expected label) and stalePid (stale label);
+    // once stalePid is killed (simulating single-instance exit of firstNewPid), kills firstNewPid too.
+    // On attempt 2: reports secondNewPid (expected label) staying alive.
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "launchctl"),
+      `#!/bin/sh
+if [ "$1" = list ]; then
+  c=0
+  [ -f "${openCountFile}" ] && c="$(cat "${openCountFile}")"
+  if [ "$c" -ge 1 ]; then
+    if [ "$(uname -s)" = Darwin ]; then
+      a="$(stat -f '%i' "${appPath}")"
+      e="$(stat -f '%i' "${appPath}/Contents/MacOS/mTalk")"
+    else
+      a="$(stat -c '%i' "${appPath}")"
+      e="$(stat -c '%i' "${appPath}/Contents/MacOS/mTalk")"
+    fi
+    if [ "$c" -eq 1 ]; then
+      if kill -0 "${stalePid}" 2>/dev/null; then
+        printf '${stalePid}\\t0\\tapplication.com.markwai.mtalk.1.2\\n'
+      elif [ ! -f "${firstKilledFile}" ]; then
+        echo 1 >"${firstKilledFile}"
+        kill -KILL "${firstNewPid}" 2>/dev/null || true
+      fi
+      if kill -0 "${firstNewPid}" 2>/dev/null; then
+        printf '${firstNewPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s\\n' "$a" "$e"
+      fi
+    elif kill -0 "${secondNewPid}" 2>/dev/null; then
+      printf '${secondNewPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s\\n' "$a" "$e"
+    fi
+  fi
+  exit 0
+fi
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "open"),
+      `#!/bin/sh
+c=0
+[ -f "${openCountFile}" ] && c="$(cat "${openCountFile}")"
+c=$((c + 1))
+echo "$c" >"${openCountFile}"
+`,
+      { mode: 0o755 },
+    );
+    NodeFS.writeFileSync(NodePath.join(bin, "ditto"), '#!/bin/sh\ncp -R "$1" "$2"\n', {
+      mode: 0o755,
+    });
+    NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const result = NodeChildProcess.spawnSync(
+      "/bin/sh",
+      [
+        "-c",
+        `set -eu\nSOURCE_APP='${sourceApp}'\nAPP_PATH='${appPath}'\nREOPEN=always\nUPDATE_TMP_DIR=''\n${APP_SWAP_SCRIPT}`,
+      ],
+      { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin`, HOME: root } },
+    );
+    const output = result.stdout + result.stderr;
+    expect(result.status, output).toBe(0);
+    expect(output).toContain("exited during stale-instance cleanup; relaunching");
+    expect(output).toContain(`mTalk relaunched (pid ${secondNewPid})`);
+    expect(output).toContain("Updated ");
+    expect(NodeFS.readFileSync(openCountFile, "utf8").trim()).toBe("2");
+  } finally {
+    for (const pid of [firstNewPid, secondNewPid, stalePid]) {
+      try {
+        process.kill(Number(pid), "SIGKILL");
+      } catch {}
+    }
     NodeFS.rmSync(root, { recursive: true, force: true });
   }
 });
