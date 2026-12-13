@@ -1,10 +1,10 @@
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { CommonActions, StackActions, useNavigation } from "@react-navigation/native";
+import { CommonActions, StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { use } from "react";
+import { use, useLayoutEffect } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
@@ -19,6 +19,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
 import { useSpannedRail } from "../../native/native-layout-metrics";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { ThreadRailVisibilityContext } from "./ThreadRailVisibilityContext";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
@@ -59,6 +60,15 @@ export function ThreadHeader(props: {
   const navigation = useNavigation();
   const spansRail = useSpannedRail() !== null;
   const railHidden = use(ThreadRailVisibilityContext)?.hidden ?? false;
+  const focused = useIsFocused();
+  const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
+  const hideStatusBar = spansRail && railHidden && focused && tabActive;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- iOS reads the status bar from the route, outside the tab's header options
+  useLayoutEffect(() => {
+    if (!hideStatusBar) return;
+    navigation.setOptions({ statusBarHidden: true });
+    return () => navigation.setOptions({ statusBarHidden: false });
+  }, [hideStatusBar, navigation]);
   const workspaceTabs = useWorkspaceTabControls();
   const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();

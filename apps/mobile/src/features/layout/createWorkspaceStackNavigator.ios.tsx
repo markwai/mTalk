@@ -520,14 +520,19 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const descriptors = props.descriptors;
   const baseRoute = { key: `${props.state.key}:workspace`, name: "Workspace" };
   const visibleRoute = projection.detail.at(-1) ?? primaryRoute;
+  const visibleDescriptor = descriptors[visibleRoute.key]!;
   const workspacePage = !workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen);
   const baseDescriptor: Descriptor = {
     ...primaryDescriptor,
-    navigation: props.descriptors[visibleRoute.key]!.navigation,
+    navigation: visibleDescriptor.navigation,
     // Identify the real visible route under the stable envelope key, or useIsFocused closes media viewers.
     route: visibleRoute,
-    // iOS takes the status bar style from this envelope screen, not from the screens inside the tabs.
-    options: { headerShown: false, statusBarStyle: primaryDescriptor.options.statusBarStyle },
+    // iOS reads the status bar from this envelope. The visible page controls its visibility.
+    options: {
+      headerShown: false,
+      statusBarStyle: primaryDescriptor.options.statusBarStyle,
+      statusBarHidden: visibleDescriptor.options.statusBarHidden,
+    },
     render: () => (
       <WorkspaceNativeTabs
         tabsInSidebarColumn={props.nativeColumns && !workspacePage && deviceType === "pad"}
@@ -595,13 +600,14 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
             const route = group[0]!;
             const descriptor = props.descriptors[route.key]!;
             const visibleRoute = group.at(-1)!;
+            const visibleDescriptor = descriptors[visibleRoute.key]!;
             return [
               route.key,
               {
                 ...descriptor,
-                navigation: props.descriptors[visibleRoute.key]!.navigation,
+                navigation: visibleDescriptor.navigation,
                 route: visibleRoute,
-                options: modalEnvelopeOptions(descriptor.options),
+                options: modalEnvelopeOptions(descriptor.options, visibleDescriptor.options),
                 // Before iOS 26 the JS columns wrap this whole navigator in the content pane.
                 render: () => (
                   <PaneContext value={null}>

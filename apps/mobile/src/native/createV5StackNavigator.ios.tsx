@@ -41,7 +41,10 @@ import {
 
 export type V5StackViewProps = ComponentProps<typeof NativeStackView>;
 
-export function modalEnvelopeOptions(options: NativeStackNavigationOptions) {
+export function modalEnvelopeOptions(
+  options: NativeStackNavigationOptions,
+  visibleOptions: NativeStackNavigationOptions,
+) {
   return {
     ...Object.fromEntries(
       Object.entries(options).filter(
@@ -52,6 +55,7 @@ export function modalEnvelopeOptions(options: NativeStackNavigationOptions) {
       ),
     ),
     headerShown: false,
+    statusBarHidden: visibleOptions.statusBarHidden ?? options.statusBarHidden,
   };
 }
 
@@ -292,13 +296,14 @@ export function V5StackView(props: V5StackViewProps) {
       const first = group[0]!;
       const descriptor = props.descriptors[first.key]!;
       const visibleRoute = group.at(-1)!;
+      const visibleDescriptor = props.descriptors[visibleRoute.key]!;
       return [
         first.key,
         {
           ...descriptor,
-          navigation: props.descriptors[visibleRoute.key]!.navigation,
+          navigation: visibleDescriptor.navigation,
           route: visibleRoute,
-          options: modalEnvelopeOptions(descriptor.options),
+          options: modalEnvelopeOptions(descriptor.options, visibleDescriptor.options),
           render: () => (
             <V5CardStackView
               {...props}
