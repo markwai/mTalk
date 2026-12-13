@@ -283,6 +283,26 @@ it.effect("does not advertise or auto-apply an older fleet release over a newer 
       expect(err.message).toContain("older than the installed build");
       expect(spawnMock).not.toHaveBeenCalled();
 
+      // Malformed published_at still falls back to the fleet-* tag timestamp.
+      _fetch.mockImplementationOnce(
+        async () =>
+          new Response(
+            JSON.stringify({
+              tag_name: "fleet-20261212-223430",
+              published_at: "not-a-date",
+              assets: [
+                {
+                  name: "mTalk-darwin-arm64.tar.gz",
+                  browser_download_url: "https://example.test/app.tar.gz",
+                },
+                { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
+              ],
+            }),
+            { status: 200 },
+          ),
+      );
+      expect((yield* updater.check()).updateAvailable).toBe(false);
+
       // A newer fleet release published after the local build IS offered.
       _fetch.mockImplementationOnce(
         async () =>

@@ -62,9 +62,12 @@ if [ "$count" -gt "$STUB_OPEN_NOOP_COUNT" ]; then
 fi
 exit 0`,
   xattr: "exit 0",
-  ditto: `cp -R "$1" "$2"`,
+  ditto: `case "$2" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
+cp -R "$1" "$2"`,
   // Fails only moving the new bundle into place, not the rollback.
-  mv: `case "$1" in */.mtalk-update.*/staged) [ "$STUB_FAIL_INSTALL" = 1 ] && exit 1 ;; esac
+  mv: `case "$1" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
+case "$2" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
+case "$1" in */.mtalk-update.*/staged) [ "$STUB_FAIL_INSTALL" = 1 ] && exit 1 ;; esac
 exec /bin/mv "$@"`,
 };
 

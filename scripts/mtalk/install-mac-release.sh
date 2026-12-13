@@ -99,13 +99,20 @@ mtalk_reopen() {
 mtalk_swap_cleanup() {
   result=$?
   trap - EXIT INT TERM HUP
+  rollback_failed=0
   if [ -n "$OLD_APP" ] && [ ! -e "$APP_PATH" ] && [ -d "$OLD_APP" ]; then
-    mv "$OLD_APP" "$APP_PATH" || result=1
+    if ! mv "$OLD_APP" "$APP_PATH"; then
+      rollback_failed=1
+      result=1
+      mtalk_log "Couldn't restore $APP_PATH; previous app kept at $OLD_APP." >&2
+    fi
   fi
-  if [ -n "$STAGE_DIR" ]; then rm -rf "$STAGE_DIR" || true; fi
+  if [ "$rollback_failed" -eq 0 ] && [ -n "$STAGE_DIR" ]; then rm -rf "$STAGE_DIR" || true; fi
   if [ -n "$UPDATE_TMP_DIR" ]; then rm -rf "$UPDATE_TMP_DIR" || true; fi
   if [ "$result" -ne 0 ] && [ "$INSTALLED" -eq 1 ]; then
     mtalk_log "The new mTalk is installed, but a step after that failed (exit $result)." >&2
+  elif [ "$rollback_failed" -ne 0 ]; then
+    mtalk_log "mTalk update failed (exit $result); previous app could not be restored automatically." >&2
   elif [ "$result" -ne 0 ]; then
     mtalk_log "mTalk update failed (exit $result); the installed app is unchanged." >&2
     # Reopen only what this script quit; a refusal before that leaves things as they were.
