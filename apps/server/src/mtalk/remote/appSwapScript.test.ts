@@ -80,9 +80,9 @@ exit 0`,
 fi
 echo "launchctl $1" >>"$STUB_LOG"; [ "$1" = print ] && exit "$STUB_SERVICE_PRINT"; exit 0`,
   lsregister: `echo "lsregister $1" >>"$STUB_LOG"
-case "$(ls -A "$(dirname "$2")" 2>/dev/null || true)" in
-  *.mtalk-update.*) echo "stage-still-present" >>"$STUB_LOG" ;;
-esac
+for candidate in "$(dirname "$2")"/.mtalk-update.*/*.app; do
+  if [ -e "$candidate" ]; then echo "transient-app-bundle" >>"$STUB_LOG"; fi
+done
 if [ -n "$STUB_TMP_DIR" ] && [ -e "$STUB_TMP_DIR" ]; then echo "tmp-still-present" >>"$STUB_LOG"; fi
 exit 0`,
   open: `if [ "$1" = "-a" ] || [ "$2" = "-a" ]; then echo "open -a" >>"$STUB_LOG"; elif [ "$1" = "-n" ]; then echo "open -n" >>"$STUB_LOG"; else echo open >>"$STUB_LOG"; fi
@@ -157,6 +157,7 @@ function runSwap(options: {
   readonly stalePostSwapInstance?: boolean;
   readonly immortalStalePostSwapInstance?: boolean;
   readonly staleOpenOnce?: boolean;
+  readonly immortalStaleOnReopen?: boolean;
   readonly omitLaunchctlOnOpen?: boolean;
   readonly runningDevBuild?: boolean;
   readonly existingLockHolder?: "live" | "dead";
@@ -187,6 +188,7 @@ function runSwap(options: {
       options.stalePostSwapInstance ||
       options.immortalStalePostSwapInstance ||
       options.staleOpenOnce ||
+      options.immortalStaleOnReopen ||
       options.omitLaunchctlOnOpen
     ) {
       for (const dir of [appPath, sourceApp]) {
@@ -235,14 +237,18 @@ function runSwap(options: {
       `REOPEN=${options.reopen}`,
       `UPDATE_TMP_DIR='${updateTmpDir}'`,
     ].join("\n");
-    const immortalPrelude = options.immortalStalePostSwapInstance
-      ? `kill() {
+    const immortalPrelude =
+      options.immortalStalePostSwapInstance || options.immortalStaleOnReopen
+        ? `kill() {
   if [ -f "$STUB_STALE_PID_FILE" ] && [ "$2" = "$(cat "$STUB_STALE_PID_FILE")" ]; then
+    return 0
+  fi
+  if [ "$STUB_IMMORTAL_REOPEN" = 1 ] && [ -f "$STUB_NEW_PID_FILE" ] && [ "$2" = "$(cat "$STUB_NEW_PID_FILE")" ]; then
     return 0
   fi
   command kill "$@"
 }`
-      : "";
+        : "";
     const result = NodeChildProcess.spawnSync(
       "/bin/sh",
       ["-c", `set -eu\n${immortalPrelude}\n${inputs}\n${APP_SWAP_SCRIPT}`],
@@ -268,7 +274,8 @@ function runSwap(options: {
           STUB_SEND_HUP: options.sendHupOnQuit ? "1" : "0",
           STUB_SPAWN_STALE_ON_INSTALL:
             options.stalePostSwapInstance || options.immortalStalePostSwapInstance ? "1" : "0",
-          STUB_STALE_OPEN_ONCE: options.staleOpenOnce ? "1" : "0",
+          STUB_STALE_OPEN_ONCE: options.staleOpenOnce || options.immortalStaleOnReopen ? "1" : "0",
+          STUB_IMMORTAL_REOPEN: options.immortalStaleOnReopen ? "1" : "0",
           STUB_OMIT_LAUNCHCTL_ON_OPEN: options.omitLaunchctlOnOpen ? "1" : "0",
           STUB_FAST_SLEEP:
             options.ignoreQuit ||
@@ -278,6 +285,7 @@ function runSwap(options: {
             options.omitLaunchctlOnOpen ||
             options.stalePostSwapInstance ||
             options.immortalStalePostSwapInstance ||
+            options.immortalStaleOnReopen ||
             options.existingLockHolder
               ? "1"
               : "0",
@@ -482,6 +490,71 @@ it("preserves the previous bundle if a stale-inode process refuses to exit", () 
   expect(run.version).toBe("new");
   expect(run.preservedBackupVersion).toBe("old");
   expect(run.output).toContain("Previous bundle kept at");
+});
+
+it("fails and preserves the previous bundle if a stale-inode process appears during reopen and refuses to exit", () => {
+  const run = runSwap({
+    running: true,
+    reopen: "always",
+    withExecutable: true,
+    immortalStaleOnReopen: true,
+  });
+  expect(run.status).not.toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.preservedBackupVersion).toBe("old");
+  expect(run.output).toContain("Stale mTalk (pid");
+  expect(run.output).toContain("Previous bundle kept at");
+  expect(run.output).not.toContain("Updated /");
+});
+
+it("writes recovery diagnostics to the durable log when stderr is closed", () => {
+  for (const shell of ["/bin/sh", "/bin/bash"]) {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-closed-err-"));
+    const log = NodePath.join(root, "calls.log");
+    try {
+      const bin = NodePath.join(root, "bin");
+      NodeFS.mkdirSync(bin);
+      for (const [name, body] of Object.entries(STUBS)) {
+        NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      }
+      const appPath = NodePath.join(root, "Applications", "mTalk.app");
+      NodeFS.mkdirSync(appPath, { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
+      const sourceApp = NodePath.join(root, "download", "mTalk.app");
+      NodeFS.mkdirSync(sourceApp, { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
+      NodeFS.writeFileSync(log, "");
+      const inputs = [
+        `SOURCE_APP='${sourceApp}'`,
+        `APP_PATH='${appPath}'`,
+        "REOPEN=always",
+        "UPDATE_TMP_DIR=''",
+      ].join("\n");
+      const result = NodeChildProcess.spawnSync(
+        shell,
+        ["-c", `exec 2>&-\nset -eu\n${inputs}\n${APP_SWAP_SCRIPT}`],
+        {
+          encoding: "utf8",
+          env: {
+            PATH: `${bin}:/usr/bin:/bin`,
+            HOME: root,
+            STUB_LOG: log,
+            STUB_GUI_PID: "",
+            STUB_DESKTOP: "0",
+            STUB_SERVICE_PRINT: "1",
+            STUB_FAIL_INSTALL: "0",
+            STUB_FAIL_ROLLBACK: "0",
+          },
+        },
+      );
+      expect(result.status).not.toBe(0);
+      const fallbackLog = NodePath.join(root, ".mtalk", "userdata", "logs", "mtalk-update.log");
+      expect(NodeFS.existsSync(fallbackLog), `${shell} did not create fallback log`).toBe(true);
+      expect(NodeFS.readFileSync(fallbackLog, "utf8")).toContain("desktop session");
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  }
 });
 
 it("rejects a relaunched pid that cannot be verified against the new bundle inode", () => {

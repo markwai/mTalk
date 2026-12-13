@@ -497,16 +497,16 @@ mtalk_redirect_broken_stdio() {
 mtalk_log() {
   log_line="[$(date '+%Y-%m-%d %H:%M:%S')] $*"
   # Isolate printf in a subshell so a closed-PTY write failure never poisons the parent shell's stdio buffer.
-  if ! (printf '%s\n' "$log_line") 2>/dev/null; then
+  if ! (printf '%s\n' "$log_line" 2>/dev/null); then
     mtalk_redirect_broken_stdio
-    (printf '%s\n' "$log_line") 2>/dev/null || true
+    (printf '%s\n' "$log_line" 2>/dev/null) || true
   fi
 }
 mtalk_err() {
   log_line="[$(date '+%Y-%m-%d %H:%M:%S')] $*"
-  if ! (printf '%s\n' "$log_line") >&2 2>/dev/null; then
+  if ! (printf '%s\n' "$log_line" >&2 2>/dev/null); then
     mtalk_redirect_broken_stdio
-    (printf '%s\n' "$log_line") >&2 2>/dev/null || true
+    (printf '%s\n' "$log_line" >&2 2>/dev/null) || true
   fi
 }
 mtalk_gui_pid() {
@@ -636,46 +636,49 @@ mtalk_quit_stale_instances() {
 }
 mtalk_release_reclaim() {
   if [ "$RECLAIM_OWNED" -eq 1 ] && [ -n "$RECLAIM_DIR" ]; then
-    rm -rf "$RECLAIM_DIR" 2>/dev/null || true
+    reclaim_holder="$(cat "$RECLAIM_DIR/pid" 2>/dev/null || true)"
+    if [ -z "$reclaim_holder" ] || [ "$reclaim_holder" = "$$" ]; then
+      rm -rf "$RECLAIM_DIR" 2>/dev/null || true
+    fi
     RECLAIM_OWNED=0
+  fi
+}
+mtalk_release_lock() {
+  if [ "$LOCK_OWNED" -eq 1 ] && [ -n "$LOCK_DIR" ]; then
+    lock_holder="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+    if [ -z "$lock_holder" ] || [ "$lock_holder" = "$$" ]; then
+      rm -rf "$LOCK_DIR" 2>/dev/null || true
+    fi
+    LOCK_OWNED=0
   fi
 }
 mtalk_acquire_lock() {
   LOCK_DIR="$(dirname "$APP_PATH")/.mtalk-app-swap.lock"
   RECLAIM_DIR="$(dirname "$APP_PATH")/.mtalk-app-swap.reclaim"
   lock_attempt=0
-  while [ "$lock_attempt" -lt 12 ]; do
-    if mkdir "$LOCK_DIR" 2>/dev/null; then
-      LOCK_OWNED=1
-      printf '%s\n' "$$" >"$LOCK_DIR/pid"
-      return 0
-    fi
-    # Serialize stale-lock reclamation so two contenders can never both acquire LOCK_DIR.
+  # Serialize every lock acquisition and stale-lock check through RECLAIM_DIR so no contender can bypass it.
+  while [ "$lock_attempt" -lt 20 ]; do
     if ! mkdir "$RECLAIM_DIR" 2>/dev/null; then
       if [ -n "$(find "$RECLAIM_DIR" -maxdepth 0 -mmin +1 2>/dev/null || true)" ]; then
-        rm -rf "$RECLAIM_DIR" 2>/dev/null || true
+        reclaim_holder="$(cat "$RECLAIM_DIR/pid" 2>/dev/null || true)"
+        case "$reclaim_holder" in
+          ''|*[!0-9]*) rm -rf "$RECLAIM_DIR" 2>/dev/null || true ;;
+          *) kill -0 "$reclaim_holder" 2>/dev/null || rm -rf "$RECLAIM_DIR" 2>/dev/null || true ;;
+        esac
       fi
       sleep 0.25
       lock_attempt=$((lock_attempt + 1))
       continue
     fi
     RECLAIM_OWNED=1
+    printf '%s\n' "$$" >"$RECLAIM_DIR/pid"
     if mkdir "$LOCK_DIR" 2>/dev/null; then
       LOCK_OWNED=1
       printf '%s\n' "$$" >"$LOCK_DIR/pid"
       mtalk_release_reclaim
       return 0
     fi
-    holder=""
-    w=0
-    while [ "$w" -lt 4 ]; do
-      if [ -f "$LOCK_DIR/pid" ]; then
-        holder="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
-        [ -n "$holder" ] && break
-      fi
-      sleep 0.25
-      w=$((w + 1))
-    done
+    holder="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
     case "$holder" in
       ''|*[!0-9]*)
         if [ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +1 2>/dev/null || true)" ]; then
@@ -767,7 +770,10 @@ mtalk_reopen() {
             return 0
           elif [ -n "$actual_label" ]; then
             mtalk_log "==> mTalk (pid $new_pid) launched with stale bundle ($actual_label != $expected_label); restarting..."
-            mtalk_quit_pid "$new_pid" 1 || true
+            if ! mtalk_quit_pid "$new_pid" 1; then
+              mtalk_err "Stale mTalk (pid $new_pid) refused to exit."
+              return 1
+            fi
             old_pid="$new_pid"
             stale_restarted=1
             break
@@ -802,10 +808,10 @@ mtalk_swap_cleanup() {
       mtalk_err "Couldn't restore $APP_PATH; previous app kept at $OLD_APP."
     fi
   fi
-  if [ "$rollback_failed" -eq 0 ] && [ "$KEEP_STAGE_DIR" -eq 0 ] && [ -n "$STAGE_DIR" ]; then
+  if [ "$rollback_failed" -eq 0 ] && { [ "$INSTALLED" -eq 0 ] || [ "$KEEP_STAGE_DIR" -eq 0 ]; } && [ -n "$STAGE_DIR" ]; then
     rm -rf "$STAGE_DIR" || true
-  elif [ "$KEEP_STAGE_DIR" -ne 0 ] && [ -n "$OLD_APP" ] && [ -d "$OLD_APP" ]; then
-    mtalk_err "Previous bundle kept at $OLD_APP because a running process still uses it."
+  elif [ "$INSTALLED" -eq 1 ] && [ "$KEEP_STAGE_DIR" -ne 0 ] && [ -n "$OLD_APP" ] && [ -d "$OLD_APP" ]; then
+    mtalk_err "Previous bundle kept at $OLD_APP because verification did not confirm stale instances exited."
   fi
   if [ -n "$UPDATE_TMP_DIR" ]; then rm -rf "$UPDATE_TMP_DIR" || true; fi
   if [ "$result" -ne 0 ] && [ "$INSTALLED" -eq 1 ]; then
@@ -821,7 +827,7 @@ mtalk_swap_cleanup() {
     fi
   fi
   mtalk_release_reclaim
-  if [ "$LOCK_OWNED" -eq 1 ] && [ -n "$LOCK_DIR" ]; then rm -rf "$LOCK_DIR" || true; fi
+  mtalk_release_lock
   exit "$result"
 }
 trap mtalk_swap_cleanup EXIT
@@ -844,17 +850,13 @@ ditto "$SOURCE_APP" "$STAGED_APP"
 xattr -cr "$STAGED_APP"
 mtalk_quit_all_live
 mtalk_log "==> Installing $APP_PATH..."
+# Preserve OLD_APP from the moment replacement begins until reopen and stale-process verification finish.
+KEEP_STAGE_DIR=1
 if [ -e "$APP_PATH" ]; then mv "$APP_PATH" "$OLD_APP"; fi
 mv "$STAGED_APP" "$APP_PATH"
 INSTALLED=1
 EXPECTED_LABEL="$(mtalk_expected_label "$APP_PATH")"
-# Keep OLD_APP on disk until any stale-inode instance that launched right before mv has exited.
-KEEP_STAGE_DIR=1
 mtalk_quit_stale_instances "$EXPECTED_LABEL"
-KEEP_STAGE_DIR=0
-rm -rf "$OLD_APP" || true
-rm -rf "$STAGE_DIR" || true
-STAGE_DIR=""
 if [ -n "$UPDATE_TMP_DIR" ]; then
   rm -rf "$UPDATE_TMP_DIR" || true
   UPDATE_TMP_DIR=""
@@ -873,6 +875,19 @@ if [ "$REOPEN" = always ] || { [ "$REOPEN" = if-running ] && [ "$WAS_RUNNING" -e
     mtalk_err "Couldn't reopen mTalk; open it from Applications."
     REOPEN_FAILED=1
   fi
+fi
+if [ "$REOPEN_FAILED" -eq 0 ]; then
+  # Re-verify no stale-inode process appeared during reopen before removing OLD_APP.
+  mtalk_quit_stale_instances "$EXPECTED_LABEL"
+  KEEP_STAGE_DIR=0
+  rm -rf "$OLD_APP" || true
+  rm -rf "$STAGE_DIR" || true
+  STAGE_DIR=""
+elif [ -z "$(mtalk_live_gui_pids)" ]; then
+  KEEP_STAGE_DIR=0
+  rm -rf "$OLD_APP" || true
+  rm -rf "$STAGE_DIR" || true
+  STAGE_DIR=""
 fi
 if [ "$SERVICE_RESTART_FAILED" -ne 0 ]; then
   mtalk_err "mTalk updated, but the background service could not restart."
