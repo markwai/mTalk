@@ -57,21 +57,28 @@ mtalk_log() {
 mtalk_gui_pid() {
   lsappinfo info -only pid -app "$1" 2>/dev/null | sed -n 's/.*pid[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1
 }
+mtalk_refresh_ls() {
+  if command -v lsregister >/dev/null 2>&1; then
+    lsregister -f "$1" >/dev/null 2>&1 || true
+  elif [ -x /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister ]; then
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$1" >/dev/null 2>&1 || true
+  fi
+}
 mtalk_reopen() {
   old_pid="${1:-}"
   if [ "$DESKTOP_VISIBLE" -eq 0 ]; then
     mtalk_log "==> Launching mTalk (desktop session not visible; skipping pid check)..."
-    env -u ELECTRON_RUN_AS_NODE open -a "$APP_PATH"
+    env -u ELECTRON_RUN_AS_NODE open "$APP_PATH"
     return $?
   fi
   attempt=1
   while [ "$attempt" -le 4 ]; do
     if [ "$attempt" -eq 4 ]; then
       mtalk_log "==> Launching mTalk (attempt $attempt/4 with open -n)..."
-      env -u ELECTRON_RUN_AS_NODE open -n -a "$APP_PATH" || true
+      env -u ELECTRON_RUN_AS_NODE open -n "$APP_PATH" || true
     else
       mtalk_log "==> Launching mTalk (attempt $attempt/4)..."
-      env -u ELECTRON_RUN_AS_NODE open -a "$APP_PATH" || true
+      env -u ELECTRON_RUN_AS_NODE open "$APP_PATH" || true
     fi
     j=0
     new_pid=""
@@ -102,7 +109,10 @@ mtalk_swap_cleanup() {
   elif [ "$result" -ne 0 ]; then
     mtalk_log "mTalk update failed (exit $result); the installed app is unchanged." >&2
     # Reopen only what this script quit; a refusal before that leaves things as they were.
-    if [ -d "$APP_PATH" ] && [ "$WAS_RUNNING" -eq 1 ]; then mtalk_reopen "$GUI_PID" || true; fi
+    if [ -d "$APP_PATH" ] && [ "$WAS_RUNNING" -eq 1 ]; then
+      mtalk_refresh_ls "$APP_PATH"
+      mtalk_reopen "$GUI_PID" || true
+    fi
   fi
   exit "$result"
 }
@@ -117,8 +127,9 @@ if [ -z "$(mtalk_gui_pid com.apple.dock)" ]; then
   DESKTOP_VISIBLE=0
 fi
 STAGE_DIR="$(mktemp -d "$(dirname "$APP_PATH")/.mtalk-update.XXXXXX")"
-STAGED_APP="$STAGE_DIR/mTalk.app"
-OLD_APP="$STAGE_DIR/previous.app"
+# Avoid .app names inside /Applications so LaunchServices never registers transient copies.
+STAGED_APP="$STAGE_DIR/staged"
+OLD_APP="$STAGE_DIR/previous"
 # Copy and clear quarantine before interrupting the running app.
 ditto "$SOURCE_APP" "$STAGED_APP"
 xattr -cr "$STAGED_APP"
@@ -155,6 +166,14 @@ if [ -e "$APP_PATH" ]; then mv "$APP_PATH" "$OLD_APP"; fi
 mv "$STAGED_APP" "$APP_PATH"
 INSTALLED=1
 rm -rf "$OLD_APP" || true
+rm -rf "$STAGE_DIR" || true
+STAGE_DIR=""
+if [ -n "$UPDATE_TMP_DIR" ]; then
+  rm -rf "$UPDATE_TMP_DIR" || true
+  UPDATE_TMP_DIR=""
+fi
+# Refresh LaunchServices synchronously so open launches the new bundle inode rather than a stale deleted one.
+mtalk_refresh_ls "$APP_PATH"
 SERVICE_RESTART_FAILED=0
 SERVICE="gui/$(id -u)/com.markwai.mtalk.service"
 if launchctl print "$SERVICE" >/dev/null 2>&1; then

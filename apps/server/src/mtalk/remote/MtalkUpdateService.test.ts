@@ -240,6 +240,73 @@ it.effect(
     }),
 );
 
+it.effect("does not advertise or auto-apply an older fleet release over a newer local build", () =>
+  Effect.gen(function* () {
+    vi.mocked(NodeFS.existsSync).mockReturnValue(true);
+    vi.mocked(NodeFS.accessSync).mockImplementation(() => undefined);
+    vi.mocked(NodeFS.readFileSync).mockReturnValue(
+      JSON.stringify({
+        releaseTag: "local-269a5dc45d",
+        commit: "269a5dc45d",
+        builtAt: "2026-12-13T07:10:44.855Z",
+        arch: "arm64",
+      }),
+    );
+    mockDesktopSession("pid = 652 !cgsConnection");
+    using _platform = vi.spyOn(HostProcess.Platform, "defaultValue").mockReturnValue("darwin");
+    using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            tag_name: "fleet-20261212-223430",
+            published_at: "2026-12-12T22:36:12Z",
+            assets: [
+              {
+                name: "mTalk-darwin-arm64.tar.gz",
+                browser_download_url: "https://example.test/app.tar.gz",
+              },
+              { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
+            ],
+          }),
+          { status: 200 },
+        ),
+    );
+    const spawnMock = vi.mocked(NodeChildProcess.spawn);
+    spawnMock.mockReset();
+
+    yield* Effect.gen(function* () {
+      const updater = yield* MtalkUpdateService.MtalkUpdateService;
+      const olderCheck = yield* updater.check();
+      expect(olderCheck.updateAvailable).toBe(false);
+
+      const err = yield* updater.apply({}).pipe(Effect.flip);
+      expect(err.message).toContain("older than the installed build");
+      expect(spawnMock).not.toHaveBeenCalled();
+
+      // A newer fleet release published after the local build IS offered.
+      _fetch.mockImplementationOnce(
+        async () =>
+          new Response(
+            JSON.stringify({
+              tag_name: "fleet-20261213-080000",
+              published_at: "2026-12-13T08:01:00Z",
+              assets: [
+                {
+                  name: "mTalk-darwin-arm64.tar.gz",
+                  browser_download_url: "https://example.test/app.tar.gz",
+                },
+                { name: "SHA256SUMS", browser_download_url: "https://example.test/SHA256SUMS" },
+              ],
+            }),
+            { status: 200 },
+          ),
+      );
+      const newerCheck = yield* updater.check();
+      expect(newerCheck.updateAvailable).toBe(true);
+    }).pipe(Effect.provide(MtalkUpdateService.layer));
+  }),
+);
+
 it.effect("refuses apply synchronously when no macOS desktop session is visible", () =>
   Effect.gen(function* () {
     vi.mocked(NodeFS.existsSync).mockReturnValue(true);

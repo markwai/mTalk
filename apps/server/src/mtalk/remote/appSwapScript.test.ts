@@ -45,7 +45,13 @@ exit 0`,
 if [ "$STUB_IGNORE_QUIT" != 1 ] && [ -n "$STUB_GUI_PID" ]; then kill "$STUB_GUI_PID" 2>/dev/null || true; fi
 exit 0`,
   launchctl: `echo "launchctl $1" >>"$STUB_LOG"; [ "$1" = print ] && exit "$STUB_SERVICE_PRINT"; exit 0`,
-  open: `if [ "$1" = "-n" ]; then echo "open -n" >>"$STUB_LOG"; else echo open >>"$STUB_LOG"; fi
+  lsregister: `echo "lsregister $1" >>"$STUB_LOG"
+case "$(ls -A "$(dirname "$2")" 2>/dev/null || true)" in
+  *.mtalk-update.*) echo "stage-still-present" >>"$STUB_LOG" ;;
+esac
+if [ -n "$STUB_TMP_DIR" ] && [ -e "$STUB_TMP_DIR" ]; then echo "tmp-still-present" >>"$STUB_LOG"; fi
+exit 0`,
+  open: `if [ "$1" = "-a" ] || [ "$2" = "-a" ]; then echo "open -a" >>"$STUB_LOG"; elif [ "$1" = "-n" ]; then echo "open -n" >>"$STUB_LOG"; else echo open >>"$STUB_LOG"; fi
 count=0
 if [ -f "$STUB_OPEN_COUNT_FILE" ]; then count="$(cat "$STUB_OPEN_COUNT_FILE")"; fi
 count=$((count + 1))
@@ -58,7 +64,7 @@ exit 0`,
   xattr: "exit 0",
   ditto: `cp -R "$1" "$2"`,
   // Fails only moving the new bundle into place, not the rollback.
-  mv: `case "$1" in */.mtalk-update.*/mTalk.app) [ "$STUB_FAIL_INSTALL" = 1 ] && exit 1 ;; esac
+  mv: `case "$1" in */.mtalk-update.*/staged) [ "$STUB_FAIL_INSTALL" = 1 ] && exit 1 ;; esac
 exec /bin/mv "$@"`,
 };
 
@@ -115,11 +121,14 @@ function runSwap(options: {
     const victim = NodePath.join(root, "project");
     NodeFS.mkdirSync(victim);
     NodeFS.writeFileSync(NodePath.join(victim, "README"), "keep");
+    const updateTmpDir = NodePath.join(root, "update-tmp");
+    NodeFS.mkdirSync(updateTmpDir, { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(updateTmpDir, "marker"), "tmp");
     const inputs = [
       `SOURCE_APP='${sourceApp}'`,
       `APP_PATH='${appPath}'`,
       `REOPEN=${options.reopen}`,
-      "UPDATE_TMP_DIR=''",
+      `UPDATE_TMP_DIR='${updateTmpDir}'`,
     ].join("\n");
     const result = NodeChildProcess.spawnSync(
       "/bin/sh",
@@ -132,6 +141,7 @@ function runSwap(options: {
           APP_PATH: victim,
           UPDATE_TMP_DIR: victim,
           STUB_LOG: log,
+          STUB_TMP_DIR: updateTmpDir,
           STUB_GUI_PID: guiPid,
           STUB_NEW_PID_FILE: newPidFile,
           STUB_OPEN_COUNT_FILE: openCountFile,
@@ -180,7 +190,13 @@ it("quits only the open app, swaps the bundle, restarts the service and reopens"
   const run = runSwap({ running: true, reopen: "if-running" });
   expect(run.status, run.output).toBe(0);
   expect(run.version).toBe("new");
-  expect(run.calls).toEqual(["osascript", "launchctl print", "launchctl kickstart", "open"]);
+  expect(run.calls).toEqual([
+    "osascript",
+    "lsregister -f",
+    "launchctl print",
+    "launchctl kickstart",
+    "open",
+  ]);
   expect(run.output).toContain("mTalk relaunched (pid");
   expect(run.leftovers).toEqual([]);
   expect(run.victimIntact).toBe(true);
@@ -190,10 +206,11 @@ it("waits for LaunchServices to clear and retries open until a new pid registers
   const run = runSwap({ running: true, reopen: "always", lsLagPolls: 3, openNoopCount: 2 });
   expect(run.status, run.output).toBe(0);
   expect(run.version).toBe("new");
-  // LaunchServices must clear BEFORE bundle swap / service restart / open runs.
+  // LaunchServices must clear BEFORE bundle swap / lsregister / service restart / open runs.
   expect(run.calls).toEqual([
     "osascript",
     "ls-cleared",
+    "lsregister -f",
     "launchctl print",
     "launchctl kickstart",
     "open",
@@ -212,7 +229,7 @@ it("does a single unverified open when MTALK_ALLOW_NO_DESKTOP_SESSION=1 hides th
   });
   expect(run.status, run.output).toBe(0);
   expect(run.version).toBe("new");
-  expect(run.calls).toEqual(["launchctl print", "launchctl kickstart", "open"]);
+  expect(run.calls).toEqual(["lsregister -f", "launchctl print", "launchctl kickstart", "open"]);
   expect(run.output).toContain("skipping pid check");
 });
 
@@ -230,6 +247,7 @@ it("tries open -n on the final attempt and fails cleanly if no new pid ever appe
   expect(run.version).toBe("new");
   expect(run.calls).toEqual([
     "osascript",
+    "lsregister -f",
     "launchctl print",
     "launchctl kickstart",
     "open",
@@ -250,7 +268,7 @@ it("puts the old app back and reopens it when the install fails", () => {
   const run = runSwap({ running: true, reopen: "if-running", failInstall: true });
   expect(run.status).not.toBe(0);
   expect(run.version).toBe("old");
-  expect(run.calls).toContain("open");
+  expect(run.calls).toEqual(["osascript", "lsregister -f", "open"]);
   expect(run.leftovers).toEqual([]);
 });
 
