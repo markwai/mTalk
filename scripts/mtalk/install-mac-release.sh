@@ -47,15 +47,18 @@ if [ "${MTALK_RELAUNCH:-1}" != "1" ]; then REOPEN=never; fi
 # --- mTalk app swap (from MtalkUpdateService.ts APP_SWAP_SCRIPT; keep identical) ---
 WAS_RUNNING=0
 INSTALLED=0
+SWAP_STARTED=0
 DESKTOP_VISIBLE=1
 STAGE_DIR=""
+STAGED_APP=""
 OLD_APP=""
 GUI_PID=""
 LOCK_DIR=""
 LOCK_OWNED=0
-RECLAIM_DIR=""
-RECLAIM_OWNED=0
+RECLAIM_LOCK_FILE=""
 KEEP_STAGE_DIR=0
+STALE_QUIT_FAILED=0
+UNVERIFIED_PID_SEEN=0
 STDIO_REDIRECTED=0
 EXPECTED_LABEL=""
 mtalk_redirect_broken_stdio() {
@@ -196,105 +199,141 @@ mtalk_quit_all_live() {
 }
 mtalk_quit_stale_instances() {
   expected_label="${1:-}"
-  [ "$DESKTOP_VISIBLE" -eq 1 ] && [ -n "$expected_label" ] || return 0
-  stale_pids="$({
-    mtalk_launchctl_apps | awk -v e="$expected_label" '$2 != e { print $1 }'
-    ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
-    if [ -n "$ls_pid" ] && [ "$ls_pid" != 0 ] && kill -0 "$ls_pid" 2>/dev/null; then
-      ls_label="$(mtalk_pid_label "$ls_pid")"
-      if [ "$ls_label" != "$expected_label" ]; then
-        printf '%s\n' "$ls_pid"
-      fi
-    fi
-  } | sort -u)"
+  [ "$DESKTOP_VISIBLE" -eq 1 ] || return 0
+  if [ -z "$expected_label" ]; then
+    mtalk_err "Missing expected bundle identity for $APP_PATH."
+    return 1
+  fi
+  stale_pids="$(mtalk_launchctl_apps | awk -v e="$expected_label" '$2 != e { print $1 }' | sort -u)"
   for stale_pid in $stale_pids; do
     if kill -0 "$stale_pid" 2>/dev/null; then
       mtalk_log "==> Stopping mTalk (pid $stale_pid) still running previous bundle..."
-      mtalk_quit_pid "$stale_pid" 1
+      if ! mtalk_quit_pid "$stale_pid" 1; then
+        STALE_QUIT_FAILED=1
+        return 1
+      fi
     fi
   done
-}
-mtalk_release_reclaim() {
-  if [ "$RECLAIM_OWNED" -eq 1 ] && [ -n "$RECLAIM_DIR" ]; then
-    reclaim_holder="$(cat "$RECLAIM_DIR/pid" 2>/dev/null || true)"
-    if [ -z "$reclaim_holder" ] || [ "$reclaim_holder" = "$$" ]; then
-      rm -rf "$RECLAIM_DIR" 2>/dev/null || true
+  ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+  if [ -n "$ls_pid" ] && [ "$ls_pid" != 0 ] && kill -0 "$ls_pid" 2>/dev/null; then
+    ls_label=""
+    l_try=0
+    while [ "$l_try" -lt 4 ]; do
+      ls_label="$(mtalk_pid_label "$ls_pid")"
+      [ -n "$ls_label" ] && break
+      sleep 0.25
+      l_try=$((l_try + 1))
+    done
+    if [ "$ls_label" = "$expected_label" ]; then
+      return 0
+    elif [ -n "$ls_label" ]; then
+      mtalk_log "==> Stopping mTalk (pid $ls_pid) still running previous bundle ($ls_label != $expected_label)..."
+      if ! mtalk_quit_pid "$ls_pid" 1; then
+        STALE_QUIT_FAILED=1
+        return 1
+      fi
+    else
+      UNVERIFIED_PID_SEEN=1
+      mtalk_err "mTalk (pid $ls_pid) bundle identity could not be verified against $expected_label."
+      return 1
     fi
-    RECLAIM_OWNED=0
   fi
+}
+mtalk_set_reclaim_lock_file() {
+  [ -z "$RECLAIM_LOCK_FILE" ] || return 0
+  base_dir="${MTALK_HOME:-${T3CODE_HOME:-$HOME/.mtalk}}"
+  log_dir="$base_dir/userdata/logs"
+  if mkdir -p "$log_dir" 2>/dev/null; then
+    lock_base="$log_dir"
+  else
+    lock_base="/tmp"
+  fi
+  dir_key="$(mtalk_inode "$(dirname "$APP_PATH")")"
+  if [ -z "$dir_key" ]; then
+    dir_key="$(printf '%s' "$(dirname "$APP_PATH")" | cksum | awk '{ print $1 }')"
+  fi
+  RECLAIM_LOCK_FILE="$lock_base/mtalk-swap-reclaim-$(id -u)-$dir_key.lock"
+}
+mtalk_acquire_reclaim_flock() {
+  mtalk_set_reclaim_lock_file
+  exec 9>>"$RECLAIM_LOCK_FILE"
+  if command -v flock >/dev/null 2>&1; then
+    if ! flock -w 10 9; then
+      exec 9>&-
+      return 1
+    fi
+  elif command -v perl >/dev/null 2>&1; then
+    if ! perl -e 'use Fcntl ":flock"; open(my $fh, "+<&=", 9) or exit 2; $SIG{ALRM}=sub{exit 1}; alarm(10); flock($fh, LOCK_EX) or exit 1;' 2>/dev/null; then
+      exec 9>&-
+      return 1
+    fi
+  else
+    exec 9>&-
+    mtalk_err "Could not acquire update lock: neither flock nor perl is available."
+    return 1
+  fi
+}
+mtalk_release_reclaim_flock() {
+  exec 9>&-
 }
 mtalk_release_lock() {
   if [ "$LOCK_OWNED" -eq 1 ] && [ -n "$LOCK_DIR" ]; then
+    mtalk_acquire_reclaim_flock || true
     lock_holder="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
     if [ -z "$lock_holder" ] || [ "$lock_holder" = "$$" ]; then
       rm -rf "$LOCK_DIR" 2>/dev/null || true
     fi
     LOCK_OWNED=0
+    mtalk_release_reclaim_flock
   fi
 }
 mtalk_acquire_lock() {
   LOCK_DIR="$(dirname "$APP_PATH")/.mtalk-app-swap.lock"
-  RECLAIM_DIR="$(dirname "$APP_PATH")/.mtalk-app-swap.reclaim"
-  lock_attempt=0
-  # Serialize every lock acquisition and stale-lock check through RECLAIM_DIR so no contender can bypass it.
-  while [ "$lock_attempt" -lt 20 ]; do
-    if ! mkdir "$RECLAIM_DIR" 2>/dev/null; then
-      if [ -n "$(find "$RECLAIM_DIR" -maxdepth 0 -mmin +1 2>/dev/null || true)" ]; then
-        reclaim_holder="$(cat "$RECLAIM_DIR/pid" 2>/dev/null || true)"
-        case "$reclaim_holder" in
-          ''|*[!0-9]*) rm -rf "$RECLAIM_DIR" 2>/dev/null || true ;;
-          *) kill -0 "$reclaim_holder" 2>/dev/null || rm -rf "$RECLAIM_DIR" 2>/dev/null || true ;;
-        esac
-      fi
-      sleep 0.25
-      lock_attempt=$((lock_attempt + 1))
-      continue
-    fi
-    RECLAIM_OWNED=1
-    printf '%s\n' "$$" >"$RECLAIM_DIR/pid"
-    if mkdir "$LOCK_DIR" 2>/dev/null; then
-      LOCK_OWNED=1
-      printf '%s\n' "$$" >"$LOCK_DIR/pid"
-      mtalk_release_reclaim
-      return 0
-    fi
-    holder="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
-    case "$holder" in
-      ''|*[!0-9]*)
-        if [ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +1 2>/dev/null || true)" ]; then
-          mtalk_log "==> Clearing stale update lock ($LOCK_DIR)."
-          rm -rf "$LOCK_DIR" 2>/dev/null || true
-          if mkdir "$LOCK_DIR" 2>/dev/null; then
-            LOCK_OWNED=1
-            printf '%s\n' "$$" >"$LOCK_DIR/pid"
-            mtalk_release_reclaim
-            return 0
-          fi
-        else
-          mtalk_release_reclaim
-          mtalk_err "Another mTalk update is already in progress ($LOCK_DIR)."
-          return 1
-        fi
-        ;;
-      *)
-        if kill -0 "$holder" 2>/dev/null; then
-          mtalk_release_reclaim
-          mtalk_err "Another mTalk update is already in progress (pid $holder)."
-          return 1
-        fi
-        mtalk_log "==> Clearing stale update lock from exited pid $holder."
+  # Serialize every lock acquisition and stale-lock check with a kernel flock so reclamation is always exclusive.
+  if ! mtalk_acquire_reclaim_flock; then
+    mtalk_err "Could not acquire update lock ($LOCK_DIR)."
+    return 1
+  fi
+  if mkdir "$LOCK_DIR" 2>/dev/null; then
+    LOCK_OWNED=1
+    printf '%s\n' "$$" >"$LOCK_DIR/pid"
+    mtalk_release_reclaim_flock
+    return 0
+  fi
+  holder="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+  case "$holder" in
+    ''|*[!0-9]*)
+      if [ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +1 2>/dev/null || true)" ]; then
+        mtalk_log "==> Clearing stale update lock ($LOCK_DIR)."
         rm -rf "$LOCK_DIR" 2>/dev/null || true
         if mkdir "$LOCK_DIR" 2>/dev/null; then
           LOCK_OWNED=1
           printf '%s\n' "$$" >"$LOCK_DIR/pid"
-          mtalk_release_reclaim
+          mtalk_release_reclaim_flock
           return 0
         fi
-        ;;
-    esac
-    mtalk_release_reclaim
-    lock_attempt=$((lock_attempt + 1))
-  done
+      fi
+      mtalk_release_reclaim_flock
+      mtalk_err "Another mTalk update is already in progress ($LOCK_DIR)."
+      return 1
+      ;;
+    *)
+      if kill -0 "$holder" 2>/dev/null; then
+        mtalk_release_reclaim_flock
+        mtalk_err "Another mTalk update is already in progress (pid $holder)."
+        return 1
+      fi
+      mtalk_log "==> Clearing stale update lock from exited pid $holder."
+      rm -rf "$LOCK_DIR" 2>/dev/null || true
+      if mkdir "$LOCK_DIR" 2>/dev/null; then
+        LOCK_OWNED=1
+        printf '%s\n' "$$" >"$LOCK_DIR/pid"
+        mtalk_release_reclaim_flock
+        return 0
+      fi
+      ;;
+  esac
+  mtalk_release_reclaim_flock
   mtalk_err "Could not acquire update lock ($LOCK_DIR)."
   return 1
 }
@@ -306,12 +345,14 @@ mtalk_reopen() {
     env -u ELECTRON_RUN_AS_NODE open "$APP_PATH"
     return $?
   fi
-  if [ -n "$expected_label" ]; then
-    ready_pid="$(mtalk_pid_for_label "$expected_label")"
-    if [ -n "$ready_pid" ] && kill -0 "$ready_pid" 2>/dev/null; then
-      mtalk_log "==> mTalk already running on new bundle (pid $ready_pid)."
-      return 0
-    fi
+  if [ -z "$expected_label" ]; then
+    mtalk_err "Missing expected bundle identity for $APP_PATH."
+    return 1
+  fi
+  ready_pid="$(mtalk_pid_for_label "$expected_label")"
+  if [ -n "$ready_pid" ] && kill -0 "$ready_pid" 2>/dev/null; then
+    mtalk_log "==> mTalk already running on new bundle (pid $ready_pid)."
+    return 0
   fi
   attempt=1
   while [ "$attempt" -le 4 ]; do
@@ -334,40 +375,35 @@ mtalk_reopen() {
     new_pid=""
     stale_restarted=0
     while [ "$j" -lt 20 ]; do
-      if [ -n "$expected_label" ]; then
-        label_pid="$(mtalk_pid_for_label "$expected_label")"
-        if [ -n "$label_pid" ] && kill -0 "$label_pid" 2>/dev/null; then
-          mtalk_log "==> mTalk relaunched (pid $label_pid)."
-          return 0
-        fi
+      label_pid="$(mtalk_pid_for_label "$expected_label")"
+      if [ -n "$label_pid" ] && kill -0 "$label_pid" 2>/dev/null; then
+        mtalk_log "==> mTalk relaunched (pid $label_pid)."
+        return 0
       fi
       new_pid="$(mtalk_gui_pid com.markwai.mtalk)"
       if [ -n "$new_pid" ] && [ "$new_pid" != 0 ] && [ "$new_pid" != "$old_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
-        if [ -n "$expected_label" ]; then
-          actual_label="$(mtalk_pid_label "$new_pid")"
-          if [ "$actual_label" = "$expected_label" ]; then
-            mtalk_log "==> mTalk relaunched (pid $new_pid)."
-            return 0
-          elif [ -n "$actual_label" ]; then
-            mtalk_log "==> mTalk (pid $new_pid) launched with stale bundle ($actual_label != $expected_label); restarting..."
-            if ! mtalk_quit_pid "$new_pid" 1; then
-              mtalk_err "Stale mTalk (pid $new_pid) refused to exit."
-              return 1
-            fi
-            old_pid="$new_pid"
-            stale_restarted=1
-            break
-          fi
-        else
+        actual_label="$(mtalk_pid_label "$new_pid")"
+        if [ "$actual_label" = "$expected_label" ]; then
           mtalk_log "==> mTalk relaunched (pid $new_pid)."
           return 0
+        elif [ -n "$actual_label" ]; then
+          mtalk_log "==> mTalk (pid $new_pid) launched with stale bundle ($actual_label != $expected_label); restarting..."
+          if ! mtalk_quit_pid "$new_pid" 1; then
+            STALE_QUIT_FAILED=1
+            mtalk_err "Stale mTalk (pid $new_pid) refused to exit."
+            return 1
+          fi
+          old_pid="$new_pid"
+          stale_restarted=1
+          break
         fi
       fi
       sleep 0.25
       j=$((j + 1))
     done
     if [ "$stale_restarted" -eq 0 ]; then
-      if [ -n "$expected_label" ] && [ -n "$new_pid" ] && [ "$new_pid" != 0 ] && [ "$new_pid" != "$old_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
+      if [ -n "$new_pid" ] && [ "$new_pid" != 0 ] && [ "$new_pid" != "$old_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
+        UNVERIFIED_PID_SEEN=1
         mtalk_log "==> mTalk (pid $new_pid) could not be verified against $expected_label after attempt $attempt."
       else
         mtalk_log "==> mTalk did not register a new pid after attempt $attempt (lsappinfo pid=${new_pid:-none})."
@@ -381,6 +417,10 @@ mtalk_swap_cleanup() {
   result=$?
   trap - EXIT INT TERM HUP
   rollback_failed=0
+  # Distinguish a completed replacement rename interrupted before INSTALLED=1 from an incomplete swap.
+  if [ "$INSTALLED" -eq 0 ] && [ "$SWAP_STARTED" -eq 1 ] && [ -n "$STAGED_APP" ] && [ ! -e "$STAGED_APP" ] && [ -d "$APP_PATH" ]; then
+    INSTALLED=1
+  fi
   if [ -n "$OLD_APP" ] && [ ! -e "$APP_PATH" ] && [ -d "$OLD_APP" ]; then
     if ! mv "$OLD_APP" "$APP_PATH"; then
       rollback_failed=1
@@ -406,7 +446,7 @@ mtalk_swap_cleanup() {
       mtalk_reopen "$GUI_PID" "$(mtalk_expected_label "$APP_PATH")" || true
     fi
   fi
-  mtalk_release_reclaim
+  mtalk_release_reclaim_flock
   mtalk_release_lock
   exit "$result"
 }
@@ -432,10 +472,15 @@ mtalk_quit_all_live
 mtalk_log "==> Installing $APP_PATH..."
 # Preserve OLD_APP from the moment replacement begins until reopen and stale-process verification finish.
 KEEP_STAGE_DIR=1
+SWAP_STARTED=1
 if [ -e "$APP_PATH" ]; then mv "$APP_PATH" "$OLD_APP"; fi
 mv "$STAGED_APP" "$APP_PATH"
 INSTALLED=1
 EXPECTED_LABEL="$(mtalk_expected_label "$APP_PATH")"
+if [ "$DESKTOP_VISIBLE" -eq 1 ] && [ -z "$EXPECTED_LABEL" ]; then
+  mtalk_err "Could not determine bundle inode for $APP_PATH; refusing to proceed without bundle verification."
+  exit 1
+fi
 mtalk_quit_stale_instances "$EXPECTED_LABEL"
 if [ -n "$UPDATE_TMP_DIR" ]; then
   rm -rf "$UPDATE_TMP_DIR" || true
@@ -463,7 +508,7 @@ if [ "$REOPEN_FAILED" -eq 0 ]; then
   rm -rf "$OLD_APP" || true
   rm -rf "$STAGE_DIR" || true
   STAGE_DIR=""
-elif [ -z "$(mtalk_live_gui_pids)" ]; then
+elif [ "$STALE_QUIT_FAILED" -eq 0 ] && [ "$UNVERIFIED_PID_SEEN" -eq 0 ] && [ -z "$(mtalk_live_gui_pids)" ]; then
   KEEP_STAGE_DIR=0
   rm -rf "$OLD_APP" || true
   rm -rf "$STAGE_DIR" || true

@@ -69,6 +69,12 @@ if [ "$STUB_IGNORE_QUIT" != 1 ]; then
 fi
 exit 0`,
   launchctl: `if [ "$1" = list ]; then
+  if [ "\${STUB_DROP_LABEL_AFTER_VERIFY:-0}" = 1 ] && [ -f "$STUB_NEW_PID_FILE" ]; then
+    if [ -f "$STUB_DROP_SEEN_FILE" ]; then
+      exit 0
+    fi
+    echo 1 >"$STUB_DROP_SEEN_FILE"
+  fi
   if [ -f "$STUB_LAUNCHCTL_LIST_FILE" ]; then
     while read -r pid status label; do
       if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
@@ -154,11 +160,13 @@ function runSwap(options: {
   readonly dockClickOnQuit?: boolean;
   readonly sendHupOnQuit?: boolean;
   readonly withExecutable?: boolean;
+  readonly omitExecutable?: boolean;
   readonly stalePostSwapInstance?: boolean;
   readonly immortalStalePostSwapInstance?: boolean;
   readonly staleOpenOnce?: boolean;
   readonly immortalStaleOnReopen?: boolean;
   readonly omitLaunchctlOnOpen?: boolean;
+  readonly dropLabelAfterVerify?: boolean;
   readonly runningDevBuild?: boolean;
   readonly existingLockHolder?: "live" | "dead";
 }) {
@@ -167,6 +175,7 @@ function runSwap(options: {
   const reappearPidFile = NodePath.join(root, "reappear-gui.pid");
   const stalePidFile = NodePath.join(root, "stale-gui.pid");
   const launchctlListFile = NodePath.join(root, "launchctl-list.txt");
+  const dropSeenFile = NodePath.join(root, "drop-seen");
   const openCountFile = NodePath.join(root, "open-count");
   const lsLagFile = NodePath.join(root, "ls-lag");
   const extraPids: Array<string> = [];
@@ -183,14 +192,7 @@ function runSwap(options: {
     const sourceApp = NodePath.join(root, "download", "mTalk.app");
     NodeFS.mkdirSync(sourceApp, { recursive: true });
     NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
-    if (
-      options.withExecutable ||
-      options.stalePostSwapInstance ||
-      options.immortalStalePostSwapInstance ||
-      options.staleOpenOnce ||
-      options.immortalStaleOnReopen ||
-      options.omitLaunchctlOnOpen
-    ) {
+    if (!options.omitExecutable) {
       for (const dir of [appPath, sourceApp]) {
         NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
         NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
@@ -266,6 +268,8 @@ function runSwap(options: {
           STUB_REAPPEAR_PID_FILE: reappearPidFile,
           STUB_STALE_PID_FILE: stalePidFile,
           STUB_LAUNCHCTL_LIST_FILE: launchctlListFile,
+          STUB_DROP_SEEN_FILE: dropSeenFile,
+          STUB_DROP_LABEL_AFTER_VERIFY: options.dropLabelAfterVerify ? "1" : "0",
           STUB_OPEN_COUNT_FILE: openCountFile,
           STUB_LS_LAG_FILE: lsLagFile,
           STUB_OPEN_NOOP_COUNT: String(options.openNoopCount ?? 0),
@@ -286,6 +290,7 @@ function runSwap(options: {
             options.stalePostSwapInstance ||
             options.immortalStalePostSwapInstance ||
             options.immortalStaleOnReopen ||
+            options.dropLabelAfterVerify ||
             options.existingLockHolder
               ? "1"
               : "0",
@@ -336,6 +341,18 @@ function runSwap(options: {
         devBuildAlive = false;
       }
     }
+    const newPid = NodeFS.existsSync(newPidFile)
+      ? NodeFS.readFileSync(newPidFile, "utf8").trim()
+      : "";
+    let newPidAlive = false;
+    if (newPid) {
+      try {
+        process.kill(Number(newPid), 0);
+        newPidAlive = true;
+      } catch {
+        newPidAlive = false;
+      }
+    }
     return {
       status: result.status,
       output: result.stdout + result.stderr,
@@ -343,6 +360,7 @@ function runSwap(options: {
         ? NodeFS.readFileSync(NodePath.join(appPath, "version"), "utf8")
         : null,
       preservedBackupVersion: preservedBackup ? NodeFS.readFileSync(preservedBackup, "utf8") : null,
+      newPidAlive,
       victimIntact: NodeFS.existsSync(NodePath.join(victim, "README")),
       calls: NodeFS.readFileSync(log, "utf8").trim().split("\n").filter(Boolean),
       leftovers,
@@ -518,11 +536,17 @@ it("writes recovery diagnostics to the durable log when stderr is closed", () =>
         NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
       }
       const appPath = NodePath.join(root, "Applications", "mTalk.app");
-      NodeFS.mkdirSync(appPath, { recursive: true });
+      NodeFS.mkdirSync(NodePath.join(appPath, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
+      NodeFS.writeFileSync(NodePath.join(appPath, "Contents", "MacOS", "mTalk"), "bin", {
+        mode: 0o755,
+      });
       const sourceApp = NodePath.join(root, "download", "mTalk.app");
-      NodeFS.mkdirSync(sourceApp, { recursive: true });
+      NodeFS.mkdirSync(NodePath.join(sourceApp, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
+      NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "mTalk"), "bin", {
+        mode: 0o755,
+      });
       NodeFS.writeFileSync(log, "");
       const inputs = [
         `SOURCE_APP='${sourceApp}'`,
@@ -570,6 +594,33 @@ it("rejects a relaunched pid that cannot be verified against the new bundle inod
   expect(run.output).toContain("Couldn't reopen mTalk");
 });
 
+it("fails safely and preserves the previous bundle if the installed executable inode cannot be read", () => {
+  const run = runSwap({
+    running: false,
+    reopen: "always",
+    omitExecutable: true,
+  });
+  expect(run.status).not.toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.preservedBackupVersion).toBe("old");
+  expect(run.output).toContain("Could not determine bundle inode");
+  expect(run.output).not.toContain("Updated /");
+});
+
+it("does not kill the newly verified app when launchctl label disappears during final verification", () => {
+  const run = runSwap({
+    running: true,
+    reopen: "always",
+    dropLabelAfterVerify: true,
+  });
+  expect(run.status).not.toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.newPidAlive).toBe(true);
+  expect(run.preservedBackupVersion).toBe("old");
+  expect(run.output).toContain("bundle identity could not be verified");
+  expect(run.output).not.toContain("Updated /");
+});
+
 it("does not terminate development builds during a production swap", () => {
   const run = runSwap({
     running: false,
@@ -595,11 +646,17 @@ it("serializes concurrent stale-lock reclamation so only one updater proceeds", 
       NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
     }
     const appPath = NodePath.join(root, "Applications", "mTalk.app");
-    NodeFS.mkdirSync(appPath, { recursive: true });
+    NodeFS.mkdirSync(NodePath.join(appPath, "Contents", "MacOS"), { recursive: true });
     NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
+    NodeFS.writeFileSync(NodePath.join(appPath, "Contents", "MacOS", "mTalk"), "bin", {
+      mode: 0o755,
+    });
     const sourceApp = NodePath.join(root, "download", "mTalk.app");
-    NodeFS.mkdirSync(sourceApp, { recursive: true });
+    NodeFS.mkdirSync(NodePath.join(sourceApp, "Contents", "MacOS"), { recursive: true });
     NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
+    NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "mTalk"), "bin", {
+      mode: 0o755,
+    });
     const lockDir = NodePath.join(NodePath.dirname(appPath), ".mtalk-app-swap.lock");
     NodeFS.mkdirSync(lockDir, { recursive: true });
     NodeFS.writeFileSync(NodePath.join(lockDir, "pid"), "999999\n");
@@ -668,11 +725,17 @@ it("falls back to the durable update log when stdout/stderr closes mid-swap (PTY
         NodeFS.writeFileSync(NodePath.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
       }
       const appPath = NodePath.join(root, "Applications", "mTalk.app");
-      NodeFS.mkdirSync(appPath, { recursive: true });
+      NodeFS.mkdirSync(NodePath.join(appPath, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(appPath, "version"), "old");
+      NodeFS.writeFileSync(NodePath.join(appPath, "Contents", "MacOS", "mTalk"), "bin", {
+        mode: 0o755,
+      });
       const sourceApp = NodePath.join(root, "download", "mTalk.app");
-      NodeFS.mkdirSync(sourceApp, { recursive: true });
+      NodeFS.mkdirSync(NodePath.join(sourceApp, "Contents", "MacOS"), { recursive: true });
       NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
+      NodeFS.writeFileSync(NodePath.join(sourceApp, "Contents", "MacOS", "mTalk"), "bin", {
+        mode: 0o755,
+      });
       guiPid = spawnOrphanSleep(false);
       NodeFS.writeFileSync(launchctlListFile, "");
       NodeFS.writeFileSync(log, "");
