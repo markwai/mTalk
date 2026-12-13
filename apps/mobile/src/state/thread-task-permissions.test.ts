@@ -24,7 +24,7 @@ import type { DraftComposerImageAttachment } from "../lib/composerImages";
 import type { QueuedRunEdit } from "./queued-run-edit";
 import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import { sendApprovalFeedback } from "@t3tools/client-runtime/state/thread-requests";
-import { DateTime } from "effect";
+import { Cause, DateTime } from "effect";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -58,6 +58,7 @@ const state = vi.hoisted(() => ({
   >,
   approve: vi.fn(),
   answer: vi.fn(),
+  dismiss: vi.fn(),
   feedback: vi.fn(),
   updateSettings: vi.fn(),
   question: {
@@ -195,6 +196,7 @@ vi.mock("./threads", async () => {
     threadEnvironment: {
       respondToApproval: state.approve,
       respondToUserInput: state.answer,
+      dismissUserInput: state.dismiss,
       uploadFeedback: state.feedback,
       editQueuedRun: state.editQueuedRun,
     },
@@ -260,7 +262,11 @@ import { Alert } from "react-native";
 import { useThreadComposerState } from "./use-thread-composer-state";
 import { prepareTurnAttachments } from "../lib/attachmentUpload";
 import * as Effect from "effect/Effect";
-import { readQuestionAnswer, useSelectedThreadRequests } from "./use-selected-thread-requests";
+import {
+  readQuestionAnswer,
+  useSelectedThreadRequests,
+  writeQuestionAnswer,
+} from "./use-selected-thread-requests";
 import { appAtomRegistry } from "./atom-registry";
 import {
   questionAttachmentDraftKey,
@@ -306,6 +312,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.approve.mockResolvedValue(AsyncResult.success(undefined));
   state.answer.mockResolvedValue(AsyncResult.success(undefined));
+  state.dismiss.mockResolvedValue(AsyncResult.success(undefined));
   state.feedback.mockResolvedValue(AsyncResult.success({ feedbackId: "feedback" }));
 });
 
@@ -1033,6 +1040,93 @@ describe("mobile task permissions", () => {
       environmentId: "secondary",
       input: { threadId: "thread", requestId: "input", answers: { language: "TypeScript" } },
     });
+  });
+
+  it("alerts on a failed custom answer submission while keeping the draft for retry", async () => {
+    const environmentId = EnvironmentId.make("secondary");
+    const threadId = ThreadId.make("thread");
+    const requestId = RuntimeRequestId.make("dictated-fail");
+    state.grantedEnvironments.add(environmentId);
+    state.pendingRequests = {
+      approvals: [],
+      userInputs: [
+        {
+          requestId,
+          createdAt: "2026-09-05T00:00:00.000Z",
+          responseCapability: "message",
+          dismissible: false,
+          questions: [state.question],
+        },
+      ],
+    };
+
+    expect(
+      writeQuestionAnswer(environmentId, threadId, requestId, state.question.id, "Use Rust"),
+    ).toBe(true);
+    expect(readQuestionAnswer(environmentId, threadId, requestId, state.question.id)).toBe(
+      "Use Rust",
+    );
+
+    const requests = useSelectedThreadRequests();
+    const pendingSubmit = Promise.withResolvers<AsyncResult.AsyncResult<unknown, unknown>>();
+    state.answer.mockReturnValueOnce(pendingSubmit.promise);
+    const firstSubmit = requests.onSubmitUserInput(requestId);
+    expect(useSelectedThreadRequests().respondingUserInputId).toBe(requestId);
+    expect(useSelectedThreadRequests().respondingUserInputAction).toBe("submit");
+
+    // Duplicate submits and overlapping dismisses are ignored while in flight.
+    await requests.onSubmitUserInput(requestId);
+    await useSelectedThreadRequests().onSubmitUserInput(requestId);
+    await useSelectedThreadRequests().onDismissUserInput(requestId);
+    expect(state.answer).toHaveBeenCalledTimes(1);
+    expect(state.dismiss).not.toHaveBeenCalled();
+
+    pendingSubmit.resolve(
+      AsyncResult.failure(Cause.fail(new Error("Mark's MacBook Pro is not connected."))),
+    );
+    await firstSubmit;
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Could not send the answer",
+      "Mark's MacBook Pro is not connected.",
+    );
+    expect(useSelectedThreadRequests().respondingUserInputId).toBeNull();
+    expect(useSelectedThreadRequests().activePendingUserInputAnswers).toEqual({
+      language: "Use Rust",
+    });
+
+    // Stale request id is rejected without sending.
+    state.answer.mockClear();
+    await requests.onSubmitUserInput(RuntimeRequestId.make("other-request"));
+    expect(state.answer).not.toHaveBeenCalled();
+
+    // Failed dismissal alerts, clears in-flight state, and leaves the draft intact.
+    state.dismiss.mockResolvedValueOnce(
+      AsyncResult.failure(Cause.fail(new Error("Mark's MacBook Pro is not connected."))),
+    );
+    await requests.onDismissUserInput(requestId);
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "Could not update thread",
+      "Mark's MacBook Pro is not connected.",
+    );
+    expect(useSelectedThreadRequests().respondingUserInputId).toBeNull();
+
+    // Retrying submit on the same hook instance succeeds once reconnected.
+    await requests.onSubmitUserInput(requestId);
+    expect(state.answer).toHaveBeenCalledWith({
+      environmentId: "secondary",
+      input: { threadId: "thread", requestId: "dictated-fail", answers: { language: "Use Rust" } },
+    });
+
+    // Retrying dismiss after the prior failure also succeeds.
+    await requests.onDismissUserInput(requestId);
+    expect(state.dismiss).toHaveBeenCalledTimes(2);
+
+    // Late dictation write refuses once permission is revoked.
+    state.grantedEnvironments.clear();
+    expect(
+      writeQuestionAnswer(environmentId, threadId, requestId, state.question.id, "Ignored"),
+    ).toBe(false);
   });
 });
 

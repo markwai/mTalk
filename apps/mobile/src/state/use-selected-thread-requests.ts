@@ -1,3 +1,8 @@
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import * as Dialog from "../components/ui/Dialog";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
@@ -24,7 +29,7 @@ import {
   composerAttachmentsStillUploading,
 } from "./composer-attachment-uploads";
 import { useAtomValue } from "@effect/atom-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import {
   type EnvironmentId,
@@ -63,6 +68,29 @@ const userInputDraftsByRequestKeyAtom = Atom.make<
   Record<string, Record<string, PendingUserInputDraftAnswer>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:user-input-drafts"));
 
+export type PendingUserInputResponseAction = "submit" | "dismiss";
+
+// Shared across remounts so reopening a thread while a response is in flight still blocks duplicates
+// and shows the active spinner.
+const userInputInFlightByKeyAtom = Atom.make<Record<string, PendingUserInputResponseAction>>(
+  {},
+).pipe(Atom.keepAlive, Atom.withLabel("mobile:user-input-in-flight"));
+
+function setUserInputInFlight(
+  responseKey: string,
+  action: PendingUserInputResponseAction | null,
+): void {
+  const current = appAtomRegistry.get(userInputInFlightByKeyAtom);
+  if (action === null) {
+    if (!(responseKey in current)) return;
+    const { [responseKey]: _cleared, ...rest } = current;
+    appAtomRegistry.set(userInputInFlightByKeyAtom, rest);
+    return;
+  }
+  if (current[responseKey] === action) return;
+  appAtomRegistry.set(userInputInFlightByKeyAtom, { ...current, [responseKey]: action });
+}
+
 // Writes start from the suggested answer the user was looking at.
 function seededDraft(
   drafts: Record<string, PendingUserInputDraftAnswer> | undefined,
@@ -88,6 +116,29 @@ export function readQuestionAnswer(
   const key = userInputDraftKey(environmentId, threadId, requestId);
   const drafts = appAtomRegistry.get(userInputDraftsByRequestKeyAtom)[key];
   return seededDraft(drafts, question)?.customAnswer ?? "";
+}
+
+/** Writes a completed dictation directly to its originating question, even after navigation. */
+export function writeQuestionAnswer(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  requestId: RuntimeRequestId,
+  questionId: string,
+  customAnswer: string,
+): boolean {
+  if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
+  const request = appAtomRegistry
+    .get(environmentThreadDetails.pendingRequestsAtom({ environmentId, threadId }))
+    ?.userInputs.find((entry) => entry.requestId === requestId);
+  if (!request || request.responseCapability === "not_resumable") return false;
+  const question = request.questions.find((entry) => entry.id === questionId);
+  if (!question || question.allowCustomAnswer === false) return false;
+  setUserInputDraftCustomAnswer(
+    userInputDraftKey(environmentId, threadId, requestId),
+    question,
+    customAnswer,
+  );
+  return true;
 }
 
 function setUserInputDraftOption(
@@ -233,14 +284,30 @@ export function useSelectedThreadRequests() {
   const { selectedThread: selectedThreadShell } = useThreadSelection();
   const pendingRequests = useSelectedThreadPendingRequests();
   const userInputDraftsByRequestKey = useAtomValue(userInputDraftsByRequestKeyAtom);
-  const userInputResponsesInFlight = useRef(new Set<string>());
+  const userInputInFlightByKey = useAtomValue(userInputInFlightByKeyAtom);
   const [respondingApprovalId, setRespondingApprovalId] = useState<RuntimeRequestId | null>(null);
-  const [respondingUserInputId, setRespondingUserInputId] = useState<RuntimeRequestId | null>(null);
 
   const activePendingApprovals = pendingRequests?.approvals ?? EMPTY_PENDING_REQUESTS.approvals;
   const activePendingApproval = activePendingApprovals[0] ?? null;
   const activePendingUserInputs = pendingRequests?.userInputs ?? EMPTY_PENDING_REQUESTS.userInputs;
   const activePendingUserInput = activePendingUserInputs[0] ?? null;
+  const activeUserInputResponseKey =
+    selectedThreadShell && activePendingUserInput
+      ? questionAttachmentDraftKey(
+          selectedThreadShell.environmentId,
+          selectedThreadShell.id,
+          activePendingUserInput.requestId,
+          "",
+        )
+      : null;
+  const respondingUserInputAction =
+    activeUserInputResponseKey !== null
+      ? (userInputInFlightByKey[activeUserInputResponseKey] ?? null)
+      : null;
+  const respondingUserInputId =
+    activePendingUserInput && respondingUserInputAction !== null
+      ? activePendingUserInput.requestId
+      : null;
   const questionServerConfigs = useServerConfigs();
   const attachmentDrafts = useAtomValue(
     questionAttachmentDraftsAtom(
@@ -398,10 +465,11 @@ export function useSelectedThreadRequests() {
     return result;
   };
 
-  const onSubmitUserInput = async () => {
+  const onSubmitUserInput = async (requestId?: RuntimeRequestId) => {
     if (
       !selectedThreadShell ||
       !activePendingUserInput ||
+      (requestId !== undefined && activePendingUserInput.requestId !== requestId) ||
       activePendingUserInput.responseCapability === "not_resumable" ||
       !activePendingUserInputAnswers ||
       !readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
@@ -415,7 +483,7 @@ export function useSelectedThreadRequests() {
       activePendingUserInput.requestId,
       "",
     );
-    if (userInputResponsesInFlight.current.has(responseKey)) return;
+    if (responseKey in appAtomRegistry.get(userInputInFlightByKeyAtom)) return;
     const attachmentsByQuestionId = new Map<
       string,
       import("@t3tools/contracts").UserInputAttachments[string]
@@ -454,8 +522,7 @@ export function useSelectedThreadRequests() {
         })),
       );
     }
-    userInputResponsesInFlight.current.add(responseKey);
-    setRespondingUserInputId(activePendingUserInput.requestId);
+    setUserInputInFlight(responseKey, "submit");
     const result = await respondToUserInput({
       environmentId: selectedThreadShell.environmentId,
       input: {
@@ -466,46 +533,61 @@ export function useSelectedThreadRequests() {
           ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
           : {}),
       },
+    }).finally(() => {
+      setUserInputInFlight(responseKey, null);
     });
-    userInputResponsesInFlight.current.delete(responseKey);
-    setRespondingUserInputId((current) =>
-      current === activePendingUserInput.requestId ? null : current,
-    );
     if (result._tag === "Success") {
       collectAnsweredRequestDrafts(
         selectedThreadShell.environmentId,
         selectedThreadShell.id,
         activePendingUserInput.requestId,
       );
+    } else if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      Dialog.alert(
+        m(msg("Could not send the answer")),
+        errorDisplayMessage(squashAtomCommandFailure(result), m) ?? m(msg("Try again.")),
+      );
     }
     return result;
   };
 
-  const onDismissUserInput = async () => {
+  const onDismissUserInput = async (requestId?: RuntimeRequestId) => {
     if (
       !selectedThreadShell ||
       !activePendingUserInput ||
+      (requestId !== undefined && activePendingUserInput.requestId !== requestId) ||
       !readEnvironmentScope(selectedThreadShell.environmentId, AuthOrchestrationOperateScope)
     ) {
       return;
     }
 
-    setRespondingUserInputId(activePendingUserInput.requestId);
+    const responseKey = questionAttachmentDraftKey(
+      selectedThreadShell.environmentId,
+      selectedThreadShell.id,
+      activePendingUserInput.requestId,
+      "",
+    );
+    if (responseKey in appAtomRegistry.get(userInputInFlightByKeyAtom)) return;
+    setUserInputInFlight(responseKey, "dismiss");
     const result = await dismissUserInput({
       environmentId: selectedThreadShell.environmentId,
       input: {
         threadId: selectedThreadShell.id,
         requestId: activePendingUserInput.requestId,
       },
+    }).finally(() => {
+      setUserInputInFlight(responseKey, null);
     });
-    setRespondingUserInputId((current) =>
-      current === activePendingUserInput.requestId ? null : current,
-    );
     if (result._tag === "Success") {
       collectAnsweredRequestDrafts(
         selectedThreadShell.environmentId,
         selectedThreadShell.id,
         activePendingUserInput.requestId,
+      );
+    } else if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      Dialog.alert(
+        m(msg("Could not update thread")),
+        errorDisplayMessage(squashAtomCommandFailure(result), m) ?? m(msg("Try again.")),
       );
     }
     return result;
@@ -519,6 +601,7 @@ export function useSelectedThreadRequests() {
     activePendingUserInputAnswers,
     respondingApprovalId,
     respondingUserInputId,
+    respondingUserInputAction,
     onRespondToApproval,
     onSelectUserInputOption,
     onChangeUserInputCustomAnswer,

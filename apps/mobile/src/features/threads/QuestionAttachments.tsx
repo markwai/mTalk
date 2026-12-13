@@ -17,7 +17,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { View, type TextInputInstance, type ViewInstance } from "react-native";
 import { useEffect, useEffectEvent, useRef, useState, type Ref } from "react";
-import { readQuestionAnswer } from "../../state/use-selected-thread-requests";
+import { readQuestionAnswer, writeQuestionAnswer } from "../../state/use-selected-thread-requests";
 import { ComposerDictationStartAction } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
@@ -92,12 +92,23 @@ export function QuestionAttachments({
     start: props.value.length,
     end: props.value.length,
   });
+  const pendingVoiceSelection = useRef<{
+    text: string;
+    selection: { start: number; end: number };
+  } | null>(null);
+  const lastVoiceText = useRef<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sync option clears and completed dictation into the uncontrolled native input
   useEffect(() => {
     if (props.value === nativeText.current) return;
     nativeText.current = props.value;
     setSeed((current) => ({ text: props.value, revision: current.revision + 1 }));
-    setSelection({ start: props.value.length, end: props.value.length });
+    const committed = pendingVoiceSelection.current;
+    pendingVoiceSelection.current = null;
+    setSelection(
+      committed && committed.text === props.value
+        ? committed.selection
+        : { start: props.value.length, end: props.value.length },
+    );
   }, [props.value]);
   const label = props.question.header || props.question.question;
   const voice = useVoiceInputController({
@@ -115,8 +126,24 @@ export function QuestionAttachments({
           )
         : null,
     selection,
-    onChangeDraftMessage: props.onChangeText,
-    onChangeSelection: setSelection,
+    onChangeDraftMessage: (text) => {
+      const wrote =
+        selectedThread !== null &&
+        writeQuestionAnswer(
+          selectedThread.environmentId,
+          selectedThread.id,
+          props.requestId,
+          props.question.id,
+          text,
+        );
+      lastVoiceText.current = wrote ? text : null;
+    },
+    onChangeSelection: (nextSelection) => {
+      if (lastVoiceText.current !== null) {
+        pendingVoiceSelection.current = { text: lastVoiceText.current, selection: nextSelection };
+      }
+      setSelection(nextSelection);
+    },
   });
   const append = (
     key: string,

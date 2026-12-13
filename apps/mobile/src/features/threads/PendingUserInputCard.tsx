@@ -65,6 +65,7 @@ export interface PendingUserInputCardProps {
   readonly drafts: Record<string, PendingUserInputDraftAnswer>;
   readonly answers: Record<string, string | ReadonlyArray<string>> | null;
   readonly respondingUserInputId: RuntimeRequestId | null;
+  readonly respondingUserInputAction?: "submit" | "dismiss" | null;
   readonly onSelectOption: (
     requestId: RuntimeRequestId,
     question: ThreadUserInputQuestion,
@@ -75,8 +76,8 @@ export interface PendingUserInputCardProps {
     questionId: string,
     customAnswer: string,
   ) => void;
-  readonly onSubmit: () => Promise<unknown>;
-  readonly onDismiss: () => Promise<unknown>;
+  readonly onSubmit: (requestId?: RuntimeRequestId) => Promise<unknown>;
+  readonly onDismiss: (requestId?: RuntimeRequestId) => Promise<unknown>;
 }
 
 function proseDirectionStyle(text: string, setDirection: TextDirection | undefined) {
@@ -460,15 +461,17 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
           fullWidth
           tone={props.answers ? "primary" : "secondary"}
           disabled={!props.canOperateThread || responseDisabled || props.answers === null}
-          onPress={() => void props.onSubmit()}
+          loading={isResponding && props.respondingUserInputAction !== "dismiss"}
+          onPress={() => void props.onSubmit(props.pendingUserInput.requestId)}
         />
       )}
       {props.pendingUserInput.dismissible ? (
         <Button
           label={gt`Dismiss without answering`}
           tone="text"
-          disabled={isResponding || dictating}
-          onPress={() => void props.onDismiss()}
+          disabled={!props.canOperateThread || isResponding || dictating}
+          loading={isResponding && props.respondingUserInputAction === "dismiss"}
+          onPress={() => void props.onDismiss(props.pendingUserInput.requestId)}
         />
       ) : null}
       {!props.canOperateThread ? (

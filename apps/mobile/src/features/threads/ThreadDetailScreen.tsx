@@ -322,6 +322,7 @@ export interface ThreadDetailScreenProps {
   readonly activePendingUserInputDrafts: Record<string, PendingUserInputDraftAnswer>;
   readonly activePendingUserInputAnswers: Record<string, string | ReadonlyArray<string>> | null;
   readonly respondingUserInputId: RuntimeRequestId | null;
+  readonly respondingUserInputAction?: "submit" | "dismiss" | null;
   readonly connectionStateLabel: EnvironmentConnectionPhase;
   readonly historyControls?: ThreadFeedHistoryControls;
   readonly activeThreadBusy: boolean;
@@ -380,8 +381,8 @@ export interface ThreadDetailScreenProps {
     questionId: string,
     customAnswer: string,
   ) => void;
-  readonly onSubmitUserInput: () => Promise<unknown>;
-  readonly onDismissUserInput: () => Promise<unknown>;
+  readonly onSubmitUserInput: (requestId?: RuntimeRequestId) => Promise<unknown>;
+  readonly onDismissUserInput: (requestId?: RuntimeRequestId) => Promise<unknown>;
   readonly showContent?: boolean;
 }
 
@@ -2118,6 +2119,7 @@ function ThreadDetailBody(
                         ) : null}
                         {props.activePendingUserInput ? (
                           <PendingUserInputCard
+                            key={props.activePendingUserInput.requestId}
                             environmentId={props.environmentId}
                             threadId={props.selectedThread.id}
                             workspaceRoot={props.threadCwd}
@@ -2138,6 +2140,7 @@ function ThreadDetailBody(
                             drafts={props.activePendingUserInputDrafts}
                             answers={props.activePendingUserInputAnswers}
                             respondingUserInputId={props.respondingUserInputId}
+                            respondingUserInputAction={props.respondingUserInputAction}
                             onSelectOption={props.onSelectUserInputOption}
                             onChangeCustomAnswer={props.onChangeUserInputCustomAnswer}
                             onSubmit={props.onSubmitUserInput}
