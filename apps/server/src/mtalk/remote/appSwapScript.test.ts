@@ -699,6 +699,7 @@ exit 1
       mode: 0o755,
     });
     NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "osascript"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", {
       mode: 0o755,
     });
@@ -827,6 +828,7 @@ it("preserves the backup and reports post-install failure on SIGTERM right after
       mode: 0o755,
     });
     NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "osascript"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(
       NodePath.join(bin, "mv"),
       '#!/bin/sh\n/bin/mv "$@"\nrc=$?\ncase "$1" in */.mtalk-update.*/staged) kill -TERM "$SWAP_PID"; /bin/sleep 0.1 ;; esac\nexit $rc\n',
@@ -910,6 +912,7 @@ exit 1
       mode: 0o755,
     });
     NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "osascript"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(NodePath.join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     const appPath = NodePath.join(root, "Applications", "mTalk.app");
@@ -1032,6 +1035,7 @@ echo "$c" >"${openCountFile}"
       mode: 0o755,
     });
     NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "osascript"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(NodePath.join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     const result = NodeChildProcess.spawnSync(
@@ -1139,6 +1143,7 @@ echo "$c" >"${openCountFile}"
         mode: 0o755,
       });
       NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      NodeFS.writeFileSync(NodePath.join(bin, "osascript"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
       NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", {
         mode: 0o755,
       });
@@ -1254,6 +1259,7 @@ echo "$c" >"${openCountFile}"
       mode: 0o755,
     });
     NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "osascript"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     NodeFS.writeFileSync(NodePath.join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
     const result = NodeChildProcess.spawnSync(
