@@ -117,8 +117,9 @@ mtalk_expected_label() {
   fi
 }
 mtalk_launchctl_apps() {
-  # Match only production com.markwai.mtalk.<app_ino>.<exec_ino> (never com.markwai.mtalk.dev.*).
-  launchctl list 2>/dev/null | awk '$3 ~ /^application\.com\.markwai\.mtalk\.[0-9]+\.[0-9]+$/ && $1 ~ /^[1-9][0-9]*$/ { print $1, $3 }'
+  # Match production com.markwai.mtalk.<app_ino>.<exec_ino>[.<open -n uuid>] (never com.markwai.mtalk.dev.*)
+  # and normalize away the optional open -n instance UUID suffix.
+  launchctl list 2>/dev/null | awk '$1 ~ /^[1-9][0-9]*$/ && $3 ~ /^application\.com\.markwai\.mtalk\.[0-9]+\.[0-9]+(\.[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+)?$/ { split($3, p, "."); print $1, p[1] "." p[2] "." p[3] "." p[4] "." p[5] "." p[6] }'
 }
 mtalk_pid_label() {
   mtalk_launchctl_apps | awk -v p="$1" '$1 == p { print $2; exit }'

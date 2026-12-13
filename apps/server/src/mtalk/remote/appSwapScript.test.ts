@@ -114,7 +114,12 @@ if [ "$count" -gt "$STUB_OPEN_NOOP_COUNT" ]; then
       app_ino="$(stat -c '%i' "$target")"
       exec_ino="$(stat -c '%i' "$target/Contents/MacOS/mTalk")"
     fi
-    printf '%s\t0\tapplication.com.markwai.mtalk.%s.%s\n' "$launched" "$app_ino" "$exec_ino" >>"$STUB_LAUNCHCTL_LIST_FILE"
+    if [ "$1" = "-n" ]; then
+      # macOS LaunchServices appends a .<UUID> instance suffix when launching via open -n.
+      printf '%s\t0\tapplication.com.markwai.mtalk.%s.%s.DAC15EEA-75E2-4F52-968E-090A4908C103\n' "$launched" "$app_ino" "$exec_ino" >>"$STUB_LAUNCHCTL_LIST_FILE"
+    else
+      printf '%s\t0\tapplication.com.markwai.mtalk.%s.%s\n' "$launched" "$app_ino" "$exec_ino" >>"$STUB_LAUNCHCTL_LIST_FILE"
+    fi
   fi
 fi
 exit 0`,
