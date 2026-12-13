@@ -804,6 +804,9 @@ mtalk_reopen() {
   attempt=1
   while [ "$attempt" -le 4 ]; do
     stale_ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+    if [ -n "$stale_ls_pid" ] && [ "$stale_ls_pid" != 0 ] && kill -0 "$stale_ls_pid" 2>/dev/null; then
+      mtalk_record_unverified_pid "$stale_ls_pid"
+    fi
     use_new_instance=0
     if [ "$attempt" -ge 2 ]; then
       use_new_instance=1
