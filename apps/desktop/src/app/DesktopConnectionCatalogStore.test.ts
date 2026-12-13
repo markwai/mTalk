@@ -3,11 +3,13 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { ConnectionCatalogDocument } from "@t3tools/client-runtime/platform";
 import { EnvironmentId, type PersistedSavedEnvironmentRecord } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -322,5 +324,39 @@ describe("DesktopConnectionCatalogStore", () => {
         assert.isNotEmpty(yield* savedFilesHolding(environment.stateDir, original));
       }),
     ),
+  );
+
+  it.effect("logs a diagnostic warning when safe storage is unavailable", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const baseDir = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-desktop-connection-catalog-test-",
+      });
+      const warnings: Array<unknown> = [];
+      const captureLogger = Logger.make(({ logLevel, message }) => {
+        if (logLevel === "Warn") warnings.push(message);
+      });
+      const missingExecPath = `${baseDir}/missing/mTalk.app/Contents/MacOS/mTalk`;
+
+      yield* Effect.gen(function* () {
+        const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore;
+        assert.deepStrictEqual(yield* store.get, Option.none());
+        assert.deepStrictEqual(yield* store.get, Option.none());
+        assert.equal(warnings.length, 1);
+
+        assert.isFalse(yield* store.set(emptyCatalog));
+        assert.equal(warnings.length, 2);
+      }).pipe(
+        Effect.provide(
+          layerFor(baseDir, false).pipe(
+            Layer.provide(Layer.succeed(HostProcess.ExecutablePath, missingExecPath)),
+            Layer.merge(Logger.layer([captureLogger])),
+          ),
+        ),
+      );
+
+      assert.include(JSON.stringify(warnings[0]), "Desktop secure storage is unavailable");
+      assert.include(JSON.stringify(warnings[1]), '"execPathExists":false');
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

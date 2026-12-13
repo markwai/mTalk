@@ -51,6 +51,9 @@ DESKTOP_VISIBLE=1
 STAGE_DIR=""
 OLD_APP=""
 GUI_PID=""
+LOCK_DIR=""
+LOCK_OWNED=0
+EXPECTED_LABEL=""
 mtalk_log() {
   printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
 }
@@ -64,16 +67,180 @@ mtalk_refresh_ls() {
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$1" >/dev/null 2>&1 || true
   fi
 }
+mtalk_inode() {
+  if [ "$(uname -s)" = Darwin ]; then
+    stat -f '%i' "$1" 2>/dev/null || true
+  else
+    stat -c '%i' "$1" 2>/dev/null || true
+  fi
+}
+mtalk_expected_label() {
+  app_ino="$(mtalk_inode "$1")"
+  exec_ino="$(mtalk_inode "$1/Contents/MacOS/mTalk")"
+  if [ -n "$app_ino" ] && [ -n "$exec_ino" ]; then
+    printf 'application.com.markwai.mtalk.%s.%s' "$app_ino" "$exec_ino"
+  fi
+}
+mtalk_launchctl_apps() {
+  launchctl list 2>/dev/null | awk '$3 ~ /^application\.com\.markwai\.mtalk\./ && $1 ~ /^[1-9][0-9]*$/ { print $1, $3 }'
+}
+mtalk_pid_label() {
+  mtalk_launchctl_apps | awk -v p="$1" '$1 == p { print $2; exit }'
+}
+mtalk_pid_for_label() {
+  [ -n "${1:-}" ] || return 0
+  mtalk_launchctl_apps | awk -v l="$1" '$2 == l { print $1; exit }'
+}
+mtalk_live_gui_pids() {
+  {
+    ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+    if [ -n "$ls_pid" ] && [ "$ls_pid" != 0 ] && kill -0 "$ls_pid" 2>/dev/null; then
+      printf '%s\n' "$ls_pid"
+    fi
+    mtalk_launchctl_apps | awk '{ print $1 }' | while read -r lc_pid; do
+      if [ -n "$lc_pid" ] && kill -0 "$lc_pid" 2>/dev/null; then
+        printf '%s\n' "$lc_pid"
+      fi
+    done
+  } | sort -u
+}
+mtalk_quit_pid() {
+  target_pid="${1:-}"
+  direct_term="${2:-0}"
+  if [ -z "$target_pid" ] || [ "$target_pid" = 0 ] || ! kill -0 "$target_pid" 2>/dev/null; then
+    return 0
+  fi
+  WAS_RUNNING=1
+  GUI_PID="$target_pid"
+  # Ignore SIGHUP once quitting mTalk so CLI swaps inside an mTalk terminal survive PTY close.
+  trap '' HUP
+  mtalk_log "==> Quitting mTalk (pid $target_pid)..."
+  if [ "$direct_term" -eq 1 ]; then
+    kill -TERM "$target_pid" 2>/dev/null || true
+  else
+    osascript -e 'ignoring application responses' -e 'tell application id "com.markwai.mtalk" to quit' -e 'end ignoring' >/dev/null 2>&1 || true
+  fi
+  i=0
+  while kill -0 "$target_pid" 2>/dev/null && [ "$i" -lt 80 ]; do
+    if [ "$direct_term" -eq 0 ] && [ "$i" -eq 20 ]; then
+      kill -TERM "$target_pid" 2>/dev/null || true
+    fi
+    sleep 0.25
+    i=$((i + 1))
+  done
+  if kill -0 "$target_pid" 2>/dev/null; then
+    mtalk_log "==> mTalk (pid $target_pid) still running after 20s; sending SIGKILL..."
+    kill -KILL "$target_pid" 2>/dev/null || true
+    k=0
+    while kill -0 "$target_pid" 2>/dev/null && [ "$k" -lt 12 ]; do
+      sleep 0.25
+      k=$((k + 1))
+    done
+  fi
+  if kill -0 "$target_pid" 2>/dev/null; then
+    mtalk_log "mTalk (pid $target_pid) refused to exit." >&2
+    return 1
+  fi
+}
+mtalk_quit_all_live() {
+  [ "$DESKTOP_VISIBLE" -eq 1 ] || return 0
+  round=0
+  while [ "$round" -lt 4 ]; do
+    live_pids="$(mtalk_live_gui_pids)"
+    if [ -z "$live_pids" ]; then
+      return 0
+    fi
+    for live_pid in $live_pids; do
+      mtalk_quit_pid "$live_pid" 0
+    done
+    round=$((round + 1))
+  done
+  remaining="$(mtalk_live_gui_pids)"
+  if [ -n "$remaining" ]; then
+    mtalk_log "mTalk is still running (pid $remaining); refusing to replace $APP_PATH while active." >&2
+    return 1
+  fi
+}
+mtalk_quit_stale_instances() {
+  expected_label="${1:-}"
+  [ "$DESKTOP_VISIBLE" -eq 1 ] && [ -n "$expected_label" ] || return 0
+  stale_pids="$(mtalk_launchctl_apps | awk -v e="$expected_label" '$2 != e { print $1 }' | sort -u)"
+  for stale_pid in $stale_pids; do
+    if kill -0 "$stale_pid" 2>/dev/null; then
+      mtalk_log "==> Stopping mTalk (pid $stale_pid) still running previous bundle..."
+      mtalk_quit_pid "$stale_pid" 1
+    fi
+  done
+}
+mtalk_acquire_lock() {
+  LOCK_DIR="$(dirname "$APP_PATH")/.mtalk-app-swap.lock"
+  lock_attempt=0
+  while [ "$lock_attempt" -lt 2 ]; do
+    if mkdir "$LOCK_DIR" 2>/dev/null; then
+      LOCK_OWNED=1
+      printf '%s\n' "$$" >"$LOCK_DIR/pid"
+      return 0
+    fi
+    holder=""
+    w=0
+    while [ "$w" -lt 4 ]; do
+      if [ -f "$LOCK_DIR/pid" ]; then
+        holder="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
+        [ -n "$holder" ] && break
+      fi
+      sleep 0.25
+      w=$((w + 1))
+    done
+    case "$holder" in
+      ''|*[!0-9]*)
+        if [ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +1 2>/dev/null || true)" ]; then
+          mtalk_log "==> Clearing stale update lock ($LOCK_DIR)."
+          rm -rf "$LOCK_DIR" 2>/dev/null || true
+        else
+          mtalk_log "Another mTalk update is already in progress ($LOCK_DIR)." >&2
+          return 1
+        fi
+        ;;
+      *)
+        if kill -0 "$holder" 2>/dev/null; then
+          mtalk_log "Another mTalk update is already in progress (pid $holder)." >&2
+          return 1
+        fi
+        mtalk_log "==> Clearing stale update lock from exited pid $holder."
+        rm -rf "$LOCK_DIR" 2>/dev/null || true
+        ;;
+    esac
+    lock_attempt=$((lock_attempt + 1))
+  done
+  mtalk_log "Could not acquire update lock ($LOCK_DIR)." >&2
+  return 1
+}
 mtalk_reopen() {
   old_pid="${1:-}"
+  expected_label="${2:-}"
   if [ "$DESKTOP_VISIBLE" -eq 0 ]; then
     mtalk_log "==> Launching mTalk (desktop session not visible; skipping pid check)..."
     env -u ELECTRON_RUN_AS_NODE open "$APP_PATH"
     return $?
   fi
+  if [ -n "$expected_label" ]; then
+    ready_pid="$(mtalk_pid_for_label "$expected_label")"
+    if [ -n "$ready_pid" ] && kill -0 "$ready_pid" 2>/dev/null; then
+      mtalk_log "==> mTalk already running on new bundle (pid $ready_pid)."
+      return 0
+    fi
+  fi
   attempt=1
   while [ "$attempt" -le 4 ]; do
-    if [ "$attempt" -eq 4 ]; then
+    stale_ls_pid="$(mtalk_gui_pid com.markwai.mtalk)"
+    use_new_instance=0
+    if [ "$attempt" -ge 2 ]; then
+      use_new_instance=1
+    elif [ -n "$stale_ls_pid" ] && [ "$stale_ls_pid" != 0 ] && ! kill -0 "$stale_ls_pid" 2>/dev/null; then
+      # LaunchServices still lists the dead coalition pid; plain open can no-op until it clears.
+      use_new_instance=1
+    fi
+    if [ "$use_new_instance" -eq 1 ]; then
       mtalk_log "==> Launching mTalk (attempt $attempt/4 with open -n)..."
       env -u ELECTRON_RUN_AS_NODE open -n "$APP_PATH" || true
     else
@@ -82,16 +249,36 @@ mtalk_reopen() {
     fi
     j=0
     new_pid=""
+    stale_restarted=0
     while [ "$j" -lt 20 ]; do
+      if [ -n "$expected_label" ]; then
+        label_pid="$(mtalk_pid_for_label "$expected_label")"
+        if [ -n "$label_pid" ] && kill -0 "$label_pid" 2>/dev/null; then
+          mtalk_log "==> mTalk relaunched (pid $label_pid)."
+          return 0
+        fi
+      fi
       new_pid="$(mtalk_gui_pid com.markwai.mtalk)"
       if [ -n "$new_pid" ] && [ "$new_pid" != 0 ] && [ "$new_pid" != "$old_pid" ] && kill -0 "$new_pid" 2>/dev/null; then
+        if [ -n "$expected_label" ]; then
+          actual_label="$(mtalk_pid_label "$new_pid")"
+          if [ -n "$actual_label" ] && [ "$actual_label" != "$expected_label" ]; then
+            mtalk_log "==> mTalk (pid $new_pid) launched with stale bundle ($actual_label != $expected_label); restarting..."
+            mtalk_quit_pid "$new_pid" 1 || true
+            old_pid="$new_pid"
+            stale_restarted=1
+            break
+          fi
+        fi
         mtalk_log "==> mTalk relaunched (pid $new_pid)."
         return 0
       fi
       sleep 0.25
       j=$((j + 1))
     done
-    mtalk_log "==> mTalk did not register a new pid after attempt $attempt (lsappinfo pid=${new_pid:-none})."
+    if [ "$stale_restarted" -eq 0 ]; then
+      mtalk_log "==> mTalk did not register a new pid after attempt $attempt (lsappinfo pid=${new_pid:-none})."
+    fi
     attempt=$((attempt + 1))
   done
   return 1
@@ -118,9 +305,10 @@ mtalk_swap_cleanup() {
     # Reopen only what this script quit; a refusal before that leaves things as they were.
     if [ -d "$APP_PATH" ] && [ "$WAS_RUNNING" -eq 1 ]; then
       mtalk_refresh_ls "$APP_PATH"
-      mtalk_reopen "$GUI_PID" || true
+      mtalk_reopen "$GUI_PID" "$(mtalk_expected_label "$APP_PATH")" || true
     fi
   fi
+  if [ "$LOCK_OWNED" -eq 1 ] && [ -n "$LOCK_DIR" ]; then rm -rf "$LOCK_DIR" || true; fi
   exit "$result"
 }
 trap mtalk_swap_cleanup EXIT
@@ -133,6 +321,7 @@ if [ -z "$(mtalk_gui_pid com.apple.dock)" ]; then
   fi
   DESKTOP_VISIBLE=0
 fi
+mtalk_acquire_lock
 STAGE_DIR="$(mktemp -d "$(dirname "$APP_PATH")/.mtalk-update.XXXXXX")"
 # Avoid .app names inside /Applications so LaunchServices never registers transient copies.
 STAGED_APP="$STAGE_DIR/staged"
@@ -140,38 +329,14 @@ OLD_APP="$STAGE_DIR/previous"
 # Copy and clear quarantine before interrupting the running app.
 ditto "$SOURCE_APP" "$STAGED_APP"
 xattr -cr "$STAGED_APP"
-GUI_PID="$(mtalk_gui_pid com.markwai.mtalk)"
-if [ -n "$GUI_PID" ] && [ "$GUI_PID" != 0 ]; then
-  WAS_RUNNING=1
-  mtalk_log "==> Quitting mTalk (pid $GUI_PID)..."
-  osascript -e 'ignoring application responses' -e 'tell application id "com.markwai.mtalk" to quit' -e 'end ignoring' >/dev/null 2>&1 || true
-  i=0
-  while kill -0 "$GUI_PID" 2>/dev/null && [ "$i" -lt 80 ]; do
-    sleep 0.25
-    i=$((i + 1))
-  done
-  if kill -0 "$GUI_PID" 2>/dev/null; then
-    mtalk_log "==> mTalk (pid $GUI_PID) still running after 20s; sending SIGKILL..."
-    kill -KILL "$GUI_PID" 2>/dev/null || true
-    k=0
-    while kill -0 "$GUI_PID" 2>/dev/null && [ "$k" -lt 12 ]; do
-      sleep 0.25
-      k=$((k + 1))
-    done
-  fi
-  ls_i=0
-  while [ "$(mtalk_gui_pid com.markwai.mtalk)" = "$GUI_PID" ] && [ "$ls_i" -lt 40 ]; do
-    sleep 0.25
-    ls_i=$((ls_i + 1))
-  done
-  if [ "$(mtalk_gui_pid com.markwai.mtalk)" = "$GUI_PID" ]; then
-    mtalk_log "==> LaunchServices still listed pid $GUI_PID after 10s; continuing."
-  fi
-fi
+mtalk_quit_all_live
 mtalk_log "==> Installing $APP_PATH..."
 if [ -e "$APP_PATH" ]; then mv "$APP_PATH" "$OLD_APP"; fi
 mv "$STAGED_APP" "$APP_PATH"
 INSTALLED=1
+EXPECTED_LABEL="$(mtalk_expected_label "$APP_PATH")"
+# If mTalk launched (e.g. via Dock) right before mv, stop any stale-inode instance before deleting OLD_APP.
+mtalk_quit_stale_instances "$EXPECTED_LABEL"
 rm -rf "$OLD_APP" || true
 rm -rf "$STAGE_DIR" || true
 STAGE_DIR=""
@@ -189,7 +354,7 @@ if launchctl print "$SERVICE" >/dev/null 2>&1; then
 fi
 REOPEN_FAILED=0
 if [ "$REOPEN" = always ] || { [ "$REOPEN" = if-running ] && [ "$WAS_RUNNING" -eq 1 ]; }; then
-  if ! mtalk_reopen "$GUI_PID"; then
+  if ! mtalk_reopen "$GUI_PID" "$EXPECTED_LABEL"; then
     mtalk_log "Couldn't reopen mTalk; open it from Applications." >&2
     REOPEN_FAILED=1
   fi

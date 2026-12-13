@@ -14,6 +14,7 @@ import {
   type ConnectionCatalogDocument as RuntimeConnectionCatalogDocumentType,
 } from "@t3tools/client-runtime/platform";
 import type { PersistedSavedEnvironmentRecord } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -378,17 +379,45 @@ export const make = Effect.gen(function* () {
   const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
   const random = yield* SecureRandom.SecureRandom;
   const savedEnvironments = yield* DesktopSavedEnvironments.DesktopSavedEnvironments;
+  const hostExecPath = yield* Effect.serviceOption(HostProcess.ExecutablePath);
+  const execPath = Option.getOrElse(hostExecPath, () => process.execPath);
   const catalogPath = path.join(environment.stateDir, "connection-catalog.json");
-  const encryptionAvailable = safeStorage.isEncryptionAvailable.pipe(
-    Effect.mapError(
-      (cause) =>
-        new DesktopConnectionCatalogStoreProtectionError({
-          operation: "check-encryption-availability",
+  let loggedEncryptionUnavailable = false;
+  const checkEncryptionAvailable = Effect.fn(
+    "desktop.connectionCatalogStore.checkEncryptionAvailable",
+  )(function* (operation: "get" | "set" | "migrate") {
+    const available = yield* safeStorage.isEncryptionAvailable.pipe(
+      Effect.mapError(
+        (cause) =>
+          new DesktopConnectionCatalogStoreProtectionError({
+            operation: "check-encryption-availability",
+            catalogPath,
+            cause,
+          }),
+      ),
+    );
+    if (available) {
+      loggedEncryptionUnavailable = false;
+      return true;
+    }
+    if (!loggedEncryptionUnavailable || operation === "set") {
+      loggedEncryptionUnavailable = true;
+      const execPathExists = yield* fileSystem
+        .exists(execPath)
+        .pipe(Effect.orElseSucceed(() => false));
+      yield* Effect.logWarning(
+        "Desktop secure storage is unavailable; cannot access the encrypted connection catalog. If mTalk was updated on disk while running, quit and reopen mTalk.",
+        {
+          operation,
           catalogPath,
-          cause,
-        }),
-    ),
-  );
+          platform: environment.platform,
+          execPath,
+          execPathExists,
+        },
+      );
+    }
+    return false;
+  });
 
   // An unreadable catalog may still hold another build's saved environments and credentials.
   const keepUnreadableCatalogFile = Effect.gen(function* () {
@@ -518,7 +547,7 @@ export const make = Effect.gen(function* () {
   );
 
   const migrateLegacyCatalog = Effect.gen(function* () {
-    if (!(yield* encryptionAvailable)) {
+    if (!(yield* checkEncryptionAvailable("migrate"))) {
       return Option.none<string>();
     }
     const records = yield* savedEnvironments.getRegistry.pipe(
@@ -564,13 +593,13 @@ export const make = Effect.gen(function* () {
       if (Option.isNone(document)) {
         return yield* migrateLegacyCatalog;
       }
-      if (!(yield* encryptionAvailable)) {
+      if (!(yield* checkEncryptionAvailable("get"))) {
         return Option.none<string>();
       }
       return yield* decryptDocument(document.value);
     }).pipe(Effect.withSpan("desktop.connectionCatalogStore.get")),
     set: Effect.fn("desktop.connectionCatalogStore.set")(function* (catalog) {
-      if (!(yield* encryptionAvailable)) {
+      if (!(yield* checkEncryptionAvailable("set"))) {
         return false;
       }
       yield* keepUnreadableCatalog;

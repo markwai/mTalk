@@ -25,6 +25,13 @@ case "$*" in
         exit 0
       fi
     fi
+    if [ -f "$STUB_REAPPEAR_PID_FILE" ]; then
+      re_pid="$(cat "$STUB_REAPPEAR_PID_FILE")"
+      if [ -n "$re_pid" ] && kill -0 "$re_pid" 2>/dev/null; then
+        echo ' pid = '"$re_pid"' !cgsConnection'
+        exit 0
+      fi
+    fi
     if [ -n "$STUB_GUI_PID" ]; then
       if kill -0 "$STUB_GUI_PID" 2>/dev/null; then
         echo ' pid = '"$STUB_GUI_PID"' !cgsConnection'
@@ -42,9 +49,36 @@ case "$*" in
 esac
 exit 0`,
   osascript: `echo osascript >>"$STUB_LOG"
-if [ "$STUB_IGNORE_QUIT" != 1 ] && [ -n "$STUB_GUI_PID" ]; then kill "$STUB_GUI_PID" 2>/dev/null || true; fi
+if [ "$STUB_SEND_HUP" = 1 ]; then
+  kill -HUP "$PPID" 2>/dev/null || true
+fi
+if [ "$STUB_IGNORE_QUIT" != 1 ]; then
+  if [ -n "$STUB_GUI_PID" ] && kill -0 "$STUB_GUI_PID" 2>/dev/null; then
+    kill "$STUB_GUI_PID" 2>/dev/null || true
+    if [ "$STUB_DOCK_CLICK_ON_QUIT" = 1 ] && [ ! -f "$STUB_REAPPEAR_PID_FILE" ]; then
+      /bin/sleep 60 >/dev/null 2>&1 &
+      echo $! >"$STUB_REAPPEAR_PID_FILE"
+      echo dock-reopened >>"$STUB_LOG"
+    fi
+  elif [ -f "$STUB_REAPPEAR_PID_FILE" ]; then
+    re_pid="$(cat "$STUB_REAPPEAR_PID_FILE")"
+    if [ -n "$re_pid" ] && kill -0 "$re_pid" 2>/dev/null; then
+      kill "$re_pid" 2>/dev/null || true
+    fi
+  fi
+fi
 exit 0`,
-  launchctl: `echo "launchctl $1" >>"$STUB_LOG"; [ "$1" = print ] && exit "$STUB_SERVICE_PRINT"; exit 0`,
+  launchctl: `if [ "$1" = list ]; then
+  if [ -f "$STUB_LAUNCHCTL_LIST_FILE" ]; then
+    while read -r pid status label; do
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        printf '%s\t%s\t%s\n' "$pid" "$status" "$label"
+      fi
+    done <"$STUB_LAUNCHCTL_LIST_FILE"
+  fi
+  exit 0
+fi
+echo "launchctl $1" >>"$STUB_LOG"; [ "$1" = print ] && exit "$STUB_SERVICE_PRINT"; exit 0`,
   lsregister: `echo "lsregister $1" >>"$STUB_LOG"
 case "$(ls -A "$(dirname "$2")" 2>/dev/null || true)" in
   *.mtalk-update.*) echo "stage-still-present" >>"$STUB_LOG" ;;
@@ -52,13 +86,28 @@ esac
 if [ -n "$STUB_TMP_DIR" ] && [ -e "$STUB_TMP_DIR" ]; then echo "tmp-still-present" >>"$STUB_LOG"; fi
 exit 0`,
   open: `if [ "$1" = "-a" ] || [ "$2" = "-a" ]; then echo "open -a" >>"$STUB_LOG"; elif [ "$1" = "-n" ]; then echo "open -n" >>"$STUB_LOG"; else echo open >>"$STUB_LOG"; fi
+target="$1"
+[ "$1" = "-n" ] && target="$2"
 count=0
 if [ -f "$STUB_OPEN_COUNT_FILE" ]; then count="$(cat "$STUB_OPEN_COUNT_FILE")"; fi
 count=$((count + 1))
 echo "$count" >"$STUB_OPEN_COUNT_FILE"
 if [ "$count" -gt "$STUB_OPEN_NOOP_COUNT" ]; then
   /bin/sleep 60 >/dev/null 2>&1 &
-  echo $! >"$STUB_NEW_PID_FILE"
+  launched=$!
+  echo "$launched" >"$STUB_NEW_PID_FILE"
+  if [ "$STUB_STALE_OPEN_ONCE" = 1 ] && [ "$count" -eq 1 ]; then
+    printf '%s\t0\tapplication.com.markwai.mtalk.1.2\n' "$launched" >>"$STUB_LAUNCHCTL_LIST_FILE"
+  elif [ -f "$target/Contents/MacOS/mTalk" ]; then
+    if [ "$(uname -s)" = Darwin ]; then
+      app_ino="$(stat -f '%i' "$target")"
+      exec_ino="$(stat -f '%i' "$target/Contents/MacOS/mTalk")"
+    else
+      app_ino="$(stat -c '%i' "$target")"
+      exec_ino="$(stat -c '%i' "$target/Contents/MacOS/mTalk")"
+    fi
+    printf '%s\t0\tapplication.com.markwai.mtalk.%s.%s\n' "$launched" "$app_ino" "$exec_ino" >>"$STUB_LAUNCHCTL_LIST_FILE"
+  fi
 fi
 exit 0`,
   xattr: "exit 0",
@@ -67,10 +116,27 @@ cp -R "$1" "$2"`,
   // Fails moving the new bundle into place, and optionally fails the rollback too.
   mv: `case "$1" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
 case "$2" in */.mtalk-update.*/*.app) echo "transient-app-bundle" >>"$STUB_LOG" ;; esac
-case "$1" in */.mtalk-update.*/staged) [ "$STUB_FAIL_INSTALL" = 1 ] && exit 1 ;; esac
+case "$1" in */.mtalk-update.*/staged)
+  [ "$STUB_FAIL_INSTALL" = 1 ] && exit 1
+  if [ "$STUB_SPAWN_STALE_ON_INSTALL" = 1 ]; then
+    /bin/sleep 60 >/dev/null 2>&1 &
+    stale_pid=$!
+    echo "$stale_pid" >"$STUB_STALE_PID_FILE"
+    printf '%s\t0\tapplication.com.markwai.mtalk.1.2\n' "$stale_pid" >>"$STUB_LAUNCHCTL_LIST_FILE"
+    echo stale-spawned-on-install >>"$STUB_LOG"
+  fi
+  ;;
+esac
 case "$1" in */.mtalk-update.*/previous) [ "$STUB_FAIL_ROLLBACK" = 1 ] && exit 1 ;; esac
 exec /bin/mv "$@"`,
 };
+
+function spawnOrphanSleep(ignoreTerm = false): string {
+  const cmd = ignoreTerm
+    ? "trap '' TERM; /bin/sleep 60 >/dev/null 2>&1 & echo $!"
+    : "/bin/sleep 60 >/dev/null 2>&1 & echo $!";
+  return NodeChildProcess.execFileSync("/bin/sh", ["-c", cmd], { encoding: "utf8" }).trim();
+}
 
 function runSwap(options: {
   readonly running: boolean;
@@ -82,11 +148,21 @@ function runSwap(options: {
   readonly ignoreQuit?: boolean;
   readonly lsLagPolls?: number;
   readonly openNoopCount?: number;
+  readonly dockClickOnQuit?: boolean;
+  readonly sendHupOnQuit?: boolean;
+  readonly withExecutable?: boolean;
+  readonly stalePostSwapInstance?: boolean;
+  readonly staleOpenOnce?: boolean;
+  readonly existingLockHolder?: "live" | "dead";
 }) {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-test-"));
   const newPidFile = NodePath.join(root, "new-gui.pid");
+  const reappearPidFile = NodePath.join(root, "reappear-gui.pid");
+  const stalePidFile = NodePath.join(root, "stale-gui.pid");
+  const launchctlListFile = NodePath.join(root, "launchctl-list.txt");
   const openCountFile = NodePath.join(root, "open-count");
   const lsLagFile = NodePath.join(root, "ls-lag");
+  const extraPids: Array<string> = [];
   let guiPid = "";
   try {
     const bin = NodePath.join(root, "bin");
@@ -100,25 +176,28 @@ function runSwap(options: {
     const sourceApp = NodePath.join(root, "download", "mTalk.app");
     NodeFS.mkdirSync(sourceApp, { recursive: true });
     NodeFS.writeFileSync(NodePath.join(sourceApp, "version"), "new");
-    // Orphaned, so the shell reaps it once killed and `kill -0` sees it gone.
-    guiPid = options.running
-      ? NodeChildProcess.execFileSync(
-          "/bin/sh",
-          ["-c", "trap '' TERM; /bin/sleep 60 >/dev/null 2>&1 & echo $!"],
-          { encoding: "utf8" },
-        ).trim()
-      : "";
-    if (options.running && !options.ignoreQuit) {
-      // Keep default SIGTERM behavior when osascript should quit it normally.
-      try {
-        process.kill(Number(guiPid), "SIGKILL");
-      } catch {}
-      guiPid = NodeChildProcess.execFileSync(
-        "/bin/sh",
-        ["-c", "/bin/sleep 60 >/dev/null 2>&1 & echo $!"],
-        { encoding: "utf8" },
-      ).trim();
+    if (options.withExecutable || options.stalePostSwapInstance || options.staleOpenOnce) {
+      for (const dir of [appPath, sourceApp]) {
+        NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
+        NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+          mode: 0o755,
+        });
+      }
     }
+    NodeFS.writeFileSync(launchctlListFile, "");
+    if (options.existingLockHolder) {
+      const lockDir = NodePath.join(NodePath.dirname(appPath), ".mtalk-app-swap.lock");
+      NodeFS.mkdirSync(lockDir, { recursive: true });
+      if (options.existingLockHolder === "live") {
+        const holderPid = spawnOrphanSleep(false);
+        extraPids.push(holderPid);
+        NodeFS.writeFileSync(NodePath.join(lockDir, "pid"), `${holderPid}\n`);
+      } else {
+        NodeFS.writeFileSync(NodePath.join(lockDir, "pid"), "999999\n");
+      }
+    }
+    // Orphaned, so the shell reaps it once killed and `kill -0` sees it gone.
+    guiPid = options.running ? spawnOrphanSleep(Boolean(options.ignoreQuit)) : "";
     if (options.lsLagPolls) NodeFS.writeFileSync(lsLagFile, String(options.lsLagPolls));
     const log = NodePath.join(root, "calls.log");
     NodeFS.writeFileSync(log, "");
@@ -149,12 +228,26 @@ function runSwap(options: {
           STUB_TMP_DIR: updateTmpDir,
           STUB_GUI_PID: guiPid,
           STUB_NEW_PID_FILE: newPidFile,
+          STUB_REAPPEAR_PID_FILE: reappearPidFile,
+          STUB_STALE_PID_FILE: stalePidFile,
+          STUB_LAUNCHCTL_LIST_FILE: launchctlListFile,
           STUB_OPEN_COUNT_FILE: openCountFile,
           STUB_LS_LAG_FILE: lsLagFile,
           STUB_OPEN_NOOP_COUNT: String(options.openNoopCount ?? 0),
           STUB_IGNORE_QUIT: options.ignoreQuit ? "1" : "0",
+          STUB_DOCK_CLICK_ON_QUIT: options.dockClickOnQuit ? "1" : "0",
+          STUB_SEND_HUP: options.sendHupOnQuit ? "1" : "0",
+          STUB_SPAWN_STALE_ON_INSTALL: options.stalePostSwapInstance ? "1" : "0",
+          STUB_STALE_OPEN_ONCE: options.staleOpenOnce ? "1" : "0",
           STUB_FAST_SLEEP:
-            options.ignoreQuit || options.lsLagPolls || options.openNoopCount ? "1" : "0",
+            options.ignoreQuit ||
+            options.lsLagPolls ||
+            options.openNoopCount ||
+            options.staleOpenOnce ||
+            options.stalePostSwapInstance ||
+            options.existingLockHolder
+              ? "1"
+              : "0",
           STUB_DESKTOP: options.desktop === false ? "0" : "1",
           ...(options.allowNoDesktopSession ? { MTALK_ALLOW_NO_DESKTOP_SESSION: "1" } : {}),
           STUB_SERVICE_PRINT: "0",
@@ -169,6 +262,30 @@ function runSwap(options: {
     const preservedBackup = leftovers
       .map((name) => NodePath.join(NodePath.dirname(appPath), name, "previous", "version"))
       .find((candidate) => NodeFS.existsSync(candidate));
+    const reappearedPid = NodeFS.existsSync(reappearPidFile)
+      ? NodeFS.readFileSync(reappearPidFile, "utf8").trim()
+      : "";
+    let reappearedAlive = false;
+    if (reappearedPid) {
+      try {
+        process.kill(Number(reappearedPid), 0);
+        reappearedAlive = true;
+      } catch {
+        reappearedAlive = false;
+      }
+    }
+    const stalePidFromInstall = NodeFS.existsSync(stalePidFile)
+      ? NodeFS.readFileSync(stalePidFile, "utf8").trim()
+      : "";
+    if (stalePidFromInstall) extraPids.push(stalePidFromInstall);
+    const staleAlive = extraPids.some((pid) => {
+      try {
+        process.kill(Number(pid), 0);
+        return true;
+      } catch {
+        return false;
+      }
+    });
     return {
       status: result.status,
       output: result.stdout + result.stderr,
@@ -179,12 +296,17 @@ function runSwap(options: {
       victimIntact: NodeFS.existsSync(NodePath.join(victim, "README")),
       calls: NodeFS.readFileSync(log, "utf8").trim().split("\n").filter(Boolean),
       leftovers,
+      reappearedAlive,
+      staleAlive,
     };
   } finally {
-    for (const pidText of [
+    const pidsToKill = [
       guiPid,
+      ...extraPids,
       NodeFS.existsSync(newPidFile) ? NodeFS.readFileSync(newPidFile, "utf8").trim() : "",
-    ]) {
+      NodeFS.existsSync(reappearPidFile) ? NodeFS.readFileSync(reappearPidFile, "utf8").trim() : "",
+    ];
+    for (const pidText of pidsToKill) {
       if (pidText) {
         try {
           process.kill(Number(pidText), "SIGKILL");
@@ -213,22 +335,98 @@ it("quits only the open app, swaps the bundle, restarts the service and reopens"
   expect(run.victimIntact).toBe(true);
 });
 
-it("waits for LaunchServices to clear and retries open until a new pid registers", () => {
-  const run = runSwap({ running: true, reopen: "always", lsLagPolls: 3, openNoopCount: 2 });
+it("swaps without stalling on a dead LaunchServices pid and uses open -n immediately", () => {
+  const run = runSwap({ running: true, reopen: "always", lsLagPolls: 5, openNoopCount: 2 });
   expect(run.status, run.output).toBe(0);
   expect(run.version).toBe("new");
-  // LaunchServices must clear BEFORE bundle swap / lsregister / service restart / open runs.
+  // Swap and first open -n happen immediately without waiting for LaunchServices to clear the dead pid.
   expect(run.calls).toEqual([
     "osascript",
+    "lsregister -f",
+    "launchctl print",
+    "launchctl kickstart",
+    "open -n",
     "ls-cleared",
+    "open -n",
+    "open -n",
+  ]);
+  expect(run.output).toContain("mTalk relaunched (pid");
+});
+
+it("quits an app reopened via Dock during quit before swapping the bundle", () => {
+  const run = runSwap({ running: true, reopen: "always", dockClickOnQuit: true });
+  expect(run.status, run.output).toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.reappearedAlive).toBe(false);
+  expect(run.calls).toEqual([
+    "osascript",
+    "dock-reopened",
+    "osascript",
     "lsregister -f",
     "launchctl print",
     "launchctl kickstart",
     "open",
-    "open",
-    "open",
   ]);
   expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.leftovers).toEqual([]);
+});
+
+it("stops a stale-inode instance before deleting the previous bundle and launches the new inode", () => {
+  const run = runSwap({ running: false, reopen: "always", stalePostSwapInstance: true });
+  expect(run.status, run.output).toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.staleAlive).toBe(false);
+  expect(run.output).toContain("still running previous bundle");
+  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.calls).toContain("stale-spawned-on-install");
+  expect(run.leftovers).toEqual([]);
+});
+
+it("rejects and restarts a stale-inode process observed during reopen", () => {
+  const run = runSwap({
+    running: true,
+    reopen: "always",
+    withExecutable: true,
+    staleOpenOnce: true,
+  });
+  expect(run.status, run.output).toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.output).toContain("launched with stale bundle");
+  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.calls).toEqual([
+    "osascript",
+    "lsregister -f",
+    "launchctl print",
+    "launchctl kickstart",
+    "open",
+    "open -n",
+  ]);
+});
+
+it("survives SIGHUP once quitting mTalk starts", () => {
+  const run = runSwap({ running: true, reopen: "always", sendHupOnQuit: true });
+  expect(run.status, run.output).toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.output).toContain("mTalk relaunched (pid");
+  expect(run.leftovers).toEqual([]);
+});
+
+it("refuses a concurrent swap when another live swap holds the lock", () => {
+  const run = runSwap({ running: false, reopen: "always", existingLockHolder: "live" });
+  expect(run.status).not.toBe(0);
+  expect(run.version).toBe("old");
+  expect(run.output).toContain("Another mTalk update is already in progress");
+  expect(run.calls).toEqual([]);
+  // Must not remove the other swap's lock directory.
+  expect(run.leftovers).toContain(".mtalk-app-swap.lock");
+});
+
+it("clears a stale swap lock left by an exited process and finishes normally", () => {
+  const run = runSwap({ running: false, reopen: "always", existingLockHolder: "dead" });
+  expect(run.status, run.output).toBe(0);
+  expect(run.version).toBe("new");
+  expect(run.output).toContain("Clearing stale update lock");
+  expect(run.leftovers).toEqual([]);
 });
 
 it("does a single unverified open when MTALK_ALLOW_NO_DESKTOP_SESSION=1 hides the desktop session", () => {
@@ -252,7 +450,7 @@ it("force-kills an app that ignores quit, waits for exit, and relaunches", () =>
   expect(run.output).toContain("mTalk relaunched (pid");
 });
 
-it("tries open -n on the final attempt and fails cleanly if no new pid ever appears", () => {
+it("escalates to open -n after the first failed attempt and fails cleanly if no new pid ever appears", () => {
   const run = runSwap({ running: true, reopen: "always", openNoopCount: 10 });
   expect(run.status).not.toBe(0);
   expect(run.version).toBe("new");
@@ -262,8 +460,8 @@ it("tries open -n on the final attempt and fails cleanly if no new pid ever appe
     "launchctl print",
     "launchctl kickstart",
     "open",
-    "open",
-    "open",
+    "open -n",
+    "open -n",
     "open -n",
   ]);
   expect(run.output).toContain("Couldn't reopen mTalk");
