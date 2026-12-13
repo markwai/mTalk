@@ -638,6 +638,98 @@ it("does not terminate development builds during a production swap", () => {
   expect(run.devBuildAlive).toBe(true);
 });
 
+it("ignores malformed open -n UUID suffixes in launchctl labels", () => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-bad-uuid-"));
+  const badUuidPid = spawnOrphanSleep(false);
+  try {
+    const bin = NodePath.join(root, "bin");
+    NodeFS.mkdirSync(bin);
+    const openCountFile = NodePath.join(root, "open-count");
+    const appPath = NodePath.join(root, "Applications", "mTalk.app");
+    const sourceApp = NodePath.join(root, "download", "mTalk.app");
+    for (const [dir, ver] of [
+      [appPath, "old"],
+      [sourceApp, "new"],
+    ] as const) {
+      NodeFS.mkdirSync(NodePath.join(dir, "Contents", "MacOS"), { recursive: true });
+      NodeFS.writeFileSync(NodePath.join(dir, "version"), ver);
+      NodeFS.writeFileSync(NodePath.join(dir, "Contents", "MacOS", "mTalk"), "bin", {
+        mode: 0o755,
+      });
+    }
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "lsappinfo"),
+      `#!/bin/sh
+case "$*" in
+  *com.apple.dock*) echo " pid = 1 !cgsConnection" ;;
+  *com.markwai.mtalk*)
+    if [ -f "${openCountFile}" ]; then echo " pid = ${badUuidPid} !cgsConnection"; fi
+    ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    // Emit both a malformed short UUID (matching installed inodes) and a truncated UUID (different inodes).
+    NodeFS.writeFileSync(
+      NodePath.join(bin, "launchctl"),
+      `#!/bin/sh
+if [ "$1" = list ]; then
+  if [ -f "${openCountFile}" ]; then
+    if [ "$(uname -s)" = Darwin ]; then
+      a="$(stat -f '%i' "${appPath}")"
+      e="$(stat -f '%i' "${appPath}/Contents/MacOS/mTalk")"
+    else
+      a="$(stat -c '%i' "${appPath}")"
+      e="$(stat -c '%i' "${appPath}/Contents/MacOS/mTalk")"
+    fi
+    printf '${badUuidPid}\\t0\\tapplication.com.markwai.mtalk.%s.%s.a-b-c-d-e\\n' "$a" "$e"
+  else
+    printf '${badUuidPid}\\t0\\tapplication.com.markwai.mtalk.1.2.DAC15EEA-75E2-4F52-968E-090A4908C10\\n'
+  fi
+  exit 0
+fi
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    NodeFS.writeFileSync(NodePath.join(bin, "open"), `#!/bin/sh\necho 1 >"${openCountFile}"\n`, {
+      mode: 0o755,
+    });
+    NodeFS.writeFileSync(NodePath.join(bin, "ditto"), '#!/bin/sh\ncp -R "$1" "$2"\n', {
+      mode: 0o755,
+    });
+    NodeFS.writeFileSync(NodePath.join(bin, "xattr"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(bin, "lsregister"), "#!/bin/sh\nexit 0\n", {
+      mode: 0o755,
+    });
+    NodeFS.writeFileSync(NodePath.join(bin, "sleep"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const result = NodeChildProcess.spawnSync(
+      "/bin/sh",
+      [
+        "-c",
+        `set -eu\nSOURCE_APP='${sourceApp}'\nAPP_PATH='${appPath}'\nREOPEN=always\nUPDATE_TMP_DIR=''\n${APP_SWAP_SCRIPT}`,
+      ],
+      { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin`, HOME: root } },
+    );
+    const output = result.stdout + result.stderr;
+    // Must not terminate the pre-swap truncated-UUID entry and must not accept the short-UUID entry as verified.
+    let stillAlive = false;
+    try {
+      process.kill(Number(badUuidPid), 0);
+      stillAlive = true;
+    } catch {}
+    expect(stillAlive, output).toBe(true);
+    expect(result.status, output).not.toBe(0);
+    expect(output).toContain("could not be verified against");
+    expect(output).not.toContain("Updated /");
+  } finally {
+    try {
+      process.kill(Number(badUuidPid), "SIGKILL");
+    } catch {}
+    NodeFS.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it("serializes concurrent stale-lock reclamation so only one updater proceeds", async () => {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "mtalk-swap-race-"));
   const newPidFile = NodePath.join(root, "new-gui.pid");

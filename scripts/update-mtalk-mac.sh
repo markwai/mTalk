@@ -132,8 +132,8 @@ mtalk_expected_label() {
 }
 mtalk_launchctl_apps() {
   # Match production com.markwai.mtalk.<app_ino>.<exec_ino>[.<open -n uuid>] (never com.markwai.mtalk.dev.*)
-  # and normalize away the optional open -n instance UUID suffix.
-  launchctl list 2>/dev/null | awk '$1 ~ /^[1-9][0-9]*$/ && $3 ~ /^application\.com\.markwai\.mtalk\.[0-9]+\.[0-9]+(\.[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+)?$/ { split($3, p, "."); print $1, p[1] "." p[2] "." p[3] "." p[4] "." p[5] "." p[6] }'
+  # and normalize away the optional open -n 8-4-4-4-12 UUID suffix without relying on awk interval regexes.
+  launchctl list 2>/dev/null | awk '$1 ~ /^[1-9][0-9]*$/ && $3 ~ /^application\.com\.markwai\.mtalk\.[0-9]+\.[0-9]+(\.[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9A-Fa-f]+)?$/ { n = split($3, p, "."); if (n == 6) { print $1, $3 } else if (n == 7 && split(p[7], u, "-") == 5 && length(u[1]) == 8 && length(u[2]) == 4 && length(u[3]) == 4 && length(u[4]) == 4 && length(u[5]) == 12) { print $1, p[1] "." p[2] "." p[3] "." p[4] "." p[5] "." p[6] } }'
 }
 mtalk_pid_label() {
   mtalk_launchctl_apps | awk -v p="$1" '$1 == p { print $2; exit }'
