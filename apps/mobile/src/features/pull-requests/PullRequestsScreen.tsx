@@ -374,9 +374,13 @@ export function PullRequestsScreen(
   }, [entries, gateRows, queueMode, screenView]);
   const [copying, setCopying] = useState(false);
   const [copyNotice, setCopyNotice] = useState<{
+    readonly repository: string;
     readonly message: string;
     readonly tone: "success" | "warning" | "danger";
   } | null>(null);
+  if (copyNotice !== null && copyNotice.repository !== reviewGateRepository) {
+    setCopyNotice(null);
+  }
   const copyAbort = useRef<AbortController | null>(null);
   const selectionRevision = useWorkspaceTabsSelector((state) => state.selectionRevision);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel a pending clipboard write when leaving its queue.
@@ -387,8 +391,8 @@ export function PullRequestsScreen(
       unsubscribe();
       cancel();
     };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Changing tabs or selection ends ownership of the clipboard.
-  }, [navigation, selectionRevision, screenView, selectedKey]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Changing tabs, selection, or queue repository ends ownership of the clipboard.
+  }, [navigation, selectionRevision, screenView, selectedKey, reviewGateRepository]);
   const reviewGateReasonLabel = (reason: ReviewGateQueueBlockReason | null) => {
     switch (reason) {
       case "draft":
@@ -475,7 +479,9 @@ export function PullRequestsScreen(
           );
         })}
       </View>
-      {copyNotice && screenView === "needs-action" ? (
+      {copyNotice &&
+      copyNotice.repository === reviewGateRepository &&
+      screenView === "needs-action" ? (
         <Toast
           message={copyNotice.message}
           tone={copyNotice.tone}
@@ -500,6 +506,7 @@ export function PullRequestsScreen(
             disabled={copying || !readyGateRows.length}
             onPress={() => {
               if (copyAbort.current || reviewGateRepository === null) return;
+              const copyRepository = reviewGateRepository;
               const abortController = new AbortController();
               copyAbort.current = abortController;
               setCopying(true);
@@ -507,7 +514,7 @@ export function PullRequestsScreen(
               const release = subscribeClipboardWriteStart(() => abortController.abort());
               void copyReadyReviewGateLinks(
                 readyGateRows,
-                reviewGateRepository,
+                copyRepository,
                 result.revalidate,
                 abortController.signal,
                 release,
@@ -516,6 +523,7 @@ export function PullRequestsScreen(
                   if (outcome.kind === "aborted" || abortController.signal.aborted) return;
                   if (outcome.kind === "empty") {
                     setCopyNotice({
+                      repository: copyRepository,
                       message: outcome.failed
                         ? gt`Couldn’t recheck review-gate PRs.`
                         : gt`The queue changed. No links copied.`,
@@ -526,6 +534,7 @@ export function PullRequestsScreen(
                   setCopyNotice(
                     outcome.copied
                       ? {
+                          repository: copyRepository,
                           message: [
                             gt`Copied ${{ count: outcome.count }}`,
                             outcome.changed ? gt`${{ changed: outcome.changed }} changed` : null,
@@ -537,12 +546,17 @@ export function PullRequestsScreen(
                             .join(" · "),
                           tone: outcome.changed > 0 || outcome.failed > 0 ? "warning" : "success",
                         }
-                      : { message: gt`Couldn’t copy review-gate links.`, tone: "danger" },
+                      : {
+                          repository: copyRepository,
+                          message: gt`Couldn’t copy review-gate links.`,
+                          tone: "danger",
+                        },
                   );
                 })
                 .catch(() => {
                   if (!abortController.signal.aborted)
                     setCopyNotice({
+                      repository: copyRepository,
                       message: gt`Couldn’t recheck review-gate PRs.`,
                       tone: "danger",
                     });
