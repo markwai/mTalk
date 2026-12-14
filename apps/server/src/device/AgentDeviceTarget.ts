@@ -75,6 +75,56 @@ const AgentCloseResult = Schema.Union([
   }),
 ]);
 
+export interface AgentDeviceSessionSummary {
+  readonly name: string;
+  readonly deviceId: string | undefined;
+}
+
+const AgentSessionEntry = Schema.Struct({
+  name: Schema.String,
+  id: Schema.optional(Schema.String),
+  device_id: Schema.optional(Schema.String),
+  device_udid: Schema.optional(Schema.String),
+});
+
+const AgentSessionListResult = Schema.Struct({
+  result: Schema.Struct({
+    ok: Schema.Literal(true),
+    data: Schema.Struct({
+      sessions: Schema.Array(AgentSessionEntry),
+    }),
+  }),
+});
+
+/** Lists live agent-device sessions on a running daemon. */
+export const listAgentDeviceSessions = (
+  http: HttpClient.HttpClient,
+  endpoint: AgentDaemonEndpoint,
+): Effect.Effect<ReadonlyArray<AgentDeviceSessionSummary>, DeviceOperationError> =>
+  HttpClientRequest.post(`${endpoint.baseUrl}/rpc`).pipe(
+    HttpClientRequest.bearerToken(endpoint.token),
+    HttpClientRequest.bodyJson({
+      jsonrpc: "2.0",
+      id: "session_list",
+      method: "agent_device.command",
+      params: { command: "session_list", session: "default", positionals: [], flags: {} },
+    }),
+    Effect.flatMap((request) => http.pipe(HttpClient.withScope).execute(request)),
+    Effect.flatMap(HttpClientResponse.filterStatusOk),
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(AgentSessionListResult)),
+    Effect.scoped,
+    Effect.timeout(Duration.seconds(10)),
+    Effect.map(({ result }) =>
+      result.data.sessions.map((entry) => ({
+        name: entry.name,
+        deviceId: entry.device_udid ?? entry.device_id ?? entry.id,
+      })),
+    ),
+    Effect.mapError(
+      (cause) => new DeviceOperationError({ operation: "list", reason: "request_failed", cause }),
+    ),
+  );
+
 /** Ends an agent-device session on a running daemon; an already-released session succeeds. */
 export const releaseAgentDeviceSession =
   (http: HttpClient.HttpClient, endpoint: AgentDaemonEndpoint) => (session: string) =>

@@ -12797,6 +12797,18 @@
   "963270ea5674af4c": ["Geräteerkennung auf ", ["host"], " wiederholen"],
   "8099dab8fe6291af": ["Details zu ", ["host"]],
   "af4a669aaea79520": ["Gerätewarnung für ", ["host"], " schließen"],
+  "4acc76422fb61660": ["Auch geöffnet in ", ["thread"], " (läuft)."],
+  "ab7863a179641f86": ["Auch geöffnet in ", ["thread"], "."],
+  "5fbca0b0fec9bdc8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Auch in 1 anderen Thread geöffnet.",
+        "other": ["Auch in ", ["count"], " anderen Threads geöffnet."]
+      }
+    ]
+  ],
   "2ee553cf1dcf3374": [
     {
       "i": 1,
@@ -12807,6 +12819,8 @@
   "e902f208c4e6146f": "Keine virtuellen Android-Geräte gefunden. Erstelle eines im Geräte-Manager von Android Studio und aktualisiere dann.",
   "d9a71f3db685cb0e": "Geräte aktualisieren",
   "1d372f6d555dde3c": "Alle Geräte stoppen",
+  "55d0829f3ab90abd": "Übernehme…",
+  "4e4f72c4986c5f68": "Übernehmen",
   "3c8e70455c369887": "Interaktives 3D-Gerät. Ziehe auf dem Bildschirm, um es zu bedienen. Ziehe außerhalb oder wische mit zwei Fingern, um es zu drehen.",
   "fc9a8783613f5081": "Erlaube dieser Umgebung, Simulatoren und Emulatoren zu öffnen, egal ob sie hier oder auf einem entfernten Geräte-Host laufen.",
   "9fa4d45e31fe286c": "Neuen Agentensitzungen in dieser Umgebung erlauben, lokale und entfernte Geräte zu starten und zu steuern; die nötigen Tools werden automatisch eingerichtet.",

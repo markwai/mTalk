@@ -12444,6 +12444,18 @@
   "963270ea5674af4c": ["Retry device discovery on ", ["host"]],
   "8099dab8fe6291af": ["Details for ", ["host"]],
   "af4a669aaea79520": ["Dismiss device warning for ", ["host"]],
+  "4acc76422fb61660": ["Also open in ", ["thread"], " (running)."],
+  "ab7863a179641f86": ["Also open in ", ["thread"], "."],
+  "5fbca0b0fec9bdc8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Also open in 1 other thread.",
+        "other": ["Also open in ", ["count"], " other threads."]
+      }
+    ]
+  ],
   "2ee553cf1dcf3374": [
     "Starting ",
     {
@@ -12455,6 +12467,8 @@
   "e902f208c4e6146f": "No Android virtual devices found. Create one in Android Studio's Device Manager, then refresh.",
   "d9a71f3db685cb0e": "Refresh devices",
   "1d372f6d555dde3c": "Stop all devices",
+  "55d0829f3ab90abd": "Taking over…",
+  "4e4f72c4986c5f68": "Take over",
   "3c8e70455c369887": "Interactive 3D device. Drag the screen to interact. Drag outside it or swipe with two fingers to turn.",
   "fc9a8783613f5081": "Enable this environment to open simulators and emulators, whether they run here or on a remote device host.",
   "9fa4d45e31fe286c": "Allow new agent sessions in this environment to start and control local and remote devices, with required tools set up automatically.",

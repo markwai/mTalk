@@ -12,6 +12,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { NodeRuntimeUnavailableError } from "@t3tools/shared/nodeRuntime";
+import type { AgentDeviceSessionSummary } from "./AgentDeviceTarget.ts";
 
 export class DeviceHostError extends Schema.TaggedError<DeviceHostError>()("DeviceHostError", {
   hostId: Schema.String,
@@ -82,6 +83,8 @@ export type HostDevice = Omit<DeviceSummary, "hostId">;
 /** Where a device is being opened from, for hosts whose devices depend on the project. */
 export interface DeviceOpenContext {
   readonly workspaceRoot?: string | undefined;
+  /** True when opened by `device_open`, so concurrent orphan cleanup keeps its session live. */
+  readonly agentClaim?: boolean | undefined;
 }
 
 export type AgentDaemonEndpoint = Pick<AgentDeviceEndpoint, "baseUrl" | "token">;
@@ -159,6 +162,11 @@ export interface DeviceHostReady {
     session: string,
     deviceId: string,
   ) => Effect.Effect<void, DeviceOperationError>;
+  /** Lists active sessions currently held by the host's running agent-device daemon. */
+  readonly listAgentSessions?: Effect.Effect<
+    ReadonlyArray<AgentDeviceSessionSummary>,
+    DeviceOperationError
+  >;
   readonly hub: DeviceHubEndpoint;
   readonly devices: DeviceOperations;
   readonly run: (

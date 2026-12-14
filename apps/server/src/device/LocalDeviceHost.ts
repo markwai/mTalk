@@ -37,7 +37,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { releaseAgentDeviceSession } from "./AgentDeviceTarget.ts";
+import { listAgentDeviceSessions, releaseAgentDeviceSession } from "./AgentDeviceTarget.ts";
 import * as DeviceHost from "./DeviceHost.ts";
 import { makeDeviceHubOperations } from "./DeviceHubOperations.ts";
 import { deviceHubNodeArgs } from "./deviceHubNodeArgs.ts";
@@ -967,7 +967,10 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
     run,
     helpers: running.helpers,
     ...(running.agentDevice
-      ? { releaseAgentSession: releaseAgentDeviceSession(httpClient, running.agentDevice) }
+      ? {
+          releaseAgentSession: releaseAgentDeviceSession(httpClient, running.agentDevice),
+          listAgentSessions: listAgentDeviceSessions(httpClient, running.agentDevice),
+        }
       : {}),
   });
 

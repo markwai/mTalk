@@ -1,13 +1,16 @@
 import { DeviceHostUpdates } from "./DeviceHostUpdates";
+import { otherThreadDeviceSessions } from "@t3tools/client-runtime/state/device";
 import type {
   DevicePlatform,
   DeviceServiceState,
+  DeviceSession,
   DeviceSummary,
+  EnvironmentId,
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import { ArrowUpRight, CircleAlert, Play, Smartphone, Square, X } from "lucide-react";
-import { useAtomMount } from "@effect/atom-react";
-import { T, useGT, Var } from "gt-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { part, plural, T, useGT, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 
 import { usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
@@ -32,6 +35,7 @@ import {
   useDeviceState,
 } from "~/state/device";
 import { formatEnvironmentQueryError } from "~/state/query";
+import { environmentThreadShells } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { DeviceLoadingView } from "./DeviceLoadingView";
 import {
@@ -109,6 +113,16 @@ export function DevicePanel(props: {
   const activeHost = activeDevice
     ? state.hosts.find((host) => host.id === activeDevice.hostId)
     : undefined;
+  const otherSessions = activeSession
+    ? otherThreadDeviceSessions(state.sessions, activeSession)
+    : [];
+  const canCloseDevice = useAtomValue(deviceEnvironment.close.permissionAtom(environmentId));
+  const canTakeOver = state.supportsSessionTakeover === true && canCloseDevice;
+  const [takingOverKeys, setTakingOverKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const takingOverKey = activeSession
+    ? `${scope}\u0000${activeSession.hostId}\u0000${activeSession.deviceId}`
+    : null;
+  const takingOver = takingOverKey !== null && takingOverKeys.has(takingOverKey);
 
   const grouped = groupDevices(state);
   const stoppable = state.devices.filter((device) => device.booted && !device.physical);
@@ -187,6 +201,44 @@ export function DevicePanel(props: {
     const { activeSurfaceId } = selectThreadRightPanelState(store.byThreadKey, props.threadRef);
     store.closeSurface(props.threadRef, props.surface.id);
     focusPanelTerminalAfterClose(props.threadRef, activeSurfaceId);
+  };
+
+  const takeOverActive = async () => {
+    if (
+      !canTakeOver ||
+      !activeSession ||
+      !takingOverKey ||
+      otherSessions.length === 0 ||
+      takingOver
+    )
+      return;
+    const key = takingOverKey;
+    setTakingOverKeys((current) => new Set([...current, key]));
+    const settleOperation = startOperation(null);
+    const results = await Promise.all(
+      otherSessions.map((session) =>
+        close({
+          environmentId,
+          input: {
+            threadId: session.threadId,
+            hostId: session.hostId,
+            deviceId: session.deviceId,
+            openedAt: session.openedAt,
+            requester: { threadId, openedAt: activeSession.openedAt },
+            shutdown: false,
+          },
+        }),
+      ),
+    ).finally(() =>
+      setTakingOverKeys((current) => {
+        const next = new Set(current);
+        next.delete(key);
+        return next;
+      }),
+    );
+    const failure = results.find((result) => result._tag === "Failure");
+    if (failure?._tag === "Failure") settleOperation(formatEnvironmentQueryError(failure.cause));
+    else settleOperation(null);
   };
 
   const closeActive = (powerOff: boolean) => {
@@ -285,6 +337,15 @@ export function DevicePanel(props: {
           ) : null}
           {stopError !== undefined ? (
             <DeviceNotice onDismiss={() => setStopError(undefined)}>{stopError}</DeviceNotice>
+          ) : null}
+          {activeDevice && activeSession && otherSessions.length > 0 ? (
+            <DeviceOtherThreadsNotice
+              environmentId={environmentId}
+              sessions={otherSessions}
+              canTakeOver={canTakeOver}
+              pending={takingOver}
+              onTakeOver={() => void takeOverActive()}
+            />
           ) : null}
         </div>
         <div className="@container relative flex min-h-0 flex-1">
@@ -587,6 +648,67 @@ function DeviceDiscoveryWarning(props: {
           <X />
         </Button>
       </span>
+    </div>
+  );
+}
+
+function DeviceOtherThreadNoticeText(props: {
+  readonly environmentId: EnvironmentId;
+  readonly session: DeviceSession;
+}) {
+  const gt = useGT();
+  const shell = useAtomValue(
+    environmentThreadShells.threadShellAtom({
+      environmentId: props.environmentId,
+      threadId: props.session.threadId,
+    }),
+  );
+  const title = shell?.title?.trim() || props.session.threadId;
+  const running = shell?.runtime?.activeRunId != null;
+  return running
+    ? gt`Also open in ${{ thread: title }} (running).`
+    : gt`Also open in ${{ thread: title }}.`;
+}
+
+function DeviceOtherThreadsNotice(props: {
+  readonly environmentId: EnvironmentId;
+  readonly sessions: ReadonlyArray<DeviceSession>;
+  readonly canTakeOver: boolean;
+  readonly pending: boolean;
+  readonly onTakeOver: () => void;
+}) {
+  const gt = useGT();
+  const first = props.sessions[0];
+  const count = props.sessions.length;
+  return (
+    <div
+      role="status"
+      className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+    >
+      <span className="min-w-0 truncate">
+        {first && count === 1 ? (
+          <DeviceOtherThreadNoticeText environmentId={props.environmentId} session={first} />
+        ) : (
+          gt`${plural(
+            { count },
+            {
+              one: "Also open in 1 other thread.",
+              other: part`Also open in ${{ count }} other threads.`,
+            },
+          )}`
+        )}
+      </span>
+      {props.canTakeOver ? (
+        <Button
+          size="micro"
+          variant="outline"
+          className="shrink-0"
+          disabled={props.pending}
+          onClick={props.onTakeOver}
+        >
+          {props.pending ? <T>Taking over…</T> : <T>Take over</T>}
+        </Button>
+      ) : null}
     </div>
   );
 }

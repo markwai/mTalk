@@ -7816,10 +7816,25 @@
   "98ea6718b81be04d": ["Los permisos de ", ["environment"], " han cambiado"],
   "84e3d9146dd3e79f": "Esta conexión aún usa los permisos anteriores, así que puede que algunas acciones ya no estén disponibles. Vuelve a emparejar con un enlace nuevo que tenga los permisos que necesitas.",
   "c3aeaa45820bf6e8": "Entendido",
+  "4277ce3ad6fb4e5e": "No se pudo tomar el control del dispositivo",
   "e7a37653f2b87ef6": "No se pudo apagar el dispositivo",
   "367d4cec8b4a20cd": "Versiones de las herramientas de dispositivos",
+  "a58d2abe33cf0e67": ["También abierto en ", ["thread"], " (en ejecución)"],
+  "fd8fe99906ecb676": ["También abierto en ", ["thread"]],
+  "57d74bc31fa71210": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "También abierto en 1 otro hilo",
+        "other": ["También abierto en ", ["count"], " otros hilos"]
+      }
+    ]
+  ],
   "18457433acb0b0d5": ["Reintentar ", ["host"]],
   "977539bdf20f82a3": "Comprobar versiones de las herramientas de dispositivos",
+  "821a061890ef5750": "Tomando control…",
+  "595fa956fd640f4c": "Tomar control del dispositivo",
   "43e70f8bd1ddf891": "Recargar transmisión",
   "99509346327b9ec1": "Atrás",
   "6b8c3175d22fe796": "Selector de apps",

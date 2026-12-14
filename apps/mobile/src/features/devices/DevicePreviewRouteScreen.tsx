@@ -5,11 +5,14 @@ import {
   deviceToolVersionLabels,
   deviceToolUpdateOwnership,
   deviceToolUpdatePolicy,
+  otherThreadDeviceSessions,
 } from "@t3tools/client-runtime/state/device";
+import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type DeviceSession } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import { msg, T, useGT } from "gt-react-native";
+import { Atom } from "effect/reactivity";
+import { msg, part, plural, T, useGT } from "gt-react-native";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
 import { Accelerometer } from "expo-sensors";
@@ -37,6 +40,7 @@ import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics
 import { uuidv4 } from "../../lib/uuid";
 import { deviceEnvironment, useDeviceHubAccess } from "../../state/device";
 import { useEnvironmentQuery } from "../../state/query";
+import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { DeviceStreamWebView, type DeviceStreamRef } from "./DeviceStreamWebView";
@@ -49,6 +53,9 @@ import { createShakeDetector } from "./shakeDetector";
 
 const OVERLAY_ENTERING = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 const OVERLAY_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
+type ThreadShell =
+  ReturnType<typeof environmentThreadShells.threadShellAtom> extends Atom.Atom<infer T> ? T : never;
+const EMPTY_THREAD_SHELL_ATOM = Atom.make<ThreadShell>(null);
 
 type DevicePreviewRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
@@ -103,13 +110,68 @@ export function DevicePreviewScreen({
   const gt = useGT();
   const [streamAttempt, setStreamAttempt] = useState(0);
   const [shuttingDown, setShuttingDown] = useState(false);
+  const [takingOverKeys, setTakingOverKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [controlsVisible, setControlsVisible] = useState(true);
   const retryHost = useAtomCommand(deviceEnvironment.list);
+  const closeDevice = useAtomCommand(deviceEnvironment.close, { reportFailure: false });
   const shutdown = useAtomCommand(deviceEnvironment.shutdown, { reportFailure: false });
+  const canCloseDevice = useAtomValue(deviceEnvironment.close.permissionAtom(environmentId));
   const streamRef = useRef<DeviceStreamRef>(null);
   const state = useEnvironmentQuery(deviceEnvironment.state({ environmentId, input: {} }));
   const previews = threadDevicePreviews(state.data, threadId);
   const preview = selectedThreadDevicePreview(previews, selectedKey);
+  const previewKey = preview ? `${preview.session.hostId}\u0000${preview.session.deviceId}` : null;
+  const activePreviewKeyRef = useRef<string | null>(previewKey);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks the viewed focused device so a failed takeover does not show an imperative alert after blur, switch, or unmount
+  useEffect(() => {
+    activePreviewKeyRef.current = focused ? previewKey : null;
+    return () => {
+      activePreviewKeyRef.current = null;
+    };
+  }, [focused, previewKey]);
+  const otherSessions =
+    preview && state.data ? otherThreadDeviceSessions(state.data.sessions, preview.session) : [];
+  const firstOtherSession = otherSessions[0];
+  const firstOtherShell = useAtomValue(
+    firstOtherSession
+      ? environmentThreadShells.threadShellAtom({
+          environmentId,
+          threadId: firstOtherSession.threadId,
+        })
+      : EMPTY_THREAD_SHELL_ATOM,
+  );
+  const canTakeOver = state.data?.supportsSessionTakeover === true && canCloseDevice;
+  const takingOver = previewKey !== null && takingOverKeys.has(previewKey);
+  // Printable ASCII only: @react-native-menu/menu passes action IDs through a NUL-terminated C string on iOS.
+  const takeOverActionId =
+    preview && otherSessions.length > 0
+      ? [
+          "take-over-device",
+          encodeURIComponent(preview.session.hostId),
+          encodeURIComponent(preview.session.deviceId),
+          encodeURIComponent(preview.session.openedAt),
+          ...otherSessions
+            .map(
+              (session) =>
+                `${encodeURIComponent(session.threadId)}@${encodeURIComponent(session.openedAt)}`,
+            )
+            .sort(),
+        ].join("|")
+      : null;
+  const takeOverSubtitle =
+    otherSessions.length === 1 && firstOtherSession
+      ? firstOtherShell?.runtime?.activeRunId != null
+        ? gt`Also open in ${{ thread: firstOtherShell.title?.trim() || firstOtherSession.threadId }} (running)`
+        : gt`Also open in ${{ thread: firstOtherShell?.title?.trim() || firstOtherSession.threadId }}`
+      : otherSessions.length > 1
+        ? gt`${plural(
+            { count: otherSessions.length },
+            {
+              one: "Also open in 1 other thread",
+              other: part`Also open in ${{ count: otherSessions.length }} other threads`,
+            },
+          )}`
+        : undefined;
   const onInputConnected = async (connected: boolean) => {
     setInputConnected(connected);
     if (!connected) setControlsVisible(true);
@@ -134,6 +196,40 @@ export function DevicePreviewScreen({
     setControlsVisible(true);
     return true;
   });
+
+  const takeOverDevice = async (
+    targetKey: string,
+    requesterOpenedAt: string,
+    targetSessions: ReadonlyArray<DeviceSession>,
+  ) => {
+    if (!canTakeOver || targetSessions.length === 0 || takingOverKeys.has(targetKey)) return;
+    setTakingOverKeys((current) => new Set([...current, targetKey]));
+    const results = await Promise.all(
+      targetSessions.map((session) =>
+        closeDevice({
+          environmentId,
+          input: {
+            threadId: session.threadId,
+            hostId: session.hostId,
+            deviceId: session.deviceId,
+            openedAt: session.openedAt,
+            requester: { threadId, openedAt: requesterOpenedAt },
+            shutdown: false,
+          },
+        }),
+      ),
+    ).finally(() =>
+      setTakingOverKeys((current) => {
+        const next = new Set(current);
+        next.delete(targetKey);
+        return next;
+      }),
+    );
+    const failure = results.find((result) => result._tag === "Failure");
+    if (failure?._tag === "Failure" && activePreviewKeyRef.current === targetKey) {
+      Dialog.alert(m(msg("Could not take over device")), String(Cause.squash(failure.cause)));
+    }
+  };
 
   const shutDownDevice = async () => {
     if (!preview || shuttingDown) return;
@@ -202,6 +298,20 @@ export function DevicePreviewScreen({
               ""),
         ),
     },
+    ...(canTakeOver && preview && previewKey && takeOverActionId
+      ? [
+          {
+            id: takeOverActionId,
+            title: takingOver ? gt`Taking over…` : gt`Take over device`,
+            ...(takeOverSubtitle ? { subtitle: takeOverSubtitle } : {}),
+            icon: "arrow.left.arrow.right" as const,
+            disabled: takingOver || shuttingDown,
+            onPress: () => {
+              void takeOverDevice(previewKey, preview.session.openedAt, otherSessions);
+            },
+          },
+        ]
+      : []),
     {
       id: "reload",
       title: gt`Reload stream`,

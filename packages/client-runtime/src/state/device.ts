@@ -1,4 +1,4 @@
-import { type DeviceToolVersions, WS_METHODS } from "@t3tools/contracts";
+import { type DeviceSession, type DeviceToolVersions, WS_METHODS } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -94,6 +94,19 @@ export function createDeviceEnvironmentAtoms<R, E>(
       concurrency,
     }),
   };
+}
+
+/** Other threads holding an open session on the same host and device. */
+export function otherThreadDeviceSessions(
+  sessions: ReadonlyArray<DeviceSession>,
+  target: Pick<DeviceSession, "threadId" | "hostId" | "deviceId">,
+): ReadonlyArray<DeviceSession> {
+  return sessions.filter(
+    (session) =>
+      session.threadId !== target.threadId &&
+      session.hostId === target.hostId &&
+      session.deviceId === target.deviceId,
+  );
 }
 
 export function deviceToolVersionLabels(

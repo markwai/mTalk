@@ -7876,10 +7876,25 @@
   "98ea6718b81be04d": ["Die Berechtigungen für ", ["environment"], " haben sich geändert"],
   "84e3d9146dd3e79f": "Diese Verbindung verwendet noch die alten Berechtigungen, daher sind einige Aktionen möglicherweise nicht mehr verfügbar. Kopple erneut über einen neuen Link mit den benötigten Berechtigungen.",
   "c3aeaa45820bf6e8": "Verstanden",
+  "4277ce3ad6fb4e5e": "Gerät konnte nicht übernommen werden",
   "e7a37653f2b87ef6": "Gerät konnte nicht heruntergefahren werden",
   "367d4cec8b4a20cd": "Versionen der Geräte-Tools",
+  "a58d2abe33cf0e67": ["Auch geöffnet in ", ["thread"], " (läuft)"],
+  "fd8fe99906ecb676": ["Auch geöffnet in ", ["thread"]],
+  "57d74bc31fa71210": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Auch in 1 anderem Thread geöffnet",
+        "other": ["Auch in ", ["count"], " anderen Threads geöffnet"]
+      }
+    ]
+  ],
   "18457433acb0b0d5": [["host"], " erneut versuchen"],
   "977539bdf20f82a3": "Versionen der Geräte-Tools prüfen",
+  "821a061890ef5750": "Wird übernommen…",
+  "595fa956fd640f4c": "Gerät übernehmen",
   "43e70f8bd1ddf891": "Stream neu laden",
   "99509346327b9ec1": "Zurück",
   "6b8c3175d22fe796": "App-Umschalter",

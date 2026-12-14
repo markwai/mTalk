@@ -24,7 +24,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ServerConfig from "../config.ts";
-import { releaseAgentDeviceSession } from "./AgentDeviceTarget.ts";
+import { listAgentDeviceSessions, releaseAgentDeviceSession } from "./AgentDeviceTarget.ts";
 import * as DeviceHost from "./DeviceHost.ts";
 import { makeDeviceHubOperations } from "./DeviceHubOperations.ts";
 import { quoteRemoteArg, remoteDeviceEnvironment, remoteDeviceScript } from "./sshDeviceScript.ts";
@@ -531,7 +531,11 @@ export const make = Effect.fn("SshDeviceHost.make")(function* (
     }
     if (next.agentDevice) yield* onReady({ ...next, agentDevice: next.agentDevice });
     ready = next.agentDevice
-      ? { ...next, releaseAgentSession: releaseAgentDeviceSession(http, next.agentDevice) }
+      ? {
+          ...next,
+          releaseAgentSession: releaseAgentDeviceSession(http, next.agentDevice),
+          listAgentSessions: listAgentDeviceSessions(http, next.agentDevice),
+        }
       : next;
     yield* onStatus("ready");
     // Reconnect also repairs helpers that died while SSH itself stayed connected.

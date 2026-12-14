@@ -62,7 +62,7 @@ function iconFromProp(icon: unknown): NativeStackHeaderIcon | undefined {
   return undefined;
 }
 
-type RegisterHandler = (handler: unknown) => () => void;
+type RegisterHandler = (handler: unknown, key: string) => () => void;
 
 type ToolbarElementProps = Record<string, unknown> & { readonly children?: ReactNode };
 
@@ -77,6 +77,7 @@ function elementTypeName(element: ReactElement): string | undefined {
 function convertMenuAction(
   element: ReactElement<ToolbarElementProps>,
   register: RegisterHandler,
+  path: string,
 ): NativeStackHeaderItemMenu["menu"]["items"][number] | null {
   const typeName = elementTypeName(element);
   if (typeName === "NativeHeaderToolbarMenuAction") {
@@ -87,7 +88,7 @@ function convertMenuAction(
       description: typeof element.props.subtitle === "string" ? element.props.subtitle : undefined,
       disabled: Boolean(element.props.disabled),
       icon: iconFromProp(element.props.icon),
-      onPress: register(element.props.onPress),
+      onPress: register(element.props.onPress, path),
       state: element.props.isOn === true ? "on" : undefined,
       destructive: Boolean(element.props.destructive),
       discoverabilityLabel:
@@ -103,7 +104,7 @@ function convertMenuAction(
       label: typeof element.props.title === "string" ? element.props.title : "",
       icon: iconFromProp(element.props.icon),
       inline: Boolean(element.props.inline),
-      items: collectMenuItems(element.props.children, register),
+      items: collectMenuItems(element.props.children, register, path),
     };
   }
 
@@ -113,18 +114,23 @@ function convertMenuAction(
 function collectMenuItems(
   children: ReactNode,
   register: RegisterHandler,
+  parentPath: string,
 ): NativeStackHeaderItemMenu["menu"]["items"] {
   const items: NativeStackHeaderItemMenu["menu"]["items"] = [];
+  let slot = 0;
   Children.forEach(children, (child) => {
+    const currentSlot = slot++;
     if (!isValidElement<ToolbarElementProps>(child)) {
       return;
     }
-    const item = convertMenuAction(child, register);
+    const segment = child.key !== null ? `k:${child.key}` : `i:${currentSlot}`;
+    const childPath = `${parentPath}/${segment}`;
+    const item = convertMenuAction(child, register, childPath);
     if (item) {
       items.push(item);
       return;
     }
-    items.push(...collectMenuItems(child.props.children, register));
+    items.push(...collectMenuItems(child.props.children, register, childPath));
   });
   return items;
 }
@@ -132,6 +138,7 @@ function collectMenuItems(
 function convertToolbarChild(
   child: ReactNode,
   register: RegisterHandler,
+  path: string,
 ): NativeToolbarItem | null {
   if (!isValidElement<ToolbarElementProps>(child)) {
     return null;
@@ -159,7 +166,7 @@ function convertToolbarChild(
       axisBehavior: child.props.axisBehavior as NativeStackHeaderAxisBehavior,
       disabled: Boolean(child.props.disabled),
       icon: iconFromProp(child.props.icon),
-      onPress: register(child.props.onPress),
+      onPress: register(child.props.onPress, path),
       sharesBackground: !child.props.separateBackground,
       tintColor: child.props.tintColor as ColorValue | undefined,
       variant:
@@ -184,7 +191,7 @@ function convertToolbarChild(
       icon: iconFromProp(child.props.icon),
       menu: {
         title: typeof child.props.title === "string" ? child.props.title : undefined,
-        items: collectMenuItems(child.props.children, register),
+        items: collectMenuItems(child.props.children, register, path),
       },
       sharesBackground: !child.props.separateBackground,
       tintColor: child.props.tintColor as ColorValue | undefined,
@@ -209,13 +216,18 @@ function convertToolbarChild(
 
 function collectToolbarItems(children: ReactNode, register: RegisterHandler): NativeToolbarItem[] {
   const items: NativeToolbarItem[] = [];
-  const visit = (nodes: ReactNode) => {
+  const visit = (nodes: ReactNode, parentPath: string) => {
+    let slot = 0;
     Children.forEach(nodes, (child) => {
+      const currentSlot = slot++;
       if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) {
-        visit(child.props.children);
+        const segment = child.key !== null ? `k:${child.key}` : `f:${currentSlot}`;
+        visit(child.props.children, `${parentPath}/${segment}`);
         return;
       }
-      const item = convertToolbarChild(child, register);
+      const segment =
+        isValidElement(child) && child.key !== null ? `k:${child.key}` : `i:${currentSlot}`;
+      const item = convertToolbarChild(child, register, `${parentPath}/${segment}`);
       if (item) {
         if (item.type === "spacing") {
           // Native defaults missing spacing-item indices to zero, moving spacers before earlier siblings.
@@ -225,7 +237,7 @@ function collectToolbarItems(children: ReactNode, register: RegisterHandler): Na
       }
     });
   };
-  visit(children);
+  visit(children, "root");
   return items;
 }
 
@@ -237,13 +249,12 @@ function NativeHeaderToolbarRoot(props: {
   const route = useRoute();
   const tabActivity = use(NativeWorkspaceTabActivityContext);
   const isTabActive = tabActivity?.isActive;
-  const committedHandlers = useRef<(() => void)[]>([]);
+  const committedHandlers = useRef<Map<string, () => void>>(new Map());
   const { items, handlers } = useMemo(() => {
-    const handlers: (() => void)[] = [];
-    const register: RegisterHandler = (handler) => {
-      const index = handlers.length;
-      handlers.push(typeof handler === "function" ? (handler as () => void) : () => undefined);
-      return () => committedHandlers.current[index]?.();
+    const handlers = new Map<string, () => void>();
+    const register: RegisterHandler = (handler, key) => {
+      handlers.set(key, typeof handler === "function" ? (handler as () => void) : () => undefined);
+      return () => committedHandlers.current.get(key)?.();
     };
     return { items: collectToolbarItems(props.children, register), handlers };
   }, [props.children, committedHandlers]);
@@ -253,7 +264,7 @@ function NativeHeaderToolbarRoot(props: {
   useLayoutEffect(() => {
     committedHandlers.current = handlers;
     return () => {
-      committedHandlers.current = [];
+      committedHandlers.current = new Map();
     };
   }, [handlers, committedHandlers]);
   // UIKit's search placement item belongs to the toolbar, never a header group.
@@ -280,7 +291,7 @@ function NativeHeaderToolbarRoot(props: {
 
   return (
     <NativeStackScreenOptions
-      optionsVersion={[items, route.params]}
+      optionsVersion={[items, [...handlers.keys()], route.params]}
       options={
         props.placement === "bottom"
           ? { unstable_headerToolbarItems: () => items }

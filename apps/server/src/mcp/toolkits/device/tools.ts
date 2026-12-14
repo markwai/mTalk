@@ -65,7 +65,7 @@ const DeviceOpenTool = Tool.make("device_open", {
 })
   .annotate(Tool.Title, "Open device")
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Destructive, true)
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);

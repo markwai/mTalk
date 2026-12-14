@@ -12735,6 +12735,18 @@
   "963270ea5674af4c": ["Relancer la découverte d’appareils sur ", ["host"]],
   "8099dab8fe6291af": ["Détails pour ", ["host"]],
   "af4a669aaea79520": ["Ignorer l’avertissement d’appareil pour ", ["host"]],
+  "4acc76422fb61660": ["Également ouvert dans ", ["thread"], " (en cours)."],
+  "ab7863a179641f86": ["Également ouvert dans ", ["thread"], "."],
+  "5fbca0b0fec9bdc8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Également ouvert dans 1 autre fil.",
+        "other": ["Également ouvert dans ", ["count"], " autres fils."]
+      }
+    ]
+  ],
   "2ee553cf1dcf3374": [
     "Démarrage de ",
     {
@@ -12746,6 +12758,8 @@
   "e902f208c4e6146f": "Aucun appareil virtuel Android trouvé. Créez-en un dans le Device Manager d’Android Studio, puis actualisez.",
   "d9a71f3db685cb0e": "Actualiser les appareils",
   "1d372f6d555dde3c": "Arrêter tous les appareils",
+  "55d0829f3ab90abd": "Prise de contrôle…",
+  "4e4f72c4986c5f68": "Prendre le contrôle",
   "3c8e70455c369887": "Appareil 3D interactif. Faites glisser l’écran pour interagir. Faites glisser en dehors ou balayez avec deux doigts pour le faire tourner.",
   "fc9a8783613f5081": "Autorisez cet environnement à ouvrir des simulateurs et des émulateurs, qu’ils tournent ici ou sur un hôte d’appareils distant.",
   "9fa4d45e31fe286c": "Autorisez les nouvelles sessions d’agent de cet environnement à démarrer et contrôler des appareils locaux et distants, avec les outils nécessaires configurés automatiquement.",

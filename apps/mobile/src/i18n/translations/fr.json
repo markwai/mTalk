@@ -7855,10 +7855,25 @@
   "98ea6718b81be04d": ["Les autorisations ont changé pour ", ["environment"]],
   "84e3d9146dd3e79f": "Cette connexion utilise encore les anciennes autorisations ; certaines actions peuvent donc ne plus être disponibles. Appairez-la à nouveau avec un nouveau lien qui a les autorisations nécessaires.",
   "c3aeaa45820bf6e8": "Compris",
+  "4277ce3ad6fb4e5e": "Impossible de prendre le contrôle de l’appareil",
   "e7a37653f2b87ef6": "Impossible d’éteindre l’appareil",
   "367d4cec8b4a20cd": "Versions des outils d’appareil",
+  "a58d2abe33cf0e67": ["Également ouvert dans ", ["thread"], " (en cours)"],
+  "fd8fe99906ecb676": ["Également ouvert dans ", ["thread"]],
+  "57d74bc31fa71210": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Également ouvert dans 1 autre fil",
+        "other": ["Également ouvert dans ", ["count"], " autres fils"]
+      }
+    ]
+  ],
   "18457433acb0b0d5": ["Réessayer ", ["host"]],
   "977539bdf20f82a3": "Vérifier les versions des outils d’appareil",
+  "821a061890ef5750": "Prise de contrôle…",
+  "595fa956fd640f4c": "Prendre le contrôle de l’appareil",
   "43e70f8bd1ddf891": "Recharger le flux",
   "99509346327b9ec1": "Retour",
   "6b8c3175d22fe796": "Sélecteur d’apps",

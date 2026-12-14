@@ -8687,10 +8687,25 @@
   "98ea6718b81be04d": ["Uprawnienia dla ", ["environment"], " uległy zmianie"],
   "84e3d9146dd3e79f": "To połączenie nadal używa starych uprawnień, więc niektóre akcje mogą już być niedostępne. Sparuj ponownie nowym łączem z potrzebnymi Ci uprawnieniami.",
   "c3aeaa45820bf6e8": "Rozumiem",
+  "4277ce3ad6fb4e5e": "Nie udało się przejąć urządzenia",
   "e7a37653f2b87ef6": "Nie udało się wyłączyć urządzenia",
   "367d4cec8b4a20cd": "Wersje narzędzi urządzenia",
+  "a58d2abe33cf0e67": ["Otwarte także w ", ["thread"], " (działa)"],
+  "fd8fe99906ecb676": ["Otwarte także w ", ["thread"]],
+  "57d74bc31fa71210": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Otwarte także w 1 innym wątku",
+        "other": ["Otwarte także w ", ["count"], " innych wątkach"]
+      }
+    ]
+  ],
   "18457433acb0b0d5": ["Ponów ", ["host"]],
   "977539bdf20f82a3": "Sprawdź wersje narzędzi urządzenia",
+  "821a061890ef5750": "Przejmowanie…",
+  "595fa956fd640f4c": "Przejmij urządzenie",
   "43e70f8bd1ddf891": "Przeładuj strumień",
   "99509346327b9ec1": "Wstecz",
   "6b8c3175d22fe796": "Przełącznik aplikacji",

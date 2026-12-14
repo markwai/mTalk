@@ -193,3 +193,42 @@ it("flattens fragments inside a toolbar and keeps spacer indices in order", () =
   search.onPress?.();
   expect(onPress.mock.calls).toEqual([["compose"], ["search"]]);
 });
+
+it("drops retained keyed menu actions when the key changes and re-registers the new generation", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  root = createRoot(document.createElement("div"));
+  const onPress = vi.fn();
+  const renderGeneration = (generation: string) =>
+    act(() =>
+      root!.render(
+        <NativeHeaderToolbar placement="right">
+          <NativeHeaderToolbar.Menu title="Options">
+            <NativeHeaderToolbar.MenuAction
+              key={`take-over|${generation}`}
+              onPress={() => onPress(generation)}
+            >
+              Take over device
+            </NativeHeaderToolbar.MenuAction>
+          </NativeHeaderToolbar.Menu>
+        </NativeHeaderToolbar>,
+      ),
+    );
+
+  renderGeneration("10:00");
+  const firstMenu = harness.renderedItems[0];
+  if (firstMenu?.type !== "menu") throw new Error("Expected first menu");
+  const retainedAction = firstMenu.menu.items[0];
+  if (retainedAction?.type !== "action") throw new Error("Expected retained action");
+
+  renderGeneration("10:01");
+  const secondMenu = harness.renderedItems[0];
+  if (secondMenu?.type !== "menu") throw new Error("Expected updated menu");
+  const freshAction = secondMenu.menu.items[0];
+  if (freshAction?.type !== "action") throw new Error("Expected fresh action");
+
+  retainedAction.onPress?.();
+  expect(onPress).not.toHaveBeenCalled();
+
+  freshAction.onPress?.();
+  expect(onPress.mock.calls).toEqual([["10:01"]]);
+});

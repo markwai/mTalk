@@ -268,6 +268,7 @@ const deviceServiceStateFields = {
   supportsEasHosts: Schema.optional(Schema.Boolean),
   /** Servers from before Simlock hosts ignore `simlockDeviceHosts`. */
   supportsSimlockHosts: Schema.optional(Schema.Boolean),
+  supportsSessionTakeover: Schema.optional(Schema.Boolean),
   hostStatus: DeviceHostStatus,
   hostStatusDetail: Schema.optional(Schema.String),
   hostStatuses: DeviceHostStatuses,
@@ -356,6 +357,15 @@ export const DeviceCloseInput = Schema.Struct({
   threadId: ThreadId,
   /** Omit to close every device session for the thread. */
   deviceId: Schema.optional(DeviceId),
+  /** When set, only close a session matching this exact openedAt timestamp. */
+  openedAt: Schema.optional(Schema.String),
+  /** When set, only close if this requesting session is still live under the lifecycle lock. */
+  requester: Schema.optional(
+    Schema.Struct({
+      threadId: ThreadId,
+      openedAt: Schema.String,
+    }),
+  ),
   /** Also shut the simulator or emulator down. Defaults to false. */
   shutdown: Schema.optional(Schema.Boolean),
 });
@@ -654,6 +664,12 @@ export const DeviceToolOpenInput = Schema.Struct({
   ),
   hostId: Schema.optional(
     DeviceHostId.annotate({ description: "Host from `device_list`. Default local." }),
+  ),
+  takeover: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        "Force-close other threads' claims on this device. Use only when the user explicitly asks to take over a busy device.",
+    }),
   ),
 });
 export type DeviceToolOpenInput = typeof DeviceToolOpenInput.Type;

@@ -7799,10 +7799,25 @@
   "98ea6718b81be04d": ["As permissões de ", ["environment"], " mudaram"],
   "84e3d9146dd3e79f": "Esta conexão ainda usa as permissões antigas, então algumas ações podem não estar mais disponíveis. Pareie novamente usando um novo link com as permissões de que você precisa.",
   "c3aeaa45820bf6e8": "Entendi",
+  "4277ce3ad6fb4e5e": "Não foi possível assumir o dispositivo",
   "e7a37653f2b87ef6": "Não foi possível desligar o dispositivo",
   "367d4cec8b4a20cd": "Versões das ferramentas de dispositivo",
+  "a58d2abe33cf0e67": ["Também aberto em ", ["thread"], " (em execução)"],
+  "fd8fe99906ecb676": ["Também aberto em ", ["thread"]],
+  "57d74bc31fa71210": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Também aberto em 1 outra conversa",
+        "other": ["Também aberto em ", ["count"], " outras conversas"]
+      }
+    ]
+  ],
   "18457433acb0b0d5": ["Tentar ", ["host"], " novamente"],
   "977539bdf20f82a3": "Verificar versões das ferramentas de dispositivo",
+  "821a061890ef5750": "Assumindo controle…",
+  "595fa956fd640f4c": "Assumir dispositivo",
   "43e70f8bd1ddf891": "Recarregar transmissão",
   "99509346327b9ec1": "Voltar",
   "6b8c3175d22fe796": "Alternador de apps",

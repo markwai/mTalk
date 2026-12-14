@@ -130,6 +130,10 @@ const layerDeviceServiceMock = Layer.mock(DeviceService.DeviceService)({
 
   sessionsForThread: (id) => Effect.succeed(id === threadId ? [openSession] : []),
   agentClaims: () => Effect.succeed([]),
+  releaseOrphanedClaims: () =>
+    Effect.succeed({ released: 0, failed: 0, listFailed: false, inFlightContention: 0 }),
+  abandonSession: () => Effect.void,
+  protectAgentClaim: (_input, effect) => effect(() => Effect.void),
   locateSession: (input) =>
     Effect.succeed(
       input.threadId === threadId && input.deviceId === openSession.deviceId
@@ -249,6 +253,7 @@ it.effect("registers the device tools and returns the screenshot as image conten
 it.effect("rejects unavailable agent access before booting or opening a device", () => {
   const layerUnavailable = Layer.mock(DeviceService.DeviceService)({
     list: Effect.succeed(state),
+    protectAgentClaim: (_input, effect) => effect(() => Effect.void),
     agentReadinessIfSupported: () =>
       Effect.fail(
         new DeviceHostUnavailableError({ hostId: "local", reason: "Agent access is disabled." }),
@@ -357,6 +362,10 @@ describe("device targeting across hosts", () => {
         }),
       sessionsForThread: () => Effect.succeed(sessions),
       agentClaims: () => Effect.succeed([]),
+      releaseOrphanedClaims: () =>
+        Effect.succeed({ released: 0, failed: 0, listFailed: false, inFlightContention: 0 }),
+      abandonSession: () => Effect.void,
+      protectAgentClaim: (_input, effect) => effect(() => Effect.void),
       locateDevice: (input) =>
         Effect.succeed(
           Option.fromUndefinedOr(
@@ -527,6 +536,191 @@ describe("device targeting across hosts", () => {
                   }
                 : { ...McpToolAccessTestkit.liveThreadShell(id), title: "Fix login" },
       );
+    },
+  );
+
+  it.effect(
+    "releases subagent-ancestor and PR-watching claims without releasing a running fork source",
+    () => {
+      const forkSource = ThreadId.make("thread-fork-source");
+      const parent = ThreadId.make("thread-parent");
+      const prWatch = ThreadId.make("thread-pr-watch");
+      const running = ThreadId.make("thread-running");
+      const events: Array<string> = [];
+      const released: Array<string> = [];
+      return run(
+        [],
+        ({ call }) =>
+          Effect.gen(function* () {
+            const result = yield* call("device_open", { deviceId: "MAC-UDID" });
+            expect(result.isError).toBe(false);
+            expect(released).toEqual([parent, prWatch]);
+            expect(events).toEqual(["agentTarget", "agentClaims", "releaseOrphanedClaims"]);
+            const { quickStart } = result.structuredContent as { quickStart: string };
+            expect(quickStart.split("\n")[0]).toBe(
+              "Threads 'Fork source' (thread-fork-source), 'Active work' (thread-running) also have this device open and may be driving it. If a command fails with DEVICE_IN_USE, open another device from device_list or wait for those threads.",
+            );
+          }),
+        {
+          agentTarget: (target) =>
+            Effect.sync(() => {
+              events.push("agentTarget");
+              return { agentDeviceId: target.deviceId, session: "thread-device", args: [] };
+            }),
+          agentClaims: (opened) =>
+            Effect.sync(() => {
+              events.push("agentClaims");
+              return [forkSource, parent, prWatch, running].map((holder) => ({
+                ...session(opened.hostId, opened.deviceId, "ios"),
+                threadId: holder,
+              }));
+            }),
+          releaseIdleClaim: (claim, idle) =>
+            idle.pipe(
+              Effect.tap((isIdle) =>
+                Effect.sync(() => {
+                  if (isIdle) released.push(claim.threadId);
+                }),
+              ),
+            ),
+          releaseOrphanedClaims: () =>
+            Effect.sync(() => {
+              events.push("releaseOrphanedClaims");
+              return { released: 1, failed: 0, listFailed: false, inFlightContention: 0 };
+            }),
+        },
+        (id) =>
+          id === threadId
+            ? {
+                ...McpToolAccessTestkit.liveThreadShell(id),
+                lineage: {
+                  parentThreadId: parent,
+                  relationshipToParent: "subagent" as const,
+                  rootThreadId: forkSource,
+                },
+              }
+            : id === parent
+              ? {
+                  ...McpToolAccessTestkit.liveThreadShell(id),
+                  title: "Parent",
+                  lineage: {
+                    parentThreadId: forkSource,
+                    relationshipToParent: "fork" as const,
+                    rootThreadId: forkSource,
+                  },
+                }
+              : id === forkSource
+                ? { ...McpToolAccessTestkit.liveThreadShell(id), title: "Fork source" }
+                : id === prWatch
+                  ? {
+                      ...McpToolAccessTestkit.liveThreadShell(id, { activeRunId: null }),
+                      status: "idle" as const,
+                      title: "Watch PR",
+                      pendingBackgroundTasks: [
+                        {
+                          kind: "monitor" as const,
+                          taskId: "pull-request-watch:owner/repo#1",
+                          awaited: true,
+                        },
+                      ],
+                    }
+                  : { ...McpToolAccessTestkit.liveThreadShell(id), title: "Active work" },
+      );
+    },
+  );
+
+  it.effect("force-releases running holders when takeover is explicitly requested", () => {
+    const running = ThreadId.make("thread-running");
+    const released: Array<string> = [];
+    return run(
+      [],
+      ({ call }) =>
+        Effect.gen(function* () {
+          const result = yield* call("device_open", { deviceId: "MAC-UDID", takeover: true });
+          expect(result.isError).toBe(false);
+          expect(released).toEqual([running]);
+          const { quickStart } = result.structuredContent as { quickStart: string };
+          expect(quickStart).not.toContain("also has this device open");
+        }),
+      {
+        agentClaims: (opened) =>
+          Effect.succeed([
+            { ...session(opened.hostId, opened.deviceId, "ios"), threadId: running },
+          ]),
+        releaseIdleClaim: (claim, idle) =>
+          idle.pipe(
+            Effect.tap((isIdle) =>
+              Effect.sync(() => {
+                if (isIdle) released.push(claim.threadId);
+              }),
+            ),
+          ),
+      },
+      (id) => ({ ...McpToolAccessTestkit.liveThreadShell(id), title: "Active work" }),
+    );
+  });
+
+  it.effect(
+    "fails explicit takeover without binding a launcher and abandons the caller session on failure",
+    () => {
+      const running = ThreadId.make("thread-running");
+      return Effect.gen(function* () {
+        const assertFailureCleansUp = (
+          expectedText: string,
+          overrides: Partial<DeviceService.DeviceService["Service"]>,
+          threadShell?: Parameters<typeof run>[3],
+        ) => {
+          let abandoned = 0;
+          let bound = 0;
+          return run(
+            [],
+            ({ call }) =>
+              Effect.gen(function* () {
+                const result = yield* call("device_open", { deviceId: "MAC-UDID", takeover: true });
+                expect(result.isError).toBe(true);
+                expect(text(result)).toContain(expectedText);
+                expect(bound).toBe(0);
+                expect(abandoned).toBe(1);
+              }),
+            {
+              abandonSession: () =>
+                Effect.sync(() => {
+                  abandoned += 1;
+                }),
+              agentLauncher: () =>
+                Effect.sync(() => {
+                  bound += 1;
+                  return Option.some("/state/device/targets/thread-device/agent-device");
+                }),
+              ...overrides,
+            },
+            threadShell,
+          );
+        };
+        yield* assertFailureCleansUp(
+          "Active work",
+          {
+            agentClaims: (opened) =>
+              Effect.succeed([
+                { ...session(opened.hostId, opened.deviceId, "ios"), threadId: running },
+              ]),
+            releaseIdleClaim: (_claim, idle) => idle.pipe(Effect.as(false)),
+          },
+          (id) => ({ ...McpToolAccessTestkit.liveThreadShell(id), title: "Active work" }),
+        );
+        yield* assertFailureCleansUp("stale daemon session", {
+          releaseOrphanedClaims: () =>
+            Effect.succeed({ released: 0, failed: 1, listFailed: false, inFlightContention: 0 }),
+        });
+        yield* assertFailureCleansUp("inspect live daemon sessions", {
+          releaseOrphanedClaims: () =>
+            Effect.succeed({ released: 0, failed: 0, listFailed: true, inFlightContention: 0 }),
+        });
+        yield* assertFailureCleansUp("currently opening this device", {
+          releaseOrphanedClaims: () =>
+            Effect.succeed({ released: 0, failed: 0, listFailed: false, inFlightContention: 1 }),
+        });
+      });
     },
   );
 

@@ -12663,6 +12663,18 @@
   "963270ea5674af4c": ["Reintentar la detección de dispositivos en ", ["host"]],
   "8099dab8fe6291af": ["Detalles de ", ["host"]],
   "af4a669aaea79520": ["Descartar la advertencia de dispositivos de ", ["host"]],
+  "4acc76422fb61660": ["También abierto en ", ["thread"], " (en ejecución)."],
+  "ab7863a179641f86": ["También abierto en ", ["thread"], "."],
+  "5fbca0b0fec9bdc8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "También abierto en 1 otro hilo.",
+        "other": ["También abierto en ", ["count"], " otros hilos."]
+      }
+    ]
+  ],
   "2ee553cf1dcf3374": [
     "Iniciando ",
     {
@@ -12674,6 +12686,8 @@
   "e902f208c4e6146f": "No se encontraron dispositivos virtuales de Android. Crea uno en el Device Manager de Android Studio y actualiza.",
   "d9a71f3db685cb0e": "Actualizar dispositivos",
   "1d372f6d555dde3c": "Detener todos los dispositivos",
+  "55d0829f3ab90abd": "Tomando el control…",
+  "4e4f72c4986c5f68": "Tomar el control",
   "3c8e70455c369887": "Dispositivo 3D interactivo. Arrastra la pantalla para interactuar. Arrastra fuera de ella o desliza con dos dedos para girarlo.",
   "fc9a8783613f5081": "Activa este entorno para abrir simuladores y emuladores, tanto si se ejecutan aquí como en un host de dispositivos remoto.",
   "9fa4d45e31fe286c": "Permite que las sesiones de agente nuevas de este entorno inicien y controlen dispositivos locales y remotos, con las herramientas necesarias configuradas automáticamente.",

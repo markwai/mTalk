@@ -59,16 +59,22 @@ const deviceState: DeviceServiceState = {
   ],
   onboardingCompleted: true,
   agentAccessEnabled: true,
+  supportsSessionTakeover: true,
   hubBasePath: "/api/device-hub",
   revision: 1,
 };
 let currentState = deviceState;
+let canCloseDevice = true;
 // One probe per environment, however many views mount it; each probe sends one list.
 vi.mock("~/state/device", async () => {
   const Effect = await import("effect/Effect");
   const { AsyncResult, Atom } = await import("effect/reactivity");
+  const closeCommand = {
+    tag: "close",
+    permissionAtom: () => Atom.make(() => canCloseDevice),
+  };
   return {
-    deviceEnvironment: { list: "list", open: "open", close: "close", shutdown: "shutdown" },
+    deviceEnvironment: { list: "list", open: "open", close: closeCommand, shutdown: "shutdown" },
     deviceHostProbeAtom: Atom.family((environmentId: string) =>
       Atom.make(() => Effect.promise(() => mocks.list({ environmentId, input: {} }))),
     ),
@@ -77,10 +83,14 @@ vi.mock("~/state/device", async () => {
   };
 });
 vi.mock("~/state/use-atom-command", () => ({
-  useAtomCommand: (command: string) =>
+  useAtomCommand: (command: unknown) =>
     command === "open"
       ? mocks.open
-      : command === "close"
+      : command === "close" ||
+          (typeof command === "object" &&
+            command !== null &&
+            "tag" in command &&
+            command.tag === "close")
         ? mocks.close
         : command === "list"
           ? mocks.list
@@ -125,7 +135,12 @@ const switches = [
 ] as const;
 const threadB = switches[0][1];
 const picker: Extract<RightPanelSurface, { kind: "device" }> = { id: "device", kind: "device" };
-const phoneTarget = { hostId: "local", deviceId: "phone", platform: "ios", name: "Phone" };
+const phoneTarget = {
+  hostId: "local",
+  deviceId: "phone",
+  platform: "ios",
+  name: "Phone",
+} as const;
 const opened = { _tag: "Success", value: { hostId: "local", deviceId: "phone" } } as const;
 const failed = { _tag: "Failure", cause: new Error("boom") } as const;
 
@@ -236,5 +251,98 @@ describe("DevicePanel stopping devices", () => {
     await vi.waitFor(() =>
       expect(mocks.shutdown.mock.calls).toEqual([shutdownOf(runningPhone), shutdownOf(tablet)]),
     );
+  });
+});
+
+describe("DevicePanel taking over a shared device", () => {
+  it("shows other threads holding the active device and closes their sessions on Take over", async () => {
+    setup();
+    canCloseDevice = true;
+    const otherThreadId = ThreadId.make("thread-2");
+    currentState = {
+      ...deviceState,
+      sessions: [
+        ...deviceState.sessions,
+        {
+          threadId: otherThreadId,
+          hostId: "local",
+          deviceId: "phone",
+          platform: "ios",
+          openedAt: "2026-01-01T00:01:00.000Z",
+        },
+      ],
+    };
+    mocks.close.mockResolvedValue({
+      _tag: "Success",
+      value: { hostId: "local", deviceId: "phone" },
+    });
+    await using screen = await render(
+      devicePanel(threadA, { kind: "device", id: "device:1", target: phoneTarget }),
+      { container },
+    );
+
+    const button = screen.getByRole("button", { name: "Take over" });
+    await expect.element(button).toBeInTheDocument();
+    await button.click();
+    await vi.waitFor(() =>
+      expect(mocks.close.mock.calls).toEqual([
+        [
+          {
+            environmentId: threadA.environmentId,
+            input: {
+              threadId: otherThreadId,
+              hostId: "local",
+              deviceId: "phone",
+              openedAt: "2026-01-01T00:01:00.000Z",
+              requester: {
+                threadId: threadA.threadId,
+                openedAt: "2026-01-01T00:00:00.000Z",
+              },
+              shutdown: false,
+            },
+          },
+        ],
+      ]),
+    );
+  });
+
+  it("hides Take over when the server lacks takeover support or the client lacks permission", async () => {
+    setup();
+    const sharedSessions = [
+      ...deviceState.sessions,
+      {
+        threadId: ThreadId.make("thread-2"),
+        hostId: "local",
+        deviceId: "phone",
+        platform: "ios" as const,
+        openedAt: "2026-01-01T00:01:00.000Z",
+      },
+    ];
+    canCloseDevice = true;
+    currentState = { ...deviceState, supportsSessionTakeover: undefined, sessions: sharedSessions };
+    {
+      await using screen = await render(
+        devicePanel(threadA, { kind: "device", id: "device:1", target: phoneTarget }),
+        { container },
+      );
+      await expect.element(screen.getByRole("status")).toBeInTheDocument();
+      await expect
+        .element(screen.getByRole("button", { name: "Take over" }))
+        .not.toBeInTheDocument();
+    }
+
+    canCloseDevice = false;
+    currentState = { ...deviceState, supportsSessionTakeover: true, sessions: sharedSessions };
+    {
+      await using screen = await render(
+        devicePanel(threadA, { kind: "device", id: "device:1", target: phoneTarget }),
+        { container },
+      );
+      await expect.element(screen.getByRole("status")).toBeInTheDocument();
+      await expect
+        .element(screen.getByRole("button", { name: "Take over" }))
+        .not.toBeInTheDocument();
+    }
+    canCloseDevice = true;
   });
 });

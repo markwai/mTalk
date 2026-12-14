@@ -39,7 +39,11 @@ import { makeDeviceHubOperations } from "./DeviceHubOperations.ts";
 import { NodeRuntimeUnavailableError } from "@t3tools/shared/nodeRuntime";
 
 import * as DeviceService from "./DeviceService.ts";
-import { agentDeviceSession, releaseAgentDeviceSession } from "./AgentDeviceTarget.ts";
+import {
+  agentDeviceSession,
+  listAgentDeviceSessions,
+  releaseAgentDeviceSession,
+} from "./AgentDeviceTarget.ts";
 
 const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
@@ -149,6 +153,12 @@ const fixture = Effect.fn("fixture")(function* (
     readonly routesStreams?: boolean;
     readonly onClose?: Effect.Effect<"ok" | "missing" | "reject" | "http_error" | "malformed">;
     readonly onPlatformAvailability?: Effect.Effect<void>;
+    readonly daemonSessions?: ReadonlyArray<{
+      readonly name: string;
+      readonly id?: string;
+      readonly device_udid?: string;
+    }>;
+    readonly launchers?: DeviceService.AgentDeviceLaunchers;
   } = {},
 ) {
   const settings = yield* Ref.make(DEFAULT_SERVER_SETTINGS);
@@ -179,9 +189,19 @@ const fixture = Effect.fn("fixture")(function* (
       requests.push(request.url);
       if (request.url === "http://agent.test/rpc") {
         if (request.body._tag !== "Uint8Array") throw new Error("Missing close body");
-        const body = decodeJson(new TextDecoder().decode(request.body.body));
-        closedSessions.push(body);
+        const body = decodeJson(new TextDecoder().decode(request.body.body)) as {
+          readonly params?: { readonly command?: string };
+        };
         expect(request.headers.authorization).toBe("Bearer test");
+        if (body.params?.command === "session_list") {
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({
+              result: { ok: true, data: { sessions: options.daemonSessions ?? [] } },
+            }),
+          );
+        }
+        closedSessions.push(body);
         const outcome = yield* options.onClose ?? Effect.succeed("ok");
         return HttpClientResponse.fromWeb(
           request,
@@ -362,6 +382,10 @@ const fixture = Effect.fn("fixture")(function* (
                     baseUrl: "http://agent.test",
                     token: "test",
                   }),
+                  listAgentSessions: listAgentDeviceSessions(http, {
+                    baseUrl: "http://agent.test",
+                    token: "test",
+                  }),
                 }
               : {}),
           }
@@ -379,6 +403,7 @@ const fixture = Effect.fn("fixture")(function* (
     undefined,
     () => Effect.succeed("/host.json"),
     installTool,
+    options.launchers,
   ).pipe(
     Effect.provide(NodeCrypto.layer),
     Effect.provideService(DeviceHost.DeviceHost, host),
@@ -1479,13 +1504,187 @@ describe("agent session release on close", () => {
 
       yield* service.close({ threadId: holder });
       const reopened = yield* openClaim(service, holder, claim.deviceId);
+      // A stale close targeting the prior openedAt does not retire the reopened session.
+      yield* service.close({
+        threadId: holder,
+        hostId: claim.hostId,
+        deviceId: claim.deviceId,
+        openedAt: claim.openedAt,
+      });
+      expect((yield* service.state).sessions).toEqual([reopened]);
+      // A superseded caller cannot evict a live holder after its own session closed.
+      const caller = ThreadId.make("superseded-caller");
+      const callerSession = yield* openClaim(service, caller, claim.deviceId);
+      // Reciprocal concurrent UI closes leave exactly one session live.
+      const firstReciprocal = yield* Effect.forkChild(
+        service.close({
+          threadId: holder,
+          hostId: claim.hostId,
+          deviceId: claim.deviceId,
+          openedAt: reopened.openedAt,
+          requester: { threadId: caller, openedAt: callerSession.openedAt },
+        }),
+      );
+      const secondReciprocal = yield* Effect.forkChild(
+        service.close({
+          threadId: caller,
+          hostId: claim.hostId,
+          deviceId: claim.deviceId,
+          openedAt: callerSession.openedAt,
+          requester: { threadId: holder, openedAt: reopened.openedAt },
+        }),
+      );
+      yield* Fiber.join(firstReciprocal);
+      yield* Fiber.join(secondReciprocal);
+      expect((yield* service.state).sessions).toHaveLength(1);
+      const winner = (yield* service.state).sessions[0]!;
+      const loserSession = winner === reopened ? callerSession : reopened;
       yield* Ref.set(running, false);
+      expect(yield* service.releaseIdleClaim(winner, idle, loserSession)).toBe(false);
+      expect((yield* service.state).sessions).toEqual([winner]);
       // A claim read before a reopen does not release the reopened session.
       expect(yield* service.releaseIdleClaim(claim, idle)).toBe(false);
-      expect(yield* service.releaseIdleClaim(reopened, idle)).toBe(true);
+      // Abandoning a failed open retires only that exact session identity and clears its claim.
+      const failedOpen = yield* service.open(
+        { threadId: loserSession.threadId, deviceId: claim.deviceId, platform: "android" },
+        { agentClaim: true },
+      );
+      expect(
+        (yield* service.agentClaims({
+          threadId: winner.threadId,
+          hostId: claim.hostId,
+          deviceId: claim.deviceId,
+        })).map((entry) => entry.threadId),
+      ).toEqual([failedOpen.threadId]);
+      yield* service.abandonSession(failedOpen);
+      expect(
+        yield* service.agentClaims({
+          threadId: winner.threadId,
+          hostId: claim.hostId,
+          deviceId: claim.deviceId,
+        }),
+      ).toEqual([]);
+      expect((yield* service.state).sessions).toEqual([winner]);
+      expect(yield* service.releaseIdleClaim(winner, idle)).toBe(true);
       expect((yield* service.state).sessions).toEqual([]);
-      expect(closedSessions).toHaveLength(2);
+      expect(closedSessions).toHaveLength(4);
     }),
+  );
+
+  it.effect(
+    "reaps orphaned t3-* daemon sessions on the target device without touching live, in-flight, or external claims",
+    () =>
+      Effect.gen(function* () {
+        const activeHolder = ThreadId.make("active-holder");
+        const reclaimingHolder = ThreadId.make("reclaiming-holder");
+        const inFlightHolder = ThreadId.make("in-flight-holder");
+        const caller = ThreadId.make("caller");
+        const deviceId = DeviceId.make("emulator-5554");
+        const activeName = yield* agentDeviceSession(
+          activeHolder,
+          LOCAL_DEVICE_HOST_ID,
+          deviceId,
+        ).pipe(Effect.provide(NodeCrypto.layer));
+        const reclaimingName = yield* agentDeviceSession(
+          reclaimingHolder,
+          LOCAL_DEVICE_HOST_ID,
+          deviceId,
+        ).pipe(Effect.provide(NodeCrypto.layer));
+        const inFlightName = yield* agentDeviceSession(
+          inFlightHolder,
+          LOCAL_DEVICE_HOST_ID,
+          deviceId,
+        ).pipe(Effect.provide(NodeCrypto.layer));
+        const callerName = yield* agentDeviceSession(caller, LOCAL_DEVICE_HOST_ID, deviceId).pipe(
+          Effect.provide(NodeCrypto.layer),
+        );
+        const { service, closedSessions } = yield* fixture(
+          Effect.void,
+          undefined,
+          false,
+          undefined,
+          false,
+          undefined,
+          {
+            daemonSessions: [
+              { name: "t3-orphan-restart", device_udid: deviceId },
+              { name: activeName, device_udid: deviceId },
+              { name: reclaimingName, device_udid: deviceId },
+              { name: inFlightName, device_udid: deviceId },
+              { name: callerName, device_udid: deviceId },
+              { name: "external-cli-session", device_udid: deviceId },
+              { name: "t3-other-device-orphan", device_udid: "OTHER-UDID" },
+            ],
+            launchers: {
+              bind: ({ session }) => Effect.succeed(session),
+              prune: () => Effect.void,
+            },
+          },
+        );
+        yield* service.configure({ enabled: true, agentAccessEnabled: true });
+        const opened = yield* openClaim(service, activeHolder);
+        yield* service.agentTarget({
+          threadId: activeHolder,
+          hostId: LOCAL_DEVICE_HOST_ID,
+          deviceId: opened.deviceId,
+        });
+        yield* service.agentLauncher({
+          threadId: activeHolder,
+          hostId: LOCAL_DEVICE_HOST_ID,
+          deviceId: opened.deviceId,
+          targetArgs: [],
+        });
+        // A thread mid-device_open (before agentLauncher binds) must not have its daemon session reaped.
+        yield* service.open(
+          { threadId: reclaimingHolder, deviceId: opened.deviceId, platform: "android" },
+          { agentClaim: true },
+        );
+        expect(
+          (yield* service.agentClaims({
+            threadId: caller,
+            hostId: LOCAL_DEVICE_HOST_ID,
+            deviceId: opened.deviceId,
+          })).map((claim) => claim.threadId),
+        ).toEqual([activeHolder, reclaimingHolder]);
+        // A thread paused inside protectAgentClaim (before open even publishes) is kept intact and reported as contention.
+        const entered = yield* Deferred.make<void>();
+        const releasePause = yield* Deferred.make<void>();
+        const inFlight = yield* service
+          .protectAgentClaim(
+            {
+              threadId: inFlightHolder,
+              hostId: LOCAL_DEVICE_HOST_ID,
+              deviceId: opened.deviceId,
+            },
+            () =>
+              Deferred.succeed(entered, undefined).pipe(
+                Effect.andThen(Deferred.await(releasePause)),
+              ),
+          )
+          .pipe(Effect.forkChild);
+        yield* Deferred.await(entered);
+        const released = yield* service.releaseOrphanedClaims({
+          threadId: caller,
+          hostId: LOCAL_DEVICE_HOST_ID,
+          deviceId: opened.deviceId,
+        });
+        yield* Deferred.succeed(releasePause, undefined);
+        yield* Fiber.join(inFlight);
+        expect(released).toEqual({
+          released: 1,
+          failed: 0,
+          listFailed: false,
+          inFlightContention: 1,
+        });
+        expect(closedSessions).toEqual([
+          {
+            jsonrpc: "2.0",
+            id: "t3-orphan-restart",
+            method: "agent_device.command",
+            params: { command: "close", session: "t3-orphan-restart", positionals: [], flags: {} },
+          },
+        ]);
+      }),
   );
 });
 

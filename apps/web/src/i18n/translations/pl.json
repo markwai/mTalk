@@ -13712,6 +13712,18 @@
   "963270ea5674af4c": ["Ponów wykrywanie urządzeń na hoście ", ["host"]],
   "8099dab8fe6291af": ["Szczegóły hosta ", ["host"]],
   "af4a669aaea79520": ["Odrzuć ostrzeżenie urządzenia dla hosta ", ["host"]],
+  "4acc76422fb61660": ["Otwarte również w ", ["thread"], " (działa)."],
+  "ab7863a179641f86": ["Otwarte również w ", ["thread"], "."],
+  "5fbca0b0fec9bdc8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Otwarte również w 1 innym wątku.",
+        "other": ["Otwarte również w ", ["count"], " innych wątkach."]
+      }
+    ]
+  ],
   "2ee553cf1dcf3374": [
     "Uruchamianie ",
     {
@@ -13723,6 +13735,8 @@
   "e902f208c4e6146f": "Nie znaleziono wirtualnych urządzeń Android. Utwórz je w Menedżerze urządzeń Android Studio, a następnie odśwież.",
   "d9a71f3db685cb0e": "Odśwież urządzenia",
   "1d372f6d555dde3c": "Zatrzymaj wszystkie urządzenia",
+  "55d0829f3ab90abd": "Przejmowanie…",
+  "4e4f72c4986c5f68": "Przejmij",
   "3c8e70455c369887": "Interaktywne urządzenie 3D. Przeciągnij ekran, aby wejść w interakcję. Przeciągnij poza nim lub przesuń dwoma palcami, aby obrócić.",
   "fc9a8783613f5081": "Włącz w tym środowisku otwieranie symulatorów i emulatorów, niezależnie od tego, czy działają tutaj, czy na zdalnym hoście urządzeń.",
   "9fa4d45e31fe286c": "Zezwól nowym sesjom agenta w tym środowisku na uruchamianie i sterowanie urządzeniami lokalnymi i zdalnymi, z automatyczną konfiguracją wymaganych narzędzi.",

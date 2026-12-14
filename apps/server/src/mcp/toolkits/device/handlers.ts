@@ -5,14 +5,19 @@ import {
   type DeviceId,
   type DevicePlatform,
   type DeviceServiceState,
+  type DeviceSession,
   type DeviceSummary,
   DeviceToolUnavailableError,
   LOCAL_DEVICE_HOST_ID,
   type ThreadId,
 } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import {
+  backgroundWorkHoldsCompletion,
+  isPullRequestWatchTask,
+} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as DeviceService from "../../../device/DeviceService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -229,39 +234,70 @@ const pickDevice = Effect.fn("handlers.pickDevice")(function* (
   return candidates.find((device) => device.booted) ?? candidates[0]!;
 });
 
+const MAX_ANCESTOR_DEPTH = 16;
+
+const ancestorThreadIds = Effect.fn("handlers.ancestorThreadIds")(function* (threadId: ThreadId) {
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const ancestors = new Set<ThreadId>();
+  let cursor: ThreadId | null = threadId;
+  for (let depth = 0; depth < MAX_ANCESTOR_DEPTH && cursor !== null; depth += 1) {
+    const currentId: ThreadId = cursor;
+    const shell = yield* threads.getThreadShell(currentId).pipe(Effect.orElseSucceed(() => null));
+    const parentId: ThreadId | null =
+      shell?.lineage?.relationshipToParent === "subagent"
+        ? (shell.lineage.parentThreadId ?? null)
+        : null;
+    if (parentId === null || parentId === threadId || ancestors.has(parentId)) break;
+    ancestors.add(parentId);
+    cursor = parentId;
+  }
+  return ancestors;
+});
+
 /**
  * agent-device refuses a device another session holds, and a thread keeps its session after its
- * run ends. Releases the claims of threads that are no longer running and returns the rest, which
- * may still be using it.
+ * run ends. Releases claims of threads that are no longer driving the device (idle, PR-watching,
+ * or an ancestor thread that delegated to this child) — or all other threads when `takeover` is
+ * explicitly requested — and returns the rest, which may still be using it.
  */
-const settleClaims = Effect.fn("handlers.settleClaims")(function* (opened: {
-  readonly threadId: ThreadId;
-  readonly hostId: DeviceHostId;
-  readonly deviceId: DeviceId;
-}) {
+const settleClaims = Effect.fn("handlers.settleClaims")(function* (
+  callerSession: DeviceSession,
+  options?: { readonly takeover?: boolean },
+) {
   const devices = yield* DeviceService.DeviceService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
+  const takeover = options?.takeover === true;
+  const opened = {
+    threadId: callerSession.threadId,
+    hostId: callerSession.hostId,
+    deviceId: callerSession.deviceId,
+  };
+  const claims = yield* devices.agentClaims(opened);
+  if (claims.length === 0) return [];
+  const ancestors = takeover ? new Set<ThreadId>() : yield* ancestorThreadIds(opened.threadId);
   const holders: Array<string> = [];
-  for (const claim of yield* devices.agentClaims(opened)) {
+  for (const claim of claims) {
     let holder: string | undefined;
     // Read once the device lifecycle lock is held, so a holder that resumed while the release
     // queued for the lock keeps its session. An unreadable thread is treated as running.
-    const idle = threads.getThreadShell(claim.threadId).pipe(
+    const releasable = threads.getThreadShell(claim.threadId).pipe(
       Effect.option,
       Effect.map((shell) => {
         const thread = Option.getOrUndefined(shell);
         holder = thread ? `'${slicePrefix(thread.title, 64)}' (${thread.id})` : claim.threadId;
-        return (
-          Option.isSome(shell) &&
-          (!thread ||
-            // Work the thread resumes after keeps the device; a dev server left running does not.
-            (thread.activeRunId === null &&
-              !backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])))
+        if (takeover) return true;
+        if (ancestors.has(claim.threadId)) return true;
+        if (!Option.isSome(shell)) return false;
+        if (!thread) return true;
+        // PR watches do not drive the simulator; other completion-holding background work keeps it.
+        const deviceHoldingTasks = (thread.pendingBackgroundTasks ?? []).filter(
+          (task) => !isPullRequestWatchTask(task),
         );
+        return thread.activeRunId === null && !backgroundWorkHoldsCompletion(deviceHoldingTasks);
       }),
     );
     const released = yield* devices
-      .releaseIdleClaim(claim, idle)
+      .releaseIdleClaim(claim, releasable, callerSession)
       .pipe(
         Effect.catch((cause) =>
           Effect.logWarning("Could not release an idle thread's device claim", { cause }).pipe(
@@ -269,7 +305,7 @@ const settleClaims = Effect.fn("handlers.settleClaims")(function* (opened: {
           ),
         ),
       );
-    // No holder means the claim had already retired before the check.
+    // No holder means the claim or caller had already retired before the check.
     if (!released && holder) holders.push(holder);
   }
   return holders;
@@ -313,96 +349,182 @@ const handlers = {
     Effect.gen(function* () {
       const scope = yield* requireDeviceAccess;
       const devices = yield* DeviceService.DeviceService;
-      const state = yield* devices.list;
-      if (state.hostStatus === "disabled") {
-        return yield* new DeviceToolUnavailableError({
-          reason:
-            "Device support is off. Ask the user to enable it in the Device panel before installing or starting device tools.",
-        });
-      }
-      const hostId = yield* resolveHostId(state.hosts, input.hostId);
-      const target = yield* pickDevice(state, { ...input, hostId });
-      // Resolve consent and agent connectivity before booting or registering a session.
-      if (!(yield* devices.agentReadinessIfSupported(target.hostId))) {
-        return yield* new DeviceToolUnavailableError({
-          reason:
-            "Agent device access requires enabled device support, agent access, and an available simulator platform on this host.",
-        });
-      }
-      const session = yield* devices
-        .open(
-          {
-            threadId: scope.thread.threadId,
-            hostId: target.hostId,
-            deviceId: target.id,
-            platform: target.platform,
-          },
-          { workspaceRoot: yield* threadWorkspaceRoot(scope.thread.threadId) },
-        )
-        .pipe(
-          Effect.mapError((error) =>
-            error._tag === "DeviceOperationError" && error.operation === "list"
-              ? new DeviceToolUnavailableError({
-                  reason: `${DeviceService.isDeviceListFailedError(error.cause) ? error.cause.message : error.message} Call device_list to retry.`,
+      return yield* devices.protectAgentClaim(
+        {
+          threadId: scope.thread.threadId,
+          ...(input.hostId !== undefined ? { hostId: input.hostId } : {}),
+          ...(input.deviceId !== undefined ? { deviceId: input.deviceId } : {}),
+        },
+        (setTarget) =>
+          Effect.gen(function* () {
+            const state = yield* devices.list;
+            if (state.hostStatus === "disabled") {
+              return yield* new DeviceToolUnavailableError({
+                reason:
+                  "Device support is off. Ask the user to enable it in the Device panel before installing or starting device tools.",
+              });
+            }
+            const hostId = yield* resolveHostId(state.hosts, input.hostId);
+            const target = yield* pickDevice(state, { ...input, hostId });
+            yield* setTarget({ hostId: target.hostId, deviceId: target.id });
+            // Resolve consent and agent connectivity before booting or registering a session.
+            if (!(yield* devices.agentReadinessIfSupported(target.hostId))) {
+              return yield* new DeviceToolUnavailableError({
+                reason:
+                  "Agent device access requires enabled device support, agent access, and an available simulator platform on this host.",
+              });
+            }
+            const session = yield* devices
+              .open(
+                {
+                  threadId: scope.thread.threadId,
+                  hostId: target.hostId,
+                  deviceId: target.id,
+                  platform: target.platform,
+                },
+                {
+                  workspaceRoot: yield* threadWorkspaceRoot(scope.thread.threadId),
+                  agentClaim: true,
+                },
+              )
+              .pipe(
+                Effect.mapError((error) =>
+                  error._tag === "DeviceOperationError" && error.operation === "list"
+                    ? new DeviceToolUnavailableError({
+                        reason: `${DeviceService.isDeviceListFailedError(error.cause) ? error.cause.message : error.message} Call device_list to retry.`,
+                      })
+                    : error,
+                ),
+              );
+            return yield* Effect.gen(function* () {
+              yield* setTarget({ hostId: session.hostId, deviceId: session.deviceId });
+              const after = yield* devices.state;
+              const device =
+                after.devices.find(
+                  (candidate) =>
+                    candidate.hostId === session.hostId && candidate.id === session.deviceId,
+                ) ?? target;
+              // Target the opened device: an Expo device and its agent-device daemon
+              // exist only once its session runs, and Android ids change on boot.
+              const opened = {
+                threadId: scope.thread.threadId,
+                hostId: session.hostId,
+                deviceId: session.deviceId,
+              };
+              const agent = yield* devices.agentTarget(opened);
+              const holders = yield* settleClaims(session, { takeover: input.takeover === true });
+              const orphanResult = yield* devices
+                .releaseOrphanedClaims({
+                  ...opened,
+                  agentDeviceId: agent.agentDeviceId,
+                  callerSession: session,
                 })
-              : error,
-          ),
-        );
-      const after = yield* devices.state;
-      const device =
-        after.devices.find(
-          (candidate) => candidate.hostId === session.hostId && candidate.id === session.deviceId,
-        ) ?? target;
-      // Target the opened device: an Expo device and its agent-device daemon
-      // exist only once its session runs, and Android ids change on boot.
-      const opened = {
-        threadId: scope.thread.threadId,
-        hostId: session.hostId,
-        deviceId: session.deviceId,
-      };
-      const holders = yield* settleClaims(opened);
-      const agent = yield* devices.agentTarget(opened);
-      const hostKind = after.hosts.find((host) => host.id === device.hostId)?.kind;
-      const targetArgs = [
-        ...(agent.agentDeviceId === null
-          ? []
-          : agentDeviceTargetArgs({ ...device, id: agent.agentDeviceId })),
-        ...agent.args,
-      ];
-      const launcher = yield* devices.agentLauncher({ ...opened, targetArgs });
-      if (Option.isNone(launcher)) {
-        return yield* new DeviceToolUnavailableError({
-          reason:
-            "The device was closed while device_open was preparing it. Call device_open again only if you still need it.",
-        });
-      }
-      const command = launcher.value;
-      return {
-        device,
-        agentDevice: { command, targetArgs, session: agent.session },
-        quickStart: [
-          ...(holders.length > 0
-            ? [
-                holders.length === 1
-                  ? `Thread ${holders[0]} also has this device open and may be driving it. If a command fails with DEVICE_IN_USE, open another device from device_list or wait for that thread.`
-                  : `Threads ${holders.join(", ")} also have this device open and may be driving it. If a command fails with DEVICE_IN_USE, open another device from device_list or wait for those threads.`,
-              ]
-            : []),
-          agentDeviceQuickStart(
-            device,
-            [],
-            command,
-            hostKind === "simlock"
-              ? {
-                  kind: "simlock",
-                  ...(agent.installDirectory ? { installDirectory: agent.installDirectory } : {}),
-                }
-              : hostKind === "eas"
-                ? { kind: "eas" }
-                : undefined,
-          ),
-        ].join("\n"),
-      };
+                .pipe(
+                  Effect.catch((cause) =>
+                    Effect.logWarning("Could not release orphaned device claims", { cause }).pipe(
+                      Effect.as({
+                        released: 0,
+                        failed: 1,
+                        listFailed: false,
+                        inFlightContention: 0,
+                      }),
+                    ),
+                  ),
+                );
+              if (
+                input.takeover === true &&
+                (holders.length > 0 ||
+                  orphanResult.failed > 0 ||
+                  orphanResult.listFailed ||
+                  orphanResult.inFlightContention > 0)
+              ) {
+                const problems = [
+                  ...(holders.length > 0 ? [`could not release ${holders.join(", ")}`] : []),
+                  ...(orphanResult.inFlightContention > 0
+                    ? ["another thread is currently opening this device; retry in a moment"]
+                    : []),
+                  ...(orphanResult.listFailed
+                    ? ["could not inspect live daemon sessions on this host"]
+                    : []),
+                  ...(orphanResult.failed > 0
+                    ? [
+                        `could not close ${orphanResult.failed} stale daemon ${orphanResult.failed === 1 ? "session" : "sessions"}`,
+                      ]
+                    : []),
+                ];
+                return yield* new DeviceToolUnavailableError({
+                  reason: `Could not take over ${device.name}: ${problems.join("; ")}.`,
+                });
+              }
+              const hostKind = after.hosts.find((host) => host.id === device.hostId)?.kind;
+              const targetArgs = [
+                ...(agent.agentDeviceId === null
+                  ? []
+                  : agentDeviceTargetArgs({ ...device, id: agent.agentDeviceId })),
+                ...agent.args,
+              ];
+              const launcher = yield* devices.agentLauncher({
+                ...opened,
+                openedAt: session.openedAt,
+                targetArgs,
+              });
+              if (Option.isNone(launcher)) {
+                return yield* new DeviceToolUnavailableError({
+                  reason:
+                    "The device was closed while device_open was preparing it. Call device_open again only if you still need it.",
+                });
+              }
+              const command = launcher.value;
+              return {
+                device,
+                agentDevice: { command, targetArgs, session: agent.session },
+                quickStart: [
+                  ...(holders.length > 0
+                    ? [
+                        holders.length === 1
+                          ? `Thread ${holders[0]} also has this device open and may be driving it. If a command fails with DEVICE_IN_USE, open another device from device_list or wait for that thread.`
+                          : `Threads ${holders.join(", ")} also have this device open and may be driving it. If a command fails with DEVICE_IN_USE, open another device from device_list or wait for those threads.`,
+                      ]
+                    : []),
+                  ...(orphanResult.inFlightContention > 0
+                    ? [
+                        "Another thread is currently opening this device. If a command fails with DEVICE_IN_USE, retry device_open or open another device from device_list.",
+                      ]
+                    : []),
+                  ...(orphanResult.listFailed
+                    ? [
+                        "Could not inspect live agent-device daemon sessions on this host. If a command fails with DEVICE_IN_USE, retry device_open or open another device from device_list.",
+                      ]
+                    : []),
+                  ...(orphanResult.failed > 0
+                    ? [
+                        `Could not clear ${orphanResult.failed} stale agent-device ${orphanResult.failed === 1 ? "session" : "sessions"} on this device. If a command fails with DEVICE_IN_USE, retry device_open or open another device from device_list.`,
+                      ]
+                    : []),
+                  agentDeviceQuickStart(
+                    device,
+                    [],
+                    command,
+                    hostKind === "simlock"
+                      ? {
+                          kind: "simlock",
+                          ...(agent.installDirectory
+                            ? { installDirectory: agent.installDirectory }
+                            : {}),
+                        }
+                      : hostKind === "eas"
+                        ? { kind: "eas" }
+                        : undefined,
+                  ),
+                ].join("\n"),
+              };
+            }).pipe(
+              Effect.onExit((exit) =>
+                Exit.isFailure(exit) ? devices.abandonSession(session) : Effect.void,
+              ),
+            );
+          }),
+      );
     }).pipe(Effect.mapError(toolError)),
   ),
   device_screenshot: McpToolAccess.readsAsCaller((input) =>
