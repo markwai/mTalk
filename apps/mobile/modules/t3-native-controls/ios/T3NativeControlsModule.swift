@@ -67,6 +67,13 @@ public final class T3NativeControlsModule: Module {
       ViewName("ScrollEdgeBleed")
     }
 
+    View(T3BackSwipeView.self) {
+      ViewName("BackSwipeGuard")
+      Prop("enabled") { (view: T3BackSwipeView, value: Bool) in
+        view.allowWhenBackHidden = value
+      }
+    }
+
     AsyncFunction("generateDpopKey") { T3DpopKeys.generate() }
 
     AsyncFunction("dpopKeyMatches") { (privateKey: Data, publicKey: Data) in

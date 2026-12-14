@@ -1,8 +1,12 @@
 # Folded iPhone Duo thread rail
 
-By default, a thread expands across the folded Duo's vertical rail: scrolling toward newer messages hides Back, More, the rail layout toggle, and the iOS status bar, while scrolling toward older messages or reaching either end restores them. The keyboard dismiss button stays available.
+By default, a thread expands across the folded Duo's vertical rail: scrolling toward newer messages hides Back, More, the rail layout toggle, and the iOS status bar, while scrolling toward older messages or reaching either end restores them. The keyboard dismiss button stays available, and interactive back-swipe stays active even while the Back button is hidden.
 
 A **Fit to screen** / **Expand** button in the thread rail switches between that full-width mode and giving the system rail dedicated horizontal space. When fitted to the screen, the thread resizes beside the rail and keeps the rail buttons and iOS status bar visible while scrolling. The choice persists in mobile preferences (`foldedDuoThreadFitToScreen`).
+
+## Back swipe while Back is hidden
+
+UIKit disables `UINavigationController`'s interactive pop gestures whenever `navigationItem.hidesBackButton` is `true` by rejecting touches in its delegate's receive-event check. Because hiding the rail on scroll sets `headerBackVisible: false`, screens that opt in via `unstable_allowBackSwipeWhenBackHidden` mount `NativeBackSwipeGuard` ([T3BackSwipeView.swift](../../../apps/mobile/modules/t3-native-controls/ios/T3BackSwipeView.swift)) when attached, poppable, and not withheld for `preventRemove` or `gestureEnabled: false`. The guard temporarily proxies the enclosing poppable `UINavigationController`'s gesture delegates only while Back is hidden for that screen—allowing touches through while forwarding `gestureRecognizerShouldBegin:` unchanged to `RNSStackPopGestureDelegate` and UIKit.
 
 ## Native status bar
 

@@ -5,6 +5,7 @@ import {
   NavigationRouteContext,
   StackRouter,
   useNavigationBuilder,
+  usePreventRemoveContext,
   type NavigatorTypeBagBase,
   type ParamListBase,
   type StackActionHelpers,
@@ -60,11 +61,15 @@ import {
   useNativeWorkspaceColumnsReady,
   useNativeWorkspaceColumnsSupported,
 } from "../../native/NativeWorkspaceColumns";
+import { NativeBackSwipeGuard } from "../../native/NativeBackSwipeGuard";
 import { V5StackHeader } from "../../native/V5StackHeader.ios";
 import { InspectorColumnScreens } from "./inspector-host";
 import { PaneContext } from "../../components/ui/Pane";
 import { useWorkspaceSidebarHeaderItem } from "./useWorkspaceSidebarHeaderItem";
-import type { AppNativeStackNavigationOptions } from "../../native/StackHeader";
+import {
+  allowsBackSwipeWhenBackHidden,
+  type AppNativeStackNavigationOptions,
+} from "../../native/StackHeader";
 import {
   nativeWorkspacePopAction,
   projectWorkspaceStack,
@@ -134,7 +139,14 @@ function ColumnScreen(props: {
         selectedIssueKey: props.selectedIssueKey ?? null,
       }
     : null;
+  const { preventedRoutes } = usePreventRemoveContext();
   const key = descriptor.route.key;
+  const allowBackSwipeWhenBackHidden = allowsBackSwipeWhenBackHidden({
+    attached: props.attached !== false,
+    canGoBack: !props.primary,
+    preventRemove: Boolean(preventedRoutes[key]?.preventRemove),
+    options: options as AppNativeStackNavigationOptions,
+  });
   return (
     <Stack.Screen
       screenKey={props.screenKey ?? key}
@@ -164,6 +176,7 @@ function ColumnScreen(props: {
       <PaneContext value={sidebar ? "sidebar" : "content"}>
         <NavigationContext value={descriptor.navigation}>
           <NavigationRouteContext value={descriptor.route}>
+            <NativeBackSwipeGuard enabled={allowBackSwipeWhenBackHidden} />
             <V5StackHeader
               options={options}
               canGoBack={!props.primary}

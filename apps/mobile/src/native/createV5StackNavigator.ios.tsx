@@ -30,7 +30,8 @@ import { StyleSheet, View } from "react-native";
 import { Stack } from "react-native-screens";
 import { NativeScrollEdgeEffectsContext } from "./NativeScrollViewMarker";
 import { V5StackHeader } from "./V5StackHeader.ios";
-import type { AppNativeStackNavigationOptions } from "./StackHeader";
+import { allowsBackSwipeWhenBackHidden, type AppNativeStackNavigationOptions } from "./StackHeader";
+import { NativeBackSwipeGuard } from "./NativeBackSwipeGuard";
 import { NativeColumnContent } from "./NativeColumnContent.ios";
 import {
   isPresentedRoute,
@@ -51,6 +52,8 @@ export function modalEnvelopeOptions(
         ([key]) =>
           !key.startsWith("header") &&
           !key.startsWith("unstable_header") &&
+          key !== "unstable_hideHeaderItems" &&
+          key !== "unstable_allowBackSwipeWhenBackHidden" &&
           key !== "unstable_navigationItemStyle",
       ),
     ),
@@ -172,6 +175,17 @@ export function V5CardStackView(
           if (!descriptor) return null;
           const options = slotScreenOptions(slot, route.key, descriptor.options);
           const attached = props.state.routes.some((current) => current.key === route.key);
+          const canGoBack = attached
+            ? props.state.routes.findIndex((current) => current.key === route.key) > 0
+            : index > 0;
+          const preventNativeDismiss =
+            Boolean(preventedRoutes[route.key]?.preventRemove) || options.gestureEnabled === false;
+          const allowBackSwipeWhenBackHidden = allowsBackSwipeWhenBackHidden({
+            attached,
+            canGoBack,
+            preventRemove: Boolean(preventedRoutes[route.key]?.preventRemove),
+            options: options as AppNativeStackNavigationOptions,
+          });
           return (
             <Stack.Screen
               key={route.key}
@@ -179,9 +193,7 @@ export function V5CardStackView(
               activityMode={
                 attached || screens.nativeCompletingPops.has(route.key) ? "attached" : "detached"
               }
-              preventNativeDismiss={
-                preventedRoutes[route.key]?.preventRemove || options.gestureEnabled === false
-              }
+              preventNativeDismiss={preventNativeDismiss}
               onDismiss={removeDismissed}
               onNativeDismiss={nativeDismiss}
               onNativeDismissPrevented={() => {
@@ -258,14 +270,8 @@ export function V5CardStackView(
             >
               <NavigationContext value={descriptor.navigation}>
                 <NavigationRouteContext value={descriptor.route}>
-                  <V5StackHeader
-                    options={options}
-                    canGoBack={
-                      attached
-                        ? props.state.routes.findIndex((current) => current.key === route.key) > 0
-                        : index > 0
-                    }
-                  />
+                  <NativeBackSwipeGuard enabled={allowBackSwipeWhenBackHidden} />
+                  <V5StackHeader options={options} canGoBack={canGoBack} />
                   <NativeColumnContent
                     backgroundColor={StyleSheet.flatten(options.contentStyle)?.backgroundColor}
                     insetHorizontally={

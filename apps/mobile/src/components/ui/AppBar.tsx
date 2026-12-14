@@ -172,6 +172,11 @@ export function AppBar(props: AppBarProps) {
     ),
   );
   if (props.embedded || props.sheet) return null;
+  const baseHeaderBackVisible =
+    props.onClose === undefined &&
+    splitBack === null &&
+    !listBeside &&
+    !(props.guardBack && props.onBack);
   return (
     <>
       <NativeStackScreenOptions
@@ -179,15 +184,13 @@ export function AppBar(props: AppBarProps) {
         options={{
           headerShown: true,
           unstable_hideHeaderItems: props.nativeHeaderItemsHidden,
+          unstable_allowBackSwipeWhenBackHidden: Boolean(
+            props.nativeHeaderItemsHidden && baseHeaderBackVisible,
+          ),
           ...(props.nativeHeaderMinimizationBehavior === undefined
             ? undefined
             : { unstable_headerMinimizationBehavior: props.nativeHeaderMinimizationBehavior }),
-          headerBackVisible:
-            !props.nativeHeaderItemsHidden &&
-            props.onClose === undefined &&
-            splitBack === null &&
-            !listBeside &&
-            !(props.guardBack && props.onBack),
+          headerBackVisible: !props.nativeHeaderItemsHidden && baseHeaderBackVisible,
           ...(props.guardBack ? { gestureEnabled: false } : undefined),
           title: props.title,
           unstable_headerSubtitle: props.subtitle || undefined,

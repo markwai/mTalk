@@ -37,7 +37,23 @@ export type AppNativeStackNavigationOptions = Omit<
   readonly unstable_navigationItemStyle?: unknown;
   readonly unstable_headerMinimizationBehavior?: unknown;
   readonly unstable_hideHeaderItems?: unknown;
+  readonly unstable_allowBackSwipeWhenBackHidden?: boolean;
 };
+
+export function allowsBackSwipeWhenBackHidden(params: {
+  readonly attached: boolean;
+  readonly canGoBack: boolean;
+  readonly preventRemove: boolean;
+  readonly options: AppNativeStackNavigationOptions;
+}): boolean {
+  return (
+    params.attached &&
+    params.canGoBack &&
+    !params.preventRemove &&
+    params.options.gestureEnabled !== false &&
+    Boolean(params.options.unstable_allowBackSwipeWhenBackHidden)
+  );
+}
 
 function useNativeStackNavigation(): NativeStackNavigationProp<ParamListBase> | null {
   const navigation = use(NavigationContext);
