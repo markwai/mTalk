@@ -301,7 +301,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         if (caller.caller?.tags?.some((tag) => tag.startsWith("ws-lead:")))
           return yield* new OrchestratorMcpFailure({
             code: "capability_denied",
-            message: "Only Mark may answer or decline member requests.",
+            message: "Only the owner may answer or decline member requests.",
           });
         const answers = yield* required(input.answers, "answers");
         const { threads, projection } = yield* readQuestion({

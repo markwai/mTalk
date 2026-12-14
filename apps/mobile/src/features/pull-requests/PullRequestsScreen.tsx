@@ -1,3 +1,4 @@
+import { normalizeReviewGateRepository } from "@t3tools/contracts";
 import { usePaneRole } from "../../components/ui/Pane";
 import { Button } from "../../components/ui/Button";
 import {
@@ -224,10 +225,9 @@ export function PullRequestsScreen(
       left.environmentId.localeCompare(right.environmentId),
     );
     for (const environment of sorted) {
-      const repo = configs
-        .get(environment.environmentId)
-        ?.settings.mtalkReviewGateRepository?.trim()
-        .toLowerCase();
+      const repo = normalizeReviewGateRepository(
+        configs.get(environment.environmentId)?.settings.mtalkReviewGateRepository,
+      );
       if (repo) return repo;
     }
     return null;
@@ -242,13 +242,22 @@ export function PullRequestsScreen(
   const targets = useMemo(
     () =>
       environments
-        .filter(
-          (environment) =>
-            configs.get(environment.environmentId) !== undefined &&
+        .filter((environment) => {
+          const config = configs.get(environment.environmentId);
+          if (config === undefined) return false;
+          if (
+            queueMode &&
+            normalizeReviewGateRepository(config.settings.mtalkReviewGateRepository) !==
+              reviewGateRepository
+          ) {
+            return false;
+          }
+          return (
             (activeEnvironmentId === null || environment.environmentId === activeEnvironmentId) &&
             (!activeControls.projectEnvironmentId ||
-              environment.environmentId === activeControls.projectEnvironmentId),
-        )
+              environment.environmentId === activeControls.projectEnvironmentId)
+          );
+        })
         .sort((left, right) => left.environmentId.localeCompare(right.environmentId))
         .map((environment) => ({
           environmentId: environment.environmentId,
@@ -257,7 +266,15 @@ export function PullRequestsScreen(
             ...(queueMode ? { host: "github.com" } : {}),
           },
         })),
-    [environments, activeEnvironmentId, configs, activeControls, activeQuery, queueMode],
+    [
+      environments,
+      activeEnvironmentId,
+      configs,
+      activeControls,
+      activeQuery,
+      queueMode,
+      reviewGateRepository,
+    ],
   );
   const result = usePullRequestList(targets);
   const connectedTargets = targets.filter((target) =>

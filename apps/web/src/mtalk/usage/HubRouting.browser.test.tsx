@@ -36,7 +36,7 @@ vi.mock("@effect/atom-react", () => ({
               {
                 id: "mark.json",
                 driver: "claudeAgent",
-                email: "markw90@gmail.com",
+                email: "mark1@example.com",
                 disabled: false,
                 priority: mock.markPriority,
                 unavailable: false,
@@ -160,7 +160,7 @@ it("renders tier match preview, warns on zero-match patterns, and saves routing 
   await advanced.click();
   const fold = page.getByRole("button", { name: "Usage sources" });
   await fold.click();
-  await expect.element(page.getByText("Matches: markw90@gmail.com")).toBeVisible();
+  await expect.element(page.getByText("Matches: mark1@example.com")).toBeVisible();
   await expect.element(page.getByText(/dev1@example\.com/)).toBeVisible();
 
   const claudeInput = page.getByLabelText("Add Claude tiers pattern");
@@ -252,7 +252,7 @@ it("previews /regex/ patterns and blocks adding invalid regexes", async () => {
     policy: {
       version: 1,
       enabled: true,
-      tiers: { claude: ["/^markw90@/"], codex: [] },
+      tiers: { claude: ["/^mark1@/"], codex: [] },
       fableReserve: true,
       savedAt: "2026-12-10T20:00:00.000Z",
     },
@@ -279,7 +279,7 @@ it("previews /regex/ patterns and blocks adding invalid regexes", async () => {
     <HubRoutingSettings environmentId={ENV_ID} readOnly={false} />,
   );
 
-  await expect.element(page.getByText("Matches: markw90@gmail.com")).toBeVisible();
+  await expect.element(page.getByText("Matches: mark1@example.com")).toBeVisible();
   const claudeInput = page.getByLabelText("Add Claude tiers pattern");
   const saveButton = page.getByRole("button", { name: "Save routing policy" });
   // Make the form dirty first, then enter an invalid draft and confirm Save is also blocked.

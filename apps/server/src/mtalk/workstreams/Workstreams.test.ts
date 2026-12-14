@@ -495,7 +495,7 @@ it.effect(
             return yield* decodeJsonReply(request, "WorkstreamTest", suggestReply);
           }
           calls++;
-          if (request.prompt.startsWith("Route Mark")) {
+          if (request.prompt.startsWith("Route the owner")) {
             if (stall) {
               yield* Deferred.succeed(routeEntered, undefined);
               return yield* Effect.never;

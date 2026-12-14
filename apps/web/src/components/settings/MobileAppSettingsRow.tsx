@@ -4,36 +4,32 @@ import { AndroidIcon, AppleIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { QRCodeSvg } from "../ui/qr-code";
+import { androidMobileAppUrl, iosMobileAppUrl } from "./mobileAppStoreLinks";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
-const iosAppUrl = import.meta.env.VITE_MTALK_IOS_APP_URL?.trim() || "";
-const androidAppUrl = import.meta.env.VITE_MTALK_ANDROID_APP_URL?.trim() || "";
-
 const stores = [
-  ...(iosAppUrl
+  ...(iosMobileAppUrl
     ? [
         {
           label: msg("iPhone and iPad"),
           store: "TestFlight",
-          url: iosAppUrl,
+          url: iosMobileAppUrl,
           Icon: AppleIcon,
         },
       ]
     : []),
-  ...(androidAppUrl
+  ...(androidMobileAppUrl
     ? [
         {
           label: "Android",
           store: "Android",
-          url: androidAppUrl,
+          url: androidMobileAppUrl,
           Icon: AndroidIcon,
         },
       ]
     : []),
 ];
-
-export const hasMobileAppStoreLinks = stores.length > 0;
 
 export function MobileAppSettingsRow() {
   const searchableSetting = useSearchableSetting();

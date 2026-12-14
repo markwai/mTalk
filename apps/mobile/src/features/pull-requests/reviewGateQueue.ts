@@ -1,4 +1,4 @@
-import { type PullRequestListEntry } from "@t3tools/contracts";
+import { normalizeReviewGateRepository, type PullRequestListEntry } from "@t3tools/contracts";
 import { pullRequestListKey } from "@t3tools/client-runtime/pull-request-list";
 import { comparePullRequestFreshness, gateTimestamp, withGateVeto } from "./pullRequestList";
 
@@ -120,7 +120,7 @@ export function reviewGateQueueRows<Entry extends ReviewGateQueueEntry>(
   now = Date.now(),
   connected?: ReadonlySet<string>,
 ): readonly ReviewGateQueueRow<Entry>[] {
-  const targetRepository = repository.trim().toLowerCase();
+  const targetRepository = normalizeReviewGateRepository(repository);
   if (!targetRepository) return [];
   return entries
     .filter(

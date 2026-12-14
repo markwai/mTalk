@@ -3,6 +3,7 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
 import {
+  normalizeReviewGateRepository,
   PositiveInt,
   REVIEW_GATE_SNAPSHOT_MAX_AGE_MS,
   type PullRequestListEntry,
@@ -48,7 +49,7 @@ export function readReviewGateSnapshot(input: {
   readonly now: number;
   readonly repository: string;
 }): ReviewGateSnapshot {
-  const repository = input.repository.trim().toLowerCase();
+  const repository = normalizeReviewGateRepository(input.repository);
   if (!repository) return new Map();
   const stateDirectory =
     input.environment?.XDG_STATE_HOME?.trim() ||

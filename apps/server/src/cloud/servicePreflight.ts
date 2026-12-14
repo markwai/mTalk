@@ -51,7 +51,7 @@ export function runServicePreflight(input: {
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
         `The installed service launcher speaks protocol ${launcherProtocol}, but mtalk@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, install the latest release: \`curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh\`.`,
+        `On the server machine, install the matching mtalk@${version} release from https://github.com/markwai/mTalk/releases (or update via the mTalk desktop app).`,
         `Check that \`mtalk --version\` prints ${version} and that \`which -a mtalk\` lists no older mtalk first, then run \`~/.local/bin/mtalk service install\`.`,
         "Updating the desktop app does not update a standalone CLI, and `mtalk service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),

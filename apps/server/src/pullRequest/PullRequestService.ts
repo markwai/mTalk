@@ -17,6 +17,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import {
+  normalizeReviewGateRepository,
   PullRequestOperationError,
   PullRequestUnavailableError,
   resolvePullRequestAuthorFilter,
@@ -1755,7 +1756,7 @@ export const make = Effect.gen(function* () {
 
     const limit = input.limit ?? DEFAULT_REPOSITORY_LIST_LIMIT;
     const reviewGateRepository = yield* serverSettings.getSettings.pipe(
-      Effect.map((settings) => settings.mtalkReviewGateRepository?.trim().toLowerCase() || null),
+      Effect.map((settings) => normalizeReviewGateRepository(settings.mtalkReviewGateRepository)),
       Effect.orElseSucceed(() => null),
     );
     const cursorOf = (project: SupportedProject): ListCursor | undefined =>
@@ -3710,6 +3711,7 @@ export const make = Effect.gen(function* () {
     (key: string) => {
       const [
         ,
+        ,
         state,
         involvement,
         filters,
@@ -3721,6 +3723,7 @@ export const make = Effect.gen(function* () {
         cursorEntries,
       ] = JSON.parse(key) as [
         number,
+        string | null,
         string,
         string | null,
         ReadonlyArray<string | ReadonlyArray<string> | null> | null,
@@ -3754,9 +3757,10 @@ export const make = Effect.gen(function* () {
           : Duration.zero,
     },
   );
-  const list: PullRequestService["Service"]["list"] = (input) => {
-    const key = JSON.stringify([
+  const listCacheKey = (input: PullRequestListInput, reviewGateRepository: string | null) =>
+    JSON.stringify([
       listingsEpoch,
+      reviewGateRepository,
       input.state,
       input.involvement ?? null,
       input.filters === undefined
@@ -3779,14 +3783,22 @@ export const make = Effect.gen(function* () {
         ? null
         : Object.entries(input.cursors).toSorted(([left], [right]) => left.localeCompare(right)),
     ]);
-    // A replacement reader can join a lookup still finishing its previous reader's cancellation.
-    return Cache.get(listCache, key).pipe(
-      Effect.catchCauseIf(
-        (cause) => Cause.hasInterruptsOnly(cause),
-        (_cause) => Cache.get(listCache, key),
-      ),
-    );
-  };
+  const list: PullRequestService["Service"]["list"] = Effect.fn("PullRequestService.list")(
+    function* (input) {
+      const reviewGateRepository = yield* serverSettings.getSettings.pipe(
+        Effect.map((settings) => normalizeReviewGateRepository(settings.mtalkReviewGateRepository)),
+        Effect.orElseSucceed(() => null),
+      );
+      const key = listCacheKey(input, reviewGateRepository);
+      // A replacement reader can join a lookup still finishing its previous reader's cancellation.
+      return yield* Cache.get(listCache, key).pipe(
+        Effect.catchCauseIf(
+          (cause) => Cause.hasInterruptsOnly(cause),
+          (_cause) => Cache.get(listCache, key),
+        ),
+      );
+    },
+  );
 
   const checksCache = yield* Cache.makeWith(
     (key: string) => {

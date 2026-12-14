@@ -373,7 +373,7 @@ describe("placementInputThreads", () => {
       tags,
     });
     const movedAwaySource = t("source", ["ws:Release"]);
-    const modelPlacedOld = t("old", ["ws~:Uber POC"]);
+    const modelPlacedOld = t("old", ["ws~:OAuth migration"]);
     const removed = t("removed", ["ws:-"]);
     const unplacedNoDigest = t("pending", []);
     const unplacedWithDigest = t("ready", []);

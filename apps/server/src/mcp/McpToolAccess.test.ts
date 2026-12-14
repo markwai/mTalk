@@ -592,7 +592,7 @@ it.effect(
         if (isLead)
           expect(result).toMatchObject({
             code: "capability_denied",
-            message: expect.stringContaining("Only Mark"),
+            message: expect.stringContaining("Only the owner"),
           });
         else expect(result).toEqual({ mode: "steer" });
       }

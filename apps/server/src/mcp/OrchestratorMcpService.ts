@@ -3995,7 +3995,7 @@ const make = Effect.gen(function* () {
       if (parent?.thread.tags?.some((tag) => tag.startsWith("ws-lead:")))
         return yield* new OrchestratorMcpFailure({
           code: "capability_denied",
-          message: "Workstream chats answer here. Only Mark may send to member threads.",
+          message: "Workstream chats answer here. Only the owner may send to member threads.",
         });
       const mode = input.mode ?? "auto";
       const key = yield* requestKey(input.clientRequestId);

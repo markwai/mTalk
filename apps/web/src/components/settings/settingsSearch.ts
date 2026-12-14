@@ -15,7 +15,7 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
-import { hasMobileAppStoreLinks } from "./MobileAppSettingsRow";
+import { hasMobileAppStoreLinks } from "./mobileAppStoreLinks";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type SettingsPath =

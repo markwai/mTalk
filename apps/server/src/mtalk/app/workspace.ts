@@ -35,14 +35,21 @@ export const generateWorkspace = Effect.fn("MtalkConfigService.generateWorkspace
     const path = yield* Path.Path;
     // Keep isolated dev state isolated, even when its home is shared with the installed app.
     const workspaceRoot = appWorkspaceRoot(input.stateDir, path);
-    yield* fs.makeDirectory(path.join(workspaceRoot, "docs"), { recursive: true });
+    const docsDir = path.join(workspaceRoot, "docs");
+    yield* fs.makeDirectory(docsDir, { recursive: true });
     yield* fs.makeDirectory(path.join(workspaceRoot, "schemas"), { recursive: true });
     yield* fs.writeFileString(
       path.join(workspaceRoot, "AGENTS.md"),
       `# ${MTALK_APP_PROJECT_TITLE}\n\nMachine: ${yield* encodeJson(input.label)} (${yield* encodeJson(input.machineId)})\nRunning version: ${yield* encodeJson(input.version)}\nFleet overview: ${input.fleet}\n\nUse mtalk_config_read/schema/update/changes and mtalk_docs_search first. Use mtalk settings and mtalk docs second. NEVER hand-edit settings.json or any database. Never change generated AGENTS.md, docs/ or schemas/. NOTES.md is yours and is preserved.\n\nTier 1 reversible preferences apply immediately and have Undo. Tier 2 code, unattended tokens, config repo, Labs, provider launch commands, MCP servers and project scripts require the owner's explicit approval of the exact diff. Never confirm on the owner's behalf. Tier 3 lock-out/destructive actions are forbidden: direct the owner to the manual Settings or project control. Supervised and plan mode cannot write; linked callers cannot change this machine. Never accept pasted secrets: use request_secret.\n`,
     );
+    const activeDocs = new Set(Object.keys(appDocs));
+    for (const existing of yield* fs.readDirectory(docsDir)) {
+      if (existing.endsWith(".md") && !activeDocs.has(existing)) {
+        yield* fs.remove(path.join(docsDir, existing), { force: true }).pipe(Effect.ignore);
+      }
+    }
     for (const [name, text] of Object.entries(appDocs))
-      yield* fs.writeFileString(path.join(workspaceRoot, "docs", name), text);
+      yield* fs.writeFileString(path.join(docsDir, name), text);
     for (const [name, schema] of Object.entries(configSchemas()))
       yield* fs.writeFileString(
         path.join(workspaceRoot, "schemas", `${name}.json`),

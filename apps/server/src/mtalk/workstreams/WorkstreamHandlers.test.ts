@@ -634,7 +634,7 @@ it.effect("a lead cannot send messages before local or linked forwarding", () =>
       );
       expect(result).toMatchObject({
         code: "capability_denied",
-        message: expect.stringContaining("Only Mark"),
+        message: expect.stringContaining("Only the owner"),
       });
     }
     expect(f.commands).toEqual([]);

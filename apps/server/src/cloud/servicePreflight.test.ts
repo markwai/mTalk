@@ -27,9 +27,8 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   const reason = result.status === "blocked" ? result.reason : "";
   expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
   expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
-  expect(reason).toContain(
-    "curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh",
-  );
+  expect(reason).toContain("https://github.com/markwai/mTalk/releases");
+  expect(reason).toContain("mtalk@9.8.7");
   expect(reason).toContain("~/.local/bin/mtalk service install");
   expect(reason).toContain("mtalk --version");
   expect(reason).toContain("which -a mtalk");

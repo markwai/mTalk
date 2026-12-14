@@ -433,6 +433,13 @@ export type PullRequestVisibility = typeof PullRequestVisibility.Type;
 /** Fleet rewrites an unchanged digest hourly. Allow two more five-minute ticks. */
 export const REVIEW_GATE_SNAPSHOT_MAX_AGE_MS = 70 * 60 * 1000;
 
+const REVIEW_GATE_REPOSITORY_PATTERN = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+
+export function normalizeReviewGateRepository(value: string | null | undefined): string | null {
+  const trimmed = value?.trim().toLowerCase() ?? "";
+  return REVIEW_GATE_REPOSITORY_PATTERN.test(trimmed) ? trimmed : null;
+}
+
 /** Individual opinions may differ from GitHub's aggregate branch protection decision. */
 export const PullRequestGateOpinion = Schema.Literals([
   "none",

@@ -46,9 +46,20 @@ const FORBIDDEN_HOST_PATTERNS: ReadonlyArray<{ readonly name: string; readonly r
 const FORBIDDEN_PERSONAL_PATTERNS: ReadonlyArray<{ readonly name: string; readonly re: RegExp }> = [
   { name: "HammingHQ org reference", re: /\bhamminghq\b/i },
   { name: "Hamming email domain", re: /@hamming\.ai\b/i },
+  {
+    name: "Personal email address",
+    re: /\b(?:markw90|markstevenwai)@gmail\.com\b|\bmarkswai@icloud\.com\b/i,
+  },
   { name: "Personal coworker handle", re: /\bsumanyu\b/i },
-  { name: "Hardcoded owner name in prompt", re: /\bYou are Mark's\b/ },
-  { name: "Upstream T3 Code iOS App Store ID", re: /\bid6787819824\b/ },
+  {
+    name: "Hardcoded owner name in prompt or MCP",
+    re: /\b(?:You are Mark's|Route Mark's|Only Mark)\b/,
+  },
+  { name: "Upstream T3 Code iOS App Store ID", re: /\bid6787819824\b|"6787819824"/ },
+  {
+    name: "Upstream T3 Code Google Play URL",
+    re: /play\.google\.com\/store\/apps\/details\?id=com\.t3tools\.t3code\b/,
+  },
 ];
 
 const IDENTITY_CHECKS: ReadonlyArray<{
@@ -216,12 +227,13 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
     }
   }
 
-  // 4b. No personal/org references or upstream App Store IDs in product code, tests, or locales.
+  // 4b. No personal/org references or upstream store IDs in product code, tests, EAS config, or locales.
   const personalCheckFiles = tracked.filter(
     (f) =>
-      (f.startsWith("apps/") || f.startsWith("packages/")) &&
-      (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(f) ||
-        /^apps\/[^/]+\/src\/i18n\/translations\/[^/]+\.json$/.test(f)),
+      f === "apps/mobile/eas.json" ||
+      ((f.startsWith("apps/") || f.startsWith("packages/")) &&
+        (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(f) ||
+          /^apps\/[^/]+\/src\/i18n\/translations\/[^/]+\.json$/.test(f))),
   );
   for (const rel of personalCheckFiles) {
     const full = NodePath.join(rootDir, rel);

@@ -599,7 +599,7 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
             return yield* new OrchestratorMcpFailure({
               code: "capability_denied",
               message:
-                "Workstream chats answer here. Only Mark may send to members, change queued messages, interrupt threads, or answer requests.",
+                "Workstream chats answer here. Only the owner may send to members, change queued messages, interrupt threads, or answer requests.",
             });
           }
         }

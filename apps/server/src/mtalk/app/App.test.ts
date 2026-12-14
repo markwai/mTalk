@@ -417,10 +417,12 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
       expect(appWorkspaceRoot("/isolated/dev", yield* Path.Path)).toBe("/isolated/dev/app");
       expect(appWorkspaceRoot("/isolated/userdata", yield* Path.Path)).toBe("/isolated/app");
       yield* fs.writeFileString(`${info.workspaceRoot}/NOTES.md`, "Keep my preferences");
+      yield* fs.writeFileString(`${info.workspaceRoot}/docs/retired-guide.md`, "Obsolete");
       yield* generateWorkspace({ ...input, version: "next" });
       expect(yield* fs.readFileString(`${info.workspaceRoot}/NOTES.md`)).toBe(
         "Keep my preferences",
       );
+      expect(yield* fs.exists(`${info.workspaceRoot}/docs/retired-guide.md`)).toBe(false);
       expect(yield* fs.readFileString(`${info.workspaceRoot}/AGENTS.md`)).toContain("next");
       for (const [scope, schema] of Object.entries(configSchemas()))
         expect(

@@ -22,6 +22,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import {
+  normalizeReviewGateRepository,
   resolvePullRequestAuthorFilter,
   PositiveInt,
   TrimmedNonEmptyString,
@@ -1017,7 +1018,7 @@ function includeGateReviews(
   },
   repositories: readonly string[],
 ) {
-  const reviewGateRepository = input.reviewGateRepository?.trim().toLowerCase();
+  const reviewGateRepository = normalizeReviewGateRepository(input.reviewGateRepository);
   return (
     Boolean(reviewGateRepository) &&
     input.host.toLowerCase() === "github.com" &&
