@@ -13,14 +13,21 @@ export function bundledDocsPlugin() {
         "docs/user/keybindings.md",
         "docs/user/project-settings.md",
         "docs/user/secrets.md",
-        "docs/user/remote-access.md",
         "README.md",
       ];
+      const normalize = (content: string) =>
+        content
+          .replace(/\bT3[ ]Code\b/g, "mTalk")
+          .replaceAll("~/.t3", "~/.mtalk")
+          .replaceAll("T3 Connect", "direct remote access");
       const docs = Object.fromEntries(
-        files.map((file) => [
-          file === "README.md" ? "fork.md" : `user-${NodePath.basename(file)}`,
-          NodeFS.readFileSync(NodePath.join(root, file), "utf8"),
-        ]),
+        files.map((file) => {
+          const raw = NodeFS.readFileSync(NodePath.join(root, file), "utf8");
+          return [
+            file === "README.md" ? "fork.md" : `user-${NodePath.basename(file)}`,
+            file === "README.md" ? raw : normalize(raw),
+          ];
+        }),
       );
       return { code: JSON.stringify(docs), moduleType: "json" as const };
     },

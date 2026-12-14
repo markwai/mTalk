@@ -432,7 +432,6 @@ export type PullRequestVisibility = typeof PullRequestVisibility.Type;
 
 /** Fleet rewrites an unchanged digest hourly. Allow two more five-minute ticks. */
 export const REVIEW_GATE_SNAPSHOT_MAX_AGE_MS = 70 * 60 * 1000;
-export const REVIEW_GATE_REPOSITORY = "hamminghq/signalspace";
 
 /** Individual opinions may differ from GitHub's aggregate branch protection decision. */
 export const PullRequestGateOpinion = Schema.Literals([

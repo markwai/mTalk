@@ -43,6 +43,14 @@ const FORBIDDEN_HOST_PATTERNS: ReadonlyArray<{ readonly name: string; readonly r
   { name: "T3 Connect relay host", re: /\brelay\.t3\.codes\b/ },
 ];
 
+const FORBIDDEN_PERSONAL_PATTERNS: ReadonlyArray<{ readonly name: string; readonly re: RegExp }> = [
+  { name: "HammingHQ org reference", re: /\bhamminghq\b/i },
+  { name: "Hamming email domain", re: /@hamming\.ai\b/i },
+  { name: "Personal coworker handle", re: /\bsumanyu\b/i },
+  { name: "Hardcoded owner name in prompt", re: /\bYou are Mark's\b/ },
+  { name: "Upstream T3 Code iOS App Store ID", re: /\bid6787819824\b/ },
+];
+
 const IDENTITY_CHECKS: ReadonlyArray<{
   readonly file: string;
   readonly mustContain: RegExp;
@@ -201,6 +209,28 @@ export function checkInvariants(rootDir: string = REPO_ROOT): ReadonlyArray<Viol
       if (re.test(text)) {
         violations.push({
           rule: "forbidden-host",
+          file: rel,
+          detail: `Contains ${name} (${re.source})`,
+        });
+      }
+    }
+  }
+
+  // 4b. No personal/org references or upstream App Store IDs in product code, tests, or locales.
+  const personalCheckFiles = tracked.filter(
+    (f) =>
+      (f.startsWith("apps/") || f.startsWith("packages/")) &&
+      (/\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(f) ||
+        /^apps\/[^/]+\/src\/i18n\/translations\/[^/]+\.json$/.test(f)),
+  );
+  for (const rel of personalCheckFiles) {
+    const full = NodePath.join(rootDir, rel);
+    if (!NodeFS.existsSync(full)) continue;
+    const text = NodeFS.readFileSync(full, "utf8");
+    for (const { name, re } of FORBIDDEN_PERSONAL_PATTERNS) {
+      if (re.test(text)) {
+        violations.push({
+          rule: "personal-org-leak",
           file: rel,
           detail: `Contains ${name} (${re.source})`,
         });

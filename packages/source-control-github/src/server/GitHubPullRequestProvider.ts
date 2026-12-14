@@ -430,6 +430,7 @@ export const make = Effect.gen(function* () {
           query: input.query,
           cursor: input.cursor,
           filters: input.filters,
+          reviewGateRepository: input.reviewGateRepository,
         })
         .pipe(
           Effect.mapError(fail("listChangeRequests")),
@@ -455,6 +456,7 @@ export const make = Effect.gen(function* () {
           query: input.query,
           cursor: input.cursor,
           filters: input.filters,
+          reviewGateRepository: input.reviewGateRepository,
         })
         .pipe(
           Effect.mapError(fail("listChangeRequestsAcross")),

@@ -11,17 +11,19 @@ import {
   type ReviewGateQueueEntry,
 } from "./reviewGateQueue";
 
+const TEST_REPO = "acme/app";
+
 function entry(patch: Partial<ReviewGateQueueEntry> = {}): ReviewGateQueueEntry {
   return {
     provider: SourceControlProviderKind.make("github"),
     host: "github.com",
     projectId: "project" as PullRequestListEntry["projectId"],
     projectTitle: "Project",
-    repository: "hamminghq/signalspace",
+    repository: TEST_REPO,
     number: 12,
     title: "Improve the review flow",
-    url: "https://github.com/hamminghq/signalspace/pull/12",
-    author: { login: "markwai", name: null, avatarUrl: null },
+    url: `https://github.com/${TEST_REPO}/pull/12`,
+    author: { login: "alice", name: null, avatarUrl: null },
     headSha: "a".repeat(40),
     headBranch: "feature/review-flow",
     baseBranch: "main",
@@ -180,44 +182,57 @@ describe("review gate queue", () => {
 
   it("rejects old, offline, missing-head, and non-GitHub candidates", () => {
     const viewers = {
-      "github.com": "markwai",
-      "mac github.com": "markwai",
-      "git.example": "markwai",
+      "github.com": "alice",
+      "mac github.com": "alice",
+      "git.example": "alice",
     };
-    expect(reviewGateQueueRows([entry({ host: "git.example" })], viewers, NOW)).toEqual([]);
+    expect(reviewGateQueueRows([entry({ host: "git.example" })], viewers, TEST_REPO, NOW)).toEqual(
+      [],
+    );
     expect(
-      reviewGateQueueRows([entry({ environmentId: "mac" })], viewers, NOW, new Set())[0]?.state,
+      reviewGateQueueRows([entry({ environmentId: "mac" })], viewers, TEST_REPO, NOW, new Set())[0]
+        ?.state,
     ).toBe("blocked");
     expect(reviewGateQueueRow(entry({ headSha: undefined }), NOW)?.state).toBe("blocked");
     expect(reviewGateQueueRow(entry(), NOW + 11 * 60_000)?.state).toBe("blocked");
   });
 
   it("matches authored rows against the viewer returned for the host", () => {
-    expect(pullRequestIsAuthoredByViewer(entry(), { "github.com": "MARKWAI" })).toBe(true);
+    expect(pullRequestIsAuthoredByViewer(entry(), { "github.com": "ALICE" })).toBe(true);
     expect(pullRequestIsAuthoredByViewer(entry(), { "github.com": "someone-else" })).toBe(false);
-    expect(reviewGateQueueRows([entry()], { "github.com": "markwai" }, NOW)).toHaveLength(1);
+    expect(reviewGateQueueRows([entry()], { "github.com": "alice" }, TEST_REPO, NOW)).toHaveLength(
+      1,
+    );
     expect(
       reviewGateQueueRows(
         [{ ...entry(), environmentId: "env-1" }],
         {
-          "env-1 github.com": "markwai",
+          "env-1 github.com": "alice",
         },
+        TEST_REPO,
         NOW,
       ),
     ).toHaveLength(1);
     expect(
-      reviewGateQueueRows([entry({ repository: "org/other" })], { "github.com": "markwai" }, NOW),
+      reviewGateQueueRows(
+        [entry({ repository: "org/other" })],
+        { "github.com": "alice" },
+        TEST_REPO,
+        NOW,
+      ),
     ).toHaveLength(0);
+    expect(reviewGateQueueRows([entry()], { "github.com": "alice" }, "", NOW)).toHaveLength(0);
   });
 
   it("formats linked numbers and escaped titles as pasteable rich text", () => {
     const rows = reviewGateQueueRows(
       [entry(), entry({ number: 13, checksState: "pending" })],
-      { "github.com": "markwai" },
+      { "github.com": "alice" },
+      TEST_REPO,
       NOW,
     );
     expect(reviewGateRequestHtml(rows)).toBe(
-      '<meta charset="utf-8"><a href="https://github.com/hamminghq/signalspace/pull/12">#12</a> Improve the review flow',
+      '<meta charset="utf-8"><a href="https://github.com/acme/app/pull/12">#12</a> Improve the review flow',
     );
     expect(
       reviewGateRequestHtml([
@@ -229,7 +244,7 @@ describe("review gate queue", () => {
         )!,
       ]),
     ).toBe(
-      '<meta charset="utf-8"><a href="https://github.com/hamminghq/signalspace/pull/12">#12</a> Fix &lt;gate&gt; &amp; checks now',
+      '<meta charset="utf-8"><a href="https://github.com/acme/app/pull/12">#12</a> Fix &lt;gate&gt; &amp; checks now',
     );
   });
 

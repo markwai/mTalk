@@ -154,8 +154,8 @@ function PatternTierEditor({
               aria-label={gt`Add ${{ provider: title }} pattern`}
               placeholder={
                 allowRegex
-                  ? gt`e.g. mark*, *@hamming.ai, or /^sumanyu\\+[79]/`
-                  : gt`e.g. mark* or *@hamming.ai`
+                  ? gt`e.g. work*, *@example.com, or /^team\\+[12]/`
+                  : gt`e.g. work* or *@example.com`
               }
               value={draft}
               onChange={(event) => onDraftChange(event.target.value)}

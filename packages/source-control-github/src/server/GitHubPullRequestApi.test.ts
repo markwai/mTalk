@@ -1713,7 +1713,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
     }),
   );
 
-  it.effect("only requests gate opinions for authored open SignalSpace listings", () =>
+  it.effect("only requests gate opinions for authored open configured review-gate listings", () =>
     Effect.gen(function* () {
       mockedExecute.mockImplementation((call) =>
         Effect.succeed(
@@ -1731,17 +1731,34 @@ layer("GitHubPullRequestApi.layer", (it) => {
         viewer: "octocat",
         limit: 10,
       } as const;
-      const repository = "HammingHQ/signalspace";
-      yield* cli.listPullRequests({ ...input, repository });
-      yield* cli.searchPullRequests({ ...input, repositories: ["acme/web", repository] });
-      yield* cli.searchPullRequests({ ...input, repositories: ["acme/web"] });
-      yield* cli.searchPullRequests({ ...input, involvement: "all", repositories: [repository] });
+      const repository = "Acme/app";
+      yield* cli.listPullRequests({ ...input, repository, reviewGateRepository: repository });
+      yield* cli.searchPullRequests({
+        ...input,
+        repositories: ["acme/web", repository],
+        reviewGateRepository: repository,
+      });
+      yield* cli.searchPullRequests({
+        ...input,
+        repositories: ["acme/web"],
+        reviewGateRepository: repository,
+      });
+      yield* cli.searchPullRequests({
+        ...input,
+        involvement: "all",
+        repositories: [repository],
+        reviewGateRepository: repository,
+      });
+      yield* cli.searchPullRequests({
+        ...input,
+        repositories: [repository],
+      });
       expect(
         mockedExecute.mock.calls.map(
           (_, index) =>
             Object.entries(varsAt(index)).find(([key]) => key.endsWith("gateReviews"))?.[1],
         ),
-      ).toEqual([true, true, true, false, false]);
+      ).toEqual([true, true, true, false, false, false]);
     }),
   );
 

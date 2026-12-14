@@ -35,7 +35,7 @@ function listedEntry(number: number) {
     repository: "org/repo",
     title: `Change ${number}`,
     url: `https://github.com/org/repo/pull/${number}`,
-    author: { login: "markwai", name: null, avatarUrl: null },
+    author: { login: "alice", name: null, avatarUrl: null },
     headBranch: `change-${number}`,
     baseBranch: "main",
     state: "open" as const,
@@ -257,7 +257,7 @@ it("rechecks from page one and reconciles only the requested rows across loaded 
       ? {}
       : { "github.com org/repo": "next" };
     return {
-      viewers: { "github.com": "markwai" },
+      viewers: { "github.com": "alice" },
       entries: input.projectIds
         ? cursor
           ? [waiting(2)]
@@ -299,7 +299,7 @@ it("rechecks from page one and reconciles only the requested rows across loaded 
 });
 
 it("a sibling can veto stale readiness but cannot supply a link to Copy", async () => {
-  const viewers = { "github.com": "markwai" };
+  const viewers = { "github.com": "alice" };
   const passing = { ...listedEntry(1), checksState: "passing" as const };
   using probe = setup(["first", "slow"], (input, owner) => ({
     viewers,
@@ -321,7 +321,7 @@ it("a sibling can veto stale readiness but cannot supply a link to Copy", async 
 
 const passing = (number: number) => ({
   ...listedEntry(number),
-  repository: "hamminghq/signalspace",
+  repository: "acme/app",
   headSha: "a".repeat(40),
   checksState: "passing" as const,
   gateOpinion: "none" as const,
@@ -332,7 +332,7 @@ it.each(["success", "failure", "disconnect", "partial"])(
   "uses undisplayed sibling replies only as vetoes on later page %s",
   async (outcome) => {
     using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T00:10:00Z"));
-    const viewers = { "github.com": "markwai" };
+    const viewers = { "github.com": "alice" };
     const slow = Promise.withResolvers<Partial<PullRequestListResult>>();
     const started = Promise.withResolvers<void>();
     using probe = setup(["first", "slow"], (input, owner) => {
@@ -395,7 +395,7 @@ it.each(["draft", "close"])(
   async (action) => {
     using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T00:10:00Z"));
     const page = {
-      viewers: { "github.com": "markwai" },
+      viewers: { "github.com": "alice" },
       entries: [passing(1), passing(2)],
     };
     const detail = Promise.withResolvers<unknown>();
@@ -428,7 +428,7 @@ it.each(["draft", "close"])(
 );
 
 it("remembers a sibling draft already pending when Copy starts", async () => {
-  const viewers = { "github.com": "markwai" };
+  const viewers = { "github.com": "alice" };
   const row = passing(1);
   const sibling = pullRequestPendingEditsAtom(EnvironmentId.make("slow"));
   using probe = setup(["first", "slow"], (_, owner) => ({
@@ -450,7 +450,7 @@ it.each(["waiting", "draft", "closed", "settled draft"])(
   "withholds a link when the owner changes to %s while another machine finishes",
   async (change) => {
     using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-11T00:10:00Z"));
-    const viewers = { "github.com": "markwai" };
+    const viewers = { "github.com": "alice" };
     const ready = passing(1);
     const other = { ...ready, number: 2 };
     let head: PullRequestListResult["entries"] = [ready];
@@ -510,7 +510,7 @@ it.each(["waiting", "draft", "closed", "settled draft"])(
 it.each(["loaded", "in flight"])(
   "respects a complete head during Copy with a continuation %s",
   async (continuation) => {
-    const viewers = { "github.com": "markwai" };
+    const viewers = { "github.com": "alice" };
     const firstPage = Array.from({ length: 30 }, (_, index) => listedEntry(index + 1));
     const removed = listedEntry(31);
     const other = listedEntry(32);
@@ -558,7 +558,7 @@ it.each(["loaded", "in flight"])(
 it.each(["pending", "newer revision", "newer passing", "removed", "viewer changed"])(
   "withholds a superseded recheck while another owner finishes (%s)",
   async (change) => {
-    const viewers = { "github.com": "markwai" };
+    const viewers = { "github.com": "alice" };
     const passing = { ...listedEntry(1), checksState: "passing" as const };
     const other = listedEntry(2);
     const slow = Promise.withResolvers<Partial<PullRequestListResult>>();
@@ -608,7 +608,7 @@ it.each(["pending", "newer revision", "newer passing", "removed", "viewer change
 it.each(["refreshHead", "onRefresh"] as const)(
   "keeps a newer recheck when a delayed first page changes list membership (%s)",
   async (refresh) => {
-    const viewers = { "github.com": "markwai" };
+    const viewers = { "github.com": "alice" };
     const passing = { ...listedEntry(1), checksState: "passing" as const };
     const pending = { ...passing, checksState: "pending" as const, observedAt: 3 };
     const delayed = Promise.withResolvers<Partial<PullRequestListResult>>();
@@ -642,7 +642,7 @@ it("reports a failed first page or stuck cursor instead of accepting partial row
   let stalled = false;
   using probe = setup(["healthy"], (input) => ({
     entries: [row],
-    viewers: { "github.com": "markwai" },
+    viewers: { "github.com": "alice" },
     errors:
       stalled || !input.projectIds
         ? []

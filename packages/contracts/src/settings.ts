@@ -1734,6 +1734,9 @@ export const ServerSettings = Schema.Struct({
   mtalkHubRoutingLocalPolicy: Schema.NullOr(HubRoutingPolicy).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  mtalkReviewGateRepository: Schema.NullOr(TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   usageLimitSources: Schema.Record(UsageLimitSourceId, UsageLimitSourceConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
@@ -2383,6 +2386,7 @@ export const ServerSettingsPatch = Schema.Struct({
   mtalkUsageOwnAgySignIn: Schema.optionalKey(Schema.Boolean),
   mtalkHubRoutingPaused: Schema.optionalKey(Schema.Boolean),
   mtalkHubRoutingLocalPolicy: Schema.optionalKey(Schema.NullOr(HubRoutingWritePolicy)),
+  mtalkReviewGateRepository: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
   usageLimitSources: Schema.optionalKey(
     Schema.Record(UsageLimitSourceId, Schema.NullOr(UsageLimitSourceConfig)),
   ),

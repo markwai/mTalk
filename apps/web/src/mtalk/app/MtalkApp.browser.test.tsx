@@ -113,7 +113,6 @@ vi.mock(import("~/state/use-atom-command"), async (original) => ({
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { toastManager } from "../../components/ui/toast";
 import { AskMtalkButton } from "./AskMtalkButton";
-import { MtalkBigQueryHistory } from "./BigQueryHistory";
 import { useMtalkAppPaletteGroups } from "./palette";
 import { MtalkRecentChanges } from "./RecentChanges";
 
@@ -585,94 +584,5 @@ describe("Recent changes", () => {
     setup([code]);
     await using screen = await render(<MtalkRecentChanges environmentId={mac} />);
     expect(screen.container.textContent).toBe("");
-  });
-});
-
-describe("BigQuery history helper", () => {
-  it("reads the bundled guide from this machine's server and hides it again", async () => {
-    setup();
-    // Like the bundled guide, one line per heading or paragraph.
-    state.docs = [
-      { path: "docs/settings-chat.md", text: "Settings chat guide mentions BigQuery." },
-      {
-        path: "docs/bigquery-history.md",
-        text: "# Optional BigQuery history setup\nmTalk sends no telemetry.\nCreate a dataset.",
-      },
-    ];
-    await using screen = await render(<MtalkBigQueryHistory environmentId={mac} />);
-    await expect.element(screen.getByText(/mTalk never contacts BigQuery/)).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Show setup steps" }));
-    expect(state.docsSearch).toHaveBeenCalledWith({
-      environmentId: mac,
-      input: { query: "bigquery" },
-    });
-    const heading = screen.getByText("Optional BigQuery history setup", { exact: true });
-    await expect.element(heading).toBeVisible();
-    await expect
-      .element(screen.getByText("mTalk sends no telemetry.", { exact: true }))
-      .toBeVisible();
-    await expect.element(screen.getByText("Create a dataset.", { exact: true })).toBeVisible();
-    expect(screen.container.textContent).not.toContain("#");
-    await userEvent.click(screen.getByRole("button", { name: "Hide setup steps" }));
-    await expect
-      .element(screen.getByText("Optional BigQuery history setup"))
-      .not.toBeInTheDocument();
-  });
-
-  it("says this machine's mTalk lacks the guide, not that the request failed", async () => {
-    setup();
-    await using screen = await render(<MtalkBigQueryHistory environmentId={mac} />);
-    await userEvent.click(screen.getByRole("button", { name: "Show setup steps" }));
-    await expect.element(screen.getByText(/does not include the setup guide yet/)).toBeVisible();
-    await expect
-      .element(screen.getByText(/Could not read the setup guide/))
-      .not.toBeInTheDocument();
-  });
-
-  it("tells a failed request apart from a missing guide, and clears it on retry", async () => {
-    setup();
-    const { AsyncResult } = await import("effect/reactivity");
-    const Cause = await import("effect/Cause");
-    state.docsSearch.mockResolvedValueOnce(
-      AsyncResult.failure(Cause.fail({ message: "socket closed" })) as never,
-    );
-    await using screen = await render(<MtalkBigQueryHistory environmentId={mac} />);
-    await userEvent.click(screen.getByRole("button", { name: "Show setup steps" }));
-    await expect.element(screen.getByText(/Could not read the setup guide/)).toBeVisible();
-    await expect
-      .element(screen.getByText(/does not include the setup guide/))
-      .not.toBeInTheDocument();
-    state.docs = [{ path: "docs/bigquery-history.md", text: "Steps" }];
-    await userEvent.click(screen.getByRole("button", { name: "Show setup steps" }));
-    await expect.element(screen.getByText("Steps")).toBeVisible();
-    await expect
-      .element(screen.getByText(/Could not read the setup guide/))
-      .not.toBeInTheDocument();
-  });
-
-  it("stays readable without permission to start a thread, minus Ask mTalk", async () => {
-    setup();
-    state.canOperate = false;
-    await using screen = await render(<MtalkBigQueryHistory environmentId={mac} />);
-    await expect.element(screen.getByRole("button", { name: "Show setup steps" })).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Ask mTalk" })).not.toBeInTheDocument();
-  });
-
-  it("names the machine when several are connected", async () => {
-    setup();
-    await using screen = await render(
-      <MtalkBigQueryHistory environmentId={mac} machineLabel="Studio" />,
-    );
-    await expect.element(screen.getByText("BigQuery history on Studio (optional)")).toBeVisible();
-  });
-
-  it("asks mTalk with a prompt that points at the bundled guide", async () => {
-    setup();
-    await using screen = await render(<MtalkBigQueryHistory environmentId={mac} />);
-    await userEvent.click(screen.getByRole("button", { name: "Ask mTalk" }));
-    expect(state.create).toHaveBeenCalledWith(
-      { environmentId: mac, projectId: MTALK_APP_PROJECT_ID },
-      { prompt: expect.stringContaining("docs/bigquery-history.md") },
-    );
   });
 });

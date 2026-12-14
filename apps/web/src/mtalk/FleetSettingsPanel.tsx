@@ -6,7 +6,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, FleetListReposResult, FleetStatusResult } from "@t3tools/contracts";
 import { T, Var, useGT } from "gt-react";
-import { DownloadIcon, HardDriveIcon, PlusIcon, RefreshCwIcon, UploadIcon } from "lucide-react";
+import { DownloadIcon, HardDriveIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { SettingsSection } from "../components/settings/settingsLayout";
@@ -74,9 +74,6 @@ export function FleetSettingsPanel() {
   const updateConfig = useAtomCommand(mtalkFleetEnvironment.updateConfig, { reportFailure: false });
   const syncNow = useAtomCommand(mtalkFleetEnvironment.syncNow, { reportFailure: false });
   const upsertRepo = useAtomCommand(mtalkFleetEnvironment.upsertRepo, { reportFailure: false });
-  const importReposJson = useAtomCommand(mtalkFleetEnvironment.importReposJson, {
-    reportFailure: false,
-  });
   const ensureRepo = useAtomCommand(mtalkFleetEnvironment.ensureRepo, { reportFailure: false });
 
   const [snapshot, setSnapshot] = useState<{
@@ -94,12 +91,8 @@ export function FleetSettingsPanel() {
   const [syncIntervalSec, setSyncIntervalSec] = useState("60");
 
   const [adding, setAdding] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [newRepo, setNewRepo] = useState("");
   const [newRepoDir, setNewRepoDir] = useState("");
-  const [showImport, setShowImport] = useState(false);
-  const [importText, setImportText] = useState("");
-  const [importMachineKey, setImportMachineKey] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads Fleet status and catalog over RPC on mount and after mutations
@@ -279,36 +272,6 @@ export function FleetSettingsPanel() {
       });
     }
     setAdding(false);
-  };
-
-  const handleImportJson = async () => {
-    if (!importText.trim() || importing) return;
-    setImporting(true);
-    try {
-      const res = await importReposJson({
-        environmentId: activeEnvironmentId,
-        input: {
-          jsonText: importText,
-          ...(importMachineKey.trim() ? { machineKey: importMachineKey.trim() } : {}),
-        },
-      });
-      const imported = catalogResult(res);
-      toastManager.add({
-        type: "success",
-        title: gt`Imported ${{ count: imported.importedCount }} repositories`,
-        description: gt`Clone root: ${{ root: imported.defaultCloneRoot }}`,
-      });
-      setShowImport(false);
-      setImportText("");
-      triggerRefresh();
-    } catch (err) {
-      toastManager.add({
-        type: "error",
-        title: gt`Import failed`,
-        description: err instanceof Error ? err.message : String(err),
-      });
-    }
-    setImporting(false);
   };
 
   const handleCloneRepo = async (repository: string, remoteUrl: string | null, title: string) => {
@@ -511,54 +474,10 @@ export function FleetSettingsPanel() {
             >
               <T>Projects</T>
             </Button>
-
-            <Button
-              size="xs"
-              variant="ghost"
-              aria-expanded={showImport}
-              onClick={() => setShowImport((prev) => !prev)}
-            >
-              <UploadIcon />
-              <T>Import repos.json</T>
-            </Button>
           </>
         }
       >
         <div className={`space-y-3 ${ITEM_ROW_CLASSNAME}`}>
-          {showImport ? (
-            <div className="space-y-2 rounded-md border border-border/60 bg-background/60 p-3">
-              <p className="text-xs text-muted-foreground">
-                <T>Paste a repos.json manifest containing roots and repos.</T>
-              </p>
-              <Input
-                size="sm"
-                placeholder={gt`Optional machine key in roots`}
-                disabled={importing}
-                value={importMachineKey}
-                onChange={(e) => setImportMachineKey(e.target.value)}
-              />
-              <textarea
-                className="min-h-24 w-full rounded-md border border-input bg-background p-2 font-mono text-xs text-foreground"
-                placeholder={gt`{"roots": {"mac": "~/mTalk"}, "repos": [{"repo": "owner/repo"}]}`}
-                disabled={importing}
-                value={importText}
-                onChange={(e) => setImportText(e.target.value)}
-              />
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setShowImport(false)}>
-                  <T>Cancel</T>
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={importing || !importText.trim()}
-                  onClick={() => void handleImportJson()}
-                >
-                  <T>Import</T>
-                </Button>
-              </div>
-            </div>
-          ) : null}
-
           <div className="flex flex-wrap gap-2">
             <div className="min-w-0 flex-1 basis-48">
               <Input
@@ -645,7 +564,7 @@ export function FleetSettingsPanel() {
               })
             ) : (
               <p className="py-2 text-xs text-muted-foreground">
-                <T>Sync local Git projects or import repos.json to add repositories.</T>
+                <T>Sync local Git projects or add a repository above.</T>
               </p>
             )}
           </div>

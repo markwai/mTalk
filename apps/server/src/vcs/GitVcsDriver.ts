@@ -1265,9 +1265,9 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
 
   const checkpointIdentity: NodeJS.ProcessEnv = {
     GIT_AUTHOR_NAME: "mTalk",
-    GIT_AUTHOR_EMAIL: "t3code@users.noreply.github.com",
+    GIT_AUTHOR_EMAIL: "mtalk@users.noreply.github.com",
     GIT_COMMITTER_NAME: "mTalk",
-    GIT_COMMITTER_EMAIL: "t3code@users.noreply.github.com",
+    GIT_COMMITTER_EMAIL: "mtalk@users.noreply.github.com",
   };
 
   // Index files known to hold no assume-unchanged or skip-worktree entry, by their stat. Setting
@@ -1498,9 +1498,9 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           ? quotedObjects
           : `"${quotedObjects}"`,
         GIT_AUTHOR_NAME: "mTalk",
-        GIT_AUTHOR_EMAIL: "t3code@users.noreply.github.com",
+        GIT_AUTHOR_EMAIL: "mtalk@users.noreply.github.com",
         GIT_COMMITTER_NAME: "mTalk",
-        GIT_COMMITTER_EMAIL: "t3code@users.noreply.github.com",
+        GIT_COMMITTER_EMAIL: "mtalk@users.noreply.github.com",
         // Any command on the scratch index can run the clean filter, not just add.
         ...VcsProcess.gitConfigEnv(hostEnv, "lfs.storage", privateLfs, hostPlatform),
       };

@@ -16,6 +16,7 @@ it("matches the canonical triage playbook with mTalk identity", () => {
     TRIAGE_PLAYBOOK,
     NodeFS.readFileSync(canonicalPath, "utf8")
       .replaceAll("T3 Code", "mTalk")
-      .replaceAll("app.t3.codes", "localhost"),
+      .replaceAll("app.t3.codes", "localhost")
+      .replaceAll("pingdotgg/t3code", "markwai/mTalk"),
   );
 });

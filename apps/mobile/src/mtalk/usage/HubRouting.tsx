@@ -132,8 +132,8 @@ function MobileTierEditor({
               accessibilityLabel={gt`Add ${{ provider: title }} pattern`}
               placeholder={
                 allowRegex
-                  ? gt`e.g. mark*, *@hamming.ai, or /^sumanyu\\+[79]/`
-                  : gt`e.g. mark* or *@hamming.ai`
+                  ? gt`e.g. work*, *@example.com, or /^team\\+[12]/`
+                  : gt`e.g. work* or *@example.com`
               }
               autoCapitalize="none"
               autoCorrect={false}

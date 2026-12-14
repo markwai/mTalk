@@ -22,7 +22,6 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import {
-  REVIEW_GATE_REPOSITORY,
   resolvePullRequestAuthorFilter,
   PositiveInt,
   TrimmedNonEmptyString,
@@ -539,6 +538,7 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly query?: string | undefined;
       readonly cursor?: ProviderListCursor | undefined;
       readonly filters?: PullRequestListFilters | undefined;
+      readonly reviewGateRepository?: string | null | undefined;
     }) => Effect.Effect<GitHubPullRequestListBatch, GitHubPullRequestApiError>;
 
     readonly searchPullRequests: (input: {
@@ -552,6 +552,7 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly query?: string | undefined;
       readonly cursor?: ProviderAcrossListCursor | undefined;
       readonly filters?: PullRequestListFilters | undefined;
+      readonly reviewGateRepository?: string | null | undefined;
     }) => Effect.Effect<GitHubPullRequestSearchBatch, GitHubPullRequestApiError>;
 
     readonly listPullRequestStats: (input: {
@@ -1008,14 +1009,21 @@ function matchesUnsortedListing(
 }
 
 function includeGateReviews(
-  input: { host: string; state: PullRequestListState; involvement: PullRequestInvolvement },
+  input: {
+    host: string;
+    state: PullRequestListState;
+    involvement: PullRequestInvolvement;
+    reviewGateRepository?: string | null | undefined;
+  },
   repositories: readonly string[],
 ) {
+  const reviewGateRepository = input.reviewGateRepository?.trim().toLowerCase();
   return (
+    Boolean(reviewGateRepository) &&
     input.host.toLowerCase() === "github.com" &&
     input.state === "open" &&
     input.involvement === "authored" &&
-    repositories.some((repo) => repo.trim().toLowerCase() === REVIEW_GATE_REPOSITORY)
+    repositories.some((repo) => repo.trim().toLowerCase() === reviewGateRepository)
   );
 }
 

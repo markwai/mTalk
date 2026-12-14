@@ -45,7 +45,7 @@ vi.mock("@effect/atom-react", () => ({
               {
                 id: "dev.json",
                 driver: "claudeAgent",
-                email: "dev1@hamming.ai",
+                email: "dev1@example.com",
                 disabled: false,
                 priority: 990,
                 unavailable: false,
@@ -161,7 +161,7 @@ it("renders tier match preview, warns on zero-match patterns, and saves routing 
   const fold = page.getByRole("button", { name: "Usage sources" });
   await fold.click();
   await expect.element(page.getByText("Matches: markw90@gmail.com")).toBeVisible();
-  await expect.element(page.getByText(/dev1@hamming\.ai/)).toBeVisible();
+  await expect.element(page.getByText(/dev1@example\.com/)).toBeVisible();
 
   const claudeInput = page.getByLabelText("Add Claude tiers pattern");
   await claudeInput.fill("typo*");

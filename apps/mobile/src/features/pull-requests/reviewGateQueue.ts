@@ -1,4 +1,4 @@
-import { REVIEW_GATE_REPOSITORY, type PullRequestListEntry } from "@t3tools/contracts";
+import { type PullRequestListEntry } from "@t3tools/contracts";
 import { pullRequestListKey } from "@t3tools/client-runtime/pull-request-list";
 import { comparePullRequestFreshness, gateTimestamp, withGateVeto } from "./pullRequestList";
 
@@ -116,14 +116,17 @@ export function reviewGateQueueRow<Entry extends ReviewGateQueueEntry>(
 export function reviewGateQueueRows<Entry extends ReviewGateQueueEntry>(
   entries: readonly Entry[],
   viewers: Readonly<Record<string, string>>,
+  repository: string,
   now = Date.now(),
   connected?: ReadonlySet<string>,
 ): readonly ReviewGateQueueRow<Entry>[] {
+  const targetRepository = repository.trim().toLowerCase();
+  if (!targetRepository) return [];
   return entries
     .filter(
       (entry) =>
         entry.host.toLowerCase() === "github.com" &&
-        entry.repository.toLowerCase() === REVIEW_GATE_REPOSITORY,
+        entry.repository.toLowerCase() === targetRepository,
     )
     .filter((entry) => pullRequestIsAuthoredByViewer(entry, viewers))
     .flatMap((entry) => {
@@ -179,7 +182,7 @@ export function reviewGateRequestHtml(rows: readonly ReviewGateQueueRow[]) {
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
         .replace(/[\r\n]+/g, " ");
-      return `<a href="https://github.com/${REVIEW_GATE_REPOSITORY}/pull/${entry.number}">#${entry.number}</a> ${title}`;
+      return `<a href="https://github.com/${encodeURI(entry.repository.trim().toLowerCase())}/pull/${entry.number}">#${entry.number}</a> ${title}`;
     });
   return `<meta charset="utf-8">${lines.join("<br>")}`;
 }

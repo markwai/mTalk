@@ -15,6 +15,7 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
+import { hasMobileAppStoreLinks } from "./MobileAppSettingsRow";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type SettingsPath =
@@ -535,13 +536,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("Undo"), msg("Approve"), "mtalk CLI"],
   },
   {
-    id: "bigquery-history",
-    title: msg("BigQuery history (optional)"),
-    to: "/settings/general",
-    mtalkAppOnly: true,
-    searchTerms: ["agent-history", "warehouse"],
-  },
-  {
     id: "project-grouping",
     title: msg("Project grouping"),
     to: "/settings/general",
@@ -664,7 +658,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Repository catalog"),
     to: "/settings/connections",
     primaryEnvironmentOnly: true,
-    searchTerms: ["repos.json", "clone", "fleet"],
+    searchTerms: ["clone", "fleet"],
   },
   {
     id: "linked-environments-beta",
@@ -1122,12 +1116,16 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("cli terminal shell path install command line")],
     desktopOnly: true,
   },
-  {
-    id: "mobile-app",
-    title: msg("Mobile app"),
-    to: "/settings/about",
-    searchTerms: [msg("phone tablet iPhone iPad iOS Android App Store Google Play QR")],
-  },
+  ...(hasMobileAppStoreLinks
+    ? [
+        {
+          id: "mobile-app",
+          title: msg("Mobile app"),
+          to: "/settings/about",
+          searchTerms: [msg("phone tablet iPhone iPad iOS Android TestFlight QR")],
+        } as const,
+      ]
+    : []),
   {
     id: "welcome-page",
     title: msg("Welcome page"),

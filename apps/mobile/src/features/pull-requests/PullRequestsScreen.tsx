@@ -87,6 +87,7 @@ type CopyReadyReviewGateResult =
 
 async function copyReadyReviewGateLinks(
   rows: readonly ReviewGateQueueRow<EnvironmentPullRequestListEntry>[],
+  repository: string,
   revalidate: ReturnType<typeof usePullRequestList>["revalidate"],
   signal: AbortSignal,
   release: () => void,
@@ -97,7 +98,7 @@ async function copyReadyReviewGateLinks(
   );
   if (signal.aborted) return { kind: "aborted" };
   const freshByKey = new Map(
-    reviewGateQueueRows(fresh.entries, fresh.viewers).map((row) => [
+    reviewGateQueueRows(fresh.entries, fresh.viewers, repository).map((row) => [
       reviewGateQueueKey(row.entry),
       row,
     ]),
@@ -218,8 +219,22 @@ export function PullRequestsScreen(
     () => withoutScratchProjectScope(savedControls, allProjects),
     [allProjects, savedControls],
   );
+  const reviewGateRepository = useMemo(() => {
+    const sorted = [...environments].sort((left, right) =>
+      left.environmentId.localeCompare(right.environmentId),
+    );
+    for (const environment of sorted) {
+      const repo = configs
+        .get(environment.environmentId)
+        ?.settings.mtalkReviewGateRepository?.trim()
+        .toLowerCase();
+      if (repo) return repo;
+    }
+    return null;
+  }, [configs, environments]);
   const [selectedView, setScreenView] = useState<PullRequestScreenView>("browse");
-  const screenView = tab.searchMode === "resting" ? selectedView : "browse";
+  const screenView =
+    reviewGateRepository !== null && tab.searchMode === "resting" ? selectedView : "browse";
   const queueMode = screenView !== "browse";
   const activeControls = queueMode ? queueControls : controls;
   const activeEnvironmentId = queueMode ? null : environmentId;
@@ -298,13 +313,22 @@ export function PullRequestsScreen(
       coveredRepositories,
       queueMode ? (group) => selectGateEntry(group, now) : undefined,
     );
-    const gateRows = queueMode
-      ? [...reviewGateQueueRows(entries, result.data.viewers, now, connectedEnvironmentIds)].sort(
-          (left, right) =>
-            Number(right.state === "ready") - Number(left.state === "ready") ||
-            Number(right.state === "blocked") - Number(left.state === "blocked"),
-        )
-      : [];
+    const gateRows =
+      queueMode && reviewGateRepository !== null
+        ? [
+            ...reviewGateQueueRows(
+              entries,
+              result.data.viewers,
+              reviewGateRepository,
+              now,
+              connectedEnvironmentIds,
+            ),
+          ].sort(
+            (left, right) =>
+              Number(right.state === "ready") - Number(left.state === "ready") ||
+              Number(right.state === "blocked") - Number(left.state === "blocked"),
+          )
+        : [];
     return { entries, gateRows };
   }, [
     now,
@@ -315,6 +339,7 @@ export function PullRequestsScreen(
     connectedEnvironmentIds,
     coveredRepositories,
     queueMode,
+    reviewGateRepository,
   ]);
   const gateStatusByKey = useMemo(
     () => new Map(gateRows.map((row) => [pullRequestKey(row.entry), row] as const)),
@@ -456,7 +481,7 @@ export function PullRequestsScreen(
             loading={copying}
             disabled={copying || !readyGateRows.length}
             onPress={() => {
-              if (copyAbort.current) return;
+              if (copyAbort.current || reviewGateRepository === null) return;
               const abortController = new AbortController();
               copyAbort.current = abortController;
               setCopying(true);
@@ -464,6 +489,7 @@ export function PullRequestsScreen(
               const release = subscribeClipboardWriteStart(() => abortController.abort());
               void copyReadyReviewGateLinks(
                 readyGateRows,
+                reviewGateRepository,
                 result.revalidate,
                 abortController.signal,
                 release,
@@ -653,7 +679,7 @@ export function PullRequestsScreen(
         ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
-            {gateHeader}
+            {reviewGateRepository !== null ? gateHeader : null}
             {screenView === "browse" ? (
               <PullRequestListFilters
                 sidebar={sidebar}

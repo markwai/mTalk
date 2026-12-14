@@ -434,7 +434,7 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
       const home = yield* fs.makeTempDirectoryScoped({ prefix: "mtalk-pr-gate-" });
       const state = path.join(home, "state");
       yield* fs.makeDirectory(path.join(state, "fleet"), { recursive: true });
-      const repo = "HammingHQ/signalspace";
+      const repo = "Acme/app";
       const headSha = "a".repeat(40);
       const at = "2026-07-02T00:00:00.000Z";
       yield* TestClock.setTime(Date.parse(at) + 60_000);
@@ -471,13 +471,14 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
         ];
       };
       const service = yield* makeService({
+        settings: { ...DEFAULT_SERVER_SETTINGS, mtalkReviewGateRepository: repo },
         projects: [
           project({ id: "target", title: "Target", workspaceRoot: "/a", repository: repo }),
           project({
             id: "other",
             title: "Other",
             workspaceRoot: "/b",
-            repository: "HammingHQ/other",
+            repository: "Acme/other",
           }),
           project({
             id: "enterprise",
@@ -534,6 +535,32 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
           "other#1": [headSha, undefined],
           "enterprise#1": [headSha, undefined],
         },
+      );
+      const disabledService = yield* makeService({
+        projects: [
+          project({ id: "target", title: "Target", workspaceRoot: "/a", repository: repo }),
+        ],
+        providers: [
+          fakePullRequestProvider("github", {
+            getViewer: () => Effect.succeed("Octocat"),
+            listChangeRequests: ({ host, repository }) =>
+              Effect.succeed({
+                items: rows(host, repository),
+                truncated: false,
+                continues: false,
+              }),
+          }),
+        ],
+      });
+      const disabledResult = yield* disabledService
+        .list({ state: "open" })
+        .pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
+        );
+      assert.strictEqual(
+        disabledResult.entries.some((row) => row.reviewGate !== undefined),
+        false,
       );
     }).pipe(Effect.provide(NodeServices.layer)),
 );

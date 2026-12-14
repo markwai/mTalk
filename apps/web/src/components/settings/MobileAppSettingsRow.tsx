@@ -7,25 +7,39 @@ import { QRCodeSvg } from "../ui/qr-code";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
+const iosAppUrl = import.meta.env.VITE_MTALK_IOS_APP_URL?.trim() || "";
+const androidAppUrl = import.meta.env.VITE_MTALK_ANDROID_APP_URL?.trim() || "";
+
 const stores = [
-  {
-    label: msg("iPhone and iPad"),
-    store: "App Store",
-    url: "https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824",
-    Icon: AppleIcon,
-  },
-  {
-    label: "Android",
-    store: "Google Play",
-    url: "https://play.google.com/store/apps/details?id=com.t3tools.t3code",
-    Icon: AndroidIcon,
-  },
+  ...(iosAppUrl
+    ? [
+        {
+          label: msg("iPhone and iPad"),
+          store: "TestFlight",
+          url: iosAppUrl,
+          Icon: AppleIcon,
+        },
+      ]
+    : []),
+  ...(androidAppUrl
+    ? [
+        {
+          label: "Android",
+          store: "Android",
+          url: androidAppUrl,
+          Icon: AndroidIcon,
+        },
+      ]
+    : []),
 ];
+
+export const hasMobileAppStoreLinks = stores.length > 0;
 
 export function MobileAppSettingsRow() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
+  if (stores.length === 0) return null;
   return (
     <SettingsRow
       {...searchableSetting("mobile-app")}

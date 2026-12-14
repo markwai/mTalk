@@ -63,7 +63,7 @@ const changesTool = Tool.make("mtalk_config_changes", {
 const docsTool = Tool.make("mtalk_docs_search", {
   ...shared,
   description:
-    "Search mTalk's bundled Settings chat, Fleet jobs preview and optional BigQuery history setup guides. No network calls or telemetry.",
+    "Search mTalk's bundled guides (Settings chat, remote access, keybindings, project settings, and secrets). No network calls or telemetry.",
   parameters: MtalkDocsSearchInput,
   success: MtalkDocsSearchResult,
 }).annotate(Tool.Readonly, true);

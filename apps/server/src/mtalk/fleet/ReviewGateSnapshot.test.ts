@@ -11,7 +11,7 @@ import { readReviewGateSnapshot, reviewGateForPullRequest } from "./ReviewGateSn
 const at = "2026-03-01T03:55:00.000Z";
 const now = Date.parse(at) + 5 * 60_000;
 const entry = {
-  repo: "HammingHQ/signalspace",
+  repo: "Acme/app",
   number: 12,
   head: "A".repeat(40),
   stage: "review",
@@ -27,10 +27,10 @@ function seed(stateDirectory: string, value: string) {
   database.prepare("INSERT INTO meta (key, value) VALUES ('digest:snapshot', ?)").run(value);
 }
 
-function readSnapshot(value: string, time = now) {
+function readSnapshot(value: string, time = now, repository = entry.repo) {
   using home = NodeFS.mkdtempDisposableSync(NodePath.join(NodeOS.tmpdir(), "mtalk-review-gate-"));
   seed(NodePath.join(home.path, ".local", "state"), value);
-  return readReviewGateSnapshot({ homeDirectory: home.path, now: time });
+  return readReviewGateSnapshot({ homeDirectory: home.path, now: time, repository });
 }
 
 describe("review gate snapshot", () => {
@@ -47,7 +47,7 @@ describe("review gate snapshot", () => {
           { ...entry, number: 17, stage: "ready", notes: ["approved by a reviewer"] },
           { ...entry, number: 18, stage: "approved_blocked", notes: [] },
           { ...entry, number: 19, head: "b".repeat(64) },
-          { ...entry, repo: "HammingHQ/other" },
+          { ...entry, repo: "Acme/other" },
         ],
       }),
     );
@@ -84,7 +84,7 @@ describe("review gate snapshot", () => {
         ],
       }),
     );
-    expect([...snapshot.keys()]).toEqual(["hamminghq/signalspace#12"]);
+    expect([...snapshot.keys()]).toEqual(["acme/app#12"]);
   });
 
   it("accepts the freshness boundary and rejects stale or future decisions", () => {
@@ -114,7 +114,7 @@ describe("review gate snapshot", () => {
 
   it("honors XDG_STATE_HOME without creating or falling back to a missing database", () => {
     using home = NodeFS.mkdtempDisposableSync(NodePath.join(NodeOS.tmpdir(), "mtalk-review-gate-"));
-    const input = { homeDirectory: home.path, now };
+    const input = { homeDirectory: home.path, now, repository: entry.repo };
     const state = NodePath.join(home.path, "custom");
     const xdg = { ...input, environment: { XDG_STATE_HOME: state } };
     const defaultState = NodePath.join(home.path, ".local", "state");
@@ -125,6 +125,6 @@ describe("review gate snapshot", () => {
     seed(defaultState, JSON.stringify(digest));
     expect(readReviewGateSnapshot(xdg).size).toBe(0);
     seed(state, JSON.stringify({ ...digest, entries: [{ ...entry, number: 42 }] }));
-    expect([...readReviewGateSnapshot(xdg).keys()]).toEqual(["hamminghq/signalspace#42"]);
+    expect([...readReviewGateSnapshot(xdg).keys()]).toEqual(["acme/app#42"]);
   });
 });

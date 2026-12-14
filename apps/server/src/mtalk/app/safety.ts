@@ -68,6 +68,7 @@ const reversibleSettings = new Set([
   "usagePriceOverrides",
   "usageModelAliases",
   "usageAccountOrder",
+  "mtalkReviewGateRepository",
   "disabledSkills",
 ]);
 const forbiddenSettings = new Set([

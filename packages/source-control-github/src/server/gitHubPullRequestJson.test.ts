@@ -1349,8 +1349,8 @@ describe("pull request review summary", () => {
       reviewRequests: {
         totalCount: 6,
         nodes: [
-          ...["zoe", "amy", "esibleyhamming"].map((login) => ({ requestedReviewer: user(login) })),
-          { requestedReviewer: { __typename: "Team", combinedSlug: "HammingHQ/eng" } },
+          ...["zoe", "amy", "carol"].map((login) => ({ requestedReviewer: user(login) })),
+          { requestedReviewer: { __typename: "Team", combinedSlug: "acme/eng" } },
           { requestedReviewer: { __typename: "Bot", login: "review-bot" } },
           { requestedReviewer: { __typename: "Mannequin", login: "former-teammate" } },
         ],
@@ -1361,7 +1361,7 @@ describe("pull request review summary", () => {
             state: "CHANGES_REQUESTED",
             isMinimized: false,
             submittedAt: "2026-07-03T00:00:00Z",
-            author: user("esibleyhamming"),
+            author: user("carol"),
             commit: { oid: "old-head" },
           },
           {
@@ -1446,9 +1446,9 @@ describe("pull request review summary", () => {
       hostDecision: null,
       mergeState: "blocked",
       requested: [
-        { login: "HammingHQ/eng", kind: "team" },
+        { login: "acme/eng", kind: "team" },
         { login: "amy", kind: "user" },
-        { login: "esibleyhamming", kind: "user" },
+        { login: "carol", kind: "user" },
         { login: "former-teammate", kind: "user" },
         { login: "review-bot", kind: "bot" },
         { login: "zoe", kind: "user" },
@@ -1457,7 +1457,7 @@ describe("pull request review summary", () => {
       verdicts: [
         { login: "amy", state: "dismissed", onHead: false },
         {
-          login: "esibleyhamming",
+          login: "carol",
           state: "changes-requested",
           onHead: false,
           at: "2026-07-03T00:00:00Z",

@@ -58,11 +58,11 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const runtime = yield* standaloneRuntime;
   const windows = platform === "win32";
   if (Option.isNone(runtime)) {
-    const script = windows
-      ? "irm https://github.com/markwai/mTalk/install.ps1 | iex"
-      : "curl -fsSL https://github.com/markwai/mTalk/install.sh | sh";
+    const installHint = windows
+      ? "https://github.com/markwai/mTalk/releases"
+      : "curl -fsSL https://raw.githubusercontent.com/markwai/mTalk/main/scripts/mtalk/install-mac-release.sh | sh";
     return yield* new CliInstallError({
-      reason: `Only the standalone t3 can install itself. Use \`${script}\`, or Settings in the desktop app.`,
+      reason: `Only the standalone mtalk CLI can install itself. Use \`${installHint}\`, or Settings in the desktop app.`,
     });
   }
   const { executable, versionsDir, runtimeDir } = runtime.value;

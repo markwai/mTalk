@@ -19,7 +19,6 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import {
   PullRequestOperationError,
   PullRequestUnavailableError,
-  REVIEW_GATE_REPOSITORY,
   resolvePullRequestAuthorFilter,
   type OrchestrationProjectShell,
   type ProjectId,
@@ -1755,6 +1754,10 @@ export const make = Effect.gen(function* () {
     }
 
     const limit = input.limit ?? DEFAULT_REPOSITORY_LIST_LIMIT;
+    const reviewGateRepository = yield* serverSettings.getSettings.pipe(
+      Effect.map((settings) => settings.mtalkReviewGateRepository?.trim().toLowerCase() || null),
+      Effect.orElseSucceed(() => null),
+    );
     const cursorOf = (project: SupportedProject): ListCursor | undefined =>
       continuation?.get(project.cursorKey);
 
@@ -1776,6 +1779,7 @@ export const make = Effect.gen(function* () {
             limit,
             query: input.query,
             filters: input.filters,
+            reviewGateRepository,
             ...(cursor === undefined
               ? {}
               : {
@@ -1891,6 +1895,7 @@ export const make = Effect.gen(function* () {
         limit,
         query: input.query,
         filters: input.filters,
+        reviewGateRepository,
         ...(cursor === undefined
           ? {}
           : {
@@ -1990,24 +1995,27 @@ export const make = Effect.gen(function* () {
       if (batch.nextCursor !== null) nextCursors[batch.key] = batch.nextCursor;
     }
     const entries = batches.flatMap((batch) => batch.entries);
-    let snapshot: ReviewGateSnapshot | undefined;
-    for (const [index, entry] of entries.entries()) {
-      const viewer = viewers[entry.host];
-      if (
-        entry.host.toLowerCase() !== "github.com" ||
-        entry.repository.toLowerCase() !== REVIEW_GATE_REPOSITORY ||
-        !entry.headSha ||
-        !viewer ||
-        entry.author?.login.toLowerCase() !== viewer.toLowerCase()
-      )
-        continue;
-      snapshot ??= readReviewGateSnapshot({
-        homeDirectory: yield* HostProcess.HomeDirectory,
-        environment: yield* HostProcess.Environment,
-        now: yield* Clock.currentTimeMillis,
-      });
-      const reviewGate = reviewGateForPullRequest(snapshot, entry);
-      if (reviewGate) entries[index] = { ...entry, reviewGate };
+    if (reviewGateRepository !== null) {
+      let snapshot: ReviewGateSnapshot | undefined;
+      for (const [index, entry] of entries.entries()) {
+        const viewer = viewers[entry.host];
+        if (
+          entry.host.toLowerCase() !== "github.com" ||
+          entry.repository.toLowerCase() !== reviewGateRepository ||
+          !entry.headSha ||
+          !viewer ||
+          entry.author?.login.toLowerCase() !== viewer.toLowerCase()
+        )
+          continue;
+        snapshot ??= readReviewGateSnapshot({
+          homeDirectory: yield* HostProcess.HomeDirectory,
+          environment: yield* HostProcess.Environment,
+          now: yield* Clock.currentTimeMillis,
+          repository: reviewGateRepository,
+        });
+        const reviewGate = reviewGateForPullRequest(snapshot, entry);
+        if (reviewGate) entries[index] = { ...entry, reviewGate };
+      }
     }
     entries.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
     // Hover cards on listed rows read from here. A pinned account or a mid-read refresh is another

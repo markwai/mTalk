@@ -4,7 +4,6 @@ import * as NodeSqlite from "node:sqlite";
 
 import {
   PositiveInt,
-  REVIEW_GATE_REPOSITORY,
   REVIEW_GATE_SNAPSHOT_MAX_AGE_MS,
   type PullRequestListEntry,
   type PullRequestReviewGate,
@@ -47,7 +46,10 @@ export function readReviewGateSnapshot(input: {
   readonly homeDirectory: string;
   readonly environment?: Readonly<Record<string, string | undefined>>;
   readonly now: number;
+  readonly repository: string;
 }): ReviewGateSnapshot {
+  const repository = input.repository.trim().toLowerCase();
+  if (!repository) return new Map();
   const stateDirectory =
     input.environment?.XDG_STATE_HOME?.trim() ||
     NodePath.join(input.homeDirectory, ".local", "state");
@@ -72,8 +74,8 @@ export function readReviewGateSnapshot(input: {
 
     const result = new Map<string, ReviewGateSnapshotRow>();
     for (const entry of snapshot.entries) {
-      if (!isDigestEntry(entry) || entry.repo.toLowerCase() !== REVIEW_GATE_REPOSITORY) continue;
-      const key = `${REVIEW_GATE_REPOSITORY}#${entry.number}`;
+      if (!isDigestEntry(entry) || entry.repo.toLowerCase() !== repository) continue;
+      const key = `${repository}#${entry.number}`;
       result.set(key, {
         headSha: entry.head.toLowerCase(),
         state: stateFor(entry),

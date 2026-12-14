@@ -742,7 +742,7 @@ it("inherits a lead's durable tag across machines without waiting for a complete
 });
 
 describe("reviewPhase", () => {
-  const people = ["akb", "dario", "esibley", "logan", "sumanyu"];
+  const people = ["alice", "bob", "carol", "dave", "erin"];
   const review = (
     patch: Partial<NonNullable<NonNullable<ThreadPullRequestLink["snapshot"]>["review"]>> = {},
   ): NonNullable<NonNullable<ThreadPullRequestLink["snapshot"]>["review"]> => ({
@@ -759,7 +759,7 @@ describe("reviewPhase", () => {
     inMergeQueue: false,
     ...patch,
   });
-  const humanApproval = [{ login: "akb", state: "approved" as const, onHead: true }];
+  const humanApproval = [{ login: "alice", state: "approved" as const, onHead: true }];
   const idle = thread("a", { settledAt: "2026-12-07T10:00:00Z" });
   const phase = (r: ReturnType<typeof review>, snap = {}, threads = [idle]) =>
     reviewPhase(pr({ review: r, ...snap }), threads);
@@ -1149,19 +1149,19 @@ describe("reviewPhase", () => {
     });
   });
   it("reads a stale automated lock on an old commit as a re-review, not a blocker", () => {
-    // HammingHQ/signalspace#16244: re-requested lock, optional check failing.
+    // Re-requested lock on an older commit with an optional check failing.
     const p = phase(
       review({
         hostDecision: "changes-requested",
-        verdicts: [{ login: "esibley", state: "changes-requested", onHead: false }],
+        verdicts: [{ login: "carol", state: "changes-requested", onHead: false }],
         requestedCount: 7,
       }),
       { reviewDecision: "changes-requested", checksState: "failing" },
     );
     expect(p).toMatchObject({
       kind: "waiting",
-      rereview: ["esibley"],
-      notStarted: ["akb", "dario", "logan", "sumanyu"],
+      rereview: ["carol"],
+      notStarted: ["alice", "bob", "dave", "erin"],
       pending: 6,
       others: 4,
       optionalFailing: true,
@@ -1206,16 +1206,16 @@ describe("reviewPhase", () => {
         review({
           requested: [{ login: "acme/search", kind: "team" }],
           verdicts: [
-            { login: "akb", state: "approved", onHead: true },
-            { login: "dario", state: "dismissed", onHead: false },
+            { login: "alice", state: "approved", onHead: true },
+            { login: "bob", state: "dismissed", onHead: false },
           ],
-          commented: ["logan"],
+          commented: ["dave"],
         }),
       ),
     ).toMatchObject({
-      approved: ["akb"],
-      rereview: ["dario"],
-      commented: ["logan"],
+      approved: ["alice"],
+      rereview: ["bob"],
+      commented: ["dave"],
       notStarted: [],
       teams: ["acme/search"],
     });
@@ -1251,22 +1251,22 @@ describe("reviewPhase", () => {
       phase(
         review({
           requested: [],
-          verdicts: [{ login: "akb", state: "changes-requested", onHead: true }],
+          verdicts: [{ login: "alice", state: "changes-requested", onHead: true }],
         }),
       ),
     ).toBeNull();
     expect(phase(review(), { isDraft: true })).toBeNull();
     // A re-requested reviewer's head verdict waits on them, not on agents.
     expect(
-      phase(review({ verdicts: [{ login: "akb", state: "changes-requested", onHead: true }] })),
-    ).toMatchObject({ kind: "waiting", rereview: ["akb"] });
+      phase(review({ verdicts: [{ login: "alice", state: "changes-requested", onHead: true }] })),
+    ).toMatchObject({ kind: "waiting", rereview: ["alice"] });
     expect(phase(review({ hostDecision: "approved", mergeState: "behind" }))).toBeNull();
     expect(phase(review({ hostDecision: null, mergeState: "behind", requested: [] }))).toBeNull();
   });
   it("judges a PR by every thread linked to it and lists it once", () => {
     const stale = review({
       hostDecision: "changes-requested",
-      verdicts: [{ login: "esibley", state: "changes-requested", onHead: false }],
+      verdicts: [{ login: "carol", state: "changes-requested", onHead: false }],
     });
     const done = thread("a", { tags: ["ws:Alpha"], settledAt: "2026-12-07T10:00:00Z" });
     const ready = pr({
@@ -1347,7 +1347,7 @@ describe("reviewPhase", () => {
     ) => reviewStatus(pr({ checksState: "passing", review: review({ ...facts, ...r }), ...snap }));
     const requested = { kind: "requested", at: "2026-12-07T09:00:00Z" };
     const passed = { kind: "checks-passed", at: "2026-12-07T08:00:00Z" };
-    // The signalspace#16360 shape: six people asked, only bots reviewed (counted as others), and
+    // Six people asked, only bots reviewed (counted as others), and
     // a bot's approval made the host call it approved and mergeable.
     const six = ["a", "b", "c", "d", "e", "f"].map((login) => ({ login, kind: "user" as const }));
     expect(
@@ -1362,45 +1362,45 @@ describe("reviewPhase", () => {
     expect(
       status({
         verdicts: [
-          { login: "akb", state: "changes-requested", onHead: true, at: "2026-12-07T11:00:00Z" },
+          { login: "alice", state: "changes-requested", onHead: true, at: "2026-12-07T11:00:00Z" },
         ],
         requested: [],
       }),
-    ).toEqual([{ kind: "changes", who: "akb", more: 0, at: "2026-12-07T11:00:00Z" }]);
+    ).toEqual([{ kind: "changes", who: "alice", more: 0, at: "2026-12-07T11:00:00Z" }]);
     expect(
       status({
         // A requested review bot is never one of the people it waits on.
         requested: [
           { login: "copilot-pull-request-reviewer", kind: "bot" },
-          { login: "dario", kind: "user" },
-          { login: "logan", kind: "user" },
+          { login: "bob", kind: "user" },
+          { login: "dave", kind: "user" },
         ],
         requestedCount: 3,
         verdicts: [
-          { login: "akb", state: "approved", onHead: true, at: "2026-12-07T10:00:00Z" },
-          { login: "sumanyu", state: "approved", onHead: true, at: "2026-12-07T11:00:00Z" },
+          { login: "alice", state: "approved", onHead: true, at: "2026-12-07T10:00:00Z" },
+          { login: "erin", state: "approved", onHead: true, at: "2026-12-07T11:00:00Z" },
         ],
       }),
     ).toEqual([
-      { kind: "approved", who: "sumanyu", more: 1, at: "2026-12-07T11:00:00Z" },
+      { kind: "approved", who: "erin", more: 1, at: "2026-12-07T11:00:00Z" },
       { kind: "waiting-on", count: 2 },
     ]);
     // One approval does not hide the re-review another reviewer still owes.
     expect(
       status({
         requested: [
-          { login: "dario", kind: "user" },
-          { login: "logan", kind: "user" },
+          { login: "bob", kind: "user" },
+          { login: "dave", kind: "user" },
         ],
         requestedCount: 2,
         verdicts: [
-          { login: "akb", state: "approved", onHead: true, at: "2026-12-07T10:00:00Z" },
-          { login: "dario", state: "changes-requested", onHead: false },
+          { login: "alice", state: "approved", onHead: true, at: "2026-12-07T10:00:00Z" },
+          { login: "bob", state: "changes-requested", onHead: false },
         ],
       }),
     ).toEqual([
-      { kind: "approved", who: "akb", more: 0, at: "2026-12-07T10:00:00Z" },
-      { kind: "rereview", who: ["dario"] },
+      { kind: "approved", who: "alice", more: 0, at: "2026-12-07T10:00:00Z" },
+      { kind: "rereview", who: ["bob"] },
       { kind: "waiting-on", count: 1 },
     ]);
     expect(status({ requiredChecksState: "pending" }, { checksState: "pending" })).toEqual([
@@ -1408,7 +1408,7 @@ describe("reviewPhase", () => {
       requested,
     ]);
     const threads = { count: 3, lastReplyAt: "2026-12-07T10:00:00Z" };
-    expect(status({ commented: ["logan"], openThreads: threads })).toEqual([
+    expect(status({ commented: ["dave"], openThreads: threads })).toEqual([
       { kind: "threads", ...threads },
       { kind: "waiting-on", count: 5 },
     ]);

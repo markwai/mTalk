@@ -350,8 +350,8 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
         const generated = Schema.toJsonSchemaDocument(Schema.toCodecJson(schema));
         expect(schemas[name]).toEqual({ ...generated.schema, $defs: generated.definitions });
       }
-      expect((yield* service.docsSearch("BigQuery")).matches[0]?.text).toContain(
-        "your own GCP project",
+      expect((yield* service.docsSearch("MagicDNS")).matches[0]?.text).toContain(
+        "directly over LAN, Tailscale HTTPS",
       );
       expect((yield* service.docsSearch("nonexistent-phrase")).matches).toEqual([]);
       const emptyDocs = yield* service.docsSearch("");
