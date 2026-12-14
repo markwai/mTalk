@@ -1667,9 +1667,10 @@ export const make = Effect.gen(function* () {
     };
   };
 
-  const listUncached: PullRequestService["Service"]["list"] = Effect.fn(
-    "PullRequestService.listUncached",
-  )(function* (input) {
+  const listUncached = Effect.fn("PullRequestService.listUncached")(function* (
+    input: PullRequestListInput,
+    reviewGateRepository: string | null,
+  ) {
     const involvement = input.involvement ?? "all";
     const epochAtStart = epochCounter;
     const continuation = yield* decodeCursors(input.cursors);
@@ -1755,10 +1756,6 @@ export const make = Effect.gen(function* () {
     }
 
     const limit = input.limit ?? DEFAULT_REPOSITORY_LIST_LIMIT;
-    const reviewGateRepository = yield* serverSettings.getSettings.pipe(
-      Effect.map((settings) => normalizeReviewGateRepository(settings.mtalkReviewGateRepository)),
-      Effect.orElseSucceed(() => null),
-    );
     const cursorOf = (project: SupportedProject): ListCursor | undefined =>
       continuation?.get(project.cursorKey);
 
@@ -3711,7 +3708,7 @@ export const make = Effect.gen(function* () {
     (key: string) => {
       const [
         ,
-        ,
+        reviewGateRepository,
         state,
         involvement,
         filters,
@@ -3734,17 +3731,20 @@ export const make = Effect.gen(function* () {
         string | null,
         ReadonlyArray<[string, string]> | null,
       ];
-      return listUncached({
-        state,
-        ...(involvement === null ? {} : { involvement }),
-        ...(filters === null ? {} : { filters: filtersOfKey(filters) }),
-        ...(projectId === null ? {} : { projectId }),
-        ...(projectIds === null ? {} : { projectIds }),
-        ...(host === null ? {} : { host }),
-        ...(limit === null ? {} : { limit }),
-        ...(query === null ? {} : { query }),
-        ...(cursorEntries === null ? {} : { cursors: Object.fromEntries(cursorEntries) }),
-      } as PullRequestListInput);
+      return listUncached(
+        {
+          state,
+          ...(involvement === null ? {} : { involvement }),
+          ...(filters === null ? {} : { filters: filtersOfKey(filters) }),
+          ...(projectId === null ? {} : { projectId }),
+          ...(projectIds === null ? {} : { projectIds }),
+          ...(host === null ? {} : { host }),
+          ...(limit === null ? {} : { limit }),
+          ...(query === null ? {} : { query }),
+          ...(cursorEntries === null ? {} : { cursors: Object.fromEntries(cursorEntries) }),
+        } as PullRequestListInput,
+        reviewGateRepository,
+      );
     },
     {
       capacity: LIST_CACHE_CAPACITY,

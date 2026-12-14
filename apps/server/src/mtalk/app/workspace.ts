@@ -10,6 +10,8 @@ import * as Schema from "effect/Schema";
 import { encodeJson } from "./json.ts";
 import { appDocs } from "./docs.ts";
 
+const RETIRED_DOCS = ["user-remote-access.md", "fleet-jobs.md", "bigquery-history.md"] as const;
+
 export function configSchemas() {
   return Object.fromEntries(
     Object.entries(MtalkConfigSchemas).map(([scope, schema]) => {
@@ -43,9 +45,9 @@ export const generateWorkspace = Effect.fn("MtalkConfigService.generateWorkspace
       `# ${MTALK_APP_PROJECT_TITLE}\n\nMachine: ${yield* encodeJson(input.label)} (${yield* encodeJson(input.machineId)})\nRunning version: ${yield* encodeJson(input.version)}\nFleet overview: ${input.fleet}\n\nUse mtalk_config_read/schema/update/changes and mtalk_docs_search first. Use mtalk settings and mtalk docs second. NEVER hand-edit settings.json or any database. Never change generated AGENTS.md, docs/ or schemas/. NOTES.md is yours and is preserved.\n\nTier 1 reversible preferences apply immediately and have Undo. Tier 2 code, unattended tokens, config repo, Labs, provider launch commands, MCP servers and project scripts require the owner's explicit approval of the exact diff. Never confirm on the owner's behalf. Tier 3 lock-out/destructive actions are forbidden: direct the owner to the manual Settings or project control. Supervised and plan mode cannot write; linked callers cannot change this machine. Never accept pasted secrets: use request_secret.\n`,
     );
     const activeDocs = new Set(Object.keys(appDocs));
-    for (const existing of yield* fs.readDirectory(docsDir)) {
-      if (existing.endsWith(".md") && !activeDocs.has(existing)) {
-        yield* fs.remove(path.join(docsDir, existing), { force: true }).pipe(Effect.ignore);
+    for (const retired of RETIRED_DOCS) {
+      if (!activeDocs.has(retired)) {
+        yield* fs.remove(path.join(docsDir, retired), { force: true }).pipe(Effect.ignore);
       }
     }
     for (const [name, text] of Object.entries(appDocs))

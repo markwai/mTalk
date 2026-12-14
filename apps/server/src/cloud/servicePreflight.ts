@@ -51,8 +51,8 @@ export function runServicePreflight(input: {
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
         `The installed service launcher speaks protocol ${launcherProtocol}, but mtalk@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, install the matching mtalk@${version} release from https://github.com/markwai/mTalk/releases (or update via the mTalk desktop app).`,
-        `Check that \`mtalk --version\` prints ${version} and that \`which -a mtalk\` lists no older mtalk first, then run \`~/.local/bin/mtalk service install\`.`,
+        `On macOS, update /Applications/mTalk.app with \`mtalk update\` (or reinstall from https://github.com/markwai/mTalk/releases) and re-run \`mtalk service install\` using the app's launcher.`,
+        `For standalone or non-macOS service installs, set T3CODE_RELEASE_BASE_URL to an explicit mTalk CLI archive mirror with mtalk@${version}, check that \`mtalk --version\` prints ${version} and \`which -a mtalk\` lists no older mtalk first, then run \`mtalk service install\`.`,
         "Updating the desktop app does not update a standalone CLI, and `mtalk service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
     };
@@ -63,7 +63,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `Could not read this database to confirm t3@${version} supports it.`,
+      reason: `Could not read this database to confirm mtalk@${version} supports it.`,
     };
   }
   const newer = recorded
@@ -73,7 +73,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `This database has migrations that t3@${version} does not know: ${newer.join(", ")}. A newer build wrote them, and running t3@${version} on this database is not safe. Stay on the newer release, or wait for a release that includes these migrations.`,
+      reason: `This database has migrations that mtalk@${version} does not know: ${newer.join(", ")}. A newer build wrote them, and running mtalk@${version} on this database is not safe. Stay on the newer release, or wait for a release that includes these migrations.`,
     };
   }
 

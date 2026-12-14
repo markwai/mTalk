@@ -30,6 +30,27 @@ export interface ReviewGateQueueRevalidation {
   readonly failed: number;
 }
 
+export interface ReviewGateEnvironmentCandidate {
+  readonly environmentId: string;
+  readonly connected: boolean;
+  readonly reviewGateRepository: string | null | undefined;
+}
+
+export function selectReviewGateRepository(
+  candidates: readonly ReviewGateEnvironmentCandidate[],
+): string | null {
+  const ordered = [...candidates].sort(
+    (left, right) =>
+      Number(right.connected) - Number(left.connected) ||
+      left.environmentId.localeCompare(right.environmentId),
+  );
+  for (const candidate of ordered) {
+    const repo = normalizeReviewGateRepository(candidate.reviewGateRepository);
+    if (repo) return repo;
+  }
+  return null;
+}
+
 export function pullRequestIsAuthoredByViewer(
   entry: Pick<ReviewGateQueueEntry, "author" | "host" | "environmentId">,
   viewers: Readonly<Record<string, string>>,

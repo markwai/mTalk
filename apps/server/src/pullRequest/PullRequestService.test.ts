@@ -205,6 +205,7 @@ const sshAliasHost = {
 
 function makeService(input: {
   readonly settings?: ServerSettings;
+  readonly getSettings?: () => ServerSettings;
   readonly projects: ReadonlyArray<OrchestrationProjectShell>;
   readonly providers: ReadonlyArray<PullRequestProviderApi>;
   readonly resolveHandle?: SourceControlProviderRegistry.SourceControlProviderRegistry["Service"]["resolveHandle"];
@@ -220,7 +221,9 @@ function makeService(input: {
       Layer.mergeAll(
         NodeCrypto.layer,
         Layer.mock(ServerSettingsService.ServerSettingsService)({
-          getSettings: Effect.succeed(input.settings ?? DEFAULT_SERVER_SETTINGS),
+          getSettings: Effect.sync(
+            () => input.getSettings?.() ?? input.settings ?? DEFAULT_SERVER_SETTINGS,
+          ),
         }),
         Layer.succeed(
           PullRequestProviderRegistry.PullRequestProviderRegistry,
@@ -561,6 +564,56 @@ it.effect.each(["listChangeRequests", "listChangeRequestsAcross"] as const)(
       assert.strictEqual(
         disabledResult.entries.some((row) => row.reviewGate !== undefined),
         false,
+      );
+
+      // Toggling mtalkReviewGateRepository off must not reuse or poison the disabled cache key.
+      let activeRepo: string | null = null;
+      const seenGateRepos: Array<string | null | undefined> = [];
+      const togglingService = yield* makeService({
+        getSettings: () => ({ ...DEFAULT_SERVER_SETTINGS, mtalkReviewGateRepository: activeRepo }),
+        projects: [
+          project({ id: "target", title: "Target", workspaceRoot: "/a", repository: repo }),
+        ],
+        providers: [
+          fakePullRequestProvider("github", {
+            getViewer: () =>
+              Effect.sync(() => {
+                // Simulate the setting changing after the cache key was chosen.
+                activeRepo = repo;
+                return "Octocat";
+              }),
+            listChangeRequests: ({ host, repository, reviewGateRepository }) => {
+              seenGateRepos.push(reviewGateRepository);
+              return Effect.succeed({
+                items: rows(host, repository),
+                truncated: false,
+                continues: false,
+              });
+            },
+          }),
+        ],
+      });
+      const firstDisabled = yield* togglingService
+        .list({ state: "open" })
+        .pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
+        );
+      assert.deepStrictEqual(seenGateRepos, [null]);
+      assert.strictEqual(
+        firstDisabled.entries.some((row) => row.reviewGate !== undefined),
+        false,
+      );
+      const afterEnabled = yield* togglingService
+        .list({ state: "open" })
+        .pipe(
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.Environment, { XDG_STATE_HOME: state }),
+        );
+      assert.deepStrictEqual(seenGateRepos, [null, repo.toLowerCase()]);
+      assert.strictEqual(
+        afterEnabled.entries.some((row) => row.reviewGate?.state === "ready"),
+        true,
       );
     }).pipe(Effect.provide(NodeServices.layer)),
 );

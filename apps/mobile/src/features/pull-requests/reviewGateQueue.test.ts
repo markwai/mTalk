@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { SourceControlProviderKind, type PullRequestListEntry } from "@t3tools/contracts";
 import {
   selectGateEntry,
+  selectReviewGateRepository,
   pullRequestIsAuthoredByViewer,
   reviewGateQueueKey,
   reviewGateQueueRevalidation,
@@ -290,5 +291,26 @@ describe("review gate queue", () => {
       changed: 0,
       failed: 1,
     });
+  });
+
+  it("prefers a connected configured environment over an offline cached one", () => {
+    expect(
+      selectReviewGateRepository([
+        { environmentId: "env-a", connected: false, reviewGateRepository: "acme/offline" },
+        { environmentId: "env-b", connected: true, reviewGateRepository: "acme/live" },
+      ]),
+    ).toBe("acme/live");
+    expect(
+      selectReviewGateRepository([
+        { environmentId: "env-a", connected: false, reviewGateRepository: "acme/offline" },
+        { environmentId: "env-b", connected: true, reviewGateRepository: null },
+      ]),
+    ).toBe("acme/offline");
+    expect(
+      selectReviewGateRepository([
+        { environmentId: "env-b", connected: true, reviewGateRepository: "acme/second" },
+        { environmentId: "env-a", connected: true, reviewGateRepository: "acme/first" },
+      ]),
+    ).toBe("acme/first");
   });
 });

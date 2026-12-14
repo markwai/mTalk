@@ -63,6 +63,7 @@ import { subscribeClipboardWriteStart } from "../../lib/clipboardWriteObserver";
 import { Toast } from "../../components/ui/Toast";
 import {
   selectGateEntry,
+  selectReviewGateRepository,
   reviewGateQueueRows,
   reviewGateQueueKey,
   reviewGateQueueRevalidation,
@@ -220,18 +221,18 @@ export function PullRequestsScreen(
     () => withoutScratchProjectScope(savedControls, allProjects),
     [allProjects, savedControls],
   );
-  const reviewGateRepository = useMemo(() => {
-    const sorted = [...environments].sort((left, right) =>
-      left.environmentId.localeCompare(right.environmentId),
-    );
-    for (const environment of sorted) {
-      const repo = normalizeReviewGateRepository(
-        configs.get(environment.environmentId)?.settings.mtalkReviewGateRepository,
-      );
-      if (repo) return repo;
-    }
-    return null;
-  }, [configs, environments]);
+  const reviewGateRepository = useMemo(
+    () =>
+      selectReviewGateRepository(
+        environments.map((environment) => ({
+          environmentId: environment.environmentId,
+          connected: environment.connectionState === "connected",
+          reviewGateRepository: configs.get(environment.environmentId)?.settings
+            .mtalkReviewGateRepository,
+        })),
+      ),
+    [configs, environments],
+  );
   const [selectedView, setScreenView] = useState<PullRequestScreenView>("browse");
   const screenView =
     reviewGateRepository !== null && tab.searchMode === "resting" ? selectedView : "browse";
