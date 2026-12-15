@@ -412,7 +412,8 @@ it.effect(
       let spareDisabled = false;
       let requiredKey: string | undefined;
       let rotatedFileKey: string | undefined;
-      let rotateDuringListing = false;
+      let changeOnVerification: "key" | "pause" | undefined;
+      let pausedDuringVerification = false;
       let failRecheck: "after-read" | "now" | undefined;
       const login = {
         auth_index: "idx-mark",
@@ -426,8 +427,9 @@ it.effect(
       const patches: Array<{ name: string; excluded_models?: readonly string[] | null }> = [];
       const authState = { mark: { priority: 50 }, dev: { priority: 100 } };
 
+      const lock = yield* Semaphore.make(1);
       const http = HttpClient.make((request) =>
-        Effect.sync(() => {
+        Effect.gen(function* () {
           apiCalls += 1;
           const url = new URL(request.url);
           const respond = (body: unknown, status = 200) =>
@@ -445,7 +447,13 @@ it.effect(
             return respond({ error: "unauthorized" }, 401);
           if (url.pathname.endsWith("/auth-files") && request.method === "GET") {
             if (failRecheck === "now") return respond({}, 503);
-            if (rotateDuringListing) rotatedFileKey = "changed-while-listing";
+            if (
+              changeOnVerification &&
+              (yield* lock.withPermitsIfAvailable(1)(Effect.void))._tag === "None"
+            ) {
+              if (changeOnVerification === "key") rotatedFileKey = "changed-while-listing";
+              else pausedDuringVerification = true;
+            }
             return respond({
               files: [
                 {
@@ -553,7 +561,9 @@ it.effect(
       const settingsLayer = Layer.succeed(Settings.ServerSettingsService, {
         start: Effect.void,
         ready: Effect.void,
-        getSettings: Ref.get(settingsRef),
+        getSettings: Ref.get(settingsRef).pipe(
+          Effect.map((s) => (pausedDuringVerification ? { ...s, mtalkHubRoutingPaused: true } : s)),
+        ),
         updateSettings: (patch: Partial<ServerSettings>) =>
           Ref.updateAndGet(settingsRef, (current) => ({ ...current, ...patch })),
         subscribeChanges: Stream.empty,
@@ -564,7 +574,6 @@ it.effect(
           Effect.provideService(HttpClient.HttpClient, http),
           Effect.provide(NodeCrypto.layerDigest),
         );
-        const lock = yield* Semaphore.make(1);
 
         // 1. Dev-server isolation (no ServerConfig provided, allowInDev omitted): zero writes & no owners file.
         const devRouting = yield* makeHubRouting({
@@ -684,13 +693,13 @@ it.effect(
             },
           },
         }));
-        // The old key still works at the hub, but cleanup must re-read the file under the lock.
-        rotateDuringListing = true;
+        // The old key still works at the hub. Rotate during the last account check under the lock.
+        changeOnVerification = "key";
         const beforeRotation = patches.length;
         const stale = yield* routing.runNow({});
-        expect(stale.hubs[0]?.lastError).toContain("Could not verify exclusions");
         expect(patches).toHaveLength(beforeRotation);
-        rotateDuringListing = false;
+        expect(stale.hubs[0]?.lastError).toContain("Could not verify exclusions");
+        changeOnVerification = undefined;
         const pausedOkSnap = yield* routing.runNow({});
         rotatedFileKey = undefined;
         expect(
@@ -701,16 +710,29 @@ it.effect(
 
         // 2f. Unpause -> re-apply keep -> disable source -> releases keep and prunes owner marker.
         yield* Ref.update(settingsRef, (s) => ({ ...s, mtalkHubRoutingPaused: false }));
-        rotateDuringListing = true;
-        const beforeActiveRotation = patches.length;
-        yield* routing.runFullPass();
-        expect(patches).toHaveLength(beforeActiveRotation);
-        rotateDuringListing = false;
-        rotatedFileKey = undefined;
+        for (const change of ["key", "pause"] as const) {
+          changeOnVerification = change;
+          const before = patches.length;
+          yield* routing.runFullPass();
+          expect(patches, change).toHaveLength(before);
+          expect(pausedDuringVerification || !!rotatedFileKey).toBe(true);
+          changeOnVerification = undefined;
+          pausedDuringVerification = false;
+          rotatedFileKey = undefined;
+        }
         yield* routing.runFullPass();
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
           ...NOT_FABLE_EXCLUDED_MODELS,
         ]);
+        spareDisabled = true;
+        changeOnVerification = "key";
+        const beforeQuick = patches.length;
+        expect(yield* routing.runQuickUnkeep()).toBe(false);
+        expect(rotatedFileKey).toBeDefined();
+        expect(patches).toHaveLength(beforeQuick);
+        changeOnVerification = undefined;
+        rotatedFileKey = undefined;
+        spareDisabled = false;
         yield* Ref.update(settingsRef, (s) => ({
           ...s,
           usageLimitSources: {

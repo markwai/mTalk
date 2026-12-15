@@ -42,6 +42,7 @@ import {
 import { isUsageLoopbackHost } from "@t3tools/shared/mtalk/usage/sources";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
@@ -481,11 +482,6 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   let prevSettingsSig: string | null = null;
 
   const resolvePolicyState = Effect.fn("HubRouting.resolvePolicyState")(function* () {
-    const settings = yield* settingsService.getSettings.pipe(
-      Effect.orElseSucceed((): ServerSettings | null => null),
-    );
-    const paused = settings?.mtalkHubRoutingPaused === true;
-    const localPolicy = settings?.mtalkHubRoutingLocalPolicy ?? null;
     const fleetReport = Option.isSome(fleetProfile)
       ? yield* fleetProfile.value.hubRoutingState.pipe(
           Effect.orElseSucceed(() => ({
@@ -496,6 +492,11 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         )
       : { policy: null as HubRoutingPolicy | null, fleetConnected: false, writable: false };
 
+    const settings = yield* settingsService.getSettings.pipe(
+      Effect.orElseSucceed((): ServerSettings | null => null),
+    );
+    const paused = settings?.mtalkHubRoutingPaused === true;
+    const localPolicy = settings?.mtalkHubRoutingLocalPolicy ?? null;
     if (fleetReport.fleetConnected) {
       if (fleetReport.policy) {
         return {
@@ -525,6 +526,24 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       policy: localPolicy ?? DEFAULT_HUB_ROUTING_POLICY,
     };
   });
+
+  // The account listing and earlier PATCHes can outlive a pause, source edit or key rotation.
+  // For a removed hub only the captured config can supply the original endpoint's key.
+  const guardForPass = (initial: Effect.Success<ReturnType<typeof resolvePolicyState>>) => {
+    const signature = settingsRoutingSignature(initial.settings);
+    return Effect.fn("HubRouting.canWrite")(function* (
+      config: UsageLimitSourceConfig,
+      hub: CliproxyHub,
+    ) {
+      if ((yield* options.readManagementKey(config)) !== hub.managementKey) return false;
+      const current = yield* resolvePolicyState();
+      return (
+        current.settings !== null &&
+        settingsRoutingSignature(current.settings) === signature &&
+        Equal.equals(current.policy, initial.policy)
+      );
+    });
+  };
 
   const updateOwnerMarker = (
     entry: { readonly sourceId: string; readonly url: string; readonly paused: boolean },
@@ -615,32 +634,17 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     hub: CliproxyHub,
     sourceId: UsageLimitSourceId,
     previous: ReturnType<typeof exclusionOwner>,
-    check:
-      | { readonly config: UsageLimitSourceConfig }
-      | {
-          readonly spares: ReadonlySet<string> | undefined;
-          readonly rules: HubRoutingPolicy["rules"];
-        },
+    check?: {
+      readonly spares: ReadonlySet<string> | undefined;
+      readonly rules: HubRoutingPolicy["rules"];
+    },
   ) {
-    if ("config" in check) {
-      // Cleanup may target a removed or repointed source. Never use its new endpoint's key.
-      const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
-      if (!settings) return;
-      const source = settings.usageLimitSources[sourceId];
-      const config =
-        source?.kind === "cliproxy" &&
-        normalizedLoopbackEndpoint(source.url)?.endpoint ===
-          normalizedLoopbackEndpoint(hub.url)?.endpoint
-          ? source
-          : check.config;
-      if ((yield* options.readManagementKey(config)) !== hub.managementKey) return;
-    }
     const result = yield* options.api.authFiles(hub).pipe(Effect.result);
     if (result._tag === "Failure") return;
     const now = yield* DateTime.now;
     const current = exclusionOwner(sourceId, hub.url, result.success, DateTime.formatIso(now));
     const unchanged = new Set<string>();
-    let needsSpare = "spares" in check && check.spares !== undefined;
+    let needsSpare = check?.spares !== undefined;
     for (const file of result.success) {
       if (!isConfigurableRoutableAccount(file) || file.provider !== "claude") continue;
       const before = previous.excluded.get(file.id);
@@ -655,8 +659,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         unchanged.add(file.id);
         if (
           needsSpare &&
-          "spares" in check &&
-          check.spares?.has(file.id) &&
+          check?.spares?.has(file.id) &&
           after.length === 0 &&
           accountTakesNonFable(fileAvailability(file), DateTime.toEpochMillis(now), check.rules)
         )
@@ -793,6 +796,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   const releaseKeepsOnHub = Effect.fn("HubRouting.releaseKeepsOnHub")(function* (
     sourceId: UsageLimitSourceId,
     config: UsageLimitSourceConfig,
+    canWrite: ReturnType<typeof guardForPass>,
     releaseOptions?: { readonly skipLocalState?: boolean | undefined },
   ): Effect.fn.Return<{
     readonly ok: boolean;
@@ -851,10 +855,10 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
 
     yield* options.lock.withPermits(1)(
       Effect.gen(function* () {
-        const unchanged = yield* recheckExclusions(hub, sourceId, owner, { config });
+        const unchanged = yield* recheckExclusions(hub, sourceId, owner);
         for (const entry of toRelease) {
-          if (!unchanged?.has(entry.id)) {
-            if (!unchanged) remainingKept.add(entry.id);
+          if (!unchanged?.has(entry.id) || !(yield* canWrite(config, hub))) {
+            if (!unchanged || unchanged.has(entry.id)) remainingKept.add(entry.id);
             releaseError = "Could not verify exclusions before cleanup.";
             continue;
           }
@@ -903,6 +907,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   });
 
   const routeSingleHub = Effect.fn("HubRouting.routeSingleHub")(function* (input: {
+    readonly canWrite: ReturnType<typeof guardForPass>;
     readonly sourceId: UsageLimitSourceId;
     readonly config: UsageLimitSourceConfig;
     readonly label: string;
@@ -1084,6 +1089,10 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           return;
         }
         for (const write of plan.writes) {
+          if (!(yield* input.canWrite(input.config, hub))) {
+            abortedBecauseChanged = true;
+            return;
+          }
           if (write.excludedModels !== undefined && !unchanged?.has(write.id)) {
             writeError = "Could not verify exclusions before routing.";
             confirmedKept.set(write.id, false);
@@ -1180,6 +1189,16 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       }
     }
 
+    // A later write can be cancelled after the first reservation has already been applied.
+    if (!abortedBecauseChanged || exclusionsMutated) {
+      managedSources.set(input.sourceId, {
+        config: input.config,
+        port: input.port,
+        host: input.host,
+        endpoint: input.endpoint,
+      });
+    }
+
     if (abortedBecauseChanged) {
       return {
         sourceId: input.sourceId,
@@ -1191,13 +1210,6 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         accounts: [],
       };
     }
-
-    managedSources.set(input.sourceId, {
-      config: input.config,
-      port: input.port,
-      host: input.host,
-      endpoint: input.endpoint,
-    });
 
     if (!writeError) {
       updateOwnerMarker(
@@ -1238,6 +1250,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         const nowMs = DateTime.toEpochMillis(now);
         const nowIso = DateTime.formatIso(now);
         const resolved = yield* resolvePolicyState();
+        const canWrite = guardForPass(resolved);
         if (!resolved.settings) return;
         prevSettingsSig = settingsRoutingSignature(resolved.settings);
         const sources = resolved.settings.usageLimitSources;
@@ -1293,7 +1306,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             if ((item.reason === "paused" || item.reason === "policy-disabled") && item.loopback) {
               // Leave unclaimed hubs alone. Paused claims keep the legacy script retired.
               if (isClaimedByMtalk(item.sourceId, item.loopback.endpoint)) {
-                const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
+                const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config, canWrite);
                 keepOwners.add(item.loopback.endpoint);
                 if (cleanup.ok) {
                   updateOwnerMarker(
@@ -1321,7 +1334,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                   candidateLoopback.host,
                 );
                 if (owned) {
-                  const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
+                  const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config, canWrite);
                   if (cleanup.ok) {
                     managedSources.delete(item.sourceId);
                     yield* setKeptForSource(item.sourceId, new Set());
@@ -1355,6 +1368,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           keepOwners.add(item.loopback!.endpoint);
           const previous = nextStatuses.get(item.sourceId);
           const status = yield* routeSingleHub({
+            canWrite,
             sourceId: item.sourceId,
             config: item.config,
             label: item.label,
@@ -1398,7 +1412,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
               keepOwners.add(endpoint);
               continue;
             }
-            const cleanup = yield* releaseKeepsOnHub(pending.sourceId, pending.config, {
+            const cleanup = yield* releaseKeepsOnHub(pending.sourceId, pending.config, canWrite, {
               skipLocalState: managedElsewhere,
             });
             if (cleanup.ok) {
@@ -1437,6 +1451,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         const now = yield* DateTime.now;
         const nowMs = DateTime.toEpochMillis(now);
         const resolved = yield* resolvePolicyState();
+        const canWrite = guardForPass(resolved);
         if (!resolved.policy.enabled || resolved.paused || !resolved.policy.fableReserve) {
           if (!targetOrigin) lastQuickAtMs = nowMs;
           return false;
@@ -1483,11 +1498,10 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           const releasedIds = new Set<string>();
           yield* options.lock.withPermits(1)(
             Effect.gen(function* () {
-              const unchanged = yield* recheckExclusions(hub, item.sourceId, owner, {
-                config: item.config,
-              });
+              const unchanged = yield* recheckExclusions(hub, item.sourceId, owner);
               for (const entry of toRelease) {
                 if (!unchanged?.has(entry.id)) continue;
+                if (!(yield* canWrite(item.config, hub))) break;
                 const res = yield* options.api
                   .setAccountFields(hub, entry.name, { excluded_models: null })
                   .pipe(Effect.result);
