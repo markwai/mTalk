@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import type { LimitPresentations } from "../../usageLimits.ts";
+import { normalizedUsageHubUrl } from "./sources.ts";
 
 /** Readings older than this show as stale. */
 export const STALE_READING_MS = 15 * 60_000;
@@ -115,6 +116,23 @@ export function selectUsageHost(
     const live = direct?.connection?.phase === "connected" && directConfig != null;
     const gathered = new Map(machine.sources.map((source) => [source.id, source]));
     const sources = new Map(live ? [] : gathered);
+    // Settings arrive before the first readings. Only bridge that gap for a known endpoint.
+    if (live && !directConfig.usageLimitSources && directConfig.settings) {
+      const settings = directConfig.settings;
+      for (const [id, source] of gathered) {
+        if (source.kind === "agy") {
+          if (settings.mtalkUsageOwnAgySignIn) sources.set(id, source);
+          continue;
+        }
+        const config = settings.usageLimitSources[id];
+        if (!config?.enabled || config.kind !== source.kind || !source.endpoint) continue;
+        const matches =
+          config.kind === "cliproxy"
+            ? normalizedUsageHubUrl(config.url) === normalizedUsageHubUrl(source.endpoint)
+            : !config.managementKey && !config.managementKeyFile && config.url === source.endpoint;
+        if (matches) sources.set(id, source);
+      }
+    }
     for (const source of directConfig?.usageLimitSources ?? []) {
       const remote = gathered.get(source.id);
       if (!remote) {

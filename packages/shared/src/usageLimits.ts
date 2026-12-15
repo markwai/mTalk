@@ -182,6 +182,7 @@ export type LimitPresentations = ReadonlyMap<
     readonly connection?: { readonly phase: string };
     readonly entry: { readonly target: { readonly label: string } };
     readonly serverConfig: {
+      readonly settings?: Pick<ServerSettings, "usageLimitSources" | "mtalkUsageOwnAgySignIn">;
       readonly mtalkUsageHost?: unknown;
       readonly mtalkFleetUsage?: unknown;
       readonly mtalkUsageGathering?: boolean;

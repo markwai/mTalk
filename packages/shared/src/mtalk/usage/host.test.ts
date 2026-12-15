@@ -21,6 +21,7 @@ const source = (
 ): UsageLimitSourceSnapshot => ({
   id: UsageLimitSourceId.make("hub"),
   kind: "cliproxy",
+  endpoint: "http://localhost:8317",
   label: "Hub",
   checkedAt,
   accounts: [
@@ -83,6 +84,29 @@ it("adds persisted readings from a sleeping Mac even when the viewer only connec
       ?.usageLimitSources,
   ).toEqual([source()]);
 });
+it("keeps a matching enabled source while its connected Mac is still loading readings", () => {
+  const all = new Map(fleet());
+  const read = (enabled: boolean, url: string) => {
+    all.set(peer, {
+      entry: { target: { label: "Peer Mac" } },
+      connection: { phase: "connected" },
+      serverConfig: {
+        providers: [],
+        settings: {
+          mtalkUsageOwnAgySignIn: false,
+          usageLimitSources: {
+            [source().id]: { kind: "cliproxy", url, enabled, managementKey: "" },
+          },
+        },
+      },
+    });
+    return collectLimitAccounts(all).map((a) => a.email);
+  };
+  expect(read(true, "http://localhost:8317")).toEqual(["account@example.com"]);
+  expect(read(false, "http://localhost:8317")).toEqual([]);
+  expect(read(true, "http://localhost:8318")).toEqual([]);
+});
+
 it("does not restore a removed source or reuse its reading after an endpoint change", () => {
   const all = new Map(fleet());
   const direct = {
