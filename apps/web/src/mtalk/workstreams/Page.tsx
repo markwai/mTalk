@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import { useWorkstreamDrafts } from "./actionState";
 import { useWorkstreamThreadOpen } from "./chatContext";
 import { WorkstreamSelect } from "./SelectBar";
@@ -52,9 +51,10 @@ import {
 import { BuildWorkstream } from "./BuildWorkstream";
 import { GoalMap } from "./GoalMap";
 import { OrganizeDialog } from "./OrganizeDialog";
-import { ThreadDetailsFleetHeader } from "../machines/ThreadDetailsFleetHeader";
-import { useThreadDetailsAccountUsage } from "../usage/ThreadDetailsAccountUsage";
-import { environmentPresentations } from "../../state/presentation";
+import {
+  ThreadDetailsFleetHeader,
+  useHasThreadDetailsFleetHeader,
+} from "../machines/ThreadDetailsFleetHeader";
 
 function Panel({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
@@ -596,14 +596,11 @@ function MoveButton({
 }
 function WorkstreamUsagePopoverButton({ anchor }: { anchor: RefObject<HTMLElement | null> }) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
-  const accountUsage = useThreadDetailsAccountUsage();
-  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
-  const hasMachines = [...presentations.values()].some((p) => p.entry.enabled);
-  if (accountUsage.sections.length === 0 && !hasMachines) return null;
+  const hasHeader = useHasThreadDetailsFleetHeader();
+  if (!hasHeader) return null;
   return (
     <span className="@min-[1080px]:hidden">
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover>
         <PopoverTrigger
           render={
             <Button size="sm" variant="outline">
@@ -619,7 +616,7 @@ function WorkstreamUsagePopoverButton({ anchor }: { anchor: RefObject<HTMLElemen
           variant="panel"
           padding="none"
         >
-          {open ? <ThreadDetailsFleetHeader activeEnvironmentId={null} /> : null}
+          <ThreadDetailsFleetHeader activeEnvironmentId={null} />
         </PopoverPopup>
       </Popover>
     </span>

@@ -288,8 +288,12 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
       }
     >
       <SidebarGroup>
-        <CreateWorkstream />
-        <WorkstreamAvailability />
+        {pathname !== "/workstreams" ? (
+          <>
+            <CreateWorkstream />
+            <WorkstreamAvailability />
+          </>
+        ) : null}
         <Link
           to="/workstreams"
           onClick={close}
