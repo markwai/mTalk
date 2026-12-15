@@ -1129,13 +1129,16 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     let previous = yield* simulatorSettings;
     yield* changes.pipe(
       Stream.runForEach((value) => {
-        const changed =
-          previous.simulatorIdleMinutes !== value.simulatorIdleMinutes ||
-          previous.simulatorMemoryPressure !== value.simulatorMemoryPressure;
+        const timeoutChanged = previous.simulatorIdleMinutes !== value.simulatorIdleMinutes;
+        const pressureChanged = previous.simulatorMemoryPressure !== value.simulatorMemoryPressure;
         previous = value;
         if (!value.enableDeviceSupport || !value.enableAgentDeviceAccess) return simulator.clear();
-        // A slow probe must not delay revocation behind a settings-triggered sweep.
-        return changed ? Effect.forkChild(simulator.sweep).pipe(Effect.asVoid) : Effect.void;
+        if (!timeoutChanged && !pressureChanged) return Effect.void;
+        // Revoke the old timer before a slow probe can miss a quick off/on transition.
+        const sweep = Effect.forkChild(simulator.sweep).pipe(Effect.asVoid);
+        return timeoutChanged && value.simulatorIdleMinutes === null
+          ? simulator.disableAutoStop.pipe(Effect.andThen(sweep))
+          : sweep;
       }),
       Effect.forkScoped,
     );

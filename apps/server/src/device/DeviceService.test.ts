@@ -162,6 +162,7 @@ const fixture = Effect.fn("fixture")(function* (
   installTool?: Parameters<typeof DeviceService.makeWithHosts>[3],
   options: {
     readonly cleanup?: Parameters<typeof DeviceService.makeWithHosts>[5];
+    readonly remoteHostId?: string | undefined;
     readonly processes?: () => string;
     readonly hubs?: () => ReadonlyArray<string>;
     readonly processStatus?: (command: string) => number;
@@ -451,8 +452,19 @@ const fixture = Effect.fn("fixture")(function* (
       starts.push("stop");
     }),
   };
+  const hosts = new Map([[host.id, host]]);
+  const id = options.remoteHostId;
+  if (id) {
+    hosts.set(id, {
+      ...host,
+      id,
+      summary: host.summary.pipe(
+        Effect.map((summary) => ({ ...summary, id, kind: "ssh" as const })),
+      ),
+    });
+  }
   const service = yield* DeviceService.makeWithHosts(
-    new Map([[host.id, host]]),
+    hosts,
     undefined,
     () => Effect.succeed("/host.json"),
     installTool,
@@ -512,6 +524,8 @@ describe("idle simulator cleanup", () => {
   const setup = Effect.fn("idle.setup")(function* (
     options: {
       booted?: boolean;
+      physical?: boolean;
+      remoteHostId?: string;
       manual?: boolean;
       deferredBoot?: Effect.Effect<void>;
       simctlFailed?: boolean;
@@ -522,6 +536,7 @@ describe("idle simulator cleanup", () => {
   ) {
     const host = {
       level: null as number | null,
+      simctlBoots: 0,
       busy: false,
       extraProcess: "",
       hubs: new Array<string>(),
@@ -535,6 +550,7 @@ describe("idle simulator cleanup", () => {
     };
     const { deferredBoot } = options;
     const f = yield* fixture(deferredBoot, options.hubError, false, undefined, false, undefined, {
+      remoteHostId: options.remoteHostId,
       cleanup: {
         pressure: Effect.suspend(() => host.onPressure.pipe(Effect.map(() => host.level))),
         threadIdle:
@@ -545,12 +561,13 @@ describe("idle simulator cleanup", () => {
             )),
         inspect: inspectSimulator,
       },
-      processStatus: (command) =>
-        options.simctlFailed && command === "/usr/bin/xcrun"
-          ? 1
-          : host.unavailable === command
-            ? 124
-            : 0,
+      processStatus: (command) => {
+        if (command === "/usr/bin/xcrun") {
+          host.simctlBoots++;
+          if (options.simctlFailed) return 1;
+        }
+        return host.unavailable === command ? 124 : 0;
+      },
       hubs: () => host.hubs,
       processes: () =>
         `${host.pid} 1 Mon Dec 14 16:30:26 2026 launchd_sim /Users/test/Devices/${deviceId.toLowerCase()}/data/var/run/launchd_bootstrap.plist\n` +
@@ -567,12 +584,16 @@ describe("idle simulator cleanup", () => {
       name: "iPhone",
       platform: "ios",
       version: "iOS 26",
-      physical: false,
+      physical: options.physical ?? false,
       booted: options.booted ?? false,
     });
     const { service, requests, settings } = f;
     yield* service.configure({ enabled: true, agentAccessEnabled: true });
-    if (!deferredBoot) yield* service.open(input, { agentClaim: !options.manual });
+    if (!deferredBoot)
+      yield* service.open(
+        { ...input, hostId: options.remoteHostId ?? LOCAL_DEVICE_HOST_ID },
+        { agentClaim: !options.manual },
+      );
     return {
       host,
       service,
@@ -1029,6 +1050,17 @@ describe("idle simulator cleanup", () => {
     }),
   );
 
+  it.effect.each([{ physical: true }, { remoteHostId: "mac-mini" }])(
+    "routes excluded iOS cold opens through the hub without taking ownership (%j)",
+    (options) =>
+      Effect.gen(function* () {
+        const f = yield* setup(options);
+        expect(f.host.simctlBoots).toBe(0);
+        expect(f.requests.some((url) => url.endsWith("/api/devices/boot"))).toBe(true);
+        expect(yield* f.row).toBeUndefined();
+      }),
+  );
+
   it.effect.each([{ booted: true }, { manual: true }])(
     "leaves an unowned simulator alone (%j)",
     (options) =>
@@ -1125,6 +1157,37 @@ describe("idle simulator cleanup", () => {
       }),
   );
 
+  it.effect.each([true, false])(
+    "starts fresh after toggling auto-stop during a blocked sweep (prior deadline: %s)",
+    (priorDeadline) =>
+      Effect.gen(function* () {
+        const f = yield* setup();
+        const entered = yield* Deferred.make<void>();
+        const finish = yield* Deferred.make<void>();
+        const timeout = 15 * 60_000;
+        if (priorDeadline) {
+          const updates = yield* f.service.subscribe;
+          yield* f.updateSettings({ simulatorIdleMinutes: 15, simulatorMemoryPressure: false });
+          expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]?.stopAt).toBe(timeout);
+          yield* TestClock.adjust(timeout - 1);
+        }
+        f.host.onPressure = Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(finish)),
+        );
+        yield* f.updateSettings({ simulatorIdleMinutes: 15, simulatorMemoryPressure: true });
+        yield* Deferred.await(entered);
+        if (!priorDeadline) yield* TestClock.adjust(timeout - 1);
+        yield* f.updateSettings({ simulatorIdleMinutes: null });
+        yield* TestClock.adjust(1);
+        yield* f.updateSettings({ simulatorIdleMinutes: 15 });
+        yield* Deferred.succeed(finish, undefined);
+        yield* f.sweep;
+        expect(f.closedSessions).toEqual([]);
+        expect(f.stopped()).toBe(false);
+        expect(yield* f.row).toMatchObject({ idleSince: timeout, stopAt: 2 * timeout });
+      }),
+  );
+
   it.effect("does not reclaim a boot that completes after device access was revoked", () =>
     Effect.gen(function* () {
       const entered = yield* Deferred.make<void>();
@@ -1147,12 +1210,15 @@ describe("idle simulator cleanup", () => {
   it.effect("adjusts an active deadline from the original idle time", () =>
     Effect.gen(function* () {
       const f = yield* setup();
-      yield* f.configure(30);
-      yield* f.sweep;
+      const updates = yield* f.service.subscribe;
+      yield* f.updateSettings({ simulatorIdleMinutes: 30 });
+      expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]?.stopAt).toBe(30 * 60_000);
       yield* TestClock.adjust("10 minutes");
-      yield* f.configure(15);
-      yield* f.sweep;
-      expect(yield* f.row).toMatchObject({ idleSince: 0, stopAt: 15 * 60_000 });
+      yield* f.updateSettings({ simulatorIdleMinutes: 15 });
+      expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]).toMatchObject({
+        idleSince: 0,
+        stopAt: 15 * 60_000,
+      });
       f.host.level = 2;
       yield* f.sweep;
       expect(f.stopped()).toBe(true);
@@ -1200,9 +1266,9 @@ describe("idle simulator cleanup", () => {
   it.effect("honors Stop idle queued behind a sweep of the same idle period", () =>
     Effect.gen(function* () {
       const f = yield* setup();
-      yield* f.configure(30);
-      yield* f.sweep;
-      const row = yield* f.row;
+      const updates = yield* f.service.subscribe;
+      yield* f.updateSettings({ simulatorIdleMinutes: 30 });
+      const row = (yield* PubSub.take(updates)).simulatorCleanup?.[0];
       if (!row || row.idleSince === null) throw new Error("missing idle simulator");
       const entered = yield* Deferred.make<void>();
       const finish = yield* Deferred.make<void>();
@@ -1220,6 +1286,8 @@ describe("idle simulator cleanup", () => {
         }),
         { startImmediately: true },
       );
+      yield* f.updateSettings({ simulatorIdleMinutes: null });
+      expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]).toEqual({ ...row, stopAt: null });
       yield* Deferred.succeed(finish, undefined);
       yield* Fiber.join(sweep);
       yield* Fiber.join(stop);

@@ -81,11 +81,10 @@ export function createDeviceEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    // Keep running must reach the host even while a listing or tool update is pending.
     simulatorCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:device:simulator-cleanup",
       tag: WS_METHODS.simulatorCleanup,
-      scheduler,
-      concurrency,
     }),
     shutdown: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:device:shutdown",
@@ -114,6 +113,7 @@ export function simulatorControls(
   m: M,
   minutes: number | null,
 ) {
+  const devices = state?.simulatorCleanup ?? [];
   return {
     description: m(
       msg`Only iOS simulators started by agents on ${{ mac }}. Shutting down preserves installed apps and data.`,
@@ -129,27 +129,27 @@ export function simulatorControls(
     ),
     stop: m(msg("Stop idle")),
     keep: m(msg("Keep running")),
-    devices: (state?.simulatorCleanup ?? []).map(
-      ({ deviceId, bootId, name, idleSince, stopAt, keepRunning }) => ({
-        deviceId,
-        name,
-        status: keepRunning
-          ? m(msg("Kept running"))
-          : idleSince === null
-            ? m(msg("In use"))
-            : stopAt === null || minutes === null
-              ? m(msg("Idle"))
-              : m(
-                  msg`Stops at ${{ time: new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(stopAt) }}`,
-                ),
-        toggle: keepRunning ? m(msg("Allow cleanup")) : m(msg("Keep running")),
-        hold: { deviceId, bootId, action: keepRunning ? ("allow" as const) : ("keep" as const) },
-        stop:
-          !keepRunning && idleSince !== null
-            ? { deviceId, bootId, idleSince, action: "stopIdle" as const }
-            : null,
-      }),
-    ),
+    devices: devices.map(({ deviceId, bootId, name, idleSince, stopAt, keepRunning }) => ({
+      deviceId,
+      name: devices.some((other) => other.name === name && other.deviceId !== deviceId)
+        ? `${name} · ${deviceId.slice(0, 8)}`
+        : name,
+      status: keepRunning
+        ? m(msg("Kept running"))
+        : idleSince === null
+          ? m(msg("In use"))
+          : stopAt === null || minutes === null
+            ? m(msg("Idle"))
+            : m(
+                msg`Stops at ${{ time: new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(stopAt) }}`,
+              ),
+      toggle: keepRunning ? m(msg("Allow cleanup")) : m(msg("Keep running")),
+      hold: { deviceId, bootId, action: keepRunning ? ("allow" as const) : ("keep" as const) },
+      stop:
+        !keepRunning && idleSince !== null
+          ? { deviceId, bootId, idleSince, action: "stopIdle" as const }
+          : null,
+    })),
   };
 }
 

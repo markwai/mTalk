@@ -25,6 +25,7 @@ import {
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -32,6 +33,7 @@ import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
 import { EnvironmentRegistry } from "../connection/registry.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { AVAILABLE_CONNECTION_STATE, BearerConnectionTarget } from "../connection/model.ts";
+import { createDeviceEnvironmentAtoms } from "./device.ts";
 import { createPeerLinkEnvironmentAtoms } from "./peerLinks.ts";
 
 vi.mock("./session.ts", () => ({
@@ -292,6 +294,64 @@ it.effect.each(["commit", "push", "commit_push", "create_pr", "commit_push_pr"] 
     }),
 );
 
+const connectedRuntime = Effect.fn("CommandPermissionsTest.connectedRuntime")(function* (
+  client: object,
+) {
+  const supervisor = {
+    target: new BearerConnectionTarget({
+      environmentId: env,
+      label: "Test",
+      connectionId: "test",
+    }),
+    session: yield* SubscriptionRef.make(Option.some({ client } as unknown as RpcSession)),
+    state: yield* SubscriptionRef.make({
+      ...AVAILABLE_CONNECTION_STATE,
+      phase: "connected" as const,
+    }),
+  } as EnvironmentSupervisor["Service"];
+  return Atom.runtime(
+    Layer.succeed(EnvironmentRegistry, {
+      run: (id, effect) => {
+        expect(id).toBe(env);
+        return Effect.provideService(effect, EnvironmentSupervisor, supervisor);
+      },
+      followStream: (id, stream) => {
+        expect(id).toBe(env);
+        return Stream.provideService(stream, EnvironmentSupervisor, supervisor);
+      },
+    } as EnvironmentRegistry["Service"]),
+  );
+});
+
+it.effect("sends an authorized Keep running without waiting for a device listing", () =>
+  Effect.gen(function* () {
+    const registry = yield* setup;
+    const listing = yield* Deferred.make<void>();
+    const keep = vi.fn(() => Effect.void);
+    const commands = createDeviceEnvironmentAtoms(
+      yield* connectedRuntime({
+        [WS_METHODS.deviceList]: () =>
+          Deferred.succeed(listing, undefined).pipe(Effect.andThen(Effect.never)),
+        [WS_METHODS.simulatorCleanup]: keep,
+      }),
+    );
+    registry.set(sessions(env), AsyncResult.success(grant(true)));
+    const pending = yield* Effect.forkChild(
+      commands.list.run(registry, { environmentId: env, input: {} }),
+    );
+    yield* Deferred.await(listing);
+    const input = { deviceId: "simulator", bootId: "current", action: "keep" as const };
+    const hold = commands.simulatorCleanup.run(registry, { environmentId: env, input });
+    const sent = yield* Effect.forkChild(hold, { startImmediately: true });
+    expect(keep).toHaveBeenCalledExactlyOnceWith(input);
+    yield* Fiber.interrupt(pending);
+    yield* Fiber.join(sent);
+    registry.set(sessions(env), AsyncResult.success(grant(false)));
+    expect((yield* Effect.flip(hold))._tag).toBe("EnvironmentAuthorizationError");
+    expect(keep).toHaveBeenCalledTimes(1);
+  }),
+);
+
 it.effect(
   "refreshes linked environments after permitted writes and blocks a read-only session",
   () =>
@@ -324,30 +384,7 @@ it.effect(
           }),
         ),
       };
-      const supervisor = {
-        target: new BearerConnectionTarget({
-          environmentId: env,
-          label: "Test",
-          connectionId: "test",
-        }),
-        session: yield* SubscriptionRef.make(Option.some({ client } as unknown as RpcSession)),
-        state: yield* SubscriptionRef.make({
-          ...AVAILABLE_CONNECTION_STATE,
-          phase: "connected" as const,
-        }),
-      } as EnvironmentSupervisor["Service"];
-      const peerRuntime = Atom.runtime(
-        Layer.succeed(EnvironmentRegistry, {
-          run: (id, effect) => {
-            expect(id).toBe(env);
-            return Effect.provideService(effect, EnvironmentSupervisor, supervisor);
-          },
-          followStream: (id, stream) => {
-            expect(id).toBe(env);
-            return Stream.provideService(stream, EnvironmentSupervisor, supervisor);
-          },
-        } as EnvironmentRegistry["Service"]),
-      );
+      const peerRuntime = yield* connectedRuntime(client);
       const peerLinks = createPeerLinkEnvironmentAtoms(peerRuntime);
       const list = peerLinks.list({ environmentId: env, input: {} });
       registry.mount(list);

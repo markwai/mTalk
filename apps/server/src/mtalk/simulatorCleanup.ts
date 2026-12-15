@@ -218,10 +218,11 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         return Effect.void;
       return options.publish([...rows.values()]);
     });
-  const reset = (deviceId: string) =>
+  const reset = (deviceId: string, expected?: Row) =>
     Effect.suspend(() => {
       const id = deviceId.toUpperCase();
       const row = rows.get(id);
+      if (expected && row !== expected) return Effect.void;
       return row ? update(id, { ...row, idleSince: null, stopAt: null }) : Effect.void;
     });
   const view = (id: string) => {
@@ -371,7 +372,7 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
       });
 
       const initial = yield* validate;
-      if (!initial) return yield* reset(id);
+      if (!initial) return yield* reset(id, row);
       if (
         !manual &&
         (initial.stopAt === null || (yield* Clock.currentTimeMillis) < initial.stopAt)
@@ -396,7 +397,7 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
                   (valid.stopAt === null || (yield* Clock.currentTimeMillis) < valid.stopAt)) ||
                 !unchanged()
               )
-                return yield* reset(id);
+                return yield* reset(id, row);
               const next = claims[released.length];
               if (!next) {
                 yield* options.shutdown(valid.ready, row.deviceId).pipe(
@@ -431,7 +432,7 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
           }),
       );
     },
-    (effect, row, _manual) => effect.pipe(Effect.tapError(() => reset(row.deviceId))),
+    (effect, row, _manual) => effect.pipe(Effect.tapError(() => reset(row.deviceId, row))),
   );
 
   const sweep = sweeping.withPermit(
@@ -494,6 +495,15 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
     reset,
     control,
     sweep,
+    disableAutoStop: Effect.suspend(() => {
+      let changed = false;
+      for (const [id, row] of rows) {
+        // Replace even undated rows so a pending first sweep cannot arm an old deadline.
+        rows.set(id, { ...row, stopAt: null });
+        if (row.stopAt !== null) changed = true;
+      }
+      return changed ? options.publish([...rows.values()]) : Effect.void;
+    }),
     forget: (id: string) => update(id.toUpperCase()),
     clear: () =>
       Effect.suspend(() => {
