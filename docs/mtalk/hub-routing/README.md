@@ -47,15 +47,21 @@ that leave Fable available. Only an empty list, the legacy exact set or an exact
 written by this owner for the same loopback endpoint and login can be managed.
 The local record keeps a fingerprint of the login. Replacing it or changing its exclusions
 ends the claim. Different paths on one port have separate records. Replacing the source
-at the same address carries over verified exclusions. If a login is disabled, cleanup waits
-until it is available. If you remove a source before cleanup and restart mTalk, restore
-the source and a valid credential to finish cleanup. The record contains no key.
+at the same address carries over verified exclusions. A disabled login can still be listed,
+so cleanup waits until it is enabled. If the login disappears from the listing, mTalk
+remembers its fingerprint without continuing to poll a disabled or removed source for it.
+If it returns during active routing, the login and exact list must match again.
+If you remove a source before cleanup and restart mTalk, restore the source and a valid
+credential to finish cleanup. The record contains no key.
 If the Mac crashes between a successful hub change and saving the local record, inspect the
 login on the hub. mTalk leaves unverified custom exclusions alone.
 Ranking cannot enforce a spending cap. Use the app or
 a client authorized for provider management and settings writes. General settings tools cannot
 write a routing policy, run routing or edit the fleet file.
 
+Only `127.0.0.1`, `localhost` and `[::1]` are eligible for routing. Other addresses in
+`127.0.0.0/8` can belong to different listeners on the same port. The ownership check
+cannot verify those listeners, so mTalk leaves them read-only for routing.
 A second state directory has a separate ownership file and could race the installed server.
 Safe support would need a single writer lease shared across installations. For a remote HTTPS
 or Tailscale endpoint, transport identity cannot establish the listener UID or ownership of a

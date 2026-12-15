@@ -10,10 +10,15 @@ export function codexSignInRef(identity: CodexFleetIdentity, hubRevision: string
   );
 }
 
+// Match the specific addresses covered by the server's listener ownership check.
+export function isUsageLoopbackHost(hostname: string): boolean {
+  return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "[::1]";
+}
+
 export function normalizedUsageHubUrl(value: string): string {
   try {
     const url = new URL(value.trim());
-    if (url.hostname === "localhost" || url.hostname === "[::1]") url.hostname = "127.0.0.1";
+    if (isUsageLoopbackHost(url.hostname)) url.hostname = "127.0.0.1";
     return `${url.origin}${url.pathname.replace(/(?:\/management\.html)?\/*$/i, "")}`;
   } catch {
     return value.trim().replace(/\/+$/, "");
@@ -60,8 +65,7 @@ export function validUsageAddress(value: string, credentialed: boolean) {
       !url.search &&
       !url.hash &&
       (url.protocol === "https:" ||
-        (url.protocol === "http:" &&
-          (!credentialed || ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))))
+        (url.protocol === "http:" && (!credentialed || isUsageLoopbackHost(url.hostname))))
     );
   } catch {
     return false;
