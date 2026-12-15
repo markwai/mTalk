@@ -64,7 +64,8 @@ export function NewWorkstreamThread({
   const [busy, setBusy] = useState(false);
   const create = useNewThreadHandler();
   const scratch = useScratchProject();
-  const scratchMachine = !available.length ? ids.find((id) => permitted.has(id)) : undefined;
+  const scratchMachine =
+    !prompt && !available.length ? ids.find((id) => permitted.has(id)) : undefined;
   const start = async () => {
     setBusy(true);
     const p =
@@ -82,11 +83,7 @@ export function NewWorkstreamThread({
     if (draft && name) {
       useWorkstreamDrafts.setState((s) => ({
         assignments: dictionary(s.assignments, {
-          [draft.draftId]: {
-            environmentId: p.environmentId,
-            threadId: draft.threadId,
-            name,
-          },
+          [draft.draftId]: { name },
         }),
       }));
     }
@@ -115,9 +112,11 @@ export function NewWorkstreamThread({
             <p className="text-xs text-muted-foreground">{gt`Start without a project`}</p>
           ) : !available.length ? (
             <p className="text-xs text-muted-foreground">
-              {ids.length
-                ? gt`This connection cannot change threads.`
-                : gt`This machine is offline.`}
+              {prompt
+                ? gt`The linked project is unavailable. Reconnect and try again.`
+                : ids.length
+                  ? gt`This connection cannot change threads.`
+                  : gt`This machine is offline.`}
             </p>
           ) : null}
           {available.length ? (

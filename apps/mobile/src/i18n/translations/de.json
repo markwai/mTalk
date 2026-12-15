@@ -13936,6 +13936,7 @@
   "3b67cac049091e28": "Inaktive Threads abschließen",
   "34e574401d7b01f4": "Einige Threads konnten nicht abgeschlossen werden",
   "73c9974b92412167": "Entwurf konnte nicht geöffnet werden",
+  "1d9039b47c6c7aa4": "Das verknüpfte Projekt ist nicht verfügbar. Stelle die Verbindung wieder her und versuche es erneut.",
   "55f1e5929c03c2da": "Auf dem verbundenen Mac konnte kein Scratch-Projekt geöffnet werden. Versuche es erneut.",
   "8feb893e96b93fb9": "Workstream-Aktionen",
   "0b4ac8474da21f07": "Lead-Thread öffnen",
@@ -13948,6 +13949,7 @@
   "68ce1ad6345e6902": "Möglicherweise wurde er umbenannt, abgeschlossen oder sein Mac ist offline.",
   "a1454c0cd4fd5d22": "Du bist dran",
   "db0fb5724aba2805": "Agents arbeiten",
+  "5664e5b41918f53b": "In Review",
   "40d58a9fdbf1f653": "Wartet auf Reviewer",
   "ac3e7940398962e8": "Geparkt",
   "d95855c349d15cb6": [
@@ -14001,7 +14003,6 @@
   "8adebf4c975855ea": "PR-Überwachung aktiv",
   "cd5ecc149906cb2e": "Bereit zum Mergen",
   "615997c970aaf55c": "Reviewer hinzufügen",
-  "5664e5b41918f53b": "In Review",
   "f38f5c24204e0fb4": ["Wartet auf #", ["number"]],
   "a247e93f1fa5cab5": "Wartet auf Stack",
   "0f5c1ca5849caee7": "In der Merge-Queue",

@@ -13893,6 +13893,7 @@
   "3b67cac049091e28": "Finalizar conversas inativas",
   "34e574401d7b01f4": "Algumas threads não puderam ser concluídas",
   "73c9974b92412167": "Não foi possível abrir o rascunho",
+  "1d9039b47c6c7aa4": "O projeto vinculado está indisponível. Reconecte-se e tente novamente.",
   "55f1e5929c03c2da": "Não foi possível abrir um projeto temporário no Mac conectado. Tente novamente.",
   "8feb893e96b93fb9": "Ações do fluxo de trabalho",
   "0b4ac8474da21f07": "Abrir thread principal",
@@ -13905,6 +13906,7 @@
   "68ce1ad6345e6902": "Pode ter sido renomeado, concluído ou o Mac pode estar offline.",
   "a1454c0cd4fd5d22": "Sua vez",
   "db0fb5724aba2805": "Agentes trabalhando",
+  "5664e5b41918f53b": "Em revisão",
   "40d58a9fdbf1f653": "Aguardando revisores",
   "ac3e7940398962e8": "Em espera",
   "d95855c349d15cb6": [
@@ -13958,7 +13960,6 @@
   "8adebf4c975855ea": "Monitoramento de PR ativo",
   "cd5ecc149906cb2e": "Pronto para mesclar",
   "615997c970aaf55c": "Adicionar revisores",
-  "5664e5b41918f53b": "Em revisão",
   "f38f5c24204e0fb4": ["Aguarda #", ["number"]],
   "a247e93f1fa5cab5": "Aguardando pilha",
   "0f5c1ca5849caee7": "Na fila de merge",

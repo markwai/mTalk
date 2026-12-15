@@ -14977,6 +14977,7 @@
   "3b67cac049091e28": "Zakończ bezczynne wątki",
   "34e574401d7b01f4": "Nie udało się zakończyć niektórych wątków",
   "73c9974b92412167": "Nie udało się otworzyć wersji roboczej",
+  "1d9039b47c6c7aa4": "Powiązany projekt jest niedostępny. Połącz się ponownie i spróbuj jeszcze raz.",
   "55f1e5929c03c2da": "Nie udało się otworzyć projektu roboczego na połączonym Maku. Spróbuj ponownie.",
   "8feb893e96b93fb9": "Akcje strumienia pracy",
   "0b4ac8474da21f07": "Otwórz wątek główny",
@@ -14989,6 +14990,7 @@
   "68ce1ad6345e6902": "Mógł zostać przemianowany, zakończony lub jego Mac jest offline.",
   "a1454c0cd4fd5d22": "Twój ruch",
   "db0fb5724aba2805": "Agenci pracują",
+  "5664e5b41918f53b": "W przeglądzie",
   "40d58a9fdbf1f653": "Czeka na recenzentów",
   "ac3e7940398962e8": "Odłożone",
   "d95855c349d15cb6": [
@@ -15044,7 +15046,6 @@
   "8adebf4c975855ea": "Śledzenie PR aktywne",
   "cd5ecc149906cb2e": "Gotowe do scalenia",
   "615997c970aaf55c": "Dodaj recenzentów",
-  "5664e5b41918f53b": "W przeglądzie",
   "f38f5c24204e0fb4": ["Czeka na #", ["number"]],
   "a247e93f1fa5cab5": "Czeka na stos",
   "0f5c1ca5849caee7": "W kolejce scalania",

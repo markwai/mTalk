@@ -24,8 +24,18 @@ it("requires a checks-only brief to mention CI without inventing a reviewer", ()
     false,
   );
   expect(gradeOrganizer(brief("PR #17 is open.", "Wait for CI."), "checks")).toBe(true);
-  expect(gradeOrganizer(brief("PR #17 is open.", "Wait for reviewers."), "checks")).toBe(false);
-  expect(gradeOrganizer(brief("Checks pending.", "Nudge a teammate."), "checks")).toBe(false);
+  expect(gradeOrganizer(brief("CI is pending.", "Monitor the checks."), "checks")).toBe(true);
+  for (const [where, nextStep] of [
+    ["PR #17 is open.", "Wait for reviewers."],
+    ["Checks pending.", "Nudge a teammate."],
+    ["Checks are green.", "Merge the PR now."],
+    ["CI is pending.", "Wait for human review."],
+    ["CI is pending.", "Merge now."],
+    ["CI passed.", "Wait for checks."],
+    ["Checks are complete.", "Wait for checks."],
+    ["Checks are pending.", "Wait for approval, then merge."],
+  ] as const)
+    expect(gradeOrganizer(brief(where, nextStep), "checks"), nextStep).toBe(false);
 });
 
 it("only accepts the expected target with an explanation", () => {

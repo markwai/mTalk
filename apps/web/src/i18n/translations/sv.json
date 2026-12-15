@@ -23657,6 +23657,11 @@
   "1020382de8eae1b5": "Svarade nyss",
   "c07d238c71006bf3": "Ingen maskin är tillgänglig.",
   "d919e993fe8f4827": "Kunde inte öppna skrivarens projekt.",
+  "72742a5c48d9fe45": [
+    "När du väljer en destination flyttas utkastet och eventuella bilagor laddas upp till ",
+    ["machine"],
+    "."
+  ],
   "6430894448fc780e": "Förbereder skrivfältet…",
   "c4edac8515496581": "Bilagorna kunde inte återställas efter omladdningen. Bifoga dem igen innan du försöker på nytt.",
   "2754dc753fea2d3f": "Kunde inte uppdatera eller skicka. Ditt meddelande finns kvar här. Kontrollera anslutningen till datorn och försök igen.",
@@ -23777,6 +23782,7 @@
   "10f4566c6157032b": "Det du arbetar med",
   "4d10b2fb5bf1d0a6": "Inga öppna mål.",
   "63c57b7d07576ea9": "Starta utan projekt",
+  "1d9039b47c6c7aa4": "Det länkade projektet är inte tillgängligt. Anslut igen och försök på nytt.",
   "d1ac8ccdea822f1b": "Den här datorn är offline.",
   "93a7541b8c51667c": "Ny tråd i det här arbetsflödet",
   "00ddc8ec9a0160a1": "Utkastet ansluts till arbetsflödet när du skickar det första meddelandet.",

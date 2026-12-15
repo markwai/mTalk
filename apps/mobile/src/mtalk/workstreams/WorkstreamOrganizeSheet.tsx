@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { uuidv4 } from "../../lib/uuid";
+import { createNewTaskDraft } from "../../state/use-composer-drafts";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
@@ -132,14 +132,11 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
       setError(gt`Could not open a scratch project on the connected Mac. Try again.`);
       return;
     }
+    const projectId = opened.value.id;
+    const draftId = createNewTaskDraft({ environmentId, projectId, workstreamName: trimmedNew });
     navigation.dispatch(
       StackActions.replace("Thread", {
-        draft: {
-          requestId: uuidv4(),
-          environmentId,
-          projectId: opened.value.id,
-          workstreamName: trimmedNew,
-        },
+        draft: { draftId, environmentId, projectId },
       }),
     );
   };

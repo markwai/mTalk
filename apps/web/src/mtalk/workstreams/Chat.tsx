@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { liveShellEnvironmentIdsAtom } from "../../state/shell";
-import { useComposerDraftStore } from "../../composerDraftStore";
+import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
+import {
+  countPreparingComposerImages,
+  usePreparingComposerImages,
+} from "../../components/chat/preparingComposerImages";
 import { ReplyAge } from "./RelativeAge";
 import {
   pruneWorkstreamTabs,
@@ -13,7 +17,7 @@ import { dictionary } from "./dictionary";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentsWithScope } from "../../state/session";
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, type ReactNode } from "react";
 import { WorkstreamFullThreadContext, WorkstreamThreadOpenContext } from "./chatContext";
 import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -170,16 +174,59 @@ export function WorkstreamChat({
       localProjects.filter((id) => id === b).length - localProjects.filter((id) => id === a).length,
   )[0];
   const draftReady = !!draft && draft.environmentId === machine;
+  // Mounting the composer starts uploads, even when Send is disabled.
+  const hasContent = useComposerDraftStore((s) =>
+    draftId ? composerDraftHasUserContent(s.getComposerDraft(draftId)) : false,
+  );
+  const preparing = usePreparingComposerImages(draftId ?? "");
+  const needsChoice =
+    !draftReady &&
+    !!(hasContent || preparing.length || view.pendingSends[w.name] || view.chat[w.name]);
   const [projectFailed, setProjectFailed] = useState(false);
-  const initializeDraft = useStableCallback(async () => {
-    if (!machine || !access.canOperate || draftReady) return;
+  const bindingRequest = useRef(0);
+  const machineStatus = machine ? data.machineStatuses.get(machine) : undefined;
+  type Target = (typeof view.sendTargets)[string];
+  const selectTarget = (next: Target, id: NonNullable<typeof draftId>) => {
+    useWorkstreamDrafts.setState((s) => ({
+      sendTargets: dictionary<Target>(s.sendTargets, { [w.name]: next }),
+    }));
+    const store = useComposerDraftStore.getState();
+    if (next.loadedRuntimeMode) store.setRuntimeMode(id, next.loadedRuntimeMode);
+    if (next.loadedModel)
+      store.setModelSelection(id, next.loadedModel, { explicit: true, replaceOptions: true });
+  };
+  const stillAvailable = useStableCallback((next: Target) =>
+    destinationAvailable(next, machine, machineStatus, w.threads),
+  );
+  const initializeDraft = useStableCallback(async (next?: Target) => {
+    if (!machine || !access.canOperate || draftReady || (needsChoice && !next)) return;
+    const request = ++bindingRequest.current;
     const project =
       projects.find((p) => p.environmentId === machine && p.id === mainProjectId) ??
       (await scratch.openScratchProject(machine));
+    if (bindingRequest.current !== request || (next && !stillAvailable(next))) return;
+    const current = useWorkstreamDrafts.getState();
+    const store = useComposerDraftStore.getState();
+    if (
+      current.chatDrafts[w.name] !== draftId ||
+      (draftId && store.getDraftThread(draftId) !== draft)
+    )
+      return;
+    const unresolved = current.pendingSends[w.name];
+    if (unresolved && sendsInFlight.has(unresolved.sendId)) return;
+    if (
+      !next &&
+      (unresolved ||
+        current.chat[w.name] ||
+        (draftId &&
+          (composerDraftHasUserContent(store.getComposerDraft(draftId)) ||
+            countPreparingComposerImages(draftId))))
+    )
+      return;
     setProjectFailed(!project);
     if (!project) return;
-    const store = useComposerDraftStore.getState();
-    const id = useWorkstreamDrafts.getState().chatDrafts[w.name] ?? newDraftId();
+    const id = draftId ?? newDraftId();
+    if (next) selectTarget(next, id);
     store.setLogicalProjectDraftThreadId(
       `workstream:${machine}:${w.name}`,
       scopeProjectRef(machine, project.id),
@@ -196,20 +243,22 @@ export function WorkstreamChat({
         ).settings.defaultRuntimeMode,
       },
     );
-    const oldText = useWorkstreamDrafts.getState().chat[w.name];
+    const oldText = current.chat[w.name];
     if (oldText && !store.getComposerDraft(id)?.prompt) store.setPrompt(id, oldText);
     useWorkstreamDrafts.setState((s) => ({
       chatDrafts: dictionary(s.chatDrafts, { [w.name]: id }),
       chat: dictionary(s.chat, { [w.name]: "" }),
     }));
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- bind the persisted local composer to the server's project catalog, without creating a server thread
-  useEffect(() => {
-    if (!machine || !access.canOperate || draftReady) return;
-    void initializeDraft();
-  }, [machine, access.canOperate, draftReady, initializeDraft]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a scratch project may open after the user leaves or the draft changes machines
+  useLayoutEffect(() => {
+    if (machine && access.canOperate && !draftReady && !needsChoice) void initializeDraft();
+    return () => {
+      bindingRequest.current++;
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- replacing the draft invalidates a pending open even if both bindings are on the same machine
+  }, [machine, access.canOperate, draftId, draft, draftReady, needsChoice, initializeDraft]);
   const target = view.sendTargets[w.name] ?? { type: "auto" as const };
-  const machineStatus = machine ? data.machineStatuses.get(machine) : undefined;
   const available = destinationAvailable(target, machine, machineStatus, w.threads);
   const selectedMember =
     target.type === "thread" && available
@@ -226,7 +275,12 @@ export function WorkstreamChat({
     if (!machine) return;
     const result = await sends({ environmentId: machine, input: { name: w.name } });
     if (result._tag === "Success") {
-      if (draftId && !recovered.current) {
+      if (
+        draftId &&
+        draftReady &&
+        useComposerDraftStore.getState().getDraftThread(draftId)?.environmentId === machine &&
+        !recovered.current
+      ) {
         recovered.current = true;
         const unresolved = useWorkstreamDrafts.getState().pendingSends[w.name];
         if (unresolved && unresolved.sendId === recoverSendId) {
@@ -272,7 +326,7 @@ export function WorkstreamChat({
   useEffect(() => {
     void readReceipts();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- member activity, identity and machine changes invalidate the server receipts read by this stable callback
-  }, [machine, w.name, activity, draftId, readReceipts]);
+  }, [machine, w.name, activity, draftId, draftReady, readReceipts]);
   const refresh = useStableCallback(async () => {
     if (!machine) return false;
     const result = await snapshot({
@@ -306,7 +360,7 @@ export function WorkstreamChat({
       typeof import("../../components/chat/useComposerSend").useComposerSend
     >[0]["redirectSend"]
   > = async (message) => {
-    if (!machine || !access.canOperate || !draft || !available) return false;
+    if (!machine || !access.canOperate || !draft || !draftReady || !available) return false;
     const draftModel = draftId
       ? useComposerDraftStore.getState().getComposerDraft(draftId)?.modelSelectionByProvider[
           message.modelSelection.instanceId
@@ -504,20 +558,25 @@ export function WorkstreamChat({
               : gt`Destination unavailable. Choose another destination to send.`}
         </p>
       ) : null}
-      {draftReady && access.canOperate ? (
+      {(draftReady || needsChoice) && access.canOperate ? (
         <WorkstreamThreadOpenContext.Consumer>
           {(beside) => (
             <Select<string>
+              key={machine}
+              disabled={needsChoice && !!pending}
               value={
-                target.type !== "thread"
-                  ? target.type
-                  : selectedMember
-                    ? threadKey(selectedMember)
-                    : null
+                needsChoice
+                  ? null
+                  : target.type !== "thread"
+                    ? target.type
+                    : selectedMember
+                      ? threadKey(selectedMember)
+                      : null
               }
               onValueChange={(value) => {
                 if (!value) return;
                 const member = w.threads.find((t) => threadKey(t) === value);
+                if (!member && value !== "lead" && value !== "new" && value !== "auto") return;
                 if (member && (member.environmentId !== machine || member.waiting)) {
                   (beside ?? open)(scopeThreadRef(member.environmentId, member.threadId));
                   return;
@@ -538,35 +597,34 @@ export function WorkstreamChat({
                     : value === "new"
                       ? { type: "new" as const }
                       : { type: "auto" as const };
-                useWorkstreamDrafts.setState((s) => ({
-                  sendTargets: dictionary<(typeof s.sendTargets)[string]>(s.sendTargets, {
-                    [w.name]: next,
-                  }),
-                }));
-                if (draftId && shell)
-                  useComposerDraftStore.getState().setRuntimeMode(draftId, shell.runtimeMode);
-                if (draftId && shell?.modelSelection)
-                  useComposerDraftStore
-                    .getState()
-                    .setModelSelection(draftId, shell.modelSelection, {
-                      explicit: true,
-                      replaceOptions: true,
-                    });
+                if (needsChoice) void initializeDraft(next);
+                else if (draftId) selectTarget(next, draftId);
               }}
             >
-              <SelectTrigger size="xs" variant="ghost" aria-label={gt`Send to`}>
+              <SelectTrigger
+                size="xs"
+                variant="ghost"
+                aria-label={needsChoice ? gt`Move to ${{ machine: access.label }}` : gt`Send to`}
+              >
                 <SelectValue>
-                  {target.type === "thread"
-                    ? gt`Send to: ${{ title: selectedMember?.title ?? gt`Thread` }}`
-                    : target.type === "lead"
-                      ? gt`Send to: Lead`
-                      : target.type === "new"
-                        ? gt`Send to: New thread`
-                        : gt`Send to: Auto`}
+                  {needsChoice
+                    ? gt`Move to ${{ machine: access.label }}`
+                    : target.type === "thread"
+                      ? gt`Send to: ${{ title: selectedMember?.title ?? gt`Thread` }}`
+                      : target.type === "lead"
+                        ? gt`Send to: Lead`
+                        : target.type === "new"
+                          ? gt`Send to: New thread`
+                          : gt`Send to: Auto`}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup>
-                <SelectItem value="auto" disabled={!machineStatus?.mode}>
+                <SelectItem
+                  value="auto"
+                  disabled={
+                    !machineStatus?.mode || (needsChoice && machineStatus.state !== "ready")
+                  }
+                >
                   <T>Auto · answer, route or start work</T>
                 </SelectItem>
                 <SelectItem value="lead" disabled={!machineStatus?.mode}>
@@ -678,7 +736,11 @@ export function WorkstreamChat({
           {!machine
             ? gt`No machine is available.`
             : (access.reason ??
-              (projectFailed ? gt`Couldn't open the composer project.` : gt`Preparing composer…`))}
+              (projectFailed
+                ? gt`Couldn't open the composer project.`
+                : needsChoice
+                  ? gt`Choosing a destination moves this draft and uploads any attachments to ${{ machine: access.label }}.`
+                  : gt`Preparing composer…`))}
         </p>
         {returns}
       </div>

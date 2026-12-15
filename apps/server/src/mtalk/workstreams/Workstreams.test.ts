@@ -38,6 +38,7 @@ import {
 } from "@t3tools/contracts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import { codexRateLimitsToLimits } from "../../provider/codexUsageLimits.ts";
+import { claudeUsageResponseToLimits } from "../../provider/claudeUsageLimits.ts";
 import * as ProviderRegistry from "../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 import * as Settings from "../../serverSettings.ts";
@@ -94,6 +95,50 @@ function provider(index: number, patch: Partial<ServerProvider> = {}): ServerPro
   };
 }
 describe("cheap workstream models", () => {
+  it("applies Claude's scoped weekly allowance only to the named model", () => {
+    const fableReset = "2026-12-12T00:00:00.000Z";
+    const usageLimits = claudeUsageResponseToLimits({
+      checkedAt,
+      response: {
+        rate_limits_available: true,
+        rate_limits: {
+          seven_day: { utilization: 10, resets_at: fableReset },
+          model_scoped: [{ display_name: "Fable", utilization: 100, resets_at: fableReset }],
+        },
+      },
+    }).limits;
+    const claude = provider(1, { usageLimits });
+    const haiku = claude.models[0]!;
+    const models = [haiku, { ...haiku, name: "Fable", slug: "claude-fable-5-2" }];
+    expect(cheapModelStatus([{ ...claude, models }], settings, now)).toMatchObject({
+      state: "ready",
+      model: haiku.name,
+      models: [
+        { reason: null, unavailableUntil: null },
+        { reason: "quota", unavailableUntil: fableReset },
+      ],
+    });
+  });
+  it.each([
+    [7200, "2026-12-07T14:00:00.000Z"],
+    [1800, "2026-12-07T13:00:00.000Z"],
+    [null, null],
+  ] as const)("waits for both Codex allowances (secondary reset offset %s)", (seconds, until) => {
+    const usageLimits = codexRateLimitsToLimits({
+      checkedAt,
+      snapshot: {
+        primary: { usedPercent: 100, resetsAt: now / 1000 + 3600 },
+        secondary: { usedPercent: 100, resetsAt: seconds === null ? null : now / 1000 + seconds },
+        individualLimit: { remainingPercent: 0, resetsAt: now / 1000 + 86_400 },
+      },
+    });
+    const codex = provider(0, { usageLimits });
+    expect(cheapModelStatus([codex, provider(1)], settings, now)).toMatchObject({
+      state: "paused",
+      model: codex.models[0]!.name,
+      unavailableUntil: until,
+    });
+  });
   it("requires a native plan window before using a ChatGPT login automatically", () => {
     for (const usageLimits of [
       undefined,

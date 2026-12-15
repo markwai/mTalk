@@ -23830,6 +23830,11 @@
   "1020382de8eae1b5": "Respondió ahora mismo",
   "c07d238c71006bf3": "No hay ninguna máquina disponible.",
   "d919e993fe8f4827": "No se pudo abrir el proyecto del editor.",
+  "72742a5c48d9fe45": [
+    "Al elegir un destino, se mueve este borrador y se suben los archivos adjuntos a ",
+    ["machine"],
+    "."
+  ],
   "6430894448fc780e": "Preparando el editor…",
   "c4edac8515496581": "No se pudieron recuperar los archivos adjuntos después de recargar. Vuelve a adjuntarlos antes de reintentar.",
   "2754dc753fea2d3f": "No se pudo actualizar o enviar. Tu mensaje sigue aquí. Comprueba la conexión del equipo e inténtalo de nuevo.",
@@ -23950,6 +23955,7 @@
   "10f4566c6157032b": "En qué estás trabajando",
   "4d10b2fb5bf1d0a6": "No hay objetivos abiertos.",
   "63c57b7d07576ea9": "Iniciar sin proyecto",
+  "1d9039b47c6c7aa4": "El proyecto vinculado no está disponible. Vuelve a conectarte e inténtalo de nuevo.",
   "d1ac8ccdea822f1b": "Esta máquina está desconectada.",
   "93a7541b8c51667c": "Nuevo hilo en este flujo de trabajo",
   "00ddc8ec9a0160a1": "El borrador se une al flujo de trabajo cuando envías su primer mensaje.",

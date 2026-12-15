@@ -13665,6 +13665,7 @@
   "3b67cac049091e28": "Settle idle threads",
   "34e574401d7b01f4": "Some threads could not be settled",
   "73c9974b92412167": "Could not open draft",
+  "1d9039b47c6c7aa4": "The linked project is unavailable. Reconnect and try again.",
   "55f1e5929c03c2da": "Could not open a scratch project on the connected Mac. Try again.",
   "8feb893e96b93fb9": "Workstream actions",
   "0b4ac8474da21f07": "Open lead thread",
@@ -13677,6 +13678,7 @@
   "68ce1ad6345e6902": "It may have been renamed, settled, or its Mac may be offline.",
   "a1454c0cd4fd5d22": "Your move",
   "db0fb5724aba2805": "Agents working",
+  "5664e5b41918f53b": "In review",
   "40d58a9fdbf1f653": "Waiting on reviewers",
   "ac3e7940398962e8": "Parked",
   "d95855c349d15cb6": [
@@ -13730,7 +13732,6 @@
   "8adebf4c975855ea": "PR watch active",
   "cd5ecc149906cb2e": "Ready to merge",
   "615997c970aaf55c": "Add reviewers",
-  "5664e5b41918f53b": "In review",
   "f38f5c24204e0fb4": ["Waits on #", ["number"]],
   "a247e93f1fa5cab5": "Waiting on stack",
   "0f5c1ca5849caee7": "In merge queue",

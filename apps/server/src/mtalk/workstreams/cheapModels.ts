@@ -4,6 +4,7 @@ import {
   isProviderTextGenerationCapable,
   resolveProjectProviderInstanceEnabled,
   type ServerProvider,
+  type ServerProviderUsageWindow,
   type ServerSettings,
   type WorkstreamStatus,
   type SourceControlProviderAuth,
@@ -11,6 +12,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
+import { windowLimitsModel } from "../../provider/claudeUsageLimits.ts";
 
 type Candidate = NonNullable<WorkstreamStatus["models"]>[number];
 
@@ -65,6 +67,21 @@ export function modelKey(selection: ModelSelection) {
   return JSON.stringify([selection.instanceId, selection.model]);
 }
 
+function resetTime(window: ServerProviderUsageWindow) {
+  const at = Date.parse(window.resetsAt ?? "");
+  return Number.isFinite(at) ? at : Infinity;
+}
+
+function quotaWindow(provider: ServerProvider, now: number, model: string) {
+  const limits = provider.usageLimits;
+  if (!limits?.windows.some((window) => window.usedPercent >= 100)) return undefined;
+  // The shared selector returns the first applicable blocker. An unknown reset outranks any date.
+  const windows = limits.windows
+    .filter((window) => provider.driver !== "claudeAgent" || windowLimitsModel(window, model))
+    .sort((a, b) => resetTime(b) - resetTime(a));
+  return exhaustedUsageWindow({ ...provider, usageLimits: { ...limits, windows } }, now, model);
+}
+
 export function cheapModelStatus(
   providers: readonly ServerProvider[],
   settings: ServerSettings,
@@ -98,8 +115,9 @@ export function cheapModelStatus(
       )
         continue;
       seen.add(key);
-      const window = exhaustedUsageWindow(p, now, m.slug);
+      const window = quotaWindow(p, now, m.slug);
       const retry = retryAt?.get(key) ?? 0;
+      const resumeAt = window ? Math.max(resetTime(window), retry) : retry;
       const unavailable =
         p.status === "error" ||
         !isProviderAvailable(p) ||
@@ -116,12 +134,9 @@ export function cheapModelStatus(
         provider: p.displayName ?? p.instanceId,
         economical: !m.isCustom && !m.isLegacy && planModel(p, m.slug),
         reason: window ? "quota" : retry > now ? "retry" : unavailable ? "unavailable" : null,
-        unavailableUntil: window
-          ? window.resetsAt && Number.isFinite(Date.parse(window.resetsAt))
-            ? window.resetsAt
-            : null
-          : retry > now
-            ? DateTime.formatIso(DateTime.makeUnsafe(retry))
+        unavailableUntil:
+          resumeAt > now && Number.isFinite(resumeAt)
+            ? DateTime.formatIso(DateTime.makeUnsafe(resumeAt))
             : null,
         ...(rates
           ? {

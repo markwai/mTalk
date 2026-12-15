@@ -8,6 +8,7 @@ import {
   WorkstreamError,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadShell,
+  type RuntimeMode,
   type WorkstreamSend,
   type WorkstreamSendReceipt,
 } from "@t3tools/contracts";
@@ -34,6 +35,13 @@ import { workstreamTargetRefusal } from "./delivery.ts";
 import { LEAD_TURN_HINT } from "./chatRules.ts";
 
 const isWorkstreamError = Schema.is(WorkstreamError);
+
+const limitDispatchTo = (runtimeMode: RuntimeMode) =>
+  Effect.updateService(DispatchModeLimit, (limit) =>
+    limit && !isRuntimeModeAbove(limit.runtimeMode, runtimeMode)
+      ? limit
+      : { interactionMode: "default" as const, ...limit, runtimeMode },
+  );
 
 type SendServices =
   | Effect.Services<ReturnType<typeof Intake.launchThread>>
@@ -395,14 +403,7 @@ export const make = Effect.gen(function* () {
                     creationSource: "web",
                   },
                   { managesProviders: false },
-                ).pipe(
-                  guard(commandId, leadMode),
-                  Effect.updateService(DispatchModeLimit, (limit) =>
-                    limit && !isRuntimeModeAbove(limit.runtimeMode, leadMode)
-                      ? limit
-                      : { interactionMode: "default" as const, ...limit, runtimeMode: leadMode },
-                  ),
-                );
+                ).pipe(guard(commandId, leadMode), limitDispatchTo(leadMode));
               }).pipe(Effect.result);
               if (delivered._tag === "Failure") {
                 const error = delivered.failure;
@@ -468,40 +469,53 @@ export const make = Effect.gen(function* () {
               workstreamTargetRefusal(shell, input.name, now);
             const shell = yield* threads.getThreadShell(targetId);
             const accepted = yield* threads.hasReceipt(commandId);
-            // Auto routing keeps the chosen member on its own model/provider. An explicit model
-            // change on a named thread queues behind any active turn so steering never interrupts it.
+            // Auto keeps the member's model and permissions. A live turn can retain its old mode.
             const memberModelSelection =
               input.target.type === "thread" ? input.modelSelection : undefined;
+            const requestedMode =
+              input.target.type === "thread" &&
+              !shell?.tags?.some((tag) => tag.startsWith("ws-lead:"))
+                ? input.runtimeMode
+                : undefined;
             const memberQueueOnly =
               queueOnly ||
+              (shell !== null && isRuntimeModeAbove(shell.runtimeMode, requestedMode)) ||
               (memberModelSelection !== undefined &&
                 shell !== null &&
                 !draftModelPickMatchesThread(memberModelSelection, shell.modelSelection));
             let refusal = accepted ? undefined : check(shell);
-            let modeChanged = false;
             let storedEvents: ReadonlyArray<OrchestrationV2StoredEvent> = [];
-            if (!accepted && !refusal) {
+            if (!accepted && !refusal && shell) {
+              const memberMode = requestedMode ?? shell.runtimeMode;
+              const changingMode = memberMode !== shell.runtimeMode;
+              const checkMode = (
+                current: OrchestrationV2ThreadShell | null,
+                expected: RuntimeMode,
+              ) =>
+                current?.runtimeMode === expected
+                  ? undefined
+                  : "That thread's permissions changed. Check them and send again.";
+              const guard = (id: CommandId, expected: RuntimeMode) =>
+                Effect.provideService(WorkstreamDispatchGuard, {
+                  commandId: id,
+                  check: (current) => check(current) ?? checkMode(current, expected),
+                });
+              const aboveLimit = "That thread's permissions exceed this sender's limit.";
               if (
-                input.target.type === "thread" &&
-                !shell?.tags?.some((tag) => tag.startsWith("ws-lead:")) &&
-                input.runtimeMode &&
-                input.runtimeMode !== shell?.runtimeMode
+                changingMode &&
+                isRuntimeModeAbove(memberMode, (yield* DispatchModeLimit)?.runtimeMode)
               ) {
+                refusal = aboveLimit;
+              } else if (changingMode) {
                 const modeCommandId = CommandId.make(`${id}:mode`);
                 const changed = yield* threads
                   .dispatch({
                     type: "thread.runtime-mode.set",
                     commandId: modeCommandId,
                     threadId: targetId,
-                    runtimeMode: input.runtimeMode,
+                    runtimeMode: memberMode,
                   })
-                  .pipe(
-                    Effect.provideService(WorkstreamDispatchGuard, {
-                      commandId: modeCommandId,
-                      check,
-                    }),
-                    Effect.result,
-                  );
+                  .pipe(guard(modeCommandId, shell.runtimeMode), Effect.result);
                 if (changed._tag === "Failure") {
                   if (
                     (changed.failure._tag === "OrchestratorCommandRejectedError" ||
@@ -509,8 +523,10 @@ export const make = Effect.gen(function* () {
                     typeof changed.failure.cause === "string"
                   )
                     refusal = changed.failure.cause;
+                  else if (changed.failure._tag === "OrchestratorThreadAboveModeLimitError")
+                    refusal = aboveLimit;
                   else return yield* changed.failure;
-                } else modeChanged = true;
+                }
               }
               if (!refusal) {
                 const delivered = yield* Intake.dispatchCommand(
@@ -526,28 +542,33 @@ export const make = Effect.gen(function* () {
                     creationSource: "web",
                   },
                   { managesProviders: false },
-                ).pipe(
-                  Effect.provideService(WorkstreamDispatchGuard, { commandId, check }),
-                  Effect.result,
-                );
+                ).pipe(guard(commandId, memberMode), limitDispatchTo(memberMode), Effect.result);
                 if (delivered._tag === "Failure") {
                   if (
                     delivered.failure._tag === "OrchestratorCommandRejectedError" &&
                     typeof delivered.failure.cause === "string"
                   )
                     refusal = delivered.failure.cause;
+                  else if (delivered.failure._tag === "OrchestratorThreadAboveModeLimitError")
+                    refusal =
+                      "That thread is running with broader permissions. Queue your message or wait for the turn to finish.";
                   else return yield* delivered.failure;
                 } else storedEvents = delivered.success.storedEvents;
-                // The message was refused after the mode changed: put the thread's mode back.
-                if (refusal && modeChanged && shell?.runtimeMode)
+                // Settlement can block delivery. Restore only the mode this send still owns.
+                if (refusal && changingMode) {
+                  const revertId = CommandId.make(`${id}:mode-revert`);
                   yield* threads
                     .dispatch({
                       type: "thread.runtime-mode.set",
-                      commandId: CommandId.make(`${id}:mode-revert`),
+                      commandId: revertId,
                       threadId: targetId,
                       runtimeMode: shell.runtimeMode,
                     })
                     .pipe(
+                      Effect.provideService(WorkstreamDispatchGuard, {
+                        commandId: revertId,
+                        check: (current) => checkMode(current, memberMode),
+                      }),
                       Effect.tapError((cause) =>
                         Effect.logWarning(
                           "Could not restore the thread's mode after a refused send",
@@ -556,6 +577,7 @@ export const make = Effect.gen(function* () {
                       ),
                       Effect.ignore,
                     );
+                }
               }
             }
             const replayRun = accepted

@@ -13909,6 +13909,7 @@
   "3b67cac049091e28": "Finalizar hilos inactivos",
   "34e574401d7b01f4": "No se pudieron cerrar algunos hilos",
   "73c9974b92412167": "No se pudo abrir el borrador",
+  "1d9039b47c6c7aa4": "El proyecto vinculado no está disponible. Vuelve a conectarte e inténtalo de nuevo.",
   "55f1e5929c03c2da": "No se pudo abrir un proyecto temporal en el Mac conectado. Inténtalo de nuevo.",
   "8feb893e96b93fb9": "Acciones del flujo de trabajo",
   "0b4ac8474da21f07": "Abrir hilo principal",
@@ -13921,6 +13922,7 @@
   "68ce1ad6345e6902": "Es posible que se haya renombrado, cerrado o que su Mac esté sin conexión.",
   "a1454c0cd4fd5d22": "Tu turno",
   "db0fb5724aba2805": "Agentes trabajando",
+  "5664e5b41918f53b": "En revisión",
   "40d58a9fdbf1f653": "Esperando revisores",
   "ac3e7940398962e8": "En pausa",
   "d95855c349d15cb6": [
@@ -13974,7 +13976,6 @@
   "8adebf4c975855ea": "Seguimiento de PR activo",
   "cd5ecc149906cb2e": "Listo para fusionar",
   "615997c970aaf55c": "Añadir revisores",
-  "5664e5b41918f53b": "En revisión",
   "f38f5c24204e0fb4": ["Espera a #", ["number"]],
   "a247e93f1fa5cab5": "Esperando a la pila",
   "0f5c1ca5849caee7": "En cola de fusión",

@@ -1,7 +1,8 @@
 import { dictionary } from "./dictionary";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { ScopedThreadRef, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { validWorkstreamName } from "@t3tools/shared/mtalk/workstreamPlacement";
+import type { ScopedThreadRef } from "@t3tools/contracts";
 export const useWorkstreamDrafts = create(
   persist<{
     tabs: Record<string, readonly ScopedThreadRef[]>;
@@ -19,7 +20,7 @@ export const useWorkstreamDrafts = create(
     dismissedSends: Record<string, readonly string[]>;
     highlight: { key: string; sendId: string } | null;
     dismissedUpdates: Record<string, readonly string[]>;
-    assignments: Record<string, { name: string; environmentId: EnvironmentId; threadId: ThreadId }>;
+    assignments: Record<string, { name: string }>;
     /** How far the goal map is zoomed in: 1 goals, 2 threads, 3 subagents. */
     goalZoom: number;
   }>(
@@ -38,9 +39,14 @@ export const useWorkstreamDrafts = create(
     }),
     {
       name: "mtalk:workstream-drafts:v1",
-      partialize: (s) => ({ ...s, highlight: null, assignments: Object.create(null) }),
+      partialize: (s) => ({ ...s, highlight: null }),
       merge: (saved, current) => {
         const s = saved as Partial<typeof current> | undefined;
+        const assignments = dictionary(s?.assignments ?? {});
+        for (const [id, assignment] of Object.entries(assignments)) {
+          if (typeof assignment?.name !== "string" || !validWorkstreamName(assignment.name))
+            delete assignments[id];
+        }
         return {
           ...current,
           tabs: dictionary(s?.tabs ?? {}),
@@ -52,7 +58,7 @@ export const useWorkstreamDrafts = create(
           dismissedSends: dictionary(s?.dismissedSends ?? {}),
           highlight: null,
           dismissedUpdates: dictionary(s?.dismissedUpdates ?? {}),
-          assignments: Object.create(null),
+          assignments,
           goalZoom: s?.goalZoom === 1 || s?.goalZoom === 3 ? s.goalZoom : 2,
         };
       },

@@ -23913,6 +23913,11 @@
   "1020382de8eae1b5": "Gerade geantwortet",
   "c07d238c71006bf3": "Kein Rechner verfügbar.",
   "d919e993fe8f4827": "Das Composer-Projekt konnte nicht geöffnet werden.",
+  "72742a5c48d9fe45": [
+    "Wenn du ein Ziel auswählst, wird dieser Entwurf dorthin verschoben und alle Anhänge werden auf ",
+    ["machine"],
+    " hochgeladen."
+  ],
   "6430894448fc780e": "Composer wird vorbereitet…",
   "c4edac8515496581": "Anhänge konnten nach dem Neuladen nicht wiederhergestellt werden. Füge sie vor dem erneuten Senden wieder hinzu.",
   "2754dc753fea2d3f": "Aktualisieren oder Senden fehlgeschlagen. Deine Nachricht ist noch hier. Prüfe die Verbindung zum Rechner und versuche es erneut.",
@@ -24033,6 +24038,7 @@
   "10f4566c6157032b": "Woran du arbeitest",
   "4d10b2fb5bf1d0a6": "Keine offenen Ziele.",
   "63c57b7d07576ea9": "Ohne Projekt starten",
+  "1d9039b47c6c7aa4": "Das verknüpfte Projekt ist nicht verfügbar. Stelle die Verbindung wieder her und versuche es erneut.",
   "d1ac8ccdea822f1b": "Dieser Rechner ist offline.",
   "93a7541b8c51667c": "Neuer Thread in diesem Arbeitsstrang",
   "00ddc8ec9a0160a1": "Der Entwurf wird mit dem Senden seiner ersten Nachricht dem Arbeitsstrang zugeordnet.",

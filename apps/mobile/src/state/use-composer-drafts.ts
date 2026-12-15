@@ -504,6 +504,7 @@ export interface ComposerDraftProject {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly createdAt: string;
+  readonly workstreamName?: string;
 }
 
 export interface ComposerDraftContent {
@@ -556,6 +557,7 @@ const ComposerDraftProjectSchema = Schema.Struct({
   environmentId: EnvironmentIdSchema,
   projectId: ProjectIdSchema,
   createdAt: Schema.String,
+  workstreamName: Schema.optional(Schema.String),
 });
 
 // Recovery can exceed send limits; keep payloads reloadable and let send guards request trimming.
@@ -2144,14 +2146,10 @@ export function removeComposerDraftsForEnvironment(
   );
 }
 
-export function createNewTaskDraft(project: {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-}): string {
+export function createNewTaskDraft(project: Omit<ComposerDraftProject, "createdAt">): string {
   const draftKey = newTaskDraftKey(newDraftId());
   const stamp: ComposerDraftProject = {
-    environmentId: project.environmentId,
-    projectId: project.projectId,
+    ...project,
     createdAt: new Date().toISOString(),
   };
   updateComposerDrafts((current) => ({
@@ -2196,6 +2194,7 @@ export function retargetNewTaskDraft(
         ...(keptWorkspaceSelection ? { workspaceSelection: keptWorkspaceSelection } : {}),
         attachments,
         project: {
+          ...stamp,
           environmentId: project.environmentId,
           projectId: project.projectId,
           createdAt: stamp?.createdAt ?? new Date().toISOString(),

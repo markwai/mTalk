@@ -23835,6 +23835,11 @@
   "1020382de8eae1b5": "Respondeu agora",
   "c07d238c71006bf3": "Nenhuma máquina disponível.",
   "d919e993fe8f4827": "Não foi possível abrir o projeto do editor.",
+  "72742a5c48d9fe45": [
+    "Ao escolher um destino, o rascunho será movido e os anexos serão enviados para ",
+    ["machine"],
+    "."
+  ],
   "6430894448fc780e": "Preparando o editor…",
   "c4edac8515496581": "Não foi possível recuperar os anexos após recarregar. Anexe-os novamente antes de tentar de novo.",
   "2754dc753fea2d3f": "Não foi possível atualizar ou enviar. Sua mensagem continua aqui. Confira a conexão com a máquina e tente novamente.",
@@ -23955,6 +23960,7 @@
   "10f4566c6157032b": "No que você está trabalhando",
   "4d10b2fb5bf1d0a6": "Nenhum objetivo em aberto.",
   "63c57b7d07576ea9": "Começar sem projeto",
+  "1d9039b47c6c7aa4": "O projeto vinculado está indisponível. Reconecte-se e tente novamente.",
   "d1ac8ccdea822f1b": "Esta máquina está offline.",
   "93a7541b8c51667c": "Nova conversa neste fluxo de trabalho",
   "00ddc8ec9a0160a1": "O rascunho entra no fluxo de trabalho quando você envia a primeira mensagem.",
