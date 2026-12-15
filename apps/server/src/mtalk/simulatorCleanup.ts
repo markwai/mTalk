@@ -362,25 +362,27 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
           current.length !== sessions.length ||
           current.some((s) => !sessions.includes(s)) ||
           !fresh.enableDeviceSupport ||
-          !fresh.enableAgentDeviceAccess ||
-          fresh.simulatorIdleMinutes !== minutes ||
-          fresh.simulatorMemoryPressure !== settings.simulatorMemoryPressure
+          !fresh.enableAgentDeviceAccess
         )
           return null;
+        // A settings change queues a fresh sweep that needs the original idle start.
+        if (
+          !manual &&
+          (fresh.simulatorIdleMinutes !== minutes ||
+            fresh.simulatorMemoryPressure !== settings.simulatorMemoryPressure)
+        )
+          return "reschedule" as const;
         const stopAt = minutes === null ? null : deadline(minutes, level, since);
-        return { ready, release: ready.releaseAgentSession, since, stopAt, level };
+        if (!manual && (stopAt === null || (yield* Clock.currentTimeMillis) < stopAt)) {
+          if (unchanged()) yield* update(id, { ...row, idleSince: since, stopAt });
+          return "reschedule" as const;
+        }
+        return { ready, release: ready.releaseAgentSession, since, level };
       });
 
       const initial = yield* validate;
+      if (initial === "reschedule") return;
       if (!initial) return yield* reset(id, row);
-      if (
-        !manual &&
-        (initial.stopAt === null || (yield* Clock.currentTimeMillis) < initial.stopAt)
-      ) {
-        if (unchanged())
-          yield* update(id, { ...row, idleSince: initial.since, stopAt: initial.stopAt });
-        return;
-      }
       const done = yield* Deferred.make<void>();
       if (!unchanged()) return;
       let stopped = false;
@@ -390,11 +392,10 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
           Effect.gen(function* () {
             for (;;) {
               const valid = yield* validate;
+              if (valid === "reschedule") return;
               if (
                 !valid ||
                 valid.ready.agentDaemonPid !== initial.ready.agentDaemonPid ||
-                (!manual &&
-                  (valid.stopAt === null || (yield* Clock.currentTimeMillis) < valid.stopAt)) ||
                 !unchanged()
               )
                 return yield* reset(id, row);

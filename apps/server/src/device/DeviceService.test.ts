@@ -1214,7 +1214,16 @@ describe("idle simulator cleanup", () => {
       yield* f.updateSettings({ simulatorIdleMinutes: 30 });
       expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]?.stopAt).toBe(30 * 60_000);
       yield* TestClock.adjust("10 minutes");
+      const entered = yield* Deferred.make<void>();
+      const finish = yield* Deferred.make<void>();
+      f.host.onPressure = Deferred.succeed(entered, undefined).pipe(
+        Effect.andThen(Deferred.await(finish)),
+      );
+      const checking = yield* Effect.forkChild(f.sweep);
+      yield* Deferred.await(entered);
       yield* f.updateSettings({ simulatorIdleMinutes: 15 });
+      yield* Deferred.succeed(finish, undefined);
+      yield* Fiber.join(checking);
       expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]).toMatchObject({
         idleSince: 0,
         stopAt: 15 * 60_000,
