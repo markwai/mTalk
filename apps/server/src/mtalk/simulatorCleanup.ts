@@ -116,9 +116,10 @@ export function cleanupHost(
     threadIdle: Effect.fn("SimulatorCleanup.threadIdle")(
       function* (id, since) {
         const thread = yield* projections.getThreadShell(id);
+        // Deleted owners lose their shell but retain a tombstone, unlike unknown owners.
+        if (thread === null) return (yield* projections.findThread(id))?.deletedAt != null;
         const now = yield* Clock.currentTimeMillis;
         return (
-          thread !== null &&
           thread.activeRunId === null &&
           thread.activityRunStatus == null &&
           !threadHasQueuedTurnStart(thread, now) &&
@@ -269,7 +270,7 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
       const id = row.deviceId.toUpperCase();
       const unchanged = () => rows.get(id) === row && !viewers.has(id) && !options.opening(id);
       if (!host || !unchanged()) return;
-      const since = row.idleSince ?? (yield* Clock.currentTimeMillis);
+      const checkedAt = yield* Clock.currentTimeMillis;
       const localSessions = (state: DeviceServiceState) =>
         state.sessions.filter(
           (s) => s.hostId === LOCAL_DEVICE_HOST_ID && s.deviceId.toUpperCase() === id,
@@ -289,6 +290,11 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         if (!unchanged()) return null;
         const settings = yield* options.settings;
         const minutes = settings.simulatorIdleMinutes;
+        // Manual Stop idle tracks inactivity even while automatic cleanup is off.
+        const since =
+          !manual && minutes !== null && row.stopAt === null
+            ? checkedAt
+            : (row.idleSince ?? checkedAt);
         const level =
           !manual && minutes && settings.simulatorMemoryPressure ? yield* host.pressure : null;
         const ready = yield* options.current;
@@ -325,7 +331,7 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         )
           return null;
         const stopAt = minutes === null ? null : deadline(minutes, level, since);
-        return { ready, release: ready.releaseAgentSession, stopAt };
+        return { ready, release: ready.releaseAgentSession, since, stopAt, level };
       });
 
       const initial = yield* validate;
@@ -334,7 +340,8 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         !manual &&
         (initial.stopAt === null || (yield* Clock.currentTimeMillis) < initial.stopAt)
       ) {
-        if (unchanged()) yield* update(id, { ...row, idleSince: since, stopAt: initial.stopAt });
+        if (unchanged())
+          yield* update(id, { ...row, idleSince: initial.since, stopAt: initial.stopAt });
         return;
       }
       const done = yield* Deferred.make<void>();
@@ -364,6 +371,11 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
                   ),
                   Effect.uninterruptible,
                 );
+                yield* Effect.logInfo("Stopped idle iOS simulator", {
+                  manual,
+                  memoryPressureLevel: valid.level,
+                  idleMs: (yield* Clock.currentTimeMillis) - valid.since,
+                });
                 return;
               }
               yield* valid.release(next.name, row.deviceId).pipe(
@@ -402,13 +414,21 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
   );
   const control = Effect.fn("SimulatorCleanup.control")(function* (input: SimulatorCleanupInput) {
     const id = input.deviceId.toUpperCase();
+    if (input.action === "stopIdle") {
+      return yield* sweeping.withPermit(
+        Effect.suspend(() => {
+          const current = rows.get(id);
+          return current?.bootId === input.bootId &&
+            !current.keepRunning &&
+            current.idleSince !== null &&
+            current.idleSince === input.idleSince
+            ? check(current, true)
+            : Effect.void;
+        }),
+      );
+    }
     const row = rows.get(id);
     if (!row || row.bootId !== input.bootId) return;
-    if (input.action === "stopIdle") {
-      if (!row.keepRunning && row.idleSince !== null && row.idleSince === input.idleSince)
-        yield* sweeping.withPermit(check(row, true));
-      return;
-    }
     const next = { ...row, keepRunning: input.action === "keep", idleSince: null, stopAt: null };
     yield* update(id, next);
     if (input.action === "allow") yield* sweeping.withPermit(check(next, false));

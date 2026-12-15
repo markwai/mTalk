@@ -21,6 +21,10 @@ The implementation uses the existing device hub, thread projections, authorizati
 
 No upstream implementation matching this per-Mac, boot-owned cleanup was found during the search.
 
+## Confirming ownership
+
+The iOS boot route in expo-device-hub 0.26.1 runs `xcrun simctl boot <udid>` with a 120-second timeout. It accepts an already-booted device as success and returns without a separate readiness wait. For local agent cold boots, mTalk uses the same command and timeout directly so it can distinguish a successful boot from a race. Success uses the same grid stream attachment and refresh. A nonzero exit falls back to the hub without claiming ownership.
+
 ## When a simulator stays on
 
 **Stop idle** works even with automatic cleanup off. Both paths check the same activity, ownership and hold rules. mTalk gives viewers five seconds to reconnect. When a WebRTC session has no matching close, mTalk protects that boot. An open Simulator app or test process that cannot be attributed to another device also prevents shutdown.
