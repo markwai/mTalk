@@ -2433,7 +2433,7 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
       expect((yield* service.docsSearch("MagicDNS")).matches[0]?.text).toContain(
         "directly over LAN, Tailscale HTTPS",
       );
-      expect((yield* service.docsSearch("Hubs & routing")).matches[0]?.text).toContain(
+      expect((yield* service.docsSearch("Usage sources")).matches[0]?.text).toContain(
         "usageLimitSources",
       );
       expect((yield* service.docsSearch("nonexistent-phrase")).matches).toEqual([]);

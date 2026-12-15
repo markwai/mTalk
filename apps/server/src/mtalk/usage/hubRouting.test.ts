@@ -1301,7 +1301,10 @@ it.effect(
           tiers: { claude: ["mark*"], codex: [] },
           fableReserve: false,
         };
-        yield* routing.savePolicy(noReserve);
+        const untouched = yield* routing.savePolicy(noReserve);
+        expect(untouched.hubs.find((hub) => hub.sourceId === SRC_A)?.warnings).toContainEqual(
+          expect.stringContaining("old Fable restrictions"),
+        );
         yield* routing.runFullPass();
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual(
           NOT_FABLE_EXCLUDED_MODELS,

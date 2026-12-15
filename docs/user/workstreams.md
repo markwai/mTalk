@@ -14,6 +14,8 @@ Use **Move to workstream** to correct a group or keep a thread out. In Goals you
 
 If the organizer changes while you have a draft, check the machine shown under **Move to**. Choose a destination to move the draft, or return to the original machine. On web and desktop, choosing an available destination starts uploading attachments before you send. Older drafts may ask you to choose again.
 
+Update each connected Mac before sending to a named thread. Older servers can accept the thread ID without checking the machine or whether permissions changed since you chose the thread.
+
 If a send was interrupted, check the original thread before sending from another machine. The original message may already have arrived.
 
 ## Control model use

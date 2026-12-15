@@ -1387,7 +1387,16 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       lastRunAt: input.nowIso,
       ...(appliedPolicySavedAt ? { appliedPolicySavedAt } : {}),
       ...(writeError ? { lastError: writeError } : {}),
-      warnings: [...plan.warnings],
+      warnings: [
+        ...plan.warnings,
+        ...([...owner.excluded].some(
+          ([id, models]) => isNotFableExclusions(models) && !owner.owns(id),
+        )
+          ? [
+              "An existing list blocks Haiku, Opus and Sonnet. Check the hub and remove any old Fable restrictions you no longer want.",
+            ]
+          : []),
+      ],
       accounts: actualAccounts,
     };
   });

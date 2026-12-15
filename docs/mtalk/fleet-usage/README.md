@@ -84,16 +84,17 @@ mtalk settings changes
 ```
 
 The same `serverSettings` paths work with `mtalk_config_read`, `mtalk_config_schema` and
-`mtalk_config_update`. Use `validateOnly: true` to preview without applying or staging.
+`mtalk_config_update`. Use `validateOnly: true` to preview without applying.
 `UsageCardSettings` stores `showAccounts`, `showMachines` and arrays of row IDs in
 `hiddenMachines`, `hiddenProviders`, `pinnedProviders`, `hiddenAccounts` and `pinnedAccounts`.
 Read the saved IDs after a UI edit. Private HTTP sources and hub logins without a shared
 identity have per-Mac IDs. Pin or hide those rows again when switching Macs.
 The settings RPC replaces the complete card object.
 
-Edit one `usageLimitSources.<id>` per request. Use simple unique IDs such as `office`.
-`MtalkUsageSourceUpdate` describes the config tool input. For example, stage an anonymous
-HTTP endpoint from a script and review the pending change in the app.
+Prefer one `usageLimitSources.<id>` per request. Use simple unique IDs such as `office`.
+For IDs containing dots, use the map path `usageLimitSources` and supply the ID as a JSON key.
+Changes from the owner CLI or a live, local full-access thread outside plan mode apply
+immediately. For example, add an anonymous HTTP endpoint from a script.
 
 ```sh
 mtalk settings schema serverSettings.usageLimitSources
@@ -132,34 +133,32 @@ const input = {
     url: "http://127.0.0.1:8318",
     enabled: true,
     managementKey: { secretRef },
-  } satisfies MtalkUsageSourceUpdate,
+  },
 } as const;
 await mtalk_config_update({ ...input, validateOnly: true });
 const result = await mtalk_config_update(input);
 ```
 
-The dry run checks the reference in the original project. The second call stages a redacted
-preview for 15 minutes. Review the exact address and source on the intended Mac. Use
-`action: "confirm"` with the returned `pendingId` only through the recorded in-app approval
-prompt, or approve in **Recent changes**. The CLI cannot approve. Declining leaves settings
-unchanged. Expired or used references need a new card. A change to the source invalidates
-the old preview. Test a saved entry from the UI or the guarded `mtalk.usage.test` RPC with
+The dry run validates the structure and destination without consuming or verifying the
+reference. Review the address on the intended Mac. The second call consumes the reference
+in the original project and applies the change. Declined, expired or used references require
+a new card. Test a saved entry from the UI or the guarded `mtalk.usage.test` RPC with
 `{ sourceId: "work" }`. This reports the number of accounts or an error.
 
 To rotate, send a fresh `{ secretRef }` to `usageLimitSources.work.managementKey`.
-Use the `.enabled` boolean to disable and re-enable, or `.label` to rename.
-Use Recent changes or `mtalk_config_changes` with `action: "revert"` and the change id to
-request owner-approved undo for up to 30 days. Undo checks the entire current entry.
-Stored credentials and one-use handles are encrypted in local history with a key from the
-host secret store. Reads return markers only. Remove the source in the app.
-Removal clears the active connection. Earlier approved changes remain encrypted until
-their history expires.
+The owner CLI can read a secret from standard input or a file using `--secret-stdin` or
+`--secret-file`. Those flags import the value once. Use the `.enabled` boolean to disable
+and re-enable, or `.label` to rename. Remove a source with a null entry.
+Use Recent changes or `mtalk_config_changes` with `action: "revert"` and the change ID
+to undo an edit. Undo checks for intervening changes. The journal stores redacted
+diffs and keyed fingerprints. It cannot restore a replaced or removed secret.
+Set that credential again privately.
 
 Alternatively choose `managementKeyFile` instead of `managementKey`, with an absolute path on
 the selected Mac. The file must be a regular file owned by the server user, mode `0600`, at
 most 8 KiB, with one printable ASCII token and no spaces. The final path cannot be a symlink.
 File selection needs filesystem read, provider management and settings write permissions.
-The settings CLI has no file grant. Use the authorized app or local full-access thread.
+Use a client with these permissions or a local full-access thread.
 Each request reopens and checks the file, so rotation takes effect on refresh. An invalid file
 blocks the request, including an otherwise anonymous HTTP request. Undo restores a path,
 never earlier file contents. Source settings, file paths and credentials stay out of fleet sync.

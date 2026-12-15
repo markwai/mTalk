@@ -43,13 +43,25 @@ Usage aggregates history across Codex, Claude Code, Grok Build, OpenCode, Antigr
   - Pure API-key accounts generally do not report subscription limits.
 - **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
 
-## Connect a CLIProxyAPI hub
+## Choose what appears in a thread
 
-Open **Usage → Limits → Hubs & routing → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits. A matching Claude or Codex provider shows its accounts and a **Manage** action in the provider settings. The **Usage → Limits** table and **Hubs & routing** drawer let you sort accounts, check per-account model/feature capabilities, configure routing priority tiers, and add, re-authenticate, toggle, remove, or clear cooldowns on accounts.
+Open **Usage → Limits → Thread cards** to show or hide Machines and Usage limits separately. Hide individual Macs, providers or accounts, or pin providers and accounts to the top. Turn a hidden item back on here. Hiding a card keeps its readings available in Limits. Disable a source to stop polling it.
 
-## Connect an HTTP quota source
+## Connect a usage source
 
-Open **Usage → Limits → Hubs & routing → Add HTTP source** with a GET endpoint (and optional bearer token) returning:
+Open **Usage → Limits → Usage sources** on web or desktop, or **Settings → Providers → Usage sources** on mobile. Check the selected Mac. Choose **Find hubs** to look for local CLIProxyAPI hubs, then choose which ones to add. For manual setup, enter a hub or HTTP quota URL. Use HTTPS for remote keys. Keep credentials out of the URL.
+
+Choose **Test** to check a saved connection once, even when disabled. Disable keeps your settings. Enable resumes polling. Remove deletes the source and leaves any external key file in place.
+
+Use the private key field or choose a key file on that Mac. Use an absolute path to a regular file you own with permissions `0600` and a single token. Replace its contents to rotate the key. In a local full-access chat, ask the agent to use `request_secret` and pass the resulting one-use reference to `mtalk_config_update`. Settings changes apply immediately. Undo cannot recover a replaced or removed secret.
+
+### CLIProxyAPI
+
+A hub pools Codex, Claude and Grok accounts. Set the provider endpoint to the same URL to show its limits in threads. Open **Manage** in the provider settings to inspect accounts. Before enabling routing, check any exclusions left by older scripts. mTalk leaves lists it cannot attribute to a reservation in place.
+
+### HTTP quota source
+
+Supply a GET endpoint with an optional bearer token. A minimal response looks like this.
 
 ```json
 {
