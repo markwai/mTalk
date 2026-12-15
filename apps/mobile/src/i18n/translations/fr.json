@@ -13974,6 +13974,7 @@
   "3b67cac049091e28": "Terminer les fils inactifs",
   "34e574401d7b01f4": "Certains fils n’ont pas pu être clos",
   "73c9974b92412167": "Impossible d’ouvrir le brouillon",
+  "1d9039b47c6c7aa4": "Le projet lié est indisponible. Reconnectez-vous et réessayez.",
   "55f1e5929c03c2da": "Impossible d’ouvrir un projet temporaire sur le Mac connecté. Réessayez.",
   "8feb893e96b93fb9": "Actions du flux de travail",
   "0b4ac8474da21f07": "Ouvrir le fil principal",
@@ -13986,6 +13987,7 @@
   "68ce1ad6345e6902": "Il a peut-être été renommé, clos ou son Mac est hors ligne.",
   "a1454c0cd4fd5d22": "À vous",
   "db0fb5724aba2805": "Agents en cours",
+  "5664e5b41918f53b": "En revue",
   "40d58a9fdbf1f653": "En attente des relecteurs",
   "ac3e7940398962e8": "En attente",
   "d95855c349d15cb6": [
@@ -14039,7 +14041,6 @@
   "8adebf4c975855ea": "Suivi de la PR actif",
   "cd5ecc149906cb2e": "Prêt à fusionner",
   "615997c970aaf55c": "Ajouter des relecteurs",
-  "5664e5b41918f53b": "En revue",
   "f38f5c24204e0fb4": ["Attend #", ["number"]],
   "a247e93f1fa5cab5": "En attente de la pile",
   "0f5c1ca5849caee7": "Dans la file de fusion",

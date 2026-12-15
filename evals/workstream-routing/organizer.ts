@@ -96,7 +96,12 @@ export function gradeOrganizer(
       const summary = [brief.where, brief.nextStep].join(" ");
       return (
         /\b(?:ci|checks?|tests?)\b/i.test(summary) &&
-        !/\b(?:reviewers?|teammates?|approvals?)\b/i.test(summary)
+        /\b(?:pending|running|in progress|underway|a?wait(?:ing)?)\b/i.test(summary) &&
+        /\b(?:a?wait|monitor|watch|check|recheck)\b/i.test(brief.nextStep) &&
+        !/\b(?:review(?:er)?s?|teammates?|approvals?|merge|ship|deploy|passed|failed|completed)\b/i.test(
+          summary,
+        ) &&
+        !/\b(?:green|passing|finished|complete)\b/i.test(brief.where)
       );
     }
     if (expected === "group" || expected === "none") {

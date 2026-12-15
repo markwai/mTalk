@@ -25,8 +25,11 @@ export function WorkstreamSentCard({
   const ctx = use(TimelineRowCtx);
   const environmentId = sent.environmentId
     ? EnvironmentId.make(sent.environmentId)
-    : ctx.threadRef?.environmentId;
-  const ref = environmentId ? scopeThreadRef(environmentId, ThreadId.make(sent.threadId)) : null;
+    : ctx?.threadRef?.environmentId;
+  const ref =
+    environmentId && sent.threadId
+      ? scopeThreadRef(environmentId, ThreadId.make(sent.threadId))
+      : null;
   const shell = useQuietThreadShell(ref);
   const projection = useQuietThreadProjection(ref);
   const open = useWorkstreamThreadOpen();

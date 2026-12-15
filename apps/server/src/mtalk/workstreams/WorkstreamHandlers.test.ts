@@ -32,7 +32,11 @@ import * as Rpc from "./rpc.ts";
 import * as Organizer from "./WorkstreamOrganizer.ts";
 import { WorkstreamDb } from "./WorkstreamDb.ts";
 import { WorkstreamDispatchGuard } from "./dispatchGuard.ts";
-import { DispatchModeLimit } from "../../orchestration-v2/DispatchModeLimit.ts";
+import {
+  DispatchModeLimit,
+  type DispatchModes,
+  exceededDispatchModeLimit,
+} from "../../orchestration-v2/DispatchModeLimit.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Projects from "../../orchestration-v2/ProjectStore.ts";
@@ -51,6 +55,7 @@ import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
 import {
   OrchestratorCommandRejectedError,
   OrchestratorDispatchError,
+  OrchestratorThreadAboveModeLimitError,
 } from "../../orchestration-v2/Orchestrator.ts";
 import { LEAD_TURN_HINT } from "./chatRules.ts";
 
@@ -105,6 +110,7 @@ const fixture = Effect.gen(function* () {
   let configuredBranch = "main";
   let renameDuringRoute = false;
   let replayActive = false;
+  let memberTurn: DispatchModes | undefined;
   let beforeDispatch: ((limit: WorkstreamSend["runtimeMode"]) => void) | undefined;
   db.saveSnapshot({
     name: "Goal",
@@ -128,7 +134,8 @@ const fixture = Effect.gen(function* () {
     if (accepted.has(command.commandId)) return { sequence: commands.length, storedEvents: [] };
     const guard = yield* Effect.serviceOption(WorkstreamDispatchGuard);
     if (command.type === "message.dispatch" || command.type === "thread.runtime-mode.set") {
-      beforeDispatch?.((yield* DispatchModeLimit)?.runtimeMode);
+      const limit = yield* DispatchModeLimit;
+      beforeDispatch?.(limit?.runtimeMode);
       const active = Option.getOrUndefined(guard);
       const reason =
         active?.commandId === command.commandId
@@ -140,6 +147,22 @@ const fixture = Effect.gen(function* () {
           commandType: command.type,
           cause: reason,
         });
+      if (
+        memberTurn &&
+        limit &&
+        command.type === "message.dispatch" &&
+        command.threadId === member &&
+        command.deliveryIntent === "auto"
+      ) {
+        const mode = exceededDispatchModeLimit(limit, memberTurn);
+        if (mode)
+          return yield* new OrchestratorThreadAboveModeLimitError({
+            commandId: command.commandId,
+            threadId: member,
+            mode,
+            ...memberTurn,
+          });
+      }
     }
     if (command.type === "thread.runtime-mode.set" && modeRefusal)
       return yield* new OrchestratorDispatchError({
@@ -329,6 +352,11 @@ const fixture = Effect.gen(function* () {
     },
     beforeDispatch: (run: NonNullable<typeof beforeDispatch>) => {
       beforeDispatch = run;
+    },
+    startMemberTurn: () => {
+      const shell = shells.get(member)!;
+      memberTurn = { runtimeMode: shell.runtimeMode, interactionMode: shell.interactionMode };
+      shells.set(member, { ...shell, activeRunId: RunId.make("busy") });
     },
   };
 });
@@ -685,29 +713,76 @@ it.effect("Ask lead and Auto lower permissions before sending and never steer a 
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect("tightening a busy member queues and later sends cannot steer its broader turn", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.startMemberTurn();
+    const lowered = yield* f.send({ ...input, runtimeMode: "approval-required" });
+    expect(lowered.status).toBe("queued");
+    expect(f.commands).toMatchObject([
+      { type: "thread.runtime-mode.set", runtimeMode: "approval-required" },
+      {
+        type: "message.dispatch",
+        dispatchMode: { type: "queue_after_active" },
+        explicitQueue: true,
+      },
+    ]);
+    for (const type of ["thread", "auto"] as const) {
+      const sent = yield* f.send({
+        ...input,
+        sendId: `later-${type}`,
+        target: type === "auto" ? { type } : input.target,
+      });
+      expect(sent.status).toBe("refused");
+      expect(f.db.receipt(sent.sendId)).toEqual(sent);
+    }
+    expect(f.commands).toHaveLength(2);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("member dispatch preserves a stricter caller limit", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.startMemberTurn();
+    const supervised = Effect.provideService(DispatchModeLimit, {
+      runtimeMode: "approval-required",
+      interactionMode: "default",
+    });
+    expect((yield* f.send().pipe(supervised)).status).toBe("refused");
+    f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "approval-required" });
+    const raised = yield* f
+      .send({ ...input, sendId: "raise", runtimeMode: "full-access" })
+      .pipe(supervised);
+    expect(raised.status).toBe("refused");
+    expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
+    expect(f.commands).toHaveLength(0);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect(
-  "the lead guard refuses mode races before changing permissions or queueing a message",
+  "lead and member guards refuse mode races before changing permissions or queueing a message",
   () =>
     Effect.gen(function* () {
-      for (const changeAt of [1, 2]) {
-        const f = yield* fixture;
-        f.db.claimLead("Goal", lead);
-        let calls = 0;
-        const concurrentMode = changeAt === 1 ? "approval-required" : "full-access";
-        f.beforeDispatch(() => {
-          if (++calls === changeAt)
-            f.shells.set(lead, { ...f.shells.get(lead)!, runtimeMode: concurrentMode });
-        });
-        const receipt = yield* f.send({
-          ...input,
-          target: { type: "lead" },
-          runtimeMode: "auto-accept-edits",
-          followUpBehavior: "queue",
-        });
-        expect(receipt.status).toBe("refused");
-        expect(f.shells.get(lead)?.runtimeMode).toBe(concurrentMode);
-        expect(f.commands.some((c) => c.type === "message.dispatch")).toBe(false);
-      }
+      for (const target of [lead, member])
+        for (const changeAt of [1, 2]) {
+          const f = yield* fixture;
+          f.db.claimLead("Goal", lead);
+          let calls = 0;
+          const concurrentMode = changeAt === 1 ? "approval-required" : "auto";
+          f.beforeDispatch(() => {
+            if (++calls === changeAt)
+              f.shells.set(target, { ...f.shells.get(target)!, runtimeMode: concurrentMode });
+          });
+          const receipt = yield* f.send({
+            ...input,
+            target: target === lead ? { type: "lead" } : input.target,
+            runtimeMode: "auto-accept-edits",
+            followUpBehavior: "queue",
+          });
+          expect(receipt.status).toBe("refused");
+          expect(f.shells.get(target)?.runtimeMode).toBe(concurrentMode);
+          expect(f.commands.some((c) => c.type === "message.dispatch")).toBe(false);
+        }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -844,19 +919,23 @@ it.effect("Auto preserves a supervised member and a guarded refusal cannot chang
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("a message refused after its mode change puts the thread's mode back", () =>
+it.effect("a refused message restores the mode only if no one changed it before rollback", () =>
   Effect.gen(function* () {
-    const f = yield* fixture;
-    f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "approval-required" });
-    let calls = 0;
-    f.beforeDispatch(() => {
-      if (++calls === 2)
-        f.shells.set(member, { ...f.shells.get(member)!, settledAt: DateTime.makeUnsafe(0) });
-    });
-    expect(
-      yield* f.send({ ...input, sendId: "mode-then-settle", runtimeMode: "full-access" }),
-    ).toMatchObject({ status: "refused", why: "That thread is settled." });
-    expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
+    for (const concurrent of [false, true]) {
+      const f = yield* fixture;
+      f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "approval-required" });
+      let calls = 0;
+      f.beforeDispatch(() => {
+        if (++calls === 2)
+          f.shells.set(member, { ...f.shells.get(member)!, settledAt: DateTime.makeUnsafe(0) });
+        if (concurrent && calls === 3)
+          f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "auto" });
+      });
+      expect(
+        yield* f.send({ ...input, sendId: "mode-then-settle", runtimeMode: "full-access" }),
+      ).toMatchObject({ status: "refused", why: "That thread is settled." });
+      expect(f.shells.get(member)?.runtimeMode).toBe(concurrent ? "auto" : "approval-required");
+    }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

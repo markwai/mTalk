@@ -167,7 +167,6 @@ export function NewTaskDraftScreen(props: {
   };
   readonly draftId?: string;
   readonly incomingShareId?: string;
-  readonly workstreamName?: string;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -720,8 +719,9 @@ export function NewTaskDraftScreen(props: {
       );
       return null;
     }
-    if (props.workstreamName) {
-      registerPendingWorkstreamTag(message.environmentId, message.threadId, props.workstreamName);
+    const workstreamName = draft.project?.workstreamName;
+    if (workstreamName) {
+      registerPendingWorkstreamTag(message.environmentId, message.threadId, workstreamName);
     }
     promptInputRef.current?.blur();
     navigation.dispatch(

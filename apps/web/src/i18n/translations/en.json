@@ -23538,6 +23538,11 @@
   "1020382de8eae1b5": "Replied just now",
   "c07d238c71006bf3": "No machine is available.",
   "d919e993fe8f4827": "Couldn't open the composer project.",
+  "72742a5c48d9fe45": [
+    "Choosing a destination moves this draft and uploads any attachments to ",
+    ["machine"],
+    "."
+  ],
   "6430894448fc780e": "Preparing composer…",
   "c4edac8515496581": "Attachments could not be recovered after reload. Attach them again before retrying.",
   "2754dc753fea2d3f": "Couldn't refresh or send. Your message is still here. Check the machine connection and try again.",
@@ -23658,6 +23663,7 @@
   "10f4566c6157032b": "What you are working on",
   "4d10b2fb5bf1d0a6": "No open goals.",
   "63c57b7d07576ea9": "Start without a project",
+  "1d9039b47c6c7aa4": "The linked project is unavailable. Reconnect and try again.",
   "d1ac8ccdea822f1b": "This machine is offline.",
   "93a7541b8c51667c": "New thread in this workstream",
   "00ddc8ec9a0160a1": "The draft joins the workstream when you send its first message.",

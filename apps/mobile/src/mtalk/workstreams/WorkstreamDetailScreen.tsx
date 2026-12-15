@@ -43,7 +43,6 @@ import { useWorkspaceBackNavigation } from "../../features/layout/workspace/useA
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { relativeTime } from "../../lib/time";
-import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentProjects, projectEnvironment } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
@@ -390,17 +389,15 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     if (!workstream || operableIds.length === 0) return;
     const prompt = reviewLane?.pr ? reviewDraft(reviewLane.pr, "") : undefined;
     const openDraft = (environmentId: EnvironmentId, projectId: ProjectId) => {
-      const draftId = prompt ? createNewTaskDraft({ environmentId, projectId }) : undefined;
-      if (draftId && prompt) setComposerDraftText(draftId, prompt);
+      const draftId = createNewTaskDraft({
+        environmentId,
+        projectId,
+        workstreamName: workstream.name,
+      });
+      if (prompt) setComposerDraftText(draftId, prompt);
       navigation.dispatch(
         StackActions.push("Thread", {
-          draft: {
-            requestId: uuidv4(),
-            environmentId,
-            projectId,
-            workstreamName: workstream.name,
-            ...(draftId ? { draftId } : {}),
-          },
+          draft: { draftId, environmentId, projectId },
         }),
       );
     };
@@ -427,7 +424,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     if (reviewLane) {
       Dialog.alert(
         gt`Could not open draft`,
-        gt`The selected project is unavailable. Reconnect and try again.`,
+        gt`The linked project is unavailable. Reconnect and try again.`,
       );
       return;
     }

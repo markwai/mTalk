@@ -9,6 +9,17 @@ import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import {
+  BearerConnectionTarget,
+  BearerConnectionRegistration,
+  BearerConnectionProfile,
+  BearerConnectionCredential,
+} from "@t3tools/client-runtime/connection";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { readThreadShell } from "~/state/entities";
+import { environmentCatalog } from "~/connection/catalog";
+import { attachmentEnvironment } from "~/state/attachments";
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
@@ -930,4 +941,110 @@ it("a delegated thread names its source by the environment's current name in bot
   await expect
     .element(page.getByText(/^From /), { timeout: 5_000 })
     .toHaveTextContent("From Render scenarios");
+});
+
+it("keeps an unsent workstream attachment on its machine through an organizer switch and reload", async () => {
+  await page.viewport(1440, 900);
+  const member = threadWithHistory("workstream-switch", 1);
+  using _environment = installFakeEnvironment([member]);
+  await using cleanup = new AsyncDisposableStack();
+  const before = useWorkstreamDrafts.getState();
+  const state = useWorkstreamState.getState();
+  cleanup.defer(() => {
+    useWorkstreamDrafts.setState(before);
+  });
+  cleanup.defer(() => {
+    useWorkstreamState.setState(state);
+  });
+  using _status = answerRpc("mtalk.workstreams.status", () =>
+    Effect.succeed({
+      mode: "manual",
+      state: "unconfigured",
+      accounts: [],
+      placements: [],
+      model: null,
+      selection: null,
+      unavailableUntil: null,
+    }),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    workstreamsEnabled: true,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(createMemoryHistory({ initialEntries: ["/workstreams/Private"] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(member.title, { exact: true }).first()).toBeInTheDocument();
+  await updateShellThread(member.id, { tags: ["ws:Private"] });
+  using _uploads = acceptAttachmentUploads();
+  using uploads = vi.spyOn(attachmentEnvironment.createUploadUrl, "run");
+  const destinations = () => uploads.mock.calls.map(([, input]) => input.environmentId);
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toBeVisible();
+  await userEvent.click(editor);
+  const clipboardData = new DataTransfer();
+  clipboardData.items.add(new File([PNG], "private.png", { type: "image/png" }));
+  editor
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  const id = useWorkstreamDrafts.getState().chatDrafts.Private!;
+  const store = useComposerDraftStore.getState();
+  await vi.waitFor(() => expect(store.getComposerDraft(id)?.persistedAttachments).toHaveLength(1));
+  await vi.waitFor(() => expect(destinations()).toEqual([ENVIRONMENT_ID]));
+
+  const other = EnvironmentId.make("environment-second");
+  const target = new BearerConnectionTarget({
+    environmentId: other,
+    label: "Second",
+    connectionId: "bearer:second",
+  });
+  const registration = new BearerConnectionRegistration({
+    target,
+    profile: new BearerConnectionProfile({
+      environmentId: other,
+      connectionId: target.connectionId,
+      label: target.label,
+      httpBaseUrl: window.location.origin,
+      wsBaseUrl: window.location.origin.replace(/^http/, "ws"),
+    }),
+    credential: new BearerConnectionCredential({ token: "fake" }),
+  });
+  cleanup.defer(async () => {
+    await runAtomCommand(appAtomRegistry, environmentCatalog.remove, other);
+  });
+  expect(
+    (await runAtomCommand(appAtomRegistry, environmentCatalog.register, registration))._tag,
+  ).toBe("Success");
+  await vi.waitFor(() =>
+    expect(useWorkstreamState.getState().machineStatuses.has(other)).toBe(true),
+  );
+  await vi.waitFor(() => expect(readThreadShell(scopeThreadRef(other, member.id))).toBeTruthy());
+  await updateShellThread(member.id, { tags: ["ws:Private"] });
+  await vi.waitFor(() =>
+    expect(readThreadShell(scopeThreadRef(other, member.id))?.source.tags).toEqual(["ws:Private"]),
+  );
+  useWorkstreamState.setState({ organizer: other });
+  const picker = page.getByLabelText(/^Move to /);
+  await vi.waitFor(() => expect(destinations().includes(other) || !!picker.query()).toBe(true));
+  expect(destinations()).toEqual([ENVIRONMENT_ID]);
+  expect(store.getDraftThread(id)?.environmentId).toBe(ENVIRONMENT_ID);
+  await router.navigate({ to: "/workstreams" });
+  await expect.element(picker).not.toBeInTheDocument();
+  await useComposerDraftStore.persist.rehydrate();
+  await useWorkstreamDrafts.persist.rehydrate();
+  await router.navigate({ to: "/workstreams/$workstream", params: { workstream: "Private" } });
+  await expect.element(picker).toBeVisible();
+  expect(store.getComposerDraft(id)?.images[0]?.previewUrl).toMatch(/^data:/);
+  expect(destinations()).toEqual([ENVIRONMENT_ID]);
+  expect(store.getDraftThread(id)?.environmentId).toBe(ENVIRONMENT_ID);
+  await picker.click();
+  await page.getByRole("option", { name: /New thread · new worktree/ }).click();
+  await expect.element(page.getByRole("img", { name: "private.png" })).toBeVisible();
+  await vi.waitFor(() => expect(destinations()).toEqual([ENVIRONMENT_ID, other]));
+  expect(store.getDraftThread(id)?.environmentId).toBe(other);
+  expect(useWorkstreamDrafts.getState().sendTargets.Private).toEqual({ type: "new" });
 });

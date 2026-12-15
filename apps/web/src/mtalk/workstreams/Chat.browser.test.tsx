@@ -1,13 +1,15 @@
-import { useWorkstreamDrafts } from "./actionState";
+import { clearWorkstreamDraftAssignment, useWorkstreamDrafts } from "./actionState";
+import { PendingDraftTags } from "./PendingDraftTags";
+import { DraftId, restoreFailedDraftThread, useComposerDraftStore } from "../../composerDraftStore";
 import { dictionary } from "./dictionary";
 import "~/index.css";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { it, expect, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 import { WorkstreamChatLayout } from "./ChatLayout";
 import { useWorkstreamThreadOpen } from "./chatContext";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
@@ -256,6 +258,69 @@ it("creates a workstream from a single selected settled import without touching 
   await page.getByRole("textbox", { name: "Workstream name" }).fill("Fix sign-in");
   await page.getByRole("button", { name: "Create workstream", exact: true }).click();
   expect(mock.move).toHaveBeenCalledWith([imported], "Fix sign-in");
+});
+
+it("keeps a named draft through navigation and restore until its first send", async () => {
+  const drafts = useComposerDraftStore.getState();
+  const previous = useWorkstreamDrafts.getState();
+  using stack = new DisposableStack();
+  stack.defer(() => useComposerDraftStore.setState(drafts, true));
+  stack.defer(() => useWorkstreamDrafts.setState(previous, true));
+  mock.move.mockReset().mockResolvedValue([]);
+  const id = DraftId.make("workstream-draft");
+  const project = { environmentId: ref.environmentId, projectId: ProjectId.make("project") };
+  drafts.setProjectDraftThreadId(project, id, { threadId: ref.threadId });
+  useWorkstreamDrafts.setState({ assignments: dictionary({ [id]: { name: "Fix sign-in" } }) });
+  await using screen = await render(<PendingDraftTags />, { router: `/draft/${id}` });
+  await act(() => drafts.setPrompt(id, "Reproduce sign-in failure"));
+  await act(() => screen.router!.navigate({ to: "/" }));
+  expect(useWorkstreamDrafts.getState().assignments[id]?.name).toBe("Fix sign-in");
+  await screen.unmount();
+  window.dispatchEvent(new Event("beforeunload"));
+  await useComposerDraftStore.persist.rehydrate();
+  await useWorkstreamDrafts.persist.rehydrate();
+  expect(drafts.getComposerDraft(id)?.prompt).toBe("Reproduce sign-in failure");
+  expect(useWorkstreamDrafts.getState().assignments[id]?.name).toBe("Fix sign-in");
+  await using _restored = await render(<PendingDraftTags />);
+  const destination = { ...project, environmentId: EnvironmentId.make("other-machine") };
+  await act(() => drafts.setDraftThreadContext(id, { projectRef: destination }));
+  await act(() => drafts.markDraftThreadPromoting(id));
+  const retryId = ThreadId.make("replacement-after-rejected-launch");
+  await act(() => restoreFailedDraftThread(id, drafts.getDraftSession(id)!, retryId));
+  await act(() => drafts.markDraftThreadPromoting(id));
+  expect(mock.move).not.toHaveBeenCalled();
+  await act(() => drafts.finalizePromotedDraftThread(id));
+  expect(mock.move).toHaveBeenCalledExactlyOnceWith(
+    [{ environmentId: destination.environmentId, threadId: retryId, tags: [] }],
+    "Fix sign-in",
+  );
+  expect(useWorkstreamDrafts.getState().assignments[id]).toBeUndefined();
+});
+
+it("drops discarded and reused draft assignments without tagging unrelated threads", async () => {
+  const drafts = useComposerDraftStore.getState();
+  const previous = useWorkstreamDrafts.getState();
+  using stack = new DisposableStack();
+  stack.defer(() => useComposerDraftStore.setState(drafts, true));
+  stack.defer(() => useWorkstreamDrafts.setState(previous, true));
+  mock.move.mockReset().mockResolvedValue([]);
+  const id = DraftId.make("discarded");
+  const project = { environmentId: ref.environmentId, projectId: ProjectId.make("project") };
+  const assign = () => {
+    drafts.setProjectDraftThreadId(project, id, { threadId: ref.threadId });
+    useWorkstreamDrafts.setState({ assignments: dictionary({ [id]: { name: "Old" } }) });
+  };
+  assign();
+  await using _screen = await render(<PendingDraftTags />, { router: `/draft/${id}` });
+  await act(() => drafts.clearDraftThread(id));
+  expect(useWorkstreamDrafts.getState().assignments[id]).toBeUndefined();
+  await act(assign);
+  await act(() => clearWorkstreamDraftAssignment(id));
+  await act(() => {
+    drafts.markDraftThreadPromoting(id);
+    drafts.finalizePromotedDraftThread(id);
+  });
+  expect(mock.move).not.toHaveBeenCalled();
 });
 
 it("registers one Escape listener only for the active Select bar", async () => {

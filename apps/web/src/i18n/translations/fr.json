@@ -23973,6 +23973,11 @@
   "1020382de8eae1b5": "A répondu à l’instant",
   "c07d238c71006bf3": "Aucune machine disponible.",
   "d919e993fe8f4827": "Impossible d’ouvrir le projet de l’éditeur.",
+  "72742a5c48d9fe45": [
+    "Si vous choisissez une destination, ce brouillon sera déplacé et les pièces jointes seront envoyées sur ",
+    ["machine"],
+    "."
+  ],
   "6430894448fc780e": "Préparation de l’éditeur…",
   "c4edac8515496581": "Les pièces jointes n’ont pas pu être récupérées après le rechargement. Ajoutez-les à nouveau avant de réessayer.",
   "2754dc753fea2d3f": "Impossible d’actualiser ou d’envoyer. Votre message est toujours ici. Vérifiez la connexion à la machine et réessayez.",
@@ -24093,6 +24098,7 @@
   "10f4566c6157032b": "Ce sur quoi vous travaillez",
   "4d10b2fb5bf1d0a6": "Aucun objectif en cours.",
   "63c57b7d07576ea9": "Démarrer sans projet",
+  "1d9039b47c6c7aa4": "Le projet lié est indisponible. Reconnectez-vous et réessayez.",
   "d1ac8ccdea822f1b": "Cette machine est hors ligne.",
   "93a7541b8c51667c": "Nouveau fil dans ce flux de travail",
   "00ddc8ec9a0160a1": "Le brouillon rejoint le flux de travail à l’envoi de son premier message.",

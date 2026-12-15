@@ -13759,6 +13759,7 @@
   "3b67cac049091e28": "Avsluta inaktiva trådar",
   "34e574401d7b01f4": "Vissa trådar kunde inte avslutas",
   "73c9974b92412167": "Det gick inte att öppna utkastet",
+  "1d9039b47c6c7aa4": "Det länkade projektet är inte tillgängligt. Anslut igen och försök på nytt.",
   "55f1e5929c03c2da": "Det gick inte att öppna ett tillfälligt projekt på den anslutna Mac-datorn. Försök igen.",
   "8feb893e96b93fb9": "Åtgärder för arbetsflöde",
   "0b4ac8474da21f07": "Öppna huvudtråd",
@@ -13771,6 +13772,7 @@
   "68ce1ad6345e6902": "Det kan ha bytt namn, avslutats eller så är Mac-datorn offline.",
   "a1454c0cd4fd5d22": "Din tur",
   "db0fb5724aba2805": "Agenter arbetar",
+  "5664e5b41918f53b": "Under granskning",
   "40d58a9fdbf1f653": "Väntar på granskare",
   "ac3e7940398962e8": "Parkerad",
   "d95855c349d15cb6": [
@@ -13824,7 +13826,6 @@
   "8adebf4c975855ea": "PR-bevakning aktiv",
   "cd5ecc149906cb2e": "Redo att merga",
   "615997c970aaf55c": "Lägg till granskare",
-  "5664e5b41918f53b": "Under granskning",
   "f38f5c24204e0fb4": ["Väntar på #", ["number"]],
   "a247e93f1fa5cab5": "Väntar på stack",
   "0f5c1ca5849caee7": "I merge-kön",

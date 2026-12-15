@@ -1386,12 +1386,12 @@ describe("mobile composer drafts", () => {
     ]);
   });
 
-  it("keeps a freshly minted new-task draft bound until content arrives, then lists it per project", () => {
+  it("keeps a new-task draft's workstream on resume without tagging other drafts in the project", async () => {
     const project = {
       environmentId: EnvironmentId.make("environment-1"),
       projectId: ProjectId.make("project-1"),
     };
-    const first = createNewTaskDraft(project);
+    const first = createNewTaskDraft({ ...project, workstreamName: "Alpha" });
     const second = createNewTaskDraft(project);
     expect(first).not.toBe(second);
 
@@ -1399,12 +1399,21 @@ describe("mobile composer drafts", () => {
 
     setComposerDraftText(first, "first idea");
     setComposerDraftText(second, "second idea");
+    await flushComposerDrafts();
+    resetComposerDraftsLoadState();
+    appAtomRegistry.set(composerDraftsAtom, {});
+    await waitForComposerDraftsLoaded();
+
+    expect(getComposerDraftSnapshot(first).project?.workstreamName).toBe("Alpha");
+    expect(getComposerDraftSnapshot(second).project?.workstreamName).toBeUndefined();
     expect(findNewTaskDraftKeys(appAtomRegistry.get(composerDraftsAtom), project)).toEqual(
       expect.arrayContaining([first, second]),
     );
 
     clearComposerDraftContent(first, { clearModelSelection: true, clearWorkspaceSelection: true });
     expect(appAtomRegistry.get(composerDraftsAtom)[first]).toBeUndefined();
+    retargetNewTaskDraft(first, project);
+    expect(getComposerDraftSnapshot(first).project?.workstreamName).toBeUndefined();
     expect(getComposerDraftSnapshot(second).text).toBe("second idea");
   });
 
@@ -1417,7 +1426,7 @@ describe("mobile composer drafts", () => {
       environmentId: EnvironmentId.make("environment-2"),
       projectId: ProjectId.make("project-2"),
     };
-    const key = createNewTaskDraft(from);
+    const key = createNewTaskDraft({ ...from, workstreamName: "Alpha" });
     setComposerDraftText(key, "moving house");
     appAtomRegistry.set(composerDraftsAtom, {
       ...appAtomRegistry.get(composerDraftsAtom),
@@ -1436,7 +1445,7 @@ describe("mobile composer drafts", () => {
     expect(moved.runtimeMode).toBe("approval-required");
 
     expect(moved.workspaceSelection).toBeUndefined();
-    expect(moved.project).toEqual({ ...to, createdAt });
+    expect(moved.project).toEqual({ ...to, createdAt, workstreamName: "Alpha" });
     expect(findNewTaskDraftKeys(appAtomRegistry.get(composerDraftsAtom), from)).toEqual([]);
     expect(findNewTaskDraftKeys(appAtomRegistry.get(composerDraftsAtom), to)).toEqual([key]);
 

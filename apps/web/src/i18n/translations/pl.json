@@ -25495,6 +25495,11 @@
   "1020382de8eae1b5": "Odpowiedział przed chwilą",
   "c07d238c71006bf3": "Brak dostępnej maszyny.",
   "d919e993fe8f4827": "Nie udało się otworzyć projektu edytora.",
+  "72742a5c48d9fe45": [
+    "Po wybraniu miejsca docelowego szkic zostanie przeniesiony, a załączniki zostaną przesłane na ",
+    ["machine"],
+    "."
+  ],
   "6430894448fc780e": "Przygotowywanie edytora…",
   "c4edac8515496581": "Nie udało się odzyskać załączników po ponownym wczytaniu. Dodaj je ponownie przed kolejną próbą.",
   "2754dc753fea2d3f": "Nie udało się odświeżyć lub wysłać. Twoja wiadomość jest nadal tutaj. Sprawdź połączenie z komputerem i spróbuj ponownie.",
@@ -25623,6 +25628,7 @@
   "10f4566c6157032b": "Nad czym pracujesz",
   "4d10b2fb5bf1d0a6": "Brak otwartych celów.",
   "63c57b7d07576ea9": "Zacznij bez projektu",
+  "1d9039b47c6c7aa4": "Powiązany projekt jest niedostępny. Połącz się ponownie i spróbuj jeszcze raz.",
   "d1ac8ccdea822f1b": "Ten komputer jest offline.",
   "93a7541b8c51667c": "Nowy wątek w tym strumieniu pracy",
   "00ddc8ec9a0160a1": "Szkic dołączy do strumienia pracy po wysłaniu pierwszej wiadomości.",
