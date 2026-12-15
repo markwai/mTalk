@@ -44,6 +44,10 @@ import { environmentSession, sessionHasScope } from "../../state/session";
 import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
+  renameNewTaskDraftWorkstream,
+  waitForComposerDraftsLoaded,
+} from "../../state/use-composer-drafts";
+import {
   buildWorkstreamSnapshotMembers,
   createWorkstreamSyncQueue,
   mergeWorkstreamReceipts,
@@ -163,6 +167,10 @@ export function useWorkstreamRename() {
       return { missing: [], recordError: false, invalidName: true as const };
     }
     const operationId = input.operationId ?? CommandId.make(uuidv4());
+    const draftsReady = await waitForComposerDraftsLoaded().then(
+      () => true,
+      () => false,
+    );
     const presentations = appAtomRegistry.get(environmentPresentations.presentationsAtom);
     const machines = [...presentations.entries()]
       .filter(
@@ -175,19 +183,23 @@ export function useWorkstreamRename() {
       )
       .map(([id]) => id);
     const authority = input.authority ?? appAtomRegistry.get(workstreamStoreAtom).organizer;
-    const result = await renameWorkstreamThreads(
-      threads,
-      { from: input.from, to: trimmedTo, merge: input.merge },
-      {
-        organizer: authority,
-        available: async (id) =>
-          (await readBrief({ environmentId: id, input: { name: input.from } }))._tag === "Success",
-        machines,
-        move: (items, targetName) => move(items, targetName),
-        rename: (id, body) => rename({ environmentId: id, input: { ...body, operationId } }),
-      },
-    );
+    const result = draftsReady
+      ? await renameWorkstreamThreads(
+          threads,
+          { from: input.from, to: trimmedTo, merge: input.merge },
+          {
+            organizer: authority,
+            available: async (id) =>
+              (await readBrief({ environmentId: id, input: { name: input.from } }))._tag ===
+              "Success",
+            machines,
+            move: (items, targetName) => move(items, targetName),
+            rename: (id, body) => rename({ environmentId: id, input: { ...body, operationId } }),
+          },
+        )
+      : { missing: [], recordError: true };
     if (result.missing.length === 0 && !result.recordError) {
+      renameNewTaskDraftWorkstream(input.from, trimmedTo);
       updateWorkstreamStore((st) => {
         const nextBriefs = dictionary(st.briefs);
         const nextGoals = dictionary(st.goals);

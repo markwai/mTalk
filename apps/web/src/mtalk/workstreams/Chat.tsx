@@ -193,13 +193,17 @@ export function WorkstreamChat({
   const savedSend = view.pendingSends[w.name];
   const unverified = !!savedSend && savedSend.environmentId !== machine;
   const draftReady = !!draft && draft.environmentId === machine && !unverified;
-  // Mounting the composer starts uploads, even when Send is disabled.
+  // Mounting a composer with an available destination starts uploads before Send.
   const hasContent = useComposerDraftStore((s) =>
     draftId ? composerDraftHasUserContent(s.getComposerDraft(draftId)) : false,
   );
   const preparing = usePreparingComposerImages(draftId ?? "");
   const needsChoice =
     !draftReady && !!(hasContent || preparing.length || savedSend || view.chat[w.name]);
+  const legacyText =
+    !draft && !savedSend && !!view.chat[w.name] && !hasContent && !preparing.length;
+  const destinationLabel =
+    needsChoice && !legacyText ? gt`Move to ${{ machine: access.label }}` : gt`Send to`;
   const [lostAttachments, setLostAttachments] = useState(false);
   const [projectFailed, setProjectFailed] = useState(false);
   const bindingRequest = useRef(0);
@@ -214,11 +218,15 @@ export function WorkstreamChat({
     if (next.loadedModel)
       store.setModelSelection(id, next.loadedModel, { explicit: true, replaceOptions: true });
   };
+  const canTarget = (next: Target) =>
+    destinationAvailable(next, machine, machineStatus, w.threads) &&
+    (next.type !== "thread" ||
+      !next.loadedRuntimeMode ||
+      data.shells.find((s) => s.environmentId === machine && s.id === next.threadId)
+        ?.runtimeMode === next.loadedRuntimeMode);
   const stillAvailable = useStableCallback(
     (destination: typeof machine, next: Target) =>
-      destination === machine &&
-      access.canOperate &&
-      destinationAvailable(next, machine, machineStatus, w.threads),
+      destination === machine && access.canOperate && canTarget(next),
   );
   const initializeDraft = useStableCallback(async (destination: typeof machine, next?: Target) => {
     if (
@@ -302,7 +310,7 @@ export function WorkstreamChat({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- replacing the draft invalidates a pending open even if both bindings are on the same machine
   }, [machine, access.canOperate, draftId, draft, draftReady, needsChoice, initializeDraft]);
   const target = view.sendTargets[w.name] ?? { type: "auto" as const };
-  const available = destinationAvailable(target, machine, machineStatus, w.threads);
+  const available = canTarget(target);
   const selectedMember =
     target.type === "thread" && available
       ? w.threads.find(
@@ -489,19 +497,25 @@ export function WorkstreamChat({
       if (current && receipt.threadId && receipt.environmentId) {
         const ref = scopeThreadRef(receipt.environmentId, receipt.threadId);
         useWorkstreamDrafts.setState({ highlight: { key: threadKey(ref), sendId } });
-        if (receipt.status === "started") {
-          setStartedHere(receipt.sendId);
-          if (target.type === "new")
-            useWorkstreamDrafts.setState((s) => ({
-              sendTargets: dictionary<(typeof s.sendTargets)[string]>(s.sendTargets, {
-                [w.name]: {
-                  type: "thread",
-                  threadId: receipt.threadId!,
-                  environmentId: receipt.environmentId!,
+        if (useWorkstreamDrafts.getState().sendTargets[w.name] === view.sendTargets[w.name]) {
+          if (receipt.status === "started") setStartedHere(receipt.sendId);
+          const next =
+            receipt.status === "started" && target.type === "new"
+              ? {
+                  type: "thread" as const,
+                  ...ref,
                   loadedModel: message.modelSelection,
                   loadedRuntimeMode: message.runtimeMode,
-                },
-              }),
+                }
+              : target.type === "thread" &&
+                  runtimeMode &&
+                  target.threadId === ref.threadId &&
+                  target.environmentId === ref.environmentId
+                ? { ...target, loadedRuntimeMode: runtimeMode }
+                : null;
+          if (next)
+            useWorkstreamDrafts.setState((s) => ({
+              sendTargets: dictionary<Target>(s.sendTargets, { [w.name]: next }),
             }));
         }
       }
@@ -642,14 +656,10 @@ export function WorkstreamChat({
                 else if (draftId) selectTarget(next, draftId);
               }}
             >
-              <SelectTrigger
-                size="xs"
-                variant="ghost"
-                aria-label={needsChoice ? gt`Move to ${{ machine: access.label }}` : gt`Send to`}
-              >
+              <SelectTrigger size="xs" variant="ghost" aria-label={destinationLabel}>
                 <SelectValue>
                   {needsChoice
-                    ? gt`Move to ${{ machine: access.label }}`
+                    ? destinationLabel
                     : target.type === "thread"
                       ? gt`Send to: ${{ title: selectedMember?.title ?? gt`Thread` }}`
                       : target.type === "lead"
@@ -794,9 +804,11 @@ export function WorkstreamChat({
             : (access.reason ??
               (projectFailed
                 ? gt`Couldn't open the composer project.`
-                : needsChoice
-                  ? gt`Choosing a destination moves this draft and uploads any attachments to ${{ machine: access.label }}.`
-                  : gt`Preparing composer…`))}
+                : legacyText
+                  ? gt`Choose a destination for this saved draft on ${{ machine: access.label }}.`
+                  : needsChoice
+                    ? gt`Choosing a destination moves this draft and uploads any attachments to ${{ machine: access.label }}.`
+                    : gt`Preparing composer…`))}
         </p>
         {unverified ? (
           <p role="alert" className="text-xs text-warning">

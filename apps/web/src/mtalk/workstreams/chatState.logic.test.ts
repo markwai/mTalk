@@ -113,6 +113,7 @@ it("keeps unresolved retries stable across reuploads, reloads and loaded thread 
   const unchanged = workstreamSendPayload({ ...message, target: thread }, () => "thread");
   expect(unchanged.modelSelection).toBeUndefined();
   expect(unchanged.runtimeMode).toBeUndefined();
+  expect(unchanged.target).toMatchObject({ expectedRuntimeMode: "full-access" });
   const changed = workstreamSendPayload(
     {
       ...message,
@@ -124,6 +125,19 @@ it("keeps unresolved retries stable across reuploads, reloads and loaded thread 
   );
   expect(changed.modelSelection?.model).toBe("changed");
   expect(changed.runtimeMode).toBe("approval-required");
+  expect(changed.target).toMatchObject({ expectedRuntimeMode: "full-access" });
+  const reselected = workstreamSendPayload(
+    {
+      ...message,
+      pending: unchanged.identity,
+      target: { ...thread, loadedRuntimeMode: "approval-required" },
+      runtimeMode: "approval-required",
+    },
+    () => "duplicate",
+  );
+  expect(reselected.identity).toEqual(unchanged.identity);
+  expect(reselected.target).toMatchObject({ expectedRuntimeMode: "approval-required" });
+  expect(reselected.runtimeMode).toBeUndefined();
   expect(
     workstreamSendPayload(
       {

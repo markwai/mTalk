@@ -49,12 +49,13 @@ export type SendAttachmentMeta = {
   readonly type: string;
 };
 
-const wireSendTarget = (target: SendTarget) =>
+const wireSendTarget = (target: SendTarget, expectedRuntimeMode?: RuntimeMode) =>
   target.type === "thread"
     ? {
         type: target.type,
         threadId: target.threadId,
         ...(target.environmentId ? { environmentId: target.environmentId } : {}),
+        ...(expectedRuntimeMode ? { expectedRuntimeMode } : {}),
       }
     : { type: target.type };
 
@@ -120,7 +121,8 @@ export function workstreamSendPayload(
       input.previewIdentity?.environmentId === input.environmentId
         ? input.previewIdentity
         : workstreamSendIdentity(input, newId),
-    target: wireSendTarget(target),
+    // The selection guards a new dispatch but must not split a retry from its receipt.
+    target: wireSendTarget(target, target.loadedRuntimeMode),
     modelSelection,
     runtimeMode,
   };

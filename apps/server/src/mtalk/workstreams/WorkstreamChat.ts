@@ -501,13 +501,20 @@ export const make = Effect.gen(function* () {
                   check: (current) => check(current) ?? checkMode(current, expected),
                 });
               const aboveLimit = "That thread's permissions exceed this sender's limit.";
-              if (
+              const staleMode =
+                destination.type === "thread" && destination.expectedRuntimeMode
+                  ? checkMode(shell, destination.expectedRuntimeMode)
+                  : undefined;
+              if (staleMode) {
+                refusal = staleMode;
+              } else if (
                 changingMode &&
                 isRuntimeModeAbove(memberMode, (yield* DispatchModeLimit)?.runtimeMode)
               ) {
                 refusal = aboveLimit;
               } else if (changingMode) {
-                const modeCommandId = CommandId.make(`${id}:mode`);
+                // A retry after rollback must apply the change again, not replay its old receipt.
+                const modeCommandId = CommandId.make(`${id}:mode:${NodeCrypto.randomUUID()}`);
                 const changed = yield* threads
                   .dispatch({
                     type: "thread.runtime-mode.set",
@@ -543,20 +550,12 @@ export const make = Effect.gen(function* () {
                   },
                   { managesProviders: false },
                 ).pipe(guard(commandId, memberMode), limitDispatchTo(memberMode), Effect.result);
-                if (delivered._tag === "Failure") {
-                  if (
-                    delivered.failure._tag === "OrchestratorCommandRejectedError" &&
-                    typeof delivered.failure.cause === "string"
-                  )
-                    refusal = delivered.failure.cause;
-                  else if (delivered.failure._tag === "OrchestratorThreadAboveModeLimitError")
-                    refusal =
-                      "That thread is running with broader permissions. Queue your message or wait for the turn to finish.";
-                  else return yield* delivered.failure;
-                } else storedEvents = delivered.success.storedEvents;
-                // Settlement can block delivery. Restore only the mode this send still owns.
-                if (refusal && changingMode) {
-                  const revertId = CommandId.make(`${id}:mode-revert`);
+                if (
+                  changingMode &&
+                  delivered._tag === "Failure" &&
+                  Intake.dispatchWasNotAccepted(delivered.failure)
+                ) {
+                  const revertId = CommandId.make(`${id}:mode-revert:${NodeCrypto.randomUUID()}`);
                   yield* threads
                     .dispatch({
                       type: "thread.runtime-mode.set",
@@ -578,6 +577,17 @@ export const make = Effect.gen(function* () {
                       Effect.ignore,
                     );
                 }
+                if (delivered._tag === "Failure") {
+                  if (
+                    delivered.failure._tag === "OrchestratorCommandRejectedError" &&
+                    typeof delivered.failure.cause === "string"
+                  )
+                    refusal = delivered.failure.cause;
+                  else if (delivered.failure._tag === "OrchestratorThreadAboveModeLimitError")
+                    refusal =
+                      "That thread is running with broader permissions. Queue your message or wait for the turn to finish.";
+                  else return yield* delivered.failure;
+                } else storedEvents = delivered.success.storedEvents;
               }
             }
             const replayRun = accepted

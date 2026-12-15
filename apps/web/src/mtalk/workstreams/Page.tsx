@@ -343,7 +343,7 @@ function LaneRow({
       ) : null}
       {lane.phase ? <ReviewerChips phase={lane.phase} now={now} status={lane.status} /> : null}
       {next === "waiting" && lane.phase?.kind === "waiting" && lane.phase.pending === null ? (
-        <p className="text-xs text-muted-foreground">{reviewLabel(lane.phase, gt)}</p>
+        <p className="text-xs text-muted-foreground">{gt`In review`}</p>
       ) : null}
       {actionable.length && lane.move === "you" ? (
         <div className="mt-2">

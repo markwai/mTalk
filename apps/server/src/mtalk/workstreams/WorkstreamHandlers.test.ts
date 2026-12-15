@@ -6,6 +6,7 @@ import * as RemoteDelegation from "../../peer/RemoteDelegation.ts";
 import { expect, it } from "@effect/vitest";
 import { NodeServices } from "@effect/platform-node";
 import {
+  ChatAttachmentId,
   CommandId,
   MessageId,
   WS_METHODS,
@@ -42,6 +43,7 @@ import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Projects from "../../orchestration-v2/ProjectStore.ts";
 import * as Identity from "../../environment/ServerEnvironment.ts";
 import * as Config from "../../config.ts";
+import { createPendingAttachmentId } from "../../attachmentStore.ts";
 import * as Settings from "../../serverSettings.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import * as Git from "../../vcs/GitVcsDriver.ts";
@@ -102,6 +104,7 @@ const fixture = Effect.gen(function* () {
   const accepted = new Set<CommandId>();
   let target = "member";
   let failReceipt = false;
+  let loseDispatchResponse = false;
   let origin = true;
   let defaultBranch: string | null = "main";
   let providerDefault: string | null = "main";
@@ -172,6 +175,11 @@ const fixture = Effect.gen(function* () {
       });
     accepted.add(command.commandId);
     commands.push(command);
+    if (command.type === "message.dispatch" && loseDispatchResponse)
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+      });
     if (command.type === "thread.archive" || command.type === "thread.unarchive")
       shells.set(command.threadId, {
         ...shells.get(command.threadId)!,
@@ -333,6 +341,9 @@ const fixture = Effect.gen(function* () {
     },
     failReceipt: (value: boolean) => {
       failReceipt = value;
+    },
+    loseDispatchResponse: () => {
+      loseDispatchResponse = true;
     },
     workspace: (value: {
       origin: boolean;
@@ -740,6 +751,27 @@ it.effect("tightening a busy member queues and later sends cannot steer its broa
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect("a named send refuses stale permissions before changing mode or delivering", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    const target = { type: "thread", threadId: member } as const;
+    const raised = yield* f.send({
+      ...input,
+      target: { ...target, expectedRuntimeMode: "approval-required" },
+    });
+    expect(raised.status).toBe("refused");
+    f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "approval-required" });
+    const lowered = yield* f.send({
+      ...input,
+      sendId: "stricter",
+      target: { ...target, expectedRuntimeMode: "full-access" },
+      runtimeMode: "auto-accept-edits",
+    });
+    expect(lowered.status).toBe("refused");
+    expect(f.commands).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("member dispatch preserves a stricter caller limit", () =>
   Effect.gen(function* () {
     const f = yield* fixture;
@@ -891,12 +923,19 @@ it.effect("refuses a send renamed during routing before it creates, tags or disp
 it.effect("an accepted retry reports delivered when its own run is active", () =>
   Effect.gen(function* () {
     const f = yield* fixture;
-    f.failReceipt(true);
-    yield* f.send().pipe(Effect.flip);
-    f.failReceipt(false);
+    const request: WorkstreamSend = {
+      ...input,
+      target: { type: "thread", threadId: member, expectedRuntimeMode: "full-access" },
+      runtimeMode: "approval-required",
+    };
+    f.loseDispatchResponse();
+    const error = yield* f.send(request).pipe(Effect.flip);
+    expect(error.cause).toMatchObject({ _tag: "OrchestratorDispatchError" });
+    expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
     f.replayActive();
     f.shells.set(member, { ...f.shells.get(member)!, activeRunId: RunId.make("busy") });
-    expect(yield* f.send()).toMatchObject({ status: "delivered" });
+    expect(yield* f.send(request)).toMatchObject({ status: "delivered" });
+    expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
     expect(f.commands.filter((c) => c.type === "message.dispatch")).toHaveLength(1);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -916,6 +955,46 @@ it.effect("Auto preserves a supervised member and a guarded refusal cannot chang
     ).toMatchObject({ status: "refused", why: "That thread is settled." });
     expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
     expect(f.commands.map((c) => c.type)).toEqual(["message.dispatch"]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a missing upload restores member permissions and the same send can be retried", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "approval-required" });
+    const request: WorkstreamSend = {
+      ...input,
+      target: { type: "thread", threadId: member, expectedRuntimeMode: "approval-required" },
+      runtimeMode: "full-access",
+    };
+    const error = yield* f
+      .send({
+        ...request,
+        message: {
+          text: input.message.text,
+          attachments: [
+            {
+              id: ChatAttachmentId.make(createPendingAttachmentId()),
+              type: "image",
+              name: "missing.png",
+              mimeType: "image/png",
+              sizeBytes: 10,
+            },
+          ],
+        },
+      })
+      .pipe(Effect.flip);
+    expect(error.cause).toMatchObject({
+      _tag: "AttachmentClaimError",
+      message: expect.stringContaining("attachment not found"),
+    });
+    expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
+    expect(f.commands.map((c) => c.type)).toEqual([
+      "thread.runtime-mode.set",
+      "thread.runtime-mode.set",
+    ]);
+    expect((yield* f.send(request)).status).toBe("delivered");
+    expect(f.shells.get(member)?.runtimeMode).toBe("full-access");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

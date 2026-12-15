@@ -376,6 +376,7 @@ export const WorkstreamSendTarget = Schema.Union([
     type: Schema.Literal("thread"),
     threadId: ThreadId,
     environmentId: Schema.optionalKey(EnvironmentId),
+    expectedRuntimeMode: Schema.optionalKey(RuntimeMode),
   }),
   Schema.Struct({ type: Schema.Literal("new") }),
 ]);

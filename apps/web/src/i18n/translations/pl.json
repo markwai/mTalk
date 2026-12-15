@@ -25482,10 +25482,10 @@
   "4db7ef57f6497f49": "Nowe wątki do uruchomienia",
   "8ecaf5e0474f6e49": "Dla tego projektu nie jest jeszcze znany żaden model. Wybierz inny projekt albo najpierw uruchom w nim wątek.",
   "63eedc1b20c24777": "Część nie została wykonana. Utwórz ponownie, aby dokończyć resztę.",
+  "93578cfe5d20a3bc": "Wyślij do",
   "c0882d9607743e60": "Zaktualizuj ten serwer, aby korzystać z trybu Auto i pytać prowadzącego. Możesz wybrać wątek lub rozpocząć nowe zadanie.",
   "d84001bbc6ffccf2": "Tryb Auto wymaga dostępnego organizatora. Wybierz lidera, wątek lub nowe zadanie.",
   "349060f8b3a053f1": "Cel niedostępny. Wybierz inny cel wysyłki.",
-  "93578cfe5d20a3bc": "Wyślij do",
   "596b38c2805d5eea": ["Wyślij do: ", ["title"]],
   "eedcad02b68c774c": "Wyślij do: lider",
   "5a436fcb8cbcf874": "Wyślij do: Nowy wątek",
@@ -25495,6 +25495,11 @@
   "1020382de8eae1b5": "Odpowiedział przed chwilą",
   "c07d238c71006bf3": "Brak dostępnej maszyny.",
   "d919e993fe8f4827": "Nie udało się otworzyć projektu edytora.",
+  "e8cf936234228c65": [
+    "Wybierz miejsce docelowe dla zapisanego szkicu na urządzeniu ",
+    ["machine"],
+    "."
+  ],
   "72742a5c48d9fe45": [
     "Po wybraniu miejsca docelowego szkic zostanie przeniesiony, a załączniki zostaną przesłane na ",
     ["machine"],

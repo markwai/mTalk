@@ -13658,6 +13658,7 @@
   "a261fe4ed02b3c45": "Message this workstream…",
   "3246e4ab48bb8d82": "Message this workstream",
   "3c1b66a2c683daa3": "Send",
+  "117bc7feca39d8ea": "We couldn't verify delivery. Sending after the move could send this message twice.",
   "4ae715378846eaef": "Could not reopen thread",
   "13fb28aebe3111eb": "Open the thread to check its status or Mac connection.",
   "908ac670d3d90533": "Could not finish renaming",

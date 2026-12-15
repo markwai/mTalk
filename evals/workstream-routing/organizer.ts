@@ -93,11 +93,14 @@ export function gradeOrganizer(
     const value: unknown = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
     if (expected === "checks") {
       const brief = decodeBrief(value);
-      const summary = [brief.where, brief.nextStep].join(" ");
+      const action = brief.nextStep.replace(/,?\s+then merge(?: the PR)?[.!]?$/i, "");
+      const summary = [brief.where, action].join(" ");
       return (
-        /\b(?:ci|checks?|tests?)\b/i.test(summary) &&
+        /\b(?:wait (?:for|on|until)|await|monitor|watch|check|recheck) (?:the )?(?:pending |running |required )?(?:ci|checks|tests)\b/i.test(
+          action,
+        ) &&
         /\b(?:pending|running|in progress|underway|a?wait(?:ing)?)\b/i.test(summary) &&
-        /\b(?:a?wait|monitor|watch|check|recheck)\b/i.test(brief.nextStep) &&
+        !/\b(?:not|never|skip|ignore|don['’]t)\b/i.test(action) &&
         !/\b(?:review(?:er)?s?|teammates?|approvals?|merge|ship|deploy|passed|failed|completed)\b/i.test(
           summary,
         ) &&

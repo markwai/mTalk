@@ -236,7 +236,9 @@ export function editWorkstreamComposerDraft(name: string, machine: EnvironmentId
   updateWorkstreamComposerDraft(name, (current) => ({
     ...current,
     text,
-    textMachine: current.textMachine ?? machine,
+    textMachine: text ? (current.textMachine ?? machine) : null,
+    targetMachine:
+      current.targetMachine ?? (!text && current.pendingSend ? current.textMachine : null),
     error: null,
   }));
 }

@@ -30,6 +30,8 @@ import {
   reviewDraftThread,
   manualCandidates,
   settleableWorkstreamThreads,
+  manualSelection,
+  threadKey,
   destinationAvailable,
   threadTone,
   prTone,
@@ -338,6 +340,23 @@ it("defaults on and explains plan quota, estimates and unknown charges before ch
 });
 
 describe("list and lanes", () => {
+  it("blocks partial moves and drafts until unavailable selections return or are removed", () => {
+    const local = thread("same", { automaticEligible: true });
+    const remote = { ...local, environmentId: EnvironmentId.make("remote") };
+    const selected = new Map([local, remote].map((t) => [threadKey(t), t]));
+    const resolve = (threads: readonly WorkstreamThread[]) =>
+      manualSelection(selected, manualCandidates(threads), () => true);
+    const offline = resolve([local, { ...remote, automaticEligible: false }]);
+    expect([...offline.unavailable.values()]).toEqual([remote]);
+    expect(offline.moving).toEqual([]);
+    expect(resolve([]).draft).toBe(false);
+    const reconnected = { ...remote, tags: ["ws:Updated"] };
+    expect(resolve([local, reconnected]).moving).toEqual([local, reconnected]);
+    selected.delete(threadKey(remote));
+    expect(resolve([local]).moving).toEqual([local]);
+    selected.clear();
+    expect(resolve([]).draft).toBe(true);
+  });
   it("keeps settled imports selectable without reopening and refuses stale destinations", () => {
     const member = thread("a", { automaticEligible: true });
     const settled = thread("old", { automaticEligible: true, settledAt: "2023-01-01T00:00:00Z" });

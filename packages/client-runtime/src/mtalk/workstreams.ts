@@ -481,6 +481,22 @@ export function manualCandidates(threads: readonly WorkstreamThread[]) {
   );
 }
 
+export function manualSelection<T extends Pick<WorkstreamThread, "environmentId" | "threadId">>(
+  selected: ReadonlyMap<string, T>,
+  candidates: readonly T[],
+  available: (thread: T) => boolean,
+) {
+  const unavailable = new Map(selected);
+  const active: T[] = [];
+  for (const thread of candidates) {
+    const key = threadKey(thread);
+    if (!unavailable.has(key) || !available(thread)) continue;
+    unavailable.delete(key);
+    active.push(thread);
+  }
+  return { unavailable, moving: unavailable.size ? [] : active, draft: selected.size === 0 };
+}
+
 export function destinationAvailable(
   target: WorkstreamSendTarget,
   machine: WorkstreamThread["environmentId"] | null,

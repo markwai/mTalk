@@ -4,6 +4,7 @@ import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   manualCandidates,
+  manualSelection,
   readWorkstreamTag,
   threadKey,
   validWorkstreamName,
@@ -49,17 +50,6 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
   const machines = useAtomValue(operableEnvironmentIdsAtom);
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const [newName, setNewName] = useState(props.route.params.suggestedName ?? "");
-  const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(
-    () =>
-      new Set(
-        props.route.params.threads.map((t) =>
-          threadKey({
-            environmentId: EnvironmentId.make(t.environmentId),
-            threadId: ThreadId.make(t.threadId),
-          }),
-        ),
-      ),
-  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,14 +71,25 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
           settledAt: shell?.settledAt,
         };
       });
-  const [limit, setLimit] = useState(50);
-  const filtered = refs.filter((ref) =>
-    `${ref.title} ${ref.project} ${ref.branch ?? ""}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+  const [selected, setSelected] = useState(
+    () => new Map(creating ? [] : refs.map((ref) => [threadKey(ref), ref] as const)),
   );
+  const selection = creating
+    ? manualSelection(selected, refs, (ref) => machines.includes(ref.environmentId))
+    : null;
+  const [limit, setLimit] = useState(50);
+  const filtered = refs.filter(
+    (ref) =>
+      !selection?.unavailable.has(threadKey(ref)) &&
+      `${ref.title} ${ref.project} ${ref.branch ?? ""}`
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const rows = selection
+    ? [...selection.unavailable.values(), ...filtered.slice(0, limit)]
+    : filtered;
   const activeRefs =
-    suggestion || creating ? refs.filter((ref) => selectedKeys.has(threadKey(ref))) : refs;
+    selection?.moving ?? (suggestion ? refs.filter((ref) => selected.has(threadKey(ref))) : refs);
 
   const applyMove = async (target: string | null | undefined) => {
     if (busy || activeRefs.length === 0) return;
@@ -115,7 +116,7 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
   const matchesSettled =
     trimmedNew.length > 0 &&
     data.workstreams.some((w) => w.section === "settled" && w.name === trimmedNew);
-  const draft = creating && !activeRefs.length;
+  const draft = selection?.draft;
   const canCreate =
     !busy &&
     (draft ? machines.length > 0 : activeRefs.length > 0) &&
@@ -192,30 +193,33 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
             ) : null}
           </View>
         ) : null}
-        {(suggestion || creating) && refs.length > 0 ? (
+        {(suggestion || creating) && (refs.length > 0 || selected.size > 0) ? (
           <View className="gap-1.5">
             <Text
               textRole="caption"
               className="px-1 font-t3-bold uppercase tracking-wider text-foreground-muted"
             >
-              {creating ? gt`Selected · ${{ count: selectedKeys.size }}` : gt`Threads`}
+              {creating ? gt`Selected · ${{ count: selected.size }}` : gt`Threads`}
             </Text>
             <View className="overflow-hidden rounded-2xl border border-border bg-card">
-              {filtered.slice(0, creating ? limit : refs.length).map((ref, idx) => {
+              {rows.map((ref, idx) => {
                 const key = threadKey(ref);
-                const checked = selectedKeys.has(key);
+                const checked = selected.has(key);
+                const label = selection?.unavailable.has(key)
+                  ? `${gt`Unavailable`} · ${ref.title}`
+                  : ref.title;
                 return (
                   <Pressable
                     key={key}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked, disabled: busy }}
-                    accessibilityLabel={ref.title}
+                    accessibilityLabel={label}
                     disabled={busy}
                     onPress={() =>
-                      setSelectedKeys((current) => {
-                        const next = new Set(current);
+                      setSelected((current) => {
+                        const next = new Map(current);
                         if (next.has(key)) next.delete(key);
-                        else next.add(key);
+                        else next.set(key, ref);
                         return next;
                       })
                     }
@@ -233,7 +237,7 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
                       numberOfLines={2}
                       className="min-w-0 flex-1 text-foreground"
                     >
-                      {ref.title}
+                      {label}
                       {ref.settledAt ? ` · ${gt`Settled`}` : ""}
                       {typeof readWorkstreamTag(ref.tags) === "string"
                         ? ` · ${readWorkstreamTag(ref.tags)}`

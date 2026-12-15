@@ -29,6 +29,18 @@ const { mockPreferencesAtom, mockPresentationsAtom, mockShellsAtom, mockRunAtomC
     mockRunAtomCommand: vi.fn(),
   }));
 
+vi.mock("expo-file-system", () => ({
+  Directory: class {
+    create() {}
+  },
+  File: class {
+    exists = false;
+    create() {}
+    write() {}
+    moveSync() {}
+  },
+  Paths: { document: { uri: "file:///documents" } },
+}));
 vi.mock("gt-react-native", () => ({
   useGT: () => (strings: TemplateStringsArray) => strings.join(""),
 }));
@@ -62,7 +74,7 @@ vi.mock("../../state/orchestration", () => ({
   orchestrationEnvironment: { v2: { dispatchCommand: {} } },
 }));
 vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: () => vi.fn(),
+  useAtomCommand: (cmd: unknown) => (req: unknown) => mockRunAtomCommand(cmd, req),
 }));
 vi.mock("../../state/environments", () => ({
   useEnvironments: () => ({ presentationById: new Map(), isReady: true }),
@@ -138,7 +150,15 @@ import {
   shellSyncSignature,
   workstreamPendingSendKey,
 } from "./logic";
-import { syncWorkstreamGoals } from "./operations";
+import {
+  composerDraftsAtom,
+  createNewTaskDraft,
+  getComposerDraftSnapshot,
+  setComposerDraftText,
+  clearComposerDraft,
+  flushComposerDrafts,
+} from "../../state/use-composer-drafts";
+import { syncWorkstreamGoals, useWorkstreamRename } from "./operations";
 import {
   INITIAL_WORKSTREAM_CLIENT_STATE,
   clearPendingWorkstreamTag,
@@ -235,6 +255,36 @@ describe("mobile workstream logic", () => {
     const shellsAtom = mockShellsAtom.current as Atom.Writable<unknown, unknown> | null;
     if (shellsAtom) appAtomRegistry.set(shellsAtom, []);
     appAtomRegistry.set(workstreamStoreAtom, INITIAL_WORKSTREAM_CLIENT_STATE);
+  });
+
+  it("retargets parked new threads only when a partial merge succeeds on retry", async () => {
+    const rename = useWorkstreamRename();
+    const project = { environmentId: ENV_A, projectId: PROJ_1, workstreamName: "Alpha" };
+    const parked = createNewTaskDraft(project);
+    const discarded = createNewTaskDraft(project);
+    const unrelated = createNewTaskDraft({ ...project, workstreamName: "alpha" });
+    const presAtom = mockPresentationsAtom.current as Atom.Writable<unknown, unknown>;
+    appAtomRegistry.set(
+      presAtom,
+      new Map([ENV_A, ENV_B].map((id) => [id, { connection: { phase: "connected" } }])),
+    );
+    mockRunAtomCommand.mockImplementation(async (cmd, req) => ({
+      _tag: cmd.__cmd === "rename" && req.environmentId === ENV_B ? "Failure" : "Success",
+    }));
+    const result = await rename([], { from: "Alpha", to: " Beta ", merge: true, authority: ENV_A });
+    expect(result.recordError).toBe(true);
+    expect(getComposerDraftSnapshot(parked).project?.workstreamName).toBe("Alpha");
+    clearComposerDraft(discarded);
+    setComposerDraftText(parked, "still editing");
+    const pending = appAtomRegistry.get(workstreamStoreAtom).pendingRename!;
+    mockRunAtomCommand.mockResolvedValue({ _tag: "Success" });
+    expect((await rename(pending.threads, pending)).recordError).toBe(false);
+    expect(getComposerDraftSnapshot(parked).project?.workstreamName).toBe("Beta");
+    expect(getComposerDraftSnapshot(parked).text).toBe("still editing");
+    expect(getComposerDraftSnapshot(unrelated).project?.workstreamName).toBe("alpha");
+    expect(appAtomRegistry.get(composerDraftsAtom)[discarded]).toBeUndefined();
+    await flushComposerDrafts();
+    appAtomRegistry.set(composerDraftsAtom, {});
   });
 
   it("merges receipts newest-first, deduplicates by sendId, and preserves reference when unchanged", () => {
@@ -369,7 +419,6 @@ describe("mobile workstream logic", () => {
       sendId: "retry",
     };
     updateWorkstreamComposerDraft("Alpha", { pendingSend });
-    editWorkstreamComposerDraft("Alpha", ENV_B, "");
     editWorkstreamComposerDraft("Alpha", ENV_B, "private edit");
     selectWorkstreamComposerTarget("Alpha", ENV_B, workstreamTargetActionId(ENV_A, "new"), []);
     expect(workstreamComposerTarget(draft(), ENV_B)).toBeNull();
@@ -377,6 +426,10 @@ describe("mobile workstream logic", () => {
     editWorkstreamComposerDraft("Alpha", ENV_B, "private");
     expect(workstreamComposerTarget(draft(), ENV_A)).toEqual({ type: "auto" });
     expect(draft().pendingSend).toEqual(pendingSend);
+    editWorkstreamComposerDraft("Alpha", ENV_B, "");
+    editWorkstreamComposerDraft("Alpha", ENV_B, "private");
+    expect(workstreamComposerTarget(draft(), ENV_A)).toBeNull();
+    expect(workstreamComposerTarget(draft(), ENV_B)).toBeNull();
     selectWorkstreamComposerTarget("Alpha", ENV_B, workstreamTargetActionId(ENV_B, "new"), []);
     expect(workstreamComposerTarget(draft(), ENV_B)).toEqual({ type: "new" });
     expect(draft().text).toBe("private");

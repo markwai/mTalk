@@ -21,10 +21,11 @@ export const useWorkstreamDrafts = create(
     highlight: { key: string; sendId: string } | null;
     dismissedUpdates: Record<string, readonly string[]>;
     assignments: Record<string, { name: string }>;
+    renameWorkstream: (from: string, target: string, merging: boolean) => void;
     /** How far the goal map is zoomed in: 1 goals, 2 threads, 3 subagents. */
     goalZoom: number;
   }>(
-    () => ({
+    (set) => ({
       tabs: Object.create(null),
       panel: Object.create(null),
       chat: Object.create(null),
@@ -36,6 +37,41 @@ export const useWorkstreamDrafts = create(
       dismissedUpdates: Object.create(null),
       assignments: Object.create(null),
       goalZoom: 2,
+      renameWorkstream: (from, target, merging) => {
+        set((s) => {
+          const relocate = <A>(values: Record<string, A>) => {
+            const next = dictionary(values);
+            if (!merging || next[target] === undefined) {
+              const value = next[from];
+              if (value !== undefined) next[target] = value;
+            }
+            delete next[from];
+            return next;
+          };
+          const assignments = dictionary(s.assignments);
+          for (const [id, assignment] of Object.entries(assignments)) {
+            if (assignment.name === from) assignments[id] = { name: target };
+          }
+          return {
+            assignments,
+            chat: relocate(s.chat),
+            chatDrafts: relocate(s.chatDrafts),
+            sendTargets: relocate(s.sendTargets),
+            pendingSends: relocate(s.pendingSends),
+            dismissedSends: dictionary<readonly string[]>(relocate(s.dismissedSends), {
+              [target]: [
+                ...new Set([
+                  ...(s.dismissedSends[target] ?? []),
+                  ...(s.dismissedSends[from] ?? []),
+                ]),
+              ].slice(-100),
+            }),
+            dismissedUpdates: relocate(s.dismissedUpdates),
+            tabs: relocate(s.tabs),
+            panel: relocate(s.panel),
+          };
+        });
+      },
     }),
     {
       name: "mtalk:workstream-drafts:v1",
