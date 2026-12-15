@@ -130,6 +130,14 @@ export function workstreamPendingSendKey(input: {
   return JSON.stringify([input.workstreamName, input.machine, input.target, input.text]);
 }
 
+// Preserve the original request even if the user has edited the text or target since sending.
+export function renameWorkstreamPendingSendKey(key: string, to: string): string {
+  const parts: unknown = JSON.parse(key);
+  if (!Array.isArray(parts)) return key;
+  parts[0] = to;
+  return JSON.stringify(parts);
+}
+
 /** Excludes threads that never participate in workstreams (matching web's `workstreamThread`). */
 export function isExcludedWorkstreamShell(
   shell: EnvironmentThreadShell,

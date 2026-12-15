@@ -25672,6 +25672,7 @@
   "714e97c11019c8c9": "Nazwy muszą być identyczne, z uwzględnieniem wielkości liter. Zmieniają się tylko załadowane wątki.",
   "646a4efd39b99b5f": "Użyj od 1 do 60 znaków, bez podziałów wiersza i znaków / \\ ? # %. Nazwy „-”, „ungrouped”, „.” i „..” są zarezerwowane.",
   "e9fb95c5ad7f2673": "Scalić z tym strumieniem pracy? Aby cofnąć, przenieś wątki ręcznie z powrotem.",
+  "4347cc3efa11d0e4": "Oba strumienie pracy zawierają niewysłane wiadomości. Przed połączeniem wyślij lub usuń jedną z nich.",
   "a3d44916822298d9": "Nie udało się przenieść zapisanego podsumowania. Spróbuj ponownie, aby dokończyć zmianę nazwy.",
   "36dd4b095721280a": "Usuń ze strumienia pracy",
   "c49d78ceb311c31c": "Pozwól regułom go przypisać",

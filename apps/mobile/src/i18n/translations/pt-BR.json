@@ -13910,6 +13910,7 @@
   "4ae715378846eaef": "Não foi possível reabrir a thread",
   "13fb28aebe3111eb": "Abra a thread para verificar seu status ou a conexão com o Mac.",
   "908ac670d3d90533": "Não foi possível concluir a renomeação",
+  "44a686df0ce81e38": "Ambos os fluxos de trabalho têm mensagens não enviadas. Envie ou apague uma delas antes de mesclar.",
   "46aa63b098a60cf3": "Algumas threads ou Macs ainda não puderam ser alcançados. Tente novamente quando estiverem online.",
   "4e32b887d18eea33": "Renomear fluxo de trabalho",
   "d0884051f5eeadfd": "Usar um nome existente mescla os dois fluxos de trabalho.",

@@ -275,6 +275,12 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     });
   };
 
+  const showDraftConflict = () =>
+    Dialog.alert(
+      gt`Could not finish renaming`,
+      gt`Both workstreams have unsent messages. Send or clear one before merging.`,
+    );
+
   const handleRetryPendingRename = () => {
     const pending = data.pendingRename;
     if (!pending || retryingRename) return;
@@ -287,6 +293,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
       operationId: pending.operationId,
     })
       .then((result) => {
+        if (result.draftConflict) return showDraftConflict();
         if (!result.invalidName && result.missing.length === 0 && !result.recordError) {
           selectDetail({ name: "Workstream", params: { name: pending.to } });
         } else {
@@ -327,6 +334,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
             authority: workstream.lead?.environmentId ?? data.organizer,
           });
           if (result.invalidName) return;
+          if (result.draftConflict) return showDraftConflict();
           if (result.missing.length > 0 || result.recordError) {
             Dialog.alert(
               gt`Could not finish renaming`,

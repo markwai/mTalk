@@ -5,6 +5,7 @@ import {
   countPreparingComposerImages,
   usePreparingComposerImages,
 } from "../../components/chat/preparingComposerImages";
+import { allowWorkstreamUploadRetries } from "../../lib/attachmentUploadQueue";
 import { ReplyAge } from "./RelativeAge";
 import {
   pruneWorkstreamTabs,
@@ -311,6 +312,11 @@ export function WorkstreamChat({
   }, [machine, access.canOperate, draftId, draft, draftReady, needsChoice, initializeDraft]);
   const target = view.sendTargets[w.name] ?? { type: "auto" as const };
   const available = canTarget(target);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- withdraw permission from the upload queue when the destination becomes unavailable
+  useLayoutEffect(() => {
+    if (draftId && machine && draftReady && access.canOperate && available)
+      return allowWorkstreamUploadRetries(draftId, machine);
+  }, [draftId, machine, draftReady, access.canOperate, available]);
   const selectedMember =
     target.type === "thread" && available
       ? w.threads.find(

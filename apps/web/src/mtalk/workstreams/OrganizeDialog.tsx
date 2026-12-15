@@ -1,3 +1,5 @@
+import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
+import { countPreparingComposerImages } from "../../components/chat/preparingComposerImages";
 import { NewWorkstreamThread } from "./NewThread";
 import { useWorkstreamDrafts } from "./actionState";
 import { gatherIneligibleReason } from "./gather";
@@ -33,6 +35,23 @@ import { Button } from "../../components/ui/button";
 import { useWorkstreamMoves } from "./operations";
 import { renameWorkstreamThreads, renameMerge } from "./operations.logic";
 import { useWorkstreams } from "./hooks";
+
+function chatDraftOwner(from: string, to: string) {
+  const drafts = useWorkstreamDrafts.getState();
+  const hasMessage = (name: string) => {
+    const id = drafts.chatDrafts[name];
+    return !!(
+      drafts.chat[name] ||
+      drafts.pendingSends[name] ||
+      (id &&
+        (composerDraftHasUserContent(useComposerDraftStore.getState().getComposerDraft(id)) ||
+          countPreparingComposerImages(id)))
+    );
+  };
+  if (hasMessage(from)) return hasMessage(to) ? "conflict" : "source";
+  return hasMessage(to) || drafts.chatDrafts[to] || drafts.sendTargets[to] ? "target" : "source";
+}
+
 export function OrganizeDialog({
   threads,
   rename,
@@ -97,6 +116,7 @@ export function OrganizeDialog({
   const canMove =
     (lead && ids.includes(lead.environmentId) && operable.has(lead.environmentId)) ||
     eligible.some((t) => ids.includes(t.environmentId) && operable.has(t.environmentId));
+  const [draftConflict, setDraftConflict] = useState(false);
   const [recordError, setRecordError] = useState(false);
   const go = useWorkstreamNavigation();
   const gt = useGT();
@@ -140,6 +160,11 @@ export function OrganizeDialog({
       setMerge(true);
       return;
     }
+    if (rename && target && target !== rename && chatDraftOwner(rename, target) === "conflict") {
+      setDraftConflict(true);
+      return;
+    }
+    setDraftConflict(false);
     setBusy(true);
     const moving = rename
       ? threads
@@ -170,7 +195,14 @@ export function OrganizeDialog({
       );
       missing = result.missing;
       recordsMoved = !result.recordError;
-      if (recordsMoved && !missing.length)
+      if (recordsMoved && !missing.length) {
+        const owner = chatDraftOwner(rename, target);
+        if (owner === "conflict") {
+          setBusy(false);
+          setDraftConflict(true);
+          return;
+        }
+        useWorkstreamDrafts.getState().renameWorkstream(rename, target, merging, owner);
         useWorkstreamState.setState((s) => {
           const briefs = dictionary(s.briefs);
           const goals = dictionary(s.goals);
@@ -187,6 +219,7 @@ export function OrganizeDialog({
           else if (!merging && sourceMissing !== undefined) briefMissing.set(target, sourceMissing);
           return { briefs, goals, briefMissing };
         });
+      }
     } else missing = await move(moving, target);
     // Recorded after the await so edits made while it ran can't change what Retry repeats.
     setRetryName(target);
@@ -194,9 +227,6 @@ export function OrganizeDialog({
     setRecordError(!recordsMoved);
     setBusy(false);
     if (!missing.length && recordsMoved) {
-      if (rename && typeof target === "string" && target !== rename) {
-        useWorkstreamDrafts.getState().renameWorkstream(rename, target, merging);
-      }
       if (rename && typeof target === "string") void go(target);
       if (typeof target === "string") moved?.(target);
       close();
@@ -313,6 +343,7 @@ export function OrganizeDialog({
             value={name}
             onChange={(e) => {
               setName(e.target.value);
+              setDraftConflict(false);
               setRecordError(false);
               setRetryName(undefined);
               setRetryMerge(false);
@@ -335,6 +366,7 @@ export function OrganizeDialog({
               size="sm"
               onClick={() => {
                 setName(similar.name);
+                setDraftConflict(false);
                 setRecordError(false);
                 setRetryName(undefined);
                 setRetryMerge(false);
@@ -353,6 +385,7 @@ export function OrganizeDialog({
                 size="sm"
                 onClick={() => {
                   setName(w.name);
+                  setDraftConflict(false);
                   setRecordError(false);
                   setRetryName(undefined);
                   setRetryMerge(false);
@@ -367,6 +400,11 @@ export function OrganizeDialog({
           {merge ? (
             <p>
               <T>Merge into this workstream? Move threads back by hand to undo.</T>
+            </p>
+          ) : null}
+          {draftConflict ? (
+            <p role="alert" className="text-sm text-destructive">
+              <T>Both workstreams have unsent messages. Send or clear one before merging.</T>
             </p>
           ) : null}
           {recordError ? (

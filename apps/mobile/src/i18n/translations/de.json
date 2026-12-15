@@ -13953,6 +13953,7 @@
   "4ae715378846eaef": "Thread konnte nicht wieder geöffnet werden",
   "13fb28aebe3111eb": "Öffne den Thread, um Status oder Mac-Verbindung zu prüfen.",
   "908ac670d3d90533": "Umbenennen konnte nicht abgeschlossen werden",
+  "44a686df0ce81e38": "In beiden Workstreams gibt es ungesendete Nachrichten. Sende oder lösche vor dem Zusammenführen eine davon.",
   "46aa63b098a60cf3": "Einige Threads oder Macs konnten noch nicht erreicht werden. Du kannst es erneut versuchen, sobald sie online sind.",
   "4e32b887d18eea33": "Arbeitsstrang umbenennen",
   "d0884051f5eeadfd": "Ein bereits vorhandener Name führt beide Workstreams zusammen.",

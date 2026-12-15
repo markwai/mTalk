@@ -24142,6 +24142,7 @@
   "714e97c11019c8c9": "Les noms correspondent exactement, majuscules comprises. Seuls les fils chargés changent.",
   "646a4efd39b99b5f": "Utilisez 1 à 60 caractères, sans retour à la ligne ni / \\ ? # %. Les noms « - », « ungrouped », « . » et « .. » sont réservés.",
   "e9fb95c5ad7f2673": "Fusionner dans ce flux de travail ? Pour annuler, déplacez les fils manuellement.",
+  "4347cc3efa11d0e4": "Les deux flux de travail contiennent des messages non envoyés. Envoyez ou effacez-en un avant de les fusionner.",
   "a3d44916822298d9": "Impossible de déplacer le résumé enregistré. Réessayez pour terminer le changement de nom.",
   "36dd4b095721280a": "Retirer du flux de travail",
   "c49d78ceb311c31c": "Laisser les règles le placer",

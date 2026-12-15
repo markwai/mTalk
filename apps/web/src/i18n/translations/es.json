@@ -24029,6 +24029,7 @@
   "714e97c11019c8c9": "Los nombres coinciden exactamente, incluidas las mayúsculas. Solo cambian los hilos cargados.",
   "646a4efd39b99b5f": "Usa de 1 a 60 caracteres, sin saltos de línea ni / \\ ? # %. Los nombres «-», «ungrouped», «.» y «..» están reservados.",
   "e9fb95c5ad7f2673": "¿Fusionar con este flujo de trabajo? Para deshacerlo, mueve los hilos de vuelta manualmente.",
+  "4347cc3efa11d0e4": "Ambos flujos de trabajo tienen mensajes sin enviar. Envía o borra uno antes de combinarlos.",
   "a3d44916822298d9": "No se pudo mover el resumen guardado. Reintenta para terminar de cambiar el nombre.",
   "36dd4b095721280a": "Quitar del flujo de trabajo",
   "c49d78ceb311c31c": "Dejar que las reglas lo ubiquen",

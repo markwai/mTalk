@@ -287,6 +287,49 @@ describe("mobile workstream logic", () => {
     appAtomRegistry.set(composerDraftsAtom, {});
   });
 
+  it("moves an unresolved send with its draft, but never merges two unsent messages", async () => {
+    const rename = useWorkstreamRename();
+    const drafts = () => appAtomRegistry.get(workstreamComposerDraftsAtom);
+    const presentations = mockPresentationsAtom.current as Atom.Writable<unknown, unknown>;
+    appAtomRegistry.set(presentations, new Map([[ENV_A, { connection: { phase: "connected" } }]]));
+    const key = (workstreamName: string) =>
+      workstreamPendingSendKey({
+        workstreamName,
+        machine: ENV_A,
+        target: { type: "new" },
+        text: "Start work",
+      });
+    editWorkstreamComposerDraft("Alpha", ENV_A, "Start work");
+    selectWorkstreamComposerTarget("Alpha", ENV_A, workstreamTargetActionId(ENV_A, "new"), []);
+    updateWorkstreamComposerDraft("Alpha", {
+      pendingSend: { key: key("Alpha"), sendId: "lost-response" },
+      error: "offline",
+    });
+    editWorkstreamComposerDraft("Beta", ENV_B, "different");
+    const input = { from: "Alpha", to: "Beta", merge: true, authority: ENV_A };
+    mockRunAtomCommand.mockResolvedValue({ _tag: "Success" });
+    const result = await rename([], input);
+    expect(result).toMatchObject({ draftConflict: true });
+    expect(mockRunAtomCommand).not.toHaveBeenCalled();
+    expect(drafts().Alpha?.text).toBe("Start work");
+    expect(drafts().Beta?.text).toBe("different");
+    editWorkstreamComposerDraft("Beta", ENV_B, "");
+    expect((await rename([], input)).recordError).toBe(false);
+    expect(mockRunAtomCommand).toHaveBeenCalled();
+    expect(drafts().Alpha).toBeUndefined();
+    expect(drafts().Beta).toMatchObject({
+      text: "Start work",
+      textMachine: ENV_A,
+      target: { type: "new" },
+      pendingSend: { key: key("Beta"), sendId: "lost-response" },
+      error: "offline",
+    });
+    editWorkstreamComposerDraft("Beta", ENV_A, "edited since sending");
+    await rename([], { from: "Beta", to: "Gamma", merge: false });
+    expect(drafts().Gamma?.text).toBe("edited since sending");
+    expect(drafts().Gamma?.pendingSend).toEqual({ key: key("Gamma"), sendId: "lost-response" });
+  });
+
   it("merges receipts newest-first, deduplicates by sendId, and preserves reference when unchanged", () => {
     const r1 = makeReceipt({ sendId: "s1", createdAt: "2026-12-10T10:00:00.000Z" });
     const r2 = makeReceipt({ sendId: "s2", createdAt: "2026-12-10T10:05:00.000Z" });

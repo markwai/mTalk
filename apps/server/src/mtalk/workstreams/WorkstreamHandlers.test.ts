@@ -102,6 +102,7 @@ const fixture = Effect.gen(function* () {
   let modeRefusal: string | undefined;
   const launches: Launch.ThreadLaunchInput[] = [];
   const accepted = new Set<CommandId>();
+  const rejected = new Map<CommandId, string>();
   let target = "member";
   let failReceipt = false;
   let loseDispatchResponse = false;
@@ -173,6 +174,15 @@ const fixture = Effect.gen(function* () {
         commandType: command.type,
         cause: modeRefusal,
       });
+    if (command.type === "message.dispatch" && command.text === "/goal pause") {
+      const cause = "There is no active goal to pause.";
+      rejected.set(command.commandId, cause);
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause,
+      });
+    }
     accepted.add(command.commandId);
     commands.push(command);
     if (command.type === "message.dispatch" && loseDispatchResponse)
@@ -252,7 +262,21 @@ const fixture = Effect.gen(function* () {
             },
           ],
         } as never),
-      hasReceipt: (id) => Effect.sync(() => accepted.has(id)),
+      hasReceipt: (id) => Effect.sync(() => accepted.has(id) || rejected.has(id)),
+      getCommandReceipt: (id: CommandId) =>
+        Effect.sync(() =>
+          accepted.has(id) || rejected.has(id)
+            ? Option.some({
+                commandId: id,
+                threadId: member,
+                commandType: "message.dispatch",
+                acceptedAt: DateTime.makeUnsafe(0),
+                resultSequence: 0,
+                status: rejected.has(id) ? ("rejected" as const) : ("accepted" as const),
+                error: rejected.get(id) ?? null,
+              })
+            : Option.none(),
+        ),
       dispatch,
     }),
     Layer.mock(Launch.ThreadLaunchService)({
@@ -958,6 +982,36 @@ it.effect("Auto preserves a supervised member and a guarded refusal cannot chang
     ).toMatchObject({ status: "refused", why: "That thread is settled." });
     expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
     expect(f.commands.map((c) => c.type)).toEqual(["message.dispatch"]);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a durable rejection restores member permissions and cannot replay as delivery", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "approval-required" });
+    const request: WorkstreamSend = {
+      ...input,
+      runtimeMode: "full-access",
+      message: { text: "/goal pause", attachments: [] },
+    };
+    // The command decision survives even if the workstream receipt cannot be saved.
+    f.failReceipt(true);
+    yield* f.send(request).pipe(Effect.flip);
+    const afterFailure = f.shells.get(member)?.runtimeMode;
+    f.failReceipt(false);
+    const result = yield* f.send(request);
+    expect({ afterFailure, status: result.status }).toEqual({
+      afterFailure: "approval-required",
+      status: "refused",
+    });
+    expect(result.why).toBe("There is no active goal to pause.");
+    expect(f.db.receipt(request.sendId)).toEqual(result);
+    expect(f.commands.map((c) => c.type)).toEqual([
+      "thread.runtime-mode.set",
+      "thread.runtime-mode.set",
+    ]);
+    expect((yield* f.send({ ...request, sendId: "again" })).status).toBe("refused");
+    expect(f.shells.get(member)?.runtimeMode).toBe("approval-required");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
