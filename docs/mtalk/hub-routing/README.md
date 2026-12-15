@@ -48,9 +48,11 @@ records each reservation, including the default three patterns, using a fingerpr
 login and resolved credential file path. A change to the login, file or list ends the claim.
 A manual list matching the default patterns alone never grants ownership.
 
-Older installations stored only a hub marker. On the first successful listing at that marker's
-original URL, an unpaused marker recognizes the exact old three-pattern list and records
-the matching files. An older marker cannot follow a host change by itself. If two listeners
+Older installations stored only a hub marker. At the original URL, an unpaused marker
+recognizes the old three-pattern list on the first listing with file-backed Claude logins.
+mTalk retries an empty listing and defers unreadable files until it can check them. A login
+omitted from a nonempty listing has no older file record to recover. Check any such login
+manually. An older marker cannot follow a host change by itself. If two listeners
 share a port, an old `localhost` URL cannot tell us which one it reached before the upgrade.
 Check the reservations on both hubs before changing that address.
 

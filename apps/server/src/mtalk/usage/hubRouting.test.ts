@@ -1108,6 +1108,7 @@ it.effect(
 
       let apiCalls = 0;
       let localOnline = true;
+      let loading = false;
       const patches: Array<{ name: string; excluded_models?: readonly string[] | null }> = [];
       const authState = { mark: { priority: 100 }, dev: { priority: 90 } };
 
@@ -1124,6 +1125,7 @@ it.effect(
               }),
             );
           if (url.pathname.endsWith("/auth-files") && request.method === "GET") {
+            if (loading) return respond({ files: [] });
             const activeMarkPath =
               url.port === "8319" || url.pathname.startsWith("/second/") ? mark8319Path : markPath;
             return respond({
@@ -1308,6 +1310,12 @@ it.effect(
         const installed = JSON.parse(NodeFS.readFileSync(ownersPath, "utf8"));
         delete installed.hubs["8318"].exclusions;
         NodeFS.writeFileSync(ownersPath, JSON.stringify(installed));
+        loading = true;
+        yield* routing.runFullPass();
+        loading = false;
+        NodeFS.renameSync(markPath, mark8319Path + ".bak");
+        yield* routing.runFullPass();
+        NodeFS.renameSync(mark8319Path + ".bak", markPath);
         yield* routing.runFullPass();
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
 
