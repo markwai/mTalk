@@ -196,8 +196,10 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
   const stopping = new Map<string, Deferred.Deferred<void>>();
   const releasedOwners = new Map<string, Set<ThreadId>>();
   const sweeping = yield* Semaphore.make(1);
-  const update = (id: string, row?: Row) =>
+  let generation = 0;
+  const update = (id: string, row?: Row, openGeneration = generation) =>
     Effect.suspend(() => {
+      if (openGeneration !== generation) return Effect.void;
       const prior = rows.get(id);
       if (prior?.bootId !== row?.bootId) {
         peers.delete(id);
@@ -262,6 +264,7 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
   const boot = Effect.fn("SimulatorCleanup.boot")(function* (
     ready: DeviceReadiness,
     device: DeviceSummary,
+    openGeneration: number,
   ) {
     if (
       !host ||
@@ -276,15 +279,22 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
     });
     if (result.code !== 0) return false;
     const info = yield* host.inspect(ready, device.id);
-    if (info?.bootId)
-      yield* update(device.id.toUpperCase(), {
-        deviceId: device.id,
-        name: device.name,
-        bootId: info.bootId,
-        keepRunning: false,
-        idleSince: null,
-        stopAt: null,
-      });
+    if (info?.bootId) {
+      const settings = yield* options.settings.pipe(Effect.orElseSucceed(() => null));
+      if (settings?.enableDeviceSupport && settings.enableAgentDeviceAccess)
+        yield* update(
+          device.id.toUpperCase(),
+          {
+            deviceId: device.id,
+            name: device.name,
+            bootId: info.bootId,
+            keepRunning: false,
+            idleSince: null,
+            stopAt: null,
+          },
+          openGeneration,
+        );
+    }
     yield* ready.devices.attach(device);
     return true;
   });
@@ -335,15 +345,14 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         }
         if (row.keepRunning || peers.get(id)?.size || info.busy) return null;
         if ((reconnectUntil.get(id) ?? 0) > (yield* Clock.currentTimeMillis)) return null;
-        const allowed = claims.slice(released.length);
-        if (
-          daemon.some(
-            (s) =>
-              !s.deviceId ||
-              (s.deviceId.toUpperCase() === id && !allowed.some((claim) => claim.name === s.name)),
-          )
-        )
-          return null;
+        // Daemon close is keyed only by name. A claim on another device is unsafe to release.
+        for (const session of daemon) {
+          if (!session.deviceId) return null;
+          const claimIndex = claims.findIndex((claim) => claim.name === session.name);
+          if (session.deviceId.toUpperCase() === id) {
+            if (claimIndex < released.length) return null;
+          } else if (claimIndex !== -1) return null;
+        }
         for (const owner of owners) if (!(yield* host.threadIdle(owner, since))) return null;
         const current = localSessions(yield* options.state);
         const fresh = yield* options.settings;
@@ -461,6 +470,9 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
     if (input.action === "allow") yield* sweeping.withPermit(check(next, false));
   });
   return {
+    get generation() {
+      return generation;
+    },
     boot,
     peer,
     retainOwner: (claim: DeviceSession) =>
@@ -485,6 +497,8 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
     forget: (id: string) => update(id.toUpperCase()),
     clear: () =>
       Effect.suspend(() => {
+        generation++;
+        if (!rows.size) return Effect.void;
         rows.clear();
         releasedOwners.clear();
         peers.clear();

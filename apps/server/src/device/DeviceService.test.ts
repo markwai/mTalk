@@ -13,11 +13,13 @@ import {
   ThreadId,
   type DeviceSummary,
   type ServerSettings as Settings,
+  type ServerSettingsPatch,
   type SshDeviceHostConfig,
 } from "@t3tools/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NetService from "@t3tools/shared/Net";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -176,6 +178,11 @@ const fixture = Effect.fn("fixture")(function* (
   } = {},
 ) {
   const settings = yield* Ref.make(DEFAULT_SERVER_SETTINGS);
+  const changes = yield* PubSub.unbounded<Settings>();
+  const updateSettings = (patch: ServerSettingsPatch) =>
+    Ref.updateAndGet(settings, (current) => applyServerSettingsPatch(current, patch)).pipe(
+      Effect.tap((value) => PubSub.publish(changes, value)),
+    );
   const starts: string[] = [];
   const agentStarts: string[] = [];
   const agentStops: string[] = [];
@@ -311,7 +318,8 @@ const fixture = Effect.fn("fixture")(function* (
   );
   const run = (command: string, args: ReadonlyArray<string>) =>
     command === "/usr/bin/xcrun" && options.cleanup
-      ? Effect.sync(() => {
+      ? Effect.gen(function* () {
+          yield* onBoot;
           const code = options.processStatus?.(command) ?? 0;
           if (code) return { code, stdout: "", stderr: "already booted" };
           const index = devices.findIndex((d) => d.id === args[2]);
@@ -462,17 +470,11 @@ const fixture = Effect.fn("fixture")(function* (
         start: Effect.void,
         ready: Effect.void,
         getSettings: Ref.get(settings),
-        updateSettings: (patch) =>
-          Ref.updateAndGet(settings, (current) => ({
-            ...current,
-            enableDeviceSupport: patch.enableDeviceSupport ?? current.enableDeviceSupport,
-            enableAgentDeviceAccess:
-              patch.enableAgentDeviceAccess ?? current.enableAgentDeviceAccess,
-            deviceOnboardingCompleted:
-              patch.deviceOnboardingCompleted ?? current.deviceOnboardingCompleted,
-          })),
-        streamChanges: Stream.empty,
-        subscribeChanges: Effect.succeed(Stream.empty),
+        updateSettings,
+        streamChanges: Stream.fromPubSub(changes),
+        subscribeChanges: PubSub.subscribe(changes).pipe(
+          Effect.map((subscription) => Stream.fromSubscription(subscription)),
+        ),
       }),
     ),
   );
@@ -488,6 +490,7 @@ const fixture = Effect.fn("fixture")(function* (
     agentStops,
     requests,
     settings,
+    updateSettings,
     closedSessions,
     connection,
     devices,
@@ -510,6 +513,7 @@ describe("idle simulator cleanup", () => {
     options: {
       booted?: boolean;
       manual?: boolean;
+      deferredBoot?: Effect.Effect<void>;
       simctlFailed?: boolean;
       hubError?: string;
       onClose?: Effect.Effect<"ok">;
@@ -527,9 +531,10 @@ describe("idle simulator cleanup", () => {
       onPressure: Effect.void,
       pid: 123,
       active: new Set<ThreadId>(),
-      sessions: new Array<{ name: string; device_udid: string }>(),
+      sessions: new Array<{ name: string; device_udid?: string }>(),
     };
-    const f = yield* fixture(Effect.void, options.hubError, false, undefined, false, undefined, {
+    const { deferredBoot } = options;
+    const f = yield* fixture(deferredBoot, options.hubError, false, undefined, false, undefined, {
       cleanup: {
         pressure: Effect.suspend(() => host.onPressure.pipe(Effect.map(() => host.level))),
         threadIdle:
@@ -567,11 +572,13 @@ describe("idle simulator cleanup", () => {
     });
     const { service, requests, settings } = f;
     yield* service.configure({ enabled: true, agentAccessEnabled: true });
-    yield* service.open(input, { agentClaim: !options.manual });
+    if (!deferredBoot) yield* service.open(input, { agentClaim: !options.manual });
     return {
       host,
       service,
       devices: f.devices,
+      updateSettings: f.updateSettings,
+      closedSessions: f.closedSessions,
       requests,
       sweep: service.sweepSimulators,
       row: service.state.pipe(Effect.map((s) => s.simulatorCleanup?.[0])),
@@ -1067,6 +1074,74 @@ describe("idle simulator cleanup", () => {
         expect(yield* f.row).toBeUndefined();
         expect((yield* f.service.state).sessions).toHaveLength(0);
       }),
+  );
+
+  it.effect("never closes a claim name that the daemon reports on another device", () =>
+    Effect.gen(function* () {
+      const f = yield* setup();
+      yield* f.configure(15);
+      f.host.level = 4;
+      const name = yield* agentDeviceSession(threadId, LOCAL_DEVICE_HOST_ID, deviceId).pipe(
+        Effect.provide(NodeCrypto.layerDigest),
+      );
+      const other = "22222222-2222-2222-2222-222222222222";
+      f.host.sessions.push({ name, device_udid: other });
+      yield* f.sweep;
+      expect(f.closedSessions).toEqual([]);
+      expect(f.stopped()).toBe(false);
+      f.host.sessions[0] = { name: "unrelated" };
+      yield* f.sweep;
+      expect(f.closedSessions).toEqual([]);
+      expect(f.stopped()).toBe(false);
+      f.host.sessions[0] = { name: "unrelated", device_udid: other };
+      yield* f.sweep;
+      expect(f.closedSessions).toHaveLength(1);
+      expect(f.stopped()).toBe(true);
+    }),
+  );
+
+  it.effect.each(["enableDeviceSupport", "enableAgentDeviceAccess"] as const)(
+    "forgets ownership when a direct %s toggle interrupts a settings-triggered sweep",
+    (key) =>
+      Effect.gen(function* () {
+        const f = yield* setup();
+        const entered = yield* Deferred.make<void>();
+        const finish = yield* Deferred.make<void>();
+        f.host.level = 4;
+        f.host.onPressure = Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(finish)),
+        );
+        yield* f.updateSettings({ simulatorIdleMinutes: 15, simulatorMemoryPressure: true });
+        yield* Deferred.await(entered);
+        const updates = yield* f.service.subscribe;
+        yield* f.updateSettings({ [key]: false });
+        yield* f.updateSettings({ [key]: true });
+        expect((yield* PubSub.take(updates)).simulatorCleanup).toEqual([]);
+        yield* Deferred.succeed(finish, undefined);
+        yield* f.sweep;
+        expect(yield* f.row).toBeUndefined();
+        expect(f.closedSessions).toEqual([]);
+        expect(f.stopped()).toBe(false);
+      }),
+  );
+
+  it.effect("does not reclaim a boot that completes after device access was revoked", () =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const finish = yield* Deferred.make<void>();
+      const f = yield* setup({
+        deferredBoot: Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(finish)),
+        ),
+      });
+      const opening = yield* Effect.forkChild(f.service.open(input, { agentClaim: true }));
+      yield* Deferred.await(entered);
+      yield* f.service.configure({ agentAccessEnabled: false });
+      yield* f.service.configure({ agentAccessEnabled: true });
+      yield* Deferred.succeed(finish, undefined);
+      yield* Fiber.join(opening);
+      expect(yield* f.row).toBeUndefined();
+    }),
   );
 
   it.effect("adjusts an active deadline from the original idle time", () =>

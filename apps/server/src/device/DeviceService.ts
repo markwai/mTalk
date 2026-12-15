@@ -1082,19 +1082,20 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     agentDeviceSession(session.threadId, session.hostId, session.deviceId).pipe(
       Effect.provideService(Digest.Digest, digest),
     );
+  const simulatorSettings = settings.getSettings.pipe(
+    Effect.mapError(
+      (cause) =>
+        new DeviceOperationError({
+          operation: "simulator cleanup",
+          reason: "settings_failed",
+          cause,
+        }),
+    ),
+  );
   const simulator = yield* makeSimulatorCleanup({
     host: cleanup,
     current: currentReadiness(LOCAL_DEVICE_HOST_ID),
-    settings: settings.getSettings.pipe(
-      Effect.mapError(
-        (cause) =>
-          new DeviceOperationError({
-            operation: "simulator cleanup",
-            reason: "settings_failed",
-            cause,
-          }),
-      ),
-    ),
+    settings: simulatorSettings,
     state: SynchronizedRef.get(stateRef).pipe(Effect.map(({ state }) => state)),
     publish: (simulatorCleanup) =>
       publish((state) => ({ ...state, simulatorCleanup })).pipe(Effect.asVoid),
@@ -1123,8 +1124,26 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     }),
   });
 
+  if (cleanup) {
+    const changes = yield* settings.subscribeChanges;
+    let previous = yield* simulatorSettings;
+    yield* changes.pipe(
+      Stream.runForEach((value) => {
+        const changed =
+          previous.simulatorIdleMinutes !== value.simulatorIdleMinutes ||
+          previous.simulatorMemoryPressure !== value.simulatorMemoryPressure;
+        previous = value;
+        if (!value.enableDeviceSupport || !value.enableAgentDeviceAccess) return simulator.clear();
+        // A slow probe must not delay revocation behind a settings-triggered sweep.
+        return changed ? Effect.forkChild(simulator.sweep).pipe(Effect.asVoid) : Effect.void;
+      }),
+      Effect.forkScoped,
+    );
+  }
+
   const open: DeviceService["Service"]["open"] = Effect.fn("DeviceService.open")(
     function* (input, context) {
+      const generation = simulator.generation;
       const host = yield* resolveHost(input.hostId);
       return yield* Effect.scoped(
         Effect.gen(function* () {
@@ -1192,7 +1211,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
             const bootedId = yield* (
               context?.agentClaim
                 ? simulator
-                    .boot(ready, bootDevice)
+                    .boot(ready, bootDevice, generation)
                     .pipe(
                       Effect.flatMap((owned) =>
                         owned
@@ -2157,18 +2176,6 @@ const makeService = Effect.fn("DeviceService.make")(function* (cleanup?: Cleanup
     cleanup,
   );
   if (cleanup) {
-    const changes = yield* settings.subscribeChanges;
-    let previous = yield* settings.getSettings;
-    yield* changes.pipe(
-      Stream.runForEach((value) => {
-        const changed =
-          previous.simulatorIdleMinutes !== value.simulatorIdleMinutes ||
-          previous.simulatorMemoryPressure !== value.simulatorMemoryPressure;
-        previous = value;
-        return changed ? service.sweepSimulators : Effect.void;
-      }),
-      Effect.forkIn(scope),
-    );
     yield* service.sweepSimulators.pipe(
       Effect.delay("15 seconds"),
       Effect.forever,
