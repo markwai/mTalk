@@ -209,10 +209,11 @@ const make = Effect.gen(function* () {
     proposed: MtalkConfigDiff,
     tier: "tier1" | "tier2",
     caller: ConfigCaller,
-    revertsChangeId?: string,
+    { pendingId, revertsChangeId }: { pendingId?: string; revertsChangeId?: string } = {},
   ) {
     const actor = caller.actor;
     const prepared = isUsageChange(proposed) ? yield* usage.prepare(proposed, caller) : null;
+    if (pendingId !== undefined) yield* attempt(() => db.consume(pendingId));
     const diff = prepared?.diff ?? proposed;
     const change: MtalkConfigChange = {
       changeId: yield* random.uuidV4(),
@@ -361,21 +362,22 @@ const make = Effect.gen(function* () {
             code: "forbidden",
             message: "Approve this source in Settings or from its original full-access thread.",
           });
-        yield* attempt(() => db.consume(pending.pendingId));
-        return yield* apply(pending.diff, "tier2", caller);
+      } else {
+        const current = yield* backend.read(pending.diff.scope);
+        if (
+          !same(
+            pending.diff.path ? at(current, pending.diff.path) : current,
+            pending.diff.before,
+          ) ||
+          hasPath(current, pending.diff.path) !== pending.diff.beforeExists
+        )
+          return yield* new MtalkConfigError({
+            code: "conflict",
+            message: "Config changed after the preview. Request a fresh diff.",
+          });
+        yield* backend.validate(pending.diff.scope, pending.diff.path, pending.diff.after);
       }
-      const current = yield* backend.read(pending.diff.scope);
-      if (
-        !same(pending.diff.path ? at(current, pending.diff.path) : current, pending.diff.before) ||
-        hasPath(current, pending.diff.path) !== pending.diff.beforeExists
-      )
-        return yield* new MtalkConfigError({
-          code: "conflict",
-          message: "Config changed after the preview. Request a fresh diff.",
-        });
-      yield* backend.validate(pending.diff.scope, pending.diff.path, pending.diff.after);
-      yield* attempt(() => db.consume(pending.pendingId));
-      return yield* apply(pending.diff, "tier2", caller);
+      return yield* apply(pending.diff, "tier2", caller, { pendingId: pending.pendingId });
     },
     (effect) => mutex.withPermits(1)(effect),
   );
@@ -451,7 +453,7 @@ const make = Effect.gen(function* () {
         },
         change.tier === "tier2" ? "tier2" : "tier1",
         caller,
-        change.changeId,
+        { revertsChangeId: change.changeId },
       );
       return result;
     },

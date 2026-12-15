@@ -14,6 +14,8 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { HttpRouter } from "effect/http";
@@ -204,7 +206,12 @@ const liveFullAccessThreadId = ThreadId.make("thread-live-app-test");
 const liveFullAccessProvider = ProviderInstanceId.make("claudeAgent");
 const liveMcpLayer = McpHttp.toolkitRegistration(AppMcp.AppToolkit, AppMcp.handlersLayer).pipe(
   Layer.provideMerge(McpHttp.layerInProcessMcpServer),
-  Layer.provide(Layer.mock(SecretRequests.SecretRequests)({ check: () => Effect.void })),
+  Layer.provide(
+    Layer.mock(SecretRequests.SecretRequests)({
+      check: () => Effect.void,
+      consume: () => Effect.succeed("fixture-usage-value"),
+    }),
+  ),
   Layer.provide(appTestLayer),
   Layer.provide(
     Layer.mock(Threads.ThreadManagementService)({
@@ -284,6 +291,35 @@ it.effect(
       });
       expect(denied.isError).toBe(true);
       expect(JSON.stringify(denied.content)).toContain("Recent changes");
+      const sessions = yield* McpProviderSessions.McpProviderSessions;
+      yield* sessions.showsApprovalRequests(liveFullAccessProvider);
+      const approve = (recordOwnerAnswer: boolean) =>
+        server
+          .callTool({
+            name: "mtalk_config_update",
+            arguments: { action: "confirm", pendingId: usage.pending.pendingId },
+          })
+          .pipe(
+            Effect.provideService(McpSchema.McpServerClient, {
+              ...mcpClient,
+              clientCapabilities: new McpSchema.ClientCapabilities({ elicitation: {} }),
+              getClient: Effect.succeed({
+                elicit: ({ message }: { message: string }) =>
+                  Effect.gen(function* () {
+                    expect(message).toContain("https://hub.test");
+                    expect(message).not.toContain(secretRef);
+                    if (recordOwnerAnswer)
+                      yield* sessions.answerApprovalRequests(liveFullAccessThreadId, message, true);
+                    return { action: "accept", content: {} };
+                  }),
+              }) as unknown as typeof mcpClient.getClient,
+            }),
+          );
+      expect((yield* approve(false)).isError).toBe(true);
+      const accepted = yield* approve(true);
+      expect(accepted.isError).not.toBe(true);
+      expect(JSON.stringify(accepted.content)).not.toContain("fixture-usage-value");
+      expect((yield* approve(true)).isError).toBe(true);
       // Client has no elicitation capability, so ClientInput.askApproval returns "unavailable".
       const confirm = yield* server.callTool({
         name: "mtalk_config_update",
@@ -309,7 +345,12 @@ it.effect(
         changesAfter.content[0]?.type === "text" ? changesAfter.content[0].text : "",
       ).toContain(parsedStage.pending.pendingId);
     }).pipe(
-      Effect.provide(liveMcpLayer),
+      Effect.provide(
+        liveMcpLayer.pipe(
+          Layer.provideMerge(McpProviderSessions.layer),
+          Layer.provideMerge(NodeCrypto.layer),
+        ),
+      ),
       Effect.provideService(Invocation.McpInvocationContext, liveFullAccessScope),
       Effect.provideService(McpSchema.McpServerClient, mcpClient),
     ),

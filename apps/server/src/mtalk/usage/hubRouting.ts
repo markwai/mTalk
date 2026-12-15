@@ -292,16 +292,40 @@ function readOwnersFile(filePath: string): HubRoutingOwnersFile {
   return { version: 1, updatedAt: EPOCH_ISO, hubs: {} };
 }
 
-function writeOwnersFile(filePath: string, data: HubRoutingOwnersFile): boolean {
+function stageOwnersFile(filePath: string, data: HubRoutingOwnersFile, flush = false) {
   try {
+    if (NodeFS.existsSync(filePath) && !NodeFS.statSync(filePath).isFile()) return;
     NodeFS.mkdirSync(NodePath.dirname(filePath), { recursive: true });
     const tmp = `${filePath}.${process.pid}.tmp`;
-    NodeFS.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
-    NodeFS.renameSync(tmp, filePath);
-    return true;
+    NodeFS.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600, flush });
+    return (publish: boolean) => {
+      try {
+        if (publish) NodeFS.renameSync(tmp, filePath);
+        else NodeFS.rmSync(tmp, { force: true });
+        return true;
+      } catch {
+        return false;
+      }
+    };
   } catch {
-    return false;
+    return;
   }
+}
+
+function writeOwnersFile(filePath: string, data: HubRoutingOwnersFile) {
+  stageOwnersFile(filePath, data)?.(true);
+}
+
+function ownedRecords(
+  previous: HubRoutingOwnersFile["hubs"][string] | undefined,
+  sourceId: string,
+  url: string,
+) {
+  if (previous?.sourceId !== sourceId || !Array.isArray(previous.exclusions)) return;
+  const target = normalizedLoopbackEndpoint(url);
+  return target && normalizedLoopbackEndpoint(previous.url)?.endpoint === target.endpoint
+    ? previous.exclusions
+    : undefined;
 }
 
 function settingsRoutingSignature(settings: ServerSettings | null): string {
@@ -443,11 +467,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     if (entry === null) {
       delete hubs[key];
     } else {
-      const previous = hubs[key];
-      const retained =
-        previous?.sourceId === entry.sourceId && previous.url === entry.url
-          ? previous.exclusions
-          : undefined;
+      const retained = ownedRecords(hubs[key], entry.sourceId, entry.url);
       hubs[key] = { ...entry, updatedAt: nowIso, ...(retained ? { exclusions: retained } : {}) };
     }
     writeOwnersFile(ownersPath, { version: 1, updatedAt: nowIso, hubs });
@@ -456,38 +476,39 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   // Never claim an arbitrary custom list merely because it matches a new rule.
   const exclusionOwner = (sourceId: UsageLimitSourceId, url: string) => {
     const port = normalizedLoopbackEndpoint(url)?.port;
-    const load = () => {
-      if (!ownersPath || !port) return [];
-      const entry = readOwnersFile(ownersPath).hubs[String(port)];
-      return entry?.sourceId === sourceId && entry.url === url && Array.isArray(entry.exclusions)
-        ? entry.exclusions
-        : [];
-    };
-    const records = load();
+    const records =
+      ownersPath && port
+        ? ownedRecords(readOwnersFile(ownersPath).hubs[String(port)], sourceId, url)
+        : undefined;
     return {
       owns: (id: string, models: readonly string[] | undefined) =>
-        records.some((entry) => entry?.id === id && sameExclusions(models, entry.models)),
-      remember: (id: string, models: readonly string[] | null, now: string) => {
+        records?.some((entry) => entry?.id === id && sameExclusions(models, entry.models)) ?? false,
+      stage: (id: string, models: readonly string[] | null, now: string) => {
         if (!port || !ownersPath || devServerBlocked) return;
         const current = readOwnersFile(ownersPath);
         const old = current.hubs[String(port)];
-        const next = load().filter((entry) => entry?.id !== id);
-        if (models && !isNotFableExclusions(models)) next.push({ id, models });
-        if (!next.length && !old?.exclusions?.length) return;
-        return writeOwnersFile(ownersPath, {
-          version: 1,
-          updatedAt: now,
-          hubs: {
-            ...current.hubs,
-            [String(port)]: {
-              sourceId,
-              url,
-              paused: old?.paused ?? false,
-              updatedAt: now,
-              exclusions: next,
+        const previous = ownedRecords(old, sourceId, url) ?? [];
+        const next = previous.filter((entry) => entry?.id !== id);
+        if (models) next.push({ id, models });
+        else if (next.length === previous.length) return;
+        return stageOwnersFile(
+          ownersPath,
+          {
+            version: 1,
+            updatedAt: now,
+            hubs: {
+              ...current.hubs,
+              [String(port)]: {
+                sourceId,
+                url,
+                paused: old?.paused ?? false,
+                updatedAt: now,
+                exclusions: next,
+              },
             },
           },
-        });
+          models !== null,
+        );
       },
     };
   };
@@ -679,7 +700,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             .pipe(Effect.result);
           if (res._tag === "Success") {
             releasedIds.add(entry.id);
-            owner.remember(entry.id, null, DateTime.formatIso(yield* DateTime.now));
+            owner.stage(entry.id, null, DateTime.formatIso(yield* DateTime.now))?.(true);
           } else {
             remainingKept.add(entry.id);
             releaseError = res.failure.detail;
@@ -881,23 +902,19 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
         >();
 
-        // A custom keep needs a durable ownership record to be reversible on the next pass.
-        const canRecordCustom =
-          !plan.writes.some(
-            (write) => write.excludedModels && !isNotFableExclusions(write.excludedModels),
-          ) ||
-          (ownersPath && writeOwnersFile(ownersPath, readOwnersFile(ownersPath)));
         for (const write of plan.writes) {
-          if (
-            !canRecordCustom &&
-            write.excludedModels &&
-            !isNotFableExclusions(write.excludedModels)
-          ) {
+          // Flush the new marker before PATCH, but publish it only after the hub acknowledges it.
+          const custom = write.excludedModels && !isNotFableExclusions(write.excludedModels);
+          const finish =
+            write.excludedModels !== undefined
+              ? owner.stage(write.id, custom ? write.excludedModels : null, input.nowIso)
+              : undefined;
+          if (custom && !finish) {
             writeError =
               "Cannot save ownership for custom exclusions. Check the local state directory.";
             continue;
           }
-          const res = yield* options.api
+          const patch = options.api
             .setAccountFields(hub, write.name, {
               ...(write.priority !== undefined ? { priority: write.priority } : {}),
               ...(write.excludedModels !== undefined
@@ -905,6 +922,18 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                 : {}),
             })
             .pipe(Effect.result);
+          const res = yield* finish
+            ? patch.pipe(
+                Effect.tap((result) =>
+                  Effect.sync(() => {
+                    if (!finish(result._tag === "Success") && result._tag === "Success")
+                      writeError =
+                        "Exclusions changed but ownership could not be saved. Check this account on the hub.";
+                  }),
+                ),
+                Effect.uninterruptible,
+              )
+            : patch;
           if (res._tag === "Success") {
             const nextPriority = write.priority ?? confirmedPriority.get(write.id);
             const nextKept =
@@ -914,9 +943,6 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             if (write.priority !== undefined) confirmedPriority.set(write.id, write.priority);
             if (write.excludedModels !== undefined) {
               exclusionsMutated = true;
-              if (owner.remember(write.id, write.excludedModels, input.nowIso) === false)
-                writeError =
-                  "Exclusions changed but ownership could not be saved. Check this account on the hub.";
               confirmedKept.set(write.id, write.excludedModels !== null);
             }
             localPatch.set(write.id, {
@@ -1312,7 +1338,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                 if (res._tag === "Success") {
                   releasedIds.add(entry.id);
                   releasedAny = true;
-                  owner.remember(entry.id, null, DateTime.formatIso(yield* DateTime.now));
+                  owner.stage(entry.id, null, DateTime.formatIso(yield* DateTime.now))?.(true);
                 }
               }
               if (releasedIds.size > 0) {

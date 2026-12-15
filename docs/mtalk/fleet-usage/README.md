@@ -49,15 +49,22 @@ Treat visibility as a display preference separate from permission to read data.
 In **Usage → Limits → Thread cards**, choose Machines and Usage limits independently.
 Hide individual Macs or accounts, pin accounts within a provider and pin providers above
 others. Turn a switch back on to restore the row. The full Limits page stays available.
-Refresh from a populated thread card or from Limits. Sign in on the selected Mac if readings
+Refresh from a thread card or from Limits, even before the first reading. Sign in on the selected Mac if readings
 are missing. Some providers show limits only on their own site. HTTP quotas are display-only.
 
 Open **Usage → Limits → Usage sources** on web or desktop, or **Settings → Providers →
 Usage sources** on mobile. Check the Mac name. **Find hubs** checks loopback ports 8318 and 8317. **Look** checks just the supplied port. Detection verifies the hub challenge and listener
-owner before testing standard key files, and requires a separate Add. To choose a different key
+owner before testing standard key files, and requires a separate Add. If a known hub does
+not appear, check that the file belongs to the user running mTalk and has mode `0600`.
+The standard paths are `~/.config/cliproxyapi/claude-management-key`,
+`~/.config/cliproxyapi/management-key`, `/opt/homebrew/etc/cliproxyapi-management-key` and
+`/usr/local/etc/cliproxyapi-management-key`. To choose a different key
 or address, add a hub or HTTP source manually. Use a unique URL without userinfo, query or
-fragment. Credentials require HTTPS or loopback. Choose a label, save, then **Test**. Testing
-a disabled source reads it once without publishing data or enabling it. Disable keeps the
+fragment. New credentials require HTTPS or loopback. A legacy HTTP connection on the LAN can
+keep its saved key for label and enabled edits. Switch it to HTTPS before rotating the key.
+Use a unique random token. mTalk discards responses containing the token, including a match in
+a label or path. Choose a label, save, then **Test**. Testing a disabled source reads it once
+without publishing data or enabling it. Disable keeps the
 configuration, Enable resumes polling, and Remove deletes the entry. Removing a file-backed
 entry leaves the external file alone.
 
@@ -185,6 +192,7 @@ The list lives in the selected usage host's `settings.json`, through the existin
 config tools. Reading fallback still uses that host's preference. With no usage host selected, one enabled Mac
 saves its order locally. With several enabled Macs, choose a host to save order. Card preferences
 use the first enabled Mac by stable ID until a host is selected. The editor names that Mac.
+Selecting another host switches to the preferences already saved there.
 Offline hosts keep their last known preference and cannot be edited until reconnected.
 
 Entries are `{ provider, match, value }`: phase 1 writes `match: "exact"` and the existing merged row

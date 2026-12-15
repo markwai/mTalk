@@ -436,6 +436,25 @@ it.effect(
           ]);
           yield* config.revert(created.change.changeId, owner);
           assert.isUndefined(yield* current);
+
+          // A pre-existing LAN credential can stay at its exact destination for metadata edits.
+          yield* settings.updateSettings({
+            usageLimitSources: {
+              [id]: {
+                ...source,
+                kind: "cliproxy",
+                url: "http://legacy.test",
+                enabled: false,
+                managementKey: "fixture-first-key",
+              },
+            },
+          });
+          const renamed = yield* update("label", "Office");
+          assert.equal((yield* current)?.label, "Office");
+          yield* config.revert(renamed, owner);
+          assert.equal((yield* current)?.label, "Work");
+          assert.equal((yield* current)?.managementKey, "fixture-first-key");
+          checkSafe(yield* config.changes());
         } finally {
           journal.close();
         }

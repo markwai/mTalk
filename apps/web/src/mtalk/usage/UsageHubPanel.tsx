@@ -113,7 +113,7 @@ export function UsageHubPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-medium">
-            <T>Hubs & routing</T>
+            <T>Usage sources</T>
           </h2>
           <p className="text-xs text-muted-foreground">
             {gt`Manage CLIProxyAPI hubs, quota sources, and routing priority on ${{ environment: environmentLabel }}.`}

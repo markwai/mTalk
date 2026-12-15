@@ -191,6 +191,7 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
                 <View key={id} className="flex-row items-center justify-between gap-2">
                   <Text className="min-w-0 flex-1 text-sm text-foreground-muted">
                     {source.label ?? source.url}
+                    {source.enabled ? null : <> · {gt`Off`}</>}
                   </Text>
                   {source.kind === "cliproxy" ? (
                     <HubAccountsButton
@@ -368,7 +369,10 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
               {Object.entries(sources).map(([id, source]) => (
                 <View key={id} className="gap-1">
                   <View className="min-w-0 flex-1">
-                    <Text className="text-sm text-foreground">{source.label ?? source.url}</Text>
+                    <Text className="text-sm text-foreground">
+                      {source.label ?? source.url}
+                      {source.enabled ? null : <> · {gt`Off`}</>}
+                    </Text>
                     {source.label ? (
                       <Text className="text-xs text-foreground-muted">{source.url}</Text>
                     ) : null}

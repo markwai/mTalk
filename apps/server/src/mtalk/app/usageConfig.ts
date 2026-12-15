@@ -140,11 +140,17 @@ export const makeUsageConfig = Effect.gen(function* () {
   });
   const check = Effect.fn("UsageConfig.check")(function* (
     source: UsageLimitSourceConfig,
+    before: UsageLimitSourceConfig | undefined,
     hasRequest = false,
   ) {
     const hasKey = hasRequest || !!source.managementKey;
+    // A label or enabled change may keep a legacy LAN credential on its existing destination.
+    const keep =
+      !hasRequest &&
+      before &&
+      sameSource(source, { ...before, label: source.label, enabled: source.enabled });
     if (
-      !validUsageAddress(source.url, hasKey || !!source.managementKeyFile) ||
+      !validUsageAddress(source.url, (!keep && hasKey) || !!source.managementKeyFile) ||
       (source.managementKeyFile && hasKey) ||
       (source.kind === "cliproxy" && !source.managementKeyFile && !hasKey)
     )
@@ -212,7 +218,7 @@ export const makeUsageConfig = Effect.gen(function* () {
     if (after.managementKeyFile && !caller.canReadFiles) return yield* unavailable();
     if (!field && before?.managementKey && !request && !after.managementKeyFile && proposed !== "")
       return yield* invalid();
-    yield* check(after, !!request);
+    yield* check(after, before, !!request);
     return {
       scope: "serverSettings",
       path: prefix + id,
@@ -236,7 +242,7 @@ export const makeUsageConfig = Effect.gen(function* () {
     if (!sameSource(yield* get(id), before)) return yield* conflict();
     if (record(diff.after).managementKeyFile && !caller.canReadFiles) return yield* unavailable();
     const after = yield* restore(id, diff.after, caller);
-    if (after) yield* check(after);
+    if (after) yield* check(after, before);
     const saved = { ...diff, after: yield* protect(id, after) };
     const write = settings
       .updateSettings({ usageLimitSources: { [id]: after ?? null } }, { id, expected: before })

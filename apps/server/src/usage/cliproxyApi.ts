@@ -269,11 +269,7 @@ const nodeErrorCode = (cause: unknown) => {
 // A misconfigured endpoint can echo Authorization in a label or a provider error.
 export function echoesUsageCredential(response: unknown, key: string) {
   if (!key) return false;
-  const body = JSON.stringify(response);
-  const encoded = JSON.stringify(key);
-  return key.length >= 8
-    ? body.includes(encoded.slice(1, -1))
-    : body.includes(encoded) || body.includes(JSON.stringify("Bearer " + key));
+  return JSON.stringify(response).includes(JSON.stringify(key).slice(1, -1));
 }
 
 // Hub responses can contain credentials; expose only failure kind, HTTP status or Node code.
