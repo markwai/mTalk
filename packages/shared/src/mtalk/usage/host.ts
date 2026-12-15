@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import type { LimitPresentations } from "../../usageLimits.ts";
-import { normalizedUsageHubUrl } from "./sources.ts";
+import { normalizedUsageHubUrl, publicUsageEndpoint } from "./sources.ts";
 
 /** Readings older than this show as stale. */
 export const STALE_READING_MS = 15 * 60_000;
@@ -129,7 +129,7 @@ export function selectUsageHost(
         const matches =
           config.kind === "cliproxy"
             ? normalizedUsageHubUrl(config.url) === normalizedUsageHubUrl(source.endpoint)
-            : !config.managementKey && !config.managementKeyFile && config.url === source.endpoint;
+            : publicUsageEndpoint(config) === source.endpoint;
         if (matches) sources.set(id, source);
       }
     }

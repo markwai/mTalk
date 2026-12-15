@@ -26,7 +26,11 @@ import {
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import { hubModelIds, hubRoutes } from "@t3tools/shared/usageLimits";
 import { makeUsageKeyReader } from "../mtalk/usage/keyFile.ts";
-import { usageHubOriginsMatch, validUsageAddress } from "@t3tools/shared/mtalk/usage/sources";
+import {
+  publicUsageEndpoint,
+  usageHubOriginsMatch,
+  validUsageAddress,
+} from "@t3tools/shared/mtalk/usage/sources";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -289,6 +293,7 @@ export const make = Effect.gen(function* () {
   ) {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const url = URL.parse(config.url);
+    const endpoint = publicUsageEndpoint(config);
     const base = {
       id,
       kind: config.kind,
@@ -296,16 +301,7 @@ export const make = Effect.gen(function* () {
       ...(config.kind === "cliproxy" && url && /^https?:$/.test(url.protocol)
         ? { origin: url.origin, endpoint: hubEndpoint(url) }
         : {}),
-      // A token or query can scope the dataset, and neither may reach clients, so only an
-      // anonymous bare URL names a source that environments share. Its path is kept as is.
-      ...(config.kind === "http" &&
-      url &&
-      /^https?:$/.test(url.protocol) &&
-      !url.search &&
-      !config.managementKeyFile &&
-      config.managementKey === ""
-        ? { endpoint: `${url.origin}${url.pathname}` }
-        : {}),
+      ...(endpoint ? { endpoint } : {}),
       checkedAt,
     } as const;
     const managementKey = yield* readManagementKey(config);

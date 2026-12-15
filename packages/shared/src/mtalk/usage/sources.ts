@@ -48,6 +48,22 @@ export function validUsageAddress(value: string, credentialed: boolean) {
   }
 }
 
+// Only an anonymous URL can identify a shared reading. A token or query can scope the dataset.
+export function publicUsageEndpoint(config: UsageLimitSourceConfig) {
+  if (config.kind !== "http" || config.managementKey !== "" || config.managementKeyFile) return;
+  const url = URL.parse(config.url);
+  if (
+    !url ||
+    !/^https?:$/.test(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    return;
+  return `${url.origin}${url.pathname}`;
+}
+
 export function sameSource(
   a: UsageLimitSourceConfig | undefined,
   b: UsageLimitSourceConfig | undefined,

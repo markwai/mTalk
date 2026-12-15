@@ -109,6 +109,40 @@ it("keeps a matching enabled source while its connected Mac is still loading rea
   expect(read(true, "http://localhost:8318")).toEqual([]);
 });
 
+it("bridges only the same public HTTP endpoint while loading a connected Mac", () => {
+  const all = new Map(fleet());
+  const owner = all.get(host)!;
+  const http = { ...source(), kind: "http" as const, endpoint: "https://quota.test/" };
+  all.set(host, {
+    ...owner,
+    serverConfig: {
+      ...owner.serverConfig!,
+      mtalkFleetUsage: {
+        ...snapshot,
+        machines: [{ ...snapshot.machines[0], sources: [http] }],
+      },
+    },
+  });
+  const read = (url: string, managementKey = "") => {
+    all.set(peer, {
+      entry: { target: { label: "Peer Mac" } },
+      connection: { phase: "connected" },
+      serverConfig: {
+        providers: [],
+        settings: {
+          mtalkUsageOwnAgySignIn: false,
+          usageLimitSources: { [http.id]: { kind: "http", url, enabled: true, managementKey } },
+        },
+      },
+    });
+    return selectUsageHost(all).presentations.get(peer)?.serverConfig?.usageLimitSources;
+  };
+  expect(read("https://QUOTA.test:443")).toEqual([http]);
+  expect(read("https://quota.test/path")).toEqual([]);
+  expect(read("https://quota.test/?scope=other")).toEqual([]);
+  expect(read("https://quota.test/", "private")).toEqual([]);
+});
+
 it("does not restore a removed source or reuse its reading after an endpoint change", () => {
   const all = new Map(fleet());
   const direct = {
