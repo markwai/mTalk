@@ -1,7 +1,11 @@
 import { NewWorkstreamThread } from "./NewThread";
 import { useWorkstreamDrafts } from "./actionState";
 import { gatherIneligibleReason } from "./gather";
-import { readWorkstreamTag, threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
+import {
+  manualSelection,
+  readWorkstreamTag,
+  threadKey,
+} from "@t3tools/client-runtime/mtalk/workstreams";
 import { Checkbox } from "../../components/ui/checkbox";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { commands, useWorkstreamState } from "./state";
@@ -55,27 +59,38 @@ export function OrganizeDialog({
     ids.map((environmentId) => ({ environmentId })),
     AuthOrchestrationOperateScope,
   );
-  const [selectedKeys, setSelectedKeys] = useState(
-    () => new Set(creating ? [] : threads.map(threadKey)),
+  const [selected, setSelected] = useState(
+    () => new Map(creating ? [] : threads.map((t) => [threadKey(t), t] as const)),
   );
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(50);
   const [newThread, setNewThread] = useState(false);
-  const matches = creating
-    ? threads.filter((t) =>
-        `${t.title} ${t.project} ${t.branch ?? ""}`
-          .toLowerCase()
-          .includes(query.trim().toLowerCase()),
+  const reasonFor = (t: WorkstreamThread) =>
+    gatherIneligibleReason(
+      t,
+      data.shells.find((s) => s.environmentId === t.environmentId && s.id === t.threadId),
+    );
+  const selection = creating
+    ? manualSelection(
+        selected,
+        threads,
+        (t) => ids.includes(t.environmentId) && operable.has(t.environmentId) && !reasonFor(t),
+      )
+    : null;
+  const matches = selection
+    ? threads.filter(
+        (t) =>
+          !selection.unavailable.has(threadKey(t)) &&
+          `${t.title} ${t.project} ${t.branch ?? ""}`
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
       )
     : threads;
-  const eligible = threads.filter(
-    (t) =>
-      selectedKeys.has(threadKey(t)) &&
-      !gatherIneligibleReason(
-        t,
-        data.shells.find((s) => s.environmentId === t.environmentId && s.id === t.threadId),
-      ),
-  );
+  const rows = selection
+    ? [...selection.unavailable.values(), ...matches.slice(0, limit)]
+    : matches;
+  const eligible =
+    selection?.moving ?? threads.filter((t) => selected.has(threadKey(t)) && !reasonFor(t));
   const [lead] = useState(() =>
     rename ? data.workstreams.find((w) => w.name === rename)?.lead : null,
   );
@@ -99,11 +114,15 @@ export function OrganizeDialog({
   const [name, setName] = useState(rename ?? suggested ?? "");
   const [merge, setMerge] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<readonly WorkstreamThread[] | null>(null);
+  const [failed, setFailed] = useState<{
+    threads: readonly WorkstreamThread[];
+    total: number;
+  } | null>(null);
   const [retryMerge, setRetryMerge] = useState(false);
   const [retryName, setRetryName] = useState<string | null | undefined>(undefined);
   // `confirm` answers the merge prompt; `retry` repeats the last operation on its failed threads only.
   const apply = async (target: string | null | undefined, confirm = false, retry = false) => {
+    if (selection?.unavailable.size) return;
     target = typeof target === "string" ? target.trim() : target;
     if (typeof target === "string" && !validWorkstreamName(target)) return;
     const merging = renameMerge(
@@ -124,8 +143,8 @@ export function OrganizeDialog({
     setBusy(true);
     const moving = rename
       ? threads
-      : retry && Object.is(target, retryName) && failed?.length
-        ? failed
+      : retry && Object.is(target, retryName) && failed
+        ? failed.threads
         : eligible;
     let missing: readonly Pick<WorkstreamThread, "environmentId" | "threadId" | "tags">[];
     let recordsMoved = true;
@@ -176,34 +195,7 @@ export function OrganizeDialog({
     setBusy(false);
     if (!missing.length && recordsMoved) {
       if (rename && typeof target === "string" && target !== rename) {
-        useWorkstreamDrafts.setState((s) => {
-          const relocate = <A,>(values: Record<string, A>) => {
-            const next = dictionary(values);
-            if (!merging || next[target] === undefined) {
-              const value = next[rename];
-              if (value !== undefined) next[target] = value;
-            }
-            delete next[rename];
-            return next;
-          };
-          return {
-            chat: relocate(s.chat),
-            chatDrafts: relocate(s.chatDrafts),
-            sendTargets: relocate(s.sendTargets),
-            pendingSends: relocate(s.pendingSends),
-            dismissedSends: dictionary<readonly string[]>(relocate(s.dismissedSends), {
-              [target]: [
-                ...new Set([
-                  ...(s.dismissedSends[target] ?? []),
-                  ...(s.dismissedSends[rename] ?? []),
-                ]),
-              ].slice(-100),
-            }),
-            dismissedUpdates: relocate(s.dismissedUpdates),
-            tabs: relocate(s.tabs),
-            panel: relocate(s.panel),
-          };
-        });
+        useWorkstreamDrafts.getState().renameWorkstream(rename, target, merging);
       }
       if (rename && typeof target === "string") void go(target);
       if (typeof target === "string") moved?.(target);
@@ -211,9 +203,14 @@ export function OrganizeDialog({
     } else
       setFailed(
         missing.length
-          ? threads.filter((t) =>
-              missing.some((m) => m.threadId === t.threadId && m.environmentId === t.environmentId),
-            )
+          ? {
+              total: moving.length,
+              threads: moving.filter((t) =>
+                missing.some(
+                  (m) => m.threadId === t.threadId && m.environmentId === t.environmentId,
+                ),
+              ),
+            }
           : null,
       );
   };
@@ -260,32 +257,30 @@ export function OrganizeDialog({
           {!rename ? (
             <div className="max-h-64 space-y-2 overflow-auto">
               {creating ? (
-                <p className="text-xs text-muted-foreground">{gt`Selected · ${{ count: selectedKeys.size }}`}</p>
+                <p className="text-xs text-muted-foreground">{gt`Selected · ${{ count: selected.size }}`}</p>
               ) : null}
-              {matches.slice(0, creating ? limit : matches.length).map((t) => {
-                const reason = gatherIneligibleReason(
-                  t,
-                  data.shells.find(
-                    (s) => s.environmentId === t.environmentId && s.id === t.threadId,
-                  ),
-                );
+              {rows.map((t) => {
+                const key = threadKey(t);
+                const unavailable = selection?.unavailable.has(key);
+                const reason = unavailable ? "Unavailable thread" : reasonFor(t);
                 const current = readWorkstreamTag(t.tags);
                 return (
                   <label
-                    key={threadKey(t)}
-                    className={`flex items-center gap-2 text-sm ${reason ? "opacity-50" : ""}`}
+                    key={key}
+                    className={`flex items-center gap-2 text-sm ${unavailable ? "text-destructive" : reason ? "opacity-50" : ""}`}
                   >
                     <Checkbox
-                      disabled={!!reason || busy}
-                      checked={!reason && selectedKeys.has(threadKey(t))}
-                      onCheckedChange={(checked) =>
-                        setSelectedKeys((keys) => {
-                          const next = new Set(keys);
-                          if (checked) next.add(threadKey(t));
-                          else next.delete(threadKey(t));
+                      disabled={busy || (!!reason && !unavailable)}
+                      checked={(!reason || !!unavailable) && selected.has(key)}
+                      onCheckedChange={(checked) => {
+                        setFailed(null);
+                        setSelected((current) => {
+                          const next = new Map(current);
+                          if (checked) next.set(key, t);
+                          else next.delete(key);
                           return next;
-                        })
-                      }
+                        });
+                      }}
                     />
                     <span>
                       {t.title}
@@ -389,8 +384,8 @@ export function OrganizeDialog({
           ) : null}
           {failed ? (
             <div role="alert">
-              <p>{gt`Changed ${{ count: threads.length - failed.length }} of ${{ total: threads.length }} threads. These failed:`}</p>
-              {failed.map((t) => (
+              <p>{gt`Changed ${{ count: failed.total - failed.threads.length }} of ${{ total: failed.total }} threads. These failed:`}</p>
+              {failed.threads.map((t) => (
                 <MoveFailure key={`${t.environmentId}:${t.threadId}`} thread={t} />
               ))}
               <Button
@@ -428,7 +423,7 @@ export function OrganizeDialog({
               <T>Let the rules place it</T>
             </Button>
           ) : null}
-          {creating && !selectedKeys.size ? (
+          {selection?.draft ? (
             <Button
               disabled={busy || !validWorkstreamName(name.trim())}
               onClick={() => setNewThread(true)}

@@ -5,7 +5,7 @@ import {
   type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import { EnvironmentId, ThreadId, type WorkstreamSendReceipt } from "@t3tools/contracts";
-import { useGT } from "gt-react-native";
+import { T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
@@ -306,6 +306,13 @@ export function WorkstreamComposer(props: {
               : activeTarget?.type === "auto" && machineStatus?.mode
                 ? gt`Auto needs an available organizer. Choose the lead, a thread or new work.`
                 : gt`Destination unavailable. Choose another destination to send.`}
+          </Text>
+        ) : null}
+        {!activeTarget && draft.pendingSend ? (
+          <Text textRole="caption" className="mb-1.5 text-danger-foreground">
+            <T>
+              We couldn't verify delivery. Sending after the move could send this message twice.
+            </T>
           </Text>
         ) : null}
         {draft.error ? (

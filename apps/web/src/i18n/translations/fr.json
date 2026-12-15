@@ -23926,10 +23926,10 @@
   "4db7ef57f6497f49": "Nouveaux fils à démarrer",
   "8ecaf5e0474f6e49": "Aucun modèle n'est encore connu pour ce projet. Choisissez un autre projet ou démarrez-y d'abord un fil.",
   "63eedc1b20c24777": "Une partie n’a pas abouti. Créez à nouveau pour terminer le reste.",
+  "93578cfe5d20a3bc": "Envoyer à",
   "c0882d9607743e60": "Mettez à jour ce serveur pour utiliser Auto et interroger le responsable. Vous pouvez choisir un fil ou lancer une tâche.",
   "d84001bbc6ffccf2": "Auto nécessite un organisateur disponible. Choisissez le responsable, un fil ou un nouveau travail.",
   "349060f8b3a053f1": "Destination indisponible. Choisissez-en une autre pour envoyer.",
-  "93578cfe5d20a3bc": "Envoyer à",
   "596b38c2805d5eea": ["Envoyer à : ", ["title"]],
   "eedcad02b68c774c": "Envoyer à : responsable",
   "5a436fcb8cbcf874": "Envoyer à : Nouveau fil",
@@ -23939,6 +23939,11 @@
   "1020382de8eae1b5": "A répondu à l’instant",
   "c07d238c71006bf3": "Aucune machine disponible.",
   "d919e993fe8f4827": "Impossible d’ouvrir le projet de l’éditeur.",
+  "e8cf936234228c65": [
+    "Choisissez une destination pour ce brouillon enregistré sur ",
+    ["machine"],
+    "."
+  ],
   "72742a5c48d9fe45": [
     "Si vous choisissez une destination, ce brouillon sera déplacé et les pièces jointes seront envoyées sur ",
     ["machine"],

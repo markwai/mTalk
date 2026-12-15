@@ -212,6 +212,7 @@ import {
   replaceComposerDraftAttachments,
   resetComposerDraftsLoadState,
   restoreCloudComposerDrafts,
+  renameNewTaskDraftWorkstream,
   retargetNewTaskDraft,
   setComposerDraftText,
   cutComposerDraftImageIds,
@@ -1409,6 +1410,15 @@ describe("mobile composer drafts", () => {
     expect(findNewTaskDraftKeys(appAtomRegistry.get(composerDraftsAtom), project)).toEqual(
       expect.arrayContaining([first, second]),
     );
+
+    renameNewTaskDraftWorkstream("Alpha", "Beta");
+    await flushComposerDrafts();
+    resetComposerDraftsLoadState();
+    appAtomRegistry.set(composerDraftsAtom, {});
+    await waitForComposerDraftsLoaded();
+    expect(getComposerDraftSnapshot(first).project?.workstreamName).toBe("Beta");
+    expect(getComposerDraftSnapshot(first).text).toBe("first idea");
+    expect(getComposerDraftSnapshot(second).project?.workstreamName).toBeUndefined();
 
     clearComposerDraftContent(first, { clearModelSelection: true, clearWorkspaceSelection: true });
     expect(appAtomRegistry.get(composerDraftsAtom)[first]).toBeUndefined();

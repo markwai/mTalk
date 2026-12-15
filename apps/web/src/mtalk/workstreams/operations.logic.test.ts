@@ -1,6 +1,8 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { readWorkstreamTag } from "@t3tools/client-runtime/mtalk/workstreams";
+import { createMemoryStorage } from "../../lib/storage";
+import { dictionary } from "./dictionary";
 import { moveWorkstreamThreads, renameWorkstreamThreads, renameMerge } from "./operations.logic";
 it("writes owner tags before forgetting and keeps a successful move when forgetting fails, including letting rules place it", async () => {
   for (const name of ["  Moved  ", undefined]) {
@@ -154,4 +156,36 @@ it("reports offline members before moving tags or chat records, and renames tags
     ),
   ).toEqual({ missing: [], recordError: false });
   expect(events).toEqual(["tags"]);
+});
+
+it("moves parked draft assignments on rename and merge without restoring discarded drafts", async () => {
+  using stack = new DisposableStack();
+  vi.stubGlobal("window", { localStorage: createMemoryStorage() });
+  stack.defer(() => vi.unstubAllGlobals());
+  const { clearWorkstreamDraftAssignment, useWorkstreamDrafts } = await import("./actionState");
+  const previous = useWorkstreamDrafts.getState();
+  stack.defer(() => useWorkstreamDrafts.setState(previous, true));
+  const unrelated = { name: "old" };
+  const destination = { name: "New" };
+  useWorkstreamDrafts.setState({
+    assignments: dictionary({
+      first: { name: "Old" },
+      second: { name: "Old" },
+      discarded: { name: "Old" },
+      unrelated,
+      destination,
+    }),
+  });
+  clearWorkstreamDraftAssignment("discarded");
+  useWorkstreamDrafts.getState().renameWorkstream("Old", "Renamed", false);
+  expect(useWorkstreamDrafts.getState().assignments.first?.name).toBe("Renamed");
+  useWorkstreamDrafts.getState().renameWorkstream("Renamed", "New", true);
+  const { assignments } = useWorkstreamDrafts.getState();
+  expect(assignments.first?.name).toBe("New");
+  expect(assignments.second?.name).toBe("New");
+  expect(assignments.unrelated).toBe(unrelated);
+  expect(assignments.destination).toBe(destination);
+  expect(assignments.discarded).toBeUndefined();
+  await useWorkstreamDrafts.persist.rehydrate();
+  expect(useWorkstreamDrafts.getState().assignments).toEqual(assignments);
 });

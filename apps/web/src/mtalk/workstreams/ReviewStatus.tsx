@@ -36,7 +36,10 @@ export function reviewLabel(phase: ReviewPhase, gt: Gt) {
     case "stacked":
       return gt`Waits on #${{ number: phase.below }}`;
     case "waiting": {
-      if (phase.pending === null) return gt`In review`;
+      if (phase.pending === null)
+        return phase.checksRunning
+          ? [gt`In review`, gt`Checks running`].join(" · ")
+          : gt`In review`;
       const started = phase.approved.length + phase.rereview.length + phase.commented.length > 0;
       return [
         !started && phase.pending

@@ -27,10 +27,11 @@ vi.mock("./hooks", () => ({ useWorkstreams: () => mock.data }));
 vi.mock("./operations", () => ({ useWorkstreamMoves: () => mock.move }));
 vi.mock("./Chrome", () => ({ useWorkstreamNavigation: () => async () => {} }));
 vi.mock("../../state/environments", () => ({
-  useConnectedEnvironmentIds: () => [EnvironmentId.make("machine")],
+  useConnectedEnvironmentIds: () => [EnvironmentId.make("machine"), EnvironmentId.make("remote")],
 }));
 vi.mock("../../state/session", () => ({
-  useEnvironmentsWithScope: () => new Set([EnvironmentId.make("machine")]),
+  useEnvironmentsWithScope: () =>
+    new Set([EnvironmentId.make("machine"), EnvironmentId.make("remote")]),
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => async () => ({ _tag: "Success" }),
@@ -247,7 +248,7 @@ it("creates a workstream from a single selected settled import without touching 
     machineStatuses: new Map(),
     organizer: ref.environmentId,
   } as unknown as typeof mock.data;
-  mock.move.mockReset().mockResolvedValue([]);
+  mock.move.mockReset().mockResolvedValueOnce([imported]).mockResolvedValue([]);
   await using _screen = await render(
     <OrganizeDialog creating threads={[imported, other]} close={() => {}} />,
   );
@@ -258,6 +259,48 @@ it("creates a workstream from a single selected settled import without touching 
   await page.getByRole("textbox", { name: "Workstream name" }).fill("Fix sign-in");
   await page.getByRole("button", { name: "Create workstream", exact: true }).click();
   expect(mock.move).toHaveBeenCalledWith([imported], "Fix sign-in");
+  await expect.element(page.getByText("Changed 0 of 1 threads. These failed:")).toBeVisible();
+  await page.getByRole("button", { name: "Retry" }).click();
+  expect(mock.move).toHaveBeenCalledTimes(2);
+  expect(mock.move).toHaveBeenLastCalledWith([imported], "Fix sign-in");
+});
+
+it("keeps unavailable selections checked until reconnection or explicit removal", async () => {
+  const shell = makeThreadFixture({ ...ref, id: ref.threadId, title: "Local task" });
+  const local = {
+    ...workstreamThread(shell, [], [], [], 0, new Set(), [shell]),
+    automaticEligible: true,
+  };
+  const remote = { ...local, environmentId: EnvironmentId.make("remote"), title: "Remote task" };
+  mock.data = {
+    threads: [local, remote],
+    shells: [shell],
+    workstreams: [],
+  } as unknown as typeof mock.data;
+  mock.move.mockReset().mockResolvedValue([]);
+  const dialog = (threads: (typeof local)[]) => (
+    <OrganizeDialog creating threads={threads} close={() => {}} />
+  );
+  await using screen = await render(dialog([local, remote]));
+  await page.getByRole("textbox", { name: "Workstream name" }).fill("Destination");
+  await page.getByRole("checkbox", { name: /Local task/ }).click();
+  await page.getByRole("checkbox", { name: /Remote task/ }).click();
+  const create = page.getByRole("button", { name: "Create workstream", exact: true });
+  await expect.element(create).toBeEnabled();
+  await page.getByRole("searchbox").fill("Local");
+  await screen.rerender(dialog([local]));
+  await expect.element(create).toBeDisabled();
+  const missing = page.getByRole("checkbox", { name: /Remote task.*Unavailable thread/ });
+  await expect.element(missing).toBeChecked();
+  await screen.rerender(dialog([]));
+  await expect.element(create).toBeDisabled();
+  await expect.element(page.getByText("Selected · 2")).toBeVisible();
+  await screen.rerender(dialog([local, remote]));
+  await expect.element(create).toBeEnabled();
+  await screen.rerender(dialog([local]));
+  await missing.click();
+  await create.click();
+  expect(mock.move).toHaveBeenCalledExactlyOnceWith([local], "Destination");
 });
 
 it("keeps a named draft through navigation and restore until its first send", async () => {
