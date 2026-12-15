@@ -58,4 +58,72 @@ it.layer(appTestLayer)("journal crash recovery", (it) => {
       expect(journal.intents()).toEqual([]);
     }),
   );
+
+  it.effect(
+    "refuses credential undo on a crash-recovered secret intent so a later rotation cannot be erased",
+    () =>
+      Effect.gen(function* () {
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const backend = yield* ConfigBackend;
+        const journal = yield* Effect.acquireRelease(
+          Effect.sync(() => new AppJournal(`${stateDir}/mtalk-app.sqlite`)),
+          (db) => Effect.sync(() => db.close()),
+        );
+        const beforeSecret = yield* backend.secretState(
+          "serverSettings",
+          "usageLimitSources.crash-hub",
+        );
+        const secretIntent: MtalkConfigChange = {
+          changeId: "recovered-secret-add",
+          actor: "test",
+          tier: "tier1",
+          appliedAt: DateTime.formatIso(yield* DateTime.now),
+          revertedAt: null,
+          diff: {
+            scope: "serverSettings",
+            path: "usageLimitSources.crash-hub",
+            before: null,
+            after: {
+              kind: "cliproxy",
+              label: "Crash Hub",
+              url: "http://127.0.0.1:18444",
+              managementKey: { stored: true },
+              enabled: true,
+            },
+            beforeExists: false,
+            afterExists: true,
+          },
+        };
+        yield* Effect.sync(() =>
+          journal.intent(secretIntent, {
+            beforeHash: beforeSecret.hash,
+            afterHash: "",
+            hadSecretBefore: false,
+            secretChanged: false,
+          }),
+        );
+        // Simulate write succeeding before crash, followed by a later key rotation before restart.
+        yield* backend.write("serverSettings", "usageLimitSources.crash-hub", {
+          kind: "cliproxy",
+          label: "Crash Hub",
+          url: "http://127.0.0.1:18444",
+          managementKey: "rotated-after-crash-key",
+          enabled: true,
+        });
+        const revertErr = yield* Config.MtalkConfigService.pipe(
+          Effect.flatMap((service) =>
+            service
+              .revert(secretIntent.changeId, {
+                actor: "test",
+                live: true,
+                runtimeMode: "full-access",
+                interactionMode: "default",
+              })
+              .pipe(Effect.flip),
+          ),
+          Effect.provide(Layer.fresh(Config.layer)),
+        );
+        expect(revertErr.code).toBe("conflict");
+      }),
+  );
 });

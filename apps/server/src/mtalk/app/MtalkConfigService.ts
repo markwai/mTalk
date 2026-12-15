@@ -8,6 +8,7 @@ import {
   type MtalkConfigChange,
   type MtalkPendingChange,
   type MtalkConfigDiff,
+  type SecretRef,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
@@ -23,11 +24,26 @@ import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../../config.ts";
 import * as FleetSettingsService from "../fleetSettings/FleetSettingsService.ts";
-import { ConfigBackend } from "./ConfigBackend.ts";
-import { AppJournal } from "./AppJournal.ts";
+import { ConfigBackend, secretScopePath, type ExpectedEntrySnapshot } from "./ConfigBackend.ts";
+import { AppJournal, type JournalSecretMeta } from "./AppJournal.ts";
 import { appDocs } from "./docs.ts";
 import { configSchemas } from "./workspace.ts";
-import { at, classify, hasPath, redact, rejectPlainSecrets, segments } from "./safety.ts";
+import {
+  at,
+  atSegments,
+  classify,
+  collectSecretRefPaths,
+  collectSecretRefs,
+  containsStoredMarker,
+  hasPath,
+  parseSubpathSegments,
+  redactPathValue,
+  redactScopeRoot,
+  replaceSegments,
+  resolveSecretRefsInValue,
+  secretRefSentinel,
+  segments,
+} from "./safety.ts";
 
 export interface ConfigCaller {
   readonly actor: string;
@@ -36,6 +52,11 @@ export interface ConfigCaller {
   readonly runtimeMode?: string;
   readonly interactionMode?: string;
   readonly linked?: boolean;
+  readonly verifyAccess?: Effect.Effect<void, MtalkConfigError>;
+  readonly secretPaths?: ReadonlyArray<string>;
+  readonly resolveSecretRefs?: (
+    refs: ReadonlyArray<SecretRef>,
+  ) => Effect.Effect<ReadonlyMap<SecretRef, string>, MtalkConfigError>;
 }
 export class MtalkConfigService extends Context.Service<
   MtalkConfigService,
@@ -84,17 +105,19 @@ function access(caller: ConfigCaller) {
   if (
     caller.runtimeMode === "approval-required" ||
     caller.interactionMode === "plan" ||
-    (!caller.human && (!caller.live || !caller.runtimeMode))
+    (!caller.human && (!caller.live || caller.runtimeMode !== "full-access"))
   ) {
     throw new MtalkConfigError({
       code: "forbidden",
-      message: "Config writes require a live thread above Supervised and outside plan mode.",
+      message:
+        "Config writes require a live full-access thread outside plan mode or the owner CLI.",
     });
   }
 }
 const same = (a: unknown, b: unknown): boolean => {
   if (a === b) return true;
   if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
   const left = Object.entries(a),
     right = Object.entries(b);
   return (
@@ -104,20 +127,21 @@ const same = (a: unknown, b: unknown): boolean => {
     )
   );
 };
+const safeDiff = (diff: MtalkConfigDiff): MtalkConfigDiff => ({
+  ...diff,
+  before: redactPathValue(diff.before, diff.path, diff.scope),
+  after: redactPathValue(diff.after, diff.path, diff.scope),
+});
 const safeChange = (change: MtalkConfigChange): MtalkConfigChange => ({
   ...change,
-  diff: { ...change.diff, before: redact(change.diff.before), after: redact(change.diff.after) },
+  diff: safeDiff(change.diff),
 });
 const safePending = (pending: MtalkPendingChange, includeToken = false): MtalkPendingChange => {
   const { confirmationToken, ...rest } = pending;
   return {
     ...rest,
     ...(includeToken && confirmationToken !== undefined ? { confirmationToken } : {}),
-    diff: {
-      ...pending.diff,
-      before: redact(pending.diff.before),
-      after: redact(pending.diff.after),
-    },
+    diff: safeDiff(pending.diff),
   };
 };
 function narrowSchema(root: unknown, configPath: string): unknown {
@@ -178,32 +202,61 @@ const make = Effect.gen(function* () {
   }) {
     yield* attempt(() => segments(input.path ?? ""));
     const value = yield* backend.read(input.scope);
+    // Redact the full document with scope context first so indexed leaf reads and MCP server names keep context.
+    const redacted = redactScopeRoot(input.scope, value);
     return {
       scope: input.scope,
-      value: redact(input.path ? at(value, input.path) : value, input.path?.split(".").at(-1)),
+      value: input.path ? at(redacted, input.path) : redacted,
     };
   });
   const apply = Effect.fn("MtalkConfigService.apply")(function* (
     diff: MtalkConfigDiff,
+    writeValue: unknown,
     tier: "tier1" | "tier2",
     actor: string,
     revertsChangeId?: string,
+    writeOptions?: {
+      readonly secretPaths?: ReadonlyArray<ReadonlyArray<string>>;
+      readonly replaceMap?: boolean;
+      readonly expectedEntry?: ExpectedEntrySnapshot;
+      readonly verifyAccess?: Effect.Effect<void, MtalkConfigError>;
+    },
   ) {
+    // Only redacted diffs and one-way HMAC fingerprints are persisted to the SQLite journal.
+    const redactedDiff = safeDiff(diff);
+    const intentBeforeSecret = yield* backend.secretState(diff.scope, diff.path);
     const change: MtalkConfigChange = {
       changeId: yield* random.uuidV4(),
-      diff,
+      diff: redactedDiff,
       tier,
       actor,
       appliedAt: DateTime.formatIso(yield* DateTime.now),
       revertedAt: null,
       ...(revertsChangeId === undefined ? {} : { revertsChangeId }),
     };
+    const initialMeta: JournalSecretMeta = {
+      beforeHash: intentBeforeSecret.hash,
+      afterHash: "",
+      hadSecretBefore: intentBeforeSecret.hasSecret,
+      secretChanged: false,
+    };
     // Refuse disk failures before touching config; retain the intent for recovery after a crash.
-    yield* attempt(() => db.intent(change));
-    yield* backend
-      .write(diff.scope, diff.path, diff.afterExists ? diff.after : undefined)
+    yield* attempt(() => db.intent(change, initialMeta));
+    // Capture exact before/after secret snapshots from the atomic settings write itself so concurrent rotations cannot poison the journal fingerprint.
+    const { beforeSecret, afterSecret } = yield* backend
+      .write(diff.scope, diff.path, writeValue, writeOptions)
       .pipe(Effect.tapError(() => attempt(() => db.discardIntent(change.changeId))));
-    yield* attempt(() => db.finish(change));
+    // Only block Undo when a previously stored secret slot was overwritten or removed (adding a new independent slot stays reversible).
+    const secretLost = Array.from(beforeSecret.slots.entries()).some(
+      ([slot, val]) => afterSecret.slots.get(slot) !== val,
+    );
+    const finalMeta: JournalSecretMeta = {
+      beforeHash: beforeSecret.hash,
+      afterHash: afterSecret.hash,
+      hadSecretBefore: secretLost,
+      secretChanged: beforeSecret.hash !== afterSecret.hash,
+    };
+    yield* attempt(() => db.finish(change, finalMeta));
     let fleetNote:
       | { readonly fleetScope: "fleet" | "local-override" | "local"; readonly note: string }
       | undefined;
@@ -242,57 +295,145 @@ const make = Effect.gen(function* () {
       caller: ConfigCaller,
     ): Effect.fn.Return<MtalkConfigUpdateResult, MtalkConfigError> {
       yield* attempt(() => access(caller));
+      if (caller.verifyAccess !== undefined) yield* caller.verifyAccess;
       yield* clean();
       const configPath = input.path ?? "";
       yield* attempt(() => segments(configPath));
-      const tier = classify(input.scope, configPath, input.value);
-      if (tier === "tier3")
-        return yield* new MtalkConfigError({
-          code: "forbidden",
-          message:
-            "This can lock you out or destroy data. Use the manual control in Settings → Sharing & access / Fleet, managed policy, or the project menu.",
-        });
+      const leafKey = configPath.split(".").at(-1) ?? "";
       if (!configPath && ["serverSettings", "fleetProfile"].includes(input.scope))
         return yield* new MtalkConfigError({
           code: "invalid",
           message: "Choose one setting path so Undo changes only that setting.",
         });
-      yield* attempt(() => rejectPlainSecrets(input.value, configPath.split(".").at(-1)));
-      const current = yield* backend.read(input.scope);
-      const before = configPath ? at(current, configPath) : current;
-      yield* attempt(() => rejectPlainSecrets(before, configPath.split(".").at(-1)));
-      // Legacy literals have already been redacted by the adapter and cannot safely be journaled or restored.
-      if ((yield* attempt(() => JSON.stringify(before)))?.includes("••••••"))
+      const secretRefs = yield* attempt(() => collectSecretRefs(input.value));
+      const secretRefPaths =
+        secretRefs.length > 0 ? yield* attempt(() => collectSecretRefPaths(input.value)) : [];
+      if (secretRefs.length > 0 && caller.resolveSecretRefs === undefined) {
         return yield* new MtalkConfigError({
-          code: "secret",
-          message:
-            "This object contains stored credentials. Edit a narrower preference path or use Settings and request_secret.",
+          code: "invalid",
+          message: "A secretRef can only be used from the thread that asked for it.",
         });
-      const normalized = yield* backend.validate(input.scope, configPath, input.value);
-      const diff = {
+      }
+      // Validate with unique sentinel placeholders first so validateOnly, schema errors, dropped fields, or non-secret targets never burn refs or leak CLI secrets.
+      const sentinelMap = new Map<SecretRef, string>(
+        secretRefs.map((ref, index) => [ref, secretRefSentinel(index)]),
+      );
+      const expectedSentinels = new Set(sentinelMap.values());
+      let validationValue =
+        secretRefs.length > 0
+          ? yield* attempt(() => resolveSecretRefsInValue(input.value, sentinelMap, leafKey))
+          : input.value;
+      const secretPaths = caller.secretPaths;
+      const cliSecretSegmentPaths: Array<ReadonlyArray<string>> = [];
+      const blankSecretPaths: Array<readonly [ReadonlyArray<string>, string]> = [];
+      if (secretPaths && secretPaths.length > 0) {
+        let nextSentinelIndex = sentinelMap.size;
+        const seenCliPaths = new Set<string>();
+        for (const subpath of secretPaths) {
+          const segs = yield* attempt(() => parseSubpathSegments(subpath, configPath, input.scope));
+          const segKey = segs.join("\u0000");
+          if (seenCliPaths.has(segKey)) {
+            return yield* new MtalkConfigError({
+              code: "invalid",
+              message: `Duplicate secret subpath "${subpath || "."}". Specify each secret field once.`,
+            });
+          }
+          seenCliPaths.add(segKey);
+          cliSecretSegmentPaths.push(segs);
+          const actualVal = segs.length === 0 ? input.value : atSegments(input.value, segs);
+          if (typeof actualVal === "string" && actualVal.trim() === "") {
+            blankSecretPaths.push([segs, actualVal]);
+          }
+          const sentinel = secretRefSentinel(nextSentinelIndex++);
+          expectedSentinels.add(sentinel);
+          validationValue = yield* attempt(() =>
+            segs.length === 0 ? sentinel : replaceSegments(validationValue, segs, sentinel),
+          );
+        }
+      }
+      // Preserve lossless segment paths (handling keys with dots like "github.com") for both CLI flags and secretRefs.
+      const seenPathKeys = new Set<string>();
+      const allSecretPaths: Array<ReadonlyArray<string>> = [];
+      for (const segs of [...cliSecretSegmentPaths, ...secretRefPaths]) {
+        const key = segs.join("\u0000");
+        if (seenPathKeys.has(key)) continue;
+        seenPathKeys.add(key);
+        allSecretPaths.push(segs);
+      }
+      const current = yield* backend.read(input.scope);
+      const redactedCurrent = redactScopeRoot(input.scope, current);
+      const before = configPath ? at(redactedCurrent, configPath) : redactedCurrent;
+      let normalized = yield* backend.validate(input.scope, configPath, validationValue, {
+        ...(expectedSentinels.size > 0 ? { expectedSentinels } : {}),
+        ...(allSecretPaths.length > 0 ? { secretPaths: allSecretPaths } : {}),
+      });
+      // When a CLI secret is empty or whitespace-only, re-compute the preview/journal diff using the destination schema's normalization.
+      if (blankSecretPaths.length > 0) {
+        let previewValue = validationValue;
+        for (const [segs, rawBlank] of blankSecretPaths) {
+          previewValue = yield* attempt(() =>
+            segs.length === 0 ? rawBlank : replaceSegments(previewValue, segs, rawBlank),
+          );
+        }
+        normalized = yield* backend.validate(
+          input.scope,
+          configPath,
+          previewValue,
+          allSecretPaths.length > 0 ? { secretPaths: allSecretPaths } : undefined,
+        );
+      }
+      const diff = safeDiff({
         scope: input.scope,
         path: configPath,
         before,
         after: normalized ?? null,
         beforeExists: hasPath(current, configPath),
         afterExists: normalized !== undefined,
-      };
+      });
+      const tier = classify(input.scope, configPath, input.value);
       if (input.validateOnly)
         return {
           status: "valid",
           tier,
-          diff: { ...diff, before: redact(before), after: redact(normalized) },
+          diff,
         };
-      if (tier === "tier1") return yield* apply(diff, tier, caller.actor);
-      const pending: MtalkPendingChange = {
-        pendingId: yield* random.uuidV4(),
-        confirmationToken: yield* random.uuidV4(),
-        actor: caller.actor,
+      if (caller.verifyAccess !== undefined) yield* caller.verifyAccess;
+      const entryPath = secretScopePath(input.scope, configPath);
+      const expectedEntry: ExpectedEntrySnapshot | undefined =
+        input.scope === "serverSettings" || input.scope === "mcpServers"
+          ? {
+              path: entryPath,
+              value: entryPath ? at(redactedCurrent, entryPath) : redactedCurrent,
+              exists: hasPath(current, entryPath),
+              conflictMessage:
+                allSecretPaths.length > 0
+                  ? "Target config changed while preparing credential write. Re-validate and retry."
+                  : "Target config changed before write. Re-validate and retry.",
+            }
+          : undefined;
+      let writeValue = input.value;
+      if (secretRefs.length > 0) {
+        const resolved = yield* caller.resolveSecretRefs!(secretRefs);
+        // Re-check live caller permissions after awaiting secretRef resolution.
+        if (caller.verifyAccess !== undefined) yield* caller.verifyAccess;
+        writeValue = yield* attempt(() => resolveSecretRefsInValue(input.value, resolved, leafKey));
+      }
+      return yield* apply(
         diff,
-        expiresAt: DateTime.formatIso(DateTime.add(yield* DateTime.now, { minutes: 15 })),
-      };
-      yield* attempt(() => db.stage(pending));
-      return { status: "pending", pending: safePending(pending, caller.human === true) };
+        writeValue,
+        tier === "tier2" ? "tier2" : "tier1",
+        caller.actor,
+        undefined,
+        allSecretPaths.length > 0 ||
+          expectedEntry !== undefined ||
+          caller.verifyAccess !== undefined
+          ? {
+              ...(allSecretPaths.length > 0 ? { secretPaths: allSecretPaths } : {}),
+              ...(expectedEntry !== undefined ? { expectedEntry } : {}),
+              ...(caller.verifyAccess !== undefined ? { verifyAccess: caller.verifyAccess } : {}),
+            }
+          : undefined,
+      );
     },
     (effect) => mutex.withPermits(1)(effect),
   );
@@ -302,11 +443,7 @@ const make = Effect.gen(function* () {
       caller: ConfigCaller,
     ): Effect.fn.Return<MtalkConfigUpdateResult, MtalkConfigError> {
       yield* attempt(() => access(caller));
-      if (!caller.human)
-        return yield* new MtalkConfigError({
-          code: "forbidden",
-          message: "The owner must explicitly approve the exact diff before confirming.",
-        });
+      if (caller.verifyAccess !== undefined) yield* caller.verifyAccess;
       yield* clean();
       const pending = (yield* attempt(() => db.pending())).find(
         (p) =>
@@ -320,17 +457,46 @@ const make = Effect.gen(function* () {
           message: "Confirmation expired or was consumed. Request a fresh diff.",
         });
       const current = yield* backend.read(pending.diff.scope);
+      const redactedCurrent = redactScopeRoot(pending.diff.scope, current);
+      const currentValue = pending.diff.path
+        ? at(redactedCurrent, pending.diff.path)
+        : redactedCurrent;
+      const currentSecret = yield* backend.secretState(pending.diff.scope, pending.diff.path);
       if (
-        !same(pending.diff.path ? at(current, pending.diff.path) : current, pending.diff.before) ||
+        currentSecret.hasSecret ||
+        containsStoredMarker(pending.diff.before) ||
+        containsStoredMarker(pending.diff.after)
+      ) {
+        return yield* new MtalkConfigError({
+          code: "conflict",
+          message:
+            "Cannot confirm a legacy pending change touching stored credentials. Request a fresh edit instead.",
+        });
+      }
+      if (
+        !same(
+          currentValue,
+          redactPathValue(pending.diff.before, pending.diff.path, pending.diff.scope),
+        ) ||
         hasPath(current, pending.diff.path) !== pending.diff.beforeExists
       )
         return yield* new MtalkConfigError({
           code: "conflict",
           message: "Config changed after the preview. Request a fresh diff.",
         });
-      yield* backend.validate(pending.diff.scope, pending.diff.path, pending.diff.after);
+      const writeValue = pending.diff.afterExists ? pending.diff.after : undefined;
+      yield* backend.validate(pending.diff.scope, pending.diff.path, writeValue);
       yield* attempt(() => db.consume(pending.pendingId));
-      return yield* apply(pending.diff, "tier2", caller.actor);
+      return yield* apply(pending.diff, writeValue, "tier1", caller.actor, undefined, {
+        expectedEntry: {
+          path: pending.diff.path,
+          value: redactPathValue(pending.diff.before, pending.diff.path, pending.diff.scope),
+          exists: pending.diff.beforeExists,
+          rejectSecretPresent: true,
+          conflictMessage: "Config changed after the preview. Request a fresh diff.",
+        },
+        ...(caller.verifyAccess !== undefined ? { verifyAccess: caller.verifyAccess } : {}),
+      });
     },
     (effect) => mutex.withPermits(1)(effect),
   );
@@ -358,6 +524,7 @@ const make = Effect.gen(function* () {
       caller: ConfigCaller,
     ): Effect.fn.Return<MtalkConfigUpdateResult, MtalkConfigError> {
       yield* attempt(() => access(caller));
+      if (caller.verifyAccess !== undefined) yield* caller.verifyAccess;
       yield* clean();
       const change = (yield* attempt(() => db.changes())).find((entry) => entry.changeId === id);
       if (!change || change.revertedAt)
@@ -365,9 +532,26 @@ const make = Effect.gen(function* () {
           code: "conflict",
           message: "Change is missing, expired, or already reverted.",
         });
+      const meta = yield* attempt(() => db.meta(change.changeId));
+      if (meta !== undefined && meta.hadSecretBefore && meta.secretChanged) {
+        return yield* new MtalkConfigError({
+          code: "conflict",
+          message:
+            "Cannot undo a change that overwrote or removed stored credentials because previous secret values are not saved in the undo journal. Set the credential again instead.",
+        });
+      }
       const current = yield* backend.read(change.diff.scope);
+      const redactedCurrent = redactScopeRoot(change.diff.scope, current);
+      const currentValue = change.diff.path
+        ? at(redactedCurrent, change.diff.path)
+        : redactedCurrent;
+      const expectedAfterValue = redactPathValue(
+        change.diff.after,
+        change.diff.path,
+        change.diff.scope,
+      );
       if (
-        !same(change.diff.path ? at(current, change.diff.path) : current, change.diff.after) ||
+        !same(currentValue, expectedAfterValue) ||
         hasPath(current, change.diff.path) !== change.diff.afterExists
       )
         return yield* new MtalkConfigError({
@@ -375,16 +559,41 @@ const make = Effect.gen(function* () {
           message:
             "Config changed since this change. Undo would overwrite it; request a fresh edit.",
         });
-      if (change.tier === "tier2" && !caller.human)
+      const currentSecret = yield* backend.secretState(change.diff.scope, change.diff.path);
+      if (
+        meta === undefined &&
+        (currentSecret.hasSecret ||
+          containsStoredMarker(change.diff.before) ||
+          containsStoredMarker(change.diff.after))
+      ) {
         return yield* new MtalkConfigError({
-          code: "forbidden",
-          message: "Undo of a code-running change needs the owner's approval.",
+          code: "conflict",
+          message:
+            "Cannot safely undo a legacy change touching stored credentials because no secret fingerprint was recorded. Request a fresh edit instead.",
         });
-      yield* backend.validate(
-        change.diff.scope,
-        change.diff.path,
-        change.diff.beforeExists ? change.diff.before : undefined,
-      );
+      }
+      if (meta !== undefined && currentSecret.hash !== meta.afterHash) {
+        return yield* new MtalkConfigError({
+          code: "conflict",
+          message:
+            "Config changed since this change. Undo would overwrite it; request a fresh edit.",
+        });
+      }
+      const writeValue = change.diff.beforeExists ? change.diff.before : undefined;
+      yield* backend.validate(change.diff.scope, change.diff.path, writeValue, {
+        replaceMap: true,
+      });
+      // Re-verify expected value and secret fingerprint atomically inside ServerSettingsService's write lock.
+      const expectedUndoEntry: ExpectedEntrySnapshot = {
+        path: change.diff.path,
+        value: expectedAfterValue,
+        exists: change.diff.afterExists,
+        ...(meta !== undefined
+          ? { expectedSecretHash: meta.afterHash }
+          : { rejectSecretPresent: true }),
+        conflictMessage:
+          "Config changed since this change. Undo would overwrite it; request a fresh edit.",
+      };
       const result = yield* apply(
         {
           ...change.diff,
@@ -393,9 +602,15 @@ const make = Effect.gen(function* () {
           beforeExists: change.diff.afterExists,
           afterExists: change.diff.beforeExists,
         },
-        change.tier === "tier2" ? "tier2" : "tier1",
+        writeValue,
+        "tier1",
         caller.actor,
         change.changeId,
+        {
+          replaceMap: true,
+          expectedEntry: expectedUndoEntry,
+          ...(caller.verifyAccess !== undefined ? { verifyAccess: caller.verifyAccess } : {}),
+        },
       );
       return result;
     },
@@ -411,9 +626,53 @@ const make = Effect.gen(function* () {
   for (const intent of pendingIntents) {
     yield* Effect.gen(function* () {
       const current = yield* backend.read(intent.diff.scope);
-      if (same(intent.diff.path ? at(current, intent.diff.path) : current, intent.diff.after))
-        yield* attempt(() => db.finish(intent));
-      else yield* attempt(() => db.discardIntent(intent.changeId));
+      const redactedCurrent = redactScopeRoot(intent.diff.scope, current);
+      const currentValue = intent.diff.path
+        ? at(redactedCurrent, intent.diff.path)
+        : redactedCurrent;
+      const meta = yield* attempt(() => db.meta(intent.changeId));
+      const currentSecret = yield* backend.secretState(intent.diff.scope, intent.diff.path);
+      const nonSecretMatches =
+        same(
+          currentValue,
+          redactPathValue(intent.diff.after, intent.diff.path, intent.diff.scope),
+        ) && hasPath(current, intent.diff.path) === intent.diff.afterExists;
+      // When before/after redacted shapes are identical (e.g. secret rotation), confirm the secret hash actually moved.
+      const redactedUnchanged =
+        same(
+          redactPathValue(intent.diff.before, intent.diff.path, intent.diff.scope),
+          redactPathValue(intent.diff.after, intent.diff.path, intent.diff.scope),
+        ) && intent.diff.beforeExists === intent.diff.afterExists;
+      const appliedMatch =
+        nonSecretMatches &&
+        (!redactedUnchanged || (meta !== undefined && currentSecret.hash !== meta.beforeHash));
+      if (appliedMatch) {
+        // Crash recovery cannot prove whether currentSecret came from this intent or a later rotation,
+        // so refuse credential Undo on recovered secret-bearing intents rather than erasing a newer key.
+        const involvesSecret =
+          currentSecret.hasSecret ||
+          containsStoredMarker(intent.diff.before) ||
+          containsStoredMarker(intent.diff.after) ||
+          (meta !== undefined && (meta.hadSecretBefore || meta.beforeHash !== currentSecret.hash));
+        const recoveredMeta: JournalSecretMeta | undefined =
+          meta === undefined
+            ? undefined
+            : involvesSecret
+              ? {
+                  ...meta,
+                  afterHash: "recovered-unverified",
+                  hadSecretBefore: true,
+                  secretChanged: true,
+                }
+              : {
+                  ...meta,
+                  afterHash: currentSecret.hash,
+                  secretChanged: false,
+                };
+        yield* attempt(() => db.finish(intent, recoveredMeta));
+      } else {
+        yield* attempt(() => db.discardIntent(intent.changeId));
+      }
     }).pipe(
       Effect.catch((error) =>
         Effect.logWarning(
