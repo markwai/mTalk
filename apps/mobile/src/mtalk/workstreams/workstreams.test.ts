@@ -445,6 +445,34 @@ describe("mobile workstream logic", () => {
     });
   });
 
+  it("ignores late mobile completions when another Mac owns the retry", () => {
+    const name = "Alpha";
+    const draft = () => appAtomRegistry.get(workstreamComposerDraftsAtom)[name]!;
+    editWorkstreamComposerDraft(name, ENV_A, "keep this message");
+    const start = (machine: EnvironmentId, sendId: string) => {
+      selectWorkstreamComposerTarget(name, machine, workstreamTargetActionId(machine, "new"), []);
+      const key = workstreamPendingSendKey({
+        workstreamName: name,
+        machine,
+        target: draft().target,
+        text: draft().text,
+      });
+      updateWorkstreamComposerDraft(name, { pendingSend: { key, sendId }, error: null });
+    };
+    start(ENV_A, "first");
+    start(ENV_B, "second");
+    updateWorkstreamComposerDraft(name, { error: "lost response" }, "second");
+    const retry = draft();
+    expect(retry.pendingSend?.sendId).toBe("second");
+    expect(retry.error).toBe("lost response");
+    updateWorkstreamComposerDraft(name, { pendingSend: null, error: null }, "first");
+    updateWorkstreamComposerDraft(name, { pendingSend: null, error: "refused" }, "first");
+    updateWorkstreamComposerDraft(name, { error: "unreachable" }, "first");
+    expect(draft()).toBe(retry);
+    updateWorkstreamComposerDraft(name, { pendingSend: null, error: null }, "second");
+    expect(draft().pendingSend).toBeNull();
+  });
+
   it("binds an explicit destination before typing and requires a new choice on another Mac", () => {
     for (const type of ["auto", "lead", "new"] as const) {
       const draft = () => appAtomRegistry.get(workstreamComposerDraftsAtom)[type]!;

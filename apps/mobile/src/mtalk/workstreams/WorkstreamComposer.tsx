@@ -166,26 +166,27 @@ export function WorkstreamComposer(props: {
       linkedIds,
     });
     setSendingFor((current) => (current === workstreamName ? null : current));
-    if (!result.ok) {
-      updateWorkstreamComposerDraft(workstreamName, { error: result.error });
-      return;
-    }
-    if (result.receipt.status === "refused") {
-      updateWorkstreamComposerDraft(workstreamName, {
-        pendingSend: null,
-        error: result.receipt.why || gt`Could not deliver message.`,
-      });
-      return;
-    }
-    // Only clear text if the user hasn't typed something new for this workstream while sending.
-    updateWorkstreamComposerDraft(workstreamName, (current) => ({
-      ...current,
-      pendingSend: null,
-      error: null,
-      ...(current.text.trim() === trimmed && current.textMachine === targetMachine
-        ? { text: "", textMachine: null }
-        : {}),
-    }));
+    updateWorkstreamComposerDraft(
+      workstreamName,
+      (current) => {
+        if (!result.ok) return { ...current, error: result.error };
+        if (result.receipt.status === "refused")
+          return {
+            ...current,
+            pendingSend: null,
+            error: result.receipt.why || gt`Could not deliver message.`,
+          };
+        return {
+          ...current,
+          pendingSend: null,
+          error: null,
+          ...(current.text.trim() === trimmed && current.textMachine === targetMachine
+            ? { text: "", textMachine: null }
+            : {}),
+        };
+      },
+      sendId,
+    );
   };
 
   const recentReceipts = props.receipts.slice(0, 3);
