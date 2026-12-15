@@ -24067,6 +24067,7 @@
   "714e97c11019c8c9": "Namen müssen einschließlich Großschreibung genau übereinstimmen. Nur geladene Threads werden geändert.",
   "646a4efd39b99b5f": "Verwende 1–60 Zeichen, ohne Zeilenumbrüche und ohne / \\ ? # %. Die Namen „-“, „ungrouped“, „.“ und „..“ sind reserviert.",
   "e9fb95c5ad7f2673": "Mit diesem Arbeitsstrang zusammenführen? Verschiebe Threads zum Rückgängigmachen manuell zurück.",
+  "4347cc3efa11d0e4": "In beiden Workstreams gibt es ungesendete Nachrichten. Sende oder lösche vor dem Zusammenführen eine davon.",
   "a3d44916822298d9": "Der gespeicherte Überblick konnte nicht verschoben werden. Versuche es erneut, um die Umbenennung abzuschließen.",
   "36dd4b095721280a": "Aus Arbeitsstrang entfernen",
   "c49d78ceb311c31c": "Durch Regeln zuordnen lassen",

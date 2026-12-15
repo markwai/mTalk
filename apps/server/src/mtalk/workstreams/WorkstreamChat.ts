@@ -72,6 +72,17 @@ export const make = Effect.gen(function* () {
       const id = `ws:send:${hash}`;
       const commandId = CommandId.make(id);
       const messageId = MessageId.make(id);
+      const messageReceipt = Effect.fn("Workstreams.messageReceipt")(function* (
+        threadId: ThreadId,
+      ) {
+        const receipt = Option.getOrUndefined(yield* threads.getCommandReceipt(commandId));
+        if (
+          receipt &&
+          (receipt.threadId !== threadId || receipt.commandType !== "message.dispatch")
+        )
+          return yield* new WorkstreamError({ stage: "receipt-conflict" });
+        return receipt;
+      });
       const base = {
         sendId: input.sendId,
         messageId,
@@ -468,7 +479,8 @@ export const make = Effect.gen(function* () {
             const check = (shell: Parameters<typeof workstreamTargetRefusal>[0]) =>
               workstreamTargetRefusal(shell, input.name, now);
             const shell = yield* threads.getThreadShell(targetId);
-            const accepted = yield* threads.hasReceipt(commandId);
+            const priorMessage = yield* messageReceipt(targetId);
+            const accepted = priorMessage?.status === "accepted";
             // Auto keeps the member's model and permissions. A live turn can retain its old mode.
             const memberModelSelection =
               input.target.type === "thread" ? input.modelSelection : undefined;
@@ -483,7 +495,12 @@ export const make = Effect.gen(function* () {
               (memberModelSelection !== undefined &&
                 shell !== null &&
                 !draftModelPickMatchesThread(memberModelSelection, shell.modelSelection));
-            let refusal = accepted ? undefined : check(shell);
+            let refusal =
+              priorMessage?.status === "rejected"
+                ? priorMessage.error || "The thread rejected this message."
+                : accepted
+                  ? undefined
+                  : check(shell);
             let storedEvents: ReadonlyArray<OrchestrationV2StoredEvent> = [];
             if (!accepted && !refusal && shell) {
               const memberMode = requestedMode ?? shell.runtimeMode;
@@ -550,10 +567,18 @@ export const make = Effect.gen(function* () {
                   },
                   { managesProviders: false },
                 ).pipe(guard(commandId, memberMode), limitDispatchTo(memberMode), Effect.result);
+                // Dispatch can fail after committing either a rejection or a successful send.
+                const decision =
+                  delivered._tag === "Failure" &&
+                  (delivered.failure._tag === "OrchestratorDispatchError" ||
+                    delivered.failure._tag === "OrchestratorCommandPreviouslyRejectedError")
+                    ? yield* messageReceipt(targetId)
+                    : undefined;
                 if (
                   changingMode &&
                   delivered._tag === "Failure" &&
-                  Intake.dispatchWasNotAccepted(delivered.failure)
+                  (decision?.status === "rejected" ||
+                    (!decision && Intake.dispatchWasNotAccepted(delivered.failure)))
                 ) {
                   const revertId = CommandId.make(`${id}:mode-revert:${NodeCrypto.randomUUID()}`);
                   yield* threads
@@ -578,7 +603,9 @@ export const make = Effect.gen(function* () {
                     );
                 }
                 if (delivered._tag === "Failure") {
-                  if (
+                  if (decision?.status === "rejected")
+                    refusal = decision.error || "The thread rejected this message.";
+                  else if (
                     delivered.failure._tag === "OrchestratorCommandRejectedError" &&
                     typeof delivered.failure.cause === "string"
                   )

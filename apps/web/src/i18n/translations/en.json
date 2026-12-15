@@ -23657,6 +23657,7 @@
   "714e97c11019c8c9": "Names match exactly, including case. Only loaded threads change.",
   "646a4efd39b99b5f": "Use 1–60 characters, with no line breaks or / \\ ? # %. The names “-”, “ungrouped”, “.” and “..” are reserved.",
   "e9fb95c5ad7f2673": "Merge into this workstream? Move threads back by hand to undo.",
+  "4347cc3efa11d0e4": "Both workstreams have unsent messages. Send or clear one before merging.",
   "a3d44916822298d9": "Couldn’t move the saved brief. Retry to finish renaming.",
   "36dd4b095721280a": "Remove from workstream",
   "c49d78ceb311c31c": "Let the rules place it",

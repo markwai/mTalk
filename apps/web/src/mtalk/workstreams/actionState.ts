@@ -21,7 +21,12 @@ export const useWorkstreamDrafts = create(
     highlight: { key: string; sendId: string } | null;
     dismissedUpdates: Record<string, readonly string[]>;
     assignments: Record<string, { name: string }>;
-    renameWorkstream: (from: string, target: string, merging: boolean) => void;
+    renameWorkstream: (
+      from: string,
+      target: string,
+      merging: boolean,
+      chatOwner: "source" | "target",
+    ) => void;
     /** How far the goal map is zoomed in: 1 goals, 2 threads, 3 subagents. */
     goalZoom: number;
   }>(
@@ -37,13 +42,14 @@ export const useWorkstreamDrafts = create(
       dismissedUpdates: Object.create(null),
       assignments: Object.create(null),
       goalZoom: 2,
-      renameWorkstream: (from, target, merging) => {
+      renameWorkstream: (from, target, merging, chatOwner) => {
         set((s) => {
-          const relocate = <A>(values: Record<string, A>) => {
+          const relocate = <A>(values: Record<string, A>, owner?: "source" | "target") => {
             const next = dictionary(values);
-            if (!merging || next[target] === undefined) {
+            if (owner ? owner === "source" : !merging || next[target] === undefined) {
               const value = next[from];
               if (value !== undefined) next[target] = value;
+              else if (owner) delete next[target];
             }
             delete next[from];
             return next;
@@ -54,10 +60,10 @@ export const useWorkstreamDrafts = create(
           }
           return {
             assignments,
-            chat: relocate(s.chat),
-            chatDrafts: relocate(s.chatDrafts),
-            sendTargets: relocate(s.sendTargets),
-            pendingSends: relocate(s.pendingSends),
+            chat: relocate(s.chat, chatOwner),
+            chatDrafts: relocate(s.chatDrafts, chatOwner),
+            sendTargets: relocate(s.sendTargets, chatOwner),
+            pendingSends: relocate(s.pendingSends, chatOwner),
             dismissedSends: dictionary<readonly string[]>(relocate(s.dismissedSends), {
               [target]: [
                 ...new Set([

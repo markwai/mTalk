@@ -177,9 +177,9 @@ it("moves parked draft assignments on rename and merge without restoring discard
     }),
   });
   clearWorkstreamDraftAssignment("discarded");
-  useWorkstreamDrafts.getState().renameWorkstream("Old", "Renamed", false);
+  useWorkstreamDrafts.getState().renameWorkstream("Old", "Renamed", false, "source");
   expect(useWorkstreamDrafts.getState().assignments.first?.name).toBe("Renamed");
-  useWorkstreamDrafts.getState().renameWorkstream("Renamed", "New", true);
+  useWorkstreamDrafts.getState().renameWorkstream("Renamed", "New", true, "target");
   const { assignments } = useWorkstreamDrafts.getState();
   expect(assignments.first?.name).toBe("New");
   expect(assignments.second?.name).toBe("New");

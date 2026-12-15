@@ -51,6 +51,7 @@ import {
   buildWorkstreamSnapshotMembers,
   createWorkstreamSyncQueue,
   mergeWorkstreamReceipts,
+  renameWorkstreamPendingSendKey,
   resolveWorkstreamMainProjectId,
 } from "./logic";
 import {
@@ -145,6 +146,10 @@ export function useWorkstreamMoves() {
   };
 }
 
+function hasUnsentMessage(draft: WorkstreamComposerDraft | undefined) {
+  return !!(draft?.text || draft?.pendingSend);
+}
+
 export function useWorkstreamRename() {
   const move = useWorkstreamMoves();
   const readBrief = useAtomCommand(workstreamCommands.briefRead, { reportFailure: false });
@@ -164,13 +169,19 @@ export function useWorkstreamRename() {
   ) => {
     const trimmedTo = input.to.trim();
     if (!validWorkstreamName(trimmedTo) || trimmedTo === input.from) {
-      return { missing: [], recordError: false, invalidName: true as const };
+      return { missing: [], recordError: false, invalidName: true, draftConflict: false };
     }
     const operationId = input.operationId ?? CommandId.make(uuidv4());
     const draftsReady = await waitForComposerDraftsLoaded().then(
       () => true,
       () => false,
     );
+    const draftsConflict = () => {
+      const drafts = appAtomRegistry.get(workstreamComposerDraftsAtom);
+      return hasUnsentMessage(drafts[input.from]) && hasUnsentMessage(drafts[trimmedTo]);
+    };
+    const conflict = { missing: [], recordError: false, invalidName: false, draftConflict: true };
+    if (draftsConflict()) return conflict;
     const presentations = appAtomRegistry.get(environmentPresentations.presentationsAtom);
     const machines = [...presentations.entries()]
       .filter(
@@ -199,6 +210,26 @@ export function useWorkstreamRename() {
         )
       : { missing: [], recordError: true };
     if (result.missing.length === 0 && !result.recordError) {
+      if (draftsConflict()) return conflict;
+      appAtomRegistry.update(workstreamComposerDraftsAtom, (current) => {
+        const source = current[input.from];
+        if (!source) return current;
+        const next = dictionary<WorkstreamComposerDraft>(current);
+        if (!next[trimmedTo] || hasUnsentMessage(source)) {
+          const pending = source.pendingSend;
+          next[trimmedTo] = pending
+            ? {
+                ...source,
+                pendingSend: {
+                  ...pending,
+                  key: renameWorkstreamPendingSendKey(pending.key, trimmedTo),
+                },
+              }
+            : source;
+        }
+        delete next[input.from];
+        return next;
+      });
       renameNewTaskDraftWorkstream(input.from, trimmedTo);
       updateWorkstreamStore((st) => {
         const nextBriefs = dictionary(st.briefs);
@@ -242,15 +273,6 @@ export function useWorkstreamRename() {
           pendingRename: null,
         };
       });
-      appAtomRegistry.update(workstreamComposerDraftsAtom, (current) => {
-        if (current[input.from] === undefined) return current;
-        const next = dictionary<WorkstreamComposerDraft>(current);
-        if (!input.merge || next[trimmedTo] === undefined) {
-          next[trimmedTo] = current[input.from]!;
-        }
-        delete next[input.from];
-        return next;
-      });
     } else {
       updateWorkstreamStore({
         pendingRename: {
@@ -265,7 +287,7 @@ export function useWorkstreamRename() {
         },
       });
     }
-    return { ...result, invalidName: false as const };
+    return { ...result, invalidName: false, draftConflict: false };
   };
 }
 

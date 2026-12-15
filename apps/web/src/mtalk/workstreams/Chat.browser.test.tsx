@@ -385,6 +385,61 @@ it("registers one Escape listener only for the active Select bar", async () => {
   store.clearSelection();
 });
 
+it("blocks conflicting chat drafts before moving threads, then transfers the whole draft into an empty chat", async () => {
+  const shell = makeThreadFixture({ ...ref, id: ref.threadId, title: "Member" });
+  const thread = {
+    ...workstreamThread(shell, [], [], [], 0, new Set(), [shell]),
+    tags: ["ws:Source"],
+    automaticEligible: true,
+  };
+  const before = useWorkstreamDrafts.getState();
+  const composer = useComposerDraftStore.getState();
+  const source = DraftId.make("draft-before-merge");
+  const target = DraftId.make("draft-merge-target");
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => useWorkstreamDrafts.setState(before));
+  cleanup.defer(() => useComposerDraftStore.setState(composer));
+  composer.setPrompt(source, "source text");
+  composer.setPrompt(target, "target text");
+  const pending = { key: "old", sendId: "one", text: "source text", attachmentCount: 0 };
+  useWorkstreamDrafts.setState({
+    chatDrafts: dictionary({ Source: source, Target: target }),
+    sendTargets: dictionary({ Target: { type: "lead" as const } }),
+    pendingSends: dictionary({ Source: pending, Target: null }),
+  });
+  mock.data = {
+    threads: [thread],
+    shells: [shell],
+    workstreams: [
+      { name: "Source", lead: null },
+      { name: "Target", lead: null },
+    ],
+    machineStatuses: new Map(),
+    organizer: null,
+  } as unknown as typeof mock.data;
+  mock.move.mockReset().mockResolvedValue([]);
+  await using screen = await render(
+    <OrganizeDialog threads={[thread]} rename="Source" close={() => {}} />,
+  );
+  await screen.getByRole("textbox", { name: "Workstream name" }).fill("Target");
+  await screen.getByRole("button", { name: "Save", exact: true }).click();
+  await screen.getByRole("button", { name: "Merge", exact: true }).click();
+  expect(mock.move).not.toHaveBeenCalled();
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("Both workstreams have unsent messages. Send or clear one before merging.");
+  expect(useWorkstreamDrafts.getState().chatDrafts.Source).toBe(source);
+  expect(composer.getComposerDraft(target)?.prompt).toBe("target text");
+  composer.setPrompt(target, "");
+  await screen.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect.poll(() => useWorkstreamDrafts.getState().chatDrafts.Target).toBe(source);
+  const next = useWorkstreamDrafts.getState();
+  expect(next.chatDrafts.Source).toBeUndefined();
+  expect(next.pendingSends.Target).toBe(pending);
+  expect(next.sendTargets.Target).toBeUndefined();
+  expect(composer.getComposerDraft(next.chatDrafts.Target!)?.prompt).toBe("source text");
+});
+
 it.each(["toString", "constructor"])(
   "rename preserves every persisted draft dictionary for the name %s",
   async (name) => {
