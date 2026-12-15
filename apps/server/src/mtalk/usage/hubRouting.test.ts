@@ -243,6 +243,12 @@ it.effect(
             managementKey: "remote-key",
             label: "Remote hub",
           },
+          [UsageLimitSourceId.make("other-listener")]: {
+            kind: "cliproxy",
+            enabled: true,
+            url: "https://127.0.0.2:8318",
+            managementKey: "test-key",
+          },
         },
       };
 
@@ -298,6 +304,7 @@ it.effect(
         expect(localHub?.eligible).toBe(true);
         expect(dupHub?.reason).toBe("duplicate");
         expect(remoteHub?.reason).toBe("remote");
+        expect(saved.hubs.find((h) => h.sourceId === "other-listener")?.reason).toBe("remote");
 
         // mark* accounts outrank dev1 even though dev1 resets sooner; mark.json gets kept for Fable, custom.json untouched!
         expect(localHub?.accounts.map((a) => a.id)).toEqual([
@@ -399,6 +406,7 @@ it.effect(
       let failPatches = false;
       let replaceDuringRead = false;
       let missingLogin = false;
+      let apiCalls = 0;
       let disableSpareDuringRead = false;
       let spareDisabled = false;
       let requiredKey: string | undefined;
@@ -417,6 +425,7 @@ it.effect(
 
       const http = HttpClient.make((request) =>
         Effect.sync(() => {
+          apiCalls += 1;
           const url = new URL(request.url);
           const respond = (body: unknown, status = 200) =>
             HttpClientResponse.fromWeb(
@@ -782,6 +791,19 @@ it.effect(
         expect(exclusions()).toBeNull();
 
         yield* routing.savePolicy(customPolicy);
+        missingLogin = true;
+        yield* configure(false);
+        yield* routing.runFullPass();
+        const afterCleanup = apiCalls;
+        const disabledRouter = yield* makeRouting;
+        yield* disabledRouter.runFullPass();
+        expect(apiCalls).toBe(afterCleanup);
+        missingLogin = false;
+        yield* configure(true);
+        yield* disabledRouter.savePolicy(off);
+        expect(exclusions()).toBeNull();
+
+        yield* routing.savePolicy(customPolicy);
         expect(exclusions()).toEqual(["*sonnet*"]);
         login.auth_index = "replacement";
         login.email = "replacement@example.com";
@@ -874,6 +896,20 @@ it.effect(
         yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
         yield* missingSource.runFullPass();
         expect(exclusions()).toBeNull();
+
+        yield* configure(true);
+        const beforeMove = yield* missingSource.runNow({});
+        expect(beforeMove.hubs[0]?.accounts).toHaveLength(2);
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: {
+            [IPV6_SOURCE]: { ...source, url: "http://[::1]:8317", managementKey: "" },
+          },
+        }));
+        const afterMove = yield* missingSource.runNow({});
+        expect(afterMove.hubs[0]?.lastError).toBeTruthy();
+        expect(afterMove.hubs[0]?.accounts).toEqual([]);
+        expect(afterMove.hubs[0]?.appliedPolicySavedAt).toBeUndefined();
       } finally {
         NodeFS.rmSync(tmpDir, { recursive: true, force: true });
       }

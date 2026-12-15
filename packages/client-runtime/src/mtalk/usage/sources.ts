@@ -50,7 +50,10 @@ export function usageSourceDraft(input: {
   const label = input.label.trim();
   const file = input.file.trim();
   const existing = input.id ? sources[input.id] : undefined;
-  const match = sourceIdFromUrl(url, sources, kind);
+  const match =
+    input.id && existing?.kind === kind && existing.url === url
+      ? input.id
+      : sourceIdFromUrl(url, sources, kind);
   if (sources[match] && match !== input.id) return null;
   const id = input.id ?? match;
   const keep = input.keep && existing !== undefined;
