@@ -49,9 +49,9 @@ export interface ConfigCaller {
 }
 
 export function configSessionCaller(
-  session: Pick<AuthenticatedSession, "sessionId" | "subject" | "scopes">,
+  session: Pick<AuthenticatedSession, "sessionId" | "subject" | "scopes" | "isBot">,
 ) {
-  const cli = session.subject === "cli";
+  const cli = session.subject === "cli" || session.isBot === true;
   // An agent can run the CLI. Only an interactive client with confirm access gets approval tokens.
   const human =
     !cli &&

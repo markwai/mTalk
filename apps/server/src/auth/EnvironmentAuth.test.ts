@@ -947,9 +947,21 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           } as never;
           const verified = yield* serverAuth.authenticateWebSocketUpgrade(request, "rpc");
           expect(verified.sessionId).toBe(bearer.sessionId);
-          expect((yield* serverAuth.authenticateHttpRequest(request)).sessionId).toBe(
-            bearer.sessionId,
+          expect(verified.isBot).toBe(true);
+          const http = yield* serverAuth.authenticateHttpRequest(request);
+          expect(http.sessionId).toBe(bearer.sessionId);
+          expect(http.isBot).toBe(true);
+          const ticket = yield* serverAuth.issueWebSocketTicket(verified, { use: "rpc" });
+          const socket = yield* serverAuth.authenticateWebSocketUpgrade(
+            {
+              url: `/ws?wsTicket=${Redacted.value(ticket.ticket)}`,
+              cookies: {},
+              headers: { host: "192.168.1.50:3773" },
+            } as never,
+            "rpc",
           );
+          expect(socket.sessionId).toBe(bearer.sessionId);
+          expect(socket.isBot).toBe(true);
         }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
     );
 

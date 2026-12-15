@@ -43,6 +43,10 @@ it("reserves config approvals for interactive sessions with confirm access", () 
   const session = { sessionId: AuthSessionId.make("app"), subject: "browser", scopes };
   expect(configSessionCaller(session).human).toBe(true);
   expect(configSessionCaller({ ...session, subject: "cli" }).human).toBe(false);
+  expect(
+    configSessionCaller({ ...session, subject: "cli-issued-session", isBot: true }).human,
+  ).toBe(false);
+  expect(configSessionCaller({ ...session, isBot: true }).human).toBe(false);
   expect(configSessionCaller({ ...session, scopes: [AuthOrchestrationReadScope] }).human).toBe(
     false,
   );
