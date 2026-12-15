@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { simulatorControls } from "@t3tools/client-runtime/state/device";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { DeviceHostUpdates } from "../device/DeviceHostUpdates";
 import { DeviceToolVersions } from "../device/DeviceToolVersions";
@@ -863,7 +865,13 @@ export function PullRequestLinksOpenInAppSetting() {
 
 function DeviceIntegrationSettings() {
   const gt = useGT();
-  const { search, environment: selected } = useSettingsScope();
+  const {
+    search,
+    environment: selected,
+    environments,
+    connectedEnvironments,
+    scope,
+  } = useSettingsScope();
   const settings = useScopedSettings();
   const connected = selected?.connection.phase === "connected" && selected.serverConfig !== null;
   const environmentId = connected ? selected.environmentId : null;
@@ -879,11 +887,134 @@ function DeviceIntegrationSettings() {
           enabled={settings.enableDeviceSupport}
           agentAccessEnabled={settings.enableAgentDeviceAccess}
         />
+        {scope.kind !== "project" &&
+        scope.kind !== "checkout" &&
+        connectedEnvironments.some(
+          (env) => env.serverConfig?.environment.capabilities.simulatorCleanup,
+        ) ? (
+          environments.length === 1 && selected && environmentId ? (
+            <SimulatorSettings environmentId={environmentId} mac={selected.label} />
+          ) : (
+            <SettingsRow
+              title={gt`Auto-stop idle simulators`}
+              description={gt`Select one Mac to manage simulator cleanup.`}
+            />
+          )
+        ) : null}
       </SettingsSection>
       <DeviceSourcesSettings
         supportsEas={state.supportsEasHosts === true}
         supportsSimlock={state.supportsSimlockHosts === true}
       />
+    </>
+  );
+}
+
+function SimulatorSettings({ environmentId, mac }: { environmentId: EnvironmentId; mac: string }) {
+  const searchableSetting = useSearchableSetting();
+  const { state } = useDeviceState(environmentId);
+  const { simulatorIdleMinutes: minutes, simulatorMemoryPressure } = useScopedSettings();
+  const write = useUpdateScopedSettings();
+  const control = useAtomCommand(deviceEnvironment.simulatorCleanup);
+  const operate = useAtomValue(deviceEnvironment.simulatorCleanup.permissionAtom(environmentId));
+  const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope) && operate;
+  const ui = simulatorControls(mac, state, useMessages());
+  const setting = searchableSetting("simulator-cleanup");
+  return (
+    <>
+      <SettingsRow
+        {...setting}
+        serverScoped
+        settingKeys={["simulatorIdleMinutes"]}
+        description={ui.description}
+        control={
+          <ScopedSwitch
+            settingKeys={["simulatorIdleMinutes"]}
+            checked={minutes !== null}
+            disabled={!canWrite}
+            aria-label={setting.title}
+            onCheckedChange={(enabled) => write({ simulatorIdleMinutes: enabled ? 30 : null })}
+          />
+        }
+      />
+      {minutes !== null ? (
+        <>
+          <SettingsRow
+            title={ui.timeout}
+            serverScoped
+            settingKeys={["simulatorIdleMinutes"]}
+            control={
+              <Select
+                value={String(minutes)}
+                disabled={!canWrite}
+                onValueChange={(value) => {
+                  const choice = ui.intervals.find((item) => String(item.minutes) === value);
+                  if (choice) write({ simulatorIdleMinutes: choice.minutes });
+                }}
+              >
+                <SelectTrigger size="sm" aria-label={ui.timeout}>
+                  <SelectValue>
+                    {ui.intervals.find((item) => item.minutes === minutes)?.label}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end">
+                  {ui.intervals.map((item) => (
+                    <SelectItem key={item.minutes} value={String(item.minutes)}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            }
+          />
+          <SettingsRow
+            title={ui.pressure}
+            description={ui.pressureHelp}
+            serverScoped
+            settingKeys={["simulatorMemoryPressure"]}
+            control={
+              <ScopedSwitch
+                settingKeys={["simulatorMemoryPressure"]}
+                checked={simulatorMemoryPressure}
+                disabled={!canWrite}
+                aria-label={ui.pressure}
+                onCheckedChange={(enabled) => write({ simulatorMemoryPressure: enabled })}
+              />
+            }
+          />
+        </>
+      ) : null}
+      {ui.devices.map((device) => (
+        <SettingsRow
+          key={device.deviceId}
+          title={device.name}
+          description={device.status}
+          control={
+            <>
+              {device.stop ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!operate}
+                  onClick={() => {
+                    if (device.stop) void control({ environmentId, input: device.stop });
+                  }}
+                >
+                  {ui.stop}
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!operate}
+                onClick={() => void control({ environmentId, input: device.hold })}
+              >
+                {device.toggle}
+              </Button>
+            </>
+          }
+        />
+      ))}
     </>
   );
 }

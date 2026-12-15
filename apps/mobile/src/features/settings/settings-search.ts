@@ -204,6 +204,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`agent feedback`,
   ],
   SettingsEnvironmentMaintenance: [
+    msg("Auto-stop idle simulators"),
+    msg("ios simulator cleanup idle memory pressure"),
     msg({ context: "settings search keyword" })`updates`,
     msg({ context: "settings search keyword" })`provider updates`,
     msg({ context: "settings search keyword" })`restart`,

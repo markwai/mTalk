@@ -621,6 +621,7 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
     ): DeviceHost.AgentDeviceEndpoint => ({
       baseUrl: `http://127.0.0.1:${file.httpPort}`,
       token: file.token,
+      pid: file.pid,
       entryPath: agentTool.entryPath,
     });
     const daemonAnswersHealth = (httpPort: number) =>
@@ -968,6 +969,7 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
     helpers: running.helpers,
     ...(running.agentDevice
       ? {
+          agentDaemonPid: running.agentDevice.pid,
           releaseAgentSession: releaseAgentDeviceSession(httpClient, running.agentDevice),
           listAgentSessions: listAgentDeviceSessions(httpClient, running.agentDevice),
         }

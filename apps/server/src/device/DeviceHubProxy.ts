@@ -1,7 +1,11 @@
 import { requestUrl } from "../requestUrl.ts";
 // Loopback-only hubs expose shell execution or unauthenticated actions.
 // Proxy with environment read scope for streams and operate scope for input and tuning.
-import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import {
+  AuthOrchestrationReadScope,
+  AuthOrchestrationOperateScope,
+  LOCAL_DEVICE_HOST_ID,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -234,6 +238,15 @@ const handler = Effect.gen(function* () {
   upstreamSearch.delete("hostId");
   const search = upstreamSearch.size > 0 ? `?${upstreamSearch.toString()}` : "";
   const screenshotDevice = upstreamSearch.get("device");
+  if (ready.hostId === LOCAL_DEVICE_HOST_ID) {
+    const viewing =
+      hubPath === "/vendor/serve-sim/helper/ws"
+        ? screenshotDevice
+        : /^\/vendor\/serve-sim\/helper\/([^/]+)\/(?:panel\/[13]\/)?stream\.(?:avcc|mjpeg)$/.exec(
+            hubPath,
+          )?.[1];
+    if (viewing) yield* devices.viewSimulator(viewing);
+  }
   if (
     screenshotDevice &&
     ["/vendor/serve-sim/api/screenshot", "/vendor/serve-emu/api/screenshot"].includes(hubPath)

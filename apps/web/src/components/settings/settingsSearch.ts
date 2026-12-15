@@ -1298,6 +1298,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "simulator-cleanup",
+    title: msg("Auto-stop idle simulators"),
+    to: "/settings/devices",
+    targetId: "devices",
+    searchTerms: [msg("ios simulator cleanup idle memory pressure")],
+  },
+  {
     id: "agent-device-access",
     title: msg("Agents can use devices"),
     to: "/settings/devices",

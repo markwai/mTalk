@@ -1,3 +1,7 @@
+import { useAtomValue } from "@effect/atom-react";
+import { simulatorControls } from "@t3tools/client-runtime/state/device";
+import { deviceEnvironment } from "../../state/device";
+import { useEnvironmentQuery } from "../../state/query";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
@@ -598,6 +602,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
             {props.page === "maintenance" ? (
               <>
                 {!projectSelected ? (
+                  singleFleetTarget?.serverConfig.environment.capabilities.simulatorCleanup ? (
+                    <SimulatorSettings
+                      environmentId={singleFleetTarget.environmentId}
+                      mac={singleFleetTarget.label}
+                      settings={reference.settings}
+                      write={write}
+                      disabledFor={disabledFor}
+                    />
+                  ) : selectedTargets.some(
+                      (target) => target.serverConfig.environment.capabilities.simulatorCleanup,
+                    ) ? (
+                    <Text className="px-2 text-base text-foreground-muted">{gt`Select one Mac to manage simulator cleanup.`}</Text>
+                  ) : null
+                ) : null}
+                {!projectSelected ? (
                   <DatabaseStorageNotice
                     targets={selectedTargets.filter(
                       (target) =>
@@ -686,6 +705,84 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
         )}
       </ScrollView>
     </SettingsScreen>
+  );
+}
+
+function SimulatorSettings({
+  environmentId,
+  mac,
+  settings,
+  write,
+  disabledFor,
+}: {
+  environmentId: EnvironmentId;
+  mac: string;
+  settings: ServerSettings;
+  write: (patch: ServerSettingsPatch) => void;
+  disabledFor: (key: string) => boolean;
+}) {
+  const gt = useGT();
+  const state = useEnvironmentQuery(deviceEnvironment.state({ environmentId, input: {} }));
+  const control = useAtomCommand(deviceEnvironment.simulatorCleanup);
+  const operate = useAtomValue(deviceEnvironment.simulatorCleanup.permissionAtom(environmentId));
+  const ui = simulatorControls(mac, state.data, useMessages());
+  const minutes = settings.simulatorIdleMinutes;
+  const disabled = !operate || disabledFor("simulatorIdleMinutes");
+  return (
+    <SettingsSection title={gt`Auto-stop idle simulators`} footer={ui.description}>
+      <SettingsRow
+        icon="timer"
+        label={gt`Auto-stop idle simulators`}
+        value={minutes === null ? gt`Off` : gt`On`}
+        disabled={disabled}
+        onPress={() => write({ simulatorIdleMinutes: minutes === null ? 30 : null })}
+      />
+      {minutes !== null ? (
+        <>
+          {ui.intervals.map((item) => (
+            <SettingsChoiceRow
+              key={item.minutes}
+              separated
+              label={item.label}
+              selected={minutes === item.minutes}
+              disabled={disabled}
+              onPress={() => write({ simulatorIdleMinutes: item.minutes })}
+            />
+          ))}
+          <SettingsRow
+            icon="bolt.circle"
+            label={ui.pressure}
+            valuePosition="below"
+            value={`${settings.simulatorMemoryPressure ? gt`On` : gt`Off`} · ${ui.pressureHelp}`}
+            disabled={!operate || disabledFor("simulatorMemoryPressure")}
+            onPress={() => write({ simulatorMemoryPressure: !settings.simulatorMemoryPressure })}
+          />
+        </>
+      ) : null}
+      {ui.devices.map((device) => (
+        <View key={device.deviceId} className="border-t border-border-subtle">
+          <SettingsRow
+            icon="iphone"
+            label={device.name}
+            valuePosition="below"
+            value={`${device.status} · ${device.toggle}`}
+            disabled={!operate}
+            onPress={() => void control({ environmentId, input: device.hold })}
+          />
+          {device.stop ? (
+            <SettingsRow
+              icon="xmark.circle"
+              label={ui.stop}
+              value={device.name}
+              disabled={!operate}
+              onPress={() => {
+                if (device.stop) void control({ environmentId, input: device.stop });
+              }}
+            />
+          ) : null}
+        </View>
+      ))}
+    </SettingsSection>
   );
 }
 

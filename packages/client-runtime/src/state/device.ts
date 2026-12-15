@@ -1,4 +1,10 @@
-import { type DeviceSession, type DeviceToolVersions, WS_METHODS } from "@t3tools/contracts";
+import {
+  SIMULATOR_IDLE_MINUTES,
+  type DeviceServiceState,
+  type DeviceSession,
+  type DeviceToolVersions,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -75,6 +81,12 @@ export function createDeviceEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    simulatorCleanup: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:device:simulator-cleanup",
+      tag: WS_METHODS.simulatorCleanup,
+      scheduler,
+      concurrency,
+    }),
     shutdown: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:device:shutdown",
       tag: WS_METHODS.deviceShutdown,
@@ -93,6 +105,45 @@ export function createDeviceEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+  };
+}
+
+export function simulatorControls(mac: string, state: DeviceServiceState | null, m: M) {
+  return {
+    description: m(
+      msg`Only iOS simulators started by agents on ${{ mac }}. Shutting down preserves installed apps and data.`,
+    ),
+    timeout: m(msg("Stop after")),
+    intervals: SIMULATOR_IDLE_MINUTES.map((minutes) => ({
+      minutes,
+      label: m(msg`${{ minutes }} min`),
+    })),
+    pressure: m(msg("Clean up sooner under memory pressure")),
+    pressureHelp: m(
+      msg("Stop after 5 idle minutes when memory is low, or as soon as idle when it’s critical."),
+    ),
+    stop: m(msg("Stop idle")),
+    devices: (state?.simulatorCleanup ?? []).map(
+      ({ deviceId, bootId, name, idleSince, stopAt, keepRunning }) => ({
+        deviceId,
+        name,
+        status: keepRunning
+          ? m(msg("Kept running"))
+          : idleSince === null
+            ? m(msg("In use"))
+            : stopAt === null
+              ? m(msg("Idle"))
+              : m(
+                  msg`Stops at ${{ time: new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(stopAt) }}`,
+                ),
+        toggle: keepRunning ? m(msg("Allow cleanup")) : m(msg("Keep running")),
+        hold: { deviceId, bootId, action: keepRunning ? ("allow" as const) : ("keep" as const) },
+        stop:
+          !keepRunning && idleSince !== null
+            ? { deviceId, bootId, idleSince, action: "stopIdle" as const }
+            : null,
+      }),
+    ),
   };
 }
 

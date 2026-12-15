@@ -38,6 +38,7 @@ import * as DeviceHost from "./DeviceHost.ts";
 import { makeDeviceHubOperations } from "./DeviceHubOperations.ts";
 import { NodeRuntimeUnavailableError } from "@t3tools/shared/nodeRuntime";
 
+import { inspectSimulator } from "../mtalk/simulatorCleanup.ts";
 import * as DeviceService from "./DeviceService.ts";
 import {
   agentDeviceSession,
@@ -149,6 +150,8 @@ const fixture = Effect.fn("fixture")(function* (
   inspectError = false,
   installTool?: Parameters<typeof DeviceService.makeWithHosts>[3],
   options: {
+    readonly cleanup?: Parameters<typeof DeviceService.makeWithHosts>[5];
+    readonly processes?: () => string;
     readonly endsDevices?: boolean;
     readonly routesStreams?: boolean;
     readonly onClose?: Effect.Effect<"ok" | "missing" | "reject" | "http_error" | "malformed">;
@@ -293,20 +296,31 @@ const fixture = Effect.fn("fixture")(function* (
     }),
   );
   const run = (command: string, args: ReadonlyArray<string>) =>
-    command === "emulator"
-      ? Effect.succeed({ code: 0, stdout: "Pixel_API_35\n", stderr: "" })
-      : command === "adb" && args.join(" ") === "devices"
-        ? Effect.sync(
-            () =>
-              connection.adbDevices ?? {
-                code: 0,
-                stdout: `List of devices attached\n${booted ? "emulator-5554\tdevice\n" : ""}`,
-                stderr: "",
-              },
-          )
-        : command === "adb" && args.includes("sys.boot_completed")
-          ? Effect.succeed({ code: 0, stdout: "1\n", stderr: "" })
-          : Ref.get(encoderResult);
+    command === "/usr/bin/xcrun" && options.cleanup
+      ? Effect.sync(() => {
+          const index = devices.findIndex((d) => d.id === args[2]);
+          const device = devices[index];
+          if (device) devices[index] = { ...device, booted: true };
+          return { code: 0, stdout: "", stderr: "" };
+        })
+      : command === "/usr/bin/pgrep"
+        ? Effect.succeed({ code: 0, stdout: "123", stderr: "" })
+        : command === "/bin/ps"
+          ? Effect.sync(() => ({ code: 0, stdout: options.processes?.() ?? "", stderr: "" }))
+          : command === "emulator"
+            ? Effect.succeed({ code: 0, stdout: "Pixel_API_35\n", stderr: "" })
+            : command === "adb" && args.join(" ") === "devices"
+              ? Effect.sync(
+                  () =>
+                    connection.adbDevices ?? {
+                      code: 0,
+                      stdout: `List of devices attached\n${booted ? "emulator-5554\tdevice\n" : ""}`,
+                      stderr: "",
+                    },
+                )
+              : command === "adb" && args.includes("sys.boot_completed")
+                ? Effect.succeed({ code: 0, stdout: "1\n", stderr: "" })
+                : Ref.get(encoderResult);
   const ready: DeviceHost.DeviceHostReady = {
     nodePath: process.execPath,
     hub: { origin: "http://device.test" },
@@ -404,6 +418,7 @@ const fixture = Effect.fn("fixture")(function* (
     () => Effect.succeed("/host.json"),
     installTool,
     options.launchers,
+    options.cleanup,
   ).pipe(
     Effect.provide(NodeCrypto.layer),
     Effect.provideService(DeviceHost.DeviceHost, host),
@@ -454,6 +469,173 @@ const fixture = Effect.fn("fixture")(function* (
     endDevice,
     shutdownRequested,
   };
+});
+
+describe("idle simulator cleanup", () => {
+  const deviceId = DeviceId.make("11111111-1111-1111-1111-111111111111");
+  const threadId = ThreadId.make("owner");
+  const input = { deviceId, threadId, platform: "ios" } as const;
+  const setup = Effect.fn("idle.setup")(function* (
+    options: { booted?: boolean; manual?: boolean; onClose?: Effect.Effect<"ok"> } = {},
+  ) {
+    const host = {
+      level: null as number | null,
+      busy: false,
+      pid: 123,
+      active: new Set<ThreadId>(),
+      sessions: new Array<{ name: string; device_udid: string }>(),
+    };
+    const f = yield* fixture(Effect.void, undefined, false, undefined, false, undefined, {
+      cleanup: {
+        pressure: Effect.sync(() => host.level),
+        threadIdle: (id) => Effect.sync(() => !host.active.has(id)),
+        inspect: inspectSimulator,
+      },
+      processes: () =>
+        `${host.pid} 1 Mon Dec 14 16:30:26 2026 launchd_sim /Users/test/Devices/${deviceId}/data/var/run/launchd_bootstrap.plist\n` +
+        (host.busy
+          ? `333 1 Mon Dec 14 16:30:26 2026 /usr/bin/xcodebuild test -destination id=${deviceId}`
+          : ""),
+      daemonSessions: host.sessions,
+      ...(options.onClose ? { onClose: options.onClose } : {}),
+    });
+    f.devices.push({
+      id: deviceId,
+      name: "iPhone",
+      platform: "ios",
+      version: "iOS 26",
+      physical: false,
+      booted: options.booted ?? false,
+    });
+    const { service, requests, settings } = f;
+    yield* service.configure({ enabled: true, agentAccessEnabled: true });
+    yield* service.open(input, { agentClaim: !options.manual });
+    return {
+      host,
+      service,
+      sweep: service.sweepSimulators,
+      row: service.state.pipe(Effect.map((s) => s.simulatorCleanup?.[0])),
+      configure: (
+        simulatorIdleMinutes: Settings["simulatorIdleMinutes"],
+        simulatorMemoryPressure = true,
+      ) => Ref.update(settings, (s) => ({ ...s, simulatorIdleMinutes, simulatorMemoryPressure })),
+      stopped: () => requests.some((url) => url.endsWith("/shutdown")),
+    };
+  });
+
+  it.effect.each([{ booted: true }, { manual: true }])(
+    "leaves an unowned simulator alone (%j)",
+    (options) =>
+      Effect.gen(function* () {
+        const f = yield* setup(options);
+        f.host.level = 4;
+        yield* f.configure(15);
+        yield* f.sweep;
+        expect(yield* f.row).toBeUndefined();
+        expect(f.stopped()).toBe(false);
+      }),
+  );
+
+  it.effect.each([
+    { level: 1, minutes: 30, accelerate: true },
+    { level: 2, minutes: 5, accelerate: true },
+    { level: 4, minutes: 0, accelerate: true },
+    { level: null, minutes: 30, accelerate: true },
+    { level: 4, minutes: 30, accelerate: false },
+  ])(
+    "honors pressure $level and acceleration $accelerate at $minutes minutes",
+    ({ level, minutes, accelerate }) =>
+      Effect.gen(function* () {
+        const f = yield* setup();
+        f.host.level = level;
+        yield* f.sweep;
+        expect((yield* f.row)?.stopAt).toBeNull();
+        expect(f.stopped()).toBe(false);
+        yield* f.configure(30, accelerate);
+        if (minutes > 0) {
+          yield* TestClock.adjust(minutes * 60_000 - 1);
+          yield* f.sweep;
+          expect(f.stopped()).toBe(false);
+          yield* TestClock.adjust(1);
+        }
+        yield* f.sweep;
+        expect(f.stopped()).toBe(true);
+        expect(yield* f.row).toBeUndefined();
+        expect((yield* f.service.state).sessions).toHaveLength(0);
+      }),
+  );
+
+  it.effect(
+    "protects shared threads, tests, viewers, holds and unknown sessions even under critical pressure",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* setup();
+        const other = ThreadId.make("other");
+        yield* f.service.open({ ...input, threadId: other }, { agentClaim: true });
+        yield* f.sweep;
+        const first = yield* f.row;
+        if (!first) throw new Error("missing cleanup row");
+        const boot = { deviceId, bootId: first.bootId };
+        yield* f.configure(15);
+        f.host.level = 4;
+        f.host.active.add(other);
+        yield* f.sweep;
+        f.host.active.clear();
+        f.host.busy = true;
+        yield* f.sweep;
+        f.host.busy = false;
+        f.host.sessions.push({ name: "other-instance", device_udid: deviceId });
+        yield* f.sweep;
+        f.host.sessions.length = 0;
+        yield* Effect.scoped(f.service.viewSimulator(deviceId).pipe(Effect.andThen(f.sweep)));
+        yield* f.service.simulatorCleanup({ ...boot, action: "keep" });
+        yield* f.sweep;
+        expect((yield* f.row)?.keepRunning).toBe(true);
+        yield* f.service.simulatorCleanup({ ...boot, action: "allow" });
+        expect(f.stopped()).toBe(false);
+        f.host.pid++;
+        yield* f.sweep;
+        expect(yield* f.row).toBeUndefined();
+        expect(f.stopped()).toBe(false);
+      }),
+  );
+
+  it.effect("revalidates a manual stop after a viewer arrives during daemon release", () =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const finish = yield* Deferred.make<void>();
+      const f = yield* setup({
+        onClose: Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(finish)),
+          Effect.as("ok" as const),
+        ),
+      });
+      yield* f.sweep;
+      const row = yield* f.row;
+      if (!row || row.idleSince === null) throw new Error("missing idle simulator");
+      const stop = {
+        deviceId,
+        bootId: row.bootId,
+        action: "stopIdle",
+        idleSince: row.idleSince,
+      } as const;
+      const fiber = yield* Effect.forkChild(f.service.simulatorCleanup(stop));
+      yield* Deferred.await(entered);
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* f.service.viewSimulator(deviceId);
+          yield* Deferred.succeed(finish, undefined);
+          yield* Fiber.join(fiber);
+        }),
+      );
+      yield* TestClock.adjust(100);
+      yield* f.sweep;
+      yield* f.service.simulatorCleanup(stop);
+      expect(f.stopped()).toBe(false);
+      yield* f.service.simulatorCleanup({ ...stop, idleSince: 100 });
+      expect(f.stopped()).toBe(true);
+    }),
+  );
 });
 
 describe("device setup consent", () => {

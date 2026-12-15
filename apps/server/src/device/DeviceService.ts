@@ -15,6 +15,7 @@ import {
   DevicePlatformUnavailableError,
   type DeviceServiceState,
   type DeviceSession,
+  type SimulatorCleanupInput,
   type DeviceShutdownInput,
   type DeviceSummary,
   type DeviceEasAccount,
@@ -69,6 +70,9 @@ import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as HttpClient from "effect/http/HttpClient";
 
+import { cleanupHost, makeSimulatorCleanup, type CleanupHost } from "../mtalk/simulatorCleanup.ts";
+import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
+import { NativeTelemetryClient } from "../resourceTelemetry/NativeTelemetryClient.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { isLocalSshDeviceHost, remoteSshDeviceHosts } from "./localSshDeviceHost.ts";
 
@@ -263,6 +267,8 @@ export class DeviceService extends Context.Service<
       context?: DeviceHost.DeviceOpenContext,
     ) => Effect.Effect<DeviceSession, DeviceError>;
     readonly close: (input: DeviceCloseInput) => Effect.Effect<void, DeviceError>;
+    readonly simulatorCleanup: (input: SimulatorCleanupInput) => Effect.Effect<void, DeviceError>;
+    readonly viewSimulator: (deviceId: string) => Effect.Effect<void, never, Scope.Scope>;
     readonly shutdown: (input: DeviceShutdownInput) => Effect.Effect<void, DeviceError>;
     readonly detail: (input: DeviceDetailInput) => Effect.Effect<DeviceDetail, DeviceError>;
     readonly action: (input: DeviceActionInput) => Effect.Effect<DeviceDetail, DeviceError>;
@@ -383,6 +389,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     ),
   installTool?: (tool: "hub" | "agent") => Effect.Effect<unknown, DeviceError>,
   launchers?: AgentDeviceLaunchers,
+  cleanup?: CleanupHost,
 ) {
   const settings = yield* ServerSettings.ServerSettingsService;
   const digest = yield* Digest.Digest;
@@ -944,9 +951,11 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
             failedListings.clear();
             discoveryDetails.clear();
             activeAgentTargets.clear();
+            yield* simulator.clear();
           } else if (input.agentAccessEnabled === false) {
             yield* Effect.forEach(hosts.values(), (host) => host.stopAgent, { discard: true });
             activeAgentTargets.clear();
+            yield* simulator.clear();
           }
           yield* publish((state) => ({
             ...state,
@@ -1052,6 +1061,44 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     }
   });
 
+  const sessionName = (session: DeviceSession) =>
+    agentDeviceSession(session.threadId, session.hostId, session.deviceId).pipe(
+      Effect.provideService(Digest.Digest, digest),
+    );
+  const simulator = yield* makeSimulatorCleanup({
+    host: cleanup,
+    lock: lifecycleLock,
+    current: currentReadiness(LOCAL_DEVICE_HOST_ID),
+    settings: settings.getSettings.pipe(
+      Effect.mapError(
+        (cause) =>
+          new DeviceOperationError({
+            operation: "simulator cleanup",
+            reason: "settings_failed",
+            cause,
+          }),
+      ),
+    ),
+    state: SynchronizedRef.get(stateRef).pipe(Effect.map(({ state }) => state)),
+    publish: (simulatorCleanup) =>
+      publish((state) => ({ ...state, simulatorCleanup })).pipe(Effect.asVoid),
+    opening: (id) =>
+      [...inFlightAgentClaims.values()].some(
+        (entry) =>
+          (entry.hostId === undefined || entry.hostId === LOCAL_DEVICE_HOST_ID) &&
+          (entry.deviceId === undefined || entry.deviceId === id),
+      ),
+    sessionName,
+    shutdown: Effect.fn("DeviceService.stopIdle")(function* (ready, id, sessions) {
+      yield* shutdownDevice(ready, id, "ios");
+      yield* releaseLaunchers(sessions);
+      yield* publish((state) => ({
+        ...state,
+        sessions: state.sessions.filter((session) => !sessions.includes(session)),
+      }));
+    }),
+  });
+
   const open: DeviceService["Service"]["open"] = Effect.fn("DeviceService.open")(
     function* (input, context) {
       const host = yield* resolveHost(input.hostId);
@@ -1061,7 +1108,14 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
             context?.agentClaim
               ? holdInFlightAgentOpen({ threadId: input.threadId, hostId: host.id, deviceId })
               : Effect.void;
-          yield* protect(input.deviceId);
+          if (cleanup && host.id === LOCAL_DEVICE_HOST_ID && input.platform === "ios") {
+            yield* holdInFlightAgentOpen({
+              threadId: input.threadId,
+              hostId: host.id,
+              deviceId: input.deviceId,
+            });
+            yield* simulator.reset(input.deviceId);
+          } else yield* protect(input.deviceId);
           yield* ensurePlatform(host, input.platform);
           const ready = yield* readiness(host.id);
           let state = yield* refresh(ready);
@@ -1113,7 +1167,20 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
                 booting,
               ],
             }));
-            const bootedId = yield* ready.devices.boot(device, context).pipe(
+            const bootDevice = device;
+            const bootedId = yield* (
+              context?.agentClaim
+                ? simulator
+                    .boot(ready, bootDevice)
+                    .pipe(
+                      Effect.flatMap((owned) =>
+                        owned
+                          ? Effect.succeed(bootDevice.id)
+                          : ready.devices.boot(bootDevice, context),
+                      ),
+                    )
+                : ready.devices.boot(bootDevice, context)
+            ).pipe(
               Effect.ensuring(
                 publish((current) => ({
                   ...current,
@@ -1207,8 +1274,10 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     ready: DeviceReadiness,
     deviceId: DeviceId,
     platform: DevicePlatform,
-  ) {
+  ): Effect.fn.Return<void, DeviceError> {
     yield* ready.devices.shutdown({ id: deviceId, platform });
+    if (ready.hostId === LOCAL_DEVICE_HOST_ID && platform === "ios")
+      yield* simulator.forget(deviceId);
     yield* publish((state) => ({
       ...state,
       devices: state.devices.map((device) =>
@@ -1836,6 +1905,8 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       open,
       close,
       shutdown,
+      simulatorCleanup: simulator.control,
+      viewSimulator: simulator.view,
       detail,
       action,
       screenshot,
@@ -1851,6 +1922,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       releaseOrphanedClaims,
       abandonSession,
     }),
+    sweepSimulators: simulator.sweep,
     setHostStatus,
     withLifecycleLock: lifecycleLock.withPermit,
     refreshHosts: Effect.gen(function* () {
@@ -1880,9 +1952,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
   };
 });
 
-/** @public */
-/** @public */
-export const make = Effect.gen(function* () {
+const makeService = Effect.fn("DeviceService.make")(function* (cleanup?: CleanupHost) {
   const localHost = yield* DeviceHost.DeviceHost;
   const config = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
@@ -2058,7 +2128,15 @@ export const make = Effect.gen(function* () {
         ),
       ),
     launchers,
+    cleanup,
   );
+  if (cleanup) {
+    yield* service.sweepSimulators.pipe(
+      Effect.delay("15 seconds"),
+      Effect.forever,
+      Effect.forkIn(scope),
+    );
+  }
   const hostContext =
     yield* Effect.context<Effect.Services<ReturnType<typeof SshDeviceHost.make>>>();
   const easContext =
@@ -2311,10 +2389,22 @@ export const make = Effect.gen(function* () {
   };
 });
 
-export const layer = Layer.effect(DeviceService, make).pipe(
-  Layer.provide(LocalDeviceHost.layer),
-  Layer.provide(SecretResolverLayer.layer),
-);
+/** @public */
+export const make = makeService();
+export const layer = Layer.effect(
+  DeviceService,
+  Effect.gen(function* () {
+    if ((yield* HostProcess.Platform) !== "darwin") return yield* make;
+    const projections = yield* ProjectionStoreV2;
+    const telemetry = yield* NativeTelemetryClient;
+    return yield* makeService(
+      cleanupHost(
+        projections,
+        telemetry.memoryPressureLevel.pipe(Effect.orElseSucceed(() => null)),
+      ),
+    );
+  }),
+).pipe(Layer.provide(LocalDeviceHost.layer), Layer.provide(SecretResolverLayer.layer));
 
 export const stateStream = (service: DeviceService["Service"]): Stream.Stream<DeviceServiceState> =>
   Stream.unwrap(
