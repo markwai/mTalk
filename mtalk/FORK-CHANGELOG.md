@@ -17,6 +17,19 @@ Each entry has:
 
 Last synced with upstream: `763633210e` (2026-12-09).
 
+## Daily upstream sync task template
+
+- **Behavior** — Scheduled Tasks offers an editable daily upstream sync template that runs the
+  plan phase in a fresh worktree from `origin/main`, with approval-required execution and an
+  English plan-only prompt.
+- **Upstream files touched** — `apps/web/src/components/settings/ScheduledTasksSettings.tsx`,
+  `apps/web/src/components/settings/ScheduledTasksSettings.browser.test.tsx`, and the web
+  translation catalogs.
+- **On conflict** — Re-add the template, its header action, the approval note, and the saved
+  worktree/origin defaults after taking upstream's version.
+- **Still works when** — `ScheduledTasksSettings.browser.test.tsx` passes and asserts the saved
+  daily schedule, prompt, worktree, and origin defaults.
+
 ---
 
 ## Mobile Usage and question dictation

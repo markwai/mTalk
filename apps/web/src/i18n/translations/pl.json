@@ -25984,5 +25984,8 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "ec070b9a60527df5": "Codzienna synchronizacja z upstreamem",
+  "37b73eb80e25a63e": "Codzienna synchronizacja z upstreamem",
+  "9a321543e09c21b8": "Ten szablon wymaga zatwierdzenia przed uruchomieniem poleceń, więc codzienne uruchomienie może czekać na Ciebie."
 }

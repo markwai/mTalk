@@ -223,6 +223,19 @@ const EMPTY_DRAFT: DraftState = {
   savedFilters: [],
 };
 
+const DAILY_UPSTREAM_SYNC_TEMPLATE: Partial<DraftState> = {
+  scheduleMode: "fixed",
+  timeOfDay: "09:00",
+  weekdays: new Set([0, 1, 2, 3, 4, 5, 6]),
+  threadMode: "new_thread",
+  workspaceMode: "worktree",
+  startFromOrigin: true,
+  runtimeMode: "approval-required",
+};
+
+const DAILY_UPSTREAM_SYNC_PROMPT =
+  "Run the sync-upstream skill's plan phase for this repository. Fetch origin/main and upstream/main as the skill requires. Use the current worktree HEAD (which starts from origin/main) and origin/main wherever the skill refers to local main. Keep the local main branch and files unchanged. Do not merge, commit, push, or ask for approval after the report. Report the incoming changes, fork behavior to preserve, conflicts, and any decisions needed, then stop.";
+
 function WebhookFiltersField({
   filters,
   onChange,
@@ -386,6 +399,7 @@ export function ScheduledTasksSettings(target: {
   const [editor, setEditor] = useState<{
     environmentId: EnvironmentId;
     task: ScheduledTask | null;
+    template?: Partial<DraftState> | undefined;
   } | null>(null);
   const openForEdit = (environmentId: EnvironmentId, task: ScheduledTask) => {
     setEditor({ environmentId, task });
@@ -448,18 +462,39 @@ export function ScheduledTasksSettings(target: {
         {...setting("scheduled-tasks")}
         variant="plain"
         headerAction={
-          <Button
-            size="xs"
-            variant="ghost-muted"
-            disabled={!creationEnvironment}
-            onClick={() =>
-              creationEnvironment &&
-              setEditor({ environmentId: creationEnvironment.environmentId, task: null })
-            }
-          >
-            <PlusIcon className="size-3" />
-            <T>New task</T>
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              disabled={!creationEnvironment}
+              onClick={() =>
+                creationEnvironment &&
+                setEditor({ environmentId: creationEnvironment.environmentId, task: null })
+              }
+            >
+              <PlusIcon className="size-3" />
+              <T>New task</T>
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              disabled={!creationEnvironment}
+              onClick={() =>
+                creationEnvironment &&
+                setEditor({
+                  environmentId: creationEnvironment.environmentId,
+                  task: null,
+                  template: {
+                    ...DAILY_UPSTREAM_SYNC_TEMPLATE,
+                    title: gt`Daily upstream sync`,
+                    prompt: DAILY_UPSTREAM_SYNC_PROMPT,
+                  },
+                })
+              }
+            >
+              <T>Daily upstream sync</T>
+            </Button>
+          </div>
         }
       >
         {scope.kind === "unavailable" ? (
@@ -504,6 +539,7 @@ export function ScheduledTasksSettings(target: {
           key={`${editor.environmentId}:${editor.task?.id ?? "new"}`}
           initialEnvironmentId={editor.environmentId}
           task={editor.task}
+          template={editor.template}
           onClose={closeEditor}
         />
       ) : null}
@@ -1260,10 +1296,12 @@ function WebhookDeliveryMode({ environmentId }: { readonly environmentId: Enviro
 function ScheduledTaskEditorDialog({
   initialEnvironmentId,
   task,
+  template,
   onClose,
 }: {
   readonly initialEnvironmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
+  readonly template?: Partial<DraftState> | undefined;
   readonly onClose: () => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -1281,6 +1319,7 @@ function ScheduledTaskEditorDialog({
         <ScheduledTaskEditorForm
           initialEnvironmentId={initialEnvironmentId}
           task={task}
+          template={template}
           saving={saving}
           onSavingChange={setSaving}
           onClose={onClose}
@@ -1464,12 +1503,14 @@ function ScheduledTaskDestination({
 function ScheduledTaskEditorForm({
   initialEnvironmentId,
   task,
+  template,
   saving,
   onSavingChange: setSaving,
   onClose,
 }: {
   readonly initialEnvironmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
+  readonly template?: Partial<DraftState> | undefined;
   readonly saving: boolean;
   readonly onSavingChange: (saving: boolean) => void;
   readonly onClose: () => void;
@@ -1517,6 +1558,7 @@ function ScheduledTaskEditorForm({
       ? taskToDraft(task)
       : {
           ...EMPTY_DRAFT,
+          ...template,
           projectId: defaultScheduledTaskProjectId(scopedProjects, scope),
         },
   );
@@ -1712,6 +1754,13 @@ function ScheduledTaskEditorForm({
             a webhook is called.
           </T>
         </DialogDescription>
+        {template?.runtimeMode === "approval-required" ? (
+          <p className="text-xs text-muted-foreground">
+            <T>
+              This template asks for approval before commands run, so a daily run may wait for you.
+            </T>
+          </p>
+        ) : null}
       </DialogHeader>
 
       <DialogPanel>

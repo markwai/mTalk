@@ -114,7 +114,12 @@ function environment() {
     entry: { target: { _tag: "PrimaryConnectionTarget" } },
     connection: { phase: state.connected ? "connected" : "disconnected" },
     serverConfig: state.connected
-      ? { environment: { platform: "linux", capabilities: { oneTimeSchedules: true } } }
+      ? {
+          environment: {
+            platform: "linux",
+            capabilities: { oneTimeSchedules: true, scheduledTaskThreadModes: true },
+          },
+        }
       : null,
   };
 }
@@ -169,6 +174,22 @@ vi.mock(import("../../state/threads"), async (original) => {
     threadFamilies: { ...actual.threadFamilies, familyAtom: (() => threadFamilyRead) as never },
   };
 });
+vi.mock(import("../../state/queries"), async (original) => ({
+  ...(await original()),
+  usePaginatedBranches: (() => {
+    const refs = [{ name: "main", current: false, isDefault: true, worktreePath: null }];
+    return {
+      data: { refs, isRepo: true, hasPrimaryRemote: true, nextCursor: null, totalCount: 1 },
+      refs,
+      error: null,
+      isPending: false,
+      isLoadingFirstPage: false,
+      isFetchingNextPage: false,
+      refresh: vi.fn(),
+      loadNext: vi.fn(),
+    };
+  }) as never,
+}));
 // Mirrors the real query: a null request (disconnected environment) has no data.
 vi.mock(import("../../state/query"), async (original) => ({
   ...(await original()),
@@ -358,5 +379,53 @@ describe("ScheduledTasksSettings", () => {
     await expect.element(create).toBeEnabled();
     await create.click();
     await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Secondary");
+  });
+
+  it("prefills the daily upstream sync template with a safe plan task", async () => {
+    setupEffortTask();
+    await using screen = await render(<ScheduledTasksSettings />);
+
+    await screen.getByRole("button", { name: "Daily upstream sync" }).click();
+
+    await expect
+      .element(screen.getByRole("textbox", { name: "Name" }))
+      .toHaveValue("Daily upstream sync");
+    await expect
+      .element(screen.getByRole("textbox", { name: "Prompt", exact: true }))
+      .toHaveValue(
+        "Run the sync-upstream skill's plan phase for this repository. Fetch origin/main and upstream/main as the skill requires. Use the current worktree HEAD (which starts from origin/main) and origin/main wherever the skill refers to local main. Keep the local main branch and files unchanged. Do not merge, commit, push, or ask for approval after the report. Report the incoming changes, fork behavior to preserve, conflicts, and any decisions needed, then stop.",
+      );
+    await expect
+      .element(
+        screen.getByText(
+          "This template asks for approval before commands run, so a daily run may wait for you.",
+        ),
+      )
+      .toBeVisible();
+    await expect.element(screen.getByLabelText("Run at")).toHaveValue("09:00");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Workspace" }))
+      .toHaveTextContent("Create a new worktree");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Destination" }))
+      .toHaveTextContent("New thread each run");
+
+    await screen.getByRole("button", { name: "Create task" }).click();
+    await vi.waitFor(() =>
+      expect(state.upsert).toHaveBeenCalledWith(expect.anything(), {
+        environmentId,
+        input: expect.objectContaining({
+          title: "Daily upstream sync",
+          prompt:
+            "Run the sync-upstream skill's plan phase for this repository. Fetch origin/main and upstream/main as the skill requires. Use the current worktree HEAD (which starts from origin/main) and origin/main wherever the skill refers to local main. Keep the local main branch and files unchanged. Do not merge, commit, push, or ask for approval after the report. Report the incoming changes, fork behavior to preserve, conflicts, and any decisions needed, then stop.",
+          schedule: { type: "fixed_time", timeOfDay: "09:00" },
+          threadId: null,
+          threadMode: "new_thread",
+          workspaceStrategy: { type: "worktree", baseRef: "main", startFromOrigin: true },
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+        }),
+      }),
+    );
   });
 });

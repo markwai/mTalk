@@ -24146,5 +24146,8 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "ec070b9a60527df5": "Daglig synkronisering från upstream",
+  "37b73eb80e25a63e": "Daglig synkronisering från upstream",
+  "9a321543e09c21b8": "Den här mallen kräver godkännande innan kommandon körs, så en daglig körning kan vänta på dig."
 }

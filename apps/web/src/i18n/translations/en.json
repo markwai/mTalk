@@ -23997,5 +23997,8 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "ec070b9a60527df5": "Daily upstream sync",
+  "37b73eb80e25a63e": "Daily upstream sync",
+  "9a321543e09c21b8": "This template asks for approval before commands run, so a daily run may wait for you."
 }

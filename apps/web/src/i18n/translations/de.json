@@ -24410,5 +24410,8 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "ec070b9a60527df5": "Tägliche Upstream-Synchronisierung",
+  "37b73eb80e25a63e": "Tägliche Upstream-Synchronisierung",
+  "9a321543e09c21b8": "Diese Vorlage erfordert eine Genehmigung, bevor Befehle ausgeführt werden. Ein täglicher Lauf kann daher auf dich warten."
 }
