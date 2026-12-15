@@ -843,9 +843,12 @@ it.effect(
         yield* routing.savePolicy(off);
         expect(exclusions()).toEqual(["*sonnet*"]);
         missingLogin = false;
-        yield* routing.runFullPass();
+        const afterOmission = yield* makeRouting;
+        yield* configure(false);
+        yield* afterOmission.runFullPass();
         expect(exclusions()).toBeNull();
 
+        yield* configure(true);
         yield* routing.savePolicy(customPolicy);
         missingLogin = true;
         yield* configure(false);
