@@ -270,7 +270,7 @@ const nodeErrorCode = (cause: unknown) => {
 // A misconfigured endpoint can echo Authorization in a label or a provider error.
 export function echoesUsageCredential(response: unknown, key: string) {
   if (!key) return false;
-  return JSON.stringify(response).includes(JSON.stringify(key).slice(1, -1));
+  return (JSON.stringify(response) ?? "").includes(JSON.stringify(key).slice(1, -1));
 }
 
 // Hub responses can contain credentials; expose only failure kind, HTTP status or Node code.
@@ -636,7 +636,10 @@ export const makeCliproxyApi = Effect.gen(function* () {
               if (response.status >= 200 && response.status < 300) {
                 const payload = yield* response.json;
                 if (echoesUsageCredential(payload, hub.managementKey))
-                  return yield* new UsageLimitSourceError({ detail: "Invalid hub response." });
+                  return yield* new UsageLimitSourceError({
+                    detail:
+                      "The hub response contains the management key. Check the hub or use a unique random key.",
+                  });
                 if (options?.manualTest) refused.delete(cacheKey);
                 verified.add(cacheKey);
                 return payload;

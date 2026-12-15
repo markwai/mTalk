@@ -62,7 +62,11 @@ import {
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
-import { sameSource, validUsageAddress } from "@t3tools/shared/mtalk/usage/sources";
+import {
+  introducesDuplicateUsageHub,
+  sameSource,
+  validUsageAddress,
+} from "@t3tools/shared/mtalk/usage/sources";
 import { makeUsageKeyReader } from "./mtalk/usage/keyFile.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
@@ -1732,6 +1736,12 @@ const make = Effect.gen(function* () {
             withEchoedSecretReferences(current, yield* update(current, effectivePatch)),
           ),
         );
+        if (
+          effectivePatch.usageLimitSources &&
+          introducesDuplicateUsageHub(current.usageLimitSources, updated.usageLimitSources)
+        ) {
+          return yield* new ServerSettingsError({ settingsPath, operation: "normalize" });
+        }
         let resolvedCurrent: ServerSettings | undefined;
         for (const [key, source] of Object.entries(effectivePatch.usageLimitSources ?? {})) {
           if (!source) continue;

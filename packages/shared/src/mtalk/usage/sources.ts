@@ -20,6 +20,26 @@ export function normalizedUsageHubUrl(value: string): string {
   }
 }
 
+export function introducesDuplicateUsageHub(
+  current: Readonly<Record<string, UsageLimitSourceConfig>>,
+  next: Readonly<Record<string, UsageLimitSourceConfig>>,
+): boolean {
+  const seen = new Set<string>();
+  const newlyAssigned = new Set<string>();
+  for (const [id, source] of Object.entries(next)) {
+    if (source.kind !== "cliproxy") continue;
+    const endpoint = normalizedUsageHubUrl(source.url);
+    const old = current[id];
+    if (old?.kind !== "cliproxy" || normalizedUsageHubUrl(old.url) !== endpoint) {
+      newlyAssigned.add(endpoint);
+    }
+    // Existing duplicates can still be edited or removed, regardless of entry order.
+    if (seen.has(endpoint) && newlyAssigned.has(endpoint)) return true;
+    seen.add(endpoint);
+  }
+  return false;
+}
+
 export function usageHubOriginsMatch(left: string, right: string): boolean {
   try {
     return (

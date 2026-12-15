@@ -9,7 +9,11 @@ import {
   type MtalkConfigDiff,
   type MtalkConfigUpdateInput,
 } from "@t3tools/contracts";
-import { sameSource, validUsageAddress } from "@t3tools/shared/mtalk/usage/sources";
+import {
+  introducesDuplicateUsageHub,
+  sameSource,
+  validUsageAddress,
+} from "@t3tools/shared/mtalk/usage/sources";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
@@ -135,8 +139,10 @@ export const makeUsageConfig = Effect.gen(function* () {
     return result.value;
   });
   const get = Effect.fn("UsageConfig.get")(function* (id: UsageLimitSourceId) {
-    const state = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
-    return Object.hasOwn(state.usageLimitSources, id) ? state.usageLimitSources[id] : undefined;
+    const { usageLimitSources: sources } = yield* settings.getSettings.pipe(
+      Effect.mapError(unavailable),
+    );
+    return { sources, source: Object.hasOwn(sources, id) ? sources[id] : undefined };
   });
   const check = Effect.fn("UsageConfig.check")(function* (
     source: UsageLimitSourceConfig,
@@ -168,7 +174,7 @@ export const makeUsageConfig = Effect.gen(function* () {
     if (!/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,199}$/.test(slug) || Object.hasOwn(Object.prototype, slug))
       return yield* invalid();
     const id = UsageLimitSourceId.make(slug);
-    const before = yield* get(id);
+    const { sources, source: before } = yield* get(id);
     if (field && !before) return yield* invalid();
     if (before && !validUsageAddress(before.url, false)) return yield* invalid();
     if (!field && input.value === null)
@@ -219,6 +225,12 @@ export const makeUsageConfig = Effect.gen(function* () {
     if (!field && before?.managementKey && !request && !after.managementKeyFile && proposed !== "")
       return yield* invalid();
     yield* check(after, before, !!request);
+    if (introducesDuplicateUsageHub(sources, { ...sources, [id]: after })) {
+      return yield* new MtalkConfigError({
+        code: "invalid",
+        message: "This hub address is already configured. Edit the existing source instead.",
+      });
+    }
     return {
       scope: "serverSettings",
       path: prefix + id,
@@ -230,8 +242,8 @@ export const makeUsageConfig = Effect.gen(function* () {
   });
   const matches = Effect.fn("UsageConfig.matches")(function* (path: string, snapshot: unknown) {
     const id = UsageLimitSourceId.make(path.slice(prefix.length));
-    const current = yield* get(id);
-    return sameSource(current, yield* restore(id, snapshot));
+    const { source } = yield* get(id);
+    return sameSource(source, yield* restore(id, snapshot));
   });
   const prepare = Effect.fn("UsageConfig.prepare")(function* (
     diff: MtalkConfigDiff,
@@ -239,7 +251,17 @@ export const makeUsageConfig = Effect.gen(function* () {
   ) {
     const id = UsageLimitSourceId.make(diff.path.slice(prefix.length));
     const before = yield* restore(id, diff.before);
-    if (!sameSource(yield* get(id), before)) return yield* conflict();
+    const { sources, source } = yield* get(id);
+    if (!sameSource(source, before)) return yield* conflict();
+    // A second source may have claimed the endpoint since preview. Check before consuming a one-use ref.
+    if (diff.afterExists) {
+      const proposed = decode({ ...record(diff.after), managementKey: "" });
+      if (
+        Option.isNone(proposed) ||
+        introducesDuplicateUsageHub(sources, { ...sources, [id]: proposed.value })
+      )
+        return yield* conflict();
+    }
     if (record(diff.after).managementKeyFile && !caller.canReadFiles) return yield* unavailable();
     const after = yield* restore(id, diff.after, caller);
     if (after) yield* check(after, before);
