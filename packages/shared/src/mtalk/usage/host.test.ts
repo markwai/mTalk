@@ -2,13 +2,15 @@ import {
   EnvironmentId,
   ProviderDriverKind,
   UsageLimitSourceId,
-  type FleetUsageSnapshot,
+  FleetUsageSnapshot,
   type UsageLimitSourceSnapshot,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 import { collectLimitAccounts, type LimitPresentations } from "../../usageLimits.ts";
 import { latestUsageHost, selectUsageHost } from "./host.ts";
+const decodeSnapshot = Schema.decodeUnknownSync(FleetUsageSnapshot);
 const at = DateTime.formatIso(DateTime.makeUnsafe("2026-12-08T12:00:00Z"));
 const later = DateTime.formatIso(DateTime.makeUnsafe("2026-12-08T12:06:00Z"));
 const host = EnvironmentId.make("host");
@@ -123,6 +125,33 @@ it("does not restore a removed source or reuse its reading after an endpoint cha
   };
   all.set(peer, { ...direct, serverConfig: { providers: [], usageLimitSources: [replacement] } });
   expect(collectLimitAccounts(all).map((a) => a.email)).toEqual(["new@example.com"]);
+});
+
+it("prefers the connected HTTP source when the cached account's endpoint is private", () => {
+  const http = (label: string, checkedAt: string) => ({
+    id: source().id,
+    kind: "http" as const,
+    label,
+    checkedAt,
+    accounts: [],
+    quotaAccounts: [{ id: "quota", label, windows: [] }],
+  });
+  const stale = decodeSnapshot({
+    ...snapshot,
+    machines: [{ ...snapshot.machines[0], sources: [http("Previous", later)] }],
+  });
+  const all = new Map(fleet());
+  const owner = all.get(host)!;
+  all.set(host, { ...owner, serverConfig: { ...owner.serverConfig!, mtalkFleetUsage: stale } });
+  const direct = http("Replacement", at);
+  all.set(peer, {
+    entry: { target: { label: "Peer Mac" } },
+    connection: { phase: "connected" },
+    serverConfig: { providers: [], usageLimitSources: [direct] },
+  });
+  expect(selectUsageHost(all).presentations.get(peer)?.serverConfig?.usageLimitSources).toEqual([
+    direct,
+  ]);
 });
 
 it("keeps a fresher direct reading of the same account and never filters a different account", () => {

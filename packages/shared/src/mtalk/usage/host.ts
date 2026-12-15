@@ -140,7 +140,11 @@ export function selectUsageHost(
         continue;
       }
       const newer = Date.parse(source.checkedAt) >= Date.parse(remote.checkedAt) ? source : remote;
-      if (source.kind !== remote.kind || source.endpoint !== remote.endpoint) {
+      if (
+        source.kind !== remote.kind ||
+        source.endpoint !== remote.endpoint ||
+        (source.kind === "http" && !source.endpoint)
+      ) {
         sources.set(source.id, live ? source : newer);
         continue;
       }
