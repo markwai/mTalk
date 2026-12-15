@@ -111,14 +111,21 @@ export function selectUsageHost(
         fresher ? provider : { ...provider, usageLimits: remote.usageLimits },
       );
     }
-    const sources = new Map(machine.sources.map((source) => [source.id, source]));
+    // A fleet snapshot can outlive a source that was disabled or removed on a connected Mac.
+    const live = direct?.connection?.phase === "connected" && directConfig != null;
+    const gathered = new Map(machine.sources.map((source) => [source.id, source]));
+    const sources = new Map(live ? [] : gathered);
     for (const source of directConfig?.usageLimitSources ?? []) {
-      const remote = sources.get(source.id);
+      const remote = gathered.get(source.id);
       if (!remote) {
         sources.set(source.id, source);
         continue;
       }
       const newer = Date.parse(source.checkedAt) >= Date.parse(remote.checkedAt) ? source : remote;
+      if (source.kind !== remote.kind || source.endpoint !== remote.endpoint) {
+        sources.set(source.id, live ? source : newer);
+        continue;
+      }
       const older = newer === source ? remote : source;
       sources.set(source.id, {
         ...newer,

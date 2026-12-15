@@ -230,7 +230,9 @@ which remains outside this change. We keep the fork's existing card layout and p
   their original checked time; an unreachable Mac shows when it first became unreachable.
 - The config snapshot carries compact usage data without model catalogs or credentials. An opted-in
   config stream sends changed fleet snapshots only. Clients add these to the freshest-wins merge,
-  including a fresher direct reading. Manual environment selection keeps its existing scope.
+  including a fresher direct reading. A connected Mac decides which sources still exist. A cached
+  reading can only supplement the same source at the same endpoint. Sleeping Macs can still show
+  their last gathered readings. Manual environment selection keeps its existing scope.
 - Account cards on web and mobile list the Macs holding the account; the thread Usage card includes
   the same provenance in its details. Actions such as reset credits still require a direct connection
   to the owning Mac. Other provider and HTTP quota readings retain their existing identities.

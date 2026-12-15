@@ -83,6 +83,24 @@ it("adds persisted readings from a sleeping Mac even when the viewer only connec
       ?.usageLimitSources,
   ).toEqual([source()]);
 });
+it("does not restore a removed source or reuse its reading after an endpoint change", () => {
+  const all = new Map(fleet());
+  const direct = {
+    entry: { target: { label: "Peer Mac" } },
+    connection: { phase: "connected" },
+    serverConfig: { providers: [] },
+  };
+  all.set(peer, direct);
+  expect(collectLimitAccounts(all)).toEqual([]);
+
+  const replacement = {
+    ...source("2026-12-08T11:00:00Z", "new@example.com"),
+    endpoint: "http://localhost:8319",
+  };
+  all.set(peer, { ...direct, serverConfig: { providers: [], usageLimitSources: [replacement] } });
+  expect(collectLimitAccounts(all).map((a) => a.email)).toEqual(["new@example.com"]);
+});
+
 it("keeps a fresher direct reading of the same account and never filters a different account", () => {
   const all = new Map(fleet());
   all.set(peer, {
