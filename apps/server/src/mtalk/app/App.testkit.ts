@@ -4,14 +4,13 @@ import { EnvironmentId, type MtalkProfileStatus } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
-import * as Stream from "effect/Stream";
+import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
+import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as Settings from "../../serverSettings.ts";
 import * as Profile from "../remote/FleetProfileService.ts";
-import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as Backend from "./ConfigBackend.ts";
-import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
-import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as Config from "./MtalkConfigService.ts";
 
 const profileLayer = Layer.unwrap(
@@ -40,8 +39,6 @@ const profileLayer = Layer.unwrap(
     });
     return Layer.mock(Profile.FleetProfileService)({
       status: () => Ref.get(state),
-      hubRoutingState: Effect.succeed({ policy: null, fleetConnected: false, writable: false }),
-      hubRoutingChanges: Stream.empty,
       configure: (input) =>
         Ref.updateAndGet(state, (current) => ({
           ...current,
@@ -58,23 +55,19 @@ const profileLayer = Layer.unwrap(
     });
   }),
 );
-const appBase = Layer.mergeAll(
-  ServerConfig.layerTest(process.cwd(), { prefix: "mtalk-app-test-" }),
-  profileLayer,
-).pipe(Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)));
-const appServices = Config.layer.pipe(Layer.provideMerge(Backend.layer));
-export const appTestLayer = appServices.pipe(
+const realSettingsLayer = Settings.layer.pipe(
+  Layer.provideMerge(ServerSecretStore.layer),
+  Layer.provide(ManagedPolicy.layerTest()),
+  Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
   Layer.provideMerge(
-    Layer.merge(ServerSecretStore.layer, Settings.ServerSettingsService.layerTest()),
+    Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "mtalk-app-test-" })),
   ),
-  Layer.provideMerge(appBase),
 );
-export const persistentAppTestLayer = appServices.pipe(
+export const appTestLayer = Config.layer.pipe(
+  Layer.provideMerge(Backend.layer),
   Layer.provideMerge(
-    Settings.layer.pipe(
-      Layer.provide(Layer.merge(ManagedPolicy.layerTest(), SqlitePersistence.layerMemory)),
+    Layer.mergeAll(realSettingsLayer, profileLayer).pipe(
+      Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
     ),
   ),
-  Layer.provideMerge(ServerSecretStore.layer),
-  Layer.provideMerge(appBase),
 );

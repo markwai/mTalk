@@ -9,7 +9,7 @@ import {
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import { createCanvasFrameSink, type DeviceFrameSink } from "./frame.ts";
-import { type DeviceHubAccess, withDeviceHubQuery } from "./hubAccess.ts";
+import { closeSimulatorPeer, type DeviceHubAccess, withDeviceHubQuery } from "./hubAccess.ts";
 import type { DevicePlatform } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -103,6 +103,9 @@ export interface DeviceStreamEvents {
   readonly onStatus: (status: DeviceStreamStatus, detail?: string) => void;
   readonly onScreen: (screen: DeviceScreenSize) => void;
   readonly onUnauthorized: () => void;
+  readonly onPeerOpened?: (sessionId: string) => void;
+  readonly onPeerClosed?: (sessionId: string) => void;
+  readonly retryPeerClose?: (sessionId: string) => void;
   /**
    * H.264 cannot be decoded here (no WebCodecs, or the simulator's profile is
    * unsupported); the owner should show an `<img>` instead of the canvas
@@ -922,6 +925,16 @@ export function createDeviceStreamClient(
   const webRtcUrl = (action: "offer" | "close") =>
     httpUrl(avcc ? `/helper/${device}/webrtc/${action}` : `/webrtc/${action}?device=${device}`);
 
+  const closeIosPeer = (sessionId: string) => {
+    void closeSimulatorPeer(access, deviceId, sessionId)
+      .then((response) => {
+        if (response.ok) events.onPeerClosed?.(sessionId);
+        else if ((response.status === 401 || response.status === 403) && access.query.wsTicket)
+          events.retryPeerClose?.(sessionId);
+      })
+      .catch(() => {});
+  };
+
   const closePeer = () => {
     const current = peer;
     if (!current) return;
@@ -930,6 +943,7 @@ export function createDeviceStreamClient(
     current.video.srcObject = null;
     current.video.remove();
     // Releases the capture session; best effort because the page may be unloading.
+    if (platform === "ios") return closeIosPeer(current.sessionId);
     void fetch(webRtcUrl("close"), {
       method: "POST",
       keepalive: true,
@@ -1064,6 +1078,8 @@ export function createDeviceStreamClient(
         credentials: access.credentials ? "include" : "same-origin",
       });
       if (!isCurrent()) {
+        // The close can reach the hub before its matching offer completes.
+        if (response.ok && platform === "ios") closeIosPeer(current.sessionId);
         await response.body?.cancel();
         return;
       }
@@ -1076,6 +1092,7 @@ export function createDeviceStreamClient(
           resolve(msg`Device stream offer failed (${{ status: response.status }}). Retrying…`),
         );
       }
+      if (platform === "ios" && access.query.wsTicket) events.onPeerOpened?.(current.sessionId);
       const answer = decodeWebRtcAnswer(await response.json());
       if (!isCurrent()) return;
       if (Option.isNone(answer))

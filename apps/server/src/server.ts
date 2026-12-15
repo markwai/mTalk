@@ -601,6 +601,8 @@ const layerPreview = Layer.empty.pipe(
 );
 
 const layerDevice = DeviceService.layer.pipe(
+  Layer.provide(ProjectionStoreV2.layer),
+  Layer.provide(layerNativeTelemetry),
   Layer.provide(layerServerSettings),
   Layer.provide(ProcessRunner.layer),
   Layer.provide(NetService.layer),

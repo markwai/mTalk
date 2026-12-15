@@ -11,6 +11,12 @@ Open the right panel in a project thread and choose **Device** (first-time setup
 - **Tools drawer**: Inspect the foreground app, toggle dark mode, text size, accessibility overlays, mock location, app permissions, iOS VoiceOver / test push notifications, and Android orientation / network toggles.
 - Closing a tab stops streaming without powering off the device. Turn off **Settings → Devices → Use devices** to stop helper processes.
 
+## Stop idle simulators
+
+On the Mac you want to manage, turn on **Settings → Devices → Auto-stop idle simulators**. On mobile, select the Mac in **Settings → Maintenance**. The timer starts at 30 minutes. Memory pressure can shorten it to five idle minutes or, at critical pressure, stop an idle simulator immediately. Turn off **Clean up sooner under memory pressure** for a fixed timeout.
+
+Only iOS simulators started by an agent since the last mTalk restart are eligible. Turning off device support or agent access also takes running simulators out of cleanup. Watching a simulator keeps it running. Use **Keep running** to protect the current boot or **Stop idle** to shut down one idle simulator. Shutdown preserves installed apps and saved data. Cleanup pauses when another device hub on the Mac can stream iOS simulators, including a hub running in T3 Code. Someone may be watching through that hub.
+
 ## Host prerequisites
 
 Devices run on the environment's server machine (or an SSH/Simlock device host):

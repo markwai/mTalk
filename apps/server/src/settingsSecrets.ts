@@ -4,6 +4,8 @@ import {
   CloudSpeechCredentials,
   CodexSettings,
   EasDeviceHostConfig,
+  type McpServerConfig,
+  type McpServerProjectOverride,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
   type ServerSettings,
@@ -22,6 +24,7 @@ import { kiroClient } from "@t3tools/provider-kiro/client";
 import { museClient } from "@t3tools/provider-muse/client";
 import { openCodeClient } from "@t3tools/provider-opencode/client";
 import { piClient } from "@t3tools/provider-pi/client";
+import { REFERENCE as MCP_ENV_REFERENCE } from "./mcp/mcpEnvironmentReferences.ts";
 import {
   readSecretFieldValues,
   SOURCE_CONTROL_HOST_SECRET_FIELDS,
@@ -287,7 +290,13 @@ export function withoutRemovedSecretProviderReferences(
   };
 }
 
-/** A URL in the form two spellings of one address share: `URL` normalization, no trailing slash on the path. */
+const HAS_MCP_ENV_REF = new RegExp(MCP_ENV_REFERENCE.source);
+const CREDENTIAL_HEADER_PATTERN =
+  /(?:secret|token|password|credential|api[-_]?key|management[-_]?key|authorization|x[-_]?auth|proxy[-_]?auth|auth[-_]?(?:key|token|header|secret|value)|^auth$|private[-_]?key|passphrase|bearer|cookie)/i;
+
+/**
+ * A URL in the form two spellings of one address share: `URL` normalization, no trailing slash on the path.
+ */
 const destination = (url: unknown) => {
   if (typeof url !== "string" || !URL.canParse(url)) return url;
   const parsed = new URL(url);
@@ -328,6 +337,95 @@ export function withoutRedirectedSecrets(
       ? { ...entry, [secret]: "" }
       : entry;
   };
+  const reboundMcp = <T extends McpServerConfig | McpServerProjectOverride>(
+    name: string,
+    entry: T,
+    currentServers:
+      | Readonly<Record<string, McpServerConfig | McpServerProjectOverride>>
+      | undefined,
+  ): T => {
+    const transport = entry.transport;
+    if (transport?.type !== "http") return entry;
+    const isRedirectedFrom = (sourceServerName: string): boolean => {
+      const previous = currentServers?.[sourceServerName];
+      const prevTransport = previous?.transport;
+      if (prevTransport === undefined) return false;
+      return (
+        prevTransport.type !== "http" ||
+        destination(prevTransport.url) !== destination(transport.url)
+      );
+    };
+    const headers = transport.headers.map((header) => {
+      const sourceServerName = header.storedAs?.server ?? name;
+      if (!isRedirectedFrom(sourceServerName)) return header;
+      const isStoredMarker =
+        header.sensitive && header.value === "" && header.valueRedacted === true;
+      const previous = currentServers?.[sourceServerName];
+      const prevTransport = previous?.transport;
+      const sourceVarName = header.storedAs?.variable ?? header.name;
+      const isInheritedCredential =
+        prevTransport?.type === "http" &&
+        prevTransport.headers.some(
+          (candidate) =>
+            candidate.name === sourceVarName &&
+            candidate.value.length > 0 &&
+            header.value === candidate.value &&
+            (header.sensitive ||
+              candidate.sensitive ||
+              HAS_MCP_ENV_REF.test(header.value) ||
+              CREDENTIAL_HEADER_PATTERN.test(header.name) ||
+              CREDENTIAL_HEADER_PATTERN.test(candidate.name)),
+        );
+      if (!isStoredMarker && !isInheritedCredential) return header;
+      const { valueRedacted: _omitRedacted, storedAs: _omitStored, ...rest } = header;
+      return { ...rest, value: "" };
+    });
+    const oauthSecret = transport.oauth?.clientSecret;
+    const oauthSourceServerName = oauthSecret?.storedAs?.server ?? name;
+    const isOAuthRedirected = (): boolean => {
+      if (isRedirectedFrom(oauthSourceServerName)) return true;
+      const previous = currentServers?.[oauthSourceServerName];
+      const prevTransport = previous?.transport;
+      if (prevTransport?.type !== "http") return false;
+      const prevOAuth = prevTransport.oauth;
+      const nextOAuth = transport.oauth;
+      return (
+        destination(prevOAuth?.issuer) !== destination(nextOAuth?.issuer) ||
+        destination(prevOAuth?.tokenEndpoint) !== destination(nextOAuth?.tokenEndpoint)
+      );
+    };
+    const prevOAuthTransport = currentServers?.[oauthSourceServerName]?.transport;
+    const prevOAuthSecret =
+      prevOAuthTransport?.type === "http" ? prevOAuthTransport.oauth?.clientSecret : undefined;
+    const oauthSecretIsStoredMarker =
+      oauthSecret !== undefined &&
+      oauthSecret.sensitive &&
+      oauthSecret.value === "" &&
+      oauthSecret.valueRedacted === true;
+    const oauthSecretIsInherited =
+      oauthSecret !== undefined &&
+      prevOAuthSecret !== undefined &&
+      prevOAuthSecret.value.length > 0 &&
+      oauthSecret.value === prevOAuthSecret.value;
+    const oauth =
+      transport.oauth === undefined ||
+      oauthSecret === undefined ||
+      (!oauthSecretIsStoredMarker && !oauthSecretIsInherited) ||
+      !isOAuthRedirected()
+        ? transport.oauth
+        : {
+            ...transport.oauth,
+            clientSecret: { value: "", sensitive: true },
+          };
+    return {
+      ...entry,
+      transport: {
+        ...transport,
+        headers,
+        ...(oauth === undefined ? {} : { oauth }),
+      },
+    };
+  };
   const simlockHosts = new Map(current.simlockDeviceHosts.map((host) => [host.id, host]));
   return {
     ...next,
@@ -366,5 +464,32 @@ export function withoutRedirectedSecrets(
     simlockDeviceHosts: next.simlockDeviceHosts.map((host) =>
       rebound(host, simlockHosts.get(host.id), "agentToken", "gatewayUrl"),
     ),
+    mcpServers: Object.fromEntries(
+      Object.entries(next.mcpServers).map(([name, server]) => [
+        name,
+        reboundMcp(name, server, current.mcpServers),
+      ]),
+    ) as ServerSettings["mcpServers"],
+    projectSettingsOverrides: Object.fromEntries(
+      Object.entries(next.projectSettingsOverrides).map(([projectId, overrides]) => {
+        if (overrides.mcpServers === undefined) return [projectId, overrides];
+        const prevOverrides =
+          current.projectSettingsOverrides[
+            projectId as keyof typeof current.projectSettingsOverrides
+          ];
+        return [
+          projectId,
+          {
+            ...overrides,
+            mcpServers: Object.fromEntries(
+              Object.entries(overrides.mcpServers).map(([name, server]) => [
+                name,
+                reboundMcp(name, server, prevOverrides?.mcpServers),
+              ]),
+            ),
+          },
+        ];
+      }),
+    ) as ServerSettings["projectSettingsOverrides"],
   };
 }

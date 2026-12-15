@@ -53,6 +53,15 @@ export function deviceStreamMessage(data: string) {
   try {
     const message: unknown = JSON.parse(data);
     if (typeof message !== "object" || message === null || !("type" in message)) return null;
+    if (
+      (message.type === "peer-opened" ||
+        message.type === "peer-closed" ||
+        message.type === "peer-retry") &&
+      "sessionId" in message &&
+      typeof message.sessionId === "string" &&
+      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(message.sessionId)
+    )
+      return { type: message.type, sessionId: message.sessionId } as const;
     if (message.type === "unauthorized" || message.type === "retry") {
       return { type: message.type } as const;
     }

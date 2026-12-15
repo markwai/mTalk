@@ -16,6 +16,7 @@ const { Children, mocks } = vi.hoisted(() => ({
     branchNaming: { onChange: (_patch: ServerSettingsPatch) => {} },
     updateSettings: vi.fn(),
     alert: vi.fn(),
+    deviceState: vi.fn(),
     targets: [] as ReturnType<typeof environment>[],
     readOnly: new Set<string>(),
     projectSelected: false,
@@ -64,6 +65,13 @@ vi.mock("../../state/session", () => ({
         .map((target) => target.environmentId)
         .filter((environmentId) => !mocks.readOnly.has(environmentId)),
     ),
+}));
+vi.mock("../../state/device", () => ({
+  deviceEnvironment: { state: () => ({}), simulatorCleanup: { permissionAtom: () => true } },
+}));
+vi.mock("../../state/query", () => ({
+  useEnvironmentQuery: () => ({ data: mocks.deviceState() ?? null }),
+  formatEnvironmentQueryError: () => "Connection lost",
 }));
 vi.mock("../../state/server", () => ({ serverEnvironment: { updateSettings: {} } }));
 vi.mock("../../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));
@@ -169,6 +177,7 @@ vi.mock("./settings-environment-filter", () => ({
 
 import { filterMobileScopedFleetWrites } from "../../mtalk/settings/fleetSettingsStore";
 import {
+  SettingsEnvironmentMaintenanceRouteScreen,
   SettingsThreadsRouteScreen,
   SettingsWorktreesRouteScreen,
 } from "./SettingsServerControlsRouteScreen";
@@ -185,7 +194,11 @@ function environment(environmentId: string, label: string) {
         sidebarAutoSettleOnMerge: false,
       },
       environment: {
-        capabilities: { projectSettingsOverrides: true, threadAutoSettlement: true },
+        capabilities: {
+          projectSettingsOverrides: true,
+          threadAutoSettlement: true,
+          simulatorCleanup: true,
+        },
       },
     },
   };
@@ -202,6 +215,7 @@ beforeEach(() => {
   mocks.projectSelected = false;
   mocks.readOnly = new Set();
   mocks.alert.mockReset();
+  mocks.deviceState.mockReset();
   mocks.updateSettings.mockReset();
   mocks.updateSettings.mockResolvedValue(AsyncResult.success(undefined));
 });
@@ -211,6 +225,55 @@ afterEach(() => {
 });
 
 describe("SettingsServerControlsRouteScreen", () => {
+  it("reports a failed per-device action", async () => {
+    mocks.deviceState.mockReturnValue({
+      simulatorCleanup: [
+        {
+          name: "iPhone",
+          deviceId: "test",
+          bootId: "boot",
+          idleSince: 1,
+          stopAt: null,
+          keepRunning: false,
+        },
+      ],
+    });
+    mocks.updateSettings.mockResolvedValue({ _tag: "Failure" });
+    act(() => root.render(<SettingsEnvironmentMaintenanceRouteScreen />));
+    for (const [button, title] of [
+      ["iPhone", "Keep running"],
+      ["Stop idle", "Stop idle"],
+    ]) {
+      const target = [...container.querySelectorAll("button")].find(
+        (item) => item.textContent === button,
+      );
+      await act(async () => target?.click());
+      expect(mocks.alert).toHaveBeenLastCalledWith(title, "Connection lost");
+    }
+  });
+
+  it("opts into simulator cleanup for a single supported Mac only", async () => {
+    const mac = environment("mac", "Mac");
+    mocks.targets = [mac, environment("other", "Other")];
+    const findCleanup = () =>
+      [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
+        (button) => button.textContent === "Auto-stop idle simulators",
+      );
+    act(() => root.render(<SettingsEnvironmentMaintenanceRouteScreen />));
+    expect(findCleanup()).toBeUndefined();
+    mocks.targets = [mac];
+    act(() => root.render(<SettingsEnvironmentMaintenanceRouteScreen key="single" />));
+    expect(findCleanup()?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => findCleanup()?.click());
+    expect(mocks.updateSettings).toHaveBeenCalledWith({
+      environmentId: "mac",
+      input: { patch: { simulatorIdleMinutes: 30 } },
+    });
+    mac.serverConfig.environment.capabilities.simulatorCleanup = false;
+    act(() => root.render(<SettingsEnvironmentMaintenanceRouteScreen key="old" />));
+    expect(findCleanup()).toBeUndefined();
+  });
+
   it("sends a draft saved during a pending write once that write settles", async () => {
     const pending = Promise.withResolvers<AsyncResult.Success<void>>();
     mocks.updateSettings.mockReturnValueOnce(pending.promise);

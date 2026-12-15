@@ -73,6 +73,7 @@ export interface DeviceHubEndpoint {
 }
 
 export interface AgentDeviceEndpoint {
+  readonly pid?: number | undefined;
   readonly baseUrl: string;
   readonly token: string;
   readonly entryPath: string;
@@ -151,6 +152,8 @@ export interface DeviceOperations {
 }
 
 export interface DeviceHostReady {
+  readonly hubPid?: number | undefined;
+  readonly agentDaemonPid?: number | undefined;
   readonly nodePath: string;
   /**
    * Ends an agent-device session on the daemon that serves `deviceId`. Hosts

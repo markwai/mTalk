@@ -1,5 +1,5 @@
 import {
-  type MtalkConfigDiff,
+  MtalkConfigError,
   MtalkConfigReadInput,
   MtalkConfigReadResult,
   MtalkConfigSchemaInput,
@@ -11,27 +11,21 @@ import {
   MtalkDocsSearchInput,
   MtalkDocsSearchResult,
   OrchestratorMcpFailure,
+  type SecretRef,
 } from "@t3tools/contracts";
-import { isUsageChange } from "./usageConfig.ts";
-import { configJson } from "./json.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
-import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as Invocation from "../../mcp/McpInvocationContext.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import { assertLiveCaller, loadCaller } from "../../mcp/threadAccess.ts";
 import { callerLinkOrigin } from "../../mcp/linkOrigin.ts";
-import * as ClientInput from "../../mcp/McpClientInput.ts";
+import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import { MtalkConfigService, type ConfigCaller } from "./MtalkConfigService.ts";
 
-const dependencies = [
-  Invocation.McpInvocationContext,
-  ThreadManagement.ThreadManagementService,
-  SecretRequests.SecretRequests,
-];
+const dependencies = [Invocation.McpInvocationContext, ThreadManagement.ThreadManagementService];
 const shared = { failure: OrchestratorMcpFailure, failureMode: "return" as const, dependencies };
 const readTool = Tool.make("mtalk_config_read", {
   ...shared,
@@ -50,7 +44,7 @@ const schemaTool = Tool.make("mtalk_config_schema", {
 const updateTool = Tool.make("mtalk_config_update", {
   ...shared,
   description:
-    "Change mTalk config with action update, or confirm a pendingId via the in-app owner approval prompt. Tier 1 preferences apply with undo; tier 2 code, Labs, MCP and config repo changes require the owner's explicit approval of the exact diff (never confirm via CLI). Tier 3 auth, tunnels, sessions, sign-out, deletions and uninstall are refused: use the manual UI. Never paste secrets; use request_secret. Supervised, plan mode and linked callers cannot write. Use a dotted path for serverSettings/fleetProfile. validateOnly checks without applying.",
+    "Change mTalk config (action update) with 30-day undo; any schema-valid path applies immediately. For secrets, use { secretRef, prefix? } from request_secret, { stored: true }, or vault { provider, reference }; secrets stay in mTalk's 0600 secret store and are redacted in diffs. Requires a live full-access thread outside plan mode; linked callers cannot write. validateOnly checks without applying or consuming secretRefs.",
   parameters: Schema.Union([
     Schema.Struct({ action: Schema.Literal("update"), ...MtalkConfigUpdateInput.fields }),
     Schema.Struct({ action: Schema.Literal("confirm"), pendingId: Schema.String }),
@@ -60,7 +54,7 @@ const updateTool = Tool.make("mtalk_config_update", {
 const changesTool = Tool.make("mtalk_config_changes", {
   ...shared,
   description:
-    "List 30 days of mTalk config changes and pending previews (action list), or undo a changeId (action revert). Undo refuses to overwrite newer config. Code-running undo requires the owner's approval.",
+    "List 30 days of mTalk config changes (action list), or undo a changeId (action revert). Undo refuses to overwrite newer config.",
   parameters: Schema.Union([
     Schema.Struct({ action: Schema.Literal("list") }),
     Schema.Struct({ action: Schema.Literal("revert"), ...MtalkConfigRevertInput.fields }),
@@ -91,63 +85,68 @@ const service = Effect.serviceOption(MtalkConfigService).pipe(
     }),
   ),
 );
-const caller = Effect.gen(function* () {
-  const loaded = yield* loadCaller();
+const isMtalkConfigError = Schema.is(MtalkConfigError);
+const buildCaller = Effect.fn("MtalkConfigService.mcpCaller")(function* (
+  check?: Effect.Effect<
+    Effect.Success<ReturnType<typeof loadCaller>>,
+    OrchestratorMcpFailure,
+    Invocation.McpInvocationContext | ThreadManagement.ThreadManagementService
+  >,
+) {
+  const loaded = check === undefined ? yield* loadCaller() : yield* check;
   yield* assertLiveCaller(loaded);
   const linked = callerLinkOrigin(loaded) !== undefined || loaded.scope.client?.linked === true;
-  const unrestricted =
-    loaded.scope.runtimeModeCeiling === undefined ||
-    loaded.scope.runtimeModeCeiling === "full-access";
+  const secretRequests = yield* Effect.serviceOption(SecretRequests.SecretRequests);
+  const projectId = loaded.caller?.projectId;
+  const resolveSecretRefs =
+    Option.isSome(secretRequests) && projectId !== undefined
+      ? (refs: ReadonlyArray<SecretRef>) =>
+          secretRequests.value
+            .consumeMany({ refs, projectId })
+            .pipe(
+              Effect.mapError(
+                (error) => new MtalkConfigError({ code: "invalid", message: error.message }),
+              ),
+            )
+      : undefined;
+  const ctx = yield* Effect.context<
+    Invocation.McpInvocationContext | ThreadManagement.ThreadManagementService
+  >();
+  const verifyAccess =
+    check === undefined
+      ? undefined
+      : check.pipe(
+          Effect.provide(ctx),
+          Effect.flatMap((fresh) => {
+            if (callerLinkOrigin(fresh) !== undefined || fresh.scope.client?.linked === true) {
+              return Effect.fail(
+                new MtalkConfigError({
+                  code: "forbidden",
+                  message:
+                    "Linked callers may read only. Open Your mTalk App on the Mac you want to change.",
+                }),
+              );
+            }
+            return Effect.void;
+          }),
+          Effect.mapError((error) =>
+            isMtalkConfigError(error)
+              ? error
+              : new MtalkConfigError({ code: "forbidden", message: error.message }),
+          ),
+        );
   return {
     actor: loaded.scope.thread?.threadId ?? "outside-client",
     live: loaded.caller !== undefined,
-    ...(loaded.caller && unrestricted
-      ? { projectId: loaded.caller.projectId, requests: yield* SecretRequests.SecretRequests }
-      : {}),
     runtimeMode:
       loaded.scope.runtimeModeCeiling === "approval-required"
         ? "approval-required"
         : loaded.limits.runtimeMode,
     interactionMode: loaded.limits.interactionMode,
-    canReadFiles:
-      unrestricted &&
-      loaded.limits.runtimeMode === "full-access" &&
-      loaded.limits.interactionMode === "default",
     linked,
+    ...(resolveSecretRefs === undefined ? {} : { resolveSecretRefs }),
+    ...(verifyAccess === undefined ? {} : { verifyAccess }),
   } satisfies ConfigCaller;
-});
-const approval = Effect.fn("MtalkConfigService.approveMcp")(function* (
-  state: string,
-  diff: MtalkConfigDiff,
-) {
-  // Only an adapter that records the owner's answer can approve a credential destination.
-  if (isUsageChange(diff)) {
-    const sessions = Option.getOrUndefined(
-      yield* Effect.serviceOption(ClientInput.McpClientInput),
-    )?.sessions;
-    const { thread } = yield* Invocation.McpInvocationContext;
-    if (
-      !thread ||
-      !sessions ||
-      !(yield* sessions.areApprovalRequestsShown(thread.providerInstanceId))
-    )
-      return yield* failure({
-        message: "Approve or undo usage sources in Settings → Recent changes on this Mac.",
-      });
-  }
-  const result = yield* ClientInput.askApproval({
-    key: "mtalk-config",
-    state,
-    message: `Approve this exact mTalk config change?\n${yield* configJson(diff).pipe(Effect.mapError(failure))}`,
-  });
-  if (result !== "accepted")
-    return yield* new OrchestratorMcpFailure({
-      code: "invalid_request",
-      message:
-        result === "asked"
-          ? "Waiting for the owner's approval. Resume this same action after the owner answers."
-          : "No owner approval. Nothing was changed; use Settings to review the change.",
-    });
 });
 export const handlersLayer = McpToolAccess.toLayer(AppToolkit, {
   mtalk_config_read: McpToolAccess.reads((input) =>
@@ -161,50 +160,32 @@ export const handlersLayer = McpToolAccess.toLayer(AppToolkit, {
   mtalk_docs_search: McpToolAccess.reads((input) =>
     Effect.flatMap(service, (s) => s.docsSearch(input.query)),
   ),
-  mtalk_config_update: McpToolAccess.writes((input) =>
+  mtalk_config_update: McpToolAccess.writesEnvironment((input, check) =>
     Effect.gen(function* () {
       const s = yield* service;
-      const who = yield* caller;
+      const who = yield* buildCaller(check);
       if (input.action === "update")
         return yield* s.update(input, who).pipe(Effect.mapError(failure));
-      // Validate access before asking; an approval never raises a caller's mode or link ceiling.
-      yield* s.assertCanWrite(who).pipe(Effect.mapError(failure));
-      const pending = (yield* s
-        .changes({ includeTokens: false })
-        .pipe(Effect.mapError(failure))).pending.find((p) => p.pendingId === input.pendingId);
-      if (!pending)
-        return yield* failure({
-          message: "Pending change expired or was consumed. Request a fresh diff.",
-        });
-      yield* approval(`confirm:${pending.pendingId}`, pending.diff);
-      return yield* s
-        .confirm({ pendingId: input.pendingId }, { ...(yield* caller), human: true })
-        .pipe(Effect.mapError(failure));
+      return yield* s.confirm({ pendingId: input.pendingId }, who).pipe(Effect.mapError(failure));
     }),
   ),
-  mtalk_config_changes: McpToolAccess.readsOrWrites(
-    (input) => input.action === "revert",
-    (input) =>
+  mtalk_config_changes: McpToolAccess.either(
+    (input) => input.action === "list",
+    McpToolAccess.reads(() =>
+      Effect.flatMap(service, (s) => s.changes({ includeTokens: false })).pipe(
+        Effect.mapError(failure),
+      ),
+    ),
+    McpToolAccess.writesEnvironment((input, check) =>
       Effect.gen(function* () {
-        const s = yield* service;
-        if (input.action === "list")
-          return yield* s.changes({ includeTokens: false }).pipe(Effect.mapError(failure));
-        const who = yield* caller;
-        const change = (yield* s
-          .changes({ includeTokens: false, limit: 200 })
-          .pipe(Effect.mapError(failure))).changes.find((c) => c.changeId === input.changeId);
-        if (change?.tier === "tier2") {
-          yield* s.assertCanWrite(who).pipe(Effect.mapError(failure));
-          yield* approval(`revert:${input.changeId}`, {
-            ...change.diff,
-            before: change.diff.after,
-            after: change.diff.before,
-          });
-          return yield* s
-            .revert(input.changeId, { ...(yield* caller), human: true })
-            .pipe(Effect.mapError(failure));
+        if (input.action !== "revert") {
+          return yield* failure({ message: "Expected revert action." });
         }
-        return yield* s.revert(input.changeId, who).pipe(Effect.mapError(failure));
+        const s = yield* service;
+        return yield* s
+          .revert(input.changeId, yield* buildCaller(check))
+          .pipe(Effect.mapError(failure));
       }),
+    ),
   ),
 });

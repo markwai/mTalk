@@ -3798,7 +3798,7 @@ export const layerWsRpc = (
         [WS_METHODS.mtalkConfigUpdate]: (input) =>
           withAppConfig((s) => s.update(input, configCaller)),
         [WS_METHODS.mtalkConfigConfirm]: (input) =>
-          withAppConfig((s) => s.confirm(input, { ...configCaller, requests: secretRequests })),
+          withAppConfig((s) => s.confirm(input, configCaller)),
         [WS_METHODS.mtalkConfigChanges]: (input) =>
           withAppConfig((s) =>
             s.changes({
@@ -4624,6 +4624,7 @@ export const layerWsRpc = (
             Effect.flatMap((workspaceRoot) => deviceService.open(input, { workspaceRoot })),
           ),
         [WS_METHODS.deviceClose]: (input) => deviceService.close(input),
+        [WS_METHODS.simulatorCleanup]: (input) => deviceService.simulatorCleanup(input),
         [WS_METHODS.deviceShutdown]: (input) => deviceService.shutdown(input),
         [WS_METHODS.deviceDetail]: (input) => deviceService.detail(input),
         [WS_METHODS.deviceAction]: (input) => deviceService.action(input),

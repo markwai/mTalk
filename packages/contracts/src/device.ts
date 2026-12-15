@@ -260,7 +260,29 @@ export const DeviceHostStatuses = Schema.Record(
   }),
 );
 
+const SimulatorBoot = Schema.Struct({
+  deviceId: DeviceId,
+  bootId: TrimmedNonEmptyString,
+});
+export const SimulatorCleanupInput = Schema.Struct({
+  ...SimulatorBoot.fields,
+  action: Schema.Literals(["keep", "allow", "stopIdle"]),
+  idleSince: Schema.optional(Schema.Finite),
+});
+export type SimulatorCleanupInput = typeof SimulatorCleanupInput.Type;
+
 const deviceServiceStateFields = {
+  simulatorCleanup: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        ...SimulatorBoot.fields,
+        name: Schema.String,
+        keepRunning: Schema.Boolean,
+        idleSince: Schema.NullOr(Schema.Finite),
+        stopAt: Schema.NullOr(Schema.Finite),
+      }),
+    ),
+  ),
   supportsHostRetry: Schema.optional(Schema.Boolean),
   supportsToolUpdate: Schema.optional(Schema.Boolean),
   supportsToolInspection: Schema.optional(Schema.Boolean),

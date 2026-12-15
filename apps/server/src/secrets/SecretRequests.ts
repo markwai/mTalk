@@ -77,14 +77,14 @@ export class SecretRequests extends Context.Service<
       readonly threadId: ThreadId;
       readonly turnItemId: string;
     }) => Effect.Effect<Option.Option<SecretRef>>;
-    readonly check: (input: {
-      readonly ref: SecretRef;
-      readonly projectId: ProjectId;
-    }) => Effect.Effect<void, SecretRequestError>;
     readonly consume: (input: {
       readonly ref: SecretRef;
       readonly projectId: ProjectId;
     }) => Effect.Effect<string, SecretRequestError>;
+    readonly consumeMany: (input: {
+      readonly refs: ReadonlyArray<SecretRef>;
+      readonly projectId: ProjectId;
+    }) => Effect.Effect<ReadonlyMap<SecretRef, string>, SecretRequestError>;
     /** Moves a saved `file` request's values to owner-only files, one per field. */
     readonly saveToFile: (input: {
       readonly threadId: ThreadId;
@@ -284,6 +284,64 @@ const make = Effect.gen(function* () {
       Effect.withSpan("SecretRequests.consume"),
     );
 
+  const consumeMany: SecretRequests["Service"]["consumeMany"] = Effect.fn(
+    "SecretRequests.consumeMany",
+  )(
+    function* (input) {
+      const seen = new Set<string>();
+      const entries: Array<{
+        readonly ref: SecretRef;
+        readonly value: string;
+        readonly raw: Uint8Array;
+      }> = [];
+      // Validate and read every ref (with raw bytes for rollback) before removing any.
+      for (const ref of input.refs) {
+        if (seen.has(ref)) {
+          return yield* new SecretRequestError({ reason: "ref_unavailable" });
+        }
+        seen.add(ref);
+        const value = yield* readRef({ ref, projectId: input.projectId });
+        const rawOpt = yield* store
+          .get(storeName(ref))
+          .pipe(
+            Effect.mapError((cause) => new SecretRequestError({ reason: "read_failed", cause })),
+          );
+        if (Option.isNone(rawOpt)) {
+          return yield* new SecretRequestError({ reason: "ref_unavailable" });
+        }
+        entries.push({ ref, value, raw: rawOpt.value });
+      }
+      // Protect the destructive removal + rollback phase from interruption so a fiber cancel never leaves partial consumption.
+      return yield* Effect.uninterruptible(
+        Effect.gen(function* () {
+          const removed: Array<{ readonly ref: SecretRef; readonly raw: Uint8Array }> = [];
+          for (const entry of entries) {
+            if (!(yield* removeLogged(storeName(entry.ref)))) {
+              for (const prev of removed.toReversed()) {
+                yield* store.create(storeName(prev.ref), prev.raw).pipe(Effect.ignore);
+              }
+              return yield* new SecretRequestError({ reason: "consume_failed" });
+            }
+            removed.push({ ref: entry.ref, raw: entry.raw });
+          }
+          return new Map(entries.map((e) => [e.ref, e.value])) as ReadonlyMap<SecretRef, string>;
+        }),
+      );
+    },
+    (effect) =>
+      effect.pipe(
+        consumeLock.withPermits(1),
+        Effect.tap((values) =>
+          Effect.forEach(values.keys(), () =>
+            Metrics.increment(Metrics.secretRefsConsumedTotal, { result: "used" }),
+          ),
+        ),
+        Effect.tapError(() =>
+          Metrics.increment(Metrics.secretRefsConsumedTotal, { result: "rejected" }),
+        ),
+      ),
+  );
+
   /** A live ref's value, left in the store. */
   const readRef = Effect.fn("SecretRequests.readRef")(function* (input: {
     readonly ref: SecretRef;
@@ -448,14 +506,7 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return SecretRequests.of({
-    answer,
-    savedRef,
-    check: Effect.fn("SecretRequests.check")((input) => readRef(input).pipe(Effect.asVoid)),
-    consume,
-    saveToFile,
-    savePasted,
-  });
+  return SecretRequests.of({ answer, savedRef, consume, consumeMany, saveToFile, savePasted });
 });
 
 export const layer = Layer.effect(SecretRequests, make);

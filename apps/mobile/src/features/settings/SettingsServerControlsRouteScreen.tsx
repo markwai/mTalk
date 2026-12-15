@@ -1,3 +1,7 @@
+import { useAtomValue } from "@effect/atom-react";
+import { simulatorControls } from "@t3tools/client-runtime/state/device";
+import { deviceEnvironment } from "../../state/device";
+import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
@@ -598,6 +602,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
             {props.page === "maintenance" ? (
               <>
                 {!projectSelected ? (
+                  singleFleetTarget?.serverConfig.environment.capabilities.simulatorCleanup ? (
+                    <SimulatorSettings
+                      environmentId={singleFleetTarget.environmentId}
+                      mac={singleFleetTarget.label}
+                      settings={reference.settings}
+                      write={write}
+                      disabledFor={disabledFor}
+                    />
+                  ) : selectedTargets.some(
+                      (target) => target.serverConfig.environment.capabilities.simulatorCleanup,
+                    ) ? (
+                    <Text className="px-2 text-base text-foreground-muted">{gt`Select one Mac to manage simulator cleanup.`}</Text>
+                  ) : null
+                ) : null}
+                {!projectSelected ? (
                   <DatabaseStorageNotice
                     targets={selectedTargets.filter(
                       (target) =>
@@ -686,6 +705,96 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
         )}
       </ScrollView>
     </SettingsScreen>
+  );
+}
+
+function SimulatorSettings({
+  environmentId,
+  mac,
+  settings,
+  write,
+  disabledFor,
+}: {
+  environmentId: EnvironmentId;
+  mac: string;
+  settings: ServerSettings;
+  write: (patch: ServerSettingsPatch) => void;
+  disabledFor: (key: string) => boolean;
+}) {
+  const gt = useGT();
+  const state = useEnvironmentQuery(deviceEnvironment.state({ environmentId, input: {} }));
+  const control = useAtomCommand(deviceEnvironment.simulatorCleanup, { reportFailure: false });
+  const applyControl = async (input: Parameters<typeof control>[0]["input"], title: string) => {
+    const result = await control({ environmentId, input });
+    if (result._tag === "Failure") Dialog.alert(title, formatEnvironmentQueryError(result.cause));
+  };
+  const operate = useAtomValue(deviceEnvironment.simulatorCleanup.permissionAtom(environmentId));
+  const minutes = settings.simulatorIdleMinutes;
+  const ui = simulatorControls(mac, state.data, useMessages(), minutes);
+  const disabled = !operate || disabledFor("simulatorIdleMinutes");
+  return (
+    <SettingsSection title={mac}>
+      <SettingsSwitchRow
+        icon="timer"
+        label={gt`Auto-stop idle simulators`}
+        subtitle={ui.description}
+        value={minutes !== null}
+        disabled={disabled}
+        onValueChange={(enabled) => write({ simulatorIdleMinutes: enabled ? 30 : null })}
+      />
+      {minutes !== null ? (
+        <>
+          <Text textRole="footnote" className="px-4 pb-2 pt-3 text-foreground-muted">
+            {ui.timeout}
+          </Text>
+          {ui.intervals.map((item) => (
+            <SettingsChoiceRow
+              key={item.minutes}
+              separated
+              label={item.label}
+              selected={minutes === item.minutes}
+              disabled={disabled}
+              onPress={() => write({ simulatorIdleMinutes: item.minutes })}
+            />
+          ))}
+          <View className="border-t border-border-subtle">
+            <SettingsSwitchRow
+              icon="bolt.circle"
+              label={ui.pressure}
+              subtitle={ui.pressureHelp}
+              value={settings.simulatorMemoryPressure}
+              disabled={!operate || disabledFor("simulatorMemoryPressure")}
+              onValueChange={(value) => write({ simulatorMemoryPressure: value })}
+            />
+          </View>
+        </>
+      ) : null}
+      {ui.devices.map((device) => (
+        <View key={device.deviceId} className="border-t border-border-subtle">
+          <SettingsSwitchRow
+            icon="iphone"
+            label={device.name}
+            subtitle={device.hold.action === "allow" ? ui.keep : `${ui.keep} · ${device.status}`}
+            value={device.hold.action === "allow"}
+            disabled={!operate}
+            onValueChange={() => void applyControl(device.hold, device.toggle)}
+          />
+          {device.stop ? (
+            <View className="px-4 pb-3">
+              <Button
+                label={ui.stop}
+                accessibilityLabel={`${ui.stop} · ${device.name}`}
+                fullWidth
+                disabled={!operate}
+                onPress={() => {
+                  if (device.stop) void applyControl(device.stop, ui.stop);
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      ))}
+    </SettingsSection>
   );
 }
 

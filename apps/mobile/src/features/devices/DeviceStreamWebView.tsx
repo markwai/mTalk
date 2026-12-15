@@ -49,6 +49,7 @@ export interface DeviceStreamRef {
 type NativeStreamBridge = {
   readonly ref?: Ref<DeviceStreamRef>;
   readonly onUnauthorized: () => Promise<void>;
+  readonly retryPeerClose: (sessionId: string) => void;
   readonly onInputConnected: (connected: boolean) => Promise<void>;
 };
 
@@ -78,6 +79,7 @@ export function DeviceStreamWebView({
       baseUrl={deviceStreamBaseUrl(Platform.OS, props.platform, props.access.httpBase)}
       background={props.colors.background}
       onUnauthorized={props.onUnauthorized}
+      retryPeerClose={props.retryPeerClose}
       onInputConnected={props.onInputConnected}
       onRetry={() => {
         processRetried.current = false;
@@ -104,6 +106,7 @@ function DeviceStreamDocumentView({
   baseUrl,
   background,
   onUnauthorized,
+  retryPeerClose,
   onInputConnected,
   onRetry,
   onStreaming,
@@ -140,6 +143,12 @@ function DeviceStreamDocumentView({
   const bootstrapTimedOut = useEffectEvent(() =>
     fail(m(msg("Device viewer could not start. Reconnect to try again."))),
   );
+  const openPeer = useRef<string | null>(null);
+  const releasePeer = useEffectEvent(() => {
+    // The WebView may already be gone when its last close needs a new media ticket.
+    if (openPeer.current) retryPeerClose(openPeer.current);
+    openPeer.current = null;
+  });
   const resetInput = useEffectEvent(() => void onInputConnected(false));
   // The stream lives exactly as long as this view.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the bootstrap timeout and stops the WebView device stream when this view unmounts
@@ -153,6 +162,7 @@ function DeviceStreamDocumentView({
       bootstrapTimer.current = null;
       active.current = false;
       view?.injectJavaScript("window.T3DeviceStream?.stop(); true;");
+      releasePeer();
       resetInput();
     };
   }, []);
@@ -203,7 +213,11 @@ function DeviceStreamDocumentView({
         onMessage={(event) => {
           if (!active.current || failed.current) return;
           const message = deviceStreamMessage(event.nativeEvent.data);
-          if (message?.type === "unauthorized") void onUnauthorized();
+          if (message?.type === "peer-opened") openPeer.current = message.sessionId;
+          else if (message?.type === "peer-closed" && openPeer.current === message.sessionId)
+            openPeer.current = null;
+          else if (message?.type === "peer-retry") retryPeerClose(message.sessionId);
+          else if (message?.type === "unauthorized") void onUnauthorized();
           else if (message?.type === "input") void onInputConnected(message.connected);
           else if (message?.type === "retry") onRetry();
           else if (message?.type === "status") {

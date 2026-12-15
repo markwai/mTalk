@@ -1516,6 +1516,9 @@ const WorkstreamModelSelection = Schema.NullOr(
     Schema.Struct({ instanceId: ProviderInstanceId, model: TrimmedNonEmptyString }),
   ]),
 );
+export const SIMULATOR_IDLE_MINUTES = [15, 30, 60, 120] as const;
+const SimulatorIdleMinutes = Schema.NullOr(Schema.Literals(SIMULATOR_IDLE_MINUTES));
+
 export const ServerSettings = Schema.Struct({
   workstreamModelSelection: WorkstreamModelSelection.pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
@@ -1610,6 +1613,8 @@ export const ServerSettings = Schema.Struct({
   ),
 
   enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  simulatorIdleMinutes: SimulatorIdleMinutes.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  simulatorMemoryPressure: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Enabling the Device panel must not grant providers device control. */
   enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   deviceOnboardingCompleted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -2341,6 +2346,8 @@ export const ServerSettingsPatch = Schema.Struct({
     ),
   ),
   enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
+  simulatorIdleMinutes: Schema.optionalKey(SimulatorIdleMinutes),
+  simulatorMemoryPressure: Schema.optionalKey(Schema.Boolean),
   enableDeviceSupport: Schema.optionalKey(Schema.Boolean),
   deviceOnboardingCompleted: Schema.optionalKey(Schema.Boolean),
   githubStarPromptDismissed: Schema.optionalKey(Schema.Boolean),
@@ -2527,7 +2534,11 @@ export function requiredScopesForServerSettingsPatch(
     ...(changesAccess ? [AuthAccessWriteScope] : []),
     ...(readsFile ? [AuthFilesystemReadScope] : []),
     // Saving a script is choosing a command for the host to run, wherever the patch carries it.
-    ...(carriesProjectScripts(patch) ? [AuthOrchestrationOperateScope] : []),
+    ...(carriesProjectScripts(patch) ||
+    patch.simulatorIdleMinutes !== undefined ||
+    patch.simulatorMemoryPressure !== undefined
+      ? [AuthOrchestrationOperateScope]
+      : []),
   ];
 }
 

@@ -6,12 +6,15 @@ import {
   type DeviceStreamClient,
   type DeviceStreamStatus,
 } from "@t3tools/client-runtime/device/stream";
-import type { DeviceHubAccess } from "@t3tools/client-runtime/state/deviceHubAccess";
+import {
+  closeSimulatorPeer,
+  type DeviceHubAccess,
+} from "@t3tools/client-runtime/device/hub-access";
 import type { DevicePlatform, EnvironmentId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import { m } from "~/i18n/messages";
-import { refreshDeviceHubAccess } from "~/state/device";
+import { refreshDeviceHubAccess, renewDeviceHubAccess } from "~/state/device";
 import { deviceStreamScreenAtom } from "./deviceStreamScreen";
 
 export interface DeviceStreamState {
@@ -102,6 +105,14 @@ export const deviceStreamSessionAtom = Atom.family((key: DeviceStreamKey) =>
           update({ screen });
         },
         onUnauthorized: () => refreshDeviceHubAccess(key.environmentId),
+        retryPeerClose: (sessionId) => {
+          void renewDeviceHubAccess(key.environmentId, key.hostId)
+            .then((access) => {
+              if (access && access.httpBase === key.access.httpBase)
+                return closeSimulatorPeer(access, key.deviceId, sessionId);
+            })
+            .catch(() => {});
+        },
         onMjpegFallback: (mjpegUrl) =>
           update({ mjpegUrl, mjpegGeneration: state.mjpegGeneration + 1 }),
         onCanvasVideo: () => update({ mjpegUrl: null }),

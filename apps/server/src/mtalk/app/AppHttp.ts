@@ -1,5 +1,6 @@
 import {
   AuthAccessWriteScope,
+  AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
@@ -17,13 +18,18 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
-import { configSessionCaller, MtalkConfigService } from "./MtalkConfigService.ts";
+import { MtalkConfigService } from "./MtalkConfigService.ts";
 
+const CliUpdateWithSecretsInput = Schema.Struct({
+  ...MtalkConfigUpdateInput.fields,
+  secretPaths: Schema.Array(Schema.String).check(Schema.isMinLength(1)),
+});
 const Request = Schema.Struct({
   operation: Schema.Literals([
     "read",
     "schema",
     "update",
+    "updateWithSecrets",
     "confirm",
     "changes",
     "revert",
@@ -69,7 +75,9 @@ const makeRoute = (
       );
       if (body._tag === "None") return response({ error: "invalid_command" }, 400);
       const { operation, payload } = body.value;
-      const writes = ["update", "confirm", "revert", "validate"].includes(operation);
+      const writes = ["update", "updateWithSecrets", "confirm", "revert", "validate"].includes(
+        operation,
+      );
       const required = writes
         ? [
             AuthSettingsWriteScope,
@@ -80,7 +88,13 @@ const makeRoute = (
         : [AuthOrchestrationReadScope];
       if (required.some((scope) => !session.value.scopes.includes(scope)))
         return response({ error: "scope_required" }, 403);
-      const caller = configSessionCaller(session.value);
+      const caller = {
+        actor: `cli:${session.value.sessionId}`,
+        human: true,
+        canReadFiles: session.value.scopes.includes(AuthFilesystemReadScope),
+        live: true,
+        runtimeMode: "full-access",
+      };
       return yield* Effect.gen(function* () {
         switch (operation) {
           case "read":
@@ -89,8 +103,14 @@ const makeRoute = (
             const parsed = yield* decode(MtalkConfigSchemaInput, payload);
             return yield* service.schema(parsed.scope, parsed.path);
           }
-          case "update":
+          case "update": {
             return yield* service.update(yield* decode(MtalkConfigUpdateInput, payload), caller);
+          }
+          case "updateWithSecrets": {
+            const parsed = yield* decode(CliUpdateWithSecretsInput, payload);
+            const { secretPaths, ...input } = parsed;
+            return yield* service.update(input, { ...caller, secretPaths });
+          }
           case "confirm":
             return yield* service.confirm(yield* decode(MtalkConfigConfirmInput, payload), caller);
           case "changes":

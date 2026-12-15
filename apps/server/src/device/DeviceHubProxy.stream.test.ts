@@ -42,6 +42,8 @@ it.effect("preserves binary input and admission frames through the real socket p
       socket.send(Uint8Array.of(0x83));
       socket.on("message", (data, binary) => socket.send(data, { binary }));
     });
+    const viewing = new Set<string>();
+    const detached = yield* Deferred.make<void>();
     const invalidated = yield* Deferred.make<void>();
     const services = yield* Layer.build(
       HttpRouter.serve(DeviceHubProxy.layer, { disableListenLog: true }).pipe(
@@ -66,12 +68,22 @@ it.effect("preserves binary input and admission frames through the real socket p
         ),
         Layer.provide(
           Layer.succeed(DeviceService.DeviceService, {
+            viewSimulator: (id: string) =>
+              Effect.acquireRelease(
+                Effect.sync(() => {
+                  viewing.add(id);
+                }),
+                () =>
+                  Effect.sync(() => {
+                    viewing.delete(id);
+                  }).pipe(Effect.andThen(Deferred.succeed(detached, undefined))),
+              ),
             currentReadiness: () =>
               Effect.succeed({
                 hostId: LOCAL_DEVICE_HOST_ID,
                 hub: { origin: `http://127.0.0.1:${address.port}` },
               }),
-          } as DeviceService.DeviceService["Service"]),
+          } as unknown as DeviceService.DeviceService["Service"]),
         ),
       ),
     );
@@ -99,6 +111,7 @@ it.effect("preserves binary input and admission frames through the real socket p
       } else if (frames.length === 3) received.resolve();
     });
     yield* Effect.promise(() => received.promise);
+    expect(viewing.has("test")).toBe(true);
     expect(frames).toEqual([[0x83], [0x03, 1], [0x03, 2]]);
 
     const closed = new Promise<void>((resolve) =>
@@ -106,6 +119,8 @@ it.effect("preserves binary input and admission frames through the real socket p
     );
     yield* Deferred.succeed(invalidated, undefined);
     yield* Effect.promise(() => Promise.all([closed, upstreamClosed.promise]));
+    yield* Deferred.await(detached);
+    expect(viewing.size).toBe(0);
   }),
 );
 

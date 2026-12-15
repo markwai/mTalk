@@ -583,13 +583,17 @@ export function applyServerSettingsPatch(
                     ...saved,
                     ...fields,
                     // Older clients send the whole token map; a host missing from it keeps its saved
-                    // token. An empty map still clears them all.
+                    // token. An empty map still clears them all; empty host values remove that host.
                     ...(Predicate.isObject(fields.tokens) && Object.keys(fields.tokens).length > 0
                       ? {
-                          tokens: {
-                            ...byHost(saved?.tokens),
-                            ...byHost(fields.tokens),
-                          },
+                          tokens: Object.fromEntries(
+                            Object.entries({
+                              ...byHost(saved?.tokens),
+                              ...byHost(fields.tokens),
+                            }).filter(
+                              ([, token]) => token !== "" && token !== null && token !== undefined,
+                            ),
+                          ),
                         }
                       : {}),
                   },

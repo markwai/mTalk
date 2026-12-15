@@ -485,6 +485,7 @@ import {
   DeviceOpenInput,
   DeviceServiceState,
   DeviceSession,
+  SimulatorCleanupInput,
   DeviceShutdownInput,
 } from "./device.ts";
 import {
@@ -712,6 +713,7 @@ export const WS_METHODS = {
   deviceOpen: "device.open",
   deviceClose: "device.close",
   deviceShutdown: "device.shutdown",
+  simulatorCleanup: "device.simulatorCleanup",
   deviceDetail: "device.detail",
   deviceAction: "device.action",
 
@@ -2457,6 +2459,11 @@ const WsDeviceCloseRpc = Rpc.make(WS_METHODS.deviceClose, {
   error: Schema.Union([DeviceError, EnvironmentAuthorizationError]),
 });
 
+const WsSimulatorCleanupRpc = Rpc.make(WS_METHODS.simulatorCleanup, {
+  payload: SimulatorCleanupInput,
+  error: Schema.Union([DeviceError, EnvironmentAuthorizationError]),
+});
+
 const WsDeviceShutdownRpc = Rpc.make(WS_METHODS.deviceShutdown, {
   payload: DeviceShutdownInput,
   error: Schema.Union([DeviceError, EnvironmentAuthorizationError]),
@@ -3403,6 +3410,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsDeviceOpenRpc,
   WsDeviceCloseRpc,
   WsDeviceShutdownRpc,
+  WsSimulatorCleanupRpc,
   WsDeviceDetailRpc,
   WsDeviceActionRpc,
   WsSubscribeDeviceStateRpc,

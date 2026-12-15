@@ -3,15 +3,24 @@ import {
   DEFAULT_SERVER_SETTINGS,
   DeviceId,
   DeviceOperationError,
+  EventId,
+  MessageId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  RuntimeRequestId,
   LOCAL_DEVICE_HOST_ID,
   ThreadId,
   type DeviceSummary,
   type ServerSettings as Settings,
+  type ServerSettingsPatch,
   type SshDeviceHostConfig,
 } from "@t3tools/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NetService from "@t3tools/shared/Net";
+import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Deferred from "effect/Deferred";
@@ -38,6 +47,9 @@ import * as DeviceHost from "./DeviceHost.ts";
 import { makeDeviceHubOperations } from "./DeviceHubOperations.ts";
 import { NodeRuntimeUnavailableError } from "@t3tools/shared/nodeRuntime";
 
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import { type CleanupHost, cleanupHost, inspectSimulator } from "../mtalk/simulatorCleanup.ts";
 import * as DeviceService from "./DeviceService.ts";
 import {
   agentDeviceSession,
@@ -149,6 +161,11 @@ const fixture = Effect.fn("fixture")(function* (
   inspectError = false,
   installTool?: Parameters<typeof DeviceService.makeWithHosts>[3],
   options: {
+    readonly cleanup?: Parameters<typeof DeviceService.makeWithHosts>[5];
+    readonly remoteHostId?: string | undefined;
+    readonly processes?: () => string;
+    readonly hubs?: () => ReadonlyArray<string>;
+    readonly processStatus?: (command: string) => number;
     readonly endsDevices?: boolean;
     readonly routesStreams?: boolean;
     readonly onClose?: Effect.Effect<"ok" | "missing" | "reject" | "http_error" | "malformed">;
@@ -162,6 +179,11 @@ const fixture = Effect.fn("fixture")(function* (
   } = {},
 ) {
   const settings = yield* Ref.make(DEFAULT_SERVER_SETTINGS);
+  const changes = yield* PubSub.unbounded<Settings>();
+  const updateSettings = (patch: ServerSettingsPatch) =>
+    Ref.updateAndGet(settings, (current) => applyServerSettingsPatch(current, patch)).pipe(
+      Effect.tap((value) => PubSub.publish(changes, value)),
+    );
   const starts: string[] = [];
   const agentStarts: string[] = [];
   const agentStops: string[] = [];
@@ -245,12 +267,15 @@ const fixture = Effect.fn("fixture")(function* (
       if (request.url.endsWith("/boot")) {
         yield* onBoot;
         booted = true;
+        const ios = options.cleanup && devices.find((device) => device.platform === "ios");
         return HttpClientResponse.fromWeb(
           request,
           Response.json(
             bootError
               ? { ok: false, ...(typeof bootError === "string" ? { error: bootError } : bootError) }
-              : { ok: true, serial: "emulator-5554" },
+              : ios
+                ? { ok: true, id: ios.id }
+                : { ok: true, serial: "emulator-5554" },
           ),
         );
       }
@@ -293,21 +318,50 @@ const fixture = Effect.fn("fixture")(function* (
     }),
   );
   const run = (command: string, args: ReadonlyArray<string>) =>
-    command === "emulator"
-      ? Effect.succeed({ code: 0, stdout: "Pixel_API_35\n", stderr: "" })
-      : command === "adb" && args.join(" ") === "devices"
-        ? Effect.sync(
-            () =>
-              connection.adbDevices ?? {
-                code: 0,
-                stdout: `List of devices attached\n${booted ? "emulator-5554\tdevice\n" : ""}`,
-                stderr: "",
-              },
-          )
-        : command === "adb" && args.includes("sys.boot_completed")
-          ? Effect.succeed({ code: 0, stdout: "1\n", stderr: "" })
-          : Ref.get(encoderResult);
+    command === "/usr/bin/xcrun" && options.cleanup
+      ? Effect.gen(function* () {
+          yield* onBoot;
+          const code = options.processStatus?.(command) ?? 0;
+          if (code) return { code, stdout: "", stderr: "already booted" };
+          const index = devices.findIndex((d) => d.id === args[2]);
+          const device = devices[index];
+          if (device) devices[index] = { ...device, booted: true };
+          return { code: 0, stdout: "", stderr: "" };
+        })
+      : command === "/usr/bin/pgrep"
+        ? Effect.sync(() => {
+            if (args[0] === "-fl") {
+              const pattern = new RegExp(args[1]!);
+              const stdout = (options.hubs?.() ?? [])
+                .filter((line) => pattern.test(line))
+                .join("\n");
+              const code = options.processStatus?.("pgrep -fl") || (stdout ? 0 : 1);
+              return { code, stdout, stderr: "" };
+            }
+            return { code: options.processStatus?.(command) ?? 0, stdout: "123", stderr: "" };
+          })
+        : command === "/usr/bin/env" && args[0] === "LC_ALL=C" && args[1] === "/bin/ps"
+          ? Effect.sync(() => ({
+              code: options.processStatus?.("/bin/ps") ?? 0,
+              stdout: options.processes?.() ?? "",
+              stderr: "",
+            }))
+          : command === "emulator"
+            ? Effect.succeed({ code: 0, stdout: "Pixel_API_35\n", stderr: "" })
+            : command === "adb" && args.join(" ") === "devices"
+              ? Effect.sync(
+                  () =>
+                    connection.adbDevices ?? {
+                      code: 0,
+                      stdout: `List of devices attached\n${booted ? "emulator-5554\tdevice\n" : ""}`,
+                      stderr: "",
+                    },
+                )
+              : command === "adb" && args.includes("sys.boot_completed")
+                ? Effect.succeed({ code: 0, stdout: "1\n", stderr: "" })
+                : Ref.get(encoderResult);
   const ready: DeviceHost.DeviceHostReady = {
+    ...(options.cleanup ? { hubPid: 410, agentDaemonPid: 222 } : {}),
     nodePath: process.execPath,
     hub: { origin: "http://device.test" },
     devices: {
@@ -398,12 +452,24 @@ const fixture = Effect.fn("fixture")(function* (
       starts.push("stop");
     }),
   };
+  const hosts = new Map([[host.id, host]]);
+  const id = options.remoteHostId;
+  if (id) {
+    hosts.set(id, {
+      ...host,
+      id,
+      summary: host.summary.pipe(
+        Effect.map((summary) => ({ ...summary, id, kind: "ssh" as const })),
+      ),
+    });
+  }
   const service = yield* DeviceService.makeWithHosts(
-    new Map([[host.id, host]]),
+    hosts,
     undefined,
     () => Effect.succeed("/host.json"),
     installTool,
     options.launchers,
+    options.cleanup,
   ).pipe(
     Effect.provide(NodeCrypto.layer),
     Effect.provideService(DeviceHost.DeviceHost, host),
@@ -416,17 +482,11 @@ const fixture = Effect.fn("fixture")(function* (
         start: Effect.void,
         ready: Effect.void,
         getSettings: Ref.get(settings),
-        updateSettings: (patch) =>
-          Ref.updateAndGet(settings, (current) => ({
-            ...current,
-            enableDeviceSupport: patch.enableDeviceSupport ?? current.enableDeviceSupport,
-            enableAgentDeviceAccess:
-              patch.enableAgentDeviceAccess ?? current.enableAgentDeviceAccess,
-            deviceOnboardingCompleted:
-              patch.deviceOnboardingCompleted ?? current.deviceOnboardingCompleted,
-          })),
-        streamChanges: Stream.empty,
-        subscribeChanges: Effect.succeed(Stream.empty),
+        updateSettings,
+        streamChanges: Stream.fromPubSub(changes),
+        subscribeChanges: PubSub.subscribe(changes).pipe(
+          Effect.map((subscription) => Stream.fromSubscription(subscription)),
+        ),
       }),
     ),
   );
@@ -442,6 +502,7 @@ const fixture = Effect.fn("fixture")(function* (
     agentStops,
     requests,
     settings,
+    updateSettings,
     closedSessions,
     connection,
     devices,
@@ -454,6 +515,837 @@ const fixture = Effect.fn("fixture")(function* (
     endDevice,
     shutdownRequested,
   };
+});
+
+describe("idle simulator cleanup", () => {
+  const deviceId = DeviceId.make("ABCDEF11-1111-1111-1111-111111111111");
+  const threadId = ThreadId.make("owner");
+  const input = { deviceId, threadId, platform: "ios" } as const;
+  const setup = Effect.fn("idle.setup")(function* (
+    options: {
+      booted?: boolean;
+      physical?: boolean;
+      remoteHostId?: string;
+      manual?: boolean;
+      deferredBoot?: Effect.Effect<void>;
+      simctlFailed?: boolean;
+      hubError?: string;
+      onClose?: Effect.Effect<"ok">;
+      threadIdle?: CleanupHost["threadIdle"];
+    } = {},
+  ) {
+    const host = {
+      level: null as number | null,
+      simctlBoots: 0,
+      busy: false,
+      extraProcess: "",
+      hubs: new Array<string>(),
+      parent: 1,
+      unavailable: "",
+      completedAt: 0,
+      onPressure: Effect.void,
+      pid: 123,
+      active: new Set<ThreadId>(),
+      sessions: new Array<{ name: string; device_udid?: string }>(),
+    };
+    const { deferredBoot } = options;
+    const f = yield* fixture(deferredBoot, options.hubError, false, undefined, false, undefined, {
+      remoteHostId: options.remoteHostId,
+      cleanup: {
+        pressure: Effect.suspend(() => host.onPressure.pipe(Effect.map(() => host.level))),
+        threadIdle:
+          options.threadIdle ??
+          ((id, since) =>
+            Effect.sync(
+              () => !host.active.has(id) && (since === null || host.completedAt <= since),
+            )),
+        inspect: inspectSimulator,
+      },
+      processStatus: (command) => {
+        if (command === "/usr/bin/xcrun") {
+          host.simctlBoots++;
+          if (options.simctlFailed) return 1;
+        }
+        return host.unavailable === command ? 124 : 0;
+      },
+      hubs: () => host.hubs,
+      processes: () =>
+        `${host.pid} 1 Mon Dec 14 16:30:26 2026 launchd_sim /Users/test/Devices/${deviceId.toLowerCase()}/data/var/run/launchd_bootstrap.plist\n` +
+        (host.busy
+          ? `333 1 Mon Dec 14 16:30:26 2026 /usr/bin/xcodebuild test -destination id=${deviceId}`
+          : host.extraProcess
+            ? `333 ${host.parent} Mon Dec 14 16:30:26 2026 ${host.extraProcess}`
+            : ""),
+      daemonSessions: host.sessions,
+      ...(options.onClose ? { onClose: options.onClose } : {}),
+    });
+    f.devices.push({
+      id: deviceId,
+      name: "iPhone",
+      platform: "ios",
+      version: "iOS 26",
+      physical: options.physical ?? false,
+      booted: options.booted ?? false,
+    });
+    const { service, requests, settings } = f;
+    yield* service.configure({ enabled: true, agentAccessEnabled: true });
+    if (!deferredBoot)
+      yield* service.open(
+        { ...input, hostId: options.remoteHostId ?? LOCAL_DEVICE_HOST_ID },
+        { agentClaim: !options.manual },
+      );
+    return {
+      host,
+      service,
+      devices: f.devices,
+      updateSettings: f.updateSettings,
+      closedSessions: f.closedSessions,
+      requests,
+      sweep: service.sweepSimulators,
+      row: service.state.pipe(Effect.map((s) => s.simulatorCleanup?.[0])),
+      configure: (
+        simulatorIdleMinutes: Settings["simulatorIdleMinutes"],
+        simulatorMemoryPressure = true,
+      ) => Ref.update(settings, (s) => ({ ...s, simulatorIdleMinutes, simulatorMemoryPressure })),
+      stopped: () => requests.some((url) => url.endsWith("/shutdown")),
+    };
+  });
+
+  it.effect(
+    "protects queued and held continuations after release until deletion but permits a lone PR watch",
+    () =>
+      Effect.gen(function* () {
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const { threadIdle } = cleanupHost(projections, Effect.succeed(null));
+        const idle = threadIdle(threadId, null);
+        expect(yield* idle).toBe(false);
+        const at = yield* DateTime.now;
+        const iso = DateTime.formatIso(at);
+        const providerInstanceId = ProviderInstanceId.make("codex");
+        const modelSelection = { instanceId: providerInstanceId, model: "test" };
+        yield* projections.apply({
+          id: EventId.make("create"),
+          type: "thread.created",
+          threadId,
+          occurredAt: at,
+          payload: {
+            id: threadId,
+            projectId: ProjectId.make("project"),
+            title: "Owner",
+            providerInstanceId,
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+            activeProviderThreadId: null,
+            lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+            forkedFrom: null,
+            createdBy: "user",
+            creationSource: "web",
+            createdAt: at,
+            updatedAt: at,
+            archivedAt: null,
+            settledOverride: null,
+            settledAt: null,
+            lastVisitedAt: null,
+            deletedAt: null,
+            pullRequests: [
+              {
+                host: "github.com",
+                repository: "owner/repo",
+                number: 1,
+                url: "https://github.com/owner/repo/pull/1",
+                source: "agent",
+                linkedAt: iso,
+                snapshot: null,
+                stack: null,
+                watch: {
+                  startedAt: iso,
+                  headSha: null,
+                  failedChecks: [],
+                  passed: false,
+                  passedChecks: [],
+                  remarksThrough: iso,
+                  remarkIds: [],
+                  conflicting: false,
+                  wakes: 0,
+                },
+              },
+            ],
+          },
+        });
+        const shell = yield* projections.getThreadShell(threadId);
+        if (!shell) throw new Error("missing owner");
+        expect(shell.pendingBackgroundTasks).toHaveLength(1);
+        const idleWith = (overrides: Partial<typeof projections>) =>
+          cleanupHost({ ...projections, ...overrides }, Effect.succeed(null)).threadIdle(
+            threadId,
+            at.epochMilliseconds,
+          );
+        expect(yield* idleWith({})).toBe(true);
+        for (const change of [
+          {
+            pendingRuntimeRequest: {
+              id: RuntimeRequestId.make("input"),
+              kind: "user_input",
+              createdAt: at,
+            },
+          },
+          { pendingGuestMessageCount: 1 },
+          { runningSubagentCount: 1 },
+          { pendingBackgroundTasks: [{ taskId: "task", kind: "background_task" }] },
+          { activeRunId: RunId.make("active") },
+          { activityRunStatus: "running" },
+          { latestRunCompletedAt: DateTime.add(at, { milliseconds: 1 }) },
+        ] satisfies Partial<typeof shell>[]) {
+          expect(
+            yield* idleWith({ getThreadShell: () => Effect.succeed({ ...shell, ...change }) }),
+            Object.keys(change)[0],
+          ).toBe(false);
+        }
+        const failRead = () =>
+          Effect.fail(new ProjectionStore.ProjectionStoreReadError({ threadId }));
+        expect(yield* idleWith({ getThreadShell: failRead })).toBe(false);
+        expect(yield* idleWith({ getThreadRecords: failRead })).toBe(false);
+
+        const messageId = MessageId.make("message");
+        yield* projections.apply({
+          id: EventId.make("before-run"),
+          type: "message.updated",
+          threadId,
+          occurredAt: at,
+          payload: {
+            id: messageId,
+            threadId,
+            runId: null,
+            nodeId: null,
+            role: "user",
+            text: "Continue testing",
+            attachments: [],
+            streaming: false,
+            createdBy: "user",
+            creationSource: "web",
+            createdAt: at,
+            updatedAt: at,
+          },
+        });
+        yield* TestClock.adjust("2 minutes");
+        expect(yield* idle).toBe(false);
+        yield* TestClock.adjust(1);
+        expect(yield* idle).toBe(true);
+
+        const runId = RunId.make("queued");
+        const queue = (queueHeld: boolean) =>
+          projections.apply({
+            id: EventId.make("queue-" + queueHeld),
+            type: "run.updated",
+            threadId,
+            runId,
+            occurredAt: at,
+            payload: {
+              id: runId,
+              threadId,
+              ordinal: 1,
+              providerInstanceId,
+              modelSelection,
+              providerThreadId: null,
+              userMessageId: messageId,
+              rootNodeId: null,
+              activeAttemptId: null,
+              status: "queued",
+              queueHeld,
+              ...(queueHeld ? { usageLimitContinuationOfRunId: RunId.make("limited") } : {}),
+              requestedAt: at,
+              startedAt: null,
+              completedAt: null,
+              checkpointId: null,
+              contextHandoffId: null,
+            },
+          });
+        const f = yield* setup({
+          threadIdle,
+          onClose: queue(false).pipe(Effect.orDie, Effect.as("ok" as const)),
+        });
+        yield* f.configure(15);
+        f.host.level = 4;
+        yield* f.sweep;
+        expect((yield* f.service.state).sessions).toEqual([]);
+        expect(f.stopped()).toBe(false);
+        const handoff = yield* setup({ threadIdle });
+        yield* handoff.configure(15);
+        handoff.host.level = 4;
+        const caller = yield* handoff.service.open(
+          { ...input, threadId: ThreadId.make("other") },
+          { agentClaim: true },
+        );
+        const [claim] = yield* handoff.service.agentClaims(caller);
+        if (!claim) throw new Error("missing owner claim");
+        const released = yield* handoff.service.releaseIdleClaim(
+          claim,
+          Effect.succeed(true),
+          caller,
+        );
+        expect(released).toBe(true);
+        yield* handoff.service.close({ threadId: caller.threadId, shutdown: false });
+        expect((yield* handoff.service.state).sessions).toEqual([]);
+
+        const takeover = yield* setup({ threadIdle });
+        yield* takeover.configure(15);
+        takeover.host.level = 4;
+        const [owner] = yield* takeover.service.sessionsForThread(threadId);
+        if (!owner) throw new Error("missing owner session");
+        const borrower = yield* takeover.service.open({
+          ...input,
+          threadId: ThreadId.make("panel"),
+        });
+        yield* takeover.service.close({
+          ...owner,
+          requester: { threadId: borrower.threadId, openedAt: borrower.openedAt },
+          shutdown: false,
+        });
+        yield* takeover.service.close({ threadId: borrower.threadId, shutdown: false });
+        expect((yield* takeover.service.state).sessions).toEqual([]);
+
+        const scenarios = [f, handoff, takeover];
+        for (const queueHeld of [false, true]) {
+          if (queueHeld) yield* queue(true);
+          yield* TestClock.adjust("1 hour");
+          expect(yield* idle).toBe(false);
+          for (const scenario of scenarios) {
+            yield* scenario.sweep;
+            expect(scenario.stopped()).toBe(false);
+          }
+        }
+        const deletedAt = yield* DateTime.now;
+        yield* projections.apply({
+          id: EventId.make("delete"),
+          type: "thread.deleted",
+          threadId,
+          occurredAt: deletedAt,
+          payload: { ...(yield* projections.getThread(threadId)), deletedAt },
+        });
+        expect(yield* projections.getThreadShell(threadId)).toBeNull();
+        expect(yield* idleWith({ findThread: failRead })).toBe(false);
+        for (const scenario of scenarios) {
+          yield* scenario.sweep;
+          expect(scenario.stopped()).toBe(true);
+        }
+      }).pipe(
+        Effect.provide(
+          ProjectionStore.layer.pipe(
+            Layer.provide(NodeCrypto.layerDigest),
+            Layer.provide(SqlitePersistence.layerMemory),
+          ),
+        ),
+      ),
+  );
+
+  it.effect(
+    "keeps ownership across failed probes and distinguishes external simulator use from discovery",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* setup();
+        yield* f.configure(15);
+        for (const unavailable of ["/usr/bin/pgrep", "/bin/ps", "pgrep -fl"]) {
+          yield* f.sweep;
+          expect((yield* f.row)?.idleSince).toBe(0);
+          f.host.unavailable = unavailable;
+          yield* f.sweep;
+          expect((yield* f.row)?.idleSince).toBeNull();
+          f.host.unavailable = "";
+        }
+        for (const command of [
+          "/Applications/Xcode.app/Contents/MacOS/Xcode",
+          "/usr/bin/simctl list devices --json",
+          "xcodebuild test -destination platform=iOS Simulator,id=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+          "xcodebuild test -destination platform=macOS",
+        ]) {
+          f.host.extraProcess = command;
+          yield* f.sweep;
+          expect((yield* f.row)?.idleSince, command).toBe(0);
+        }
+        f.host.extraProcess =
+          "xcodebuild test -only-testing:AgentDeviceRunnerUITests/RunnerTests/testCommand";
+        f.host.parent = 222;
+        yield* f.sweep;
+        expect((yield* f.row)?.idleSince).toBe(0);
+        f.host.parent = 223;
+        f.host.level = 4;
+        for (const command of [
+          f.host.extraProcess,
+          "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app/Contents/MacOS/Simulator",
+          "xctest Tests.xctest",
+          "xcodebuild test -destination id=" + deviceId.toLowerCase(),
+          "simctl spawn " + deviceId.toLowerCase() + " log stream",
+        ]) {
+          f.host.extraProcess = command;
+          yield* f.sweep;
+          expect((yield* f.row)?.idleSince, command).toBeNull();
+        }
+        expect(f.stopped()).toBe(false);
+      }),
+  );
+
+  it.effect("defers cleanup while a foreign local or SSH hub could serve iOS viewers", () =>
+    Effect.gen(function* () {
+      const f = yield* setup();
+      yield* f.configure(15);
+      f.host.level = 4;
+      const entry = "/node_modules/expo-device-hub/dist/server/cli.mjs --port ";
+      const local = "/Users/test/.mtalk/tools/expo-device-hub/0.26.1" + entry;
+      const dev = "/tmp/mTalk dev/tools/expo-device-hub/0.27.0" + entry;
+      const ssh = "/Users/test/.mtalk/device/tools/expo-device-hub@0.26.1" + entry;
+      f.host.hubs.push(
+        "410 node " + local + "5000",
+        "411 node " + ssh + "5001 --platform android",
+        "412 node " + dev + "5002 --platform=android",
+      );
+      for (const foreign of [
+        "413 node " + local + "5003",
+        "414 node " + dev + "5004 --platform ios",
+        "415 node " + ssh + "5005",
+        "416 node " + dev + "5006 --platform android --platform ios",
+        "unknown node " + ssh + "5007 --platform android",
+      ]) {
+        f.host.hubs.push(foreign);
+        yield* f.sweep;
+        expect(f.stopped(), foreign).toBe(false);
+        f.host.hubs.pop();
+      }
+      yield* f.sweep;
+      expect(f.stopped()).toBe(true);
+    }),
+  );
+
+  it.effect("bridges panel opens and reconnects at critical pressure", () =>
+    Effect.gen(function* () {
+      const f = yield* setup();
+      yield* f.configure(15);
+      f.host.level = 4;
+      yield* f.service.open({ ...input, threadId: ThreadId.make("panel") });
+      yield* TestClock.adjust(4999);
+      yield* f.sweep;
+      expect(f.stopped()).toBe(false);
+      yield* Effect.scoped(f.service.viewSimulator(deviceId));
+      yield* TestClock.adjust(4999);
+      yield* f.sweep;
+      expect(f.stopped()).toBe(false);
+      yield* TestClock.adjust(1);
+      yield* f.sweep;
+      expect(f.stopped()).toBe(true);
+    }),
+  );
+
+  it.effect("protects read-only WebRTC viewers independently until their matching closes", () =>
+    Effect.gen(function* () {
+      const f = yield* setup();
+      yield* f.configure(15);
+      f.host.level = 4;
+      yield* f.service.simulatorPeer(deviceId.toLowerCase(), "first", true);
+      yield* f.service.simulatorPeer(deviceId, "second", true);
+      yield* f.service.simulatorPeer(deviceId, "second", false);
+      yield* f.sweep;
+      expect(f.stopped()).toBe(false);
+      yield* f.service.simulatorPeer(deviceId, "first", false);
+      yield* f.sweep;
+      expect(f.stopped()).toBe(true);
+    }),
+  );
+
+  it.effect.each([
+    "reboot",
+    "test",
+    "thread",
+    "completed",
+    "viewer",
+    "open",
+    "daemon",
+    "settings",
+    "pressure",
+    "keep",
+  ])("cancels the first critical sweep when %s changes during the final pressure read", (change) =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const finish = yield* Deferred.make<void>();
+      let released = false;
+      const f = yield* setup({
+        onClose: Effect.sync(() => {
+          released = true;
+          return "ok" as const;
+        }),
+      });
+      yield* f.configure(15);
+      f.host.level = 4;
+      f.host.onPressure = Effect.suspend(() =>
+        released
+          ? Deferred.succeed(entered, undefined).pipe(Effect.andThen(Deferred.await(finish)))
+          : Effect.void,
+      );
+      const fiber = yield* Effect.forkChild(f.sweep);
+      yield* Deferred.await(entered);
+      const row = yield* f.row;
+      if (!row) throw new Error("missing boot");
+      switch (change) {
+        case "reboot":
+          f.host.pid++;
+          break;
+        case "test":
+          f.host.busy = true;
+          break;
+        case "thread":
+          f.host.active.add(threadId);
+          break;
+        case "completed":
+          yield* TestClock.adjust(1);
+          f.host.completedAt = 1;
+          break;
+        case "viewer":
+          yield* Effect.scoped(f.service.viewSimulator(deviceId.toLowerCase()));
+          break;
+        case "open":
+          yield* f.service.protectAgentClaim({ threadId, deviceId }, () => Effect.void);
+          break;
+        case "daemon": {
+          const name = yield* agentDeviceSession(threadId, LOCAL_DEVICE_HOST_ID, deviceId).pipe(
+            Effect.provide(NodeCrypto.layerDigest),
+          );
+          f.host.sessions.push({ name, device_udid: deviceId.toLowerCase() });
+          break;
+        }
+        case "settings":
+          yield* f.configure(null);
+          break;
+        case "pressure":
+          f.host.level = 1;
+          break;
+        case "keep":
+          yield* f.service.simulatorCleanup({ deviceId, bootId: row.bootId, action: "keep" });
+          break;
+      }
+      yield* Deferred.succeed(finish, undefined);
+      yield* Fiber.join(fiber);
+      expect(f.stopped()).toBe(false);
+      expect((yield* f.service.state).sessions).toEqual([]);
+      if (change === "keep") expect((yield* f.row)?.keepRunning).toBe(true);
+      if (change === "thread" || change === "daemon") {
+        yield* f.sweep;
+        expect(f.stopped()).toBe(false);
+      }
+    }),
+  );
+
+  it.effect("falls back to the hub without claiming a raced boot and preserves hub errors", () =>
+    Effect.gen(function* () {
+      const f = yield* setup({ simctlFailed: true });
+      expect(f.requests.some((url) => url.endsWith("/api/devices/boot"))).toBe(true);
+      expect(f.requests.some((url) => url.endsWith("/grid/api/start"))).toBe(true);
+      expect(yield* f.row).toBeUndefined();
+      const error = yield* setup({
+        simctlFailed: true,
+        hubError: "Unable to boot iOS simulator",
+      }).pipe(Effect.flip);
+      expect(error._tag).toBe("DeviceBootError");
+      expect(error.message).toContain("Unable to boot iOS simulator");
+    }),
+  );
+
+  it.effect.each([{ physical: true }, { remoteHostId: "mac-mini" }])(
+    "routes excluded iOS cold opens through the hub without taking ownership (%j)",
+    (options) =>
+      Effect.gen(function* () {
+        const f = yield* setup(options);
+        expect(f.host.simctlBoots).toBe(0);
+        expect(f.requests.some((url) => url.endsWith("/api/devices/boot"))).toBe(true);
+        expect(yield* f.row).toBeUndefined();
+      }),
+  );
+
+  it.effect.each([{ booted: true }, { manual: true }])(
+    "leaves an unowned simulator alone (%j)",
+    (options) =>
+      Effect.gen(function* () {
+        const f = yield* setup(options);
+        f.host.level = 4;
+        yield* f.configure(15);
+        yield* f.sweep;
+        expect(yield* f.row).toBeUndefined();
+        expect(f.stopped()).toBe(false);
+      }),
+  );
+
+  it.effect.each([
+    { level: 1, minutes: 30, accelerate: true },
+    { level: 2, minutes: 5, accelerate: true },
+    { level: 4, minutes: 0, accelerate: true },
+    { level: null, minutes: 30, accelerate: true },
+    { level: 4, minutes: 30, accelerate: false },
+  ])(
+    "honors pressure $level and acceleration $accelerate at $minutes minutes",
+    ({ level, minutes, accelerate }) =>
+      Effect.gen(function* () {
+        const f = yield* setup();
+        f.host.level = level;
+        yield* f.sweep;
+        expect((yield* f.row)?.stopAt).toBeNull();
+        expect(f.stopped()).toBe(false);
+        yield* TestClock.adjust("1 hour");
+        yield* f.configure(30, accelerate);
+        yield* f.sweep;
+        if (minutes > 0) {
+          const deadline = { idleSince: 3_600_000, stopAt: 3_600_000 + minutes * 60_000 };
+          expect(yield* f.row).toMatchObject(deadline);
+          yield* TestClock.adjust(minutes * 60_000 - 1);
+          yield* f.sweep;
+          expect(yield* f.row).toMatchObject(deadline);
+          expect(f.stopped()).toBe(false);
+          yield* TestClock.adjust(1);
+          yield* f.sweep;
+        }
+        expect(f.stopped()).toBe(true);
+        expect(yield* f.row).toBeUndefined();
+        expect((yield* f.service.state).sessions).toHaveLength(0);
+      }),
+  );
+
+  it.effect("never closes a claim name that the daemon reports on another device", () =>
+    Effect.gen(function* () {
+      const f = yield* setup();
+      yield* f.configure(15);
+      f.host.level = 4;
+      const name = yield* agentDeviceSession(threadId, LOCAL_DEVICE_HOST_ID, deviceId).pipe(
+        Effect.provide(NodeCrypto.layerDigest),
+      );
+      const other = "22222222-2222-2222-2222-222222222222";
+      f.host.sessions.push({ name, device_udid: other });
+      yield* f.sweep;
+      expect(f.closedSessions).toEqual([]);
+      expect(f.stopped()).toBe(false);
+      f.host.sessions[0] = { name: "unrelated" };
+      yield* f.sweep;
+      expect(f.closedSessions).toEqual([]);
+      expect(f.stopped()).toBe(false);
+      f.host.sessions[0] = { name: "unrelated", device_udid: other };
+      yield* f.sweep;
+      expect(f.closedSessions).toHaveLength(1);
+      expect(f.stopped()).toBe(true);
+    }),
+  );
+
+  it.effect.each(["enableDeviceSupport", "enableAgentDeviceAccess"] as const)(
+    "forgets ownership when a direct %s toggle interrupts a settings-triggered sweep",
+    (key) =>
+      Effect.gen(function* () {
+        const f = yield* setup();
+        const entered = yield* Deferred.make<void>();
+        const finish = yield* Deferred.make<void>();
+        f.host.level = 4;
+        f.host.onPressure = Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(finish)),
+        );
+        yield* f.updateSettings({ simulatorIdleMinutes: 15, simulatorMemoryPressure: true });
+        yield* Deferred.await(entered);
+        const updates = yield* f.service.subscribe;
+        yield* f.updateSettings({ [key]: false });
+        yield* f.updateSettings({ [key]: true });
+        expect((yield* PubSub.take(updates)).simulatorCleanup).toEqual([]);
+        yield* Deferred.succeed(finish, undefined);
+        yield* f.sweep;
+        expect(yield* f.row).toBeUndefined();
+        expect(f.closedSessions).toEqual([]);
+        expect(f.stopped()).toBe(false);
+      }),
+  );
+
+  it.effect.each([true, false])(
+    "starts fresh after toggling auto-stop during a blocked sweep (prior deadline: %s)",
+    (priorDeadline) =>
+      Effect.gen(function* () {
+        const f = yield* setup();
+        const entered = yield* Deferred.make<void>();
+        const finish = yield* Deferred.make<void>();
+        const timeout = 15 * 60_000;
+        if (priorDeadline) {
+          const updates = yield* f.service.subscribe;
+          yield* f.updateSettings({ simulatorIdleMinutes: 15, simulatorMemoryPressure: false });
+          expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]?.stopAt).toBe(timeout);
+          yield* TestClock.adjust(timeout - 1);
+        }
+        f.host.onPressure = Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(finish)),
+        );
+        yield* f.updateSettings({ simulatorIdleMinutes: 15, simulatorMemoryPressure: true });
+        yield* Deferred.await(entered);
+        if (!priorDeadline) yield* TestClock.adjust(timeout - 1);
+        yield* f.updateSettings({ simulatorIdleMinutes: null });
+        yield* TestClock.adjust(1);
+        yield* f.updateSettings({ simulatorIdleMinutes: 15 });
+        yield* Deferred.succeed(finish, undefined);
+        yield* f.sweep;
+        expect(f.closedSessions).toEqual([]);
+        expect(f.stopped()).toBe(false);
+        expect(yield* f.row).toMatchObject({ idleSince: timeout, stopAt: 2 * timeout });
+      }),
+  );
+
+  it.effect("does not reclaim a boot that completes after device access was revoked", () =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const finish = yield* Deferred.make<void>();
+      const f = yield* setup({
+        deferredBoot: Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(finish)),
+        ),
+      });
+      const opening = yield* Effect.forkChild(f.service.open(input, { agentClaim: true }));
+      yield* Deferred.await(entered);
+      yield* f.service.configure({ agentAccessEnabled: false });
+      yield* f.service.configure({ agentAccessEnabled: true });
+      yield* Deferred.succeed(finish, undefined);
+      yield* Fiber.join(opening);
+      expect(yield* f.row).toBeUndefined();
+    }),
+  );
+
+  it.effect("adjusts an active deadline from the original idle time", () =>
+    Effect.gen(function* () {
+      const f = yield* setup();
+      const updates = yield* f.service.subscribe;
+      yield* f.updateSettings({ simulatorIdleMinutes: 30 });
+      expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]?.stopAt).toBe(30 * 60_000);
+      yield* TestClock.adjust("10 minutes");
+      const entered = yield* Deferred.make<void>();
+      const finish = yield* Deferred.make<void>();
+      f.host.onPressure = Deferred.succeed(entered, undefined).pipe(
+        Effect.andThen(Deferred.await(finish)),
+      );
+      const checking = yield* Effect.forkChild(f.sweep);
+      yield* Deferred.await(entered);
+      yield* f.updateSettings({ simulatorIdleMinutes: 15 });
+      yield* Deferred.succeed(finish, undefined);
+      yield* Fiber.join(checking);
+      expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]).toMatchObject({
+        idleSince: 0,
+        stopAt: 15 * 60_000,
+      });
+      f.host.level = 2;
+      yield* f.sweep;
+      expect(f.stopped()).toBe(true);
+    }),
+  );
+
+  it.effect(
+    "protects shared threads, tests, viewers, holds and unknown sessions even under critical pressure",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* setup();
+        const other = ThreadId.make("other");
+        yield* f.service.open({ ...input, threadId: other }, { agentClaim: true });
+        yield* f.sweep;
+        const first = yield* f.row;
+        if (!first) throw new Error("missing cleanup row");
+        const boot = { deviceId, bootId: first.bootId };
+        yield* f.configure(15);
+        f.host.level = 4;
+        f.host.active.add(other);
+        yield* f.sweep;
+        f.host.active.clear();
+        f.host.busy = true;
+        yield* f.sweep;
+        f.host.busy = false;
+        f.host.sessions.push({ name: "other-instance", device_udid: deviceId });
+        yield* f.sweep;
+        f.host.sessions.length = 0;
+        yield* Effect.scoped(f.service.viewSimulator(deviceId).pipe(Effect.andThen(f.sweep)));
+        yield* f.service.simulatorCleanup({ ...boot, action: "keep" });
+        yield* f.sweep;
+        expect((yield* f.row)?.keepRunning).toBe(true);
+        f.host.level = 2;
+        yield* TestClock.adjust(5000);
+        yield* f.service.simulatorCleanup({ ...boot, action: "allow" });
+        expect((yield* f.row)?.stopAt).toBe(5000 + 5 * 60_000);
+        expect(f.stopped()).toBe(false);
+        f.host.pid++;
+        yield* f.sweep;
+        expect(yield* f.row).toBeUndefined();
+        expect(f.stopped()).toBe(false);
+      }),
+  );
+
+  it.effect("honors Stop idle queued behind a sweep of the same idle period", () =>
+    Effect.gen(function* () {
+      const f = yield* setup();
+      const updates = yield* f.service.subscribe;
+      yield* f.updateSettings({ simulatorIdleMinutes: 30 });
+      const row = (yield* PubSub.take(updates)).simulatorCleanup?.[0];
+      if (!row || row.idleSince === null) throw new Error("missing idle simulator");
+      const entered = yield* Deferred.make<void>();
+      const finish = yield* Deferred.make<void>();
+      f.host.onPressure = Deferred.succeed(entered, undefined).pipe(
+        Effect.andThen(Deferred.await(finish)),
+      );
+      const sweep = yield* Effect.forkChild(f.sweep);
+      yield* Deferred.await(entered);
+      const stop = yield* Effect.forkChild(
+        f.service.simulatorCleanup({
+          action: "stopIdle",
+          deviceId,
+          bootId: row.bootId,
+          idleSince: row.idleSince,
+        }),
+        { startImmediately: true },
+      );
+      yield* f.updateSettings({ simulatorIdleMinutes: null });
+      expect((yield* PubSub.take(updates)).simulatorCleanup?.[0]).toEqual({ ...row, stopAt: null });
+      yield* Deferred.succeed(finish, undefined);
+      yield* Fiber.join(sweep);
+      yield* Fiber.join(stop);
+      expect(f.stopped()).toBe(true);
+    }),
+  );
+
+  it.effect("revalidates a manual stop after a viewer arrives during daemon release", () =>
+    Effect.gen(function* () {
+      const entered = yield* Deferred.make<void>();
+      const finish = yield* Deferred.make<void>();
+      const f = yield* setup({
+        onClose: Deferred.succeed(entered, undefined).pipe(
+          Effect.andThen(Deferred.await(finish)),
+          Effect.as("ok" as const),
+        ),
+      });
+      const manual = yield* f.service.open({ ...input, threadId: ThreadId.make("viewer") });
+      yield* TestClock.adjust(5000);
+      yield* f.sweep;
+      const row = yield* f.row;
+      if (!row || row.idleSince === null) throw new Error("missing idle simulator");
+      const stop = {
+        deviceId,
+        bootId: row.bootId,
+        action: "stopIdle",
+        idleSince: row.idleSince,
+      } as const;
+      const fiber = yield* Effect.forkChild(f.service.simulatorCleanup(stop));
+      yield* Deferred.await(entered);
+      const otherDevice = DeviceId.make("22222222-2222-2222-2222-222222222222");
+      f.devices.push({ ...f.devices[0]!, id: otherDevice });
+      yield* f.service.open({ ...input, deviceId: otherDevice });
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* f.service.viewSimulator(deviceId);
+          yield* Deferred.succeed(finish, undefined);
+          yield* Fiber.join(fiber);
+        }),
+      );
+      expect((yield* f.service.state).sessions).toContain(manual);
+      yield* TestClock.adjust(5000);
+      yield* f.sweep;
+      yield* f.service.simulatorCleanup(stop);
+      expect(f.stopped()).toBe(false);
+      yield* f.service.simulatorCleanup({ ...stop, idleSince: 10000 });
+      expect(f.stopped()).toBe(true);
+    }),
+  );
 });
 
 describe("device setup consent", () => {

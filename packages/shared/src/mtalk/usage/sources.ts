@@ -91,18 +91,3 @@ export function publicUsageEndpoint(config: UsageLimitSourceConfig) {
     return;
   return `${url.origin}${url.pathname}`;
 }
-
-export function sameSource(
-  a: UsageLimitSourceConfig | undefined,
-  b: UsageLimitSourceConfig | undefined,
-) {
-  if (!a || !b) return a === b;
-  return (
-    a.kind === b.kind &&
-    a.label === b.label &&
-    a.enabled === b.enabled &&
-    a.url === b.url &&
-    a.managementKeyFile === b.managementKeyFile &&
-    JSON.stringify(a.managementKey) === JSON.stringify(b.managementKey)
-  );
-}

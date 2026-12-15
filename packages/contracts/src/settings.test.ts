@@ -13,6 +13,7 @@ import {
   ClientSettingsPatch,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
+  requiredScopesForServerSettingsPatch,
   requiredScopesForProjectMutation,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
@@ -40,6 +41,26 @@ const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
 describe("storage cleanup settings", () => {
+  it("makes simulator cleanup opt-in and requires authority to operate the host", () => {
+    expect(decodeServerSettings({})).toMatchObject({
+      simulatorIdleMinutes: null,
+      simulatorMemoryPressure: true,
+    });
+    for (const input of [
+      { simulatorIdleMinutes: 15 },
+      { simulatorIdleMinutes: null },
+      { simulatorMemoryPressure: false },
+    ]) {
+      const patch = decodeServerSettingsPatch(input);
+      expect(encodeServerSettingsPatch(patch)).toEqual(input);
+      expect(requiredScopesForServerSettingsPatch(patch)).toEqual([
+        "settings:write",
+        "orchestration:operate",
+      ]);
+    }
+    expect(() => decodeServerSettingsPatch({ simulatorIdleMinutes: 0 })).toThrow();
+  });
+
   it("keeps cleanup disabled for existing installations", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();
     expect(decodeServerSettings({}).linkedEnvironmentsEnabled).toBe(true);
