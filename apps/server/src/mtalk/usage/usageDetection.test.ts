@@ -20,7 +20,50 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as ServerSettings from "../../serverSettings.ts";
-import { makeUsageDetection, UsageHubScanPorts } from "./usageDetection.ts";
+import { makeUsageDetection, UsageHubScanPorts, UsageHubKeyPaths } from "./usageDetection.ts";
+
+import { makeUsageKeyReader } from "./keyFile.ts";
+
+it.effect("reads only a current owner-only regular key file and rechecks each rotation", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const file = path.join(yield* fs.makeTempDirectoryScoped(), "key");
+    const read = yield* makeUsageKeyReader.pipe(
+      Effect.provideService(HostProcess.UserId, process.getuid!()),
+    );
+    expect(yield* read(file)).toBe("");
+    yield* fs.writeFileString(file, "sample-one\n");
+    yield* fs.chmod(file, 0o600);
+    expect(yield* read(file)).toBe("sample-one");
+    const other = yield* makeUsageKeyReader.pipe(
+      Effect.provideService(HostProcess.UserId, process.getuid!() + 1),
+    );
+    expect(yield* other(file)).toBe("");
+    yield* fs.symlink(file, file + ".link");
+    expect(yield* read(file + ".link")).toBe("");
+    yield* fs.chmod(file, 0o640);
+    expect(yield* read(file)).toBe("");
+    yield* fs.chmod(file, 0o600);
+    yield* fs.writeFileString(file, "sample-two");
+    expect(yield* read(file)).toBe("sample-two");
+    yield* fs.writeFileString(file, "multiple\nlines");
+    expect(yield* read(file)).toBe("");
+    expect(
+      requiredScopesForServerSettingsPatch({
+        usageLimitSources: {
+          [UsageLimitSourceId.make("file")]: {
+            kind: "http",
+            url: "https://test.invalid",
+            managementKeyFile: file,
+            managementKey: "",
+            enabled: true,
+          },
+        },
+      }),
+    ).toContain("filesystem:read");
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 const decodeDetect = Schema.decodeUnknownOption(UsageHubDetectInput);
 const decodeAdd = Schema.decodeUnknownOption(UsageHubAddInput);
@@ -44,7 +87,7 @@ const listener = (handler: NodeHttp.RequestListener) =>
 
 const fixture = (
   owners: (port: number) => Effect.Effect<readonly number[] | undefined> = () =>
-    Effect.succeed([1000]),
+    Effect.succeed([process.getuid!()]),
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -54,15 +97,16 @@ const fixture = (
     yield* fs.makeDirectory(folder, { recursive: true });
     yield* fs.writeFileString(path.join(folder, "claude-management-key"), "first-key");
     yield* fs.writeFileString(path.join(folder, "management-key"), "second-key");
+    yield* fs.chmod(path.join(folder, "claude-management-key"), 0o600);
+    yield* fs.chmod(path.join(folder, "management-key"), 0o600);
     return makeUsageDetection.pipe(
       Effect.provideService(UsageListenerOwnership, { owners }),
-      Effect.provideService(HostProcess.UserId, 1000),
+      Effect.provideService(HostProcess.UserId, process.getuid!()),
       Effect.provideService(HostProcess.HomeDirectory, home),
-      Effect.provideService(FileSystem.FileSystem, {
-        ...fs,
-        readFileString: (...args: Parameters<typeof fs.readFileString>) =>
-          args[0].startsWith(home) ? fs.readFileString(...args) : Effect.succeed(""),
-      }),
+      Effect.provideService(UsageHubKeyPaths, [
+        path.join(folder, "claude-management-key"),
+        path.join(folder, "management-key"),
+      ]),
     );
   });
 function challenge(response: NodeHttp.ServerResponse) {
@@ -231,7 +275,11 @@ it("rejects non-port inputs and requires both management scopes for discovery, a
     expect(decodeDetect({ port })._tag).toBe("None");
     expect(decodeAdd({ port })._tag).toBe("None");
   }
-  for (const method of [WS_METHODS.mtalkUsageDetect, WS_METHODS.mtalkUsageAddDetected])
+  for (const method of [
+    WS_METHODS.mtalkUsageDetect,
+    WS_METHODS.mtalkUsageAddDetected,
+    WS_METHODS.mtalkUsageTest,
+  ])
     expect(clientRpcRequiredScopes(method, undefined)).toEqual([
       "settings:write",
       "providers:manage",
@@ -271,7 +319,10 @@ it.live("starts both default-port ownership probes before either completes", () 
       }),
     );
     const make = yield* fixture((port) =>
-      Queue.offer(started, port).pipe(Effect.andThen(Deferred.await(release)), Effect.as([1000])),
+      Queue.offer(started, port).pipe(
+        Effect.andThen(Deferred.await(release)),
+        Effect.as([process.getuid!()]),
+      ),
     );
     const api = yield* make.pipe(
       Effect.provideService(

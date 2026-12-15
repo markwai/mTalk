@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import {
+  routingDraft,
+  parseRoutingDraft,
+  routingFields,
   hubRoutingPatternErrorLabel,
   hubRoutingReasonLabel,
   normalizeHubRoutingPatterns,
@@ -215,7 +218,10 @@ function HubRoutingSettingsBody({
 
   const [snapshot, setSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [enabled, setEnabled] = useState(false);
-  const [fableReserve, setFableReserve] = useState(true);
+  const [fableReserve, setFableReserve] = useState(false);
+  const [rulesDraft, setRulesDraft] = useState(() => routingDraft());
+  const rules = parseRoutingDraft(rulesDraft);
+  const customizable = config?.environment?.capabilities?.usageControls === true;
   const [claudeTiers, setClaudeTiers] = useState<readonly string[]>([]);
   const [codexTiers, setCodexTiers] = useState<readonly string[]>([]);
   const [claudeDraft, setClaudeDraft] = useState("");
@@ -240,6 +246,7 @@ function HubRoutingSettingsBody({
     setSnapshot(next);
     setEnabled(next.policy.enabled);
     setFableReserve(next.policy.fableReserve);
+    setRulesDraft(routingDraft(next.policy.rules));
     setClaudeTiers(next.policy.tiers.claude);
     setCodexTiers(next.policy.tiers.codex);
     markDirty(false);
@@ -325,6 +332,7 @@ function HubRoutingSettingsBody({
           codex: [...normalizeHubRoutingPatterns(codexTiers)],
         },
         fableReserve,
+        ...(customizable && rules ? { rules } : {}),
       },
     });
     loadSeqRef.current += 1;
@@ -432,8 +440,8 @@ function HubRoutingSettingsBody({
           />
 
           <SettingsRow
-            title={gt`Reserve Claude logins for Fable at 75% weekly`}
-            description={gt`Keeps Claude accounts at 75%+ weekly use for Fable while another enabled Claude account can serve other models.`}
+            title={gt`Reserve Claude logins for Fable`}
+            description={gt`Reserve only while another Claude account can serve other models.`}
             control={
               <Switch
                 checked={fableReserve}
@@ -446,13 +454,29 @@ function HubRoutingSettingsBody({
             }
           />
 
-          <p className="text-xs text-muted-foreground">
-            <T>
-              Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit
-              avoidance; if every Codex account is at 99%+, fill-first still spends credits on the
-              top account).
-            </T>
-          </p>
+          {customizable ? (
+            <div className="grid gap-3 md:grid-cols-2">
+              {routingFields(m).map(({ id, label }) => (
+                <label key={id} className="grid gap-1 text-xs text-muted-foreground">
+                  {label}
+                  <Input
+                    value={rulesDraft[id]}
+                    disabled={!editable || busy}
+                    inputMode={id === "excludedModels" ? "text" : "numeric"}
+                    onChange={(event) => {
+                      setRulesDraft({ ...rulesDraft, [id]: event.target.value });
+                      markDirty(true);
+                    }}
+                  />
+                </label>
+              ))}
+              {!rules ? (
+                <p role="alert" className="text-xs text-destructive">
+                  <T>Use 1–100%, reserve below the Claude limit, and at least one model pattern.</T>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="grid gap-3 md:grid-cols-2">
             <PatternTierEditor
@@ -501,7 +525,14 @@ function HubRoutingSettingsBody({
             <div className="flex flex-wrap gap-2">
               <Button
                 size="xs"
-                disabled={!editable || busy || !dirty || hasInvalidPattern || hasInvalidDraft}
+                disabled={
+                  !editable ||
+                  busy ||
+                  !dirty ||
+                  hasInvalidPattern ||
+                  hasInvalidDraft ||
+                  (customizable && !rules)
+                }
                 onClick={() => void save()}
               >
                 <T>Save routing policy</T>

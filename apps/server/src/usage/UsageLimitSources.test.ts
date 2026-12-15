@@ -128,6 +128,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
   ];
   let usedPercent = 35;
   let oversized = false;
+  let echo = false;
   const client = HttpClient.make((request, url) =>
     Effect.sync(() => {
       expect(url.href).toBe("https://quota.test/v1");
@@ -141,7 +142,13 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
                 new TextEncoder().encode(
                   JSON.stringify({
                     version: 1,
-                    accounts: [{ ...accounts[0], windows: [{ ...window, usedPercent }] }],
+                    accounts: [
+                      {
+                        ...accounts[0],
+                        ...(echo ? { label: request.headers.authorization } : {}),
+                        windows: [{ ...window, usedPercent }],
+                      },
+                    ],
                   }),
                 ),
               );
@@ -161,6 +168,21 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
     expect(snapshot?.origin).toBeUndefined();
     // The token may scope the dataset, so this source is never shared across environments.
     expect(snapshot?.endpoint).toBeUndefined();
+    const id = UsageLimitSourceId.make("quota");
+    const settings = yield* ServerSettings.ServerSettingsService;
+    const source = (yield* settings.getSettings).usageLimitSources[id]!;
+    yield* settings.updateSettings({ usageLimitSources: { [id]: { ...source, enabled: false } } });
+    yield* sources.refresh;
+    expect(yield* sources.testSource(id)).toEqual({ accounts: 1 });
+    expect(yield* sources.current).toEqual([]);
+    yield* settings.updateSettings({ usageLimitSources: { [id]: source } });
+    echo = true;
+    yield* sources.refresh;
+    expect(JSON.stringify(yield* sources.current)).not.toContain("test-token");
+    expect((yield* sources.testSource(id).pipe(Effect.flip)).detail).toBe(
+      "Could not read the HTTP quota source.",
+    );
+    echo = false;
     usedPercent = 101;
     yield* sources.refresh;
     const [failed] = yield* sources.current;

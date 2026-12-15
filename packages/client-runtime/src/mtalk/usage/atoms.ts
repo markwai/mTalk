@@ -1,6 +1,7 @@
 import { latestUsageHost } from "@t3tools/shared/mtalk/usage/host";
 import {
   AuthSettingsWriteScope,
+  DEFAULT_USAGE_CARD,
   sessionGrantsScope,
   type AuthSessionState,
   type EnvironmentId,
@@ -67,6 +68,10 @@ export function createUsageSourceAtoms<R, E>(
       label: "mtalk:usage:host:clear",
       tag: WS_METHODS.mtalkUsageHostClear,
     }),
+    testSource: createEnvironmentRpcCommand(runtime, {
+      label: "mtalk:usage:test",
+      tag: WS_METHODS.mtalkUsageTest,
+    }),
     detect: createEnvironmentRpcCommand(runtime, {
       label: "mtalk:usage:detect",
       tag: WS_METHODS.mtalkUsageDetect,
@@ -85,19 +90,27 @@ type OrderPresentations = ReadonlyMap<
     readonly connection: { readonly phase: string };
     readonly serverConfig: {
       readonly mtalkUsageHost?: unknown;
-      readonly environment: { readonly capabilities: { readonly usageAccountOrder?: boolean } };
+      readonly environment: {
+        readonly capabilities: {
+          readonly usageControls?: boolean;
+          readonly usageAccountOrder?: boolean;
+        };
+      };
     } | null;
   }
 >;
 
 function usageAccountOrderHost(presentations: OrderPresentations) {
   const chosen = latestUsageHost(presentations)?.environmentId ?? null;
-  const fallback =
-    [...presentations]
-      .filter(([, { entry }]) => entry.enabled && entry.unsupportedReason === undefined)
-      .map(([id]) => id)
-      .sort()[0] ?? null;
-  return { environmentId: chosen ?? fallback, hasUsageHost: chosen !== null };
+  const enabled = [...presentations]
+    .filter(([, { entry }]) => entry.enabled && entry.unsupportedReason === undefined)
+    .map(([id]) => id)
+    .sort();
+  return {
+    environmentId: chosen ?? enabled[0] ?? null,
+    hasUsageHost: chosen !== null,
+    single: enabled.length === 1,
+  };
 }
 
 /** Reading failover never changes the owner of the saved order. */
@@ -110,7 +123,7 @@ export function createUsageAccountOrderAtom(input: {
 }) {
   return Atom.make((get) => {
     const presentations = get(input.presentations);
-    const { environmentId, hasUsageHost } = usageAccountOrderHost(presentations);
+    const { environmentId, hasUsageHost, single } = usageAccountOrderHost(presentations);
     const presentation = environmentId ? presentations.get(environmentId) : null;
     const settings = environmentId ? get(input.settings(environmentId)) : null;
     const sessionResult = environmentId ? get(input.session(environmentId)) : null;
@@ -118,19 +131,21 @@ export function createUsageAccountOrderAtom(input: {
       sessionResult && sessionResult._tag !== "Failure"
         ? AsyncResult.getOrElse(sessionResult, () => null)
         : null;
+    const writable =
+      settings !== null &&
+      session !== null &&
+      sessionGrantsScope(session, AuthSettingsWriteScope) &&
+      presentation?.entry.enabled === true &&
+      presentation.entry.unsupportedReason === undefined &&
+      presentation.connection.phase === "connected";
+    const capabilities = presentation?.serverConfig?.environment.capabilities;
     return {
       environmentId,
       hasUsageHost,
       order: settings?.usageAccountOrder ?? [],
-      canEdit:
-        hasUsageHost &&
-        settings !== null &&
-        session !== null &&
-        sessionGrantsScope(session, AuthSettingsWriteScope) &&
-        presentation?.entry.enabled === true &&
-        presentation.entry.unsupportedReason === undefined &&
-        presentation.connection.phase === "connected" &&
-        presentation.serverConfig?.environment.capabilities.usageAccountOrder === true,
+      card: settings?.usageCard ?? DEFAULT_USAGE_CARD,
+      canEditCard: writable && capabilities?.usageControls === true,
+      canEdit: writable && (hasUsageHost || single) && capabilities?.usageAccountOrder === true,
     };
   });
 }

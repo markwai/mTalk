@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { usageCommandError } from "@t3tools/client-runtime/mtalk/usage/detection";
 import {
+  routingDraft,
+  parseRoutingDraft,
+  routingFields,
   hubRoutingPatternErrorLabel,
   hubRoutingReasonLabel,
   normalizeHubRoutingPatterns,
@@ -175,7 +178,10 @@ function HubRoutingSettingsBody({ environmentId }: { readonly environmentId: Env
 
   const [snapshot, setSnapshot] = useState<HubRoutingSnapshot | null>(null);
   const [enabled, setEnabled] = useState(false);
-  const [fableReserve, setFableReserve] = useState(true);
+  const [fableReserve, setFableReserve] = useState(false);
+  const [rulesDraft, setRulesDraft] = useState(() => routingDraft());
+  const rules = parseRoutingDraft(rulesDraft);
+  const customizable = config?.environment?.capabilities?.usageControls === true;
   const [claudeTiers, setClaudeTiers] = useState<readonly string[]>([]);
   const [codexTiers, setCodexTiers] = useState<readonly string[]>([]);
   const [claudeDraft, setClaudeDraft] = useState("");
@@ -200,6 +206,7 @@ function HubRoutingSettingsBody({ environmentId }: { readonly environmentId: Env
     setSnapshot(next);
     setEnabled(next.policy.enabled);
     setFableReserve(next.policy.fableReserve);
+    setRulesDraft(routingDraft(next.policy.rules));
     setClaudeTiers(next.policy.tiers.claude);
     setCodexTiers(next.policy.tiers.codex);
     markDirty(false);
@@ -285,6 +292,7 @@ function HubRoutingSettingsBody({ environmentId }: { readonly environmentId: Env
           codex: [...normalizeHubRoutingPatterns(codexTiers)],
         },
         fableReserve,
+        ...(customizable && rules ? { rules } : {}),
       },
     });
     loadSeqRef.current += 1;
@@ -385,13 +393,10 @@ function HubRoutingSettingsBody({ environmentId }: { readonly environmentId: Env
           <View className="flex-row items-center justify-between gap-3">
             <View className="min-w-0 flex-1">
               <Text className="text-sm text-foreground">
-                <T>Reserve Claude logins for Fable at 75% weekly</T>
+                <T>Reserve Claude logins for Fable</T>
               </Text>
               <Text className="text-xs text-foreground-muted">
-                <T>
-                  Keeps Claude accounts at 75%+ weekly for Fable while another account can serve
-                  other models.
-                </T>
+                <T>Reserve only while another Claude account can serve other models.</T>
               </Text>
             </View>
             <Switch
@@ -404,13 +409,33 @@ function HubRoutingSettingsBody({ environmentId }: { readonly environmentId: Env
             />
           </View>
 
-          <Text className="text-xs text-foreground-muted">
-            <T>
-              Codex accounts at 99%+ weekly drop behind available accounts (best-effort credit
-              avoidance; if every Codex account is at 99%+, fill-first still spends credits on the
-              top account).
-            </T>
-          </Text>
+          {customizable ? (
+            <View className="gap-2">
+              {routingFields(m).map(({ id, label }) => (
+                <View key={id} className="gap-1">
+                  <Text className="text-xs text-foreground-muted">{label}</Text>
+                  <AppTextInput
+                    accessibilityLabel={label}
+                    className="min-h-11 rounded-xl border border-border-subtle px-3 text-foreground"
+                    keyboardType={id === "excludedModels" ? "default" : "number-pad"}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    value={rulesDraft[id]}
+                    editable={editable && !busy}
+                    onChangeText={(value) => {
+                      setRulesDraft({ ...rulesDraft, [id]: value });
+                      markDirty(true);
+                    }}
+                  />
+                </View>
+              ))}
+              {!rules ? (
+                <Text accessibilityRole="alert" className="text-xs text-danger-foreground">
+                  <T>Use 1–100%, reserve below the Claude limit, and at least one model pattern.</T>
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
 
           <MobileTierEditor
             provider="claude"
@@ -453,7 +478,14 @@ function HubRoutingSettingsBody({ environmentId }: { readonly environmentId: Env
             <View className="flex-row flex-wrap gap-2">
               <Button
                 label={gt`Save routing policy`}
-                disabled={!editable || busy || !dirty || hasInvalidPattern || hasInvalidDraft}
+                disabled={
+                  !editable ||
+                  busy ||
+                  !dirty ||
+                  hasInvalidPattern ||
+                  hasInvalidDraft ||
+                  (customizable && !rules)
+                }
                 onPress={() => void save()}
               />
               {!snapshot.devServerBlocked ? (

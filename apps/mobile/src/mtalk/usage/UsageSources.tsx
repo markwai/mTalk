@@ -1,6 +1,8 @@
+import { AuthFilesystemReadScope } from "@t3tools/contracts";
+import { useEnvironmentScope } from "../../state/session";
 import { HubAccountsButton } from "./HubAccounts";
 import { HubRoutingSettings } from "./HubRouting";
-import { useStableCallback } from "../../lib/useStableCallback";
+
 import {
   mergeUsageDetection,
   usageOwnershipNotices,
@@ -12,10 +14,10 @@ import {
 } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, UsageHubDetection, UsageLimitSourceId } from "@t3tools/contracts";
-import { sourceIdFromUrl } from "@t3tools/client-runtime/mtalk/usage/sources";
-import { useEffect, useRef, useState } from "react";
+import { usageSourceDraft } from "@t3tools/client-runtime/mtalk/usage/sources";
+import { useState } from "react";
 import { T, part, plural, useGT, useMessages } from "gt-react-native";
-import { AccessibilityInfo, Platform, Pressable, Switch, TextInput, View } from "react-native";
+import { Pressable, Switch, TextInput, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Button } from "../../components/ui/Button";
@@ -30,6 +32,7 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
   const m = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const canRead = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
   const canManage = useAtomValue(usageSourceAtoms.addDetected.permissionAtom(environmentId));
   const detect = useAtomCommand(usageSourceAtoms.detect, { reportFailure: false });
   const addDetected = useAtomCommand(usageSourceAtoms.addDetected, { reportFailure: false });
@@ -40,7 +43,7 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
   const start = (action: string) => setRunning((previous) => [...previous, action]);
   const finish = (action: string) =>
     setRunning((previous) => previous.filter((entry) => entry !== action));
-  const [completedScanKey, setCompletedScanKey] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [feedback, setFeedback] = useState<{
     text: string;
     sourceIds: string;
@@ -54,49 +57,31 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
   const expanded = fold === "open";
   const [address, setAddress] = useState("");
   const [key, setKey] = useState("");
+  const [editing, setEditing] = useState<UsageLimitSourceId | undefined>();
+  const [keep, setKeep] = useState(false);
+  const [fileMode, setFileMode] = useState(false);
+  const [file, setFile] = useState("");
+  const [label, setLabel] = useState("");
+  const [tested, setTested] = useState<{ id: string; message: string } | null>(null);
+  const test = useAtomCommand(usageSourceAtoms.testSource, { reportFailure: false });
+  const canTest = useAtomValue(usageSourceAtoms.testSource.permissionAtom(environmentId));
+  const advanced = config?.environment.capabilities.usageControls === true;
   const supported = supportsUsageDetection(config);
-  const settingsReady = settings !== undefined && settings !== null;
+
   const sourceIds = Object.keys(settings?.usageLimitSources ?? {})
     .sort()
     .join(",");
-  const commandError = useStableCallback((result: Parameters<typeof usageCommandError>[0]) =>
-    usageCommandError(result, m),
-  );
-  const scanKey = JSON.stringify([environmentId, sourceIds]);
-  const scanning =
-    expanded && settingsReady && supported && canManage && completedScanKey !== scanKey;
+  const scan = async () => {
+    setScanning(true);
+    const result = await readUsageDetection(config, () => detect({ environmentId, input: {} }));
+    setScanning(false);
+    if (result?._tag === "Success") {
+      setFound((previous) => mergeUsageDetection(previous, result.value));
+      setScanError(null);
+    } else if (result) setScanError(usageCommandError(result, m));
+  };
   const looking = running.includes("look");
-  const announcedScan = useRef<string | null>(null);
-  const announceScan = useStableCallback(() =>
-    AccessibilityInfo.announceForAccessibilityWithOptions(gt`Looking for hubs…`, { queue: true }),
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- announces new committed scans through iOS VoiceOver; Android uses its live region
-  useEffect(() => {
-    if (!scanning) {
-      announcedScan.current = null;
-      return;
-    }
-    if (announcedScan.current === scanKey) return;
-    announcedScan.current = scanKey;
-    if (Platform.OS === "ios") announceScan();
-  }, [scanning, scanKey, announceScan, announcedScan]);
   const sources = settings?.usageLimitSources ?? {};
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query the selected Mac's listeners when the folded section is opened and when its configured source list changes
-  useEffect(() => {
-    if (!scanning) return;
-    const controller = new AbortController();
-    void readUsageDetection({ mtalkUsageDetection: supported }, () =>
-      detect({ environmentId, input: {} }, { signal: controller.signal }),
-    ).then((result) => {
-      if (controller.signal.aborted || !result) return;
-      setCompletedScanKey(scanKey);
-      if (result._tag === "Success") {
-        setFound((previous) => mergeUsageDetection(previous, result.value));
-        setScanError(null);
-      } else setScanError(commandError(result));
-    });
-    return () => controller.abort();
-  }, [environmentId, scanning, supported, detect, scanKey, commandError]);
   if (!settings) return null;
   const sourceCount = Object.keys(sources).length;
   const sourceSummary =
@@ -117,13 +102,33 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
   const parsedPort = Number(port);
   const validPort =
     /^\d+$/.test(port) && Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort < 65536;
-  const endpoint = URL.canParse(address.trim()) ? new URL(address.trim()) : null;
+  const begin = (kind: "cliproxy" | "http" | null, id?: UsageLimitSourceId) => {
+    const source = id ? sources[id] : undefined;
+    setManual(kind);
+    setEditing(id);
+    setAddress(source?.url ?? "");
+    setLabel(source?.label ?? "");
+    setFileMode(false);
+    setFile("");
+    setKey("");
+    setKeep(!!source?.managementKey || !!source?.managementKeyFile);
+    setTested(null);
+    setError(null);
+  };
+  const draft = manual
+    ? usageSourceDraft({
+        kind: manual,
+        id: editing,
+        sources,
+        address,
+        label,
+        file: fileMode ? file : "",
+        managementKey: key.trim(),
+        keep,
+      })
+    : null;
   const canSave =
-    !!endpoint &&
-    /^https?:$/.test(endpoint.protocol) &&
-    !endpoint.username &&
-    !endpoint.password &&
-    (manual === "http" || key.trim().length > 0);
+    !!draft && (!editing || !!sources[editing]) && (keep || !fileMode || !!file.trim());
   const fieldClass = "min-h-11 rounded-xl border border-border-subtle px-3 text-foreground";
   const write = async (patch: Parameters<typeof update>[0]["input"]["patch"], action: string) => {
     start(action);
@@ -228,6 +233,15 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
               ) : null}
               {supported ? (
                 <>
+                  <Text className="text-xs text-foreground-muted">
+                    <T>Check ports 8318 and 8317 with standard owner-only key files on this Mac.</T>
+                  </Text>
+                  <Button
+                    label={gt`Find hubs`}
+                    disabled={looking || scanning}
+                    loading={scanning}
+                    onPress={() => void scan()}
+                  />
                   {view.hubs.length ? (
                     <Text className="text-sm text-foreground-muted">
                       <T>Detected on this Mac</T>
@@ -352,7 +366,7 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
                 </>
               ) : null}
               {Object.entries(sources).map(([id, source]) => (
-                <View key={id} className="flex-row items-center justify-between gap-2">
+                <View key={id} className="gap-1">
                   <View className="min-w-0 flex-1">
                     <Text className="text-sm text-foreground">{source.label ?? source.url}</Text>
                     {source.label ? (
@@ -365,25 +379,74 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
                       sourceId={id as UsageLimitSourceId}
                     />
                   ) : null}
-                  <Button
-                    label={gt`Remove`}
-                    tone="text"
-                    disabled={running.includes(`remove:${id}`)}
-                    loading={running.includes(`remove:${id}`)}
-                    onPress={() => remove(id as UsageLimitSourceId)}
-                  />
+                  {tested?.id === id ? (
+                    <Text
+                      accessibilityLiveRegion="polite"
+                      className="text-sm text-foreground-muted"
+                    >
+                      {tested.message}
+                    </Text>
+                  ) : null}
+                  <View className="flex-row flex-wrap gap-2">
+                    <Button
+                      tone="text"
+                      label={gt`Edit`}
+                      disabled={!!source.managementKeyFile && !canRead}
+                      onPress={() => begin(source.kind, id as UsageLimitSourceId)}
+                    />
+                    <Button
+                      tone="text"
+                      label={source.enabled ? gt`Disable` : gt`Enable`}
+                      disabled={running.length > 0 || (!!source.managementKeyFile && !canRead)}
+                      onPress={() => {
+                        setTested(null);
+                        void write(
+                          { usageLimitSources: { [id]: { ...source, enabled: !source.enabled } } },
+                          "toggle",
+                        );
+                      }}
+                    />
+                    {advanced && canTest ? (
+                      <Button
+                        tone="text"
+                        label={gt`Test`}
+                        disabled={running.length > 0}
+                        loading={running.includes("test:" + id)}
+                        onPress={async () => {
+                          start("test:" + id);
+                          const result = await test({
+                            environmentId,
+                            input: { sourceId: id as UsageLimitSourceId },
+                          });
+                          finish("test:" + id);
+                          setTested({
+                            id,
+                            message:
+                              result._tag === "Success"
+                                ? result.value.accounts
+                                  ? gt`Connected`
+                                  : gt`Connected, no readings yet.`
+                                : (usageCommandError(result, m) ?? gt`Test failed`),
+                          });
+                        }}
+                      />
+                    ) : null}
+                    <Button
+                      label={gt`Remove`}
+                      tone="text"
+                      disabled={running.includes(`remove:${id}`)}
+                      loading={running.includes(`remove:${id}`)}
+                      onPress={() => remove(id as UsageLimitSourceId)}
+                    />
+                  </View>
                 </View>
               ))}
               <View>
-                <ListActionRow
-                  icon="plus"
-                  label={gt`Add hub`}
-                  onPress={() => setManual("cliproxy")}
-                />
+                <ListActionRow icon="plus" label={gt`Add hub`} onPress={() => begin("cliproxy")} />
                 <ListActionRow
                   icon="plus"
                   label={gt`Add HTTP source`}
-                  onPress={() => setManual("http")}
+                  onPress={() => begin("http")}
                 />
               </View>
               {manual ? (
@@ -400,48 +463,85 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
                   />
                   <TextInput
                     className={fieldClass}
-                    accessibilityLabel={gt`Management key or token`}
-                    placeholder={gt`Management key or token`}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    secureTextEntry
-                    value={key}
-                    onChangeText={setKey}
+                    accessibilityLabel={gt`Label (optional)`}
+                    placeholder={gt`Label (optional)`}
+                    value={label}
+                    onChangeText={setLabel}
                   />
+                  {editing &&
+                  (sources[editing]?.managementKey || sources[editing]?.managementKeyFile) ? (
+                    <View className="flex-row items-center justify-between">
+                      <Text className="text-sm text-foreground">
+                        <T>Keep saved key</T>
+                      </Text>
+                      <Switch
+                        accessibilityLabel={gt`Keep saved key`}
+                        value={keep}
+                        onValueChange={setKeep}
+                      />
+                    </View>
+                  ) : null}
+                  {keep && editing && sources[editing]?.managementKeyFile ? (
+                    <Text className="text-xs text-foreground-muted">
+                      {sources[editing]?.managementKeyFile}
+                    </Text>
+                  ) : null}
+                  {!keep && advanced && canRead ? (
+                    <View className="flex-row items-center justify-between">
+                      <Text className="text-sm text-foreground">
+                        <T>Read from file on this Mac</T>
+                      </Text>
+                      <Switch
+                        accessibilityLabel={gt`Read from file on this Mac`}
+                        value={fileMode}
+                        onValueChange={setFileMode}
+                      />
+                    </View>
+                  ) : null}
+                  {!keep && fileMode ? (
+                    <TextInput
+                      className={fieldClass}
+                      accessibilityLabel={gt`Absolute path to owner-only file (0600)`}
+                      placeholder={gt`Absolute path to owner-only file (0600)`}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      value={file}
+                      onChangeText={setFile}
+                    />
+                  ) : null}
+                  {!keep && !fileMode ? (
+                    <TextInput
+                      className={fieldClass}
+                      accessibilityLabel={gt`Management key or token`}
+                      placeholder={gt`Management key or token`}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      secureTextEntry
+                      value={key}
+                      onChangeText={setKey}
+                    />
+                  ) : null}
+                  {address.trim() && !draft ? (
+                    <Text className="text-xs text-foreground-muted">
+                      <T>
+                        Use a unique URL without credentials or query parameters. Keys require HTTPS
+                        or loopback. Replace the key when changing the URL.
+                      </T>
+                    </Text>
+                  ) : null}
                   <View className="flex-row gap-2">
                     <Button
                       label={gt`Save`}
                       disabled={!canSave || running.includes("save")}
                       loading={running.includes("save")}
                       onPress={async () => {
-                        const url = address.trim();
-                        const id = sourceIdFromUrl(url, sources, manual);
-                        const saved = await write(
-                          {
-                            usageLimitSources: {
-                              [id]: {
-                                kind: manual,
-                                url,
-                                managementKey: key.trim(),
-                                enabled: true,
-                              },
-                            },
-                          },
-                          "save",
-                        );
-                        if (saved) {
-                          setManual(null);
-                          setKey("");
-                          setAddress("");
-                        }
+                        if (draft && (await write(draft, "save"))) begin(null);
                       }}
                     />
                     <Button
                       label={gt`Cancel`}
                       onPress={() => {
-                        setManual(null);
-                        setKey("");
-                        setAddress("");
+                        begin(null);
                       }}
                     />
                   </View>
@@ -449,7 +549,10 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
               ) : null}
             </>
           )}
-          <HubRoutingSettings environmentId={environmentId} />
+          {Object.values(sources).some((source) => source.kind === "cliproxy") ||
+          settings.mtalkHubRoutingLocalPolicy ? (
+            <HubRoutingSettings environmentId={environmentId} />
+          ) : null}
         </View>
       ) : null}
     </View>

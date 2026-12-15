@@ -1,3 +1,4 @@
+import type { UsageLimitSourceConfig } from "@t3tools/contracts";
 import { sha256 } from "@noble/hashes/sha2";
 import * as Hex from "effect/encoding/Hex";
 import { codexAccountKey, type CodexFleetIdentity } from "@t3tools/contracts";
@@ -27,4 +28,37 @@ export function usageHubOriginsMatch(left: string, right: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** References must never be transmitted over an unencrypted remote connection. */
+export function validUsageAddress(value: string, credentialed: boolean) {
+  try {
+    const url = new URL(value);
+    return (
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      (url.protocol === "https:" ||
+        (url.protocol === "http:" &&
+          (!credentialed || ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function sameSource(
+  a: UsageLimitSourceConfig | undefined,
+  b: UsageLimitSourceConfig | undefined,
+) {
+  if (!a || !b) return a === b;
+  return (
+    a.kind === b.kind &&
+    a.label === b.label &&
+    a.enabled === b.enabled &&
+    a.url === b.url &&
+    a.managementKeyFile === b.managementKeyFile &&
+    JSON.stringify(a.managementKey) === JSON.stringify(b.managementKey)
+  );
 }

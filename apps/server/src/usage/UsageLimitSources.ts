@@ -25,7 +25,8 @@ import {
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
 import { hubModelIds, hubRoutes } from "@t3tools/shared/usageLimits";
-import { usageHubOriginsMatch } from "@t3tools/shared/mtalk/usage/sources";
+import { makeUsageKeyReader } from "../mtalk/usage/keyFile.ts";
+import { usageHubOriginsMatch, validUsageAddress } from "@t3tools/shared/mtalk/usage/sources";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -46,7 +47,7 @@ import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import * as Settings from "../serverSettings.ts";
 import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
-import { makeCliproxyApi, type HubCooldown } from "./cliproxyApi.ts";
+import { echoesUsageCredential, makeCliproxyApi, type HubCooldown } from "./cliproxyApi.ts";
 
 const decodeHttpQuotaJson = Schema.decodeUnknownEffect(Schema.fromJsonString(HttpQuotaResponse));
 const decodeHttpQuotaResponse = Effect.fn("UsageLimitSources.decodeHttpQuotaResponse")(function* (
@@ -97,6 +98,9 @@ export class UsageLimitSources extends Context.Service<
     ) => Effect.Effect<boolean>;
     readonly current: Effect.Effect<ReadonlyArray<UsageLimitSourceSnapshot>>;
     readonly streamChanges: Stream.Stream<ReadonlyArray<UsageLimitSourceSnapshot>>;
+    readonly testSource: (
+      id: UsageLimitSourceId,
+    ) => Effect.Effect<{ accounts: number }, UsageLimitSourceError>;
     readonly refresh: Effect.Effect<void>;
     readonly refreshIfOlderThan: (maxAgeMs: number) => Effect.Effect<void>;
     /** When a cooling-down hub pool at this endpoint next has an account for the model. */
@@ -223,9 +227,14 @@ export const make = Effect.gen(function* () {
   const settingsService = yield* Settings.ServerSettingsService;
   const secrets = yield* SecretResolver.SecretResolver;
   const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
+  const readFile = yield* makeUsageKeyReader;
   const readManagementKey = Effect.fn("UsageLimitSources.readManagementKey")(function* (
     config: UsageLimitSourceConfig,
   ) {
+    if (config.managementKeyFile)
+      return config.managementKey === "" && validUsageAddress(config.url, true)
+        ? yield* readFile(config.managementKeyFile)
+        : "";
     const resolved = yield* resolveSettingsSecrets(secrets, UsageLimitSourceConfig, config);
     return settingsSecretLiteral(resolved.managementKey);
   });
@@ -292,12 +301,20 @@ export const make = Effect.gen(function* () {
       url &&
       /^https?:$/.test(url.protocol) &&
       !url.search &&
+      !config.managementKeyFile &&
       config.managementKey === ""
         ? { endpoint: `${url.origin}${url.pathname}` }
         : {}),
       checkedAt,
     } as const;
     const managementKey = yield* readManagementKey(config);
+    if (config.managementKeyFile && !managementKey)
+      return {
+        ...base,
+        accounts: [],
+        error:
+          "Cannot read the key. Use one owner-only (0600) file on this Mac and HTTPS or loopback.",
+      };
     if (config.kind === "http") {
       if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password) {
         return { ...base, accounts: [], error: "Invalid HTTP quota source URL." };
@@ -321,7 +338,7 @@ export const make = Effect.gen(function* () {
           Effect.timeout("10 seconds"),
           Effect.result,
         );
-      return result._tag === "Success"
+      return result._tag === "Success" && !echoesUsageCredential(result.success, managementKey)
         ? { ...base, accounts: [], quotaAccounts: result.success.accounts }
         : { ...base, accounts: [], error: "Could not read the HTTP quota source." };
     }
@@ -332,7 +349,7 @@ export const make = Effect.gen(function* () {
       .readAccounts({ url: config.url, managementKey })
       .pipe(Effect.result);
     if (accounts._tag === "Failure") {
-      yield* Effect.logDebug("usage limit source read failed", { id, cause: accounts.failure });
+      yield* Effect.logDebug("usage limit source read failed", { id });
       return { ...base, accounts: [], error: accounts.failure.detail };
     }
     const { unreadProviders } = accounts.success;
@@ -514,6 +531,7 @@ export const make = Effect.gen(function* () {
 
   const hubAccounts = yield* makeHubAccounts({
     api,
+    readManagementKey,
     lock: refreshLock,
     changed: Effect.fn("UsageLimitSources.hubAccountsChanged")(function* (id, config) {
       const snapshot = yield* readSource(id, config);
@@ -686,6 +704,19 @@ export const make = Effect.gen(function* () {
     hubRoutingSave: hubRouting.savePolicy,
     hubRoutingRun: hubRouting.runNow,
     hubRoutingQuickUnkeep: hubRouting.runQuickUnkeep,
+    testSource: Effect.fn("UsageLimitSources.testSource")(function* (id: UsageLimitSourceId) {
+      const settings = yield* settingsService.getSettings.pipe(
+        Effect.mapError(
+          () => new UsageLimitSourceError({ detail: "Could not read usage settings." }),
+        ),
+      );
+      const source = settings.usageLimitSources[id];
+      if (!source || !Object.hasOwn(settings.usageLimitSources, id))
+        return yield* new UsageLimitSourceError({ detail: "Source no longer exists." });
+      const snapshot: UsageLimitSourceSnapshot = yield* readSource(id, source);
+      if (snapshot.error) return yield* new UsageLimitSourceError({ detail: snapshot.error });
+      return { accounts: snapshot.accounts.length + (snapshot.quotaAccounts?.length ?? 0) };
+    }, refreshLock.withPermits(1)),
     current: Ref.get(stateRef),
     consumeResetCredit,
     cooldownResetAt,

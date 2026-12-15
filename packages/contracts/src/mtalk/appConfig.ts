@@ -1,7 +1,8 @@
 import * as Struct from "effect/Struct";
 import * as Schema from "effect/Schema";
 import { PositiveInt, ProjectId } from "../baseSchemas.ts";
-import { ServerSettingsPatch } from "../settings.ts";
+import { ServerSettingsPatch, UsageLimitSourceConfig } from "../settings.ts";
+import { UsageLimitSourceId } from "../usageLimitSourceId.ts";
 import { KeybindingsConfig } from "../keybindings.ts";
 import { MtalkProfileConfigureInput } from "./remote.ts";
 
@@ -26,6 +27,18 @@ export const MtalkConfigScope = Schema.Literals([
 export type MtalkConfigScope = typeof MtalkConfigScope.Type;
 export const MtalkSafetyTier = Schema.Literals(["tier1", "tier2", "tier3"]);
 export type MtalkSafetyTier = typeof MtalkSafetyTier.Type;
+export const MtalkUsageSourceUpdate = UsageLimitSourceConfig.mapFields((fields) => ({
+  ...fields,
+  managementKey: Schema.optionalKey(
+    Schema.Union([
+      Schema.Literal(""),
+      Schema.Struct({
+        secretRef: Schema.String.check(Schema.isPattern(/^secret-ref:[0-9a-f]{32}$/)),
+      }),
+    ]),
+  ),
+}));
+export type MtalkUsageSourceUpdate = typeof MtalkUsageSourceUpdate.Type;
 export const MtalkConfigSchemas = {
   serverSettings: ServerSettingsPatch.mapFields(
     Struct.omit([
@@ -34,7 +47,12 @@ export const MtalkConfigSchemas = {
       "setProviderModelOrder",
       "migrateModelPreferences",
     ]),
-  ),
+  ).mapFields((fields) => ({
+    ...fields,
+    usageLimitSources: Schema.optionalKey(
+      Schema.Record(UsageLimitSourceId, MtalkUsageSourceUpdate),
+    ),
+  })),
   keybindings: KeybindingsConfig,
   mcpServers: ServerSettingsPatch.fields.mcpServers,
   fleetProfile: MtalkProfileConfigureInput,

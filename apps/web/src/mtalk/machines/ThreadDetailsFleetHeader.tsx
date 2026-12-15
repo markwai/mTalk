@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { sortFleetMachines } from "@t3tools/client-runtime/mtalk/fleetMachines";
 import type { EnvironmentId } from "@t3tools/contracts";
 
+import { usageAccountOrderAtom } from "../usage/state";
 import { environmentPresentations } from "../../state/presentation";
 import {
   ThreadDetailsAccountUsageSections,
@@ -20,9 +21,12 @@ export function ThreadDetailsFleetHeader({
 }) {
   const accountUsage = useThreadDetailsAccountUsage();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const { card } = useAtomValue(usageAccountOrderAtom);
   const machines = sortFleetMachines(
     [...presentations].flatMap(([environmentId, presentation]): FleetMachineEntry[] =>
-      presentation.entry.enabled
+      card.showMachines &&
+      presentation.entry.enabled &&
+      !card.hiddenMachines.includes(environmentId)
         ? [{ environmentId, label: presentation.entry.target.label, presentation }]
         : [],
     ),

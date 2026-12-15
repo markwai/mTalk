@@ -1,4 +1,5 @@
 import { isUsageCardDriver } from "@t3tools/client-runtime/mtalk/usage/rows";
+import { UsageCardControls } from "../../mtalk/usage/UsageCardControls";
 import { UsageAccountRows } from "../../mtalk/usage/AccountRows";
 import {
   CHATGPT_USAGE_URL,
@@ -703,6 +704,7 @@ export function UsageLimitsPooled({
       <p className="text-xs text-muted-foreground">
         <T>Bars show what is left.</T>
       </p>
+      <UsageCardControls />
       <UsageAccountRows presentations={presentations} now={now} />
       {pools.length === 0 &&
       notices.length === 0 &&
@@ -712,7 +714,10 @@ export function UsageLimitsPooled({
         entry.serverConfig?.usageLimitSources?.some((source) => source.hubAccountStates?.length),
       ) ? (
         <p className="text-sm text-muted-foreground">
-          <T>No provider on the selected environments reports subscription limits.</T>
+          <T>
+            No limits yet. Sign in to a supported provider on the selected Mac, allow usage access
+            when prompted, then refresh. Some plans only show limits on the provider’s website.
+          </T>
         </p>
       ) : null}
       <SegmentPopoverContext value={segmentPopover}>

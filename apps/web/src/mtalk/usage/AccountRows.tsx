@@ -70,7 +70,14 @@ import {
   formatUpcomingTimestamp,
 } from "../../timestampFormat";
 
-export const PROVIDER_NAMES = { claudeAgent: "Claude", codex: "Codex", antigravity: "Gemini" };
+const PROVIDER_NAMES = { claudeAgent: "Claude", codex: "Codex", antigravity: "Gemini" };
+export function usageProviderName(driver: string) {
+  return driver === "http"
+    ? "HTTP"
+    : Object.hasOwn(PROVIDER_NAMES, driver)
+      ? PROVIDER_NAMES[driver as keyof typeof PROVIDER_NAMES]
+      : driver;
+}
 type SortMode = UsageAccountSortKey | "custom";
 type DriverFilter = "all" | "claudeAgent" | "codex" | "antigravity";
 
@@ -689,7 +696,7 @@ export function UsageAccountRows({
                 onClick={() => setShowHubsPanel((prev) => !prev)}
               >
                 <SlidersHorizontalIcon className="size-3" aria-hidden />
-                <T>Hubs & routing</T>
+                <T>Usage sources</T>
               </Button>
             ) : null}
           </div>
@@ -725,7 +732,7 @@ export function UsageAccountRows({
         </div>
       ) : null}
 
-      {!hasUsageHost && sortMode === "custom" ? (
+      {!hasUsageHost && !canEdit && sortMode === "custom" ? (
         <p className="text-xs text-muted-foreground">
           {gt`Choose a usage host in Settings to save an account order.`}
         </p>

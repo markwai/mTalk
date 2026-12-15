@@ -99,6 +99,22 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
       ).not.toBeNull();
     }),
   );
+  it.effect("lets a local agent hide just the account card and undo it", () =>
+    Effect.gen(function* () {
+      const service = yield* Config.MtalkConfigService;
+      const scope = "serverSettings" as const;
+      const path = "usageCard.showAccounts";
+      const before = yield* service.read({ scope, path: "usageCard" });
+      expect(before.value).toMatchObject({ showAccounts: true, showMachines: true });
+      const change = applied(yield* service.update({ scope, path, value: false }, agent));
+      expect((yield* service.read({ scope, path: "usageCard" })).value).toMatchObject({
+        showAccounts: false,
+        showMachines: true,
+      });
+      applied(yield* service.revert(change.changeId, agent));
+      expect(yield* service.read({ scope, path: "usageCard" })).toEqual(before);
+    }),
+  );
   it.effect("lists the latest 50 changes unless asked for up to 200", () =>
     Effect.gen(function* () {
       const service = yield* Config.MtalkConfigService;
@@ -318,6 +334,44 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
         "invalid",
       );
     }),
+  );
+  it.effect(
+    "file-backed usage edits need file access at preview and approval and refuse stale files",
+    () =>
+      Effect.gen(function* () {
+        const service = yield* Config.MtalkConfigService;
+        const fs = yield* FileSystem.FileSystem;
+        const name = (yield* ServerConfig.ServerConfig).stateDir + "/sample-token";
+        yield* fs.writeFileString(name, "sample-file-value", { mode: 0o600 });
+        const path = "usageLimitSources.http-127.0.0.1-8123";
+        const scope = "serverSettings" as const;
+        const draft = {
+          scope,
+          path,
+          value: { kind: "http", url: "http://127.0.0.1:8123", managementKeyFile: name },
+        };
+        const trusted = { ...owner, canReadFiles: true };
+        yield* refused(service.update(draft, owner), "secret");
+        const preview = pending(yield* service.update(draft, trusted));
+        yield* refused(service.confirm(preview, owner), "secret");
+        const stale = pending(yield* service.update(draft, trusted));
+        yield* fs.chmod(name, 0o644);
+        yield* refused(service.confirm(stale, trusted), "secret");
+        yield* fs.chmod(name, 0o600);
+        const good = pending(yield* service.update(draft, trusted));
+        const change = applied(yield* service.confirm(good, trusted));
+        expect((yield* service.read({ scope, path: path + ".managementKeyFile" })).value).toBe(
+          name,
+        );
+        expect(
+          JSON.stringify([yield* service.changes(), yield* service.read({ scope, path })]),
+        ).not.toContain("sample-file-value");
+        yield* service.revert(change.changeId, trusted);
+        expect((yield* service.read({ scope, path })).value).toBeNull();
+        expect(
+          JSON.stringify(yield* service.schema(scope, "usageLimitSources.*.managementKey")),
+        ).toContain("secretRef");
+      }),
   );
   it.effect("expires confirmations after 15 minutes and history after 30 days", () =>
     Effect.gen(function* () {

@@ -266,6 +266,16 @@ const nodeErrorCode = (cause: unknown) => {
   return undefined;
 };
 
+// A misconfigured endpoint can echo Authorization in a label or a provider error.
+export function echoesUsageCredential(response: unknown, key: string) {
+  if (!key) return false;
+  const body = JSON.stringify(response);
+  const encoded = JSON.stringify(key);
+  return key.length >= 8
+    ? body.includes(encoded.slice(1, -1))
+    : body.includes(encoded) || body.includes(JSON.stringify("Bearer " + key));
+}
+
 // Hub responses can contain credentials; expose only failure kind, HTTP status or Node code.
 const describeManagementFailure = (error: unknown) => {
   if (Cause.isTimeoutError(error)) return "The hub did not answer within 15 seconds.";
@@ -602,7 +612,9 @@ export const makeCliproxyApi = Effect.gen(function* () {
           Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
           Effect.flatMap(
             Effect.fnUntraced(function* (response) {
-              versions.set(normalizedHubUrl(hub.url), response.headers["x-cpa-version"] ?? "");
+              const version = response.headers["x-cpa-version"] ?? "";
+              if (!echoesUsageCredential(version, hub.managementKey))
+                versions.set(normalizedHubUrl(hub.url), version);
               if (response.status === 401) {
                 const message =
                   "The hub refused the management key. Update this hub's management key in mTalk.";
@@ -612,8 +624,11 @@ export const makeCliproxyApi = Effect.gen(function* () {
               }
               if (options?.probe && response.status === 404) return undefined;
               if (response.status >= 200 && response.status < 300) {
+                const payload = yield* response.json;
+                if (echoesUsageCredential(payload, hub.managementKey))
+                  return yield* new UsageLimitSourceError({ detail: "Invalid hub response." });
                 verified.add(cacheKey);
-                return yield* response.json;
+                return payload;
               }
               if (!options?.accounts)
                 return yield* HttpClientResponse.filterStatusOk(response).pipe(

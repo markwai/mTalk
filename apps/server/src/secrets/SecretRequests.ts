@@ -77,6 +77,10 @@ export class SecretRequests extends Context.Service<
       readonly threadId: ThreadId;
       readonly turnItemId: string;
     }) => Effect.Effect<Option.Option<SecretRef>>;
+    readonly check: (input: {
+      readonly ref: SecretRef;
+      readonly projectId: ProjectId;
+    }) => Effect.Effect<void, SecretRequestError>;
     readonly consume: (input: {
       readonly ref: SecretRef;
       readonly projectId: ProjectId;
@@ -444,7 +448,14 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return SecretRequests.of({ answer, savedRef, consume, saveToFile, savePasted });
+  return SecretRequests.of({
+    answer,
+    savedRef,
+    check: Effect.fn("SecretRequests.check")((input) => readRef(input).pipe(Effect.asVoid)),
+    consume,
+    saveToFile,
+    savePasted,
+  });
 });
 
 export const layer = Layer.effect(SecretRequests, make);

@@ -32,6 +32,7 @@ import {
   MtalkConfigUpdateResult,
   MtalkConfigChangesResult,
 } from "./mtalk/appConfig.ts";
+import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { workstreamRpcs } from "./mtalk/workstreamRpc.ts";
 import { MTALK_WORKSTREAM_WS_METHODS } from "./mtalk/workstreams.ts";
 import { UsageHostChoice, UsageHostSetInput } from "./mtalk/usage/host.ts";
@@ -2951,6 +2952,11 @@ const WsMtalkFleetSettingsResolveJoinRpc = Rpc.make(WS_METHODS.mtalkFleetSetting
   success: FleetSettingsSnapshot,
   error: Schema.Union([FleetSettingsError, EnvironmentAuthorizationError]),
 });
+const WsMtalkUsageTestRpc = Rpc.make(WS_METHODS.mtalkUsageTest, {
+  payload: Schema.Struct({ sourceId: UsageLimitSourceId }),
+  success: Schema.Struct({ accounts: Schema.Number }),
+  error: Schema.Union([UsageLimitSourceError, EnvironmentAuthorizationError]),
+});
 const WsMtalkUsageDetectRpc = Rpc.make(WS_METHODS.mtalkUsageDetect, {
   payload: UsageHubDetectInput,
   success: UsageHubDetection,
@@ -3444,6 +3450,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsMtalkFleetSettingsSetOverrideRpc,
   WsMtalkFleetSettingsResetRpc,
   WsMtalkFleetSettingsResolveJoinRpc,
+  WsMtalkUsageTestRpc,
   WsMtalkUsageDetectRpc,
   WsMtalkUsageAddDetectedRpc,
   WsMtalkAppReadRpc,

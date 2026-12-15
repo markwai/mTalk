@@ -139,6 +139,8 @@ function fixture(
     const hub = yield* makeHubAccounts({
       api,
       lock,
+      readManagementKey: (config) =>
+        Effect.succeed(typeof config.managementKey === "string" ? config.managementKey : ""),
       changed: () =>
         Effect.sync(() => {
           changes += 1;

@@ -1,4 +1,6 @@
 import {
+  LEGACY_HUB_ROUTING_RULES,
+  type HubRoutingRules,
   MAX_HUB_ROUTING_PATTERN_LENGTH,
   parseHubRoutingRegex,
   validateHubRoutingPattern,
@@ -10,12 +12,7 @@ import {
 
 export { MAX_HUB_ROUTING_PATTERN_LENGTH, validateHubRoutingPattern, type HubRoutingPatternError };
 
-export const NOT_FABLE_EXCLUDED_MODELS = ["*haiku*", "*opus*", "*sonnet*"] as const;
-export const FABLE_RESERVE_AT = 0.75;
-export const HUB_ROUTING_OUT_AT: Readonly<Record<HubRoutingProvider, number>> = {
-  claude: 1.0,
-  codex: 0.99,
-};
+export const NOT_FABLE_EXCLUDED_MODELS = LEGACY_HUB_ROUTING_RULES.excludedModels;
 export const HUB_ROUTING_SHORT_COOLDOWN_MS = 300_000;
 export const HUB_ROUTING_TOP_PRIORITY = 1000;
 export const HUB_ROUTING_PRIORITY_STEP = 10;
@@ -52,6 +49,7 @@ export interface HubRoutingInputAccount extends HubRoutingAccountIdentity {
    * Current excluded_models read from local file-backed credential.
    * `undefined` means unreadable (never modify exclusions).
    */
+  readonly ownedExclusions?: boolean;
   readonly excludedModels?: readonly string[] | undefined;
 }
 
@@ -156,10 +154,14 @@ export function matchHubRoutingTier(
   return { index: patterns.length, pattern: null };
 }
 
-export function isNotFableExclusions(list: readonly string[] | null | undefined): boolean {
-  if (!list || list.length !== NOT_FABLE_EXCLUDED_MODELS.length) return false;
+export function sameExclusions(list: readonly string[] | undefined, expected: readonly string[]) {
+  if (!list || !Array.isArray(expected) || !expected.length || list.length !== expected.length)
+    return false;
   const sorted = [...list].sort();
-  return NOT_FABLE_EXCLUDED_MODELS.every((item, index) => sorted[index] === item);
+  return [...expected].sort().every((v, i) => v === sorted[i]);
+}
+export function isNotFableExclusions(list: readonly string[] | null | undefined): boolean {
+  return sameExclusions(list ?? undefined, NOT_FABLE_EXCLUDED_MODELS);
 }
 
 export function isOwnableExclusions(list: readonly string[] | undefined): boolean {
@@ -169,6 +171,7 @@ export function isOwnableExclusions(list: readonly string[] | undefined): boolea
 export function accountTakesNonFable(
   account: Pick<HubRoutingInputAccount, "disabled" | "unavailable" | "cooldowns" | "weekly">,
   nowMs: number,
+  rules = LEGACY_HUB_ROUTING_RULES,
 ): boolean {
   if (account.disabled) return false;
   const hasLongGeneralCooldown = account.cooldowns.some(
@@ -179,7 +182,7 @@ export function accountTakesNonFable(
   if (hasLongGeneralCooldown) return false;
   if (account.unavailable && account.cooldowns.length === 0) return false;
   const week = account.weekly;
-  if (week && week.resetMs > nowMs && week.usedFraction >= HUB_ROUTING_OUT_AT.claude) {
+  if (week && week.resetMs > nowMs && week.usedFraction >= rules.claudeOutAt / 100) {
     return false;
   }
   return true;
@@ -189,37 +192,42 @@ function classifyWeekly(
   provider: HubRoutingProvider,
   weekly: HubRoutingWeeklyWindow | null,
   nowMs: number,
+  rules: HubRoutingRules = LEGACY_HUB_ROUTING_RULES,
 ): { readonly exhausted: boolean; readonly windowRank: 0 | 1 | 2; readonly resetKey: number } {
   if (!weekly || weekly.resetMs <= nowMs) {
     return { exhausted: false, windowRank: 1, resetKey: 0 };
   }
-  if (weekly.usedFraction >= HUB_ROUTING_OUT_AT[provider]) {
+  if (weekly.usedFraction >= (provider === "codex" ? rules.codexOutAt : rules.claudeOutAt) / 100) {
     return { exhausted: true, windowRank: 2, resetKey: weekly.resetMs };
   }
   return { exhausted: false, windowRank: 0, resetKey: weekly.resetMs };
 }
 
+function ownedKeep(account: HubRoutingInputAccount) {
+  return account.ownedExclusions === true || isNotFableExclusions(account.excludedModels);
+}
 function computeFableKeepSet(
   claudeAccounts: readonly HubRoutingInputAccount[],
-  policy: Pick<HubRoutingPolicy, "fableReserve">,
+  policy: Pick<HubRoutingPolicy, "fableReserve" | "rules">,
   nowMs: number,
 ): ReadonlySet<string> {
   if (!policy.fableReserve) return new Set();
+  const rules = policy.rules ?? LEGACY_HUB_ROUTING_RULES;
   const candidates = new Set<string>();
   for (const account of claudeAccounts) {
-    if (!isOwnableExclusions(account.excludedModels)) continue;
+    if (!isOwnableExclusions(account.excludedModels) && !ownedKeep(account)) continue;
     const week = account.weekly;
     const fableUsed = account.fableUsedFraction;
     if (week === null || fableUsed === null || fableUsed === undefined) {
-      if (isNotFableExclusions(account.excludedModels)) {
+      if (ownedKeep(account)) {
         candidates.add(account.id);
       }
       continue;
     }
     if (
       week.resetMs > nowMs &&
-      week.usedFraction >= FABLE_RESERVE_AT &&
-      week.usedFraction < HUB_ROUTING_OUT_AT.claude &&
+      week.usedFraction >= rules.reserveAt / 100 &&
+      week.usedFraction < rules.claudeOutAt / 100 &&
       fableUsed < 1.0
     ) {
       candidates.add(account.id);
@@ -231,7 +239,7 @@ function computeFableKeepSet(
       !candidates.has(account.id) &&
       account.excludedModels !== undefined &&
       account.excludedModels.length === 0 &&
-      accountTakesNonFable(account, nowMs),
+      accountTakesNonFable(account, nowMs, rules),
   );
   return hasSpare ? candidates : new Set();
 }
@@ -239,9 +247,10 @@ function computeFableKeepSet(
 export function planHubRouting(input: {
   readonly accounts: readonly HubRoutingInputAccount[];
   readonly unrouted?: readonly HubRoutingUnroutedEntry[] | undefined;
-  readonly policy: Pick<HubRoutingPolicy, "tiers" | "fableReserve">;
+  readonly policy: Pick<HubRoutingPolicy, "tiers" | "fableReserve" | "rules">;
   readonly nowMs: number;
 }): HubRoutingPlan {
+  const rules = input.policy.rules ?? LEGACY_HUB_ROUTING_RULES;
   const statuses: HubRoutingAccountStatus[] = [];
   const writes: HubRoutingAccountWrite[] = [];
   const warnings: string[] = [];
@@ -255,7 +264,7 @@ export function planHubRouting(input: {
     const patterns = input.policy.tiers[provider];
     const annotated = providerAccounts.map((account) => {
       const tier = matchHubRoutingTier(patterns, account);
-      const state = classifyWeekly(provider, account.weekly, input.nowMs);
+      const state = classifyWeekly(provider, account.weekly, input.nowMs, rules);
       return { account, tier, state };
     });
 
@@ -287,11 +296,17 @@ export function planHubRouting(input: {
       minAssignedPriority = Math.min(minAssignedPriority, desiredPriority);
 
       let desiredExcludedModels: readonly string[] | null | undefined;
-      if (provider === "claude" && isOwnableExclusions(account.excludedModels)) {
-        const currentlyKept = isNotFableExclusions(account.excludedModels);
+      if (
+        provider === "claude" &&
+        (isOwnableExclusions(account.excludedModels) || ownedKeep(account))
+      ) {
+        const currentlyKept = ownedKeep(account);
         const wantKept = keepSet.has(account.id);
-        if (wantKept && !currentlyKept) {
-          desiredExcludedModels = [...NOT_FABLE_EXCLUDED_MODELS];
+        if (
+          wantKept &&
+          (!currentlyKept || !sameExclusions(account.excludedModels, rules.excludedModels))
+        ) {
+          desiredExcludedModels = rules.excludedModels;
         } else if (!wantKept && currentlyKept) {
           desiredExcludedModels = null;
         }
@@ -312,7 +327,7 @@ export function planHubRouting(input: {
         provider === "claude"
           ? desiredExcludedModels !== undefined
             ? desiredExcludedModels !== null
-            : isNotFableExclusions(account.excludedModels)
+            : ownedKeep(account)
           : false;
 
       statuses.push({
@@ -338,7 +353,7 @@ export function planHubRouting(input: {
 
     if (provider === "codex" && sorted.every((entry) => entry.state.exhausted)) {
       warnings.push(
-        "All Codex logins on this hub are at 99%+ weekly use; fill-first routing will continue spending credits on the top login.",
+        `All Codex logins on this hub are at ${rules.codexOutAt}%+ weekly use. Routing may continue spending credits on the top login.`,
       );
     }
   }
@@ -349,15 +364,16 @@ export function planHubRouting(input: {
 export function planHubQuickUnkeep(
   claudeAccounts: readonly HubRoutingInputAccount[],
   nowMs: number,
+  rules = LEGACY_HUB_ROUTING_RULES,
 ): readonly Pick<HubRoutingInputAccount, "id" | "name">[] {
   const active = claudeAccounts.filter((account) => !account.disabled);
-  const kept = active.filter((account) => isNotFableExclusions(account.excludedModels));
+  const kept = active.filter(ownedKeep);
   if (kept.length === 0) return [];
   const hasSpare = active.some(
     (account) =>
       account.excludedModels !== undefined &&
       account.excludedModels.length === 0 &&
-      accountTakesNonFable(account, nowMs),
+      accountTakesNonFable(account, nowMs, rules),
   );
   if (hasSpare) return [];
   return kept.map(({ id, name }) => ({ id, name }));
@@ -367,6 +383,6 @@ export function planHubReleaseAllKeeps(
   claudeAccounts: readonly HubRoutingInputAccount[],
 ): readonly Pick<HubRoutingInputAccount, "id" | "name">[] {
   return claudeAccounts
-    .filter((account) => !account.disabled && isNotFableExclusions(account.excludedModels))
+    .filter((account) => !account.disabled && ownedKeep(account))
     .map(({ id, name }) => ({ id, name }));
 }

@@ -1,5 +1,6 @@
 import {
   AuthAccessWriteScope,
+  AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
@@ -85,6 +86,7 @@ const makeRoute = (
       const caller = {
         actor: `cli:${session.value.sessionId}`,
         human: false,
+        canReadFiles: session.value.scopes.includes(AuthFilesystemReadScope),
         live: true,
         runtimeMode: "auto",
       };

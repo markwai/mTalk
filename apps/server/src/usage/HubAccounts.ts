@@ -1,8 +1,7 @@
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import {
   HubAccountsError,
-  UsageLimitSourceConfig,
-  settingsSecretLiteral,
+  type UsageLimitSourceConfig,
   type HubAccount,
   type HubAccountCapabilities,
   type HubAccountsCommand,
@@ -16,9 +15,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Settings from "../serverSettings.ts";
-import { resolveSettingsSecrets } from "../secrets/settingsSecretValue.ts";
 import { cooldownEnd, hubAccountState } from "../mtalk/usage/hubAccountState.ts";
 import { makeCliproxyApi, normalizedHubUrl, safeHubAccountError } from "./cliproxyApi.ts";
 
@@ -85,6 +82,7 @@ export interface ProbedAccountCapability {
 export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options: {
   readonly api: Effect.Success<typeof makeCliproxyApi>;
   readonly lock: Semaphore.Semaphore;
+  readonly readManagementKey: (config: UsageLimitSourceConfig) => Effect.Effect<string>;
   readonly changed: (id: UsageLimitSourceId, config: UsageLimitSourceConfig) => Effect.Effect<void>;
   readonly capabilitiesUpdated?: (
     id: UsageLimitSourceId,
@@ -97,7 +95,6 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
   const random = yield* SecureRandom.SecureRandom;
   const hubRevisions = new Map<string, { url: string; key: string; revision: string }>();
   const settings = yield* Settings.ServerSettingsService;
-  const secrets = yield* SecretResolver.SecretResolver;
   const pending = new Map<HubSignIn["provider"], Pending>();
   const droppedTargets = new Map<string, Pending>();
   const finished = new Map<string, { sourceId: UsageLimitSourceId; message: string; at: number }>();
@@ -109,12 +106,7 @@ export const makeHubAccounts = Effect.fn("HubAccounts.make")(function* (options:
     const config = current.usageLimitSources[sourceId];
     if (!config || config.kind !== "cliproxy" || !config.enabled)
       return yield* new HubAccountsError({ message: "The hub source is missing or disabled." });
-    const resolved = yield* resolveSettingsSecrets(secrets, UsageLimitSourceConfig, config).pipe(
-      Effect.mapError(
-        () => new HubAccountsError({ message: "Could not read the hub's management key." }),
-      ),
-    );
-    const managementKey = settingsSecretLiteral(resolved.managementKey);
+    const managementKey = yield* options.readManagementKey(config);
     if (!managementKey)
       return yield* new HubAccountsError({ message: "No management key configured." });
     let version = hubRevisions.get(sourceId);

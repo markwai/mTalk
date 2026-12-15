@@ -2,6 +2,7 @@ import { selectUsageLimits } from "@t3tools/client-runtime/mtalk/usage/filterLim
 import { isUsageCardDriver } from "@t3tools/client-runtime/mtalk/usage/rows";
 import { selectUsageHost } from "@t3tools/shared/mtalk/usage/host";
 import { UsageHostNotice } from "../../mtalk/usage/UsageHostNotice";
+import { UsageCardControls } from "../../mtalk/usage/UsageCardControls";
 import { UsageAccountRows } from "../../mtalk/usage/AccountRows";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
@@ -482,6 +483,7 @@ export function UsageLimitsSection({
     <View className="gap-6">
       <View className="w-full max-w-[520px] gap-3 self-center">
         <UsageHostNotice choice={hostView.choice} reason={hostView.reason} />
+        <UsageCardControls />
         <UsageAccountRows presentations={selected} now={now} largeRows={largeAccountRows} />
       </View>
       {pools.length === 0 &&
@@ -495,7 +497,7 @@ export function UsageLimitsSection({
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt`Select an environment to see limits.`
-            : gt`No provider on the selected environments reports subscription limits.`}
+            : gt`No limits yet. Sign in to a supported provider on the selected Mac, allow usage access when prompted, then refresh. Some plans only show limits on the provider’s website.`}
         </Text>
       ) : null}
       {quotaSources.map((source) => (

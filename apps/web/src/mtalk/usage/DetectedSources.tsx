@@ -1,4 +1,3 @@
-import { useStableCallback } from "../../hooks/useStableCallback";
 import { Spinner } from "../../components/ui/spinner";
 import {
   mergeUsageDetection,
@@ -11,7 +10,7 @@ import {
 } from "@t3tools/client-runtime/mtalk/usage/detection";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, UsageHubDetection } from "@t3tools/contracts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -49,7 +48,7 @@ export function DetectedUsageSources({
   const start = (action: string) => setRunning((previous) => [...previous, action]);
   const finish = (action: string) =>
     setRunning((previous) => previous.filter((entry) => entry !== action));
-  const [completedScanKey, setCompletedScanKey] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [feedback, setFeedback] = useState<{
     text: string;
     sourceIds: string;
@@ -59,28 +58,16 @@ export function DetectedUsageSources({
   const [addError, setAddError] = useState<{ port: number; message: string } | null>(null);
   const supported = supportsUsageDetection(config);
   const sourceIds = Object.keys(sources).sort().join(",");
-  const commandError = useStableCallback((result: Parameters<typeof usageCommandError>[0]) =>
-    usageCommandError(result, m),
-  );
-  const scanKey = JSON.stringify([environmentId, sourceIds]);
-  const scanning = supported && !readOnly && canAdd && completedScanKey !== scanKey;
+  const scan = async () => {
+    setScanning(true);
+    const result = await readUsageDetection(config, () => detect({ environmentId, input: {} }));
+    setScanning(false);
+    if (result?._tag === "Success") {
+      setFound((previous) => mergeUsageDetection(previous, result.value));
+      setError(null);
+    } else if (result) setError(usageCommandError(result, m));
+  };
   const looking = running.includes("look");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- query the chosen server's local listeners on mount and when its configured source list changes
-  useEffect(() => {
-    if (readOnly || !canAdd || !supported) return;
-    const controller = new AbortController();
-    void readUsageDetection({ mtalkUsageDetection: supported }, () =>
-      detect({ environmentId, input: {} }, { signal: controller.signal }),
-    ).then((result) => {
-      if (controller.signal.aborted || !result) return;
-      setCompletedScanKey(scanKey);
-      if (result._tag === "Success") {
-        setFound((previous) => mergeUsageDetection(previous, result.value));
-        setError(null);
-      } else setError(commandError(result));
-    });
-    return () => controller.abort();
-  }, [environmentId, supported, detect, readOnly, canAdd, scanKey, commandError]);
   if (!supported || readOnly || !canAdd) return null;
   const portMessage = feedback?.sourceIds === sourceIds ? feedback.text : null;
   const setPortMessage = (text: string | null, error = false) =>
@@ -106,7 +93,20 @@ export function DetectedUsageSources({
   };
   return (
     <>
-      {scanning ? <SettingsRow aria-hidden title={<T>Looking for hubs…</T>} /> : null}
+      <SettingsRow
+        title={gt`Local hubs`}
+        description={gt`Check ports 8318 and 8317 with standard owner-only key files on this Mac.`}
+        control={
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={looking || scanning}
+            onClick={() => void scan()}
+          >
+            {scanning ? gt`Looking for hubs…` : gt`Find hubs`}
+          </Button>
+        }
+      />
       {ownershipNotices.map((notice) => (
         <p key={notice.port} role="alert" className="text-xs text-destructive">
           {notice.message}
@@ -189,7 +189,7 @@ export function DetectedUsageSources({
                 size="xs"
                 variant="outline"
                 aria-busy={looking}
-                disabled={!validPort || looking}
+                disabled={!validPort || looking || scanning}
                 onClick={() => void search()}
               >
                 {looking ? <Spinner /> : null}

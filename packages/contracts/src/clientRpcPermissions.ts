@@ -136,6 +136,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mtalkHubRoutingRun]: AuthProvidersManageScope,
   [WS_METHODS.mtalkCodexFleetAccountsGet]: AuthProvidersManageScope,
   [WS_METHODS.mtalkCodexFleetAccountsSave]: AuthProvidersManageScope,
+  [WS_METHODS.mtalkUsageTest]: AuthProvidersManageScope,
   [WS_METHODS.mtalkUsageDetect]: AuthProvidersManageScope,
   [WS_METHODS.mtalkUsageAddDetected]: AuthProvidersManageScope,
   // mTalk Fleet mutations (config, repo catalog, auto-clone).
@@ -203,6 +204,7 @@ export function clientRpcRequiredScopes(
   }
   if (
     method === WS_METHODS.mtalkUsageAddDetected ||
+    method === WS_METHODS.mtalkUsageTest ||
     method === WS_METHODS.mtalkUsageDetect ||
     method === WS_METHODS.mtalkHubAccountsCommand ||
     method === WS_METHODS.mtalkHubRoutingSave ||

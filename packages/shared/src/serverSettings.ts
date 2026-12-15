@@ -408,6 +408,7 @@ export function applyServerSettingsPatch(
     sourceControlHosts: sourceControlHostsPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
+    usageCard: usageCardPatch,
     usageAccountOrder: usageAccountOrderPatch,
     mtalkHubRoutingLocalPolicy: mtalkHubRoutingLocalPolicyPatch,
     mcpServers: mcpServersPatch,
@@ -508,6 +509,7 @@ export function applyServerSettingsPatch(
   const next = deepMerge(current, patchForMerge);
   const nextWithReplacementsBase = {
     ...next,
+    usageCard: usageCardPatch ?? current.usageCard,
     usageAccountOrder: usageAccountOrderPatch ?? current.usageAccountOrder,
     mtalkHubRoutingLocalPolicy:
       mtalkHubRoutingLocalPolicyPatch === undefined
