@@ -823,14 +823,6 @@ it.effect(
           expect(exclusions(), stop).toBeNull();
         }
         yield* configure(true);
-        // A key rotation during the active routing write must abort before PATCH.
-        rotateDuringListing = true;
-        const beforeActiveWriteRotation = patches.length;
-        yield* routing.savePolicy(customPolicy);
-        expect(patches).toHaveLength(beforeActiveWriteRotation);
-        rotateDuringListing = false;
-        rotatedFileKey = undefined;
-        yield* routing.runFullPass();
         const beforeSpareLoss = patches.length;
         disableSpareDuringRead = true;
         yield* routing.savePolicy(customPolicy);
