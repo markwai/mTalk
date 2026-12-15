@@ -143,15 +143,21 @@ import {
   INITIAL_WORKSTREAM_CLIENT_STATE,
   clearPendingWorkstreamTag,
   clearPendingWorkstreamTags,
+  editWorkstreamComposerDraft,
   registerPendingWorkstreamTag,
+  selectWorkstreamComposerTarget,
   updateWorkstreamComposerDraft,
   updateWorkstreamStore,
   workstreamBuildDraftAtom,
   workstreamBuildPromptAtom,
+  workstreamComposerDraftsAtom,
+  workstreamComposerTarget,
   workstreamGoalZoomAtom,
   workstreamPendingDraftTagsAtom,
   workstreamsDataAtom,
   workstreamStoreAtom,
+  workstreamTargetActionId,
+  type WorkstreamComposerDraft,
 } from "./state";
 
 const ENV_A = EnvironmentId.make("env-a");
@@ -221,6 +227,7 @@ function makeReceipt(
 describe("mobile workstream logic", () => {
   afterEach(() => {
     mockRunAtomCommand.mockReset();
+    appAtomRegistry.set(workstreamComposerDraftsAtom, dictionary<WorkstreamComposerDraft>());
     const prefsAtom = mockPreferencesAtom.current as Atom.Writable<unknown, unknown> | null;
     if (prefsAtom) appAtomRegistry.set(prefsAtom, AsyncResult.initial());
     const presAtom = mockPresentationsAtom.current as Atom.Writable<unknown, unknown> | null;
@@ -346,6 +353,56 @@ describe("mobile workstream logic", () => {
       linkedIds: new Set(),
     });
     expect(capped).toHaveLength(MAX_SNAPSHOT_MEMBERS);
+  });
+
+  it("keeps a draft on its original Mac through edits, stale menu actions and retries", () => {
+    const draft = () => appAtomRegistry.get(workstreamComposerDraftsAtom).Alpha!;
+    editWorkstreamComposerDraft("Alpha", ENV_A, "private");
+    expect(workstreamComposerTarget(draft(), ENV_B)).toBeNull();
+    const pendingSend = {
+      key: workstreamPendingSendKey({
+        workstreamName: "Alpha",
+        machine: ENV_A,
+        target: draft().target,
+        text: draft().text,
+      }),
+      sendId: "retry",
+    };
+    updateWorkstreamComposerDraft("Alpha", { pendingSend });
+    editWorkstreamComposerDraft("Alpha", ENV_B, "");
+    editWorkstreamComposerDraft("Alpha", ENV_B, "private edit");
+    selectWorkstreamComposerTarget("Alpha", ENV_B, workstreamTargetActionId(ENV_A, "new"), []);
+    expect(workstreamComposerTarget(draft(), ENV_B)).toBeNull();
+    expect(draft().text).toBe("private edit");
+    editWorkstreamComposerDraft("Alpha", ENV_B, "private");
+    expect(workstreamComposerTarget(draft(), ENV_A)).toEqual({ type: "auto" });
+    expect(draft().pendingSend).toEqual(pendingSend);
+    selectWorkstreamComposerTarget("Alpha", ENV_B, workstreamTargetActionId(ENV_B, "new"), []);
+    expect(workstreamComposerTarget(draft(), ENV_B)).toEqual({ type: "new" });
+    expect(draft().text).toBe("private");
+    const memberA = makeThread({ threadId: "same" });
+    const memberB = makeThread({ threadId: "same", environmentId: ENV_B });
+    selectWorkstreamComposerTarget("Alpha", ENV_B, `thread:${threadKey(memberA)}`, [memberB]);
+    expect(workstreamComposerTarget(draft(), ENV_B)).toEqual({ type: "new" });
+    selectWorkstreamComposerTarget("Alpha", ENV_B, `thread:${threadKey(memberB)}`, [memberB]);
+    expect(workstreamComposerTarget(draft(), ENV_B)).toEqual({
+      type: "thread",
+      environmentId: ENV_B,
+      threadId: memberB.threadId,
+    });
+  });
+
+  it("binds an explicit destination before typing and requires a new choice on another Mac", () => {
+    for (const type of ["auto", "lead", "new"] as const) {
+      const draft = () => appAtomRegistry.get(workstreamComposerDraftsAtom)[type]!;
+      selectWorkstreamComposerTarget(type, ENV_A, workstreamTargetActionId(ENV_A, type), []);
+      expect(workstreamComposerTarget(draft(), ENV_B)).toBeNull();
+      editWorkstreamComposerDraft(type, ENV_B, "written on B");
+      expect(workstreamComposerTarget(draft(), ENV_B)).toBeNull();
+      expect(workstreamComposerTarget(draft(), ENV_A)).toBeNull();
+      selectWorkstreamComposerTarget(type, ENV_B, workstreamTargetActionId(ENV_B, type), []);
+      expect(workstreamComposerTarget(draft(), ENV_B)).toEqual({ type });
+    }
   });
 
   it("scopes pending send idempotency keys by workstream and machine", () => {
@@ -510,7 +567,7 @@ describe("mobile workstream logic", () => {
       }),
       goals: dictionary<string | null>(s.goals, { Alpha: "Ship iOS workstreams" }),
     }));
-    updateWorkstreamComposerDraft("Alpha", { text: "Draft reply" });
+    editWorkstreamComposerDraft("Alpha", ENV_A, "Draft reply");
 
     const second = appAtomRegistry.get(workstreamsDataAtom);
     expect(second).toBe(first);

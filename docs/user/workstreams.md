@@ -12,7 +12,9 @@ Use **Move to workstream** to correct a group or keep a thread out. In Goals you
 
 **Ask lead** answers a question about the group. Choose a named thread to continue that conversation. **New thread** starts work. **Auto** can choose any of those destinations, including starting a new thread. If routing fails, keep your draft and select a destination. A thread waiting for approval needs your answer there first.
 
-If an older draft has no destination machine, choose the thread again before sending. When the organizer changes on web or desktop, check the machine shown under **Move to**. Choosing a destination there moves the draft and starts uploading any attachments to that machine, even before you send.
+If the organizer changes while you have a draft, check the machine shown under **Move to**. Choose a destination to move the draft, or return to the original machine. On web and desktop, choosing an available destination starts uploading attachments before you send. Older drafts may ask you to choose again.
+
+If a send was interrupted, check the original thread before sending from another machine. The original message may already have arrived.
 
 ## Control model use
 

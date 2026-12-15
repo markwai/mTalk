@@ -3,6 +3,7 @@ import {
   recoveredWorkstreamSend,
   workstreamReceiptAnswer,
   recoverPendingSend,
+  movePendingSend,
   workstreamSendIdentity,
 } from "./chatState.logic";
 import { it, expect, vi } from "vite-plus/test";
@@ -72,6 +73,7 @@ it("keeps a tab the user opened this session even when the thread isn't a member
 it("keeps unresolved retries stable across reuploads, reloads and loaded thread settings", () => {
   const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "model" };
   const message = {
+    environmentId: EnvironmentId.make("A"),
     text: "Send once",
     attachments: [
       { type: "image" as const, name: "image.png", mimeType: "image/png", sizeBytes: 100 },
@@ -141,6 +143,35 @@ it("keeps unresolved retries stable across reuploads, reloads and loaded thread 
   ).toBe("approval-required");
 });
 
+it("scopes pending and pre-upload identities to the sending machine for every target", () => {
+  const environmentId = EnvironmentId.make("A");
+  const other = EnvironmentId.make("B");
+  for (const target of [
+    { type: "auto" },
+    { type: "lead" },
+    { type: "new" },
+    { type: "thread", threadId: ThreadId.make("member") },
+  ] as const) {
+    const message = { environmentId, target, text: "Ship it", attachments: [], pending: null };
+    const pending = workstreamSendIdentity(message, () => "first");
+    const moved = { ...message, environmentId: other, pending };
+    const fresh = workstreamSendIdentity(moved, () => "second");
+    expect(fresh.key).not.toBe(pending.key);
+    expect(fresh).toMatchObject({ environmentId: other, sendId: "second" });
+    expect(
+      workstreamSendPayload(
+        {
+          ...moved,
+          previewIdentity: pending,
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "model" },
+          runtimeMode: "full-access",
+        },
+        () => "second",
+      ).identity,
+    ).toEqual(fresh);
+  }
+});
+
 it("persists pending sends rather than dropping them in partialize", async () => {
   const storage = new Map<string, string>();
   vi.stubGlobal("window", {
@@ -153,7 +184,16 @@ it("persists pending sends rather than dropping them in partialize", async () =>
   const { useWorkstreamDrafts } = await import("./actionState");
   const state = useWorkstreamDrafts.getState();
   const pendingSends = {
-    Goal: { key: "stable", sendId: "same-send", text: "Retry", attachmentCount: 0 },
+    Goal: workstreamSendIdentity(
+      {
+        environmentId: EnvironmentId.make("A"),
+        pending: null,
+        target: { type: "auto" },
+        text: "Retry",
+        attachments: [],
+      },
+      () => "same-send",
+    ),
   };
   expect(
     useWorkstreamDrafts.persist.getOptions().partialize?.({ ...state, pendingSends }),
@@ -215,13 +255,24 @@ it("shows only a receipt's own successful answer and hides it when a newer run a
 });
 
 it("recovers an unresolved send after a reload without delivering it twice", () => {
-  const pending = {
-    key: JSON.stringify({ text: "Ship it", target: { type: "auto" }, attachments: [] }),
-    sendId: "s1",
-    text: "Ship it",
-    attachmentCount: 1,
-  };
-  const base = { pending, receipts: [], inFlight: false, composerText: "" };
+  const environmentId = EnvironmentId.make("A");
+  const pending = workstreamSendIdentity(
+    {
+      environmentId,
+      pending: null,
+      target: { type: "auto" },
+      text: "Ship it",
+      attachments: [{ type: "image", name: "shot.png", mimeType: "image/png", sizeBytes: 10 }],
+    },
+    () => "s1",
+  );
+  const base = { environmentId, pending, receipts: [], inFlight: false, composerText: "" };
+  const other = EnvironmentId.make("B");
+  const receipts = [{ sendId: "s1", status: "delivered" }];
+  expect(recoverPendingSend({ ...base, environmentId: other, receipts })).toEqual({
+    action: "skip",
+  });
+  expect(recoverPendingSend({ ...base, environmentId: other })).toEqual({ action: "skip" });
   expect(recoverPendingSend({ ...base, inFlight: true })).toEqual({ action: "skip" });
   expect(
     recoverPendingSend({ ...base, receipts: [{ sendId: "s1", status: "delivered" }] }),
@@ -247,17 +298,68 @@ it("recovers an unresolved send after a reload without delivering it twice", () 
   });
 });
 
+it("requires a deliberate move for an unknown origin and preserves the full pending text", () => {
+  const environmentId = EnvironmentId.make("B");
+  const message = {
+    environmentId,
+    pending: null,
+    target: { type: "new" as const },
+    text: "Full message ".repeat(100),
+    attachments: [],
+  };
+  const original = workstreamSendIdentity(
+    { ...message, environmentId: EnvironmentId.make("A") },
+    () => "first",
+  );
+  const legacy = JSON.parse(JSON.stringify(original));
+  delete legacy.environmentId;
+  const key = JSON.parse(legacy.key);
+  delete key.environmentId;
+  legacy.key = JSON.stringify(key);
+  for (const pending of [legacy, original]) {
+    expect(
+      recoverPendingSend({
+        environmentId,
+        pending,
+        receipts: [{ sendId: "first", status: "refused" }],
+        inFlight: false,
+        composerText: "",
+      }),
+    ).toEqual({ action: "skip" });
+    expect(workstreamSendIdentity({ ...message, pending }, () => "fresh").sendId).toBe("fresh");
+    expect(movePendingSend(pending, environmentId, "")).toEqual({
+      pending: null,
+      text: message.text,
+    });
+    expect(movePendingSend(pending, environmentId, message.text).text).toBe(message.text);
+    expect(movePendingSend(pending, environmentId, "New draft").text).toBe(
+      `New draft\n\n${message.text}`,
+    );
+  }
+  expect(movePendingSend(original, EnvironmentId.make("A"), "")).toEqual({
+    pending: original,
+    text: "",
+  });
+});
+
 it("gives an image-only send the same identity before upload and at dispatch", () => {
   const attachments = [
     { type: "image" as const, name: "shot.png", mimeType: "image/png", sizeBytes: 10 },
   ];
   const preview = workstreamSendIdentity(
-    { pending: null, target: { type: "auto" }, text: "", attachments },
+    {
+      environmentId: EnvironmentId.make("A"),
+      pending: null,
+      target: { type: "auto" },
+      text: "",
+      attachments,
+    },
     () => "first",
   );
   // Dispatch text can differ from the preview's (the attachment-only prompt); the id must not.
   const dispatch = workstreamSendPayload(
     {
+      environmentId: EnvironmentId.make("A"),
       pending: preview,
       previewIdentity: preview,
       target: { type: "auto" },

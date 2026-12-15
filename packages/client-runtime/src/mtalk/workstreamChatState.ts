@@ -28,6 +28,8 @@ export function pruneWorkstreamTabs(
 }
 
 export type PendingWorkstreamSend = {
+  /** Absent on older persisted sends. The current draft machine cannot prove their origin. */
+  environmentId?: EnvironmentId;
   key: string;
   sendId: string;
   text: string;
@@ -58,6 +60,7 @@ const wireSendTarget = (target: SendTarget) =>
 
 export function workstreamSendIdentity(
   input: {
+    environmentId: EnvironmentId;
     pending: PendingWorkstreamSend | null | undefined;
     target: SendTarget;
     text: string;
@@ -66,6 +69,7 @@ export function workstreamSendIdentity(
   newId: () => string,
 ): PendingWorkstreamSend {
   const key = JSON.stringify({
+    environmentId: input.environmentId,
     text: input.text,
     target: wireSendTarget(input.target),
     attachments: input.attachments.map(({ name, sizeBytes, mimeType, type }) => ({
@@ -75,9 +79,16 @@ export function workstreamSendIdentity(
       type,
     })),
   });
-  return input.pending?.key === key || input.pending?.originalKey === key
+  return input.pending?.environmentId === input.environmentId &&
+    (input.pending.key === key || input.pending.originalKey === key)
     ? input.pending
-    : { key, sendId: newId(), text: input.text, attachmentCount: input.attachments.length };
+    : {
+        environmentId: input.environmentId,
+        key,
+        sendId: newId(),
+        text: input.text,
+        attachmentCount: input.attachments.length,
+      };
 }
 
 export function workstreamSendPayload(
@@ -105,7 +116,10 @@ export function workstreamSendPayload(
       ? undefined
       : input.runtimeMode;
   return {
-    identity: input.previewIdentity ?? workstreamSendIdentity(input, newId),
+    identity:
+      input.previewIdentity?.environmentId === input.environmentId
+        ? input.previewIdentity
+        : workstreamSendIdentity(input, newId),
     target: wireSendTarget(target),
     modelSelection,
     runtimeMode,
@@ -161,6 +175,7 @@ export function workstreamReceiptAnswer(
 
 /** What to do on mount with a send left unresolved by a reload: clear it, restore its text, or keep its identity. */
 export function recoverPendingSend(input: {
+  environmentId: EnvironmentId;
   pending: PendingWorkstreamSend;
   receipts: readonly { sendId: string; status: string }[];
   inFlight: boolean;
@@ -177,7 +192,7 @@ export function recoverPendingSend(input: {
       lostAttachments: boolean;
     } {
   const { pending, composerText } = input;
-  if (input.inFlight) return { action: "skip" };
+  if (input.inFlight || pending.environmentId !== input.environmentId) return { action: "skip" };
   const receipt = input.receipts.find((r) => r.sendId === pending.sendId);
   const restore = !composerText && pending.text ? { restoreText: pending.text } : {};
   const lostAttachments =

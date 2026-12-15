@@ -44,14 +44,18 @@ const MAX_PENDING_DRAFT_TAGS = 50;
 
 export interface WorkstreamComposerDraft {
   readonly text: string;
+  readonly textMachine: EnvironmentId | null;
   readonly target: WorkstreamSendTarget;
+  readonly targetMachine: EnvironmentId | null;
   readonly pendingSend: { readonly key: string; readonly sendId: string } | null;
   readonly error: string | null;
 }
 
 export const EMPTY_WORKSTREAM_COMPOSER_DRAFT: WorkstreamComposerDraft = {
   text: "",
+  textMachine: null,
   target: { type: "auto" },
+  targetMachine: null,
   pendingSend: null,
   error: null,
 };
@@ -226,6 +230,58 @@ export function updateWorkstreamComposerDraft(
     const next = typeof patch === "function" ? patch(prior) : { ...prior, ...patch };
     return dictionary<WorkstreamComposerDraft>(current, { [name]: next });
   });
+}
+
+export function editWorkstreamComposerDraft(name: string, machine: EnvironmentId, text: string) {
+  updateWorkstreamComposerDraft(name, (current) => ({
+    ...current,
+    text,
+    textMachine: current.textMachine ?? machine,
+    error: null,
+  }));
+}
+
+export function workstreamComposerTarget(
+  draft: WorkstreamComposerDraft,
+  machine: EnvironmentId | null,
+) {
+  if (draft.textMachine !== null && draft.textMachine !== machine) return null;
+  if (draft.targetMachine !== null && draft.targetMachine !== machine) return null;
+  return draft.target;
+}
+
+const targetTypes = ["auto", "lead", "new"] as const;
+
+export function workstreamTargetActionId(
+  machine: EnvironmentId | null,
+  type: (typeof targetTypes)[number],
+) {
+  return JSON.stringify([machine, type]);
+}
+
+export function selectWorkstreamComposerTarget(
+  name: string,
+  machine: EnvironmentId,
+  id: string,
+  openMembers: readonly WorkstreamThread[],
+) {
+  const type = targetTypes.find((t) => workstreamTargetActionId(machine, t) === id);
+  let target: WorkstreamSendTarget;
+  if (type) {
+    target = { type };
+  } else {
+    const member = openMembers.find(
+      (m) => m.environmentId === machine && `thread:${threadKey(m)}` === id,
+    );
+    if (!member) return;
+    target = { type: "thread", environmentId: machine, threadId: member.threadId };
+  }
+  updateWorkstreamComposerDraft(name, (current) => ({
+    ...current,
+    target,
+    targetMachine: machine,
+    textMachine: current.text ? machine : null,
+  }));
 }
 
 export const workstreamPendingDraftTagsAtom = Atom.make((get) => {

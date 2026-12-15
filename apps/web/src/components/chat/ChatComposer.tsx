@@ -437,6 +437,7 @@ export interface ChatComposerProps {
   composerDraftTarget: ScopedThreadRef | DraftId;
   environmentId: EnvironmentId;
   canOperateThread: boolean;
+  canUploadAttachments: boolean;
   attachmentUploadsCapabilityKnown: boolean;
   supportsAttachmentUploads: boolean;
   supportsQuestionAttachments: boolean;
@@ -630,6 +631,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerDraftTarget,
     environmentId,
     canOperateThread,
+    canUploadAttachments,
     attachmentUploadsCapabilityKnown,
     supportsAttachmentUploads,
     supportsQuestionAttachments,
@@ -1036,7 +1038,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       return;
     }
-    if (!canOperateThread) return;
+    if (!canUploadAttachments) return;
     const invalidFiles =
       maxFileAttachmentBytes === null
         ? composerFiles
@@ -1062,7 +1064,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   }, [
     attachmentUploadsCapabilityKnown,
     attachmentDraftTarget,
-    canOperateThread,
+    canUploadAttachments,
     composerFiles,
     composerImages,
     environmentId,
@@ -4151,7 +4153,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         maxFileAttachmentBytes={maxFileAttachmentBytes}
         environmentId={environmentId}
         attachmentDraftTarget={attachmentDraftTarget}
-        canOperateThread={canOperateThread}
+        canOperateThread={canUploadAttachments}
         onCopySnapshot={copyComposerSnapshotStable}
         onSaveImageEdit={saveComposerImageEditStable}
         onExpandImage={onExpandImage}
@@ -4170,7 +4172,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         fileStagingLimit={fileStagingLimit}
         environmentId={environmentId}
         attachmentDraftTarget={attachmentDraftTarget}
-        canOperateThread={canOperateThread}
+        canOperateThread={canUploadAttachments}
         onPreviewFile={setPreviewFileId}
         onRemoveFile={removeComposerFileFromDraft}
       />
