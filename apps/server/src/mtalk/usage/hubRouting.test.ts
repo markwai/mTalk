@@ -332,6 +332,7 @@ it.effect(
         authState.mark.disabled = false;
         yield* routing.runFullPass();
 
+        authState.mark.priority = 1;
         NodeFS.renameSync(ownersPath, ownersPath + ".bak");
         NodeFS.mkdirSync(ownersPath);
         yield* routing.savePolicy({
@@ -343,6 +344,8 @@ it.effect(
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
           ...NOT_FABLE_EXCLUDED_MODELS,
         ]);
+        expect(authState.mark.priority).toBe(990);
+        expect(patches.at(-1)).toEqual({ name: "mark.json", priority: 990 });
         NodeFS.rmdirSync(ownersPath);
         NodeFS.renameSync(ownersPath + ".bak", ownersPath);
         yield* routing.runFullPass();
@@ -394,6 +397,8 @@ it.effect(
       const soonReset = DateTime.formatIso(DateTime.makeUnsafe(nowMs + 2 * 3_600_000));
 
       let failPatches = false;
+      let replaceDuringRead = false;
+      const login = { auth_index: "idx-mark", email: "mark1@example.com", disabled: false };
       let failAuth = false;
       let ownerUids: number[] = [501];
       let sawIpv6Check = false;
@@ -418,12 +423,10 @@ it.effect(
                 {
                   id: "mark.json",
                   name: "mark.json",
-                  auth_index: "idx-mark",
+                  ...login,
                   provider: "claude",
-                  email: "mark1@example.com",
                   source: "file",
                   path: markPath,
-                  disabled: false,
                   priority: authState.mark.priority,
                   cooldowns: [],
                 },
@@ -468,6 +471,7 @@ it.effect(
             return respond({ status: "ok" });
           }
           if (url.pathname.endsWith("/api-call") && request.method === "POST") {
+            if (replaceDuringRead) login.auth_index = "changed-during-read";
             const text =
               request.body._tag === "Uint8Array"
                 ? new TextDecoder().decode(request.body.body)
@@ -566,7 +570,7 @@ it.effect(
             { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
           >;
         }> = [];
-        const routing = yield* makeHubRouting({
+        const makeRouting = makeHubRouting({
           api,
           lock,
           readManagementKey: (config) =>
@@ -591,6 +595,7 @@ it.effect(
           }),
         );
 
+        const routing = yield* makeRouting;
         // 2a. Failed PATCH must NOT claim keptForFable or advance appliedPolicySavedAt.
         failPatches = true;
         const failedSnap = yield* routing.savePolicy({
@@ -683,10 +688,11 @@ it.effect(
           rules: { reserveAt: 70, claudeOutAt: 98, codexOutAt: 95, excludedModels: ["*sonnet*"] },
         };
         yield* routing.savePolicy(customPolicy);
-        const customKeep = [{ id: "mark.json", models: ["*sonnet*"] }];
-        expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"].exclusions).toEqual(
-          customKeep,
-        );
+        const marker = NodeFS.readFileSync(ownersPath, "utf8");
+        const customKeep = JSON.parse(marker).hubs["8319"].exclusions;
+        expect(customKeep).toMatchObject([{ models: ["*sonnet*"] }]);
+        expect(marker).not.toContain(login.email);
+        expect(marker).not.toContain(login.auth_index);
         yield* Ref.update(settingsRef, (s) => ({
           ...s,
           usageLimitSources: {
@@ -715,6 +721,87 @@ it.effect(
         yield* routing.runFullPass();
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
         expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"]).toBeUndefined();
+
+        const source = {
+          kind: "cliproxy" as const,
+          enabled: true,
+          url: "http://localhost:8319/",
+          managementKey: "test-key-updated",
+        };
+        const configure = (enabled: boolean) =>
+          Ref.update(settingsRef, (s) => ({
+            ...s,
+            usageLimitSources: { [IPV6_SOURCE]: { ...source, enabled } },
+          }));
+        const exclusions = () => JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models;
+        const restore = () =>
+          NodeFS.writeFileSync(markPath, JSON.stringify({ excluded_models: [] }));
+        const off = { ...customPolicy, fableReserve: false };
+        yield* configure(true);
+        yield* routing.savePolicy(customPolicy);
+        expect(exclusions()).toEqual(["*sonnet*"]);
+        login.auth_index = "replacement";
+        login.email = "replacement@example.com";
+        yield* routing.savePolicy(off);
+        expect(exclusions()).toEqual(["*sonnet*"]);
+        login.auth_index = "idx-mark";
+        login.email = "mark1@example.com";
+        yield* routing.runFullPass();
+        expect(exclusions()).toEqual(["*sonnet*"]);
+
+        restore();
+        yield* routing.savePolicy(customPolicy);
+        expect(exclusions()).toEqual(["*sonnet*"]);
+        NodeFS.writeFileSync(markPath, JSON.stringify({ excluded_models: ["*other*"] }));
+        yield* routing.runQuickUnkeep();
+        NodeFS.writeFileSync(markPath, JSON.stringify({ excluded_models: ["*sonnet*"] }));
+        yield* routing.savePolicy(off);
+        expect(exclusions()).toEqual(["*sonnet*"]);
+
+        restore();
+        yield* routing.savePolicy(customPolicy);
+        replaceDuringRead = true;
+        yield* routing.savePolicy(off);
+        expect(exclusions()).toEqual(["*sonnet*"]);
+        replaceDuringRead = false;
+        login.auth_index = "idx-mark";
+        yield* routing.runFullPass();
+        expect(exclusions()).toEqual(["*sonnet*"]);
+
+        restore();
+        yield* routing.savePolicy(customPolicy);
+        login.disabled = true;
+        yield* configure(false);
+        yield* routing.runFullPass();
+        expect(exclusions()).toEqual(["*sonnet*"]);
+        login.disabled = false;
+        yield* routing.runFullPass();
+        expect(exclusions()).toBeNull();
+
+        yield* configure(true);
+        yield* routing.savePolicy(customPolicy);
+        login.disabled = true;
+        yield* routing.savePolicy({ ...customPolicy, enabled: false });
+        expect(exclusions()).toEqual(["*sonnet*"]);
+        login.disabled = false;
+        yield* routing.runFullPass();
+        expect(exclusions()).toBeNull();
+
+        yield* routing.savePolicy(customPolicy);
+        const restarted = yield* makeRouting;
+        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+        yield* restarted.runFullPass();
+        expect(exclusions()).toBeNull();
+
+        yield* configure(true);
+        yield* restarted.savePolicy(customPolicy);
+        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+        const missingSource = yield* makeRouting;
+        yield* missingSource.runFullPass();
+        expect(exclusions()).toEqual(["*sonnet*"]);
+        yield* configure(true);
+        yield* missingSource.savePolicy(off);
+        expect(exclusions()).toBeNull();
       } finally {
         NodeFS.rmSync(tmpDir, { recursive: true, force: true });
       }
@@ -759,7 +846,8 @@ it.effect(
               }),
             );
           if (url.pathname.endsWith("/auth-files") && request.method === "GET") {
-            const activeMarkPath = url.port === "8319" ? mark8319Path : markPath;
+            const activeMarkPath =
+              url.port === "8319" || url.pathname.startsWith("/second/") ? mark8319Path : markPath;
             return respond({
               files: [
                 {
@@ -800,7 +888,8 @@ it.effect(
               excluded_models?: readonly string[] | null;
             };
             patches.push(payload);
-            const activeMarkPath = url.port === "8319" ? mark8319Path : markPath;
+            const activeMarkPath =
+              url.port === "8319" || url.pathname.startsWith("/second/") ? mark8319Path : markPath;
             const targetPath = payload.name === "mark.json" ? activeMarkPath : devPath;
             const targetState = payload.name === "mark.json" ? authState.mark : authState.dev;
             if (payload.priority !== undefined) targetState.priority = payload.priority;
@@ -1097,6 +1186,35 @@ it.effect(
         const callsBeforeDisabled = apiCalls;
         yield* routing.runFullPass();
         expect(apiCalls).toBe(callsBeforeDisabled);
+
+        const first = {
+          kind: "cliproxy" as const,
+          enabled: true,
+          url: "http://localhost:8318/first",
+          managementKey: "test-key",
+        };
+        const second = { ...first, url: "http://127.0.0.1:8318/second" };
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: { [SRC_A]: first, [SRC_B]: second },
+        }));
+        yield* routing.savePolicy({
+          enabled: true,
+          tiers: { claude: ["mark*"], codex: [] },
+          fableReserve: true,
+          rules: { reserveAt: 70, claudeOutAt: 98, codexOutAt: 95, excludedModels: ["*sonnet*"] },
+        });
+        const models = (path: string) =>
+          JSON.parse(NodeFS.readFileSync(path, "utf8")).excluded_models;
+        expect(models(markPath)).toEqual(["*sonnet*"]);
+        expect(models(mark8319Path)).toEqual(["*sonnet*"]);
+        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: { [SRC_B]: second } }));
+        yield* routing.runFullPass();
+        expect(models(markPath)).toBeNull();
+        expect(models(mark8319Path)).toEqual(["*sonnet*"]);
+        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+        yield* routing.runFullPass();
+        expect(models(mark8319Path)).toBeNull();
       } finally {
         NodeFS.rmSync(tmpDir, { recursive: true, force: true });
       }

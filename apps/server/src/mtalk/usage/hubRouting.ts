@@ -1,3 +1,5 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- Keep login identifiers out of the local ownership file.
+import * as NodeCrypto from "node:crypto";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Reads non-secret excluded_models and writes ownership marker in ~/.mtalk/userdata/.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -61,31 +63,43 @@ const OWNERS_FILENAME = "hub-routing-owners.json";
 type CliproxyApi = Effect.Success<typeof makeCliproxyApi>;
 type AuthFile = Effect.Success<ReturnType<CliproxyApi["authFiles"]>>[number];
 
+interface OwnerMarker {
+  readonly sourceId: string;
+  readonly url: string;
+  readonly paused: boolean;
+  readonly exclusions?: readonly {
+    readonly identity: string;
+    readonly models: readonly string[];
+  }[];
+  readonly updatedAt: string;
+}
+
 export interface HubRoutingOwnersFile {
   readonly version: 1;
   readonly updatedAt: string;
-  readonly hubs: Readonly<
-    Record<
-      string,
-      {
-        readonly sourceId: string;
-        readonly url: string;
-        readonly paused: boolean;
-        readonly exclusions?: readonly {
-          readonly id: string;
-          readonly models: readonly string[];
-        }[];
-        readonly updatedAt: string;
-      }
-    >
-  >;
+  readonly hubs: Readonly<Record<string, OwnerMarker>>;
+  readonly additionalHubs?: readonly OwnerMarker[];
+}
+
+function loginIdentity(file: AuthFile) {
+  return NodeCrypto.createHash("sha256")
+    .update(
+      JSON.stringify([
+        file.id,
+        file.name ?? file.id,
+        file.provider,
+        file.auth_index,
+        file.email?.trim().toLowerCase() ?? "",
+        file.id_token?.chatgpt_account_id?.trim() ?? "",
+        typeof file.created_at === "string" ? file.created_at.trim() : "",
+      ]),
+    )
+    .digest("hex");
 }
 
 function defaultStateDir(): string {
   return NodePath.resolve(NodeOS.homedir(), ".mtalk", "userdata");
 }
-
-const EPOCH_ISO = "1970-01-01T00:00:00.000Z";
 
 function hubApiErrorDetail(error: { readonly detail?: string; readonly message?: string }): string {
   return error.detail ?? error.message ?? "Could not reach CLIProxyAPI hub.";
@@ -106,7 +120,6 @@ function hubEndpointOf(rawUrl: string): string | null {
 
 function normalizedLoopbackEndpoint(rawUrl: string): {
   readonly endpoint: string;
-  readonly origin: string;
   readonly host: string;
   readonly port: number;
 } | null {
@@ -119,7 +132,6 @@ function normalizedLoopbackEndpoint(rawUrl: string): {
   const path = parsed.pathname.replace(/(\/management\.html)?\/*$/i, "");
   return {
     endpoint: `${parsed.protocol}//127.0.0.1:${port}${path}`,
-    origin: parsed.origin,
     host,
     port,
   };
@@ -187,13 +199,15 @@ function numericField(value: unknown): number {
   return 0;
 }
 
+function isConfigurableFile(account: AuthFile) {
+  return !account.runtime_only && account.source === "file" && !account.oauth_provider;
+}
+
 function isConfigurableRoutableAccount(account: AuthFile): account is AuthFile & {
   readonly provider: HubRoutingProvider;
 } {
   return (
-    !account.runtime_only &&
-    account.source === "file" &&
-    !account.oauth_provider &&
+    isConfigurableFile(account) &&
     !account.disabled &&
     (account.provider === "claude" || account.provider === "codex")
   );
@@ -273,26 +287,57 @@ function accountReadingNeedsRefresh(
   return false;
 }
 
-function readOwnersFile(filePath: string): HubRoutingOwnersFile {
-  try {
-    if (!NodeFS.existsSync(filePath)) {
-      return { version: 1, updatedAt: EPOCH_ISO, hubs: {} };
-    }
-    const raw = JSON.parse(NodeFS.readFileSync(filePath, "utf8")) as Partial<HubRoutingOwnersFile>;
-    if (raw.version === 1 && raw.hubs && typeof raw.hubs === "object" && !Array.isArray(raw.hubs)) {
-      return {
-        version: 1,
-        updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : EPOCH_ISO,
-        hubs: raw.hubs,
-      };
-    }
-  } catch {
-    // Recreate cleanly on next successful write.
-  }
-  return { version: 1, updatedAt: EPOCH_ISO, hubs: {} };
+function ownerKey(sourceId: string, endpoint: string) {
+  return JSON.stringify([sourceId, endpoint]);
 }
 
-function stageOwnersFile(filePath: string, data: HubRoutingOwnersFile, flush = false) {
+function readOwnersFile(filePath: string) {
+  const markers = new Map<string, OwnerMarker>();
+  try {
+    const raw = JSON.parse(NodeFS.readFileSync(filePath, "utf8")) as Partial<HubRoutingOwnersFile>;
+    if (raw.version !== 1 || !raw.hubs || typeof raw.hubs !== "object" || Array.isArray(raw.hubs))
+      return markers;
+    const add = (entry: OwnerMarker, port?: string) => {
+      const target = entry && normalizedLoopbackEndpoint(entry.url);
+      if (!target || typeof entry.sourceId !== "string" || (port && String(target.port) !== port))
+        return;
+      markers.set(ownerKey(entry.sourceId, target.endpoint), {
+        ...entry,
+        exclusions: Array.isArray(entry.exclusions)
+          ? entry.exclusions.filter(
+              (claim) => typeof claim?.identity === "string" && Array.isArray(claim.models),
+            )
+          : [],
+      });
+    };
+    if (Array.isArray(raw.additionalHubs)) for (const entry of raw.additionalHubs) add(entry);
+    for (const [port, entry] of Object.entries(raw.hubs)) add(entry, port);
+  } catch {
+    // Missing or unreadable markers never confer ownership.
+  }
+  return markers;
+}
+
+function stageOwnersFile(
+  filePath: string,
+  markers: ReadonlyMap<string, OwnerMarker>,
+  updatedAt: string,
+  flush = false,
+) {
+  // The retired priority script looks up hubs by port, even when multiple paths share a listener.
+  const hubs: Record<string, OwnerMarker> = {};
+  const additionalHubs: OwnerMarker[] = [];
+  for (const entry of markers.values()) {
+    const port = normalizedLoopbackEndpoint(entry.url)!.port;
+    if (hubs[port]) additionalHubs.push(hubs[port]);
+    hubs[port] = entry;
+  }
+  const data: HubRoutingOwnersFile = {
+    version: 1,
+    updatedAt,
+    hubs,
+    ...(additionalHubs.length ? { additionalHubs } : {}),
+  };
   try {
     if (NodeFS.existsSync(filePath) && !NodeFS.statSync(filePath).isFile()) return;
     NodeFS.mkdirSync(NodePath.dirname(filePath), { recursive: true });
@@ -310,22 +355,6 @@ function stageOwnersFile(filePath: string, data: HubRoutingOwnersFile, flush = f
   } catch {
     return;
   }
-}
-
-function writeOwnersFile(filePath: string, data: HubRoutingOwnersFile) {
-  stageOwnersFile(filePath, data)?.(true);
-}
-
-function ownedRecords(
-  previous: HubRoutingOwnersFile["hubs"][string] | undefined,
-  sourceId: string,
-  url: string,
-) {
-  if (previous?.sourceId !== sourceId || !Array.isArray(previous.exclusions)) return;
-  const target = normalizedLoopbackEndpoint(url);
-  return target && normalizedLoopbackEndpoint(previous.url)?.endpoint === target.endpoint
-    ? previous.exclusions
-    : undefined;
 }
 
 function settingsRoutingSignature(settings: ServerSettings | null): string {
@@ -384,10 +413,15 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   const keptMapRef = yield* Ref.make<ReadonlyMap<string, ReadonlySet<string>>>(new Map());
   const managedSources = new Map<
     UsageLimitSourceId,
-    { readonly config: UsageLimitSourceConfig; readonly port: number; readonly host: string }
+    {
+      readonly config: UsageLimitSourceConfig;
+      readonly port: number;
+      readonly host: string;
+      readonly endpoint: string;
+    }
   >();
   const pendingCleanups = new Map<
-    number,
+    string,
     {
       readonly sourceId: UsageLimitSourceId;
       readonly config: UsageLimitSourceConfig;
@@ -396,12 +430,23 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     }
   >();
 
-  function isClaimedByMtalk(sourceId: UsageLimitSourceId, port: number): boolean {
-    const managed = managedSources.get(sourceId);
-    if (managed && managed.port === port) return true;
-    if (!ownersPath) return false;
-    const entry = readOwnersFile(ownersPath).hubs[String(port)];
-    return entry !== undefined && entry.sourceId === sourceId;
+  // A settings edit can remove a source before the first scheduled pass. Only settings can supply its key.
+  if (ownersPath && !devServerBlocked) {
+    const markers = readOwnersFile(ownersPath);
+    if ([...markers.values()].some((entry) => entry.exclusions?.length)) {
+      const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
+      for (const [id, config] of Object.entries(settings?.usageLimitSources ?? {})) {
+        const target = config.kind === "cliproxy" && normalizedLoopbackEndpoint(config.url);
+        if (target && markers.get(ownerKey(id, target.endpoint))?.exclusions?.length) {
+          managedSources.set(id as UsageLimitSourceId, { config, ...target });
+        }
+      }
+    }
+  }
+
+  function isClaimedByMtalk(sourceId: UsageLimitSourceId, endpoint: string): boolean {
+    if (managedSources.get(sourceId)?.endpoint === endpoint) return true;
+    return !!ownersPath && readOwnersFile(ownersPath).has(ownerKey(sourceId, endpoint));
   }
 
   let lastFullAtMs = Number.NEGATIVE_INFINITY;
@@ -456,78 +501,114 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   });
 
   const updateOwnerMarker = (
-    port: number,
-    entry: { readonly sourceId: string; readonly url: string; readonly paused: boolean } | null,
+    entry: { readonly sourceId: string; readonly url: string; readonly paused: boolean },
     nowIso: string,
   ) => {
     if (devServerBlocked || !ownersPath) return;
-    const current = readOwnersFile(ownersPath);
-    const hubs = { ...current.hubs };
-    const key = String(port);
-    if (entry === null) {
-      delete hubs[key];
-    } else {
-      const retained = ownedRecords(hubs[key], entry.sourceId, entry.url);
-      hubs[key] = { ...entry, updatedAt: nowIso, ...(retained ? { exclusions: retained } : {}) };
-    }
-    writeOwnersFile(ownersPath, { version: 1, updatedAt: nowIso, hubs });
+    const markers = readOwnersFile(ownersPath);
+    const key = ownerKey(entry.sourceId, normalizedLoopbackEndpoint(entry.url)!.endpoint);
+    markers.set(key, { ...markers.get(key), ...entry, updatedAt: nowIso });
+    stageOwnersFile(ownersPath, markers, nowIso)?.(true);
   };
 
-  // Never claim an arbitrary custom list merely because it matches a new rule.
-  const exclusionOwner = (sourceId: UsageLimitSourceId, url: string) => {
-    const port = normalizedLoopbackEndpoint(url)?.port;
-    const records =
-      ownersPath && port
-        ? ownedRecords(readOwnersFile(ownersPath).hubs[String(port)], sourceId, url)
-        : undefined;
+  const exclusionOwner = (
+    sourceId: UsageLimitSourceId,
+    url: string,
+    files: readonly AuthFile[],
+    now: string,
+  ) => {
+    const key = ownerKey(sourceId, normalizedLoopbackEndpoint(url)!.endpoint);
+    const markers = ownersPath ? readOwnersFile(ownersPath) : new Map<string, OwnerMarker>();
+    const old = markers.get(key);
+    const records = old?.exclusions ?? [];
+    const identities = new Map<string, string>();
+    const byIdentity = new Map<string, string>();
+    const excluded = new Map<string, readonly string[] | undefined>();
+    for (const file of files) {
+      if (file.provider !== "claude" || !isConfigurableFile(file)) continue;
+      const identity = loginIdentity(file);
+      identities.set(file.id, identity);
+      byIdentity.set(identity, file.id);
+      excluded.set(file.id, readLocalExcludedModels(file.path));
+    }
+    // An unreadable file can recover. An observed replacement or override permanently ends the claim.
+    const retained = records.filter((record) => {
+      const id = byIdentity.get(record.identity);
+      if (id === undefined) return false;
+      const models = excluded.get(id);
+      return models === undefined || sameExclusions(models, record.models);
+    });
+    if (old && ownersPath && !devServerBlocked && retained.length !== records.length) {
+      markers.set(key, { ...old, exclusions: retained, updatedAt: now });
+      stageOwnersFile(ownersPath, markers, now)?.(true);
+    }
     return {
-      owns: (id: string, models: readonly string[] | undefined) =>
-        records?.some((entry) => entry?.id === id && sameExclusions(models, entry.models)) ?? false,
-      stage: (id: string, models: readonly string[] | null, now: string) => {
-        if (!port || !ownersPath || devServerBlocked) return;
+      excluded,
+      identities,
+      owns: (id: string) =>
+        excluded.get(id) !== undefined &&
+        retained.some((entry) => entry.identity === identities.get(id)),
+      pending: () => !!ownersPath && !!readOwnersFile(ownersPath).get(key)?.exclusions?.length,
+      stage: (id: string, models: readonly string[] | null, at: string) => {
+        const identity = identities.get(id);
+        if (!identity || !ownersPath || devServerBlocked) return;
         const current = readOwnersFile(ownersPath);
-        const old = current.hubs[String(port)];
-        const previous = ownedRecords(old, sourceId, url) ?? [];
-        const next = previous.filter((entry) => entry?.id !== id);
-        if (models) next.push({ id, models });
-        else if (next.length === previous.length) return;
-        return stageOwnersFile(
-          ownersPath,
-          {
-            version: 1,
-            updatedAt: now,
-            hubs: {
-              ...current.hubs,
-              [String(port)]: {
-                sourceId,
-                url,
-                paused: old?.paused ?? false,
-                updatedAt: now,
-                exclusions: next,
-              },
-            },
-          },
-          models !== null,
-        );
+        const previous = current.get(key);
+        const claims = previous?.exclusions ?? [];
+        const next = claims.filter((entry) => entry.identity !== identity);
+        if (models) next.push({ identity, models });
+        else if (next.length === claims.length) return;
+        current.set(key, {
+          sourceId,
+          url,
+          paused: previous?.paused ?? false,
+          updatedAt: at,
+          exclusions: next,
+        });
+        return stageOwnersFile(ownersPath, current, at, models !== null);
       },
     };
   };
 
-  const pruneRemovedOwnerMarkers = (keepPorts: ReadonlySet<string>, nowIso: string) => {
+  // A login can be replaced during live usage reads or while waiting for the shared write lock.
+  const recheckExclusions = Effect.fn("HubRouting.recheckExclusions")(function* (
+    hub: CliproxyHub,
+    sourceId: UsageLimitSourceId,
+    previous: ReturnType<typeof exclusionOwner>,
+  ) {
+    const result = yield* options.api.authFiles(hub).pipe(Effect.result);
+    if (result._tag === "Failure") return new Set<string>();
+    const current = exclusionOwner(
+      sourceId,
+      hub.url,
+      result.success,
+      DateTime.formatIso(yield* DateTime.now),
+    );
+    const unchanged = new Set<string>();
+    for (const file of result.success) {
+      if (!isConfigurableRoutableAccount(file) || file.provider !== "claude") continue;
+      const before = previous.excluded.get(file.id);
+      const after = current.excluded.get(file.id);
+      if (
+        before &&
+        after &&
+        previous.identities.get(file.id) === current.identities.get(file.id) &&
+        (before.length === 0 ? after.length === 0 : sameExclusions(after, before)) &&
+        previous.owns(file.id) === current.owns(file.id)
+      )
+        unchanged.add(file.id);
+    }
+    return unchanged;
+  });
+
+  const pruneRemovedOwnerMarkers = (keep: ReadonlySet<string>, nowIso: string) => {
     if (devServerBlocked || !ownersPath) return;
-    const current = readOwnersFile(ownersPath);
-    let dirty = false;
-    const hubs: Record<string, HubRoutingOwnersFile["hubs"][string]> = {};
-    for (const [port, entry] of Object.entries(current.hubs)) {
-      if (keepPorts.has(port)) {
-        hubs[port] = entry;
-      } else {
-        dirty = true;
-      }
+    const markers = readOwnersFile(ownersPath);
+    const size = markers.size;
+    for (const [key, entry] of markers) {
+      if (!keep.has(key) && !entry.exclusions?.length) markers.delete(key);
     }
-    if (dirty) {
-      writeOwnersFile(ownersPath, { version: 1, updatedAt: nowIso, hubs });
-    }
+    if (markers.size !== size) stageOwnersFile(ownersPath, markers, nowIso)?.(true);
   };
 
   const isOwnedLoopbackPort = Effect.fn("HubRouting.isOwnedLoopbackPort")(function* (
@@ -657,7 +738,12 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         releasedIds: new Set(),
       };
     }
-    const owner = exclusionOwner(sourceId, config.url);
+    const owner = exclusionOwner(
+      sourceId,
+      config.url,
+      filesResult.success,
+      DateTime.formatIso(yield* DateTime.now),
+    );
     const claudeAccounts: HubRoutingInputAccount[] = filesResult.success
       .filter(
         (file): file is AuthFile & { readonly provider: "claude" } =>
@@ -673,19 +759,15 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         unavailable: file.unavailable === true,
         cooldowns: parseCooldowns(file.cooldowns),
         weekly: null,
-        excludedModels: readLocalExcludedModels(file.path),
+        excludedModels: owner.excluded.get(file.id),
+        ownedExclusions: owner.owns(file.id),
       }));
-    const toRelease = planHubReleaseAllKeeps(
-      claudeAccounts.map((account) => ({
-        ...account,
-        ownedExclusions: owner.owns(account.id, account.excludedModels),
-      })),
-    );
+    const toRelease = planHubReleaseAllKeeps(claudeAccounts);
     if (toRelease.length === 0) {
       if (!releaseOptions?.skipLocalState) {
         yield* setKeptForSource(sourceId, new Set());
       }
-      return { ok: true, releasedIds: new Set() };
+      return { ok: !owner.pending(), releasedIds: new Set() };
     }
 
     const releasedIds = new Set<string>();
@@ -694,7 +776,12 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
 
     yield* options.lock.withPermits(1)(
       Effect.gen(function* () {
+        const unchanged = yield* recheckExclusions(hub, sourceId, owner);
         for (const entry of toRelease) {
+          if (!unchanged.has(entry.id)) {
+            releaseError = "Could not verify exclusions before cleanup.";
+            continue;
+          }
           const res = yield* options.api
             .setAccountFields(hub, entry.name, { excluded_models: null })
             .pipe(Effect.result);
@@ -733,7 +820,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       }
     }
     return {
-      ok: releaseError === undefined,
+      ok: releaseError === undefined && !owner.pending(),
       ...(releaseError ? { error: releaseError } : {}),
       releasedIds,
     };
@@ -745,6 +832,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     readonly label: string;
     readonly port: number;
     readonly host: string;
+    readonly endpoint: string;
     readonly policy: HubRoutingPolicy;
     readonly nowMs: number;
     readonly nowIso: string;
@@ -825,18 +913,16 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       }
     }
 
-    const initialExcluded = new Map<string, readonly string[] | undefined>();
     const initialPriority = new Map<string, number>();
-    const owner = exclusionOwner(input.sourceId, input.config.url);
+    const owner = exclusionOwner(input.sourceId, input.config.url, files, input.nowIso);
     const plannerInputs: HubRoutingInputAccount[] = configurable.map((file) => {
       const rawReading = liveAccounts.get(file.id);
       const reading = readingMatchesAccount(rawReading, file) ? rawReading : undefined;
       const { weekly: liveWeekly, fableUsedFraction } = extractLiveWeeklyAndFable(reading);
       const fallbackWeekly = liveWeekly ?? extractWeeklyFromAuthFile(file);
       const workspaceId = file.id_token?.chatgpt_account_id?.trim() || undefined;
-      const excluded = file.provider === "claude" ? readLocalExcludedModels(file.path) : undefined;
+      const excluded = owner.excluded.get(file.id);
       const priority = numericField(file.priority);
-      initialExcluded.set(file.id, excluded);
       initialPriority.set(file.id, priority);
       return {
         id: file.id,
@@ -852,7 +938,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         weekly: fallbackWeekly,
         fableUsedFraction,
         excludedModels: excluded,
-        ownedExclusions: owner.owns(file.id, excluded),
+        ownedExclusions: owner.owns(file.id),
       };
     });
 
@@ -868,8 +954,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       configurable.map((file) => [
         file.id,
         file.provider === "claude" &&
-          (isNotFableExclusions(initialExcluded.get(file.id)) ||
-            owner.owns(file.id, initialExcluded.get(file.id))),
+          (isNotFableExclusions(owner.excluded.get(file.id)) || owner.owns(file.id)),
       ]),
     );
 
@@ -902,24 +987,32 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
         >();
 
+        const unchanged = plan.writes.some((write) => write.excludedModels !== undefined)
+          ? yield* recheckExclusions(hub, input.sourceId, owner)
+          : undefined;
         for (const write of plan.writes) {
+          if (write.excludedModels !== undefined && !unchanged?.has(write.id)) {
+            writeError = "Could not verify exclusions before routing.";
+            confirmedKept.set(write.id, false);
+            continue;
+          }
           // Flush the new marker before PATCH, but publish it only after the hub acknowledges it.
           const custom = write.excludedModels && !isNotFableExclusions(write.excludedModels);
           const finish =
             write.excludedModels !== undefined
               ? owner.stage(write.id, custom ? write.excludedModels : null, input.nowIso)
               : undefined;
+          let excludedModels = write.excludedModels;
           if (custom && !finish) {
             writeError =
               "Cannot save ownership for custom exclusions. Check the local state directory.";
-            continue;
+            if (write.priority === undefined) continue;
+            excludedModels = undefined;
           }
           const patch = options.api
             .setAccountFields(hub, write.name, {
               ...(write.priority !== undefined ? { priority: write.priority } : {}),
-              ...(write.excludedModels !== undefined
-                ? { excluded_models: write.excludedModels }
-                : {}),
+              ...(excludedModels !== undefined ? { excluded_models: excludedModels } : {}),
             })
             .pipe(Effect.result);
           const res = yield* finish
@@ -937,13 +1030,11 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           if (res._tag === "Success") {
             const nextPriority = write.priority ?? confirmedPriority.get(write.id);
             const nextKept =
-              write.excludedModels !== undefined
-                ? write.excludedModels !== null
-                : confirmedKept.get(write.id);
+              excludedModels !== undefined ? excludedModels !== null : confirmedKept.get(write.id);
             if (write.priority !== undefined) confirmedPriority.set(write.id, write.priority);
-            if (write.excludedModels !== undefined) {
+            if (excludedModels !== undefined) {
               exclusionsMutated = true;
-              confirmedKept.set(write.id, write.excludedModels !== null);
+              confirmedKept.set(write.id, excludedModels !== null);
             }
             localPatch.set(write.id, {
               ...(nextPriority !== undefined ? { priority: nextPriority } : {}),
@@ -1012,11 +1103,11 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       config: input.config,
       port: input.port,
       host: input.host,
+      endpoint: input.endpoint,
     });
 
     if (!writeError) {
       updateOwnerMarker(
-        input.port,
         { sourceId: input.sourceId, url: input.config.url, paused: false },
         input.nowIso,
       );
@@ -1054,8 +1145,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         const nowMs = DateTime.toEpochMillis(now);
         const nowIso = DateTime.formatIso(now);
         const resolved = yield* resolvePolicyState();
+        if (!resolved.settings) return;
         prevSettingsSig = settingsRoutingSignature(resolved.settings);
-        const sources = resolved.settings?.usageLimitSources ?? {};
+        const sources = resolved.settings.usageLimitSources;
         const classified = yield* classifySources(
           sources,
           resolved.policy.enabled,
@@ -1063,22 +1155,22 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         );
 
         const nextStatuses = new Map(yield* Ref.get(hubStatusesRef));
-        const keepOwnerPorts = new Set<string>();
+        const keepOwners = new Set<string>();
         const activeSourceIds = new Set<UsageLimitSourceId>();
-        const activeLoopbackPorts = new Set<number>(
+        const activeEndpoints = new Set<string>(
           classified
             .filter(
               (item) => item.eligible && item.loopback !== null && item.loopback !== undefined,
             )
-            .map((item) => item.loopback!.port),
+            .map((item) => item.loopback!.endpoint),
         );
 
-        // If a previously managed source was repointed to a different port or remote URL, queue the old port for cleanup.
+        // If a previously managed source was repointed to a different endpoint, queue the old endpoint for cleanup.
         for (const item of classified) {
           const prevManaged = managedSources.get(item.sourceId);
-          if (prevManaged && prevManaged.port !== item.loopback?.port) {
-            if (!activeLoopbackPorts.has(prevManaged.port)) {
-              pendingCleanups.set(prevManaged.port, {
+          if (prevManaged && prevManaged.endpoint !== item.loopback?.endpoint) {
+            if (!activeEndpoints.has(prevManaged.endpoint)) {
+              pendingCleanups.set(prevManaged.endpoint, {
                 sourceId: item.sourceId,
                 ...prevManaged,
               });
@@ -1089,50 +1181,19 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
 
         for (const item of classified) {
           activeSourceIds.add(item.sourceId);
-          if (targetSourceId && item.sourceId !== targetSourceId) {
-            if (
-              item.loopback &&
-              (item.eligible ||
-                (isClaimedByMtalk(item.sourceId, item.loopback.port) &&
-                  (item.reason === "paused" ||
-                    item.reason === "policy-disabled" ||
-                    item.reason === "ownership-unverified")))
-            ) {
-              keepOwnerPorts.add(String(item.loopback.port));
-            }
-            continue;
-          }
+          if (targetSourceId && item.sourceId !== targetSourceId) continue;
           if (!item.eligible) {
             let cleanupError: string | undefined;
-            if (item.reason === "paused" && item.loopback) {
+            if ((item.reason === "paused" || item.reason === "policy-disabled") && item.loopback) {
+              // Leave unclaimed hubs alone. Paused claims keep the legacy script retired.
               if (
-                !activeLoopbackPorts.has(item.loopback.port) &&
-                isClaimedByMtalk(item.sourceId, item.loopback.port)
+                !activeEndpoints.has(item.loopback.endpoint) &&
+                isClaimedByMtalk(item.sourceId, item.loopback.endpoint)
               ) {
                 const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
-                keepOwnerPorts.add(String(item.loopback.port));
+                keepOwners.add(ownerKey(item.sourceId, item.loopback.endpoint));
                 if (cleanup.ok) {
                   updateOwnerMarker(
-                    item.loopback.port,
-                    { sourceId: item.sourceId, url: item.config.url, paused: true },
-                    nowIso,
-                  );
-                  managedSources.delete(item.sourceId);
-                } else {
-                  cleanupError = cleanup.error;
-                }
-              }
-            } else if (item.reason === "policy-disabled" && item.loopback) {
-              // Never touch hubs mTalk never claimed (e.g. default policy before opt-in); on previously claimed hubs, release keeps and keep claim paused so legacy script stays retired.
-              if (
-                !activeLoopbackPorts.has(item.loopback.port) &&
-                isClaimedByMtalk(item.sourceId, item.loopback.port)
-              ) {
-                const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
-                keepOwnerPorts.add(String(item.loopback.port));
-                if (cleanup.ok) {
-                  updateOwnerMarker(
-                    item.loopback.port,
                     { sourceId: item.sourceId, url: item.config.url, paused: true },
                     nowIso,
                   );
@@ -1143,17 +1204,15 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
               }
             } else if (item.reason === "disabled") {
               const prevManaged = managedSources.get(item.sourceId);
-              const candidateLoopback = prevManaged
-                ? { port: prevManaged.port, host: prevManaged.host }
-                : item.loopback;
-              if (candidateLoopback && activeLoopbackPorts.has(candidateLoopback.port)) {
-                // Another active source routes this same loopback port; never strip its keeps.
+              const candidateLoopback = prevManaged ?? item.loopback;
+              if (candidateLoopback && activeEndpoints.has(candidateLoopback.endpoint)) {
+                // Another active source routes this same endpoint; never strip its keeps.
                 managedSources.delete(item.sourceId);
                 yield* setKeptForSource(item.sourceId, new Set());
               } else if (
                 !devServerBlocked &&
                 candidateLoopback &&
-                isClaimedByMtalk(item.sourceId, candidateLoopback.port)
+                isClaimedByMtalk(item.sourceId, candidateLoopback.endpoint)
               ) {
                 const owned = yield* isOwnedLoopbackPort(
                   candidateLoopback.port,
@@ -1168,17 +1227,17 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                     managedSources.delete(item.sourceId);
                     yield* setKeptForSource(item.sourceId, new Set());
                   } else {
-                    keepOwnerPorts.add(String(candidateLoopback.port));
+                    keepOwners.add(ownerKey(item.sourceId, candidateLoopback.endpoint));
                     cleanupError = cleanup.error;
                   }
                 } else {
-                  keepOwnerPorts.add(String(candidateLoopback.port));
+                  keepOwners.add(ownerKey(item.sourceId, candidateLoopback.endpoint));
                 }
               }
             } else if (item.reason === "ownership-unverified" && item.loopback) {
               // Keep existing marker during transient hub restarts / lsof hiccups so legacy script doesn't race.
-              if (isClaimedByMtalk(item.sourceId, item.loopback.port)) {
-                keepOwnerPorts.add(String(item.loopback.port));
+              if (isClaimedByMtalk(item.sourceId, item.loopback.endpoint)) {
+                keepOwners.add(ownerKey(item.sourceId, item.loopback.endpoint));
               }
             }
             nextStatuses.set(item.sourceId, {
@@ -1193,14 +1252,15 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             });
             continue;
           }
-          pendingCleanups.delete(item.loopback!.port);
-          keepOwnerPorts.add(String(item.loopback!.port));
+          pendingCleanups.delete(item.loopback!.endpoint);
+          keepOwners.add(ownerKey(item.sourceId, item.loopback!.endpoint));
           const status = yield* routeSingleHub({
             sourceId: item.sourceId,
             config: item.config,
             label: item.label,
             port: item.loopback!.port,
             host: item.loopback!.host,
+            endpoint: item.loopback!.endpoint,
             policy: resolved.policy,
             nowMs,
             nowIso,
@@ -1213,52 +1273,53 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           // Move any previously managed hub source removed from settings into pendingCleanups until release succeeds.
           for (const [removedId, prev] of managedSources) {
             if (activeSourceIds.has(removedId)) continue;
-            if (!activeLoopbackPorts.has(prev.port)) {
-              pendingCleanups.set(prev.port, { sourceId: removedId, ...prev });
+            if (!activeEndpoints.has(prev.endpoint)) {
+              pendingCleanups.set(prev.endpoint, { sourceId: removedId, ...prev });
             } else {
               yield* setKeptForSource(removedId, new Set());
             }
             managedSources.delete(removedId);
           }
-          for (const [port, pending] of pendingCleanups) {
+          for (const [endpoint, pending] of pendingCleanups) {
             const managedElsewhere = managedSources.has(pending.sourceId);
-            if (activeLoopbackPorts.has(port)) {
-              pendingCleanups.delete(port);
+            if (activeEndpoints.has(endpoint)) {
+              pendingCleanups.delete(endpoint);
               if (!managedElsewhere) {
                 yield* setKeptForSource(pending.sourceId, new Set());
               }
               continue;
             }
             if (devServerBlocked) {
-              pendingCleanups.delete(port);
+              pendingCleanups.delete(endpoint);
               continue;
             }
             const owned = yield* isOwnedLoopbackPort(pending.port, pending.host);
             if (!owned) {
-              keepOwnerPorts.add(String(port));
+              keepOwners.add(ownerKey(pending.sourceId, endpoint));
               continue;
             }
             const cleanup = yield* releaseKeepsOnHub(pending.sourceId, pending.config, {
               skipLocalState: managedElsewhere,
             });
             if (cleanup.ok) {
-              pendingCleanups.delete(port);
+              pendingCleanups.delete(endpoint);
               if (!managedElsewhere) {
                 yield* setKeptForSource(pending.sourceId, new Set());
               }
             } else {
-              keepOwnerPorts.add(String(port));
-              yield* Effect.logWarning("hub routing cleanup deferred after hub error", {
-                sourceId: pending.sourceId,
-                port,
-                error: cleanup.error,
-              });
+              keepOwners.add(ownerKey(pending.sourceId, endpoint));
+              if (cleanup.error)
+                yield* Effect.logWarning("hub routing cleanup deferred after hub error", {
+                  sourceId: pending.sourceId,
+                  port: pending.port,
+                  error: cleanup.error,
+                });
             }
           }
           for (const key of nextStatuses.keys()) {
             if (!activeSourceIds.has(key)) nextStatuses.delete(key);
           }
-          pruneRemovedOwnerMarkers(keepOwnerPorts, nowIso);
+          pruneRemovedOwnerMarkers(keepOwners, nowIso);
           lastFullAtMs = nowMs;
           lastQuickAtMs = nowMs;
         }
@@ -1287,18 +1348,19 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
 
         for (const item of classified) {
           if (!item.eligible || !item.loopback) continue;
-          if (targetOrigin) {
-            const matches =
-              item.loopback.origin === targetOrigin ||
-              (targetNormalized !== null && item.loopback.port === targetNormalized.port);
-            if (!matches) continue;
-          }
+          if (targetOrigin && item.loopback.endpoint !== targetNormalized?.endpoint) continue;
           const managementKey = yield* options.readManagementKey(item.config);
           if (!managementKey) continue;
           const hub: CliproxyHub = { url: item.config.url, managementKey };
           const filesResult = yield* options.api.authFiles(hub).pipe(Effect.result);
           if (filesResult._tag === "Failure") continue;
 
+          const owner = exclusionOwner(
+            item.sourceId,
+            item.config.url,
+            filesResult.success,
+            DateTime.formatIso(now),
+          );
           const claudeAccounts: HubRoutingInputAccount[] = filesResult.success
             .filter(
               (file): file is AuthFile & { readonly provider: "claude" } =>
@@ -1314,24 +1376,19 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
               unavailable: file.unavailable === true,
               cooldowns: parseCooldowns(file.cooldowns),
               weekly: extractWeeklyFromAuthFile(file),
-              excludedModels: readLocalExcludedModels(file.path),
+              excludedModels: owner.excluded.get(file.id),
+              ownedExclusions: owner.owns(file.id),
             }));
 
-          const owner = exclusionOwner(item.sourceId, item.config.url);
-          const toRelease = planHubQuickUnkeep(
-            claudeAccounts.map((account) => ({
-              ...account,
-              ownedExclusions: owner.owns(account.id, account.excludedModels),
-            })),
-            nowMs,
-            resolved.policy.rules,
-          );
+          const toRelease = planHubQuickUnkeep(claudeAccounts, nowMs, resolved.policy.rules);
           if (toRelease.length === 0) continue;
 
           const releasedIds = new Set<string>();
           yield* options.lock.withPermits(1)(
             Effect.gen(function* () {
+              const unchanged = yield* recheckExclusions(hub, item.sourceId, owner);
               for (const entry of toRelease) {
+                if (!unchanged.has(entry.id)) continue;
                 const res = yield* options.api
                   .setAccountFields(hub, entry.name, { excluded_models: null })
                   .pipe(Effect.result);
