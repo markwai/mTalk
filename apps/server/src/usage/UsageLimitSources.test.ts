@@ -132,7 +132,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
   const client = HttpClient.make((request, url) =>
     Effect.sync(() => {
       expect(url.href).toBe("https://quota.test/v1");
-      expect(request.headers.authorization).toBe("Bearer test-token");
+      expect(request.headers.authorization).toBe("Bearer api-42");
       return HttpClientResponse.fromWeb(
         request,
         new Response(
@@ -145,7 +145,9 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
                     accounts: [
                       {
                         ...accounts[0],
-                        ...(echo ? { label: request.headers.authorization } : {}),
+                        ...(echo
+                          ? { label: `Echoed ${request.headers.authorization} in label` }
+                          : {}),
                         windows: [{ ...window, usedPercent }],
                       },
                     ],
@@ -178,7 +180,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
     yield* settings.updateSettings({ usageLimitSources: { [id]: source } });
     echo = true;
     yield* sources.refresh;
-    expect(JSON.stringify(yield* sources.current)).not.toContain("test-token");
+    expect(JSON.stringify(yield* sources.current)).not.toContain("api-42");
     expect((yield* sources.testSource(id).pipe(Effect.flip)).detail).toBe(
       "Could not read the HTTP quota source.",
     );
@@ -207,7 +209,7 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
           [UsageLimitSourceId.make("quota")]: {
             kind: "http",
             url: "https://quota.test/v1",
-            managementKey: "test-token",
+            managementKey: "api-42",
             enabled: true,
           },
         },
@@ -1164,7 +1166,7 @@ it.effect(
   },
 );
 
-it.effect("editing a hub source clears its refused management key", () => {
+it.effect("keeps automatic lockout while allowing a bounded manual test of a refused key", () => {
   const id = UsageLimitSourceId.make("hub");
   const config = {
     kind: "cliproxy" as const,
@@ -1196,6 +1198,21 @@ it.effect("editing a hub source clears its refused management key", () => {
     expect(requests).toBeGreaterThan(refused);
     expect((yield* sources.current)[0]).toMatchObject({ label: "B", accounts: [] });
     expect((yield* sources.current)[0]?.error).toBeUndefined();
+
+    yield* settings.updateSettings({ usageLimitSources: { [id]: { ...config, enabled: false } } });
+    yield* sources.refresh;
+    expect(yield* sources.current).toEqual([]);
+    status = 401;
+    yield* sources.testSource(id).pipe(Effect.flip);
+    const failed = requests;
+    status = 200;
+    expect((yield* sources.testSource(id).pipe(Effect.flip)).detail).toContain("minute");
+    expect(requests).toBe(failed);
+    yield* TestClock.adjust("1 minute");
+    expect(requests).toBe(failed);
+    expect(yield* sources.testSource(id)).toEqual({ accounts: 0 });
+    expect(requests).toBe(failed + 1);
+    expect(yield* sources.current).toEqual([]);
   }).pipe(
     Effect.provide([
       ServerSettings.layerTest({ usageLimitSources: { [id]: config } }),

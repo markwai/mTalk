@@ -14,6 +14,7 @@ import {
   type UsageLimitSourceConfig,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -537,6 +538,10 @@ export function safeHubAccountError(payload: unknown, status: number): string {
   }
 }
 
+const REFUSED_KEY_MESSAGE =
+  "The hub refused the management key. Update this hub's management key in mTalk.";
+const MANUAL_RETRY_MESSAGE =
+  "The hub refused this key. Update it or wait one minute before testing again.";
 const refusedKey = (url: string, key: string) => JSON.stringify([url, key]);
 
 export const normalizedHubUrl = (url: string) => {
@@ -551,7 +556,7 @@ export const normalizedHubUrl = (url: string) => {
 export const makeCliproxyApi = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
   const digest = yield* Digest.Digest;
-  const refused = new Map<string, string>();
+  const refused = new Map<string, number>();
   const verified = new Set<string>();
   const versions = new Map<string, string>();
   const locks = new Map<string, Semaphore.Semaphore>();
@@ -577,6 +582,7 @@ export const makeCliproxyApi = Effect.gen(function* () {
       readonly v8?: boolean;
       readonly accounts?: boolean;
       readonly probe?: boolean;
+      readonly manualTest?: boolean;
     },
   ) {
     const url = yield* Effect.try({
@@ -595,8 +601,16 @@ export const makeCliproxyApi = Effect.gen(function* () {
       locks.set(cacheKey, lock);
     }
     const execute = Effect.gen(function* () {
-      const blocked = refused.get(cacheKey);
-      if (blocked) return yield* new UsageLimitSourceError({ detail: blocked });
+      const retryAt = refused.get(cacheKey);
+      if (retryAt !== undefined) {
+        if (!options?.manualTest)
+          return yield* new UsageLimitSourceError({ detail: REFUSED_KEY_MESSAGE });
+        const now = yield* Clock.currentTimeMillis;
+        if (now < retryAt)
+          return yield* new UsageLimitSourceError({ detail: MANUAL_RETRY_MESSAGE });
+        // A transport error on a manual retry must not unlock automatic polling.
+        refused.set(cacheKey, now + 60_000);
+      }
       const request = HttpClientRequest.make(
         options?.method ?? (body === undefined ? "GET" : "POST"),
       )(url).pipe(HttpClientRequest.setHeader("Authorization", `Bearer ${hub.managementKey}`));
@@ -612,17 +626,18 @@ export const makeCliproxyApi = Effect.gen(function* () {
               if (!echoesUsageCredential(version, hub.managementKey))
                 versions.set(normalizedHubUrl(hub.url), version);
               if (response.status === 401) {
-                const message =
-                  "The hub refused the management key. Update this hub's management key in mTalk.";
-                refused.set(cacheKey, message);
+                refused.set(cacheKey, (yield* Clock.currentTimeMillis) + 60_000);
                 verified.delete(cacheKey);
-                return yield* new UsageLimitSourceError({ detail: message });
+                return yield* new UsageLimitSourceError({
+                  detail: options?.manualTest ? MANUAL_RETRY_MESSAGE : REFUSED_KEY_MESSAGE,
+                });
               }
               if (options?.probe && response.status === 404) return undefined;
               if (response.status >= 200 && response.status < 300) {
                 const payload = yield* response.json;
                 if (echoesUsageCredential(payload, hub.managementKey))
                   return yield* new UsageLimitSourceError({ detail: "Invalid hub response." });
+                if (options?.manualTest) refused.delete(cacheKey);
                 verified.add(cacheKey);
                 return payload;
               }
@@ -647,8 +662,6 @@ export const makeCliproxyApi = Effect.gen(function* () {
     });
     if (verified.has(cacheKey)) return yield* execute;
     const result = yield* Effect.gen(function* () {
-      const blocked = refused.get(cacheKey);
-      if (blocked) return yield* new UsageLimitSourceError({ detail: blocked });
       // Release the lock before sending requests whose key a preceding caller verified.
       if (verified.has(cacheKey)) return Option.none();
       return Option.some(yield* execute);
@@ -656,8 +669,11 @@ export const makeCliproxyApi = Effect.gen(function* () {
     return Option.isSome(result) ? result.value : yield* execute;
   });
 
-  const authFiles = Effect.fn("CliproxyApi.authFiles")(function* (hub: CliproxyHub) {
-    const response = yield* management(hub, "auth-files");
+  const authFiles = Effect.fn("CliproxyApi.authFiles")(function* (
+    hub: CliproxyHub,
+    manualTest = false,
+  ) {
+    const response = yield* management(hub, "auth-files", undefined, { manualTest });
     return (yield* decodeAuthFiles(response)).files;
   });
 
@@ -844,6 +860,7 @@ export const makeCliproxyApi = Effect.gen(function* () {
 
   const readAccounts = Effect.fn("CliproxyApi.readAccounts")(function* (
     hub: CliproxyHub,
+    manualTest = false,
   ): Effect.fn.Return<
     {
       readonly accounts: ReadonlyArray<UsageLimitSourceAccount>;
@@ -852,7 +869,7 @@ export const makeCliproxyApi = Effect.gen(function* () {
     },
     UsageLimitSourceError
   > {
-    const accounts = yield* authFiles(hub).pipe(
+    const accounts = yield* authFiles(hub, manualTest).pipe(
       Effect.mapError((error) =>
         isUsageLimitSourceError(error)
           ? error

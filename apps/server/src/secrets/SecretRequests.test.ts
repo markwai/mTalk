@@ -438,17 +438,17 @@ it.effect(
           assert.isUndefined(yield* current);
 
           // A pre-existing LAN credential can stay at its exact destination for metadata edits.
-          yield* settings.updateSettings({
-            usageLimitSources: {
-              [id]: {
-                ...source,
-                kind: "cliproxy",
-                url: "http://legacy.test",
-                enabled: false,
-                managementKey: "fixture-first-key",
-              },
-            },
-          });
+          const legacy = {
+            ...source,
+            url: "http://legacy.test",
+            enabled: false,
+            managementKey: "fixture-first-key",
+          };
+          yield* (yield* FileSystem.FileSystem).writeFileString(
+            (yield* ServerConfig).settingsPath,
+            JSON.stringify({ usageLimitSources: { [id]: legacy } }),
+          );
+          yield* settings.updateSettings({});
           const renamed = yield* update("label", "Office");
           assert.equal((yield* current)?.label, "Office");
           yield* config.revert(renamed, owner);

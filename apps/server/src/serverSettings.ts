@@ -1723,18 +1723,6 @@ const make = Effect.gen(function* () {
             cause: parseFailure.value,
           });
         }
-        for (const [id, source] of Object.entries(effectivePatch.usageLimitSources ?? {})) {
-          if (!source?.managementKeyFile) continue;
-          const old = current.usageLimitSources[id as UsageLimitSourceId];
-          if (
-            source.managementKey ||
-            !validUsageAddress(source.url, true) ||
-            (old?.managementKeyFile === source.managementKeyFile && old.url !== source.url) ||
-            (source.enabled && !(yield* readUsageFile(source.managementKeyFile)))
-          ) {
-            return yield* new ServerSettingsError({ settingsPath, operation: "read-secret" });
-          }
-        }
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
         const updated = withoutRedirectedSecrets(
@@ -1744,6 +1732,38 @@ const make = Effect.gen(function* () {
             withEchoedSecretReferences(current, yield* update(current, effectivePatch)),
           ),
         );
+        let resolvedCurrent: ServerSettings | undefined;
+        for (const [key, source] of Object.entries(effectivePatch.usageLimitSources ?? {})) {
+          if (!source) continue;
+          const id = key as UsageLimitSourceId;
+          const old = current.usageLimitSources[id];
+          if (source.managementKeyFile) {
+            const sameFile = old?.managementKeyFile === source.managementKeyFile;
+            if (
+              source.managementKey ||
+              (sameFile && old.url !== source.url) ||
+              !validUsageAddress(source.url, true) ||
+              (source.enabled &&
+                (!sameFile || !old.enabled) &&
+                !(yield* readUsageFile(source.managementKeyFile)))
+            ) {
+              return yield* new ServerSettingsError({ settingsPath, operation: "read-secret" });
+            }
+            continue;
+          }
+          const credential = updated.usageLimitSources[id]?.managementKey;
+          if (!credential || validUsageAddress(source.url, true)) continue;
+          // Legacy destinations may keep the same secret. A guarded edit can carry the actual
+          // stored value, while clients echo a redacted marker or a provider reference.
+          if (old?.url === source.url && old.kind === source.kind) {
+            if (Equal.equals(old.managementKey, credential)) continue;
+            if (old.managementKey === SECRET_REDACTED && typeof credential === "string") {
+              resolvedCurrent ??= yield* materializeSettingsSecrets(current);
+              if (resolvedCurrent.usageLimitSources[id]?.managementKey === credential) continue;
+            }
+          }
+          return yield* new ServerSettingsError({ settingsPath, operation: "read-secret" });
+        }
         // Vet before secrets: a variable the policy hides from clients is not one they removed.
         const vetted = managed.vetWrite(
           current,

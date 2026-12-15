@@ -1123,6 +1123,132 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
+  it.effect("binds a usage key file to its address and checks readability on enable", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const { stateDir, settingsPath } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const id = UsageLimitSourceId.make("file-hub");
+      const managementKeyFile = (yield* Path.Path).join(stateDir, "hub-key");
+      yield* fs.writeFileString(managementKeyFile, "fixture-file-key", { mode: 0o600 });
+      const source = {
+        kind: "cliproxy",
+        url: "http://127.0.0.1:8317",
+        enabled: true,
+        managementKey: "",
+        managementKeyFile,
+      } as const;
+      const save = (value: UsageLimitSourceConfig) =>
+        service.updateSettings({ usageLimitSources: { [id]: value } });
+      for (const invalid of [
+        { ...source, managementKey: "fixture-inline-key" },
+        { ...source, url: "http://remote.test" },
+      ]) {
+        assert.equal((yield* Effect.flip(save(invalid))).operation, "read-secret");
+      }
+      assert.deepEqual((yield* save(source)).usageLimitSources[id], source);
+      const saved = yield* fs.readFileString(settingsPath);
+      assert.notInclude(saved, "fixture-file-key");
+      const moved = yield* Effect.flip(save({ ...source, url: "https://other.test" }));
+      assert.equal(moved.operation, "read-secret");
+      assert.equal(yield* fs.readFileString(settingsPath), saved);
+      yield* fs.remove(managementKeyFile);
+      const echoed = yield* service.updateSettings({
+        usageLimitSources: { [id]: source },
+        environmentName: "Office",
+      });
+      assert.deepEqual(echoed.usageLimitSources[id], source);
+      const disabled = { ...source, enabled: false };
+      yield* save(disabled);
+      assert.equal((yield* Effect.flip(save(source))).operation, "read-secret");
+      const persisted = yield* decodeServerSettingsJson(yield* fs.readFileString(settingsPath));
+      assert.deepEqual(persisted.usageLimitSources[id], disabled);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect(
+    "requires a safe address for new or replaced usage credentials, including references",
+    () =>
+      Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        const id = UsageLimitSourceId.make("quota");
+        const reference = {
+          provider: SecretProviderId.make("personal"),
+          reference: "op://Hub/key",
+        };
+        const save = (url: string, managementKey: SettingsSecretValue) =>
+          service.updateSettings({
+            usageLimitSources: { [id]: { kind: "http", url, managementKey, enabled: false } },
+          });
+        const lan = "http://remote.test/quota";
+        yield* save(lan, "");
+        for (const url of [
+          lan,
+          "https://user@hub.test",
+          "https://hub.test?q=1",
+          "https://hub.test#x",
+        ]) {
+          yield* Effect.flip(save(url, "fixture-key"));
+        }
+        yield* Effect.flip(save(lan, reference));
+        assert.equal((yield* service.getSettings).usageLimitSources[id]?.managementKey, "");
+        const saved = yield* save("https://hub.test/quota", reference);
+        assert.deepEqual(saved.usageLimitSources[id]?.managementKey, reference);
+      }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("keeps legacy usage credentials for metadata edits and redacted echoes only", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const { settingsPath } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const hub = UsageLimitSourceId.make("hub");
+      const quota = UsageLimitSourceId.make("quota");
+      const reference = { provider: SecretProviderId.make("personal"), reference: "op://Hub/key" };
+      const sources = {
+        [hub]: {
+          kind: "cliproxy",
+          url: "http://legacy.test",
+          enabled: true,
+          managementKey: "fixture-key",
+        },
+        [quota]: {
+          kind: "http",
+          url: "https://quota.test/path?team=a",
+          enabled: true,
+          managementKey: reference,
+        },
+      } as const;
+      yield* fs.writeFileString(settingsPath, JSON.stringify({ usageLimitSources: sources }));
+      const { usageLimitSources } = ServerSettingsModule.redactServerSettingsForClient(
+        yield* service.getSettings,
+        { secretReferences: false, httpUsageLimitSources: true },
+      );
+      const echoed = yield* service.updateSettings({
+        usageLimitSources,
+        environmentName: "Office",
+      });
+      assert.deepEqual(echoed.usageLimitSources, sources);
+      yield* Effect.flip(
+        service.updateSettings({
+          usageLimitSources: { [hub]: { ...usageLimitSources[hub]!, url: "http://legacy.test/" } },
+        }),
+      );
+      for (const id of [hub, quota]) {
+        const source = echoed.usageLimitSources[id]!;
+        const save = (value: UsageLimitSourceConfig | null) =>
+          service.updateSettings({ usageLimitSources: { [id]: value } });
+        yield* Effect.flip(save({ ...source, managementKey: "replacement" }));
+        yield* Effect.flip(
+          save({ ...source, managementKey: { ...reference, reference: "op://Other/key" } }),
+        );
+        const disabled = { ...source, label: "Office", enabled: false };
+        assert.deepEqual((yield* save(disabled)).usageLimitSources[id], disabled);
+        assert.isUndefined((yield* save(null)).usageLimitSources[id]);
+      }
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("a kept secret is dropped when the address it is sent to changes", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

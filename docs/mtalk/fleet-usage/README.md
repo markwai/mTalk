@@ -64,7 +64,8 @@ fragment. New credentials require HTTPS or loopback. A legacy HTTP connection on
 keep its saved key for label and enabled edits. Switch it to HTTPS before rotating the key.
 Use a unique random token. mTalk discards responses containing the token, including a match in
 a label or path. Choose a label, save, then **Test**. Testing a disabled source reads it once
-without publishing data or enabling it. Disable keeps the
+without publishing data or enabling it. If a hub rejects the key, automatic retries stop.
+Correct the key or wait one minute and choose **Test** to try it again. Disable keeps the
 configuration, Enable resumes polling, and Remove deletes the entry. Removing a file-backed
 entry leaves the external file alone.
 
@@ -84,9 +85,11 @@ mtalk settings changes
 
 The same `serverSettings` paths work with `mtalk_config_read`, `mtalk_config_schema` and
 `mtalk_config_update`. Use `validateOnly: true` to preview without applying or staging.
-`UsageCardSettings` stores `showAccounts`, `showMachines` and arrays of stable IDs in
+`UsageCardSettings` stores `showAccounts`, `showMachines` and arrays of row IDs in
 `hiddenMachines`, `hiddenProviders`, `pinnedProviders`, `hiddenAccounts` and `pinnedAccounts`.
-Read the saved IDs after a UI edit. The settings RPC replaces the complete card object.
+Read the saved IDs after a UI edit. Private HTTP sources and hub logins without a shared
+identity have per-Mac IDs. Pin or hide those rows again when switching Macs.
+The settings RPC replaces the complete card object.
 
 Edit one `usageLimitSources.<id>` per request. Use simple unique IDs such as `office`.
 `MtalkUsageSourceUpdate` describes the config tool input. For example, stage an anonymous
@@ -149,6 +152,8 @@ Use Recent changes or `mtalk_config_changes` with `action: "revert"` and the cha
 request owner-approved undo for up to 30 days. Undo checks the entire current entry.
 Stored credentials and one-use handles are encrypted in local history with a key from the
 host secret store. Reads return markers only. Remove the source in the app.
+Removal clears the active connection. Earlier approved changes remain encrypted until
+their history expires.
 
 Alternatively choose `managementKeyFile` instead of `managementKey`, with an absolute path on
 the selected Mac. The file must be a regular file owned by the server user, mode `0600`, at

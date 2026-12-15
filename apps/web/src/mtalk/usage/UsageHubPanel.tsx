@@ -219,7 +219,7 @@ export function UsageHubPanel({
                         </Button>
                       </>
                     ) : null}
-                    {source.kind === "cliproxy" ? (
+                    {source.enabled && source.kind === "cliproxy" ? (
                       <HubAccountsButton
                         environmentId={environmentId}
                         sourceId={id as UsageLimitSourceId}
