@@ -7,6 +7,7 @@ import {
   prWaitDetails,
   reviewDraft,
   reviewDraftThread,
+  settleableWorkstreamThreads,
   sameActivity,
   threadKey,
   unattendedPrs,
@@ -349,10 +350,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     });
   };
 
-  const openThreads = workstream
-    ? workstream.threads.filter((t) => !t.scheduled && !t.settledAt)
-    : [];
-  const settleable = openThreads.filter((t) => t.automaticEligible && !t.working && !t.waiting);
+  const settleable = settleableWorkstreamThreads(workstream?.threads ?? []);
 
   const handleSettleAll = () => {
     if (!settleable.length) return;

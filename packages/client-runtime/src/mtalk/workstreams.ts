@@ -464,6 +464,12 @@ export function threadStep(t: WorkstreamThread) {
   return t.stepHint === "architect" ? 1 : 0;
 }
 
+export function settleableWorkstreamThreads(threads: readonly WorkstreamThread[]) {
+  return threads.filter(
+    (t) => !t.scheduled && !t.settledAt && t.automaticEligible && !t.working && !t.waiting,
+  );
+}
+
 export function manualCandidates(threads: readonly WorkstreamThread[]) {
   return threads.filter(
     (t) =>

@@ -29,6 +29,7 @@ import {
   reviewDraft,
   reviewDraftThread,
   manualCandidates,
+  settleableWorkstreamThreads,
   destinationAvailable,
   threadTone,
   prTone,
@@ -284,6 +285,21 @@ describe("placement rules", () => {
     expect(placementDue(false, now, now - 120000)).toBe(false);
   });
 });
+it("settles only idle, writable members and leaves pending requests open", () => {
+  const idle = thread("idle", { automaticEligible: true, reply: true });
+  expect(
+    settleableWorkstreamThreads([
+      idle,
+      thread("question", { automaticEligible: true, waiting: true }),
+      thread("running", { automaticEligible: true, working: true }),
+      thread("scheduled", { automaticEligible: true, scheduled: true }),
+      thread("settled", { automaticEligible: true, settledAt: idle.updatedAt }),
+      thread("read-only", { automaticEligible: false }),
+      thread("unknown"),
+    ]),
+  ).toEqual([idle]);
+});
+
 it("defaults on and explains plan quota, estimates and unknown charges before choosing a model", () => {
   expect(DEFAULT_CLIENT_SETTINGS.workstreamsEnabled).toBe(true);
   const instanceId = ProviderInstanceId.make("codex");

@@ -234,6 +234,7 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
   const data = useWorkstreams();
   const canWrite = useWorkstreamWriteAccess();
   const pathname = useLocation({ select: (l) => l.pathname });
+  const onGoals = pathname === "/workstreams" || pathname === "/workstreams/";
   const [query, setQuery] = useState("");
   const gt = useGT();
   const { setOpenMobile } = useSidebarMobile();
@@ -288,10 +289,8 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
       }
     >
       <SidebarGroup>
-        {pathname !== "/workstreams" ? <CreateWorkstream /> : null}
-        {pathname !== "/workstreams" && !pathname.startsWith("/workstreams/") ? (
-          <WorkstreamAvailability />
-        ) : null}
+        {onGoals ? null : <CreateWorkstream />}
+        {!onGoals && !pathname.startsWith("/workstreams/") ? <WorkstreamAvailability /> : null}
         <Link
           to="/workstreams"
           onClick={close}

@@ -9,6 +9,7 @@ import { T, part, plural, useGT } from "gt-react";
 import {
   reviewDraft,
   reviewDraftThread,
+  settleableWorkstreamThreads,
   threadKey,
   unattendedPrs,
   type Workstream,
@@ -264,9 +265,7 @@ export function WorkstreamHeaderActions({ workstream }: { workstream: Workstream
   const [skipped, setSkipped] = useState<readonly WorkstreamThread[]>([]);
   const { settleThread } = useThreadActions();
   const gt = useGT();
-  const settleable = workstream.threads.filter(
-    (t) => !t.scheduled && !t.settledAt && t.automaticEligible && !t.working && !t.waiting,
-  );
+  const settleable = settleableWorkstreamThreads(workstream.threads);
   const count = settleable.length;
   const settle = async () => {
     setBusy(true);
