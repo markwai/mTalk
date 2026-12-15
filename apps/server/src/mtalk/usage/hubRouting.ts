@@ -539,6 +539,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     url: string,
     files: readonly AuthFile[],
     now: string,
+    mode: "routing" | "cleanup" = "routing",
   ) => {
     const key = normalizedLoopbackEndpoint(url)!.endpoint;
     const markers = ownersPath ? readOwnersFile(ownersPath) : new Map<string, OwnerMarker>();
@@ -562,8 +563,8 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       const id = byIdentity.get(record.identity);
       if (id === undefined) {
         if (!record.fileIdHash || visibleFiles.has(record.fileIdHash)) return [];
-        // Remember an absent login for active routing without keeping cleanup polling its hub.
-        return record.missing ? record : { ...record, missing: true };
+        // Only a cleanup pass can retire a retry. Active routing may see a transient omission.
+        return mode === "cleanup" && !record.missing ? { ...record, missing: true } : record;
       }
       const models = excluded.get(id);
       if (models !== undefined && !sameExclusions(models, record.models)) return [];
@@ -804,6 +805,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       config.url,
       filesResult.success,
       DateTime.formatIso(yield* DateTime.now),
+      "cleanup",
     );
     const claudeAccounts: HubRoutingInputAccount[] = filesResult.success
       .filter(
