@@ -2,6 +2,50 @@
 
 Workstreams help the owner pick a piece of work back up across related agent threads and machines. On web and desktop, a second sidebar view opens Overview with the workstream composer docked beneath it and member threads beside it. On iOS/mobile, a dedicated `Workstreams` tab (slot 2 of the native 5-tab bar) opens the workstreams list, Goals map (with suggestions and Build a workstream), Overview, Ungrouped threads, and move sheet, pushing native Thread and PR screens on tap.
 
+## Beta progress — 2026-12-15
+
+**Status: implementation complete for the beta pass.** The shipped Workstreams path is on
+`f66f79150f9c340cc93def16079b56baa2e060ab`, with durable rejection rollback, reconnect gating,
+mobile retry identity, draft conflict protection, rename recovery, and translated alerts included.
+
+- [x] Web, desktop renderer, server, client-runtime, and mobile paths are implemented.
+- [x] Focused proof is green: 571/571 tests in 42 files, 16 additional Chromium cases, seven
+      package typechecks, formatting, lint, generated catalogs, and `check:mtalk`.
+- [x] Production-shaped durable rejection probe restores the guarded permission, creates zero
+      messages or runs, and refuses the replay.
+- [x] Isolated empty-state UI capture and measured UI-XRay are recorded in
+      [the beta evidence folder](../evidence/2026-12-15-beta/). The [Workstreams screenshot](../evidence/2026-12-15-beta/workstreams-empty.png)
+      shows the sidebar sections and no-project state. The [UI-XRay breakdown](../evidence/2026-12-15-beta/beta-workstreams-2026-12-15.html)
+      records the live layout boxes and owning components. This is UI evidence, not a substitute for
+      signed-in multi-device delivery proof.
+- [ ] Pre-invite gates remain: native iOS/Android interaction, signed-in provider flows, and a
+      real multi-Mac send, rename, reconnect, and durable-rejection pass.
+- [ ] Follow-up UX: add an explicit discard action for unresolved send identities after a user
+      clears the draft, while keeping retry protection until that choice.
+
+### Next steps
+
+1. Run the native and signed-in checks on the beta build, then repeat the send and draft recovery
+   scenarios across two real Macs.
+2. Decide how a Workstream projects onto the upstream Thread Groups primitive before making either
+   system authoritative for membership.
+3. Keep the organizer lease, goals, lanes, briefs, routing, and delivery receipts in Workstream
+   state even if a group supplies a shared presentation or identity.
+
+### Upstream Thread Groups direction
+
+The last recorded upstream sync (`763633210e`, 2026-12-09) adopted the upstream Thread Groups
+primitive with its Labs setting **off by default**. mTalk already carries the contracts, server
+commands, peer handoff, client-runtime support, and hidden-while-disabled behavior. Workstreams
+should build on that primitive at an adapter or presentation boundary, while retaining their
+fork-owned goals, organizer leases, lanes, briefs, routing, and delivery receipts. We have not
+yet decided whether each Workstream maps to one group, whether ordinary groups may appear inside a
+Workstream, or which system owns membership. See the [sync decisions](../../../mtalk/HUMAN-DECISIONS.md)
+and [fork changelog](../../../mtalk/FORK-CHANGELOG.md). The sync runner does not filter Labs by
+label. It merges upstream code, then applies the fork stripper and the empty skip list, so a future
+sync will bring Thread Groups code in while leaving the setting off unless the owner enables it.
+The read-only upstream check used for this update is `c6ee9f783c`; no upstream merge was performed.
+
 ## Prior art and decision
 
 The approved design researched upstream on 2026-12-07: [launch grouping #15988](https://github.com/pingdotgg/t3code/pull/15988), [linked launch lineage #48933](https://github.com/pingdotgg/t3code/pull/48933), [organizer evidence #50442](https://github.com/pingdotgg/t3code/pull/50442), [workspace switch #49538](https://github.com/pingdotgg/t3code/pull/49538), and [repository overview #46167](https://github.com/pingdotgg/t3code/pull/46167). These were open at design time. The implementation uses the existing sidebar, routing, thread commands and provider runners. The same-Mac ship pass rechecked upstream on 2026-12-08: grouping [#15988](https://github.com/pingdotgg/t3code/pull/15988) remains open, and remote-send issue [#46971](https://github.com/pingdotgg/t3code/issues/46971) is closed. Neither supplies workstream routing and guarded user-authored delivery; the fork owns that server path. The 2026-12-08 fix pass searched upstream PRs, issues and discussions, including related [sidebar selection #46459](https://github.com/pingdotgg/t3code/pull/46459), [selection Escape handling #48153](https://github.com/pingdotgg/t3code/pull/48153), and [palette transitions #10254](https://github.com/pingdotgg/t3code/issues/10254).
@@ -80,4 +124,4 @@ Mobile uses a **read + on-demand** sync model (`WorkstreamReader` + `syncWorkstr
 
 ## Verification
 
-Focused tests cover tag recovery, grouping/sections, rule placement, eligibility and none retry, cheap model order and availability, brief triggers, SQLite duplicate/floor refusal, evidence/digests and RPCs with a fake text generator. For goals they also cover goal lines, what a suggestion run may group and when the client asks for one, an answer the organizer did not record, and a partly failed Create retried from the page. Real-app proof is deliberately performed by the briefing session after this build; no development server or live userdata is used here.
+Focused tests cover tag recovery, grouping/sections, rule placement, eligibility and none retry, cheap model order and availability, brief triggers, SQLite duplicate/floor refusal, evidence/digests and RPCs with a fake text generator. For goals they also cover goal lines, what a suggestion run may group and when the client asks for one, an answer the organizer did not record, and a partly failed Create retried from the page. The isolated beta capture in the progress section verifies the empty web/desktop surface and measured layout only. Native, signed-in, and real multi-device delivery remain pre-invite gates.
