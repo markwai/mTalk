@@ -1,6 +1,22 @@
 import { gradeOrganizer } from "./organizer.ts";
 import { expect, it } from "vite-plus/test";
 import { grade } from "./grade.ts";
+import { chatReadText, LEAD_TURN_HINT } from "../../apps/server/src/mtalk/workstreams/chatRules.ts";
+
+it("gives Ask lead and Auto the same read-first rules without inventing a routing failure", () => {
+  const rules = chatReadText({ name: "Account recovery", goal: "Restore access", members: [] });
+  for (const text of [LEAD_TURN_HINT, rules]) {
+    expect(text).toContain("mtalk_workstream_read");
+    expect(text).not.toMatch(/no (?:member )?thread (?:fit|match)/i);
+  }
+  expect(LEAD_TURN_HINT).toMatch(/mtalk_workstream_read first/i);
+  expect(rules).toMatch(/at the start of every turn call mtalk_workstream_read/i);
+  expect(rules).toContain("Never relay or send");
+  expect(rules).toContain("Never start member threads");
+  expect(rules).toContain("Never answer or decline member approvals");
+  expect(rules).toContain("Do not wake on completion or act autonomously");
+});
+
 it("only accepts the expected target with an explanation", () => {
   expect(grade('{"target":"layout","why":"It just replied about the layout"}', "layout")).toBe(
     true,

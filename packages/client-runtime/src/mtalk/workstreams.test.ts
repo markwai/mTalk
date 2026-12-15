@@ -20,6 +20,7 @@ import {
   groupWorkstreams,
   threadStep,
   reviewDraft,
+  reviewDraftThread,
   manualCandidates,
   destinationAvailable,
   threadTone,
@@ -316,10 +317,33 @@ describe("list and lanes", () => {
     };
     expect(destinationAvailable({ type: "auto" }, env, offline, [member])).toBe(false);
     expect(destinationAvailable({ type: "lead" }, env, offline, [member])).toBe(true);
+    const oldServer = {
+      state: "ready" as const,
+      model: null,
+      selection: null,
+      unavailableUntil: null,
+      accounts: [],
+      placements: [],
+    };
+    expect(destinationAvailable({ type: "auto" }, env, oldServer, [member])).toBe(false);
+    expect(destinationAvailable({ type: "lead" }, env, oldServer, [member])).toBe(false);
+    expect(destinationAvailable({ type: "new" }, env, oldServer, [member])).toBe(true);
+    const eligible = { ...member, pullRequests: [pr()] };
+    expect(
+      reviewDraftThread(pr(), [
+        { ...eligible, excluded: true },
+        { ...eligible, pullRequests: [pr({}, { source: "stack-dismissed" })] },
+        eligible,
+      ]),
+    ).toBe(eligible);
     const draft = reviewDraft(pr(), "Keep my draft");
     expect(draft).toContain("Keep my draft\n\n");
     expect(draft).toContain(pr().url);
     expect(draft).toContain("Do not edit");
+    expect(reviewDraft(pr(), draft)).toBe(draft);
+    expect(
+      reviewDraftThread(pr(), [{ ...eligible, settledAt: settled.settledAt }]),
+    ).toBeUndefined();
   });
   it("uses PR evidence for build, review, ready and follow-ups", () => {
     for (const [link, step] of [
@@ -337,10 +361,13 @@ describe("list and lanes", () => {
     expect(threadStep(t)).toBe(0);
     expect(threadStep({ ...t, stepHint: "dive" })).toBe(0);
     expect(threadStep({ ...t, plan: true, worktreePath: "/work" })).toBe(1);
+    expect(threadStep({ ...t, worktreePath: "/work" })).toBe(2);
     expect(threadStep({ ...t, branch: "fix" })).toBe(2);
     expect(threadStep({ ...t, branch: "fix", defaultBranch: "fix" })).toBe(0);
     expect(threadStep({ ...t, stepHint: "full-send" })).toBe(2);
-    expect(threadStep({ ...t, stepHint: "babysit" })).toBe(3);
+    expect(threadStep({ ...t, stepHint: "architect" })).toBe(1);
+    expect(threadStep({ ...t, stepHint: "babysit" })).toBe(0);
+    expect(threadStep({ ...t, stepHint: "babysit", branch: "fix" })).toBe(2);
     expect(threadTone({ ...t, waiting: true, failed: true, working: true })).toBe("you");
     expect(threadTone({ ...t, snoozed: true, reply: true })).toBe("idle");
     expect(threadTone({ ...t, interrupted: true })).toBe("blocked");
@@ -1231,6 +1258,21 @@ describe("reviewPhase", () => {
     // Unknown requiredness on a failing rollup stays with agents.
     expect(phase(review({ requiredChecksState: null }), { checksState: "failing" })).toBeNull();
     expect(prTone(pr({ review: review() }), [idle])).toBe("review");
+  });
+  it("waits for required or unknown checks without asking for reviewers when none are needed", () => {
+    const clean = review({
+      requested: [],
+      requestedCount: 0,
+      hostDecision: null,
+      mergeState: "clean",
+    });
+    const pending = { checksState: "pending" as const };
+    expect(phase(clean, pending)).toEqual({ kind: "ready" });
+    for (const requiredChecksState of [null, "pending"] as const) {
+      const review = { ...clean, requiredChecksState };
+      expect(phase(review, pending)).toMatchObject({ kind: "waiting", checksRunning: true });
+      expect(prTone(pr({ ...pending, review }), [idle])).toBe("review");
+    }
   });
   it("covers every phase a PR can sit in after babysit", () => {
     expect(phase(review({ requested: [], requestedCount: 0 }))).toEqual({ kind: "no-reviewers" });

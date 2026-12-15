@@ -69,7 +69,7 @@ export function WorkstreamSentCard({
       ? gt`Couldn't send: ${{ reason: receipt.why }}`
       : receipt?.status === "started"
         ? gt`Started ${{ title }}`
-        : receipt?.status === "answered"
+        : receipt?.status === "answered" && answer
           ? gt`Answered here`
           : gt`Sent to ${{ title }}`;
   return (

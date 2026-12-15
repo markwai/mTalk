@@ -5,6 +5,7 @@ import {
   coveredActivity,
   prKey,
   reviewDraft,
+  reviewDraftThread,
   sameActivity,
   threadKey,
   unattendedPrs,
@@ -13,6 +14,7 @@ import {
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import {
   type EnvironmentId,
+  type ProjectId,
   type ThreadId,
   type ThreadPullRequestLink,
   type WorkstreamThread,
@@ -43,7 +45,11 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentProjects, projectEnvironment } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { getComposerDraftSnapshot, setComposerDraftText } from "../../state/use-composer-drafts";
+import {
+  createNewTaskDraft,
+  getComposerDraftSnapshot,
+  setComposerDraftText,
+} from "../../state/use-composer-drafts";
 import { resolveWorkstreamMainProjectId } from "./logic";
 import { useWorkstreamBriefRefresh, useWorkstreamRename, useWorkstreamSends } from "./operations";
 import {
@@ -380,8 +386,23 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     });
   };
 
-  const handleNewThread = async () => {
+  const handleNewThread = async (prompt?: string) => {
     if (!workstream || operableIds.length === 0) return;
+    const openDraft = (environmentId: EnvironmentId, projectId: ProjectId) => {
+      const draftId = prompt ? createNewTaskDraft({ environmentId, projectId }) : undefined;
+      if (draftId && prompt) setComposerDraftText(draftId, prompt);
+      navigation.dispatch(
+        StackActions.push("Thread", {
+          draft: {
+            requestId: uuidv4(),
+            environmentId,
+            projectId,
+            workstreamName: workstream.name,
+            ...(draftId ? { draftId } : {}),
+          },
+        }),
+      );
+    };
     const operableSet = new Set(operableIds);
     const projects = appAtomRegistry.get(environmentProjects.projectsAtom);
     // Prefer the workstream's main project on an operable Mac without checking out a member's branch/worktree.
@@ -397,16 +418,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
         projects,
       });
       if (mainProjectId !== null) {
-        navigation.dispatch(
-          StackActions.push("Thread", {
-            draft: {
-              requestId: uuidv4(),
-              environmentId: String(candidate),
-              projectId: String(mainProjectId),
-              workstreamName: workstream.name,
-            },
-          }),
-        );
+        openDraft(candidate, mainProjectId);
         return;
       }
     }
@@ -424,16 +436,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
       );
       return;
     }
-    navigation.dispatch(
-      StackActions.push("Thread", {
-        draft: {
-          requestId: uuidv4(),
-          environmentId: String(targetMachine),
-          projectId: String(targetProject.id),
-          workstreamName: workstream.name,
-        },
-      }),
-    );
+    openDraft(targetMachine, targetProject.id);
   };
 
   const canRename =
@@ -888,14 +891,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                     const pr = lane.pr;
                     const reviewer =
                       pr && lane.nextStep.kind === "follow-up" && canWrite
-                        ? lane.linkedThreads.find(
-                            (t) =>
-                              !t.scheduled &&
-                              !t.settledAt &&
-                              !t.snoozed &&
-                              !t.waiting &&
-                              t.automaticEligible,
-                          )
+                        ? reviewDraftThread(pr, lane.linkedThreads)
                         : null;
                     const prStatusText = lane.pr
                       ? lane.status
@@ -951,12 +947,16 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                           {stage}
                           {stepText ? ` · ${stepText}` : ""}
                         </Text>
-                        {reviewer && pr ? (
+                        {pr && lane.nextStep.kind === "follow-up" && canWrite ? (
                           <View className="gap-1">
                             <Pressable
                               accessibilityRole="button"
                               className="rounded-xl bg-subtle p-3"
                               onPress={() => {
+                                if (!reviewer || !operableIds.includes(reviewer.environmentId)) {
+                                  void handleNewThread(reviewDraft(pr, ""));
+                                  return;
+                                }
                                 const key = scopedThreadKey(
                                   reviewer.environmentId,
                                   reviewer.threadId,

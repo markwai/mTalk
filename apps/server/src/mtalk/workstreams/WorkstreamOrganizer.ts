@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as DateTime from "effect/DateTime";
 import * as Path from "effect/Path";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -85,6 +86,22 @@ const BriefOutput = Schema.Struct({
 });
 /** Accepted and dismissed groupings the organizer remembers; the oldest are forgotten first. */
 const SETTLED_GROUPINGS_KEPT = 500;
+const quotaSignal = (value: unknown) =>
+  value === 429 ||
+  (typeof value === "string" &&
+    /\b429\b|quota|(?:usage|rate)[ _-]limit|too many requests|resource[ _-]exhausted/i.test(value));
+
+function isQuotaRejection(error: unknown) {
+  // Providers can wrap the rejection under generic errors. Inspect only known fields, even for cyclic causes.
+  for (let depth = 0; depth < 6; depth++) {
+    if (!Predicate.isObject(error)) return quotaSignal(error);
+    if ([error.detail, error.message, error.code, error.status, error.statusCode].some(quotaSignal))
+      return true;
+    error = error.cause;
+  }
+  return false;
+}
+
 const suggestionId = (name: string, keys: readonly string[]) =>
   textFingerprint(JSON.stringify([name, keys.toSorted()]));
 /** A model's name for a group: an existing name in its stored spelling, or a short valid new one. */
@@ -251,7 +268,7 @@ export const make = Effect.gen(function* () {
       Effect.tapError((error) =>
         Effect.gen(function* () {
           // Provider snapshots can lag an actual quota rejection.
-          if (/\b429\b|quota|(?:usage|rate)[ _-]limit|too many requests/i.test(error.detail)) {
+          if (isQuotaRejection(error)) {
             retryAt.set(
               modelKey(input.modelSelection),
               DateTime.toEpochMillis(yield* DateTime.now) + 300_000,
@@ -581,7 +598,7 @@ export const make = Effect.gen(function* () {
                 );
                 const threads = g.threads.filter((t) => !settled.has(threadKey(t)));
                 if (threads.length === g.threads.length) return [g];
-                return threads.length
+                return threads.length >= (names.includes(g.name) ? 1 : 2)
                   ? [{ ...g, id: suggestionId(g.name, threads.map(threadKey)), threads }]
                   : [];
               }),
@@ -646,16 +663,15 @@ export const make = Effect.gen(function* () {
             candidates: readonly Loose[],
           ) => {
             // The owner's answer holds per thread: a thread is not offered again for a name it was
-            // settled under, and a new effort takes at most one thread from a settled grouping,
+            // settled under, and any group takes at most one thread from a settled grouping,
             // however many entries the model spreads that effort over.
-            const apart = source === "model" && !names.includes(name);
             const used = new Set(usedBy.get(name.toLowerCase()));
             const members = candidates.filter((t) => {
               const key = threadKey(t);
               if (taken.has(key)) return false;
               if (resolved.some((r) => same(r.name, name) && r.keys.includes(key))) return false;
               const records = resolved.flatMap((r, i) => (r.keys.includes(key) ? [i] : []));
-              if (apart && records.some((i) => used.has(i))) return false;
+              if (records.some((i) => used.has(i))) return false;
               for (const i of records) used.add(i);
               return true;
             });
@@ -771,16 +787,18 @@ export const make = Effect.gen(function* () {
           candidates,
         }),
       });
-      return result.target === "new" ||
-        result.target === "answer" ||
-        candidates.some((m) => m.key === result.target)
-        ? {
-            target:
-              members[candidates.findIndex((m) => m.key === result.target)]?.threadId ??
-              result.target,
-            why: result.why.trim().slice(0, 160) || "This continues its recent work",
-          }
-        : yield* unavailable;
+      const member = members[candidates.findIndex((m) => m.key === result.target)];
+      // An imported thread ID must never be interpreted as a launch instruction.
+      if (
+        member
+          ? member.threadId === "new" || member.threadId === "answer"
+          : result.target !== "new" && result.target !== "answer"
+      )
+        return yield* unavailable;
+      return {
+        target: member?.threadId ?? result.target,
+        why: result.why.trim().slice(0, 160) || "This continues its recent work",
+      };
     }).pipe(
       Effect.timeout("15 seconds"),
       Effect.mapError(() => unavailable),

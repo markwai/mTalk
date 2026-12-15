@@ -59,6 +59,7 @@ export function OrganizeDialog({
     () => new Set(creating ? [] : threads.map(threadKey)),
   );
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(50);
   const [newThread, setNewThread] = useState(false);
   const matches = creating
     ? threads.filter((t) =>
@@ -250,7 +251,10 @@ export function OrganizeDialog({
               aria-label={gt`Search threads`}
               placeholder={gt`Search threads`}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setLimit(50);
+              }}
             />
           ) : null}
           {!rename ? (
@@ -258,7 +262,7 @@ export function OrganizeDialog({
               {creating ? (
                 <p className="text-xs text-muted-foreground">{gt`Selected · ${{ count: selectedKeys.size }}`}</p>
               ) : null}
-              {matches.map((t) => {
+              {matches.slice(0, creating ? limit : matches.length).map((t) => {
                 const reason = gatherIneligibleReason(
                   t,
                   data.shells.find(
@@ -294,6 +298,11 @@ export function OrganizeDialog({
                   </label>
                 );
               })}
+              {creating && matches.length > limit ? (
+                <Button size="sm" variant="ghost" onClick={() => setLimit((n) => n + 50)}>
+                  <T>Show more</T>
+                </Button>
+              ) : null}
             </div>
           ) : null}
           {eligible.some(

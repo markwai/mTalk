@@ -278,6 +278,9 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     );
 
     const runCodexCommand = Effect.fn("runCodexJson.runCodexCommand")(function* () {
+      // Organizer prompts contain untrusted thread text. Never run them in the server data directory.
+      const workingDirectory =
+        operation === "generateWorkstreamJson" ? path.dirname(outputPath) : cwd;
       const resolved = resolveRuntime
         ? yield* resolveRuntime.pipe(
             Effect.mapError(
@@ -339,7 +342,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
       const enabledMcpServers = yield* listEnabledMcpServers({
         operation,
         binary,
-        cwd,
+        cwd: workingDirectory,
         env,
         launchArgs: codexMcpListLaunchArgs(launchArgs),
       });
@@ -364,6 +367,9 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           "--skip-git-repo-check",
           "-s",
           "read-only",
+          ...(operation === "generateWorkstreamJson"
+            ? ["--config", "features.shell_tool=false"]
+            : []),
           "--model",
           model,
           "--config",
@@ -385,7 +391,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
       );
       const command = ChildProcess.make(spawnCommand.command, spawnCommand.args, {
         env,
-        cwd,
+        cwd: workingDirectory,
         shell: spawnCommand.shell,
         stdin: {
           stream: Stream.encodeText(Stream.make(prompt)),

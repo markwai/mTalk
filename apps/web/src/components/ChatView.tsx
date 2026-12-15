@@ -512,6 +512,7 @@ type ChatViewProps =
       composerTop?: ReactNode;
       redirectSendPreview?: Parameters<typeof useComposerSend>[0]["redirectSendPreview"];
       redirectSend?: Parameters<typeof useComposerSend>[0]["redirectSend"];
+      redirectSendDisabledReason?: string | null;
       routeKind: "draft";
       draftId: DraftId;
     };
@@ -596,6 +597,8 @@ export default function ChatView(props: ChatViewProps) {
   } = props;
   const embedded = parentPanel !== undefined;
   const redirectSend = routeKind === "draft" ? props.redirectSend : undefined;
+  const redirectSendDisabledReason =
+    routeKind === "draft" ? (props.redirectSendDisabledReason ?? null) : null;
   const panelHostShell = useQuietThreadShell(parentPanel?.hostRef ?? null);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -3540,6 +3543,7 @@ export default function ChatView(props: ChatViewProps) {
     anchorNewTurn,
     acknowledgeActiveThreadWoke,
     redirectSend,
+    redirectSendDisabled: redirectSendDisabledReason !== null,
     redirectSendPreview: routeKind === "draft" ? props.redirectSendPreview : undefined,
     onSideChat: !redirectSend && sideChat.available ? sendSideChatStable : undefined,
     sideChatDisabledReason,
@@ -4385,6 +4389,7 @@ export default function ChatView(props: ChatViewProps) {
                                         ? gt`Workspace folder missing`
                                         : null) ??
                                       threadHandoffSendBlockReason(activeThreadShell, messages) ??
+                                      redirectSendDisabledReason ??
                                       (isEnvironmentChanging
                                         ? gt`Preparing machine`
                                         : isRevertingCheckpoint

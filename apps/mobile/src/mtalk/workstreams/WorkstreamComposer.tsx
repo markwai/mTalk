@@ -60,10 +60,11 @@ export function WorkstreamComposer(props: {
 
   const activeTarget = draft.target;
   const { machineStatuses } = useWorkstreams();
+  const machineStatus = props.machine ? machineStatuses.get(props.machine) : undefined;
   const available = destinationAvailable(
     activeTarget,
     props.machine,
-    props.machine ? machineStatuses.get(props.machine) : undefined,
+    machineStatus,
     props.workstream.threads,
   );
 
@@ -77,16 +78,20 @@ export function WorkstreamComposer(props: {
           : (openMembers.find((m) => m.threadId === activeTarget.threadId)?.title ?? gt`Thread`);
 
   const menuActions = [
-    {
-      id: "auto",
-      title: gt`Auto · answer, route or start work`,
-      state: activeTarget.type === "auto" ? ("on" as const) : ("off" as const),
-    },
-    {
-      id: "lead",
-      title: gt`Ask lead · answer only`,
-      state: activeTarget.type === "lead" ? ("on" as const) : ("off" as const),
-    },
+    ...(machineStatus?.mode
+      ? [
+          {
+            id: "auto",
+            title: gt`Auto · answer, route or start work`,
+            state: activeTarget.type === "auto" ? ("on" as const) : ("off" as const),
+          },
+          {
+            id: "lead",
+            title: gt`Ask lead · answer only`,
+            state: activeTarget.type === "lead" ? ("on" as const) : ("off" as const),
+          },
+        ]
+      : []),
     {
       id: "new",
       title: gt`New thread`,
@@ -180,11 +185,9 @@ export function WorkstreamComposer(props: {
                   ? gt`Queued`
                   : r.status === "started"
                     ? gt`Started`
-                    : r.status === "answered"
-                      ? gt`Answered`
-                      : r.status === "refused"
-                        ? gt`Refused`
-                        : gt`Sent`;
+                    : r.status === "refused"
+                      ? gt`Refused`
+                      : gt`Sent`;
               const targetTitle = r.title ?? r.why;
               const openable = r.environmentId !== undefined && r.threadId !== undefined;
               return (
@@ -288,9 +291,13 @@ export function WorkstreamComposer(props: {
 
         {!available && availability.canOperate ? (
           <Text textRole="caption" className="mb-1.5 text-foreground-muted">
-            {activeTarget.type === "auto"
-              ? gt`Auto needs an available organizer. Choose the lead, a thread or new work.`
-              : gt`Destination unavailable. Choose another destination to send.`}
+            {(activeTarget.type === "auto" || activeTarget.type === "lead") &&
+            machineStatus &&
+            !machineStatus.mode
+              ? gt`Update this server to use Auto and Ask lead. You can choose a thread or start new work.`
+              : activeTarget.type === "auto" && machineStatus?.mode
+                ? gt`Auto needs an available organizer. Choose the lead, a thread or new work.`
+                : gt`Destination unavailable. Choose another destination to send.`}
           </Text>
         ) : null}
         {draft.error ? (
