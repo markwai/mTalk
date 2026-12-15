@@ -69,7 +69,6 @@ import {
   AuthAccessStreamError,
   type AuthAccessStreamEvent,
   AuthOrchestrationOperateScope,
-  AuthFilesystemReadScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
   type AuthEnvironmentScope,
@@ -2188,6 +2187,7 @@ export const layerWsRpc = (
       const secretResolver = yield* SecretResolver.SecretResolver;
       const peerLinks = yield* PeerLinks.PeerLinks;
       const appConfigOption = yield* Effect.serviceOption(MtalkAppConfig.MtalkConfigService);
+      const configCaller = MtalkAppConfig.configSessionCaller(currentSession);
       const appWorkspace = appWorkspaceRoot(config.stateDir, yield* Path.Path);
       const withAppConfig = <A>(
         fn: (
@@ -3796,37 +3796,18 @@ export const layerWsRpc = (
         [WS_METHODS.mtalkConfigSchema]: (input) =>
           withAppConfig((s) => s.schema(input.scope, input.path)),
         [WS_METHODS.mtalkConfigUpdate]: (input) =>
-          withAppConfig((s) =>
-            s.update(input, {
-              actor: `client:${currentSession.sessionId}`,
-              human: true,
-              canReadFiles: currentSession.scopes.includes(AuthFilesystemReadScope),
-            }),
-          ),
+          withAppConfig((s) => s.update(input, configCaller)),
         [WS_METHODS.mtalkConfigConfirm]: (input) =>
-          withAppConfig((s) =>
-            s.confirm(input, {
-              actor: `client:${currentSession.sessionId}`,
-              human: currentSession.subject !== "cli",
-              requests: secretRequests,
-              canReadFiles: currentSession.scopes.includes(AuthFilesystemReadScope),
-            }),
-          ),
+          withAppConfig((s) => s.confirm(input, { ...configCaller, requests: secretRequests })),
         [WS_METHODS.mtalkConfigChanges]: (input) =>
           withAppConfig((s) =>
             s.changes({
-              includeTokens: true,
+              includeTokens: configCaller.human,
               ...(input.limit === undefined ? {} : { limit: input.limit }),
             }),
           ),
         [WS_METHODS.mtalkConfigRevert]: (input) =>
-          withAppConfig((s) =>
-            s.revert(input.changeId, {
-              actor: `client:${currentSession.sessionId}`,
-              human: currentSession.subject !== "cli",
-              canReadFiles: currentSession.scopes.includes(AuthFilesystemReadScope),
-            }),
-          ),
+          withAppConfig((s) => s.revert(input.changeId, configCaller)),
         [WS_METHODS.mtalkDocsSearch]: (input) => withAppConfig((s) => s.docsSearch(input.query)),
         [WS_METHODS.mtalkAppProject]: () =>
           Effect.succeed({

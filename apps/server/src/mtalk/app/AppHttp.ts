@@ -1,6 +1,5 @@
 import {
   AuthAccessWriteScope,
-  AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
@@ -18,7 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
-import { MtalkConfigService } from "./MtalkConfigService.ts";
+import { configSessionCaller, MtalkConfigService } from "./MtalkConfigService.ts";
 
 const Request = Schema.Struct({
   operation: Schema.Literals([
@@ -81,15 +80,7 @@ const makeRoute = (
         : [AuthOrchestrationReadScope];
       if (required.some((scope) => !session.value.scopes.includes(scope)))
         return response({ error: "scope_required" }, 403);
-      // CLI sessions are minted from local state and may be invoked by an agent shell,
-      // so they never count as an interactive human approval for tier-2 confirm or undo.
-      const caller = {
-        actor: `cli:${session.value.sessionId}`,
-        human: false,
-        canReadFiles: session.value.scopes.includes(AuthFilesystemReadScope),
-        live: true,
-        runtimeMode: "auto",
-      };
+      const caller = configSessionCaller(session.value);
       return yield* Effect.gen(function* () {
         switch (operation) {
           case "read":

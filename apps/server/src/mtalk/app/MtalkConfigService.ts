@@ -1,4 +1,7 @@
 import {
+  AuthFilesystemReadScope,
+  clientRpcRequiredScopes,
+  WS_METHODS,
   MTALK_CONFIG_CHANGES_DEFAULT_LIMIT,
   MTALK_CONFIG_CHANGES_MAX_LIMIT,
   MtalkConfigError,
@@ -22,6 +25,7 @@ import { rawServerSettingKeyToFleetEntryKey } from "@t3tools/shared/mtalk/fleetS
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
+import type { AuthenticatedSession } from "../../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../../config.ts";
 import * as FleetSettingsService from "../fleetSettings/FleetSettingsService.ts";
 import type { SecretRequests } from "../../secrets/SecretRequests.ts";
@@ -43,6 +47,25 @@ export interface ConfigCaller {
   readonly interactionMode?: string;
   readonly linked?: boolean;
 }
+
+export function configSessionCaller(
+  session: Pick<AuthenticatedSession, "sessionId" | "subject" | "scopes">,
+) {
+  const cli = session.subject === "cli";
+  // An agent can run the CLI. Only an interactive client with confirm access gets approval tokens.
+  const human =
+    !cli &&
+    clientRpcRequiredScopes(WS_METHODS.mtalkConfigConfirm, undefined).every((scope) =>
+      session.scopes.includes(scope),
+    );
+  return {
+    actor: `${cli ? "cli" : "client"}:${session.sessionId}`,
+    human,
+    canReadFiles: session.scopes.includes(AuthFilesystemReadScope),
+    ...(cli ? { live: true, runtimeMode: "auto" } : {}),
+  } satisfies ConfigCaller;
+}
+
 export class MtalkConfigService extends Context.Service<
   MtalkConfigService,
   {

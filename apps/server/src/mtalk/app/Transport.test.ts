@@ -27,6 +27,7 @@ import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as AppHttp from "./AppHttp.ts";
 import * as AppMcp from "./AppMcpToolkit.ts";
+import { configSessionCaller } from "./MtalkConfigService.ts";
 import { appTestLayer } from "./App.testkit.ts";
 
 const decodeUpdate = Schema.decodeUnknownSync(MtalkConfigUpdateResult);
@@ -38,6 +39,15 @@ const scopes = [
   AuthOrchestrationOperateScope,
   AuthAccessWriteScope,
 ];
+it("reserves config approvals for interactive sessions with confirm access", () => {
+  const session = { sessionId: AuthSessionId.make("app"), subject: "browser", scopes };
+  expect(configSessionCaller(session).human).toBe(true);
+  expect(configSessionCaller({ ...session, subject: "cli" }).human).toBe(false);
+  expect(configSessionCaller({ ...session, scopes: [AuthOrchestrationReadScope] }).human).toBe(
+    false,
+  );
+});
+
 const httpLayer = AppHttp.layer.pipe(
   Layer.provide(appTestLayer),
   Layer.provide(
