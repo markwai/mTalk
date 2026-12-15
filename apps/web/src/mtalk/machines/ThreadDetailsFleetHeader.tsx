@@ -10,15 +10,7 @@ import {
 } from "../usage/ThreadDetailsAccountUsage";
 import { type FleetMachineEntry, ThreadDetailsFleetMachines } from "./ThreadDetailsFleetMachines";
 
-/**
- * Shared thread-details header card holding account usage above fleet machines, sharing one
- * height cap and scroll container and rendering whenever either section has rows.
- */
-export function ThreadDetailsFleetHeader({
-  activeEnvironmentId,
-}: {
-  readonly activeEnvironmentId: EnvironmentId | null;
-}) {
+function useThreadDetailsFleetHeaderData(activeEnvironmentId: EnvironmentId | null) {
   const accountUsage = useThreadDetailsAccountUsage();
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const { card } = useAtomValue(usageAccountOrderAtom);
@@ -33,7 +25,23 @@ export function ThreadDetailsFleetHeader({
     activeEnvironmentId,
   );
 
-  if (accountUsage.sections.length === 0 && machines.length === 0) return null;
+  return accountUsage.showMissing || accountUsage.sections.length || machines.length
+    ? { accountUsage, machines }
+    : null;
+}
+
+export function useHasThreadDetailsFleetHeader() {
+  return useThreadDetailsFleetHeaderData(null) !== null;
+}
+
+export function ThreadDetailsFleetHeader({
+  activeEnvironmentId,
+}: {
+  readonly activeEnvironmentId: EnvironmentId | null;
+}) {
+  const data = useThreadDetailsFleetHeaderData(activeEnvironmentId);
+  if (!data) return null;
+  const { accountUsage, machines } = data;
 
   return (
     <div
@@ -42,10 +50,7 @@ export function ThreadDetailsFleetHeader({
     >
       {/* Capped so Thread details below keeps room however many accounts and machines there are. */}
       <div className="max-h-[min(26rem,45dvh)] overflow-y-auto">
-        <ThreadDetailsAccountUsageSections
-          sections={accountUsage.sections}
-          now={accountUsage.now}
-        />
+        <ThreadDetailsAccountUsageSections {...accountUsage} />
         <ThreadDetailsFleetMachines machines={machines} activeEnvironmentId={activeEnvironmentId} />
       </div>
     </div>

@@ -68,6 +68,7 @@ export interface AccountUsageSectionData {
 export function useThreadDetailsAccountUsage(): {
   readonly sections: readonly AccountUsageSectionData[];
   readonly now: number;
+  readonly showMissing: boolean;
 } {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const nowMinute = useNowMinute();
@@ -99,7 +100,7 @@ export function useThreadDetailsAccountUsage(): {
     });
     return { driver, accounts };
   });
-  return { sections, now };
+  return { sections, now, showMissing: card.showAccounts && rows.length === 0 };
 }
 
 /**
@@ -110,20 +111,20 @@ export function useThreadDetailsAccountUsage(): {
 export function ThreadDetailsAccountUsageSections({
   sections,
   now,
-}: {
-  readonly sections: readonly AccountUsageSectionData[];
-  readonly now: number;
-}) {
+  showMissing,
+}: ReturnType<typeof useThreadDetailsAccountUsage>) {
+  const gt = useGT();
   const [collapsed, setCollapsed] = useLocalStorage<readonly string[], readonly string[]>(
     COLLAPSED_KEY,
     [],
     Collapsed,
   );
-  if (sections.length === 0) return null;
+  if (!showMissing && sections.length === 0) return null;
 
   return (
     <div data-thread-details-account-usage>
       <RefreshUsage />
+      {showMissing ? <p className="px-1 text-2xs text-muted-foreground">{gt`No reading`}</p> : null}
       {sections.map(({ driver, accounts }) => (
         <ProviderSection
           key={driver}
@@ -149,6 +150,7 @@ function RefreshUsage() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const run = async () => {
+    setFailed(false);
     setBusy(true);
     const results = await Promise.all(
       [...presentations].flatMap(([environmentId, p]) =>
