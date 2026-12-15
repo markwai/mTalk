@@ -197,8 +197,7 @@ const nonSecretTokenKey =
   /(?:per[-_]?million[-_]?tokens|max[-_]?tokens|token[-_]?(?:count|limit|budget|rate|cost|price|endpoint|url|uri)|authorization[-_]?(?:endpoint|url|uri)|auth[-_]?(?:method|mode|type|url|uri|endpoint)|^oauth$)/i;
 const secretKey =
   /(?:secret|token|password|credential|api[-_]?key|management[-_]?key|authorization|x[-_]?auth|proxy[-_]?auth|auth[-_]?(?:key|token|header|secret|value)|^auth$|private[-_]?key|passphrase|bearer|cookie)/i;
-export const isSecretKey = (name: string) =>
-  name !== "managementKeyFile" && secretKey.test(name) && !nonSecretTokenKey.test(name);
+export const isSecretKey = (name: string) => secretKey.test(name) && !nonSecretTokenKey.test(name);
 
 export function containsStoredMarker(value: unknown): boolean {
   if (isStoredMarker(value) || isSecretReference(value) || value === "••••••") return true;
@@ -214,6 +213,7 @@ export function redact(
   key = "",
   skipKeyCheck = false,
   inheritSecret = false,
+  usageSource = false,
 ): unknown {
   if (isStoredState(value)) {
     return { stored: value.stored };
@@ -280,7 +280,16 @@ export function redact(
               : { stored: entry !== "" || obj.valueRedacted === true },
           ];
         }
-        return [name, redact(entry, name, childSkipKey, childInherit)];
+        return [
+          name,
+          redact(
+            entry,
+            name,
+            childSkipKey || (usageSource && name === "managementKeyFile"),
+            childInherit,
+            key === "usageLimitSources",
+          ),
+        ];
       }),
     );
   }
@@ -308,7 +317,14 @@ export function redactPathValue(
     skipKey = isMapContainer;
   }
   const leafKey = parts.at(-1) ?? "";
-  return redact(value, leafKey, skipKey, inheritSecret);
+  const usage = scope === "serverSettings" && parts[0] === "usageLimitSources";
+  return redact(
+    value,
+    leafKey,
+    skipKey || (usage && parts.length === 3 && leafKey === "managementKeyFile"),
+    inheritSecret,
+    usage && parts.length === 2,
+  );
 }
 
 /**

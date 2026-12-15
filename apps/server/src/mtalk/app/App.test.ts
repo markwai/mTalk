@@ -2297,14 +2297,20 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
             token: "never-show",
             password: "never-show",
             managementKey: "never-show",
-            env: [{ name: "API_KEY", value: "never-show" }],
+            env: [
+              { name: "API_KEY", value: "never-show" },
+              { name: "managementKeyFile", value: "never-show" },
+            ],
             reference: { provider: "vault", reference: "path" },
           }),
         ).toEqual({
           token: { stored: true },
           password: { stored: true },
           managementKey: { stored: true },
-          env: [{ name: "API_KEY", value: { stored: true } }],
+          env: [
+            { name: "API_KEY", value: { stored: true } },
+            { name: "managementKeyFile", value: { stored: true } },
+          ],
           reference: { stored: true },
         });
       }),

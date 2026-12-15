@@ -46,7 +46,16 @@ export const makeUsageValidator = Effect.gen(function* () {
       }
       const credential = source.managementKey;
       // A redirected stored secret is removed by the settings layer, leaving an uncredentialed entry.
-      if (!credential && old?.managementKey && old.url !== source.url) continue;
+      if (!credential && old?.managementKey && old.url !== source.url) {
+        const redirected = URL.parse(source.url);
+        if (
+          redirected &&
+          !redirected.username &&
+          !redirected.password &&
+          /^https?:$/.test(redirected.protocol)
+        )
+          continue;
+      }
       if (validUsageAddress(source.url, !!credential)) continue;
       // Permit metadata edits and redacted echoes for existing LAN credentials.
       if (old?.url === source.url && old.kind === source.kind) {

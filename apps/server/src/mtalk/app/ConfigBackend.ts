@@ -609,7 +609,11 @@ function collectUnredactedSecretPaths(
   out: Map<string, string>,
   path = "",
   key = "",
-  options: { readonly inheritSecret?: boolean; readonly skipKey?: boolean } = {},
+  options: {
+    readonly inheritSecret?: boolean;
+    readonly skipKey?: boolean;
+    readonly usageSource?: boolean;
+  } = {},
 ): void {
   const isSecretLeaf = options.inheritSecret === true || (!options.skipKey && isSecretKey(key));
   if (typeof node === "string") {
@@ -654,7 +658,8 @@ function collectUnredactedSecretPaths(
     for (const [childKey, entry] of Object.entries(node)) {
       collectUnredactedSecretPaths(entry, out, path ? `${path}.${childKey}` : childKey, childKey, {
         inheritSecret: childInherit,
-        skipKey: childSkipKey,
+        skipKey: childSkipKey || (options.usageSource === true && childKey === "managementKeyFile"),
+        usageSource: key === "usageLimitSources",
       });
     }
   }
