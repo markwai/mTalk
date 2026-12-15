@@ -285,6 +285,7 @@ export const make = Effect.gen(function* () {
   const readSource = Effect.fn("UsageLimitSources.readSource")(function* (
     id: UsageLimitSourceId,
     config: UsageLimitSourceConfig,
+    manualTest = false,
   ) {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const url = URL.parse(config.url);
@@ -346,7 +347,7 @@ export const make = Effect.gen(function* () {
       return { ...base, accounts: [], error: missingManagementKey(config) };
     }
     const accounts = yield* api
-      .readAccounts({ url: config.url, managementKey })
+      .readAccounts({ url: config.url, managementKey }, manualTest)
       .pipe(Effect.result);
     if (accounts._tag === "Failure") {
       yield* Effect.logDebug("usage limit source read failed", { id });
@@ -713,7 +714,7 @@ export const make = Effect.gen(function* () {
       const source = settings.usageLimitSources[id];
       if (!source || !Object.hasOwn(settings.usageLimitSources, id))
         return yield* new UsageLimitSourceError({ detail: "Source no longer exists." });
-      const snapshot: UsageLimitSourceSnapshot = yield* readSource(id, source);
+      const snapshot: UsageLimitSourceSnapshot = yield* readSource(id, source, true);
       if (snapshot.error) return yield* new UsageLimitSourceError({ detail: snapshot.error });
       return { accounts: snapshot.accounts.length + (snapshot.quotaAccounts?.length ?? 0) };
     }, refreshLock.withPermits(1)),

@@ -193,7 +193,7 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
                     {source.label ?? source.url}
                     {source.enabled ? null : <> · {gt`Off`}</>}
                   </Text>
-                  {source.kind === "cliproxy" ? (
+                  {source.enabled && source.kind === "cliproxy" ? (
                     <HubAccountsButton
                       environmentId={environmentId}
                       sourceId={id as UsageLimitSourceId}
@@ -377,7 +377,7 @@ export function UsageSources({ environmentId }: { readonly environmentId: Enviro
                       <Text className="text-xs text-foreground-muted">{source.url}</Text>
                     ) : null}
                   </View>
-                  {source.kind === "cliproxy" ? (
+                  {source.enabled && source.kind === "cliproxy" ? (
                     <HubAccountsButton
                       environmentId={environmentId}
                       sourceId={id as UsageLimitSourceId}
