@@ -8,6 +8,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
+  LEGACY_HUB_ROUTING_RULES,
   UsageLimitSourceId,
   type ServerSettings,
   type UsageLimitSourceSnapshot,
@@ -402,6 +403,8 @@ it.effect(
       let disableSpareDuringRead = false;
       let spareDisabled = false;
       let requiredKey: string | undefined;
+      let rotatedFileKey: string | undefined;
+      let rotateDuringListing = false;
       let failRecheck: "after-read" | "now" | undefined;
       const login = {
         auth_index: "idx-mark",
@@ -433,6 +436,7 @@ it.effect(
             return respond({ error: "unauthorized" }, 401);
           if (url.pathname.endsWith("/auth-files") && request.method === "GET") {
             if (failRecheck === "now") return respond({}, 503);
+            if (rotateDuringListing) rotatedFileKey = "changed-while-listing";
             return respond({
               files: [
                 {
@@ -591,7 +595,10 @@ it.effect(
           api,
           lock,
           readManagementKey: (config) =>
-            Effect.succeed(typeof config.managementKey === "string" ? config.managementKey : ""),
+            Effect.succeed(
+              rotatedFileKey ??
+                (typeof config.managementKey === "string" ? config.managementKey : ""),
+            ),
           getSnapshots: Effect.succeed([]),
           publishSourceSnapshot: () => Effect.void,
           patchLocalStates: (id, updates) =>
@@ -668,7 +675,15 @@ it.effect(
             },
           },
         }));
+        // The old key still works at the hub, but cleanup must re-read the file under the lock.
+        rotateDuringListing = true;
+        const beforeRotation = patches.length;
+        const stale = yield* routing.runNow({});
+        expect(stale.hubs[0]?.lastError).toContain("Could not verify exclusions");
+        expect(patches).toHaveLength(beforeRotation);
+        rotateDuringListing = false;
         const pausedOkSnap = yield* routing.runNow({});
+        rotatedFileKey = undefined;
         expect(
           pausedOkSnap.hubs.find((h) => h.sourceId === IPV6_SOURCE)?.lastError,
         ).toBeUndefined();
@@ -677,6 +692,12 @@ it.effect(
 
         // 2f. Unpause -> re-apply keep -> disable source -> releases keep and prunes owner marker.
         yield* Ref.update(settingsRef, (s) => ({ ...s, mtalkHubRoutingPaused: false }));
+        rotateDuringListing = true;
+        const beforeActiveRotation = patches.length;
+        yield* routing.runFullPass();
+        expect(patches).toHaveLength(beforeActiveRotation);
+        rotateDuringListing = false;
+        rotatedFileKey = undefined;
         yield* routing.runFullPass();
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
           ...NOT_FABLE_EXCLUDED_MODELS,
@@ -766,6 +787,41 @@ it.effect(
         const restore = () =>
           NodeFS.writeFileSync(markPath, JSON.stringify({ excluded_models: [] }));
         const off = { ...customPolicy, fableReserve: false };
+        // The default reservation only has an endpoint marker, with no custom exclusion list.
+        const legacy = {
+          rules: LEGACY_HUB_ROUTING_RULES,
+          enabled: true,
+          tiers: { claude: ["mark*"], codex: [] },
+          fableReserve: true,
+        };
+        const successor = UsageLimitSourceId.make("successor");
+        for (const stop of ["disabled", "paused", "off", "restart"]) {
+          yield* configure(true);
+          yield* Ref.update(settingsRef, (s) => ({ ...s, mtalkHubRoutingPaused: false }));
+          yield* routing.savePolicy(legacy);
+          expect(exclusions()).toEqual(NOT_FABLE_EXCLUDED_MODELS);
+          yield* Ref.update(settingsRef, (s) => ({
+            ...s,
+            mtalkHubRoutingPaused: stop === "paused",
+            usageLimitSources: { [successor]: { ...source, enabled: stop !== "disabled" } },
+          }));
+          if (stop === "paused") {
+            ownerUids = [];
+            yield* routing.runFullPass();
+            expect(exclusions()).toEqual(NOT_FABLE_EXCLUDED_MODELS);
+            ownerUids = [501];
+          }
+          if (stop === "restart") {
+            const fresh = yield* makeRouting;
+            yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+            yield* fresh.runFullPass();
+          } else if (stop === "off") {
+            yield* routing.savePolicy({ ...legacy, enabled: false });
+          } else {
+            yield* routing.runFullPass();
+          }
+          expect(exclusions(), stop).toBeNull();
+        }
         yield* configure(true);
         const beforeSpareLoss = patches.length;
         disableSpareDuringRead = true;

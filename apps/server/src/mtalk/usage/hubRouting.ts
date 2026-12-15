@@ -83,6 +83,11 @@ export interface HubRoutingOwnersFile {
   readonly additionalHubs?: readonly OwnerMarker[];
 }
 
+// A default reservation has no custom records. Its unpaused endpoint marker is the claim.
+function needsHubCleanup(marker: OwnerMarker | undefined) {
+  return !!marker && (!marker.paused || !!marker.exclusions?.length);
+}
+
 function fingerprint(value: string) {
   return NodeCrypto.createHash("sha256").update(value).digest("hex");
 }
@@ -447,11 +452,11 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   // A settings edit can remove a source before the first scheduled pass. Only settings can supply its key.
   if (ownersPath && !devServerBlocked) {
     const markers = readOwnersFile(ownersPath);
-    if ([...markers.values()].some((entry) => entry.exclusions?.length)) {
+    if ([...markers.values()].some(needsHubCleanup)) {
       const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
       for (const [id, config] of Object.entries(settings?.usageLimitSources ?? {})) {
         const target = config.kind === "cliproxy" && normalizedLoopbackEndpoint(config.url);
-        if (target && markers.get(target.endpoint)?.exclusions?.length) {
+        if (target && needsHubCleanup(markers.get(target.endpoint))) {
           managedSources.set(id as UsageLimitSourceId, { config, ...target });
         }
       }
@@ -461,7 +466,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   function isClaimedByMtalk(sourceId: UsageLimitSourceId, endpoint: string): boolean {
     if (managedSources.get(sourceId)?.endpoint === endpoint) return true;
     const marker = ownersPath ? readOwnersFile(ownersPath).get(endpoint) : undefined;
-    return marker?.sourceId === sourceId || !!marker?.exclusions?.length;
+    return marker?.sourceId === sourceId || needsHubCleanup(marker);
   }
 
   let lastFullAtMs = Number.NEGATIVE_INFINITY;
@@ -1247,7 +1252,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             item.reason !== "duplicate" &&
             (item.config.enabled || !enabledEndpoints.has(item.loopback.endpoint)) &&
             (managedSources.has(item.sourceId) ||
-              markers?.get(item.loopback.endpoint)?.exclusions?.length)
+              needsHubCleanup(markers?.get(item.loopback.endpoint)))
           ) {
             managedSources.set(item.sourceId, { config: item.config, ...item.loopback });
           }
