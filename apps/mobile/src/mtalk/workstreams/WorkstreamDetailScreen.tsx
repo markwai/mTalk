@@ -12,6 +12,7 @@ import {
   unattendedPrs,
   validWorkstreamName,
   type LaneMove,
+  type Workstream,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import {
   type EnvironmentId,
@@ -387,8 +388,9 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     });
   };
 
-  const handleNewThread = async (prompt?: string) => {
+  const handleNewThread = async (reviewLane?: Workstream["lanes"][number]) => {
     if (!workstream || operableIds.length === 0) return;
+    const prompt = reviewLane?.pr ? reviewDraft(reviewLane.pr, "") : undefined;
     const openDraft = (environmentId: EnvironmentId, projectId: ProjectId) => {
       const draftId = prompt ? createNewTaskDraft({ environmentId, projectId }) : undefined;
       if (draftId && prompt) setComposerDraftText(draftId, prompt);
@@ -415,6 +417,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
       const mainProjectId = resolveWorkstreamMainProjectId({
         machine: candidate,
         workstream,
+        reviewLane,
         shells: data.shells,
         projects,
       });
@@ -422,6 +425,13 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
         openDraft(candidate, mainProjectId);
         return;
       }
+    }
+    if (reviewLane) {
+      Dialog.alert(
+        gt`Could not open draft`,
+        gt`The selected project is unavailable. Reconnect and try again.`,
+      );
+      return;
     }
     const targetMachine = candidateMachines[0];
     if (!targetMachine) return;
@@ -951,7 +961,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                         ) : null}
                         <Text textRole="caption" className="font-t3-medium text-foreground-muted">
                           {stage}
-                          {stepText ? ` · ${stepText}` : ""}
+                          {stepText && stepText !== prStatusText ? ` · ${stepText}` : ""}
                         </Text>
                         {pr && lane.nextStep.kind === "follow-up" && canWrite ? (
                           <View className="gap-1">
@@ -960,7 +970,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                               className="rounded-xl bg-subtle p-3"
                               onPress={() => {
                                 if (!reviewer || !operableIds.includes(reviewer.environmentId)) {
-                                  void handleNewThread(reviewDraft(pr, ""));
+                                  void handleNewThread(lane);
                                   return;
                                 }
                                 const key = scopedThreadKey(

@@ -10,7 +10,7 @@ Use **Move to workstream** to correct a group or keep a thread out. In Goals you
 
 ## Send a message
 
-**Ask lead** answers a question about the group. Choose a named thread to continue that conversation. **New thread** starts work. **Auto** can choose any of those destinations, including starting a new thread. If routing fails, keep your draft and select a destination. A thread waiting for approval needs your answer there first.
+**Ask lead** answers a question about the group. Choose a named thread to continue that conversation. **New thread** starts work. **Auto** can choose any of those destinations, including starting a new thread. If routing fails, keep your draft and select a destination. If an older draft has no destination machine, choose the thread again before sending. A thread waiting for approval needs your answer there first.
 
 ## Control model use
 

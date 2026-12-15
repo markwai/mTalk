@@ -244,9 +244,32 @@ describe("mobile workstream logic", () => {
     expect(unchanged).toBe(merged);
   });
 
-  it("picks the most common member project on the target machine and returns null when none exist", () => {
-    const t1 = makeThread({ threadId: "t1", environmentId: ENV_A });
-    const t2 = makeThread({ threadId: "t2", environmentId: ENV_A });
+  it("picks the most common member project but limits review drafts to visible PR links on that machine", () => {
+    const at = "2026-12-10T10:00:00.000Z";
+    const pr = {
+      host: "github.com",
+      repository: "markwai/mTalk",
+      number: 101,
+      url: "https://github.com/markwai/mTalk/pull/101",
+      source: "created",
+      linkedAt: at,
+      stack: null,
+      snapshot: {
+        title: "Failing PR",
+        state: "open",
+        checksState: "failing",
+        headBranch: "feat/one",
+        baseBranch: "main",
+        isDraft: false,
+        updatedAt: at,
+        syncedAt: at,
+      },
+    } as const;
+    const t1 = makeThread({ threadId: "t1", settledAt: at, pullRequests: [pr] });
+    const t2 = makeThread({
+      threadId: "t2",
+      pullRequests: [{ ...pr, source: "stack-dismissed" }],
+    });
     const t3 = makeThread({ threadId: "t3", environmentId: ENV_A });
     const shells = [
       { environmentId: ENV_A, id: ThreadId.make("t1"), projectId: PROJ_1 },
@@ -260,22 +283,22 @@ describe("mobile workstream logic", () => {
       { environmentId: ENV_B, id: PROJ_SCRATCH },
     ];
 
-    expect(
-      resolveWorkstreamMainProjectId({
-        machine: ENV_A,
-        workstream: { threads: [t1, t2, t3] },
-        shells,
-        projects,
-      }),
-    ).toBe(PROJ_2);
+    const workstream = groupWorkstreams([t2, t3, t1], [], Date.parse(at)).workstreams[0]!;
+    const reviewLane = workstream.lanes.find((lane) => lane.nextStep.kind === "follow-up")!;
+    expect(reviewLane.linkedThreads).toEqual([t1]);
+    const input = { machine: ENV_A, workstream, shells, projects };
+    expect(resolveWorkstreamMainProjectId(input)).toBe(PROJ_2);
+    expect(resolveWorkstreamMainProjectId({ ...input, machine: ENV_B })).toBeNull();
 
-    // No workstream members on ENV_B -> must return null (caller uses scratch), never random PROJ_1.
+    const review = { ...input, reviewLane };
+    expect(resolveWorkstreamMainProjectId(review)).toBe(PROJ_1);
+    expect(resolveWorkstreamMainProjectId({ ...review, machine: ENV_B })).toBeNull();
+    const unavailable = projects.filter((p) => p.environmentId !== ENV_A || p.id !== PROJ_1);
+    expect(resolveWorkstreamMainProjectId({ ...review, projects: unavailable })).toBeNull();
     expect(
       resolveWorkstreamMainProjectId({
-        machine: ENV_B,
-        workstream: { threads: [t1, t2, t3] },
-        shells,
-        projects,
+        ...review,
+        projects: [...unavailable, { environmentId: ENV_A, id: PROJ_1, archivedAt: at }],
       }),
     ).toBeNull();
   });

@@ -69,7 +69,7 @@ export function WorkstreamTally({ workstream }: { workstream: Workstream }) {
   const labels = {
     you: (count: number) => gt`${{ count }} yours`,
     agents: (count: number) => gt`${{ count }} with agents`,
-    reviewers: (count: number) => gt`${{ count }} with reviewers`,
+    reviewers: (count: number) => gt`${{ count }} in review`,
     parked: (count: number) => gt`${{ count }} parked`,
   };
   return (

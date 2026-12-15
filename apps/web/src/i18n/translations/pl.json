@@ -25481,7 +25481,7 @@
   "5db03421972e0118": "Wróć do strumienia pracy",
   "478f65e4906c0b36": [["count"], " Twoich"],
   "59c1c9bd18e599d1": [["count"], " u agentów"],
-  "c69d454b583b49af": [["count"], " u recenzentów"],
+  "7e9597ce9230a6f0": [["count"], " w przeglądzie"],
   "3940594b5eb80f3b": [["count"], " odłożone"],
   "53ae11ac35051433": ["+", ["count"], " więcej"],
   "ce890f68539f2ecf": [
@@ -25500,7 +25500,6 @@
   "403854ff7df0940a": "Nieaktywny",
   "8e4718c779c60cce": "Dokończone",
   "c53b41e0581db76b": "Szukaj strumieni pracy",
-  "7e9597ce9230a6f0": [["count"], " w przeglądzie"],
   "dcb47916fc66aaf5": "Nic nie czeka na Ciebie",
   "1b82ee50bfc5832c": [["work"], " służbowych · ", ["personal"], " czatów osobistych"],
   "9041f14c70ef94a2": [["first"], " +", ["more"]],

@@ -711,7 +711,7 @@ it.effect(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("Ask lead keeps a refused mode change visible and never delivers the message", () =>
+it.effect("Lead and member sends save mode refusals without delivery", () =>
   Effect.gen(function* () {
     const f = yield* fixture;
     f.db.claimLead("Goal", lead);
@@ -724,6 +724,14 @@ it.effect("Ask lead keeps a refused mode change visible and never delivers the m
     });
     expect(receipt).toMatchObject({ status: "refused", why });
     expect(f.db.receipt(input.sendId)).toEqual(receipt);
+    const named = yield* f.send({
+      ...input,
+      sendId: "member-mode",
+      target: { type: "thread", threadId: member, environmentId: env },
+      runtimeMode: "approval-required",
+    });
+    expect(named).toMatchObject({ status: "refused", why });
+    expect(f.db.receipt("member-mode")).toEqual(named);
     expect(f.commands.some((c) => c.type === "message.dispatch")).toBe(false);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
@@ -926,7 +934,7 @@ it.effect(
 );
 
 it.effect(
-  "a picked thread on another Mac is refused with where it lives, and nothing is sent",
+  "remote and ambiguous legacy destinations are refused until a local thread is selected",
   () =>
     Effect.gen(function* () {
       const f = yield* fixture;
@@ -936,6 +944,7 @@ it.effect(
         ...snapshot,
         members: [
           ...snapshot.members,
+          { ...snapshot.members[0]!, environmentId: EnvironmentId.make("studio") },
           {
             ...snapshot.members[0]!,
             environmentId: EnvironmentId.make("studio"),
@@ -950,6 +959,14 @@ it.effect(
         status: "refused",
         why: "That thread is on Studio Mac; open it beside the chat to message it there",
       });
+      expect(yield* f.send(input)).toMatchObject({ status: "refused" });
       expect(f.commands.filter((c) => c.type === "message.dispatch")).toEqual([]);
+      expect(
+        yield* f.send({
+          ...input,
+          sendId: "local",
+          target: { type: "thread", threadId: member, environmentId: env },
+        }),
+      ).toMatchObject({ status: "delivered", threadId: member, environmentId: env });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

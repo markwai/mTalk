@@ -59,22 +59,25 @@ export function mergeWorkstreamReceipts(
   return merged;
 }
 
-/** Most common project among the workstream's non-scheduled threads on `machine`, or null if none. */
+/** Review drafts count only the lane's visible PR links, including settled threads. */
 export function resolveWorkstreamMainProjectId(input: {
   readonly machine: EnvironmentId;
   readonly workstream: Pick<Workstream, "threads">;
+  readonly reviewLane?: Workstream["lanes"][number] | undefined;
   readonly shells: readonly Pick<EnvironmentThreadShell, "environmentId" | "id" | "projectId">[];
-  readonly projects: readonly Pick<EnvironmentProject, "environmentId" | "id">[];
+  readonly projects: readonly Pick<EnvironmentProject, "environmentId" | "id" | "archivedAt">[];
 }): ProjectId | null {
   const counts = new Map<ProjectId, number>();
-  for (const t of input.workstream.threads) {
+  for (const t of input.reviewLane?.linkedThreads ?? input.workstream.threads) {
     if (t.scheduled || t.environmentId !== input.machine) continue;
     const shell = input.shells.find(
       (s) => s.environmentId === t.environmentId && s.id === t.threadId,
     );
     if (!shell) continue;
-    if (!input.projects.some((p) => p.environmentId === input.machine && p.id === shell.projectId))
-      continue;
+    const project = input.projects.find(
+      (p) => p.environmentId === input.machine && p.id === shell.projectId,
+    );
+    if (!project || (input.reviewLane && project.archivedAt)) continue;
     counts.set(shell.projectId, (counts.get(shell.projectId) ?? 0) + 1);
   }
   let best: ProjectId | null = null;
