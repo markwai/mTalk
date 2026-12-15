@@ -30,6 +30,7 @@ import {
   type ChatAttachment,
   CommandId,
   type GuestMessageId,
+  pendingGuestMessageCount,
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
   isOrchestrationV2WorkActive,
@@ -722,6 +723,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.guest-message.submit":
     case "thread.guest-message.dismiss":
     case "thread.settle":
+    case "thread.settle-if-idle":
     case "thread.auto-settle":
     case "thread.unsettle":
     case "thread.snooze":
@@ -17455,6 +17457,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.visit":
         yield* dispatchThreadVisit(command, events);
         break;
+      case "thread.settle-if-idle": {
+        // Eligibility may have changed during confirmation or an earlier settlement in the batch.
+        const current = yield* loadProjectionForCommand(command, [
+          "runs",
+          "runtimeRequests",
+          "subagents",
+          "plans",
+        ]);
+        if (
+          threadHasUnfinishedWork(current) ||
+          hasRunningDelegatedTasks(current.subagents) ||
+          pendingGuestMessageCount(current.thread.guestShare) > 0 ||
+          current.plans.some((plan) => plan.kind === "proposed_plan" && plan.status === "active")
+        ) {
+          return yield* new OrchestratorDispatchError({
+            commandId: command.commandId,
+            commandType: command.type,
+            cause: `Thread ${command.threadId} is no longer idle.`,
+          });
+        }
+        yield* dispatchThreadMutation({ ...command, type: "thread.settle" }, events, effects);
+        break;
+      }
       case "thread.auto-settle": {
         // Recheck live state; changes and explicit overrides take precedence over the sweep snapshot.
         const thread = yield* projectionStore

@@ -237,7 +237,7 @@ export function createThreadTriageOutbox<R, E, SendError, RE>(input: {
   /** Queues the action on the device when its environment is not connected. */
   function queueWhenOffline<I extends { readonly threadId: ThreadId }, CE>(
     command: AtomCommand<Target<I>, ShellCommandReceipt, CE>,
-    toAction: (input: I) => PendingThreadTriage["action"],
+    toAction: (input: I) => PendingThreadTriage["action"] | undefined,
   ): typeof command {
     return {
       label: command.label,
@@ -257,6 +257,7 @@ export function createThreadTriageOutbox<R, E, SendError, RE>(input: {
               const action = toAction(target.input);
               const queuedAt = DateTime.nowUnsafe();
               if (
+                action === undefined ||
                 snapshot == null ||
                 thread === undefined ||
                 input.apply(thread, action, queuedAt) === thread

@@ -3053,7 +3053,28 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       );
       assert.lengthOf(dismissedProjection.messages, 0);
 
+      yield* orchestrator.dispatch({
+        type: "thread.settle-if-idle",
+        commandId: CommandId.make("runtime-bulk-settle-dismissed"),
+        threadId: dismissed.threadId,
+      });
+      assert.isNotNull(
+        (yield* orchestrator.getThreadProjection(dismissed.threadId)).thread.settledAt,
+      );
+
       const settled = yield* seedQuestion("runtime-settle-question");
+      const blocked = yield* orchestrator
+        .dispatch({
+          type: "thread.settle-if-idle",
+          commandId: CommandId.make("runtime-bulk-settle-question"),
+          threadId: settled.threadId,
+        })
+        .pipe(Effect.flip);
+      assert.equal(blocked._tag, "OrchestratorDispatchError");
+      assert.match(String(blocked.cause), /no longer idle/);
+      const pending = yield* orchestrator.getThreadProjection(settled.threadId);
+      assert.isNull(pending.thread.settledAt);
+      assert.equal(pending.runtimeRequests[0]?.status, "pending");
       yield* orchestrator.dispatch({
         type: "thread.settle",
         commandId: CommandId.make("runtime-settle-question-command"),
@@ -8238,6 +8259,17 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         .pipe(Effect.flip);
       assert.equal(staleSettle._tag, "OrchestratorDispatchError");
       assert.isNull((yield* orchestrator.getThreadProjection(threadId)).thread.settledAt);
+
+      const busy = yield* orchestrator
+        .dispatch({
+          type: "thread.settle-if-idle",
+          commandId: CommandId.make("settle-automatic-bulk"),
+          threadId,
+        })
+        .pipe(Effect.flip);
+      assert.equal(busy._tag, "OrchestratorDispatchError");
+      assert.match(String(busy.cause), /no longer idle/);
+      assert.deepEqual((yield* orchestrator.getThreadProjection(threadId)).runs, beforeSettle.runs);
 
       yield* orchestrator.dispatch({
         type: "thread.settle",

@@ -278,7 +278,9 @@ export function WorkstreamHeaderActions({ workstream }: { workstream: Workstream
         failures.push(t);
         continue;
       }
-      const result = await settleThread(scopeThreadRef(t.environmentId, t.threadId));
+      const result = await settleThread(scopeThreadRef(t.environmentId, t.threadId), {
+        onlyIfIdle: true,
+      });
       if (result._tag !== "Success") failures.push(t);
     }
     setBusy(false);

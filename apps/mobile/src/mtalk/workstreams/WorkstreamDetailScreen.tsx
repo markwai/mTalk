@@ -370,7 +370,7 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
           for (const t of settleable) {
             const res = await settleThread({
               environmentId: t.environmentId,
-              input: { threadId: t.threadId },
+              input: { threadId: t.threadId, onlyIfIdle: true },
             });
             if (res._tag !== "Success") failed.push(t);
           }

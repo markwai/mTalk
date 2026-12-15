@@ -584,6 +584,24 @@ describe("settle and snooze while the environment is offline", () => {
     }),
   );
 
+  it.effect("never replays an idle-only settlement as an ordinary settle after reconnect", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness({ connected: false });
+      const bulk = { ...target, input: { ...target.input, onlyIfIdle: true } };
+      expect(Exit.isFailure(yield* Effect.exit(h.commands.settle.run(h.registry, bulk)))).toBe(
+        true,
+      );
+      expect(yield* queued(h)).toEqual([]);
+      yield* h.reconnect();
+      yield* expectNothingSent(h);
+      const result = yield* Effect.forkChild(h.commands.settle.run(h.registry, bulk));
+      const request = yield* Queue.take(h.requests);
+      expect(request.command).toMatchObject({ type: "thread.settle-if-idle", threadId: THREAD_ID });
+      yield* Deferred.succeed(request.reply, { sequence: 2 });
+      yield* Fiber.join(result);
+    }),
+  );
+
   it.effect("sends a settle queued before a restart", () =>
     Effect.gen(function* () {
       const storage = { value: null as string | null };

@@ -663,7 +663,9 @@ export function createThreadEnvironmentAtoms<R, E>(
     pendingSyncAtom: triage.pendingSyncAtom,
     // Queued inside the optimistic update, so it stays shown until the queued entry replaces it.
     settle: optimistic.wrap(
-      triage.queueWhenOffline(commands.settle, () => ({ type: "settle" as const })),
+      triage.queueWhenOffline(commands.settle, (input) =>
+        input.onlyIfIdle ? undefined : { type: "settle" as const },
+      ),
       (thread, _input, now, accepted) => applySettle(thread, now, accepted),
     ),
     unsettle: triage.cancelQueued(

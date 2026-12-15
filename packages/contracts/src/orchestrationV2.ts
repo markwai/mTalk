@@ -3827,6 +3827,12 @@ export const OrchestrationV2Command = Schema.Union([
     expectedLatestRunId: Schema.optional(RunId),
     settledAt: Schema.optional(Schema.DateTimeUtc),
   }),
+  /** Distinct command so older servers cannot silently drop the bulk settlement guard. */
+  Schema.Struct({
+    type: Schema.Literal("thread.settle-if-idle"),
+    commandId: CommandId,
+    threadId: ThreadId,
+  }),
   /** Rejects changes since snapshotAt or any explicit settled override to preserve user actions. */
   Schema.Struct({
     type: Schema.Literal("thread.auto-settle"),

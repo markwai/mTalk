@@ -145,6 +145,7 @@ function commandThreadIds(command: OrchestrationV2Command): ReadonlyArray<Thread
     case "thread.guest-share.close":
     case "thread.guest-message.dismiss":
     case "thread.settle":
+    case "thread.settle-if-idle":
     case "thread.auto-settle":
     case "thread.unsettle":
     case "thread.snooze":
