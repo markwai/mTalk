@@ -17467,7 +17467,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ]);
         if (
           threadHasUnfinishedWork(current) ||
-          hasRunningDelegatedTasks(current.subagents) ||
+          current.subagents.some(
+            (task) => task.origin === "app_owned" && isOrchestrationV2WorkActive(task.status),
+          ) ||
           pendingGuestMessageCount(current.thread.guestShare) > 0 ||
           current.plans.some((plan) => plan.kind === "proposed_plan" && plan.status === "active")
         ) {

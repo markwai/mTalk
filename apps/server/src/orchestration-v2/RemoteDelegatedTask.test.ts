@@ -228,6 +228,29 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
       const index = yield* (yield* ProjectionStore.ProjectionStoreV2).listActiveShellIndex();
       assert.isTrue(index.find((entry) => entry.id === parent.threadId)?.hasRemoteTasks);
       assert.isFalse(index.find((entry) => entry.id === other.threadId)?.hasRemoteTasks);
+      const now = yield* DateTime.now;
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          {
+            id: EventId.make("event:remote-parent-completed"),
+            type: "run.updated",
+            threadId: parent.threadId,
+            runId: parent.runId,
+            occurredAt: now,
+            payload: { ...projection.runs[0]!, status: "completed", completedAt: now },
+          },
+        ],
+      });
+      const blocked = yield* orchestrator
+        .dispatch({
+          type: "thread.settle-if-idle",
+          commandId: CommandId.make("command:bulk-settle:remote"),
+          threadId: parent.threadId,
+        })
+        .pipe(Effect.flip);
+      assert.equal(blocked._tag, "OrchestratorDispatchError");
+      assert.match(String(blocked.cause), /no longer idle/);
+      assert.isNull((yield* orchestrator.getThreadShell(parent.threadId))?.settledAt);
       // Nothing here can cancel the task there, so it must not block archiving.
       yield* orchestrator.dispatch({
         type: "thread.archive",
