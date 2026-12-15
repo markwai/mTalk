@@ -112,6 +112,29 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  it.effect("persists a single usage card preference and resets the whole card to defaults", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const { settingsPath } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const defaults = DEFAULT_SERVER_SETTINGS.usageCard;
+      for (const edit of [
+        { showMachines: false },
+        { showAccounts: false },
+        { pinnedAccounts: ["codex:team"] },
+      ]) {
+        const usageCard = { ...defaults, ...edit };
+        yield* service.updateSettings({ usageCard });
+        const persisted = yield* decodeServerSettingsJson(yield* fs.readFileString(settingsPath));
+        assert.deepEqual(persisted.usageCard, usageCard);
+        yield* service.updateSettings({ usageCard: defaults });
+        const reset = yield* fs.readFileString(settingsPath);
+        assert.notInclude(reset, '"usageCard"');
+        assert.deepEqual((yield* decodeServerSettingsJson(reset)).usageCard, defaults);
+      }
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {
