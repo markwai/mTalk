@@ -1723,6 +1723,18 @@ const make = Effect.gen(function* () {
             cause: parseFailure.value,
           });
         }
+        for (const [id, source] of Object.entries(effectivePatch.usageLimitSources ?? {})) {
+          if (!source?.managementKeyFile) continue;
+          const old = current.usageLimitSources[id as UsageLimitSourceId];
+          if (
+            source.managementKey ||
+            !validUsageAddress(source.url, true) ||
+            (old?.managementKeyFile === source.managementKeyFile && old.url !== source.url) ||
+            (source.enabled && !(yield* readUsageFile(source.managementKeyFile)))
+          ) {
+            return yield* new ServerSettingsError({ settingsPath, operation: "read-secret" });
+          }
+        }
         // An older client echoes a reference as the redacted marker; restore it before vetting so
         // a removed provider's reference is cleared below rather than restored by persistence.
         const updated = withoutRedirectedSecrets(
@@ -1987,18 +1999,6 @@ const make = Effect.gen(function* () {
               )
             ) {
               return yield* new ServerSettingsError({ settingsPath, operation: "normalize" });
-            }
-            for (const [id, source] of Object.entries(effectivePatch.usageLimitSources ?? {})) {
-              if (!source?.managementKeyFile) continue;
-              const old = current.usageLimitSources[id as UsageLimitSourceId];
-              if (
-                source.managementKey ||
-                !validUsageAddress(source.url, true) ||
-                (old?.managementKeyFile === source.managementKeyFile && old.url !== source.url) ||
-                (source.enabled && !(yield* readUsageFile(source.managementKeyFile)))
-              ) {
-                return yield* new ServerSettingsError({ settingsPath, operation: "read-secret" });
-              }
             }
             return applyServerSettingsPatch(current, effectivePatch);
           }),

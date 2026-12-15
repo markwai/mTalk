@@ -23810,9 +23810,9 @@
   "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
   "e2ac62ac9e2aa0f9": "Save routing policy",
   "cd4e99bc6799e17b": ["Konten · ", ["hub"]],
+  "146520b52fc8d0d7": "Keine Messung",
   "98fb0d473ffd2e97": "Aktualisierung fehlgeschlagen",
   "dc51cb3e36e48473": [["peaks"], " % genutzt"],
-  "146520b52fc8d0d7": "Keine Messung",
   "7b00a33b128fa34d": [["label"], ": ", ["used"], " % genutzt, ", ["left"], " % übrig"],
   "ce5c14971ba74aae": [["label"], ": ", ["used"], " % genutzt"],
   "0595626ed7442664": [
@@ -23857,7 +23857,6 @@
   "dd34523bd7749fdc": "Test fehlgeschlagen",
   "ecea0195303bda42": "Test läuft…",
   "4032a03ee5301037": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
-  "81720d122739ca6b": "Hubs & Routing",
   "c792e744936dbe1b": "HTTP-Quelle hinzufügen",
   "c83302e59dd9c71f": "Erledigen",
   "011537ed3f87cd51": "Während der Ausführung angehalten",

@@ -23836,9 +23836,9 @@
   "7b1523bb154e91b7": "Connect GitHub on this Mac to edit the fleet routing policy.",
   "e2ac62ac9e2aa0f9": "Save routing policy",
   "cd4e99bc6799e17b": ["Comptes · ", ["hub"]],
+  "146520b52fc8d0d7": "Aucune mesure",
   "98fb0d473ffd2e97": "Échec de l’actualisation",
   "dc51cb3e36e48473": [["peaks"], " % utilisé"],
-  "146520b52fc8d0d7": "Aucune mesure",
   "7b00a33b128fa34d": [["label"], " : ", ["used"], " % utilisé, ", ["left"], " % restant"],
   "ce5c14971ba74aae": [["label"], " : ", ["used"], " % utilisé"],
   "0595626ed7442664": [
@@ -23883,7 +23883,6 @@
   "dd34523bd7749fdc": "Échec du test",
   "ecea0195303bda42": "Test en cours…",
   "4032a03ee5301037": "La connexion enregistrée et ses identifiants sont supprimés de cet environnement.",
-  "81720d122739ca6b": "Hubs et routage",
   "c792e744936dbe1b": "Ajouter une source HTTP",
   "c83302e59dd9c71f": "Clore",
   "011537ed3f87cd51": "Arrêté en cours d’exécution",

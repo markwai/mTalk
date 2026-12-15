@@ -58,7 +58,7 @@ export function usageSourceDraft(input: {
   const managementKey = keep ? existing.managementKey : file ? "" : input.managementKey;
   const managementKeyFile = keep ? existing.managementKeyFile : file;
   if (
-    !validUsageAddress(url, !!managementKey || !!managementKeyFile) ||
+    !validUsageAddress(url, (!keep && !!managementKey) || !!managementKeyFile) ||
     (managementKeyFile && !managementKeyFile.startsWith("/")) ||
     (kind === "cliproxy" && !managementKey && !managementKeyFile)
   )

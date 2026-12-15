@@ -354,12 +354,11 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
         yield* refused(service.update(draft, owner), "secret");
         const preview = pending(yield* service.update(draft, trusted));
         yield* refused(service.confirm(preview, owner), "secret");
-        const stale = pending(yield* service.update(draft, trusted));
         yield* fs.chmod(name, 0o644);
-        yield* refused(service.confirm(stale, trusted), "secret");
+        yield* refused(service.confirm(preview, trusted), "secret");
         yield* fs.chmod(name, 0o600);
-        const good = pending(yield* service.update(draft, trusted));
-        const change = applied(yield* service.confirm(good, trusted));
+        const change = applied(yield* service.confirm(preview, trusted));
+        yield* refused(service.confirm(preview, trusted), "conflict");
         expect((yield* service.read({ scope, path: path + ".managementKeyFile" })).value).toBe(
           name,
         );

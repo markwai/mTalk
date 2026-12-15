@@ -669,23 +669,46 @@ it.effect(
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
         expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"]).toBeUndefined();
 
-        // 2g. Re-enable -> re-apply keep -> remove source while PATCH fails -> retains claim & retries cleanly once recovered.
+        // A custom keep survives a loopback alias edit and a failed policy change.
         yield* Ref.update(settingsRef, (s) => ({
           ...s,
           usageLimitSources: {
             [IPV6_SOURCE]: { ...s.usageLimitSources[IPV6_SOURCE]!, enabled: true },
           },
         }));
-        yield* routing.runFullPass();
-        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
-          ...NOT_FABLE_EXCLUDED_MODELS,
-        ]);
+        const customPolicy = {
+          enabled: true,
+          tiers: { claude: ["mark*"], codex: [] },
+          fableReserve: true,
+          rules: { reserveAt: 70, claudeOutAt: 98, codexOutAt: 95, excludedModels: ["*sonnet*"] },
+        };
+        yield* routing.savePolicy(customPolicy);
+        const customKeep = [{ id: "mark.json", models: ["*sonnet*"] }];
+        expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"].exclusions).toEqual(
+          customKeep,
+        );
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: {
+            [IPV6_SOURCE]: { ...s.usageLimitSources[IPV6_SOURCE]!, url: "http://localhost:8319/" },
+          },
+        }));
+        const alias = yield* routing.runNow({});
+        expect(alias.hubs[0]?.accounts.find((a) => a.id === "mark.json")?.keptForFable).toBe(true);
         failPatches = true;
+        const failedChange = yield* routing.savePolicy({
+          ...customPolicy,
+          rules: { ...customPolicy.rules, excludedModels: ["*opus*"] },
+        });
+        expect(failedChange.hubs[0]?.lastError).toBeTruthy();
+        expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"].exclusions).toEqual(
+          customKeep,
+        );
+        // Removal retains the claim until cleanup succeeds.
         yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
         yield* routing.runFullPass();
-        // Keep still present and owner marker preserved while cleanup retries.
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
-          ...NOT_FABLE_EXCLUDED_MODELS,
+          "*sonnet*",
         ]);
         expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"]).toBeDefined();
         failPatches = false;

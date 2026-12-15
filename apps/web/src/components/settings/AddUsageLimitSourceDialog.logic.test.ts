@@ -27,6 +27,10 @@ describe("adding usage limit sources", () => {
       managementKey: "",
     };
     expect(usageSourceDraft(input)?.usageLimitSources[id]).toEqual({ ...source, label: "New" });
+    const local = "http://office.test:8317";
+    const legacy = { ...input, address: local, sources: { [id]: { ...source, url: local } } };
+    expect(usageSourceDraft(legacy)?.usageLimitSources[id]?.label).toBe("New");
+    expect(usageSourceDraft({ ...legacy, keep: false, managementKey: "new-key" })).toBeNull();
     expect(usageSourceDraft({ ...input, address: "https://new.test" })).toBeNull();
     expect(usageSourceDraft({ ...input, id: undefined })).toBeNull();
     for (const url of [

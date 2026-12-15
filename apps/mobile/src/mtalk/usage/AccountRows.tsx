@@ -14,6 +14,7 @@ import {
   AuthSettingsWriteScope,
   ProviderDriverKind,
   type EnvironmentId,
+  type ServerConfig,
   type ServerProviderUsageWindow,
   type UsageAccountOrder,
   type UsageLimitSourceId,
@@ -534,8 +535,15 @@ export function UsageAccountRows({
   const manageableEnvs = (() => {
     const list: { readonly environmentId: EnvironmentId; readonly label: string }[] = [];
     for (const [envId, presentation] of presentations) {
-      const cfg = presentation.serverConfig as { readonly mtalkHubRouting?: boolean } | undefined;
-      if (cfg?.mtalkHubRouting) {
+      const cfg = presentation.serverConfig as Partial<ServerConfig> | null;
+      if (
+        cfg?.mtalkHubRouting &&
+        (cfg.settings?.mtalkHubRoutingLocalPolicy ||
+          Object.values(cfg.settings?.usageLimitSources ?? {}).some(
+            (source) => source.kind === "cliproxy",
+          ) ||
+          cfg.usageLimitSources?.some((source) => source.kind === "cliproxy"))
+      ) {
         list.push({ environmentId: envId, label: presentation.entry.target.label });
       }
     }

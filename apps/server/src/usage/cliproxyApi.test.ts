@@ -10,7 +10,15 @@ import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
-import { makeCliproxyApi, safeHubAccountError } from "./cliproxyApi.ts";
+import { echoesUsageCredential, makeCliproxyApi, safeHubAccountError } from "./cliproxyApi.ts";
+
+it("rejects even short credentials embedded in hub labels or response headers", () => {
+  expect(
+    echoesUsageCredential({ files: [{ name: "Echoed Bearer api-42 in name" }] }, "api-42"),
+  ).toBe(true);
+  expect(echoesUsageCredential("v8 api-42", "api-42")).toBe(true);
+  expect(echoesUsageCredential({ files: [{ name: "normal" }] }, "api-42")).toBe(false);
+});
 
 const config = {
   kind: "cliproxy",
@@ -813,7 +821,7 @@ it.effect("probes and caches Codex account capabilities and carries createdAt", 
                   {
                     slug: "hidden-internal",
                     visibility: "hide",
-                    service_tiers: [{ id: "secret-tier" }],
+                    service_tiers: [{ id: "hidden-tier" }],
                     additional_speed_tiers: ["ultrafast-hidden"],
                     available_access_programs: {
                       cyber: ["hidden-cyber"],
