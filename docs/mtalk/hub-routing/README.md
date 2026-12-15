@@ -76,8 +76,9 @@ credential to finish cleanup. The record contains no key.
 If the Mac crashes between a successful hub change and saving the local record, inspect the
 login on the hub. mTalk leaves unverified exclusions alone.
 Ranking cannot enforce a spending cap. Use the app or
-a client authorized for provider management and settings writes. General settings tools cannot
-write a routing policy, run routing or edit the fleet file.
+a client authorized for provider management and settings writes. The owner CLI and a local
+full-access agent outside plan mode can change `mtalkHubRoutingLocalPolicy` in
+`serverSettings`. Use the routing controls to edit the shared fleet policy or run a pass.
 
 Only `127.0.0.1`, `localhost` and `[::1]` are eligible for routing. Other addresses in
 `127.0.0.0/8` can belong to different listeners on the same port. The ownership check

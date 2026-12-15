@@ -18,6 +18,8 @@ Update each connected Mac before sending to a named thread. Older servers can ac
 
 If a send was interrupted, check the original thread before sending from another machine. The original message may already have arrived.
 
+If both workstreams have unsent drafts, send or clear one before merging. If delivery is still unconfirmed after you clear the composer, choose **Discard retry** to forget that attempt. This does not cancel the message. Sending it again could create a duplicate.
+
 ## Control model use
 
 Under **Settings → General → Sidebar**, choose an organizer for each connected machine. Automatic sorting and briefs can use a small model on a recognized plan. An explicit selection can incur charges, including background calls from other devices. Prices use any configured per-million-token estimates. Check the provider when the price is unknown. If a limit pauses the model, wait for reset or choose another model yourself.

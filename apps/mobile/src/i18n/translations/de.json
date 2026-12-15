@@ -13950,6 +13950,8 @@
   "3246e4ab48bb8d82": "Nachricht an diesen Workstream",
   "3c1b66a2c683daa3": "Senden",
   "117bc7feca39d8ea": "Wir konnten die Zustellung nicht bestätigen. Wenn du nach dem Verschieben erneut sendest, könnte die Nachricht zweimal ankommen.",
+  "9cc7b1367d5ae892": "Die Zustellung ist unbestätigt. Wenn du den neuen Versuch verwirfst, wird die Nachricht nicht zurückgerufen.",
+  "b8d32b23fe997a06": "Neuen Versuch verwerfen",
   "4ae715378846eaef": "Thread konnte nicht wieder geöffnet werden",
   "13fb28aebe3111eb": "Öffne den Thread, um Status oder Mac-Verbindung zu prüfen.",
   "908ac670d3d90533": "Umbenennen konnte nicht abgeschlossen werden",

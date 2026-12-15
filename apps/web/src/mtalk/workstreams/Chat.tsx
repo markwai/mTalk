@@ -549,6 +549,36 @@ export function WorkstreamChat({
             </T>
           </p>
         ) : null}
+        {savedSend &&
+        !pending &&
+        !hasContent &&
+        !preparing.length &&
+        !sendsInFlight.has(savedSend.sendId) ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <T>Delivery is unconfirmed. Discarding the retry won't cancel the message.</T>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (
+                  sendsInFlight.has(savedSend.sendId) ||
+                  useWorkstreamDrafts.getState().pendingSends[w.name] !== savedSend
+                )
+                  return;
+                useWorkstreamDrafts.setState((s) => ({
+                  pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
+                    [w.name]: null,
+                  }),
+                }));
+                setError(false);
+                setLostAttachments(false);
+              }}
+            >
+              <T>Discard retry</T>
+            </Button>
+          </div>
+        ) : null}
         {pending ? (
           <section className="rounded-lg border bg-card p-3 text-sm">
             <strong>

@@ -313,7 +313,14 @@ describe("mobile workstream logic", () => {
     expect(mockRunAtomCommand).not.toHaveBeenCalled();
     expect(drafts().Alpha?.text).toBe("Start work");
     expect(drafts().Beta?.text).toBe("different");
+    updateWorkstreamComposerDraft("Beta", {
+      pendingSend: { key: "other", sendId: "other-response" },
+    });
     editWorkstreamComposerDraft("Beta", ENV_B, "");
+    updateWorkstreamComposerDraft("Beta", { pendingSend: null }, "stale-response");
+    expect((await rename([], input)).draftConflict).toBe(true);
+    expect(mockRunAtomCommand).not.toHaveBeenCalled();
+    updateWorkstreamComposerDraft("Beta", { pendingSend: null, error: null }, "other-response");
     expect((await rename([], input)).recordError).toBe(false);
     expect(mockRunAtomCommand).toHaveBeenCalled();
     expect(drafts().Alpha).toBeUndefined();

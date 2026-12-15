@@ -23563,6 +23563,8 @@
   "6430894448fc780e": "Preparing composer…",
   "c4edac8515496581": "Attachments could not be recovered after reload. Attach them again before retrying.",
   "2754dc753fea2d3f": "Couldn't refresh or send. Your message is still here. Check the machine connection and try again.",
+  "9cc7b1367d5ae892": "Delivery is unconfirmed. Discarding the retry won't cancel the message.",
+  "b8d32b23fe997a06": "Discard retry",
   "7c045ce5d700a836": "Routing…",
   "58a56cb3f0905132": "Show more",
   "6b6100678b3fbe8b": "Dismiss all",

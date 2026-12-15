@@ -57,6 +57,7 @@ export function WorkstreamComposer(props: {
   const workstreamName = props.workstream.name;
   const draft = composerDrafts[workstreamName] ?? EMPTY_WORKSTREAM_COMPOSER_DRAFT;
   const sending = sendingFor === workstreamName;
+  const retry = draft.pendingSend;
 
   // Match server delivery.ts: snoozed and waiting threads refuse direct sends.
   const openMembers = props.workstream.threads.filter(
@@ -150,7 +151,7 @@ export function WorkstreamComposer(props: {
       target: activeTarget,
       text: trimmed,
     });
-    const sendId = draft.pendingSend?.key === key ? draft.pendingSend.sendId : uuidv4();
+    const sendId = retry?.key === key ? retry.sendId : uuidv4();
     updateWorkstreamComposerDraft(workstreamName, {
       pendingSend: { key, sendId },
       error: null,
@@ -309,12 +310,34 @@ export function WorkstreamComposer(props: {
                 : gt`Destination unavailable. Choose another destination to send.`}
           </Text>
         ) : null}
-        {!activeTarget && draft.pendingSend ? (
+        {!activeTarget && retry && draft.text ? (
           <Text textRole="caption" className="mb-1.5 text-danger-foreground">
             <T>
               We couldn't verify delivery. Sending after the move could send this message twice.
             </T>
           </Text>
+        ) : null}
+        {retry && !sending && !draft.text ? (
+          <View className="mb-1.5">
+            <Text textRole="caption" className="text-foreground-muted">
+              <T>Delivery is unconfirmed. Discarding the retry won't cancel the message.</T>
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              className="min-h-11 justify-center self-start active:opacity-70"
+              onPress={() =>
+                updateWorkstreamComposerDraft(
+                  workstreamName,
+                  { pendingSend: null, error: null },
+                  retry.sendId,
+                )
+              }
+            >
+              <Text className="text-sm font-medium text-foreground">
+                <T>Discard retry</T>
+              </Text>
+            </Pressable>
+          </View>
         ) : null}
         {draft.error ? (
           <Text textRole="caption" className="mb-1.5 text-danger-foreground">
