@@ -390,6 +390,11 @@ describe("list and lanes", () => {
     expect(destinationAvailable({ type: "auto" }, env, oldServer, [member])).toBe(false);
     expect(destinationAvailable({ type: "lead" }, env, oldServer, [member])).toBe(false);
     expect(destinationAvailable({ type: "new" }, env, oldServer, [member])).toBe(true);
+    const legacy = { type: "thread" as const, threadId: member.threadId };
+    const imported = { ...member, environmentId: EnvironmentId.make("other") };
+    expect(destinationAvailable(legacy, env, oldServer, [member])).toBe(false);
+    expect(destinationAvailable(legacy, env, oldServer, [imported, member])).toBe(false);
+    expect(destinationAvailable(destination, env, oldServer, [imported, member])).toBe(true);
     const eligible = { ...member, pullRequests: [pr()] };
     expect(
       reviewDraftThread(pr(), [
@@ -1332,13 +1337,18 @@ describe("reviewPhase", () => {
     expect(phase(clean, pending)).toEqual({ kind: "ready" });
     for (const requiredChecksState of [null, "pending"] as const) {
       const review = { ...clean, requiredChecksState };
-      expect(phase(review, pending)).toMatchObject({ kind: "waiting", checksRunning: true });
+      expect(phase(review, pending)).toMatchObject({
+        kind: "waiting",
+        checksRunning: true,
+        waitingSince: null,
+      });
       expect(prTone(pr({ ...pending, review }), [idle])).toBe("review");
     }
     const pullRequests = [
       pr({ ...pending, review: { ...clean, requiredChecksState: "pending" } }),
       pr({ ...pending, review: review({ requiredChecksState: null }) }, { number: 2 }),
       pr({ ...pending, review: review() }, { number: 3 }),
+      pr(pending, { number: 4 }),
     ];
     const group = groupWorkstreams(
       [thread("a", { tags: ["ws:Feature"], pullRequests })],
@@ -1359,6 +1369,7 @@ describe("reviewPhase", () => {
       });
       expect(activity.prs[index]).toMatchObject({ phase: "waiting", waitingOn });
     }
+    expect(prs.find((p) => p.number === 4)).not.toHaveProperty("waitingOn");
   });
   it("covers every phase a PR can sit in after babysit", () => {
     expect(phase(review({ requested: [], requestedCount: 0 }))).toEqual({ kind: "no-reviewers" });
@@ -1597,6 +1608,12 @@ describe("reviewPhase", () => {
       { kind: "checks-running" },
       requested,
     ]);
+    expect(
+      status(
+        { requiredChecksState: "pending", requested: [], requestedCount: 0 },
+        { checksState: "pending" },
+      ),
+    ).toEqual([{ kind: "checks-running" }]);
     const threads = { count: 3, lastReplyAt: "2026-12-07T10:00:00Z" };
     expect(status({ commented: ["dave"], openThreads: threads })).toEqual([
       { kind: "threads", ...threads },

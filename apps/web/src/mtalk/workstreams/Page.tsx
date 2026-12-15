@@ -342,14 +342,7 @@ function LaneRow({
         </p>
       ) : null}
       {lane.phase ? <ReviewerChips phase={lane.phase} now={now} status={lane.status} /> : null}
-      {next === "waiting" &&
-      lane.phase?.kind === "waiting" &&
-      !lane.phase.waitingSince &&
-      !lane.phase.notStarted.length &&
-      !lane.phase.rereview.length &&
-      !lane.phase.teams.length &&
-      !lane.phase.approved.length &&
-      !lane.phase.commented.length ? (
+      {next === "waiting" && lane.phase?.kind === "waiting" && lane.phase.pending === null ? (
         <p className="text-xs text-muted-foreground">{reviewLabel(lane.phase, gt)}</p>
       ) : null}
       {actionable.length && lane.move === "you" ? (

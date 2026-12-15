@@ -23885,7 +23885,7 @@
   "5db03421972e0118": "Voltar ao fluxo de trabalho",
   "478f65e4906c0b36": [["count"], " seus"],
   "59c1c9bd18e599d1": [["count"], " com agentes"],
-  "c69d454b583b49af": [["count"], " com revisores"],
+  "7e9597ce9230a6f0": [["count"], " em revisão"],
   "3940594b5eb80f3b": [["count"], " em espera"],
   "53ae11ac35051433": ["+", ["count"], " mais"],
   "ce890f68539f2ecf": [
@@ -23902,7 +23902,6 @@
   "403854ff7df0940a": "Sem atividade",
   "8e4718c779c60cce": "Concluída",
   "c53b41e0581db76b": "Buscar fluxos de trabalho",
-  "7e9597ce9230a6f0": [["count"], " em revisão"],
   "dcb47916fc66aaf5": "Nada aguardando você",
   "1b82ee50bfc5832c": [["work"], " de trabalho · ", ["personal"], " chats pessoais"],
   "9041f14c70ef94a2": [["first"], " +", ["more"]],

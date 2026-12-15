@@ -36,11 +36,10 @@ export function reviewLabel(phase: ReviewPhase, gt: Gt) {
     case "stacked":
       return gt`Waits on #${{ number: phase.below }}`;
     case "waiting": {
-      if (phase.checksRunning && !phase.pending) return gt`Checks running`;
-      if (!phase.waitingSince) return gt`In review`;
+      if (phase.pending === null) return gt`In review`;
       const started = phase.approved.length + phase.rereview.length + phase.commented.length > 0;
       return [
-        !started
+        !started && phase.pending
           ? gt`0 of ${{ count: phase.pending }} started`
           : phase.notStarted.length
             ? gt`Waiting on ${{ who: names(phase.notStarted, gt) }}`
@@ -50,6 +49,7 @@ export function reviewLabel(phase: ReviewPhase, gt: Gt) {
         phase.approved.length ? gt`${{ who: names(phase.approved, gt) }} approved` : "",
         phase.rereview.length ? gt`Re-review: ${{ who: names(phase.rereview, gt) }}` : "",
         phase.commented.length ? gt`${{ who: names(phase.commented, gt) }} commented` : "",
+        phase.checksRunning ? gt`Checks running` : "",
       ]
         .filter(Boolean)
         .join(" · ");
@@ -237,7 +237,9 @@ export function ReviewerChips({
   };
   const shown = phase.notStarted.length + phase.teams.length;
   const facts = [
-    phase.pending > shown ? gt`+${{ count: phase.pending - shown }} more requested` : "",
+    phase.pending !== null && phase.pending > shown
+      ? gt`+${{ count: phase.pending - shown }} more requested`
+      : "",
     phase.others
       ? gt`${plural(
           { count: phase.others },

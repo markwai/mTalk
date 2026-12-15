@@ -173,23 +173,28 @@ it("keeps a workstream draft and attachment on Enter until the destination is av
   await page.getByLabelText("Send to", { exact: true }).click();
   await page.getByRole("option", { name: /Ask lead/ }).click();
   await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
-  useWorkstreamDrafts.setState({
-    sendTargets: {
-      Blocked: { type: "thread", threadId: member.id, environmentId: EnvironmentId.make("other") },
-    },
-  });
-  await expect
-    .element(page.getByRole("button", { name: /Destination unavailable/ }))
-    .toBeDisabled();
-  await page.getByLabelText("Send to", { exact: true }).click();
-  await page.getByRole("option").filter({ hasText: member.title }).click();
-  await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
-  expect(useWorkstreamDrafts.getState().sendTargets.Blocked).toMatchObject({
-    threadId: member.id,
-    environmentId: ENVIRONMENT_ID,
-  });
-  await expect.element(editor).toHaveTextContent("Keep me");
-  await expect.element(image).toBeVisible();
+  const legacy = { type: "thread" as const, threadId: member.id };
+  const picker = page.getByLabelText("Send to", { exact: true });
+  for (const saved of [{ ...legacy, environmentId: EnvironmentId.make("other") }, legacy]) {
+    useWorkstreamDrafts.setState({ sendTargets: { Blocked: saved } });
+    await expect
+      .element(page.getByRole("button", { name: /Destination unavailable/ }))
+      .toBeDisabled();
+    await expect.element(picker).toHaveTextContent("Send to: Thread");
+    await userEvent.click(editor);
+    await userEvent.keyboard("{Enter}");
+    expect(useWorkstreamDrafts.getState().pendingSends.Blocked).toBeUndefined();
+    await picker.click();
+    await page.getByRole("option").filter({ hasText: member.title }).click();
+    await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
+    await expect.element(picker).toHaveTextContent(`Send to: ${member.title}`);
+    expect(useWorkstreamDrafts.getState().sendTargets.Blocked).toMatchObject({
+      threadId: member.id,
+      environmentId: ENVIRONMENT_ID,
+    });
+    await expect.element(editor).toHaveTextContent("Keep me");
+    await expect.element(image).toBeVisible();
+  }
 });
 
 it.each(["image only", "text with an image"] as const)(

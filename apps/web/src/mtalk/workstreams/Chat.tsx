@@ -211,6 +211,12 @@ export function WorkstreamChat({
   const target = view.sendTargets[w.name] ?? { type: "auto" as const };
   const machineStatus = machine ? data.machineStatuses.get(machine) : undefined;
   const available = destinationAvailable(target, machine, machineStatus, w.threads);
+  const selectedMember =
+    target.type === "thread" && available
+      ? w.threads.find(
+          (t) => t.environmentId === target.environmentId && t.threadId === target.threadId,
+        )
+      : undefined;
   const [recoverSendId] = useState(
     () => useWorkstreamDrafts.getState().pendingSends[w.name]?.sendId,
   );
@@ -503,9 +509,11 @@ export function WorkstreamChat({
           {(beside) => (
             <Select<string>
               value={
-                target.type === "thread" && machine
-                  ? threadKey(scopeThreadRef(target.environmentId ?? machine, target.threadId))
-                  : target.type
+                target.type !== "thread"
+                  ? target.type
+                  : selectedMember
+                    ? threadKey(selectedMember)
+                    : null
               }
               onValueChange={(value) => {
                 if (!value) return;
@@ -549,7 +557,7 @@ export function WorkstreamChat({
               <SelectTrigger size="xs" variant="ghost" aria-label={gt`Send to`}>
                 <SelectValue>
                   {target.type === "thread"
-                    ? gt`Send to: ${{ title: w.threads.find((t) => t.threadId === target.threadId && t.environmentId === (target.environmentId ?? machine))?.title ?? gt`Thread` }}`
+                    ? gt`Send to: ${{ title: selectedMember?.title ?? gt`Thread` }}`
                     : target.type === "lead"
                       ? gt`Send to: Lead`
                       : target.type === "new"

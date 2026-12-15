@@ -23963,7 +23963,7 @@
   "5db03421972e0118": "Zurück zum Arbeitsstrang",
   "478f65e4906c0b36": [["count"], " bei dir"],
   "59c1c9bd18e599d1": [["count"], " bei Agents"],
-  "c69d454b583b49af": [["count"], " bei Reviewern"],
+  "7e9597ce9230a6f0": [["count"], " in Review"],
   "3940594b5eb80f3b": [["count"], " geparkt"],
   "53ae11ac35051433": ["+", ["count"], " weitere"],
   "ce890f68539f2ecf": [
@@ -23980,7 +23980,6 @@
   "403854ff7df0940a": "Nicht aktiv",
   "8e4718c779c60cce": "Erledigt",
   "c53b41e0581db76b": "Arbeitsstränge durchsuchen",
-  "7e9597ce9230a6f0": [["count"], " in Review"],
   "dcb47916fc66aaf5": "Nichts wartet auf dich",
   "1b82ee50bfc5832c": [["work"], " Arbeit · ", ["personal"], " persönliche Chats"],
   "9041f14c70ef94a2": [["first"], " +", ["more"]],

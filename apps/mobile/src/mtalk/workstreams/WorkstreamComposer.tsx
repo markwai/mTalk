@@ -1,5 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { destinationAvailable, type Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
+import {
+  destinationAvailable,
+  threadKey,
+  type Workstream,
+} from "@t3tools/client-runtime/mtalk/workstreams";
 import { EnvironmentId, ThreadId, type WorkstreamSendReceipt } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
@@ -102,7 +106,7 @@ export function WorkstreamComposer(props: {
       state: activeTarget.type === "new" ? ("on" as const) : ("off" as const),
     },
     ...openMembers.map((m) => ({
-      id: `thread:${m.threadId}`,
+      id: `thread:${threadKey(m)}`,
       title: m.title,
       state: selectedMember === m ? ("on" as const) : ("off" as const),
     })),
@@ -245,11 +249,14 @@ export function WorkstreamComposer(props: {
               } else if (id === "new") {
                 updateWorkstreamComposerDraft(workstreamName, { target: { type: "new" } });
               } else if (id.startsWith("thread:")) {
+                const key = id.slice("thread:".length);
+                const member = openMembers.find((m) => threadKey(m) === key);
+                if (!member) return;
                 updateWorkstreamComposerDraft(workstreamName, {
                   target: {
                     type: "thread",
-                    ...(props.machine ? { environmentId: props.machine } : {}),
-                    threadId: ThreadId.make(id.slice("thread:".length)),
+                    environmentId: member.environmentId,
+                    threadId: member.threadId,
                   },
                 });
               } else if (id.startsWith("remote:")) {

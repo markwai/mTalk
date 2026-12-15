@@ -73,10 +73,12 @@ export const make = Effect.gen(function* () {
         auto: input.target.type === "auto",
         createdAt: DateTime.formatIso(yield* DateTime.now),
       };
+      const destination = input.target;
       if (
-        input.target.type === "thread" &&
-        input.target.environmentId &&
-        input.target.environmentId !== environment.environmentId
+        destination.type === "thread" &&
+        (destination.environmentId
+          ? destination.environmentId !== environment.environmentId
+          : snapshot.members.filter((m) => m.threadId === destination.threadId).length > 1)
       ) {
         const refused: WorkstreamSendReceipt = {
           ...base,
@@ -502,7 +504,8 @@ export const make = Effect.gen(function* () {
                   );
                 if (changed._tag === "Failure") {
                   if (
-                    changed.failure._tag === "OrchestratorCommandRejectedError" &&
+                    (changed.failure._tag === "OrchestratorCommandRejectedError" ||
+                      changed.failure._tag === "OrchestratorDispatchError") &&
                     typeof changed.failure.cause === "string"
                   )
                     refusal = changed.failure.cause;

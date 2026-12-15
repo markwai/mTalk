@@ -47,7 +47,7 @@ export function NewWorkstreamThread({
     AuthOrchestrationOperateScope,
   );
   const available = projects.filter(
-    (p) => ids.includes(p.environmentId) && permitted.has(p.environmentId),
+    (p) => !p.archivedAt && ids.includes(p.environmentId) && permitted.has(p.environmentId),
   );
   const latest = workstream.threads.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   const latestShell = useQuietThreadShell(
@@ -56,7 +56,7 @@ export function NewWorkstreamThread({
   const preferred =
     available.find(
       (p) => p.environmentId === latest?.environmentId && p.id === latestShell?.projectId,
-    ) ?? available[0];
+    ) ?? (prompt ? undefined : available[0]);
   const [selected, setSelected] = useState(
     preferred ? `${preferred.environmentId}:${preferred.id}` : "",
   );
@@ -131,11 +131,9 @@ export function NewWorkstreamThread({
                 <SelectValue>
                   <span className="flex min-w-0 max-w-full items-center gap-1.5">
                     <span className="min-w-0 truncate">
-                      {selectedProject?.title} ·{" "}
-                      {(selectedProject
-                        ? environments.presentationById.get(selectedProject.environmentId)?.entry
-                            .target.label
-                        : undefined) ?? gt`Unknown machine`}
+                      {selectedProject
+                        ? `${selectedProject.title} · ${environments.presentationById.get(selectedProject.environmentId)?.entry.target.label ?? gt`Unknown machine`}`
+                        : gt`Choose a project`}
                     </span>
                     <EnvironmentHereBadge environmentId={selectedProject?.environmentId} />
                   </span>

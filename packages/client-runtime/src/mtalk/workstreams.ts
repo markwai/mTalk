@@ -75,8 +75,8 @@ export type ReviewPhase =
       readonly commented: readonly string[];
       readonly notStarted: readonly string[];
       readonly teams: readonly string[];
-      /** Outstanding requests, including any past the listed names. */
-      readonly pending: number;
+      /** Includes requests beyond the listed names. Null when reviewer data is unavailable. */
+      readonly pending: number | null;
       readonly others: number;
       readonly waitingSince: string | null;
       readonly watched: boolean;
@@ -145,7 +145,7 @@ export function reviewPhase(
       commented: [],
       notStarted: [],
       teams: [],
-      pending: 0,
+      pending: null,
       others: 0,
       waitingSince: null,
       watched,
@@ -207,7 +207,8 @@ export function reviewPhase(
         r.requested.filter((q) => q.kind === "bot" || rereview.includes(q.login)).length,
     ),
     others: r.otherReviewerCount,
-    waitingSince: r.waitingSince,
+    // Without a review request the host falls back to a ready-for-review or creation time.
+    waitingSince: requestedUsers.length || teams.length ? r.waitingSince : null,
     watched,
     optionalFailing: s.checksState === "failing",
     checksRunning,
@@ -491,7 +492,7 @@ export function destinationAvailable(
   if (target.type === "lead") return !!status?.mode;
   if (target.type === "new") return true;
   return (
-    (!target.environmentId || target.environmentId === machine) &&
+    target.environmentId === machine &&
     members.some(
       (t) =>
         t.environmentId === machine &&
@@ -1024,7 +1025,7 @@ export function goalMap(input: {
   };
 }
 export function prWaitDetails(phase: ReviewPhase | null | undefined) {
-  if (phase?.kind !== "waiting") return {};
+  if (phase?.kind !== "waiting" || phase.pending === null) return {};
   const reviewers = phase.pending > 0 || phase.rereview.length > 0;
   if (phase.checksRunning)
     return reviewers
