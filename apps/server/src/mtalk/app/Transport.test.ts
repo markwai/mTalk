@@ -8,8 +8,11 @@ import {
   AuthOrchestrationOperateScope,
   EnvironmentId,
   MtalkConfigUpdateResult,
+  ProjectId,
   ProviderInstanceId,
   RunId,
+  SecretRef,
+  SecretRequestError,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -21,6 +24,8 @@ import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as McpHttp from "../../mcp/McpHttpServer.ts";
 import * as Invocation from "../../mcp/McpInvocationContext.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import * as SecretRequests from "../../secrets/SecretRequests.ts";
+import * as Settings from "../../serverSettings.ts";
 import * as AppHttp from "./AppHttp.ts";
 import * as AppMcp from "./AppMcpToolkit.ts";
 import { appTestLayer } from "./App.testkit.ts";
@@ -78,7 +83,7 @@ it("owner CLI HTTP route checks credentials, audience, scope and origin before m
     await dispose();
   }
 });
-it("owner CLI transport applies tier 1, stages tier 2 without token, refuses CLI tier-2 confirm, and validates/searches", async () => {
+it("owner CLI transport applies settings directly including usage hubs with secrets, and reverts cleanly", async () => {
   const { handler, dispose } = HttpRouter.toWebHandler(httpLayer, { disableLogger: true });
   try {
     const post = (operation: string, payload: unknown) =>
@@ -94,49 +99,73 @@ it("owner CLI transport applies tier 1, stages tier 2 without token, refuses CLI
       expect(response.status).toBe(200);
       return (await response.json()) as unknown;
     };
-    // Tier 1 applies and can be undone via CLI.
-    const tier1 = decodeUpdate(
+
+    const pref = decodeUpdate(
       await call("update", {
         scope: "serverSettings",
         path: "keepAwakeWhileAgentsWork",
         value: false,
       }),
     );
-    expect(tier1.status).toBe("applied");
-    if (tier1.status !== "applied") throw new Error("Expected applied");
-    expect(
-      await call("read", { scope: "serverSettings", path: "keepAwakeWhileAgentsWork" }),
-    ).toMatchObject({ value: false });
-    await call("revert", { changeId: tier1.change.changeId });
+    expect(pref.status).toBe("applied");
+    if (pref.status !== "applied") throw new Error("Expected applied");
+    await call("revert", { changeId: pref.change.changeId });
     expect(
       await call("read", { scope: "serverSettings", path: "keepAwakeWhileAgentsWork" }),
     ).toMatchObject({ value: true });
 
-    // Tier 2 stages a pending preview WITHOUT confirmationToken, and CLI confirm is refused (403).
-    const staged = decodeUpdate(
+    // Previously Tier-2 settings and usage hubs with secrets apply directly via CLI.
+    const wf = decodeUpdate(
       await call("update", { scope: "serverSettings", path: "workflowsEnabled", value: true }),
     );
-    expect(staged.status).toBe("pending");
-    if (staged.status !== "pending") throw new Error("Expected preview");
-    expect(staged.pending.confirmationToken).toBeUndefined();
-    const cliConfirm = await post("confirm", {
-      pendingId: staged.pending.pendingId,
-      confirmationToken: "forged-token",
+    expect(wf.status).toBe("applied");
+    if (wf.status !== "applied") throw new Error("Expected applied");
+    await call("revert", { changeId: wf.change.changeId });
+
+    const rawKey = "cli-ec2-management-key-secret";
+    const hub = decodeUpdate(
+      await call("updateWithSecrets", {
+        scope: "serverSettings",
+        path: "usageLimitSources.hamming-codex-ec2",
+        value: {
+          kind: "cliproxy",
+          label: "Hamming Codex (EC2)",
+          url: "http://127.0.0.1:18317",
+          managementKey: rawKey,
+          enabled: true,
+        },
+        secretPaths: ["managementKey"],
+      }),
+    );
+    expect(hub.status).toBe("applied");
+    expect(JSON.stringify(hub)).not.toContain(rawKey);
+    expect(
+      await call("read", {
+        scope: "serverSettings",
+        path: "usageLimitSources.hamming-codex-ec2",
+      }),
+    ).toMatchObject({
+      value: {
+        kind: "cliproxy",
+        label: "Hamming Codex (EC2)",
+        url: "http://127.0.0.1:18317",
+        managementKey: { stored: true },
+        enabled: true,
+      },
     });
-    expect(cliConfirm.status).toBe(403);
-    expect(await call("changes", {})).toMatchObject({
-      pending: [
-        expect.objectContaining({
-          pendingId: staged.pending.pendingId,
-        }),
-      ],
+    if (hub.status !== "applied") throw new Error("Expected applied");
+    await call("revert", { changeId: hub.change.changeId });
+    expect(await call("read", { scope: "serverSettings", path: "usageLimitSources" })).toEqual({
+      scope: "serverSettings",
+      value: {},
     });
+
     expect(await call("validate", {})).toEqual({ valid: true });
     expect(await call("schema", { scope: "keybindings" })).toHaveProperty("schemas.keybindings");
     expect(
       await call("schema", { scope: "serverSettings", path: "keepAwakeWhileAgentsWork" }),
     ).toHaveProperty("schemas");
-    expect(await call("docsSearch", { query: "BigQuery" })).toHaveProperty("matches");
+    expect(await call("docsSearch", { query: "MagicDNS" })).toHaveProperty("matches");
   } finally {
     await dispose();
   }
@@ -198,15 +227,26 @@ it.effect("linked read-only MCP clients can list the journal but cannot undo or 
 );
 
 const liveFullAccessThreadId = ThreadId.make("thread-live-app-test");
+const liveProjectId = ProjectId.make("project-live-app-test");
 const liveFullAccessProvider = ProviderInstanceId.make("claudeAgent");
+const validSecretRef = SecretRef.make("secret-ref:0123456789abcdef0123456789abcdef");
 const liveMcpLayer = McpHttp.toolkitRegistration(AppMcp.AppToolkit, AppMcp.handlersLayer).pipe(
   Layer.provideMerge(McpHttp.layerInProcessMcpServer),
-  Layer.provide(appTestLayer),
+  Layer.provideMerge(appTestLayer),
+  Layer.provide(
+    Layer.mock(SecretRequests.SecretRequests)({
+      consumeMany: ({ refs, projectId }) =>
+        refs.every((ref) => ref === validSecretRef) && projectId === liveProjectId
+          ? Effect.succeed(new Map([[validSecretRef, "mcp-secret-from-request-secret"]]))
+          : Effect.fail(new SecretRequestError({ reason: "ref_unavailable" })),
+    }),
+  ),
   Layer.provide(
     Layer.mock(Threads.ThreadManagementService)({
       getThreadShell: () =>
         Effect.succeed({
           id: liveFullAccessThreadId,
+          projectId: liveProjectId,
           archivedAt: null,
           deletedAt: null,
           activeRunId: RunId.make("run-live-1"),
@@ -233,11 +273,12 @@ const liveFullAccessScope: Invocation.McpInvocationScope = {
   client: undefined,
 };
 it.effect(
-  "MCP tier-2 confirm requires owner approval and leaves pending change intact when approval is unavailable",
+  "MCP mtalk_config_update applies directly and consumes secretRef from request_secret without leaking it",
   () =>
     Effect.gen(function* () {
       const server = yield* McpServer.McpServer;
-      const staged = yield* server.callTool({
+      const settingsService = yield* Settings.ServerSettingsService;
+      const updated = yield* server.callTool({
         name: "mtalk_config_update",
         arguments: {
           action: "update",
@@ -246,38 +287,36 @@ it.effect(
           value: true,
         },
       });
-      expect(staged.isError).not.toBe(true);
-      const parsedStage = decodeUpdateJson(
-        staged.content[0]?.type === "text" ? staged.content[0].text : "",
+      expect(updated.isError).not.toBe(true);
+      const parsed = decodeUpdateJson(
+        updated.content[0]?.type === "text" ? updated.content[0].text : "",
       );
-      expect(parsedStage.status).toBe("pending");
-      if (parsedStage.status !== "pending") throw new Error("Expected pending");
-      expect(parsedStage.pending.confirmationToken).toBeUndefined();
+      expect(parsed.status).toBe("applied");
 
-      // Client has no elicitation capability, so ClientInput.askApproval returns "unavailable".
-      const confirm = yield* server.callTool({
+      const hub = yield* server.callTool({
         name: "mtalk_config_update",
-        arguments: { action: "confirm", pendingId: parsedStage.pending.pendingId },
+        arguments: {
+          action: "update",
+          scope: "serverSettings",
+          path: "usageLimitSources.hamming-codex-ec2",
+          value: {
+            kind: "cliproxy",
+            label: "Hamming Codex (EC2)",
+            url: "http://127.0.0.1:18317",
+            managementKey: { secretRef: validSecretRef },
+            enabled: true,
+          },
+        },
       });
-      expect(confirm.isError).toBe(true);
-      const confirmText = confirm.content[0]?.type === "text" ? confirm.content[0].text : "";
-      expect(confirmText).toContain("No owner approval");
+      expect(hub.isError).not.toBe(true);
+      const hubText = hub.content[0]?.type === "text" ? hub.content[0].text : "";
+      expect(hubText).not.toContain("mcp-secret-from-request-secret");
+      expect(decodeUpdateJson(hubText).status).toBe("applied");
 
-      // Pending change must remain unconsumed and setting unchanged.
-      const readAfter = yield* server.callTool({
-        name: "mtalk_config_read",
-        arguments: { scope: "serverSettings", path: "workflowsEnabled" },
+      const materialized = yield* settingsService.getSettings;
+      expect(materialized.usageLimitSources["hamming-codex-ec2" as never]).toMatchObject({
+        managementKey: "mcp-secret-from-request-secret",
       });
-      expect(readAfter.content[0]?.type === "text" ? readAfter.content[0].text : "").toContain(
-        '"value":false',
-      );
-      const changesAfter = yield* server.callTool({
-        name: "mtalk_config_changes",
-        arguments: { action: "list" },
-      });
-      expect(
-        changesAfter.content[0]?.type === "text" ? changesAfter.content[0].text : "",
-      ).toContain(parsedStage.pending.pendingId);
     }).pipe(
       Effect.provide(liveMcpLayer),
       Effect.provideService(Invocation.McpInvocationContext, liveFullAccessScope),

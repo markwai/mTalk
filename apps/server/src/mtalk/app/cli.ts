@@ -8,21 +8,27 @@ import {
   MtalkConfigScope,
 } from "@t3tools/contracts";
 import { configJson } from "./json.ts";
+import { parseSubpathSegments, replaceSegments } from "./safety.ts";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Argument, Command, GlobalFlag } from "effect/cli";
+import * as Stdio from "effect/Stdio";
+import * as Stream from "effect/Stream";
+import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../../config.ts";
 import { baseDirFlag, resolveCliAuthConfig } from "../../cli/config.ts";
+import { expandHomePath } from "../../os-jank.ts";
 import { readLiveServerRuntimeState } from "../../serverRuntimeState.ts";
 
 const decodeScope = Schema.decodeUnknownSync(MtalkConfigScope);
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
+const isMtalkConfigError = Schema.is(MtalkConfigError);
 const scopePath = (path = "serverSettings") => {
   const [scope, ...rest] = path.split(".");
   return {
@@ -36,6 +42,74 @@ const commandError = (cause: unknown) =>
     message: "Config command failed. Start this mTalk server and check the command arguments.",
     cause,
   });
+
+export function parseSecretFileSpec(spec: string): {
+  readonly subpath: string;
+  readonly filePath: string;
+} {
+  const eq = spec.indexOf("=");
+  if (eq === -1) return { subpath: "", filePath: spec };
+  const left = spec.slice(0, eq);
+  const right = spec.slice(eq + 1);
+  if (left === ".") return { subpath: "", filePath: right };
+  if (
+    left.length > 0 &&
+    !left.startsWith("/") &&
+    !left.startsWith("~") &&
+    !left.startsWith("./") &&
+    !left.startsWith("../")
+  ) {
+    return { subpath: left, filePath: right };
+  }
+  return { subpath: "", filePath: spec };
+}
+
+export function injectSecretValue(
+  current: { readonly hasValue: boolean; readonly value: unknown },
+  subpath: string,
+  secret: string,
+  targetPath = "",
+  scope?: MtalkConfigScope,
+): { readonly hasValue: boolean; readonly value: unknown } {
+  const normalizedSubpath = subpath === "." ? "" : subpath;
+  if (normalizedSubpath === "") {
+    if (current.hasValue) {
+      throw new MtalkConfigError({
+        code: "invalid",
+        message:
+          "Use <subpath>=<file> or --secret-stdin <subpath> when combining with a JSON value, or omit JSON to set the secret directly.",
+      });
+    }
+    return { hasValue: true, value: secret };
+  }
+  const keySegments = parseSubpathSegments(normalizedSubpath, targetPath, scope);
+  if (current.hasValue && (current.value === null || typeof current.value !== "object")) {
+    throw new MtalkConfigError({
+      code: "invalid",
+      message: `Cannot inject secret at "${normalizedSubpath}" into a non-object JSON value.`,
+    });
+  }
+  return {
+    hasValue: true,
+    value: replaceSegments(current.hasValue ? current.value : {}, keySegments, secret),
+  };
+}
+
+const stripTrailingNewlines = (raw: string) => raw.replace(/[\r\n]+$/, "");
+
+const readStdinText = () =>
+  Stdio.Stdio.pipe(
+    Effect.flatMap((stdio) => stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)),
+    Effect.mapError(
+      (cause) =>
+        new MtalkConfigError({
+          code: "invalid",
+          message: "Could not read standard input.",
+          cause,
+        }),
+    ),
+  );
+
 const call = Effect.fn("cli.mtalk.settings")(function* (
   baseDir: Option.Option<string>,
   operation: string,
@@ -76,7 +150,16 @@ const call = Effect.fn("cli.mtalk.settings")(function* (
     );
     const res = yield* client.execute(HttpClientRequest.bearerToken(req, session.token));
     const json = yield* res.json;
-    if (res.status !== 200)
+    if (res.status !== 200) {
+      const errorCode =
+        typeof json === "object" && json !== null && "error" in json ? String(json.error) : "";
+      if (operation === "updateWithSecrets" && errorCode === "invalid_command") {
+        return yield* new MtalkConfigError({
+          code: "unavailable",
+          message:
+            "The running mTalk server is an older version that does not support CLI secret injection. Restart or update mTalk and retry.",
+        });
+      }
       return yield* new MtalkConfigError({
         code: "invalid",
         message:
@@ -84,6 +167,7 @@ const call = Effect.fn("cli.mtalk.settings")(function* (
             ? String(json.message)
             : "Config command was refused by the server.",
       });
+    }
     yield* Console.log(yield* configJson(json));
   }).pipe(
     Effect.scoped,
@@ -119,14 +203,95 @@ const schema = Command.make("schema", {
 );
 const set = Command.make("set", {
   baseDir: baseDirFlag,
+  secretFile: Flag.String("secret-file").pipe(
+    Flag.withDescription(
+      "Read a secret from a file (keeps it out of argv). Use <subpath>=<file> to inject into a JSON object, or <file> alone when setting a secret field directly.",
+    ),
+    Flag.atLeast(0),
+  ),
+  secretStdin: Flag.String("secret-stdin").pipe(
+    Flag.withDescription(
+      "Read a secret from stdin and inject it at <subpath> (or '.' to set the path directly).",
+    ),
+    Flag.optional,
+  ),
+  validateOnly: Flag.Boolean("validate-only").pipe(
+    Flag.withDescription("Validate the change and print the diff without applying it."),
+    Flag.withDefault(false),
+  ),
   path: Argument.String("path"),
-  json: Argument.String("json"),
+  json: Argument.String("json").pipe(Argument.optional),
 }).pipe(
   Command.withHandler((f) =>
     Effect.gen(function* () {
-      const value = yield* decodeJson(f.json);
+      const rawJsonArg = Option.getOrUndefined(f.json);
+      if (rawJsonArg === "-" && Option.isSome(f.secretStdin)) {
+        return yield* new MtalkConfigError({
+          code: "invalid",
+          message: "Cannot read both JSON ('-') and --secret-stdin from standard input.",
+        });
+      }
+      let state: { readonly hasValue: boolean; readonly value: unknown } = {
+        hasValue: false,
+        value: undefined,
+      };
+      if (rawJsonArg !== undefined) {
+        const jsonText = rawJsonArg === "-" ? yield* readStdinText() : rawJsonArg;
+        state = { hasValue: true, value: yield* decodeJson(jsonText) };
+      }
       const target = yield* Effect.try({ try: () => scopePath(f.path), catch: commandError });
-      return yield* call(f.baseDir, "update", { ...target, value });
+      const targetPath = target.path ?? "";
+      const fs = yield* FileSystem.FileSystem;
+      const secretPaths: string[] = [];
+      for (const spec of f.secretFile) {
+        const { subpath, filePath } = parseSecretFileSpec(spec);
+        if (!filePath.trim()) {
+          return yield* new MtalkConfigError({
+            code: "invalid",
+            message: `Missing file path in --secret-file "${spec}".`,
+          });
+        }
+        const resolved = yield* expandHomePath(filePath);
+        const secret = stripTrailingNewlines(
+          yield* fs.readFileString(resolved).pipe(
+            Effect.mapError(
+              (cause) =>
+                new MtalkConfigError({
+                  code: "invalid",
+                  message: `Could not read secret file "${filePath}".`,
+                  cause,
+                }),
+            ),
+          ),
+        );
+        state = yield* Effect.try({
+          try: () => injectSecretValue(state, subpath, secret, targetPath, target.scope),
+          catch: (error) => (isMtalkConfigError(error) ? error : commandError(error)),
+        });
+        secretPaths.push(subpath === "." ? "" : subpath);
+      }
+      if (Option.isSome(f.secretStdin)) {
+        const secretSubpath = f.secretStdin.value;
+        const secret = stripTrailingNewlines(yield* readStdinText());
+        state = yield* Effect.try({
+          try: () => injectSecretValue(state, secretSubpath, secret, targetPath, target.scope),
+          catch: (error) => (isMtalkConfigError(error) ? error : commandError(error)),
+        });
+        secretPaths.push(secretSubpath === "." ? "" : secretSubpath);
+      }
+      if (!state.hasValue) {
+        return yield* new MtalkConfigError({
+          code: "invalid",
+          message: "Provide a JSON value (or '-' for stdin), --secret-file, or --secret-stdin.",
+        });
+      }
+      const operation = secretPaths.length > 0 ? "updateWithSecrets" : "update";
+      return yield* call(f.baseDir, operation, {
+        ...target,
+        value: state.value,
+        ...(f.validateOnly ? { validateOnly: true } : {}),
+        ...(secretPaths.length > 0 ? { secretPaths } : {}),
+      });
     }),
   ),
 );
@@ -140,7 +305,7 @@ const revert = Command.make("revert", { baseDir: baseDirFlag, id: Argument.Strin
   Command.withHandler((f) => call(f.baseDir, "revert", { changeId: f.id })),
 );
 export const settingsCommand = Command.make("settings").pipe(
-  Command.withDescription("Read, validate and change mTalk config, with approval and undo."),
+  Command.withDescription("Read, validate and change mTalk config, with undo."),
   Command.withSubcommands([get, schema, set, validate, changes, revert]),
 );
 export const docsCommand = Command.make("docs", {

@@ -4,7 +4,10 @@ import { EnvironmentId, type MtalkProfileStatus } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
+import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
+import * as SqlitePersistence from "../../persistence/Sqlite.ts";
+import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as Settings from "../../serverSettings.ts";
 import * as Profile from "../remote/FleetProfileService.ts";
 import * as Backend from "./ConfigBackend.ts";
@@ -52,13 +55,19 @@ const profileLayer = Layer.unwrap(
     });
   }),
 );
+const realSettingsLayer = Settings.layer.pipe(
+  Layer.provideMerge(ServerSecretStore.layer),
+  Layer.provide(ManagedPolicy.layerTest()),
+  Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
+  Layer.provideMerge(
+    Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "mtalk-app-test-" })),
+  ),
+);
 export const appTestLayer = Config.layer.pipe(
   Layer.provideMerge(Backend.layer),
   Layer.provideMerge(
-    Layer.mergeAll(
-      ServerConfig.layerTest(process.cwd(), { prefix: "mtalk-app-test-" }),
-      Settings.ServerSettingsService.layerTest(),
-      profileLayer,
-    ).pipe(Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
+    Layer.mergeAll(realSettingsLayer, profileLayer).pipe(
+      Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+    ),
   ),
 );

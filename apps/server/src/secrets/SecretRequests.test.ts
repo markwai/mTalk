@@ -15,6 +15,8 @@ import { defineSecretProviderDriver } from "@t3tools/secret-provider-core/server
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { defineSecretProvider } from "@t3tools/secret-provider-core/shared/definition";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Metric from "effect/Metric";
@@ -75,6 +77,10 @@ const withService = <A, E>(
     readonly directory?: string;
     readonly runStatus?: string;
     readonly removeFails?: boolean;
+    readonly onRemove?: (
+      name: string,
+    ) => Effect.Effect<void, ServerSecretStore.SecretStorePersistError>;
+    readonly extraTurnItemIds?: ReadonlyArray<TurnItemId>;
     readonly closedFirst?: boolean;
     readonly failedRecords?: number;
     readonly resolver?: Layer.Layer<SecretResolver.SecretResolver>;
@@ -85,6 +91,9 @@ const withService = <A, E>(
     const stored = new Map<string, Uint8Array>();
     const dispatched: Array<OrchestrationV2ServerCommand> = [];
     let secretStatus = "pending";
+    const extraStatuses = new Map<string, string>(
+      (options.extraTurnItemIds ?? []).map((id) => [id, "pending"]),
+    );
     let failedRecords = options.failedRecords ?? 0;
     const requestThreadId = options.threadId ?? threadId;
     const layerDependencies = Layer.mergeAll(
@@ -130,7 +139,9 @@ const withService = <A, E>(
                     cause: new Error("read-only"),
                   }),
                 )
-              : Effect.sync(() => void stored.delete(name)),
+              : (options.onRemove ? options.onRemove(name) : Effect.void).pipe(
+                  Effect.andThen(Effect.sync(() => void stored.delete(name))),
+                ),
         }),
       ),
       Layer.mock(ThreadManagementService.ThreadManagementService)({
@@ -154,6 +165,16 @@ const withService = <A, E>(
                   ...(options.fields === undefined ? {} : { fields: options.fields }),
                   secretStatus,
                 },
+                ...(options.extraTurnItemIds ?? []).map((id) => ({
+                  id,
+                  threadId: requestThreadId,
+                  runId: "run-1",
+                  nodeId: "node-root",
+                  type: "secret_request",
+                  label: "Second token",
+                  reason: "Used as SECOND_TOKEN.",
+                  secretStatus: extraStatuses.get(id) ?? "pending",
+                })),
               ],
             } as never),
           ),
@@ -166,8 +187,12 @@ const withService = <A, E>(
             dispatched.push(command);
             if (options.closedFirst && command.type === "secret_request.record") {
               secretStatus = "cancelled";
-            } else if (command.type === "secret_request.record" && secretStatus === "pending") {
-              secretStatus = command.secretStatus;
+            } else if (command.type === "secret_request.record") {
+              if (command.turnItemId === turnItemId && secretStatus === "pending") {
+                secretStatus = command.secretStatus;
+              } else if (extraStatuses.get(command.turnItemId) === "pending") {
+                extraStatuses.set(command.turnItemId, command.secretStatus);
+              }
             }
             return {} as never;
           });
@@ -565,4 +590,114 @@ it.effect("a pasted secret goes straight to an owner-only file, with no card", (
     yield* withService(() => Effect.void, { directory });
     assert.isFalse(yield* fs.exists(file));
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "consumeMany validates all refs before deleting, rolls back on failure, and resists interruption",
+  () =>
+    Effect.gen(function* () {
+      const turnItemId2 = TurnItemId.make("turn-item:secret-request:2");
+      const saveTwo = (service: SecretRequests.SecretRequests["Service"]) =>
+        Effect.gen(function* () {
+          yield* service.answer({
+            threadId,
+            turnItemId,
+            answer: { type: "save", secret: "alpha" },
+          });
+          yield* service.answer({
+            threadId,
+            turnItemId: turnItemId2,
+            answer: { type: "save", secret: "beta" },
+          });
+          const first = Option.getOrThrow(yield* service.savedRef({ threadId, turnItemId }));
+          const second = Option.getOrThrow(
+            yield* service.savedRef({ threadId, turnItemId: turnItemId2 }),
+          );
+          return { first, second };
+        });
+
+      // 1) Missing second ref leaves the first ref unconsumed.
+      yield* withService(
+        ({ service }) =>
+          Effect.gen(function* () {
+            const { first } = yield* saveTwo(service);
+            const missing = SecretRef.make("secret-ref:00000000000000000000000000000000");
+            const err = yield* service
+              .consumeMany({ refs: [first, missing], projectId })
+              .pipe(Effect.flip);
+            assert.equal(err.reason, "ref_unavailable");
+            assert.equal(yield* service.consume({ ref: first, projectId }), "alpha");
+          }),
+        { extraTurnItemIds: [turnItemId2] },
+      );
+
+      // 2) Failure deleting the second ref restores the first ref.
+      let removeCount = 0;
+      yield* withService(
+        ({ service }) =>
+          Effect.gen(function* () {
+            const { first, second } = yield* saveTwo(service);
+            const err = yield* service
+              .consumeMany({ refs: [first, second], projectId })
+              .pipe(Effect.flip);
+            assert.equal(err.reason, "consume_failed");
+            // Both refs remain consumable after rollback.
+            const consumed = yield* service.consumeMany({
+              refs: [first, second],
+              projectId,
+            });
+            assert.equal(consumed.get(first), "alpha");
+            assert.equal(consumed.get(second), "beta");
+          }),
+        {
+          extraTurnItemIds: [turnItemId2],
+          onRemove: (name) => {
+            removeCount += 1;
+            return removeCount === 2
+              ? Effect.fail(
+                  new ServerSecretStore.SecretStorePersistError({
+                    resource: name,
+                    cause: new Error("simulated failure on second delete"),
+                  }),
+                )
+              : Effect.void;
+          },
+        },
+      );
+
+      // 3) Interrupting during the second delete finishes the uninterruptible phase cleanly without partial loss.
+      const enteredSecond = yield* Deferred.make<void>();
+      const releaseSecond = yield* Deferred.make<void>();
+      let interruptRemoves = 0;
+      yield* withService(
+        ({ service }) =>
+          Effect.gen(function* () {
+            const { first, second } = yield* saveTwo(service);
+            const fiber = yield* Effect.forkChild(
+              service.consumeMany({ refs: [first, second], projectId }),
+            );
+            yield* Deferred.await(enteredSecond);
+            const interrupter = yield* Effect.forkChild(Fiber.interrupt(fiber));
+            yield* Effect.yieldNow;
+            yield* Deferred.succeed(releaseSecond, undefined);
+            yield* Fiber.await(interrupter);
+            const firstAfter = yield* service.consume({ ref: first, projectId }).pipe(Effect.flip);
+            const secondAfter = yield* service
+              .consume({ ref: second, projectId })
+              .pipe(Effect.flip);
+            assert.equal(firstAfter.reason, "ref_unavailable");
+            assert.equal(secondAfter.reason, "ref_unavailable");
+          }),
+        {
+          extraTurnItemIds: [turnItemId2],
+          onRemove: () => {
+            interruptRemoves += 1;
+            if (interruptRemoves !== 2) return Effect.void;
+            return Deferred.succeed(enteredSecond, undefined).pipe(
+              Effect.andThen(Deferred.await(releaseSecond)),
+            );
+          },
+        },
+      );
+    }),
 );
