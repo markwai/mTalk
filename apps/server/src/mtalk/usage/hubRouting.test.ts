@@ -1212,9 +1212,13 @@ it.effect(
         yield* routing.runFullPass();
         expect(models(markPath)).toBeNull();
         expect(models(mark8319Path)).toEqual(["*sonnet*"]);
-        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: { [SRC_B]: first } }));
         yield* routing.runFullPass();
         expect(models(mark8319Path)).toBeNull();
+        expect(models(markPath)).toEqual(["*sonnet*"]);
+        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+        yield* routing.runFullPass();
+        expect(models(markPath)).toBeNull();
       } finally {
         NodeFS.rmSync(tmpDir, { recursive: true, force: true });
       }
