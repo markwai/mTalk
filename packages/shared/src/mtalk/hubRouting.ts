@@ -45,11 +45,11 @@ export interface HubRoutingInputAccount extends HubRoutingAccountIdentity {
   readonly weekly: HubRoutingWeeklyWindow | null;
   /** Fraction of Claude weekly Fable share used (0..1); null when unavailable. */
   readonly fableUsedFraction?: number | null | undefined;
+  readonly ownedExclusions?: boolean;
   /**
    * Current excluded_models read from local file-backed credential.
    * `undefined` means unreadable (never modify exclusions).
    */
-  readonly ownedExclusions?: boolean;
   readonly excludedModels?: readonly string[] | undefined;
 }
 
@@ -164,10 +164,6 @@ export function isNotFableExclusions(list: readonly string[] | null | undefined)
   return sameExclusions(list ?? undefined, NOT_FABLE_EXCLUDED_MODELS);
 }
 
-export function isOwnableExclusions(list: readonly string[] | undefined): boolean {
-  return list !== undefined && (list.length === 0 || isNotFableExclusions(list));
-}
-
 export function accountTakesNonFable(
   account: Pick<HubRoutingInputAccount, "disabled" | "unavailable" | "cooldowns" | "weekly">,
   nowMs: number,
@@ -204,7 +200,7 @@ function classifyWeekly(
 }
 
 function ownedKeep(account: HubRoutingInputAccount) {
-  return account.ownedExclusions === true || isNotFableExclusions(account.excludedModels);
+  return account.ownedExclusions === true && !!account.excludedModels?.length;
 }
 function computeFableKeepSet(
   claudeAccounts: readonly HubRoutingInputAccount[],
@@ -215,7 +211,7 @@ function computeFableKeepSet(
   const rules = policy.rules ?? LEGACY_HUB_ROUTING_RULES;
   const candidates = new Set<string>();
   for (const account of claudeAccounts) {
-    if (!isOwnableExclusions(account.excludedModels) && !ownedKeep(account)) continue;
+    if (account.excludedModels?.length !== 0 && !ownedKeep(account)) continue;
     const week = account.weekly;
     const fableUsed = account.fableUsedFraction;
     if (week === null || fableUsed === null || fableUsed === undefined) {
@@ -296,10 +292,7 @@ export function planHubRouting(input: {
       minAssignedPriority = Math.min(minAssignedPriority, desiredPriority);
 
       let desiredExcludedModels: readonly string[] | null | undefined;
-      if (
-        provider === "claude" &&
-        (isOwnableExclusions(account.excludedModels) || ownedKeep(account))
-      ) {
+      if (provider === "claude" && (account.excludedModels?.length === 0 || ownedKeep(account))) {
         const currentlyKept = ownedKeep(account);
         const wantKept = keepSet.has(account.id);
         if (

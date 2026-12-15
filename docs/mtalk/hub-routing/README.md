@@ -43,18 +43,32 @@ this policy leaves automation off until the owner enables it.
 
 Thresholds are whole percentages, 1 through 100, with reserve below the Claude threshold.
 Exclusions apply only while reserving and another login can serve other models. Choose patterns
-that leave Fable available. Only an empty list, the legacy exact set or an exact list previously
-written by this owner for the same loopback endpoint and login can be managed.
-The local record keeps a fingerprint of the login. Replacing it or changing its exclusions
-ends the claim. Different paths on one port have separate records. Replacing the source
-at the same address carries over verified exclusions. A disabled login can still be listed,
+that leave Fable available. mTalk can reserve a login with an empty exclusion list. It
+records each reservation, including the default three patterns, using a fingerprint of the
+login and resolved credential file path. A change to the login, file or list ends the claim.
+A manual list matching the default patterns alone never grants ownership.
+
+Older installations stored only a hub marker. On the first successful listing at that marker's
+original URL, an unpaused marker recognizes the exact old three-pattern list and records
+the matching files. An older marker cannot follow a host change by itself. If two listeners
+share a port, an old `localhost` URL cannot tell us which one it reached before the upgrade.
+Check the reservations on both hubs before changing that address.
+
+For duplicate prevention, `localhost`, `127.0.0.1` and `[::1]` count as one address. For cleanup
+they are separate. Changing between them carries over a reservation only when the replacement
+reports the same login, resolved file and exact exclusions on the same scheme, port and path.
+Otherwise mTalk attempts cleanup at the original address with its own credential. With separate
+IPv4 and IPv6 listeners, use the explicit address of the intended hub. A `localhost` connection
+can reach either listener. The badge follows the specific configured endpoint.
+
+A disabled login can still be listed,
 so cleanup waits until it is enabled. If the login disappears from the listing, mTalk
 remembers its fingerprint without continuing to poll a disabled or removed source for it.
 If it returns during active routing, the login and exact list must match again.
 If you remove a source before cleanup and restart mTalk, restore the source and a valid
 credential to finish cleanup. The record contains no key.
 If the Mac crashes between a successful hub change and saving the local record, inspect the
-login on the hub. mTalk leaves unverified custom exclusions alone.
+login on the hub. mTalk leaves unverified exclusions alone.
 Ranking cannot enforce a spending cap. Use the app or
 a client authorized for provider management and settings writes. General settings tools cannot
 write a routing policy, run routing or edit the fleet file.
