@@ -21,6 +21,14 @@ The implementation uses the existing device hub, thread projections, authorizati
 
 No upstream implementation matching this per-Mac, boot-owned cleanup was found during the search.
 
+## When a simulator stays on
+
+**Stop idle** works even with automatic cleanup off. Both paths check the same activity, ownership and hold rules. mTalk gives viewers five seconds to reconnect. When a WebRTC session has no matching close, mTalk protects that boot. An open Simulator app or test process that cannot be attributed to another device also prevents shutdown.
+
+## Restart behavior
+
+Ownership stays in the server process. Restarting mTalk or disabling device support clears ownership. Simulators already running when mTalk comes back stay outside cleanup until an agent starts a fresh boot. The normal shutdown command preserves installed apps and stored data. Any unsaved work in memory can still be lost on shutdown.
+
 ## Surfaces
 
 The web and desktop Devices settings expose the controls. Mobile exposes the same setting in Maintenance when one compatible Mac is selected. Device cleanup state travels through the contracts and is guarded by existing settings-write and orchestration-operate scopes.

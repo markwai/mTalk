@@ -13,6 +13,7 @@ import {
   isPullRequestWatchTask,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Clock from "effect/Clock";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 import type { DeviceReadiness } from "../device/DeviceService.ts";
@@ -26,7 +27,7 @@ export interface CleanupHost {
   readonly inspect: (
     ready: DeviceReadiness,
     deviceId: string,
-  ) => Effect.Effect<{ bootId: string; busy: boolean } | null>;
+  ) => Effect.Effect<{ bootId: string | null; busy: boolean } | null>;
 }
 
 // Look only at simulator and development tools. A new launchd_sim for the same UDID
@@ -40,22 +41,35 @@ export const inspectSimulator = Effect.fn("SimulatorCleanup.inspect")(function* 
     ["-x", "launchd_sim|xcodebuild|Xcode|Simulator|simctl|xctest|debugserver|lldb|maestro"],
     { timeoutMs: 3000 },
   );
+  if (ids.code === 1 && !ids.stdout.trim() && !ids.stderr.trim())
+    return { bootId: null, busy: false };
   if (ids.code !== 0 || !/^\d+(\s+\d+)*$/.test(ids.stdout.trim())) return null;
   const processes = yield* ready.run(
-    "/bin/ps",
-    ["-ww", "-p", ids.stdout.trim().split(/\s+/).join(","), "-o", "pid=,ppid=,lstart=,args="],
+    "/usr/bin/env",
+    [
+      "LC_ALL=C",
+      "/bin/ps",
+      "-ww",
+      "-p",
+      ids.stdout.trim().split(/\s+/).join(","),
+      "-o",
+      "pid=,ppid=,lstart=,args=",
+    ],
     { timeoutMs: 3000 },
   );
   if (processes.code !== 0) return null;
-  let bootId: string | undefined;
+  const targetId = deviceId.toUpperCase();
+  let bootId: string | null = null;
   let busy = false;
   for (const line of processes.stdout.trim().split("\n")) {
     const match = /^\s*(\d+)\s+(\d+)\s+(\S+\s+\S+\s+\d+\s+[\d:]+\s+\d+)\s+(.+)$/.exec(line);
     if (!match) return null;
     const [, pid, parent, start, command] = match;
     if (!command) return null;
-    if (command.startsWith("launchd_sim ")) {
-      if (command.endsWith("/" + deviceId + "/data/var/run/launchd_bootstrap.plist")) {
+    if (/(?:^|\/)launchd_sim\s/.test(command)) {
+      if (
+        command.toUpperCase().endsWith("/" + targetId + "/DATA/VAR/RUN/LAUNCHD_BOOTSTRAP.PLIST")
+      ) {
         if (bootId) return null;
         bootId = pid + "-" + start;
       }
@@ -67,20 +81,29 @@ export const inspectSimulator = Effect.fn("SimulatorCleanup.inspect")(function* 
       command.includes("AgentDeviceRunnerUITests/RunnerTests/testCommand")
     )
       continue;
+    if (
+      /^(?:.*\/Contents\/MacOS\/)?Xcode(?:\s|$)/.test(command) ||
+      /(?:^|\/)simctl list(?:\s|$)/.test(command)
+    )
+      continue;
     const simctl = /(?:^|\/)simctl \S+ ([a-f\d-]{36})(?:\s|$)/i.exec(command);
-    const destinations = [...command.matchAll(/ -destination (?!-)(.*?)(?= -|$)/g)];
-    if (simctl?.[1] && simctl[1].toUpperCase() !== deviceId.toUpperCase()) continue;
+    const destinations = [...command.matchAll(/ -destination[ =](?!-)(.*?)(?= -|$)/gi)];
+    if (simctl?.[1] && simctl[1].toUpperCase() !== targetId) continue;
     if (
       destinations.length &&
       destinations.every(([arg]) => {
         const target = /\bid=([a-f\d-]{36})\b/i.exec(arg)?.[1];
-        return target && target.toUpperCase() !== deviceId.toUpperCase();
+        return target
+          ? target.toUpperCase() !== targetId
+          : /\bplatform=(?:macOS|iOS|tvOS|watchOS|visionOS|tvOS Simulator|watchOS Simulator|visionOS Simulator)\s*(?:,|$)/i.test(
+              arg,
+            );
       })
     )
       continue;
     busy = true;
   }
-  return bootId ? { bootId, busy } : null;
+  return { bootId, busy };
 });
 
 export function cleanupHost(
@@ -105,7 +128,10 @@ export function cleanupHost(
           !thread.runningSubagentCount &&
           !backgroundWorkHoldsCompletion(
             (thread.pendingBackgroundTasks ?? []).filter((task) => !isPullRequestWatchTask(task)),
-          )
+          ) &&
+          (yield* projections.getThreadRecords(id, ["runs"], {
+            runStatuses: ["queued", "preparing", "starting", "running", "waiting"],
+          })).runs.length === 0
         );
       },
       Effect.orElseSucceed(() => false),
@@ -129,21 +155,30 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
   publish: (rows: ReadonlyArray<Row>) => Effect.Effect<void>;
   current: Effect.Effect<DeviceReadiness | null>;
   opening: (id: string) => boolean;
-  lock: Semaphore.Semaphore;
+  retire: (sessions: ReadonlyArray<DeviceSession>) => Effect.Effect<void>;
+  agentClaim: (name: string) => boolean;
   sessionName: (session: DeviceSession) => Effect.Effect<string>;
-  shutdown: (
-    ready: DeviceReadiness,
-    deviceId: string,
-    sessions: ReadonlyArray<DeviceSession>,
-  ) => Effect.Effect<void, DeviceError>;
+  shutdown: (ready: DeviceReadiness, deviceId: string) => Effect.Effect<void, DeviceError>;
 }) {
   const { host } = options;
   const rows = new Map<string, Row>();
   const viewers = new Map<string, number>();
+  const peers = new Map<string, Set<string>>();
+  const reconnectUntil = new Map<string, number>();
+  const stopping = new Map<string, Deferred.Deferred<void>>();
+  const releasedOwners = new Map<string, Set<ThreadId>>();
   const sweeping = yield* Semaphore.make(1);
   const update = (id: string, row?: Row) =>
     Effect.suspend(() => {
       const prior = rows.get(id);
+      if (prior?.bootId !== row?.bootId) {
+        peers.delete(id);
+        reconnectUntil.delete(id);
+        releasedOwners.delete(id);
+      }
+      // Identity invalidates an in-flight check even when a short visit leaves no visible change.
+      if (row) rows.set(id, row);
+      else rows.delete(id);
       if (
         prior?.bootId === row?.bootId &&
         prior?.keepRunning === row?.keepRunning &&
@@ -151,28 +186,48 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
         prior?.stopAt === row?.stopAt
       )
         return Effect.void;
-      if (row) rows.set(id, row);
-      else rows.delete(id);
       return options.publish([...rows.values()]);
     });
-  const reset = (id: string) =>
+  const reset = (deviceId: string) =>
     Effect.suspend(() => {
+      const id = deviceId.toUpperCase();
       const row = rows.get(id);
       return row ? update(id, { ...row, idleSince: null, stopAt: null }) : Effect.void;
     });
-  const view = (deviceId: string) =>
-    Effect.acquireRelease(
+  const view = (id: string) => {
+    const deviceId = id.toUpperCase();
+    return Effect.acquireRelease(
       Effect.gen(function* () {
         viewers.set(deviceId, (viewers.get(deviceId) ?? 0) + 1);
         yield* reset(deviceId);
       }),
       () =>
-        Effect.sync(() => {
+        Effect.gen(function* () {
+          const now = yield* Clock.currentTimeMillis;
           const remaining = (viewers.get(deviceId) ?? 1) - 1;
           if (remaining) viewers.set(deviceId, remaining);
-          else viewers.delete(deviceId);
+          else {
+            viewers.delete(deviceId);
+            // Bridge panel open → first frame and socket replacement, even at critical pressure.
+            if (rows.has(deviceId)) reconnectUntil.set(deviceId, now + 5000);
+          }
         }),
     );
+  };
+  const peer = (deviceId: string, session: string | null, open: boolean) =>
+    Effect.suspend(() => {
+      const id = deviceId.toUpperCase();
+      if (!rows.has(id)) return Effect.void;
+      if (open) {
+        const active = peers.get(id) ?? new Set<string>();
+        // An offer without a usable close key protects the rest of this boot.
+        active.add(session ?? "");
+        peers.set(id, active);
+        return reset(id);
+      }
+      if (session) peers.get(id)?.delete(session);
+      return Effect.void;
+    });
 
   // The hub treats "already booted" as success. Only a successful, non-idempotent
   // simctl boot gives this process authority over the resulting boot.
@@ -193,8 +248,8 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
     });
     if (result.code !== 0) return false;
     const info = yield* host.inspect(ready, device.id);
-    if (info)
-      yield* update(device.id, {
+    if (info?.bootId)
+      yield* update(device.id.toUpperCase(), {
         deviceId: device.id,
         name: device.name,
         bootId: info.bootId,
@@ -206,108 +261,129 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
     return true;
   });
 
-  const idle = Effect.fn("SimulatorCleanup.idle")(function* (row: Row, ready: DeviceReadiness) {
-    const id = row.deviceId;
-    if (
-      !host ||
-      !ready.listAgentSessions ||
-      !ready.releaseAgentSession ||
-      viewers.has(id) ||
-      options.opening(id)
-    )
-      return null;
-    const sessions = (yield* options.state).sessions.filter(
-      (s) => s.hostId === LOCAL_DEVICE_HOST_ID && s.deviceId === id,
-    );
-    const names = new Set(yield* Effect.forEach(sessions, options.sessionName));
-    const daemon = yield* ready.listAgentSessions;
-    if (daemon.some((s) => !s.deviceId || (s.deviceId === id && !names.has(s.name)))) return null;
-    const info = yield* host.inspect(ready, id);
-    if (!info || info.bootId !== row.bootId) {
-      if (rows.get(id) === row) yield* update(id);
-      return null;
-    }
-    if (info.busy) return null;
-    for (const session of sessions)
-      if (!(yield* host.threadIdle(session.threadId, row.idleSince))) return null;
-    if (viewers.has(id) || options.opening(id) || rows.get(id) !== row) return null;
-    return sessions;
-  });
-
   const deadline = (minutes: number, level: number | null, since: number) =>
     since + (level === 4 ? 0 : level === 2 ? 5 : minutes) * 60_000;
 
   const check = Effect.fn("SimulatorCleanup.check")(
-    function* (row: Row, manual = false) {
-      const id = row.deviceId;
-      if (!host || rows.get(id) !== row) return;
-      const ready = yield* options.current;
-      if (!ready) return yield* reset(id);
-      const sessions = yield* idle(row, ready);
-      if (!sessions || row.keepRunning) return yield* reset(id);
-      const settings = yield* options.settings;
-      if (!settings.enableDeviceSupport || !settings.enableAgentDeviceAccess)
-        return yield* update(id);
-      const minutes = settings.simulatorIdleMinutes;
-      const level = minutes && settings.simulatorMemoryPressure ? yield* host.pressure : null;
-      const now = yield* Clock.currentTimeMillis;
-      const idleSince = row.idleSince ?? now;
-      const stopAt = minutes === null ? null : deadline(minutes, level, idleSince);
-      if (rows.get(id) !== row || viewers.has(id) || options.opening(id)) return;
-      if (!manual && (stopAt === null || now < stopAt))
-        return yield* update(id, { ...row, idleSince, stopAt });
-      yield* options.lock.withPermit(
-        Effect.gen(function* () {
-          if (rows.get(id) !== row) return;
-          const current = yield* options.current;
-          if (!current?.releaseAgentSession) return yield* reset(id);
-          const latest = yield* idle(row, current);
-          if (
-            !latest ||
-            latest.length !== sessions.length ||
-            latest.some((s) => !sessions.includes(s))
+    function* (row: Row, manual: boolean) {
+      const id = row.deviceId.toUpperCase();
+      const unchanged = () => rows.get(id) === row && !viewers.has(id) && !options.opening(id);
+      if (!host || !unchanged()) return;
+      const since = row.idleSince ?? (yield* Clock.currentTimeMillis);
+      const localSessions = (state: DeviceServiceState) =>
+        state.sessions.filter(
+          (s) => s.hostId === LOCAL_DEVICE_HOST_ID && s.deviceId.toUpperCase() === id,
+        );
+      const sessions = localSessions(yield* options.state);
+      const names = yield* Effect.forEach(sessions, options.sessionName);
+      const claims = sessions.flatMap((session, i) => {
+        const name = names[i]!;
+        return options.agentClaim(name) ? [{ session, name }] : [];
+      });
+      const owners = new Set(releasedOwners.get(id));
+      for (const session of sessions) owners.add(session.threadId);
+      const released: DeviceSession[] = [];
+
+      // Re-read pressure before the slow safety probes, including after every daemon close.
+      const validate = Effect.gen(function* () {
+        if (!unchanged()) return null;
+        const settings = yield* options.settings;
+        const minutes = settings.simulatorIdleMinutes;
+        const level =
+          !manual && minutes && settings.simulatorMemoryPressure ? yield* host.pressure : null;
+        const ready = yield* options.current;
+        if (!ready?.listAgentSessions || !ready.releaseAgentSession || !unchanged()) return null;
+        const daemon = yield* ready.listAgentSessions;
+        const info = yield* host.inspect(ready, row.deviceId);
+        if (!info) return null;
+        if (info.bootId !== row.bootId) {
+          if (rows.get(id) === row) yield* update(id);
+          return null;
+        }
+        if (row.keepRunning || peers.get(id)?.size || info.busy) return null;
+        if ((reconnectUntil.get(id) ?? 0) > (yield* Clock.currentTimeMillis)) return null;
+        const allowed = claims.slice(released.length);
+        if (
+          daemon.some(
+            (s) =>
+              !s.deviceId ||
+              (s.deviceId.toUpperCase() === id && !allowed.some((claim) => claim.name === s.name)),
           )
-            return yield* reset(id);
-          const stillDue = Effect.gen(function* () {
-            const fresh = yield* options.settings;
-            if (!fresh.enableDeviceSupport || !fresh.enableAgentDeviceAccess) return false;
-            if (!manual) {
-              if (!fresh.simulatorIdleMinutes) return false;
-              const pressure = fresh.simulatorMemoryPressure ? yield* host.pressure : null;
+        )
+          return null;
+        for (const owner of owners) if (!(yield* host.threadIdle(owner, since))) return null;
+        const current = localSessions(yield* options.state);
+        const fresh = yield* options.settings;
+        if (
+          !unchanged() ||
+          current.length !== sessions.length ||
+          current.some((s) => !sessions.includes(s)) ||
+          !fresh.enableDeviceSupport ||
+          !fresh.enableAgentDeviceAccess ||
+          fresh.simulatorIdleMinutes !== minutes ||
+          fresh.simulatorMemoryPressure !== settings.simulatorMemoryPressure
+        )
+          return null;
+        const stopAt = minutes === null ? null : deadline(minutes, level, since);
+        return { ready, release: ready.releaseAgentSession, stopAt };
+      });
+
+      const initial = yield* validate;
+      if (!initial) return yield* reset(id);
+      if (
+        !manual &&
+        (initial.stopAt === null || (yield* Clock.currentTimeMillis) < initial.stopAt)
+      ) {
+        if (unchanged()) yield* update(id, { ...row, idleSince: since, stopAt: initial.stopAt });
+        return;
+      }
+      const done = yield* Deferred.make<void>();
+      if (!unchanged()) return;
+      let stopped = false;
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => stopping.set(id, done)),
+        () =>
+          Effect.gen(function* () {
+            for (;;) {
+              const valid = yield* validate;
               if (
-                (yield* Clock.currentTimeMillis) <
-                deadline(fresh.simulatorIdleMinutes, pressure, idleSince)
+                !valid ||
+                valid.ready.agentDaemonPid !== initial.ready.agentDaemonPid ||
+                (!manual &&
+                  (valid.stopAt === null || (yield* Clock.currentTimeMillis) < valid.stopAt)) ||
+                !unchanged()
               )
-                return false;
+                return yield* reset(id);
+              const next = claims[released.length];
+              if (!next) {
+                yield* options.shutdown(valid.ready, row.deviceId).pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      stopped = true;
+                    }),
+                  ),
+                  Effect.uninterruptible,
+                );
+                return;
+              }
+              yield* valid.release(next.name, row.deviceId).pipe(
+                Effect.tap(() => Effect.sync(() => released.push(next.session))),
+                Effect.uninterruptible,
+              );
             }
-            return rows.get(id) === row && !viewers.has(id) && !options.opening(id);
-          });
-          if (!(yield* stillDue)) return;
-          for (const session of latest) {
-            const name = yield* options.sessionName(session);
-            if (
-              rows.get(id) !== row ||
-              viewers.has(id) ||
-              options.opening(id) ||
-              !(yield* host.threadIdle(session.threadId, row.idleSince))
-            )
-              return yield* reset(id);
-            yield* current.releaseAgentSession(name, id);
-          }
-          // A session release can take seconds. Revalidate the boot and every user after it.
-          const final = yield* idle(row, current);
-          if (
-            !final ||
-            final.length !== latest.length ||
-            final.some((s) => !latest.includes(s)) ||
-            !(yield* stillDue)
-          )
-            return yield* reset(id);
-          yield* options.shutdown(current, id, latest);
-        }),
+          }),
+        () =>
+          Effect.gen(function* () {
+            // A cancelled shutdown cannot restore released claims. Still protect a resumed owner.
+            if (released.length && rows.get(id)?.bootId === row.bootId)
+              releasedOwners.set(id, owners);
+            if (stopped || released.length) yield* options.retire(stopped ? sessions : released);
+            stopping.delete(id);
+            yield* Deferred.succeed(done, undefined);
+          }),
       );
     },
-    (effect, row) => effect.pipe(Effect.tapError(() => reset(row.deviceId))),
+    (effect, row, _manual) => effect.pipe(Effect.tapError(() => reset(row.deviceId))),
   );
 
   const sweep = sweeping.withPermit(
@@ -315,7 +391,7 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
       Effect.forEach(
         [...rows.values()],
         (row) =>
-          check(row).pipe(
+          check(row, false).pipe(
             Effect.catch(() =>
               Effect.logWarning("Could not check idle simulator", { deviceId: row.deviceId }),
             ),
@@ -325,30 +401,37 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
     ),
   );
   const control = Effect.fn("SimulatorCleanup.control")(function* (input: SimulatorCleanupInput) {
-    const row = rows.get(input.deviceId);
+    const id = input.deviceId.toUpperCase();
+    const row = rows.get(id);
     if (!row || row.bootId !== input.bootId) return;
     if (input.action === "stopIdle") {
       if (!row.keepRunning && row.idleSince !== null && row.idleSince === input.idleSince)
-        yield* check(row, true);
+        yield* sweeping.withPermit(check(row, true));
       return;
     }
-    yield* update(row.deviceId, {
-      ...row,
-      keepRunning: input.action === "keep",
-      idleSince: null,
-      stopAt: null,
-    });
+    const next = { ...row, keepRunning: input.action === "keep", idleSince: null, stopAt: null };
+    yield* update(id, next);
+    if (input.action === "allow") yield* sweeping.withPermit(check(next, false));
   });
   return {
     boot,
+    peer,
+    beforeOpen: Effect.fn("SimulatorCleanup.beforeOpen")(function* (id: string) {
+      yield* reset(id);
+      const pending = stopping.get(id.toUpperCase());
+      if (pending) yield* Deferred.await(pending);
+    }),
     view,
     reset,
     control,
     sweep,
-    forget: (id: string) => update(id),
+    forget: (id: string) => update(id.toUpperCase()),
     clear: () =>
       Effect.suspend(() => {
         rows.clear();
+        releasedOwners.clear();
+        peers.clear();
+        reconnectUntil.clear();
         return options.publish([]);
       }),
   };

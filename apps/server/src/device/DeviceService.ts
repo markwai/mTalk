@@ -268,6 +268,11 @@ export class DeviceService extends Context.Service<
     ) => Effect.Effect<DeviceSession, DeviceError>;
     readonly close: (input: DeviceCloseInput) => Effect.Effect<void, DeviceError>;
     readonly simulatorCleanup: (input: SimulatorCleanupInput) => Effect.Effect<void, DeviceError>;
+    readonly simulatorPeer: (
+      deviceId: string,
+      session: string | null,
+      open: boolean,
+    ) => Effect.Effect<void>;
     readonly viewSimulator: (deviceId: string) => Effect.Effect<void, never, Scope.Scope>;
     readonly shutdown: (input: DeviceShutdownInput) => Effect.Effect<void, DeviceError>;
     readonly detail: (input: DeviceDetailInput) => Effect.Effect<DeviceDetail, DeviceError>;
@@ -481,7 +486,19 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     Effect.scoped(
       Effect.gen(function* () {
         const hold = yield* holdInFlightAgentOpen(input);
-        return yield* effect(hold.setTarget);
+        if (cleanup && input.deviceId && (!input.hostId || input.hostId === LOCAL_DEVICE_HOST_ID))
+          yield* simulator.reset(input.deviceId);
+        return yield* effect((target) =>
+          hold
+            .setTarget(target)
+            .pipe(
+              Effect.andThen(
+                cleanup && target.hostId === LOCAL_DEVICE_HOST_ID
+                  ? simulator.reset(target.deviceId)
+                  : Effect.void,
+              ),
+            ),
+        );
       }),
     );
   /** Launchers on a session the host leases to every thread; the host ends it, not a retiring thread. */
@@ -1067,7 +1084,6 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
     );
   const simulator = yield* makeSimulatorCleanup({
     host: cleanup,
-    lock: lifecycleLock,
     current: currentReadiness(LOCAL_DEVICE_HOST_ID),
     settings: settings.getSettings.pipe(
       Effect.mapError(
@@ -1086,12 +1102,20 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       [...inFlightAgentClaims.values()].some(
         (entry) =>
           (entry.hostId === undefined || entry.hostId === LOCAL_DEVICE_HOST_ID) &&
-          (entry.deviceId === undefined || entry.deviceId === id),
+          (entry.deviceId === undefined || entry.deviceId.toUpperCase() === id),
       ),
     sessionName,
-    shutdown: Effect.fn("DeviceService.stopIdle")(function* (ready, id, sessions) {
-      yield* shutdownDevice(ready, id, "ios");
-      yield* releaseLaunchers(sessions);
+    agentClaim: (name) => activeAgentTargets.has(name) || boundLaunchers.has(name),
+    shutdown: (ready, id) => shutdownDevice(ready, id, "ios"),
+    retire: Effect.fn("DeviceService.retireIdle")(function* (sessions) {
+      // The daemon already closed these sessions. Prune their files without sending another close.
+      yield* launcherLock.withPermit(
+        Effect.forEach(
+          sessions,
+          (session) => sessionName(session).pipe(Effect.map((name) => boundLaunchers.delete(name))),
+          { discard: true },
+        ),
+      );
       yield* publish((state) => ({
         ...state,
         sessions: state.sessions.filter((session) => !sessions.includes(session)),
@@ -1108,14 +1132,11 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
             context?.agentClaim
               ? holdInFlightAgentOpen({ threadId: input.threadId, hostId: host.id, deviceId })
               : Effect.void;
+          yield* protect(input.deviceId);
           if (cleanup && host.id === LOCAL_DEVICE_HOST_ID && input.platform === "ios") {
-            yield* holdInFlightAgentOpen({
-              threadId: input.threadId,
-              hostId: host.id,
-              deviceId: input.deviceId,
-            });
-            yield* simulator.reset(input.deviceId);
-          } else yield* protect(input.deviceId);
+            if (!context?.agentClaim) yield* simulator.view(input.deviceId);
+            yield* simulator.beforeOpen(input.deviceId);
+          }
           yield* ensurePlatform(host, input.platform);
           const ready = yield* readiness(host.id);
           let state = yield* refresh(ready);
@@ -1907,6 +1928,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       shutdown,
       simulatorCleanup: simulator.control,
       viewSimulator: simulator.view,
+      simulatorPeer: simulator.peer,
       detail,
       action,
       screenshot,
@@ -2131,6 +2153,18 @@ const makeService = Effect.fn("DeviceService.make")(function* (cleanup?: Cleanup
     cleanup,
   );
   if (cleanup) {
+    const changes = yield* settings.subscribeChanges;
+    let previous = yield* settings.getSettings;
+    yield* changes.pipe(
+      Stream.runForEach((value) => {
+        const changed =
+          previous.simulatorIdleMinutes !== value.simulatorIdleMinutes ||
+          previous.simulatorMemoryPressure !== value.simulatorMemoryPressure;
+        previous = value;
+        return changed ? service.sweepSimulators : Effect.void;
+      }),
+      Effect.forkIn(scope),
+    );
     yield* service.sweepSimulators.pipe(
       Effect.delay("15 seconds"),
       Effect.forever,

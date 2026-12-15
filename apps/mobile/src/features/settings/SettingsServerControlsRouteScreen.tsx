@@ -725,20 +725,24 @@ function SimulatorSettings({
   const state = useEnvironmentQuery(deviceEnvironment.state({ environmentId, input: {} }));
   const control = useAtomCommand(deviceEnvironment.simulatorCleanup);
   const operate = useAtomValue(deviceEnvironment.simulatorCleanup.permissionAtom(environmentId));
-  const ui = simulatorControls(mac, state.data, useMessages());
   const minutes = settings.simulatorIdleMinutes;
+  const ui = simulatorControls(mac, state.data, useMessages(), minutes);
   const disabled = !operate || disabledFor("simulatorIdleMinutes");
   return (
-    <SettingsSection title={gt`Auto-stop idle simulators`} footer={ui.description}>
-      <SettingsRow
+    <SettingsSection title={mac}>
+      <SettingsSwitchRow
         icon="timer"
         label={gt`Auto-stop idle simulators`}
-        value={minutes === null ? gt`Off` : gt`On`}
+        subtitle={ui.description}
+        value={minutes !== null}
         disabled={disabled}
-        onPress={() => write({ simulatorIdleMinutes: minutes === null ? 30 : null })}
+        onValueChange={(enabled) => write({ simulatorIdleMinutes: enabled ? 30 : null })}
       />
       {minutes !== null ? (
         <>
+          <Text textRole="footnote" className="px-4 pb-2 pt-3 text-foreground-muted">
+            {ui.timeout}
+          </Text>
           {ui.intervals.map((item) => (
             <SettingsChoiceRow
               key={item.minutes}
@@ -749,36 +753,40 @@ function SimulatorSettings({
               onPress={() => write({ simulatorIdleMinutes: item.minutes })}
             />
           ))}
-          <SettingsRow
-            icon="bolt.circle"
-            label={ui.pressure}
-            valuePosition="below"
-            value={`${settings.simulatorMemoryPressure ? gt`On` : gt`Off`} · ${ui.pressureHelp}`}
-            disabled={!operate || disabledFor("simulatorMemoryPressure")}
-            onPress={() => write({ simulatorMemoryPressure: !settings.simulatorMemoryPressure })}
-          />
+          <View className="border-t border-border-subtle">
+            <SettingsSwitchRow
+              icon="bolt.circle"
+              label={ui.pressure}
+              subtitle={ui.pressureHelp}
+              value={settings.simulatorMemoryPressure}
+              disabled={!operate || disabledFor("simulatorMemoryPressure")}
+              onValueChange={(value) => write({ simulatorMemoryPressure: value })}
+            />
+          </View>
         </>
       ) : null}
       {ui.devices.map((device) => (
         <View key={device.deviceId} className="border-t border-border-subtle">
-          <SettingsRow
+          <SettingsSwitchRow
             icon="iphone"
             label={device.name}
-            valuePosition="below"
-            value={`${device.status} · ${device.toggle}`}
+            subtitle={device.hold.action === "allow" ? ui.keep : `${ui.keep} · ${device.status}`}
+            value={device.hold.action === "allow"}
             disabled={!operate}
-            onPress={() => void control({ environmentId, input: device.hold })}
+            onValueChange={() => void control({ environmentId, input: device.hold })}
           />
           {device.stop ? (
-            <SettingsRow
-              icon="xmark.circle"
-              label={ui.stop}
-              value={device.name}
-              disabled={!operate}
-              onPress={() => {
-                if (device.stop) void control({ environmentId, input: device.stop });
-              }}
-            />
+            <View className="px-4 pb-3">
+              <Button
+                label={ui.stop}
+                accessibilityLabel={`${ui.stop} · ${device.name}`}
+                fullWidth
+                disabled={!operate}
+                onPress={() => {
+                  if (device.stop) void control({ environmentId, input: device.stop });
+                }}
+              />
+            </View>
           ) : null}
         </View>
       ))}

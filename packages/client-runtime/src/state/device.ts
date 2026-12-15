@@ -108,7 +108,12 @@ export function createDeviceEnvironmentAtoms<R, E>(
   };
 }
 
-export function simulatorControls(mac: string, state: DeviceServiceState | null, m: M) {
+export function simulatorControls(
+  mac: string,
+  state: DeviceServiceState | null,
+  m: M,
+  minutes: number | null,
+) {
   return {
     description: m(
       msg`Only iOS simulators started by agents on ${{ mac }}. Shutting down preserves installed apps and data.`,
@@ -123,6 +128,7 @@ export function simulatorControls(mac: string, state: DeviceServiceState | null,
       msg("Stop after 5 idle minutes when memory is low, or as soon as idle when it’s critical."),
     ),
     stop: m(msg("Stop idle")),
+    keep: m(msg("Keep running")),
     devices: (state?.simulatorCleanup ?? []).map(
       ({ deviceId, bootId, name, idleSince, stopAt, keepRunning }) => ({
         deviceId,
@@ -131,7 +137,7 @@ export function simulatorControls(mac: string, state: DeviceServiceState | null,
           ? m(msg("Kept running"))
           : idleSince === null
             ? m(msg("In use"))
-            : stopAt === null
+            : stopAt === null || minutes === null
               ? m(msg("Idle"))
               : m(
                   msg`Stops at ${{ time: new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(stopAt) }}`,

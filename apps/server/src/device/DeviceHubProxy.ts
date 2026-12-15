@@ -6,9 +6,11 @@ import {
   AuthOrchestrationOperateScope,
   LOCAL_DEVICE_HOST_ID,
 } from "@t3tools/contracts";
+import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import {
   HttpClient,
@@ -140,11 +142,18 @@ const pumpFrames =
     }
   });
 
+const decodePeer = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ sessionId: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(128)) }),
+  ),
+);
+
 const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
   request: HttpServerRequest.HttpServerRequest,
   upstreamUrl: string,
   invalidated: Effect.Effect<void>,
   extraHeaders: Readonly<Record<string, string>> = {},
+  signalBody?: string,
 ) {
   const httpClient = HttpClient.withScope(yield* HttpClient.HttpClient);
   const method = request.method;
@@ -156,13 +165,15 @@ const proxyHttp = Effect.fn("DeviceHubProxy.proxyHttp")(function* (
       ...forwardHeaders(request, new URL(upstreamUrl).origin),
       ...extraHeaders,
     }),
-    method === "GET" || method === "HEAD"
-      ? (self) => self
-      : // A bare stream body is sent as octet-stream; serve-sim refuses WebRTC
-        // offers that are not application/json.
-        HttpClientRequest.bodyStream(request.stream, {
-          contentType: request.headers["content-type"],
-        }),
+    signalBody !== undefined
+      ? HttpClientRequest.bodyText(signalBody, request.headers["content-type"])
+      : method === "GET" || method === "HEAD"
+        ? (self) => self
+        : // A bare stream body is sent as octet-stream; serve-sim refuses WebRTC
+          // offers that are not application/json.
+          HttpClientRequest.bodyStream(request.stream, {
+            contentType: request.headers["content-type"],
+          }),
   );
   const response = yield* httpClient.execute(upstreamRequest);
   const headers: Record<string, string> = {};
@@ -238,15 +249,6 @@ const handler = Effect.gen(function* () {
   upstreamSearch.delete("hostId");
   const search = upstreamSearch.size > 0 ? `?${upstreamSearch.toString()}` : "";
   const screenshotDevice = upstreamSearch.get("device");
-  if (ready.hostId === LOCAL_DEVICE_HOST_ID) {
-    const viewing =
-      hubPath === "/vendor/serve-sim/helper/ws"
-        ? screenshotDevice
-        : /^\/vendor\/serve-sim\/helper\/([^/]+)\/(?:panel\/[13]\/)?stream\.(?:avcc|mjpeg)$/.exec(
-            hubPath,
-          )?.[1];
-    if (viewing) yield* devices.viewSimulator(viewing);
-  }
   if (
     screenshotDevice &&
     ["/vendor/serve-sim/api/screenshot", "/vendor/serve-emu/api/screenshot"].includes(hubPath)
@@ -266,6 +268,33 @@ const handler = Effect.gen(function* () {
   const upstreamHeaders =
     routed?.headers ??
     (ready.hub.token === undefined ? undefined : { authorization: `Bearer ${ready.hub.token}` });
+  if (ready.hostId === LOCAL_DEVICE_HOST_ID) {
+    const signal =
+      request.method === "POST"
+        ? /^\/vendor\/serve-sim\/helper\/([^/]+)\/webrtc\/(offer|close)$/.exec(hubPath)
+        : null;
+    const viewing =
+      hubPath === "/vendor/serve-sim/helper/ws"
+        ? screenshotDevice
+        : (signal?.[1] ??
+          /^\/vendor\/serve-sim\/helper\/([^/]+)\/(?:panel\/[13]\/)?stream\.(?:avcc|mjpeg)$/.exec(
+            hubPath,
+          )?.[1]);
+    if (viewing) {
+      yield* devices.viewSimulator(viewing);
+      if (signal) {
+        // The peer's media bypasses HTTP. Only a successful matching close ends its protection.
+        const body = yield* request.text.pipe(
+          Effect.provideService(HttpServerRequest.MaxBodySize, ByteSize.bytes(256 * 1024)),
+        );
+        const session = Option.getOrUndefined(decodePeer(body))?.sessionId ?? null;
+        const response = yield* proxyHttp(request, upstreamUrl, invalidated, upstreamHeaders, body);
+        if (response.status >= 200 && response.status < 300)
+          yield* devices.simulatorPeer(viewing, session, signal[2] === "offer");
+        return response;
+      }
+    }
+  }
   if (upgrade) {
     return yield* Effect.raceFirst(
       proxyWebSocket(

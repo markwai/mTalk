@@ -65,6 +65,10 @@ vi.mock("../../state/session", () => ({
         .filter((environmentId) => !mocks.readOnly.has(environmentId)),
     ),
 }));
+vi.mock("../../state/device", () => ({
+  deviceEnvironment: { state: () => ({}), simulatorCleanup: { permissionAtom: () => true } },
+}));
+vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
 vi.mock("../../state/server", () => ({ serverEnvironment: { updateSettings: {} } }));
 vi.mock("../../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));
 vi.mock("../../state/use-atom-command", () => ({
@@ -169,6 +173,7 @@ vi.mock("./settings-environment-filter", () => ({
 
 import { filterMobileScopedFleetWrites } from "../../mtalk/settings/fleetSettingsStore";
 import {
+  SettingsEnvironmentMaintenanceRouteScreen,
   SettingsThreadsRouteScreen,
   SettingsWorktreesRouteScreen,
 } from "./SettingsServerControlsRouteScreen";
@@ -185,7 +190,11 @@ function environment(environmentId: string, label: string) {
         sidebarAutoSettleOnMerge: false,
       },
       environment: {
-        capabilities: { projectSettingsOverrides: true, threadAutoSettlement: true },
+        capabilities: {
+          projectSettingsOverrides: true,
+          threadAutoSettlement: true,
+          simulatorCleanup: true,
+        },
       },
     },
   };
@@ -211,6 +220,28 @@ afterEach(() => {
 });
 
 describe("SettingsServerControlsRouteScreen", () => {
+  it("opts into simulator cleanup for a single supported Mac only", async () => {
+    const mac = environment("mac", "Mac");
+    mocks.targets = [mac, environment("other", "Other")];
+    const findCleanup = () =>
+      [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
+        (button) => button.textContent === "Auto-stop idle simulators",
+      );
+    act(() => root.render(<SettingsEnvironmentMaintenanceRouteScreen />));
+    expect(findCleanup()).toBeUndefined();
+    mocks.targets = [mac];
+    act(() => root.render(<SettingsEnvironmentMaintenanceRouteScreen key="single" />));
+    expect(findCleanup()?.getAttribute("aria-checked")).toBe("false");
+    await act(async () => findCleanup()?.click());
+    expect(mocks.updateSettings).toHaveBeenCalledWith({
+      environmentId: "mac",
+      input: { patch: { simulatorIdleMinutes: 30 } },
+    });
+    mac.serverConfig.environment.capabilities.simulatorCleanup = false;
+    act(() => root.render(<SettingsEnvironmentMaintenanceRouteScreen key="old" />));
+    expect(findCleanup()).toBeUndefined();
+  });
+
   it("sends a draft saved during a pending write once that write settles", async () => {
     const pending = Promise.withResolvers<AsyncResult.Success<void>>();
     mocks.updateSettings.mockReturnValueOnce(pending.promise);

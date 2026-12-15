@@ -892,10 +892,13 @@ function DeviceIntegrationSettings() {
         connectedEnvironments.some(
           (env) => env.serverConfig?.environment.capabilities.simulatorCleanup,
         ) ? (
-          environments.length === 1 && selected && environmentId ? (
+          environments.length === 1 &&
+          selected?.serverConfig?.environment.capabilities.simulatorCleanup &&
+          environmentId ? (
             <SimulatorSettings environmentId={environmentId} mac={selected.label} />
           ) : (
             <SettingsRow
+              id="simulator-cleanup"
               title={gt`Auto-stop idle simulators`}
               description={gt`Select one Mac to manage simulator cleanup.`}
             />
@@ -918,7 +921,7 @@ function SimulatorSettings({ environmentId, mac }: { environmentId: EnvironmentI
   const control = useAtomCommand(deviceEnvironment.simulatorCleanup);
   const operate = useAtomValue(deviceEnvironment.simulatorCleanup.permissionAtom(environmentId));
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope) && operate;
-  const ui = simulatorControls(mac, state, useMessages());
+  const ui = simulatorControls(mac, state, useMessages(), minutes);
   const setting = searchableSetting("simulator-cleanup");
   return (
     <>

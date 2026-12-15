@@ -29,6 +29,9 @@ const fixture = (
   invalidated?: Promise<void>,
 ) => {
   let finalized = 0;
+  const viewing = new Set<string>();
+  const visits: string[] = [];
+  const peers = new Set<string>();
   const requests: string[] = [];
   const screenshots: Array<Parameters<DeviceService.DeviceService["Service"]["screenshot"]>[0]> =
     [];
@@ -72,6 +75,22 @@ const fixture = (
       ),
       Layer.provideMerge(
         Layer.mock(DeviceService.DeviceService)({
+          viewSimulator: (id) =>
+            Effect.acquireRelease(
+              Effect.sync(() => {
+                viewing.add(id);
+                visits.push(id);
+              }),
+              () =>
+                Effect.sync(() => {
+                  viewing.delete(id);
+                }),
+            ),
+          simulatorPeer: (id, key, open) =>
+            Effect.sync(() => {
+              if (open) peers.add(id + "/" + key);
+              else peers.delete(id + "/" + key);
+            }),
           currentReadiness: (hostId) =>
             Effect.succeed({
               hostId: hostId ?? LOCAL_DEVICE_HOST_ID,
@@ -118,7 +137,16 @@ const fixture = (
     { disableLogger: true },
   );
   disposers.push(dispose);
-  return { handler, requests, screenshots, headers, finalized: () => finalized };
+  return {
+    handler,
+    requests,
+    screenshots,
+    headers,
+    viewing,
+    visits,
+    peers,
+    finalized: () => finalized,
+  };
 };
 
 describe("device hub proxy", () => {
@@ -143,7 +171,7 @@ describe("device hub proxy", () => {
     const stream = new ReadableStream<Uint8Array>({
       start: (controller) => controller.enqueue(new Uint8Array([1])),
     });
-    const { handler, finalized } = fixture(
+    const { handler, finalized, viewing } = fixture(
       [AuthOrchestrationReadScope],
       false,
       undefined,
@@ -157,8 +185,10 @@ describe("device hub proxy", () => {
     expect(response.status).toBe(200);
     const reader = response.body!.getReader();
     expect(await reader.read()).toEqual({ done: false, value: new Uint8Array([1]) });
+    expect([...viewing]).toEqual(["device"]);
     invalidated.resolve();
     expect((await reader.read()).done).toBe(true);
+    expect(viewing.size).toBe(0);
     expect(finalized()).toBe(1);
   });
 
@@ -185,18 +215,29 @@ describe("device hub proxy", () => {
   });
 
   it("lets a viewer negotiate a WebRTC stream with read scope", async () => {
-    const { handler, requests, headers } = fixture([AuthOrchestrationReadScope]);
+    const { handler, requests, headers, peers, viewing } = fixture([AuthOrchestrationReadScope]);
     const offer = await handler(
       new Request("http://t3.test/api/device-hub/vendor/serve-sim/helper/udid-1/webrtc/offer", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: '{"type":"offer"}',
+        body: '{"type":"offer","sessionId":"viewer"}',
       }),
     );
     expect(offer.status).toBe(200);
     await offer.text();
     expect(requests).toEqual(["http://hub.test/vendor/serve-sim/helper/udid-1/webrtc/offer"]);
     expect(headers[0]?.["content-type"]).toBe("application/json");
+    expect(viewing.size).toBe(0);
+    expect([...peers]).toEqual(["udid-1/viewer"]);
+    const close = await handler(
+      new Request("http://t3.test/api/device-hub/vendor/serve-sim/helper/udid-1/webrtc/close", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: '{"sessionId":"viewer"}',
+      }),
+    );
+    await close.text();
+    expect(peers.size).toBe(0);
   });
 
   it("lets a viewer read Android stream capabilities and signal WebRTC with read scope", async () => {
@@ -226,7 +267,7 @@ describe("device hub proxy", () => {
   });
 
   it("sends requests a host routes itself to its upstream with its credentials", async () => {
-    const { handler, requests, headers } = fixture(
+    const { handler, requests, headers, visits } = fixture(
       [AuthOrchestrationReadScope],
       false,
       undefined,
@@ -255,6 +296,7 @@ describe("device hub proxy", () => {
       new Request("http://t3.test/api/device-hub/vendor/serve-sim/helper/udid-2/stream.mjpeg"),
     );
     expect(unrouted.status).toBe(404);
+    expect(visits).toEqual([]);
     expect(requests).toHaveLength(1);
   });
 
