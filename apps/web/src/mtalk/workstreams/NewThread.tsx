@@ -101,10 +101,14 @@ export function NewWorkstreamThread({
     >
       <DialogPopup>
         <DialogTitle>
-          <T>New thread in this workstream</T>
+          {workstream.name ? <T>New thread in this workstream</T> : <T>Draft review request</T>}
         </DialogTitle>
         <DialogDescription>
-          <T>The draft joins the workstream when you send its first message.</T>
+          {workstream.name ? (
+            <T>The draft joins the workstream when you send its first message.</T>
+          ) : (
+            <T>Only fills a draft. Nothing is sent or changed on the PR.</T>
+          )}
         </DialogDescription>
         <div className="py-4">
           {scratchMachine ? (

@@ -1,3 +1,6 @@
+import { mFallback } from "gt-i18n";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { organizerOptions } from "./workstreamEngine.ts";
 import { launchedWorkstream } from "@t3tools/shared/mtalk/workstreamChat";
 import { describe, it, expect } from "vite-plus/test";
 import * as Schema from "effect/Schema";
@@ -7,6 +10,7 @@ import {
   ExistingWorkstreamName,
   EnvironmentId,
   ThreadId,
+  ProviderInstanceId,
   WorkstreamActivity,
   WorkstreamSnapshot,
   WorkstreamThread,
@@ -280,6 +284,43 @@ describe("placement rules", () => {
     expect(placementDue(false, now, now - 120000)).toBe(false);
   });
 });
+it("defaults on and explains plan quota, estimates and unknown charges before choosing a model", () => {
+  expect(DEFAULT_CLIENT_SETTINGS.workstreamsEnabled).toBe(true);
+  const instanceId = ProviderInstanceId.make("codex");
+  const model = (name: string) => ({
+    selection: { instanceId, model: name },
+    provider: "Codex",
+    label: name,
+    economical: false,
+    reason: null,
+    unavailableUntil: null,
+  });
+  const plan = { ...model("small"), economical: true, reason: "quota" as const };
+  const view = organizerOptions(
+    {
+      accounts: [],
+      placements: [],
+      mode: "auto",
+      state: "paused",
+      model: plan.label,
+      selection: plan.selection,
+      unavailableUntil: null,
+      models: [plan, model("unknown"), { ...model("priced"), rates: { input: 2, output: 8 } }],
+    },
+    mFallback,
+  );
+  expect(view.selected).toBe("auto");
+  expect(view.summary).toContain("Uses plan quota");
+  expect(view.summary).toContain("Waiting for quota to reset");
+  expect(view.options.find((o) => o.label.startsWith("unknown"))?.label).toContain(
+    "may incur charges",
+  );
+  expect(view.options.find((o) => o.label.startsWith("priced"))?.label).toContain(
+    "$2 in / $8 out per million tokens",
+  );
+  expect(view.options.find((o) => o.id === "manual")?.value).toBe("manual");
+});
+
 describe("list and lanes", () => {
   it("keeps settled imports selectable without reopening and refuses stale destinations", () => {
     const member = thread("a", { automaticEligible: true });

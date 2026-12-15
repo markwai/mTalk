@@ -2,6 +2,7 @@ import * as Schema from "effect/Schema";
 import {
   BUILD_INSTRUCTIONS,
   BRIEF_INSTRUCTIONS,
+  BriefOutput,
   PlacementOutput,
   BuildOutput,
   PLACEMENT_INSTRUCTIONS,
@@ -77,9 +78,7 @@ export const organizerCases = [
     expected: "start",
   },
 ] as const;
-const decodeBrief = Schema.decodeUnknownSync(
-  Schema.Struct({ where: Schema.String, nextStep: Schema.String }),
-);
+const decodeBrief = Schema.decodeUnknownSync(BriefOutput);
 const decodeGroups = Schema.decodeUnknownSync(PlacementOutput);
 const decodePlan = Schema.decodeUnknownSync(BuildOutput);
 const matches = (g: (typeof PlacementOutput.Type)["workstreams"][number]) =>

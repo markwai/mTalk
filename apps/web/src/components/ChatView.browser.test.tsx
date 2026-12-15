@@ -1,6 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { ORCHESTRATION_V2_WS_METHODS, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ORCHESTRATION_V2_WS_METHODS, ThreadId } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
@@ -173,6 +173,21 @@ it("keeps a workstream draft and attachment on Enter until the destination is av
   await page.getByLabelText("Send to", { exact: true }).click();
   await page.getByRole("option", { name: /Ask lead/ }).click();
   await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
+  useWorkstreamDrafts.setState({
+    sendTargets: {
+      Blocked: { type: "thread", threadId: member.id, environmentId: EnvironmentId.make("other") },
+    },
+  });
+  await expect
+    .element(page.getByRole("button", { name: /Destination unavailable/ }))
+    .toBeDisabled();
+  await page.getByLabelText("Send to", { exact: true }).click();
+  await page.getByRole("option").filter({ hasText: member.title }).click();
+  await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
+  expect(useWorkstreamDrafts.getState().sendTargets.Blocked).toMatchObject({
+    threadId: member.id,
+    environmentId: ENVIRONMENT_ID,
+  });
   await expect.element(editor).toHaveTextContent("Keep me");
   await expect.element(image).toBeVisible();
 });

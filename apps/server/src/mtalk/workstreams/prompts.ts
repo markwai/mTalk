@@ -74,6 +74,17 @@ export const PlacementOutput = Schema.Struct({
     }).pipe(Schema.catchDecoding(() => Effect.succeedSome({ name: "", goal: "", keys: [] }))),
   ),
 });
+export const BriefOutput = Schema.Struct({
+  goal: Schema.String,
+  where: Schema.String,
+  nextStep: Schema.String,
+  replies: Schema.Array(
+    Schema.Struct({
+      key: Schema.String,
+      suggestions: Schema.Array(Schema.String).check(Schema.isMaxLength(3)),
+    }),
+  ),
+});
 export const BuildOutput = Schema.Struct({
   name: Schema.String,
   goal: Schema.String,

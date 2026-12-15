@@ -68,6 +68,10 @@ export function WorkstreamComposer(props: {
     props.workstream.threads,
   );
 
+  const selectedMember =
+    activeTarget.type === "thread" && available
+      ? openMembers.find((m) => m.threadId === activeTarget.threadId)
+      : undefined;
   const targetLabel =
     activeTarget.type === "auto"
       ? gt`Auto`
@@ -75,7 +79,7 @@ export function WorkstreamComposer(props: {
         ? gt`Ask lead`
         : activeTarget.type === "new"
           ? gt`New thread`
-          : (openMembers.find((m) => m.threadId === activeTarget.threadId)?.title ?? gt`Thread`);
+          : (selectedMember?.title ?? gt`Thread`);
 
   const menuActions = [
     ...(machineStatus?.mode
@@ -100,10 +104,7 @@ export function WorkstreamComposer(props: {
     ...openMembers.map((m) => ({
       id: `thread:${m.threadId}`,
       title: m.title,
-      state:
-        activeTarget.type === "thread" && activeTarget.threadId === m.threadId
-          ? ("on" as const)
-          : ("off" as const),
+      state: selectedMember === m ? ("on" as const) : ("off" as const),
     })),
     ...remoteMembers.map((m) => {
       const label = presentations.get(m.environmentId)?.entry.target.label ?? m.environmentId;

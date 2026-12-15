@@ -18,7 +18,11 @@ it("gives Ask lead and Auto the same read-first rules without inventing a routin
 });
 
 it("requires a checks-only brief to mention CI without inventing a reviewer", () => {
-  const brief = (where: string, nextStep: string) => JSON.stringify({ where, nextStep });
+  const brief = (where: string, nextStep: string) =>
+    JSON.stringify({ goal: "Check PR #17", where, nextStep, replies: [] });
+  expect(gradeOrganizer('{"where":"CI running","nextStep":"Wait for checks"}', "checks")).toBe(
+    false,
+  );
   expect(gradeOrganizer(brief("PR #17 is open.", "Wait for CI."), "checks")).toBe(true);
   expect(gradeOrganizer(brief("PR #17 is open.", "Wait for reviewers."), "checks")).toBe(false);
   expect(gradeOrganizer(brief("Checks pending.", "Nudge a teammate."), "checks")).toBe(false);

@@ -3,6 +3,7 @@ import {
   PlacementOutput,
   BuildOutput,
   BRIEF_INSTRUCTIONS,
+  BriefOutput,
   GOAL_INSTRUCTIONS,
   SUGGEST_INSTRUCTIONS,
   BUILD_INSTRUCTIONS,
@@ -72,17 +73,6 @@ import { cheapModelStatus, modelKey, signedInAccounts } from "./cheapModels.ts";
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const GoalOutput = Schema.Struct({
   goals: Schema.Array(Schema.Struct({ key: Schema.String, goal: Schema.String })),
-});
-const BriefOutput = Schema.Struct({
-  goal: Schema.String,
-  where: Schema.String,
-  nextStep: Schema.String,
-  replies: Schema.Array(
-    Schema.Struct({
-      key: Schema.String,
-      suggestions: Schema.Array(Schema.String).check(Schema.isMaxLength(3)),
-    }),
-  ),
 });
 /** Accepted and dismissed groupings the organizer remembers; the oldest are forgotten first. */
 const SETTLED_GROUPINGS_KEPT = 500;

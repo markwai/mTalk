@@ -504,7 +504,7 @@ export function WorkstreamChat({
             <Select<string>
               value={
                 target.type === "thread" && machine
-                  ? threadKey(scopeThreadRef(machine, target.threadId))
+                  ? threadKey(scopeThreadRef(target.environmentId ?? machine, target.threadId))
                   : target.type
               }
               onValueChange={(value) => {

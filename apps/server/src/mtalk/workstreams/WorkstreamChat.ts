@@ -373,7 +373,7 @@ export const make = Effect.gen(function* () {
                     })
                     .pipe(guard(modeId, previousMode));
                 }
-                // Changing a thread's mode cannot lower the permissions of an already running turn.
+                // A mode change can detach a session. Never steer a surviving turn with broader permissions.
                 const leadQueueOnly =
                   queueOnly ||
                   tightening ||
@@ -405,7 +405,9 @@ export const make = Effect.gen(function* () {
               if (delivered._tag === "Failure") {
                 const error = delivered.failure;
                 if (
-                  error._tag === "OrchestratorCommandRejectedError" &&
+                  (error._tag === "OrchestratorCommandRejectedError" ||
+                    (error._tag === "OrchestratorDispatchError" &&
+                      error.commandType === "thread.runtime-mode.set")) &&
                   typeof error.cause === "string"
                 )
                   why = error.cause;
