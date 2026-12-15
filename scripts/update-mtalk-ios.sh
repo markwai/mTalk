@@ -149,7 +149,17 @@ fi
 export MTALK_MOBILE_COMMIT="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 export MTALK_MOBILE_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+BUILD_STATE_FILE="${MTALK_IOS_BUILD_STATE_FILE:-$HOME/.mtalk/ios-build-number}"
+if [[ "$BUILD_STATE_FILE" != /* ]]; then
+  BUILD_STATE_FILE="$REPO_ROOT/$BUILD_STATE_FILE"
+fi
+
 cd "$MOBILE_DIR"
+
+PREBUILD_BUILD_NUMBER=""
+if [ "$TESTFLIGHT" = "1" ] && [ -f "$MOBILE_DIR/ios/mTalk/Info.plist" ]; then
+  PREBUILD_BUILD_NUMBER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$MOBILE_DIR/ios/mTalk/Info.plist" 2>/dev/null || true)"
+fi
 
 if [ "$CLEAN_PREBUILD" = "1" ] || [ ! -d "$MOBILE_DIR/ios/mTalk.xcworkspace" ]; then
   if ! command -v pod >/dev/null 2>&1; then
@@ -216,7 +226,12 @@ if [ "$TESTFLIGHT" = "1" ]; then
   fi
 
   APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MOBILE_DIR/ios/mTalk/Info.plist" 2>/dev/null || echo "0.0.1")"
-  BUILD_NUMBER="${MTALK_IOS_BUILD_NUMBER:-$(date -u +%Y%m%d%H%M%S)}"
+
+  BUILD_NUMBER_ARGS=(--state "$BUILD_STATE_FILE" --current "$PREBUILD_BUILD_NUMBER")
+  if [ -n "${MTALK_IOS_BUILD_NUMBER:-}" ]; then
+    BUILD_NUMBER_ARGS+=(--override "$MTALK_IOS_BUILD_NUMBER")
+  fi
+  BUILD_NUMBER="$(python3 "$REPO_ROOT/scripts/mtalk/next-ios-build-number.py" "${BUILD_NUMBER_ARGS[@]}")"
 
   for plist in \
     "$MOBILE_DIR/ios/mTalk/Info.plist" \

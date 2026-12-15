@@ -162,7 +162,7 @@ git pull --ff-only origin main && vp run update:ios:testflight
 ```
 
 - Pass `-- --clean` (`vp run update:ios:testflight -- --clean`) if native iOS pods, entitlements, or `apps/mobile/app.config.ts` changed.
-- `scripts/update-mtalk-ios.sh --testflight` automatically stamps a UTC build number (`YYYYMMDDHHMMSS`) across `mTalk` and its extensions, embeds the git commit SHA, archives Release, and uploads with `testFlightInternalTestingOnly=true`. Because `ITSAppUsesNonExemptEncryption: false` is set in `app.config.ts`, builds clear processing in ~5 minutes with no manual prompts and install automatically over cellular or any Wi-Fi.
+- `scripts/update-mtalk-ios.sh --testflight` increments a local build counter across `mTalk` and its extensions, embeds the git commit SHA, archives Release, and uploads with `testFlightInternalTestingOnly=true`. The counter lives at `~/.mtalk/ios-build-number`, seeds itself from the existing local app build when first used, and survives `--clean` prebuilds. When this Mac has the existing generated iOS project, the first counter value continues above its existing TestFlight build. Set `MTALK_IOS_BUILD_NUMBER` for a one-off higher number or `MTALK_IOS_BUILD_STATE_FILE` to move the counter. Keep that state file or pass a higher explicit number when uploading from another Mac, since a fresh checkout cannot discover App Store Connect's latest build on its own. Because `ITSAppUsesNonExemptEncryption: false` is set in `app.config.ts`, builds clear processing in ~5 minutes with no manual prompts and install automatically over cellular or any Wi-Fi.
 
 ---
 
