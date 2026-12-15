@@ -231,6 +231,7 @@ describe("planHubRouting", () => {
           currentPriority: 1000,
           weekly: { resetMs: NOW + 10 * HOUR, usedFraction: 0.8 },
           fableUsedFraction: 0.2,
+          ownedExclusions: true,
           excludedModels: [...NOT_FABLE_EXCLUDED_MODELS],
         }),
         account({
@@ -255,6 +256,7 @@ describe("planHubRouting", () => {
         account({
           id: "kept",
           currentPriority: 1000,
+          ownedExclusions: true,
           excludedModels: [...NOT_FABLE_EXCLUDED_MODELS],
         }),
         account({
@@ -283,7 +285,14 @@ describe("planHubRouting", () => {
 
 describe("planHubQuickUnkeep & planHubReleaseAllKeeps", () => {
   it("unkeeps when spare has a long non-Fable cooldown, but keeps when cooldown is short or Fable-only", () => {
-    const kept = account({ id: "kept", excludedModels: [...NOT_FABLE_EXCLUDED_MODELS] });
+    const kept = account({
+      id: "kept",
+      ownedExclusions: true,
+      excludedModels: [...NOT_FABLE_EXCLUDED_MODELS],
+    });
+    const manual = { ...kept, ownedExclusions: false };
+    expect(planHubQuickUnkeep([manual], NOW)).toEqual([]);
+    expect(planHubReleaseAllKeeps([manual])).toEqual([]);
     const spareShort = account({
       id: "spare",
       cooldowns: [{ model: "claude-sonnet-5-5", retryAtMs: NOW + 120_000 }],

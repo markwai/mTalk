@@ -403,6 +403,8 @@ it.effect(
       const futureReset = DateTime.formatIso(DateTime.makeUnsafe(nowMs + 24 * 3_600_000));
       const soonReset = DateTime.formatIso(DateTime.makeUnsafe(nowMs + 2 * 3_600_000));
 
+      const otherPath = NodePath.join(tmpDir, "sibling.json");
+      let splitListeners = false;
       let failPatches = false;
       let replaceDuringRead = false;
       let missingLogin = false;
@@ -427,6 +429,7 @@ it.effect(
         Effect.sync(() => {
           apiCalls += 1;
           const url = new URL(request.url);
+          const loginPath = splitListeners && url.hostname === "[::1]" ? otherPath : markPath;
           const respond = (body: unknown, status = 200) =>
             HttpClientResponse.fromWeb(
               request,
@@ -450,7 +453,7 @@ it.effect(
                   ...login,
                   provider: "claude",
                   source: "file",
-                  path: markPath,
+                  path: loginPath,
                   priority: authState.mark.priority,
                   cooldowns: [],
                 },
@@ -481,7 +484,7 @@ it.effect(
               excluded_models?: readonly string[] | null;
             };
             patches.push(payload);
-            const targetPath = payload.name === "mark.json" ? markPath : devPath;
+            const targetPath = payload.name === "mark.json" ? loginPath : devPath;
             const targetState = payload.name === "mark.json" ? authState.mark : authState.dev;
             if (payload.priority !== undefined) targetState.priority = payload.priority;
             if (Object.hasOwn(payload, "excluded_models")) {
@@ -616,7 +619,7 @@ it.effect(
           Effect.provideService(UsageListenerOwnership, {
             owners: (_port, opts) => {
               if (opts?.includeIpv6) sawIpv6Check = true;
-              return Effect.succeed(opts?.includeIpv6 ? ownerUids : []);
+              return Effect.succeed(opts?.includeIpv6 || splitListeners ? ownerUids : []);
             },
           }),
         );
@@ -684,7 +687,7 @@ it.effect(
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
         expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"].paused).toBe(true);
 
-        // 2f. Unpause -> re-apply keep -> disable source -> releases keep and prunes owner marker.
+        // 2f. A disabled login cannot be released until it returns, even across a restart.
         yield* Ref.update(settingsRef, (s) => ({ ...s, mtalkHubRoutingPaused: false }));
         yield* routing.runFullPass();
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
@@ -696,7 +699,15 @@ it.effect(
             [IPV6_SOURCE]: { ...s.usageLimitSources[IPV6_SOURCE]!, enabled: false },
           },
         }));
+        login.disabled = true;
         yield* routing.runFullPass();
+        const afterDisable = yield* makeRouting;
+        yield* afterDisable.runFullPass();
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual(
+          NOT_FABLE_EXCLUDED_MODELS,
+        );
+        login.disabled = false;
+        yield* afterDisable.runFullPass();
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
         expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"]).toBeUndefined();
 
@@ -900,8 +911,33 @@ it.effect(
         yield* missingSource.runFullPass();
         expect(exclusions()).toBeNull();
 
+        // The UID, port, login and lists can all match across distinct IPv4 and IPv6 hubs.
+        splitListeners = true;
+        for (const patterns of [["*sonnet*"], NOT_FABLE_EXCLUDED_MODELS]) {
+          const original = { ...source, url: "http://127.0.0.1:8319" };
+          yield* Ref.update(settingsRef, (s) => ({
+            ...s,
+            usageLimitSources: { [IPV6_SOURCE]: original },
+          }));
+          yield* missingSource.savePolicy({
+            ...customPolicy,
+            rules: { ...customPolicy.rules, excludedModels: [...patterns] },
+          });
+          expect(exclusions()).toEqual(patterns);
+          NodeFS.writeFileSync(otherPath, JSON.stringify({ excluded_models: patterns }));
+          yield* Ref.update(settingsRef, (s) => ({
+            ...s,
+            usageLimitSources: { [replacement]: { ...source, url: "http://[::1]:8319" } },
+          }));
+          yield* missingSource.savePolicy({ ...off, enabled: false });
+          expect(JSON.parse(NodeFS.readFileSync(otherPath, "utf8")).excluded_models).toEqual(
+            patterns,
+          );
+          expect(exclusions()).toBeNull();
+        }
+        splitListeners = false;
         yield* configure(true);
-        const beforeMove = yield* missingSource.runNow({});
+        const beforeMove = yield* missingSource.savePolicy(customPolicy);
         expect(beforeMove.hubs[0]?.accounts).toHaveLength(2);
         yield* Ref.update(settingsRef, (s) => ({
           ...s,
@@ -941,6 +977,7 @@ it.effect(
       const soonReset = DateTime.formatIso(DateTime.makeUnsafe(nowMs + 2 * 3_600_000));
 
       let apiCalls = 0;
+      let localOnline = true;
       const patches: Array<{ name: string; excluded_models?: readonly string[] | null }> = [];
       const authState = { mark: { priority: 100 }, dev: { priority: 90 } };
 
@@ -1089,6 +1126,7 @@ it.effect(
         const lock = yield* Semaphore.make(1);
         const retargetPatches: Array<{
           readonly id: UsageLimitSourceId;
+          readonly endpoint: string;
           readonly updates: ReadonlyMap<
             string,
             { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
@@ -1101,9 +1139,9 @@ it.effect(
             Effect.succeed(typeof config.managementKey === "string" ? config.managementKey : ""),
           getSnapshots: Effect.succeed([]),
           publishSourceSnapshot: () => Effect.void,
-          patchLocalStates: (id, updates) =>
+          patchLocalStates: (id, updates, endpoint) =>
             Effect.sync(() => {
-              retargetPatches.push({ id, updates });
+              retargetPatches.push({ id, updates, endpoint });
             }),
           allowInDev: true,
           startBackgroundLoops: false,
@@ -1112,7 +1150,7 @@ it.effect(
           Effect.provide(settingsLayer),
           Effect.provideService(HostProcess.UserId, 501),
           Effect.provideService(UsageListenerOwnership, {
-            owners: () => Effect.succeed([501]),
+            owners: () => Effect.succeed(localOnline ? [501] : []),
           }),
         );
 
@@ -1124,6 +1162,24 @@ it.effect(
           ...NOT_FABLE_EXCLUDED_MODELS,
         ]);
         expect(NodeFS.existsSync(ownersPath)).toBe(false);
+
+        // An exact default list alone cannot confer ownership, even after an active pass.
+        const noReserve = {
+          enabled: true,
+          tiers: { claude: ["mark*"], codex: [] },
+          fableReserve: false,
+        };
+        yield* routing.savePolicy(noReserve);
+        yield* routing.runFullPass();
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual(
+          NOT_FABLE_EXCLUDED_MODELS,
+        );
+        // Installed versions recorded only the original URL and port for their default holds.
+        const installed = JSON.parse(NodeFS.readFileSync(ownersPath, "utf8"));
+        delete installed.hubs["8318"].exclusions;
+        NodeFS.writeFileSync(ownersPath, JSON.stringify(installed));
+        yield* routing.runFullPass();
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
 
         // 2. Enable policy: active SRC_A keeps mark.json; disabled duplicate SRC_DISABLED_DUP must NOT strip keeps or fail.
         const enabledSnap = yield* routing.savePolicy({
@@ -1243,7 +1299,7 @@ it.effect(
           SRC_B,
         );
         // Old-hub cleanup must not wipe SRC_B's new 8319 kept badge or annotateHubStates.
-        const annotated = yield* routing.annotateHubStates(SRC_B, [
+        const states = [
           {
             id: "mark.json",
             driver: "claudeAgent",
@@ -1253,31 +1309,47 @@ it.effect(
             unavailable: false,
             windows: [],
           },
-        ]);
-        expect(annotated[0]?.keptForFable).toBe(true);
+        ] as const;
+        const badge = (url: string) =>
+          routing
+            .annotateHubStates(SRC_B, states, url)
+            .pipe(Effect.map((rows) => rows[0]?.keptForFable));
+        expect(yield* badge("http://127.0.0.1:8319/management.html")).toBe(true);
+        expect(yield* badge("http://localhost:8319")).toBeUndefined();
+        const movePatches = retargetPatches.slice(patchesBeforeLocalMove);
         expect(
-          retargetPatches
-            .slice(patchesBeforeLocalMove)
-            .some(
-              (entry) =>
-                entry.id === SRC_B && entry.updates.get("mark.json")?.keptForFable === false,
-            ),
-        ).toBe(false);
+          movePatches.map((entry) => [
+            entry.id,
+            entry.endpoint,
+            entry.updates.get("mark.json")?.keptForFable,
+          ]),
+        ).toEqual([[SRC_B, "http://127.0.0.1:8319", true]]);
 
-        // 5b. Repoint SRC_B from local 8319 to a remote URL -> releases 8319 and prunes marker.
+        // An offline hub's pending cleanup must not lend its badge to a replacement with the same login.
+        localOnline = false;
+        const remote = "https://remote-hub.example.com";
+        const beforeRemote = retargetPatches.length;
         yield* Ref.update(settingsRef, (s) => ({
           ...s,
           usageLimitSources: {
             [SRC_B]: {
               kind: "cliproxy" as const,
               enabled: true,
-              url: "https://remote-hub.example.com",
+              url: remote,
               managementKey: "test-key",
               label: "Hub B Remote",
             },
           },
         }));
+        expect(yield* badge(remote)).toBeUndefined();
         yield* routing.runFullPass();
+        expect(yield* badge(remote)).toBeUndefined();
+        expect(JSON.parse(NodeFS.readFileSync(mark8319Path, "utf8")).excluded_models).toEqual([
+          ...NOT_FABLE_EXCLUDED_MODELS,
+        ]);
+        localOnline = true;
+        yield* routing.runFullPass();
+        expect(retargetPatches).toHaveLength(beforeRemote);
         expect(JSON.parse(NodeFS.readFileSync(mark8319Path, "utf8")).excluded_models).toBeNull();
         expect(JSON.parse(NodeFS.readFileSync(ownersPath, "utf8")).hubs["8319"]).toBeUndefined();
 

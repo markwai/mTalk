@@ -244,20 +244,10 @@ export const make = Effect.gen(function* () {
     PubSub.shutdown,
   );
 
-  let annotateHubStates: (
-    sourceId: UsageLimitSourceId,
-    states: ReadonlyArray<
-      UsageLimitSourceSnapshot["hubAccountStates"] extends ReadonlyArray<infer T> | undefined
-        ? T
-        : never
-    >,
-  ) => Effect.Effect<
-    ReadonlyArray<
-      UsageLimitSourceSnapshot["hubAccountStates"] extends ReadonlyArray<infer T> | undefined
-        ? T
-        : never
-    >
-  > = (_sourceId, states) => Effect.succeed(states);
+  let annotateHubStates: Effect.Success<ReturnType<typeof makeHubRouting>>["annotateHubStates"] = (
+    _sourceId,
+    states,
+  ) => Effect.succeed(states);
 
   const buildCliproxySnapshot = Effect.fn("UsageLimitSources.buildCliproxySnapshot")(function* (
     id: UsageLimitSourceId,
@@ -267,7 +257,7 @@ export const make = Effect.gen(function* () {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const url = URL.parse(config.url);
     const { unreadProviders } = result;
-    const hubAccountStates = yield* annotateHubStates(id, result.hubAccountStates);
+    const hubAccountStates = yield* annotateHubStates(id, result.hubAccountStates, config.url);
     return {
       id,
       kind: config.kind,
@@ -354,7 +344,11 @@ export const make = Effect.gen(function* () {
       return { ...base, accounts: [], error: accounts.failure.detail };
     }
     const { unreadProviders } = accounts.success;
-    const hubAccountStates = yield* annotateHubStates(id, accounts.success.hubAccountStates);
+    const hubAccountStates = yield* annotateHubStates(
+      id,
+      accounts.success.hubAccountStates,
+      config.url,
+    );
     return {
       ...base,
       accounts: accounts.success.accounts,
@@ -494,11 +488,12 @@ export const make = Effect.gen(function* () {
       string,
       { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
     >,
+    endpoint: string,
   ) {
     if (updates.size === 0) return;
     const previous = yield* Ref.get(stateRef);
     const existing = previous.find((source) => source.id === id);
-    if (!existing?.hubAccountStates) return;
+    if (!existing?.hubAccountStates || existing.endpoint !== endpoint) return;
     const nextStates = existing.hubAccountStates.map((state) => {
       const patch = updates.get(state.id);
       if (!patch) return state;
