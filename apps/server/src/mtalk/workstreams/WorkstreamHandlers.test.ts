@@ -780,7 +780,10 @@ it.effect("member dispatch preserves a stricter caller limit", () =>
       runtimeMode: "approval-required",
       interactionMode: "default",
     });
-    expect((yield* f.send().pipe(supervised)).status).toBe("refused");
+    expect(yield* f.send().pipe(supervised)).toMatchObject({
+      status: "refused",
+      why: "That thread's permissions exceed this sender's limit.",
+    });
     f.shells.set(member, { ...f.shells.get(member)!, runtimeMode: "approval-required" });
     const raised = yield* f
       .send({ ...input, sendId: "raise", runtimeMode: "full-access" })

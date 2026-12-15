@@ -507,10 +507,7 @@ export const make = Effect.gen(function* () {
                   : undefined;
               if (staleMode) {
                 refusal = staleMode;
-              } else if (
-                changingMode &&
-                isRuntimeModeAbove(memberMode, (yield* DispatchModeLimit)?.runtimeMode)
-              ) {
+              } else if (isRuntimeModeAbove(memberMode, (yield* DispatchModeLimit)?.runtimeMode)) {
                 refusal = aboveLimit;
               } else if (changingMode) {
                 // A retry after rollback must apply the change again, not replay its old receipt.
