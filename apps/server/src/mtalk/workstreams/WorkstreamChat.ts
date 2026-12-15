@@ -2,15 +2,18 @@
 import * as NodeCrypto from "node:crypto";
 import {
   CommandId,
+  isRuntimeModeAbove,
   MessageId,
   ThreadId,
   WorkstreamError,
   type OrchestrationV2StoredEvent,
+  type OrchestrationV2ThreadShell,
   type WorkstreamSend,
   type WorkstreamSendReceipt,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { draftModelPickMatchesThread } from "@t3tools/shared/model";
+import { workstreamLeadName } from "@t3tools/shared/mtalk/workstreamChat";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as Context from "effect/Context";
@@ -20,6 +23,7 @@ import * as Option from "effect/Option";
 import * as Organizer from "./WorkstreamOrganizer.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Intake from "../../orchestration-v2/ThreadMessageIntake.ts";
+import { DispatchModeLimit } from "../../orchestration-v2/DispatchModeLimit.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as Git from "../../vcs/GitVcsDriver.ts";
@@ -120,7 +124,7 @@ export const make = Effect.gen(function* () {
       });
       let why = route.why;
       const prepared =
-        route.target === "new" || route.target === "answer"
+        input.target.type !== "thread" && (route.target === "new" || route.target === "answer")
           ? yield* Effect.gen(function* () {
               const memberProjects = snapshot.members.filter(
                 (m) => m.environmentId === environment.environmentId && m.projectId,
@@ -270,8 +274,8 @@ export const make = Effect.gen(function* () {
                   dispatchMode: { type: "start_immediately" as const },
                   deliveryIntent: "auto" as const,
                 };
-          if (route.target === "new" || route.target === "answer") {
-            const { projectId, modelSelection, workspaceStrategy, runtimeMode } = prepared!;
+          if (prepared) {
+            const { projectId, modelSelection, workspaceStrategy, runtimeMode } = prepared;
             targetId = ThreadId.make(`${id}:${route.target}`);
             if (route.target === "answer") {
               const claimed = yield* organizer.lead(input.name);
@@ -334,27 +338,86 @@ export const make = Effect.gen(function* () {
                 tag: `ws-lead:${input.name}`,
                 tagged: true,
               });
-              const leadQueueOnly =
-                queueOnly ||
-                (existingLead !== null &&
-                  !draftModelPickMatchesThread(modelSelection, existingLead.modelSelection));
-              yield* Intake.dispatchCommand(
-                {
-                  type: "message.dispatch",
-                  commandId,
-                  messageId,
-                  threadId: targetId,
-                  ...input.message,
-                  text: `${input.message.text}\n\n${LEAD_TURN_HINT}`,
-                  modelSelection,
-                  ...dispatchModeFor(leadQueueOnly),
-                  createdBy: "user",
-                  creationSource: "web",
-                },
-                { managesProviders: false },
-              );
-              status = "answered";
-              why = "The workstream lead is answering";
+              const lead = existingLead ?? (yield* threads.getThreadShell(targetId));
+              const previousMode = lead?.runtimeMode ?? runtimeMode;
+              const leadMode =
+                input.runtimeMode && isRuntimeModeAbove(previousMode, input.runtimeMode)
+                  ? input.runtimeMode
+                  : previousMode;
+              const tightening = leadMode !== previousMode;
+              const guard = (id: CommandId, expected: typeof leadMode) =>
+                Effect.provideService(WorkstreamDispatchGuard, {
+                  commandId: id,
+                  check: (current: OrchestrationV2ThreadShell | null) => {
+                    if (
+                      !current ||
+                      current.deletedAt ||
+                      current.archivedAt ||
+                      workstreamLeadName(current.tags ?? []) !== input.name
+                    )
+                      return "The workstream lead changed. Send again.";
+                    if (current.runtimeMode !== expected)
+                      return "The lead's permissions changed. Check them and send again.";
+                    return undefined;
+                  },
+                });
+              const delivered = yield* Effect.gen(function* () {
+                if (tightening && !(yield* threads.hasReceipt(commandId))) {
+                  const modeId = CommandId.make(`${id}:mode`);
+                  yield* threads
+                    .dispatch({
+                      type: "thread.runtime-mode.set",
+                      commandId: modeId,
+                      threadId: targetId,
+                      runtimeMode: leadMode,
+                    })
+                    .pipe(guard(modeId, previousMode));
+                }
+                // Changing a thread's mode cannot lower the permissions of an already running turn.
+                const leadQueueOnly =
+                  queueOnly ||
+                  tightening ||
+                  (lead !== null &&
+                    !draftModelPickMatchesThread(modelSelection, lead.modelSelection));
+                yield* Intake.dispatchCommand(
+                  {
+                    type: "message.dispatch",
+                    commandId,
+                    messageId,
+                    threadId: targetId,
+                    ...input.message,
+                    text: `${input.message.text}\n\n${LEAD_TURN_HINT}`,
+                    modelSelection,
+                    ...dispatchModeFor(leadQueueOnly),
+                    createdBy: "user",
+                    creationSource: "web",
+                  },
+                  { managesProviders: false },
+                ).pipe(
+                  guard(commandId, leadMode),
+                  Effect.updateService(DispatchModeLimit, (limit) =>
+                    limit && !isRuntimeModeAbove(limit.runtimeMode, leadMode)
+                      ? limit
+                      : { interactionMode: "default" as const, ...limit, runtimeMode: leadMode },
+                  ),
+                );
+              }).pipe(Effect.result);
+              if (delivered._tag === "Failure") {
+                const error = delivered.failure;
+                if (
+                  error._tag === "OrchestratorCommandRejectedError" &&
+                  typeof error.cause === "string"
+                )
+                  why = error.cause;
+                else if (error._tag === "OrchestratorThreadAboveModeLimitError")
+                  why =
+                    "The lead is running with broader permissions. Queue your message or wait for the turn to finish.";
+                else return yield* error;
+                status = "refused";
+              } else {
+                status = "answered";
+                why = "Sent to the workstream lead";
+              }
             } else {
               yield* Intake.launchThread({
                 commandId: CommandId.make(`${id}:launch`),
@@ -381,7 +444,9 @@ export const make = Effect.gen(function* () {
             }
           } else {
             targetId = ThreadId.make(route.target);
-            const member = snapshot.members.find((m) => m.threadId === targetId);
+            const matches = snapshot.members.filter((m) => m.threadId === targetId);
+            const member =
+              matches.find((m) => m.environmentId === environment.environmentId) ?? matches[0];
             if (member && member.environmentId !== environment.environmentId) {
               const receipt: WorkstreamSendReceipt = {
                 ...base,

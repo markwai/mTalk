@@ -38,6 +38,7 @@ export function reviewLabel(phase: ReviewPhase, gt: MobileGt) {
     case "stacked":
       return gt`Waits on #${{ number: phase.below }}`;
     case "waiting": {
+      if (phase.checksRunning && !phase.pending) return gt`Checks running`;
       if (!phase.waitingSince) return gt`In review`;
       const started = phase.approved.length + phase.rereview.length + phase.commented.length > 0;
       return [

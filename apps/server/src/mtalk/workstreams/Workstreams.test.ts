@@ -38,12 +38,14 @@ import {
 } from "@t3tools/contracts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ProviderRegistry from "../../provider/ProviderInstanceRegistry.ts";
+import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 import * as Settings from "../../serverSettings.ts";
 import * as Config from "../../config.ts";
 import * as Identity from "../../environment/ServerEnvironment.ts";
 import * as Projects from "../../orchestration-v2/ProjectStore.ts";
 import * as SourceControl from "../../sourceControl/SourceControlProviderRegistry.ts";
 import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
+import * as TextGenerators from "../../textGeneration/TextGenerators.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as Organizer from "./WorkstreamOrganizer.ts";
 import { handlers } from "./rpc.ts";
@@ -63,6 +65,10 @@ const settings = {
   },
 };
 const now = Date.parse("2026-12-07T12:00:00Z");
+const nativeLimits = {
+  checkedAt: "2026-12-07T12:00:00Z",
+  windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 10 }],
+} satisfies NonNullable<ServerProvider["usageLimits"]>;
 function provider(index: number, patch: Partial<ServerProvider> = {}): ServerProvider {
   const c = [
     { driver: "codex", model: "gpt-5.4-mini", type: "chatgpt" },
@@ -76,6 +82,7 @@ function provider(index: number, patch: Partial<ServerProvider> = {}): ServerPro
     installed: true,
     status: "ready",
     auth: { status: "authenticated", type: c.type },
+    ...(c.driver === "codex" ? { usageLimits: nativeLimits } : {}),
     version: null,
     checkedAt: "2026-12-07T12:00:00Z",
     models: [{ slug: c.model, name: c.model, isCustom: false, capabilities: null }],
@@ -85,17 +92,160 @@ function provider(index: number, patch: Partial<ServerProvider> = {}): ServerPro
   };
 }
 describe("cheap workstream models", () => {
-  it("discovers economical signed-in text models and preserves an unavailable choice", () => {
-    const list = [provider(2), provider(1), provider(0)];
-    expect(cheapModelStatus(list, settings, now).model).toBe("gemini-3.8-flash");
+  it("requires native quota evidence before using a ChatGPT login automatically", () => {
+    for (const usageLimits of [
+      undefined,
+      { ...nativeLimits, windows: [] },
+      { ...nativeLimits, needsUsageAccess: true as const },
+      { ...nativeLimits, unavailable: { reason: "unsupported" as const } },
+      { ...nativeLimits, unavailable: { reason: "probeFailed" as const } },
+    ]) {
+      const snapshot = provider(0, { usageLimits });
+      const pin = { instanceId: snapshot.instanceId, model: snapshot.models[0]!.slug };
+      expect(cheapModelStatus([snapshot], settings, now)).toMatchObject({
+        state: "unconfigured",
+        selection: null,
+        models: [{ selection: pin, economical: false }],
+      });
+      expect(
+        cheapModelStatus([snapshot], { ...settings, workstreamModelSelection: pin }, now),
+      ).toMatchObject({ state: "ready", selection: pin });
+    }
+  });
+  it("recognizes advertised Antigravity Flash effort IDs without accepting arbitrary suffixes", () => {
+    const snapshot = provider(2);
+    const models = ["high", "medium", "low", "unknown"].map((effort) => ({
+      ...snapshot.models[0]!,
+      slug: `gemini-3.8-flash-${effort}`,
+    }));
     expect(
+      cheapModelStatus([{ ...snapshot, models }], settings, now)
+        .models?.filter((m) => m.economical)
+        .map((m) => m.selection.model),
+    ).toEqual(["gemini-3.8-flash-high", "gemini-3.8-flash-medium", "gemini-3.8-flash-low"]);
+  });
+  it.effect("rechecks billing and rejects unsafe or stale pins before invoking a runner", () =>
+    Effect.gen(function* () {
+      for (const [driver, model, state] of [
+        ["codex", "gpt-5.4-mini", "unconfigured"],
+        ["acpRegistry", "vendor/small", "paused"],
+        ["opencode", "vendor/small", "paused"],
+        ["pi", "vendor/retired", "paused"],
+        ["pi", "vendor/small", "ready"],
+        ["cursor", "small", "ready"],
+      ] as const) {
+        const instanceId = ProviderInstanceId.make("work");
+        const slug = model === "vendor/retired" ? "vendor/small" : model;
+        const snapshot = provider(0, {
+          instanceId,
+          driver: ProviderDriverKind.make(driver),
+          auth: { status: "authenticated", type: driver === "codex" ? "chatgpt" : driver },
+          usageLimits: undefined,
+          models: [{ slug, name: slug, isCustom: false, capabilities: null }],
+        });
+        const modelSelection = { instanceId, model };
+        const config = {
+          providerInstances: { [instanceId]: { driver: snapshot.driver, enabled: true } },
+          workstreamModelSelection: driver === "codex" ? null : modelSelection,
+        };
+        const status = cheapModelStatus([snapshot], { ...settings, ...config }, now);
+        expect(status.state, driver).toBe(state);
+        if (driver === "acpRegistry" || driver === "opencode") {
+          expect(status.models).toEqual([]);
+          expect(status.selection).toEqual(modelSelection);
+        }
+        const calls: string[] = [];
+        const instance = {
+          instanceId,
+          snapshot: { getSnapshot: Effect.succeed(snapshot) },
+          textGeneration: fromRunner("WorkstreamTest", (request) => {
+            calls.push(request.modelSelection.model);
+            return decodeJsonReply(request, "WorkstreamTest", "{}");
+          }),
+        } as ProviderInstance;
+        const service = yield* TextGeneration.make.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              Layer.mock(ProviderRegistry.ProviderInstanceRegistry)({
+                listInstances: Effect.succeed([instance]),
+                getInstance: () => Effect.succeed(instance),
+              }),
+              Settings.layerTest(config),
+              Layer.mock(TextGenerators.TextGenerators)({}),
+              Layer.mock(SourceControl.SourceControlProviderRegistry)({}),
+              ProviderInstallationGate.layer,
+            ),
+          ),
+        );
+        const result = yield* service
+          .generateWorkstreamJson({
+            modelSelection,
+            cwd: "/tmp",
+            prompt: "Sort",
+            outputSchema: Schema.Struct({}),
+          })
+          .pipe(Effect.result);
+        expect(result._tag, driver).toBe(state === "ready" ? "Success" : "Failure");
+        expect(calls, driver).toEqual(state === "ready" ? [model] : []);
+      }
+    }),
+  );
+  it("recognizes only paid Claude subscriptions on first-party, unshared accounts", () => {
+    const auto = (auth: Omit<ServerProvider["auth"], "status">) =>
       cheapModelStatus(
-        list.filter((p) => p.driver !== "codex"),
+        [provider(1, { auth: { status: "authenticated", ...auth } })],
         settings,
         now,
-      ).model,
-    ).toBe("gemini-3.8-flash");
-    expect(cheapModelStatus([provider(1)], settings, now).model).toBe("claude-haiku-4-5");
+      );
+    for (const type of [
+      "pro",
+      "max",
+      "max5",
+      "max20",
+      "maxplan",
+      "team",
+      "enterprise",
+      "claude_pro_subscription",
+      "claude_max_subscription",
+      "Claude Max 5x Subscription",
+      "claude-max-20x-subscription",
+      "claude_team_subscription",
+      "claude_enterprise_subscription",
+    ]) {
+      expect(auto({ type }).state, type).toBe("ready");
+    }
+    for (const auth of [
+      {},
+      { type: "free" },
+      { type: "claude_free_subscription" },
+      { type: "claude_max_50x_subscription" },
+      { type: "apiKey" },
+      { type: "max", endpoint: "https://example.com" },
+      { type: "max", subscriptionSharing: true },
+    ]) {
+      expect(auto(auth)).toMatchObject({ state: "unconfigured", models: [{ economical: false }] });
+    }
+  });
+  it("discovers economical signed-in text models and preserves an unavailable choice", () => {
+    const custom = provider(0, { instanceId: ProviderInstanceId.make("work") });
+    const list = [provider(2), provider(1), custom];
+    expect(
+      cheapModelStatus(
+        list,
+        {
+          ...settings,
+          providerInstances: {
+            ...settings.providerInstances,
+            [custom.instanceId]: { driver: custom.driver, enabled: true },
+          },
+        },
+        now,
+      ).selection,
+    ).toEqual({ instanceId: custom.instanceId, model: "gpt-5.4-mini" });
+    expect(cheapModelStatus([provider(2), provider(1)], settings, now).model).toBe(
+      "claude-haiku-4-5",
+    );
+    expect(cheapModelStatus([provider(2)], settings, now).model).toBe("gemini-3.8-flash");
     expect(cheapModelStatus([], settings, now).state).toBe("unconfigured");
     for (const patch of [
       { enabled: false },
@@ -120,6 +270,11 @@ describe("cheap workstream models", () => {
     expect(cheapModelStatus([provider(0, { status: "error" })], settings, now).state).toBe(
       "paused",
     );
+    const outage = provider(0, { status: "error" });
+    expect(cheapModelStatus([outage, provider(1)], settings, now)).toMatchObject({
+      state: "ready",
+      model: "claude-haiku-4-5",
+    });
     const exhausted = provider(0, {
       usageLimits: {
         checkedAt: "2026-12-07T12:00:00Z",
@@ -138,6 +293,10 @@ describe("cheap workstream models", () => {
       "2026-12-08T00:00:00Z",
     );
     const pin = { instanceId: exhausted.instanceId, model: exhausted.models[0]!.slug };
+    expect(cheapModelStatus([provider(2), provider(1), exhausted], settings, now)).toMatchObject({
+      state: "paused",
+      selection: pin,
+    });
     const pinned = { ...settings, workstreamModelSelection: pin };
     expect(cheapModelStatus([exhausted, provider(1)], pinned, now)).toMatchObject({
       state: "paused",
@@ -449,7 +608,16 @@ it.effect(
       expect(d?.firstUser).toBe("do this");
       expect(d?.lastUser.length).toBe(600);
       expect(d?.lastAssistant.length).toBe(800);
-      expect(stepHint("lab then full-send then babysit-pr")).toBe("babysit");
+      expect(stepHint("lab then full-send then babysit-pr")).toBe("full-send");
+      for (const question of [
+        "Why does the CI build fail?",
+        "explain the data plan pricing page",
+        "review changes to my resume",
+        "review the PR",
+        "babysit-pr",
+      ]) {
+        expect(stepHint(question), question).toBeUndefined();
+      }
     }).pipe(Effect.provide(ProjectionStore.layer.pipe(Layer.provideMerge(base)))),
 );
 
@@ -490,7 +658,7 @@ it.effect(
       let firstBriefPrompt = "";
       let lastPlacementPrompt = "";
       let fail = false;
-      let quota = false;
+      let generationError: TextGenerationError | undefined;
       let stall = false;
       const stalled = yield* Deferred.make<void>();
       let placementReply = JSON.stringify({
@@ -504,11 +672,7 @@ it.effect(
       const fake = fromRunner(
         "WorkstreamTest",
         Effect.fn(function* (request) {
-          if (quota)
-            return yield* new TextGenerationError({
-              operation: "generateWorkstreamJson",
-              detail: "HTTP 429",
-            });
+          if (generationError) return yield* generationError;
           if (request.prompt.startsWith("Write one goal line")) {
             goalPrompts.push(request.prompt);
             if (goalReply === null)
@@ -1113,8 +1277,11 @@ it.effect(
       yield* ask("", [regrouped.suggestions[0]!.id]);
       yield* Deferred.succeed(suggestGate, undefined);
       expect(
-        (yield* Fiber.join(running)).suggestions.map((g) => [g.name, g.threads.length]),
-      ).toEqual([["App", 4]]);
+        (yield* Fiber.join(running)).suggestions.map((g) => [
+          g.name,
+          g.threads.map((t) => t.threadId),
+        ]),
+      ).toEqual([["App", ["s1", "s3"]]]);
       const ref = (threadId: string) => ({ environmentId: env, threadId: ThreadId.make(threadId) });
       const long = "A very long project title that goes past forty characters";
       const more = [
@@ -1155,7 +1322,7 @@ it.effect(
           [],
           [{ id: "stale", suggested: "App", threads: [ref("s1"), ref("s2")] }],
         )).groups,
-      ).toEqual([["App", ["s3", "s4"]]]);
+      ).toEqual([]);
       // New threads in a dismissed project are still gathered, a long project title still names
       // its group, and threads without a project are left to the model.
       const leftovers = [
@@ -1302,15 +1469,29 @@ it.effect(
       expect(yield* briefed).toMatchObject({ brief: { goal: "Ship it" }, goal: null });
       yield* rpc["mtalk.workstreams.snapshot"]({ ...made, name: "Briefed", adoptGoal: true });
       expect((yield* briefed).goal).toBeNull();
-      quota = true;
-      yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.flip);
-      expect(yield* service.status()).toMatchObject({
-        state: "paused",
-        unavailableUntil: expect.any(String),
-      });
-      yield* TestClock.adjust("5 minutes");
-      expect((yield* service.status()).state).toBe("ready");
-      quota = false;
+      for (const failure of [
+        { detail: "HTTP 429" },
+        { detail: "Antigravity text generation failed.", cause: new Error("HTTP 429") },
+        {
+          detail: "Antigravity text generation failed.",
+          cause: new Error("Request failed", { cause: { code: "RESOURCE_EXHAUSTED" } }),
+        },
+      ]) {
+        generationError = new TextGenerationError({
+          operation: "generateWorkstreamJson",
+          ...failure,
+        });
+        yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.flip);
+        generationError = undefined;
+        yield* TestClock.adjust("299 seconds");
+        expect(yield* service.status()).toMatchObject({
+          state: "paused",
+          unavailableUntil: expect.any(String),
+        });
+        yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.flip);
+        yield* TestClock.adjust("1 second");
+        expect((yield* service.status()).state).toBe("ready");
+      }
       stall = true;
       const routing = yield* service
         .route(routingSnapshot, "Ship it", env)

@@ -209,12 +209,8 @@ export function WorkstreamChat({
     void initializeDraft();
   }, [machine, access.canOperate, draftReady, initializeDraft]);
   const target = view.sendTargets[w.name] ?? { type: "auto" as const };
-  const available = destinationAvailable(
-    target,
-    machine,
-    machine ? data.machineStatuses.get(machine) : undefined,
-    w.threads,
-  );
+  const machineStatus = machine ? data.machineStatuses.get(machine) : undefined;
+  const available = destinationAvailable(target, machine, machineStatus, w.threads);
   const [recoverSendId] = useState(
     () => useWorkstreamDrafts.getState().pendingSends[w.name]?.sendId,
   );
@@ -493,9 +489,13 @@ export function WorkstreamChat({
       ) : null}
       {draftReady && access.canOperate && !available ? (
         <p role="status" className="text-xs text-muted-foreground">
-          {target.type === "auto"
-            ? gt`Auto needs an available organizer. Choose the lead, a thread or new work.`
-            : gt`Destination unavailable. Choose another destination to send.`}
+          {(target.type === "auto" || target.type === "lead") &&
+          machineStatus &&
+          !machineStatus.mode
+            ? gt`Update this server to use Auto and Ask lead. You can choose a thread or start new work.`
+            : target.type === "auto" && machineStatus?.mode
+              ? gt`Auto needs an available organizer. Choose the lead, a thread or new work.`
+              : gt`Destination unavailable. Choose another destination to send.`}
         </p>
       ) : null}
       {draftReady && access.canOperate ? (
@@ -549,7 +549,7 @@ export function WorkstreamChat({
               <SelectTrigger size="xs" variant="ghost" aria-label={gt`Send to`}>
                 <SelectValue>
                   {target.type === "thread"
-                    ? gt`Send to: ${{ title: w.threads.find((t) => t.threadId === target.threadId)?.title ?? gt`Thread` }}`
+                    ? gt`Send to: ${{ title: w.threads.find((t) => t.threadId === target.threadId && t.environmentId === (target.environmentId ?? machine))?.title ?? gt`Thread` }}`
                     : target.type === "lead"
                       ? gt`Send to: Lead`
                       : target.type === "new"
@@ -558,10 +558,10 @@ export function WorkstreamChat({
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup>
-                <SelectItem value="auto">
+                <SelectItem value="auto" disabled={!machineStatus?.mode}>
                   <T>Auto · answer, route or start work</T>
                 </SelectItem>
-                <SelectItem value="lead">
+                <SelectItem value="lead" disabled={!machineStatus?.mode}>
                   <T>Ask lead · answer only</T>
                 </SelectItem>
                 {w.threads
@@ -631,6 +631,11 @@ export function WorkstreamChat({
                 }}
                 composerTop={returns}
                 redirectSend={redirectSend}
+                redirectSendDisabledReason={
+                  available
+                    ? null
+                    : gt`Destination unavailable. Choose another destination to send.`
+                }
                 redirectSendPreview={(message) => {
                   if (!message) {
                     const pendingSend = useWorkstreamDrafts.getState().pendingSends[w.name];

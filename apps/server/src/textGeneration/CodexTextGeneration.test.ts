@@ -308,12 +308,12 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       ),
   );
 
-  it.effect("dispatches only the exact workstream model and refuses an unlisted model", () =>
+  it.effect("dispatches the exact workstream model with shell access disabled", () =>
     withFakeCodexEnv(
       {
         output: '{"placements":[]}',
         models: ["gpt-6-luna", "gpt-6-astra"],
-        requireArg: "--model gpt-6-luna",
+        requireArg: "--config features.shell_tool=false --model gpt-6-luna",
       },
       (generator) =>
         Effect.gen(function* () {

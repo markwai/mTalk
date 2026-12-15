@@ -15,6 +15,8 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { useWorkstreamDrafts } from "~/mtalk/workstreams/actionState";
+import { useWorkstreamState } from "~/mtalk/workstreams/state";
 import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
@@ -27,6 +29,7 @@ import {
   installFakeEnvironment,
   rejectPendingCommand,
   threadWithHistory,
+  updateShellThread,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
@@ -113,6 +116,65 @@ it("a new draft does not load its reserved thread before the server lists it", a
     .filter((url) => url.includes(`/api/orchestration/threads/${threadId}/`));
   // A 404 here marks the thread deleted, and the view never loads it once the send creates it.
   expect(threadRequests).toEqual([]);
+});
+
+it("keeps a workstream draft and attachment on Enter until the destination is available", async () => {
+  await page.viewport(1440, 900);
+  const member = threadWithHistory("workstream-member", 1);
+  using _environment = installFakeEnvironment([member]);
+  using cleanup = new DisposableStack();
+  const before = useWorkstreamDrafts.getState();
+  const state = useWorkstreamState.getState();
+  cleanup.defer(() => useWorkstreamDrafts.setState(before));
+  cleanup.defer(() => useWorkstreamState.setState(state));
+  using _status = answerRpc("mtalk.workstreams.status", () =>
+    Effect.succeed({
+      mode: "manual",
+      state: "unconfigured",
+      accounts: [],
+      placements: [],
+      model: null,
+      selection: null,
+      unavailableUntil: null,
+    }),
+  );
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    workstreamsEnabled: true,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(createMemoryHistory({ initialEntries: ["/workstreams/Blocked"] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(member.title, { exact: true }).first()).toBeInTheDocument();
+  await updateShellThread(member.id, { tags: ["ws:Blocked"] });
+  using _uploads = acceptAttachmentUploads();
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(editor).toBeVisible();
+  await userEvent.click(editor);
+  const clipboardData = new DataTransfer();
+  clipboardData.items.add(new File([PNG], "draft.png", { type: "image/png" }));
+  editor
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  const image = page.getByRole("img", { name: "draft.png" });
+  await expect.element(image).toBeVisible();
+  await insertText("Keep me");
+  await userEvent.keyboard("{Enter}");
+  expect(useWorkstreamDrafts.getState().pendingSends.Blocked).toBeUndefined();
+  await expect.element(editor).toHaveTextContent("Keep me");
+  await expect.element(image).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: /Destination unavailable/ }))
+    .toBeDisabled();
+  await page.getByLabelText("Send to", { exact: true }).click();
+  await page.getByRole("option", { name: /Ask lead/ }).click();
+  await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
+  await expect.element(editor).toHaveTextContent("Keep me");
+  await expect.element(image).toBeVisible();
 });
 
 it.each(["image only", "text with an image"] as const)(

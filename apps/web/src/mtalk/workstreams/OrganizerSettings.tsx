@@ -23,7 +23,7 @@ export function OrganizerSettings({ compact = false }: { compact?: boolean }) {
     if (
       !status.mode ||
       env?.connection.phase !== "connected" ||
-      (compact && (organizer !== id || status.state === "ready"))
+      (compact && (organizer !== id || status.state === "ready" || status.mode === "manual"))
     )
       return null;
     return (

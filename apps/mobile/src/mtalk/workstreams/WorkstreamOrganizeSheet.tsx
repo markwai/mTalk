@@ -75,13 +75,17 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
           environmentId,
           threadId,
           title: shell?.title ?? String(threadId),
+          project: "",
+          branch: null,
           tags: shell?.source.tags ?? [],
           settledAt: shell?.settledAt,
         };
       });
   const [limit, setLimit] = useState(50);
   const filtered = refs.filter((ref) =>
-    ref.title.toLowerCase().includes(query.trim().toLowerCase()),
+    `${ref.title} ${ref.project} ${ref.branch ?? ""}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   );
   const activeRefs =
     suggestion || creating ? refs.filter((ref) => selectedKeys.has(threadKey(ref))) : refs;
@@ -148,7 +152,7 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
       <SheetHeader
         title={creating ? gt`Create workstream` : gt`Move to workstream`}
         subtitle={
-          refs.length > 1
+          !creating && refs.length > 1
             ? gt`${plural(
                 { count: refs.length },
                 {
@@ -182,7 +186,10 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
                 accessibilityLabel={gt`Search threads`}
                 placeholder={gt`Search threads`}
                 value={query}
-                onChangeText={setQuery}
+                onChangeText={(text) => {
+                  setQuery(text);
+                  setLimit(50);
+                }}
                 className="rounded-xl border border-border bg-card p-3 text-foreground"
               />
             ) : null}
@@ -305,11 +312,16 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
                   <Pressable
                     key={name}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: isCurrent }}
+                    accessibilityState={{
+                      selected: isCurrent,
+                      disabled: busy || isCurrent || activeRefs.length === 0,
+                    }}
                     disabled={busy || isCurrent || activeRefs.length === 0}
                     onPress={() => void applyMove(name)}
                     className={`min-h-[44px] flex-row items-center justify-between px-4 py-3 ${
-                      isCurrent ? "" : "active:opacity-70"
+                      busy || isCurrent || activeRefs.length === 0
+                        ? "opacity-50"
+                        : "active:opacity-70"
                     } ${idx > 0 ? "border-t border-border/60" : ""}`}
                   >
                     <Text

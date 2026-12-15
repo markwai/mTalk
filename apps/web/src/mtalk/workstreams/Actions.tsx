@@ -7,6 +7,7 @@ import { useState } from "react";
 import { T, useGT } from "gt-react";
 import {
   reviewDraft,
+  reviewDraftThread,
   threadKey,
   unattendedPrs,
   type Workstream,
@@ -189,25 +190,24 @@ export function ReviewDraftButton({
   workstream?: Workstream;
 }) {
   const data = useWorkstreams();
-  const thread = (workstream?.threads ?? data.threads).find(
-    (t) =>
-      !t.settledAt &&
-      !t.scheduled &&
-      !t.snoozed &&
-      !t.waiting &&
-      t.automaticEligible &&
-      t.pullRequests.some((q) => q.url === pr.url),
-  );
+  const [creating, setCreating] = useState(false);
+  const canWrite = useWorkstreamWriteAccess();
+  const group = workstream ?? data.workstreams.find((w) => w.prs.some((p) => p.url === pr.url));
+  const thread = reviewDraftThread(pr, group?.threads ?? data.threads);
   const access = useWorkstreamAvailability(thread?.environmentId ?? null);
   const open = useWorkstreamThreadOpen();
   const navigate = useNavigate();
-  if (!thread || !access.canOperate) return null;
+  if (!canWrite) return null;
   return (
     <>
       <Button
         size="sm"
         variant="outline"
         onClick={() => {
+          if (!thread || !access.canOperate) {
+            setCreating(true);
+            return;
+          }
           const ref = scopeThreadRef(thread.environmentId, thread.threadId);
           const store = useComposerDraftStore.getState();
           store.setPrompt(ref, reviewDraft(pr, store.getComposerDraft(ref)?.prompt ?? ""));
@@ -218,6 +218,13 @@ export function ReviewDraftButton({
       >
         <T>Draft review request</T>
       </Button>
+      {creating ? (
+        <NewWorkstreamThread
+          workstream={group ?? { threads: [] }}
+          prompt={reviewDraft(pr, "")}
+          close={() => setCreating(false)}
+        />
+      ) : null}
       <span className="text-xs text-muted-foreground">
         <T>Only fills a draft. Nothing is sent or changed on the PR.</T>
       </span>

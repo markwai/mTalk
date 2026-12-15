@@ -35,7 +35,7 @@ export function organizerOptions(status: WorkstreamStatus, resolve: M) {
   type Setting = ServerSettings["workstreamModelSelection"];
   const options: { id: string; label: string; value: Setting }[] = [
     { id: "auto", label: resolve(msg`Auto · small plan models only`), value: null },
-    { id: "manual", label: resolve(msg`Manual · no organizer calls`), value: "manual" },
+    { id: "manual", label: resolve(msg`Manual · no calls from this machine`), value: "manual" },
   ];
   const key = (selection: NonNullable<WorkstreamStatus["selection"]>) =>
     JSON.stringify([selection.instanceId, selection.model]);
@@ -85,7 +85,7 @@ export function organizerOptions(status: WorkstreamStatus, resolve: M) {
       : null;
   const summary =
     status.mode === "manual"
-      ? resolve(msg`Manual grouping only. Organizer calls are off.`)
+      ? resolve(msg`Organizer calls are off on this machine.`)
       : status.state === "unconfigured"
         ? resolve(
             msg`Group threads manually, or connect a plan or select a model for automatic sorting and briefs.`,

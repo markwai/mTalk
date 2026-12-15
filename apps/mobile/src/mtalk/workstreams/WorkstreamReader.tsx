@@ -453,7 +453,7 @@ const readerSyncKeyAtom = Atom.make((get) => {
     .map((id) => {
       const list = providers.get(id) ?? [];
       const selection = get(serverEnvironment.settingsValueAtom(id))?.workstreamModelSelection;
-      return `${revision}:${id}:${JSON.stringify(selection)}:${list.map((p) => `${p.instanceId}=${p.status}:${p.auth.status}:${p.checkedAt}:${p.enabled ? 1 : 0}`).join(",")}`;
+      return `${revision}:${id}:${JSON.stringify(selection)}:${list.map((p) => `${p.instanceId}=${p.status}:${p.auth.status}:${p.auth.type ?? ""}:${p.models.length}:${p.enabled ? 1 : 0}`).join(",")}`;
     })
     .join(";");
   const shells = get(environmentThreadShells.quietThreadShellsAtom);

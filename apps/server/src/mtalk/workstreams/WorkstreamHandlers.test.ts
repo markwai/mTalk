@@ -32,6 +32,7 @@ import * as Rpc from "./rpc.ts";
 import * as Organizer from "./WorkstreamOrganizer.ts";
 import { WorkstreamDb } from "./WorkstreamDb.ts";
 import { WorkstreamDispatchGuard } from "./dispatchGuard.ts";
+import { DispatchModeLimit } from "../../orchestration-v2/DispatchModeLimit.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Launch from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as Projects from "../../orchestration-v2/ProjectStore.ts";
@@ -100,7 +101,7 @@ const fixture = Effect.gen(function* () {
   let configuredBranch = "main";
   let renameDuringRoute = false;
   let replayActive = false;
-  let beforeDispatch: (() => void) | undefined;
+  let beforeDispatch: ((limit: WorkstreamSend["runtimeMode"]) => void) | undefined;
   db.saveSnapshot({
     name: "Goal",
     goal: "Ship the app",
@@ -123,7 +124,7 @@ const fixture = Effect.gen(function* () {
     if (accepted.has(command.commandId)) return { sequence: commands.length, storedEvents: [] };
     const guard = yield* Effect.serviceOption(WorkstreamDispatchGuard);
     if (command.type === "message.dispatch" || command.type === "thread.runtime-mode.set") {
-      beforeDispatch?.();
+      beforeDispatch?.((yield* DispatchModeLimit)?.runtimeMode);
       const active = Option.getOrUndefined(guard);
       const reason =
         active?.commandId === command.commandId
@@ -313,7 +314,7 @@ const fixture = Effect.gen(function* () {
     route: (value: string) => {
       target = value;
     },
-    beforeDispatch: (run: () => void) => {
+    beforeDispatch: (run: NonNullable<typeof beforeDispatch>) => {
       beforeDispatch = run;
     },
   };
@@ -445,6 +446,23 @@ it.effect(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect("a named destination never treats an imported thread ID as a routing instruction", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    for (const id of ["new", "answer"]) {
+      const threadId = ThreadId.make(id);
+      f.shells.set(threadId, { ...f.shells.get(member)!, id: threadId });
+      const receipt = yield* f.send({
+        ...input,
+        sendId: id,
+        target: { type: "thread", threadId, environmentId: env },
+      });
+      expect(receipt).toMatchObject({ status: "delivered", threadId });
+    }
+    expect(f.launches).toHaveLength(0);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("the dispatch lock refuses settlement or a proposed plan after target resolution", () =>
   Effect.gen(function* () {
     for (const [patch, why] of [
@@ -553,7 +571,12 @@ it.effect(
         target: { type: "auto" as const },
         runtimeMode: "full-access" as const,
       };
+      let steerLimit: WorkstreamSend["runtimeMode"];
+      f.beforeDispatch((limit) => {
+        steerLimit = limit;
+      });
       yield* f.send(lost).pipe(Effect.flip);
+      expect(steerLimit).toBe("approval-required");
       expect(f.shells.get(receipt.threadId!)?.runtimeMode).toBe("approval-required");
       expect(f.commands.some((c) => c.type === "thread.runtime-mode.set")).toBe(false);
       f.failReceipt(false);
@@ -609,6 +632,69 @@ it.effect(
       expect(recovered.threadId).toBe(created.threadId);
       expect(orphan.commands.filter((c) => c.type === "thread.unarchive")).toHaveLength(1);
       expect(orphan.shells.get(recovered.threadId!)?.archivedAt).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("Ask lead and Auto lower permissions before sending and never steer a broader turn", () =>
+  Effect.gen(function* () {
+    for (const type of ["lead", "auto"] as const) {
+      const f = yield* fixture;
+      f.route("answer");
+      f.db.claimLead("Goal", lead);
+      f.shells.set(lead, {
+        ...f.shells.get(lead)!,
+        modelSelection: selection,
+        activeRunId: type === "lead" ? null : RunId.make("busy"),
+      });
+      const receipt = yield* f.send({
+        ...input,
+        target: { type },
+        runtimeMode: "approval-required",
+      });
+      expect(receipt).toMatchObject({
+        status: "answered",
+        threadId: lead,
+        why: "Sent to the workstream lead",
+      });
+      expect(f.shells.get(lead)?.runtimeMode).toBe("approval-required");
+      expect(f.commands.filter((c) => c.type !== "thread.tag.set")).toMatchObject([
+        { type: "thread.runtime-mode.set", threadId: lead, runtimeMode: "approval-required" },
+        {
+          type: "message.dispatch",
+          threadId: lead,
+          text: `${input.message.text}\n\n${LEAD_TURN_HINT}`,
+          ...(type === "auto"
+            ? { dispatchMode: { type: "queue_after_active" }, explicitQueue: true }
+            : {}),
+        },
+      ]);
+    }
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "the lead guard refuses mode races before changing permissions or queueing a message",
+  () =>
+    Effect.gen(function* () {
+      for (const changeAt of [1, 2]) {
+        const f = yield* fixture;
+        f.db.claimLead("Goal", lead);
+        let calls = 0;
+        const concurrentMode = changeAt === 1 ? "approval-required" : "full-access";
+        f.beforeDispatch(() => {
+          if (++calls === changeAt)
+            f.shells.set(lead, { ...f.shells.get(lead)!, runtimeMode: concurrentMode });
+        });
+        const receipt = yield* f.send({
+          ...input,
+          target: { type: "lead" },
+          runtimeMode: "auto-accept-edits",
+          followUpBehavior: "queue",
+        });
+        expect(receipt.status).toBe("refused");
+        expect(f.shells.get(lead)?.runtimeMode).toBe(concurrentMode);
+        expect(f.commands.some((c) => c.type === "message.dispatch")).toBe(false);
+      }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
