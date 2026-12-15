@@ -1,25 +1,13 @@
 #!/usr/bin/env node
-/**
- * Automated upstream sync runner (`vp run sync:upstream`).
- *
- * Workflow:
- * 1. Fetches `upstream/main` (`pingdotgg/t3code`).
- * 2. Merges `upstream/main` onto a `sync/upstream-<date>` branch (or current branch with `--in-place`).
- * 3. Automatically resolves mechanical delete/modify conflicts in stripped paths
- *    (`apps/marketing`, `infra/relay`, `infra/task-cache`, `.github/workflows`, `.task-cache.json`)
- *    and runs `scripts/mtalk/strip.ts`.
- * 4. Re-reverts any upstream SHAs listed in `mtalk/upstream-skips.txt`.
- * 5. Classifies every incoming commit into `SYNC-REPORT.md` (auto-accepted vs. fork-touched vs.
- *    invariant-surface) and appends unresolved conflicts / judgment calls to `mtalk/HUMAN-DECISIONS.md`.
- * 6. Runs `scripts/mtalk/invariants.ts` (`check:mtalk`).
- */
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- This standalone repository command must run with Node before workspace dependencies are installed.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeUtil from "node:util";
 import { checkInvariants } from "./invariants.ts";
 import { runStrip } from "./strip.ts";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
+const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../..");
 
 const MECHANICAL_DELETE_PREFIXES = [
   "apps/marketing/",
@@ -37,20 +25,20 @@ const INVARIANT_SURFACE_RE =
   /(?:package\.json|pnpm-workspace\.yaml|AnalyticsService|Identify\.ts|DesktopUpdate|ElectronUpdater|app-updates|relayTracing|publicConfig|app\.config\.ts|DesktopApp\.ts|apps\/server\/src\/config\.ts)/;
 
 function git(args: ReadonlyArray<string>, cwd = REPO_ROOT): string {
-  return execFileSync("git", [...args], { cwd, encoding: "utf8" }).trim();
+  return NodeChildProcess.execFileSync("git", [...args], { cwd, encoding: "utf8" }).trim();
 }
 
 function gitRun(args: ReadonlyArray<string>, cwd = REPO_ROOT) {
-  return spawnSync("git", [...args], { cwd, encoding: "utf8" });
+  return NodeChildProcess.spawnSync("git", [...args], { cwd, encoding: "utf8" });
 }
 
 function readSkipShas(
   rootDir: string,
 ): ReadonlyArray<{ readonly sha: string; readonly reason: string }> {
-  const skipFile = path.join(rootDir, "mtalk/upstream-skips.txt");
-  if (!fs.existsSync(skipFile)) return [];
+  const skipFile = NodePath.join(rootDir, "mtalk/upstream-skips.txt");
+  if (!NodeFS.existsSync(skipFile)) return [];
   const entries: Array<{ readonly sha: string; readonly reason: string }> = [];
-  for (const raw of fs.readFileSync(skipFile, "utf8").split("\n")) {
+  for (const raw of NodeFS.readFileSync(skipFile, "utf8").split("\n")) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
     const [shaPart, ...reasonParts] = line.split("#");
@@ -115,8 +103,8 @@ function appendHumanDecisions(
   items: ReadonlyArray<{ readonly id: string; readonly summary: string }>,
 ) {
   if (items.length === 0) return;
-  const docPath = path.join(rootDir, "mtalk/HUMAN-DECISIONS.md");
-  const existing = fs.existsSync(docPath) ? fs.readFileSync(docPath, "utf8") : "";
+  const docPath = NodePath.join(rootDir, "mtalk/HUMAN-DECISIONS.md");
+  const existing = NodeFS.existsSync(docPath) ? NodeFS.readFileSync(docPath, "utf8") : "";
   const fresh = items.filter((item) => !existing.includes(item.id));
   if (fresh.length === 0) return;
 
@@ -125,35 +113,48 @@ function appendHumanDecisions(
     .join("\n");
   // New items are open: they always go above the Resolved heading.
   const updated = existing.replace("## Resolved Decisions", `${block}\n\n## Resolved Decisions`);
-  fs.writeFileSync(docPath, updated, "utf8");
+  NodeFS.writeFileSync(docPath, updated, "utf8");
 }
 
 function main() {
-  const args = new Set(process.argv.slice(2));
-  const dryRun = args.has("--dry-run");
-  const inPlace = args.has("--in-place");
-  const noFetch = args.has("--no-fetch");
+  const { values } = NodeUtil.parseArgs({
+    options: {
+      "dry-run": { type: "boolean" },
+      "in-place": { type: "boolean" },
+      "no-fetch": { type: "boolean" },
+      "upstream-sha": { type: "string" },
+    },
+  });
+  // oxlint-disable-next-line effecttsgo/global-date -- Branch names use the UTC date when the standalone sync command starts.
   const dateStr = new Date().toISOString().slice(0, 10);
 
-  if (!noFetch) {
+  if (!values["no-fetch"]) {
     console.log("==> Fetching upstream/main...");
     git(["fetch", "upstream", "main"]);
   }
 
   const beforeHead = git(["rev-parse", "HEAD"]);
-  const upstreamHead = git(["rev-parse", "upstream/main"]);
-  const triage = classifyIncomingCommits("HEAD", "upstream/main");
+  const upstreamTip = git(["rev-parse", "upstream/main"]);
+  const upstreamHead = values["upstream-sha"] ?? upstreamTip;
+  if (
+    !/^[0-9a-f]{40}$/.test(upstreamHead) ||
+    gitRun(["merge-base", "--is-ancestor", upstreamHead, upstreamTip]).status !== 0
+  ) {
+    console.error("Expected a full commit SHA from the history of upstream/main.");
+    process.exit(1);
+  }
+  const triage = classifyIncomingCommits(beforeHead, upstreamHead);
 
   console.log(
     `==> Incoming upstream commits: ${triage.total} (${triage.autoAccepted.length} auto-accepted, ${triage.forkHits.length} touch fork files, ${triage.invariantHits.length} touch invariant surfaces)`,
   );
 
   if (triage.total === 0) {
-    console.log("Already up to date with upstream/main.");
+    console.log(`Already up to date through ${upstreamHead.slice(0, 10)}.`);
     process.exit(0);
   }
 
-  if (dryRun) {
+  if (values["dry-run"]) {
     console.log("Dry run — no merge performed.");
     for (const h of triage.invariantHits.slice(0, 20)) {
       console.log(`  [invariant] ${h.sha} ${h.subject} (${h.files.join(", ")})`);
@@ -164,10 +165,11 @@ function main() {
     process.exit(0);
   }
 
-  if (!inPlace) {
-    const branch = `sync/upstream-${dateStr}`;
+  if (!values["in-place"]) {
+    const suffix = values["upstream-sha"] ? `-${upstreamHead.slice(0, 10)}` : "";
+    const branch = `sync/upstream-${dateStr}${suffix}`;
     console.log(`==> Creating branch ${branch}...`);
-    const checkout = gitRun(["checkout", "-B", branch]);
+    const checkout = gitRun(["checkout", "-b", branch]);
     if (checkout.status !== 0) {
       console.error(checkout.stderr);
       process.exit(1);
@@ -175,7 +177,7 @@ function main() {
   }
 
   console.log(`==> Merging upstream/main (${upstreamHead.slice(0, 10)})...`);
-  const merge = gitRun(["merge", "--no-commit", "--no-ff", "upstream/main"]);
+  const merge = gitRun(["merge", "--no-commit", "--no-ff", upstreamHead]);
 
   // Auto-resolve mechanical deletions in stripped paths.
   const unmergedRaw = git(["diff", "--name-only", "--diff-filter=U"]);
@@ -228,7 +230,11 @@ function main() {
     }
     reportLines.push("");
   }
-  fs.writeFileSync(path.join(REPO_ROOT, "mtalk/SYNC-REPORT.md"), reportLines.join("\n"), "utf8");
+  NodeFS.writeFileSync(
+    NodePath.join(REPO_ROOT, "mtalk/SYNC-REPORT.md"),
+    reportLines.join("\n"),
+    "utf8",
+  );
 
   if (remainingConflicts.length > 0) {
     appendHumanDecisions(
