@@ -950,6 +950,7 @@ export const make = Effect.fn("LocalDeviceHost.make")(function* () {
     );
 
   const toReady = (running: RunningHost): DeviceHost.DeviceHostReady => ({
+    hubPid: Number(running.hub.child.pid),
     hub: {
       origin: running.hub.origin,
       token: running.hub.token,

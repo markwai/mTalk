@@ -269,7 +269,7 @@ describe("AgentDevice startup", () => {
       expect(hub.spawnedEnvironments[0]?.EXPO_DEVICE_HUB_STATE_DIR).toBe(
         path.join(baseDir, "userdata", "device", "hub"),
       );
-      expect((yield* host.current)?.hub.token).toBe("hub-token");
+      expect(yield* host.current).toMatchObject({ hubPid: 123, hub: { token: "hub-token" } });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

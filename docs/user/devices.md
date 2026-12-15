@@ -15,7 +15,7 @@ Open the right panel in a project thread and choose **Device** (first-time setup
 
 On the Mac you want to manage, turn on **Settings → Devices → Auto-stop idle simulators**. On mobile, select the Mac in **Settings → Maintenance**. The timer starts at 30 minutes. Memory pressure can shorten it to five idle minutes or, at critical pressure, stop an idle simulator immediately. Turn off **Clean up sooner under memory pressure** for a fixed timeout.
 
-Only iOS simulators started by an agent since the last mTalk restart are eligible. Watching a simulator keeps it running. Use **Keep running** to protect the current boot or **Stop idle** to shut down one idle simulator. Shutdown preserves installed apps and saved data.
+Only iOS simulators started by an agent since the last mTalk restart are eligible. Watching a simulator keeps it running. Use **Keep running** to protect the current boot or **Stop idle** to shut down one idle simulator. Shutdown preserves installed apps and saved data. If another mTalk server on the same Mac can stream iOS simulators, cleanup pauses because someone may be watching through that server.
 
 ## Host prerequisites
 

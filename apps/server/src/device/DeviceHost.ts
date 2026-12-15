@@ -152,6 +152,7 @@ export interface DeviceOperations {
 }
 
 export interface DeviceHostReady {
+  readonly hubPid?: number | undefined;
   readonly agentDaemonPid?: number | undefined;
   readonly nodePath: string;
   /**

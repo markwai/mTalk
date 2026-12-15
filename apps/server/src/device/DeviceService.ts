@@ -1361,8 +1361,8 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
               yield* ready.releaseAgentSession(name, session.deviceId);
             }
           }
-          if (input.shutdown) yield* releaseLaunchers(ending);
           if (input.shutdown) {
+            yield* releaseLaunchers(ending);
             for (const session of closing) {
               const ready = yield* currentReadiness(session.hostId);
               if (!ready)
@@ -1372,6 +1372,8 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
                 });
               yield* shutdownDevice(ready, session.deviceId, session.platform);
             }
+          } else if (input.requester && input.requester.threadId !== input.threadId) {
+            for (const session of closing) yield* simulator.retainOwner(session);
           }
           yield* publish((current) => ({
             ...current,

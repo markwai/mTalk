@@ -352,7 +352,7 @@ const fixture = Effect.fn("fixture")(function* (
                 ? Effect.succeed({ code: 0, stdout: "1\n", stderr: "" })
                 : Ref.get(encoderResult);
   const ready: DeviceHost.DeviceHostReady = {
-    ...(options.cleanup ? { agentDaemonPid: 222 } : {}),
+    ...(options.cleanup ? { hubPid: 410, agentDaemonPid: 222 } : {}),
     nodePath: process.execPath,
     hub: { origin: "http://device.test" },
     devices: {
@@ -681,6 +681,32 @@ describe("idle simulator cleanup", () => {
         expect(yield* idleWith({ getThreadShell: failRead })).toBe(false);
         expect(yield* idleWith({ getThreadRecords: failRead })).toBe(false);
 
+        const messageId = MessageId.make("message");
+        yield* projections.apply({
+          id: EventId.make("before-run"),
+          type: "message.updated",
+          threadId,
+          occurredAt: at,
+          payload: {
+            id: messageId,
+            threadId,
+            runId: null,
+            nodeId: null,
+            role: "user",
+            text: "Continue testing",
+            attachments: [],
+            streaming: false,
+            createdBy: "user",
+            creationSource: "web",
+            createdAt: at,
+            updatedAt: at,
+          },
+        });
+        yield* TestClock.adjust("2 minutes");
+        expect(yield* idle).toBe(false);
+        yield* TestClock.adjust(1);
+        expect(yield* idle).toBe(true);
+
         const runId = RunId.make("queued");
         const queue = (queueHeld: boolean) =>
           projections.apply({
@@ -696,7 +722,7 @@ describe("idle simulator cleanup", () => {
               providerInstanceId,
               modelSelection,
               providerThreadId: null,
-              userMessageId: MessageId.make("message"),
+              userMessageId: messageId,
               rootNodeId: null,
               activeAttemptId: null,
               status: "queued",
@@ -735,11 +761,30 @@ describe("idle simulator cleanup", () => {
         expect(released).toBe(true);
         yield* handoff.service.close({ threadId: caller.threadId, shutdown: false });
         expect((yield* handoff.service.state).sessions).toEqual([]);
+
+        const takeover = yield* setup({ threadIdle });
+        yield* takeover.configure(15);
+        takeover.host.level = 4;
+        const [owner] = yield* takeover.service.sessionsForThread(threadId);
+        if (!owner) throw new Error("missing owner session");
+        const borrower = yield* takeover.service.open({
+          ...input,
+          threadId: ThreadId.make("panel"),
+        });
+        yield* takeover.service.close({
+          ...owner,
+          requester: { threadId: borrower.threadId, openedAt: borrower.openedAt },
+          shutdown: false,
+        });
+        yield* takeover.service.close({ threadId: borrower.threadId, shutdown: false });
+        expect((yield* takeover.service.state).sessions).toEqual([]);
+
+        const scenarios = [f, handoff, takeover];
         for (const queueHeld of [false, true]) {
           if (queueHeld) yield* queue(true);
           yield* TestClock.adjust("1 hour");
           expect(yield* idle).toBe(false);
-          for (const scenario of [f, handoff]) {
+          for (const scenario of scenarios) {
             yield* scenario.sweep;
             expect(scenario.stopped()).toBe(false);
           }
@@ -754,7 +799,7 @@ describe("idle simulator cleanup", () => {
         });
         expect(yield* projections.getThreadShell(threadId)).toBeNull();
         expect(yield* idleWith({ findThread: failRead })).toBe(false);
-        for (const scenario of [f, handoff]) {
+        for (const scenario of scenarios) {
           yield* scenario.sweep;
           expect(scenario.stopped()).toBe(true);
         }
@@ -814,21 +859,32 @@ describe("idle simulator cleanup", () => {
       }),
   );
 
-  it.effect("defers critical cleanup while an SSH hub could serve iOS viewers", () =>
+  it.effect("defers cleanup while a foreign local or SSH hub could serve iOS viewers", () =>
     Effect.gen(function* () {
       const f = yield* setup();
       yield* f.configure(15);
       f.host.level = 4;
       const entry = "/node_modules/expo-device-hub/dist/server/cli.mjs --port ";
+      const local = "/Users/test/.mtalk/tools/expo-device-hub/0.26.1" + entry;
+      const dev = "/tmp/mTalk dev/tools/expo-device-hub/0.27.0" + entry;
       const ssh = "/Users/test/.mtalk/device/tools/expo-device-hub@0.26.1" + entry;
       f.host.hubs.push(
-        "410 node /Users/test/.mtalk/tools/expo-device-hub/0.26.1" + entry + "5000",
+        "410 node " + local + "5000",
         "411 node " + ssh + "5001 --platform android",
-        "412 node " + ssh + "5002",
+        "412 node " + dev + "5002 --platform=android",
       );
-      yield* f.sweep;
-      expect(f.stopped()).toBe(false);
-      f.host.hubs.pop();
+      for (const foreign of [
+        "413 node " + local + "5003",
+        "414 node " + dev + "5004 --platform ios",
+        "415 node " + ssh + "5005",
+        "416 node " + dev + "5006 --platform android --platform ios",
+        "unknown node " + ssh + "5007 --platform android",
+      ]) {
+        f.host.hubs.push(foreign);
+        yield* f.sweep;
+        expect(f.stopped(), foreign).toBe(false);
+        f.host.hubs.pop();
+      }
       yield* f.sweep;
       expect(f.stopped()).toBe(true);
     }),

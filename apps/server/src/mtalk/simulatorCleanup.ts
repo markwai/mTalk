@@ -104,22 +104,31 @@ export const inspectSimulator = Effect.fn("SimulatorCleanup.inspect")(function* 
     busy = true;
   }
   if (bootId && !busy) {
-    // SSH hubs serve another environment's viewers outside our proxy. Only a clean
-    // no-match or exclusively Android hubs can rule out an iOS viewer.
+    // Other local servers and SSH hosts serve viewers outside our proxy.
+    // Only our own hub and Android-only hubs are safe to ignore.
     const hubs = yield* ready.run(
       "/usr/bin/pgrep",
       [
         "-fl",
-        "/[.]mtalk/device/tools/expo-device-hub@[^/ ]+/node_modules/expo-device-hub/dist/server/cli[.]mjs( |$)",
+        "/tools/expo-device-hub[/@][^/ ]+/node_modules/expo-device-hub/dist/server/cli[.]mjs( |$)",
       ],
       { timeoutMs: 3000 },
     );
     const output = hubs.stdout.trim();
     const absent = hubs.code === 1 && !output;
-    const androidOnly =
+    const accountedFor =
       hubs.code === 0 &&
-      output.split("\n").every((line) => /\s--platform[ =]android(?:\s|$)/.test(line));
-    busy = hubs.stderr.trim() !== "" || (!absent && !androidOnly);
+      output.split("\n").every((line) => {
+        const match = /^\s*([1-9]\d*)\s+.*\/cli\.mjs(.*)$/.exec(line);
+        if (!match) return false;
+        if (Number(match[1]) === ready.hubPid) return true;
+        const args = match[2]!;
+        return (
+          args.match(/\s--platform\b/g)?.length === 1 &&
+          /\s--platform[ =]android(?:\s|$)/.test(args)
+        );
+      });
+    busy = hubs.stderr.trim() !== "" || (!absent && !accountedFor);
   }
   return { bootId, busy };
 });
