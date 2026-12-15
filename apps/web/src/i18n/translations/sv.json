@@ -23622,7 +23622,16 @@
   "011537ed3f87cd51": "Stoppades under körningen",
   "d0fe5996014534de": "Klar och väntar på ditt svar",
   "93307392f17ee727": "Redo att avslutas",
-  "8b4bf72fb6a3aee0": ["Avsluta ", ["count"], " trådar?"],
+  "f15226343a766d23": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Avsluta ", ["count"], " tråd?"],
+        "other": ["Avsluta ", ["count"], " trådar?"]
+      }
+    ]
+  ],
   "30203f24753e478f": "Det gick inte att ändra tråden. Öppna den för att kontrollera.",
   "5f075b5256ff5407": "Svara…",
   "7c68f63073dbedf1": "Inget väntar på dig här.",

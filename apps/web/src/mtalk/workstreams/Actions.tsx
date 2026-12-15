@@ -4,7 +4,7 @@ import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
 import { useNavigate } from "@tanstack/react-router";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useState } from "react";
-import { T, useGT } from "gt-react";
+import { T, part, plural, useGT } from "gt-react";
 import {
   reviewDraft,
   reviewDraftThread,
@@ -256,14 +256,15 @@ export function WorkstreamHeaderActions({ workstream }: { workstream: Workstream
   const [skipped, setSkipped] = useState<readonly WorkstreamThread[]>([]);
   const { settleThread } = useThreadActions();
   const gt = useGT();
-  const open = workstream.threads.filter((t) => !t.settledAt);
+  const settleable = workstream.threads.filter(
+    (t) => !t.scheduled && !t.settledAt && t.automaticEligible && !t.working && !t.waiting,
+  );
+  const count = settleable.length;
   const settle = async () => {
     setBusy(true);
     const failures: WorkstreamThread[] = [];
-    for (const t of open) {
+    for (const t of settleable) {
       if (
-        t.working ||
-        t.waiting ||
         readEnvironment(t.environmentId)?.connection.phase !== "connected" ||
         !readEnvironmentScope(t.environmentId, AuthOrchestrationOperateScope)
       ) {
@@ -285,8 +286,11 @@ export function WorkstreamHeaderActions({ workstream }: { workstream: Workstream
       <Button
         size="sm"
         variant="outline"
-        disabled={!open.some((t) => t.automaticEligible)}
-        onClick={() => setConfirm(true)}
+        disabled={!count || busy}
+        onClick={() => {
+          setSkipped([]);
+          setConfirm(true);
+        }}
       >
         <T>Settle all</T>
       </Button>
@@ -295,7 +299,15 @@ export function WorkstreamHeaderActions({ workstream }: { workstream: Workstream
       ) : null}
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogPopup>
-          <DialogTitle>{gt`Settle ${{ count: open.length }} threads?`}</DialogTitle>
+          <DialogTitle>
+            {gt`${plural(
+              { count },
+              {
+                one: part`Settle ${{ count }} thread?`,
+                other: part`Settle ${{ count }} threads?`,
+              },
+            )}`}
+          </DialogTitle>
           <DialogDescription>
             <T>
               Open PRs will stop being watched. Running threads, pending requests, queued messages
@@ -316,7 +328,7 @@ export function WorkstreamHeaderActions({ workstream }: { workstream: Workstream
           ) : null}
           <DialogFooter>
             <Button
-              disabled={busy}
+              disabled={busy || !count}
               onClick={() => {
                 void settle();
               }}

@@ -23908,7 +23908,16 @@
   "011537ed3f87cd51": "Arrêté en cours d’exécution",
   "d0fe5996014534de": "Terminé, en attente de votre réponse",
   "93307392f17ee727": "Prêt à terminer",
-  "8b4bf72fb6a3aee0": ["Terminer ", ["count"], " fils ?"],
+  "f15226343a766d23": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Clore ", ["count"], " fil ?"],
+        "other": ["Clore ", ["count"], " fils ?"]
+      }
+    ]
+  ],
   "30203f24753e478f": "Impossible de modifier ce fil. Ouvrez-le pour vérifier.",
   "5f075b5256ff5407": "Répondre…",
   "7c68f63073dbedf1": "Rien ne requiert votre attention ici.",

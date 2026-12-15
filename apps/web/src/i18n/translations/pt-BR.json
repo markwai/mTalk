@@ -23804,7 +23804,16 @@
   "011537ed3f87cd51": "Interrompido durante a execução",
   "d0fe5996014534de": "Concluído e aguardando sua resposta",
   "93307392f17ee727": "Pronto para concluir",
-  "8b4bf72fb6a3aee0": ["Finalizar ", ["count"], " conversas?"],
+  "f15226343a766d23": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Concluir ", ["count"], " thread?"],
+        "other": ["Concluir ", ["count"], " threads?"]
+      }
+    ]
+  ],
   "30203f24753e478f": "Não foi possível alterar esta conversa. Abra-a para verificar.",
   "5f075b5256ff5407": "Responder…",
   "7c68f63073dbedf1": "Nada precisa de você aqui.",

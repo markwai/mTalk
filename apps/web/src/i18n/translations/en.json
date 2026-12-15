@@ -23473,7 +23473,16 @@
   "011537ed3f87cd51": "Stopped mid-run",
   "d0fe5996014534de": "Finished and waiting for your reply",
   "93307392f17ee727": "Ready to settle",
-  "8b4bf72fb6a3aee0": ["Settle ", ["count"], " threads?"],
+  "f15226343a766d23": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Settle ", ["count"], " thread?"],
+        "other": ["Settle ", ["count"], " threads?"]
+      }
+    ]
+  ],
   "30203f24753e478f": "Could not change this thread. Open thread to check it.",
   "5f075b5256ff5407": "Reply…",
   "7c68f63073dbedf1": "Nothing is waiting on you here.",

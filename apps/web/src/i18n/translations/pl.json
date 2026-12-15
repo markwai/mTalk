@@ -25428,7 +25428,16 @@
   "011537ed3f87cd51": "Zatrzymano w trakcie działania",
   "d0fe5996014534de": "Zakończono, oczekiwanie na odpowiedź",
   "93307392f17ee727": "Gotowe do zakończenia",
-  "8b4bf72fb6a3aee0": ["Zakończyć ", ["count"], " wątków?"],
+  "f15226343a766d23": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Zakończyć ", ["count"], " wątek?"],
+        "other": ["Zakończyć ", ["count"], " wątki?"]
+      }
+    ]
+  ],
   "30203f24753e478f": "Nie udało się zmienić wątku. Otwórz go, aby sprawdzić.",
   "5f075b5256ff5407": "Odpowiedz…",
   "7c68f63073dbedf1": "Nic tutaj nie wymaga Twojej uwagi.",

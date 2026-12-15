@@ -23882,7 +23882,16 @@
   "011537ed3f87cd51": "Während der Ausführung angehalten",
   "d0fe5996014534de": "Fertig und wartet auf deine Antwort",
   "93307392f17ee727": "Bereit zum Abschließen",
-  "8b4bf72fb6a3aee0": [["count"], " Threads abschließen?"],
+  "f15226343a766d23": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread abschließen?"],
+        "other": [["count"], " Threads abschließen?"]
+      }
+    ]
+  ],
   "30203f24753e478f": "Dieser Thread konnte nicht geändert werden. Öffne ihn zur Prüfung.",
   "5f075b5256ff5407": "Antworten…",
   "7c68f63073dbedf1": "Hier wartet nichts auf dich.",

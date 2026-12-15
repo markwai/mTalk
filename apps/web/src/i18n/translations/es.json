@@ -23799,7 +23799,16 @@
   "011537ed3f87cd51": "Se detuvo durante la ejecución",
   "d0fe5996014534de": "Terminó y espera tu respuesta",
   "93307392f17ee727": "Listo para dar por terminado",
-  "8b4bf72fb6a3aee0": ["¿Finalizar ", ["count"], " hilos?"],
+  "f15226343a766d23": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["¿Cerrar ", ["count"], " hilo?"],
+        "other": ["¿Cerrar ", ["count"], " hilos?"]
+      }
+    ]
+  ],
   "30203f24753e478f": "No se pudo cambiar este hilo. Ábrelo para comprobarlo.",
   "5f075b5256ff5407": "Responder…",
   "7c68f63073dbedf1": "Aquí no hay nada que requiera tu atención.",
