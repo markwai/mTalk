@@ -17,6 +17,7 @@ it("rejects even short credentials embedded in hub labels or response headers", 
     echoesUsageCredential({ files: [{ name: "Echoed Bearer api-42 in name" }] }, "api-42"),
   ).toBe(true);
   expect(echoesUsageCredential("v8 api-42", "api-42")).toBe(true);
+  expect(echoesUsageCredential(undefined, "api-42")).toBe(false);
   expect(echoesUsageCredential({ files: [{ name: "normal" }] }, "api-42")).toBe(false);
 });
 

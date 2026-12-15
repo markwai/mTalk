@@ -1123,6 +1123,38 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
+  it.effect("rejects new duplicate hubs but allows repairing and replacing existing ones", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const { settingsPath } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const hub = UsageLimitSourceId.make("hub");
+      const alias = UsageLimitSourceId.make("alias");
+      const replacement = UsageLimitSourceId.make("replacement");
+      const source = {
+        kind: "cliproxy",
+        url: "http://127.0.0.1:8317",
+        managementKey: "fixture-key",
+        enabled: true,
+      } as const;
+      const duplicate = { ...source, url: "http://localhost:8317/management.html" };
+      const save = (usageLimitSources: NonNullable<ServerSettingsPatch["usageLimitSources"]>) =>
+        service.updateSettings({ usageLimitSources });
+      const legacy = { [hub]: source, [alias]: duplicate, [replacement]: source };
+      yield* fs.writeFileString(settingsPath, JSON.stringify({ usageLimitSources: legacy }));
+      assert.isUndefined((yield* save({ [replacement]: null })).usageLimitSources[replacement]);
+      const disabled = { ...duplicate, label: "Old", enabled: false };
+      assert.deepEqual((yield* save({ [alias]: disabled })).usageLimitSources[alias], disabled);
+      const moved = { ...source, url: source.url + "/team" };
+      assert.deepEqual((yield* save({ [alias]: moved })).usageLimitSources[alias], moved);
+      const saved = yield* fs.readFileString(settingsPath);
+      assert.equal((yield* Effect.flip(save({ [alias]: duplicate }))).operation, "normalize");
+      assert.equal(yield* fs.readFileString(settingsPath), saved);
+      const replaced = yield* save({ [replacement]: duplicate, [hub]: null });
+      assert.deepEqual(replaced.usageLimitSources, { [replacement]: duplicate, [alias]: moved });
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("binds a usage key file to its address and checks readability on enable", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

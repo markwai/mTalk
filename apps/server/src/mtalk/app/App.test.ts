@@ -1,4 +1,4 @@
-import { appTestLayer } from "./App.testkit.ts";
+import { appTestLayer, persistentAppTestLayer } from "./App.testkit.ts";
 import { expect, it } from "@effect/vitest";
 import {
   MtalkConfigSchemas,
@@ -490,6 +490,30 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
     }),
   );
 });
+
+it.effect("rejects duplicate hub previews and rechecks pending additions at approval", () =>
+  Effect.gen(function* () {
+    const service = yield* Config.MtalkConfigService;
+    const file = (yield* ServerConfig.ServerConfig).stateDir + "/sample-key";
+    yield* (yield* FileSystem.FileSystem).writeFileString(file, "fixture-key", { mode: 0o600 });
+    const draft = (id: string, url: string) => ({
+      scope: "serverSettings" as const,
+      path: "usageLimitSources." + id,
+      value: { kind: "cliproxy", url, managementKeyFile: file },
+    });
+    const caller = { ...agent, canReadFiles: true };
+    const trusted = { ...owner, canReadFiles: true };
+    const alias = draft("alias", "http://localhost:8317/management.html");
+    const pendingAlias = pending(yield* service.update(alias, caller));
+    const hub = pending(yield* service.update(draft("hub", "http://127.0.0.1:8317"), caller));
+    const created = applied(yield* service.confirm(hub, trusted));
+    yield* refused(service.update({ ...alias, validateOnly: true }, caller), "invalid");
+    yield* refused(service.confirm(pendingAlias, trusted), "conflict");
+    expect((yield* service.read(alias)).value).toBeNull();
+    yield* service.revert(created.changeId, trusted);
+    applied(yield* service.confirm(pendingAlias, trusted));
+  }).pipe(Effect.provide(persistentAppTestLayer)),
+);
 
 it.effect("tags Tier 1 fleet-synced agent edits and reverts with D5 fleetScope and notes", () =>
   Effect.gen(function* () {
