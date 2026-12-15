@@ -398,7 +398,17 @@ it.effect(
 
       let failPatches = false;
       let replaceDuringRead = false;
-      const login = { auth_index: "idx-mark", email: "mark1@example.com", disabled: false };
+      let missingLogin = false;
+      let disableSpareDuringRead = false;
+      let spareDisabled = false;
+      let requiredKey: string | undefined;
+      let failRecheck: "after-read" | "now" | undefined;
+      const login = {
+        auth_index: "idx-mark",
+        email: "mark1@example.com",
+        disabled: false,
+        created_at: "2026-12-10T00:00:00Z",
+      };
       let failAuth = false;
       let ownerUids: number[] = [501];
       let sawIpv6Check = false;
@@ -416,8 +426,13 @@ it.effect(
                 headers: { "content-type": "application/json" },
               }),
             );
-          if (failAuth) return respond({ error: "unauthorized" }, 401);
+          if (
+            failAuth ||
+            (requiredKey && request.headers.authorization !== `Bearer ${requiredKey}`)
+          )
+            return respond({ error: "unauthorized" }, 401);
           if (url.pathname.endsWith("/auth-files") && request.method === "GET") {
+            if (failRecheck === "now") return respond({}, 503);
             return respond({
               files: [
                 {
@@ -438,11 +453,11 @@ it.effect(
                   email: "dev1@example.com",
                   source: "file",
                   path: devPath,
-                  disabled: false,
+                  disabled: spareDisabled,
                   priority: authState.dev.priority,
                   cooldowns: [],
                 },
-              ],
+              ].filter((file) => !missingLogin || file.id !== "mark.json"),
             });
           }
           if (url.pathname.endsWith("/auth-files/fields") && request.method === "PATCH") {
@@ -472,6 +487,8 @@ it.effect(
           }
           if (url.pathname.endsWith("/api-call") && request.method === "POST") {
             if (replaceDuringRead) login.auth_index = "changed-during-read";
+            if (disableSpareDuringRead) spareDisabled = true;
+            if (failRecheck === "after-read") failRecheck = "now";
             const text =
               request.body._tag === "Uint8Array"
                 ? new TextDecoder().decode(request.body.body)
@@ -693,6 +710,7 @@ it.effect(
         expect(customKeep).toMatchObject([{ models: ["*sonnet*"] }]);
         expect(marker).not.toContain(login.email);
         expect(marker).not.toContain(login.auth_index);
+        expect(marker).not.toContain("mark.json");
         yield* Ref.update(settingsRef, (s) => ({
           ...s,
           usageLimitSources: {
@@ -701,6 +719,17 @@ it.effect(
         }));
         const alias = yield* routing.runNow({});
         expect(alias.hubs[0]?.accounts.find((a) => a.id === "mark.json")?.keptForFable).toBe(true);
+        const beforeRecheck = patches.length;
+        const beforeLocal = retargetPatches.length;
+        failRecheck = "after-read";
+        const unverified = yield* routing.savePolicy({ ...customPolicy, fableReserve: false });
+        expect(unverified.hubs[0]?.lastError).toContain("Could not verify exclusions");
+        expect(unverified.hubs[0]?.accounts.find((a) => a.id === "mark.json")?.keptForFable).toBe(
+          true,
+        );
+        expect(patches).toHaveLength(beforeRecheck);
+        expect(retargetPatches).toHaveLength(beforeLocal);
+        failRecheck = undefined;
         failPatches = true;
         const failedChange = yield* routing.savePolicy({
           ...customPolicy,
@@ -738,14 +767,34 @@ it.effect(
           NodeFS.writeFileSync(markPath, JSON.stringify({ excluded_models: [] }));
         const off = { ...customPolicy, fableReserve: false };
         yield* configure(true);
+        const beforeSpareLoss = patches.length;
+        disableSpareDuringRead = true;
+        yield* routing.savePolicy(customPolicy);
+        expect(patches).toHaveLength(beforeSpareLoss);
+        disableSpareDuringRead = false;
+        spareDisabled = false;
+        yield* routing.runFullPass();
+        missingLogin = true;
+        yield* routing.savePolicy(off);
+        expect(exclusions()).toEqual(["*sonnet*"]);
+        missingLogin = false;
+        yield* routing.runFullPass();
+        expect(exclusions()).toBeNull();
+
         yield* routing.savePolicy(customPolicy);
         expect(exclusions()).toEqual(["*sonnet*"]);
         login.auth_index = "replacement";
         login.email = "replacement@example.com";
+        const replacement = UsageLimitSourceId.make("replacement");
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: { [replacement]: source },
+        }));
         yield* routing.savePolicy(off);
         expect(exclusions()).toEqual(["*sonnet*"]);
         login.auth_index = "idx-mark";
         login.email = "mark1@example.com";
+        yield* configure(true);
         yield* routing.runFullPass();
         expect(exclusions()).toEqual(["*sonnet*"]);
 
@@ -753,8 +802,13 @@ it.effect(
         yield* routing.savePolicy(customPolicy);
         expect(exclusions()).toEqual(["*sonnet*"]);
         NodeFS.writeFileSync(markPath, JSON.stringify({ excluded_models: ["*other*"] }));
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: { [replacement]: source },
+        }));
         yield* routing.runQuickUnkeep();
         NodeFS.writeFileSync(markPath, JSON.stringify({ excluded_models: ["*sonnet*"] }));
+        yield* configure(true);
         yield* routing.savePolicy(off);
         expect(exclusions()).toEqual(["*sonnet*"]);
 
@@ -788,6 +842,7 @@ it.effect(
         expect(exclusions()).toBeNull();
 
         yield* routing.savePolicy(customPolicy);
+        login.created_at = "2026-12-11T00:00:00Z";
         const restarted = yield* makeRouting;
         yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
         yield* restarted.runFullPass();
@@ -801,6 +856,23 @@ it.effect(
         expect(exclusions()).toEqual(["*sonnet*"]);
         yield* configure(true);
         yield* missingSource.savePolicy(off);
+        expect(exclusions()).toBeNull();
+
+        yield* missingSource.savePolicy(customPolicy);
+        requiredKey = "rotated-key";
+        yield* configure(false);
+        yield* missingSource.runFullPass();
+        expect(exclusions()).toEqual(["*sonnet*"]);
+        source.managementKey = requiredKey;
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: { [replacement]: { ...source, enabled: false } },
+        }));
+        failPatches = true;
+        yield* missingSource.runFullPass();
+        failPatches = false;
+        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+        yield* missingSource.runFullPass();
         expect(exclusions()).toBeNull();
       } finally {
         NodeFS.rmSync(tmpDir, { recursive: true, force: true });
@@ -1198,12 +1270,13 @@ it.effect(
           ...s,
           usageLimitSources: { [SRC_A]: first, [SRC_B]: second },
         }));
-        yield* routing.savePolicy({
+        const customPolicy = {
           enabled: true,
           tiers: { claude: ["mark*"], codex: [] },
           fableReserve: true,
           rules: { reserveAt: 70, claudeOutAt: 98, codexOutAt: 95, excludedModels: ["*sonnet*"] },
-        });
+        };
+        yield* routing.savePolicy(customPolicy);
         const models = (path: string) =>
           JSON.parse(NodeFS.readFileSync(path, "utf8")).excluded_models;
         expect(models(markPath)).toEqual(["*sonnet*"]);
@@ -1215,7 +1288,61 @@ it.effect(
         yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: { [SRC_B]: first } }));
         yield* routing.runFullPass();
         expect(models(mark8319Path)).toBeNull();
+
+        const sibling = { ...first, url: "http://127.0.0.1:8318/first/management.html" };
+        for (const disable of [true, false]) {
+          yield* Ref.update(settingsRef, (s) => ({
+            ...s,
+            mtalkHubRoutingPaused: false,
+            usageLimitSources: { [SRC_A]: first },
+          }));
+          yield* routing.savePolicy(customPolicy);
+          expect(models(markPath)).toEqual(["*sonnet*"]);
+          const beforeSwap = patches.length;
+          yield* Ref.update(settingsRef, (s) => ({
+            ...s,
+            usageLimitSources: {
+              ...(disable ? { [SRC_A]: { ...first, enabled: false } } : {}),
+              [SRC_B]: sibling,
+            },
+          }));
+          const swapped = yield* routing.runNow({});
+          expect(
+            swapped.hubs
+              .find((h) => h.sourceId === SRC_B)
+              ?.accounts.find((a) => a.id === "mark.json")?.keptForFable,
+          ).toBe(true);
+          expect(patches).toHaveLength(beforeSwap);
+          const owners = JSON.parse(NodeFS.readFileSync(ownersPath, "utf8"));
+          expect(owners.hubs["8318"]).toMatchObject({
+            sourceId: SRC_B,
+            exclusions: [{ models: ["*sonnet*"] }],
+          });
+          expect(owners.additionalHubs).toBeUndefined();
+          if (disable) {
+            yield* routing.savePolicy({ ...customPolicy, fableReserve: false });
+          } else {
+            yield* Ref.update(settingsRef, (s) => ({ ...s, mtalkHubRoutingPaused: true }));
+            yield* routing.runFullPass();
+          }
+          expect(models(markPath)).toBeNull();
+        }
+
+        // A second settings entry takes over the same hub and path, then policy off releases it.
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: {
+            [SRC_A]: { ...first, url: "http://127.0.0.1:8318/first/" },
+          },
+        }));
+        yield* routing.runFullPass();
         expect(models(markPath)).toEqual(["*sonnet*"]);
+        yield* routing.savePolicy({
+          enabled: false,
+          tiers: { claude: [], codex: [] },
+          fableReserve: false,
+        });
+        expect(models(markPath)).toBeNull();
         yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
         yield* routing.runFullPass();
         expect(models(markPath)).toBeNull();
