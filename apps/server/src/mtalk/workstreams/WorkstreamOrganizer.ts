@@ -118,9 +118,11 @@ const modelName = (raw: string, names: readonly string[]) => {
 /** Only bounded fields reach the model; reviewer names stay out of the prompt. */
 const briefPr = (activity: WorkstreamActivity) => (p: ThreadPullRequestLink) => {
   const s = p.snapshot;
+  const entry = activity.prs.find((a) => a.key === prKey(p));
   return {
     number: p.number,
-    phase: activity.prs.find((a) => a.key === prKey(p))?.phase,
+    phase: entry?.phase,
+    waitingOn: entry?.waitingOn,
     ...(s
       ? {
           title: s.title.slice(0, 120),

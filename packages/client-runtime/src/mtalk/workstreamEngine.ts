@@ -19,7 +19,8 @@ export function chooseOrganizer(
   operable: ReadonlySet<EnvironmentId>,
 ) {
   const ordered = machines
-    .filter((m) => operable.has(m.id))
+    // Older servers can report ready while silently billing an API key.
+    .filter((m) => m.status.mode !== undefined && operable.has(m.id))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return (
     ordered.find((m) => m.status.mode === "pinned") ??

@@ -23,6 +23,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import type { WorkstreamThread, ThreadPullRequestLink } from "@t3tools/contracts";
 import {
   prKey,
+  prWaitDetails,
   threadKey,
   readWorkstreamTag,
   reviewStatus,
@@ -399,10 +400,15 @@ function MoveGroups({ workstream }: { workstream: Workstream }) {
     });
     cardsByLane.set(lane.key, actionable);
   }
+  const waits = workstream.inReview.map((l) => prWaitDetails(l.phase).waitingOn);
   const labels = {
     you: gt`Your move`,
     agents: gt`Agents working`,
-    reviewers: gt`Waiting on reviewers`,
+    reviewers: waits.every((reason) => reason === "checks")
+      ? gt`Checks running`
+      : waits.some((reason) => reason !== "reviewers")
+        ? gt`In review`
+        : gt`Waiting on reviewers`,
     parked: gt`Parked`,
   };
   const done = workstream.lanes.filter((l) => l.move === "done");

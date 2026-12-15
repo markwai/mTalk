@@ -1,6 +1,6 @@
 # Workstream routing
 
-Checks the shipped routing prompt against a fictionalized 2026-12-08 idle/reviewers misroute and continuation, status, new-task, PR-number and short-follow-up controls. Imports both instructions and prompt construction from the server source. Routing requires the expected target and a nonempty explanation. Additional cases in `organizer.ts` exercise the production placement, suggestion and Build instructions against fictional password-reset work. They check that clear matches reuse the right group, ambiguous matches stay out, dismissed sets stay apart, and only a requested gap creates a new task.
+Checks the shipped routing prompt against a fictionalized 2026-12-08 idle/reviewers misroute and continuation, status, new-task, PR-number and short-follow-up controls. Imports both instructions and prompt construction from the server source. Routing requires the expected target and a nonempty explanation. Additional cases in `organizer.ts` exercise the production placement, suggestion and Build instructions against fictional password-reset work. They check that clear matches reuse the right group, ambiguous matches stay out, dismissed sets stay apart, and only a requested gap creates a new task. A brief case checks that pending CI alone never prompts the owner to chase reviewers.
 
 | Default model | Access                                      | Cost                                               |
 | ------------- | ------------------------------------------- | -------------------------------------------------- |

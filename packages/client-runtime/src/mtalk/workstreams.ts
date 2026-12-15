@@ -5,7 +5,6 @@ import {
   WORKSTREAM_SUGGESTION_THREAD_LIMIT,
 } from "@t3tools/contracts";
 import type {
-  WorkstreamPrPhase,
   WorkstreamActivity,
   WorkstreamBrief,
   WorkstreamDigest,
@@ -1018,6 +1017,16 @@ export function goalMap(input: {
     settled: input.workstreams.filter((w) => w.section === "settled").map(workstreamNode),
   };
 }
+export function prWaitDetails(phase: ReviewPhase | null | undefined) {
+  if (phase?.kind !== "waiting") return {};
+  const reviewers = phase.pending > 0 || phase.rereview.length > 0;
+  if (phase.checksRunning)
+    return reviewers
+      ? { waitingOn: "checks-and-reviewers" as const }
+      : { waitingOn: "checks" as const };
+  return reviewers ? { waitingOn: "reviewers" as const } : {};
+}
+
 /** Pass the workstream's lanes so the brief sees the same cross-workstream phase as the page. */
 export function coveredActivity(
   threads: readonly WorkstreamThread[],
@@ -1035,34 +1044,36 @@ export function coveredActivity(
       .sort((a, b) => a.key.localeCompare(b.key)),
     prs: prs
       .map((p) => {
-        // "agents" keeps "no reviewer data" distinct from "agents still own it".
-        const phase: WorkstreamPrPhase | undefined = p.snapshot?.review
-          ? ((lanes
-              ? lanes.find((l) => l.key === prKey(p))?.phase
-              : reviewPhase(
-                  p,
-                  threads.filter((t) => visiblePrs(t).some((q) => prKey(q) === prKey(p))),
-                )
-            )?.kind ?? "agents")
-          : undefined;
-        return {
+        const entry = {
           key: prKey(p),
           state: p.snapshot?.state ?? "unknown",
           review: p.snapshot?.reviewDecision ?? null,
           checks: p.snapshot?.checksState ?? null,
           draft: p.snapshot?.isDraft ?? null,
-          ...(phase ? { phase } : {}),
         };
+        // "agents" keeps "no reviewer data" distinct from "agents still own it".
+        if (!p.snapshot?.review) return entry;
+        const phase = lanes
+          ? lanes.find((l) => l.key === entry.key)?.phase
+          : reviewPhase(
+              p,
+              threads.filter((t) => visiblePrs(t).some((q) => prKey(q) === entry.key)),
+            );
+        return { ...entry, phase: phase?.kind ?? "agents", ...prWaitDetails(phase) } as const;
       })
       .sort((a, b) => a.key.localeCompare(b.key)),
   };
 }
-/** A brief written before phases existed still covers activity that only gained a phase. */
+/** A new client learning more about the same PR does not invalidate an older brief. */
 export function sameActivity(a: WorkstreamActivity, b: WorkstreamActivity) {
-  const phased = new Set(a.prs.filter((p) => p.phase !== undefined).map((p) => p.key));
+  const prior = new Map(a.prs.map((p) => [p.key, p]));
   const strip = (x: WorkstreamActivity) => ({
     ...x,
-    prs: x.prs.map(({ phase, ...p }) => (phased.has(p.key) ? { ...p, phase } : p)),
+    prs: x.prs.map(({ phase, waitingOn, ...p }) => {
+      const before = prior.get(p.key);
+      if (!before?.phase) return p;
+      return before.waitingOn ? { ...p, phase, waitingOn } : { ...p, phase };
+    }),
   });
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }

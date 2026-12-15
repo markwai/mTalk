@@ -506,12 +506,8 @@ export function WorkstreamEngine() {
       for (const w of data.workstreams) {
         if (!getClientSettings().workstreamsEnabled) return;
         const current = useWorkstreamState.getState();
-
-        if (
-          data.organizerStatus?.state !== "ready" ||
-          now - (current.briefAttempts.get(w.name) ?? 0) < 600_000
-        )
-          continue;
+        if (current.organizer !== organizer || current.organizerStatus?.state !== "ready") return;
+        if (now - (current.briefAttempts.get(w.name) ?? 0) < 600_000) continue;
         const newest = w.threads
           .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
           .slice(0, 12);

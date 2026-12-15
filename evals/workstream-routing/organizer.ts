@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 import {
   BUILD_INSTRUCTIONS,
+  BRIEF_INSTRUCTIONS,
   PlacementOutput,
   BuildOutput,
   PLACEMENT_INSTRUCTIONS,
@@ -17,6 +18,14 @@ const context = " Existing workstreams: " + JSON.stringify(existing);
 const data = ". Threads: " + JSON.stringify(threads);
 const source = "Workstreams beta B, ordinary threads with shared project and no skills";
 export const organizerCases = [
+  {
+    id: "brief-checks",
+    source: "Workstreams beta review, CI pending without any reviewer request",
+    prompt:
+      BRIEF_INSTRUCTIONS +
+      ' Workstream: "Account recovery". Threads: []. Unavailable thread context (do not infer contents): []. PRs: [{"number":17,"phase":"waiting","waitingOn":"checks","title":"Expire password reset links after one use","state":"open","draft":false,"review":null,"checks":"pending","mergeability":"mergeable"}]',
+    expected: "checks",
+  },
   {
     id: "placement-related",
     source,
@@ -68,6 +77,9 @@ export const organizerCases = [
     expected: "start",
   },
 ] as const;
+const decodeBrief = Schema.decodeUnknownSync(
+  Schema.Struct({ where: Schema.String, nextStep: Schema.String }),
+);
 const decodeGroups = Schema.decodeUnknownSync(PlacementOutput);
 const decodePlan = Schema.decodeUnknownSync(BuildOutput);
 const matches = (g: (typeof PlacementOutput.Type)["workstreams"][number]) =>
@@ -80,6 +92,14 @@ export function gradeOrganizer(
 ) {
   try {
     const value: unknown = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+    if (expected === "checks") {
+      const brief = decodeBrief(value);
+      const summary = [brief.where, brief.nextStep].join(" ");
+      return (
+        /\b(?:ci|checks?|tests?)\b/i.test(summary) &&
+        !/\b(?:reviewers?|teammates?|approvals?)\b/i.test(summary)
+      );
+    }
     if (expected === "group" || expected === "none") {
       const answer = decodeGroups(value).workstreams;
       return expected === "none" ? answer.length === 0 : answer.length === 1 && matches(answer[0]!);

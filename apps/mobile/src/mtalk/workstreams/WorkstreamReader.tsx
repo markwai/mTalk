@@ -33,6 +33,7 @@ import {
   createWorkstreamSyncQueue,
   isExcludedWorkstreamShell,
   nextWorkstreamWakeupDelayMs,
+  providerSyncSignature,
   shellSyncSignature,
 } from "./logic";
 import {
@@ -435,8 +436,16 @@ export async function refreshWorkstreamReader() {
 
 const briefRechecksAtom = Atom.map(workstreamStoreAtom, (s) => s.briefRechecks);
 
-/** Cheap root-level trigger key that avoids subscribing to `workstreamsDataAtom` / `groupWorkstreams`. */
+const providerSyncKeyAtom = Atom.family((id: EnvironmentId) =>
+  Atom.make((get) =>
+    providerSyncSignature(
+      get(serverEnvironment.providersValueAtom(id)) ?? [],
+      get(serverEnvironment.settingsValueAtom(id)),
+    ),
+  ),
+);
 const statusRevisionAtom = Atom.map(workstreamStoreAtom, (s) => s.statusRevision);
+/** Cheap root-level trigger key that avoids subscribing to `workstreamsDataAtom` / `groupWorkstreams`. */
 const readerSyncKeyAtom = Atom.make((get) => {
   const enabled = get(workstreamsEnabledAtom);
   if (!enabled) return "";
@@ -447,15 +456,8 @@ const readerSyncKeyAtom = Atom.make((get) => {
     .sort();
   if (connected.length === 0) return "";
   const operable = get(operableEnvironmentIdsAtom);
-  const providers = get(environmentPresentations.providersByEnvironmentAtom);
   const revision = get(statusRevisionAtom);
-  const providerKey = connected
-    .map((id) => {
-      const list = providers.get(id) ?? [];
-      const selection = get(serverEnvironment.settingsValueAtom(id))?.workstreamModelSelection;
-      return `${revision}:${id}:${JSON.stringify(selection)}:${list.map((p) => `${p.instanceId}=${p.status}:${p.auth.status}:${p.auth.type ?? ""}:${p.models.length}:${p.enabled ? 1 : 0}`).join(",")}`;
-    })
-    .join(";");
+  const providerKey = connected.map((id) => get(providerSyncKeyAtom(id))).join(";");
   const shells = get(environmentThreadShells.quietThreadShellsAtom);
   const hidden = get(environmentThreadShells.hiddenThreadKeysAtom);
   const connectedSet = new Set(connected);
@@ -476,7 +478,7 @@ const readerSyncKeyAtom = Atom.make((get) => {
     .map(([n, r]) => `${n}:${r.remaining}:${r.nextAt}`)
     .sort()
     .join(",");
-  return `${connected.join(",")}|${operable.join(",")}|${providerKey}|${pendingTagsKey}|${recheckKey}|${shellParts.join(";")}`;
+  return `${connected.join(",")}|${operable.join(",")}|${revision}|${providerKey}|${pendingTagsKey}|${recheckKey}|${shellParts.join(";")}`;
 }).pipe(Atom.withLabel("mobile:mtalk:workstream-reader-key"));
 
 /**

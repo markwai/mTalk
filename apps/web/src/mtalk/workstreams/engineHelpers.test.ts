@@ -23,7 +23,7 @@ import {
 import { dictionary } from "./dictionary";
 const decodeDigest = Schema.decodeSync(WorkstreamDigest);
 const decodeBrief = Schema.decodeSync(WorkstreamBrief);
-const status = (state: WorkstreamStatus["state"]): WorkstreamStatus => ({
+const legacyStatus = (state: WorkstreamStatus["state"]): WorkstreamStatus => ({
   state,
   selection: null,
   model: null,
@@ -31,7 +31,42 @@ const status = (state: WorkstreamStatus["state"]): WorkstreamStatus => ({
   accounts: [],
   placements: [],
 });
+const status = (state: WorkstreamStatus["state"]): WorkstreamStatus => ({
+  ...legacyStatus(state),
+  mode: "auto",
+});
 describe("workstream engine", () => {
+  it("keeps legacy placements and accounts without electing a legacy organizer", () => {
+    const a = EnvironmentId.make("a"),
+      b = EnvironmentId.make("b");
+    const legacy: WorkstreamStatus = {
+      ...legacyStatus("ready"),
+      accounts: ["github.com/owner"],
+      placements: [
+        {
+          environmentId: a,
+          threadId: ThreadId.make("thread"),
+          name: "Billing",
+          model: "old",
+          reason: "model",
+          messageCount: 2,
+        },
+      ],
+    };
+    const statuses = new Map([
+      [a, legacy],
+      [b, legacyStatus("paused")],
+    ]);
+    expect(machineState(statuses, [a, b], new Set([a, b]))).toMatchObject({
+      organizer: null,
+      organizerStatus: null,
+      status: { placements: legacy.placements },
+      accounts: legacy.accounts,
+    });
+    expect(machineState(statuses, [b], new Set([b])).organizer).toBeNull();
+    statuses.set(b, status("unconfigured"));
+    expect(machineState(statuses, [a, b], new Set([a, b])).organizer).toBe(b);
+  });
   it("elects the lowest ready, operable machine regardless of input or primary order", () => {
     const a = EnvironmentId.make("a"),
       b = EnvironmentId.make("b"),
@@ -148,7 +183,7 @@ it("keeps a read-only device's ready and paused views, including disconnected la
   const a = EnvironmentId.make("a"),
     b = EnvironmentId.make("b");
   const statuses = new Map([
-    [a, status("unconfigured")],
+    [a, legacyStatus("unconfigured")],
     [b, status("ready")],
   ]);
   expect(machineState(statuses, [a, b], new Set())).toMatchObject({

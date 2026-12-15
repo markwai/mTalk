@@ -4,6 +4,7 @@ import { workstreamGoal } from "@t3tools/client-runtime/mtalk/workstreamModel";
 import {
   coveredActivity,
   prKey,
+  prWaitDetails,
   reviewDraft,
   reviewDraftThread,
   sameActivity,
@@ -551,10 +552,15 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
     );
   }
 
+  const waits = workstream.inReview.map((l) => prWaitDetails(l.phase).waitingOn);
   const moveLabels: Record<LaneMove, string> = {
     you: gt`Your move`,
     agents: gt`Agents working`,
-    reviewers: gt`Waiting on reviewers`,
+    reviewers: waits.every((reason) => reason === "checks")
+      ? gt`Checks running`
+      : waits.some((reason) => reason !== "reviewers")
+        ? gt`In review`
+        : gt`Waiting on reviewers`,
     parked: gt`Parked`,
     done: gt`Done`,
   };

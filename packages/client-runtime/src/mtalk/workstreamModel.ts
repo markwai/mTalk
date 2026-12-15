@@ -14,7 +14,7 @@ import type { EnvironmentProject, EnvironmentThreadShell } from "../state/shell.
 import { comparePullRequestSummaries } from "../state/pullRequests.ts";
 import { isThreadWorking } from "../state/threadInbox.ts";
 import { effectiveSnoozed } from "../state/threadSettled.ts";
-import { threadKey, type Workstream } from "./workstreams.ts";
+import { prWaitDetails, threadKey, type Workstream } from "./workstreams.ts";
 
 export function dictionary<T>(
   ...sources: readonly Readonly<Record<string, T>>[]
@@ -166,7 +166,14 @@ export function snapshotPrs(lanes: Workstream["lanes"]): NonNullable<WorkstreamS
     )
     .flatMap((l) =>
       l.pr
-        ? [{ number: l.pr.number, title: l.title.slice(0, 120), status: l.phase?.kind ?? l.tone }]
+        ? [
+            {
+              number: l.pr.number,
+              title: l.title.slice(0, 120),
+              status: l.phase?.kind ?? l.tone,
+              ...prWaitDetails(l.phase),
+            },
+          ]
         : [],
     )
     .slice(0, 40);

@@ -217,6 +217,9 @@ export const WorkstreamPrPhase = Schema.Literals([
   "waiting",
 ]);
 export type WorkstreamPrPhase = typeof WorkstreamPrPhase.Type;
+const WaitingOn = Schema.optionalKey(
+  Schema.Literals(["checks", "reviewers", "checks-and-reviewers"]),
+);
 export const WorkstreamActivity = Schema.Struct({
   threads: Schema.Array(
     Schema.Struct({
@@ -235,6 +238,7 @@ export const WorkstreamActivity = Schema.Struct({
       draft: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
       /** Absent when the syncing server reads no reviewers, so older briefs still compare equal. */
       phase: Schema.optionalKey(WorkstreamPrPhase),
+      waitingOn: WaitingOn,
     }),
   ),
 });
@@ -350,6 +354,7 @@ export const WorkstreamSnapshot = Schema.Struct({
           "idle",
           "done",
         ]),
+        waitingOn: WaitingOn,
       }),
     ).check(Schema.isMaxLength(40)),
   ),

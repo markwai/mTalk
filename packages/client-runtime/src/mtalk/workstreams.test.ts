@@ -7,10 +7,13 @@ import {
   ExistingWorkstreamName,
   EnvironmentId,
   ThreadId,
+  WorkstreamActivity,
+  WorkstreamSnapshot,
   WorkstreamThread,
   type WorkstreamBrief,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
+import { snapshotPrs } from "./workstreamModel.ts";
 import {
   readWorkstreamTag,
   workstreamTagChanges,
@@ -44,6 +47,8 @@ const decodeTag = Schema.decodeSync(ThreadTag);
 const decodeExistingName = Schema.decodeSync(ExistingWorkstreamName);
 const decodeName = Schema.decodeSync(WorkstreamName);
 const decodeThread = Schema.decodeSync(WorkstreamThread);
+const decodeSnapshot = Schema.decodeSync(WorkstreamSnapshot);
+const decodeActivity = Schema.decodeSync(WorkstreamActivity);
 const now = Date.parse("2026-12-07T12:00:00Z");
 const env = EnvironmentId.make("local");
 function thread(id: string, patch: Partial<WorkstreamThread> = {}): WorkstreamThread {
@@ -1273,6 +1278,30 @@ describe("reviewPhase", () => {
       expect(phase(review, pending)).toMatchObject({ kind: "waiting", checksRunning: true });
       expect(prTone(pr({ ...pending, review }), [idle])).toBe("review");
     }
+    const pullRequests = [
+      pr({ ...pending, review: { ...clean, requiredChecksState: "pending" } }),
+      pr({ ...pending, review: review({ requiredChecksState: null }) }, { number: 2 }),
+      pr({ ...pending, review: review() }, { number: 3 }),
+    ];
+    const group = groupWorkstreams(
+      [thread("a", { tags: ["ws:Feature"], pullRequests })],
+      accounts,
+      now,
+    ).workstreams[0]!;
+    const prs = decodeSnapshot({
+      name: "Feature",
+      goal: "",
+      members: [],
+      prs: snapshotPrs(group.lanes),
+    }).prs!;
+    const activity = decodeActivity(coveredActivity(group.threads, group.prs, group.lanes));
+    for (const [index, waitingOn] of ["checks", "checks-and-reviewers", "reviewers"].entries()) {
+      expect(prs.find((p) => p.number === index + 1)).toMatchObject({
+        status: "waiting",
+        waitingOn,
+      });
+      expect(activity.prs[index]).toMatchObject({ phase: "waiting", waitingOn });
+    }
   });
   it("covers every phase a PR can sit in after babysit", () => {
     expect(phase(review({ requested: [], requestedCount: 0 }))).toEqual({ kind: "no-reviewers" });
@@ -1549,7 +1578,12 @@ describe("reviewPhase", () => {
     expect(agents.prs[0]?.phase).toBe("agents");
     expect(waiting.prs[0]?.phase).toBe("waiting");
     expect(sameActivity(agents, waiting)).toBe(false);
-    const legacy = { ...waiting, prs: waiting.prs.map(({ phase: _, ...rest }) => rest) };
+    const phased = {
+      ...waiting,
+      prs: waiting.prs.map(({ waitingOn: _, ...rest }) => rest),
+    };
+    expect(sameActivity(phased, waiting)).toBe(true);
+    const legacy = { ...phased, prs: phased.prs.map(({ phase: _, ...rest }) => rest) };
     expect(sameActivity(legacy, waiting)).toBe(true);
   });
   it("counts waiting days on weekdays only", () => {

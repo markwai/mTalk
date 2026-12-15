@@ -7,9 +7,14 @@ import {
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
+  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   ThreadId,
+  type ServerProvider,
+  type ServerSettings,
   type WorkstreamSendReceipt,
   type WorkstreamThread,
 } from "@t3tools/contracts";
@@ -126,6 +131,7 @@ import {
   isExcludedWorkstreamShell,
   mergeWorkstreamReceipts,
   nextWorkstreamWakeupDelayMs,
+  providerSyncSignature,
   resolveBuildModelSelection,
   resolveBuildProjectKey,
   resolveWorkstreamMainProjectId,
@@ -340,6 +346,69 @@ describe("mobile workstream logic", () => {
     });
     expect(keyA).not.toBe(keyB);
     expect(keyA).not.toBe(keyOtherMac);
+  });
+
+  it("refreshes organizer status on model, billing and quota changes but ignores routine probes", () => {
+    const checkedAt = "2026-12-10T10:00:00Z";
+    const later = "2026-12-10T11:00:00Z";
+    const model = { slug: "gpt-5.4-mini", name: "Mini", isCustom: false, capabilities: null };
+    const window = { id: "primary", kind: "session" as const, label: "Plan", usedPercent: 5 };
+    const limits = { checkedAt, windows: [window] };
+    const provider: ServerProvider = {
+      instanceId: ProviderInstanceId.make("codex"),
+      driver: ProviderDriverKind.make("codex"),
+      enabled: true,
+      installed: true,
+      status: "ready",
+      auth: { status: "authenticated", type: "chatgpt" },
+      checkedAt,
+      version: null,
+      models: [model],
+      usageLimits: limits,
+      slashCommands: [],
+      skills: [],
+    };
+    const key = (patch: Partial<ServerProvider>, settings: Partial<ServerSettings> = {}) =>
+      providerSyncSignature([{ ...provider, ...patch }], {
+        ...DEFAULT_SERVER_SETTINGS,
+        ...settings,
+      });
+    const before = key({});
+    expect(key({ checkedAt: later, usageLimits: { ...limits, checkedAt: later } })).toBe(before);
+    expect(key({ usageLimits: { ...limits, windows: [{ ...window, usedPercent: 6 }] } })).toBe(
+      before,
+    );
+    const full = { ...window, usedPercent: 100 };
+    const exhausted = key({ usageLimits: { ...limits, windows: [full] } });
+    expect(exhausted).not.toBe(before);
+    expect(key({ usageLimits: { ...limits, windows: [{ ...full, resetsAt: later }] } })).not.toBe(
+      exhausted,
+    );
+    expect(key({ usageLimits: { ...limits, windows: [] } })).not.toBe(before);
+    expect(key({ models: [{ ...model, slug: "gpt-5.4" }] })).not.toBe(before);
+    expect(key({ models: [{ ...model, isCustom: true }] })).not.toBe(before);
+    expect(key({ modelsRetained: true })).not.toBe(before);
+    expect(key({ auth: { ...provider.auth, endpoint: "https://example.com" } })).not.toBe(before);
+    expect(
+      key(
+        {},
+        {
+          providerModelPreferences: {
+            [provider.instanceId]: { hiddenModels: [model.slug], modelOrder: [] },
+          },
+        },
+      ),
+    ).not.toBe(before);
+    expect(
+      key(
+        {},
+        {
+          usagePriceOverrides: {
+            [model.slug]: { inputCostPerMillionTokens: 1, outputCostPerMillionTokens: 2 },
+          },
+        },
+      ),
+    ).not.toBe(before);
   });
 
   it("excludes lead, archived, delegated, subagent, sidechat, and workflow shells and invalidates signatures on turn completion", () => {

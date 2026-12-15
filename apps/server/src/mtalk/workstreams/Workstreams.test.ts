@@ -37,6 +37,7 @@ import {
   type WorkstreamActivity,
 } from "@t3tools/contracts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import { codexRateLimitsToLimits } from "../../provider/codexUsageLimits.ts";
 import * as ProviderRegistry from "../../provider/ProviderInstanceRegistry.ts";
 import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 import * as Settings from "../../serverSettings.ts";
@@ -64,11 +65,12 @@ const settings = {
     antigravity: { driver: ProviderDriverKind.make("antigravity"), enabled: true },
   },
 };
-const now = Date.parse("2026-12-07T12:00:00Z");
-const nativeLimits = {
-  checkedAt: "2026-12-07T12:00:00Z",
-  windows: [{ id: "session", kind: "session", label: "Session", usedPercent: 10 }],
-} satisfies NonNullable<ServerProvider["usageLimits"]>;
+const checkedAt = "2026-12-07T12:00:00Z";
+const now = Date.parse(checkedAt);
+const nativeLimits = codexRateLimitsToLimits({
+  checkedAt,
+  snapshot: { primary: { usedPercent: 10 } },
+});
 function provider(index: number, patch: Partial<ServerProvider> = {}): ServerProvider {
   const c = [
     { driver: "codex", model: "gpt-5.4-mini", type: "chatgpt" },
@@ -84,7 +86,7 @@ function provider(index: number, patch: Partial<ServerProvider> = {}): ServerPro
     auth: { status: "authenticated", type: c.type },
     ...(c.driver === "codex" ? { usageLimits: nativeLimits } : {}),
     version: null,
-    checkedAt: "2026-12-07T12:00:00Z",
+    checkedAt,
     models: [{ slug: c.model, name: c.model, isCustom: false, capabilities: null }],
     slashCommands: [],
     skills: [],
@@ -92,10 +94,14 @@ function provider(index: number, patch: Partial<ServerProvider> = {}): ServerPro
   };
 }
 describe("cheap workstream models", () => {
-  it("requires native quota evidence before using a ChatGPT login automatically", () => {
+  it("requires a native plan window before using a ChatGPT login automatically", () => {
     for (const usageLimits of [
       undefined,
       { ...nativeLimits, windows: [] },
+      codexRateLimitsToLimits({
+        checkedAt,
+        snapshot: { individualLimit: { remainingPercent: 90, resetsAt: now / 1000 + 86_400 } },
+      }),
       { ...nativeLimits, needsUsageAccess: true as const },
       { ...nativeLimits, unavailable: { reason: "unsupported" as const } },
       { ...nativeLimits, unavailable: { reason: "probeFailed" as const } },
@@ -275,23 +281,14 @@ describe("cheap workstream models", () => {
       state: "ready",
       model: "claude-haiku-4-5",
     });
+    const resetsAt = "2026-12-08T00:00:00.000Z";
     const exhausted = provider(0, {
-      usageLimits: {
-        checkedAt: "2026-12-07T12:00:00Z",
-        windows: [
-          {
-            id: "session",
-            kind: "session",
-            label: "Session",
-            usedPercent: 100,
-            resetsAt: "2026-12-08T00:00:00Z",
-          },
-        ],
-      },
+      usageLimits: codexRateLimitsToLimits({
+        checkedAt,
+        snapshot: { secondary: { usedPercent: 100, resetsAt: Date.parse(resetsAt) / 1000 } },
+      }),
     });
-    expect(cheapModelStatus([exhausted], settings, now).unavailableUntil).toBe(
-      "2026-12-08T00:00:00Z",
-    );
+    expect(cheapModelStatus([exhausted], settings, now).unavailableUntil).toBe(resetsAt);
     const pin = { instanceId: exhausted.instanceId, model: exhausted.models[0]!.slug };
     expect(cheapModelStatus([provider(2), provider(1), exhausted], settings, now)).toMatchObject({
       state: "paused",
