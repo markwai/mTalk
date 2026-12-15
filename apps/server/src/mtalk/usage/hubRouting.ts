@@ -27,6 +27,7 @@ import {
 import { isLocalLoopbackHost, normalizeHostname } from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
+  accountTakesNonFable,
   isNotFableExclusions,
   sameExclusions,
   planHubQuickUnkeep,
@@ -69,6 +70,7 @@ interface OwnerMarker {
   readonly paused: boolean;
   readonly exclusions?: readonly {
     readonly identity: string;
+    readonly fileIdHash?: string;
     readonly models: readonly string[];
   }[];
   readonly updatedAt: string;
@@ -81,20 +83,21 @@ export interface HubRoutingOwnersFile {
   readonly additionalHubs?: readonly OwnerMarker[];
 }
 
+function fingerprint(value: string) {
+  return NodeCrypto.createHash("sha256").update(value).digest("hex");
+}
+
 function loginIdentity(file: AuthFile) {
-  return NodeCrypto.createHash("sha256")
-    .update(
-      JSON.stringify([
-        file.id,
-        file.name ?? file.id,
-        file.provider,
-        file.auth_index,
-        file.email?.trim().toLowerCase() ?? "",
-        file.id_token?.chatgpt_account_id?.trim() ?? "",
-        typeof file.created_at === "string" ? file.created_at.trim() : "",
-      ]),
-    )
-    .digest("hex");
+  return fingerprint(
+    JSON.stringify([
+      file.id,
+      file.name ?? file.id,
+      file.provider,
+      file.auth_index,
+      file.email?.trim().toLowerCase() ?? "",
+      file.id_token?.chatgpt_account_id?.trim() ?? "",
+    ]),
+  );
 }
 
 function defaultStateDir(): string {
@@ -203,6 +206,15 @@ function isConfigurableFile(account: AuthFile) {
   return !account.runtime_only && account.source === "file" && !account.oauth_provider;
 }
 
+function fileAvailability(file: AuthFile) {
+  return {
+    disabled: file.disabled ?? false,
+    unavailable: file.unavailable === true,
+    cooldowns: parseCooldowns(file.cooldowns),
+    weekly: extractWeeklyFromAuthFile(file),
+  };
+}
+
 function isConfigurableRoutableAccount(account: AuthFile): account is AuthFile & {
   readonly provider: HubRoutingProvider;
 } {
@@ -287,10 +299,6 @@ function accountReadingNeedsRefresh(
   return false;
 }
 
-function ownerKey(sourceId: string, endpoint: string) {
-  return JSON.stringify([sourceId, endpoint]);
-}
-
 function readOwnersFile(filePath: string) {
   const markers = new Map<string, OwnerMarker>();
   try {
@@ -301,7 +309,7 @@ function readOwnersFile(filePath: string) {
       const target = entry && normalizedLoopbackEndpoint(entry.url);
       if (!target || typeof entry.sourceId !== "string" || (port && String(target.port) !== port))
         return;
-      markers.set(ownerKey(entry.sourceId, target.endpoint), {
+      markers.set(target.endpoint, {
         ...entry,
         exclusions: Array.isArray(entry.exclusions)
           ? entry.exclusions.filter(
@@ -364,7 +372,13 @@ function settingsRoutingSignature(settings: ServerSettings | null): string {
     local: settings.mtalkHubRoutingLocalPolicy?.savedAt ?? null,
     sources: Object.entries(settings.usageLimitSources)
       .filter(([, value]) => value.kind === "cliproxy")
-      .map(([id, value]) => [id, value.enabled, value.url, value.managementKeyFile]),
+      .map(([id, value]) => [
+        id,
+        value.enabled,
+        value.url,
+        value.managementKeyFile,
+        fingerprint(JSON.stringify(value.managementKey)),
+      ]),
   });
 }
 
@@ -437,7 +451,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
       for (const [id, config] of Object.entries(settings?.usageLimitSources ?? {})) {
         const target = config.kind === "cliproxy" && normalizedLoopbackEndpoint(config.url);
-        if (target && markers.get(ownerKey(id, target.endpoint))?.exclusions?.length) {
+        if (target && markers.get(target.endpoint)?.exclusions?.length) {
           managedSources.set(id as UsageLimitSourceId, { config, ...target });
         }
       }
@@ -446,7 +460,8 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
 
   function isClaimedByMtalk(sourceId: UsageLimitSourceId, endpoint: string): boolean {
     if (managedSources.get(sourceId)?.endpoint === endpoint) return true;
-    return !!ownersPath && readOwnersFile(ownersPath).has(ownerKey(sourceId, endpoint));
+    const marker = ownersPath ? readOwnersFile(ownersPath).get(endpoint) : undefined;
+    return marker?.sourceId === sourceId || !!marker?.exclusions?.length;
   }
 
   let lastFullAtMs = Number.NEGATIVE_INFINITY;
@@ -506,7 +521,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
   ) => {
     if (devServerBlocked || !ownersPath) return;
     const markers = readOwnersFile(ownersPath);
-    const key = ownerKey(entry.sourceId, normalizedLoopbackEndpoint(entry.url)!.endpoint);
+    const key = normalizedLoopbackEndpoint(entry.url)!.endpoint;
     markers.set(key, { ...markers.get(key), ...entry, updatedAt: nowIso });
     stageOwnersFile(ownersPath, markers, nowIso)?.(true);
   };
@@ -517,24 +532,27 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     files: readonly AuthFile[],
     now: string,
   ) => {
-    const key = ownerKey(sourceId, normalizedLoopbackEndpoint(url)!.endpoint);
+    const key = normalizedLoopbackEndpoint(url)!.endpoint;
     const markers = ownersPath ? readOwnersFile(ownersPath) : new Map<string, OwnerMarker>();
     const old = markers.get(key);
     const records = old?.exclusions ?? [];
     const identities = new Map<string, string>();
     const byIdentity = new Map<string, string>();
+    const visibleFiles = new Set<string>();
     const excluded = new Map<string, readonly string[] | undefined>();
     for (const file of files) {
+      visibleFiles.add(fingerprint(file.id));
       if (file.provider !== "claude" || !isConfigurableFile(file)) continue;
       const identity = loginIdentity(file);
       identities.set(file.id, identity);
       byIdentity.set(identity, file.id);
       excluded.set(file.id, readLocalExcludedModels(file.path));
     }
-    // An unreadable file can recover. An observed replacement or override permanently ends the claim.
+    // A source ID may change during hub replacement. The endpoint, login and exact
+    // exclusions must still match. A missing file is inconclusive, a reused ID is not.
     const retained = records.filter((record) => {
       const id = byIdentity.get(record.identity);
-      if (id === undefined) return false;
+      if (id === undefined) return !!record.fileIdHash && !visibleFiles.has(record.fileIdHash);
       const models = excluded.get(id);
       return models === undefined || sameExclusions(models, record.models);
     });
@@ -556,7 +574,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         const previous = current.get(key);
         const claims = previous?.exclusions ?? [];
         const next = claims.filter((entry) => entry.identity !== identity);
-        if (models) next.push({ identity, models });
+        if (models) next.push({ identity, fileIdHash: fingerprint(id), models });
         else if (next.length === claims.length) return;
         current.set(key, {
           sourceId,
@@ -575,16 +593,32 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     hub: CliproxyHub,
     sourceId: UsageLimitSourceId,
     previous: ReturnType<typeof exclusionOwner>,
+    check:
+      | { readonly config: UsageLimitSourceConfig }
+      | {
+          readonly spares: ReadonlySet<string> | undefined;
+          readonly rules: HubRoutingPolicy["rules"];
+        },
   ) {
+    if ("config" in check) {
+      // Cleanup may target a removed or repointed source. Never use its new endpoint's key.
+      const settings = yield* settingsService.getSettings.pipe(Effect.orElseSucceed(() => null));
+      if (!settings) return;
+      const source = settings.usageLimitSources[sourceId];
+      const config =
+        source?.kind === "cliproxy" &&
+        normalizedLoopbackEndpoint(source.url)?.endpoint ===
+          normalizedLoopbackEndpoint(hub.url)?.endpoint
+          ? source
+          : check.config;
+      if ((yield* options.readManagementKey(config)) !== hub.managementKey) return;
+    }
     const result = yield* options.api.authFiles(hub).pipe(Effect.result);
-    if (result._tag === "Failure") return new Set<string>();
-    const current = exclusionOwner(
-      sourceId,
-      hub.url,
-      result.success,
-      DateTime.formatIso(yield* DateTime.now),
-    );
+    if (result._tag === "Failure") return;
+    const now = yield* DateTime.now;
+    const current = exclusionOwner(sourceId, hub.url, result.success, DateTime.formatIso(now));
     const unchanged = new Set<string>();
+    let needsSpare = "spares" in check && check.spares !== undefined;
     for (const file of result.success) {
       if (!isConfigurableRoutableAccount(file) || file.provider !== "claude") continue;
       const before = previous.excluded.get(file.id);
@@ -595,10 +629,19 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         previous.identities.get(file.id) === current.identities.get(file.id) &&
         (before.length === 0 ? after.length === 0 : sameExclusions(after, before)) &&
         previous.owns(file.id) === current.owns(file.id)
-      )
+      ) {
         unchanged.add(file.id);
+        if (
+          needsSpare &&
+          "spares" in check &&
+          check.spares?.has(file.id) &&
+          after.length === 0 &&
+          accountTakesNonFable(fileAvailability(file), DateTime.toEpochMillis(now), check.rules)
+        )
+          needsSpare = false;
+      }
     }
-    return unchanged;
+    return needsSpare ? undefined : unchanged;
   });
 
   const pruneRemovedOwnerMarkers = (keep: ReadonlySet<string>, nowIso: string) => {
@@ -776,9 +819,10 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
 
     yield* options.lock.withPermits(1)(
       Effect.gen(function* () {
-        const unchanged = yield* recheckExclusions(hub, sourceId, owner);
+        const unchanged = yield* recheckExclusions(hub, sourceId, owner, { config });
         for (const entry of toRelease) {
-          if (!unchanged.has(entry.id)) {
+          if (!unchanged?.has(entry.id)) {
+            if (!unchanged) remainingKept.add(entry.id);
             releaseError = "Could not verify exclusions before cleanup.";
             continue;
           }
@@ -976,7 +1020,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           !freshConfig.enabled ||
           freshConfig.kind !== "cliproxy" ||
           freshConfig.managementKeyFile !== input.config.managementKeyFile ||
-          hubEndpointOf(freshConfig.url) !== expectedEndpoint
+          hubEndpointOf(freshConfig.url) !== expectedEndpoint ||
+          (plan.writes.length > 0 &&
+            (yield* options.readManagementKey(freshConfig)) !== managementKey)
         ) {
           abortedBecauseChanged = true;
           return;
@@ -987,9 +1033,24 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
         >();
 
-        const unchanged = plan.writes.some((write) => write.excludedModels !== undefined)
-          ? yield* recheckExclusions(hub, input.sourceId, owner)
+        const spares = plan.writes.some((write) => write.excludedModels)
+          ? new Set(
+              plan.accounts
+                .filter((a) => a.provider === "claude" && !a.keptForFable && !a.exhausted)
+                .map((a) => a.id),
+            )
           : undefined;
+        const verify = plan.writes.some((write) => write.excludedModels !== undefined);
+        const unchanged = verify
+          ? yield* recheckExclusions(hub, input.sourceId, owner, {
+              spares,
+              rules: input.policy.rules,
+            })
+          : undefined;
+        if (verify && !unchanged) {
+          writeError = "Could not verify exclusions before routing.";
+          return;
+        }
         for (const write of plan.writes) {
           if (write.excludedModels !== undefined && !unchanged?.has(write.id)) {
             writeError = "Could not verify exclusions before routing.";
@@ -1157,25 +1218,38 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         const nextStatuses = new Map(yield* Ref.get(hubStatusesRef));
         const keepOwners = new Set<string>();
         const activeSourceIds = new Set<UsageLimitSourceId>();
-        const activeEndpoints = new Set<string>(
-          classified
-            .filter(
-              (item) => item.eligible && item.loopback !== null && item.loopback !== undefined,
-            )
-            .map((item) => item.loopback!.endpoint),
+        // A configured replacement owns cleanup even when paused. The retired key may already be revoked.
+        const configuredEndpoints = new Set(
+          classified.flatMap((item) => (item.loopback ? [item.loopback.endpoint] : [])),
         );
+        const enabledEndpoints = new Set(
+          classified.flatMap((item) =>
+            item.config.enabled && item.loopback ? [item.loopback.endpoint] : [],
+          ),
+        );
+        const markers = ownersPath && !devServerBlocked ? readOwnersFile(ownersPath) : undefined;
 
         // If a previously managed source was repointed to a different endpoint, queue the old endpoint for cleanup.
         for (const item of classified) {
           const prevManaged = managedSources.get(item.sourceId);
-          if (prevManaged && prevManaged.endpoint !== item.loopback?.endpoint) {
-            if (!activeEndpoints.has(prevManaged.endpoint)) {
+          if (prevManaged && item.loopback?.endpoint !== prevManaged.endpoint) {
+            if (!configuredEndpoints.has(prevManaged.endpoint)) {
               pendingCleanups.set(prevManaged.endpoint, {
                 sourceId: item.sourceId,
                 ...prevManaged,
               });
             }
             managedSources.delete(item.sourceId);
+          }
+          // Cleanup can outlive a replaced settings entry. Retain its latest same-endpoint key.
+          if (
+            item.loopback &&
+            item.reason !== "duplicate" &&
+            (item.config.enabled || !enabledEndpoints.has(item.loopback.endpoint)) &&
+            (managedSources.has(item.sourceId) ||
+              markers?.get(item.loopback.endpoint)?.exclusions?.length)
+          ) {
+            managedSources.set(item.sourceId, { config: item.config, ...item.loopback });
           }
         }
 
@@ -1186,12 +1260,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             let cleanupError: string | undefined;
             if ((item.reason === "paused" || item.reason === "policy-disabled") && item.loopback) {
               // Leave unclaimed hubs alone. Paused claims keep the legacy script retired.
-              if (
-                !activeEndpoints.has(item.loopback.endpoint) &&
-                isClaimedByMtalk(item.sourceId, item.loopback.endpoint)
-              ) {
+              if (isClaimedByMtalk(item.sourceId, item.loopback.endpoint)) {
                 const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
-                keepOwners.add(ownerKey(item.sourceId, item.loopback.endpoint));
+                keepOwners.add(item.loopback.endpoint);
                 if (cleanup.ok) {
                   updateOwnerMarker(
                     { sourceId: item.sourceId, url: item.config.url, paused: true },
@@ -1203,9 +1274,8 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                 }
               }
             } else if (item.reason === "disabled") {
-              const prevManaged = managedSources.get(item.sourceId);
-              const candidateLoopback = prevManaged ?? item.loopback;
-              if (candidateLoopback && activeEndpoints.has(candidateLoopback.endpoint)) {
+              const candidateLoopback = item.loopback;
+              if (candidateLoopback && enabledEndpoints.has(candidateLoopback.endpoint)) {
                 // Another active source routes this same endpoint; never strip its keeps.
                 managedSources.delete(item.sourceId);
                 yield* setKeptForSource(item.sourceId, new Set());
@@ -1219,25 +1289,22 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                   candidateLoopback.host,
                 );
                 if (owned) {
-                  const cleanup = yield* releaseKeepsOnHub(
-                    item.sourceId,
-                    prevManaged?.config ?? item.config,
-                  );
+                  const cleanup = yield* releaseKeepsOnHub(item.sourceId, item.config);
                   if (cleanup.ok) {
                     managedSources.delete(item.sourceId);
                     yield* setKeptForSource(item.sourceId, new Set());
                   } else {
-                    keepOwners.add(ownerKey(item.sourceId, candidateLoopback.endpoint));
+                    keepOwners.add(candidateLoopback.endpoint);
                     cleanupError = cleanup.error;
                   }
                 } else {
-                  keepOwners.add(ownerKey(item.sourceId, candidateLoopback.endpoint));
+                  keepOwners.add(candidateLoopback.endpoint);
                 }
               }
             } else if (item.reason === "ownership-unverified" && item.loopback) {
               // Keep existing marker during transient hub restarts / lsof hiccups so legacy script doesn't race.
               if (isClaimedByMtalk(item.sourceId, item.loopback.endpoint)) {
-                keepOwners.add(ownerKey(item.sourceId, item.loopback.endpoint));
+                keepOwners.add(item.loopback.endpoint);
               }
             }
             nextStatuses.set(item.sourceId, {
@@ -1253,7 +1320,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             continue;
           }
           pendingCleanups.delete(item.loopback!.endpoint);
-          keepOwners.add(ownerKey(item.sourceId, item.loopback!.endpoint));
+          keepOwners.add(item.loopback!.endpoint);
           const status = yield* routeSingleHub({
             sourceId: item.sourceId,
             config: item.config,
@@ -1273,7 +1340,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           // Move any previously managed hub source removed from settings into pendingCleanups until release succeeds.
           for (const [removedId, prev] of managedSources) {
             if (activeSourceIds.has(removedId)) continue;
-            if (!activeEndpoints.has(prev.endpoint)) {
+            if (!configuredEndpoints.has(prev.endpoint)) {
               pendingCleanups.set(prev.endpoint, { sourceId: removedId, ...prev });
             } else {
               yield* setKeptForSource(removedId, new Set());
@@ -1282,7 +1349,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           }
           for (const [endpoint, pending] of pendingCleanups) {
             const managedElsewhere = managedSources.has(pending.sourceId);
-            if (activeEndpoints.has(endpoint)) {
+            if (configuredEndpoints.has(endpoint)) {
               pendingCleanups.delete(endpoint);
               if (!managedElsewhere) {
                 yield* setKeptForSource(pending.sourceId, new Set());
@@ -1295,7 +1362,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             }
             const owned = yield* isOwnedLoopbackPort(pending.port, pending.host);
             if (!owned) {
-              keepOwners.add(ownerKey(pending.sourceId, endpoint));
+              keepOwners.add(endpoint);
               continue;
             }
             const cleanup = yield* releaseKeepsOnHub(pending.sourceId, pending.config, {
@@ -1307,7 +1374,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                 yield* setKeptForSource(pending.sourceId, new Set());
               }
             } else {
-              keepOwners.add(ownerKey(pending.sourceId, endpoint));
+              keepOwners.add(endpoint);
               if (cleanup.error)
                 yield* Effect.logWarning("hub routing cleanup deferred after hub error", {
                   sourceId: pending.sourceId,
@@ -1372,10 +1439,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
               provider: "claude",
               email: file.email,
               currentPriority: numericField(file.priority),
-              disabled: file.disabled ?? false,
-              unavailable: file.unavailable === true,
-              cooldowns: parseCooldowns(file.cooldowns),
-              weekly: extractWeeklyFromAuthFile(file),
+              ...fileAvailability(file),
               excludedModels: owner.excluded.get(file.id),
               ownedExclusions: owner.owns(file.id),
             }));
@@ -1386,9 +1450,11 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           const releasedIds = new Set<string>();
           yield* options.lock.withPermits(1)(
             Effect.gen(function* () {
-              const unchanged = yield* recheckExclusions(hub, item.sourceId, owner);
+              const unchanged = yield* recheckExclusions(hub, item.sourceId, owner, {
+                config: item.config,
+              });
               for (const entry of toRelease) {
-                if (!unchanged.has(entry.id)) continue;
+                if (!unchanged?.has(entry.id)) continue;
                 const res = yield* options.api
                   .setAccountFields(hub, entry.name, { excluded_models: null })
                   .pipe(Effect.result);
@@ -1449,9 +1515,10 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     const classified = yield* classifySources(sources, resolved.policy.enabled, resolved.paused);
     const cached = yield* Ref.get(hubStatusesRef);
     const hubs: HubRoutingSourceStatus[] = classified.map((item) => {
-      const existing = cached.get(item.sourceId);
+      const previous = cached.get(item.sourceId);
+      const existing = previous?.url === item.config.url ? previous : undefined;
       if (existing && existing.eligible === item.eligible && existing.reason === item.reason) {
-        return existing;
+        return { ...existing, label: item.label };
       }
       return {
         sourceId: item.sourceId,

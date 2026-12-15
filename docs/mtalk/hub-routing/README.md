@@ -44,11 +44,14 @@ this policy leaves automation off until the owner enables it.
 Thresholds are whole percentages, 1 through 100, with reserve below the Claude threshold.
 Exclusions apply only while reserving and another login can serve other models. Choose patterns
 that leave Fable available. Only an empty list, the legacy exact set or an exact list previously
-written by this owner for the same source, loopback endpoint and login can be managed.
+written by this owner for the same loopback endpoint and login can be managed.
 The local record keeps a fingerprint of the login. Replacing it or changing its exclusions
-ends the claim. Different paths on one port have separate records. If a login is disabled,
-cleanup waits until it is available. If you remove a source before cleanup and restart mTalk,
-restore the same source and credentials to finish cleanup. The record contains no key.
+ends the claim. Different paths on one port have separate records. Replacing the source
+at the same address carries over verified exclusions. If a login is disabled, cleanup waits
+until it is available. If you remove a source before cleanup and restart mTalk, restore
+the source and a valid credential to finish cleanup. The record contains no key.
+If the Mac crashes between a successful hub change and saving the local record, inspect the
+login on the hub. mTalk leaves unverified custom exclusions alone.
 Ranking cannot enforce a spending cap. Use the app or
 a client authorized for provider management and settings writes. General settings tools cannot
 write a routing policy, run routing or edit the fleet file.
