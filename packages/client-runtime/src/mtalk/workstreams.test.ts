@@ -1,3 +1,6 @@
+import { mFallback } from "gt-i18n";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { organizerOptions } from "./workstreamEngine.ts";
 import { launchedWorkstream } from "@t3tools/shared/mtalk/workstreamChat";
 import { describe, it, expect } from "vite-plus/test";
 import * as Schema from "effect/Schema";
@@ -7,10 +10,14 @@ import {
   ExistingWorkstreamName,
   EnvironmentId,
   ThreadId,
+  ProviderInstanceId,
+  WorkstreamActivity,
+  WorkstreamSnapshot,
   WorkstreamThread,
   type WorkstreamBrief,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
+import { snapshotPrs } from "./workstreamModel.ts";
 import {
   readWorkstreamTag,
   workstreamTagChanges,
@@ -44,6 +51,8 @@ const decodeTag = Schema.decodeSync(ThreadTag);
 const decodeExistingName = Schema.decodeSync(ExistingWorkstreamName);
 const decodeName = Schema.decodeSync(WorkstreamName);
 const decodeThread = Schema.decodeSync(WorkstreamThread);
+const decodeSnapshot = Schema.decodeSync(WorkstreamSnapshot);
+const decodeActivity = Schema.decodeSync(WorkstreamActivity);
 const now = Date.parse("2026-12-07T12:00:00Z");
 const env = EnvironmentId.make("local");
 function thread(id: string, patch: Partial<WorkstreamThread> = {}): WorkstreamThread {
@@ -275,6 +284,43 @@ describe("placement rules", () => {
     expect(placementDue(false, now, now - 120000)).toBe(false);
   });
 });
+it("defaults on and explains plan quota, estimates and unknown charges before choosing a model", () => {
+  expect(DEFAULT_CLIENT_SETTINGS.workstreamsEnabled).toBe(true);
+  const instanceId = ProviderInstanceId.make("codex");
+  const model = (name: string) => ({
+    selection: { instanceId, model: name },
+    provider: "Codex",
+    label: name,
+    economical: false,
+    reason: null,
+    unavailableUntil: null,
+  });
+  const plan = { ...model("small"), economical: true, reason: "quota" as const };
+  const view = organizerOptions(
+    {
+      accounts: [],
+      placements: [],
+      mode: "auto",
+      state: "paused",
+      model: plan.label,
+      selection: plan.selection,
+      unavailableUntil: null,
+      models: [plan, model("unknown"), { ...model("priced"), rates: { input: 2, output: 8 } }],
+    },
+    mFallback,
+  );
+  expect(view.selected).toBe("auto");
+  expect(view.summary).toContain("Uses plan quota");
+  expect(view.summary).toContain("Waiting for quota to reset");
+  expect(view.options.find((o) => o.label.startsWith("unknown"))?.label).toContain(
+    "may incur charges",
+  );
+  expect(view.options.find((o) => o.label.startsWith("priced"))?.label).toContain(
+    "$2 in / $8 out per million tokens",
+  );
+  expect(view.options.find((o) => o.id === "manual")?.value).toBe("manual");
+});
+
 describe("list and lanes", () => {
   it("keeps settled imports selectable without reopening and refuses stale destinations", () => {
     const member = thread("a", { automaticEligible: true });
@@ -1273,6 +1319,30 @@ describe("reviewPhase", () => {
       expect(phase(review, pending)).toMatchObject({ kind: "waiting", checksRunning: true });
       expect(prTone(pr({ ...pending, review }), [idle])).toBe("review");
     }
+    const pullRequests = [
+      pr({ ...pending, review: { ...clean, requiredChecksState: "pending" } }),
+      pr({ ...pending, review: review({ requiredChecksState: null }) }, { number: 2 }),
+      pr({ ...pending, review: review() }, { number: 3 }),
+    ];
+    const group = groupWorkstreams(
+      [thread("a", { tags: ["ws:Feature"], pullRequests })],
+      accounts,
+      now,
+    ).workstreams[0]!;
+    const prs = decodeSnapshot({
+      name: "Feature",
+      goal: "",
+      members: [],
+      prs: snapshotPrs(group.lanes),
+    }).prs!;
+    const activity = decodeActivity(coveredActivity(group.threads, group.prs, group.lanes));
+    for (const [index, waitingOn] of ["checks", "checks-and-reviewers", "reviewers"].entries()) {
+      expect(prs.find((p) => p.number === index + 1)).toMatchObject({
+        status: "waiting",
+        waitingOn,
+      });
+      expect(activity.prs[index]).toMatchObject({ phase: "waiting", waitingOn });
+    }
   });
   it("covers every phase a PR can sit in after babysit", () => {
     expect(phase(review({ requested: [], requestedCount: 0 }))).toEqual({ kind: "no-reviewers" });
@@ -1549,7 +1619,12 @@ describe("reviewPhase", () => {
     expect(agents.prs[0]?.phase).toBe("agents");
     expect(waiting.prs[0]?.phase).toBe("waiting");
     expect(sameActivity(agents, waiting)).toBe(false);
-    const legacy = { ...waiting, prs: waiting.prs.map(({ phase: _, ...rest }) => rest) };
+    const phased = {
+      ...waiting,
+      prs: waiting.prs.map(({ waitingOn: _, ...rest }) => rest),
+    };
+    expect(sameActivity(phased, waiting)).toBe(true);
+    const legacy = { ...phased, prs: phased.prs.map(({ phase: _, ...rest }) => rest) };
     expect(sameActivity(legacy, waiting)).toBe(true);
   });
   it("counts waiting days on weekdays only", () => {

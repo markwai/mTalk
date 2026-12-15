@@ -41,13 +41,13 @@ function planModel(p: ServerProvider, slug: string) {
   if (p.auth.endpoint || p.auth.subscriptionSharing) return false;
   const type = p.auth.type?.toLowerCase();
   if (p.driver === "codex")
-    // Codex publishes quota only for confirmed native routes. A login alone can use a proxy.
+    // A ChatGPT login can use a proxy, and a native "individual" window only tracks credits.
     return (
       type === "chatgpt" &&
       p.usageLimits !== undefined &&
       !p.usageLimits.unavailable &&
       !p.usageLimits.needsUsageAccess &&
-      p.usageLimits.windows.length > 0 &&
+      p.usageLimits.windows.some(({ id }) => id === "primary" || id === "secondary") &&
       /^gpt-[\d.]+-(?:nano|mini|luna)$/.test(slug)
     );
   if (p.driver === "claudeAgent")

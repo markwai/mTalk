@@ -3,6 +3,7 @@ import {
   PlacementOutput,
   BuildOutput,
   BRIEF_INSTRUCTIONS,
+  BriefOutput,
   GOAL_INSTRUCTIONS,
   SUGGEST_INSTRUCTIONS,
   BUILD_INSTRUCTIONS,
@@ -73,17 +74,6 @@ const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const GoalOutput = Schema.Struct({
   goals: Schema.Array(Schema.Struct({ key: Schema.String, goal: Schema.String })),
 });
-const BriefOutput = Schema.Struct({
-  goal: Schema.String,
-  where: Schema.String,
-  nextStep: Schema.String,
-  replies: Schema.Array(
-    Schema.Struct({
-      key: Schema.String,
-      suggestions: Schema.Array(Schema.String).check(Schema.isMaxLength(3)),
-    }),
-  ),
-});
 /** Accepted and dismissed groupings the organizer remembers; the oldest are forgotten first. */
 const SETTLED_GROUPINGS_KEPT = 500;
 const quotaSignal = (value: unknown) =>
@@ -118,9 +108,11 @@ const modelName = (raw: string, names: readonly string[]) => {
 /** Only bounded fields reach the model; reviewer names stay out of the prompt. */
 const briefPr = (activity: WorkstreamActivity) => (p: ThreadPullRequestLink) => {
   const s = p.snapshot;
+  const entry = activity.prs.find((a) => a.key === prKey(p));
   return {
     number: p.number,
-    phase: activity.prs.find((a) => a.key === prKey(p))?.phase,
+    phase: entry?.phase,
+    waitingOn: entry?.waitingOn,
     ...(s
       ? {
           title: s.title.slice(0, 120),

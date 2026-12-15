@@ -10,9 +10,12 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import {
   WORKSTREAM_SUGGESTION_THREAD_LIMIT,
+  resolveProjectProviderInstanceEnabled,
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
+  type ServerProvider,
+  type ServerSettings,
   type WorkstreamBrief,
   type WorkstreamDigest,
   type WorkstreamGoalLine,
@@ -146,6 +149,49 @@ export function isExcludedWorkstreamShell(
 /** Matches web Engine.tsx's per-thread digest/evidence invalidation signature. */
 export function shellSyncSignature(shell: EnvironmentThreadShell): string {
   return `${shell.title}:${shell.latestUserAuthoredMessageAt ?? shell.latestUserMessageAt}:${shell.latestRun?.completedAt}:${shell.latestRun?.status}:${shell.source.pendingRuntimeRequest?.id}:${shell.source.pendingRuntimeRequest?.kind}:${shell.hasActionableProposedPlan}:${shell.settledAt}`;
+}
+
+// Match cheapModelStatus inputs, omitting probe timestamps and usage below the quota threshold.
+export function providerSyncSignature(
+  providers: readonly ServerProvider[],
+  settings: ServerSettings | null,
+) {
+  return JSON.stringify([
+    settings?.workstreamModelSelection,
+    settings?.usagePriceOverrides,
+    providers.map((p) => [
+      p.instanceId,
+      p.driver,
+      p.displayName,
+      p.enabled,
+      p.installed,
+      p.status,
+      p.availability,
+      p.supportsTextGeneration,
+      p.modelsRetained,
+      p.auth.status,
+      p.auth.type,
+      !!p.auth.endpoint,
+      p.auth.subscriptionSharing,
+      settings && resolveProjectProviderInstanceEnabled(settings, null, p.instanceId),
+      settings?.providerModelPreferences?.[p.instanceId]?.hiddenModels,
+      p.usageLimits?.needsUsageAccess,
+      !!p.usageLimits?.unavailable,
+      p.usageLimits?.windows.map((w) =>
+        w.usedPercent >= 100 ? [w.id, w.resetsAt, w.modelIds, w.providerIds] : w.id,
+      ),
+      p.subProviders?.map((s) => [s.name, !!s.unavailableReason]),
+      p.models.map((m) => [
+        m.slug,
+        m.name,
+        m.subProvider,
+        m.aliases,
+        m.supportsTextGeneration,
+        m.isCustom,
+        m.isLegacy,
+      ]),
+    ]),
+  ]);
 }
 
 /**

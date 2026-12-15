@@ -1,5 +1,6 @@
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useWorkstreamThreadOpen } from "./chatContext";
+import { prKey, visiblePrs } from "@t3tools/shared/mtalk/workstreamPlacement";
 import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
 import { useNavigate } from "@tanstack/react-router";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -192,7 +193,8 @@ export function ReviewDraftButton({
   const data = useWorkstreams();
   const [creating, setCreating] = useState(false);
   const canWrite = useWorkstreamWriteAccess();
-  const group = workstream ?? data.workstreams.find((w) => w.prs.some((p) => p.url === pr.url));
+  const group =
+    workstream ?? data.workstreams.find((w) => w.prs.some((p) => prKey(p) === prKey(pr)));
   const thread = reviewDraftThread(pr, group?.threads ?? data.threads);
   const access = useWorkstreamAvailability(thread?.environmentId ?? null);
   const open = useWorkstreamThreadOpen();
@@ -220,7 +222,13 @@ export function ReviewDraftButton({
       </Button>
       {creating ? (
         <NewWorkstreamThread
-          workstream={group ?? { threads: [] }}
+          workstream={{
+            ...(group ? { name: group.name } : {}),
+            threads: (group?.threads ?? data.threads).filter(
+              (t) =>
+                !t.excluded && !t.scheduled && visiblePrs(t).some((p) => prKey(p) === prKey(pr)),
+            ),
+          }}
           prompt={reviewDraft(pr, "")}
           close={() => setCreating(false)}
         />

@@ -58,6 +58,7 @@ interface FakeCodexInput {
   stdinMustNotContain?: string;
   mcpServers?: ReadonlyArray<{ name: string; enabled: boolean }> | number;
   requiredCwd?: string;
+  forbidCwd?: string;
   requireInstructions?: string;
   requireMcpServersOff?: ReadonlyArray<string>;
   requireOriginator?: string;
@@ -75,6 +76,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
     stdinMustNotContain: input.stdinMustNotContain ?? null,
     mcpServers: input.mcpServers ?? [],
     requiredCwd: input.requiredCwd ?? null,
+    forbidCwd: input.forbidCwd ?? null,
     requireInstructions: input.requireInstructions ?? null,
     requireMcpServersOff: input.requireMcpServersOff ?? [],
     requireOriginator: input.requireOriginator ?? null,
@@ -92,6 +94,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         `const check = ${check};`,
         "const args = process.argv.slice(2);",
         'const isMcpList = args.includes("mcp") && args.includes("list");',
+        'if (process.cwd() === check.forbidCwd) fail("Codex ran in the caller directory", 15);',
         ...(input.lifecycle === undefined
           ? []
           : [
@@ -314,6 +317,7 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
         output: '{"placements":[]}',
         models: ["gpt-6-luna", "gpt-6-astra"],
         requireArg: "--config features.shell_tool=false --model gpt-6-luna",
+        forbidCwd: process.cwd(),
       },
       (generator) =>
         Effect.gen(function* () {

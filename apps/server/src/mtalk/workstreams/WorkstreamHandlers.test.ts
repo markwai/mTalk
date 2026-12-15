@@ -48,7 +48,10 @@ import * as OrchestratorMcpService from "../../mcp/OrchestratorMcpService.ts";
 import { OrchestratorToolkit } from "../../mcp/toolkits/orchestrator/tools.ts";
 import * as orchestratorHandlers from "../../mcp/toolkits/orchestrator/handlers.ts";
 import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
-import { OrchestratorCommandRejectedError } from "../../orchestration-v2/Orchestrator.ts";
+import {
+  OrchestratorCommandRejectedError,
+  OrchestratorDispatchError,
+} from "../../orchestration-v2/Orchestrator.ts";
 import { LEAD_TURN_HINT } from "./chatRules.ts";
 
 const env = EnvironmentId.make("local");
@@ -89,6 +92,7 @@ const fixture = Effect.gen(function* () {
     [lead, { ...liveThreadShell(lead), projectId, tags: ["ws-lead:Goal"] }],
   ]);
   const commands: OrchestrationV2ServerCommand[] = [];
+  let modeRefusal: string | undefined;
   const launches: Launch.ThreadLaunchInput[] = [];
   const accepted = new Set<CommandId>();
   let target = "member";
@@ -137,6 +141,12 @@ const fixture = Effect.gen(function* () {
           cause: reason,
         });
     }
+    if (command.type === "thread.runtime-mode.set" && modeRefusal)
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: modeRefusal,
+      });
     accepted.add(command.commandId);
     commands.push(command);
     if (command.type === "thread.archive" || command.type === "thread.unarchive")
@@ -275,6 +285,9 @@ const fixture = Effect.gen(function* () {
     launches,
     gitRequests,
     services,
+    rejectModeChange: (reason: string) => {
+      modeRefusal = reason;
+    },
     holdLaunch: () => {
       holdLaunch = true;
     },
@@ -696,6 +709,23 @@ it.effect(
         expect(f.commands.some((c) => c.type === "message.dispatch")).toBe(false);
       }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("Ask lead keeps a refused mode change visible and never delivers the message", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.db.claimLead("Goal", lead);
+    const why = "Wait for background agents to finish.";
+    f.rejectModeChange(why);
+    const receipt = yield* f.send({
+      ...input,
+      target: { type: "lead" },
+      runtimeMode: "approval-required",
+    });
+    expect(receipt).toMatchObject({ status: "refused", why });
+    expect(f.db.receipt(input.sendId)).toEqual(receipt);
+    expect(f.commands.some((c) => c.type === "message.dispatch")).toBe(false);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("a lead cannot send messages before local or linked forwarding", () =>
