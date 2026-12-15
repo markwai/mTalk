@@ -5,7 +5,7 @@ import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { workstreamSendFromToolItem } from "@t3tools/shared/toolOutput";
 import { render } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
-import { WorkstreamSentCard } from "./SentCard";
+import { WorkstreamSentCard, WorkstreamReceiptCard } from "./SentCard";
 import { WorkstreamThreadOpenContext } from "./chatContext";
 const mock = vi.hoisted(() => ({
   shell: null as import("@t3tools/client-runtime/state/shell").EnvironmentThreadShell | null,
@@ -14,10 +14,6 @@ vi.mock("../../state/entities", () => ({
   useQuietThreadShell: () => mock.shell,
   useQuietThreadProjection: () => null,
 }));
-vi.mock("../../components/chat/timelineRowContext", async () => {
-  const { createContext } = await import("react");
-  return { TimelineRowCtx: createContext({ threadRef: null }) };
-});
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => {
     throw new Error("Sent cards must never poll delivery RPCs");
@@ -64,6 +60,27 @@ it("renders the tool refusal and follows the delivered target's live shell witho
     await expect.element(screen.getByText(label, { exact: true })).toBeVisible();
   }
 });
+it("shows a refusal without a destination outside a thread timeline", async () => {
+  mock.shell = null;
+  await using screen = await render(
+    <WorkstreamReceiptCard
+      receipt={{
+        name: "Sign-in",
+        status: "refused",
+        sendId: "refused",
+        auto: true,
+        text: "Try again",
+        attachmentCount: 1,
+        why: "No route.",
+        createdAt: "2026-12-01T00:00:00Z",
+      }}
+      dismiss={() => {}}
+    />,
+  );
+  await expect.element(screen.getByText("Couldn't send: No route.")).toBeVisible();
+  expect(screen.getByText("Open").query()).toBeNull();
+});
+
 it("opens a started member beside the lead when its delivered tool result appears", async () => {
   const open = vi.fn();
   const sent = {

@@ -195,16 +195,26 @@ export function WorkstreamChat({
     if (next.loadedModel)
       store.setModelSelection(id, next.loadedModel, { explicit: true, replaceOptions: true });
   };
-  const stillAvailable = useStableCallback((next: Target) =>
-    destinationAvailable(next, machine, machineStatus, w.threads),
+  const stillAvailable = useStableCallback(
+    (destination: typeof machine, next: Target) =>
+      destination === machine &&
+      access.canOperate &&
+      destinationAvailable(next, machine, machineStatus, w.threads),
   );
-  const initializeDraft = useStableCallback(async (next?: Target) => {
-    if (!machine || !access.canOperate || draftReady || (needsChoice && !next)) return;
+  const initializeDraft = useStableCallback(async (destination: typeof machine, next?: Target) => {
+    if (
+      !machine ||
+      machine !== destination ||
+      !access.canOperate ||
+      draftReady ||
+      (needsChoice && !next)
+    )
+      return;
     const request = ++bindingRequest.current;
     const project =
       projects.find((p) => p.environmentId === machine && p.id === mainProjectId) ??
       (await scratch.openScratchProject(machine));
-    if (bindingRequest.current !== request || (next && !stillAvailable(next))) return;
+    if (bindingRequest.current !== request || (next && !stillAvailable(machine, next))) return;
     const current = useWorkstreamDrafts.getState();
     const store = useComposerDraftStore.getState();
     if (
@@ -252,7 +262,7 @@ export function WorkstreamChat({
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a scratch project may open after the user leaves or the draft changes machines
   useLayoutEffect(() => {
-    if (machine && access.canOperate && !draftReady && !needsChoice) void initializeDraft();
+    if (machine && access.canOperate && !draftReady && !needsChoice) void initializeDraft(machine);
     return () => {
       bindingRequest.current++;
     };
@@ -270,6 +280,7 @@ export function WorkstreamChat({
     () => useWorkstreamDrafts.getState().pendingSends[w.name]?.sendId,
   );
   const recovered = useRef(false);
+  const refusedSend = useRef<string | null>(null);
   const [lostAttachments, setLostAttachments] = useState(false);
   const readReceipts = useStableCallback(async () => {
     if (!machine) return;
@@ -360,7 +371,7 @@ export function WorkstreamChat({
       typeof import("../../components/chat/useComposerSend").useComposerSend
     >[0]["redirectSend"]
   > = async (message) => {
-    if (!machine || !access.canOperate || !draft || !draftReady || !available) return false;
+    if (!machine || !draft || !draftReady || !stillAvailable(machine, target)) return false;
     const draftModel = draftId
       ? useComposerDraftStore.getState().getComposerDraft(draftId)?.modelSelectionByProvider[
           message.modelSelection.instanceId
@@ -404,6 +415,7 @@ export function WorkstreamChat({
           ? null
           : (projects.find((p) => p.environmentId === machine && p.isScratch) ??
             (await scratch.openScratchProject(machine)));
+      if (!stillAvailable(machine, target)) return false;
       const result = await send({
         environmentId: machine,
         input: {
@@ -435,16 +447,18 @@ export function WorkstreamChat({
         [receipt, ...current.filter((r) => r.sendId !== sendId)].slice(0, 10),
       );
       void readReceipts();
+      setLostAttachments(false);
+      if (receipt.status === "refused") {
+        // Keep the binding until the composer has put the rejected attachments back.
+        refusedSend.current = sendId;
+        if (target.type === "auto") refreshWorkstreamStatus();
+        return false;
+      }
       useWorkstreamDrafts.setState((s) => ({
         pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
           [w.name]: null,
         }),
       }));
-      setLostAttachments(false);
-      if (receipt.status === "refused") {
-        if (target.type === "auto") refreshWorkstreamStatus();
-        return false;
-      }
       if (receipt.threadId && receipt.environmentId) {
         const ref = scopeThreadRef(receipt.environmentId, receipt.threadId);
         useWorkstreamDrafts.setState({ highlight: { key: threadKey(ref), sendId } });
@@ -597,7 +611,7 @@ export function WorkstreamChat({
                     : value === "new"
                       ? { type: "new" as const }
                       : { type: "auto" as const };
-                if (needsChoice) void initializeDraft(next);
+                if (needsChoice) void initializeDraft(machine, next);
                 else if (draftId) selectTarget(next, draftId);
               }}
             >
@@ -706,6 +720,14 @@ export function WorkstreamChat({
                   if (!message) {
                     const pendingSend = useWorkstreamDrafts.getState().pendingSends[w.name];
                     if (pendingSend) sendsInFlight.delete(pendingSend.sendId);
+                    if (pendingSend && pendingSend.sendId === refusedSend.current) {
+                      useWorkstreamDrafts.setState((s) => ({
+                        pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
+                          [w.name]: null,
+                        }),
+                      }));
+                      refusedSend.current = null;
+                    }
                     return setPending(null);
                   }
                   const identity = workstreamSendIdentity(
