@@ -11,6 +11,7 @@ import {
   workstreamSendPayload,
   workstreamSendIdentity,
   recoverPendingSend,
+  movePendingSend,
   type PendingWorkstreamSend,
 } from "./chatState.logic";
 import { dictionary } from "./dictionary";
@@ -23,7 +24,7 @@ import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { getClientSettings } from "../../hooks/useSettings";
 import { useGT, T } from "gt-react";
-import type { ScopedThreadRef, WorkstreamSendReceipt } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef, WorkstreamSendReceipt } from "@t3tools/contracts";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -147,7 +148,23 @@ export function WorkstreamChat({
     select(threadKey(ref));
   };
   const [error, setError] = useState(false);
-  const [receipts, setReceipts] = useState<readonly WorkstreamSendReceipt[]>([]);
+  const [receiptList, setReceiptList] = useState<{
+    environmentId: EnvironmentId;
+    items: readonly WorkstreamSendReceipt[];
+  } | null>(null);
+  const receipts = receiptList?.environmentId === machine ? receiptList.items : [];
+  const recordReceipts = (origin: EnvironmentId, items: readonly WorkstreamSendReceipt[]) => {
+    setReceiptList((current) => {
+      const previous = current?.environmentId === origin ? current.items : [];
+      const byId = new Map([...previous, ...items].map((r) => [r.sendId, r]));
+      return {
+        environmentId: origin,
+        items: [...byId.values()]
+          .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, 10),
+      };
+    });
+  };
   const [pending, setPending] = useState<{
     sendId: string;
     text: string;
@@ -173,15 +190,17 @@ export function WorkstreamChat({
     (a, b) =>
       localProjects.filter((id) => id === b).length - localProjects.filter((id) => id === a).length,
   )[0];
-  const draftReady = !!draft && draft.environmentId === machine;
+  const savedSend = view.pendingSends[w.name];
+  const unverified = !!savedSend && savedSend.environmentId !== machine;
+  const draftReady = !!draft && draft.environmentId === machine && !unverified;
   // Mounting the composer starts uploads, even when Send is disabled.
   const hasContent = useComposerDraftStore((s) =>
     draftId ? composerDraftHasUserContent(s.getComposerDraft(draftId)) : false,
   );
   const preparing = usePreparingComposerImages(draftId ?? "");
   const needsChoice =
-    !draftReady &&
-    !!(hasContent || preparing.length || view.pendingSends[w.name] || view.chat[w.name]);
+    !draftReady && !!(hasContent || preparing.length || savedSend || view.chat[w.name]);
+  const [lostAttachments, setLostAttachments] = useState(false);
   const [projectFailed, setProjectFailed] = useState(false);
   const bindingRequest = useRef(0);
   const machineStatus = machine ? data.machineStatuses.get(machine) : undefined;
@@ -223,7 +242,7 @@ export function WorkstreamChat({
     )
       return;
     const unresolved = current.pendingSends[w.name];
-    if (unresolved && sendsInFlight.has(unresolved.sendId)) return;
+    if (unresolved !== savedSend || (unresolved && sendsInFlight.has(unresolved.sendId))) return;
     if (
       !next &&
       (unresolved ||
@@ -253,11 +272,25 @@ export function WorkstreamChat({
         ).settings.defaultRuntimeMode,
       },
     );
-    const oldText = current.chat[w.name];
-    if (oldText && !store.getComposerDraft(id)?.prompt) store.setPrompt(id, oldText);
+    const composer = store.getComposerDraft(id);
+    const text = composer?.prompt || current.chat[w.name] || "";
+    const moved = unresolved ? movePendingSend(unresolved, machine, text) : { pending: null, text };
+    if (moved.text && moved.text !== composer?.prompt) store.setPrompt(id, moved.text);
+    if (
+      unresolved &&
+      !moved.pending &&
+      unresolved.attachmentCount > 0 &&
+      !composer?.images.length &&
+      !composer?.files.length
+    )
+      setLostAttachments(true);
     useWorkstreamDrafts.setState((s) => ({
       chatDrafts: dictionary(s.chatDrafts, { [w.name]: id }),
       chat: dictionary(s.chat, { [w.name]: "" }),
+      pendingSends:
+        unresolved && !moved.pending
+          ? dictionary<PendingWorkstreamSend | null>(s.pendingSends, { [w.name]: null })
+          : s.pendingSends,
     }));
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a scratch project may open after the user leaves or the draft changes machines
@@ -280,23 +313,28 @@ export function WorkstreamChat({
     () => useWorkstreamDrafts.getState().pendingSends[w.name]?.sendId,
   );
   const recovered = useRef(false);
-  const refusedSend = useRef<string | null>(null);
-  const [lostAttachments, setLostAttachments] = useState(false);
+  const previewSend = useRef<PendingWorkstreamSend | null>(null);
+  const refusedSend = useRef<PendingWorkstreamSend | null>(null);
+  const receiptRequest = useRef(0);
+  const isCurrentMachine = useStableCallback((origin: EnvironmentId) => origin === machine);
   const readReceipts = useStableCallback(async () => {
     if (!machine) return;
+    const request = ++receiptRequest.current;
     const result = await sends({ environmentId: machine, input: { name: w.name } });
+    if (request !== receiptRequest.current || !isCurrentMachine(machine)) return;
     if (result._tag === "Success") {
       if (
         draftId &&
         draftReady &&
+        useWorkstreamDrafts.getState().chatDrafts[w.name] === draftId &&
         useComposerDraftStore.getState().getDraftThread(draftId)?.environmentId === machine &&
         !recovered.current
       ) {
-        recovered.current = true;
         const unresolved = useWorkstreamDrafts.getState().pendingSends[w.name];
         if (unresolved && unresolved.sendId === recoverSendId) {
           const store = useComposerDraftStore.getState();
           const decision = recoverPendingSend({
+            environmentId: machine,
             pending: unresolved,
             receipts: result.value,
             inFlight: sendsInFlight.has(unresolved.sendId),
@@ -306,6 +344,7 @@ export function WorkstreamChat({
               (store.getComposerDraft(draftId)?.files.length ?? 0),
           });
           if (decision.action !== "skip") {
+            recovered.current = true;
             if (decision.restoreText !== undefined) store.setPrompt(draftId, decision.restoreText);
             if (decision.lostAttachments) setLostAttachments(true);
             useWorkstreamDrafts.setState((s) => ({
@@ -316,18 +355,7 @@ export function WorkstreamChat({
           }
         }
       }
-      setReceipts((current) =>
-        [
-          ...new Map(
-            [...result.value, ...current.filter((r) => r.name === w.name)].map((r) => [
-              r.sendId,
-              r,
-            ]),
-          ).values(),
-        ]
-          .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
-          .slice(0, 10),
-      );
+      recordReceipts(machine, result.value);
     }
   });
   const activity =
@@ -336,6 +364,9 @@ export function WorkstreamChat({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refresh durable receipts when server member activity changes, with no polling
   useEffect(() => {
     void readReceipts();
+    return () => {
+      receiptRequest.current++;
+    };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- member activity, identity and machine changes invalidate the server receipts read by this stable callback
   }, [machine, w.name, activity, draftId, draftReady, readReceipts]);
   const refresh = useStableCallback(async () => {
@@ -363,6 +394,7 @@ export function WorkstreamChat({
         prs: snapshotPrs(w.lanes),
       },
     });
+    if (!isCurrentMachine(machine)) return false;
     setError(result._tag !== "Success");
     return result._tag === "Success";
   });
@@ -378,6 +410,8 @@ export function WorkstreamChat({
         ]
       : undefined;
     const pending = useWorkstreamDrafts.getState().pendingSends[w.name];
+    if (!pending || pending !== previewSend.current || pending.environmentId !== machine)
+      return false;
     const {
       identity,
       target: sendTarget,
@@ -385,9 +419,9 @@ export function WorkstreamChat({
       runtimeMode,
     } = workstreamSendPayload(
       {
+        environmentId: machine,
         pending,
-        // The preview stored this send's identity before the upload; reuse it.
-        ...(pending && sendsInFlight.has(pending.sendId) ? { previewIdentity: pending } : {}),
+        previewIdentity: pending,
         target,
         text: message.composerText,
         attachments: message.composerAttachments,
@@ -399,23 +433,15 @@ export function WorkstreamChat({
       newMessageId,
     );
     const { sendId } = identity;
-    useWorkstreamDrafts.setState((s) => ({
-      pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
-        [w.name]: identity,
-      }),
-    }));
-    setPending({ sendId, text: message.composerText, previews: message.previews });
+    const ownsSend = () => useWorkstreamDrafts.getState().pendingSends[w.name] === identity;
     return trackInFlight(sendId, async () => {
-      if (!(await refresh())) {
-        setPending(null);
-        return false;
-      }
+      if (!(await refresh()) || !ownsSend()) return false;
       const fallback =
         target.type === "thread"
           ? null
           : (projects.find((p) => p.environmentId === machine && p.isScratch) ??
             (await scratch.openScratchProject(machine)));
-      if (!stillAvailable(machine, target)) return false;
+      if (!stillAvailable(machine, target) || !ownsSend()) return false;
       const result = await send({
         environmentId: machine,
         input: {
@@ -439,18 +465,19 @@ export function WorkstreamChat({
           ...(fallback ? { scratchProjectId: fallback.id } : {}),
         },
       });
-      setPending(null);
-      setError(result._tag !== "Success");
+      if (!ownsSend()) return result._tag === "Success" && result.value.status !== "refused";
+      const current = isCurrentMachine(machine);
+      if (current) setError(result._tag !== "Success");
       if (result._tag !== "Success") return false;
       const receipt = result.value;
-      setReceipts((current) =>
-        [receipt, ...current.filter((r) => r.sendId !== sendId)].slice(0, 10),
-      );
-      void readReceipts();
-      setLostAttachments(false);
+      if (current) {
+        recordReceipts(machine, [receipt]);
+        void readReceipts();
+        setLostAttachments(false);
+      }
       if (receipt.status === "refused") {
         // Keep the binding until the composer has put the rejected attachments back.
-        refusedSend.current = sendId;
+        refusedSend.current = identity;
         if (target.type === "auto") refreshWorkstreamStatus();
         return false;
       }
@@ -459,7 +486,7 @@ export function WorkstreamChat({
           [w.name]: null,
         }),
       }));
-      if (receipt.threadId && receipt.environmentId) {
+      if (current && receipt.threadId && receipt.environmentId) {
         const ref = scopeThreadRef(receipt.environmentId, receipt.threadId);
         useWorkstreamDrafts.setState({ highlight: { key: threadKey(ref), sendId } });
         if (receipt.status === "started") {
@@ -718,9 +745,14 @@ export function WorkstreamChat({
                 }
                 redirectSendPreview={(message) => {
                   if (!message) {
-                    const pendingSend = useWorkstreamDrafts.getState().pendingSends[w.name];
-                    if (pendingSend) sendsInFlight.delete(pendingSend.sendId);
-                    if (pendingSend && pendingSend.sendId === refusedSend.current) {
+                    const pendingSend = previewSend.current;
+                    if (!pendingSend || pendingSend.environmentId !== machine) return;
+                    previewSend.current = null;
+                    sendsInFlight.delete(pendingSend.sendId);
+                    if (
+                      pendingSend === refusedSend.current &&
+                      useWorkstreamDrafts.getState().pendingSends[w.name] === pendingSend
+                    ) {
                       useWorkstreamDrafts.setState((s) => ({
                         pendingSends: dictionary<PendingWorkstreamSend | null>(s.pendingSends, {
                           [w.name]: null,
@@ -732,6 +764,7 @@ export function WorkstreamChat({
                   }
                   const identity = workstreamSendIdentity(
                     {
+                      environmentId: machine,
                       pending: useWorkstreamDrafts.getState().pendingSends[w.name],
                       target,
                       text: message.text,
@@ -744,6 +777,7 @@ export function WorkstreamChat({
                       [w.name]: identity,
                     }),
                   }));
+                  previewSend.current = identity;
                   sendsInFlight.add(identity.sendId);
                   setPending({ sendId: identity.sendId, ...message });
                 }}
@@ -764,6 +798,13 @@ export function WorkstreamChat({
                   ? gt`Choosing a destination moves this draft and uploads any attachments to ${{ machine: access.label }}.`
                   : gt`Preparing composer…`))}
         </p>
+        {unverified ? (
+          <p role="alert" className="text-xs text-warning">
+            <T>
+              We couldn't verify delivery. Sending after the move could send this message twice.
+            </T>
+          </p>
+        ) : null}
         {returns}
       </div>
     );

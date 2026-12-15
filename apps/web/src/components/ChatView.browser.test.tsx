@@ -163,16 +163,23 @@ it("keeps a workstream draft and attachment on Enter until the destination is av
   await expect.element(page.getByText(member.title, { exact: true }).first()).toBeInTheDocument();
   await updateShellThread(member.id, { tags: ["ws:Blocked"] });
   using _uploads = acceptAttachmentUploads();
+  using uploads = vi.spyOn(attachmentEnvironment.createUploadUrl, "run");
   const editor = page.getByTestId("composer-editor");
   await expect.element(editor).toBeVisible();
-  await userEvent.click(editor);
-  const clipboardData = new DataTransfer();
-  clipboardData.items.add(new File([PNG], "draft.png", { type: "image/png" }));
-  editor
-    .element()
-    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-  const image = page.getByRole("img", { name: "draft.png" });
-  await expect.element(image).toBeVisible();
+  const pasteImage = async (name: string) => {
+    await userEvent.click(editor);
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([PNG], name, { type: "image/png" }));
+    editor
+      .element()
+      .dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+      );
+    const image = page.getByRole("img", { name });
+    await expect.element(image).toBeVisible();
+    return image;
+  };
+  const image = await pasteImage("draft.png");
   await insertText("Keep me");
   await userEvent.keyboard("{Enter}");
   expect(useWorkstreamDrafts.getState().pendingSends.Blocked).toBeUndefined();
@@ -181,9 +188,11 @@ it("keeps a workstream draft and attachment on Enter until the destination is av
   await expect
     .element(page.getByRole("button", { name: /Destination unavailable/ }))
     .toBeDisabled();
+  expect(uploads).not.toHaveBeenCalled();
   await page.getByLabelText("Send to", { exact: true }).click();
   await page.getByRole("option", { name: /Ask lead/ }).click();
   await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
+  await vi.waitFor(() => expect(uploads).toHaveBeenCalledTimes(1));
   const legacy = { type: "thread" as const, threadId: member.id };
   const picker = page.getByLabelText("Send to", { exact: true });
   for (const saved of [{ ...legacy, environmentId: EnvironmentId.make("other") }, legacy]) {
@@ -192,18 +201,23 @@ it("keeps a workstream draft and attachment on Enter until the destination is av
       .element(page.getByRole("button", { name: /Destination unavailable/ }))
       .toBeDisabled();
     await expect.element(picker).toHaveTextContent("Send to: Thread");
-    await userEvent.click(editor);
+    uploads.mockClear();
+    await pasteImage("environmentId" in saved ? "stale.png" : "legacy.png");
     await userEvent.keyboard("{Enter}");
     expect(useWorkstreamDrafts.getState().pendingSends.Blocked).toBeUndefined();
+    expect(uploads).not.toHaveBeenCalled();
     await picker.click();
     await page.getByRole("option").filter({ hasText: member.title }).click();
     await expect.element(page.getByRole("button", { name: "Submit message" })).toBeEnabled();
+    await vi.waitFor(() => expect(uploads).toHaveBeenCalledTimes(1));
     await expect.element(picker).toHaveTextContent(`Send to: ${member.title}`);
     expect(useWorkstreamDrafts.getState().sendTargets.Blocked).toMatchObject({
       threadId: member.id,
       environmentId: ENVIRONMENT_ID,
     });
-    await expect.element(editor).toHaveTextContent("Keep me");
+    expect(readComposerDraftPrompt(useWorkstreamDrafts.getState().chatDrafts.Blocked!)).toContain(
+      "Keep me",
+    );
     await expect.element(image).toBeVisible();
   }
 });
@@ -980,6 +994,8 @@ it("keeps an unsent workstream attachment on its machine through an organizer sw
   });
   await expect.element(page.getByText(member.title, { exact: true }).first()).toBeInTheDocument();
   await updateShellThread(member.id, { tags: ["ws:Private"] });
+  await page.getByLabelText("Send to", { exact: true }).click();
+  await page.getByRole("option").filter({ hasText: member.title }).click();
   using _uploads = acceptAttachmentUploads();
   using uploads = vi.spyOn(attachmentEnvironment.createUploadUrl, "run");
   const destinations = () => uploads.mock.calls.map(([, input]) => input.environmentId);

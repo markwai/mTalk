@@ -17,6 +17,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { useControlTheme } from "../../components/ui/useControlTheme";
 import { cn } from "../../lib/cn";
+import { useStableCallback } from "../../lib/useStableCallback";
 import { uuidv4 } from "../../lib/uuid";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { environmentPresentations } from "../../state/presentation";
@@ -24,10 +25,14 @@ import { workstreamPendingSendKey } from "./logic";
 import { useWorkstreamSend } from "./operations";
 import {
   EMPTY_WORKSTREAM_COMPOSER_DRAFT,
+  editWorkstreamComposerDraft,
+  selectWorkstreamComposerTarget,
   updateWorkstreamComposerDraft,
   useWorkstreamAvailability,
   useWorkstreams,
   workstreamComposerDraftsAtom,
+  workstreamComposerTarget,
+  workstreamTargetActionId,
 } from "./state";
 
 export function WorkstreamComposer(props: {
@@ -62,48 +67,50 @@ export function WorkstreamComposer(props: {
     (t) => !t.scheduled && !t.settledAt && t.environmentId !== props.machine,
   );
 
-  const activeTarget = draft.target;
+  const activeTarget = workstreamComposerTarget(draft, props.machine);
   const { machineStatuses } = useWorkstreams();
   const machineStatus = props.machine ? machineStatuses.get(props.machine) : undefined;
-  const available = destinationAvailable(
-    activeTarget,
-    props.machine,
-    machineStatus,
-    props.workstream.threads,
-  );
+  const available =
+    activeTarget !== null &&
+    destinationAvailable(activeTarget, props.machine, machineStatus, props.workstream.threads);
 
   const selectedMember =
-    activeTarget.type === "thread" && available
+    activeTarget?.type === "thread" && available
       ? openMembers.find((m) => m.threadId === activeTarget.threadId)
       : undefined;
   const targetLabel =
-    activeTarget.type === "auto"
+    draft.target.type === "auto"
       ? gt`Auto`
-      : activeTarget.type === "lead"
+      : draft.target.type === "lead"
         ? gt`Ask lead`
-        : activeTarget.type === "new"
+        : draft.target.type === "new"
           ? gt`New thread`
           : (selectedMember?.title ?? gt`Thread`);
+
+  const menuLabel =
+    !activeTarget && props.machine
+      ? gt`Move to ${{ machine: presentations.get(props.machine)?.entry.target.label ?? props.machine }}`
+      : gt`Send to: ${{ target: targetLabel }}`;
 
   const menuActions = [
     ...(machineStatus?.mode
       ? [
           {
-            id: "auto",
+            id: workstreamTargetActionId(props.machine, "auto"),
             title: gt`Auto · answer, route or start work`,
-            state: activeTarget.type === "auto" ? ("on" as const) : ("off" as const),
+            state: activeTarget?.type === "auto" ? ("on" as const) : ("off" as const),
           },
           {
-            id: "lead",
+            id: workstreamTargetActionId(props.machine, "lead"),
             title: gt`Ask lead · answer only`,
-            state: activeTarget.type === "lead" ? ("on" as const) : ("off" as const),
+            state: activeTarget?.type === "lead" ? ("on" as const) : ("off" as const),
           },
         ]
       : []),
     {
-      id: "new",
+      id: workstreamTargetActionId(props.machine, "new"),
       title: gt`New thread`,
-      state: activeTarget.type === "new" ? ("on" as const) : ("off" as const),
+      state: activeTarget?.type === "new" ? ("on" as const) : ("off" as const),
     },
     ...openMembers.map((m) => ({
       id: `thread:${threadKey(m)}`,
@@ -121,6 +128,11 @@ export function WorkstreamComposer(props: {
     }),
   ];
 
+  const selectTarget = useStableCallback((id: string) => {
+    if (props.machine)
+      selectWorkstreamComposerTarget(workstreamName, props.machine, id, openMembers);
+  });
+
   const canSend =
     available &&
     !sending &&
@@ -131,7 +143,7 @@ export function WorkstreamComposer(props: {
   const handleSend = async () => {
     const trimmed = draft.text.trim();
     const targetMachine = props.machine;
-    if (!canSend || !targetMachine) return;
+    if (!canSend || !targetMachine || !activeTarget) return;
     const key = workstreamPendingSendKey({
       workstreamName,
       machine: targetMachine,
@@ -170,7 +182,9 @@ export function WorkstreamComposer(props: {
       ...current,
       pendingSend: null,
       error: null,
-      text: current.text.trim() === trimmed ? "" : current.text,
+      ...(current.text.trim() === trimmed && current.textMachine === targetMachine
+        ? { text: "", textMachine: null }
+        : {}),
     }));
   };
 
@@ -239,27 +253,11 @@ export function WorkstreamComposer(props: {
 
         <View className="mb-1.5 flex-row items-center justify-between gap-2">
           <Menu
+            key={props.machine}
             actions={menuActions}
             onPressAction={({ nativeEvent }) => {
               const id = nativeEvent.event;
-              if (id === "lead") {
-                updateWorkstreamComposerDraft(workstreamName, { target: { type: "lead" } });
-              } else if (id === "auto") {
-                updateWorkstreamComposerDraft(workstreamName, { target: { type: "auto" } });
-              } else if (id === "new") {
-                updateWorkstreamComposerDraft(workstreamName, { target: { type: "new" } });
-              } else if (id.startsWith("thread:")) {
-                const key = id.slice("thread:".length);
-                const member = openMembers.find((m) => threadKey(m) === key);
-                if (!member) return;
-                updateWorkstreamComposerDraft(workstreamName, {
-                  target: {
-                    type: "thread",
-                    environmentId: member.environmentId,
-                    threadId: member.threadId,
-                  },
-                });
-              } else if (id.startsWith("remote:")) {
+              if (id.startsWith("remote:")) {
                 const [envId, threadId] = id.slice("remote:".length).split("\n");
                 if (envId && threadId) {
                   props.onOpenThread({
@@ -267,12 +265,14 @@ export function WorkstreamComposer(props: {
                     threadId: ThreadId.make(threadId),
                   });
                 }
+              } else {
+                selectTarget(id);
               }
             }}
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt`Send to: ${{ target: targetLabel }}`}
+              accessibilityLabel={menuLabel}
               hitSlop={4}
               className="min-h-[36px] flex-row items-center gap-1 rounded-full bg-subtle px-3 py-1.5 active:opacity-70"
             >
@@ -281,7 +281,7 @@ export function WorkstreamComposer(props: {
                 numberOfLines={1}
                 className="max-w-[240px] font-t3-medium text-foreground"
               >
-                {gt`Send to: ${{ target: targetLabel }}`}
+                {menuLabel}
               </Text>
               <SymbolView name="chevron.down" size={10} tintColorClassName="accent-icon-muted" />
             </Pressable>
@@ -299,11 +299,11 @@ export function WorkstreamComposer(props: {
 
         {!available && availability.canOperate ? (
           <Text textRole="caption" className="mb-1.5 text-foreground-muted">
-            {(activeTarget.type === "auto" || activeTarget.type === "lead") &&
+            {(activeTarget?.type === "auto" || activeTarget?.type === "lead") &&
             machineStatus &&
             !machineStatus.mode
               ? gt`Update this server to use Auto and Ask lead. You can choose a thread or start new work.`
-              : activeTarget.type === "auto" && machineStatus?.mode
+              : activeTarget?.type === "auto" && machineStatus?.mode
                 ? gt`Auto needs an available organizer. Choose the lead, a thread or new work.`
                 : gt`Destination unavailable. Choose another destination to send.`}
           </Text>
@@ -318,10 +318,7 @@ export function WorkstreamComposer(props: {
           <TextInput
             value={draft.text}
             onChangeText={(value) => {
-              updateWorkstreamComposerDraft(workstreamName, {
-                text: value,
-                ...(draft.error ? { error: null } : {}),
-              });
+              if (props.machine) editWorkstreamComposerDraft(workstreamName, props.machine, value);
             }}
             placeholder={gt`Message this workstream…`}
             placeholderTextColor={colors["--color-foreground-muted"]}
