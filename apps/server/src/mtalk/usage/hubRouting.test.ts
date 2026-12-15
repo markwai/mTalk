@@ -1288,6 +1288,18 @@ it.effect(
         yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: { [SRC_B]: first } }));
         yield* routing.runFullPass();
         expect(models(mark8319Path)).toBeNull();
+        expect(models(markPath)).toEqual(["*sonnet*"]);
+        yield* Ref.update(settingsRef, (s) => ({
+          ...s,
+          usageLimitSources: { [SRC_A]: { ...first, url: "http://127.0.0.1:8318/first/" } },
+        }));
+        yield* routing.runFullPass();
+        expect(models(markPath)).toEqual(["*sonnet*"]);
+        yield* routing.savePolicy({ ...customPolicy, enabled: false });
+        expect(models(markPath)).toBeNull();
+        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+        yield* routing.runFullPass();
+        expect(models(markPath)).toBeNull();
 
         const sibling = { ...first, url: "http://127.0.0.1:8318/first/management.html" };
         for (const disable of [true, false]) {
@@ -1327,25 +1339,6 @@ it.effect(
           }
           expect(models(markPath)).toBeNull();
         }
-
-        // A second settings entry takes over the same hub and path, then policy off releases it.
-        yield* Ref.update(settingsRef, (s) => ({
-          ...s,
-          usageLimitSources: {
-            [SRC_A]: { ...first, url: "http://127.0.0.1:8318/first/" },
-          },
-        }));
-        yield* routing.runFullPass();
-        expect(models(markPath)).toEqual(["*sonnet*"]);
-        yield* routing.savePolicy({
-          enabled: false,
-          tiers: { claude: [], codex: [] },
-          fableReserve: false,
-        });
-        expect(models(markPath)).toBeNull();
-        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
-        yield* routing.runFullPass();
-        expect(models(markPath)).toBeNull();
       } finally {
         NodeFS.rmSync(tmpDir, { recursive: true, force: true });
       }
