@@ -93,14 +93,22 @@ function fingerprint(value: string) {
   return NodeCrypto.createHash("sha256").update(value).digest("hex");
 }
 
-function loginIdentity(file: AuthFile) {
+function loginIdentity(file: AuthFile, allowMissing = false) {
   if (!file.path || !NodePath.isAbsolute(file.path)) return;
   // A hub may rewrite a credential atomically. Bind to its resolved path, not the inode or timestamp.
   let path: string;
   try {
     path = NodeFS.realpathSync(file.path);
   } catch {
-    return;
+    if (!allowMissing) return;
+    try {
+      path = NodePath.join(
+        NodeFS.realpathSync(NodePath.dirname(file.path)),
+        NodePath.basename(file.path),
+      );
+    } catch {
+      return;
+    }
   }
   return fingerprint(
     JSON.stringify([
@@ -545,9 +553,28 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     if (devServerBlocked || !ownersPath) return;
     const markers = readOwnersFile(ownersPath);
     const key = normalizedLoopbackEndpoint(entry.url)!.endpoint;
-    markers.set(key, { exclusions: [], ...markers.get(key), ...entry, updatedAt: nowIso });
+    const previous = markers.get(key);
+    markers.set(key, { ...(previous ?? { exclusions: [] }), ...entry, updatedAt: nowIso });
     stageOwnersFile(ownersPath, markers, nowIso)?.(true);
   };
+
+  function installedClaims(
+    marker: OwnerMarker | undefined,
+    files: readonly AuthFile[],
+  ): NonNullable<OwnerMarker["exclusions"]> {
+    if (marker?.exclusions !== undefined) return marker.exclusions;
+    if (!marker || marker.paused) return [];
+    // Old markers covered a whole endpoint. An empty models array defers a listed,
+    // unreadable file's one-time default check and cannot authorize a write or transfer.
+    return files.flatMap((file) => {
+      if (file.provider !== "claude" || !isConfigurableFile(file)) return [];
+      const identity = loginIdentity(file, true);
+      if (!identity) return [];
+      const models = readLocalExcludedModels(file.path);
+      if (models && !isNotFableExclusions(models)) return [];
+      return [{ identity, fileIdHash: fingerprint(file.id), models: models ?? [] }];
+    });
+  }
 
   const exclusionOwner = (
     sourceId: UsageLimitSourceId,
@@ -559,7 +586,11 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     const key = normalizedLoopbackEndpoint(url)!.endpoint;
     const markers = ownersPath ? readOwnersFile(ownersPath) : new Map<string, OwnerMarker>();
     const old = markers.get(key);
-    const records = old?.exclusions ?? [];
+    const records = installedClaims(old, files);
+    const awaitingListing =
+      old?.paused === false &&
+      old.exclusions === undefined &&
+      !files.some((file) => file.provider === "claude" && isConfigurableFile(file));
     const identities = new Map<string, string>();
     const byIdentity = new Map<string, string>();
     const visibleFiles = new Set<string>();
@@ -589,22 +620,17 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         return mode === "cleanup" && !record.missing ? { ...record, missing: true } : record;
       }
       const models = excluded.get(id);
+      if (models !== undefined && !record.models.length) {
+        return isNotFableExclusions(models) ? { ...record, models, missing: false } : [];
+      }
       if (models !== undefined && !sameExclusions(models, record.models)) return [];
       return record.missing ? { ...record, missing: false } : record;
     });
-    // Installed v1 markers had no per-login list. Upgrade once on the original endpoint only.
-    if (old && !old.paused && old.exclusions === undefined) {
-      for (const [id, identity] of identities) {
-        const models = excluded.get(id);
-        if (models && isNotFableExclusions(models)) {
-          retained.push({ identity, fileIdHash: fingerprint(id), models });
-        }
-      }
-    }
     if (
       old &&
       ownersPath &&
       !devServerBlocked &&
+      !awaitingListing &&
       (old.exclusions === undefined ||
         retained.length !== records.length ||
         retained.some((record, i) => record !== records[i]))
@@ -618,7 +644,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
       owns: (id: string) =>
         excluded.get(id) !== undefined &&
         retained.some((entry) => entry.identity === identities.get(id)),
-      pending: () => !!ownersPath && hasPendingExclusions(readOwnersFile(ownersPath).get(key)),
+      pending: () =>
+        awaitingListing ||
+        (!!ownersPath && hasPendingExclusions(readOwnersFile(ownersPath).get(key))),
       stage: (id: string, models: readonly string[] | null, at: string) => {
         const identity = identities.get(id);
         if (!identity || !ownersPath || devServerBlocked) return;
@@ -882,7 +910,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           markers.set(other, { ...marker, exclusions: remaining, updatedAt: now });
         else markers.delete(other);
         const current = markers.get(key);
-        const exclusions = (current?.exclusions ?? []).filter(
+        const exclusions = installedClaims(current, result.success).filter(
           (claim) => !moved.some((m) => m.identity === claim.identity),
         );
         markers.set(key, {
@@ -893,7 +921,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           exclusions: [...exclusions, ...moved.map(({ missing: _, ...claim }) => claim)],
         });
         if (!stageOwnersFile(ownersPath, markers, now)?.(true)) return;
-        if (!remaining.length) {
+        if (!remaining.some((claim) => !claim.missing)) {
           pendingCleanups.delete(other);
           for (const [id, managed] of managedSources) {
             if (managed.endpoint === other) {
