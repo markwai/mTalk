@@ -15,11 +15,15 @@ export function isUsageLoopbackHost(hostname: string): boolean {
   return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "[::1]";
 }
 
+// Distinct listeners can own the same port. Preserve the host for readings and writes.
+export const hubEndpoint = (url: URL) =>
+  `${url.origin}${url.pathname.replace(/(\/management\.html)?\/*$/i, "")}`;
+
 export function normalizedUsageHubUrl(value: string): string {
   try {
     const url = new URL(value.trim());
     if (isUsageLoopbackHost(url.hostname)) url.hostname = "127.0.0.1";
-    return `${url.origin}${url.pathname.replace(/(?:\/management\.html)?\/*$/i, "")}`;
+    return hubEndpoint(url);
   } catch {
     return value.trim().replace(/\/+$/, "");
   }

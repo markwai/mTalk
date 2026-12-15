@@ -27,6 +27,7 @@ import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgro
 import { hubModelIds, hubRoutes } from "@t3tools/shared/usageLimits";
 import { makeUsageKeyReader } from "../mtalk/usage/keyFile.ts";
 import {
+  hubEndpoint,
   publicUsageEndpoint,
   usageHubOriginsMatch,
   validUsageAddress,
@@ -168,9 +169,6 @@ function keepLastGoodReadings(
     };
   });
 }
-
-const hubEndpoint = (url: URL) =>
-  `${url.origin}${url.pathname.replace(/(\/management\.html)?\/*$/i, "")}`;
 
 function samePlainValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;

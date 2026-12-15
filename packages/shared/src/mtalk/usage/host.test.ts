@@ -107,6 +107,9 @@ it("keeps a matching enabled source while its connected Mac is still loading rea
   expect(read(true, "http://localhost:8317")).toEqual(["account@example.com"]);
   expect(read(false, "http://localhost:8317")).toEqual([]);
   expect(read(true, "http://localhost:8318")).toEqual([]);
+  expect(read(true, "http://LOCALHOST:8317/management.html/")).toEqual(["account@example.com"]);
+  expect(read(true, "http://127.0.0.1:8317")).toEqual([]);
+  expect(read(true, "http://[::1]:8317")).toEqual([]);
 });
 
 it("bridges only the same public HTTP endpoint while loading a connected Mac", () => {

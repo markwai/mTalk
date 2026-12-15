@@ -39,7 +39,11 @@ import {
   type HubRoutingUnroutedEntry,
   type HubRoutingWeeklyWindow,
 } from "@t3tools/shared/mtalk/hubRouting";
-import { isUsageLoopbackHost, normalizedUsageHubUrl } from "@t3tools/shared/mtalk/usage/sources";
+import {
+  hubEndpoint,
+  isUsageLoopbackHost,
+  normalizedUsageHubUrl,
+} from "@t3tools/shared/mtalk/usage/sources";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -139,7 +143,7 @@ function isDevIsolatedServer(config: Option.Option<ServerConfig.ServerConfig["Se
 function hubEndpointOf(rawUrl: string): string | null {
   const parsed = URL.parse(rawUrl);
   if (!parsed || !/^https?:$/.test(parsed.protocol)) return null;
-  return `${parsed.origin}${parsed.pathname.replace(/(\/management\.html)?\/*$/i, "")}`;
+  return hubEndpoint(parsed);
 }
 
 function normalizedLoopbackEndpoint(rawUrl: string): {
@@ -662,11 +666,12 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     };
   };
 
-  // A login can be replaced during live usage reads or while waiting for the shared write lock.
-  const recheckExclusions = Effect.fn("HubRouting.recheckExclusions")(function* (
+  // The lock only covers mTalk. A login can change during another login's PATCH.
+  const recheckExclusion = Effect.fn("HubRouting.recheckExclusion")(function* (
     hub: CliproxyHub,
     sourceId: UsageLimitSourceId,
     previous: ReturnType<typeof exclusionOwner>,
+    id: string,
     check?: {
       readonly spares: ReadonlySet<string> | undefined;
       readonly rules: HubRoutingPolicy["rules"];
@@ -676,9 +681,10 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     if (result._tag === "Failure") return;
     const now = yield* DateTime.now;
     const current = exclusionOwner(sourceId, hub.url, result.success, DateTime.formatIso(now));
-    const unchanged = new Set<string>();
+    let unchanged = false;
     let needsSpare = check?.spares !== undefined;
     for (const file of result.success) {
+      if (file.id !== id && !(needsSpare && check?.spares?.has(file.id))) continue;
       if (!isConfigurableRoutableAccount(file) || file.provider !== "claude") continue;
       const before = previous.excluded.get(file.id);
       const after = current.excluded.get(file.id);
@@ -689,7 +695,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         (before.length === 0 ? after.length === 0 : sameExclusions(after, before)) &&
         previous.owns(file.id) === current.owns(file.id)
       ) {
-        unchanged.add(file.id);
+        if (file.id === id) unchanged = true;
         if (
           needsSpare &&
           check?.spares?.has(file.id) &&
@@ -985,10 +991,10 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
 
     yield* options.lock.withPermits(1)(
       Effect.gen(function* () {
-        const unchanged = yield* recheckExclusions(hub, sourceId, owner);
         for (const entry of toRelease) {
-          if (!unchanged?.has(entry.id) || !(yield* canWrite(config, hub))) {
-            if (!unchanged || unchanged.has(entry.id)) remainingKept.add(entry.id);
+          const unchanged = yield* recheckExclusion(hub, sourceId, owner, entry.id);
+          if (!unchanged || !(yield* canWrite(config, hub))) {
+            if (unchanged !== false) remainingKept.add(entry.id);
             releaseError = "Could not verify exclusions before cleanup.";
             continue;
           }
@@ -1200,26 +1206,22 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                 .map((a) => a.id),
             )
           : undefined;
-        const verify = plan.writes.some((write) => write.excludedModels !== undefined);
-        const unchanged = verify
-          ? yield* recheckExclusions(hub, input.sourceId, owner, {
-              spares,
-              rules: input.policy.rules,
-            })
-          : undefined;
-        if (verify && !unchanged) {
-          writeError = "Could not verify exclusions before routing.";
-          return;
-        }
         for (const write of plan.writes) {
+          if (write.excludedModels !== undefined) {
+            const unchanged = yield* recheckExclusion(hub, input.sourceId, owner, write.id, {
+              spares: write.excludedModels ? spares : undefined,
+              rules: input.policy.rules,
+            });
+            if (!unchanged) {
+              writeError = "Could not verify exclusions before routing.";
+              if (unchanged === undefined) break;
+              confirmedKept.set(write.id, false);
+              continue;
+            }
+          }
           if (!(yield* input.canWrite(input.config, hub))) {
             abortedBecauseChanged = true;
-            return;
-          }
-          if (write.excludedModels !== undefined && !unchanged?.has(write.id)) {
-            writeError = "Could not verify exclusions before routing.";
-            confirmedKept.set(write.id, false);
-            continue;
+            break;
           }
           // Flush the new marker before PATCH, but publish it only after the hub acknowledges it.
           const finish =
@@ -1407,6 +1409,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
               });
             }
             managedSources.delete(item.sourceId);
+            clearKeptForSource(item.sourceId, prevManaged.endpoint);
           }
           // Cleanup can outlive a replaced settings entry. Retain its latest same-endpoint key.
           if (
@@ -1615,9 +1618,8 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           const releasedIds = new Set<string>();
           yield* options.lock.withPermits(1)(
             Effect.gen(function* () {
-              const unchanged = yield* recheckExclusions(hub, item.sourceId, owner);
               for (const entry of toRelease) {
-                if (!unchanged?.has(entry.id)) continue;
+                if (!(yield* recheckExclusion(hub, item.sourceId, owner, entry.id))) continue;
                 if (!(yield* canWrite(item.config, hub))) break;
                 const res = yield* options.api
                   .setAccountFields(hub, entry.name, { excluded_models: null })

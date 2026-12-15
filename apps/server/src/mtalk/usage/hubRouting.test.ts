@@ -75,6 +75,7 @@ it.effect(
         priority?: number;
         excluded_models?: readonly string[] | null;
       }> = [];
+      let editDuringRelease = false;
       const authState = {
         mark: { priority: 50, disabled: false, cooldowns: [] as unknown[] },
         dev: { priority: 100, disabled: false, cooldowns: [] as unknown[] },
@@ -169,6 +170,11 @@ it.effect(
               >;
               disk.excluded_models = payload.excluded_models;
               NodeFS.writeFileSync(targetPath, JSON.stringify(disk));
+              if (editDuringRelease && payload.excluded_models === null) {
+                editDuringRelease = false;
+                const other = targetPath === markPath ? customPath : markPath;
+                NodeFS.writeFileSync(other, JSON.stringify({ excluded_models: ["*manual*"] }));
+              }
             }
             return respond({ status: "ok" });
           }
@@ -382,6 +388,36 @@ it.effect(
         expect(JSON.parse(NodeFS.readFileSync(customPath, "utf8")).excluded_models).toEqual([
           "*opus*",
         ]);
+
+        // The owner can edit the other login while the first release is in flight.
+        const reserve = {
+          enabled: true,
+          tiers: { claude: ["mark*"], codex: [] },
+          fableReserve: true,
+          rules: { reserveAt: 70, claudeOutAt: 98, codexOutAt: 95, excludedModels: ["*sonnet*"] },
+        };
+        const holds = () =>
+          [markPath, customPath].map(
+            (path) => JSON.parse(NodeFS.readFileSync(path, "utf8")).excluded_models,
+          );
+        for (const mode of ["active", "cleanup", "quick"]) {
+          for (const path of [markPath, customPath]) NodeFS.writeFileSync(path, "{}");
+          authState.dev.cooldowns = [];
+          yield* routing.savePolicy(reserve);
+          expect(holds()).toEqual([["*sonnet*"], ["*sonnet*"]]);
+          editDuringRelease = true;
+          if (mode === "quick") {
+            authState.dev.cooldowns = [{ model_key: "claude-opus-5-5", retry_at: soonReset }];
+            yield* routing.runQuickUnkeep();
+          } else {
+            yield* routing.savePolicy({
+              ...reserve,
+              enabled: mode === "active",
+              fableReserve: false,
+            });
+          }
+          expect.soft(holds(), mode).toEqual(expect.arrayContaining([null, ["*manual*"]]));
+        }
       } finally {
         NodeFS.rmSync(tmpDir, { recursive: true, force: true });
       }
