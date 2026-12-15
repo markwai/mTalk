@@ -26,6 +26,7 @@ import * as Settings from "../../serverSettings.ts";
 import { makeCliproxyApi } from "../../usage/cliproxyApi.ts";
 import { makeHubRouting } from "./hubRouting.ts";
 import { readHubRoutingFile, saveHubRoutingFile } from "./hubRoutingFile.ts";
+import { makeUsageKeyReader } from "./keyFile.ts";
 import { UsageListenerOwnership } from "./listenerOwnership.ts";
 
 const CLAUDE_SOURCE = UsageLimitSourceId.make("cliproxy-127.0.0.1-8318");
@@ -821,6 +822,12 @@ it.effect(
         expect(exclusions()).toEqual(["*sonnet*"]);
         login.auth_index = "replacement";
         login.email = "replacement@example.com";
+        yield* routing.runQuickUnkeep();
+        expect(
+          (yield* routing.getSnapshot()).hubs[0]?.accounts.find((row) => row.id === "mark.json")
+            ?.keptForFable,
+        ).toBe(false);
+        expect(exclusions()).toEqual(["*sonnet*"]);
         const replacement = UsageLimitSourceId.make("replacement");
         yield* Ref.update(settingsRef, (s) => ({
           ...s,
@@ -979,6 +986,7 @@ it.effect(
       let apiCalls = 0;
       let localOnline = true;
       let loading = false;
+      let failNextListing = false;
       const patches: Array<{ name: string; excluded_models?: readonly string[] | null }> = [];
       const authState = { mark: { priority: 100 }, dev: { priority: 90 } };
 
@@ -995,6 +1003,10 @@ it.effect(
               }),
             );
           if (url.pathname.endsWith("/auth-files") && request.method === "GET") {
+            if (failNextListing) {
+              failNextListing = false;
+              return respond({}, 503);
+            }
             if (loading) return respond({ files: [] });
             const activeMarkPath =
               url.port === "8319" || url.pathname.startsWith("/second/") ? mark8319Path : markPath;
@@ -1126,6 +1138,9 @@ it.effect(
           Effect.provide(NodeCrypto.layerDigest),
         );
         const lock = yield* Semaphore.make(1);
+        const readKey = yield* makeUsageKeyReader.pipe(
+          Effect.provideService(HostProcess.UserId, NodeFS.statSync(tmpDir).uid),
+        );
         const retargetPatches: Array<{
           readonly id: UsageLimitSourceId;
           readonly endpoint: string;
@@ -1138,7 +1153,11 @@ it.effect(
           api,
           lock,
           readManagementKey: (config) =>
-            Effect.succeed(typeof config.managementKey === "string" ? config.managementKey : ""),
+            config.managementKeyFile
+              ? readKey(config.managementKeyFile)
+              : Effect.succeed(
+                  typeof config.managementKey === "string" ? config.managementKey : "",
+                ),
           getSnapshots: Effect.succeed([]),
           publishSourceSnapshot: () => Effect.void,
           patchLocalStates: (id, updates, endpoint) =>
@@ -1183,9 +1202,9 @@ it.effect(
         loading = true;
         yield* routing.runFullPass();
         loading = false;
-        NodeFS.renameSync(markPath, mark8319Path + ".bak");
+        NodeFS.renameSync(markPath, markPath + ".bak");
         yield* routing.runFullPass();
-        NodeFS.renameSync(mark8319Path + ".bak", markPath);
+        NodeFS.renameSync(markPath + ".bak", markPath);
         yield* routing.runFullPass();
         expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toBeNull();
 
@@ -1446,6 +1465,41 @@ it.effect(
           }
           expect(models(markPath)).toBeNull();
         }
+
+        const move = (config: typeof first & { managementKeyFile?: string }) =>
+          Ref.update(settingsRef, (s) => ({
+            ...s,
+            mtalkHubRoutingPaused: false,
+            usageLimitSources: { [SRC_A]: config },
+          }));
+        yield* move(first);
+        yield* routing.savePolicy(customPolicy);
+        yield* move(sibling);
+        failNextListing = true;
+        expect((yield* routing.runNow({})).hubs[0]?.lastError).toBeTruthy();
+        expect(models(markPath)).toEqual(["*sonnet*"]);
+        // Clearing the same file before handoff must not let old cleanup undo a new reservation.
+        NodeFS.writeFileSync(markPath, JSON.stringify({ excluded_models: [] }));
+        yield* routing.runFullPass();
+        expect(models(markPath)).toEqual(["*sonnet*"]);
+
+        // The old URL may return after the credential file has been reused elsewhere.
+        const managementKeyFile = NodePath.join(tmpDir, "management-key");
+        NodeFS.writeFileSync(managementKeyFile, "original-key", { mode: 0o600 });
+        yield* move({ ...sibling, managementKey: "", managementKeyFile });
+        yield* routing.runFullPass();
+        localOnline = false;
+        yield* Ref.update(settingsRef, (s) => ({ ...s, usageLimitSources: {} }));
+        yield* routing.runFullPass();
+        NodeFS.writeFileSync(managementKeyFile, "other-hub-key");
+        localOnline = true;
+        const beforeCleanup = apiCalls;
+        yield* routing.runFullPass();
+        expect(apiCalls).toBe(beforeCleanup);
+        expect(models(markPath)).toEqual(["*sonnet*"]);
+        NodeFS.writeFileSync(managementKeyFile, "original-key");
+        yield* routing.runFullPass();
+        expect(models(markPath)).toBeNull();
       } finally {
         NodeFS.rmSync(tmpDir, { recursive: true, force: true });
       }
