@@ -9,9 +9,10 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 export function stepHint(text: string): WorkstreamEvidence["stepHint"] {
-  if (/\bbabysit(?:-pr)?\b/i.test(text)) return "babysit";
-  if (/\bfull[ -]send\b/i.test(text)) return "full-send";
-  if (/\b(?:code[ -])?architect\b/i.test(text)) return "architect";
+  if (/\b(?:babysit(?:-pr)?|review (?:the )?(?:pull request|pr|changes))\b/i.test(text))
+    return "babysit";
+  if (/\b(?:full[ -]send|implement(?:ing|ation)?|build(?:ing)?)\b/i.test(text)) return "full-send";
+  if (/\b(?:(?:code[ -])?architect|plan(?:ning)?|design)\b/i.test(text)) return "architect";
   if (/\b(?:dive|lab)\b/i.test(text)) return "dive";
 }
 export const readEvidence = Effect.fn("WorkstreamEvidence.read")(function* (

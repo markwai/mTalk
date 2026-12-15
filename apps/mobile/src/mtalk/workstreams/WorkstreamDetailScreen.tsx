@@ -4,6 +4,7 @@ import { workstreamGoal } from "@t3tools/client-runtime/mtalk/workstreamModel";
 import {
   coveredActivity,
   prKey,
+  reviewDraft,
   sameActivity,
   threadKey,
   unattendedPrs,
@@ -875,7 +876,27 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
 
               {!isDone || doneExpanded
                 ? lanes.map((lane) => {
+                    const stage = [
+                      gt`Explore`,
+                      gt`Plan`,
+                      gt`Build`,
+                      gt`Review`,
+                      gt`Ready`,
+                      gt`Follow-ups`,
+                    ][lane.step];
                     const stepText = nextStepLabel(lane, gt, messages, data.now);
+                    const pr = lane.pr;
+                    const reviewer =
+                      pr && lane.nextStep.kind === "follow-up" && canWrite
+                        ? lane.linkedThreads.find(
+                            (t) =>
+                              !t.scheduled &&
+                              !t.settledAt &&
+                              !t.snoozed &&
+                              !t.waiting &&
+                              t.automaticEligible,
+                          )
+                        : null;
                     const prStatusText = lane.pr
                       ? lane.status
                         ? reviewStatusLabel(lane.status, gt, messages, data.now)
@@ -925,11 +946,39 @@ export function WorkstreamDetailScreen(props: WorkstreamDetailProps) {
                               </Text>
                             ) : null}
                           </Pressable>
-                        ) : (
-                          <Text textRole="caption" className="font-t3-medium text-foreground-muted">
-                            {stepText}
-                          </Text>
-                        )}
+                        ) : null}
+                        <Text textRole="caption" className="font-t3-medium text-foreground-muted">
+                          {stage}
+                          {stepText ? ` · ${stepText}` : ""}
+                        </Text>
+                        {reviewer && pr ? (
+                          <View className="gap-1">
+                            <Pressable
+                              accessibilityRole="button"
+                              className="rounded-xl bg-subtle p-3"
+                              onPress={() => {
+                                const key = scopedThreadKey(
+                                  reviewer.environmentId,
+                                  reviewer.threadId,
+                                );
+                                setComposerDraftText(
+                                  key,
+                                  reviewDraft(pr, getComposerDraftSnapshot(key).text),
+                                );
+                                pushThread(reviewer);
+                              }}
+                            >
+                              <Text
+                                textRole="footnote"
+                                className="text-foreground"
+                              >{gt`Draft review request`}</Text>
+                            </Pressable>
+                            <Text
+                              textRole="caption"
+                              className="text-foreground-muted"
+                            >{gt`Only fills a draft. Nothing is sent or changed on the PR.`}</Text>
+                          </View>
+                        ) : null}
 
                         {lane.threads.map((t) => {
                           const canMutateThread = !t.scheduled && t.automaticEligible;

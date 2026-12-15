@@ -11,6 +11,7 @@ export function bundledDocsPlugin() {
       const root = NodePath.resolve(import.meta.dirname, "../../../../..");
       const files = [
         "docs/user/keybindings.md",
+        "docs/user/workstreams.md",
         "docs/user/project-settings.md",
         "docs/user/secrets.md",
         "README.md",

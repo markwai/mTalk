@@ -14,7 +14,7 @@ import {
 import { useAtomCommand } from "../../state/use-atom-command";
 import { getClientSettings } from "../../hooks/useSettings";
 import { Button } from "../../components/ui/button";
-import { commands, useWorkstreamState } from "./state";
+import { commands, refreshWorkstreamStatus, useWorkstreamState } from "./state";
 import { useWorkstreams } from "./hooks";
 export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
   const data = useWorkstreams();
@@ -75,6 +75,7 @@ export function WorkstreamBrief({ workstream }: { workstream: Workstream }) {
         refresh: manual,
       },
     });
+    if (result._tag !== "Success") refreshWorkstreamStatus();
     useWorkstreamState.setState((s) =>
       briefWriteState(workstream.name, result._tag === "Success" ? result.value : null, s),
     );

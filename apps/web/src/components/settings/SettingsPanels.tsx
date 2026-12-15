@@ -1,3 +1,4 @@
+import { OrganizerSettings } from "../../mtalk/workstreams/OrganizerSettings";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
@@ -943,7 +944,8 @@ export function GeneralSettingsPanel() {
           {...setting("workstreams")}
           description={
             <T>
-              Group related threads and write briefs using Luna, Haiku or Hydrogen on this device.
+              Group related threads and pull requests on this device. Organizer settings apply to
+              each connected machine.
             </T>
           }
           control={
@@ -954,6 +956,7 @@ export function GeneralSettingsPanel() {
             />
           }
         />
+        {settings.workstreamsEnabled ? <OrganizerSettings /> : null}
         <SettingsRow
           {...setting("project-grouping")}
           description={<T>Combine matching repositories across environments.</T>}

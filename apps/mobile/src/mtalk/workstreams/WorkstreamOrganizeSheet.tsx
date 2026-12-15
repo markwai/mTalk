@@ -1,7 +1,16 @@
-import { threadKey, validWorkstreamName } from "@t3tools/client-runtime/mtalk/workstreams";
+import { useAtomValue } from "@effect/atom-react";
+import { uuidv4 } from "../../lib/uuid";
+import { projectEnvironment } from "../../state/projects";
+import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  manualCandidates,
+  readWorkstreamTag,
+  threadKey,
+  validWorkstreamName,
+} from "@t3tools/client-runtime/mtalk/workstreams";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
@@ -16,10 +25,11 @@ import { useControlTheme } from "../../components/ui/useControlTheme";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentThreadShells } from "../../state/threads";
 import { useWorkstreamMoves, useWorkstreamSuggestionSettle } from "./operations";
-import { useWorkstreams } from "./state";
+import { operableEnvironmentIdsAtom, useWorkstreams } from "./state";
 
 export type WorkstreamOrganizeProps = StaticScreenProps<{
   readonly threads: ReadonlyArray<{ readonly environmentId: string; readonly threadId: string }>;
+  readonly creating?: boolean;
   readonly currentName?: string;
   readonly suggestedName?: string;
   readonly suggestion?: { readonly id: string; readonly name: string };
@@ -34,6 +44,10 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
   const moveThreads = useWorkstreamMoves();
   const settleSuggestion = useWorkstreamSuggestionSettle();
   const suggestion = props.route.params.suggestion;
+  const creating = props.route.params.creating;
+  const [query, setQuery] = useState("");
+  const machines = useAtomValue(operableEnvironmentIdsAtom);
+  const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const [newName, setNewName] = useState(props.route.params.suggestedName ?? "");
   const [selectedKeys, setSelectedKeys] = useState<ReadonlySet<string>>(
     () =>
@@ -49,20 +63,28 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refs = props.route.params.threads.map((t) => {
-    const environmentId = EnvironmentId.make(t.environmentId);
-    const threadId = ThreadId.make(t.threadId);
-    const shell = appAtomRegistry.get(
-      environmentThreadShells.threadShellAtom(scopeThreadRef(environmentId, threadId)),
-    );
-    return {
-      environmentId,
-      threadId,
-      title: shell?.title ?? String(threadId),
-      tags: shell?.source.tags ?? [],
-    };
-  });
-  const activeRefs = suggestion ? refs.filter((ref) => selectedKeys.has(threadKey(ref))) : refs;
+  const refs = creating
+    ? manualCandidates(data.threads)
+    : props.route.params.threads.map((t) => {
+        const environmentId = EnvironmentId.make(t.environmentId);
+        const threadId = ThreadId.make(t.threadId);
+        const shell = appAtomRegistry.get(
+          environmentThreadShells.threadShellAtom(scopeThreadRef(environmentId, threadId)),
+        );
+        return {
+          environmentId,
+          threadId,
+          title: shell?.title ?? String(threadId),
+          tags: shell?.source.tags ?? [],
+          settledAt: shell?.settledAt,
+        };
+      });
+  const [limit, setLimit] = useState(50);
+  const filtered = refs.filter((ref) =>
+    ref.title.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const activeRefs =
+    suggestion || creating ? refs.filter((ref) => selectedKeys.has(threadKey(ref))) : refs;
 
   const applyMove = async (target: string | null | undefined) => {
     if (busy || activeRefs.length === 0) return;
@@ -89,7 +111,34 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
   const matchesSettled =
     trimmedNew.length > 0 &&
     data.workstreams.some((w) => w.section === "settled" && w.name === trimmedNew);
-  const canCreate = !busy && activeRefs.length > 0 && validWorkstreamName(trimmedNew);
+  const draft = creating && !activeRefs.length;
+  const canCreate =
+    !busy &&
+    (draft ? machines.length > 0 : activeRefs.length > 0) &&
+    validWorkstreamName(trimmedNew);
+  const create = async () => {
+    if (!canCreate) return;
+    if (!draft) return applyMove(trimmedNew);
+    const environmentId = machines[0];
+    if (!environmentId) return;
+    setBusy(true);
+    const opened = await openScratch({ environmentId, input: {} });
+    setBusy(false);
+    if (opened._tag !== "Success") {
+      setError(gt`Could not open a scratch project on the connected Mac. Try again.`);
+      return;
+    }
+    navigation.dispatch(
+      StackActions.replace("Thread", {
+        draft: {
+          requestId: uuidv4(),
+          environmentId,
+          projectId: opened.value.id,
+          workstreamName: trimmedNew,
+        },
+      }),
+    );
+  };
   const existingNames = data.workstreams
     .filter((w) => w.section !== "settled" || w.name === props.route.params.currentName)
     .map((w) => w.name);
@@ -97,7 +146,7 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
   return (
     <View className="flex-1 bg-screen">
       <SheetHeader
-        title={gt`Move to workstream`}
+        title={creating ? gt`Create workstream` : gt`Move to workstream`}
         subtitle={
           refs.length > 1
             ? gt`${plural(
@@ -122,16 +171,33 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
           </Text>
         ) : null}
 
-        {suggestion && refs.length > 0 ? (
+        {creating ? (
+          <View className="gap-2">
+            <Text
+              textRole="footnote"
+              className="text-foreground-muted"
+            >{gt`Choose related threads or start a draft. Settled threads stay settled.`}</Text>
+            {refs.length > 0 ? (
+              <TextInput
+                accessibilityLabel={gt`Search threads`}
+                placeholder={gt`Search threads`}
+                value={query}
+                onChangeText={setQuery}
+                className="rounded-xl border border-border bg-card p-3 text-foreground"
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {(suggestion || creating) && refs.length > 0 ? (
           <View className="gap-1.5">
             <Text
               textRole="caption"
               className="px-1 font-t3-bold uppercase tracking-wider text-foreground-muted"
             >
-              {gt`Threads`}
+              {creating ? gt`Selected · ${{ count: selectedKeys.size }}` : gt`Threads`}
             </Text>
             <View className="overflow-hidden rounded-2xl border border-border bg-card">
-              {refs.map((ref, idx) => {
+              {filtered.slice(0, creating ? limit : refs.length).map((ref, idx) => {
                 const key = threadKey(ref);
                 const checked = selectedKeys.has(key);
                 return (
@@ -164,10 +230,23 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
                       className="min-w-0 flex-1 text-foreground"
                     >
                       {ref.title}
+                      {ref.settledAt ? ` · ${gt`Settled`}` : ""}
+                      {typeof readWorkstreamTag(ref.tags) === "string"
+                        ? ` · ${readWorkstreamTag(ref.tags)}`
+                        : ""}
                     </Text>
                   </Pressable>
                 );
               })}
+              {creating && filtered.length > limit ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setLimit((n) => n + 50)}
+                  className="p-3"
+                >
+                  <Text textRole="footnote" className="text-foreground">{gt`Show more`}</Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         ) : null}
@@ -189,15 +268,15 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
               maxLength={60}
               returnKeyType="done"
               onSubmitEditing={() => {
-                if (canCreate) void applyMove(trimmedNew);
+                if (canCreate) void create();
               }}
               className="flex-1 rounded-xl border border-border bg-card px-3.5 py-2.5 text-base text-foreground"
             />
             <Button
-              label={gt`Move`}
+              label={draft ? gt`Start a draft` : creating ? gt`Create workstream` : gt`Move`}
               disabled={!canCreate}
               loading={busy}
-              onPress={() => void applyMove(trimmedNew)}
+              onPress={() => void create()}
             />
           </View>
           {invalidNewName ? (
@@ -250,7 +329,7 @@ export function WorkstreamOrganizeSheet(props: WorkstreamOrganizeProps) {
           </View>
         ) : null}
 
-        {!suggestion ? (
+        {!suggestion && !creating ? (
           <View className="gap-1.5">
             <Text
               textRole="caption"

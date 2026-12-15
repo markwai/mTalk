@@ -10,6 +10,7 @@ import { useEnvironments } from "../../state/environments";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { useScratchProject } from "../../hooks/useScratchProject";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import {
   Dialog,
@@ -62,10 +63,16 @@ export function NewWorkstreamThread({
   const selectedProject = available.find((p) => `${p.environmentId}:${p.id}` === selected);
   const [busy, setBusy] = useState(false);
   const create = useNewThreadHandler();
+  const scratch = useScratchProject();
+  const scratchMachine = !available.length ? ids.find((id) => permitted.has(id)) : undefined;
   const start = async () => {
-    const p = available.find((p) => `${p.environmentId}:${p.id}` === selected);
-    if (!p) return;
     setBusy(true);
+    const p =
+      selectedProject ?? (scratchMachine ? await scratch.openScratchProject(scratchMachine) : null);
+    if (!p) {
+      setBusy(false);
+      return;
+    }
     const draft = await create(
       scopeProjectRef(p.environmentId, p.id),
       prompt === undefined ? undefined : { prompt },
@@ -100,52 +107,59 @@ export function NewWorkstreamThread({
           <T>The draft joins the workstream when you send its first message.</T>
         </DialogDescription>
         <div className="py-4">
-          {!available.length ? (
+          {scratchMachine ? (
+            <p className="text-xs text-muted-foreground">{gt`Start without a project`}</p>
+          ) : !available.length ? (
             <p className="text-xs text-muted-foreground">
               {ids.length
                 ? gt`This connection cannot change threads.`
                 : gt`This machine is offline.`}
             </p>
           ) : null}
-          <Select
-            value={selected}
-            onValueChange={(v) => {
-              if (v) setSelected(v);
-            }}
-          >
-            <SelectTrigger aria-label={gt`Machine and project`}>
-              <SelectValue>
-                <span className="flex min-w-0 max-w-full items-center gap-1.5">
-                  <span className="min-w-0 truncate">
-                    {selectedProject?.title} ·{" "}
-                    {(selectedProject
-                      ? environments.presentationById.get(selectedProject.environmentId)?.entry
-                          .target.label
-                      : undefined) ?? gt`Unknown machine`}
-                  </span>
-                  <EnvironmentHereBadge environmentId={selectedProject?.environmentId} />
-                </span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup>
-              {available.map((p) => (
-                <SelectItem key={`${p.environmentId}:${p.id}`} value={`${p.environmentId}:${p.id}`}>
+          {available.length ? (
+            <Select
+              value={selected}
+              onValueChange={(v) => {
+                if (v) setSelected(v);
+              }}
+            >
+              <SelectTrigger aria-label={gt`Machine and project`}>
+                <SelectValue>
                   <span className="flex min-w-0 max-w-full items-center gap-1.5">
                     <span className="min-w-0 truncate">
-                      {p.title} ·{" "}
-                      {environments.presentationById.get(p.environmentId)?.entry.target.label ??
-                        gt`Unknown machine`}
+                      {selectedProject?.title} ·{" "}
+                      {(selectedProject
+                        ? environments.presentationById.get(selectedProject.environmentId)?.entry
+                            .target.label
+                        : undefined) ?? gt`Unknown machine`}
                     </span>
-                    <EnvironmentHereBadge environmentId={p.environmentId} />
+                    <EnvironmentHereBadge environmentId={selectedProject?.environmentId} />
                   </span>
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                {available.map((p) => (
+                  <SelectItem
+                    key={`${p.environmentId}:${p.id}`}
+                    value={`${p.environmentId}:${p.id}`}
+                  >
+                    <span className="flex min-w-0 max-w-full items-center gap-1.5">
+                      <span className="min-w-0 truncate">
+                        {p.title} ·{" "}
+                        {environments.presentationById.get(p.environmentId)?.entry.target.label ??
+                          gt`Unknown machine`}
+                      </span>
+                      <EnvironmentHereBadge environmentId={p.environmentId} />
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          ) : null}
         </div>
         <DialogFooter>
           <Button
-            disabled={busy || !selected}
+            disabled={busy || (!selectedProject && !scratchMachine)}
             onClick={() => {
               void start();
             }}

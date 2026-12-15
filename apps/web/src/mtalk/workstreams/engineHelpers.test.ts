@@ -62,6 +62,23 @@ describe("workstream engine", () => {
       status: { state: "ready" },
     });
   });
+  it("keeps a pinned organizer on quota pause and supports manual-only machines", () => {
+    const a = EnvironmentId.make("a"),
+      b = EnvironmentId.make("b");
+    const pin = { ...status("paused"), mode: "pinned" as const };
+    const manual = { ...status("unconfigured"), mode: "manual" as const };
+    expect(
+      chooseOrganizer(
+        [
+          { id: a, status: status("ready") },
+          { id: b, status: pin },
+        ],
+        new Set([a, b]),
+      )?.id,
+    ).toBe(b);
+    expect(chooseOrganizer([{ id: a, status: manual }], new Set([a]))?.id).toBe(a);
+    expect(chooseOrganizer([{ id: a, status: manual }], new Set())).toBeUndefined();
+  });
   it("reads 301 digests in bounded requests and records only successful chunks", async () => {
     const ids = Array.from({ length: 301 }, (_, i) => String(i));
     const recorded: string[] = [];

@@ -1,9 +1,12 @@
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useWorkstreamThreadOpen } from "./chatContext";
 import { searchableMessageSegments } from "@t3tools/shared/threadFindText";
+import { useNavigate } from "@tanstack/react-router";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import { useState } from "react";
 import { T, useGT } from "gt-react";
 import {
+  reviewDraft,
   threadKey,
   unattendedPrs,
   type Workstream,
@@ -178,40 +181,50 @@ export function Moves({
     </div>
   );
 }
-export function BabysitButton({
+export function ReviewDraftButton({
   pr,
   workstream,
 }: {
   pr: ThreadPullRequestLink;
   workstream?: Workstream;
 }) {
-  const canWrite = useWorkstreamWriteAccess();
   const data = useWorkstreams();
-  const [creating, setCreating] = useState(false);
-  const group = workstream ?? data.workstreams.find((w) => w.prs.some((q) => pr.url === q.url));
-  const thread = data.threads.find((t) => t.pullRequests.some((q) => q.url === pr.url));
-  const target = group ?? (thread ? { threads: [thread] } : null);
+  const thread = (workstream?.threads ?? data.threads).find(
+    (t) =>
+      !t.settledAt &&
+      !t.scheduled &&
+      !t.snoozed &&
+      !t.waiting &&
+      t.automaticEligible &&
+      t.pullRequests.some((q) => q.url === pr.url),
+  );
+  const access = useWorkstreamAvailability(thread?.environmentId ?? null);
+  const open = useWorkstreamThreadOpen();
+  const navigate = useNavigate();
+  if (!thread || !access.canOperate) return null;
   return (
     <>
       <Button
         size="sm"
         variant="outline"
-        disabled={!canWrite || !target}
-        onClick={() => setCreating(true)}
+        onClick={() => {
+          const ref = scopeThreadRef(thread.environmentId, thread.threadId);
+          const store = useComposerDraftStore.getState();
+          store.setPrompt(ref, reviewDraft(pr, store.getComposerDraft(ref)?.prompt ?? ""));
+          if (open) open(ref);
+          else
+            void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
+        }}
       >
-        <T>Start babysit</T>
+        <T>Draft review request</T>
       </Button>
-      {creating && target ? (
-        <NewWorkstreamThread
-          workstream={target}
-          prompt={`Babysit this PR: ${pr.url}. Read its current reviews and checks, verify findings, fix real issues, and watch it. Do not merge.`}
-          close={() => setCreating(false)}
-        />
-      ) : null}
+      <span className="text-xs text-muted-foreground">
+        <T>Only fills a draft. Nothing is sent or changed on the PR.</T>
+      </span>
     </>
   );
 }
-export function BabysitPrs() {
+export function ReviewFollowUps() {
   const data = useWorkstreams();
   const prs = unattendedPrs(data.threads, data.accounts);
   return (
@@ -222,7 +235,7 @@ export function BabysitPrs() {
             #{p.number} · {p.snapshot?.title}
           </a>
           <PrState pr={p} />
-          <BabysitButton pr={p} />
+          <ReviewDraftButton pr={p} />
         </div>
       ))}
     </div>

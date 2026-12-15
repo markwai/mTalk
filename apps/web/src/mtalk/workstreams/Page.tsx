@@ -13,8 +13,8 @@ import { WorkstreamBrief } from "./Brief";
 import {
   WorkstreamHeaderActions,
   Moves,
-  BabysitPrs,
-  BabysitButton,
+  ReviewFollowUps,
+  ReviewDraftButton,
   ThreadControls,
 } from "./Actions";
 import { Link, Navigate } from "@tanstack/react-router";
@@ -44,6 +44,7 @@ import { useWorkstreams } from "./hooks";
 import {
   StateDot,
   WorkstreamAvailability,
+  CreateWorkstream,
   WorkstreamTally,
   moveTone,
   threadStateLabel,
@@ -250,15 +251,7 @@ function LaneRow({
   actionable: readonly WorkstreamThread[];
 } & LaneContext) {
   const gt = useGT();
-  const steps = [
-    gt`Investigate`,
-    gt`Dive`,
-    gt`Architect`,
-    gt`Full send`,
-    gt`Babysit`,
-    gt({ context: "workstream step: waiting on human reviewers" })`Review`,
-    gt`Follow-ups`,
-  ];
+  const steps = [gt`Explore`, gt`Plan`, gt`Build`, gt`Review`, gt`Ready`, gt`Follow-ups`];
   const borders = {
     you: "border-l-warning",
     agents: "border-l-success",
@@ -270,7 +263,7 @@ function LaneRow({
   const highlighted = useWorkstreamDrafts(
     (st) => !!st.highlight && lane.threads.some((t) => threadKey(t) === st.highlight?.key),
   );
-  const showNextStep = next !== "waiting" && next !== "babysit" && next !== "idle";
+  const showNextStep = next !== "waiting" && next !== "follow-up" && next !== "idle";
   return (
     <article
       data-thread-key={lane.threads.map(threadKey).join(" ")}
@@ -312,7 +305,7 @@ function LaneRow({
           </span>
         </span>
       </div>
-      {showNextStep || (lane.pr && (next === "babysit" || !lane.pr.snapshot)) ? (
+      {showNextStep || (lane.pr && (next === "follow-up" || !lane.pr.snapshot)) ? (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
           {showNextStep ? (
             <span className={lane.move === "you" ? "font-medium" : "text-muted-foreground"}>
@@ -324,7 +317,7 @@ function LaneRow({
             lane.pr?.snapshot?.review?.requiredChecksState === "passing") ? (
             <span className="text-muted-foreground">{gt`Checks passed`}</span>
           ) : null}
-          {lane.pr && next === "ready" ? (
+          {lane.pr && (next === "ready" || next === "follow-up") ? (
             <Button
               size="sm"
               variant="outline"
@@ -333,16 +326,16 @@ function LaneRow({
               <T>Open PR</T>
             </Button>
           ) : null}
-          {next === "babysit" && lane.pr ? (
+          {next === "follow-up" && lane.pr ? (
             <>
               <PrState pr={lane.pr} blocker={lane.nextStep.blocker} />
-              <BabysitButton pr={lane.pr} workstream={workstream} />
+              <ReviewDraftButton pr={lane.pr} workstream={workstream} />
             </>
           ) : null}
           {lane.pr && !lane.pr.snapshot ? <PrState pr={lane.pr} /> : null}
         </div>
       ) : null}
-      {lane.status && next !== "no-reviewers" && next !== "babysit" ? (
+      {lane.status && next !== "no-reviewers" && next !== "follow-up" ? (
         <p className="mt-1 text-xs">
           <ReviewStatusLine parts={lane.status} now={now} />
         </p>
@@ -689,6 +682,7 @@ export function WorkstreamPage({
           </aside>
           <div className="min-h-0 flex-1 overflow-auto p-4 group-has-[[data-thread-details-fleet-header]]/ws-body:@min-[1080px]:pr-76">
             {ungrouped ? <WorkstreamSelect /> : null}
+            {!name && !ungrouped ? <CreateWorkstream /> : null}
             <WorkstreamAvailability />
             {name ? (
               <Panel title={gt`Workstream unavailable`}>
@@ -721,7 +715,7 @@ export function WorkstreamPage({
                   </Panel>
                 ) : null}
                 <Panel title={gt`Your PRs nobody is working on`}>
-                  <BabysitPrs />
+                  <ReviewFollowUps />
                 </Panel>
               </div>
             )}

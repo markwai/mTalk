@@ -134,12 +134,14 @@ export function nextStepLabel(
       return gt`Reply`;
     case "restart":
       return gt`Stopped mid-run`;
-    case "babysit":
-      return gt`Start babysit`;
+    case "follow-up":
+      return gt`Review blockers`;
     case "settle":
       return gt`Settle`;
     case "working":
-      return gt`Working`;
+      return lane.watched && !lane.linkedThreads.some((t) => t.working)
+        ? gt`PR watch active`
+        : gt`Working`;
     case "ready":
       return gt`Ready to merge`;
     case "no-reviewers":

@@ -14,6 +14,7 @@ import {
 } from "../../apps/server/src/mtalk/workstreams/prompts.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { cases } from "./cases.ts";
+import { organizerCases, gradeOrganizer } from "./organizer.ts";
 import { grade } from "./grade.ts";
 const { values } = NodeUtil.parseArgs({
   options: {
@@ -50,13 +51,14 @@ const rows: {
   pass: boolean;
   tokens: number;
 }[] = [];
-for (const entry of cases.filter((c) => !values.case || values.case.includes(c.id))) {
+const allCases = [...cases, ...organizerCases];
+for (const entry of allCases.filter((c) => !values.case || values.case.includes(c.id))) {
   const now = Date.parse("2026-12-08T12:00:00Z");
   const { members, candidates } = routeCandidates(
     {
       name: "Eval",
       goal: "Improve acme/app",
-      members: entry.candidates.map((candidate) => ({
+      members: ("candidates" in entry ? entry.candidates : []).map((candidate) => ({
         environmentId: EnvironmentId.make("local"),
         threadId: ThreadId.make(candidate.key),
         projectId: null,
@@ -85,11 +87,14 @@ for (const entry of cases.filter((c) => !values.case || values.case.includes(c.i
           HttpClientRequest.setHeaders(proxy.headers),
           HttpClientRequest.bodyJson({
             model: values.model,
-            input: workstreamRoutePrompt({
-              goal: "Improve acme/app",
-              text: entry.text,
-              candidates,
-            }),
+            input:
+              "prompt" in entry
+                ? entry.prompt
+                : workstreamRoutePrompt({
+                    goal: "Improve acme/app",
+                    text: entry.text,
+                    candidates,
+                  }),
             reasoning: { effort: "low" },
           }),
           Effect.flatMap(client.execute),
@@ -108,19 +113,24 @@ for (const entry of cases.filter((c) => !values.case || values.case.includes(c.i
       sample,
       expected: entry.expected,
       text,
-      pass: grade(
-        text,
-        entry.expected === "new" || entry.expected === "answer"
-          ? entry.expected
-          : String(members.findIndex((candidate) => candidate.threadId === entry.expected) + 1),
-      ),
+      pass:
+        "prompt" in entry
+          ? gradeOrganizer(text, entry.expected)
+          : grade(
+              text,
+              entry.expected === "new" || entry.expected === "answer"
+                ? entry.expected
+                : String(
+                    members.findIndex((candidate) => candidate.threadId === entry.expected) + 1,
+                  ),
+            ),
       tokens: result.usage?.total_tokens ?? 0,
     });
   }
 }
 await NodeFSP.mkdir(values.out, { recursive: true });
 await NodeFSP.writeFile(NodePath.join(values.out, "results.json"), JSON.stringify(rows, null, 2));
-const failed = cases
+const failed = allCases
   .filter((c) => {
     const samples = rows.filter((r) => r.id === c.id);
     return samples.length && samples.filter((r) => !r.pass).length >= samples.length / 2;

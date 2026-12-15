@@ -25,6 +25,7 @@ import { AppState } from "react-native";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { orchestrationEnvironment } from "../../state/orchestration";
+import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
 import { environmentThreadShells } from "../../state/threads";
@@ -435,6 +436,7 @@ export async function refreshWorkstreamReader() {
 const briefRechecksAtom = Atom.map(workstreamStoreAtom, (s) => s.briefRechecks);
 
 /** Cheap root-level trigger key that avoids subscribing to `workstreamsDataAtom` / `groupWorkstreams`. */
+const statusRevisionAtom = Atom.map(workstreamStoreAtom, (s) => s.statusRevision);
 const readerSyncKeyAtom = Atom.make((get) => {
   const enabled = get(workstreamsEnabledAtom);
   if (!enabled) return "";
@@ -446,10 +448,12 @@ const readerSyncKeyAtom = Atom.make((get) => {
   if (connected.length === 0) return "";
   const operable = get(operableEnvironmentIdsAtom);
   const providers = get(environmentPresentations.providersByEnvironmentAtom);
+  const revision = get(statusRevisionAtom);
   const providerKey = connected
     .map((id) => {
       const list = providers.get(id) ?? [];
-      return `${id}:${list.map((p) => `${p.instanceId}=${p.status}:${p.enabled ? 1 : 0}`).join(",")}`;
+      const selection = get(serverEnvironment.settingsValueAtom(id))?.workstreamModelSelection;
+      return `${revision}:${id}:${JSON.stringify(selection)}:${list.map((p) => `${p.instanceId}=${p.status}:${p.auth.status}:${p.checkedAt}:${p.enabled ? 1 : 0}`).join(",")}`;
     })
     .join(";");
   const shells = get(environmentThreadShells.quietThreadShellsAtom);
@@ -493,6 +497,12 @@ export function WorkstreamReader() {
     const timer = setInterval(() => {
       if (AppState.currentState === "active") {
         updateWorkstreamStore({ now: Date.now() });
+        if (
+          [...appAtomRegistry.get(workstreamStoreAtom).machineStatuses.values()].some(
+            (s) => s.state === "paused",
+          )
+        )
+          void syncAllWorkstreams(false);
       }
     }, 60_000);
     const sub = AppState.addEventListener("change", (state) => {

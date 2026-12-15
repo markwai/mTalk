@@ -23,7 +23,9 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { nextStepLabel, reviewLabel, reviewStatusLabel, reviewStatusStale } from "./reviewCopy";
 import { WorkstreamToneDot } from "./WorkstreamToneDot";
-import { useWorkstreams } from "./state";
+import { useNavigation } from "@react-navigation/native";
+import { OrganizerSettings } from "./OrganizerSettings";
+import { useWorkstreamWriteAccess, useWorkstreams } from "./state";
 import { refreshWorkstreamReader } from "./WorkstreamReader";
 
 type WorkstreamsListItem =
@@ -67,6 +69,8 @@ export function WorkstreamsScreen(props: {
   const tabState = useWorkspaceTabsSelector((state) => state.tabs.workstreams);
   const selectDetail = useSelectWorkspaceDetail();
   const data = useWorkstreams();
+  const navigation = useNavigation();
+  const canWrite = useWorkstreamWriteAccess();
   const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
   const listRef = useRef<LegendListRef>(null);
@@ -121,12 +125,6 @@ export function WorkstreamsScreen(props: {
       kind: "banner",
       key: "banner:offline",
       message: gt`Connect a Mac to update workstreams and send messages.`,
-    });
-  } else if (data.status?.state === "paused") {
-    items.push({
-      kind: "banner",
-      key: "banner:paused",
-      message: gt`Automatic sorting is paused while the organizer model is cooling down.`,
     });
   }
 
@@ -297,7 +295,7 @@ export function WorkstreamsScreen(props: {
         <View className="px-8 py-12">
           <EmptyState
             title={gt`No workstreams yet`}
-            detail={gt`Threads grouped into workstreams on your Macs will appear here automatically.`}
+            detail={gt`A workstream appears after you group threads or send its first draft.`}
             variant="plain"
           />
         </View>
@@ -481,6 +479,29 @@ export function WorkstreamsScreen(props: {
       <LegendList
         ref={listRef}
         data={items}
+        ListHeaderComponent={
+          !trimmed && data.environments.isReady ? (
+            <View className="gap-2 px-3 py-2">
+              {!data.workstreams.length ? (
+                <Text
+                  textRole="footnote"
+                  className="text-foreground-muted"
+                >{gt`Group the login bug, tests and PR under “Fix sign-in” to see what needs your decision.`}</Text>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                disabled={!canWrite}
+                onPress={() =>
+                  navigation.navigate("WorkstreamOrganize", { threads: [], creating: true })
+                }
+                className="rounded-xl bg-subtle p-3 disabled:opacity-50"
+              >
+                <Text textRole="body" className="text-foreground">{gt`Create workstream`}</Text>
+              </Pressable>
+              <OrganizerSettings compact />
+            </View>
+          ) : null
+        }
         extraData={`${selectedName ?? ""}:${settledExpanded}:${data.now}`}
         keyExtractor={(item) => item.key}
         estimatedItemSize={76}
@@ -522,7 +543,7 @@ export function WorkstreamsScreen(props: {
                 detail={
                   trimmed
                     ? gt`Try a different name, thread title, or PR number.`
-                    : gt`Threads grouped into workstreams on your Macs will appear here automatically.`
+                    : gt`A workstream appears after you group threads or send its first draft.`
                 }
                 variant="plain"
               />

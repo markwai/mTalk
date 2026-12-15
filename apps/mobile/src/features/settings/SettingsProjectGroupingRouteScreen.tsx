@@ -1,3 +1,4 @@
+import { OrganizerSettings } from "../../mtalk/workstreams/OrganizerSettings";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
@@ -78,6 +79,7 @@ export function SettingsProjectGroupingRouteScreen() {
               void savePreferences({ workstreamsEnabled: value });
             }}
           />
+          {preferences?.workstreamsEnabled !== false ? <OrganizerSettings /> : null}
           <SettingsSwitchRow
             icon="bolt.circle"
             label={gt`Working section`}

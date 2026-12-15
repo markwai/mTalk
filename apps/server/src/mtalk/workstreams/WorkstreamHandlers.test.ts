@@ -191,10 +191,12 @@ const fixture = Effect.gen(function* () {
       claimLead: (name, id) => Effect.sync(() => db.claimLead(name, id)),
       replaceLead: (name, dead, id) => Effect.sync(() => db.replaceLead(name, dead, id)),
       route: () =>
-        Effect.sync(() => {
-          if (renameDuringRoute) db.rename("Goal", "Renamed");
-          return { target, why: "It just replied about this" };
-        }),
+        target === "unavailable"
+          ? Effect.fail(new WorkstreamError({ stage: "routing" }))
+          : Effect.sync(() => {
+              if (renameDuringRoute) db.rename("Goal", "Renamed");
+              return { target, why: "It just replied about this" };
+            }),
     }),
     Layer.mock(Threads.ThreadManagementService)({
       getThreadShell: (id) => Effect.sync(() => shells.get(id) ?? null),
@@ -519,8 +521,20 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const f = yield* fixture;
+      f.route("unavailable");
+      expect(
+        (yield* f.send({ ...input, sendId: "failed-route", target: { type: "auto" } })).status,
+      ).toBe("refused");
+      expect(f.commands).toHaveLength(0);
+      f.route("new");
+      const receipt = yield* f.send({
+        ...input,
+        target: { type: "lead" },
+        runtimeMode: "approval-required",
+      });
+      expect(f.shells.get(receipt.threadId!)?.runtimeMode).toBe("approval-required");
+      expect(f.launches).toHaveLength(0);
       f.route("answer");
-      const receipt = yield* f.send({ ...input, target: { type: "auto" } });
       expect(receipt.status).toBe("answered");
       expect(f.db.snapshot("Goal")?.leadThreadId).toBe(receipt.threadId);
       expect(f.shells.get(receipt.threadId!)?.tags).toContain("ws-lead:Goal");

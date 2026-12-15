@@ -1,11 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
-import {
-  EnvironmentId,
-  ThreadId,
-  type WorkstreamSendReceipt,
-  type WorkstreamSendTarget,
-} from "@t3tools/contracts";
+import { destinationAvailable, type Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
+import { EnvironmentId, ThreadId, type WorkstreamSendReceipt } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
@@ -27,6 +22,7 @@ import {
   EMPTY_WORKSTREAM_COMPOSER_DRAFT,
   updateWorkstreamComposerDraft,
   useWorkstreamAvailability,
+  useWorkstreams,
   workstreamComposerDraftsAtom,
 } from "./state";
 
@@ -62,24 +58,34 @@ export function WorkstreamComposer(props: {
     (t) => !t.scheduled && !t.settledAt && t.environmentId !== props.machine,
   );
 
-  const draftTarget = draft.target;
-  const activeTarget: WorkstreamSendTarget =
-    draftTarget.type === "thread" && !openMembers.some((m) => m.threadId === draftTarget.threadId)
-      ? { type: "auto" }
-      : draftTarget;
+  const activeTarget = draft.target;
+  const { machineStatuses } = useWorkstreams();
+  const available = destinationAvailable(
+    activeTarget,
+    props.machine,
+    props.machine ? machineStatuses.get(props.machine) : undefined,
+    props.workstream.threads,
+  );
 
   const targetLabel =
     activeTarget.type === "auto"
       ? gt`Auto`
-      : activeTarget.type === "new"
-        ? gt`New thread`
-        : (openMembers.find((m) => m.threadId === activeTarget.threadId)?.title ?? gt`Thread`);
+      : activeTarget.type === "lead"
+        ? gt`Ask lead`
+        : activeTarget.type === "new"
+          ? gt`New thread`
+          : (openMembers.find((m) => m.threadId === activeTarget.threadId)?.title ?? gt`Thread`);
 
   const menuActions = [
     {
       id: "auto",
-      title: gt`Auto`,
+      title: gt`Auto · answer, route or start work`,
       state: activeTarget.type === "auto" ? ("on" as const) : ("off" as const),
+    },
+    {
+      id: "lead",
+      title: gt`Ask lead · answer only`,
+      state: activeTarget.type === "lead" ? ("on" as const) : ("off" as const),
     },
     {
       id: "new",
@@ -106,12 +112,16 @@ export function WorkstreamComposer(props: {
   ];
 
   const canSend =
-    !sending && availability.canOperate && props.machine !== null && draft.text.trim().length > 0;
+    available &&
+    !sending &&
+    availability.canOperate &&
+    props.machine !== null &&
+    draft.text.trim().length > 0;
 
   const handleSend = async () => {
     const trimmed = draft.text.trim();
     const targetMachine = props.machine;
-    if (!trimmed || !targetMachine || sending || !availability.canOperate) return;
+    if (!canSend || !targetMachine) return;
     const key = workstreamPendingSendKey({
       workstreamName,
       machine: targetMachine,
@@ -224,13 +234,19 @@ export function WorkstreamComposer(props: {
             actions={menuActions}
             onPressAction={({ nativeEvent }) => {
               const id = nativeEvent.event;
-              if (id === "auto") {
+              if (id === "lead") {
+                updateWorkstreamComposerDraft(workstreamName, { target: { type: "lead" } });
+              } else if (id === "auto") {
                 updateWorkstreamComposerDraft(workstreamName, { target: { type: "auto" } });
               } else if (id === "new") {
                 updateWorkstreamComposerDraft(workstreamName, { target: { type: "new" } });
               } else if (id.startsWith("thread:")) {
                 updateWorkstreamComposerDraft(workstreamName, {
-                  target: { type: "thread", threadId: ThreadId.make(id.slice("thread:".length)) },
+                  target: {
+                    type: "thread",
+                    ...(props.machine ? { environmentId: props.machine } : {}),
+                    threadId: ThreadId.make(id.slice("thread:".length)),
+                  },
                 });
               } else if (id.startsWith("remote:")) {
                 const [envId, threadId] = id.slice("remote:".length).split("\n");
@@ -270,6 +286,13 @@ export function WorkstreamComposer(props: {
           ) : null}
         </View>
 
+        {!available && availability.canOperate ? (
+          <Text textRole="caption" className="mb-1.5 text-foreground-muted">
+            {activeTarget.type === "auto"
+              ? gt`Auto needs an available organizer. Choose the lead, a thread or new work.`
+              : gt`Destination unavailable. Choose another destination to send.`}
+          </Text>
+        ) : null}
         {draft.error ? (
           <Text textRole="caption" className="mb-1.5 text-danger-foreground">
             {draft.error}

@@ -183,6 +183,7 @@ export function BuildWorkstreamCard() {
     const standing = appAtomRegistry.get(workstreamBuildDraftAtom);
     const made = result._tag === "Success" ? result.value.plan : null;
     if (!made || (made.threads.length === 0 && made.start.length === 0)) {
+      void refreshWorkstreamReader();
       setPlanFailed(true);
       return;
     }

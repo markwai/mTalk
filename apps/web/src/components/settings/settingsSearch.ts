@@ -526,7 +526,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "workstreams",
     title: msg("Workstreams"),
     to: "/settings/general",
-    searchTerms: [msg("Sidebar"), msg("Briefs")],
+    searchTerms: [msg("Sidebar"), msg("Briefs"), msg("Organizer model")],
   },
   {
     id: "recent-changes",

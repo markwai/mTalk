@@ -1,5 +1,7 @@
 import {
   PLACEMENT_INSTRUCTIONS,
+  PlacementOutput,
+  BuildOutput,
   BRIEF_INSTRUCTIONS,
   GOAL_INSTRUCTIONS,
   SUGGEST_INSTRUCTIONS,
@@ -64,27 +66,11 @@ import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import { WorkstreamDb } from "./WorkstreamDb.ts";
 import { readEvidence, readDigests } from "./WorkstreamEvidence.ts";
-import { cheapModelStatus, signedInAccounts } from "./cheapModels.ts";
+import { cheapModelStatus, modelKey, signedInAccounts } from "./cheapModels.ts";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
-// Group-shaped output: asking for groups makes the model cluster instead of labelling one thread at a time.
-const PlacementOutput = Schema.Struct({
-  workstreams: Schema.Array(
-    Schema.Struct({
-      name: Schema.String,
-      goal: Schema.String,
-      keys: Schema.Array(Schema.String),
-    }).pipe(Schema.catchDecoding(() => Effect.succeedSome({ name: "", goal: "", keys: [] }))),
-  ),
-});
 const GoalOutput = Schema.Struct({
   goals: Schema.Array(Schema.Struct({ key: Schema.String, goal: Schema.String })),
-});
-const BuildOutput = Schema.Struct({
-  name: Schema.String,
-  goal: Schema.String,
-  keys: Schema.Array(Schema.String),
-  start: Schema.Array(Schema.Struct({ title: Schema.String, prompt: Schema.String })),
 });
 const BriefOutput = Schema.Struct({
   goal: Schema.String,
@@ -259,6 +245,21 @@ export const make = Effect.gen(function* () {
     encodeJson(value).pipe(
       Effect.mapError((cause) => new WorkstreamError({ stage: "encode", cause })),
     );
+  const retryAt = new Map<string, number>();
+  const generate: typeof generator.generateWorkstreamJson = (input) =>
+    generator.generateWorkstreamJson(input).pipe(
+      Effect.tapError((error) =>
+        Effect.gen(function* () {
+          // Provider snapshots can lag an actual quota rejection.
+          if (/\b429\b|quota|(?:usage|rate)[ _-]limit|too many requests/i.test(error.detail)) {
+            retryAt.set(
+              modelKey(input.modelSelection),
+              DateTime.toEpochMillis(yield* DateTime.now) + 300_000,
+            );
+          }
+        }),
+      ),
+    );
   const modelStatus = Effect.fn("WorkstreamOrganizer.modelStatus")(function* () {
     const providers = yield* registry.listInstances.pipe(
       Effect.flatMap((instances) => Effect.forEach(instances, (i) => i.snapshot.getSnapshot)),
@@ -266,7 +267,9 @@ export const make = Effect.gen(function* () {
     const config = yield* settings.getSettings.pipe(
       Effect.mapError((cause) => new WorkstreamError({ stage: "settings", cause })),
     );
-    return cheapModelStatus(providers, config, DateTime.toEpochMillis(yield* DateTime.now));
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    for (const [key, retry] of retryAt) if (now >= retry) retryAt.delete(key);
+    return cheapModelStatus(providers, config, now, retryAt);
   });
   const accounts = yield* Effect.cachedWithTTL(
     sourceControl.discover.pipe(
@@ -304,7 +307,7 @@ export const make = Effect.gen(function* () {
   );
   const place = Effect.fn("WorkstreamOrganizer.place")(function* (input: WorkstreamPlaceInput) {
     const choice = yield* modelStatus();
-    if (choice.state === "unconfigured") return { placements: [], ran: false };
+    if (choice.mode === "manual") return { placements: [], ran: false };
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const token = yield* random
       .uuidV4()
@@ -327,7 +330,7 @@ export const make = Effect.gen(function* () {
         environmentId: r.thread.environmentId,
         threadId: r.thread.threadId,
         name: r.name,
-        model: choice.model!,
+        model: choice.model ?? "Rule",
         reason: "rule",
         rule: r.reason,
         via: { environmentId: r.via.environmentId, threadId: r.via.threadId },
@@ -378,18 +381,16 @@ export const make = Effect.gen(function* () {
             return { name, goal: goal ?? brief?.goal ?? "" };
           }),
         );
-        const generated = yield* generator
-          .generateWorkstreamJson({
-            cwd: path.dirname(config.dbPath),
-            modelSelection: choice.selection!,
-            outputSchema: PlacementOutput,
-            prompt: `${PLACEMENT_INSTRUCTIONS} Existing workstreams: ${yield* json(existingGoals)}. Threads: ${yield* json(context)}`,
-          })
-          .pipe(
-            Effect.timeout("3 minutes"),
-            Effect.mapError((cause) => new WorkstreamError({ stage: "placement", cause })),
-            Effect.result,
-          );
+        const generated = yield* generate({
+          cwd: path.dirname(config.dbPath),
+          modelSelection: choice.selection!,
+          outputSchema: PlacementOutput,
+          prompt: `${PLACEMENT_INSTRUCTIONS} Existing workstreams: ${yield* json(existingGoals)}. Threads: ${yield* json(context)}`,
+        }).pipe(
+          Effect.timeout("3 minutes"),
+          Effect.mapError((cause) => new WorkstreamError({ stage: "placement", cause })),
+          Effect.result,
+        );
         const completedAt = DateTime.toEpochMillis(yield* DateTime.now);
         yield* store(() => db.placementResult(completedAt, generated._tag === "Success"));
         if (generated._tag === "Success") {
@@ -454,17 +455,15 @@ export const make = Effect.gen(function* () {
       return { brief: (yield* briefRead(input.name)).brief, written: false };
     return yield* Effect.gen(function* () {
       const digests = input.digests.slice(0, 12);
-      const generated = yield* generator
-        .generateWorkstreamJson({
-          cwd: path.dirname(config.dbPath),
-          modelSelection: choice.selection!,
-          outputSchema: BriefOutput,
-          prompt: `${BRIEF_INSTRUCTIONS} Workstream: ${yield* json(input.name)}. Threads: ${yield* json(digests.map((d, i) => ({ key: String(i + 1), title: d.title, state: d.state, firstUser: d.firstUser, lastUser: d.lastUser, ownerMessages: d.ownerMessages, lastAssistant: d.lastAssistant })))}. Unavailable thread context (do not infer contents): ${yield* json((input.unavailable ?? []).map((t) => ({ title: t.title })))}. PRs: ${yield* json(input.prs.slice(0, 40).map(briefPr(input.activity)))}`,
-        })
-        .pipe(
-          Effect.timeout("3 minutes"),
-          Effect.mapError((cause) => new WorkstreamError({ stage: "brief", cause })),
-        );
+      const generated = yield* generate({
+        cwd: path.dirname(config.dbPath),
+        modelSelection: choice.selection!,
+        outputSchema: BriefOutput,
+        prompt: `${BRIEF_INSTRUCTIONS} Workstream: ${yield* json(input.name)}. Threads: ${yield* json(digests.map((d, i) => ({ key: String(i + 1), title: d.title, state: d.state, firstUser: d.firstUser, lastUser: d.lastUser, ownerMessages: d.ownerMessages, lastAssistant: d.lastAssistant })))}. Unavailable thread context (do not infer contents): ${yield* json((input.unavailable ?? []).map((t) => ({ title: t.title })))}. PRs: ${yield* json(input.prs.slice(0, 40).map(briefPr(input.activity)))}`,
+      }).pipe(
+        Effect.timeout("3 minutes"),
+        Effect.mapError((cause) => new WorkstreamError({ stage: "brief", cause })),
+      );
       const brief: WorkstreamBrief = {
         ...generated,
         name: input.name,
@@ -514,14 +513,12 @@ export const make = Effect.gen(function* () {
           first: t.firstUser.slice(0, 400),
           latest: t.ownerMessages.slice(-3).map((m) => m.slice(0, 500)),
         }));
-        const generated = yield* generator
-          .generateWorkstreamJson({
-            cwd: path.dirname(config.dbPath),
-            modelSelection: choice.selection,
-            outputSchema: GoalOutput,
-            prompt: `${GOAL_INSTRUCTIONS} Threads: ${yield* json(context)}`,
-          })
-          .pipe(Effect.timeout("90 seconds"), Effect.result);
+        const generated = yield* generate({
+          cwd: path.dirname(config.dbPath),
+          modelSelection: choice.selection,
+          outputSchema: GoalOutput,
+          prompt: `${GOAL_INSTRUCTIONS} Threads: ${yield* json(context)}`,
+        }).pipe(Effect.timeout("90 seconds"), Effect.result);
         if (generated._tag === "Failure") return { goals: before, labeled: false };
         let written = 0;
         for (const [i, t] of batch.entries()) {
@@ -622,14 +619,12 @@ export const make = Effect.gen(function* () {
           groups
             .map((g) => ({ name: g.name, keys: g.keys.flatMap((k) => keyOf.get(k) ?? []) }))
             .filter((g) => g.keys.length);
-        const generated = yield* generator
-          .generateWorkstreamJson({
-            cwd: path.dirname(config.dbPath),
-            modelSelection: choice.selection,
-            outputSchema: PlacementOutput,
-            prompt: `${SUGGEST_INSTRUCTIONS} Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Previous: ${yield* json(present(before.suggestions.filter((g) => g.source === "model").map((g) => ({ name: g.name, keys: g.threads.map(threadKey) }))))}. Rejected: ${yield* json(present(before.resolved).slice(-50))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40) })))}`,
-          })
-          .pipe(Effect.timeout("90 seconds"), Effect.result);
+        const generated = yield* generate({
+          cwd: path.dirname(config.dbPath),
+          modelSelection: choice.selection,
+          outputSchema: PlacementOutput,
+          prompt: `${SUGGEST_INSTRUCTIONS} Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Previous: ${yield* json(present(before.suggestions.filter((g) => g.source === "model").map((g) => ({ name: g.name, keys: g.threads.map(threadKey) }))))}. Rejected: ${yield* json(present(before.resolved).slice(-50))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40) })))}`,
+        }).pipe(Effect.timeout("90 seconds"), Effect.result);
         // A failed run keeps what the owner is looking at and waits out the floor before retrying.
         if (generated._tag === "Failure") return stored(yield* store(() => db.suggestionState()));
         type Loose = (typeof input.threads)[number];
@@ -723,14 +718,12 @@ export const make = Effect.gen(function* () {
     const choice = yield* modelStatus();
     if (choice.state !== "ready" || !choice.selection) return { plan: null };
     const names = input.existing.map((e) => e.name);
-    const generated = yield* generator
-      .generateWorkstreamJson({
-        cwd: path.dirname(config.dbPath),
-        modelSelection: choice.selection,
-        outputSchema: BuildOutput,
-        prompt: `${BUILD_INSTRUCTIONS} Request: ${yield* json(input.text)}. Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40), workstream: t.workstream })))}`,
-      })
-      .pipe(Effect.timeout("90 seconds"), Effect.result);
+    const generated = yield* generate({
+      cwd: path.dirname(config.dbPath),
+      modelSelection: choice.selection,
+      outputSchema: BuildOutput,
+      prompt: `${BUILD_INSTRUCTIONS} Request: ${yield* json(input.text)}. Existing workstreams: ${yield* json(input.existing.map((e) => ({ name: e.name, goal: e.goal.slice(0, 200) })))}. Threads: ${yield* json(input.threads.map((t, i) => ({ key: String(i + 1), goal: t.goal.slice(0, 160), project: t.project.slice(0, 40), workstream: t.workstream })))}`,
+    }).pipe(Effect.timeout("90 seconds"), Effect.result);
     const name = generated._tag === "Success" ? modelName(generated.success.name, names) : null;
     if (generated._tag === "Failure" || !name) return { plan: null };
     const threads = [...new Set(generated.success.keys)].flatMap((key) => {
@@ -762,16 +755,13 @@ export const make = Effect.gen(function* () {
     text: string,
     local: string,
   ) {
-    const fallback = {
-      target: "new",
-      why: "Auto couldn't pick a thread, so this started a new one",
-    };
+    const unavailable = new WorkstreamError({ stage: "routing" });
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const { members, candidates } = routeCandidates(snapshot, local, now);
     return yield* Effect.gen(function* () {
       const choice = yield* modelStatus();
-      if (choice.state !== "ready" || !choice.selection) return fallback;
-      const result = yield* generator.generateWorkstreamJson({
+      if (choice.state !== "ready" || !choice.selection) return yield* unavailable;
+      const result = yield* generate({
         cwd: path.dirname(config.dbPath),
         modelSelection: choice.selection,
         outputSchema: Schema.Struct({ target: Schema.String, why: Schema.String }),
@@ -790,10 +780,10 @@ export const make = Effect.gen(function* () {
               result.target,
             why: result.why.trim().slice(0, 160) || "This continues its recent work",
           }
-        : fallback;
+        : yield* unavailable;
     }).pipe(
       Effect.timeout("15 seconds"),
-      Effect.orElseSucceed(() => fallback),
+      Effect.mapError(() => unavailable),
     );
   });
   const environmentId = (yield* identity.getDescriptor).environmentId;

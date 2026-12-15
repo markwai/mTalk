@@ -17,11 +17,12 @@ import {
   goalLinePlan,
 } from "@t3tools/client-runtime/mtalk/workstreams";
 import { useConnectedEnvironmentIds } from "../../state/environments";
+import { serverEnvironment } from "../../state/server";
 import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { getClientSettings } from "../../hooks/useSettings";
-import { commands, useWorkstreamState } from "./state";
+import { commands, useWorkstreamState, refreshWorkstreamStatus } from "./state";
 import { useWorkstreams } from "./hooks";
 import { useWorkstreamMoves } from "./operations";
 import {
@@ -133,9 +134,22 @@ export function WorkstreamEngine() {
       environmentPresentations.providersByEnvironmentAtom,
       refresh,
     );
+    const settings = ids.map((id) =>
+      registry.subscribe(serverEnvironment.settingsValueAtom(id), refresh),
+    );
+    const onFailure = useWorkstreamState.subscribe((state, previous) => {
+      if (state.statusRevision !== previous.statusRevision) refresh();
+    });
+    const timer = setInterval(() => {
+      const state = useWorkstreamState.getState();
+      if (ids.some((id) => state.machineStatuses.get(id)?.state === "paused")) refresh();
+    }, 60_000);
     refresh();
     return () => {
       cancelled = true;
+      clearInterval(timer);
+      onFailure();
+      for (const stop of settings) stop();
       unsubscribe();
     };
   }, [data.enabled, ids, permitted, registry, status]);
@@ -313,6 +327,8 @@ export function WorkstreamEngine() {
           retryAt.current.set(`g:${organizer}`, Date.now() + 300_000);
           return;
         }
+        if (plan.label.length && !result.value.labeled && data.organizerStatus?.state === "ready")
+          refreshWorkstreamStatus();
         for (const t of plan.label)
           goalAttempts.current.set(threadKey(t), { covers: t.covers, at: Date.now() });
         useWorkstreamState.setState((s) => {
@@ -384,6 +400,7 @@ export function WorkstreamEngine() {
         const suggestions = receivedSuggestions(asked, result.value.suggestions);
         if (!suggestions) return;
         // The organizer refuses to regroup more than once in ten minutes; ask again after that.
+        if (write && result.value.covers !== request.covers) refreshWorkstreamStatus();
         if (write) suggestAttempt.current = { covers: request.covers, at: Date.now() };
         useWorkstreamState.setState({ suggestions, suggestionsCovers: result.value.covers });
       })
@@ -417,7 +434,7 @@ export function WorkstreamEngine() {
       !data.organizer ||
       !permitted.has(data.organizer) ||
       !data.status ||
-      data.organizerStatus?.state === "unconfigured" ||
+      data.organizerStatus?.mode === "manual" ||
       running.current
     )
       return;
@@ -529,6 +546,7 @@ export function WorkstreamEngine() {
             refresh: false,
           },
         });
+        if (result._tag !== "Success") refreshWorkstreamStatus();
         useWorkstreamState.setState((s) =>
           briefWriteState(w.name, result._tag === "Success" ? result.value : null, s),
         );

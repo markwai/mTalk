@@ -153,20 +153,14 @@ export function nextStepLabel(
         ? gt`Reply`
         : kind === "restart"
           ? gt`Stopped mid-run`
-          : kind === "babysit"
-            ? gt`Start babysit`
+          : kind === "follow-up"
+            ? gt`Review blockers`
             : kind === "settle"
               ? gt`Settle`
               : kind === "working"
-                ? lane.nextStep.blocker === "checks"
-                  ? gt`Fixing failing checks`
-                  : lane.nextStep.blocker === "changes"
-                    ? gt`Addressing review feedback`
-                    : lane.nextStep.blocker === "conflicts"
-                      ? gt`Resolving conflicts`
-                      : lane.nextStep.blocker === "rebase" || lane.nextStep.blocker === "behind"
-                        ? gt`Updating branch`
-                        : gt`Agent working`
+                ? lane.watched && !lane.linkedThreads.some((t) => t.working)
+                  ? gt`PR watch active`
+                  : gt`Agent working`
                 : kind === "draft"
                   ? gt`Draft`
                   : kind === "snoozed"
@@ -252,7 +246,7 @@ export function ReviewerChips({
           },
         )}`
       : "",
-    phase.watched ? gt`Babysitter watching` : "",
+    phase.watched ? gt`PR watch active` : "",
     phase.checksRunning ? gt`Checks running` : "",
     phase.optionalFailing ? gt`Optional check failing` : "",
   ].filter(Boolean);

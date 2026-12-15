@@ -19,12 +19,16 @@ import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { getClientSettings } from "../../hooks/useSettings";
 import { useGT, T } from "gt-react";
-import type {
-  ScopedThreadRef,
-  WorkstreamSendReceipt,
-  WorkstreamSendTarget,
-} from "@t3tools/contracts";
-import { threadKey, type Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
+import type { ScopedThreadRef, WorkstreamSendReceipt } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { serverEnvironment } from "../../state/server";
+import {
+  destinationAvailable,
+  threadKey,
+  type Workstream,
+} from "@t3tools/client-runtime/mtalk/workstreams";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import ChatView from "../../components/ChatView";
 import WorkflowThreadPane from "../../components/workflows/WorkflowThreadPane";
@@ -45,7 +49,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkstreamAvailability } from "./availability";
 import { newDraftId, newThreadId, newMessageId } from "../../lib/utils";
 import { useWorkstreams } from "./hooks";
-import { commands } from "./state";
+import { commands, refreshWorkstreamStatus } from "./state";
 import { WorkstreamChatLayout } from "./ChatLayout";
 import { useWorkstreamDrafts } from "./actionState";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -146,7 +150,6 @@ export function WorkstreamChat({
     previews: readonly string[];
   } | null>(null);
   const [showMore, setShowMore] = useState(false);
-  const [justStarted, setJustStarted] = useState(() => new Set<string>());
   const [startedHere, setStartedHere] = useState<string | null>(null);
   const scratch = useScratchProject();
   const projects = useProjects();
@@ -185,7 +188,12 @@ export function WorkstreamChat({
         threadId: store.getDraftThread(id)?.threadId ?? newThreadId(),
         environmentSelection: "manual",
         envMode: "local",
-        runtimeMode: "full-access",
+        runtimeMode: resolveProjectSettings(
+          appAtomRegistry.get(serverEnvironment.settingsValueAtom(machine)) ??
+            DEFAULT_SERVER_SETTINGS,
+          project.id,
+          project,
+        ).settings.defaultRuntimeMode,
       },
     );
     const oldText = useWorkstreamDrafts.getState().chat[w.name];
@@ -200,47 +208,13 @@ export function WorkstreamChat({
     if (!machine || !access.canOperate || draftReady) return;
     void initializeDraft();
   }, [machine, access.canOperate, draftReady, initializeDraft]);
-  const savedTarget = view.sendTargets[w.name] ?? { type: "auto" as const };
-  const eligible = w.threads.filter(
-    (t) => t.environmentId === machine && !t.settledAt && !t.snoozed && !t.waiting,
+  const target = view.sendTargets[w.name] ?? { type: "auto" as const };
+  const available = destinationAvailable(
+    target,
+    machine,
+    machine ? data.machineStatuses.get(machine) : undefined,
+    w.threads,
   );
-  // A thread started here may not be a member yet; once it is, it resets like any other.
-  const awaitingMember =
-    savedTarget.type === "thread" &&
-    justStarted.has(savedTarget.threadId) &&
-    !w.threads.some((t) => t.environmentId === machine && t.threadId === savedTarget.threadId);
-  const arrived = [...justStarted].filter((id) =>
-    w.threads.some((t) => t.environmentId === machine && t.threadId === id),
-  );
-  // Once a started thread shows up as a member, it resets like any other (even if it later leaves).
-  if (arrived.length)
-    setJustStarted((current) => new Set([...current].filter((id) => !arrived.includes(id))));
-  const target =
-    savedTarget.type === "thread" &&
-    !awaitingMember &&
-    !eligible.some((t) => t.threadId === savedTarget.threadId)
-      ? { type: "auto" as const }
-      : savedTarget;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- authoritative member state invalidates a persisted delivery target
-  useEffect(() => {
-    if (
-      data.environments.isReady &&
-      machine &&
-      loaded.has(machine) &&
-      savedTarget.type === "thread" &&
-      target.type === "auto" &&
-      (!w.threads.some((t) => t.environmentId === machine && t.threadId === savedTarget.threadId) ||
-        w.threads.some(
-          (t) =>
-            t.environmentId === machine &&
-            t.threadId === savedTarget.threadId &&
-            (t.settledAt || t.snoozed),
-        ))
-    )
-      useWorkstreamDrafts.setState((s) => ({
-        sendTargets: dictionary<WorkstreamSendTarget>(s.sendTargets, { [w.name]: target }),
-      }));
-  }, [data.environments.isReady, machine, loaded, savedTarget, target, w.name, w.threads]);
   const [recoverSendId] = useState(
     () => useWorkstreamDrafts.getState().pendingSends[w.name]?.sendId,
   );
@@ -330,7 +304,7 @@ export function WorkstreamChat({
       typeof import("../../components/chat/useComposerSend").useComposerSend
     >[0]["redirectSend"]
   > = async (message) => {
-    if (!machine || !access.canOperate || !draft) return false;
+    if (!machine || !access.canOperate || !draft || !available) return false;
     const draftModel = draftId
       ? useComposerDraftStore.getState().getComposerDraft(draftId)?.modelSelectionByProvider[
           message.modelSelection.instanceId
@@ -411,19 +385,22 @@ export function WorkstreamChat({
         }),
       }));
       setLostAttachments(false);
-      if (receipt.status === "refused") return false;
+      if (receipt.status === "refused") {
+        if (target.type === "auto") refreshWorkstreamStatus();
+        return false;
+      }
       if (receipt.threadId && receipt.environmentId) {
         const ref = scopeThreadRef(receipt.environmentId, receipt.threadId);
         useWorkstreamDrafts.setState({ highlight: { key: threadKey(ref), sendId } });
         if (receipt.status === "started") {
           setStartedHere(receipt.sendId);
-          setJustStarted((current) => new Set([...current, receipt.threadId!]));
           if (target.type === "new")
             useWorkstreamDrafts.setState((s) => ({
               sendTargets: dictionary<(typeof s.sendTargets)[string]>(s.sendTargets, {
                 [w.name]: {
                   type: "thread",
                   threadId: receipt.threadId!,
+                  environmentId: receipt.environmentId!,
                   loadedModel: message.modelSelection,
                   loadedRuntimeMode: message.runtimeMode,
                 },
@@ -514,6 +491,13 @@ export function WorkstreamChat({
           <T>Dismiss all</T>
         </Button>
       ) : null}
+      {draftReady && access.canOperate && !available ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {target.type === "auto"
+            ? gt`Auto needs an available organizer. Choose the lead, a thread or new work.`
+            : gt`Destination unavailable. Choose another destination to send.`}
+        </p>
+      ) : null}
       {draftReady && access.canOperate ? (
         <WorkstreamThreadOpenContext.Consumer>
           {(beside) => (
@@ -537,12 +521,15 @@ export function WorkstreamChat({
                   ? {
                       type: "thread" as const,
                       threadId: member.threadId,
+                      environmentId: member.environmentId,
                       ...(shell?.modelSelection ? { loadedModel: shell.modelSelection } : {}),
                       ...(shell ? { loadedRuntimeMode: shell.runtimeMode } : {}),
                     }
-                  : value === "new"
-                    ? { type: "new" as const }
-                    : { type: "auto" as const };
+                  : value === "lead"
+                    ? { type: "lead" as const }
+                    : value === "new"
+                      ? { type: "new" as const }
+                      : { type: "auto" as const };
                 useWorkstreamDrafts.setState((s) => ({
                   sendTargets: dictionary<(typeof s.sendTargets)[string]>(s.sendTargets, {
                     [w.name]: next,
@@ -563,14 +550,19 @@ export function WorkstreamChat({
                 <SelectValue>
                   {target.type === "thread"
                     ? gt`Send to: ${{ title: w.threads.find((t) => t.threadId === target.threadId)?.title ?? gt`Thread` }}`
-                    : target.type === "new"
-                      ? gt`Send to: New thread`
-                      : gt`Send to: Auto`}
+                    : target.type === "lead"
+                      ? gt`Send to: Lead`
+                      : target.type === "new"
+                        ? gt`Send to: New thread`
+                        : gt`Send to: Auto`}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup>
                 <SelectItem value="auto">
-                  <T>Auto · picks a thread for you</T>
+                  <T>Auto · answer, route or start work</T>
+                </SelectItem>
+                <SelectItem value="lead">
+                  <T>Ask lead · answer only</T>
                 </SelectItem>
                 {w.threads
                   .filter((t) => !t.settledAt && !t.snoozed)

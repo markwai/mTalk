@@ -38,6 +38,7 @@ export const useWorkstreamState = create<{
   digests: readonly WorkstreamDigest[];
   accounts: readonly string[];
   organizer: EnvironmentId | null;
+  statusRevision: number;
   status: WorkstreamStatus | null;
   machineStatuses: ReadonlyMap<EnvironmentId, WorkstreamStatus>;
   organizerStatus: WorkstreamStatus | null;
@@ -68,6 +69,7 @@ export const useWorkstreamState = create<{
   digests: [],
   accounts: [],
   organizer: null,
+  statusRevision: 0,
   status: null,
   machineStatuses: new Map(),
   organizerStatus: null,
@@ -88,6 +90,9 @@ export const useWorkstreamState = create<{
   now: Date.now(),
 }));
 
+export function refreshWorkstreamStatus() {
+  useWorkstreamState.setState((s) => ({ statusRevision: s.statusRevision + 1 }));
+}
 export const pendingProjectionRead = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "workstreams:pending-projection",
   tag: ORCHESTRATION_V2_WS_METHODS.getThreadProjection,

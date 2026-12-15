@@ -28,10 +28,29 @@ import {
   resolveSpeechPostProcessingModelSelection,
 } from "./serverSettings.ts";
 
+const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
+
+it("keeps old settings automatic and round-trips a pinned or disabled Workstreams organizer", () => {
+  let current = decodeServerSettings({});
+  expect(current.workstreamModelSelection).toBeNull();
+  for (const workstreamModelSelection of [
+    { instanceId: "codex", model: "ordinary-model" },
+    "manual",
+    null,
+  ]) {
+    current = applyServerSettingsPatch(
+      current,
+      decodeServerSettingsPatch({ workstreamModelSelection }),
+    );
+    expect(decodeServerSettings(encodeServerSettings(current)).workstreamModelSelection).toEqual(
+      workstreamModelSelection,
+    );
+  }
+});
 
 describe("fallbackTextGenerationModelSelection", () => {
   it("uses Big Pickle when only OpenCode is enabled", () => {

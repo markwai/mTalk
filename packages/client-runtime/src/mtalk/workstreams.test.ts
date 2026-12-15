@@ -19,6 +19,9 @@ import {
   ruleLinks,
   groupWorkstreams,
   threadStep,
+  reviewDraft,
+  manualCandidates,
+  destinationAvailable,
   threadTone,
   prTone,
   laneMove,
@@ -272,13 +275,72 @@ describe("placement rules", () => {
   });
 });
 describe("list and lanes", () => {
+  it("keeps settled imports selectable without reopening and refuses stale destinations", () => {
+    const member = thread("a", { automaticEligible: true });
+    const settled = thread("old", { automaticEligible: true, settledAt: "2023-01-01T00:00:00Z" });
+    expect(
+      manualCandidates([
+        member,
+        settled,
+        thread("child", { excluded: true, automaticEligible: true }),
+        thread("locked", { automaticEligible: false }),
+      ]),
+    ).toEqual([member, settled]);
+    const destination = { type: "thread" as const, threadId: member.threadId, environmentId: env };
+    expect(destinationAvailable(destination, env, undefined, [member])).toBe(true);
+    for (const unavailable of [
+      { waiting: true },
+      { settledAt: settled.settledAt },
+      { snoozed: true },
+      { scheduled: true },
+    ])
+      expect(
+        destinationAvailable(destination, env, undefined, [{ ...member, ...unavailable }]),
+      ).toBe(false);
+    expect(
+      destinationAvailable(
+        { ...destination, environmentId: EnvironmentId.make("elsewhere") },
+        env,
+        undefined,
+        [member],
+      ),
+    ).toBe(false);
+    const offline = {
+      mode: "manual" as const,
+      state: "unconfigured" as const,
+      model: null,
+      selection: null,
+      unavailableUntil: null,
+      accounts: [],
+      placements: [],
+    };
+    expect(destinationAvailable({ type: "auto" }, env, offline, [member])).toBe(false);
+    expect(destinationAvailable({ type: "lead" }, env, offline, [member])).toBe(true);
+    const draft = reviewDraft(pr(), "Keep my draft");
+    expect(draft).toContain("Keep my draft\n\n");
+    expect(draft).toContain(pr().url);
+    expect(draft).toContain("Do not edit");
+  });
+  it("uses PR evidence for build, review, ready and follow-ups", () => {
+    for (const [link, step] of [
+      [pr({ isDraft: true }), 2],
+      [pr({ reviewDecision: "approved", mergeability: "mergeable", checksState: "pending" }), 3],
+      [pr({ reviewDecision: "approved", mergeability: "mergeable", checksState: "passing" }), 4],
+      [pr({ state: "merged" }), 5],
+    ] as const) {
+      const member = thread("build", { tags: ["ws:Feature"], pullRequests: [link] });
+      expect(groupWorkstreams([member], accounts, now).workstreams[0]?.lanes[0]?.step).toBe(step);
+    }
+  });
   it("derives steps, colour precedence, sections and unknown-PR settlement", () => {
-    const t = thread("a", { tags: ["ws:Feature"], worktreePath: null });
+    const t = thread("a", { tags: ["ws:Feature"], worktreePath: null, branch: "main" });
     expect(threadStep(t)).toBe(0);
-    expect(threadStep({ ...t, stepHint: "dive" })).toBe(1);
-    expect(threadStep({ ...t, plan: true })).toBe(2);
-    expect(threadStep({ ...t, stepHint: "full-send" })).toBe(3);
-    expect(threadStep({ ...t, stepHint: "babysit" })).toBe(4);
+    expect(threadStep({ ...t, stepHint: "dive" })).toBe(0);
+    expect(threadStep({ ...t, plan: true, worktreePath: "/work" })).toBe(1);
+    expect(threadStep({ ...t, branch: "fix" })).toBe(2);
+    expect(threadStep({ ...t, branch: "fix", defaultBranch: "fix" })).toBe(0);
+    expect(threadStep({ ...t, stepHint: "full-send" })).toBe(2);
+    expect(threadStep({ ...t, stepHint: "babysit" })).toBe(3);
     expect(threadTone({ ...t, waiting: true, failed: true, working: true })).toBe("you");
     expect(threadTone({ ...t, snoozed: true, reply: true })).toBe("idle");
     expect(threadTone({ ...t, interrupted: true })).toBe("blocked");
@@ -800,7 +862,7 @@ describe("reviewPhase", () => {
         "you",
         "no-reviewers",
       ],
-      ["blocker unattended", {}, pr({ checksState: "failing" }), "you", "babysit"],
+      ["blocker unattended", {}, pr({ checksState: "failing" }), "you", "follow-up"],
       ["blocker working", { working: true }, pr({ checksState: "failing" }), "agents", "working"],
       ["queued", {}, pr({ review: review({ autoMergeEnabled: true }) }), "agents", "queued"],
       ["review", {}, pr({ review: review() }), "reviewers", "waiting"],

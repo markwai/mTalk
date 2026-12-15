@@ -1486,7 +1486,16 @@ export type UsageAccountOrderEntry = typeof UsageAccountOrderEntry.Type;
 export const UsageAccountOrder = Schema.Array(UsageAccountOrderEntry);
 export type UsageAccountOrder = typeof UsageAccountOrder.Type;
 
+const WorkstreamModelSelection = Schema.NullOr(
+  Schema.Union([
+    Schema.Literal("manual"),
+    Schema.Struct({ instanceId: ProviderInstanceId, model: TrimmedNonEmptyString }),
+  ]),
+);
 export const ServerSettings = Schema.Struct({
+  workstreamModelSelection: WorkstreamModelSelection.pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
@@ -2206,6 +2215,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  workstreamModelSelection: Schema.optionalKey(WorkstreamModelSelection),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),

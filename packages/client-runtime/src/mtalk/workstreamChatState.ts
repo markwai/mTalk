@@ -49,7 +49,11 @@ export type SendAttachmentMeta = {
 
 const wireSendTarget = (target: SendTarget) =>
   target.type === "thread"
-    ? { type: target.type, threadId: target.threadId }
+    ? {
+        type: target.type,
+        threadId: target.threadId,
+        ...(target.environmentId ? { environmentId: target.environmentId } : {}),
+      }
     : { type: target.type };
 
 export function workstreamSendIdentity(

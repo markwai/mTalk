@@ -7,12 +7,6 @@ import { OrchestrationMessageContext } from "../composerContext.ts";
 import { ModelSelection } from "../modelSelection.ts";
 import { ThreadPullRequestLink } from "../threadPullRequest.ts";
 
-export const WORKSTREAM_MODELS = [
-  { driver: "codex", model: "gpt-6-luna", label: "Luna" },
-  { driver: "claudeAgent", model: "claude-haiku-5-5", label: "Haiku" },
-  { driver: "antigravity", model: "gemini-4-hydrogen", label: "Hydrogen" },
-] as const;
-
 export const MTALK_WORKSTREAM_WS_METHODS = {
   mtalkWorkstreamsSnapshot: "mtalk.workstreams.snapshot",
   mtalkWorkstreamsSend: "mtalk.workstreams.send",
@@ -263,7 +257,18 @@ export const WorkstreamBriefWriteResult = Schema.Struct({
   written: Schema.Boolean,
 });
 export type WorkstreamBriefWriteResult = typeof WorkstreamBriefWriteResult.Type;
+const OrganizerModel = Schema.Struct({
+  selection: ModelSelection,
+  label: Schema.String,
+  provider: Schema.String,
+  economical: Schema.Boolean,
+  reason: Schema.NullOr(Schema.Literals(["quota", "unavailable", "retry"])),
+  unavailableUntil: Schema.NullOr(Schema.String),
+  rates: Schema.optionalKey(Schema.Struct({ input: Schema.Number, output: Schema.Number })),
+});
 export const WorkstreamStatus = Schema.Struct({
+  models: Schema.optionalKey(Schema.Array(OrganizerModel)),
+  mode: Schema.optionalKey(Schema.Literals(["auto", "manual", "pinned"])),
   accounts: Schema.Array(Schema.String),
   state: Schema.Literals(["ready", "paused", "unconfigured"]),
   selection: Schema.NullOr(ModelSelection),
@@ -361,7 +366,12 @@ export const WorkstreamSnapshotInput = Schema.Struct({
 export type WorkstreamSnapshotInput = typeof WorkstreamSnapshotInput.Type;
 export const WorkstreamSendTarget = Schema.Union([
   Schema.Struct({ type: Schema.Literal("auto") }),
-  Schema.Struct({ type: Schema.Literal("thread"), threadId: ThreadId }),
+  Schema.Struct({ type: Schema.Literal("lead") }),
+  Schema.Struct({
+    type: Schema.Literal("thread"),
+    threadId: ThreadId,
+    environmentId: Schema.optionalKey(EnvironmentId),
+  }),
   Schema.Struct({ type: Schema.Literal("new") }),
 ]);
 export type WorkstreamSendTarget = typeof WorkstreamSendTarget.Type;

@@ -294,6 +294,8 @@ export function useWorkstreamBriefRefresh() {
     updateWorkstreamStore((st) =>
       briefWriteState(workstream.name, response._tag === "Success" ? response.value : null, st),
     );
+    if (response._tag !== "Success")
+      updateWorkstreamStore((s) => ({ statusRevision: s.statusRevision + 1 }));
     return response._tag === "Success";
   };
 }
@@ -397,9 +399,9 @@ export function useWorkstreamSend() {
     const modelSelection =
       target.type === "thread"
         ? undefined
-        : (latestMemberShell?.modelSelection ??
-          leadShell?.modelSelection ??
-          data.shells.find((s) => s.environmentId === machine && !s.archivedAt)?.modelSelection);
+        : ((target.type === "lead" ? leadShell?.modelSelection : undefined) ??
+          latestMemberShell?.modelSelection ??
+          leadShell?.modelSelection);
 
     const sendId = input.sendId ?? uuidv4();
     const response = await sendCmd({
@@ -410,7 +412,6 @@ export function useWorkstreamSend() {
         target,
         message: { text, attachments: [] },
         ...(modelSelection ? { modelSelection } : {}),
-        ...(target.type === "thread" ? {} : { runtimeMode: "full-access" as const }),
         followUpBehavior,
         ...(projectId ? { projectId } : {}),
         ...(scratchProjectId ? { scratchProjectId } : {}),
@@ -420,6 +421,8 @@ export function useWorkstreamSend() {
       return { ok: false as const, error: gt`Could not reach the Mac to send this message.` };
     }
     const receipt = response.value;
+    if (target.type === "auto" && receipt.status === "refused")
+      updateWorkstreamStore((s) => ({ statusRevision: s.statusRevision + 1 }));
     updateWorkstreamStore((st) => ({
       sendsByWorkstream: dictionary(st.sendsByWorkstream, {
         [w.name]: mergeWorkstreamReceipts(st.sendsByWorkstream[w.name] ?? [], [receipt]),

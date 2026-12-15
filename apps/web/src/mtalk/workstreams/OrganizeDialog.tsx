@@ -1,3 +1,4 @@
+import { NewWorkstreamThread } from "./NewThread";
 import { useWorkstreamDrafts } from "./actionState";
 import { gatherIneligibleReason } from "./gather";
 import { readWorkstreamTag, threadKey } from "@t3tools/client-runtime/mtalk/workstreams";
@@ -32,6 +33,7 @@ export function OrganizeDialog({
   threads,
   rename,
   suggested,
+  creating = false,
   moved,
   close,
 }: {
@@ -39,6 +41,7 @@ export function OrganizeDialog({
   rename?: string;
   /** A suggested name to start from; the dialog then only offers saving. */
   suggested?: string;
+  creating?: boolean;
   moved?: (name: string) => void;
   close: () => void;
 }) {
@@ -52,7 +55,18 @@ export function OrganizeDialog({
     ids.map((environmentId) => ({ environmentId })),
     AuthOrchestrationOperateScope,
   );
-  const [selectedKeys, setSelectedKeys] = useState(() => new Set(threads.map(threadKey)));
+  const [selectedKeys, setSelectedKeys] = useState(
+    () => new Set(creating ? [] : threads.map(threadKey)),
+  );
+  const [query, setQuery] = useState("");
+  const [newThread, setNewThread] = useState(false);
+  const matches = creating
+    ? threads.filter((t) =>
+        `${t.title} ${t.project} ${t.branch ?? ""}`
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+      )
+    : threads;
   const eligible = threads.filter(
     (t) =>
       selectedKeys.has(threadKey(t)) &&
@@ -202,6 +216,8 @@ export function OrganizeDialog({
           : null,
       );
   };
+  if (newThread)
+    return <NewWorkstreamThread workstream={{ name: name.trim(), threads: [] }} close={close} />;
   const similar = data.workstreams.find(
     (w) => w.name.toLowerCase() === name.trim().toLowerCase() && w.name !== name,
   );
@@ -213,14 +229,36 @@ export function OrganizeDialog({
       }}
     >
       <DialogPopup>
-        <DialogTitle>{rename ? gt`Rename workstream` : gt`Move to workstream`}</DialogTitle>
+        <DialogTitle>
+          {creating
+            ? gt`Create workstream`
+            : rename
+              ? gt`Rename workstream`
+              : gt`Move to workstream`}
+        </DialogTitle>
         <DialogDescription>
-          <T>Names match exactly, including case. Only loaded threads change.</T>
+          {creating ? (
+            gt`Choose related threads or start a draft. Settled threads stay settled.`
+          ) : (
+            <T>Names match exactly, including case. Only loaded threads change.</T>
+          )}
         </DialogDescription>
         <div className="space-y-3 py-4">
+          {creating && threads.length > 0 ? (
+            <Input
+              type="search"
+              aria-label={gt`Search threads`}
+              placeholder={gt`Search threads`}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          ) : null}
           {!rename ? (
             <div className="max-h-64 space-y-2 overflow-auto">
-              {threads.map((t) => {
+              {creating ? (
+                <p className="text-xs text-muted-foreground">{gt`Selected · ${{ count: selectedKeys.size }}`}</p>
+              ) : null}
+              {matches.map((t) => {
                 const reason = gatherIneligibleReason(
                   t,
                   data.shells.find(
@@ -249,6 +287,7 @@ export function OrganizeDialog({
                       {t.title}
                       <span className="block text-xs text-muted-foreground">
                         {typeof current === "string" ? current : gt`Ungrouped`}
+                        {t.settledAt ? ` · ${gt`Settled`}` : ""}
                         {reason ? ` · ${reasonLabels[reason]}` : ""}
                       </span>
                     </span>
@@ -357,7 +396,7 @@ export function OrganizeDialog({
           ) : null}
         </div>
         <DialogFooter>
-          {!rename && suggested === undefined ? (
+          {!creating && !rename && suggested === undefined ? (
             <Button
               variant="outline"
               disabled={busy || !canMove}
@@ -369,7 +408,7 @@ export function OrganizeDialog({
               <T>Remove from workstream</T>
             </Button>
           ) : null}
-          {!rename && suggested === undefined ? (
+          {!creating && !rename && suggested === undefined ? (
             <Button
               variant="outline"
               disabled={busy || !canMove}
@@ -380,14 +419,23 @@ export function OrganizeDialog({
               <T>Let the rules place it</T>
             </Button>
           ) : null}
-          <Button
-            disabled={busy || !canMove || !validWorkstreamName(name)}
-            onClick={() => {
-              void apply(name, merge);
-            }}
-          >
-            {merge ? gt`Merge` : gt`Save`}
-          </Button>
+          {creating && !selectedKeys.size ? (
+            <Button
+              disabled={busy || !validWorkstreamName(name.trim())}
+              onClick={() => setNewThread(true)}
+            >
+              <T>Start a draft</T>
+            </Button>
+          ) : (
+            <Button
+              disabled={busy || !canMove || !validWorkstreamName(name)}
+              onClick={() => {
+                void apply(name, merge);
+              }}
+            >
+              {merge ? gt`Merge` : creating ? gt`Create workstream` : gt`Save`}
+            </Button>
+          )}
         </DialogFooter>
       </DialogPopup>
     </Dialog>

@@ -1,9 +1,9 @@
+import { OrganizeDialog } from "./OrganizeDialog";
 import { WorkstreamGatherDialog } from "./SelectBar";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isThreadRoutePathname } from "../../threadRoutes";
 import { useWorkstreamWriteAccess } from "./availability";
-import { useClientSettings } from "../../hooks/useSettings";
-import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { OrganizerSettings } from "./OrganizerSettings";
 import { RelativeAge } from "./RelativeAge";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentsWithScope } from "../../state/session";
@@ -20,6 +20,7 @@ import { useWorkstreams } from "./hooks";
 import { PendingDraftTags } from "./PendingDraftTags";
 import { WorkstreamEngine } from "./Engine";
 import {
+  manualCandidates,
   type ReviewPhase,
   type ReviewStatusPart,
   type Tone,
@@ -146,30 +147,13 @@ function IdleHint({ workstream }: { workstream: Workstream }) {
     <div className="pl-4 text-xs text-muted-foreground">{gt`${plural({ count }, { one: part`+${{ count }} idle thread`, other: part`+${{ count }} idle threads` })}`}</div>
   ) : null;
 }
-function WorkstreamNull() {
-  return (
-    <div className="space-y-4 p-4 text-sm text-muted-foreground">
-      <p>
-        <T>
-          Sorting and briefs need Luna, Haiku or Hydrogen. Workstream chat uses your default model.
-          Sign in to Codex, Claude or Antigravity in Settings → Providers.
-        </T>
-      </p>
-      <Button render={<Link to="/settings/providers" />} variant="outline" size="sm">
-        <T>Open Providers</T>
-      </Button>
-    </div>
-  );
-}
 export function WorkstreamAvailability() {
-  const { status, organizerStatus } = useWorkstreams();
+  const { status } = useWorkstreams();
   const ids = useConnectedEnvironmentIds();
   const operable = useEnvironmentsWithScope(
     ids.map((environmentId) => ({ environmentId })),
     AuthOrchestrationOperateScope,
   );
-  const timestampFormat = useClientSettings((s) => s.timestampFormat);
-  const gt = useGT();
   if (!status) return null;
   if (!ids.length || !operable.size)
     return (
@@ -181,9 +165,35 @@ export function WorkstreamAvailability() {
         )}
       </p>
     );
-  return organizerStatus?.state === "paused" ? (
-    <p className="p-3 text-xs text-muted-foreground">{gt`Sorting paused: ${{ model: organizerStatus.model ?? "" }} is unavailable until ${{ time: organizerStatus.unavailableUntil ? formatUpcomingTimestamp(organizerStatus.unavailableUntil, timestampFormat) : gt`it recovers` }}`}</p>
-  ) : null;
+  return <OrganizerSettings compact />;
+}
+export function CreateWorkstream() {
+  const [creating, setCreating] = useState(false);
+  const data = useWorkstreams();
+  const go = useWorkstreamNavigation();
+  const canWrite = useWorkstreamWriteAccess();
+  return (
+    <div className="space-y-2 px-2 py-2">
+      {!data.workstreams.length ? (
+        <p className="text-xs text-muted-foreground">
+          <T>
+            Group the login bug, tests and PR under “Fix sign-in” to see what needs your decision.
+          </T>
+        </p>
+      ) : null}
+      <Button size="sm" variant="outline" disabled={!canWrite} onClick={() => setCreating(true)}>
+        <T>Create workstream</T>
+      </Button>
+      {creating ? (
+        <OrganizeDialog
+          creating
+          threads={manualCandidates(data.threads)}
+          moved={(name) => void go(name)}
+          close={() => setCreating(false)}
+        />
+      ) : null}
+    </div>
+  );
 }
 export function WorkstreamSwitch() {
   const { enabled, needsYouCount: needs } = useWorkstreams();
@@ -254,12 +264,6 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
           .toSorted((a, b) => oldestWait(a.inReview) - oldestWait(b.inReview))
       : filtered.filter((w) => w.section === key);
 
-  if (data.status?.state === "unconfigured" && !data.workstreams.length)
-    return (
-      <SidebarContent>
-        <WorkstreamNull />
-      </SidebarContent>
-    );
   return (
     <SidebarContent
       fixedHeader={
@@ -284,6 +288,7 @@ export function WorkstreamSidebar({ onNewThread }: { onNewThread: () => void }) 
       }
     >
       <SidebarGroup>
+        <CreateWorkstream />
         <WorkstreamAvailability />
         <Link
           to="/workstreams"

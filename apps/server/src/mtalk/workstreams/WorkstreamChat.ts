@@ -9,6 +9,7 @@ import {
   type WorkstreamSend,
   type WorkstreamSendReceipt,
 } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { draftModelPickMatchesThread } from "@t3tools/shared/model";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
@@ -68,15 +69,44 @@ export const make = Effect.gen(function* () {
         auto: input.target.type === "auto",
         createdAt: DateTime.formatIso(yield* DateTime.now),
       };
+      if (
+        input.target.type === "thread" &&
+        input.target.environmentId &&
+        input.target.environmentId !== environment.environmentId
+      ) {
+        const refused: WorkstreamSendReceipt = {
+          ...base,
+          status: "refused",
+          why: "The destination machine changed. Choose a destination again.",
+        };
+        yield* organizer.saveReceipt(refused);
+        return refused;
+      }
       const savedDecision = yield* organizer.sendDecision(input.sendId);
       const route =
         savedDecision ??
         (input.target.type === "auto"
-          ? yield* organizer.route(snapshot, input.message.text, environment.environmentId)
+          ? yield* organizer
+              .route(snapshot, input.message.text, environment.environmentId)
+              .pipe(Effect.orElseSucceed(() => null))
           : {
-              target: input.target.type === "thread" ? input.target.threadId : "new",
+              target:
+                input.target.type === "thread"
+                  ? input.target.threadId
+                  : input.target.type === "lead"
+                    ? "answer"
+                    : "new",
               why: "You chose it",
             });
+      if (!route) {
+        const refused: WorkstreamSendReceipt = {
+          ...base,
+          status: "refused",
+          why: "Auto could not choose a destination. Pick a thread, ask the lead, or try again.",
+        };
+        yield* organizer.saveReceipt(refused);
+        return refused;
+      }
       if (!savedDecision) yield* organizer.saveSendDecision(input.sendId, route);
       const renamedReceipt = Effect.gen(function* () {
         if (yield* organizer.chatRead(input.name)) return null;
@@ -107,10 +137,10 @@ export const make = Effect.gen(function* () {
                 input.scratchProjectId ??
                 input.projectId;
               if (!projectId) return yield* new WorkstreamError({ stage: "project-missing" });
-              const modelSelection =
-                input.modelSelection ??
-                (yield* (yield* ServerSettings.ServerSettingsService).getSettings)
-                  .defaultModelSelection;
+              const settings = yield* (yield* ServerSettings.ServerSettingsService).getSettings;
+              const defaults = resolveProjectSettings(settings, projectId).settings;
+              const runtimeMode = input.runtimeMode ?? defaults.defaultRuntimeMode;
+              const modelSelection = input.modelSelection ?? defaults.defaultModelSelection;
               if (!modelSelection) return yield* new WorkstreamError({ stage: "model-missing" });
               const workspaceStrategy =
                 route.target === "new"
@@ -219,7 +249,7 @@ export const make = Effect.gen(function* () {
                       });
                     })
                   : { type: "root" as const };
-              return { projectId, modelSelection, workspaceStrategy };
+              return { projectId, modelSelection, workspaceStrategy, runtimeMode };
             })
           : null;
       return yield* organizer.withNameLock(
@@ -241,7 +271,7 @@ export const make = Effect.gen(function* () {
                   deliveryIntent: "auto" as const,
                 };
           if (route.target === "new" || route.target === "answer") {
-            const { projectId, modelSelection, workspaceStrategy } = prepared!;
+            const { projectId, modelSelection, workspaceStrategy, runtimeMode } = prepared!;
             targetId = ThreadId.make(`${id}:${route.target}`);
             if (route.target === "answer") {
               const claimed = yield* organizer.lead(input.name);
@@ -260,8 +290,7 @@ export const make = Effect.gen(function* () {
                   tags: [`ws-lead:${input.name}`],
                   titleRenamed: true,
                   modelSelection,
-                  // The lead keeps full access as before; its mode never follows the composer.
-                  runtimeMode: "full-access",
+                  runtimeMode,
                   interactionMode: "default",
                   branch: null,
                   worktreePath: null,
@@ -325,7 +354,7 @@ export const make = Effect.gen(function* () {
                 { managesProviders: false },
               );
               status = "answered";
-              why = "No thread fit this, so the workstream chat is answering";
+              why = "The workstream lead is answering";
             } else {
               yield* Intake.launchThread({
                 commandId: CommandId.make(`${id}:launch`),
@@ -334,7 +363,7 @@ export const make = Effect.gen(function* () {
                 title: input.message.text.trim().split("\n")[0]!.slice(0, 100) || "Workstream task",
                 generateTitle: true,
                 modelSelection,
-                runtimeMode: input.runtimeMode ?? "full-access",
+                runtimeMode,
                 interactionMode: "default",
                 workspaceStrategy,
                 initialMessage: { ...input.message, messageId },

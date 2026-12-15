@@ -47,7 +47,7 @@ import * as TextGeneration from "../../textGeneration/TextGeneration.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as Organizer from "./WorkstreamOrganizer.ts";
 import { handlers } from "./rpc.ts";
-import { CHEAP_MODELS, cheapModelStatus, signedInAccounts } from "./cheapModels.ts";
+import { cheapModelStatus, signedInAccounts } from "./cheapModels.ts";
 import { readEvidence, readDigests, stepHint } from "./WorkstreamEvidence.ts";
 import { WorkstreamDb } from "./WorkstreamDb.ts";
 
@@ -64,14 +64,18 @@ const settings = {
 };
 const now = Date.parse("2026-12-07T12:00:00Z");
 function provider(index: number, patch: Partial<ServerProvider> = {}): ServerProvider {
-  const c = CHEAP_MODELS[index]!;
+  const c = [
+    { driver: "codex", model: "gpt-5.4-mini", type: "chatgpt" },
+    { driver: "claudeAgent", model: "claude-haiku-4-5", type: "pro" },
+    { driver: "antigravity", model: "gemini-3.8-flash", type: "oauth-personal" },
+  ][index]!;
   return {
     instanceId: ProviderInstanceId.make(c.driver),
     driver: ProviderDriverKind.make(c.driver),
     enabled: true,
     installed: true,
     status: "ready",
-    auth: { status: "authenticated" },
+    auth: { status: "authenticated", type: c.type },
     version: null,
     checkedAt: "2026-12-07T12:00:00Z",
     models: [{ slug: c.model, name: c.model, isCustom: false, capabilities: null }],
@@ -81,23 +85,24 @@ function provider(index: number, patch: Partial<ServerProvider> = {}): ServerPro
   };
 }
 describe("cheap workstream models", () => {
-  it("chooses Luna then Haiku then Hydrogen and never the title setting", () => {
+  it("discovers economical signed-in text models and preserves an unavailable choice", () => {
     const list = [provider(2), provider(1), provider(0)];
-    expect(cheapModelStatus(list, settings, now).model).toBe("Luna");
+    expect(cheapModelStatus(list, settings, now).model).toBe("gemini-3.8-flash");
     expect(
       cheapModelStatus(
         list.filter((p) => p.driver !== "codex"),
         settings,
         now,
       ).model,
-    ).toBe("Haiku");
-    expect(cheapModelStatus([provider(2)], settings, now).model).toBe("Hydrogen");
+    ).toBe("gemini-3.8-flash");
+    expect(cheapModelStatus([provider(1)], settings, now).model).toBe("claude-haiku-4-5");
     expect(cheapModelStatus([], settings, now).state).toBe("unconfigured");
     for (const patch of [
       { enabled: false },
       { models: [] },
       { installed: false },
       { auth: { status: "unauthenticated" as const } },
+      { auth: { status: "unknown" as const } },
       { supportsTextGeneration: false },
       {
         models: [
@@ -132,7 +137,42 @@ describe("cheap workstream models", () => {
     expect(cheapModelStatus([exhausted], settings, now).unavailableUntil).toBe(
       "2026-12-08T00:00:00Z",
     );
-    expect(cheapModelStatus([exhausted, provider(1)], settings, now).model).toBe("Haiku");
+    const pin = { instanceId: exhausted.instanceId, model: exhausted.models[0]!.slug };
+    const pinned = { ...settings, workstreamModelSelection: pin };
+    expect(cheapModelStatus([exhausted, provider(1)], pinned, now)).toMatchObject({
+      state: "paused",
+      selection: pin,
+    });
+    expect(cheapModelStatus([provider(1)], pinned, now)).toMatchObject({
+      state: "paused",
+      selection: pin,
+    });
+    expect(cheapModelStatus([exhausted], pinned, now + 86_400_000).state).toBe("ready");
+    expect(
+      cheapModelStatus(
+        [provider(0)],
+        {
+          ...settings,
+          providerModelPreferences: {
+            [pin.instanceId]: { hiddenModels: [pin.model], modelOrder: [] },
+          },
+        },
+        now,
+      ).models,
+    ).toEqual([]);
+    const metered = provider(0, { auth: { status: "authenticated", type: "apiKey" } });
+    expect(cheapModelStatus([metered], settings, now)).toMatchObject({
+      state: "unconfigured",
+      models: [{ economical: false }],
+    });
+    expect(cheapModelStatus([metered], pinned, now)).toMatchObject({
+      state: "ready",
+      selection: pin,
+    });
+    expect(
+      cheapModelStatus([provider(0)], { ...settings, workstreamModelSelection: "manual" }, now)
+        .selection,
+    ).toBeNull();
     expect(
       cheapModelStatus(
         [
@@ -450,6 +490,7 @@ it.effect(
       let firstBriefPrompt = "";
       let lastPlacementPrompt = "";
       let fail = false;
+      let quota = false;
       let stall = false;
       const stalled = yield* Deferred.make<void>();
       let placementReply = JSON.stringify({
@@ -463,6 +504,11 @@ it.effect(
       const fake = fromRunner(
         "WorkstreamTest",
         Effect.fn(function* (request) {
+          if (quota)
+            return yield* new TextGenerationError({
+              operation: "generateWorkstreamJson",
+              detail: "HTTP 429",
+            });
           if (request.prompt.startsWith("Write one goal line")) {
             goalPrompts.push(request.prompt);
             if (goalReply === null)
@@ -914,19 +960,20 @@ it.effect(
       expect(lastRoutePrompt).toContain('"prs":[1,2,3,4,5,6,7,8,9,10]');
       expect(lastRoutePrompt).toContain('"minutesSinceActivity":null');
       routeReply = '{"target":"unknown","why":"Not a member"}';
-      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
-        target: "new",
-      });
+      expect((yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.flip)).stage).toBe(
+        "routing",
+      );
       fail = true;
-      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
-        target: "new",
-      });
+      expect((yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.flip)).stage).toBe(
+        "routing",
+      );
       fail = false;
       routingAvailable = false;
-      expect(yield* service.route(routingSnapshot, "Ship it", env)).toMatchObject({
-        target: "new",
-      });
+      expect((yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.flip)).stage).toBe(
+        "routing",
+      );
       routingAvailable = true;
+      routeReply = '{"target":"new","why":"New work"}';
       expect(
         yield* service.route({ ...routingSnapshot, members: [] }, "New task", env),
       ).toMatchObject({ target: "new" });
@@ -1255,11 +1302,22 @@ it.effect(
       expect(yield* briefed).toMatchObject({ brief: { goal: "Ship it" }, goal: null });
       yield* rpc["mtalk.workstreams.snapshot"]({ ...made, name: "Briefed", adoptGoal: true });
       expect((yield* briefed).goal).toBeNull();
+      quota = true;
+      yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.flip);
+      expect(yield* service.status()).toMatchObject({
+        state: "paused",
+        unavailableUntil: expect.any(String),
+      });
+      yield* TestClock.adjust("5 minutes");
+      expect((yield* service.status()).state).toBe("ready");
+      quota = false;
       stall = true;
-      const routing = yield* service.route(routingSnapshot, "Ship it", env).pipe(Effect.forkScoped);
+      const routing = yield* service
+        .route(routingSnapshot, "Ship it", env)
+        .pipe(Effect.flip, Effect.forkScoped);
       yield* Deferred.await(routeEntered);
       yield* TestClock.adjust("15 seconds");
-      expect(yield* Fiber.join(routing)).toMatchObject({ target: "new" });
+      expect(yield* Fiber.join(routing)).toMatchObject({ stage: "routing" });
     }).pipe(Effect.scoped, Effect.provide(base)),
 );
 

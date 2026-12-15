@@ -20,6 +20,7 @@ const mock = vi.hoisted(() => ({
   data: {} as ReturnType<typeof import("./hooks").useWorkstreams>,
   move: vi.fn(),
 }));
+vi.mock("./NewThread", () => ({ NewWorkstreamThread: () => null }));
 vi.mock("./hooks", () => ({ useWorkstreams: () => mock.data }));
 vi.mock("./operations", () => ({ useWorkstreamMoves: () => mock.move }));
 vi.mock("./Chrome", () => ({ useWorkstreamNavigation: () => async () => {} }));
@@ -227,6 +228,34 @@ it("moves only checked eligible threads and explains disabled rows and the sourc
   await expect.element(page.getByText("Workstreams losing threads: Source")).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(mock.move).toHaveBeenCalledWith([thread], "Destination");
+});
+
+it("creates a workstream from a single selected settled import without touching the rest", async () => {
+  const shell = makeThreadFixture({ ...ref, id: ref.threadId, title: "Imported sign-in" });
+  const imported = {
+    ...workstreamThread(shell, [], [], [], 0, new Set(), [shell]),
+    automaticEligible: true,
+    settledAt: "2023-01-02T00:00:00Z",
+  };
+  const other = { ...imported, title: "Other", threadId: ThreadId.make("other") };
+  mock.data = {
+    threads: [imported, other],
+    shells: [shell],
+    workstreams: [],
+    machineStatuses: new Map(),
+    organizer: ref.environmentId,
+  } as unknown as typeof mock.data;
+  mock.move.mockReset().mockResolvedValue([]);
+  await using _screen = await render(
+    <OrganizeDialog creating threads={[imported, other]} close={() => {}} />,
+  );
+  await page.getByRole("searchbox", { name: "Search threads" }).fill("sign-in");
+  await expect.element(page.getByRole("checkbox")).not.toBeChecked();
+  await expect.element(page.getByText("Ungrouped · Settled")).toBeVisible();
+  await page.getByRole("checkbox").click();
+  await page.getByRole("textbox", { name: "Workstream name" }).fill("Fix sign-in");
+  await page.getByRole("button", { name: "Create workstream", exact: true }).click();
+  expect(mock.move).toHaveBeenCalledWith([imported], "Fix sign-in");
 });
 
 it("registers one Escape listener only for the active Select bar", async () => {

@@ -6,6 +6,7 @@ it("bundles current user and fork guides from the checkout", () => {
   const result = plugin.load(new URL("./bundledDocs.json", import.meta.url).pathname);
   expect(result?.moduleType).toBe("json");
   const docs = JSON.parse(result!.code) as Record<string, string>;
+  expect(docs["user-workstreams.md"]).toContain("Ask lead");
   expect(docs["fork.md"]).toContain("mTalk");
   expect(docs["user-keybindings.md"]).toContain("keybindings");
   expect(plugin.load("/other/data.json")).toBeUndefined();

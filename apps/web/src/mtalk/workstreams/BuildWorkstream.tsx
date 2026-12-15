@@ -30,7 +30,7 @@ import { dictionary } from "./dictionary";
 import { useWorkstreams } from "./hooks";
 import { snapshotMember, snapshotPrs } from "./model";
 import { useWorkstreamMoves } from "./operations";
-import { commands, useWorkstreamState, type BuildDraft } from "./state";
+import { commands, refreshWorkstreamStatus, useWorkstreamState, type BuildDraft } from "./state";
 
 const toggled = <A,>(set: ReadonlySet<A>, value: A, on: boolean) => {
   const next = new Set(set);
@@ -149,6 +149,7 @@ export function BuildWorkstream() {
     const standing = useWorkstreamState.getState().buildDraft;
     const made = result._tag === "Success" ? result.value.plan : null;
     if (!made || (!made.threads.length && !made.start.length)) {
+      refreshWorkstreamStatus();
       setPlanFailed(true);
       return;
     }

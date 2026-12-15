@@ -96,6 +96,7 @@ export interface WorkstreamClientState {
   readonly accounts: readonly string[];
   readonly organizer: EnvironmentId | null;
   readonly status: WorkstreamStatus | null;
+  readonly statusRevision: number;
   readonly machineStatuses: ReadonlyMap<EnvironmentId, WorkstreamStatus>;
   readonly organizerStatus: WorkstreamStatus | null;
   readonly goals: Record<string, string | null>;
@@ -129,6 +130,7 @@ export const INITIAL_WORKSTREAM_CLIENT_STATE: WorkstreamClientState = {
   accounts: [],
   organizer: null,
   status: null,
+  statusRevision: 0,
   machineStatuses: new Map(),
   organizerStatus: null,
   goals: dictionary<string | null>(),

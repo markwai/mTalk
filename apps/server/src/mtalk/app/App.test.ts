@@ -69,6 +69,7 @@ it.layer(appTestLayer)("Your mTalk App", (it) => {
         "defaultProjectScripts",
         "projectSettingsOverrides",
         "workflowsEnabled",
+        "workstreamModelSelection",
         "autoResumeLimitedThreads",
       ])
         expect(classify("serverSettings", path, true)).toBe("tier2");

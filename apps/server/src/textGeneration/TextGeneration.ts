@@ -210,7 +210,7 @@ export const make = Effect.gen(function* () {
       )
         return yield* new TextGenerationError({
           operation: "generateWorkstreamJson",
-          detail: "No usable cheap workstream model is available.",
+          detail: "The selected Workstreams model is unavailable.",
         });
       return yield* installationGate.execute(
         input.modelSelection.instanceId,

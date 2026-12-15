@@ -89,6 +89,7 @@ const forbiddenSettings = new Set([
   "mtalkHubRoutingLocalPolicy",
 ]);
 const confirmSettings = new Set([
+  "workstreamModelSelection",
   "agentFeedback",
   "continueThreadsAfterServerUpdate",
   "enableAgentBrowserAccess",

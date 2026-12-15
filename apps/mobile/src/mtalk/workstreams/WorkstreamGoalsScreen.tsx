@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { GoalNode, Workstream } from "@t3tools/client-runtime/mtalk/workstreams";
 import type { WorkstreamThread } from "@t3tools/contracts";
+import { OrganizerSettings } from "./OrganizerSettings";
 import { StackActions, useIsFocused, useNavigation } from "@react-navigation/native";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -457,6 +458,7 @@ export function WorkstreamGoalsScreen() {
           />
         }
       >
+        <OrganizerSettings compact />
         {connectedCount === 0 && data.environments.isReady ? (
           <View className="flex-row items-center gap-2.5 rounded-xl bg-subtle px-3.5 py-2.5">
             <SymbolView name="info.circle" size={16} tintColorClassName="accent-icon-muted" />
