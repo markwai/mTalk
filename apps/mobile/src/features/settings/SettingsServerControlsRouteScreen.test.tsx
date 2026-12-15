@@ -16,6 +16,7 @@ const { Children, mocks } = vi.hoisted(() => ({
     branchNaming: { onChange: (_patch: ServerSettingsPatch) => {} },
     updateSettings: vi.fn(),
     alert: vi.fn(),
+    deviceState: vi.fn(),
     targets: [] as ReturnType<typeof environment>[],
     readOnly: new Set<string>(),
     projectSelected: false,
@@ -68,7 +69,10 @@ vi.mock("../../state/session", () => ({
 vi.mock("../../state/device", () => ({
   deviceEnvironment: { state: () => ({}), simulatorCleanup: { permissionAtom: () => true } },
 }));
-vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
+vi.mock("../../state/query", () => ({
+  useEnvironmentQuery: () => ({ data: mocks.deviceState() ?? null }),
+  formatEnvironmentQueryError: () => "Connection lost",
+}));
 vi.mock("../../state/server", () => ({ serverEnvironment: { updateSettings: {} } }));
 vi.mock("../../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));
 vi.mock("../../state/use-atom-command", () => ({
@@ -211,6 +215,7 @@ beforeEach(() => {
   mocks.projectSelected = false;
   mocks.readOnly = new Set();
   mocks.alert.mockReset();
+  mocks.deviceState.mockReset();
   mocks.updateSettings.mockReset();
   mocks.updateSettings.mockResolvedValue(AsyncResult.success(undefined));
 });
@@ -220,6 +225,33 @@ afterEach(() => {
 });
 
 describe("SettingsServerControlsRouteScreen", () => {
+  it("reports a failed per-device action", async () => {
+    mocks.deviceState.mockReturnValue({
+      simulatorCleanup: [
+        {
+          name: "iPhone",
+          deviceId: "test",
+          bootId: "boot",
+          idleSince: 1,
+          stopAt: null,
+          keepRunning: false,
+        },
+      ],
+    });
+    mocks.updateSettings.mockResolvedValue({ _tag: "Failure" });
+    act(() => root.render(<SettingsEnvironmentMaintenanceRouteScreen />));
+    for (const [button, title] of [
+      ["iPhone", "Keep running"],
+      ["Stop idle", "Stop idle"],
+    ]) {
+      const target = [...container.querySelectorAll("button")].find(
+        (item) => item.textContent === button,
+      );
+      await act(async () => target?.click());
+      expect(mocks.alert).toHaveBeenLastCalledWith(title, "Connection lost");
+    }
+  });
+
   it("opts into simulator cleanup for a single supported Mac only", async () => {
     const mac = environment("mac", "Mac");
     mocks.targets = [mac, environment("other", "Other")];

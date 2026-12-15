@@ -442,6 +442,7 @@ describe("WebRTC device streams", () => {
   function setup(
     platform: "ios" | "android" = "android",
     stream: unknown = { transport: "webrtc" },
+    wsTicket?: string,
   ) {
     vi.useFakeTimers();
     // The iOS cases model an Android WebView on a plain-http origin: no WebCodecs.
@@ -521,6 +522,9 @@ describe("WebRTC device streams", () => {
       onMjpegFallback: vi.fn(),
       onCanvasVideo: vi.fn(),
       onInputConnected: vi.fn(),
+      onPeerOpened: vi.fn(),
+      onPeerClosed: vi.fn(),
+      retryPeerClose: vi.fn(),
     };
     const present = vi.fn(() => true);
     const client = createDeviceStreamClient(
@@ -530,8 +534,8 @@ describe("WebRTC device streams", () => {
         access: {
           httpBase: "https://test/api/device-hub",
           wsBase: "wss://test/api/device-hub",
-          credentials: true,
-          query: { hostId: "eas" },
+          credentials: !wsTicket,
+          query: { hostId: "eas", ...(wsTicket ? { wsTicket } : {}) },
         },
       },
       { present },
@@ -603,6 +607,36 @@ describe("WebRTC device streams", () => {
     expect(events.onMjpegFallback).not.toHaveBeenCalled();
     expect(image.src).toBe("");
     client.stop();
+  });
+
+  it("requests a fresh ticket to close the same iOS peer after authentication expires", async () => {
+    const { client, events, fetch } = setup("ios", { transport: "http" }, "old");
+    client.start();
+    await vi.advanceTimersByTimeAsync(0);
+    const [id] = events.onPeerOpened.mock.calls[0]!;
+    expect(id).toMatch(/^[a-f0-9-]{36}$/);
+    fetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    client.stop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(events.retryPeerClose).toHaveBeenCalledWith(id);
+    expect(events.onPeerClosed).not.toHaveBeenCalled();
+    expect(fetch.mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify({ sessionId: id }));
+  });
+
+  it("releases an iOS peer whose offer completed after the viewer closed", async () => {
+    const { client, fetch } = setup("ios", { transport: "http" });
+    const pending = Promise.withResolvers<Response>();
+    fetch.mockImplementation((url) =>
+      url.includes("/webrtc/offer") ? pending.promise : Promise.resolve(Response.json({})),
+    );
+    client.start();
+    await vi.advanceTimersByTimeAsync(0);
+    client.stop();
+    pending.resolve(Response.json({ type: "answer", sdp: "answer" }));
+    await vi.advanceTimersByTimeAsync(0);
+    const closes = fetch.mock.calls.filter(([url]) => url.includes("/webrtc/close"));
+    expect(closes).toHaveLength(2);
+    expect(closes[1]?.[1]?.body).toBe(closes[0]?.[1]?.body);
   });
 
   it("drops to MJPEG at once when serve-sim refuses the iOS WebRTC offer", async () => {

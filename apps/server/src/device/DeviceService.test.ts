@@ -161,6 +161,7 @@ const fixture = Effect.fn("fixture")(function* (
   options: {
     readonly cleanup?: Parameters<typeof DeviceService.makeWithHosts>[5];
     readonly processes?: () => string;
+    readonly hubs?: () => ReadonlyArray<string>;
     readonly processStatus?: (command: string) => number;
     readonly endsDevices?: boolean;
     readonly routesStreams?: boolean;
@@ -319,11 +320,17 @@ const fixture = Effect.fn("fixture")(function* (
           return { code: 0, stdout: "", stderr: "" };
         })
       : command === "/usr/bin/pgrep"
-        ? Effect.sync(() => ({
-            code: options.processStatus?.(command) ?? 0,
-            stdout: "123",
-            stderr: "",
-          }))
+        ? Effect.sync(() => {
+            if (args[0] === "-fl") {
+              const pattern = new RegExp(args[1]!);
+              const stdout = (options.hubs?.() ?? [])
+                .filter((line) => pattern.test(line))
+                .join("\n");
+              const code = options.processStatus?.("pgrep -fl") || (stdout ? 0 : 1);
+              return { code, stdout, stderr: "" };
+            }
+            return { code: options.processStatus?.(command) ?? 0, stdout: "123", stderr: "" };
+          })
         : command === "/usr/bin/env" && args[0] === "LC_ALL=C" && args[1] === "/bin/ps"
           ? Effect.sync(() => ({
               code: options.processStatus?.("/bin/ps") ?? 0,
@@ -513,6 +520,7 @@ describe("idle simulator cleanup", () => {
       level: null as number | null,
       busy: false,
       extraProcess: "",
+      hubs: new Array<string>(),
       parent: 1,
       unavailable: "",
       completedAt: 0,
@@ -538,6 +546,7 @@ describe("idle simulator cleanup", () => {
           : host.unavailable === command
             ? 124
             : 0,
+      hubs: () => host.hubs,
       processes: () =>
         `${host.pid} 1 Mon Dec 14 16:30:26 2026 launchd_sim /Users/test/Devices/${deviceId.toLowerCase()}/data/var/run/launchd_bootstrap.plist\n` +
         (host.busy
@@ -709,12 +718,31 @@ describe("idle simulator cleanup", () => {
         yield* f.sweep;
         expect((yield* f.service.state).sessions).toEqual([]);
         expect(f.stopped()).toBe(false);
+        const handoff = yield* setup({ threadIdle });
+        yield* handoff.configure(15);
+        handoff.host.level = 4;
+        const caller = yield* handoff.service.open(
+          { ...input, threadId: ThreadId.make("other") },
+          { agentClaim: true },
+        );
+        const [claim] = yield* handoff.service.agentClaims(caller);
+        if (!claim) throw new Error("missing owner claim");
+        const released = yield* handoff.service.releaseIdleClaim(
+          claim,
+          Effect.succeed(true),
+          caller,
+        );
+        expect(released).toBe(true);
+        yield* handoff.service.close({ threadId: caller.threadId, shutdown: false });
+        expect((yield* handoff.service.state).sessions).toEqual([]);
         for (const queueHeld of [false, true]) {
           if (queueHeld) yield* queue(true);
           yield* TestClock.adjust("1 hour");
           expect(yield* idle).toBe(false);
-          yield* f.sweep;
-          expect(f.stopped()).toBe(false);
+          for (const scenario of [f, handoff]) {
+            yield* scenario.sweep;
+            expect(scenario.stopped()).toBe(false);
+          }
         }
         const deletedAt = yield* DateTime.now;
         yield* projections.apply({
@@ -726,8 +754,10 @@ describe("idle simulator cleanup", () => {
         });
         expect(yield* projections.getThreadShell(threadId)).toBeNull();
         expect(yield* idleWith({ findThread: failRead })).toBe(false);
-        yield* f.sweep;
-        expect(f.stopped()).toBe(true);
+        for (const scenario of [f, handoff]) {
+          yield* scenario.sweep;
+          expect(scenario.stopped()).toBe(true);
+        }
       }).pipe(
         Effect.provide(
           ProjectionStore.layer.pipe(
@@ -744,7 +774,7 @@ describe("idle simulator cleanup", () => {
       Effect.gen(function* () {
         const f = yield* setup();
         yield* f.configure(15);
-        for (const unavailable of ["/usr/bin/pgrep", "/bin/ps"]) {
+        for (const unavailable of ["/usr/bin/pgrep", "/bin/ps", "pgrep -fl"]) {
           yield* f.sweep;
           expect((yield* f.row)?.idleSince).toBe(0);
           f.host.unavailable = unavailable;
@@ -782,6 +812,26 @@ describe("idle simulator cleanup", () => {
         }
         expect(f.stopped()).toBe(false);
       }),
+  );
+
+  it.effect("defers critical cleanup while an SSH hub could serve iOS viewers", () =>
+    Effect.gen(function* () {
+      const f = yield* setup();
+      yield* f.configure(15);
+      f.host.level = 4;
+      const entry = "/node_modules/expo-device-hub/dist/server/cli.mjs --port ";
+      const ssh = "/Users/test/.mtalk/device/tools/expo-device-hub@0.26.1" + entry;
+      f.host.hubs.push(
+        "410 node /Users/test/.mtalk/tools/expo-device-hub/0.26.1" + entry + "5000",
+        "411 node " + ssh + "5001 --platform android",
+        "412 node " + ssh + "5002",
+      );
+      yield* f.sweep;
+      expect(f.stopped()).toBe(false);
+      f.host.hubs.pop();
+      yield* f.sweep;
+      expect(f.stopped()).toBe(true);
+    }),
   );
 
   it.effect("bridges panel opens and reconnects at critical pressure", () =>

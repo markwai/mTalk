@@ -147,6 +147,9 @@ export function start(configuration: DeviceStreamConfiguration) {
         canvas.style.display = "";
       },
       onUnauthorized: unauthorized,
+      onPeerOpened: (sessionId) => post({ type: "peer-opened", sessionId }),
+      onPeerClosed: (sessionId) => post({ type: "peer-closed", sessionId }),
+      retryPeerClose: (sessionId) => post({ type: "peer-retry", sessionId }),
       onInputConnected: (connected) => {
         inputConnected = connected;
         inputStatus.style.display = streaming && !connected ? "block" : "none";

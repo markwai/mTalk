@@ -38,7 +38,8 @@ import { useHardwareBack } from "../../lib/backHandler";
 import { deriveBottomControlInsets } from "../../lib/reserved-regions";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { uuidv4 } from "../../lib/uuid";
-import { deviceEnvironment, useDeviceHubAccess } from "../../state/device";
+import { closeSimulatorPeer } from "@t3tools/client-runtime/device/hub-access";
+import { deviceEnvironment, renewDeviceHubAccess, useDeviceHubAccess } from "../../state/device";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -530,6 +531,15 @@ function OpenDevicePreview({
         buttonBorder: themeVariables["--color-secondary-border"],
       }}
       onUnauthorized={onUnauthorized}
+      retryPeerClose={(sessionId) => {
+        if (session.platform !== "ios" || !access.query.wsTicket) return;
+        void renewDeviceHubAccess(environmentId, session.hostId, viewer)
+          .then((fresh) => {
+            if (fresh && fresh.httpBase === access.httpBase)
+              return closeSimulatorPeer(fresh, session.deviceId, sessionId);
+          })
+          .catch(() => {});
+      }}
       onInputConnected={onInputConnected}
     />
   ) : (

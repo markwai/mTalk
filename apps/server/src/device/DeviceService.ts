@@ -1508,6 +1508,8 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
           );
           yield* ready.releaseAgentSession(name, claim.deviceId);
         }
+        // A claim can be handed off while its owner still has queued or held work.
+        yield* simulator.retainOwner(claim);
         yield* publish((current) => ({
           ...current,
           sessions: current.sessions.filter((session) => session !== claim),

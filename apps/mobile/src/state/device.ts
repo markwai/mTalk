@@ -1,11 +1,15 @@
 import { createDeviceEnvironmentAtoms } from "@t3tools/client-runtime/state/device";
-import { resolveDeviceHubAccess } from "@t3tools/client-runtime/state/deviceHubAccess";
+import {
+  resolveDeviceHubAccess,
+  type DeviceHubAccess,
+} from "@t3tools/client-runtime/state/deviceHubAccess";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { useAtomValue } from "@effect/atom-react";
 
+import { appAtomRegistry } from "./atom-registry";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironmentQuery } from "./query";
 import { environmentSession, usePreparedConnection } from "./session";
@@ -57,10 +61,22 @@ const deviceHubAccessAtom = Atom.family((environmentId: EnvironmentId) =>
   ),
 );
 
+export function renewDeviceHubAccess(environmentId: EnvironmentId, hostId: string, viewer: string) {
+  const atom = deviceHubAccessAtom(environmentId)(viewer + ":close");
+  appAtomRegistry.refresh(atom);
+  return Effect.runPromise(
+    AtomRegistry.getResult(appAtomRegistry, atom, { suspendOnWaiting: true }).pipe(
+      Effect.map((access) => ({ ...access, query: { ...access.query, hostId } })),
+      Effect.timeout("10 seconds"),
+      Effect.orElseSucceed(() => null),
+    ),
+  );
+}
+
 export function useDeviceHubAccess(environmentId: EnvironmentId, hostId: string, viewer: string) {
   const prepared = usePreparedConnection(environmentId);
   const query = useEnvironmentQuery(deviceHubAccessAtom(environmentId)(viewer));
-  const access =
+  const access: DeviceHubAccess | null =
     query.data && query.error === null && Option.isSome(prepared)
       ? { ...query.data, query: { ...query.data.query, hostId } }
       : null;

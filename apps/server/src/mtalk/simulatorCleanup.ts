@@ -103,6 +103,24 @@ export const inspectSimulator = Effect.fn("SimulatorCleanup.inspect")(function* 
       continue;
     busy = true;
   }
+  if (bootId && !busy) {
+    // SSH hubs serve another environment's viewers outside our proxy. Only a clean
+    // no-match or exclusively Android hubs can rule out an iOS viewer.
+    const hubs = yield* ready.run(
+      "/usr/bin/pgrep",
+      [
+        "-fl",
+        "/[.]mtalk/device/tools/expo-device-hub@[^/ ]+/node_modules/expo-device-hub/dist/server/cli[.]mjs( |$)",
+      ],
+      { timeoutMs: 3000 },
+    );
+    const output = hubs.stdout.trim();
+    const absent = hubs.code === 1 && !output;
+    const androidOnly =
+      hubs.code === 0 &&
+      output.split("\n").every((line) => /\s--platform[ =]android(?:\s|$)/.test(line));
+    busy = hubs.stderr.trim() !== "" || (!absent && !androidOnly);
+  }
   return { bootId, busy };
 });
 
@@ -436,6 +454,16 @@ export const makeSimulatorCleanup = Effect.fn("SimulatorCleanup.make")(function*
   return {
     boot,
     peer,
+    retainOwner: (claim: DeviceSession) =>
+      Effect.suspend(() => {
+        const id = claim.deviceId.toUpperCase();
+        if (claim.hostId !== LOCAL_DEVICE_HOST_ID || claim.platform !== "ios" || !rows.has(id))
+          return Effect.void;
+        const owners = releasedOwners.get(id) ?? new Set<ThreadId>();
+        owners.add(claim.threadId);
+        releasedOwners.set(id, owners);
+        return reset(id);
+      }),
     beforeOpen: Effect.fn("SimulatorCleanup.beforeOpen")(function* (id: string) {
       yield* reset(id);
       const pending = stopping.get(id.toUpperCase());

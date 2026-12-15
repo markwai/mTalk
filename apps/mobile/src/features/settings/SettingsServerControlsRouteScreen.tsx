@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { simulatorControls } from "@t3tools/client-runtime/state/device";
 import { deviceEnvironment } from "../../state/device";
-import { useEnvironmentQuery } from "../../state/query";
+import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
@@ -723,7 +723,11 @@ function SimulatorSettings({
 }) {
   const gt = useGT();
   const state = useEnvironmentQuery(deviceEnvironment.state({ environmentId, input: {} }));
-  const control = useAtomCommand(deviceEnvironment.simulatorCleanup);
+  const control = useAtomCommand(deviceEnvironment.simulatorCleanup, { reportFailure: false });
+  const applyControl = async (input: Parameters<typeof control>[0]["input"], title: string) => {
+    const result = await control({ environmentId, input });
+    if (result._tag === "Failure") Dialog.alert(title, formatEnvironmentQueryError(result.cause));
+  };
   const operate = useAtomValue(deviceEnvironment.simulatorCleanup.permissionAtom(environmentId));
   const minutes = settings.simulatorIdleMinutes;
   const ui = simulatorControls(mac, state.data, useMessages(), minutes);
@@ -773,7 +777,7 @@ function SimulatorSettings({
             subtitle={device.hold.action === "allow" ? ui.keep : `${ui.keep} · ${device.status}`}
             value={device.hold.action === "allow"}
             disabled={!operate}
-            onValueChange={() => void control({ environmentId, input: device.hold })}
+            onValueChange={() => void applyControl(device.hold, device.toggle)}
           />
           {device.stop ? (
             <View className="px-4 pb-3">
@@ -783,7 +787,7 @@ function SimulatorSettings({
                 fullWidth
                 disabled={!operate}
                 onPress={() => {
-                  if (device.stop) void control({ environmentId, input: device.stop });
+                  if (device.stop) void applyControl(device.stop, ui.stop);
                 }}
               />
             </View>

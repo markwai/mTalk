@@ -27,7 +27,7 @@ The iOS boot route in expo-device-hub 0.26.1 runs `xcrun simctl boot <udid>` wit
 
 ## When a simulator stays on
 
-**Stop idle** works even with automatic cleanup off. Both paths check the same activity, ownership and hold rules. mTalk gives viewers five seconds to reconnect. When a WebRTC session has no matching close, mTalk protects that boot. An open Simulator app or test process that cannot be attributed to another device also prevents shutdown.
+**Stop idle** works even with automatic cleanup off. Both paths check the same activity, ownership and hold rules. mTalk gives viewers five seconds to reconnect. When a WebRTC session has no matching close, mTalk protects that boot. An open Simulator app or test process that cannot be attributed to another device also prevents shutdown. While the Mac runs an iOS-capable mTalk SSH device hub, cleanup pauses because that hub can serve viewers outside the local proxy.
 
 ## Restart behavior
 

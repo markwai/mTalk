@@ -918,7 +918,17 @@ function SimulatorSettings({ environmentId, mac }: { environmentId: EnvironmentI
   const { state } = useDeviceState(environmentId);
   const { simulatorIdleMinutes: minutes, simulatorMemoryPressure } = useScopedSettings();
   const write = useUpdateScopedSettings();
-  const control = useAtomCommand(deviceEnvironment.simulatorCleanup);
+  const control = useAtomCommand(deviceEnvironment.simulatorCleanup, { reportFailure: false });
+  const applyControl = async (input: Parameters<typeof control>[0]["input"], title: string) => {
+    const result = await control({ environmentId, input });
+    if (result._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title,
+        description: formatEnvironmentQueryError(result.cause),
+      });
+    }
+  };
   const operate = useAtomValue(deviceEnvironment.simulatorCleanup.permissionAtom(environmentId));
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope) && operate;
   const ui = simulatorControls(mac, state, useMessages(), minutes);
@@ -1000,7 +1010,7 @@ function SimulatorSettings({ environmentId, mac }: { environmentId: EnvironmentI
                   variant="outline"
                   disabled={!operate}
                   onClick={() => {
-                    if (device.stop) void control({ environmentId, input: device.stop });
+                    if (device.stop) void applyControl(device.stop, ui.stop);
                   }}
                 >
                   {ui.stop}
@@ -1010,7 +1020,7 @@ function SimulatorSettings({ environmentId, mac }: { environmentId: EnvironmentI
                 size="sm"
                 variant="outline"
                 disabled={!operate}
-                onClick={() => void control({ environmentId, input: device.hold })}
+                onClick={() => void applyControl(device.hold, device.toggle)}
               >
                 {device.toggle}
               </Button>
