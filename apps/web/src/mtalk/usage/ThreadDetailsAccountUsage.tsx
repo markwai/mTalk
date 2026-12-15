@@ -3,6 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import {
   collectUsageAccountRows,
+  usageCardGroups,
   usageRowDisplayWindow,
   usageRowLimits,
   usageRowMessage,
@@ -16,19 +17,23 @@ import { isPastReset } from "@t3tools/shared/usageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, ChevronRightIcon, TimerResetIcon } from "lucide-react";
+import { RefreshCwIcon, ChevronDownIcon, ChevronRightIcon, TimerResetIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import type { CSSProperties, ReactNode } from "react";
 
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../components/ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
+import { useState } from "react";
+import { Button } from "../../components/ui/button";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { environmentPresentations } from "../../state/presentation";
 import { formatDayAwareTimestamp } from "../../timestampFormat";
-import { PROVIDER_NAMES } from "./AccountRows";
+import { usageProviderName } from "./AccountRows";
 import {
   compactCountdown,
   decidingWindow,
@@ -39,7 +44,6 @@ import {
   type WindowGroup,
 } from "@t3tools/client-runtime/mtalk/usage/compactWindows";
 
-const DRIVERS = ["claudeAgent", "codex", "antigravity"] as const;
 const COLLAPSED_KEY = "mtalk:thread-details-usage-collapsed";
 const Collapsed = Schema.Array(Schema.String);
 /** Name, one cell per column (`--cols`), then the reset; the section header shares it to align. */
@@ -57,7 +61,7 @@ interface Account {
 }
 
 export interface AccountUsageSectionData {
-  readonly driver: (typeof DRIVERS)[number];
+  readonly driver: string;
   readonly accounts: readonly Account[];
 }
 
@@ -72,31 +76,28 @@ export function useThreadDetailsAccountUsage(): {
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const formatTime = (iso: string) =>
     formatDayAwareTimestamp(iso, timestampFormat, now, undefined, m);
-  const { order } = useAtomValue(usageAccountOrderAtom);
-  const rows = collectUsageAccountRows(
-    selectUsageHost(presentations).presentations,
-    order,
-    now,
-  ).filter((row) => usageRowStatus(row) !== "off");
-  const sections = DRIVERS.flatMap((driver) => {
-    const accounts = rows
-      .filter((row) => row.driver === driver)
-      .map((row): Account => {
-        const limits = usageRowLimits(row, now);
-        const windows = limits.windows;
-        const quotas = windows.filter((window) => !isSpendWindow(window));
-        const groups = labelWindows(quotas);
-        return {
-          row,
-          email: driver === "antigravity" ? undefined : (row.state?.email ?? row.account?.email),
-          quotas,
-          spend: windows.filter(isSpendWindow),
-          groups,
-          staleNote: usageRowStaleNote(row, limits.checkedAt, presentations, now, formatTime, m),
-          resetNote: usageRowResetNote(limits, now, formatTime, m),
-        };
-      });
-    return accounts.length > 0 ? [{ driver, accounts }] : [];
+  const { order, card } = useAtomValue(usageAccountOrderAtom);
+  const rows = card.showAccounts
+    ? collectUsageAccountRows(selectUsageHost(presentations).presentations, order, now, true)
+    : [];
+  const sections = usageCardGroups(rows, card).map(({ driver, accounts: items }) => {
+    const accounts = items.map((row): Account => {
+      const limits = usageRowLimits(row, now);
+      const windows = limits.windows;
+      const ordinary = windows.filter((window) => !isSpendWindow(window));
+      const quotas = ordinary.length ? ordinary : windows;
+      const groups = labelWindows(quotas);
+      return {
+        row,
+        email: driver === "antigravity" ? undefined : (row.state?.email ?? row.account?.email),
+        quotas,
+        spend: ordinary.length ? windows.filter(isSpendWindow) : [],
+        groups,
+        staleNote: usageRowStaleNote(row, limits.checkedAt, presentations, now, formatTime, m),
+        resetNote: usageRowResetNote(limits, now, formatTime, m),
+      };
+    });
+    return { driver, accounts };
   });
   return { sections, now };
 }
@@ -122,10 +123,11 @@ export function ThreadDetailsAccountUsageSections({
 
   return (
     <div data-thread-details-account-usage>
+      <RefreshUsage />
       {sections.map(({ driver, accounts }) => (
         <ProviderSection
           key={driver}
-          name={PROVIDER_NAMES[driver]}
+          name={usageProviderName(driver)}
           accounts={accounts}
           now={now}
           open={!collapsed.includes(driver)}
@@ -140,6 +142,41 @@ export function ThreadDetailsAccountUsageSections({
   );
 }
 
+function RefreshUsage() {
+  const gt = useGT();
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const refresh = useAtomCommand(serverEnvironment.refreshProviders, { reportFailure: false });
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    const results = await Promise.all(
+      [...presentations].flatMap(([environmentId, p]) =>
+        p.entry.enabled && p.connection.phase === "connected"
+          ? [refresh({ environmentId, input: { limitsOnly: true, fresh: true } })]
+          : [],
+      ),
+    );
+    setBusy(false);
+    setFailed(!results.length || results.some((result) => result._tag !== "Success"));
+  };
+  return (
+    <div className="flex items-center justify-between px-1 text-2xs text-muted-foreground">
+      <Link to="/usage">{gt`Usage limits`}</Link>
+      {failed ? <span role="alert">{gt`Refresh failed`}</span> : null}
+      <Button
+        size="micro"
+        variant="ghost"
+        disabled={busy}
+        aria-label={gt`Refresh limits`}
+        onClick={() => void run()}
+      >
+        <RefreshCwIcon className="size-3" aria-hidden />
+        {busy ? gt`Refreshing…` : null}
+      </Button>
+    </div>
+  );
+}
 const TONE_FILL = { ok: "bg-success/30", warn: "bg-warning/45", out: "bg-error/55" } as const;
 const TONE_DOT = { ok: "bg-success", warn: "bg-warning", out: "bg-error" } as const;
 

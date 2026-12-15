@@ -931,7 +931,7 @@ export function UsageAccountRows({
           })}
         </View>
       ) : null}
-      {!hasUsageHost && sortMode === "custom" ? (
+      {!hasUsageHost && !canEdit && sortMode === "custom" ? (
         <Text className="text-xs text-foreground-muted">{gt`Choose a usage host in Settings to save an account order.`}</Text>
       ) : null}
     </View>

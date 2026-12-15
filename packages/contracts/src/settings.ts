@@ -3,6 +3,7 @@ import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } 
 import {
   AuthOrchestrationOperateScope,
   AuthAccessWriteScope,
+  AuthFilesystemReadScope,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
   type AuthEnvironmentScope,
@@ -1015,6 +1016,9 @@ export const AntigravitySettings = makeProviderSettingsSchema(
 export type AntigravitySettings = typeof AntigravitySettings.Type;
 
 export const UsageLimitSourceConfig = Schema.Struct({
+  managementKeyFile: Schema.optionalKey(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(4096), Schema.isPattern(/^\/[^\0\r\n]+$/)),
+  ),
   kind: Schema.Literals(["cliproxy", "http"]),
   label: Schema.optional(TrimmedNonEmptyString),
   url: TrimmedNonEmptyString,
@@ -1483,6 +1487,26 @@ export const UsageAccountOrderEntry = Schema.Struct({
   ),
 });
 export type UsageAccountOrderEntry = typeof UsageAccountOrderEntry.Type;
+const displayIds = Schema.Array(TrimmedNonEmptyString);
+export const UsageCardSettings = Schema.Struct({
+  showAccounts: Schema.Boolean,
+  showMachines: Schema.Boolean,
+  hiddenMachines: displayIds,
+  hiddenProviders: displayIds,
+  pinnedProviders: displayIds,
+  hiddenAccounts: displayIds,
+  pinnedAccounts: displayIds,
+});
+export type UsageCardSettings = typeof UsageCardSettings.Type;
+export const DEFAULT_USAGE_CARD: UsageCardSettings = {
+  showAccounts: true,
+  showMachines: true,
+  hiddenMachines: [],
+  hiddenProviders: [],
+  pinnedProviders: [],
+  hiddenAccounts: [],
+  pinnedAccounts: [],
+};
 export const UsageAccountOrder = Schema.Array(UsageAccountOrderEntry);
 export type UsageAccountOrder = typeof UsageAccountOrder.Type;
 
@@ -1764,6 +1788,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
 
+  usageCard: UsageCardSettings.pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_USAGE_CARD))),
   usageAccountOrder: UsageAccountOrder.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 
   usageModelAliases: Schema.Record(TrimmedNonEmptyString, TrimmedNonEmptyString).pipe(
@@ -2414,6 +2439,7 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(UsageModelPriceOverride)),
   ),
 
+  usageCard: Schema.optionalKey(UsageCardSettings),
   usageAccountOrder: Schema.optionalKey(UsageAccountOrder),
 
   usageModelAliases: Schema.optionalKey(
@@ -2477,6 +2503,10 @@ export function requiredScopesForServerSettingsPatch(
       changesSettings = true;
     }
   }
+  const readsFile = Object.values(patch.usageLimitSources ?? {}).some(
+    (source) => source?.managementKeyFile !== undefined,
+  );
+  if (readsFile) changesSettings = true;
   // A reference can name any secret the store holds; choosing where one goes is provider authority.
   if (containsSecretReference(patch)) changesProviders = true;
   // Removing a secret provider also clears the settings fields that read from it.
@@ -2495,6 +2525,7 @@ export function requiredScopesForServerSettingsPatch(
     ...(changesSettings || (!changesProviders && !changesAccess) ? [AuthSettingsWriteScope] : []),
     ...(changesProviders ? [AuthProvidersManageScope] : []),
     ...(changesAccess ? [AuthAccessWriteScope] : []),
+    ...(readsFile ? [AuthFilesystemReadScope] : []),
     // Saving a script is choosing a command for the host to run, wherever the patch carries it.
     ...(carriesProjectScripts(patch) ? [AuthOrchestrationOperateScope] : []),
   ];

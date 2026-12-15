@@ -10,6 +10,7 @@ import {
   SecretRef,
   ThreadId,
   TurnItemId,
+  UsageLimitSourceId,
 } from "@t3tools/contracts";
 import { defineSecretProviderDriver } from "@t3tools/secret-provider-core/server/driver";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
@@ -28,6 +29,14 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SecretRequests from "./SecretRequests.ts";
+import { persistentAppTestLayer } from "../mtalk/app/App.testkit.ts";
+import { AppJournal } from "../mtalk/app/AppJournal.ts";
+import { MtalkConfigService } from "../mtalk/app/MtalkConfigService.ts";
+import { ServerSettingsService, redactServerSettingsForClient } from "../serverSettings.ts";
+import { HttpClient, HttpClientResponse } from "effect/http";
+import * as UsageLimitSources from "../usage/UsageLimitSources.ts";
+import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
+import { ServerConfig } from "../config.ts";
 
 const threadId = ThreadId.make("thread-orchestrator");
 const turnItemId = TurnItemId.make("turn-item:secret-request:1");
@@ -177,7 +186,9 @@ const withService = <A, E>(
     return yield* Effect.gen(function* () {
       const service = yield* SecretRequests.SecretRequests;
       return yield* body({ service, stored, dispatched });
-    }).pipe(Effect.provide(SecretRequests.layer.pipe(Layer.provide(layerDependencies))));
+    }).pipe(
+      Effect.provide(Layer.fresh(SecretRequests.layer.pipe(Layer.provide(layerDependencies)))),
+    );
   });
 
 const singleFile = (saved: { readonly file: string } | { readonly files: unknown }) =>
@@ -275,6 +286,161 @@ it.effect("a ref only works in the project it was entered for", () =>
       assert.equal(yield* service.consume({ ref, projectId }), "ghp_secret");
     }),
   ),
+);
+
+it.effect(
+  "usage credentials need an approved destination, rotate once and undo without disclosing either key",
+  () =>
+    withService(({ service }) =>
+      Effect.gen(function* () {
+        const config = yield* MtalkConfigService;
+        const settings = yield* ServerSettingsService;
+        const id = UsageLimitSourceId.make("test-hub");
+        const auth: string[] = [];
+        const sources = yield* UsageLimitSources.make.pipe(
+          Effect.provide([
+            fakeVault().layer,
+            Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+              shouldRunScopeWork: () => Effect.succeed(false),
+            }),
+            Layer.succeed(
+              HttpClient.HttpClient,
+              HttpClient.make((request, url) =>
+                Effect.sync(() => {
+                  assert.equal(url.host, "hub.test:8317");
+                  auth.push(request.headers.authorization ?? "");
+                  return HttpClientResponse.fromWeb(request, Response.json({ files: [] }));
+                }),
+              ),
+            ),
+          ]),
+        );
+        const path = "usageLimitSources." + id;
+        const scope = "serverSettings" as const;
+        const actor = {
+          actor: threadId,
+          projectId,
+          live: true,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          requests: service,
+        };
+        const owner = { ...actor, human: true };
+        const source = { kind: "cliproxy", label: "Work", url: "https://hub.test:8317" };
+        const current = settings.getSettings.pipe(Effect.map((s) => s.usageLimitSources[id]));
+        const journal = new AppJournal(
+          (yield* Path.Path).join((yield* ServerConfig).stateDir, "mtalk-app.sqlite"),
+        );
+        const checkSafe = (value: unknown) => {
+          const text = JSON.stringify(value);
+          for (const token of ["fixture-first-key", "fixture-next-key", "secret-ref:"])
+            assert.notInclude(text, token);
+        };
+        try {
+          yield* service.answer({
+            threadId,
+            turnItemId,
+            answer: { type: "save", secret: "fixture-first-key" },
+          });
+          const ref = Option.getOrThrow(yield* service.savedRef({ threadId, turnItemId }));
+          const create = { scope, path, value: { ...source, managementKey: { secretRef: ref } } };
+          for (const bad of [
+            { linked: true },
+            { interactionMode: "plan" },
+            { runtimeMode: "auto" },
+            { projectId: ProjectId.make("elsewhere") },
+          ])
+            yield* config.update(create, { ...actor, ...bad }).pipe(Effect.flip);
+          yield* config
+            .update({ ...create, value: { ...source, managementKey: "fixture-first-key" } }, actor)
+            .pipe(Effect.flip);
+          yield* config
+            .update({ ...create, value: { ...create.value, url: "http://remote.test" } }, actor)
+            .pipe(Effect.flip);
+          const valid = yield* config.update({ ...create, validateOnly: true }, actor);
+          assert.equal(valid.status, "valid");
+          checkSafe(valid);
+          assert.deepEqual(journal.pending(), []);
+          const preview = yield* config.update(create, actor);
+          if (preview.status !== "pending") throw new Error("Expected pending");
+          checkSafe([preview, journal.pending()]);
+          assert.include(JSON.stringify(preview), source.url);
+          yield* config.confirm(preview.pending, actor).pipe(Effect.flip);
+          yield* config.confirm(preview.pending, { ...owner, actor: "wrong" }).pipe(Effect.flip);
+          yield* service.check({ ref, projectId });
+          assert.isUndefined(yield* current);
+          const created = yield* config.confirm(preview.pending, owner);
+          if (created.status !== "applied") throw new Error("Expected applied");
+          assert.equal((yield* current)?.managementKey, "fixture-first-key");
+          yield* sources.testSource(id);
+          assert.equal(auth.at(-1), "Bearer fixture-first-key");
+          yield* service.check({ ref, projectId }).pipe(Effect.flip);
+          yield* config.update(create, actor).pipe(Effect.flip);
+          const update = (field: string, value: unknown, requests = service) =>
+            Effect.gen(function* () {
+              const p = yield* config.update(
+                { scope, path: path + "." + field, value },
+                { ...actor, requests },
+              );
+              if (p.status !== "pending") throw new Error("Expected pending");
+              const result = yield* config.confirm(p.pending, { ...owner, requests });
+              if (result.status !== "applied") throw new Error("Expected applied");
+              checkSafe([p, result]);
+              return result.change.changeId;
+            });
+          const rotation = yield* withService(({ service: next }) =>
+            Effect.gen(function* () {
+              yield* next.answer({
+                threadId,
+                turnItemId,
+                answer: { type: "save", secret: "fixture-next-key" },
+              });
+              return yield* update(
+                "managementKey",
+                { secretRef: Option.getOrThrow(yield* next.savedRef({ threadId, turnItemId })) },
+                next,
+              );
+            }),
+          );
+          assert.equal((yield* current)?.managementKey, "fixture-next-key");
+          yield* sources.testSource(id);
+          assert.equal(auth.at(-1), "Bearer fixture-next-key");
+          const stale = yield* config.update(
+            { scope, path: path + ".label", value: "Old preview" },
+            actor,
+          );
+          if (stale.status !== "pending") throw new Error("Expected pending");
+          yield* update("enabled", false);
+          assert.isFalse((yield* current)?.enabled);
+          yield* config.confirm(stale.pending, owner).pipe(Effect.flip);
+          yield* config.revert(rotation, owner).pipe(Effect.flip);
+          yield* update("enabled", true);
+          yield* config.revert(rotation, actor).pipe(Effect.flip);
+          yield* config.revert(rotation, owner);
+          assert.equal((yield* current)?.managementKey, "fixture-first-key");
+          yield* sources.testSource(id);
+          assert.equal(auth.at(-1), "Bearer fixture-first-key");
+          checkSafe([
+            redactServerSettingsForClient(yield* settings.getSettings, {
+              secretReferences: true,
+              httpUsageLimitSources: true,
+            }),
+            yield* (yield* FileSystem.FileSystem).readFileString(
+              (yield* ServerConfig).settingsPath,
+            ),
+            created,
+            yield* config.read({ scope }),
+            yield* config.changes(),
+            journal.changes(),
+            journal.intents(),
+          ]);
+          yield* config.revert(created.change.changeId, owner);
+          assert.isUndefined(yield* current);
+        } finally {
+          journal.close();
+        }
+      }).pipe(Effect.scoped, Effect.provide(persistentAppTestLayer)),
+    ),
 );
 
 it.effect("declining stores nothing, and a request is answered once", () =>

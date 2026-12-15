@@ -95,10 +95,18 @@ it("reads and writes the chosen host, requiring connectivity, capability and set
     );
     expect(registry.get(order)).toMatchObject({
       environmentId: fallback,
-      canEdit: false,
+      canEdit: true,
       hasUsageHost: false,
       order: [{ value: fallback }],
     });
+    registry.set(
+      presentations,
+      new Map([
+        [fallback, mac(true, "connected", true, false)],
+        [host, mac(true, "connected", true, false)],
+      ]),
+    );
+    expect(registry.get(order).canEdit).toBe(false);
     registry.set(presentations, new Map([[disabled, mac(false, "connected", true, false)]]));
     expect(registry.get(order)).toMatchObject({ environmentId: null, canEdit: false, order: [] });
   } finally {

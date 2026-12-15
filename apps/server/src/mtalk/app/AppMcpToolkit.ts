@@ -1,4 +1,5 @@
 import {
+  type MtalkConfigDiff,
   MtalkConfigReadInput,
   MtalkConfigReadResult,
   MtalkConfigSchemaInput,
@@ -11,12 +12,14 @@ import {
   MtalkDocsSearchResult,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
+import { isUsageChange } from "./usageConfig.ts";
 import { configJson } from "./json.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
+import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as Invocation from "../../mcp/McpInvocationContext.ts";
 import * as ThreadManagement from "../../orchestration-v2/ThreadManagementService.ts";
 import { assertLiveCaller, loadCaller } from "../../mcp/threadAccess.ts";
@@ -24,7 +27,11 @@ import { callerLinkOrigin } from "../../mcp/linkOrigin.ts";
 import * as ClientInput from "../../mcp/McpClientInput.ts";
 import { MtalkConfigService, type ConfigCaller } from "./MtalkConfigService.ts";
 
-const dependencies = [Invocation.McpInvocationContext, ThreadManagement.ThreadManagementService];
+const dependencies = [
+  Invocation.McpInvocationContext,
+  ThreadManagement.ThreadManagementService,
+  SecretRequests.SecretRequests,
+];
 const shared = { failure: OrchestratorMcpFailure, failureMode: "return" as const, dependencies };
 const readTool = Tool.make("mtalk_config_read", {
   ...shared,
@@ -88,21 +95,46 @@ const caller = Effect.gen(function* () {
   const loaded = yield* loadCaller();
   yield* assertLiveCaller(loaded);
   const linked = callerLinkOrigin(loaded) !== undefined || loaded.scope.client?.linked === true;
+  const unrestricted =
+    loaded.scope.runtimeModeCeiling === undefined ||
+    loaded.scope.runtimeModeCeiling === "full-access";
   return {
     actor: loaded.scope.thread?.threadId ?? "outside-client",
     live: loaded.caller !== undefined,
+    ...(loaded.caller && unrestricted
+      ? { projectId: loaded.caller.projectId, requests: yield* SecretRequests.SecretRequests }
+      : {}),
     runtimeMode:
       loaded.scope.runtimeModeCeiling === "approval-required"
         ? "approval-required"
         : loaded.limits.runtimeMode,
     interactionMode: loaded.limits.interactionMode,
+    canReadFiles:
+      unrestricted &&
+      loaded.limits.runtimeMode === "full-access" &&
+      loaded.limits.interactionMode === "default",
     linked,
   } satisfies ConfigCaller;
 });
 const approval = Effect.fn("MtalkConfigService.approveMcp")(function* (
   state: string,
-  diff: unknown,
+  diff: MtalkConfigDiff,
 ) {
+  // Only an adapter that records the owner's answer can approve a credential destination.
+  if (isUsageChange(diff)) {
+    const sessions = Option.getOrUndefined(
+      yield* Effect.serviceOption(ClientInput.McpClientInput),
+    )?.sessions;
+    const { thread } = yield* Invocation.McpInvocationContext;
+    if (
+      !thread ||
+      !sessions ||
+      !(yield* sessions.areApprovalRequestsShown(thread.providerInstanceId))
+    )
+      return yield* failure({
+        message: "Approve or undo usage sources in Settings → Recent changes on this Mac.",
+      });
+  }
   const result = yield* ClientInput.askApproval({
     key: "mtalk-config",
     state,

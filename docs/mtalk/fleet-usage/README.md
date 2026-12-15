@@ -12,9 +12,8 @@ from, without editing a config file.
 **Out of scope:** assigning other one-Mac jobs (digest, review queue, check-ins) from the app. That
 is the later "fleet manager" step (README goal 4); this workstream builds the first job only.
 
-Today the same view lives in a separate web app outside mTalk. mTalk can already read a CLIProxy
-hub, but only after someone types a URL and pastes a key in web Settings; it drops most of what the
-hub reports; mobile cannot add a hub; and nothing names one Mac as the owner of the reading.
+Thread cards summarize reported limits and connected machines. The owner can change their
+visibility without changing sign-in, provider access, gathering, or the order a hub routes work.
 
 ## Upstream Prior Art
 
@@ -33,6 +32,125 @@ usage-polling and fleet PRs/issues and recent Discussions. No fleet-usage gather
   into one row), #27901, #44368, #45669, #36317. We adopt these when they merge and do not rebuild them.
 - Antigravity limits: #43788 reads `agy -p /usage` a different way; #46232, #48595 open.
 - New places that will show limits: #45119 (sidebar preview), #45914 (Codex limits in Providers).
+
+### Beta controls
+
+Rechecked the public upstream main at `a7a0fe346b` and searched open and closed PRs, issues
+and discussions on 2026-12-14. [#55118](https://github.com/pingdotgg/t3code/pull/55118)
+covers collapsing the usage card. [#56197](https://github.com/pingdotgg/t3code/pull/56197)
+covers ordering providers. [#39038](https://github.com/pingdotgg/t3code/discussions/39038)
+asks for hiding rows and [#40772](https://github.com/pingdotgg/t3code/discussions/40772)
+discusses provider probing. [#51882](https://github.com/pingdotgg/t3code/issues/51882) and
+[#45872](https://github.com/pingdotgg/t3code/pull/45872) cover stale usage and mobile refresh
+failures. [#49510](https://github.com/pingdotgg/t3code/issues/49510) concerns CLIProxy on
+another machine. Keep the existing merged identities, manual refresh and device permissions.
+Treat visibility as a display preference separate from permission to read data.
+
+In **Usage → Limits → Thread cards**, choose Machines and Usage limits independently.
+Hide individual Macs or accounts, pin accounts within a provider and pin providers above
+others. Turn a switch back on to restore the row. The full Limits page stays available.
+Refresh from a populated thread card or from Limits. Sign in on the selected Mac if readings
+are missing. Some providers show limits only on their own site. HTTP quotas are display-only.
+
+Open **Usage → Limits → Usage sources** on web or desktop, or **Settings → Providers →
+Usage sources** on mobile. Check the Mac name. **Find hubs** checks loopback ports 8318 and 8317. **Look** checks just the supplied port. Detection verifies the hub challenge and listener
+owner before testing standard key files, and requires a separate Add. To choose a different key
+or address, add a hub or HTTP source manually. Use a unique URL without userinfo, query or
+fragment. Credentials require HTTPS or loopback. Choose a label, save, then **Test**. Testing
+a disabled source reads it once without publishing data or enabling it. Disable keeps the
+configuration, Enable resumes polling, and Remove deletes the entry. Removing a file-backed
+entry leaves the external file alone.
+
+### Typed settings for scripts and agents
+
+Use the running Mac's generated schema and config tools. The Mac needs no GitHub login for
+local preferences. For example, hide the account section and keep Machines visible using
+the CLI. Save the returned change id for `mtalk settings revert <change-id>`.
+
+```sh
+mtalk settings schema serverSettings.usageCard
+mtalk settings get serverSettings.usageCard
+mtalk settings set serverSettings.usageCard.showAccounts false
+mtalk settings validate
+mtalk settings changes
+```
+
+The same `serverSettings` paths work with `mtalk_config_read`, `mtalk_config_schema` and
+`mtalk_config_update`. Use `validateOnly: true` to preview without applying or staging.
+`UsageCardSettings` stores `showAccounts`, `showMachines` and arrays of stable IDs in
+`hiddenMachines`, `hiddenProviders`, `pinnedProviders`, `hiddenAccounts` and `pinnedAccounts`.
+Read the saved IDs after a UI edit. The settings RPC replaces the complete card object.
+
+Edit one `usageLimitSources.<id>` per request. Use simple unique IDs such as `office`.
+`MtalkUsageSourceUpdate` describes the config tool input. For example, stage an anonymous
+HTTP endpoint from a script and review the pending change in the app.
+
+```sh
+mtalk settings schema serverSettings.usageLimitSources
+mtalk settings set serverSettings.usageLimitSources.office '{"kind":"http","label":"Office","url":"http://127.0.0.1:8123/quota.json","enabled":true}'
+```
+
+An HTTP endpoint can return this small version 1 response.
+
+```json
+{
+  "version": 1,
+  "accounts": [
+    {
+      "id": "demo",
+      "label": "Demo",
+      "windows": [{ "id": "month", "kind": "monthly", "label": "Monthly", "usedPercent": 35 }]
+    }
+  ]
+}
+```
+
+For a private hub or HTTP token, ask in a live local full-access thread in default interaction
+mode. Use `request_secret` once with ordinary reference delivery. The owner enters the value in
+the private card. Pass the returned handle directly as `secretRef`. Never paste a value into a
+message, URL, script argument or settings file. The following is the typed call shape using the
+handle from the card.
+
+```ts
+const input = {
+  action: "update",
+  scope: "serverSettings",
+  path: "usageLimitSources.work",
+  value: {
+    kind: "cliproxy",
+    label: "Work",
+    url: "http://127.0.0.1:8318",
+    enabled: true,
+    managementKey: { secretRef },
+  } satisfies MtalkUsageSourceUpdate,
+} as const;
+await mtalk_config_update({ ...input, validateOnly: true });
+const result = await mtalk_config_update(input);
+```
+
+The dry run checks the reference in the original project. The second call stages a redacted
+preview for 15 minutes. Review the exact address and source on the intended Mac. Use
+`action: "confirm"` with the returned `pendingId` only through the recorded in-app approval
+prompt, or approve in **Recent changes**. The CLI cannot approve. Declining leaves settings
+unchanged. Expired or used references need a new card. A change to the source invalidates
+the old preview. Test a saved entry from the UI or the guarded `mtalk.usage.test` RPC with
+`{ sourceId: "work" }`. This reports the number of accounts or an error.
+
+To rotate, send a fresh `{ secretRef }` to `usageLimitSources.work.managementKey`.
+Use the `.enabled` boolean to disable and re-enable, or `.label` to rename.
+Use Recent changes or `mtalk_config_changes` with `action: "revert"` and the change id to
+request owner-approved undo for up to 30 days. Undo checks the entire current entry.
+Stored credentials and one-use handles are encrypted in local history with a key from the
+host secret store. Reads return markers only. Remove the source in the app.
+
+Alternatively choose `managementKeyFile` instead of `managementKey`, with an absolute path on
+the selected Mac. The file must be a regular file owned by the server user, mode `0600`, at
+most 8 KiB, with one printable ASCII token and no spaces. The final path cannot be a symlink.
+File selection needs filesystem read, provider management and settings write permissions.
+The settings CLI has no file grant. Use the authorized app or local full-access thread.
+Each request reopens and checks the file, so rotation takes effect on refresh. An invalid file
+blocks the request, including an otherwise anonymous HTTP request. Undo restores a path,
+never earlier file contents. Source settings, file paths and credentials stay out of fleet sync.
 
 ## Mobile Usage
 
@@ -64,8 +182,9 @@ then the soonest future quota reset, hub priority descending, name and stable ac
 changes the hub's routing priority.
 
 The list lives in the selected usage host's `settings.json`, through the existing settings RPC and
-config tools. Reading fallback still uses that host's preference. With no usage host selected, clients
-may read from the first enabled environment by stable ID, but editing is unavailable until a host is chosen.
+config tools. Reading fallback still uses that host's preference. With no usage host selected, one enabled Mac
+saves its order locally. With several enabled Macs, choose a host to save order. Card preferences
+use the first enabled Mac by stable ID until a host is selected. The editor names that Mac.
 Offline hosts keep their last known preference and cannot be edited until reconnected.
 
 Entries are `{ provider, match, value }`: phase 1 writes `match: "exact"` and the existing merged row
@@ -116,8 +235,8 @@ Reuse the existing Usage page, reader, merge and settings; add to them.
    to the account row on web, desktop and mobile. It travels as a separate optional list beside the
    existing account readings, so everything that consumes today's readings (composer panel,
    `/usage-limits`, reset times, pooled bars, widget, older apps) behaves exactly as before.
-2. **Detect and add.** Each Mac looks for local hubs and offers them. The same screen exists on
-   mobile and acts on a chosen Mac.
+2. **Detect and add.** Find hubs looks on the chosen Mac. The same screen exists on
+   mobile and acts on a chosen Mac after an explicit scan.
 3. **Gemini from the Mac's own `agy` sign-in.** An opt-in switch per Mac.
 4. **Usage host.** A fleet-wide choice in its own file in the config repo, which older Macs never
    touch. Mac servers sync it and push it to their connected apps. This Mac is the preferred gatherer,
@@ -149,26 +268,26 @@ Reuse the existing Usage page, reader, merge and settings; add to them.
 
 ### Outcome B: sources are found, or pointed at, from any device (PR 1)
 
-| #      | Action / case                                          | What happens                                                                                                                                                                              | When       | Who             | Type        | Why                                                                                        |
-| ------ | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- | ----------- | ------------------------------------------------------------------------------------------ |
-| B1     | Open usage sources for a Mac that has hubs running     | Hubs found on that Mac are listed with Add; ones already added say Added                                                                                                                  | this build | user asked      | consequence | "It should detect"                                                                         |
-| **D1** | Detected hub                                           | **Pick: one click to add.** Alternative: add silently on first detection                                                                                                                  | this build | agent chose     | decision    | Adding stores a key and starts polling                                                     |
-| B2     | Hub on another port of the same Mac                    | "Look on another port": the Mac checks that port and reads the key from the hub's own standard key locations                                                                              | this build | user asked      | consequence | "Point it to detect"                                                                       |
-| B3     | Hub somewhere else, or key not in a standard location  | Address plus a pasted key, as today                                                                                                                                                       | no change  | already existed | consequence |                                                                                            |
-| B4     | Give an arbitrary key-file path                        | Not offered                                                                                                                                                                               | never      | agent chose     | consequence | A paired device could make a Mac read any file and send it to an address that device chose |
-| B5     | Wrong key, hub stopped, or hub has no accounts         | Source shows the error it shows today                                                                                                                                                     | no change  | already existed | consequence |                                                                                            |
-| B6     | Same screen on iPhone, iPad, Android                   | Pick a Mac, see its detected hubs, add or remove                                                                                                                                          | this build | user asked      | consequence | Mobile has no hub screen today                                                             |
-| B7     | Device without permission to manage providers          | Web: read-only. Mobile: the "Limited permissions" notice it shows for provider settings today                                                                                             | this build | already existed | consequence | Existing permission rule                                                                   |
-| B8     | Remove a source                                        | Works as today on web; added on mobile. Re-adding is one click                                                                                                                            | this build | already existed | consequence | Every way in needs a way out                                                               |
-| B9     | Turn a source off without removing it                  | Not offered, as today                                                                                                                                                                     | no change  | already existed | consequence | Web has Remove only; re-add is cheap                                                       |
-| B9a    | Newer app managing a Mac on an older mTalk             | No detection list; address plus pasted key still works                                                                                                                                    | no change  | already existed | consequence | Detection is a new server call                                                             |
-| B9b    | Mac has no hubs running                                | "No hubs found on this Mac", with the manual options                                                                                                                                      | this build | agent chose     | consequence | First-run state                                                                            |
-| **D2** | Gemini limits                                          | **Pick: per-Mac switch "Use this Mac's own agy sign-in"**, off by default, offered in detection. Alternative: no code; sign in to Antigravity inside mTalk on each Mac                    | this build | agent chose     | decision    | Fork goal is to use the CLIs already signed in                                             |
-| B10    | Switch on but `agy` is signed out, too old, or missing | The message mTalk shows today for those states                                                                                                                                            | no change  | already existed | consequence |                                                                                            |
-| B11    | Switch turned off again                                | Back to mTalk's own Antigravity sign-in                                                                                                                                                   | this build | agent chose     | consequence | Reverse state                                                                              |
-| B12    | What the Gemini rows contain                           | What `agy` reports, as mTalk shows it today: Gemini weekly and 5-hour limits, plus its "Claude and GPT models" group. Rows name the Mac, not an account, because `agy` reports no account | this build | agent chose     | consequence |                                                                                            |
-| B13    | Same Google account on two Macs with the switch on     | Two rows, one per Mac, unless a usage host is set (then the host's)                                                                                                                       | this build | agent chose     | consequence | Nothing in `agy`'s output says they are the same account                                   |
-| B14    | Gemini accounts held in a hub                          | Not read; noted as unread only when the hub has no readable account, as today                                                                                                             | no change  | already existed | consequence | Hub reader covers Claude, Codex, Grok                                                      |
+| #      | Action / case                                          | What happens                                                                                                                                                                              | When       | Who             | Type        | Why                                                               |
+| ------ | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- | ----------- | ----------------------------------------------------------------- |
+| B1     | Choose Find hubs                                       | Show verified hubs available to add                                                                                                                                                       | beta       | user asked      | decision    | No automatic probe                                                |
+| **D1** | Detected hub                                           | **Pick: one click to add.** Alternative: add silently on first detection                                                                                                                  | this build | agent chose     | decision    | Adding stores a key and starts polling                            |
+| B2     | Hub on another port of the same Mac                    | "Look on another port": the Mac checks that port and reads the key from the hub's own standard key locations                                                                              | this build | user asked      | consequence | "Point it to detect"                                              |
+| B3     | Other address or key source                            | Add the address and choose a credential on the selected Mac                                                                                                                               | beta       | user asked      | decision    | Explicit destination                                              |
+| B4     | Choose a local key file                                | Verify the file, server UID, mode and additional read grant                                                                                                                               | beta       | user asked      | decision    | Avoid granting arbitrary file reads through provider access alone |
+| B5     | Wrong key, hub stopped, or hub has no accounts         | Source shows the error it shows today                                                                                                                                                     | no change  | already existed | consequence |                                                                   |
+| B6     | Same screen on iPhone, iPad, Android                   | Pick a Mac, see its detected hubs, add or remove                                                                                                                                          | this build | user asked      | consequence | Mobile has no hub screen today                                    |
+| B7     | Device without permission to manage providers          | Web: read-only. Mobile: the "Limited permissions" notice it shows for provider settings today                                                                                             | this build | already existed | consequence | Existing permission rule                                          |
+| B8     | Remove a source                                        | Works as today on web; added on mobile. Re-adding is one click                                                                                                                            | this build | already existed | consequence | Every way in needs a way out                                      |
+| B9     | Turn a source off without removing it                  | Disable, then Enable to resume                                                                                                                                                            | beta       | user asked      | decision    | Preserve the saved credential                                     |
+| B9a    | Newer app managing a Mac on an older mTalk             | No detection list; address plus pasted key still works                                                                                                                                    | no change  | already existed | consequence | Detection is a new server call                                    |
+| B9b    | Mac has no hubs running                                | "No hubs found on this Mac", with the manual options                                                                                                                                      | this build | agent chose     | consequence | First-run state                                                   |
+| **D2** | Gemini limits                                          | **Pick: per-Mac switch "Use this Mac's own agy sign-in"**, off by default, offered in detection. Alternative: no code; sign in to Antigravity inside mTalk on each Mac                    | this build | agent chose     | decision    | Fork goal is to use the CLIs already signed in                    |
+| B10    | Switch on but `agy` is signed out, too old, or missing | The message mTalk shows today for those states                                                                                                                                            | no change  | already existed | consequence |                                                                   |
+| B11    | Switch turned off again                                | Back to mTalk's own Antigravity sign-in                                                                                                                                                   | this build | agent chose     | consequence | Reverse state                                                     |
+| B12    | What the Gemini rows contain                           | What `agy` reports, as mTalk shows it today: Gemini weekly and 5-hour limits, plus its "Claude and GPT models" group. Rows name the Mac, not an account, because `agy` reports no account | this build | agent chose     | consequence |                                                                   |
+| B13    | Same Google account on two Macs with the switch on     | Two rows, one per Mac, unless a usage host is set (then the host's)                                                                                                                       | this build | agent chose     | consequence | Nothing in `agy`'s output says they are the same account          |
+| B14    | Gemini accounts held in a hub                          | Not read; noted as unread only when the hub has no readable account, as today                                                                                                             | no change  | already existed | consequence | Hub reader covers Claude, Codex, Grok                             |
 
 ### Outcome C: one Mac is the usage host, chosen from the app (PR 2)
 
@@ -237,8 +356,7 @@ Claude Fable 5.2 and Gemini 4 Neon. Changes made from their findings:
 
 - Hub status travels beside, not inside, the readings (A7, A9, A10), because adding off or errored
   accounts to the readings would change routing counts, reset times and the `/usage-limits` offer.
-- Arbitrary key-file paths dropped (B4) for the file-read risk.
-- "Turn off a source" removed; web never had it (B9).
+- The beta adds guarded key files and disabling sources (B4 and B9).
 - Host propagation, permissions, clearing, disagreement and missing GitHub sign-in spelled out
   (C2, C3, C4, C6, C7). "Online" redefined (C1). Retired Macs stay listed (C14, C15).
 - A gathering request can fail over; an individual hub failure preserves its old checked time and does not filter the fleet (D3).

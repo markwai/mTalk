@@ -332,6 +332,23 @@ it.effect(
         authState.mark.disabled = false;
         yield* routing.runFullPass();
 
+        NodeFS.renameSync(ownersPath, ownersPath + ".bak");
+        NodeFS.mkdirSync(ownersPath);
+        yield* routing.savePolicy({
+          enabled: true,
+          tiers: { claude: ["mark*"], codex: ["mark*"] },
+          fableReserve: true,
+          rules: { reserveAt: 70, claudeOutAt: 98, codexOutAt: 95, excludedModels: ["*sonnet*"] },
+        });
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
+          ...NOT_FABLE_EXCLUDED_MODELS,
+        ]);
+        NodeFS.rmdirSync(ownersPath);
+        NodeFS.renameSync(ownersPath + ".bak", ownersPath);
+        yield* routing.runFullPass();
+        expect(JSON.parse(NodeFS.readFileSync(markPath, "utf8")).excluded_models).toEqual([
+          "*sonnet*",
+        ]);
         // Quick unkeep via localhost alias releases mark.json, refreshes models via publishSourceSnapshot, and updates snapshot immediately.
         authState.dev.cooldowns = [
           {

@@ -9,6 +9,7 @@ import {
   EnvironmentId,
   MtalkConfigUpdateResult,
   ProviderInstanceId,
+  ProjectId,
   RunId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -21,6 +22,7 @@ import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as McpHttp from "../../mcp/McpHttpServer.ts";
 import * as Invocation from "../../mcp/McpInvocationContext.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
+import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as AppHttp from "./AppHttp.ts";
 import * as AppMcp from "./AppMcpToolkit.ts";
 import { appTestLayer } from "./App.testkit.ts";
@@ -144,6 +146,7 @@ it("owner CLI transport applies tier 1, stages tier 2 without token, refuses CLI
 
 const mcpLayer = McpHttp.toolkitRegistration(AppMcp.AppToolkit, AppMcp.handlersLayer).pipe(
   Layer.provideMerge(McpHttp.layerInProcessMcpServer),
+  Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
   Layer.provide(appTestLayer),
   Layer.provide(Layer.mock(Threads.ThreadManagementService)({})),
 );
@@ -201,12 +204,14 @@ const liveFullAccessThreadId = ThreadId.make("thread-live-app-test");
 const liveFullAccessProvider = ProviderInstanceId.make("claudeAgent");
 const liveMcpLayer = McpHttp.toolkitRegistration(AppMcp.AppToolkit, AppMcp.handlersLayer).pipe(
   Layer.provideMerge(McpHttp.layerInProcessMcpServer),
+  Layer.provide(Layer.mock(SecretRequests.SecretRequests)({ check: () => Effect.void })),
   Layer.provide(appTestLayer),
   Layer.provide(
     Layer.mock(Threads.ThreadManagementService)({
       getThreadShell: () =>
         Effect.succeed({
           id: liveFullAccessThreadId,
+          projectId: ProjectId.make("test-project"),
           archivedAt: null,
           deletedAt: null,
           activeRunId: RunId.make("run-live-1"),
@@ -254,6 +259,31 @@ it.effect(
       if (parsedStage.status !== "pending") throw new Error("Expected pending");
       expect(parsedStage.pending.confirmationToken).toBeUndefined();
 
+      const secretRef = "secret-ref:" + "a".repeat(32);
+      const source = yield* server.callTool({
+        name: "mtalk_config_update",
+        arguments: {
+          action: "update",
+          scope: "serverSettings",
+          path: "usageLimitSources.test",
+          value: {
+            kind: "cliproxy",
+            url: "https://hub.test",
+            managementKey: { secretRef },
+          },
+        },
+      });
+      expect(JSON.stringify(source.content)).not.toContain(secretRef);
+      const usage = decodeUpdateJson(
+        source.content[0]?.type === "text" ? source.content[0].text : "",
+      );
+      if (usage.status !== "pending") throw new Error("Expected usage preview");
+      const denied = yield* server.callTool({
+        name: "mtalk_config_update",
+        arguments: { action: "confirm", pendingId: usage.pending.pendingId },
+      });
+      expect(denied.isError).toBe(true);
+      expect(JSON.stringify(denied.content)).toContain("Recent changes");
       // Client has no elicitation capability, so ClientInput.askApproval returns "unavailable".
       const confirm = yield* server.callTool({
         name: "mtalk_config_update",

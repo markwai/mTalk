@@ -1,5 +1,10 @@
-import type { EnvironmentId, SecretReference, UnifiedSettings } from "@t3tools/contracts";
-import { parseUrl } from "@t3tools/shared/url";
+import type {
+  EnvironmentId,
+  SecretReference,
+  UnifiedSettings,
+  UsageLimitSourceId,
+} from "@t3tools/contracts";
+import { usageSourceDraft } from "@t3tools/client-runtime/mtalk/usage/sources";
 import { T, useGT, Var } from "gt-react";
 import { useId, useState } from "react";
 
@@ -15,7 +20,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { sourceIdFromUrl } from "./AddUsageLimitSourceDialog.logic";
+import { Switch } from "../ui/switch";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 import { Label } from "../ui/label";
 
@@ -27,7 +32,11 @@ export function AddUsageLimitSourceDialog({
   environmentLabel,
   sources,
   kind = "cliproxy",
+  editId,
+  allowFile,
 }: {
+  readonly editId?: UsageLimitSourceId | undefined;
+  readonly allowFile?: boolean;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly environmentId: EnvironmentId;
@@ -38,23 +47,31 @@ export function AddUsageLimitSourceDialog({
   const gt = useGT();
   const formId = useId();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const [label, setLabel] = useState("");
-  const [url, setUrl] = useState("");
+  const source = editId ? sources[editId] : undefined;
+  const [label, setLabel] = useState(source?.label ?? "");
+  const [url, setUrl] = useState(source?.url ?? "");
+  const [keep, setKeep] = useState(!!source?.managementKey || !!source?.managementKeyFile);
+  const [fileMode, setFileMode] = useState(false);
+  const [file, setFile] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const secretSources = useSecretSources(environmentId);
   const [keyDraft, setKeyDraft] = useState<string | SecretReference>("");
   const [keyValid, setKeyValid] = useState(true);
   const managementKey = typeof keyDraft === "string" ? keyDraft.trim() : keyDraft;
-  const trimmedUrl = url.trim();
   const http = kind === "http";
-  const endpoint = parseUrl(trimmedUrl);
+  const draft = usageSourceDraft({
+    kind,
+    id: editId,
+    sources,
+    address: url,
+    label,
+    file: fileMode ? file : "",
+    managementKey,
+    keep,
+  });
   const canSave =
-    keyValid &&
-    (http
-      ? endpoint !== null &&
-        /^https?:$/.test(endpoint.protocol) &&
-        !endpoint.username &&
-        !endpoint.password
-      : trimmedUrl.length > 0 && managementKey !== "");
+    !!draft && !saving && (!editId || !!source) && (keep || (fileMode ? !!file.trim() : keyValid));
 
   const reset = () => {
     setLabel("");
@@ -64,21 +81,20 @@ export function AddUsageLimitSourceDialog({
   };
 
   const save = () => {
-    if (!canSave) return;
-    const id = sourceIdFromUrl(trimmedUrl, sources, kind);
-    updateSettings({
-      usageLimitSources: {
-        [id]: {
-          kind,
-          ...(label.trim() ? { label: label.trim() } : {}),
-          url: trimmedUrl,
-          managementKey,
-          enabled: true,
-        },
+    if (!canSave || !draft) return;
+    setSaving(true);
+    setFailed(false);
+    updateSettings(draft, {
+      onSaved: () => {
+        setSaving(false);
+        reset();
+        onOpenChange(false);
+      },
+      onFailed: () => {
+        setSaving(false);
+        setFailed(true);
       },
     });
-    reset();
-    onOpenChange(false);
   };
 
   return (
@@ -92,7 +108,13 @@ export function AddUsageLimitSourceDialog({
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {http ? <T>Add an HTTP quota source</T> : <T>Add a CLIProxyAPI hub</T>}
+            {editId ? (
+              <T>Edit usage source</T>
+            ) : http ? (
+              <T>Add an HTTP quota source</T>
+            ) : (
+              <T>Add a CLIProxyAPI hub</T>
+            )}
           </DialogTitle>
           <DialogDescription>
             {http ? (
@@ -128,21 +150,63 @@ export function AddUsageLimitSourceDialog({
                 autoFocus
               />
             </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="usage-source-key">
-                {http ? <T>Bearer token (optional)</T> : <T>Management key</T>}
-              </Label>
-              <SecretSourceInput
-                id="usage-source-key"
-                aria-label={http ? gt`Bearer token (optional)` : gt`Management key`}
-                value={keyDraft}
-                sources={secretSources}
-                environmentId={environmentId}
-                onChange={(event) => setKeyDraft(event.target.value)}
-                onSecretChange={(secret) => setKeyDraft(secret ?? "")}
-                onValidityChange={setKeyValid}
-              />
-            </div>
+            {source?.managementKey || source?.managementKeyFile ? (
+              <label className="flex items-center justify-between gap-2 text-sm">
+                <T>Keep saved key</T>
+                <Switch checked={keep} onCheckedChange={setKeep} />
+              </label>
+            ) : null}
+            {keep && source?.managementKeyFile ? (
+              <p className="text-xs break-all">{source.managementKeyFile}</p>
+            ) : null}
+            {!keep && allowFile ? (
+              <label className="flex items-center justify-between gap-2 text-sm">
+                <T>Read from file on this Mac</T>
+                <Switch checked={fileMode} onCheckedChange={setFileMode} />
+              </label>
+            ) : null}
+            {!keep && fileMode ? (
+              <div className="grid gap-1.5">
+                <Label htmlFor="usage-file">
+                  <T>Absolute path to owner-only file (0600)</T>
+                </Label>
+                <Input
+                  id="usage-file"
+                  value={file}
+                  onChange={(event) => setFile(event.target.value)}
+                />
+              </div>
+            ) : null}
+            {!keep && !fileMode ? (
+              <div className="grid gap-1.5">
+                <Label htmlFor="usage-source-key">
+                  {http ? <T>Bearer token (optional)</T> : <T>Management key</T>}
+                </Label>
+                <SecretSourceInput
+                  id="usage-source-key"
+                  aria-label={http ? gt`Bearer token (optional)` : gt`Management key`}
+                  value={keyDraft}
+                  sources={secretSources}
+                  environmentId={environmentId}
+                  onChange={(event) => setKeyDraft(event.target.value)}
+                  onSecretChange={(secret) => setKeyDraft(secret ?? "")}
+                  onValidityChange={setKeyValid}
+                />
+              </div>
+            ) : null}
+            {url.trim() && !draft ? (
+              <p role="alert" className="text-xs text-muted-foreground">
+                <T>
+                  Use a unique URL without credentials or query parameters. Keys require HTTPS or
+                  loopback. Replace the key when changing the URL.
+                </T>
+              </p>
+            ) : null}
+            {failed ? (
+              <p role="alert" className="text-xs text-destructive">
+                <T>Could not save source. Check the address, key and permissions.</T>
+              </p>
+            ) : null}
             <div className="grid gap-1.5">
               <Label htmlFor="usage-source-label">
                 <T>Label (optional)</T>
@@ -167,7 +231,7 @@ export function AddUsageLimitSourceDialog({
             <T>Cancel</T>
           </Button>
           <Button type="submit" form={formId} disabled={!canSave}>
-            {http ? <T>Add source</T> : <T>Add hub</T>}
+            {editId ? <T>Save</T> : http ? <T>Add source</T> : <T>Add hub</T>}
           </Button>
         </DialogFooter>
       </DialogPopup>

@@ -26,6 +26,7 @@ import { isLocalLoopbackHost, normalizeHostname } from "@t3tools/shared/hostClas
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   isNotFableExclusions,
+  sameExclusions,
   planHubQuickUnkeep,
   planHubReleaseAllKeeps,
   planHubRouting,
@@ -70,6 +71,10 @@ export interface HubRoutingOwnersFile {
         readonly sourceId: string;
         readonly url: string;
         readonly paused: boolean;
+        readonly exclusions?: readonly {
+          readonly id: string;
+          readonly models: readonly string[];
+        }[];
         readonly updatedAt: string;
       }
     >
@@ -287,14 +292,15 @@ function readOwnersFile(filePath: string): HubRoutingOwnersFile {
   return { version: 1, updatedAt: EPOCH_ISO, hubs: {} };
 }
 
-function writeOwnersFile(filePath: string, data: HubRoutingOwnersFile): void {
+function writeOwnersFile(filePath: string, data: HubRoutingOwnersFile): boolean {
   try {
     NodeFS.mkdirSync(NodePath.dirname(filePath), { recursive: true });
     const tmp = `${filePath}.${process.pid}.tmp`;
     NodeFS.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
     NodeFS.renameSync(tmp, filePath);
+    return true;
   } catch {
-    // Non-fatal: routing still succeeded on the hub.
+    return false;
   }
 }
 
@@ -305,7 +311,7 @@ function settingsRoutingSignature(settings: ServerSettings | null): string {
     local: settings.mtalkHubRoutingLocalPolicy?.savedAt ?? null,
     sources: Object.entries(settings.usageLimitSources)
       .filter(([, value]) => value.kind === "cliproxy")
-      .map(([id, value]) => [id, value.enabled, value.url]),
+      .map(([id, value]) => [id, value.enabled, value.url, value.managementKeyFile]),
   });
 }
 
@@ -437,9 +443,53 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     if (entry === null) {
       delete hubs[key];
     } else {
-      hubs[key] = { ...entry, updatedAt: nowIso };
+      const previous = hubs[key];
+      const retained =
+        previous?.sourceId === entry.sourceId && previous.url === entry.url
+          ? previous.exclusions
+          : undefined;
+      hubs[key] = { ...entry, updatedAt: nowIso, ...(retained ? { exclusions: retained } : {}) };
     }
     writeOwnersFile(ownersPath, { version: 1, updatedAt: nowIso, hubs });
+  };
+
+  // Never claim an arbitrary custom list merely because it matches a new rule.
+  const exclusionOwner = (sourceId: UsageLimitSourceId, url: string) => {
+    const port = normalizedLoopbackEndpoint(url)?.port;
+    const load = () => {
+      if (!ownersPath || !port) return [];
+      const entry = readOwnersFile(ownersPath).hubs[String(port)];
+      return entry?.sourceId === sourceId && entry.url === url && Array.isArray(entry.exclusions)
+        ? entry.exclusions
+        : [];
+    };
+    const records = load();
+    return {
+      owns: (id: string, models: readonly string[] | undefined) =>
+        records.some((entry) => entry?.id === id && sameExclusions(models, entry.models)),
+      remember: (id: string, models: readonly string[] | null, now: string) => {
+        if (!port || !ownersPath || devServerBlocked) return;
+        const current = readOwnersFile(ownersPath);
+        const old = current.hubs[String(port)];
+        const next = load().filter((entry) => entry?.id !== id);
+        if (models && !isNotFableExclusions(models)) next.push({ id, models });
+        if (!next.length && !old?.exclusions?.length) return;
+        return writeOwnersFile(ownersPath, {
+          version: 1,
+          updatedAt: now,
+          hubs: {
+            ...current.hubs,
+            [String(port)]: {
+              sourceId,
+              url,
+              paused: old?.paused ?? false,
+              updatedAt: now,
+              exclusions: next,
+            },
+          },
+        });
+      },
+    };
   };
 
   const pruneRemovedOwnerMarkers = (keepPorts: ReadonlySet<string>, nowIso: string) => {
@@ -586,6 +636,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         releasedIds: new Set(),
       };
     }
+    const owner = exclusionOwner(sourceId, config.url);
     const claudeAccounts: HubRoutingInputAccount[] = filesResult.success
       .filter(
         (file): file is AuthFile & { readonly provider: "claude" } =>
@@ -603,7 +654,12 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         weekly: null,
         excludedModels: readLocalExcludedModels(file.path),
       }));
-    const toRelease = planHubReleaseAllKeeps(claudeAccounts);
+    const toRelease = planHubReleaseAllKeeps(
+      claudeAccounts.map((account) => ({
+        ...account,
+        ownedExclusions: owner.owns(account.id, account.excludedModels),
+      })),
+    );
     if (toRelease.length === 0) {
       if (!releaseOptions?.skipLocalState) {
         yield* setKeptForSource(sourceId, new Set());
@@ -623,6 +679,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             .pipe(Effect.result);
           if (res._tag === "Success") {
             releasedIds.add(entry.id);
+            owner.remember(entry.id, null, DateTime.formatIso(yield* DateTime.now));
           } else {
             remainingKept.add(entry.id);
             releaseError = res.failure.detail;
@@ -749,6 +806,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
 
     const initialExcluded = new Map<string, readonly string[] | undefined>();
     const initialPriority = new Map<string, number>();
+    const owner = exclusionOwner(input.sourceId, input.config.url);
     const plannerInputs: HubRoutingInputAccount[] = configurable.map((file) => {
       const rawReading = liveAccounts.get(file.id);
       const reading = readingMatchesAccount(rawReading, file) ? rawReading : undefined;
@@ -773,6 +831,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         weekly: fallbackWeekly,
         fableUsedFraction,
         excludedModels: excluded,
+        ownedExclusions: owner.owns(file.id, excluded),
       };
     });
 
@@ -787,7 +846,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
     const confirmedKept = new Map<string, boolean>(
       configurable.map((file) => [
         file.id,
-        file.provider === "claude" && isNotFableExclusions(initialExcluded.get(file.id)),
+        file.provider === "claude" &&
+          (isNotFableExclusions(initialExcluded.get(file.id)) ||
+            owner.owns(file.id, initialExcluded.get(file.id))),
       ]),
     );
 
@@ -808,6 +869,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           !freshConfig ||
           !freshConfig.enabled ||
           freshConfig.kind !== "cliproxy" ||
+          freshConfig.managementKeyFile !== input.config.managementKeyFile ||
           hubEndpointOf(freshConfig.url) !== expectedEndpoint
         ) {
           abortedBecauseChanged = true;
@@ -819,7 +881,22 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
           { readonly priority?: number | undefined; readonly keptForFable?: boolean | undefined }
         >();
 
+        // A custom keep needs a durable ownership record to be reversible on the next pass.
+        const canRecordCustom =
+          !plan.writes.some(
+            (write) => write.excludedModels && !isNotFableExclusions(write.excludedModels),
+          ) ||
+          (ownersPath && writeOwnersFile(ownersPath, readOwnersFile(ownersPath)));
         for (const write of plan.writes) {
+          if (
+            !canRecordCustom &&
+            write.excludedModels &&
+            !isNotFableExclusions(write.excludedModels)
+          ) {
+            writeError =
+              "Cannot save ownership for custom exclusions. Check the local state directory.";
+            continue;
+          }
           const res = yield* options.api
             .setAccountFields(hub, write.name, {
               ...(write.priority !== undefined ? { priority: write.priority } : {}),
@@ -837,6 +914,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
             if (write.priority !== undefined) confirmedPriority.set(write.id, write.priority);
             if (write.excludedModels !== undefined) {
               exclusionsMutated = true;
+              if (owner.remember(write.id, write.excludedModels, input.nowIso) === false)
+                writeError =
+                  "Exclusions changed but ownership could not be saved. Check this account on the hub.";
               confirmedKept.set(write.id, write.excludedModels !== null);
             }
             localPatch.set(write.id, {
@@ -1211,7 +1291,15 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
               excludedModels: readLocalExcludedModels(file.path),
             }));
 
-          const toRelease = planHubQuickUnkeep(claudeAccounts, nowMs);
+          const owner = exclusionOwner(item.sourceId, item.config.url);
+          const toRelease = planHubQuickUnkeep(
+            claudeAccounts.map((account) => ({
+              ...account,
+              ownedExclusions: owner.owns(account.id, account.excludedModels),
+            })),
+            nowMs,
+            resolved.policy.rules,
+          );
           if (toRelease.length === 0) continue;
 
           const releasedIds = new Set<string>();
@@ -1224,6 +1312,7 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
                 if (res._tag === "Success") {
                   releasedIds.add(entry.id);
                   releasedAny = true;
+                  owner.remember(entry.id, null, DateTime.formatIso(yield* DateTime.now));
                 }
               }
               if (releasedIds.size > 0) {
@@ -1327,6 +1416,9 @@ export const makeHubRouting = Effect.fn("HubRouting.make")(function* (
         claude: [...input.tiers.claude],
         codex: [...input.tiers.codex],
       },
+      ...((input.rules ?? resolved.policy.rules)
+        ? { rules: input.rules ?? resolved.policy.rules! }
+        : {}),
       fableReserve: input.fableReserve,
       savedAt: nowIso,
     };

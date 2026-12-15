@@ -11,12 +11,18 @@ import * as Net from "@t3tools/shared/Net";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as Context from "effect/Context";
-import * as FileSystem from "effect/FileSystem";
+import { makeUsageKeyReader } from "./keyFile.ts";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as Settings from "../../serverSettings.ts";
 
+export const UsageHubKeyPaths = Context.Reference<readonly string[] | null>(
+  "mtalk/usage/keyPaths",
+  {
+    defaultValue: () => null,
+  },
+);
 export const UsageHubScanPorts = Context.Reference<readonly number[]>("mtalk/usage/scanPorts", {
   defaultValue: () => [8318, 8317],
 });
@@ -25,7 +31,7 @@ const isPort = Schema.is(UsageHubPort);
 const isDetectionError = Schema.is(UsageHubDetectionError);
 
 export const makeUsageDetection = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
+  const readKey = yield* makeUsageKeyReader;
   const path = yield* Path.Path;
   const home = yield* HostProcess.HomeDirectory;
   const env = yield* HostProcess.Environment;
@@ -36,7 +42,7 @@ export const makeUsageDetection = Effect.gen(function* () {
   const ownership = yield* UsageListenerOwnership;
   const uid = yield* HostProcess.UserId;
   // The owner's fleet convention for plaintext keys; CLIProxy defines no such locations and stores only a hash in its config.
-  const keyPaths = [
+  const keyPaths = (yield* UsageHubKeyPaths) ?? [
     path.join(home, ".config", "cliproxyapi", "claude-management-key"),
     path.join(home, ".config", "cliproxyapi", "management-key"),
     "/opt/homebrew/etc/cliproxyapi-management-key",
@@ -78,12 +84,7 @@ export const makeUsageDetection = Effect.gen(function* () {
     port: number,
     acceptedKeys: Set<string>,
   ) {
-    const keys = yield* Effect.forEach(keyPaths, (location) =>
-      fs.readFileString(location).pipe(
-        Effect.map((key) => key.trim()),
-        Effect.orElseSucceed(() => ""),
-      ),
-    );
+    const keys = yield* Effect.forEach(keyPaths, (location) => readKey(location));
     const ordered = [...new Set(keys.filter((key) => key && key.length <= 8192))].toSorted(
       (a, b) => Number(acceptedKeys.has(a)) - Number(acceptedKeys.has(b)),
     );

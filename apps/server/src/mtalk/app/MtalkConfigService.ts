@@ -2,6 +2,7 @@ import {
   MTALK_CONFIG_CHANGES_DEFAULT_LIMIT,
   MTALK_CONFIG_CHANGES_MAX_LIMIT,
   MtalkConfigError,
+  type ProjectId,
   type MtalkConfigScope,
   type MtalkConfigUpdateInput,
   type MtalkConfigUpdateResult,
@@ -23,14 +24,19 @@ import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../../config.ts";
 import * as FleetSettingsService from "../fleetSettings/FleetSettingsService.ts";
+import type { SecretRequests } from "../../secrets/SecretRequests.ts";
+import { isUsageChange, makeUsageConfig } from "./usageConfig.ts";
 import { ConfigBackend } from "./ConfigBackend.ts";
 import { AppJournal } from "./AppJournal.ts";
 import { appDocs } from "./docs.ts";
 import { configSchemas } from "./workspace.ts";
-import { at, classify, hasPath, redact, rejectPlainSecrets, segments } from "./safety.ts";
+import { at, classify, hasPath, record, redact, rejectPlainSecrets, segments } from "./safety.ts";
 
 export interface ConfigCaller {
   readonly actor: string;
+  readonly canReadFiles?: boolean;
+  readonly projectId?: ProjectId;
+  readonly requests?: Pick<SecretRequests["Service"], "consume" | "check">;
   readonly human?: boolean;
   readonly live?: boolean;
   readonly runtimeMode?: string;
@@ -156,6 +162,7 @@ const attempt = <A>(f: () => A) => Effect.try({ try: f, catch: storage });
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const backend = yield* ConfigBackend;
+  const usage = yield* makeUsageConfig;
   const fleetSettingsOption = yield* Effect.serviceOption(
     FleetSettingsService.FleetSettingsService,
   );
@@ -178,17 +185,35 @@ const make = Effect.gen(function* () {
   }) {
     yield* attempt(() => segments(input.path ?? ""));
     const value = yield* backend.read(input.scope);
+    // Generated ids include dotted IP addresses. Prefer the complete id over path traversal.
+    if (input.path?.startsWith("usageLimitSources.") && isUsageChange(input)) {
+      const sources = record(record(value).usageLimitSources);
+      const id = input.path.slice("usageLimitSources.".length);
+      if (Object.hasOwn(sources, id)) return { scope: input.scope, value: redact(sources[id]) };
+      const dot = id.lastIndexOf(".");
+      if (dot > 0 && Object.hasOwn(sources, id.slice(0, dot))) {
+        const field = id.slice(dot + 1);
+        const source = record(sources[id.slice(0, dot)]);
+        return {
+          scope: input.scope,
+          value: Object.hasOwn(source, field) ? redact(source[field], field) : null,
+        };
+      }
+    }
     return {
       scope: input.scope,
       value: redact(input.path ? at(value, input.path) : value, input.path?.split(".").at(-1)),
     };
   });
   const apply = Effect.fn("MtalkConfigService.apply")(function* (
-    diff: MtalkConfigDiff,
+    proposed: MtalkConfigDiff,
     tier: "tier1" | "tier2",
-    actor: string,
+    caller: ConfigCaller,
     revertsChangeId?: string,
   ) {
+    const actor = caller.actor;
+    const prepared = isUsageChange(proposed) ? yield* usage.prepare(proposed, caller) : null;
+    const diff = prepared?.diff ?? proposed;
     const change: MtalkConfigChange = {
       changeId: yield* random.uuidV4(),
       diff,
@@ -200,9 +225,10 @@ const make = Effect.gen(function* () {
     };
     // Refuse disk failures before touching config; retain the intent for recovery after a crash.
     yield* attempt(() => db.intent(change));
-    yield* backend
-      .write(diff.scope, diff.path, diff.afterExists ? diff.after : undefined)
-      .pipe(Effect.tapError(() => attempt(() => db.discardIntent(change.changeId))));
+    yield* (
+      prepared?.write ??
+      backend.write(diff.scope, diff.path, diff.afterExists ? diff.after : undefined)
+    ).pipe(Effect.tapError(() => attempt(() => db.discardIntent(change.changeId))));
     yield* attempt(() => db.finish(change));
     let fleetNote:
       | { readonly fleetScope: "fleet" | "local-override" | "local"; readonly note: string }
@@ -257,33 +283,37 @@ const make = Effect.gen(function* () {
           code: "invalid",
           message: "Choose one setting path so Undo changes only that setting.",
         });
-      yield* attempt(() => rejectPlainSecrets(input.value, configPath.split(".").at(-1)));
-      const current = yield* backend.read(input.scope);
-      const before = configPath ? at(current, configPath) : current;
-      yield* attempt(() => rejectPlainSecrets(before, configPath.split(".").at(-1)));
-      // Legacy literals have already been redacted by the adapter and cannot safely be journaled or restored.
-      if ((yield* attempt(() => JSON.stringify(before)))?.includes("••••••"))
-        return yield* new MtalkConfigError({
-          code: "secret",
-          message:
-            "This object contains stored credentials. Edit a narrower preference path or use Settings and request_secret.",
-        });
-      const normalized = yield* backend.validate(input.scope, configPath, input.value);
-      const diff = {
-        scope: input.scope,
-        path: configPath,
-        before,
-        after: normalized ?? null,
-        beforeExists: hasPath(current, configPath),
-        afterExists: normalized !== undefined,
-      };
+      const diff: MtalkConfigDiff = isUsageChange(input)
+        ? yield* usage.preview(input, caller)
+        : yield* Effect.gen(function* () {
+            yield* attempt(() => rejectPlainSecrets(input.value, configPath.split(".").at(-1)));
+            const current = yield* backend.read(input.scope);
+            const before = configPath ? at(current, configPath) : current;
+            yield* attempt(() => rejectPlainSecrets(before, configPath.split(".").at(-1)));
+            // Legacy literals have already been redacted by the adapter and cannot safely be journaled or restored.
+            if ((yield* attempt(() => JSON.stringify(before)))?.includes("••••••"))
+              return yield* new MtalkConfigError({
+                code: "secret",
+                message:
+                  "This object contains stored credentials. Edit a narrower preference path or use Settings and request_secret.",
+              });
+            const normalized = yield* backend.validate(input.scope, configPath, input.value);
+            return {
+              scope: input.scope,
+              path: configPath,
+              before,
+              after: normalized ?? null,
+              beforeExists: hasPath(current, configPath),
+              afterExists: normalized !== undefined,
+            };
+          });
       if (input.validateOnly)
         return {
           status: "valid",
           tier,
-          diff: { ...diff, before: redact(before), after: redact(normalized) },
+          diff: { ...diff, before: redact(diff.before), after: redact(diff.after) },
         };
-      if (tier === "tier1") return yield* apply(diff, tier, caller.actor);
+      if (tier === "tier1") return yield* apply(diff, tier, caller);
       const pending: MtalkPendingChange = {
         pendingId: yield* random.uuidV4(),
         confirmationToken: yield* random.uuidV4(),
@@ -319,6 +349,21 @@ const make = Effect.gen(function* () {
           code: "conflict",
           message: "Confirmation expired or was consumed. Request a fresh diff.",
         });
+      if (isUsageChange(pending.diff)) {
+        if (
+          caller.live &&
+          (!caller.projectId ||
+            caller.actor !== pending.actor ||
+            caller.runtimeMode !== "full-access" ||
+            caller.interactionMode !== "default")
+        )
+          return yield* new MtalkConfigError({
+            code: "forbidden",
+            message: "Approve this source in Settings or from its original full-access thread.",
+          });
+        yield* attempt(() => db.consume(pending.pendingId));
+        return yield* apply(pending.diff, "tier2", caller);
+      }
       const current = yield* backend.read(pending.diff.scope);
       if (
         !same(pending.diff.path ? at(current, pending.diff.path) : current, pending.diff.before) ||
@@ -330,7 +375,7 @@ const make = Effect.gen(function* () {
         });
       yield* backend.validate(pending.diff.scope, pending.diff.path, pending.diff.after);
       yield* attempt(() => db.consume(pending.pendingId));
-      return yield* apply(pending.diff, "tier2", caller.actor);
+      return yield* apply(pending.diff, "tier2", caller);
     },
     (effect) => mutex.withPermits(1)(effect),
   );
@@ -365,26 +410,37 @@ const make = Effect.gen(function* () {
           code: "conflict",
           message: "Change is missing, expired, or already reverted.",
         });
-      const current = yield* backend.read(change.diff.scope);
+      if (!isUsageChange(change.diff)) {
+        const current = yield* backend.read(change.diff.scope);
+        if (
+          !same(change.diff.path ? at(current, change.diff.path) : current, change.diff.after) ||
+          hasPath(current, change.diff.path) !== change.diff.afterExists
+        )
+          return yield* new MtalkConfigError({
+            code: "conflict",
+            message:
+              "Config changed since this change. Undo would overwrite it; request a fresh edit.",
+          });
+      }
       if (
-        !same(change.diff.path ? at(current, change.diff.path) : current, change.diff.after) ||
-        hasPath(current, change.diff.path) !== change.diff.afterExists
+        change.tier === "tier2" &&
+        (!caller.human ||
+          (isUsageChange(change.diff) &&
+            caller.live &&
+            (!caller.projectId ||
+              caller.runtimeMode !== "full-access" ||
+              caller.interactionMode !== "default")))
       )
-        return yield* new MtalkConfigError({
-          code: "conflict",
-          message:
-            "Config changed since this change. Undo would overwrite it; request a fresh edit.",
-        });
-      if (change.tier === "tier2" && !caller.human)
         return yield* new MtalkConfigError({
           code: "forbidden",
           message: "Undo of a code-running change needs the owner's approval.",
         });
-      yield* backend.validate(
-        change.diff.scope,
-        change.diff.path,
-        change.diff.beforeExists ? change.diff.before : undefined,
-      );
+      if (!isUsageChange(change.diff))
+        yield* backend.validate(
+          change.diff.scope,
+          change.diff.path,
+          change.diff.beforeExists ? change.diff.before : undefined,
+        );
       const result = yield* apply(
         {
           ...change.diff,
@@ -394,7 +450,7 @@ const make = Effect.gen(function* () {
           afterExists: change.diff.beforeExists,
         },
         change.tier === "tier2" ? "tier2" : "tier1",
-        caller.actor,
+        caller,
         change.changeId,
       );
       return result;
@@ -411,7 +467,11 @@ const make = Effect.gen(function* () {
   for (const intent of pendingIntents) {
     yield* Effect.gen(function* () {
       const current = yield* backend.read(intent.diff.scope);
-      if (same(intent.diff.path ? at(current, intent.diff.path) : current, intent.diff.after))
+      if (
+        isUsageChange(intent.diff)
+          ? yield* usage.matches(intent.diff.path, intent.diff.after)
+          : same(intent.diff.path ? at(current, intent.diff.path) : current, intent.diff.after)
+      )
         yield* attempt(() => db.finish(intent));
       else yield* attempt(() => db.discardIntent(intent.changeId));
     }).pipe(

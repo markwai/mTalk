@@ -67,6 +67,7 @@ const reversibleSettings = new Set([
   "usageHistoryRetentionDays",
   "usagePriceOverrides",
   "usageModelAliases",
+  "usageCard",
   "usageAccountOrder",
   "mtalkReviewGateRepository",
   "disabledSkills",
@@ -146,6 +147,8 @@ const secretKey =
   /(?:secret|token|password|credential|api[-_]?key|authorization|private[-_]?key|passphrase|bearer)/i;
 const isSecretKey = (name: string) => secretKey.test(name) && !nonSecretTokenKey.test(name);
 export function redact(value: unknown, key = ""): unknown {
+  if (key === "managementKey" && value)
+    return record(value).fromRequest === true ? { fromRequest: true } : { stored: true };
   if (isSecretReference(value) || value === "••••••") return { stored: true };
   if (isSecretKey(key) && value !== null && value !== "") return { stored: true };
   if (Array.isArray(value)) return value.map((entry) => redact(entry));

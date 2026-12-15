@@ -1,3 +1,5 @@
+import { LEGACY_HUB_ROUTING_RULES, HubRoutingRules } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import type {
   HubRoutingProvider,
   HubRoutingSourceReason,
@@ -159,4 +161,38 @@ export function hubRoutingReasonLabel(
     default:
       return null;
   }
+}
+
+export function routingDraft(rules = LEGACY_HUB_ROUTING_RULES) {
+  return {
+    reserveAt: String(rules.reserveAt),
+    claudeOutAt: String(rules.claudeOutAt),
+    codexOutAt: String(rules.codexOutAt),
+    excludedModels: rules.excludedModels.join(", "),
+  };
+}
+export function routingFields(m: M) {
+  return [
+    { id: "claudeOutAt", label: m(msg("Move Claude accounts down at (% used)")) },
+    { id: "codexOutAt", label: m(msg("Move Codex accounts down at (% used)")) },
+    { id: "reserveAt", label: m(msg("Reserve at (% used)")) },
+    { id: "excludedModels", label: m(msg("Models to exclude during reserve (comma-separated)")) },
+  ] as const;
+}
+const isRoutingRules = Schema.is(HubRoutingRules);
+export function parseRoutingDraft(draft: ReturnType<typeof routingDraft>) {
+  const rules = {
+    reserveAt: Number(draft.reserveAt),
+    claudeOutAt: Number(draft.claudeOutAt),
+    codexOutAt: Number(draft.codexOutAt),
+    excludedModels: [
+      ...new Set(
+        draft.excludedModels
+          .split(",")
+          .map((v) => v.trim())
+          .filter(Boolean),
+      ),
+    ],
+  };
+  return isRoutingRules(rules) ? rules : null;
 }

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
-import { HubRoutingPolicy, HubRoutingWritePolicy } from "@t3tools/contracts";
+import {
+  DEFAULT_HUB_ROUTING_POLICY,
+  HubRoutingPolicy,
+  HubRoutingWritePolicy,
+} from "@t3tools/contracts";
 
+const decodePolicy = Schema.decodeSync(HubRoutingPolicy);
 const decodePersistedPolicy = Schema.decodeUnknownOption(HubRoutingPolicy);
 const decodeWritePolicy = Schema.decodeUnknownOption(HubRoutingWritePolicy);
 import {
@@ -64,6 +69,32 @@ describe("hubRouting pattern matching", () => {
 });
 
 describe("planHubRouting", () => {
+  it("defaults personal rules off on new Macs and preserves the legacy 99% Codex cutoff", () => {
+    const policy = DEFAULT_HUB_ROUTING_POLICY;
+    expect(policy).toMatchObject({
+      enabled: false,
+      fableReserve: false,
+      tiers: { claude: [], codex: [] },
+    });
+    const accounts = [
+      account({
+        id: "codex",
+        provider: "codex",
+        weekly: { resetMs: NOW + HOUR, usedFraction: 0.99 },
+      }),
+    ];
+    const legacy = decodePolicy({
+      version: 1,
+      enabled: true,
+      tiers: policy.tiers,
+      savedAt: policy.savedAt,
+    });
+    expect(legacy.fableReserve).toBe(true);
+    expect(planHubRouting({ accounts, nowMs: NOW, policy: legacy }).accounts[0]?.exhausted).toBe(
+      true,
+    );
+    expect(planHubRouting({ accounts, nowMs: NOW, policy }).accounts[0]?.exhausted).toBe(false);
+  });
   it("orders availability first, then tier (alice* before dev*), then soonest weekly reset", () => {
     const plan = planHubRouting({
       nowMs: NOW,

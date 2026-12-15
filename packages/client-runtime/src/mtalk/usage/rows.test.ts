@@ -1,5 +1,6 @@
 import { collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
 import {
+  DEFAULT_USAGE_CARD,
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -24,6 +25,7 @@ import {
   type UsageAccountRow,
   collectUsageAccountGroups,
   isUsageCardDriver,
+  usageCardGroups,
   usageRowLimits,
   usageRowStaleNote,
   usageRowStatus,
@@ -109,6 +111,49 @@ it("leaves existing readings and pools unchanged when full hub state is present,
   ]);
   expect(usageRowLimits(rows[2]!, 0).windows).toEqual([]);
   expect(collectUsageAccountRows(before)).toHaveLength(1);
+});
+
+it("preserves every reporting driver and HTTP account while pinning and hiding only on cards", () => {
+  const data = presentations({
+    ...source,
+    accounts: [
+      source.accounts[0]!,
+      { ...source.accounts[0]!, id: "grok", driver: ProviderDriverKind.make("grok") },
+    ],
+  });
+  const http = presentations({
+    ...source,
+    kind: "http",
+    accounts: [],
+    quotaAccounts: ["a", "b"].map((id) => ({
+      id,
+      label: id,
+      windows: [{ id: "month", kind: "monthly", label: "Month", usedPercent: 5 }],
+    })),
+  });
+  const inputs = new Map([
+    ...data,
+    [EnvironmentId.make("second"), [...http.values()][0]!] as const,
+  ]);
+  const rows = collectUsageAccountRows(inputs, [], undefined, true);
+  expect(rows.map((r) => r.driver).sort()).toEqual(["codex", "grok", "http", "http"]);
+  const pin = rows.find((r) => r.name === "b")!.key;
+  const shown = usageCardGroups(rows, {
+    ...DEFAULT_USAGE_CARD,
+    pinnedProviders: ["http"],
+    hiddenProviders: ["codex"],
+    pinnedAccounts: [pin],
+  });
+  expect(shown.map((r) => r.driver)).toEqual(["http", "grok"]);
+  expect(shown[0]!.accounts.map((r) => r.name)).toEqual(["b", "a"]);
+  expect(usageRowLimits(shown[0]!.accounts[0]!, 0).windows).toHaveLength(1);
+  expect(
+    usageCardGroups(rows, { ...DEFAULT_USAGE_CARD, hiddenAccounts: [pin] }).flatMap(
+      (g) => g.accounts,
+    ),
+  ).toHaveLength(3);
+  expect(usageCardGroups(rows, { ...DEFAULT_USAGE_CARD, showAccounts: false })).toEqual([]);
+  expect(usageCardGroups(rows).flatMap((g) => g.accounts)).toHaveLength(4);
 });
 
 it("keeps Gemini readings from two Macs separate and names their Macs", () => {

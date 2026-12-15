@@ -2,9 +2,44 @@ import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts
 import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 import { describe, expect, it } from "vite-plus/test";
 
+import { usageSourceDraft } from "@t3tools/client-runtime/mtalk/usage/sources";
 import { sourceIdFromUrl } from "./AddUsageLimitSourceDialog.logic";
 
 describe("adding usage limit sources", () => {
+  it("keeps disabled entries and their key on rename, but requires an explicit new key source to move", () => {
+    const address = "https://hub.test";
+    const id = sourceIdFromUrl(address, {});
+    const source = {
+      kind: "cliproxy" as const,
+      url: address,
+      label: "Old",
+      managementKey: "••••••",
+      enabled: false,
+    };
+    const input = {
+      id,
+      kind: source.kind,
+      label: "New",
+      address,
+      sources: { [id]: source },
+      file: "",
+      keep: true,
+      managementKey: "",
+    };
+    expect(usageSourceDraft(input)?.usageLimitSources[id]).toEqual({ ...source, label: "New" });
+    expect(usageSourceDraft({ ...input, address: "https://new.test" })).toBeNull();
+    expect(usageSourceDraft({ ...input, id: undefined })).toBeNull();
+    for (const url of [
+      "https://user:key@example.test",
+      "https://example.test?key=sensitive",
+      "http://remote.test",
+    ])
+      expect(usageSourceDraft({ ...input, keep: false, file: "/secret", address: url })).toBeNull();
+    expect(
+      usageSourceDraft({ ...input, keep: false, file: "/secret", address: "http://127.0.0.1:8318" })
+        ?.usageLimitSources[id],
+    ).toMatchObject({ managementKeyFile: "/secret", managementKey: "", enabled: false });
+  });
   it.each([["http://proxy.test:8318/hub-a", "http://proxy.test:8318/hub-b"]])(
     "retains saved configurations for %s and %s",
     (firstUrl, secondUrl) => {

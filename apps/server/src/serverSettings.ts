@@ -1,5 +1,7 @@
 import {
   DEFAULT_SERVER_SETTINGS,
+  type UsageLimitSourceId,
+  type UsageLimitSourceConfig,
   type McpServerName,
   type McpServerProjectOverride,
   ModelSelection,
@@ -60,6 +62,8 @@ import {
   fallbackTextGenerationModelSelection,
   isModelSelectionProviderEnabled,
 } from "@t3tools/shared/serverSettings";
+import { sameSource, validUsageAddress } from "@t3tools/shared/mtalk/usage/sources";
+import { makeUsageKeyReader } from "./mtalk/usage/keyFile.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
@@ -387,6 +391,10 @@ export class ServerSettingsService extends Context.Service<
 
     readonly updateSettings: (
       patch: ServerSettingsPatch,
+      guard?: {
+        readonly id: UsageLimitSourceId;
+        readonly expected: UsageLimitSourceConfig | undefined;
+      },
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
     /** Per-key monotonic counters incremented atomically on every non-fleet settings write. */
@@ -517,11 +525,13 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     ready: Effect.void,
     getSettings,
     getLocalKeyRevisions: Ref.get(localKeyRevisionsRef),
-    updateSettings: (patch) =>
+    updateSettings: (patch, guard) =>
       updateTestSettings(
         patch,
         (currentSettings, effectivePatch) =>
-          Effect.succeed(applyServerSettingsPatch(currentSettings, effectivePatch)),
+          guard && !sameSource(currentSettings.usageLimitSources[guard.id], guard.expected)
+            ? Effect.fail(new ServerSettingsError({ settingsPath: "test", operation: "normalize" }))
+            : Effect.succeed(applyServerSettingsPatch(currentSettings, effectivePatch)),
         "local",
       ),
     updateSettingsFromFleet: (patch, options) =>
@@ -1115,6 +1125,7 @@ const make = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
+  const readUsageFile = yield* makeUsageKeyReader;
   const secretStore = yield* ServerSecretStore.ServerSecretStore;
   const sql = yield* SqlClient.SqlClient;
   const {
@@ -1961,13 +1972,35 @@ const make = Effect.gen(function* () {
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
     getLocalKeyRevisions: Ref.get(localKeyRevisionsRef),
-    updateSettings: (patch) =>
+    updateSettings: (patch, guard) =>
       updateAndPersistSettings(
         patch,
         (current, effectivePatch) =>
-          ensureSecretProviderWritesAllowed(effectivePatch, settingsPath).pipe(
-            Effect.as(applyServerSettingsPatch(current, effectivePatch)),
-          ),
+          Effect.gen(function* () {
+            yield* ensureSecretProviderWritesAllowed(effectivePatch, settingsPath);
+            if (
+              guard &&
+              !sameSource(
+                (yield* materializeSettingsSecrets(current)).usageLimitSources[guard.id],
+                guard.expected,
+              )
+            ) {
+              return yield* new ServerSettingsError({ settingsPath, operation: "normalize" });
+            }
+            for (const [id, source] of Object.entries(effectivePatch.usageLimitSources ?? {})) {
+              if (!source?.managementKeyFile) continue;
+              const old = current.usageLimitSources[id as UsageLimitSourceId];
+              if (
+                source.managementKey ||
+                !validUsageAddress(source.url, true) ||
+                (old?.managementKeyFile === source.managementKeyFile && old.url !== source.url) ||
+                (source.enabled && !(yield* readUsageFile(source.managementKeyFile)))
+              ) {
+                return yield* new ServerSettingsError({ settingsPath, operation: "read-secret" });
+              }
+            }
+            return applyServerSettingsPatch(current, effectivePatch);
+          }),
         "local",
       ),
     updateSettingsFromFleet: (patch, options) =>

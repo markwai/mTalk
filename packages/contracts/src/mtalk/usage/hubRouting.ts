@@ -189,10 +189,35 @@ export const HubRoutingTiers = Schema.Struct({
 });
 export type HubRoutingTiers = typeof HubRoutingTiers.Type;
 
+const percentage = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }));
+export const HubRoutingRules = Schema.Struct({
+  reserveAt: percentage,
+  claudeOutAt: percentage,
+  codexOutAt: percentage,
+  excludedModels: Schema.Array(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(120), Schema.isPattern(/^[a-zA-Z0-9.*_?/-]+$/)),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(32)),
+}).check(
+  Schema.makeFilter(
+    (rules) =>
+      rules.reserveAt < rules.claudeOutAt &&
+      rules.excludedModels.every((pattern) => /[a-z0-9]/i.test(pattern)),
+    { expected: "a reserve threshold below the Claude limit and specific model patterns" },
+  ),
+);
+export type HubRoutingRules = typeof HubRoutingRules.Type;
+export const LEGACY_HUB_ROUTING_RULES: HubRoutingRules = {
+  reserveAt: 75,
+  claudeOutAt: 100,
+  codexOutAt: 99,
+  excludedModels: ["*haiku*", "*opus*", "*sonnet*"],
+};
+
 export const HubRoutingPolicy = Schema.Struct({
   version: Schema.Literal(1),
   enabled: Schema.Boolean,
   tiers: HubRoutingTiers,
+  rules: Schema.optionalKey(HubRoutingRules),
   fableReserve: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   savedAt: IsoDateTime.check(
     Schema.makeFilter((value) => Number.isFinite(Date.parse(value)), { expected: "a finite date" }),
@@ -205,7 +230,8 @@ export const DEFAULT_HUB_ROUTING_POLICY: HubRoutingPolicy = {
   version: 1,
   enabled: false,
   tiers: { claude: [], codex: [] },
-  fableReserve: true,
+  rules: { ...LEGACY_HUB_ROUTING_RULES, codexOutAt: 100 },
+  fableReserve: false,
   savedAt: "1970-01-01T00:00:00.000Z",
 };
 
@@ -265,6 +291,7 @@ export const HubRoutingWritePolicy = Schema.Struct({
   version: Schema.Literal(1),
   enabled: Schema.Boolean,
   tiers: HubRoutingWriteTiers,
+  rules: Schema.optionalKey(HubRoutingRules),
   fableReserve: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   savedAt: IsoDateTime.check(
     Schema.makeFilter((value) => Number.isFinite(Date.parse(value)), { expected: "a finite date" }),
@@ -277,6 +304,7 @@ export const HubRoutingSaveInput = Schema.Struct({
     claude: Schema.Array(HubRoutingWritePattern),
     codex: Schema.Array(HubRoutingWritePattern),
   }),
+  rules: Schema.optionalKey(HubRoutingRules),
   fableReserve: Schema.Boolean,
 });
 export type HubRoutingSaveInput = typeof HubRoutingSaveInput.Type;

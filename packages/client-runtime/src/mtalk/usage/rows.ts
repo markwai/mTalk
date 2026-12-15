@@ -4,6 +4,7 @@ import { selectUsageHost, STALE_READING_MS } from "@t3tools/shared/mtalk/usage/h
 import {
   ProviderDriverKind,
   type EnvironmentId,
+  type UsageCardSettings,
   type UsageAccountOrder,
   type UsageLimitSourceId,
   type UsageHubAccountState,
@@ -11,6 +12,7 @@ import {
   type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
 import {
+  collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
   type LimitPoolWindow,
@@ -47,7 +49,7 @@ export interface UsageAccountRow {
   readonly sourceLabel: string;
   readonly name: string;
   readonly secondaryLabel?: string | undefined;
-  readonly driver: "claudeAgent" | "codex" | "antigravity";
+  readonly driver: string;
 }
 
 /** Detailed display rows never enter the shared readings or pooled totals. */
@@ -55,6 +57,7 @@ export function collectUsageAccountRows(
   input: Presentations,
   order: UsageAccountOrder = [],
   now?: number,
+  includeOtherSources = false,
 ): readonly UsageAccountRow[] {
   const presentations = selectUsageHost(input).presentations;
   const readings = collectLimitAccounts(presentations);
@@ -149,12 +152,7 @@ export function collectUsageAccountRows(
     }
   }
   for (const account of readings) {
-    if (
-      account.driver !== "claudeAgent" &&
-      account.driver !== "codex" &&
-      account.driver !== "antigravity"
-    )
-      continue;
+    if (!includeOtherSources && !isUsageCardDriver(account.driver)) continue;
     const key = readingKey(account);
     if (rows.has(key)) continue;
     const mac = account.environments.map((entry) => entry.label).join(", ");
@@ -164,12 +162,7 @@ export function collectUsageAccountRows(
       key,
       account,
       state: undefined,
-      driver:
-        account.driver === "claudeAgent"
-          ? "claudeAgent"
-          : account.driver === "codex"
-            ? "codex"
-            : "antigravity",
+      driver: account.driver,
       name:
         account.driver === "antigravity"
           ? mac || account.sourceLabel || "Gemini"
@@ -182,6 +175,36 @@ export function collectUsageAccountRows(
         (account.environments.length === 1 ? account.environments[0] : undefined),
       polledAt: hubReading?.polledAt,
     });
+  }
+  if (includeOtherSources) {
+    for (const source of collectHttpQuotaSources(presentations)) {
+      for (const quota of source.quotaAccounts ?? []) {
+        const key = JSON.stringify(["http", source.key, quota.id]);
+        const driver = "http";
+        const account: LimitAccount = {
+          key,
+          driver: ProviderDriverKind.make(driver),
+          displayName: quota.label,
+          email: undefined,
+          plan: undefined,
+          accentColor: undefined,
+          environments: [],
+          sourceLabel: source.label,
+          redeem: null,
+          limits: { checkedAt: source.checkedAt, windows: quota.windows },
+        };
+        rows.set(key, {
+          key,
+          account,
+          driver,
+          name: quota.label,
+          secondaryLabel: source.label,
+          state: undefined,
+          sourceLabel: source.label,
+          checkedAt: source.checkedAt,
+        });
+      }
+    }
   }
   const allRows = [...rows.values()];
   const emailOf = (row: UsageAccountRow) =>
@@ -231,7 +254,13 @@ export function collectUsageAccountRows(
       const reachability = row.readBy
         ? presentations.get(row.readBy.environmentId)?.serverConfig?.mtalkUsageReachability
         : undefined;
-      return { ...row, secondaryLabel, hub, holders, reachability };
+      return {
+        ...row,
+        secondaryLabel: secondaryLabel ?? row.secondaryLabel,
+        hub,
+        holders,
+        reachability,
+      };
     }),
     order,
     now ?? Math.max(0, ...allRows.map((row) => Date.parse(row.checkedAt))),
@@ -244,7 +273,11 @@ export function sortUsageAccountRows(
   order: UsageAccountOrder,
   now: number,
 ): readonly UsageAccountRow[] {
-  const providers = { claudeAgent: 0, codex: 1, antigravity: 2 };
+  const providers = new Map([
+    ["claudeAgent", 0],
+    ["codex", 1],
+    ["antigravity", 2],
+  ]);
   const ranked = rows.map((row) => {
     const index = order.findIndex(
       (entry) =>
@@ -274,7 +307,8 @@ export function sortUsageAccountRows(
   return ranked
     .sort(
       (a, b) =>
-        providers[a.row.driver] - providers[b.row.driver] ||
+        (providers.get(a.row.driver) ?? 3) - (providers.get(b.row.driver) ?? 3) ||
+        a.row.driver.localeCompare(b.row.driver) ||
         a.rank - b.rank ||
         Number(a.problem) - Number(b.problem) ||
         a.reset - b.reset ||
@@ -393,8 +427,42 @@ export function usageRowStatus(row: UsageAccountRow) {
     : null;
 }
 
-export function isUsageCardDriver(driver: string): driver is UsageAccountRow["driver"] {
+export function isUsageCardDriver(
+  driver: string,
+): driver is "claudeAgent" | "codex" | "antigravity" {
   return driver === "claudeAgent" || driver === "codex" || driver === "antigravity";
+}
+
+export function usageCardGroups(rows: readonly UsageAccountRow[], card?: UsageCardSettings) {
+  if (card && !card.showAccounts) return [];
+  const groups = new Map<string, UsageAccountRow[]>();
+  for (const row of rows) {
+    if (
+      usageRowStatus(row) === "off" ||
+      card?.hiddenProviders.includes(row.driver) ||
+      card?.hiddenAccounts.includes(row.key)
+    )
+      continue;
+    const group = groups.get(row.driver) ?? [];
+    group.push(row);
+    groups.set(row.driver, group);
+  }
+  const rank = (pins: readonly string[] | undefined, key: string) => {
+    const index = pins?.indexOf(key) ?? -1;
+    return index === -1 ? Infinity : index;
+  };
+  return [...groups]
+    .map(([driver, accounts]) => ({
+      driver,
+      accounts: accounts.sort(
+        (a, b) => rank(card?.pinnedAccounts, a.key) - rank(card?.pinnedAccounts, b.key),
+      ),
+    }))
+    .sort((a, b) => rank(card?.pinnedProviders, a.driver) - rank(card?.pinnedProviders, b.driver));
+}
+
+export function toggleCardItem(ids: readonly string[], key: string) {
+  return ids.includes(key) ? ids.filter((id) => id !== key) : [...ids, key];
 }
 
 export function collectUsageAccountGroups(

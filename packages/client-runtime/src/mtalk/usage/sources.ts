@@ -1,5 +1,9 @@
-import { normalizedUsageHubUrl } from "@t3tools/shared/mtalk/usage/sources";
-import { type UnifiedSettings, UsageLimitSourceId } from "@t3tools/contracts";
+import { normalizedUsageHubUrl, validUsageAddress } from "@t3tools/shared/mtalk/usage/sources";
+import {
+  type UnifiedSettings,
+  type UsageLimitSourceConfig,
+  UsageLimitSourceId,
+} from "@t3tools/contracts";
 
 export function sourceIdFromUrl(
   url: string,
@@ -29,4 +33,43 @@ export function sourceIdFromUrl(
     id = `${base}-${suffix}`;
   }
   return UsageLimitSourceId.make(id);
+}
+
+export function usageSourceDraft(input: {
+  readonly kind: "cliproxy" | "http";
+  readonly id?: UsageLimitSourceId | undefined;
+  readonly sources: UnifiedSettings["usageLimitSources"];
+  readonly address: string;
+  readonly label: string;
+  readonly file: string;
+  readonly managementKey: UsageLimitSourceConfig["managementKey"];
+  readonly keep: boolean;
+}) {
+  const { kind, sources } = input;
+  const url = input.address.trim();
+  const label = input.label.trim();
+  const file = input.file.trim();
+  const existing = input.id ? sources[input.id] : undefined;
+  const match = sourceIdFromUrl(url, sources, kind);
+  if (sources[match] && match !== input.id) return null;
+  const id = input.id ?? match;
+  const keep = input.keep && existing !== undefined;
+  if (keep && existing.url !== url) return null;
+  const managementKey = keep ? existing.managementKey : file ? "" : input.managementKey;
+  const managementKeyFile = keep ? existing.managementKeyFile : file;
+  if (
+    !validUsageAddress(url, !!managementKey || !!managementKeyFile) ||
+    (managementKeyFile && !managementKeyFile.startsWith("/")) ||
+    (kind === "cliproxy" && !managementKey && !managementKeyFile)
+  )
+    return null;
+  const source: UsageLimitSourceConfig = {
+    kind,
+    url,
+    enabled: existing?.enabled ?? true,
+    managementKey,
+    ...(managementKeyFile ? { managementKeyFile } : {}),
+    ...(label ? { label } : {}),
+  };
+  return { usageLimitSources: { [id]: source } };
 }
