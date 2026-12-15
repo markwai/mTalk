@@ -224,9 +224,12 @@ export function updateWorkstreamComposerDraft(
   patch:
     | Partial<WorkstreamComposerDraft>
     | ((current: WorkstreamComposerDraft) => WorkstreamComposerDraft),
+  expectedSendId?: string,
 ) {
   appAtomRegistry.update(workstreamComposerDraftsAtom, (current) => {
     const prior = current[name] ?? EMPTY_WORKSTREAM_COMPOSER_DRAFT;
+    if (expectedSendId !== undefined && prior.pendingSend?.sendId !== expectedSendId)
+      return current;
     const next = typeof patch === "function" ? patch(prior) : { ...prior, ...patch };
     return dictionary<WorkstreamComposerDraft>(current, { [name]: next });
   });
