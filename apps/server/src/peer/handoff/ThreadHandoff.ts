@@ -550,7 +550,9 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => undefined),
     );
     if (here === undefined) return { key: undefined, cloneable: undefined };
-    const identity = yield* repositoryIdentities.resolve(here.workspaceRoot);
+    const identity = yield* repositoryIdentities
+      .resolve(here.workspaceRoot)
+      .pipe(Effect.orElseSucceed(() => null));
     if (identity === null) return { key: undefined, cloneable: undefined };
     const key = repositoryGroupingKeyOf(identity);
     const rawUrl = identity.origin?.remoteUrl ?? identity.locator.remoteUrl;

@@ -3429,6 +3429,7 @@
     "."
   ],
   "bea831d808c58a30": "Falló la actualización del servidor:",
+  "c04d872b2e17c218": "Herramientas de mTalk",
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
   "1f18ce565b54190e": [
     [
@@ -20077,7 +20078,6 @@
   "c8d5543577ecec87": "Restablecer las instrucciones de títulos de hilos al valor predeterminado",
   "4a1a459e284d0d3e": "Limita los títulos a unas pocas palabras. Empieza por el tema principal.",
   "66029954dc3532cb": "Servidores MCP",
-  "c5f83d20a9dc96d6": "Los servidores MCP se aplican a todo el entorno. Selecciona Todos los proyectos para cambiarlos.",
   "f0636125267e255b": ["No se pudo cerrar la sesión en ", ["server"]],
   "7f29049c25857579": ["Sesión cerrada en ", ["server"]],
   "50c4ca8304c74866": ["No se pudo quitar ", ["server"]],
@@ -24809,5 +24809,107 @@
   "32aa0ba4dc0e8384": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window chat width",
   "12be78f00db1b0ab": "Todavía no hay ningún registro de actualización en este Mac.",
   "bee1dc08640d11db": "Signed in with GitHub",
-  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules"
+  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules",
+  "4794fd5ae2302a97": ["Siempre permitidas: ", ["count"]],
+  "c28f422543af48ca": "Permitir siempre en este proyecto",
+  "f438fadd0a448d3c": ["Ocultar terminal (", ["shortcut"], ")"],
+  "e78f574e0e98f656": "Ocultar terminal",
+  "4e3942af3dfcf2dc": "Sincronizar el minimapa con el audio del sistema",
+  "73b77a70fe8f8de2": "Cuando el minimapa esté visible, seguirá automáticamente todo el audio del dispositivo, incluidas llamadas y alertas. Para empezar se requiere acceso a la pantalla. El vídeo se detiene de inmediato. El audio permanece en el dispositivo y nunca se guarda.",
+  "823d3d690f50920d": "No se pudo iniciar la sincronización con el audio del sistema. Comprueba los permisos de acceso a la pantalla y al audio del sistema.",
+  "414c9ade40857df8": "Número",
+  "b81f5fc9003057ee": "Hilo: turno anterior",
+  "173fd40dfa216f55": "Hilo: turno siguiente",
+  "30d79ff11cedf981": "Hilo: Alternar entre leído y no leído",
+  "1ed037385c0ab77b": "Servidores de este proyecto",
+  "c05d6d0dace18dc4": "Solo los agentes que trabajan en este proyecto los reciben.",
+  "a9a28873cfcc18bd": "Estos servidores se aplican a todo el entorno. Selecciona Todos los proyectos para cambiarlos.",
+  "87fb3f6be3f8e816": ["Revocar la aprobación de ", ["tool"]],
+  "2c61b7165fa9c4bb": "Usa los encabezados definidos aquí. Todos los agentes de este proyecto lo reciben.",
+  "c81395b5770debd2": "No necesita iniciar sesión. Todos los agentes de este proyecto lo reciben.",
+  "929573e3cfc82ae9": "Solo se puede descargar o cambiar un modelo a la vez. Espera a que termine el actual y vuelve a intentarlo.",
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Configuró un widget de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Configuró widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó configurar un widget de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Intentó configurar widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listó los widgets de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Listó los widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó listar los widgets de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Intentó listar los widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Eliminó un widget de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Eliminó widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó eliminar un widget de la pantalla de inicio ", ["count"], " vez"],
+        "other": ["Intentó eliminar widgets de la pantalla de inicio ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "Widget de la pantalla de inicio",
+  "2d74b45477f047a5": "Los widgets de la pantalla de inicio no son compatibles con esta plataforma. La próxima versión de la app de mTalk para teléfonos podrá añadir este widget.",
+  "a0a40e4f3b7652dd": ["Entradas del ", ["label"]],
+  "6bfbb7478e35f0f6": "diccionario",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " a través de ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "1d39176684bf17b3": "No se pudieron insertar las instrucciones de la habilidad. Elige un archivo de habilidad local completo y legible.",
+  "215ec8bfe5df602c": "Aún se están insertando las instrucciones de la habilidad en este mensaje.",
+  "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador."
 }

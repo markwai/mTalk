@@ -7255,6 +7255,7 @@
     "."
   ],
   "bea831d808c58a30": "Falha ao atualizar o servidor:",
+  "c04d872b2e17c218": "Ferramentas do mTalk",
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "1f18ce565b54190e": [
     [
@@ -14952,5 +14953,75 @@
   ],
   "d0dfcd6e8ce844f2": [["label"], " está offline."],
   "9bad67e184936fd6": "Por dia",
-  "51db523389830c6b": "Atualize o servidor do mTalk do ambiente para navegar pelas issues."
+  "51db523389830c6b": "Atualize o servidor do mTalk do ambiente para navegar pelas issues.",
+  "c3634a39f8c033a6": "Revogar",
+  "fffe0c4762768026": "Redefinir tudo",
+  "87fb3f6be3f8e816": ["Revogar a aprovação de ", ["tool"]],
+  "4794fd5ae2302a97": ["Sempre permitidas: ", ["count"]],
+  "c28f422543af48ca": "Sempre permitir neste projeto",
+  "929573e3cfc82ae9": "Só é possível baixar ou alterar um modelo por vez. Aguarde a conclusão do atual e tente novamente.",
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Definiu um widget da Tela de Início ", ["count"], " vez"],
+        "other": ["Definiu widgets da Tela de Início ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou definir um widget da Tela de Início ", ["count"], " vez"],
+        "other": ["Tentou definir widgets da Tela de Início ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listou os widgets da Tela de Início ", ["count"], " vez"],
+        "other": ["Listou os widgets da Tela de Início ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou listar os widgets da Tela de Início ", ["count"], " vez"],
+        "other": ["Tentou listar os widgets da Tela de Início ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Excluiu um widget da Tela de Início ", ["count"], " vez"],
+        "other": ["Excluiu widgets da Tela de Início ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou excluir um widget da Tela de Início ", ["count"], " vez"],
+        "other": ["Tentou excluir widgets da Tela de Início ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "Widget da Tela de Início",
+  "2c8c9a369371dbc7": "Widgets da Tela de Início não são compatíveis com este app.",
+  "1d39176684bf17b3": "Não foi possível inserir as instruções da habilidade. Escolha um arquivo de habilidade local completo e legível.",
+  "184a922d82984a2b": "Essas instruções da habilidade deixariam a mensagem longa demais para enviar. Encurte o rascunho ou escolha uma habilidade mais curta."
 }

@@ -24,6 +24,7 @@ import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
+  homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
@@ -135,6 +136,13 @@ export type TimelineEntry = (
       readonly sent: WorkstreamSend;
       readonly createdAt: string;
       readonly runId: RunId | null;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "home-widget";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly widgetId: string;
     }
   | {
       readonly id: string;
@@ -800,6 +808,23 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       });
       continue;
     }
+    const homeWidgetId =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? homeWidgetIdFromToolItem(item)
+        : undefined;
+    if (homeWidgetId !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "home-widget",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        widgetId: homeWidgetId,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
     const sentMessage =
       item.type === "dynamic_tool" && item.status === "completed"
         ? sentMessageFromToolItem(item)

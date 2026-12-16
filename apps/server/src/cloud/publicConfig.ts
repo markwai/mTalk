@@ -59,4 +59,4 @@ export function makeCloudCliOAuthConfig(_options?: {
 
 export const cloudCliOAuthConfig = makeCloudCliOAuthConfig();
 
-export const hasCloudPublicConfig = false;
+export { hasCloudPublicConfig } from "./hasCloudPublicConfig.ts";

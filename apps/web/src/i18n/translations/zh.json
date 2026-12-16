@@ -2959,6 +2959,7 @@
     "。"
   ],
   "bea831d808c58a30": "服务器更新失败：",
+  "c04d872b2e17c218": "mTalk 工具",
   "7d58eea9b7b3617b": "无法同步环境数据。",
   "1f18ce565b54190e": [
     [
@@ -18757,7 +18758,6 @@
   "c8d5543577ecec87": "重置会话标题说明为默认值",
   "4a1a459e284d0d3e": "标题保持简短，开头点明主题。",
   "66029954dc3532cb": "MCP 服务器",
-  "c5f83d20a9dc96d6": "MCP 服务器适用于整个环境。选择“所有项目”即可更改。",
   "f0636125267e255b": ["无法退出登录：", ["server"]],
   "7f29049c25857579": ["已退出登录：", ["server"]],
   "50c4ca8304c74866": ["无法移除 ", ["server"]],
@@ -23108,5 +23108,102 @@
   "32aa0ba4dc0e8384": "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window chat width",
   "12be78f00db1b0ab": "此 Mac 上尚未记录更新日志。",
   "bee1dc08640d11db": "Signed in with GitHub",
-  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules"
+  "87cba8b1f0b5cfb6": "Also apply fleet automatic worktree/storage cleanup rules",
+  "4794fd5ae2302a97": ["始终允许 ", ["count"], " 项"],
+  "c28f422543af48ca": "在此项目中始终允许",
+  "f438fadd0a448d3c": ["隐藏终端（", ["shortcut"], "）"],
+  "e78f574e0e98f656": "隐藏终端",
+  "4e3942af3dfcf2dc": "将小地图与系统音频同步",
+  "73b77a70fe8f8de2": "小地图可见时，会自动跟随此设备上的所有音频，包括通话和提醒。启动时需要屏幕访问权限，视频采集会立即停止。音频仅在本机处理，绝不保存。",
+  "823d3d690f50920d": "无法启动系统音频同步。请检查屏幕和系统音频的访问权限。",
+  "414c9ade40857df8": "编号",
+  "b81f5fc9003057ee": "会话：上一轮",
+  "173fd40dfa216f55": "会话：下一轮",
+  "30d79ff11cedf981": "会话：切换已读和未读",
+  "1ed037385c0ab77b": "此项目的服务器",
+  "c05d6d0dace18dc4": "只有在此项目中工作的智能体才会获取它们。",
+  "a9a28873cfcc18bd": "这些服务器适用于整个环境。选择“所有项目”即可更改。",
+  "87fb3f6be3f8e816": ["撤销对 ", ["tool"], " 的批准"],
+  "2c61b7165fa9c4bb": "使用此处设置的标头。此项目中的每个智能体都会获取它。",
+  "c81395b5770debd2": "无需登录。此项目中的每个智能体都会获取它。",
+  "929573e3cfc82ae9": "一次只能下载或更改一个模型。请等待当前操作完成后重试。",
+  "b4ed5e8267765416": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已设置主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "47aa325158f38dbc": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试设置主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "b987a78de71290c0": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已列出主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "a08fea400d088350": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试列出主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "08021c171417a26b": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已删除主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "e80093ecda79faa5": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["尝试删除主屏幕小组件 ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "c9dfe145a351c5d0": "主屏幕小组件",
+  "2d74b45477f047a5": "此平台不支持主屏幕小组件。下一版 mTalk 手机应用可以添加此小组件。",
+  "a0a40e4f3b7652dd": [["label"], "条目"],
+  "6bfbb7478e35f0f6": "词典",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        "（经由 ",
+        {
+          "i": 3,
+          "v": "v"
+        },
+        "）"
+      ]
+    }
+  ],
+  "1d39176684bf17b3": "无法插入技能说明。请选择完整且可读的本地技能文件。",
+  "215ec8bfe5df602c": "仍在把技能说明插入这条消息。",
+  "3f03e263cdc77407": "说明出现在草稿中后请再次发送。"
 }

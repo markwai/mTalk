@@ -191,6 +191,7 @@ export function PendingRequest({ thread }: { thread: WorkstreamThread }) {
           <p className="whitespace-pre-wrap text-sm">{approval.detail ?? gt`Approval requested`}</p>
           <div className="flex flex-wrap gap-2">
             <ComposerPendingApprovalActions
+              environmentId={thread.environmentId}
               requestId={approval.requestId}
               isResponding={busy}
               canRespond={availability.canOperate && approval.responseCapability === "live"}

@@ -1,13 +1,22 @@
-import { EnvironmentId, OrchestratorMcpFailure } from "@t3tools/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { EnvironmentId, OrchestratorMcpFailure, TrimmedNonEmptyString } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import * as PeerNameLookup from "../peer/PeerNameLookup.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as WorkflowAgentLinks from "./WorkflowAgentLinks.ts";
 
 const isFailure = Schema.is(OrchestratorMcpFailure);
@@ -21,29 +30,42 @@ interface Call {
 
 const TIMESTAMP = "2026-07-01T00:00:00.000Z";
 
-const unexpectedPeerLink = (method: string) => () =>
-  Effect.die(new Error(`Unexpected call to PeerLinks.${method}`));
-
-const peerLinksLayer = (disabled?: string, toggledOn = true) =>
-  Layer.succeed(
-    PeerLinks.PeerLinks,
-    PeerLinks.PeerLinks.of({
-      disabled,
-      enabled: Effect.succeed(disabled === undefined && toggledOn),
-      denial: Effect.succeed(
-        disabled ?? (toggledOn ? undefined : PeerLinks.LINKED_ENVIRONMENTS_OFF),
-      ),
-      link: unexpectedPeerLink("link"),
-      linkUnlessLinked: unexpectedPeerLink("linkUnlessLinked"),
-      list: Effect.die(new Error("Unexpected call to PeerLinks.list")),
-      names: Effect.die(new Error("Unexpected call to PeerLinks.names")),
-      get: unexpectedPeerLink("get"),
-      unlink: unexpectedPeerLink("unlink"),
-      resolve: unexpectedPeerLink("resolve"),
-      recordOutcome: unexpectedPeerLink("recordOutcome"),
-      recordExpiry: unexpectedPeerLink("recordExpiry"),
-    }),
+const peerLinksLayer = (disabledByOrg?: string, toggledOn = true) => {
+  const settings = ServerSettings.layerTest(
+    toggledOn ? {} : { linkedEnvironmentsEnabled: false },
+    disabledByOrg === undefined
+      ? undefined
+      : {
+          organization: TrimmedNonEmptyString.make(disabledByOrg),
+          lockedSettings: [],
+          limits: { linkedEnvironments: false },
+        },
   );
+  const node = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+  const config = ServerConfig.layerTest(process.cwd(), { prefix: "t3-workflow-agent-links-" });
+  const secrets = ServerSecretStore.layer.pipe(Layer.provide(config), Layer.provide(node));
+  const environment = ServerEnvironment.layer.pipe(
+    Layer.provide(secrets),
+    Layer.provide(settings),
+    Layer.provide(config),
+    Layer.provide(node),
+  );
+  return PeerLinks.layer.pipe(
+    Layer.provide(
+      Layer.succeed(PeerNameLookup.Resolver, {
+        lookup: () => Promise.resolve([]),
+        concurrent: 1,
+      }),
+    ),
+    Layer.provide(settings),
+    Layer.provide(SqlitePersistence.layerMemory),
+    Layer.provide(secrets),
+    Layer.provide(FetchHttpClient.layer),
+    Layer.provide(environment),
+    Layer.provide(node),
+    Layer.orDie,
+  );
+};
 
 const decodeAnswer = <S extends Schema.Decoder<unknown>>(schema: S, value: unknown) =>
   Schema.decodeUnknownEffect(schema)(value).pipe(Effect.orDie);
@@ -51,7 +73,7 @@ const decodeAnswer = <S extends Schema.Decoder<unknown>>(schema: S, value: unkno
 /** The other environment, played by the test: each tool answers from a list, in order. */
 const peer = (
   answers: Record<string, ReadonlyArray<unknown>>,
-  disabled?: string,
+  disabledByOrg?: string,
   toggledOn = true,
 ) => {
   const calls: Array<Call> = [];
@@ -73,7 +95,7 @@ const peer = (
           }),
       }),
     ),
-    peerLinksLayer(disabled, toggledOn),
+    peerLinksLayer(disabledByOrg, toggledOn),
   );
   return { calls, layer };
 };
@@ -294,7 +316,7 @@ it.effect("does not start anything while linked environments is off", () =>
 
 it.effect("does not start anything while a policy turns links off", () =>
   Effect.gen(function* () {
-    const there = peer({}, "Example Corp turned linked environments off.");
+    const there = peer({}, "Example Corp");
     const error = yield* Effect.provide(
       Effect.flatMap(WorkflowAgentLinks.make, (links) =>
         links.start(input, "env-b", "workflow:k", EnvironmentId.make("env-a")),

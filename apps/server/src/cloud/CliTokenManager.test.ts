@@ -27,18 +27,6 @@ const layerRefusingHttpClient = Layer.succeed(
   HttpClient.make(() => Effect.die("disabled OAuth must not send requests")),
 );
 
-const layerUnusedExternalLauncher = Layer.succeed(
-  ExternalLauncher.ExternalLauncher,
-  ExternalLauncher.ExternalLauncher.of({
-    resolveAvailableEditors: () => Effect.die("unused"),
-    resolveFileManagerRevealKind: () => Effect.die("unused"),
-    resolveSettledAvailableEditors: () => Effect.die("unused"),
-    resolveSettledFileManagerRevealKind: () => Effect.die("unused"),
-    launchBrowser: () => Effect.die("unused"),
-    launchEditor: () => Effect.die("unused"),
-  }),
-);
-
 const layerExpiredCredentialStore = Layer.effect(
   ServerSecretStore.ServerSecretStore,
   Effect.gen(function* () {
@@ -84,7 +72,7 @@ it.effect("refuses expired cloud credentials without contacting OAuth or rotatin
         Layer.provide(
           Layer.mergeAll(
             layerExpiredCredentialStore,
-            layerUnusedExternalLauncher,
+            ExternalLauncher.layer.pipe(Layer.provide(NodeServices.layer)),
             layerRefusingHttpClient,
             NodeServices.layer,
             NodeCrypto.layer,
