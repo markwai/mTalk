@@ -24,12 +24,23 @@ const MECHANICAL_DELETE_PREFIXES = [
 const INVARIANT_SURFACE_RE =
   /(?:package\.json|pnpm-workspace\.yaml|AnalyticsService|Identify\.ts|DesktopUpdate|ElectronUpdater|app-updates|relayTracing|publicConfig|app\.config\.ts|DesktopApp\.ts|apps\/server\/src\/config\.ts)/;
 
+// Large upstream commits list thousands of paths, beyond Node's 1 MB default.
+const GIT_MAX_BUFFER = 256 * 1024 * 1024;
+
 function git(args: ReadonlyArray<string>, cwd = REPO_ROOT): string {
-  return NodeChildProcess.execFileSync("git", [...args], { cwd, encoding: "utf8" }).trim();
+  return NodeChildProcess.execFileSync("git", [...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: GIT_MAX_BUFFER,
+  }).trim();
 }
 
 function gitRun(args: ReadonlyArray<string>, cwd = REPO_ROOT) {
-  return NodeChildProcess.spawnSync("git", [...args], { cwd, encoding: "utf8" });
+  return NodeChildProcess.spawnSync("git", [...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: GIT_MAX_BUFFER,
+  });
 }
 
 function readSkipShas(
@@ -177,7 +188,15 @@ function main() {
   }
 
   console.log(`==> Merging upstream/main (${upstreamHead.slice(0, 10)})...`);
-  const merge = gitRun(["merge", "--no-commit", "--no-ff", upstreamHead]);
+  // A week of upstream renames exceeds git's default rename limit; without it, renamed files merge as duplicates.
+  const merge = gitRun([
+    "-c",
+    "merge.renameLimit=200000",
+    "merge",
+    "--no-commit",
+    "--no-ff",
+    upstreamHead,
+  ]);
 
   // Auto-resolve mechanical deletions in stripped paths.
   const unmergedRaw = git(["diff", "--name-only", "--diff-filter=U"]);

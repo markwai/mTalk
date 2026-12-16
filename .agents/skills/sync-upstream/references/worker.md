@@ -143,6 +143,11 @@ Use the merged tree's pinned Node in every shell, for example
 Keep the tested revision stable during each run and record the SHA, command, exit status and log.
 If code changes mid-run, repeat affected checks on the final revision.
 
+- A green typecheck does not prove nothing was lost. Resolutions that take one side whole, and
+  git's own auto-merge, can drop the other side's code while every file still compiles. For each
+  file both sides changed, compare each side's added lines against the merged file, restore real
+  losses on upstream's code, and confirm fork-added tests still exist (port them if upstream
+  rewrote the test file). Package versions stay `0.0.1`.
 - Require `vp run check:mtalk`. Run `vp run check:changed` plus project checks for touched packages,
   translations and affected builds. The changed-file selector can compare against upstream and
   miss relevant tests.
