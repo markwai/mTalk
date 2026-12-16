@@ -14,9 +14,9 @@ import sharp from "sharp";
 type IconVariant = "dev" | "nightly" | "prod";
 
 const ADAPTIVE_CANVAS = 432;
-const TEXT = { x: 6, y: 5, width: 89, height: 89 };
-// A square mark needs a smaller fraction than a wide one so its corners clear the circular mask.
-const WORDMARK_FRACTION = 0.38;
+// Fraction of the canvas for the box's longer side; keeps the outer toes inside the circular mask.
+const TEXT = { x: 18, y: 14.5, width: 64, height: 71.5, fraction: 0.44 };
+const DEV_ANNOTATIONS = { x: 6, y: 5, width: 89, height: 89, fraction: 0.38 };
 const COMPOSER_CANVAS_PT = 1024;
 const SVG_DENSITY = 300;
 const OUTPUT_DIRECTORY = "apps/mobile/assets";
@@ -26,10 +26,10 @@ export class AndroidIconRenderError extends Schema.TaggedError<AndroidIconRender
   { layer: Schema.String, cause: Schema.Defect() },
 ) {}
 
-const wordmarkTransform = (size: number) => {
-  const scale = (size * WORDMARK_FRACTION) / TEXT.width;
-  const tx = (size - TEXT.width * scale) / 2 - TEXT.x * scale;
-  const ty = (size - TEXT.height * scale) / 2 - TEXT.y * scale;
+const centerTransform = (size: number, box: typeof TEXT) => {
+  const scale = (size * box.fraction) / Math.max(box.width, box.height);
+  const tx = (size - box.width * scale) / 2 - box.x * scale;
+  const ty = (size - box.height * scale) / 2 - box.y * scale;
   return `translate(${tx.toFixed(3)} ${ty.toFixed(3)}) scale(${scale.toFixed(4)})`;
 };
 
@@ -84,7 +84,7 @@ const renderForeground = Effect.fn("androidIcons.renderForeground")(function* (
   );
   return yield* rasterize(
     "foreground",
-    canvasSvg(size, `<g transform="${wordmarkTransform(size)}">${paths.join("")}</g>`),
+    canvasSvg(size, `<g transform="${centerTransform(size, TEXT)}">${paths.join("")}</g>`),
     size,
   );
 });
@@ -98,7 +98,10 @@ const renderDevelopmentBackground = Effect.fn("androidIcons.renderDevelopmentBac
     const background = yield* rasterize("dev-background", fullBleed(paper), size);
     const overlay = yield* rasterize(
       "dev-annotations",
-      canvasSvg(size, `${defs}<g transform="${wordmarkTransform(size)}">${body}</g>`),
+      canvasSvg(
+        size,
+        `${defs}<g transform="${centerTransform(size, DEV_ANNOTATIONS)}">${body}</g>`,
+      ),
       size,
     );
     return yield* composite("dev-background", background, [{ input: overlay }]);
@@ -156,7 +159,7 @@ const renderNightlyBackground = Effect.fn("androidIcons.renderNightlyBackground"
 const productionBackgroundSvg = (size: number) =>
   canvasSvg(
     size,
-    `<defs><linearGradient id="g" x1="0.33" y1="0" x2="0.67" y2="1"><stop offset="0" stop-color="#E3F7FF"/><stop offset="1" stop-color="#3D8BF2"/></linearGradient></defs><rect width="${size}" height="${size}" fill="url(#g)"/>`,
+    `<defs><linearGradient id="g" x1="0.33" y1="0" x2="0.67" y2="1"><stop offset="0" stop-color="#D6F2E2"/><stop offset="1" stop-color="#0E8F62"/></linearGradient></defs><rect width="${size}" height="${size}" fill="url(#g)"/>`,
   );
 
 const exportAndroidIcons = Effect.gen(function* () {
