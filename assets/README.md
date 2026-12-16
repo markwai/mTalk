@@ -57,9 +57,11 @@ Android artwork is instead rendered from the same Icon Composer SVG sources by
 `vp run icons:export:android`:
 
 - `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png`: the shared
-  transparent wordmark, sized to stay inside the safe zone for both the adaptive foreground and
+  white mark, sized to stay inside the safe zone for both the adaptive foreground and
   Android's monochrome themed icon
 - `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
-  artwork (blueprint grid and annotations; night sky and clouds). Production uses a solid color.
+  artwork (blueprint grid and annotations; night sky and clouds)
+- `apps/mobile/assets/android-icon-foreground-prod.png` and `android-icon-background-prod.png`: the
+  production mark in its own navy color over the light gradient from `prod/app-icon.icon`
 
 Rerun the export after changing a layer SVG.
