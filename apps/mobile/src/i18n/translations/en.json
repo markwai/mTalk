@@ -10919,8 +10919,6 @@
   "2c1b72057929c0eb": ["Remove ", ["item"]],
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
-  "2f50aa20dc2b1bf0": "Thread groups",
-  "dd365615bcfed0ae": "Keep related threads together in the thread list, with threads from other projects and machines. Agents can read and change groups. Create and edit groups on web or desktop.",
   "eaa192350a5a77de": "Fast worktree checkout",
   "2647dcfe9ba03e6e": "On a Mac, clone new worktrees from a checkout cached in the mTalk home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "0b9bf3c26e587da8": "Resume after usage limits",

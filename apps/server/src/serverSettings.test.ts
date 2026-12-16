@@ -112,6 +112,53 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  it.effect("defaults thread groups on when the setting is absent", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.isTrue((yield* service.getSettings).threadGroupsEnabled);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("forces thread groups on when a legacy false value is persisted", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      assert.isTrue(DEFAULT_SERVER_SETTINGS.threadGroupsEnabled);
+      yield* fs.writeFileString(
+        config.settingsPath,
+        JSON.stringify({ threadGroupsEnabled: false }),
+      );
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+
+      assert.isTrue((yield* service.getSettings).threadGroupsEnabled);
+      yield* service.updateSettings({ threadGroupsEnabled: false });
+      assert.isTrue((yield* service.getSettings).threadGroupsEnabled);
+      yield* service.updateSettingsFromFleet!({ threadGroupsEnabled: false });
+      assert.isTrue((yield* service.getSettings).threadGroupsEnabled);
+      assert.notInclude(
+        yield* fs.readFileString(config.settingsPath),
+        '"threadGroupsEnabled": false',
+      );
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("keeps managed policy from disabling thread groups", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      assert.isTrue((yield* service.getSettings).threadGroupsEnabled);
+      yield* service.updateSettings({ threadGroupsEnabled: false });
+      assert.isTrue((yield* service.getSettings).threadGroupsEnabled);
+    }).pipe(
+      Effect.provide(
+        layerServerSettings({
+          schemaVersion: 1,
+          organization: "Legacy policy",
+          settings: { threadGroupsEnabled: { value: false, locked: true } },
+        }),
+      ),
+    ),
+  );
+
   it.effect("persists a single usage card preference and resets the whole card to defaults", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;

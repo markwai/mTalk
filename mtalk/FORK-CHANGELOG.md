@@ -30,6 +30,21 @@ Last synced with upstream: `763633210e` (2026-12-09).
 - **Still works when** — `ScheduledTasksSettings.browser.test.tsx` passes and asserts the saved
   daily schedule, prompt, worktree, and origin defaults.
 
+## Thread groups are always enabled
+
+- **Behavior** — M4 always enables thread groups and removes the Labs switches from web and mobile.
+  The compatibility setting remains on the wire for mixed-version clients, but this server
+  normalizes persisted, fleet, and managed-policy values back to `true`.
+- **Upstream files touched** — `packages/contracts/src/settings.ts`, `packages/contracts/src/environment.ts`,
+  `apps/server/src/serverSettings.test.ts`, `apps/server/src/orchestration-v2/Orchestrator.ts`,
+  `apps/server/src/mcp/toolkits/thread/handlers.ts`, `apps/web/src/components/settings/LabsSettingsPanel.tsx`,
+  `apps/web/src/components/settings/settingsSearch.ts`, `apps/mobile/src/features/settings/ThreadSettingsSections.tsx`,
+  `docs/user/thread-sidebar.md`, and the web/mobile translation catalogs.
+- **On conflict** — Preserve the enforced `true` value and the wire field for mixed-version
+  clients. Remove any reintroduced Thread groups Labs controls and search entry.
+- **Still works when** — the server settings and orchestration tests pass, including normalization
+  of persisted and explicit `false` values and grouped thread creation.
+
 ---
 
 ## Mobile Usage and question dictation

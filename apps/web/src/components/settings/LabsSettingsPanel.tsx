@@ -37,7 +37,6 @@ export function LabsSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
         <BoringSidebarRow />
-        <ThreadGroupsRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
         {hasCloudPublicConfig() ? <GuestLinksRow /> : null}
         <WorkflowsRow />
@@ -76,29 +75,6 @@ function BoringSidebarRow() {
         </div>
       ) : null}
     </SettingsRow>
-  );
-}
-
-function ThreadGroupsRow() {
-  const searchableSetting = useSearchableSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const gt = useGT();
-  return (
-    <SettingsRow
-      serverScoped
-      {...searchableSetting("thread-groups")}
-      settingKeys={["threadGroupsEnabled"]}
-      description={gt`Keep related threads together in the sidebar, with threads from other projects and machines. Agents can read and change groups. While off, threads keep their groups but nothing shows them.`}
-      control={
-        <ScopedSwitch
-          settingKeys={["threadGroupsEnabled"]}
-          checked={settings.threadGroupsEnabled}
-          onCheckedChange={(checked) => updateSettings({ threadGroupsEnabled: Boolean(checked) })}
-          aria-label={gt`Thread groups`}
-        />
-      }
-    />
   );
 }
 

@@ -119,8 +119,7 @@ const threadGroupsOn = McpInvocationContext.McpInvocationContext.pipe(
       : Effect.fail(
           new OrchestratorMcpFailure({
             code: "capability_denied",
-            message:
-              "Thread groups is off on this machine. The user can turn it on in its Settings → Labs.",
+            message: "Thread groups are unavailable on this machine. Update its mTalk server.",
           }),
         ),
   ),

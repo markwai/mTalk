@@ -3927,14 +3927,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           group,
           expectedGroup,
         });
-      // Clients hide groups while the Labs setting is off. One that still writes is refused.
-      assert.instanceOf(
-        yield* setGroup("lifecycle-group-off").pipe(Effect.flip),
-        Orchestrator.OrchestratorDispatchError,
-      );
+      // New M4 servers enable groups by default.
       const settings = yield* ServerSettings.ServerSettingsService;
-      yield* settings.updateSettings({ threadGroupsEnabled: true });
+      assert.isTrue((yield* settings.getSettings).threadGroupsEnabled);
       yield* setGroup("lifecycle-group");
+      // M4 ignores explicit off states and keeps groups available.
+      yield* settings.updateSettings({ threadGroupsEnabled: false });
+      assert.isUndefined((yield* setGroup("lifecycle-group-off", group)).replayed);
+      yield* settings.updateSettings({ threadGroupsEnabled: true });
       // The group the thread already has is accepted and changes nothing. Its retry replays.
       const sequence = (yield* orchestrator.getShellSnapshot()).snapshotSequence;
       assert.isUndefined((yield* setGroup("lifecycle-same-group", group)).replayed);
@@ -3956,7 +3956,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         DateTime.toEpochMillis(groupedShell.updatedAt),
         DateTime.toEpochMillis(taggedShell.updatedAt),
       );
-      // A new thread starts in the group its create names, and ungrouped while the setting is off.
+      // A new thread starts in the group its create names even after an explicit off patch.
       const createdGroup = (id: string) =>
         orchestrator
           .dispatch({
@@ -3971,7 +3971,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           );
       assert.deepEqual(yield* createdGroup("lifecycle-grouped-create"), group);
       yield* settings.updateSettings({ threadGroupsEnabled: false });
-      assert.isNull(yield* createdGroup("lifecycle-ungrouped-create"));
+      assert.deepEqual(yield* createdGroup("lifecycle-grouped-create-after-off"), group);
 
       const preAutoProjection = yield* orchestrator.getThreadProjection(threadId);
       const staleAutoSettle = yield* orchestrator

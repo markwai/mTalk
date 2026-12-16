@@ -13,7 +13,7 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import * as ThreadMetadataMcpService from "../../ThreadMetadataMcpService.ts";
 
-// A linked machine with Thread groups on answers with groups; this machine's setting still decides.
+// A linked machine with Thread groups support answers with groups; this machine's capability still decides.
 const groupsHidden = Effect.map(
   McpInvocationContext.McpInvocationContext,
   (scope) => scope.threadGroups !== true,

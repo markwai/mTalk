@@ -4,7 +4,7 @@ import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../state/e
 
 /**
  * The group a group draft's first send starts its thread in, under the group's current name.
- * Undefined when the draft has no group or the machine it sends to has Thread groups off.
+ * Undefined when the draft has no group or the machine it sends to does not expose Thread groups.
  */
 export function draftSendGroup(
   group: ThreadGroup | undefined,
